@@ -87,7 +87,7 @@ export default async function PackingPage({
 
       {allItems.length === 0 ? (
         <div className="card space-y-3 p-6">
-          <p className="text-muted">
+          <p className="text-muted-foreground">
             Type whatever comes to mind above, several at once if you like. Each
             thing is filed into a category for you.
           </p>
@@ -161,7 +161,7 @@ export default async function PackingPage({
                 <h2 className="flex items-center gap-2 px-3 pb-1 text-sm font-semibold">
                   {Icon && <Icon className="size-4 text-pine" />}
                   {group.label}
-                  <span className="ml-auto font-normal text-muted">
+                  <span className="ml-auto font-normal text-muted-foreground">
                     {left === 0 ? "Done" : `${left} to go`}
                   </span>
                 </h2>
@@ -191,7 +191,7 @@ export default async function PackingPage({
               >
                 Repack for the way home
               </ConfirmButton>
-              <p className="text-xs text-muted">
+              <p className="text-xs text-muted-foreground">
                 Unchecks the whole list so you can pack it again.
               </p>
             </div>

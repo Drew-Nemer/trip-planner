@@ -89,7 +89,7 @@ export function OutfitForm({
       <fieldset>
         <legend className="field-label">Wearing it for</legend>
         {activities.length === 0 ? (
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             Add plans on the Plan tab and they will show up here.
           </p>
         ) : (

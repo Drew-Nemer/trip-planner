@@ -28,7 +28,7 @@ export default async function TodosPage({
         placeholder="Book the dog sitter"
       />
       {todos.length === 0 && (
-        <p className="card p-6 text-muted">
+        <p className="card p-6 text-muted-foreground">
           Things to sort out before you leave: bookings, errands, who is
           watering the plants.
         </p>

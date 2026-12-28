@@ -45,18 +45,18 @@ export function PackingItemRow({
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
                 <span
-                  className={`truncate ${item.packed ? "text-muted line-through" : ""}`}
+                  className={`truncate ${item.packed ? "text-muted-foreground line-through" : ""}`}
                 >
                   {item.name}
                 </span>
                 {item.quantity > 1 && (
-                  <span className="shrink-0 text-sm text-muted">
+                  <span className="shrink-0 text-sm text-muted-foreground">
                     ×{item.quantity}
                   </span>
                 )}
               </span>
               {details && (
-                <span className="block truncate text-xs text-muted">
+                <span className="block truncate text-xs text-muted-foreground">
                   {details}
                 </span>
               )}

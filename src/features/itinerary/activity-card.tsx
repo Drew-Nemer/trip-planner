@@ -89,7 +89,7 @@ export function ActivityCard({
               >
                 {activity.title}
               </span>
-              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                 {time && <span>{time}</span>}
                 {time && temperature !== undefined && (
                   <span>{temperature}°</span>
@@ -121,7 +121,7 @@ export function ActivityCard({
                 </span>
               )}
               {activity.notes && (
-                <span className="mt-1 line-clamp-2 block text-sm text-muted">
+                <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">
                   {activity.notes}
                 </span>
               )}

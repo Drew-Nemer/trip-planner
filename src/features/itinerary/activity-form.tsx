@@ -152,7 +152,7 @@ export function ActivityForm({
       </div>
 
       <details open={hasDetails} className="rounded-xl border border-line">
-        <summary className="cursor-pointer px-3.5 py-3 text-sm font-medium text-muted">
+        <summary className="cursor-pointer px-3.5 py-3 text-sm font-medium text-muted-foreground">
           Link, phone, cost and notes
         </summary>
         <div className="space-y-4 px-3.5 pb-4">

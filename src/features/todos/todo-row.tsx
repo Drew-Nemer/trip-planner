@@ -33,10 +33,14 @@ export function TodoRow({
         triggerClassName="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center py-2 pr-3 text-left"
         trigger={
           <>
-            <span className={todo.done ? "text-muted line-through" : ""}>
+            <span
+              className={todo.done ? "text-muted-foreground line-through" : ""}
+            >
               {todo.title}
             </span>
-            {meta && <span className="text-xs text-muted">{meta}</span>}
+            {meta && (
+              <span className="text-xs text-muted-foreground">{meta}</span>
+            )}
           </>
         }
       >

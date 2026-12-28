@@ -69,7 +69,9 @@ export default async function ItineraryPage({
     <div className="space-y-10">
       <StopsStrip trip={trip} stops={stops} legs={legs} spaceKey={spaceKey} />
       {trip.notes && (
-        <p className="card whitespace-pre-line p-4 text-muted">{trip.notes}</p>
+        <p className="card whitespace-pre-line p-4 text-muted-foreground">
+          {trip.notes}
+        </p>
       )}
       {days.map(({ day, activities, staying, checkingOut }) => {
         const plans = activities.filter((a) => a.status !== "idea");
@@ -86,7 +88,7 @@ export default async function ItineraryPage({
                 <span className="eyebrow text-pine-deep">
                   {arriving.stop.place}
                 </span>
-                <span className="text-sm text-muted">
+                <span className="text-sm text-muted-foreground">
                   {formatDays(arriving.from, arriving.to)}
                 </span>
               </h2>
@@ -100,7 +102,7 @@ export default async function ItineraryPage({
               <Sheet
                 title="New plan"
                 triggerLabel={`Add a detailed plan for ${dayName}`}
-                triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted hover:bg-line/50"
+                triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
                 trigger={<Plus className="size-5" />}
               >
                 <ActivityForm
@@ -112,7 +114,7 @@ export default async function ItineraryPage({
 
             <div className="space-y-2.5">
               {checkingOut.map((stay) => (
-                <p key={stay.id} className="text-sm text-muted">
+                <p key={stay.id} className="text-sm text-muted-foreground">
                   Check out of {stayName(stay.title)}
                 </p>
               ))}
@@ -168,7 +170,7 @@ export default async function ItineraryPage({
               {staying.map((stay) => (
                 <p
                   key={stay.id}
-                  className="flex items-center gap-1.5 pt-1 text-sm text-muted"
+                  className="flex items-center gap-1.5 pt-1 text-sm text-muted-foreground"
                 >
                   <BedDouble className="size-4" /> Tonight:{" "}
                   {stayName(stay.title)}
@@ -180,7 +182,7 @@ export default async function ItineraryPage({
       })}
       <footer className="space-y-3">
         <CalendarLink path={routes.calendar(spaceKey, tripId)} />
-        <p className="text-center text-xs text-muted">
+        <p className="text-center text-xs text-muted-foreground">
           Your calendar keeps itself up to date as the plan changes.
           {forecast && (
             <>

@@ -30,7 +30,7 @@ export default async function TripLayout({
       <header className="mx-auto w-full max-w-2xl px-5 pt-5">
         <Link
           href={routes.space(spaceKey)}
-          className="-ml-1.5 inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-muted hover:text-ink"
+          className="-ml-1.5 inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-muted-foreground hover:text-ink"
         >
           <ChevronLeft className="size-4" /> All trips
         </Link>
@@ -39,7 +39,7 @@ export default async function TripLayout({
           <Sheet
             title="Edit trip"
             triggerLabel="Edit trip"
-            triggerClassName="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-line/50"
+            triggerClassName="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
             trigger={<Pencil className="size-5" />}
           >
             <TripForm
@@ -59,7 +59,7 @@ export default async function TripLayout({
             />
           </Sheet>
         </div>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
           <span>{formatDateRange(trip.start_date, trip.end_date)}</span>
           {stops.length > 0 && (
             <span className="inline-flex items-center gap-1">

@@ -7,7 +7,7 @@ export function DayWeather({ weather }: { weather: Weather }) {
   const wet =
     weather.wet !== null && weather.wet >= 40 ? `, ${weather.wet}% chance` : "";
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-muted">
+    <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
       <Icon className="size-4 shrink-0" aria-hidden />
       <span>
         <span className="sr-only">

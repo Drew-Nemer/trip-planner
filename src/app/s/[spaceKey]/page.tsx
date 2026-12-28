@@ -57,7 +57,7 @@ export default async function SpacePage({
         </div>
 
         {trips.length === 0 ? (
-          <p className="card p-6 text-muted">
+          <p className="card p-6 text-muted-foreground">
             No trips yet. Create one and start with whatever you know: a name
             and rough dates are enough.
           </p>
@@ -75,11 +75,11 @@ export default async function SpacePage({
                     </h3>
                     <TripTiming start={trip.start_date} end={trip.end_date} />
                   </div>
-                  <p className="mt-1 text-muted">
+                  <p className="mt-1 text-muted-foreground">
                     {formatDateRange(trip.start_date, trip.end_date)}
                   </p>
                   {trip.places.length > 0 && (
-                    <p className="mt-0.5 flex items-center gap-1.5 text-muted">
+                    <p className="mt-0.5 flex items-center gap-1.5 text-muted-foreground">
                       <MapPin className="size-4 shrink-0" />
                       {trip.places.join(" → ")}
                     </p>
@@ -94,7 +94,7 @@ export default async function SpacePage({
                           }}
                         />
                       </div>
-                      <p className="mt-1.5 text-xs text-muted">
+                      <p className="mt-1.5 text-xs text-muted-foreground">
                         {trip.packed} of {trip.toPack} packed
                       </p>
                     </div>
@@ -108,7 +108,7 @@ export default async function SpacePage({
 
       <section className="mt-10">
         <h2 className="font-display text-2xl">Who’s planning</h2>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 text-sm text-muted-foreground">
           Anyone with the invite link can see and edit everything here. Share it
           only with the people coming along.
         </p>
@@ -119,7 +119,7 @@ export default async function SpacePage({
               <ConfirmButton
                 action={removePerson.bind(null, spaceKey, person.id)}
                 confirmLabel={`Remove ${person.name}?`}
-                className="grid min-h-7 min-w-7 cursor-pointer place-items-center rounded-full px-1.5 text-xs text-muted hover:bg-line/60"
+                className="grid min-h-7 min-w-7 cursor-pointer place-items-center rounded-full px-1.5 text-xs text-muted-foreground hover:bg-line/60"
               >
                 <X className="size-3.5" aria-label={`Remove ${person.name}`} />
               </ConfirmButton>
@@ -128,7 +128,7 @@ export default async function SpacePage({
           <li>
             <Sheet
               title="Add a person"
-              triggerClassName="chip cursor-pointer border-dashed text-muted hover:border-pine/40"
+              triggerClassName="chip cursor-pointer border-dashed text-muted-foreground hover:border-pine/40"
               trigger={
                 <>
                   <Plus className="size-4" /> Add

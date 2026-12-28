@@ -37,7 +37,7 @@ export function OutfitFigure({
         {...stylingFor(styling ?? "")}
       />
       {pieces.length === 0 ? (
-        <p className="m-auto max-w-40 text-center text-sm text-muted">
+        <p className="m-auto max-w-40 text-center text-sm text-muted-foreground">
           Nothing on yet. Tap a piece below to put it on.
         </p>
       ) : (
@@ -47,7 +47,7 @@ export function OutfitFigure({
               pieces.some((piece) => piece.slot === slot),
             ).map((slot) => (
               <li key={slot}>
-                <span className="block text-xs font-medium text-muted">
+                <span className="block text-xs font-medium text-muted-foreground">
                   {SLOTS[slot]}
                 </span>
                 <span className="font-display leading-snug">
@@ -60,7 +60,7 @@ export function OutfitFigure({
             ))}
           </ol>
           {uncolored && (
-            <p className="mt-2 text-xs text-muted">
+            <p className="mt-2 text-xs text-muted-foreground">
               Add a color to a name, like “black {uncolored.name.toLowerCase()}
               ”, to see it colored in.
             </p>

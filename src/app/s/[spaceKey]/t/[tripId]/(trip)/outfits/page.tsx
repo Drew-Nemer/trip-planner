@@ -42,7 +42,7 @@ export default async function OutfitsPage({
         placeholder="Saturday dinner"
       />
       {outfits.length === 0 && (
-        <p className="card p-6 text-muted">
+        <p className="card p-6 text-muted-foreground">
           Name an outfit, then type its pieces. Anything new is added to the
           packing list for you, and each piece shows whether it’s packed.
         </p>

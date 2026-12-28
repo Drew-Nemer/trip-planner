@@ -40,12 +40,12 @@ export default async function OutfitPage({
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-3 pb-10">
       <Link
         href={`${routes.outfits(spaceKey, tripId)}#outfit-${outfit.id}`}
-        className="-ml-1.5 inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-muted hover:text-ink"
+        className="-ml-1.5 inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-muted-foreground hover:text-ink"
       >
         <ChevronLeft className="size-4" /> All outfits
       </Link>
       <h1 className="font-display text-3xl leading-tight">{outfit.name}</h1>
-      <p className="mt-0.5 mb-3 text-sm text-muted">
+      <p className="mt-0.5 mb-3 text-sm text-muted-foreground">
         {[wearer?.name, whenLabel(outfit)].filter(Boolean).join(" · ") ||
           "For anyone"}
       </p>

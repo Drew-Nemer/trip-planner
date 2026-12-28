@@ -26,7 +26,7 @@ export function PersonTag({
     <span
       className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
         index === -1
-          ? "border border-line text-muted"
+          ? "border border-line text-muted-foreground"
           : TINTS[index % TINTS.length]
       }`}
     >

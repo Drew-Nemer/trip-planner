@@ -33,7 +33,7 @@ export function StopsStrip({
                   <MapPin className="size-4 text-pine" />
                   {stop.place}
                   {stops.length > 1 && leg && (
-                    <span className="text-muted">
+                    <span className="text-muted-foreground">
                       {formatDays(leg.from, leg.to)}
                     </span>
                   )}
@@ -60,7 +60,7 @@ export function StopsStrip({
       <li>
         <Sheet
           title={stops.length === 0 ? "Where to?" : "Add a stop"}
-          triggerClassName="chip cursor-pointer border-dashed text-muted hover:border-pine/40"
+          triggerClassName="chip cursor-pointer border-dashed text-muted-foreground hover:border-pine/40"
           trigger={
             <>
               <Plus className="size-4" />

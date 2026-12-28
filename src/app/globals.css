@@ -1,83 +1,417 @@
+/*
+ * Trip planner look, version 1: "glass".
+ * Replaces src/app/globals.css. Read theme.md beside this file first.
+ *
+ * Three palettes share every name below:
+ *   :root          Frost    (cool light, the default)
+ *   .theme-blush   Blush    (warm light)
+ *   .dark          Midnight (dark)
+ */
 @import "tailwindcss";
+/* When shadcn/ui is installed its two imports go here:
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+*/
+
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+
+  /* shadcn/ui's names */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* This app's own names */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-success: var(--success);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-border: var(--glass-border);
+
+  /* The first version's names, kept so its screens pick up the new look. */
+  --color-paper: var(--surface);
+  --color-ink: var(--foreground);
+  --color-line: var(--border);
+  --color-pine: var(--primary);
+  --color-pine-deep: var(--primary-deep);
+  --color-mist: var(--brand-soft);
+  --color-clay: var(--destructive);
+  --color-sand: var(--highlight);
 }
 
-@theme {
-  --color-paper: #f6f2ea;
-  --color-card: #fffdf9;
-  --color-ink: #1c2923;
-  --color-muted: #5f6d65;
-  --color-line: #e2dacb;
-  --color-pine: #25614a;
-  --color-pine-deep: #174534;
-  --color-mist: #e2eee7;
-  --color-clay: #b94f2a;
-  --color-sand: #f1e6cf;
+/* Frost: cool morning light. Ink for actions, one teal accent. */
+:root {
+  --radius: 0.875rem;
+
+  --display-family: var(--font-jakarta), system-ui, sans-serif;
+  --display-weight: 700;
+  --display-tracking: -0.02em;
+
+  --background: #eef1f5;
+  --foreground: #15202b;
+  --surface: #f5f7fa;
+  --card: rgb(255 255 255 / 0.74);
+  --card-foreground: #15202b;
+  --popover: rgb(255 255 255 / 0.88);
+  --popover-foreground: #15202b;
+  --primary: #15202b;
+  --primary-deep: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(21 32 43 / 0.06);
+  --secondary-foreground: #15202b;
+  --muted: rgb(21 32 43 / 0.05);
+  --muted-foreground: #465565;
+  --accent: rgb(21 32 43 / 0.07);
+  --accent-foreground: #15202b;
+  --destructive: #d42a48;
+  --border: rgb(21 32 43 / 0.1);
+  --input: rgb(21 32 43 / 0.18);
+  --ring: rgb(15 118 110 / 0.55);
+
+  --brand: #0f766e;
+  --brand-foreground: #ffffff;
+  --brand-soft: rgb(15 118 110 / 0.13);
+  --success: #137a53;
+  --highlight: #ffe3d3;
+
+  /* Glass floats above the page. Stage is the light sheet behind the figure. */
+  --glass: rgb(255 255 255 / 0.6);
+  --glass-strong: rgb(255 255 255 / 0.76);
+  --glass-solid: #fafbfd;
+  --glass-border: rgb(255 255 255 / 0.8);
+  --glass-blur: 22px;
+  --glass-shadow:
+    0 12px 36px -10px rgb(21 32 43 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --card-shadow: 0 10px 30px -16px rgb(21 32 43 / 0.2);
+  --stage: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.86),
+    rgb(255 253 249 / 0.6)
+  );
+  --backdrop:
+    radial-gradient(60% 38% at 8% 6%, #bfe8e0 0%, transparent 70%),
+    radial-gradient(52% 34% at 96% 16%, #fbd9cb 0%, transparent 70%),
+    radial-gradient(64% 44% at 82% 98%, #dcd6f8 0%, transparent 70%),
+    radial-gradient(50% 40% at 10% 90%, #d3e8f7 0%, transparent 70%);
+
+  --chart-1: #0f766e;
+  --chart-2: #4a78b5;
+  --chart-3: #c2402b;
+  --chart-4: #c99a2b;
+  --chart-5: #5e3a78;
+
+  --sidebar: rgb(255 255 255 / 0.6);
+  --sidebar-foreground: #15202b;
+  --sidebar-primary: #15202b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(21 32 43 / 0.07);
+  --sidebar-accent-foreground: #15202b;
+  --sidebar-border: rgb(255 255 255 / 0.8);
+  --sidebar-ring: rgb(15 118 110 / 0.55);
+}
+
+/* Blush: warm and editorial. Berry for actions, coral accent, serif titles. */
+.theme-blush {
+  --display-family: var(--font-instrument), ui-serif, Georgia, serif;
+  --display-weight: 400;
+  --display-tracking: -0.01em;
+
+  --background: #fbf2ee;
+  --foreground: #2a1620;
+  --surface: #fdf7f4;
+  --card-foreground: #2a1620;
+  --popover-foreground: #2a1620;
+  --primary: #5c1f3a;
+  --primary-deep: #40142a;
+  --secondary: rgb(92 31 58 / 0.07);
+  --secondary-foreground: #2a1620;
+  --muted: rgb(92 31 58 / 0.05);
+  --muted-foreground: #6f5560;
+  --accent: rgb(92 31 58 / 0.08);
+  --accent-foreground: #2a1620;
+  --border: rgb(92 31 58 / 0.12);
+  --input: rgb(92 31 58 / 0.2);
+  --ring: rgb(194 64 43 / 0.55);
+  --brand: #c2402b;
+  --brand-soft: rgb(194 64 43 / 0.12);
+  --highlight: #ffe9c9;
+  --glass-solid: #fffaf8;
+  --glass-shadow:
+    0 12px 36px -10px rgb(110 40 55 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --card-shadow: 0 10px 30px -16px rgb(110 40 55 / 0.22);
+  --backdrop:
+    radial-gradient(60% 40% at 6% 4%, #ffd0da 0%, transparent 70%),
+    radial-gradient(54% 36% at 96% 14%, #ffe2bf 0%, transparent 70%),
+    radial-gradient(66% 46% at 80% 98%, #f3cde6 0%, transparent 70%),
+    radial-gradient(50% 40% at 8% 92%, #ffeeda 0%, transparent 70%);
+  --chart-1: #c2402b;
+  --sidebar-foreground: #2a1620;
+  --sidebar-primary: #5c1f3a;
+  --sidebar-accent: rgb(92 31 58 / 0.08);
+  --sidebar-accent-foreground: #2a1620;
+  --sidebar-ring: rgb(194 64 43 / 0.55);
+}
+
+/* Midnight: dark glass over a slow aurora. */
+.dark {
+  --background: #0e1020;
+  --foreground: #f4f4fa;
+  --surface: #171a30;
+  --card: rgb(255 255 255 / 0.08);
+  --card-foreground: #f4f4fa;
+  --popover: rgb(24 27 50 / 0.86);
+  --popover-foreground: #f4f4fa;
+  --primary: #f4f4fa;
+  --primary-deep: #ffffff;
+  --primary-foreground: #14152a;
+  --secondary: rgb(255 255 255 / 0.09);
+  --secondary-foreground: #f4f4fa;
+  --muted: rgb(255 255 255 / 0.07);
+  --muted-foreground: #a9adc6;
+  --accent: rgb(255 255 255 / 0.1);
+  --accent-foreground: #f4f4fa;
+  --destructive: #ff6b81;
+  --border: rgb(255 255 255 / 0.13);
+  --input: rgb(255 255 255 / 0.2);
+  --ring: rgb(255 107 147 / 0.6);
+  --brand: #ff6b93;
+  --brand-foreground: #14152a;
+  --brand-soft: rgb(255 107 147 / 0.18);
+  --success: #4fd1a1;
+  --highlight: rgb(255 214 140 / 0.16);
+  --glass: rgb(255 255 255 / 0.09);
+  --glass-strong: rgb(26 29 54 / 0.66);
+  --glass-solid: #1a1d36;
+  --glass-border: rgb(255 255 255 / 0.15);
+  --glass-shadow:
+    0 14px 44px -14px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --card-shadow: 0 10px 30px -16px rgb(0 0 0 / 0.6);
+  /* The figure is drawn in ink, so its stage stays light in the dark. */
+  --stage: linear-gradient(
+    180deg,
+    rgb(250 247 242 / 0.96),
+    rgb(238 233 246 / 0.9)
+  );
+  --backdrop:
+    radial-gradient(60% 45% at 10% 4%, #3a2c86 0%, transparent 70%),
+    radial-gradient(55% 40% at 94% 12%, #7a2256 0%, transparent 70%),
+    radial-gradient(70% 50% at 74% 98%, #0f5f66 0%, transparent 72%);
+  --chart-1: #ff6b93;
+  --sidebar: rgb(255 255 255 / 0.07);
+  --sidebar-foreground: #f4f4fa;
+  --sidebar-primary: #f4f4fa;
+  --sidebar-primary-foreground: #14152a;
+  --sidebar-accent: rgb(255 255 255 / 0.1);
+  --sidebar-accent-foreground: #f4f4fa;
+  --sidebar-border: rgb(255 255 255 / 0.15);
+  --sidebar-ring: rgb(255 107 147 / 0.6);
 }
 
 @layer base {
+  * {
+    border-color: var(--border);
+  }
   html {
+    background-color: var(--background);
     color-scheme: light;
     -webkit-tap-highlight-color: transparent;
   }
+  html.dark {
+    color-scheme: dark;
+  }
+  /* The body stays see-through so the colour wash under it shows. */
   body {
-    background: var(--color-paper);
-    color: var(--color-ink);
+    background: transparent;
+    color: var(--foreground);
+  }
+  /* The wash sits still behind everything, so scrolling stays smooth. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100lvh;
+    z-index: -1;
+    background: var(--backdrop);
+    pointer-events: none;
   }
   :focus-visible {
-    outline: 2px solid var(--color-pine);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 }
 
+/* Titles: one class, so a palette can swap the typeface. */
+@utility font-display {
+  font-family: var(--display-family);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+}
+
 @layer components {
+  /* Frosted glass, for what floats: bars, sheets, menus, floating buttons. */
+  .glass,
+  .glass-strong {
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
+  }
+  .glass {
+    background: var(--glass);
+  }
+  /* More body, for glass that carries a paragraph or a form. */
+  .glass-strong {
+    background: var(--glass-strong);
+  }
+  /* The light sheet the sketched figure stands on. */
+  .stage {
+    background: var(--stage);
+    border: 1px solid var(--glass-border);
+  }
+
+  /* Calm surface for lists and reading. No blur, so long pages scroll well. */
+  .card {
+    @apply rounded-2xl;
+    background: var(--card);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--card-shadow);
+  }
+
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium transition-colors disabled:cursor-default disabled:opacity-60;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[background-color,transform] active:scale-[0.98] disabled:cursor-default disabled:opacity-60;
   }
   .btn-primary {
-    @apply bg-pine text-white hover:bg-pine-deep;
+    @apply bg-primary text-primary-foreground hover:bg-pine-deep;
+  }
+  .btn-brand {
+    @apply bg-brand text-brand-foreground hover:brightness-95;
   }
   .btn-quiet {
-    @apply border border-line bg-card text-ink hover:border-pine/40;
+    @apply border border-glass-border bg-glass-strong text-foreground hover:bg-card;
   }
   .btn-danger {
-    @apply text-clay hover:bg-clay/10;
+    @apply text-destructive hover:bg-destructive/10;
   }
   .field-label {
-    @apply mb-1.5 block text-[13px] font-medium text-muted;
+    @apply mb-1.5 block text-[13px] font-medium text-muted-foreground;
   }
   /* 16px text keeps iOS from zooming the page when a field is focused. */
   .input {
-    @apply block min-h-11 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-muted/70 focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/20;
+    @apply block min-h-11 w-full rounded-xl border border-input bg-glass-strong px-3.5 text-base text-foreground placeholder:text-muted-foreground/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring;
   }
   textarea.input {
     @apply py-2.5;
   }
-  .card {
-    @apply rounded-2xl border border-line bg-card;
-  }
   .chip {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm text-ink;
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-glass-border bg-glass-strong px-3.5 text-sm text-foreground;
   }
   .chip-on {
-    @apply border-pine bg-pine text-white;
+    @apply border-primary bg-primary text-primary-foreground;
   }
   /* The small links under a plan: map, website, outfits. */
   .plan-link {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-paper px-3 text-sm text-pine-deep hover:bg-mist;
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-glass-strong px-3 text-sm font-medium text-foreground hover:bg-card;
   }
   .eyebrow {
-    @apply text-xs font-semibold tracking-[0.14em] text-muted uppercase;
+    @apply text-xs font-bold tracking-[0.1em] text-muted-foreground uppercase;
   }
 }
 
 dialog.sheet {
-  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-paper p-0 text-ink sm:m-auto sm:max-w-lg sm:rounded-3xl;
+  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl p-0 text-foreground sm:m-auto sm:max-w-lg sm:rounded-3xl;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
   padding-bottom: env(safe-area-inset-bottom);
 }
 dialog.sheet::backdrop {
-  background: rgb(28 41 35 / 0.45);
+  background: rgb(14 16 32 / 0.35);
+}
+
+/* shadcn/ui's floating pieces get the same glass. */
+[data-slot="dialog-content"],
+[data-slot="sheet-content"],
+[data-slot="drawer-content"] {
+  background: var(--glass-strong);
+}
+[data-slot="dialog-content"],
+[data-slot="sheet-content"],
+[data-slot="drawer-content"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="select-content"] {
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
+}
+
+/* Where blur is missing or unwanted, glass becomes a plain solid surface. */
+@supports not (
+    (backdrop-filter: blur(1px)) or
+    (-webkit-backdrop-filter: blur(1px))
+  ) {
+  .glass,
+  .glass-strong,
+  dialog.sheet,
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="drawer-content"] {
+    background: var(--glass-solid);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong,
+  .card,
+  dialog.sheet,
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="drawer-content"] {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

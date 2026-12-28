@@ -27,7 +27,7 @@ export function InviteLinkBox() {
       <label htmlFor="invite-link" className="font-display text-xl">
         Already have an invite link?
       </label>
-      <p className="mt-1 mb-4 text-sm text-muted">
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">
         Paste it here to open your trips.
       </p>
       <div className="flex items-center gap-2">

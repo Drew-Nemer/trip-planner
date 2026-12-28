@@ -19,7 +19,7 @@ export default function LandingPage() {
           <br />
           Skip the busywork.
         </h1>
-        <p className="mt-3 text-muted">
+        <p className="mt-3 text-muted-foreground">
           Jot down what to pack and what to do in whatever order it comes to
           you. It gets sorted, timed and shared for you.
         </p>
@@ -29,7 +29,7 @@ export default function LandingPage() {
 
       <section className="card p-5">
         <h2 className="font-display text-xl">Start planning</h2>
-        <p className="mt-1 mb-4 text-sm text-muted">
+        <p className="mt-1 mb-4 text-sm text-muted-foreground">
           No account needed. You get a private link to share with whoever is
           coming along.
         </p>

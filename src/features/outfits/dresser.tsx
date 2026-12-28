@@ -59,7 +59,7 @@ export function Dresser({
 
   return (
     <>
-      <div className="sticky top-0 z-10 -mx-5 flex h-[45dvh] min-h-64 border-b border-line bg-card px-5 py-3">
+      <div className="sticky top-0 z-10 -mx-5 flex h-[45dvh] min-h-64 stage glass-strong border-b border-line px-5 py-3">
         <OutfitFigure
           pieces={wearing}
           label={`${name} outfit`}
@@ -112,7 +112,7 @@ export function Dresser({
       </div>
 
       {pieces.length === 0 ? (
-        <p className="py-4 text-sm text-muted">
+        <p className="py-4 text-sm text-muted-foreground">
           Nothing under {label} yet. Type it below and it goes straight on.
         </p>
       ) : (
@@ -140,14 +140,16 @@ export function Dresser({
                     role="img"
                     aria-label={piece.packed ? "Packed" : "Not packed yet"}
                     className={`absolute top-2.5 right-2.5 size-2 rounded-full ${
-                      piece.packed ? "bg-pine" : "border border-muted/60"
+                      piece.packed
+                        ? "bg-pine"
+                        : "border border-muted-foreground/60"
                     }`}
                   />
                   <span className="line-clamp-2 text-sm leading-tight font-medium">
                     {piece.name}
                   </span>
                   {piece.size && (
-                    <span className="mt-0.5 text-xs text-muted">
+                    <span className="mt-0.5 text-xs text-muted-foreground">
                       Size {piece.size}
                     </span>
                   )}

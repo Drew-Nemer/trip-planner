@@ -46,7 +46,7 @@ export function TripTabs({
                 className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium sm:min-h-10 sm:flex-row sm:gap-2 sm:rounded-full sm:px-4 sm:text-sm ${
                   current
                     ? "text-pine sm:bg-pine sm:text-white"
-                    : "text-muted hover:text-ink sm:border sm:border-line sm:bg-card"
+                    : "text-muted-foreground hover:text-ink sm:border sm:border-line sm:bg-card"
                 }`}
               >
                 <Icon className="size-5 sm:size-4" />

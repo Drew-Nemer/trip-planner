@@ -12,7 +12,7 @@ export function TripTiming({ start, end }: { start: string; end: string }) {
   return (
     <span
       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-        past ? "bg-line/60 text-muted" : "bg-mist text-pine-deep"
+        past ? "bg-line/60 text-muted-foreground" : "bg-mist text-pine-deep"
       }`}
     >
       {timing}
