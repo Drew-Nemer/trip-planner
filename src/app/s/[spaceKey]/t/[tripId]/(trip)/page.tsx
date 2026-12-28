@@ -152,8 +152,9 @@ export default async function ItineraryPage({
     <PlanNotices>
       <div className="space-y-10">
         <div className="space-y-3">
-          {/* The page's name and its tools share one line, on a phone too. */}
-          <div className="flex items-center justify-between gap-2">
+          {/* The page's name and its tools share one line, on all but the
+              smallest phones. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl leading-tight">Plan</h2>
             <div className="flex shrink-0 items-center gap-1.5">
               <span data-tour="plan-paste">
