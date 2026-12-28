@@ -594,6 +594,7 @@ button.stop:active {
 }
 .rod {
   position: relative;
+  min-width: 0;
 }
 /* The rod stays put while the hangers slide along it. */
 .rod::before {
@@ -683,6 +684,47 @@ button.stop:active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Off the rail and in the hand: the piece alone, without its tile. */
+.lifted {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.lifted > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+.garment[data-empty] {
+  outline: 1.5px dashed rgb(17 17 20 / 0.35);
+  outline-offset: -3px;
+}
+.garment[data-empty] > * {
+  visibility: hidden;
+}
+/* Which choice of a look this belongs to. */
+.letter {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: -5px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(17 17 20 / 0.16);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+.hanger input:checked ~ .letter,
+.choice[data-chosen] .letter {
+  background: var(--foreground);
+  color: #fff;
+}
 .hanger input:checked ~ .garment {
   box-shadow: 0 0 0 2.5px var(--foreground);
 }
@@ -692,4 +734,57 @@ button.stop:active {
 .hanger input:focus-visible ~ .garment {
   outline: 3px solid var(--ring);
   outline-offset: 4px;
+}
+
+/* ---- The choices of one look -------------------------------------------- */
+
+.choice {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 116px;
+  border-radius: 17px;
+  color: var(--foreground);
+}
+.choice[data-chosen] {
+  outline: 2.5px solid var(--foreground);
+}
+.choicePicture {
+  position: absolute;
+  inset: 7px 0 auto;
+  display: grid;
+  justify-items: center;
+  height: 88px;
+  /* A little to the right, clear of the letter. */
+  padding-left: 13px;
+  overflow: hidden;
+}
+.choicePicture > * {
+  max-width: 100%;
+  max-height: 88px;
+}
+.choiceName {
+  position: absolute;
+  inset: auto 3px 4px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choice .letter {
+  top: 5px;
+  left: 5px;
+}
+.choice .tick {
+  --tick: 18px;
+  top: -5px;
+  right: -5px;
+}
+.choice .tag {
+  top: -10px;
+  right: -27px;
 }

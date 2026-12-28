@@ -3,6 +3,7 @@
 // belong to the screens.
 
 export { BagCount } from "./bag-count";
+export { ChoiceCard } from "./choice-card";
 export { DARK_SCENE, type Frost, frost } from "./frost";
 export { HangerItem, HangerRail } from "./hanger-rail";
 export { LookCard, LookRow } from "./look-card";

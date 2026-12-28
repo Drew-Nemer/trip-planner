@@ -1,24 +1,57 @@
 "use client";
 
-import { createContext, type ReactNode, use, useId } from "react";
+import { createContext, type ReactNode, use, useId, useRef } from "react";
 import { Hanger } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { useDragPiece } from "../motion";
 import styles from "./day.module.css";
 import { frost } from "./frost";
+import { hangerLabel } from "./labels";
 
 const RailContext = createContext<{
   group: string;
+  kind: "radio" | "checkbox";
+  isOn: (value: string | null) => boolean;
+  pick: (value: string | null) => void;
+} | null>(null);
+
+type Rail = {
+  /** What hangs here: "Coats and layers". */
+  label: string;
+  /** The empty hanger: "No coat". Leave out for a piece she cannot go without. */
+  noneLabel?: string;
+  /** One line above the rod: the piece's name and what can be done with it. */
+  head?: ReactNode;
+  rod?: "wood" | "brass";
+  /** `HangerItem`s. */
+  children: ReactNode;
+  className?: string;
+};
+type One = {
+  /** The piece she has on, or `null` for none. */
   value: string | null;
   onChange: (value: string | null) => void;
-} | null>(null);
+};
+type Several = {
+  /** Everything she has on, for what can be worn together. */
+  value: readonly string[];
+  onChange: (value: string[]) => void;
+};
 
 /**
  * What she could wear instead, hanging on a rail: the other coats while the
  * coat is being changed. The first hanger is empty and takes the piece off.
  * A tap puts a piece on straight away; there is nothing to confirm.
  *
- * It is a set of radio buttons, so the arrow keys walk along the rail.
+ * With one `value` it is a set of radio buttons, so the arrow keys walk along
+ * the rail. With a list it is a set of checkboxes: a tap puts a piece on or
+ * takes it off, and the empty hanger takes them all off.
+ *
+ * To let a worn piece be dropped back on it, put it in a `DropTarget` that
+ * accepts only worn pieces.
  */
+export function HangerRail(props: Rail & One): ReactNode;
+export function HangerRail(props: Rail & Several): ReactNode;
 export function HangerRail({
   label,
   noneLabel,
@@ -28,30 +61,38 @@ export function HangerRail({
   rod = "wood",
   children,
   className,
-}: {
-  /** What hangs here: "Coats and layers". */
-  label: string;
-  /** The empty hanger: "No coat". Leave out for a piece she cannot go without. */
-  noneLabel?: string;
-  /** The piece she has on, or `null` for none. */
-  value: string | null;
-  onChange: (value: string | null) => void;
-  /** One line above the rod: the piece's name and what can be done with it. */
-  head?: ReactNode;
-  rod?: "wood" | "brass";
-  /** `HangerItem`s. */
-  children: ReactNode;
-  className?: string;
+}: Rail & {
+  value: string | null | readonly string[];
+  onChange: ((value: string | null) => void) | ((value: string[]) => void);
 }) {
   const group = useId();
+  const several = value !== null && typeof value !== "string";
+  const isOn = (one: string | null) => {
+    if (!several) return value === one;
+    return one === null ? value.length === 0 : value.includes(one);
+  };
+  function pick(one: string | null) {
+    if (!several) return (onChange as One["onChange"])(one);
+    const change = onChange as Several["onChange"];
+    if (one === null) return change([]);
+    change(
+      value.includes(one) ? value.filter((on) => on !== one) : [...value, one],
+    );
+  }
   return (
-    <RailContext value={{ group, value, onChange }}>
+    <RailContext
+      value={{ group, kind: several ? "checkbox" : "radio", isOn, pick }}
+    >
       <div
         className={cn(frost(head ? "tile" : "rail"), styles.hangers, className)}
         data-rod={rod}
       >
         {head && <div className={styles.hangerHead}>{head}</div>}
-        <div role="radiogroup" aria-label={label} className={styles.rod}>
+        <fieldset
+          role={several ? undefined : "radiogroup"}
+          aria-label={label}
+          className={styles.rod}
+        >
           <div className={styles.hangerRow}>
             {noneLabel && (
               <HangerItem value={null} name={noneLabel}>
@@ -60,34 +101,63 @@ export function HangerRail({
             )}
             {children}
           </div>
-        </div>
+        </fieldset>
       </div>
     </RailContext>
   );
 }
 
-/** One piece on its hanger. */
+/**
+ * One piece on its hanger. In a `DragArea`, `drag` lets it be pulled up off
+ * the rail, while a sideways move still scrolls the rail and a tap still puts
+ * it on. `data-hanger` on its picture is the piece's id, for a piece that
+ * flies back to its place.
+ */
 export function HangerItem({
   value,
   name,
+  label,
+  letter,
+  drag,
   children,
 }: {
   value: string | null;
-  /** One or two words: "Blazer". */
+  /** One or two words: "Coat". */
   name: string;
+  /** The whole name, said aloud: "Camel double-breasted wool coat". */
+  label?: string;
+  /** Which choice of the look it belongs to: "A". Black while it is on. */
+  letter?: string;
+  /** What `onDrop` gets, and a kind for targets that take only some. */
+  drag?: { id: string; type?: string };
   /** The drawing of the piece. */
   children: ReactNode;
 }) {
   const rail = use(RailContext);
   if (!rail) throw new Error("HangerItem belongs in a HangerRail");
+  const picture = useRef<HTMLSpanElement>(null);
+  const { carried, pull } = useDragPiece({
+    id: drag?.id ?? "",
+    type: drag?.type,
+    movable: Boolean(drag),
+    hangs: true,
+    whole: picture,
+    face: <span className={styles.lifted}>{children}</span>,
+  });
   return (
-    <label className={styles.hanger}>
+    <label
+      {...(drag && pull)}
+      className={cn(drag && pull.className, styles.hanger)}
+    >
       <input
-        type="radio"
+        type={rail.kind}
         name={rail.group}
         className="sr-only"
-        checked={rail.value === value}
-        onChange={() => rail.onChange(value)}
+        aria-label={
+          label || letter ? hangerLabel(label ?? name, letter) : undefined
+        }
+        checked={rail.isOn(value)}
+        onChange={() => rail.pick(value)}
       />
       <svg
         className={styles.hook}
@@ -102,10 +172,21 @@ export function HangerItem({
           strokeLinecap="round"
         />
       </svg>
-      <span className={styles.garment} aria-hidden>
+      <span
+        ref={picture}
+        className={styles.garment}
+        data-hanger={value ?? undefined}
+        data-empty={drag && carried ? "" : undefined}
+        aria-hidden
+      >
         {children}
       </span>
       <span className={styles.hangerName}>{name}</span>
+      {letter && (
+        <span className={styles.letter} aria-hidden>
+          {letter}
+        </span>
+      )}
     </label>
   );
 }

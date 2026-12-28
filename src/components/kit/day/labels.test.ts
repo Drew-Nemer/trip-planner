@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   bagLabel,
+  choiceLabel,
   countLabel,
+  hangerLabel,
   lookLabel,
   pieceLabel,
   stopLabel,
@@ -58,5 +60,15 @@ describe("what the day screen's pictures are called", () => {
     expect(thingLabel("Pills")).toBe("Pills, still to pack");
     expect(lookLabel("Dinner", 1)).toBe("Dinner, 1 to pack");
     expect(lookLabel("Ski", 0)).toBe("Ski, all packed");
+  });
+
+  it("names a hanger and a choice of a look", () => {
+    expect(hangerLabel("Camel wool coat")).toBe("Camel wool coat");
+    expect(hangerLabel("Camel wool coat", "A")).toBe(
+      "Camel wool coat, choice A",
+    );
+    expect(choiceLabel("B", "Cardigan", 0)).toBe("B, Cardigan, all packed");
+    expect(choiceLabel("C", "Skirt", 2)).toBe("C, Skirt, 2 to pack");
+    expect(choiceLabel("C", "Skirt")).toBe("C, Skirt");
   });
 });

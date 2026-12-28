@@ -321,54 +321,46 @@ export function DragArea({
   );
 }
 
-/**
- * Something you can pick up: a piece of clothing in the dock, a thing on the
- * packing list, the marker on the board. It is a button, so a tap, Enter or
- * Space calls `onActivate`, which should do what the usual drop does.
- *
- * `lift="pull"` (the default) lifts it as soon as the finger moves across
- * the row it sits in, with no waiting: `axis` says which way that row
- * scrolls, so scrolling still works. `lift="hold"` lifts it after a short
- * press and hold, for rows in a list that also swipe sideways. A mouse
- * always lifts it by dragging.
- *
- * The copy in the hand has `data-in-hand`, so a drawing with its own shadow
- * can let it drop further there (`[data-in-hand] .card`). Such a piece turns
- * the shared shadow off with the class `[--hand-shadow:none]`.
- */
-export function DragPiece({
-  id,
-  type,
-  axis = "x",
-  lift = "pull",
-  onActivate,
-  movable = true,
-  carries,
-  hangs = false,
-  disabled = false,
-  className,
-  children,
-  ...rest
-}: {
+type Pull = {
   id: string;
   /** A kind, for targets that only take some pieces: "top", "shoes". */
   type?: string;
   /** Which way the row it sits in scrolls. "none" when nothing scrolls. */
   axis?: PullAxis;
   lift?: "pull" | "hold";
-  /** The tap that does what dragging does. */
-  onActivate?: () => void;
-  /** `false` keeps it a plain button: it can be tapped but not carried. */
+  /** `false` keeps it what it is: it can be tapped but not carried. */
   movable?: boolean;
-  /** For a grip: the thing it belongs to, which is what the hand carries. */
-  carries?: { whole: RefObject<HTMLElement | null>; face: ReactNode };
   /** For clothes on a rail: it swings once from its hook when lifted. */
   hangs?: boolean;
-  disabled?: boolean;
-} & Omit<ComponentProps<"button">, "id" | "type" | "onClick">) {
+};
+
+/**
+ * Makes any element something you can pick up, for the few that cannot be a
+ * `DragPiece` because they already are something else, such as a radio button
+ * on the rail of hangers. Spread `pull` on the element. `whole` is what the
+ * hand lifts, `face` what it carries, and `carried` is true while it does.
+ *
+ * A tap or a key still does what the element does by itself. Only the click
+ * that ends a drag is taken away.
+ */
+export function useDragPiece({
+  id,
+  type,
+  axis = "x",
+  lift = "pull",
+  movable = true,
+  hangs = false,
+  whole,
+  face,
+  faceClass,
+}: Pull & {
+  whole?: RefObject<HTMLElement | null>;
+  face: ReactNode;
+  faceClass?: string;
+}) {
   const area = use(AreaContext);
-  const self = useRef<HTMLButtonElement>(null);
   const press = useRef<{
+    holder: HTMLElement;
     pointer: number;
     x: number;
     y: number;
@@ -379,23 +371,22 @@ export function DragPiece({
   const skipClick = useRef(false);
 
   function liftNow() {
-    const element = self.current;
     const now = press.current;
-    if (!element || !now || !area) return;
+    if (!now || !area) return;
     now.lifted = true;
     window.clearTimeout(now.timer);
     try {
-      element.setPointerCapture(now.pointer);
+      now.holder.setPointerCapture(now.pointer);
     } catch {
       // The pointer has already gone; the release will tidy up.
     }
-    const box = (carries?.whole.current ?? element).getBoundingClientRect();
+    const box = (whole?.current ?? now.holder).getBoundingClientRect();
     area.lift(
       {
         id,
         type,
-        node: carries?.face ?? children,
-        className: carries ? undefined : className,
+        node: face,
+        className: faceClass,
         hangs,
         width: box.width,
         height: box.height,
@@ -405,10 +396,11 @@ export function DragPiece({
     );
   }
 
-  function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-    if (!area || disabled || !movable || event.button !== 0) return;
+  function onPointerDown(event: PointerEvent<HTMLElement>) {
+    if (!area || !movable || event.button !== 0) return;
     const finger = event.pointerType === "touch";
     press.current = {
+      holder: event.currentTarget,
       pointer: event.pointerId,
       x: event.clientX,
       y: event.clientY,
@@ -427,7 +419,7 @@ export function DragPiece({
     }
   }
 
-  function onPointerMove(event: PointerEvent<HTMLButtonElement>) {
+  function onPointerMove(event: PointerEvent<HTMLElement>) {
     const now = press.current;
     if (!now || now.pointer !== event.pointerId || !area) return;
     if (!now.lifted) {
@@ -451,7 +443,7 @@ export function DragPiece({
     area.moveTo(event.clientX, event.clientY);
   }
 
-  function onPointerUp(event: PointerEvent<HTMLButtonElement>) {
+  function onPointerUp(event: PointerEvent<HTMLElement>) {
     const now = press.current;
     press.current = null;
     if (!now) return;
@@ -473,34 +465,86 @@ export function DragPiece({
     if (now?.lifted) area?.abandon();
   }
 
-  function onClick(event: MouseEvent<HTMLButtonElement>) {
-    if (skipClick.current) {
-      skipClick.current = false;
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    onActivate?.();
+  function onClickCapture(event: MouseEvent<HTMLElement>) {
+    if (!skipClick.current) return;
+    skipClick.current = false;
+    event.preventDefault();
+    event.stopPropagation();
   }
 
+  return {
+    carried: area?.carrying?.id === id,
+    pull: {
+      className: styles.piece,
+      "data-axis": lift === "hold" ? "y" : axis,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel,
+      onClickCapture,
+      // A long press must not open the phone's own menu over the piece.
+      onContextMenu(event: MouseEvent<HTMLElement>) {
+        if (press.current?.finger) event.preventDefault();
+      },
+    },
+  };
+}
+
+/**
+ * Something you can pick up: a piece of clothing in the dock, a thing on the
+ * packing list, the marker on the board. It is a button, so a tap, Enter or
+ * Space calls `onActivate`, which should do what the usual drop does.
+ *
+ * `lift="pull"` (the default) lifts it as soon as the finger moves across
+ * the row it sits in, with no waiting: `axis` says which way that row
+ * scrolls, so scrolling still works. `lift="hold"` lifts it after a short
+ * press and hold, for rows in a list that also swipe sideways. A mouse
+ * always lifts it by dragging.
+ *
+ * The copy in the hand has `data-in-hand`, so a drawing with its own shadow
+ * can let it drop further there (`[data-in-hand] .card`). Such a piece turns
+ * the shared shadow off with the class `[--hand-shadow:none]`.
+ */
+export function DragPiece({
+  id,
+  type,
+  axis,
+  lift,
+  onActivate,
+  movable = true,
+  carries,
+  hangs,
+  disabled = false,
+  className,
+  children,
+  ...rest
+}: Pull & {
+  /** The tap that does what dragging does. */
+  onActivate?: () => void;
+  /** For a grip: the thing it belongs to, which is what the hand carries. */
+  carries?: { whole: RefObject<HTMLElement | null>; face: ReactNode };
+  disabled?: boolean;
+} & Omit<ComponentProps<"button">, "id" | "type" | "onClick">) {
+  const { carried, pull } = useDragPiece({
+    id,
+    type,
+    axis,
+    lift,
+    hangs,
+    movable: movable && !disabled,
+    whole: carries?.whole,
+    face: carries?.face ?? children,
+    faceClass: carries ? undefined : className,
+  });
   return (
     <button
       {...rest}
-      ref={self}
+      {...pull}
       type="button"
       disabled={disabled}
-      className={cn(styles.piece, className)}
-      data-axis={lift === "hold" ? "y" : axis}
-      data-empty={area?.carrying?.id === id ? "" : undefined}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
-      onClick={onClick}
-      // A long press must not open the phone's own menu over the piece.
-      onContextMenu={(event) => {
-        if (press.current?.finger) event.preventDefault();
-      }}
+      className={cn(pull.className, className)}
+      data-empty={carried ? "" : undefined}
+      onClick={onActivate && (() => onActivate())}
     >
       {children}
     </button>
