@@ -223,6 +223,29 @@ function wordingsFor(look: Look): Record<string, Wording> {
       };
     case "jumpsuit":
       return { ...cloth, neck: NECK, sleeve: SLEEVE, leg: LEG };
+    case "set":
+      return {
+        ...cloth,
+        neck: NECK,
+        sleeve: SLEEVE,
+        fit: FIT,
+        leg: LEG,
+        bottom: {
+          rank: 50,
+          find: words("shorts?(?![- ]sleeve)|skirt"),
+          say: { shorts: "short", skirt: "skirt" },
+        },
+      };
+    case "swim":
+      return {
+        ...cloth,
+        neck: NECK,
+        rise: {
+          rank: 42,
+          find: words("(high|low)[- ]?waist(ed)?|(high|low)[- ]?rise"),
+          say: { high: "high-waist" },
+        },
+      };
     case "outer":
       return {
         ...cloth,
@@ -317,7 +340,7 @@ const NOUNS: Partial<Record<Look["draw"], RegExp>> = {
     "jeans|pants|trousers|slacks|chinos?|khakis|cords|leggings|jeggings|joggers|sweatpants|sweats|shorts|jorts|capris|culottes|skirt|skort",
   ),
   dress: words(
-    "dress|gown|jumpsuit|romper|playsuit|overalls|dungarees|catsuit|onesie",
+    "dress|(night)?gown|nightie|nightdress|nightshirt|cover-?up|[ck]aftan|jumpsuit|romper|playsuit|overalls|dungarees|catsuit|onesie|((two|one)[- ]piece )?(swim ?suit|bathing suit)|one[- ]piece|swimwear|bikini|tankini|monokini|((pajama|pyjama|pj|track|sweat|lounge|matching|two[- ]piece)[- ])?set|pajamas?|pyjamas?|pjs?|sleepwear|loungewear|(track|sweat|pant)?suit",
   ),
   outer: words(
     "((puffer|bomber|moto|trench|pea|over|top|rain|suit|sport)[- ]?)*(jacket|coat|vest)|blazer|trench|duster|puffer|cardigan|cape|poncho|shawl|kimono|parka|bomber|anorak|windbreaker|gilet|shacket|hoodie|robe",
@@ -334,6 +357,8 @@ const NOUNS: Partial<Record<Look["draw"], RegExp>> = {
 };
 NOUNS.skirt = NOUNS.pants;
 NOUNS.jumpsuit = NOUNS.dress;
+NOUNS.set = NOUNS.dress;
+NOUNS.swim = NOUNS.dress;
 const NOUN_RANK = 60;
 
 const KNITTED = new Set(["knit", "cable", "ribbed", "wool", "fuzzy"]);
@@ -363,6 +388,11 @@ function nounFor(from: Look, to: Look, now: string): string | null {
     case "jumpsuit":
       if (from.draw === "jumpsuit" && from.length === to.length) return null;
       return to.length === "short" ? "romper" : "jumpsuit";
+    case "set":
+      return from.draw === "set" ? null : "set";
+    case "swim":
+      if (from.draw === "swim" && from.style === to.style) return null;
+      return to.style === "bikini" ? "bikini" : "swimsuit";
     case "top":
       if (was === "hoodie" && !to.hood) return "sweatshirt";
       if (

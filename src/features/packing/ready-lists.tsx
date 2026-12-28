@@ -54,6 +54,43 @@ const PICTURES: Record<string, LucideIcon> = {
   health: HeartPulse,
 };
 
+/** One name to tap, which turns into a tick once it is on the list. */
+export function OfferChip({
+  name,
+  quantity = 1,
+  have,
+  onAdd,
+}: {
+  name: string;
+  quantity?: number;
+  have: boolean;
+  onAdd: () => void;
+}) {
+  const words = (
+    <>
+      {name}
+      {quantity > 1 && (
+        <span className="text-muted-foreground">×{quantity}</span>
+      )}
+    </>
+  );
+  if (have) {
+    return (
+      <span className="chip border-transparent bg-brand/10 text-muted-foreground">
+        <Check className="size-3.5 text-brand" aria-hidden />
+        {words}
+        <span className="sr-only">is on the list</span>
+      </span>
+    );
+  }
+  return (
+    <button type="button" className="chip press cursor-pointer" onClick={onAdd}>
+      <Plus className="size-3.5" aria-hidden />
+      {words}
+    </button>
+  );
+}
+
 /**
  * One ready-made list as a panel of names. A tap adds that one thing straight
  * away, so nobody ends up with a list of things they do not own.
@@ -111,36 +148,16 @@ function ReadyListPanel({
         Tap what you are taking. Each one goes on the list as you tap it.
       </p>
       <ul className="flex flex-wrap gap-2">
-        {shown.map((offer) => {
-          const words = (
-            <>
-              {offer.name}
-              {offer.quantity > 1 && (
-                <span className="text-muted-foreground">×{offer.quantity}</span>
-              )}
-            </>
-          );
-          return (
-            <li key={offer.name}>
-              {have(offer) ? (
-                <span className="chip border-transparent bg-brand/10 text-muted-foreground">
-                  <Check className="size-3.5 text-brand" aria-hidden />
-                  {words}
-                  <span className="sr-only">is on the list</span>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="chip press cursor-pointer"
-                  onClick={() => add([offer])}
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                  {words}
-                </button>
-              )}
-            </li>
-          );
-        })}
+        {shown.map((offer) => (
+          <li key={offer.name}>
+            <OfferChip
+              name={offer.name}
+              quantity={offer.quantity}
+              have={have(offer)}
+              onAdd={() => add([offer])}
+            />
+          </li>
+        ))}
       </ul>
       {missing.length === 0 && (
         <p className="text-sm font-medium">All of these are on the list.</p>
@@ -177,6 +194,7 @@ export function ReadyLists({
   days,
   personId,
   listed: names,
+  opensOn,
   onAdd,
 }: {
   /** How long the trip is, which decides how many socks. */
@@ -184,11 +202,15 @@ export function ReadyLists({
   personId: string | null;
   /** Names already on the list, lower case. */
   listed: string[];
+  /** The list to start on, by its key. */
+  opensOn?: string;
   onAdd: AddFor;
 }) {
   const { groups, kits } = useMemo(() => readyLists(days), [days]);
   const listed = new Set(names);
-  const [open, setOpen] = useState<ReadyList | null>(null);
+  const [open, setOpen] = useState<ReadyList | null>(
+    () => [...kits, ...groups].find((list) => list.key === opensOn) ?? null,
+  );
   if (open) {
     return (
       <div className="space-y-3">

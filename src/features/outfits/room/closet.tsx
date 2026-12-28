@@ -50,6 +50,7 @@ export function Closet() {
   const shown = kind ? inside.filter(({ slot }) => slot === kind) : inside;
   const use = (piece: Piece) => {
     if (onlyWorn) return room.pick(piece.id);
+    if (room.refuse()) return;
     const item = room.closet.find((each) => each.id === piece.id);
     if (!item) return;
     room.open(piece.slot);
@@ -68,7 +69,7 @@ export function Closet() {
                 key={piece.id}
                 piece={piece}
                 letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
-                movable={!onlyWorn}
+                movable={!onlyWorn && !room.locked}
                 onUse={() => use(piece)}
               />
             );
@@ -77,7 +78,13 @@ export function Closet() {
       ));
 
   return (
-    <section aria-label="Closet" className={styles.closet} data-rail>
+    <section
+      aria-label="Closet"
+      className={styles.closet}
+      // Still there to look at, but not to take from.
+      data-locked={room.locked ? "" : undefined}
+      data-rail
+    >
       {ROOM.closet.map((bay, at) => (
         <div
           key={bay}
@@ -290,7 +297,7 @@ function hairRows(room: ReturnType<typeof useRoom>): ReactNode[] {
 
 /** Under her on a computer: the piece she tapped, and what can be done. */
 export function PieceBar() {
-  const { chosen, atHair, note, figure, undo, swap } = useRoom();
+  const { chosen, atHair, note, figure, undo, swap, locked } = useRoom();
   const hair = stylingFor(note, figure?.hair).hair;
   if (!chosen && !atHair && !undo) return null;
   return (
@@ -303,13 +310,17 @@ export function PieceBar() {
         chosen && (
           <>
             <Chosen />
-            <button
-              type="button"
-              className={SMALL}
-              onClick={() => swap([chosen.id], null)}
-            >
-              {ONE_AT_A_TIME.has(chosen.slot) ? NONE[chosen.slot] : "Take off"}
-            </button>
+            {!locked && (
+              <button
+                type="button"
+                className={SMALL}
+                onClick={() => swap([chosen.id], null)}
+              >
+                {ONE_AT_A_TIME.has(chosen.slot)
+                  ? NONE[chosen.slot]
+                  : "Take off"}
+              </button>
+            )}
           </>
         )
       )}
