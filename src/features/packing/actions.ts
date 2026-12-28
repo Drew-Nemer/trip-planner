@@ -4,9 +4,10 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { SLOT_VALUES } from "@/features/outfits/garments";
 import { EACH_PERSON } from "@/features/spaces/by-person";
-import { listPeople } from "@/features/spaces/queries";
+import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import type { Bag } from "@/lib/database.types";
+import { addDays } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -439,6 +440,37 @@ const bagForm = z.object({
   pockets: z.string().max(600).default(""),
 });
 
+async function insertBag(
+  spaceKey: string,
+  spaceId: string,
+  bag: z.infer<typeof bagForm>,
+) {
+  return unwrapRow(
+    await db(spaceKey)
+      .from("bags")
+      .insert({
+        ...bag,
+        pockets: parsePockets(bag.pockets),
+        space_id: spaceId,
+      })
+      .select("id")
+      .single(),
+  );
+}
+
+/** Saves a new bag to the household, ready for any trip. */
+export async function saveBag(
+  spaceKey: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(bagForm, formData);
+  if ("failure" in parsed) return parsed.failure;
+  const space = await getSpace(spaceKey);
+  await insertBag(spaceKey, space.id, parsed.data);
+  refresh();
+  return ok;
+}
+
 /** Saves a new bag to the household and brings it on this trip. */
 export async function createBag(
   spaceKey: string,
@@ -448,20 +480,9 @@ export async function createBag(
   const parsed = parseForm(bagForm, formData);
   if ("failure" in parsed) return parsed.failure;
   const trip = await getTrip(spaceKey, tripId);
-  const client = db(spaceKey);
-  const bag = unwrapRow(
-    await client
-      .from("bags")
-      .insert({
-        ...parsed.data,
-        pockets: parsePockets(parsed.data.pockets),
-        space_id: trip.space_id,
-      })
-      .select("id")
-      .single(),
-  );
+  const bag = await insertBag(spaceKey, trip.space_id, parsed.data);
   unwrap(
-    await client
+    await db(spaceKey)
       .from("trip_bags")
       .insert({ trip_id: trip.id, bag_id: bag.id, space_id: trip.space_id }),
   );
@@ -550,15 +571,33 @@ export async function leaveBagBehind(
   refresh();
 }
 
-/** Deletes a saved bag for good. What was in it, on any trip, is kept. */
+/**
+ * Deletes a bag for good. On trips still to come its things go back to "not
+ * in a bag"; trips that are over keep the bag's name as words, so an old
+ * list still reads the way it was packed.
+ */
 export async function deleteBag(spaceKey: string, bagId: string) {
   const client = db(spaceKey);
-  unwrap(
-    await client
-      .from("packing_items")
-      .update(NO_BAG)
-      .eq("bag_id", id.parse(bagId)),
+  id.parse(bagId);
+  // The server keeps world time: a day's grace, so a trip ending tonight at
+  // home is not taken for one that is over.
+  const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
+  const current = unwrap(
+    await client.from("trips").select("id").gte("end_date", yesterday),
   );
+  if (current.length > 0) {
+    unwrap(
+      await client
+        .from("packing_items")
+        .update(NO_BAG)
+        .eq("bag_id", bagId)
+        .in(
+          "trip_id",
+          current.map((trip) => trip.id),
+        ),
+    );
+  }
+  // The link on the remaining items empties itself when the bag goes.
   unwrap(await client.from("bags").delete().eq("id", bagId));
   refresh();
 }

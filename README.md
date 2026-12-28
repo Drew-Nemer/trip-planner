@@ -59,4 +59,15 @@ project's `/auth/v1/callback`), set the Site URL to where the app lives, and
 add `<that address>/auth/callback` to the redirect URLs. Until that is done
 the app shows no sign-in button and works by private link alone.
 
+Reading booking emails from Gmail is optional too, and separate from signing
+in. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (see `.env.example`)
+and a "Check my Gmail" button appears beside pasting a confirmation. Each
+check asks Google for a one-time, read-only pass, searches only for likely
+booking emails, runs them through the same reader as a pasted confirmation,
+and shows the plans it found to accept or leave out. A plan keeps the link
+that opens its booking when the email has one that says so. Booking emails
+that could not be read are named by sender and subject, never dropped in
+silence. No email and no pass is stored. While the Google app is in
+"Testing", only the test users listed in Google Cloud can use it.
+
 Checks: `npm run typecheck`, `npx biome check .`, `npm run build`.

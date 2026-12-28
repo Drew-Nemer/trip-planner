@@ -100,9 +100,9 @@ export function TripNav({
   };
   const household: Destination[] = [
     {
-      href: `${routes.space(spaceKey)}#people`,
-      label: "People and invite",
-      short: "People",
+      href: routes.profile(spaceKey, { tripId }),
+      label: "Profile",
+      short: "Profile",
       icon: Users,
       current: false,
     },

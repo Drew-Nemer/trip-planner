@@ -90,13 +90,13 @@ function Menu<Value extends string>({
       <Icon className="size-4 shrink-0" aria-hidden />
       <span
         aria-hidden
-        className={`max-w-32 truncate ${!quiet ? "" : changed ? "hidden sm:inline" : "hidden"}`}
+        className={`max-w-32 truncate ${!quiet ? "max-[359px]:hidden" : changed ? "hidden sm:inline" : "hidden"}`}
       >
         {current?.label}
       </span>
       <ChevronDown
         aria-hidden
-        className={`size-3.5 shrink-0 opacity-60 ${!quiet ? "" : changed ? "hidden sm:inline" : "hidden"}`}
+        className={`size-3.5 shrink-0 opacity-60 ${!quiet ? "max-[389px]:hidden" : changed ? "hidden sm:inline" : "hidden"}`}
       />
       <select
         ref={select}

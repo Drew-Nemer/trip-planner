@@ -39,6 +39,8 @@ export type Space = {
   name: string;
   /** Keys, the alarm, who to call: what a pet sitter needs to know. */
   sitter_notes: string | null;
+  /** Off hides pets on every trip. The pets and their lists are kept. */
+  pets_on: boolean;
   created_at: string;
 };
 
@@ -57,11 +59,17 @@ export type Avatar = {
   hair?: { style?: string; color?: string };
 };
 
+export type PersonSex = "female" | "male" | "other";
+
 export type Person = {
   id: string;
   space_id: string;
   name: string;
   avatar: Avatar | null;
+  /** Optional, and kept instead of an age so it never goes out of date. */
+  birth_year: number | null;
+  /** Optional. */
+  sex: PersonSex | null;
   created_at: string;
 };
 
@@ -76,6 +84,8 @@ export type Trip = {
   get_ready_minutes: number;
   /** The usual way of getting around on this trip. */
   travel_mode: TravelMode;
+  /** Off leaves pets out of this one trip. */
+  pets_on: boolean;
   created_at: string;
 };
 
@@ -336,12 +346,12 @@ type Generated = "id" | "created_at";
 export type Database = {
   public: {
     Tables: {
-      spaces: Table<Space, Generated | "sitter_notes">;
+      spaces: Table<Space, Generated | "sitter_notes" | "pets_on">;
       space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
-      people: Table<Person, Generated | "avatar">;
+      people: Table<Person, Generated | "avatar" | "birth_year" | "sex">;
       trips: Table<
         Trip,
-        Generated | "notes" | "get_ready_minutes" | "travel_mode"
+        Generated | "notes" | "get_ready_minutes" | "travel_mode" | "pets_on"
       >;
       stops: Table<Stop, Generated>;
       activities: Table<

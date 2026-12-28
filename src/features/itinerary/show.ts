@@ -6,7 +6,7 @@ export const SHOWS = {
   stays: { tab: "Stays", none: "stays" },
   travel: { tab: "Travel", none: "travel" },
   food: { tab: "Food", none: "food plans" },
-  todo: { tab: "Things to do", none: "things to do" },
+  todo: { tab: "Activities", none: "activities" },
   maybe: { tab: "Maybes", none: "maybes" },
 } as const;
 

@@ -6,6 +6,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
   use,
   useCallback,
   useEffect,
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import {
   type Box,
   dropBox,
+  edgePush,
   HOLD_MS,
   HOLD_SLOP,
   type PullAxis,
@@ -31,6 +33,7 @@ type Carried = {
   type?: string;
   node: ReactNode;
   className?: string;
+  hangs: boolean;
   width: number;
   height: number;
 };
@@ -47,6 +50,26 @@ type Area = {
   abandon: () => void;
 };
 
+const sizeOf = (box: Box) => (box.right - box.left) * (box.bottom - box.top);
+
+/** How near an edge, in pixels, a carried piece makes things scroll. */
+const SCROLL_ZONE = 48;
+
+/** The nearest thing around a point on screen that scrolls sideways. */
+function sidewaysAt(at: Point): HTMLElement | null {
+  let element = document.elementFromPoint(at.x, at.y)?.parentElement ?? null;
+  while (element && element !== document.body) {
+    if (
+      element.scrollWidth > element.clientWidth + 1 &&
+      /auto|scroll/.test(getComputedStyle(element).overflowX)
+    ) {
+      return element;
+    }
+    element = element.parentElement;
+  }
+  return null;
+}
+
 const AreaContext = createContext<Area | null>(null);
 
 const fits = (target: Target, piece: Carried) =>
@@ -54,12 +77,47 @@ const fits = (target: Target, piece: Carried) =>
   (piece.type !== undefined && target.accepts.includes(piece.type));
 
 /**
+ * A piece held near an edge brings along what is past it: the page up and
+ * down, and a sideways row of days left and right. An edge only counts once
+ * the piece has been away from it, so lifting something out of a tray at the
+ * bottom of the screen does not scroll at once. Says whether anything moved.
+ */
+function scrollAlong(now: {
+  at: Point;
+  edges: { x: boolean; y: boolean };
+}): boolean {
+  const down = edgePush(now.at.y, 0, window.innerHeight, SCROLL_ZONE);
+  const row = sidewaysAt(now.at);
+  const box = row?.getBoundingClientRect();
+  const along = box
+    ? edgePush(
+        now.at.x,
+        Math.max(0, box.left),
+        Math.min(window.innerWidth, box.right),
+        SCROLL_ZONE,
+      )
+    : 0;
+  if (down === 0) now.edges.y = true;
+  if (along === 0) now.edges.x = true;
+  const before = { x: row?.scrollLeft, y: window.scrollY };
+  // At once, even where the page asks for smooth scrolling.
+  if (now.edges.y && down !== 0) {
+    window.scrollBy({ top: down, behavior: "instant" });
+  }
+  if (now.edges.x && along !== 0) {
+    row?.scrollBy({ left: along, behavior: "instant" });
+  }
+  return before.y !== window.scrollY || before.x !== row?.scrollLeft;
+}
+
+/**
  * Everything inside can be picked up and dropped: `DragPiece`s are what you
  * carry, `DropTarget`s (the figure, the bag, a pin on the board) are where
  * they can go. A piece in the hand tilts, casts a shadow and follows the
  * finger exactly; where it came from shows a dashed outline, and so does
  * every place it can go. Let go over one and `onDrop` is called. Let go
- * anywhere else, or press Escape, and it returns to its place.
+ * anywhere else, or press Escape, and it returns to its place. Held near an
+ * edge, it scrolls the page, or a sideways row, to places out of sight.
  *
  * Dragging is never the only way. Each piece has `onActivate` for a tap or
  * the keyboard, and every drop should have a button that does the same.
@@ -91,6 +149,7 @@ export function DragArea({
     over: string | null;
     frame: number;
     returning: boolean;
+    edges: { x: boolean; y: boolean };
   } | null>(null);
   const dropped = useRef(onDrop);
   useEffect(() => {
@@ -105,7 +164,9 @@ export function DragArea({
       .map(([id, { element }]) => {
         const { left, top, right, bottom } = element.getBoundingClientRect();
         return { id, box: { left, top, right, bottom } };
-      });
+      })
+      // A row inside a day wins over the day around it.
+      .sort((a, b) => sizeOf(a.box) - sizeOf(b.box));
   }, []);
 
   /** Puts the copy where the finger is, or back where the piece came from. */
@@ -159,6 +220,7 @@ export function DragArea({
           over: null,
           frame: 0,
           returning: false,
+          edges: { x: false, y: false },
         };
         measure();
         setCarrying(piece);
@@ -169,7 +231,7 @@ export function DragArea({
         now.at = { x, y };
         if (now.frame) return;
         // One update a frame, however often the finger reports in.
-        now.frame = requestAnimationFrame(() => {
+        const follow = () => {
           now.frame = 0;
           if (hand.current !== now || now.returning) return;
           place();
@@ -178,7 +240,11 @@ export function DragArea({
             now.over = id;
             setOver(id);
           }
-        });
+          if (!scrollAlong(now)) return;
+          measure();
+          now.frame = requestAnimationFrame(follow);
+        };
+        now.frame = requestAnimationFrame(follow);
       },
       release(x, y) {
         const now = hand.current;
@@ -243,6 +309,8 @@ export function DragArea({
             ref={copy}
             aria-hidden="true"
             className={cn(styles.inHand, carrying.className)}
+            data-in-hand=""
+            data-hangs={carrying.hangs ? "" : undefined}
             style={{ width: carrying.width, height: carrying.height }}
           >
             {carrying.node}
@@ -263,6 +331,10 @@ export function DragArea({
  * scrolls, so scrolling still works. `lift="hold"` lifts it after a short
  * press and hold, for rows in a list that also swipe sideways. A mouse
  * always lifts it by dragging.
+ *
+ * The copy in the hand has `data-in-hand`, so a drawing with its own shadow
+ * can let it drop further there (`[data-in-hand] .card`). Such a piece turns
+ * the shared shadow off with the class `[--hand-shadow:none]`.
  */
 export function DragPiece({
   id,
@@ -271,6 +343,8 @@ export function DragPiece({
   lift = "pull",
   onActivate,
   movable = true,
+  carries,
+  hangs = false,
   disabled = false,
   className,
   children,
@@ -286,6 +360,10 @@ export function DragPiece({
   onActivate?: () => void;
   /** `false` keeps it a plain button: it can be tapped but not carried. */
   movable?: boolean;
+  /** For a grip: the thing it belongs to, which is what the hand carries. */
+  carries?: { whole: RefObject<HTMLElement | null>; face: ReactNode };
+  /** For clothes on a rail: it swings once from its hook when lifted. */
+  hangs?: boolean;
   disabled?: boolean;
 } & Omit<ComponentProps<"button">, "id" | "type" | "onClick">) {
   const area = use(AreaContext);
@@ -311,13 +389,14 @@ export function DragPiece({
     } catch {
       // The pointer has already gone; the release will tidy up.
     }
-    const box = element.getBoundingClientRect();
+    const box = (carries?.whole.current ?? element).getBoundingClientRect();
     area.lift(
       {
         id,
         type,
-        node: children,
-        className,
+        node: carries?.face ?? children,
+        className: carries ? undefined : className,
+        hangs,
         width: box.width,
         height: box.height,
       },

@@ -1,6 +1,13 @@
 "use client";
 
-import { Check, FolderInput, PackageCheck, Plus, X } from "lucide-react";
+import {
+  Check,
+  FolderInput,
+  ListChecks,
+  PackageCheck,
+  Plus,
+  X,
+} from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -8,17 +15,22 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
+import { DragArea } from "@/components/kit/motion";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
 import type { Bag } from "@/lib/database.types";
 import { moveItems, restoreItems, setPackedMany } from "./actions";
+import { BagTray } from "./bag-tray";
+import { readDrop } from "./drop";
 
 /** As much of an item as moving it, and undoing that, needs. */
 export type Placed = {
   id: string;
+  name: string;
   bag_id: string | null;
   bag: string | null;
   pocket: string | null;
@@ -61,6 +73,8 @@ export function usePacking(): Selection {
 /** Moving things into a bag ticks them, unless this was switched off. */
 const PLAN_ONLY = "move-without-packing";
 const NOTICE_MS = 7000;
+/** A hold that never went anywhere is not a drop, even if a bag is under it. */
+const CARRIED_FAR = 24;
 const things = (count: number) =>
   `${count} ${count === 1 ? "thing" : "things"}`;
 
@@ -93,7 +107,9 @@ export function PackingSelection({
   const [selecting, setSelecting] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [, startTransition] = useTransition();
+  const [saving, startTransition] = useTransition();
+  const pressed = useRef({ x: 0, y: 0 });
+  const carried = useRef(0);
 
   useEffect(() => {
     if (!notice) return;
@@ -124,6 +140,36 @@ export function PackingSelection({
       if (await saved(action)) setNotice({ text, undo });
     });
   }, []);
+
+  /** Something was carried to a bag, or back out of one. */
+  function letGo(itemId: string, target: string) {
+    const item = items.find((one) => one.id === itemId);
+    if (!item || carried.current < CARRIED_FAR) return;
+    const drop = readDrop(item, target);
+    const back = () => restoreItems(spaceKey, [item]);
+    if (drop.does === "out") {
+      const out = { bag_id: null, bag: null, pocket: null, packed: false };
+      run(
+        `Took ${item.name} out`,
+        () => restoreItems(spaceKey, [{ ...item, ...out }]),
+        back,
+      );
+    } else if (drop.does === "tick") {
+      run(
+        `Packed ${item.name}`,
+        () => setPackedMany(spaceKey, [item.id], true),
+        back,
+      );
+    } else if (drop.does === "bag") {
+      const to = { bagId: drop.bagId, newBag: null, pocket: null };
+      const bag = bags.find((one) => one.id === drop.bagId);
+      run(
+        `Packed ${item.name} in ${bag?.name ?? "the bag"}`,
+        () => moveItems(spaceKey, tripId, [item.id], to, true),
+        back,
+      );
+    }
+  }
 
   const selection = useMemo(
     () => ({
@@ -157,31 +203,51 @@ export function PackingSelection({
 
   return (
     <SelectionContext value={selection}>
-      {children}
-      {/* Room under the list, so the bar never sits on the last row. */}
-      {selecting && <div aria-hidden className="h-24" />}
-      {!selecting && floating && <div aria-hidden className="h-16" />}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:pl-[6.5rem] lg:pl-72">
-        {notice && (
-          <output className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
-            <span className="min-w-0 truncate py-1.5">{notice.text}</span>
-            {notice.undo && (
-              <button
-                type="button"
-                className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
-                onClick={() => {
-                  const { undo } = notice;
-                  setNotice(null);
-                  if (undo) run("Put back", undo);
-                }}
-              >
-                Undo
-              </button>
+      <DragArea onDrop={letGo} className="group/tray">
+        <div
+          onPointerDownCapture={(event) => {
+            pressed.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerUpCapture={(event) => {
+            const { x, y } = pressed.current;
+            carried.current = Math.hypot(event.clientX - x, event.clientY - y);
+          }}
+        >
+          {children}
+        </div>
+        {/* Room under the list, so the bar never sits on the last row. */}
+        {selecting && <div aria-hidden className="h-24" />}
+        {!selecting && floating && <div aria-hidden className="h-16" />}
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:pl-[6.5rem] lg:pl-72">
+          <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
+            {saving && !notice && (
+              <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">
+                Saving…
+              </output>
             )}
-          </output>
-        )}
-        {selecting ? <SelectionBar /> : floating}
-      </div>
+            {notice && (
+              <output className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
+                <span className="min-w-0 truncate py-1.5">{notice.text}</span>
+                {notice.undo && (
+                  <button
+                    type="button"
+                    className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
+                    onClick={() => {
+                      const { undo } = notice;
+                      setNotice(null);
+                      if (undo) run("Put back", undo);
+                    }}
+                  >
+                    Undo
+                  </button>
+                )}
+              </output>
+            )}
+            {selecting ? <SelectionBar /> : floating}
+          </div>
+          <BagTray bags={bags} items={items} />
+        </div>
+      </DragArea>
     </SelectionContext>
   );
 }
@@ -449,7 +515,14 @@ export function SelectToggle() {
       className={`chip cursor-pointer ${selecting ? "chip-on" : ""}`}
       onClick={selecting ? stop : start}
     >
-      {selecting ? "Done" : "Select"}
+      {selecting ? (
+        "Done"
+      ) : (
+        <>
+          <ListChecks className="size-4 min-[390px]:hidden" aria-hidden />
+          <span className="max-[389px]:sr-only">Select</span>
+        </>
+      )}
     </button>
   );
 }

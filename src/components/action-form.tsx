@@ -3,12 +3,14 @@
 import { unstable_rethrow } from "next/navigation";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/forms";
+import { cn } from "@/lib/utils";
 import { announceSaved, SAVE_FAILED_MESSAGE } from "./save-failed";
 
 /**
  * A form wired to a server action. While the action runs the fields lock and
  * the submit button shows it is working. On success the form clears and, if
- * it sits inside a sheet, the sheet closes. On a validation failure the
+ * it sits inside a sheet, the sheet closes, unless `onSaved` says what comes
+ * next instead. On a validation failure the
  * message appears and what the person typed is kept. The same goes for a
  * save that never reached the server, such as on a dropped signal.
  */
@@ -18,6 +20,7 @@ export function ActionForm({
   className,
   children,
   footer,
+  onSaved,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   submitLabel: string;
@@ -25,6 +28,7 @@ export function ActionForm({
   children: ReactNode;
   /** Extra controls shown beside the submit button, such as Delete. */
   footer?: ReactNode;
+  onSaved?: () => void;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +52,8 @@ export function ActionForm({
         announceSaved();
         setError(null);
         form.reset();
-        form.closest("dialog")?.close();
+        if (onSaved) onSaved();
+        else form.closest("dialog")?.close();
       } else {
         setError(result.error);
       }
@@ -56,8 +61,9 @@ export function ActionForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className={className}>
-      <fieldset disabled={pending} className="contents">
+    <form onSubmit={handleSubmit}>
+      {/* The fieldset holds the fields, so the spacing goes on it. */}
+      <fieldset disabled={pending} className={cn("min-w-0", className)}>
         {children}
         {error && (
           <p role="alert" className="text-sm text-clay">

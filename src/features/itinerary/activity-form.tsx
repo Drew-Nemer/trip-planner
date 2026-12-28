@@ -47,6 +47,7 @@ export function ActivityForm({
   start,
   tripMode = "drive",
   footer,
+  onSaved,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   activity?: Activity;
@@ -59,6 +60,8 @@ export function ActivityForm({
   /** How the travellers usually get around on this trip. */
   tripMode?: TravelMode;
   footer?: ReactNode;
+  /** What comes after saving, in place of closing the sheet it is in. */
+  onSaved?: () => void;
 }) {
   const known = activity ?? start;
   const hasJourney = Boolean(
@@ -82,6 +85,7 @@ export function ActivityForm({
       action={action}
       submitLabel="Save"
       footer={footer}
+      onSaved={onSaved}
       className="group space-y-4"
     >
       <Field label="What">

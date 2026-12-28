@@ -3,6 +3,7 @@ import { ActionButton } from "@/components/action-button";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { addPackingItems, addToBag } from "@/features/packing/actions";
 import { AddBag, BagIcon, EditBag } from "@/features/packing/bag-sheet";
+import { BagSection } from "@/features/packing/bag-tray";
 import { bagOwner } from "@/features/packing/bags";
 import { PACKING_CATEGORIES } from "@/features/packing/categories";
 import {
@@ -30,7 +31,9 @@ import { PackingToolbar } from "@/features/packing/toolbar";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
+import { getTrip } from "@/features/trips/queries";
 import type { PackingCategory } from "@/lib/database.types";
+import { daysBetween } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Packing" };
@@ -71,12 +74,14 @@ export default async function PackingPage({
     query.show ?? (query.packed === "hide" ? "left" : undefined),
   );
   const sort = toPackingSort(query.sort);
-  const [allItems, people, outfitLinks, { saved, onTrip }] = await Promise.all([
-    listPackingItems(spaceKey, tripId),
-    listPeople(spaceKey),
-    getOutfitLinks(spaceKey, tripId),
-    listBags(spaceKey, tripId),
-  ]);
+  const [trip, allItems, people, outfitLinks, { saved, onTrip }] =
+    await Promise.all([
+      getTrip(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      listPeople(spaceKey),
+      getOutfitLinks(spaceKey, tripId),
+      listBags(spaceKey, tripId),
+    ]);
   const more = saved.filter((bag) => !onTrip.includes(bag));
   const person = people.find((p) => p.id === who) ?? null;
   const outfitsWith = (itemId: string) =>
@@ -106,8 +111,9 @@ export default async function PackingPage({
     <PackingSelection
       spaceKey={spaceKey}
       tripId={tripId}
-      items={allItems.map(({ id, bag_id, bag, pocket, packed }) => ({
+      items={allItems.map(({ id, name, bag_id, bag, pocket, packed }) => ({
         id,
+        name,
         bag_id,
         bag,
         pocket,
@@ -137,6 +143,7 @@ export default async function PackingPage({
             key={who}
             people={people}
             defaultPersonId={person?.id ?? null}
+            days={daysBetween(trip.start_date, trip.end_date) + 1}
             listed={items.map((item) => item.name.toLowerCase())}
             onAdd={addPackingItems.bind(null, spaceKey, tripId)}
           />
@@ -174,13 +181,12 @@ export default async function PackingPage({
               <SelectToggle />
             </PackingToolbar>
 
-            {view === "bags" && (
+            {view === "bags" && onTrip.length === 0 && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <AddBag people={people} />
                 <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
-                  {onTrip.length === 0
-                    ? "No bags on this trip yet. Add one, then tick things into it."
-                    : "A tick means it is in the bag."}
+                  No bags on this trip yet. Add one, then hold a thing and drag
+                  it in.
                 </p>
               </div>
             )}
@@ -212,7 +218,7 @@ export default async function PackingPage({
                   const count = block.bag
                     ? inBag(allItems, block.bag.id)
                     : { total: block.total, left: block.left };
-                  return (
+                  const section = (
                     <section
                       key={block.key}
                       aria-label={block.label}
@@ -299,9 +305,22 @@ export default async function PackingPage({
                       )}
                     </section>
                   );
+                  return view === "bags" ? (
+                    <BagSection
+                      key={block.key}
+                      bagId={block.bag?.id ?? null}
+                      bags={onTrip}
+                    >
+                      {section}
+                    </BagSection>
+                  ) : (
+                    section
+                  );
                 })}
               </div>
             )}
+
+            {view === "bags" && onTrip.length > 0 && <AddBag people={people} />}
 
             {packedIds.length > 0 && (
               <div className="flex flex-col items-start gap-1 pt-2">
