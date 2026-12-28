@@ -202,3 +202,24 @@ describe("a renamed piece", () => {
     expect(odd.slot).toBe("top");
   });
 });
+
+describe("undo for the lock", () => {
+  const open = { closed: false, byHand: false, opened: false };
+  const closed = { closed: true, byHand: false, opened: false };
+
+  it("puts the lock back as it was, before anything older", () => {
+    const steps = remember([{ worn: [], choice: 1 }], { lock: closed });
+    const last = lastStep(steps, closet, wearing());
+    expect(last?.reversal).toEqual({ lock: closed });
+    expect(last?.rest).toHaveLength(1);
+    expect(last && undoLabel(last.reversal)).toBe(
+      "Undo, the lock closes again",
+    );
+    expect(undoLabel({ lock: open })).toBe("Undo, the lock opens again");
+  });
+
+  it("has nothing to undo once it is closed and opened again", () => {
+    const steps = remember(remember([], { lock: open }), { lock: closed });
+    expect(steps).toEqual([]);
+  });
+});

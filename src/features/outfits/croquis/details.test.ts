@@ -27,6 +27,10 @@ const PIECES: [string, Parameters<typeof lookFor>[1]][] = [
   ["Plaid pleated mini skirt", "bottom"],
   ["Red bandage dress", "dress"],
   ["Navy halter jumpsuit", "dress"],
+  ["Pink silk pajamas", "dress"],
+  ["Navy swimsuit", "dress"],
+  ["Red halter bikini", "dress"],
+  ["Black bikini bottoms", "bottom"],
   ["Camel double-breasted wool coat", "layer"],
   ["White puffer vest", "layer"],
   ["Brown cowboy boots", "shoes"],
@@ -147,6 +151,39 @@ describe("changing a piece", () => {
 
   it("says what it understood", () => {
     expect(summaryOf(look("Black turtleneck", "top"))).toContain("Turtleneck");
+  });
+});
+
+describe("the small pictures of small things", () => {
+  it("shows what would be a speck beside the figure as a drawing of its own", () => {
+    for (const [name, slot] of [
+      ["Red gloves", "accessory"],
+      ["Red mittens", "accessory"],
+      ["Gold hoops", "accessory"],
+      ["Gold earrings", "accessory"],
+      ["Pearl studs", "accessory"],
+      ["Gold bracelet", "accessory"],
+      ["Gold watch", "accessory"],
+      ["Red scarf", "accessory"],
+      ["Black crossbody bag", "bag"],
+      ["Black tote", "bag"],
+      ["Red socks", "under"],
+    ] as const) {
+      const piece = look(name, slot);
+      const { shapes, viewBox } = drawPicture(piece);
+      expect(viewBox, name).toMatch(/^2 -?[\d.]+ 98 98$/);
+      expect(shapes[0].fill, name).toBe(piece.color);
+      expect(drawPiece(piece).viewBox, name).not.toBe(viewBox);
+    }
+  });
+
+  it("lays the halves of a set beside each other", () => {
+    const pajamas = look("Pink pajamas", "dress");
+    const size = (viewBox: string) => viewBox.split(" ").slice(2).map(Number);
+    const [laidOut, worn] = [drawPicture(pajamas), drawPiece(pajamas)];
+    expect(laidOut.shapes).toHaveLength(worn.shapes.length);
+    expect(size(laidOut.viewBox)[0]).toBeGreaterThan(size(worn.viewBox)[0]);
+    expect(size(laidOut.viewBox)[1]).toBeLessThan(size(worn.viewBox)[1]);
   });
 });
 

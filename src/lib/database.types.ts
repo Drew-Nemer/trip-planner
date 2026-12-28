@@ -198,6 +198,8 @@ export type PackingItem = {
   /** How it was accounted for on the way home. Null is "not yet". */
   home: "packed" | "used_up" | "left" | "worn" | null;
   home_at: string | null;
+  /** Got on the trip: only on the list for going home. */
+  home_only: boolean;
   created_at: string;
 };
 
@@ -261,6 +263,8 @@ export type OutfitRow = {
   choice_count: number;
   /** The choice picked for the day, or null while A counts. */
   chosen_choice: number | null;
+  /** Closed by hand. Ask `isLocked`, which also counts a packed look. */
+  locked: boolean;
   styling: string | null;
   inspo: string | null;
   notes: string | null;
@@ -426,6 +430,7 @@ export type Database = {
         | "packed_at"
         | "home"
         | "home_at"
+        | "home_only"
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
       trip_bags: Table<TripBag, "created_at">;
@@ -443,6 +448,7 @@ export type Database = {
         | "day_place"
         | "choice_count"
         | "chosen_choice"
+        | "locked"
         | "styling"
         | "inspo"
         | "notes"

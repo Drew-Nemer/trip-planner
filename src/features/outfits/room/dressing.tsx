@@ -41,7 +41,7 @@ function useRoomState({
       : wornHere.at(-1);
 
   const writeNote = (text: string) => {
-    if (text === note) return;
+    if (text === note || dressing.refuse()) return;
     startTransition(async () => {
       showNote(text);
       await saved(() => onStyling(text));

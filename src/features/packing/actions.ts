@@ -27,7 +27,7 @@ import {
 } from "./bags";
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
-import { LEGS, type Leg, tickFor } from "./leg";
+import { gotOnTrip, LEGS, type Leg, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
 
 /**
@@ -117,7 +117,8 @@ async function placeIn(
 /**
  * Files what was typed. Something already on that person's list is not
  * listed twice: a bigger number tops it up, and typing it into a bag moves
- * it there.
+ * it there. A T-shirt bought on the trip is not the one that came along, so
+ * what is got there is only compared with other things got there.
  */
 async function add(
   spaceKey: string,
@@ -125,6 +126,7 @@ async function add(
   who: string | null,
   input: string,
   where: Placement | null,
+  onTrip = false,
 ) {
   const typed = parseQuickAdd(input.slice(0, 2000));
   if (typed.length === 0) return;
@@ -138,7 +140,8 @@ async function add(
     await client
       .from("packing_items")
       .select("id, name, quantity, person_id")
-      .eq("trip_id", trip.id),
+      .eq("trip_id", trip.id)
+      .eq("home_only", onTrip),
   );
   const keyOf = (name: string, personId: string | null) =>
     `${personId ?? ""}|${name.trim().toLowerCase()}`;
@@ -156,6 +159,7 @@ async function add(
         fresh.push({
           ...item,
           ...where,
+          ...(onTrip ? gotOnTrip() : {}),
           category: guessCategory(item.name),
           person_id,
           trip_id: trip.id,
@@ -220,6 +224,22 @@ export async function addToBag(
     input,
     await placeIn(spaceKey, trip, { bagId }),
   );
+}
+
+/**
+ * Adds something got on the trip, such as a souvenir. It goes only on the list
+ * for going home, and into a bag when one is open.
+ */
+export async function addFromTrip(
+  spaceKey: string,
+  tripId: string,
+  who: string | null,
+  bagId: string | null,
+  input: string,
+) {
+  const trip = await getTrip(spaceKey, tripId);
+  const where = bagId ? await placeIn(spaceKey, trip, { bagId }) : null;
+  await add(spaceKey, tripId, who, input, where, true);
 }
 
 /** What the bag and pocket pickers send for "a new one, named beside". */

@@ -12,6 +12,7 @@ import { ChoiceStack, KeepBoth } from "./choice-stack";
 import { Closet, PieceBar } from "./closet";
 import { useRoom } from "./dressing";
 import { DressingRail } from "./dressing-rail";
+import { LookLock } from "./look-lock";
 import styles from "./room.module.css";
 import { Scenery, type View } from "./scenery";
 import { WornTiles } from "./worn-tiles";
@@ -72,6 +73,7 @@ export function DressingRoom({
           </div>
         </DropTarget>
         <WornTiles on="curtain" className={styles.worn} />
+        <LookLock className={styles.lockPlace} />
         <div className={styles.besideHer}>
           <ChoiceStack />
           {weather}
