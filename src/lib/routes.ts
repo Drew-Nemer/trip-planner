@@ -1,6 +1,17 @@
 /** Every in-app URL is built here, so the shape of a link is decided in one place. */
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
+  /**
+   * What the household reuses on every trip: its people, bags and pets.
+   * Opened from inside a trip, it remembers which, to offer the way back.
+   */
+  profile: (spaceKey: string, from?: { tripId?: string; who?: string }) => {
+    const query = new URLSearchParams();
+    if (from?.who) query.set("who", from.who);
+    if (from?.tripId) query.set("trip", from.tripId);
+    const options = query.size > 0 ? `?${query}` : "";
+    return `/s/${spaceKey}/profile${options}`;
+  },
   /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
   /** A trip's home: the big picture, and today while the trip is on. */

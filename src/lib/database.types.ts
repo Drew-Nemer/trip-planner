@@ -57,11 +57,17 @@ export type Avatar = {
   hair?: { style?: string; color?: string };
 };
 
+export type PersonSex = "female" | "male" | "other";
+
 export type Person = {
   id: string;
   space_id: string;
   name: string;
   avatar: Avatar | null;
+  /** Optional, and kept instead of an age so it never goes out of date. */
+  birth_year: number | null;
+  /** Optional. */
+  sex: PersonSex | null;
   created_at: string;
 };
 
@@ -283,7 +289,7 @@ export type Database = {
     Tables: {
       spaces: Table<Space, Generated | "sitter_notes">;
       space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
-      people: Table<Person, Generated | "avatar">;
+      people: Table<Person, Generated | "avatar" | "birth_year" | "sex">;
       trips: Table<
         Trip,
         Generated | "notes" | "get_ready_minutes" | "travel_mode"
