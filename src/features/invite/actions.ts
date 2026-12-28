@@ -6,9 +6,11 @@ import { z } from "zod";
 import { setMe } from "@/features/accounts/actions";
 import { googleSignInOn } from "@/features/accounts/queries";
 import { saveSpaceIfSignedIn } from "@/features/accounts/save";
+import { tripHome } from "@/features/navigation/trip-home";
 import { insertPerson } from "@/features/spaces/create";
 import { sameName } from "@/features/spaces/names";
 import { listPeople } from "@/features/spaces/queries";
+import { getTrip } from "@/features/trips/queries";
 import { type ActionResult, parseForm, text } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 
@@ -40,7 +42,7 @@ export async function joinAs(
   redirect(
     offer
       ? routes.join(spaceKey, tripId, "keep")
-      : routes.overview(spaceKey, tripId),
+      : await tripHome(spaceKey, await getTrip(spaceKey, tripId)),
   );
 }
 

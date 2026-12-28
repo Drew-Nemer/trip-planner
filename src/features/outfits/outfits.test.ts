@@ -16,6 +16,27 @@ describe("slotFor", () => {
     ["Crossbody bag", "bag"],
     ["Gold hoops", "accessory"],
     ["Tights", "under"],
+    // Worn from the shoulders down, or in two halves that go together
+    ["Swimsuit", "dress"],
+    ["Bathing suit", "dress"],
+    ["Bikini", "dress"],
+    ["Pajamas", "dress"],
+    ["Pyjama set", "dress"],
+    ["Nightgown", "dress"],
+    ["Matching set", "dress"],
+    ["Snowsuit", "dress"],
+    // One half of them
+    ["Bikini top", "top"],
+    ["Rash guard", "top"],
+    ["Pajama top", "top"],
+    ["Bikini bottoms", "bottom"],
+    ["Swim trunks", "bottom"],
+    ["Pajama pants", "bottom"],
+    ["Suit jacket", "layer"],
+    ["Suit pants", "bottom"],
+    ["Fluffy robe", "layer"],
+    ["Dressing gown", "layer"],
+    ["Boxers", "under"],
   ])("puts %s in the %s slot", (name, slot) => {
     expect(slotFor(piece(name))).toBe(slot);
   });

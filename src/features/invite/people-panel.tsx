@@ -1,18 +1,16 @@
 import { Suspense } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { Sheet } from "@/components/sheet";
+import { TRIP_PEOPLE_ID } from "@/features/navigation/trip-settings";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
-import { getTrip } from "@/features/trips/queries";
-import type { Person } from "@/lib/database.types";
+import type { Person, Trip } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { addToTrip } from "./actions";
+import { OpenPeople } from "./open-people";
 import { SendLink } from "./send-link";
-
-/** As many faces as fit beside a trip's title on a phone. */
-const FACES = 2;
 
 function Face({ person, className }: { person: Person; className: string }) {
   return (
@@ -27,40 +25,24 @@ function Face({ person, className }: { person: Person; className: string }) {
 }
 
 /**
- * Who is coming, as faces beside the trip's title. They open the one place
- * to add somebody and to send them the link.
+ * Who is coming: the one place to add somebody and to send them the link.
+ * It sits in the trip's frame, for the menu and the overview to open.
  */
 export async function PeoplePanel({
   spaceKey,
-  tripId,
+  trip,
 }: {
   spaceKey: string;
-  tripId: string;
+  trip: Pick<Trip, "id" | "name">;
 }) {
-  const [people, trip] = await Promise.all([
-    listPeople(spaceKey),
-    getTrip(spaceKey, tripId),
-  ]);
-  const more = people.length - FACES;
+  const people = await listPeople(spaceKey);
   return (
     <Sheet
       title="Who’s coming"
-      triggerLabel={`Who’s coming: ${people.map(({ name }) => name).join(", ")}. Add someone or send the link`}
-      triggerClassName="strip-tool"
-      trigger={
-        <>
-          <span className="flex -space-x-2">
-            {people.slice(0, FACES).map((person) => (
-              <Face
-                key={person.id}
-                person={person}
-                className="size-7 ring-2 ring-background"
-              />
-            ))}
-          </span>
-          {more > 0 && <span className="text-[13px]">+{more}</span>}
-        </>
-      }
+      triggerId={TRIP_PEOPLE_ID}
+      triggerLabel="Who’s coming"
+      triggerClassName="hidden"
+      trigger={null}
     >
       <ul className="divide-y divide-border">
         {people.map((person) => (
@@ -93,6 +75,36 @@ export async function PeoplePanel({
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/** As many faces as fit on one line of the overview. */
+const FACES = 4;
+
+/** Who is coming, on the overview: their faces, and the way to add more. */
+export function PeopleRow({ people }: { people: Person[] }) {
+  const more = people.length - FACES;
+  return (
+    <li>
+      <OpenPeople>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block font-semibold">Who’s coming</span>
+          <span className="as-typed mt-0.5 block truncate text-sm text-muted-foreground">
+            {people.map(({ name }) => name).join(", ")}
+          </span>
+        </span>
+        <span className="flex shrink-0 -space-x-2">
+          {people.slice(0, FACES).map((person) => (
+            <Face
+              key={person.id}
+              person={person}
+              className="size-9 ring-2 ring-card"
+            />
+          ))}
+        </span>
+        {more > 0 && <span className="text-sm font-medium">+{more}</span>}
+      </OpenPeople>
+    </li>
   );
 }
 

@@ -22,10 +22,11 @@ export const routes = {
   manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
   /**
    * What an invite opens: the trip, and "Which one is you?". `keep` is the
-   * offer after it, to save the trips to a Google account.
+   * offer after it, to save the trips to a Google account. It lies outside
+   * the trip, so that the trip's bars are not around the question.
    */
   join: (spaceKey: string, tripId: string, step?: "keep") =>
-    `/s/${spaceKey}/t/${tripId}/join${step ? `?step=${step}` : ""}`,
+    `/s/${spaceKey}/join/${tripId}${step ? `?step=${step}` : ""}`,
   /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
   /** The plan as a calendar: hours down, plans beside what is worn for them. */
@@ -65,6 +66,6 @@ export function spaceKeyIn(text: string): string | null {
 export function pageIn(text: string): string | null {
   const spaceKey = spaceKeyIn(text);
   if (!spaceKey) return null;
-  const tripId = /\/t\/([0-9a-f-]{36})\/join/i.exec(text)?.[1];
+  const tripId = /\/join\/([0-9a-f-]{36})/i.exec(text)?.[1];
   return tripId ? routes.join(spaceKey, tripId) : routes.space(spaceKey);
 }

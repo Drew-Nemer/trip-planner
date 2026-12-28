@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Activity, Person } from "@/lib/database.types";
-import { inTripOrder, packingState, undressedPlans, wornFor } from "./looks";
+import {
+  inTripOrder,
+  isLocked,
+  packingState,
+  undressedPlans,
+  wornFor,
+} from "./looks";
 import type { OutfitView } from "./queries";
 
 const FRIDAY = "2027-01-01";
@@ -55,6 +61,24 @@ describe("what is left to pack for a look", () => {
 
   it("never calls a look with no pieces packed", () => {
     expect(packingState({ pieces: [] }).text).toBe("No pieces yet");
+  });
+});
+
+describe("the lock on a look", () => {
+  const packed = { packed: true };
+  const missing = { packed: false };
+
+  it("is closed once every piece is packed, and opens when one comes out", () => {
+    expect(isLocked({ locked: false, pieces: [packed, packed] })).toBe(true);
+    expect(isLocked({ locked: false, pieces: [packed, missing] })).toBe(false);
+  });
+
+  it("stays closed when she closed it, whatever is packed", () => {
+    expect(isLocked({ locked: true, pieces: [packed, missing] })).toBe(true);
+  });
+
+  it("is open on a look with nothing on yet", () => {
+    expect(isLocked({ locked: false, pieces: [] })).toBe(false);
   });
 });
 

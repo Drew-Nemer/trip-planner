@@ -7,7 +7,6 @@ import {
   foldsOf,
   hourLabel,
   hoursShown,
-  isView,
   layOutDay,
   minutesOf,
   pile,
@@ -69,25 +68,19 @@ describe("which days a view shows", () => {
   const trip = [SATURDAY, SUNDAY, MONDAY];
 
   it("shows one, three or seven days from the first", () => {
-    expect(daysShown("day", SUNDAY, trip)).toEqual([SUNDAY]);
-    expect(daysShown("3days", SATURDAY, trip)).toEqual(trip);
-    expect(daysShown("week", SATURDAY, trip)).toHaveLength(7);
+    expect(daysShown(1, SUNDAY, trip)).toEqual([SUNDAY]);
+    expect(daysShown(3, SATURDAY, trip)).toEqual(trip);
+    expect(daysShown(7, SATURDAY, trip)).toHaveLength(7);
   });
 
   it("runs a week past the end of the trip and the month", () => {
-    const week = daysShown("week", "2027-01-29", trip);
+    const week = daysShown(7, "2027-01-29", trip);
     expect(week[0]).toBe("2027-01-29");
     expect(week[6]).toBe("2027-02-04");
   });
 
   it("shows the whole trip whatever day it was asked from", () => {
-    expect(daysShown("trip", MONDAY, trip)).toEqual(trip);
-  });
-
-  it("knows a view by its name in the address", () => {
-    expect(isView("week")).toBe(true);
-    expect(isView("month")).toBe(false);
-    expect(isView(undefined)).toBe(false);
+    expect(daysShown("all", MONDAY, trip)).toEqual(trip);
   });
 });
 

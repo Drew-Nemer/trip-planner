@@ -27,6 +27,12 @@ describe("pageIn", () => {
     expect(pageIn(`Tap this: https://example.com${invite}`)).toBe(invite);
   });
 
+  it("keeps an invite outside the trip, whose bars it must not show", () => {
+    expect(routes.join(KEY, TRIP).startsWith(routes.trip(KEY, TRIP))).toBe(
+      false,
+    );
+  });
+
   it("opens the trips for any other link, or the key alone", () => {
     expect(pageIn(`https://example.com/s/${KEY}/profile`)).toBe(
       routes.space(KEY),

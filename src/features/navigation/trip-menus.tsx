@@ -7,6 +7,7 @@ import {
   ListChecks,
   PawPrint,
   Settings2,
+  UserPlus,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -23,7 +24,8 @@ import { openHelp } from "@/features/guide/help-button";
 import { routes } from "@/lib/routes";
 import { nearTrips } from "./near-trips";
 import type { TripLink } from "./queries";
-import { openTripSettings } from "./trip-settings";
+import { OpenTrip } from "./trip-place";
+import { openTripPeople, openTripSettings } from "./trip-settings";
 
 type Props = {
   spaceKey: string;
@@ -42,10 +44,10 @@ function TripRows({ spaceKey, tripId, trips }: Props) {
       <DropdownMenuLabel className="eyebrow px-3 pt-2">Trips</DropdownMenuLabel>
       {nearTrips(trips, tripId, today).map((trip) => (
         <DropdownMenuItem key={trip.id} asChild className={ROW}>
-          <Link href={routes.overview(spaceKey, trip.id)}>
+          <OpenTrip spaceKey={spaceKey} trip={trip}>
             <span className="min-w-0 flex-1 truncate">{trip.name}</span>
             {trip.id === tripId && <Check aria-label="Open now" />}
-          </Link>
+          </OpenTrip>
         </DropdownMenuItem>
       ))}
       <DropdownMenuSeparator />
@@ -59,7 +61,7 @@ function TripRows({ spaceKey, tripId, trips }: Props) {
 export type MenuProps = Props & { hasPets: boolean };
 
 /**
- * Everything that is not one of the four areas: the rest of this trip, its
+ * Everything that is not one of the areas: the rest of this trip, its
  * settings, help, and the other trips. The trip's name opens it. Dressing is
  * not in it: it is no place of its own, and opens from the figure or a look
  * wherever one is shown.
@@ -84,6 +86,9 @@ function MenuRows({ hasPets, ...props }: MenuProps) {
           </Link>
         </DropdownMenuItem>
       )}
+      <DropdownMenuItem className={ROW} onSelect={openTripPeople}>
+        <UserPlus /> Invite someone
+      </DropdownMenuItem>
       <DropdownMenuItem asChild className={ROW}>
         <Link href={routes.profile(spaceKey, { tripId })}>
           <Users /> Profile

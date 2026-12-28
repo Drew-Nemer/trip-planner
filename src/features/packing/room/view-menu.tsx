@@ -18,6 +18,7 @@ import { LookFigure } from "./look-figure";
 import { MiniBag, MiniBags } from "./mini";
 import type { RoomGroup, RoomView } from "./state";
 import { artFor } from "./thing-art";
+import { useBegun } from "./use-begun";
 import { useRoom } from "./view-state";
 
 const SHOWS: Record<PackingShow, string> = {
@@ -53,11 +54,16 @@ const ACTION =
 export function ViewMenu({
   people,
   links,
+  starts,
 }: {
   people: Person[];
   links: OutfitLinks;
+  /** The trip's first day. */
+  starts: string;
 }) {
   const { items, bags, leg, start } = usePacking();
+  // Once they are there it no longer matters what was ticked for the way.
+  const begun = useBegun(starts);
   const { state, go } = useRoom();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -228,7 +234,7 @@ export function ViewMenu({
               Back to packing for the way there
             </LegButton>
           ) : (
-            items.some((item) => item.packed) && (
+            (begun || items.some((item) => item.packed)) && (
               <LegButton to="home" className={ACTION} onDone={close}>
                 Pack to go home
               </LegButton>

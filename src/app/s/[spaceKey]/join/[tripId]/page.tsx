@@ -6,6 +6,7 @@ import { RememberSpace } from "@/components/resume-link";
 import { saveSpaceToAccount } from "@/features/accounts/actions";
 import { joinAs, joinAsNew } from "@/features/invite/actions";
 import { WhichOne } from "@/features/invite/which-one";
+import { tripHome } from "@/features/navigation/trip-home";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
@@ -41,7 +42,7 @@ export default async function JoinPage({
   // A trip since deleted still leads somewhere: to the others.
   const trip = trips.find((each) => each.id === tripId);
   if (!trip) redirect(routes.space(spaceKey));
-  const open = routes.overview(spaceKey, trip.id);
+  const open = await tripHome(spaceKey, trip);
   if (me && step !== "keep") redirect(open);
 
   const when = [
@@ -58,7 +59,12 @@ export default async function JoinPage({
         <FigureOf person={me} className="h-64 w-full" />
         <div className="mt-6 space-y-2">
           <ActionButton
-            action={saveSpaceToAccount.bind(null, spaceKey, open)}
+            // Back by way of this page, which knows them by then and leads on.
+            action={saveSpaceToAccount.bind(
+              null,
+              spaceKey,
+              routes.join(spaceKey, trip.id),
+            )}
             className="btn btn-primary w-full"
           >
             Continue with Google

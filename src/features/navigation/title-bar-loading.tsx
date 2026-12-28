@@ -7,7 +7,6 @@ const TITLES: Record<string, string> = {
   outfits: "Outfits",
   packing: "Packing",
   pets: "Pets",
-  schedule: "Plan",
   todos: "To-dos",
 };
 
@@ -17,7 +16,8 @@ const TITLES: Record<string, string> = {
  */
 export function TitleBarLoading() {
   const area = usePathname().split("/")[5] ?? "";
-  const title = area === "overview" ? null : (TITLES[area] ?? "Plan");
+  // The views of the trip go by its name, which is not known yet.
+  const title = TITLES[area];
   return (
     <header data-wide className={`${TITLE_BAR} md:hidden`}>
       {title ? (

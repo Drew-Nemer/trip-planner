@@ -111,10 +111,16 @@
 
 /* What she wears, down the right curtain. */
 .worn {
-  --room: calc(var(--foot) - var(--ceiling) - 14px);
+  /* Down to the lock. */
+  --room: calc(var(--foot) - var(--ceiling) - 66px);
   position: absolute;
   top: var(--ceiling);
   right: 0;
+}
+.lockPlace {
+  position: absolute;
+  right: 12px;
+  bottom: calc(var(--floor-gap) + 10px);
 }
 /* The choices of this look, and the weather under them, down the left one. */
 .besideHer {
@@ -266,6 +272,12 @@
   .railPlace {
     display: none;
   }
+  .lockPlace {
+    right: auto;
+    bottom: 18px;
+    left: calc(var(--mid) + 167.5 * var(--u));
+    transform: translateX(-50%);
+  }
   /* In the middle of the other curtain. */
   .besideHer {
     top: calc(var(--ceiling) + 14px);
@@ -287,7 +299,7 @@
     align-items: center;
     gap: 6px;
     height: 52px;
-    max-width: calc(330 * var(--u));
+    max-width: calc(335 * var(--u) - 68px);
     padding: 0 8px 0 20px;
     border-radius: 18px;
     transform: translateX(-50%);
@@ -310,6 +322,9 @@
     display: grid;
     grid-template-rows: 296fr 240fr 158fr;
     width: var(--closet);
+  }
+  .closet[data-locked] :is(.row, .heads) {
+    opacity: 0.5;
   }
   .cap {
     position: absolute;

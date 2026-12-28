@@ -8,6 +8,7 @@ import {
   makeChoiceFirst,
   removeOutfitChoice,
   restoreChoices,
+  setLocked,
   setStyling,
   swapPieces,
 } from "../actions";
@@ -46,6 +47,7 @@ export function dressingFor({
         .filter((link) => link.outfit_id === outfit.id)
         .map(({ packing_item_id, choices }) => ({ packing_item_id, choices })),
     },
+    locked: outfit.locked,
     styling: outfit.styling,
     figure: wearer && figureOf(wearer.avatar),
     onSwap: swapPieces.bind(null, spaceKey, outfit.id),
@@ -54,6 +56,7 @@ export function dressingFor({
     onMakeFirst: makeChoiceFirst.bind(null, spaceKey, outfit.id),
     onRemoveChoice: removeOutfitChoice.bind(null, spaceKey, outfit.id),
     onRestore: restoreChoices.bind(null, spaceKey, outfit.id),
+    onLock: setLocked.bind(null, spaceKey, outfit.id),
     onPack: setPackedMany.bind(null, spaceKey),
     onStyling: setStyling.bind(null, spaceKey, outfit.id),
     onLook: setPieceLook.bind(null, spaceKey),

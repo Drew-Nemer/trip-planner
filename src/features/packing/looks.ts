@@ -88,3 +88,21 @@ export function looksInBag(
       (a, b) => Number(b.missing.length > 0) - Number(a.missing.length > 0),
     );
 }
+
+/**
+ * Whether every piece of a look is packed for the way there, those of all its
+ * choices included. It goes by the saved tick, never by `forLeg`, so packing
+ * to go home changes nothing. A look with nothing in it is not packed.
+ */
+export function everyPiecePacked(
+  outfitId: string,
+  items: Pick<PackingItem, "id" | "packed">[],
+  links: { items: { outfit_id: string; packing_item_id: string }[] },
+): boolean {
+  const pieces = links.items
+    .filter((link) => link.outfit_id === outfitId)
+    .flatMap(
+      (link) => items.find((item) => item.id === link.packing_item_id) ?? [],
+    );
+  return pieces.length > 0 && pieces.every((piece) => piece.packed);
+}
