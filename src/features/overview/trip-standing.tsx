@@ -3,6 +3,7 @@
 import { Fragment, useId, useState } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { useNow } from "@/components/use-now";
+import type { Stamp } from "@/lib/clock";
 import { addDays, eachDay, formatWeekday } from "@/lib/dates";
 import { DayPath } from "./day-path";
 import { stopTones } from "./path";
@@ -20,6 +21,7 @@ import { TodayTimeline } from "./today-timeline";
 export function TripStanding({
   start,
   end,
+  nowOnServer,
   plans,
   staying,
   planHref,
@@ -29,6 +31,8 @@ export function TripStanding({
 }: {
   start: string;
   end: string;
+  /** The traveller's time as the server knows it, until the device says. */
+  nowOnServer: Stamp | null;
   /** The trip's plans in the order they happen, ideas included. */
   plans: PlanView[];
   /** Where the travellers sleep each night, by day. */
@@ -40,7 +44,7 @@ export function TripStanding({
   /** Given while the trip has no place yet: where it is going. */
   onAddPlace?: (place: string) => Promise<unknown>;
 }) {
-  const now = useNow();
+  const now = useNow(nowOnServer);
   const addBoxId = useId();
   const stage = now ? tripStage(start, end, now.today) : null;
   // The day whose stops are drawn: today on the trip, the first day before it,

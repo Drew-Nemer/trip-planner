@@ -1,69 +1,33 @@
 "use client";
 
 import {
-  BedDouble,
   CalendarDays,
-  Camera,
   Check,
-  Coffee,
   Ellipsis,
   List,
   Map as MapIcon,
-  MountainSnow,
   Shirt,
-  TrainFront,
-  Utensils,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Suitcase } from "@/components/icons";
-import { type BoardStop, GamePiece, PathBoard } from "./board";
+import { toast } from "../toast";
 import { Dock, DockItem } from "./dock";
 import { DragArea, DragPiece, DropTarget } from "./drag";
 import { ExpandGroup, ExpandRow } from "./expand-row";
 import { PressAndHold, SwipeRow } from "./gestures";
+import { LeanCard, LeanLayer, RisingPin } from "./lean";
+import { moveRow } from "./logic";
+import { MoveBoard, MoveList, MoveRow } from "./move";
 import { RollingNumber } from "./rolling-number";
 import { SendButton } from "./send-button";
 import { FadeSwap, SlidingSegments } from "./sliding-segments";
-
-/**
- * A stand-in for the kit's Undo notice, so this gallery works by itself.
- * On a real screen use `toast()` from `@/components/kit/toast` instead.
- */
-function useNotice() {
-  const [notice, setNotice] = useState<{
-    text: string;
-    undo?: () => void;
-  } | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  function say(text: string, undo?: () => void) {
-    window.clearTimeout(timer.current);
-    setNotice({ text, undo });
-    timer.current = window.setTimeout(() => setNotice(null), 6000);
-  }
-  const node = notice && (
-    <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
-      <output className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
-        {notice.text}
-        {notice.undo && (
-          <button
-            type="button"
-            className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
-            onClick={() => {
-              notice.undo?.();
-              setNotice(null);
-            }}
-          >
-            Undo
-          </button>
-        )}
-      </output>
-    </div>
-  );
-  return [node, say] as const;
-}
+import { Trail, TrailStop } from "./trail";
 
 type Say = (text: string, undo?: () => void) => void;
+
+const say: Say = (text, undo) => {
+  toast(text, undo && { action: { label: "Undo", onClick: undo } });
+};
 
 function Section({
   title,
@@ -76,9 +40,11 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="border-t border-border py-7">
-      <h2 className="text-lg font-bold">{title}</h2>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">{where}</p>
+    <section className="max-w-2xl">
+      <h3 className="font-semibold">{title}</h3>
+      <p className="mt-0.5 mb-4 max-w-prose text-sm text-muted-foreground">
+        {where}
+      </p>
       {children}
     </section>
   );
@@ -340,6 +306,7 @@ function DockDemo({ say }: { say: Say }) {
             <DragPiece
               id={top}
               type="top"
+              hangs
               aria-pressed={worn === top}
               className="press w-full cursor-pointer text-center"
               onActivate={() => wear(top)}
@@ -379,7 +346,7 @@ function DockDemo({ say }: { say: Say }) {
 
 // ── Swipe to finish, hold to pick up ───────────────────────────────────────
 
-const TOILETRIES = ["Toothbrush", "Face wash", "Moisturiser", "Hairbrush"];
+const TOILETRIES = ["Toothbrush", "Face wash", "Moisturizer", "Hairbrush"];
 
 function SwipeDemo({ say }: { say: Say }) {
   const [packed, setPacked] = useState<string[]>([]);
@@ -501,137 +468,140 @@ function HoldDemo() {
   );
 }
 
-// ── The board ──────────────────────────────────────────────────────────────
+// ── The trail ──────────────────────────────────────────────────────────────
 
-const WEEKEND: BoardStop[] = [
-  {
-    id: "train",
-    label: "Train up",
-    detail: "Fri 8:15 AM",
-    icon: TrainFront,
-    color: "var(--stop-stay)",
-    mark: "done",
-  },
-  {
-    id: "lodge",
-    label: "Lodge check-in",
-    detail: "Fri 3:00 PM",
-    icon: BedDouble,
-    color: "#7c3aed",
-  },
-  {
-    id: "dinner",
-    label: "Dinner",
-    detail: "Fri 7:30 PM",
-    icon: Utensils,
-    color: "var(--stop-food)",
-    mark: "todo",
-  },
-  {
-    id: "ski",
-    label: "Ski lesson",
-    detail: "Sat 9:00 AM",
-    icon: MountainSnow,
-    color: "var(--stop-activity)",
-    mark: "todo",
-  },
-  {
-    id: "lunch",
-    label: "Lunch",
-    detail: "Sat 12:30 PM",
-    icon: Coffee,
-    color: "var(--stop-food)",
-    maybe: true,
-  },
-  { id: "evening", label: "Sat evening", open: true },
-  {
-    id: "photos",
-    label: "Horse ranch photos",
-    detail: "Sun 10:00 AM",
-    icon: Camera,
-    color: "var(--stop-evening)",
-  },
-  {
-    id: "home",
-    label: "Train home",
-    detail: "Sun 2:10 PM",
-    icon: TrainFront,
-    color: "var(--stop-stay)",
-  },
-];
+const DAY = [
+  { time: "8:15 AM", title: "Train up", state: "past" },
+  { time: "11:40 AM", title: "Shuttle to the lodge", state: "past" },
+  { time: "3:00 PM", title: "Lodge check-in", state: "now" },
+  { time: "5:30 PM", title: "Get ready", state: "next" },
+  { time: "7:30 PM", title: "Dinner at the inn", state: "next" },
+  { time: "9:00 PM", title: "Fire pit", state: "next" },
+] as const;
 
-function BoardDemo({ say }: { say: Say }) {
-  const [stops, setStops] = useState(WEEKEND);
-  const [at, setAt] = useState("dinner");
-  const stop = stops.find((each) => each.id === at);
+function TrailDemo() {
   return (
-    <>
-      <PathBoard
-        label="The weekend as a board"
-        stops={stops}
-        at={at}
-        doneTo="dinner"
-        markerName="Maya"
-        onArrive={setAt}
-        onOpen={() => say("The add box would open here")}
-        onPlace={(id, space) => {
-          const before = stops;
-          const piece = stops.find((each) => each.id === id);
-          setStops((now) =>
-            now.map((each) =>
-              each.id === space
-                ? { ...(piece ?? each), detail: "Sat evening" }
-                : each.id === id
-                  ? { id: space, label: "Now free", open: true }
-                  : each,
-            ),
-          );
-          say(`${piece?.label} moved to Saturday evening`, () =>
-            setStops(before),
-          );
-        }}
-      />
-      <p aria-live="polite" className="text-center text-sm">
-        <span className="font-semibold">{stop?.label}</span>
-        {stop?.detail && ` · ${stop.detail}`}
-      </p>
-      <p className="mt-3 text-sm text-muted-foreground">
-        Tap a stop and the marker walks there, or pick the marker up and set it
-        down. Press and hold a piece (drag it with a mouse) to carry it to the
-        open space.
-      </p>
-    </>
+    <Trail label="Friday" className="grid gap-9">
+      {DAY.map((stop) => (
+        <TrailStop key={stop.time} state={stop.state}>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {stop.time}
+          </p>
+          <p className="font-medium">{stop.title}</p>
+        </TrailStop>
+      ))}
+    </Trail>
   );
 }
 
-function PiecesDemo() {
-  const [chosen, setChosen] = useState("ski");
-  const pieces = [
-    { id: "ski", icon: MountainSnow, color: "var(--stop-activity)" },
-    { id: "food", icon: Utensils, color: "var(--stop-food)" },
-    { id: "train", icon: TrainFront, color: "var(--stop-stay)" },
+// ── Depth ──────────────────────────────────────────────────────────────────
+
+function LeanDemo() {
+  const [chosen, setChosen] = useState("map");
+  const pins = [
+    { id: "map", name: "Lodge", icon: MapIcon },
+    { id: "shirt", name: "Photo spot", icon: Shirt },
+    { id: "day", name: "Dinner", icon: CalendarDays },
   ];
   return (
-    <div className="flex flex-wrap items-center gap-4 pt-2">
-      {pieces.map((piece) => (
-        <button
-          key={piece.id}
-          type="button"
-          aria-label={piece.id}
-          aria-pressed={chosen === piece.id}
-          className="cursor-pointer"
-          onClick={() => setChosen(piece.id)}
-        >
-          <GamePiece {...piece} chosen={chosen === piece.id} />
-        </button>
-      ))}
-      <button type="button" aria-label="Clothes" className="cursor-pointer">
-        <GamePiece icon={Shirt} material="wood" shape="tile" mark="done" />
-      </button>
-      <button type="button" aria-label="Coffee" className="cursor-pointer">
-        <GamePiece icon={Coffee} material="wood" shape="tile" mark="todo" />
-      </button>
+    <div className="flex flex-wrap items-end gap-x-14 gap-y-20">
+      <LeanCard className="w-56">
+        <div className="rounded-2xl bg-paper p-5 shadow-lg ring-1 ring-foreground/10">
+          <LeanLayer depth={44}>
+            <Suitcase className="size-16" />
+          </LeanLayer>
+          <LeanLayer depth={24} className="mt-4">
+            <p className="font-display text-2xl">Weekend bag</p>
+          </LeanLayer>
+          <p className="mt-1 text-sm text-muted-foreground">9 of 21 packed</p>
+        </div>
+      </LeanCard>
+      <div className="flex gap-8">
+        {pins.map(({ id, name, icon: Icon }) => (
+          <RisingPin
+            key={id}
+            name={name}
+            chosen={chosen === id}
+            onClick={() => setChosen(id)}
+            head={
+              <span className="grid size-11 place-items-center rounded-xl bg-paper shadow-md ring-1 ring-foreground/15">
+                <Icon className="size-5" aria-hidden />
+              </span>
+            }
+          />
+        ))}
+      </div>
     </div>
+  );
+}
+
+// ── Plans you pick up and move ─────────────────────────────────────────────
+
+const DAYS: {
+  id: string;
+  label: string;
+  sorted?: boolean;
+  rows: { id: string; name: string; when: string }[];
+}[] = [
+  {
+    id: "sat",
+    label: "Saturday",
+    sorted: true,
+    rows: [
+      { id: "lesson", name: "Ski lesson", when: "9:00 AM" },
+      { id: "lunch", name: "Lunch at the lodge", when: "12:30 PM" },
+    ],
+  },
+  { id: "sun", label: "Sunday", sorted: true, rows: [] },
+  {
+    id: "ideas",
+    label: "Ideas, in any order",
+    rows: [
+      { id: "sled", name: "Sledding", when: "" },
+      { id: "cider", name: "Cider mill", when: "" },
+      { id: "photos", name: "Horse ranch photos", when: "" },
+    ],
+  },
+];
+
+function MoveDemo({ say }: { say: Say }) {
+  const [days, setDays] = useState(DAYS);
+  return (
+    <MoveBoard
+      days={days}
+      onMove={(id, to) => {
+        const before = days;
+        const next = moveRow(days, id, to);
+        setDays(days.map((day, index) => ({ ...day, rows: next[index].rows })));
+        const day = days.find((each) => each.id === to.list);
+        const row = days.flatMap((each) => each.rows).find((r) => r.id === id);
+        say(`${row?.name}: ${day?.label}`, () => setDays(before));
+      }}
+    >
+      <div className="grid gap-5">
+        {days.map((day) => (
+          <div key={day.id}>
+            <h3 className="mb-2.5 text-sm font-semibold">{day.label}</h3>
+            <MoveList day={day.id}>
+              {day.rows.map((row) => (
+                <MoveRow
+                  key={row.id}
+                  id={row.id}
+                  className="bg-paper shadow-sm ring-1 ring-foreground/10"
+                >
+                  <p className="flex min-h-12 items-center justify-between gap-3 pr-4">
+                    <span className="font-medium">{row.name}</span>
+                    <span className="text-sm text-muted-foreground tabular-nums">
+                      {row.when}
+                    </span>
+                  </p>
+                </MoveRow>
+              ))}
+            </MoveList>
+          </div>
+        ))}
+      </div>
+    </MoveBoard>
   );
 }
 
@@ -640,31 +610,29 @@ function PiecesDemo() {
  * kit's gallery page shows it as one of its sections.
  */
 export function MotionGallery() {
-  const [notice, say] = useNotice();
   return (
-    <div>
-      <p className="eyebrow">Kit</p>
-      <h1 className="font-display text-3xl">Movement and gestures</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">
-        Each one has a tap or keyboard way to do the same thing, and a calm
-        version: turn on Reduce Motion in the phone's settings and things change
-        in place.
-      </p>
+    <div className="grid grid-cols-1 gap-10">
       <Section
-        title="The board and its marker"
-        where="A day or a whole trip as a board game: one of the calendar's views."
+        title="Plans you pick up and move"
+        where="Plan and the calendar. Drag a row by its grip to another day, or tap the grip for buttons and arrow keys. Saturday and Sunday keep their order by time; ideas can go in any order."
       >
-        <BoardDemo say={say} />
+        <MoveDemo say={say} />
       </Section>
       <Section
-        title="Game pieces"
-        where="Thick counters and wooden tiles for any button that stands for a plan or a thing. They rise when chosen and sink when pressed."
+        title="The trail down the day"
+        where="A day on Plan and Today. The line draws itself as you scroll, teal up to now."
       >
-        <PiecesDemo />
+        <TrailDemo />
       </Section>
       <Section
-        title="The view switch"
-        where="Day, Week and Trip on the calendar; List, Bags and People on Packing. The thumb slides from where it was."
+        title="Cards that lean, pins that rise"
+        where="Outfit and plan cards, and pins on the map. Move the mouse over the card or press it; tap a pin."
+      >
+        <LeanDemo />
+      </Section>
+      <Section
+        title="The sliding highlight"
+        where="A small choice inside a panel, such as Day, Week or Trip, and whose things on Outfits. The thumb slides from where it was."
       >
         <ViewSwitchDemo />
       </Section>
@@ -704,7 +672,6 @@ export function MotionGallery() {
       >
         <SendDemo />
       </Section>
-      {notice}
     </div>
   );
 }

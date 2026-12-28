@@ -152,8 +152,9 @@ export default async function ItineraryPage({
     <PlanNotices>
       <div className="space-y-10">
         <div className="space-y-3">
-          {/* The page's name and its tools share one line, on a phone too. */}
-          <div className="flex items-center justify-between gap-2">
+          {/* The page's name and its tools share one line, on all but the
+              smallest phones. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl leading-tight">Plan</h2>
             <div className="flex shrink-0 items-center gap-1.5">
               <span data-tour="plan-paste">
@@ -168,7 +169,7 @@ export default async function ItineraryPage({
                         aria-hidden
                       />
                       {/* The smallest phones keep the line with the icon alone. */}
-                      <span className="max-[359px]:sr-only">Paste</span>
+                      <span className="max-[389px]:sr-only">Paste</span>
                     </>
                   }
                 >
@@ -182,6 +183,15 @@ export default async function ItineraryPage({
                 mode={trip.travel_mode}
                 onChange={setTripTravelMode.bind(null, spaceKey, tripId)}
               />
+              {/* The same plans laid out by the hour, with outfits beside. */}
+              <Link
+                href={routes.schedule(spaceKey, tripId)}
+                title="See the plan as a calendar"
+                className="chip hover:border-pine/40"
+              >
+                <CalendarDays className="size-4 text-pine" aria-hidden />
+                <span className="max-sm:sr-only">Calendar</span>
+              </Link>
               {activities.length > 0 && (
                 <nav aria-label="What the plan shows">
                   <LayerChip
@@ -297,18 +307,20 @@ export default async function ItineraryPage({
                     <DayWeather weather={forecast.days[day]} />
                   )}
                 </DayHeading>
-                <Sheet
-                  title="New plan"
-                  triggerLabel={`Add a detailed plan for ${dayName}`}
-                  triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
-                  trigger={<ListPlus className="size-5" />}
-                >
-                  <ActivityForm
-                    action={saveActivity.bind(null, spaceKey, tripId, null)}
-                    day={day}
-                    tripMode={trip.travel_mode}
-                  />
-                </Sheet>
+                <span data-tour="plan-add-detailed" className="inline-flex">
+                  <Sheet
+                    title="New plan"
+                    triggerLabel={`Add a detailed plan for ${dayName}`}
+                    triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
+                    trigger={<ListPlus className="size-5" />}
+                  >
+                    <ActivityForm
+                      action={saveActivity.bind(null, spaceKey, tripId, null)}
+                      day={day}
+                      tripMode={trip.travel_mode}
+                    />
+                  </Sheet>
+                </span>
               </div>
 
               <div className="space-y-2.5">
@@ -412,15 +424,17 @@ export default async function ItineraryPage({
                   </div>
                 )}
                 {!narrowed && (
-                  <QuickAdd
-                    onAdd={quickAddActivity.bind(null, spaceKey, tripId, day)}
-                    label={`Add a plan for ${dayName}`}
-                    placeholder={
-                      activities.length === 0
-                        ? "Dinner 7pm, or “sushi?”"
-                        : "Add another…"
-                    }
-                  />
+                  <div data-tour="plan-add">
+                    <QuickAdd
+                      onAdd={quickAddActivity.bind(null, spaceKey, tripId, day)}
+                      label={`Add a plan for ${dayName}`}
+                      placeholder={
+                        activities.length === 0
+                          ? "Dinner 7pm, or “sushi?”"
+                          : "Add another…"
+                      }
+                    />
+                  </div>
                 )}
                 {(!narrowed || show === "stays") &&
                   staying.map((stay, index) => (
@@ -457,7 +471,9 @@ export default async function ItineraryPage({
           );
         })}
         <footer className="space-y-3">
-          <CalendarLink path={routes.calendar(spaceKey, tripId)} />
+          <div data-tour="plan-calendar">
+            <CalendarLink path={routes.calendar(spaceKey, tripId)} />
+          </div>
           <p className="text-center text-xs text-muted-foreground">
             Your calendar keeps itself up to date as the plan changes.
             {forecast && (
