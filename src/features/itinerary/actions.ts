@@ -6,7 +6,7 @@ import { z } from "zod";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
-import type { ActivityStatus } from "@/lib/database.types";
+import type { Activity, ActivityStatus } from "@/lib/database.types";
 import { addDays, daysBetween } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
@@ -106,6 +106,125 @@ export async function deleteActivity(spaceKey: string, activityId: string) {
   );
   // The plan after it is now reached from somewhere else.
   if (deleted) after(() => locateTrip(spaceKey, deleted.trip_id));
+  refresh();
+}
+
+/** Saves one line of a plan on its own: its note, or where it is. */
+export async function savePlanText(
+  spaceKey: string,
+  activityId: string,
+  field: "notes" | "location",
+  value: string,
+) {
+  const fields = {
+    notes: blankable(text(2000)),
+    location: blankable(text(300)),
+  };
+  const kept = fields[z.enum(["notes", "location"]).parse(field)].parse(value);
+  const plan = unwrapRow(
+    await db(spaceKey)
+      .from("activities")
+      .update(field === "notes" ? { notes: kept } : { location: kept })
+      .eq("id", id.parse(activityId))
+      .select("trip_id")
+      .single(),
+  );
+  if (field === "location") after(() => locateTrip(spaceKey, plan.trip_id));
+  refresh();
+}
+
+/** Everything a deleted plan needs to come back as it was. */
+export type RemovedPlan = {
+  plan: Omit<Activity, "space_id">;
+  /** The outfits that were picked for it. */
+  outfits: string[];
+};
+
+const removedPlan: z.ZodType<RemovedPlan> = z.object({
+  plan: z.object({
+    id,
+    trip_id: id,
+    title: z.string().min(1),
+    category: z.enum(ACTIVITY_CATEGORY_VALUES),
+    status: z.enum(ACTIVITY_STATUS_VALUES),
+    day,
+    start_time: time.nullable(),
+    end_time: time.nullable(),
+    end_day: day.nullable(),
+    location: z.string().nullable(),
+    url: z
+      .string()
+      .regex(/^https?:\/\//i)
+      .nullable(),
+    phone: z.string().nullable(),
+    confirmation: z.string().nullable(),
+    cost: z.number().nullable(),
+    notes: z.string().nullable(),
+    lat: z.number().nullable(),
+    lon: z.number().nullable(),
+    located_as: z.string().nullable(),
+    travel_mode: z.enum(TRAVEL_MODE_VALUES).nullable(),
+    travel_minutes: z.number().nullable(),
+    leave_at: time.nullable(),
+    entry: z.string().nullable(),
+    entry_ready: z.boolean(),
+    created_at: z.string(),
+  }),
+  outfits: z.array(id),
+});
+
+/** Deletes a plan, and returns what `restorePlan` needs to put it back. */
+export async function removePlan(
+  spaceKey: string,
+  activityId: string,
+): Promise<RemovedPlan> {
+  const client = db(spaceKey);
+  const links = unwrap(
+    await client
+      .from("outfit_activities")
+      .select("outfit_id")
+      .eq("activity_id", id.parse(activityId)),
+  );
+  const { space_id: _, ...plan } = unwrapRow(
+    await client
+      .from("activities")
+      .delete()
+      .eq("id", activityId)
+      .select("*")
+      .single(),
+  );
+  // The plan after it is now reached from somewhere else.
+  after(() => locateTrip(spaceKey, plan.trip_id));
+  refresh();
+  return { plan, outfits: links.map((link) => link.outfit_id) };
+}
+
+/** Puts a deleted plan back under the id it had, with its outfits. */
+export async function restorePlan(spaceKey: string, removed: RemovedPlan) {
+  const { plan, outfits } = removedPlan.parse(removed);
+  const client = db(spaceKey);
+  const trip = await getTrip(spaceKey, plan.trip_id);
+  unwrap(
+    await client
+      .from("activities")
+      .insert({ ...plan, trip_id: trip.id, space_id: trip.space_id }),
+  );
+  if (outfits.length > 0) {
+    // An outfit may have been deleted in the meantime.
+    const still = unwrap(
+      await client.from("outfits").select("id").in("id", outfits),
+    );
+    unwrap(
+      await client.from("outfit_activities").insert(
+        still.map((outfit) => ({
+          outfit_id: outfit.id,
+          activity_id: plan.id,
+          space_id: trip.space_id,
+        })),
+      ),
+    );
+  }
+  after(() => locateTrip(spaceKey, trip.id));
   refresh();
 }
 
