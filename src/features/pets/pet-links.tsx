@@ -19,7 +19,7 @@ export async function PetsAreaRow({ spaceKey, tripId }: Props) {
       title="Pets"
       figure={
         total === 0
-          ? "Nothing listed"
+          ? "No list yet"
           : done
             ? "All ready"
             : `${ready} of ${total} ready`
