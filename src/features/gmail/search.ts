@@ -1,4 +1,5 @@
 import "server-only";
+import { saysCancelled } from "@/features/confirmations/cancelled";
 import { bookingLink } from "@/features/confirmations/links";
 import { markedBookings } from "@/features/confirmations/marked";
 import {
@@ -248,12 +249,7 @@ function readEmail(email: GmailPart, trip: Around): Read {
   const subject = header(email, "subject");
   const saysOff =
     SAYS_CANCELLED.test(subject) ||
-    (SAYS_REFUND.test(subject) &&
-      texts.some((text) =>
-        /\b(reservation|booking|trip) (is |was |has been )?cancell?ed\b/i.test(
-          plainText(text),
-        ),
-      ));
+    (SAYS_REFUND.test(subject) && texts.some(saysCancelled));
 
   const marked = html ? markedBookings(html) : null;
   if (marked) {
