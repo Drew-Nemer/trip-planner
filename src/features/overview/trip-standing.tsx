@@ -26,6 +26,8 @@ export function TripStanding({
   staying,
   planHref,
   packingHref,
+  packedForHome,
+  onRepack,
   onAddPlan,
   onAddPlace,
 }: {
@@ -39,6 +41,10 @@ export function TripStanding({
   staying: Record<string, string[]>;
   planHref: string;
   packingHref: string;
+  /** How far packing to go home has got, or null before it is started. */
+  packedForHome: string | null;
+  /** Starts the ticks for the way home. */
+  onRepack: () => Promise<unknown>;
   /** Adds a plan, typed as one line, to a day. */
   onAddPlan: (day: string, input: string) => Promise<unknown>;
   /** Given while the trip has no place yet: where it is going. */
@@ -183,6 +189,8 @@ export function TripStanding({
           lastDay={stage.lastDay}
           planHref={planHref}
           packingHref={packingHref}
+          packedForHome={packedForHome}
+          onRepack={onRepack}
         />
       )}
     </div>

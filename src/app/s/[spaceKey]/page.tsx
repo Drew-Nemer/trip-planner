@@ -103,6 +103,7 @@ export default async function SpacePage({
                       </div>
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         {trip.packed} of {trip.toPack} packed
+                        {trip.repacking_since && " to go home"}
                       </p>
                     </div>
                   )}

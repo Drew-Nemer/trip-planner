@@ -26,6 +26,7 @@ import {
 } from "./bags";
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
+import { LEGS, type Leg, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
 
 /**
@@ -111,11 +112,6 @@ async function placeIn(
   }
   return { bag_id: bag.id, bag: bag.name, pocket: known ?? pocket };
 }
-
-const packedNow = (packed: boolean) => ({
-  packed,
-  packed_at: packed ? new Date().toISOString() : null,
-});
 
 /**
  * Files what was typed. Something already on that person's list is not
@@ -306,16 +302,40 @@ export async function updatePackingItem(
   return ok;
 }
 
+const leg = z.enum(LEGS);
+
+/** Ticks, or unticks, one thing for the way out. */
 export async function setPacked(
   spaceKey: string,
   itemId: string,
   packed: boolean,
 ) {
+  await setPackedMany(spaceKey, [itemId], packed);
+}
+
+/** Ticks, or unticks, one thing for the way out or the way home. */
+export async function setPackedFor(
+  spaceKey: string,
+  on: Leg,
+  itemId: string,
+  packed: boolean,
+) {
+  await setPackedMany(spaceKey, [itemId], packed, on);
+}
+
+/**
+ * Starts packing to go home, or goes back to the way out. It only says which
+ * set of ticks the household is on: neither set is cleared either way.
+ */
+export async function packFor(spaceKey: string, tripId: string, to: Leg) {
   unwrap(
     await db(spaceKey)
-      .from("packing_items")
-      .update({ packed, packed_at: packed ? new Date().toISOString() : null })
-      .eq("id", id.parse(itemId)),
+      .from("trips")
+      .update({
+        repacking_since:
+          leg.parse(to) === "home" ? new Date().toISOString() : null,
+      })
+      .eq("id", id.parse(tripId)),
   );
   refresh();
 }
@@ -330,13 +350,14 @@ export async function moveItems(
   ids: string[],
   to: Destination,
   alsoPacked: boolean,
+  on: Leg = "out",
 ) {
   const trip = await getTrip(spaceKey, tripId);
   const where = await placeIn(spaceKey, trip, to);
   unwrap(
     await db(spaceKey)
       .from("packing_items")
-      .update({ ...where, ...(alsoPacked ? packedNow(true) : {}) })
+      .update({ ...where, ...(alsoPacked ? tickFor(leg.parse(on), true) : {}) })
       .in("id", itemIds.parse(ids)),
   );
   refresh();
@@ -347,11 +368,12 @@ export async function setPackedMany(
   spaceKey: string,
   ids: string[],
   packed: boolean,
+  on: Leg = "out",
 ) {
   unwrap(
     await db(spaceKey)
       .from("packing_items")
-      .update(packedNow(packed))
+      .update(tickFor(leg.parse(on), packed))
       .in("id", itemIds.parse(ids)),
   );
   refresh();
@@ -380,8 +402,10 @@ export async function restoreItems(
     pocket: string | null;
     packed: boolean;
   }[],
+  on: Leg = "out",
 ) {
   const client = db(spaceKey);
+  const ticked = leg.parse(on);
   // Things that shared a place go back in one write.
   const places = new Map<string, z.infer<typeof snapshot>>();
   for (const row of snapshot.parse(before)) {
@@ -397,7 +421,7 @@ export async function restoreItems(
             bag_id: rows[0].bag_id,
             bag: rows[0].bag,
             pocket: rows[0].pocket,
-            ...packedNow(rows[0].packed),
+            ...tickFor(ticked, rows[0].packed),
           })
           .in(
             "id",
@@ -405,17 +429,6 @@ export async function restoreItems(
           ),
       ),
     ),
-  );
-  refresh();
-}
-
-/** Unchecks the whole list, ready to pack again for the trip home. */
-export async function unpackAll(spaceKey: string, tripId: string) {
-  unwrap(
-    await db(spaceKey)
-      .from("packing_items")
-      .update({ packed: false, packed_at: null })
-      .eq("trip_id", id.parse(tripId)),
   );
   refresh();
 }

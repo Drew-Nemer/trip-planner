@@ -14,7 +14,8 @@ import {
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
 import type { Bag } from "@/lib/database.types";
-import { moveItems, restoreItems, setPackedMany } from "./actions";
+import { moveItems, packFor, restoreItems, setPackedMany } from "./actions";
+import type { Leg } from "./leg";
 
 /** As much of an item as moving it, and undoing that, needs. */
 export type Placed = {
@@ -30,6 +31,9 @@ type Notice = { text: string; undo?: () => Promise<unknown> };
 type Selection = {
   spaceKey: string;
   tripId: string;
+  /** Which set of ticks is on screen: the way out, or the way home. */
+  leg: Leg;
+  /** Every item on the trip, `packed` being its tick for that leg. */
   items: Placed[];
   /** The bags coming on this trip. */
   bags: Bag[];
@@ -72,6 +76,7 @@ const things = (count: number) =>
 export function PackingSelection({
   spaceKey,
   tripId,
+  leg,
   items,
   bags,
   more,
@@ -80,6 +85,7 @@ export function PackingSelection({
 }: {
   spaceKey: string;
   tripId: string;
+  leg: Leg;
   /** Every item on the trip, so a move can be undone. */
   items: Placed[];
   /** The bags coming on this trip. */
@@ -129,6 +135,7 @@ export function PackingSelection({
     () => ({
       spaceKey,
       tripId,
+      leg,
       items,
       bags,
       more,
@@ -143,6 +150,7 @@ export function PackingSelection({
     [
       spaceKey,
       tripId,
+      leg,
       items,
       bags,
       more,
@@ -188,7 +196,7 @@ export function PackingSelection({
 
 /** The actions for what is picked: move, tick, and leave. */
 function SelectionBar() {
-  const { spaceKey, items, chosen, stop, run } = usePacking();
+  const { spaceKey, leg, items, chosen, stop, run } = usePacking();
   const ids = [...chosen];
   const before = items.filter((item) => chosen.has(item.id));
 
@@ -224,8 +232,8 @@ function SelectionBar() {
             onClick={() => {
               run(
                 `Packed ${things(ids.length)}`,
-                () => setPackedMany(spaceKey, ids, true),
-                () => restoreItems(spaceKey, before),
+                () => setPackedMany(spaceKey, ids, true, leg),
+                () => restoreItems(spaceKey, before, leg),
               );
               stop();
             }}
@@ -277,7 +285,7 @@ const NEW = "\u0000new";
  * means; the switch underneath is for planning where things will go.
  */
 function MoveForm() {
-  const { spaceKey, tripId, items, bags, more, chosen, stop, run } =
+  const { spaceKey, tripId, leg, items, bags, more, chosen, stop, run } =
     usePacking();
   // Undefined until a choice is made; null is "not in a bag".
   const [bagId, setBagId] = useState<string | null | undefined>(undefined);
@@ -320,8 +328,9 @@ function MoveForm() {
                 pocket: name ? toPocket : null,
               },
               Boolean(name) && packToo,
+              leg,
             ),
-          () => restoreItems(spaceKey, before),
+          () => restoreItems(spaceKey, before, leg),
         );
         event.currentTarget.closest("dialog")?.close();
         stop();
@@ -523,31 +532,36 @@ export function SelectAll({ ids }: { ids: string[] }) {
 }
 
 /**
- * Unticks a set of things so they can be packed again for the way home. It
- * does it straight away and offers Undo, and only touches what it names.
+ * Starts a fresh set of ticks for the way home, or goes back to the way out.
+ * Neither set is ever cleared, so it happens straight away, with Undo.
  */
-export function RepackButton({
-  ids,
+export function LegButton({
+  to,
+  className,
   children,
 }: {
-  /** The packed items to untick. */
-  ids: string[];
+  to: Leg;
+  className: string;
   children: ReactNode;
 }) {
-  const { spaceKey, items, run } = usePacking();
+  const { spaceKey, tripId, leg, run } = usePacking();
   return (
     <button
       type="button"
-      data-tour="packing-repack"
-      className="btn btn-quiet"
-      onClick={() => {
-        const before = items.filter((item) => ids.includes(item.id));
+      data-tour={to === "home" ? "packing-repack" : undefined}
+      className={className}
+      onClick={() =>
         run(
-          `Unticked ${things(ids.length)}`,
-          () => setPackedMany(spaceKey, ids, false),
-          () => restoreItems(spaceKey, before),
-        );
-      }}
+          to === "home" ? "Now packing to go home" : "Back to the way there",
+          async () => {
+            await packFor(spaceKey, tripId, to);
+            // The button sits at the end of a long list; the new one starts
+            // at the top.
+            window.scrollTo({ top: 0 });
+          },
+          () => packFor(spaceKey, tripId, leg),
+        )
+      }
     >
       {children}
     </button>

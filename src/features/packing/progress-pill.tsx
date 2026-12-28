@@ -12,11 +12,14 @@ const AROUND = 2 * Math.PI * RADIUS;
 export function ProgressPill({
   packed,
   total,
+  goingHome = false,
   narrowed,
   href,
 }: {
   packed: number;
   total: number;
+  /** These are the ticks for the way home, and the count says so. */
+  goingHome?: boolean;
   /** The list is already narrowed to what is left. */
   narrowed: boolean;
   /** Where a tap goes: what is left, or back to everything. */
@@ -24,6 +27,7 @@ export function ProgressPill({
 }) {
   const left = total - packed;
   const done = left === 0;
+  const packedFor = goingHome ? "packed to go home" : "packed";
   if (narrowed) {
     return (
       <Link
@@ -44,7 +48,9 @@ export function ProgressPill({
       replace
       scroll={false}
       aria-label={
-        done ? "All packed" : `${packed} of ${total} packed. Show what is left`
+        done
+          ? `All ${packedFor}`
+          : `${packed} of ${total} ${packedFor}. Show what is left`
       }
       className="glass-strong pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full py-1.5 pr-4 pl-2.5 text-sm font-medium shadow-lg"
     >
@@ -79,7 +85,7 @@ export function ProgressPill({
           />
         </svg>
       )}
-      {done ? "All packed" : `${packed} of ${total} packed`}
+      {done ? `All ${packedFor}` : `${packed} of ${total} ${packedFor}`}
     </Link>
   );
 }

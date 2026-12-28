@@ -16,13 +16,14 @@ import {
   toPackingSort,
   toPackingView,
 } from "@/features/packing/group";
+import { forLeg, legOf, mayBeAtHome } from "@/features/packing/leg";
 import { BagAdd, PackingAdd } from "@/features/packing/packing-add";
 import { PackingItemRow } from "@/features/packing/packing-item-row";
 import { ProgressPill } from "@/features/packing/progress-pill";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import {
+  LegButton,
   PackingSelection,
-  RepackButton,
   SelectAll,
   SelectToggle,
 } from "@/features/packing/selection";
@@ -30,6 +31,7 @@ import { PackingToolbar } from "@/features/packing/toolbar";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
+import { getTrip } from "@/features/trips/queries";
 import type { PackingCategory } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 
@@ -71,12 +73,21 @@ export default async function PackingPage({
     query.show ?? (query.packed === "hide" ? "left" : undefined),
   );
   const sort = toPackingSort(query.sort);
-  const [allItems, people, outfitLinks, { saved, onTrip }] = await Promise.all([
-    listPackingItems(spaceKey, tripId),
-    listPeople(spaceKey),
-    getOutfitLinks(spaceKey, tripId),
-    listBags(spaceKey, tripId),
-  ]);
+  const [trip, listed, people, outfitLinks, { saved, onTrip }] =
+    await Promise.all([
+      getTrip(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      listPeople(spaceKey),
+      getOutfitLinks(spaceKey, tripId),
+      listBags(spaceKey, tripId),
+    ]);
+  const leg = legOf(trip);
+  const goingHome = leg === "home";
+  const allItems = forLeg(listed, leg);
+  // On the way home, what was never ticked on the way out may not be here.
+  const leftBehind = new Set(
+    listed.filter((item) => mayBeAtHome(item, trip)).map((item) => item.id),
+  );
   const more = saved.filter((bag) => !onTrip.includes(bag));
   const person = people.find((p) => p.id === who) ?? null;
   const outfitsWith = (itemId: string) =>
@@ -94,18 +105,12 @@ export default async function PackingPage({
   const shown = filterByShow(items, show);
   const blocks = layOutPacking(shown, view, people, { bags: onTrip, sort });
   const { packed, total } = progress(items);
-  const packedIds = items.filter((item) => item.packed).map((item) => item.id);
-  const whose =
-    who === "all"
-      ? "everything"
-      : who === "shared"
-        ? "the shared things"
-        : `${person?.name ?? "these"}'s things`;
 
   return (
     <PackingSelection
       spaceKey={spaceKey}
       tripId={tripId}
+      leg={leg}
       items={allItems.map(({ id, bag_id, bag, pocket, packed }) => ({
         id,
         bag_id,
@@ -120,6 +125,7 @@ export default async function PackingPage({
           <ProgressPill
             packed={packed}
             total={total}
+            goingHome={goingHome}
             narrowed={show === "left"}
             href={`${routes.packing(spaceKey, tripId)}${packingQuery({
               view,
@@ -164,6 +170,18 @@ export default async function PackingPage({
           </div>
         ) : (
           <>
+            {goingHome && (
+              <p className="-mt-2.5 mb-1 flex items-center gap-1 text-sm">
+                <span className="font-semibold">Packing to go home</span>
+                <LegButton
+                  to="out"
+                  className="min-h-11 cursor-pointer rounded-full px-2.5 text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  Switch back
+                </LegButton>
+              </p>
+            )}
+
             <PackingToolbar
               view={view}
               who={who}
@@ -265,6 +283,12 @@ export default async function PackingPage({
                               <PackingItemRow
                                 key={item.id}
                                 item={item}
+                                leg={leg}
+                                note={
+                                  leftBehind.has(item.id) && !item.packed
+                                    ? "Not ticked on the way there"
+                                    : undefined
+                                }
                                 people={people}
                                 bags={onTrip}
                                 more={more}
@@ -303,14 +327,14 @@ export default async function PackingPage({
               </div>
             )}
 
-            {packedIds.length > 0 && (
+            {!goingHome && allItems.some((item) => item.packed) && (
               <div className="flex flex-col items-start gap-1 pt-2">
-                <RepackButton ids={packedIds}>
+                <LegButton to="home" className="btn btn-quiet">
                   Repack for the way home
-                </RepackButton>
+                </LegButton>
                 <p className="text-xs text-muted-foreground">
-                  Unticks {whose} here ({packedIds.length} packed) so you can
-                  pack again. You can undo it.
+                  The same list with fresh ticks, for everyone. What you ticked
+                  for the way there stays saved.
                 </p>
               </div>
             )}

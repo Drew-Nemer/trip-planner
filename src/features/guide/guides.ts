@@ -422,14 +422,19 @@ export const HOW_TOS: Guide[] = [
   {
     id: "repack",
     title: "Repack for the way home",
-    summary: "Untick everything in one tap",
+    summary: "The same list with fresh ticks",
     group: "packing",
     steps: [
       {
         target: "packing-repack",
         area: "packing",
         title: "Tap Repack for the way home",
-        body: "It’s at the end of the list once something is packed. Everything is unticked so you can pack again, and Undo is right there.",
+        body: "It’s at the end of the list once something is packed. You get fresh ticks for the same list, so there’s nothing to type again.",
+      },
+      {
+        area: "packing",
+        title: "Switch back whenever you like",
+        body: "Switch back is at the top of the list. What you ticked for the way there is still ticked, and so is what you’ve packed to go home.",
       },
     ],
   },

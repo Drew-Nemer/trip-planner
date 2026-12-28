@@ -7,15 +7,18 @@ import { Sheet } from "@/components/sheet";
 import { PersonTag } from "@/features/spaces/person-tag";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
-import { deletePackingItem, setPacked, updatePackingItem } from "./actions";
+import { deletePackingItem, setPackedFor, updatePackingItem } from "./actions";
 import { PACKING_CATEGORIES } from "./categories";
 import { asksFor, detailTags } from "./details";
 import { ItemFields } from "./item-fields";
+import type { Leg } from "./leg";
 import { Selectable } from "./selection";
 import { SwipeToPack } from "./swipe-to-pack";
 
 export function PackingItemRow({
   item,
+  leg,
+  note,
   people,
   bags,
   more,
@@ -24,7 +27,11 @@ export function PackingItemRow({
   showOwner,
   showPlace = true,
 }: {
+  /** `packed` is its tick for this leg. */
   item: PackingItem;
+  leg: Leg;
+  /** Something to know about it today, said before its other details. */
+  note?: string;
   people: Person[];
   /** The bags coming on this trip. */
   bags: Bag[];
@@ -42,6 +49,7 @@ export function PackingItemRow({
       ? `${item.bag}${item.pocket ? ` › ${item.pocket}` : ""}`
       : null;
   const details = [
+    note,
     item.size && asksFor(item.category, "size") && `Size ${item.size}`,
     ...detailTags(item),
     ...outfits.map((outfit) => outfit.name),
@@ -62,7 +70,7 @@ export function PackingItemRow({
       <SwipeToPack packed={item.packed}>
         <CheckToggle
           checked={item.packed}
-          onChange={setPacked.bind(null, spaceKey, item.id)}
+          onChange={setPackedFor.bind(null, spaceKey, leg, item.id)}
           label={`${item.name} packed`}
         />
         <Sheet
