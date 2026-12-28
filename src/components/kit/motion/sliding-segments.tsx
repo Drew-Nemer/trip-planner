@@ -2,10 +2,14 @@
 
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  startTransition,
   useLayoutEffect,
+  useOptimistic,
   useRef,
   useState,
 } from "react";
@@ -18,8 +22,13 @@ export type Segment = {
   /** With an address the choice is a link, so the view is part of the URL. */
   href?: string;
   icon?: LucideIcon;
-  /** Show the icon alone. The label is still read out and shown as a tip. */
-  iconOnly?: boolean;
+  /**
+   * Show the icon alone, always or only on a phone. The label is still read
+   * out and shown as a tip.
+   */
+  iconOnly?: boolean | "phone";
+  /** Links only: Back returns to the view before, instead of skipping it. */
+  push?: boolean;
 };
 
 /**
@@ -28,13 +37,14 @@ export type Segment = {
  * you came from, and stretches a little on the way.
  *
  * Give every option an `href` and the choices are links (the view survives a
- * refresh and the back button). Without addresses they are buttons that call
+ * refresh and the back button). The thumb sets off on the tap, without
+ * waiting for the page. Without addresses the choices are buttons that call
  * `onChange`, and the arrow keys move between them.
  */
 export function SlidingSegments({
   label,
   options,
-  value,
+  value: current,
   onChange,
   className,
 }: {
@@ -51,6 +61,9 @@ export function SlidingSegments({
   const [ready, setReady] = useState(false);
   const lastX = useRef<number | null>(null);
   const links = options.every((option) => option.href !== undefined);
+  const router = useRouter();
+  // The tapped view, until its page is here or the way there has failed.
+  const [value, setTapped] = useOptimistic(current);
 
   // The thumb sits behind the current choice, whatever width its word has.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new choice or a new set of choices moves the thumb
@@ -108,10 +121,16 @@ export function SlidingSegments({
     const inside = (
       <>
         {Icon && <Icon className="size-4" aria-hidden />}
-        {option.iconOnly ? (
+        {option.iconOnly === true ? (
           <span className="sr-only">{option.label}</span>
         ) : (
-          <span className={styles.segLabel} data-label={option.label}>
+          <span
+            className={cn(
+              styles.segLabel,
+              option.iconOnly === "phone" && "max-sm:sr-only",
+            )}
+            data-label={option.label}
+          >
             <span>{option.label}</span>
           </span>
         )}
@@ -127,10 +146,19 @@ export function SlidingSegments({
       <Link
         key={option.value}
         href={option.href}
-        replace
+        replace={!option.push}
         scroll={false}
         aria-current={on ? "true" : undefined}
-        onClick={() => onChange?.(option.value)}
+        // Not called for a click that opens a new tab, which moves nothing.
+        onNavigate={(event) => {
+          event.preventDefault();
+          const { href = "", push } = option;
+          startTransition(() => {
+            setTapped(option.value);
+            onChange?.(option.value);
+            router[push ? "push" : "replace"](href, { scroll: false });
+          });
+        }}
         {...shared}
       >
         {inside}
@@ -152,7 +180,7 @@ export function SlidingSegments({
   });
 
   const thumbStyle = thumb
-    ? ({ "--x": `${thumb.x}px`, "--w": `${thumb.w}px` } as React.CSSProperties)
+    ? ({ "--x": `${thumb.x}px`, "--w": `${thumb.w}px` } as CSSProperties)
     : undefined;
   const body = (
     <>

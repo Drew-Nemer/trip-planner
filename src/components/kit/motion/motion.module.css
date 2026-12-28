@@ -405,7 +405,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 0 12px;
+    padding: 0 8px;
     border-radius: 9999px;
     color: var(--muted-foreground);
     font-size: 0.9375rem;
@@ -444,9 +444,16 @@
     font-weight: 600;
     visibility: hidden;
   }
+  /* Five choices fit across the narrowest iPhone; wider screens get room. */
+  @media (min-width: 400px) {
+    .segItem {
+      padding: 0 11px;
+    }
+  }
   @media (min-width: 640px) {
     .segItem {
       min-height: 36px;
+      padding: 0 13px;
     }
   }
   /* What the switch changes cross-fades. */
