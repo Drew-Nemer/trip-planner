@@ -73,6 +73,7 @@ export function LookStand({
   outfit,
   wearer,
   spaceKey,
+  isDressing = false,
   told,
   details,
 }: {
@@ -81,6 +82,8 @@ export function LookStand({
   /** Whose wardrobe it stands in. */
   wearer: Person | null;
   spaceKey: string;
+  /** It is the one in the dressing room next to the wardrobe. */
+  isDressing?: boolean;
   /** Words beside the figure, where there is room for them. */
   told?: ReactNode;
   /** What the name plate opens. */
@@ -102,9 +105,11 @@ export function LookStand({
       style={{ "--figures": outfit.looks.length } as CSSProperties}
       data-choices={several ? "" : undefined}
       data-told={told ? "" : undefined}
+      data-dressing={isDressing ? "" : undefined}
     >
       <Link
         href={routes.outfit(spaceKey, outfit.trip_id, outfit.id)}
+        aria-current={isDressing ? "page" : undefined}
         data-tour="outfit-figure"
         aria-label={lookLabel(stand, outfit)}
         className={styles.look}

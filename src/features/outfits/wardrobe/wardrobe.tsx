@@ -207,7 +207,8 @@ export function Wardrobe(props: WardrobeProps) {
 const objectFor = (plan: Activity | null) =>
   plan && pickPicture(planPictures(plan), OBJECTS);
 
-function EveryDay(props: WardrobeProps) {
+/** A shelf for each day, with the looks worn then. */
+export function EveryDay(props: WardrobeProps) {
   const { shelves, person } = props;
   // Looks with neither a plan nor a day have a shelf of their own, last.
   return (
@@ -366,6 +367,7 @@ function OnShelf({
   activities,
   packingItems,
   outfits,
+  dressing,
   stand,
   all,
   told,
@@ -396,6 +398,7 @@ function OnShelf({
       outfit={outfit}
       wearer={person}
       spaceKey={spaceKey}
+      isDressing={outfit.id === dressing}
       told={told}
       details={
         <div className="space-y-5">
