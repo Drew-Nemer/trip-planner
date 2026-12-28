@@ -36,6 +36,8 @@ export function buildItinerary(
   const stays = activities.filter(
     (activity) => activity.category === "lodging" && activity.end_day,
   );
+  // Checking out is something on a day too, even a day after the trip ends.
+  for (const stay of stays) days.add(stay.end_day as string);
 
   return [...days].sort().map((day) => ({
     day,

@@ -2,7 +2,7 @@ import { CalendarDays, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty } from "@/components/empty";
-import { AREA_ICONS } from "@/components/icons";
+import { AREA_ICONS, AREA_TINTS, DressForm } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
 import { quickAddActivity } from "@/features/itinerary/actions";
 import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
@@ -75,6 +75,9 @@ export default async function OverviewPage({
     .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b));
   const maybes = activities.filter((a) => a.status === "idea");
   const outfits = buildOutfitViews(outfitLinks, packingItems, activities);
+  // The outfit the figure opens on: one with nothing on it yet, or the first.
+  const toDress =
+    outfits.find((outfit) => outfit.pieces.length === 0) ?? outfits[0];
   const piecesToPack = new Set(
     outfits.flatMap((outfit) =>
       outfit.pieces.filter((piece) => !piece.packed).map((piece) => piece.id),
@@ -176,6 +179,7 @@ export default async function OverviewPage({
             <AreaRow
               href={routes.trip(spaceKey, tripId)}
               icon={CalendarDays}
+              tint={AREA_TINTS.plan}
               title="Plan"
               figure={
                 plans.length > 0 ? count(plans.length, "plan") : "No plans yet"
@@ -191,6 +195,7 @@ export default async function OverviewPage({
             <AreaRow
               href={routes.outfits(spaceKey, tripId)}
               icon={AREA_ICONS.outfits}
+              tint={AREA_TINTS.outfits}
               title="Outfits"
               figure={
                 outfits.length > 0
@@ -206,8 +211,25 @@ export default async function OverviewPage({
               }
             />
             <AreaRow
+              href={
+                toDress
+                  ? routes.outfit(spaceKey, tripId, toDress.id)
+                  : routes.outfits(spaceKey, tripId)
+              }
+              icon={DressForm}
+              tint={AREA_TINTS.outfits}
+              title="Dress the figure"
+              figure="Try it on"
+              detail={
+                toDress
+                  ? `Opens ${toDress.name}`
+                  : "Name an outfit, then see it on a figure"
+              }
+            />
+            <AreaRow
               href={routes.packing(spaceKey, tripId)}
               icon={AREA_ICONS.packing}
+              tint={AREA_TINTS.packing}
               title="Packing"
               figure={
                 packing.total === 0
