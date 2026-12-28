@@ -16,7 +16,7 @@ const BY_WORD: [RegExp, SceneName][] = [
 
 /** Every word `planKind` can give, and the picture that shows it. */
 const BY_KIND: Record<string, SceneName> = {
-  Flight: "flight",
+  Flight: "plane",
   Train: "train",
   Shuttle: "bus",
   Bus: "bus",
@@ -24,13 +24,13 @@ const BY_KIND: Record<string, SceneName> = {
   Ride: "taxi",
   Walk: "walk",
   Drive: "drive",
-  "Way back": "inn",
+  "Way back": "stay",
   "Wake up": "bed",
   Sleep: "bed",
   "Get ready": "ready",
-  Pack: "pack",
+  Pack: "packing",
   Breakfast: "breakfast",
-  Café: "cafe",
+  Café: "coffee",
   Drinks: "drinks",
   Snow: "ski",
   Spa: "spa",
@@ -44,7 +44,7 @@ const BY_KIND: Record<string, SceneName> = {
 
 const BY_CATEGORY: Partial<Record<Activity["category"], SceneName>> = {
   travel: "drive",
-  lodging: "inn",
+  lodging: "stay",
   food: "dinner",
   activity: "walk",
   photo: "photo",

@@ -1,0 +1,59 @@
+/* The path. The ground shows through its edges, so it lies as well in sand
+   and grass as it does in snow. */
+.bank {
+  stroke: rgb(96 124 140 / 0.1);
+}
+.groove {
+  stroke: rgb(84 108 124 / 0.2);
+}
+.side {
+  fill: #8a6a4c;
+}
+.face {
+  transition: fill 0.25s;
+}
+.grain {
+  fill: none;
+  stroke: rgb(160 120 74 / 0.34);
+  stroke-width: 0.9;
+}
+.plank[data-behind] .side {
+  fill: #0a4f49;
+}
+.plank[data-behind] .face {
+  fill: #2f8f86;
+}
+.plank[data-behind] .grain {
+  stroke: rgb(255 255 255 / 0.28);
+}
+
+/* Drawn on the server for a phone. Anything wider is laid out again once its
+   width is known, and keeps still until then. */
+@media (width >= 40rem) {
+  .board[data-unmeasured] {
+    visibility: hidden;
+  }
+}
+
+/* She has a layer of her own: her outline is a filter, which would otherwise
+   be worked out again for every step she takes. */
+.figure {
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.shadow {
+  position: absolute;
+  top: -8px;
+  left: -27px;
+  width: 58px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(30 50 65 / 0.5),
+    transparent
+  );
+}
