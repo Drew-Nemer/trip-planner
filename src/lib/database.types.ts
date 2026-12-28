@@ -77,6 +77,19 @@ export type Activity = {
   created_at: string;
 };
 
+/** Where a piece is worn, head to toe. Labels are in the outfits feature. */
+export type GarmentSlot =
+  | "beauty"
+  | "layer"
+  | "dress"
+  | "top"
+  | "bottom"
+  | "under"
+  | "shoes"
+  | "bag"
+  | "accessory"
+  | "extra";
+
 export type PackingItem = {
   id: string;
   space_id: string;
@@ -85,6 +98,10 @@ export type PackingItem = {
   category: PackingCategory;
   person_id: string | null;
   bag: string | null;
+  /** As written on the label: "M", "8", "32x30". */
+  size: string | null;
+  /** Set only when the name alone does not say where it is worn. */
+  slot: GarmentSlot | null;
   quantity: number;
   packed: boolean;
   packed_at: string | null;
@@ -104,12 +121,22 @@ export type Todo = {
   created_at: string;
 };
 
+export type TimeOfDay =
+  | "morning"
+  | "daytime"
+  | "afternoon"
+  | "evening"
+  | "travel";
+
 export type Outfit = {
   id: string;
   space_id: string;
   trip_id: string;
   name: string;
   person_id: string | null;
+  /** When it is worn, for a look that goes with a day more than with one plan. */
+  day: string | null;
+  time_of_day: TimeOfDay | null;
   styling: string | null;
   inspo: string | null;
   notes: string | null;
@@ -166,6 +193,8 @@ export type Database = {
         | "category"
         | "person_id"
         | "bag"
+        | "size"
+        | "slot"
         | "quantity"
         | "packed"
         | "packed_at"
@@ -176,7 +205,13 @@ export type Database = {
       >;
       outfits: Table<
         Outfit,
-        Generated | "person_id" | "styling" | "inspo" | "notes"
+        | Generated
+        | "person_id"
+        | "day"
+        | "time_of_day"
+        | "styling"
+        | "inspo"
+        | "notes"
       >;
       outfit_items: Table<OutfitItem, never>;
       outfit_activities: Table<OutfitActivity, never>;

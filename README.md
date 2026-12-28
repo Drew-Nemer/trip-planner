@@ -20,7 +20,9 @@ note of what is still to pack.
   own. Bags, progress, and one tap to repack for the way home.
 - **Outfits**: named outfits built from the packing list, grouped by person.
   New pieces are added to packing automatically. A plan can hold any number of
-  outfits, one per person or a few options, chosen from the plan itself.
+  outfits, one per person or a few options, chosen from the plan itself. Each
+  outfit has a dressing screen: the look stays on top while you browse your
+  things by part of the body and tap pieces on and off.
 - **To-dos**: the short list of things to sort out before leaving.
 
 There are no accounts. Each household gets a private link, and anyone with

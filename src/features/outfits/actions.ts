@@ -9,11 +9,14 @@ import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
+  day,
   id,
   ok,
   parseForm,
   text,
 } from "@/lib/forms";
+import { SLOT_VALUES, slotByName } from "./garments";
+import { TIME_OF_DAY_VALUES } from "./when";
 
 /** Names a new outfit. Started from a plan, it is set to be worn for that plan. */
 export async function addOutfit(
@@ -93,12 +96,16 @@ export async function setOutfitWorn(
  * Adds pieces to an outfit from one typed line. A piece already on the
  * wearer's packing list is reused; anything new is added to the packing
  * list first, so an outfit can never hold something that is not being packed.
+ * `typedUnder` is the part of the outfit the line was typed under, used for a
+ * new piece whose name does not say where it is worn.
  */
 export async function addPieces(
   spaceKey: string,
   outfitId: string,
   input: string,
+  typedUnder?: string,
 ) {
+  const under = typedUnder ? z.enum(SLOT_VALUES).parse(typedUnder) : null;
   const typed = parseQuickAdd(input.slice(0, 500));
   if (typed.length === 0) return;
   const client = db(spaceKey);
@@ -136,6 +143,7 @@ export async function addPieces(
         .insert({
           ...piece,
           category: guessCategory(piece.name),
+          slot: slotByName(piece.name) ? null : under,
           person_id: outfit.person_id,
           trip_id: outfit.trip_id,
           space_id: outfit.space_id,
@@ -153,6 +161,35 @@ export async function addPieces(
         packing_item_id,
         space_id: outfit.space_id,
       })),
+      { ignoreDuplicates: true },
+    ),
+  );
+  refresh();
+}
+
+/** Puts a piece that is already being packed on an outfit, or takes it off. */
+export async function setPieceWorn(
+  spaceKey: string,
+  outfitId: string,
+  packingItemId: string,
+  worn: boolean,
+) {
+  if (!worn) return removePiece(spaceKey, outfitId, packingItemId);
+  const client = db(spaceKey);
+  const outfit = unwrapRow(
+    await client
+      .from("outfits")
+      .select("id, space_id")
+      .eq("id", id.parse(outfitId))
+      .single(),
+  );
+  unwrap(
+    await client.from("outfit_items").upsert(
+      {
+        outfit_id: outfit.id,
+        packing_item_id: id.parse(packingItemId),
+        space_id: outfit.space_id,
+      },
       { ignoreDuplicates: true },
     ),
   );
@@ -178,6 +215,8 @@ export async function removePiece(
 const outfit = z.object({
   name: text(80),
   person_id: blankable(id),
+  day: blankable(day),
+  time_of_day: blankable(z.enum(TIME_OF_DAY_VALUES)),
   styling: blankable(text(500)),
   inspo: blankable(text(2000)),
   notes: blankable(text(2000)),

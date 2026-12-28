@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { SLOT_VALUES } from "@/features/outfits/garments";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
@@ -59,6 +60,9 @@ const item = z.object({
   category: z.enum(PACKING_CATEGORY_VALUES),
   person_id: blankable(id),
   bag: blankable(text(40)),
+  size: blankable(text(20)),
+  // Only sent for things that are worn.
+  slot: blankable(z.enum(SLOT_VALUES)).optional(),
 });
 
 export async function updatePackingItem(

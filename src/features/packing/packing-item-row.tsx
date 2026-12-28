@@ -3,6 +3,7 @@ import { CheckToggle } from "@/components/check-toggle";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { Sheet } from "@/components/sheet";
+import { SLOT_VALUES, SLOTS, slotFor } from "@/features/outfits/garments";
 import { PersonTag } from "@/features/spaces/person-tag";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { deletePackingItem, setPacked, updatePackingItem } from "./actions";
@@ -25,7 +26,9 @@ export function PackingItemRow({
   spaceKey: string;
   showOwner: boolean;
 }) {
-  const details = [...outfits, item.bag].filter(Boolean).join(" · ");
+  const details = [item.size && `Size ${item.size}`, ...outfits, item.bag]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <li className="flex items-center">
@@ -132,21 +135,48 @@ export function PackingItemRow({
               </select>
             </Field>
           </div>
-          <Field label="Bag" hint="optional">
-            <input
-              name="bag"
-              className="input"
-              maxLength={40}
-              list="bag-names"
-              defaultValue={item.bag ?? ""}
-              placeholder="Carry-on, backpack…"
-            />
-            <datalist id="bag-names">
-              {bags.map((bag) => (
-                <option key={bag} value={bag} />
-              ))}
-            </datalist>
-          </Field>
+          <div className="grid grid-cols-[1fr_6rem] gap-3">
+            <Field label="Bag" hint="optional">
+              <input
+                name="bag"
+                className="input"
+                maxLength={40}
+                list="bag-names"
+                defaultValue={item.bag ?? ""}
+                placeholder="Carry-on, backpack…"
+              />
+              <datalist id="bag-names">
+                {bags.map((bag) => (
+                  <option key={bag} value={bag} />
+                ))}
+              </datalist>
+            </Field>
+            <Field label="Size" hint="optional">
+              <input
+                name="size"
+                className="input"
+                maxLength={20}
+                defaultValue={item.size ?? ""}
+                placeholder="M, 8, 32"
+              />
+            </Field>
+          </div>
+          {slotFor(item) !== "extra" && (
+            <Field label="Worn as" hint="for outfits">
+              <select
+                name="slot"
+                className="input"
+                defaultValue={item.slot ?? ""}
+              >
+                <option value="">Work it out from the name</option>
+                {SLOT_VALUES.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {SLOTS[slot]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </ActionForm>
       </Sheet>
     </li>

@@ -38,7 +38,7 @@ export function PlanOutfits({
         .map((outfit) => (
           <Link
             key={outfit.id}
-            href={`${routes.outfits(spaceKey, activity.trip_id)}#outfit-${outfit.id}`}
+            href={routes.outfit(spaceKey, activity.trip_id, outfit.id)}
             className="plan-link"
           >
             <Shirt className="size-4 shrink-0" />

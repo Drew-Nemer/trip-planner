@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { hintsFor, slotFor } from "./garments";
+import { hintsFor, slotByName, slotFor } from "./garments";
 import { parseInspo } from "./inspo";
+import { inWearingOrder, whenLabel } from "./when";
 
 const piece = (name: string, category = "clothing") =>
   ({ name, category }) as Parameters<typeof slotFor>[0];
@@ -22,6 +23,43 @@ describe("slotFor", () => {
   it("falls back on the packing category", () => {
     expect(slotFor(piece("Mascara", "beauty"))).toBe("beauty");
     expect(slotFor(piece("Phone charger", "electronics"))).toBe("extra");
+  });
+
+  it("goes by what someone said over what the name suggests", () => {
+    expect(slotFor({ ...piece("Docs", "other"), slot: "shoes" })).toBe("shoes");
+    expect(slotFor({ ...piece("Silk shirt"), slot: "layer" })).toBe("layer");
+  });
+
+  it("knows when a name does not say where it is worn", () => {
+    expect(slotByName("Docs")).toBeNull();
+    expect(slotByName("Ankle boots")).toBe("shoes");
+  });
+});
+
+describe("when an outfit is worn", () => {
+  it("labels whichever half is known", () => {
+    expect(whenLabel({ day: "2027-01-02", time_of_day: "evening" })).toBe(
+      "Sat, Jan 2 · Evening",
+    );
+    expect(whenLabel({ day: null, time_of_day: "travel" })).toBe("Travel");
+    expect(whenLabel({ day: null, time_of_day: null })).toBeNull();
+  });
+
+  it("orders outfits by day, then time of day, with undated ones last", () => {
+    const outfits = [
+      { name: "any", day: null, time_of_day: null },
+      { name: "sat-night", day: "2027-01-02", time_of_day: "evening" },
+      { name: "sat-morning", day: "2027-01-02", time_of_day: "morning" },
+      { name: "fri-drive", day: "2027-01-01", time_of_day: "travel" },
+      { name: "sat", day: "2027-01-02", time_of_day: null },
+    ] as const;
+    expect(inWearingOrder([...outfits]).map((outfit) => outfit.name)).toEqual([
+      "fri-drive",
+      "sat-morning",
+      "sat-night",
+      "sat",
+      "any",
+    ]);
   });
 });
 
