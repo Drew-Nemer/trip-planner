@@ -729,6 +729,43 @@ dialog.sheet::backdrop {
   background: rgb(14 16 32 / 0.35);
 }
 
+/* One plan, opened: a card between the bars on a phone, a panel down the
+   right side of a computer, where the plans beside it stay in view. */
+dialog.plan-panel {
+  @apply mx-auto mt-auto mb-[calc(0.625rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-3 lg:mr-3 lg:max-h-[calc(100dvh-1.5rem)] lg:w-[23.5rem];
+  background: var(--glass-strong);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  animation: plan-panel-in 180ms ease-out;
+}
+dialog.plan-panel::backdrop {
+  background: rgb(214 226 233 / 0.55);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+@media (min-width: 64rem) {
+  dialog.plan-panel::backdrop {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* On the panel's own white, a small button wears the pale blue of the four. */
+dialog.plan-panel .plan-link {
+  background: rgb(228 237 242 / 0.8);
+}
+dialog.plan-panel .plan-link:hover {
+  background: #d7e4eb;
+}
+@keyframes plan-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 /* shadcn/ui's floating pieces get the same glass. */
 [data-slot="dialog-content"],
 [data-slot="sheet-content"],
@@ -755,6 +792,7 @@ dialog.sheet::backdrop {
   .glass,
   .glass-strong,
   dialog.sheet,
+  dialog.plan-panel,
   [data-slot="dialog-content"],
   [data-slot="sheet-content"],
   [data-slot="drawer-content"] {
@@ -766,6 +804,7 @@ dialog.sheet::backdrop {
   .glass-strong,
   .card,
   dialog.sheet,
+  dialog.plan-panel,
   [data-slot="dialog-content"],
   [data-slot="sheet-content"],
   [data-slot="drawer-content"] {

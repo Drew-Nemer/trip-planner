@@ -11,6 +11,7 @@ import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { packingState } from "@/features/outfits/looks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import type { OutfitView } from "@/features/outfits/queries";
+import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { figureOf } from "@/features/spaces/avatar";
 import type {
   Activity,
@@ -36,7 +37,6 @@ import {
 } from "./layout";
 import { NowLine, TodayMark } from "./now-line";
 import { OutfitPicker } from "./outfit-picker";
-import { PlanPanel } from "./plan-panel";
 import { ShowAdded } from "./show-added";
 
 /** One column of the outfit rail: a person, or outfits that are nobody's. */
@@ -462,28 +462,21 @@ function PiledFace({ block, height }: { block: PlanBlock; height: number }) {
 /** Tapping what is inside opens the plan. */
 function Opens({
   activity,
-  shared,
   className,
   children,
 }: {
   activity: Activity;
-  shared: Shared;
   className: string;
   children: ReactNode;
 }) {
   return (
-    <PlanPanel
-      activity={activity}
-      outfits={[...shared.outfits.values()]}
-      worn={new Set(shared.wornFor.get(activity.id) ?? [])}
-      people={shared.people}
-      spaceKey={shared.spaceKey}
-      tripId={shared.tripId}
-      tripMode={shared.tripMode}
+    <OpenPlan
+      id={activity.id}
+      label={`${activity.title}. Open this plan.`}
       className={className}
     >
       {children}
-    </PlanPanel>
+    </OpenPlan>
   );
 }
 
@@ -540,7 +533,6 @@ function PlanLane({
             >
               <Opens
                 activity={block.activity}
-                shared={shared}
                 className={block.moment ? MOMENT : BLOCK}
               >
                 {block.moment ? (
@@ -587,7 +579,6 @@ function PlanLane({
                 <li key={block.key} className="@container">
                   <Opens
                     activity={block.activity}
-                    shared={shared}
                     className={`${BLOCK} min-h-11`}
                   >
                     <PlanFace
@@ -715,7 +706,6 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
           <div className="@container p-px" data-plan={activity.id}>
             <Opens
               activity={activity}
-              shared={shared}
               className={`${BLOCK} ${activity.status === "idea" ? "border-dashed bg-transparent shadow-none" : ""}`}
             >
               <PlanFace

@@ -23,7 +23,6 @@ import { type DayRowItem, DayRows } from "./day-rows";
 import { type ItineraryDay, stayName, stayPhrase } from "./days";
 import { glueFor } from "./glue";
 import { glueRows } from "./glue-rows";
-import { mapQuery } from "./maps";
 import { PlanRow } from "./plan-row";
 import { type Show, shows } from "./show";
 
@@ -53,27 +52,19 @@ export function PlanDay({
   trip,
   plan,
   show,
-  town,
   forecast,
   timings,
-  moveTo,
-  outfitsFor,
+  wornFor,
   above,
 }: {
   spaceKey: string;
   trip: Trip;
   plan: ItineraryDay;
   show: Show;
-  /** The town the day is spent in, to find places on the map. */
-  town?: string;
   forecast: Forecast | null;
   timings: Map<string, PlanTiming>;
-  /** Where a plan can be moved: every day on the page. */
-  moveTo: string[];
-  /** What is worn for a plan, and the picker for it. */
-  outfitsFor: (
-    activity: Activity,
-  ) => { worn: Outfit[]; picker: ReactNode } | null;
+  /** What is worn for a plan. */
+  wornFor: (activity: Activity) => Outfit[];
   /** Shown over the day's name, such as arriving in a new town. */
   above?: ReactNode;
 }) {
@@ -97,42 +88,21 @@ export function PlanDay({
   const dayName = `${formatWeekday(day)}, ${formatMonthDay(day)}`;
   const glue = glueFor(happening, timings);
 
-  const planRow = (activity: Activity, previous?: Activity) => {
-    const outfits = outfitsFor(activity);
-    return (
-      <PlanRow
-        activity={activity}
-        spaceKey={spaceKey}
-        tripId={trip.id}
-        findOnMap={mapQuery(activity, town)}
-        comingFrom={previous && mapQuery(previous, town)}
-        timing={timings.get(activity.id)}
-        sayJourney={narrowed || activity.status === "idea"}
-        tripMode={trip.travel_mode}
-        moveTo={moveTo}
-        tripEnd={trip.end_date}
-        worn={outfits?.worn}
-        temperature={
-          forecast?.hours[`${day}T${activity.start_time?.slice(0, 2)}`]
-        }
-      >
-        {outfits?.picker}
-      </PlanRow>
-    );
-  };
+  const planRow = (activity: Activity) => (
+    <PlanRow
+      activity={activity}
+      worn={wornFor(activity)}
+      temperature={
+        forecast?.hours[`${day}T${activity.start_time?.slice(0, 2)}`]
+      }
+    />
+  );
   const checkOutRow = (stay: Activity): DayRowItem => ({
     key: `out-${stay.id}`,
     at: stay.end_time,
     plan: false,
     say: `check out of ${stayName(stay.title)}`,
-    node: (
-      <CheckOutRow
-        stay={stay}
-        spaceKey={spaceKey}
-        tripId={trip.id}
-        tripMode={trip.travel_mode}
-      />
-    ),
+    node: <CheckOutRow stay={stay} spaceKey={spaceKey} tripId={trip.id} />,
   });
 
   const rows: DayRowItem[] = [];
@@ -158,10 +128,7 @@ export function PlanDay({
         activity.category === "lodging"
           ? `check in at ${stayName(activity.title)}`
           : activity.title,
-      node: planRow(
-        activity,
-        plans.slice(0, index).findLast((other) => other.location),
-      ),
+      node: planRow(activity),
     });
   });
   rows.push(

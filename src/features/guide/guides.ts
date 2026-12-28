@@ -247,6 +247,25 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "open-plan",
+    title: "Open a plan",
+    summary: "Its times, outfit, map and booking",
+    group: "plan",
+    steps: [
+      {
+        target: "plan-move",
+        area: "plan",
+        title: "Tap any plan",
+        body: "You see when to get ready and leave, and what you’re wearing. Map, Booking, Note and More are at the bottom.",
+      },
+      {
+        area: "plan",
+        title: "Tap a piece once it’s packed",
+        body: "A red edge means it isn’t in a bag yet. Tapping it again takes the tick away.",
+      },
+    ],
+  },
+  {
     id: "move-plan",
     title: "Move a plan to another day",
     summary: "Two taps, and you can undo it",
@@ -255,7 +274,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-move",
         area: "plan",
-        title: "Tap the plan, then Move",
+        title: "Tap the plan, then More, then Move",
         body: "Pick the day. It moves at once and keeps its time. The notice that says so can put it back.",
       },
     ],
@@ -275,7 +294,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "One plan is different?",
-        body: "Tap it, then Edit, then “Getting there and getting in”. There you can also fix how long it takes and when to leave.",
+        body: "Tap it, then More, then Edit, then “Getting there and getting in”. There you can also fix how long it takes and when to leave.",
       },
     ],
   },
@@ -301,7 +320,7 @@ export const HOW_TOS: Guide[] = [
     steps: [
       {
         area: "plan",
-        title: "Tap a plan, then + Outfit",
+        title: "Tap a plan, then Choose an outfit",
         body: "Pick one, or a few to decide between later. You can name a new outfit right there.",
       },
     ],
