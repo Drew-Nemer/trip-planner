@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Person } from "@/lib/database.types";
@@ -20,6 +20,8 @@ export function PersonQuickAdd({
   label,
   placeholder,
   suggestions,
+  suggest,
+  below,
 }: {
   people: Person[];
   /** Pre-selects a person, for example when the list is filtered to them. */
@@ -32,6 +34,10 @@ export function PersonQuickAdd({
   label: string;
   placeholder: string;
   suggestions?: string[];
+  /** Guesses for the piece being typed, shown as chips under the box. */
+  suggest?: (typed: string) => string[];
+  /** Shown under the box, and told whose things are being added. */
+  below?: (personId: string | null) => ReactNode;
 }) {
   const [personId, setPersonId] = useState(defaultPersonId ?? "");
   const each = offerEach && people.length > 1;
@@ -47,12 +53,13 @@ export function PersonQuickAdd({
     }
   }, [defaultPersonId, people, each]);
 
-  return (
+  const box = (
     <QuickAdd
       onAdd={(input) => onAdd(personId || null, input)}
       label={label}
       placeholder={placeholder}
       suggestions={suggestions}
+      suggest={suggest}
       aside={
         people.length > 0 && (
           <select
@@ -75,5 +82,12 @@ export function PersonQuickAdd({
         )
       }
     />
+  );
+  if (!below) return box;
+  return (
+    <div className="space-y-2">
+      {box}
+      {below(personId || null)}
+    </div>
   );
 }
