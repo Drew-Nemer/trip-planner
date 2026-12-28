@@ -1,0 +1,126 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { z } from "zod";
+import { getTrip } from "@/features/trips/queries";
+import type { ActivityStatus } from "@/lib/database.types";
+import { db, unwrap } from "@/lib/db";
+import {
+  type ActionResult,
+  blankable,
+  day,
+  id,
+  ok,
+  parseForm,
+  text,
+  time,
+} from "@/lib/forms";
+import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
+import { parseQuickActivity } from "./quick-add";
+
+/** People paste links without the scheme; store them as working https links. */
+const link = z
+  .string()
+  .trim()
+  .max(500)
+  .transform((value) =>
+    /^https?:\/\//i.test(value) ? value : `https://${value}`,
+  )
+  .pipe(z.url());
+
+const activity = z
+  .object({
+    title: text(120),
+    category: z.enum(ACTIVITY_CATEGORY_VALUES),
+    status: z.enum(ACTIVITY_STATUS_VALUES),
+    day,
+    start_time: blankable(time),
+    end_time: blankable(time),
+    end_day: blankable(day),
+    location: blankable(text(300)),
+    url: blankable(link),
+    phone: blankable(text(40)),
+    confirmation: blankable(text(80)),
+    cost: blankable(z.coerce.number().min(0).max(99_999_999)),
+    notes: blankable(text(2000)),
+  })
+  .refine((value) => !value.end_day || value.end_day >= value.day, {
+    path: ["end_day"],
+    message: "It can't end before it starts",
+  });
+
+/** Creates an activity, or updates it when `activityId` is given. */
+export async function saveActivity(
+  spaceKey: string,
+  tripId: string,
+  activityId: string | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(activity, formData);
+  if ("failure" in parsed) return parsed.failure;
+  const client = db(spaceKey);
+  if (activityId) {
+    unwrap(
+      await client
+        .from("activities")
+        .update(parsed.data)
+        .eq("id", id.parse(activityId)),
+    );
+  } else {
+    const trip = await getTrip(spaceKey, tripId);
+    unwrap(
+      await client
+        .from("activities")
+        .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id }),
+    );
+  }
+  refresh();
+  return ok;
+}
+
+export async function deleteActivity(spaceKey: string, activityId: string) {
+  unwrap(
+    await db(spaceKey)
+      .from("activities")
+      .delete()
+      .eq("id", id.parse(activityId)),
+  );
+  refresh();
+}
+
+/** Adds a plan from one typed line, working out its time and category. */
+export async function quickAddActivity(
+  spaceKey: string,
+  tripId: string,
+  dayText: string,
+  input: string,
+) {
+  const parsed = parseQuickActivity(input.slice(0, 300));
+  if (!parsed) return;
+  const trip = await getTrip(spaceKey, tripId);
+  unwrap(
+    await db(spaceKey)
+      .from("activities")
+      .insert({
+        ...parsed,
+        day: day.parse(dayText),
+        trip_id: trip.id,
+        space_id: trip.space_id,
+      }),
+  );
+  refresh();
+}
+
+export async function setActivityStatus(
+  spaceKey: string,
+  activityId: string,
+  status: ActivityStatus,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("activities")
+      .update({ status: z.enum(ACTIVITY_STATUS_VALUES).parse(status) })
+      .eq("id", id.parse(activityId)),
+  );
+  refresh();
+}

@@ -1,0 +1,70 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { z } from "zod";
+import { getTrip } from "@/features/trips/queries";
+import { db, unwrap } from "@/lib/db";
+import {
+  type ActionResult,
+  blankable,
+  day,
+  id,
+  ok,
+  parseForm,
+  text,
+} from "@/lib/forms";
+
+export async function addTodo(spaceKey: string, tripId: string, input: string) {
+  const title = input.trim().slice(0, 160);
+  if (!title) return;
+  const trip = await getTrip(spaceKey, tripId);
+  unwrap(
+    await db(spaceKey)
+      .from("todos")
+      .insert({ title, trip_id: trip.id, space_id: trip.space_id }),
+  );
+  refresh();
+}
+
+const todo = z.object({
+  title: text(160),
+  person_id: blankable(id),
+  due_date: blankable(day),
+  notes: blankable(text(2000)),
+});
+
+export async function updateTodo(
+  spaceKey: string,
+  todoId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(todo, formData);
+  if ("failure" in parsed) return parsed.failure;
+  unwrap(
+    await db(spaceKey)
+      .from("todos")
+      .update(parsed.data)
+      .eq("id", id.parse(todoId)),
+  );
+  refresh();
+  return ok;
+}
+
+export async function setTodoDone(
+  spaceKey: string,
+  todoId: string,
+  done: boolean,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("todos")
+      .update({ done, done_at: done ? new Date().toISOString() : null })
+      .eq("id", id.parse(todoId)),
+  );
+  refresh();
+}
+
+export async function deleteTodo(spaceKey: string, todoId: string) {
+  unwrap(await db(spaceKey).from("todos").delete().eq("id", id.parse(todoId)));
+  refresh();
+}

@@ -1,0 +1,63 @@
+"use client";
+
+import { type FormEvent, type ReactNode, useState, useTransition } from "react";
+import type { ActionResult } from "@/lib/forms";
+
+/**
+ * A form wired to a server action. While the action runs the fields lock and
+ * the submit button shows it is working. On success the form clears and, if
+ * it sits inside a sheet, the sheet closes. On a validation failure the
+ * message appears and what the person typed is kept.
+ */
+export function ActionForm({
+  action,
+  submitLabel,
+  className,
+  children,
+  footer,
+}: {
+  action: (formData: FormData) => Promise<ActionResult>;
+  submitLabel: string;
+  className?: string;
+  children: ReactNode;
+  /** Extra controls shown beside the submit button, such as Delete. */
+  footer?: ReactNode;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    startTransition(async () => {
+      const result = await action(formData);
+      if (result.ok) {
+        setError(null);
+        form.reset();
+        form.closest("dialog")?.close();
+      } else {
+        setError(result.error);
+      }
+    });
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className={className}>
+      <fieldset disabled={pending} className="contents">
+        {children}
+        {error && (
+          <p role="alert" className="text-sm text-clay">
+            {error}
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <div>{footer}</div>
+          <button type="submit" className="btn btn-primary">
+            {pending ? "Saving…" : submitLabel}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}

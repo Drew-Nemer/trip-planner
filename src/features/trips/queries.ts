@@ -1,0 +1,40 @@
+import "server-only";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import type { Trip } from "@/lib/database.types";
+import { db, unwrap } from "@/lib/db";
+
+export type TripSummary = Trip & { packed: number; toPack: number };
+
+/** A space's trips, soonest first, each with its packing progress. */
+export async function listTrips(spaceKey: string): Promise<TripSummary[]> {
+  const client = db(spaceKey);
+  const [trips, items] = await Promise.all([
+    client.from("trips").select("*").order("start_date").then(unwrap),
+    client.from("packing_items").select("trip_id, packed").then(unwrap),
+  ]);
+  return trips.map((trip) => {
+    const mine = items.filter((item) => item.trip_id === trip.id);
+    return {
+      ...trip,
+      packed: mine.filter((item) => item.packed).length,
+      toPack: mine.length,
+    };
+  });
+}
+
+export const getTrip = cache(
+  async (spaceKey: string, tripId: string): Promise<Trip> => {
+    // A malformed id can never match, and Postgres would reject it as a uuid.
+    if (!/^[0-9a-f-]{36}$/i.test(tripId)) notFound();
+    const trip = unwrap(
+      await db(spaceKey)
+        .from("trips")
+        .select("*")
+        .eq("id", tripId)
+        .maybeSingle(),
+    );
+    if (!trip) notFound();
+    return trip;
+  },
+);

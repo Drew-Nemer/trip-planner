@@ -1,26 +1,79 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+  --color-paper: #f6f2ea;
+  --color-card: #fffdf9;
+  --color-ink: #1c2923;
+  --color-muted: #5f6d65;
+  --color-line: #e2dacb;
+  --color-pine: #25614a;
+  --color-pine-deep: #174534;
+  --color-mist: #e2eee7;
+  --color-clay: #b94f2a;
+  --color-sand: #f1e6cf;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-pine);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium transition-colors disabled:cursor-default disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-pine text-white hover:bg-pine-deep;
+  }
+  .btn-quiet {
+    @apply border border-line bg-card text-ink hover:border-pine/40;
+  }
+  .btn-danger {
+    @apply text-clay hover:bg-clay/10;
+  }
+  .field-label {
+    @apply mb-1.5 block text-[13px] font-medium text-muted;
+  }
+  /* 16px text keeps iOS from zooming the page when a field is focused. */
+  .input {
+    @apply block min-h-11 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-muted/70 focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/20;
+  }
+  textarea.input {
+    @apply py-2.5;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-card;
+  }
+  .chip {
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm text-ink;
+  }
+  .chip-on {
+    @apply border-pine bg-pine text-white;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.14em] text-muted uppercase;
+  }
+}
+
+dialog.sheet {
+  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-paper p-0 text-ink sm:m-auto sm:max-w-lg sm:rounded-3xl;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+dialog.sheet::backdrop {
+  background: rgb(28 41 35 / 0.45);
 }

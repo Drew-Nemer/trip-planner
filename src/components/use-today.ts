@@ -1,0 +1,20 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+function localToday(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+const subscribe = () => () => {};
+
+/**
+ * Today's date on this device, or null while rendering on the server, which
+ * does not know the traveller's time zone.
+ */
+export function useToday(): string | null {
+  return useSyncExternalStore(subscribe, localToday, () => null);
+}

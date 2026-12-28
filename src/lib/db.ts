@@ -1,0 +1,46 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
+
+function env(name: "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY"): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}`);
+  return value;
+}
+
+/**
+ * A database client scoped to one space. The space key travels as a request
+ * header and row level security does the scoping, so a query made through
+ * this client can only ever see or change that space's rows.
+ */
+export function db(spaceKey: string) {
+  return createClient<Database>(
+    env("SUPABASE_URL"),
+    env("SUPABASE_PUBLISHABLE_KEY"),
+    {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "x-space-key": spaceKey } },
+    },
+  );
+}
+
+/** Returns a query's rows, or throws its error so a failed read never renders as "nothing here". */
+export function unwrap<T>(result: {
+  data: T | null;
+  error: { message: string } | null;
+}): T {
+  if (result.error) throw new Error(result.error.message);
+  return result.data as T;
+}
+
+/** Like `unwrap`, for a query that must return exactly one row. */
+export function unwrapRow<T>(result: {
+  data: T;
+  error: { message: string } | null;
+}): NonNullable<T> {
+  if (result.error) throw new Error(result.error.message);
+  if (result.data === null || result.data === undefined) {
+    throw new Error("Expected one row");
+  }
+  return result.data;
+}

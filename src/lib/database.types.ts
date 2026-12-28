@@ -1,0 +1,146 @@
+// Row shapes for the tables in supabase/migrations. Kept by hand so the
+// category and status columns are typed as the exact values the database's
+// check constraints allow, which the generated types widen to `string`.
+
+export type ActivityCategory =
+  | "travel"
+  | "lodging"
+  | "food"
+  | "activity"
+  | "downtime"
+  | "other";
+export type ActivityStatus = "idea" | "planned" | "booked" | "done" | "skipped";
+export type PackingCategory =
+  | "clothing"
+  | "shoes"
+  | "toiletries"
+  | "health"
+  | "electronics"
+  | "documents"
+  | "gear"
+  | "other";
+
+export type Space = {
+  id: string;
+  access_key: string;
+  name: string;
+  created_at: string;
+};
+
+export type Person = {
+  id: string;
+  space_id: string;
+  name: string;
+  created_at: string;
+};
+
+export type Trip = {
+  id: string;
+  space_id: string;
+  name: string;
+  destination: string | null;
+  start_date: string;
+  end_date: string;
+  notes: string | null;
+  created_at: string;
+};
+
+export type Activity = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  title: string;
+  category: ActivityCategory;
+  status: ActivityStatus;
+  day: string;
+  start_time: string | null;
+  end_time: string | null;
+  end_day: string | null;
+  location: string | null;
+  url: string | null;
+  phone: string | null;
+  confirmation: string | null;
+  cost: number | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type PackingItem = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  name: string;
+  category: PackingCategory;
+  person_id: string | null;
+  bag: string | null;
+  quantity: number;
+  packed: boolean;
+  packed_at: string | null;
+  created_at: string;
+};
+
+export type Todo = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  title: string;
+  person_id: string | null;
+  due_date: string | null;
+  done: boolean;
+  done_at: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+/** Columns the database fills in when an insert leaves them out. */
+type Table<Row, Defaulted extends keyof Row> = {
+  Row: Row;
+  Insert: Omit<Row, Defaulted> & Partial<Pick<Row, Defaulted>>;
+  Update: Partial<Row>;
+  Relationships: [];
+};
+
+type Generated = "id" | "created_at";
+
+export type Database = {
+  public: {
+    Tables: {
+      spaces: Table<Space, Generated>;
+      people: Table<Person, Generated>;
+      trips: Table<Trip, Generated | "destination" | "notes">;
+      activities: Table<
+        Activity,
+        | Generated
+        | "category"
+        | "status"
+        | "start_time"
+        | "end_time"
+        | "end_day"
+        | "location"
+        | "url"
+        | "phone"
+        | "confirmation"
+        | "cost"
+        | "notes"
+      >;
+      packing_items: Table<
+        PackingItem,
+        | Generated
+        | "category"
+        | "person_id"
+        | "bag"
+        | "quantity"
+        | "packed"
+        | "packed_at"
+      >;
+      todos: Table<
+        Todo,
+        Generated | "person_id" | "due_date" | "done" | "done_at" | "notes"
+      >;
+    };
+    Views: Record<never, never>;
+    Functions: Record<never, never>;
+    Enums: Record<never, never>;
+    CompositeTypes: Record<never, never>;
+  };
+};
