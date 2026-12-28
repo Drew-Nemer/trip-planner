@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  boardSize,
-  boardSpots,
   boxAt,
   dropBox,
-  hopTime,
-  landingIndex,
+  edgePush,
   leanToward,
   moveRow,
+  placeForSlot,
   placeOf,
   pullDecision,
-  roadBetween,
   rollCells,
   stepPlace,
   swipeDone,
@@ -107,11 +104,45 @@ describe("moving a row", () => {
   const ids = (lists: typeof days) =>
     lists.map((list) => list.rows.map((row) => row.id).join(","));
 
-  it("finds the place the pointer is at among the other rows", () => {
-    expect(landingIndex([20, 60, 100], 5)).toBe(0);
-    expect(landingIndex([20, 60, 100], 61)).toBe(2);
-    expect(landingIndex([20, 60, 100], 500)).toBe(3);
-    expect(landingIndex([], 10)).toBe(0);
+  it("puts a row before the slot it is dropped on", () => {
+    expect(placeForSlot(days, "lesson", "sat", 3)).toEqual({
+      list: "sat",
+      index: 2,
+    });
+    expect(placeForSlot(days, "dinner", "sat", 0)).toEqual({
+      list: "sat",
+      index: 0,
+    });
+    expect(placeForSlot(days, "dinner", "sun", 1)).toEqual({
+      list: "sun",
+      index: 1,
+    });
+  });
+
+  it("does nothing when a row is dropped on either side of itself", () => {
+    expect(placeForSlot(days, "lunch", "sat", 1)).toBeNull();
+    expect(placeForSlot(days, "lunch", "sat", 2)).toBeNull();
+    expect(placeForSlot(days, "nothing", "sat", 2)).toBeNull();
+  });
+
+  it("only moves a row to another day where the time decides the order", () => {
+    const timed = days.map((day) => ({ ...day, sorted: true }));
+    expect(placeForSlot(timed, "lesson", "sat", 3)).toBeNull();
+    expect(placeForSlot(timed, "lesson", "mon", 0)).toEqual({
+      list: "mon",
+      index: 0,
+    });
+  });
+
+  it("scrolls faster the nearer a piece is held to the edge", () => {
+    expect(edgePush(400, 0, 800, 48)).toBe(0);
+    expect(edgePush(24, 0, 800, 48)).toBe(-7);
+    expect(edgePush(800, 0, 800, 48)).toBe(14);
+    expect(edgePush(-50, 0, 800, 48)).toBe(-14);
+  });
+
+  it("does not scroll a row too narrow to have a middle", () => {
+    expect(edgePush(10, 0, 100, 48)).toBe(0);
   });
 
   it("knows where a row is", () => {
@@ -249,44 +280,5 @@ describe("a card that leans", () => {
 
   it("never leans further than asked, even from outside", () => {
     expect(leanToward(box, 900, -500, 8)).toEqual({ rx: 8, ry: 8 });
-  });
-});
-
-describe("the board", () => {
-  it("adds a row when the last one is full", () => {
-    expect(boardSize(3, 3).rows).toBe(1);
-    expect(boardSize(4, 3).rows).toBe(2);
-    expect(boardSize(0, 3).rows).toBe(1);
-  });
-
-  it("winds back and forth, so every step is to a neighbour", () => {
-    const columns = boardSpots(7, 3).map((spot) => Math.floor(spot.x / 33.4));
-    expect(columns).toEqual([0, 1, 2, 2, 1, 0, 0]);
-  });
-
-  it("reads down the page, and stays on the board", () => {
-    const spots = boardSpots(20, 3);
-    expect(spots[3].y).toBeGreaterThan(spots[2].y);
-    for (const { x, y } of spots) {
-      expect(x).toBeGreaterThan(0);
-      expect(x).toBeLessThan(100);
-      expect(y).toBeGreaterThan(0);
-      expect(y).toBeLessThan(100);
-    }
-  });
-
-  it("swings the road out toward the edge where a row ends", () => {
-    expect(roadBetween({ x: 80, y: 20 }, { x: 80, y: 60 })).toBe(
-      "M80 20C93 20 93 60 80 60",
-    );
-    expect(roadBetween({ x: 20, y: 60 }, { x: 20, y: 90 })).toBe(
-      "M20 60C7 60 7 90 20 90",
-    );
-  });
-
-  it("walks a long way faster, so nobody waits for the marker", () => {
-    expect(hopTime(1)).toBe(220);
-    expect(hopTime(10) * 10).toBeLessThanOrEqual(1100);
-    expect(hopTime(100)).toBe(90);
   });
 });

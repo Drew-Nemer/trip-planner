@@ -128,12 +128,18 @@ export function swipeDone(
 // ── Moving a row within a list or to another ──────────────────────────────
 
 /**
- * Where a row would land among the others: before the first row whose middle
- * is below the pointer. `middles` are the other rows' middles, top to bottom.
+ * How many pixels to scroll this frame for a piece held at `at` between two
+ * edges: nothing in the middle, faster the nearer it is to an edge.
  */
-export function landingIndex(middles: number[], y: number): number {
-  const index = middles.findIndex((middle) => y < middle);
-  return index === -1 ? middles.length : index;
+export function edgePush(
+  at: number,
+  start: number,
+  end: number,
+  zone: number,
+): number {
+  if (end - start < zone * 3) return 0;
+  const into = Math.min(0, at - start - zone) || Math.max(0, at - end + zone);
+  return Math.round(Math.max(-1, Math.min(1, into / zone)) * 14);
 }
 
 export type Lists<T> = { id: string; rows: T[] }[];
@@ -174,6 +180,26 @@ export function moveRow<T extends { id: string }>(
     }
     return rows === list.rows ? list : { ...list, rows };
   });
+}
+
+/**
+ * Where a row dropped before place `slot` of a list ends up, counting without
+ * the row itself, or null when that is where it already is. In a list that
+ * keeps its own order (a day sorted by time) only changing lists counts.
+ */
+export function placeForSlot<T extends { id: string }>(
+  lists: (Lists<T>[number] & { sorted?: boolean })[],
+  rowId: string,
+  listId: string,
+  slot: number,
+): Place | null {
+  const from = placeOf(lists, rowId);
+  const list = lists.find((each) => each.id === listId);
+  if (!from || !list) return null;
+  if (from.list !== listId) return { list: listId, index: slot };
+  if (list.sorted) return null;
+  const index = slot > from.index ? slot - 1 : slot;
+  return index === from.index ? null : { list: listId, index };
 }
 
 /**
@@ -271,55 +297,4 @@ export function leanToward(
   const down = Math.max(-1, Math.min(((y - box.top) / box.height) * 2 - 1, 1));
   // +0 keeps a dead-centre point from reading as "minus zero degrees".
   return { rx: -down * max + 0, ry: across * max + 0 };
-}
-
-// ── The board ─────────────────────────────────────────────────────────────
-
-/** How much board one row of stops takes, in pixels, before it is tilted. */
-export const BOARD_ROW = 148;
-
-/** How many rows the board has, and how tall it is on screen. */
-export function boardSize(stops: number, columns: number) {
-  const rows = Math.max(1, Math.ceil(stops / columns));
-  return { rows, height: rows * BOARD_ROW + 12 };
-}
-
-/** A place on the board, in hundredths of its width and depth. */
-export type Spot = { x: number; y: number };
-
-/**
- * Where each stop stands. The path starts at the top left and winds back and
- * forth down the board, so the day reads the way a page does, rising and
- * dipping a little so it looks like a path and not like a table.
- */
-export function boardSpots(stops: number, columns: number): Spot[] {
-  const { rows } = boardSize(stops, columns);
-  return Array.from({ length: stops }, (_, index) => {
-    const row = Math.floor(index / columns);
-    const step = index % columns;
-    const column = row % 2 === 0 ? step : columns - 1 - step;
-    const wave = index % 2 === 0 ? 0.06 : -0.06;
-    return {
-      x: ((column + 0.5) / columns) * 100,
-      y: ((row + 0.34 + wave) / rows) * 100,
-    };
-  });
-}
-
-/** The stretch of road from one stop to the next, as an SVG path. */
-export function roadBetween(from: Spot, to: Spot): string {
-  const point = (x: number, y: number) =>
-    `${Math.round(x * 100) / 100} ${Math.round(y * 100) / 100}`;
-  if (Math.abs(from.x - to.x) < 1) {
-    // The turn at the end of a row swings out toward the edge.
-    const out = from.x > 50 ? 13 : -13;
-    return `M${point(from.x, from.y)}C${point(from.x + out, from.y)} ${point(to.x + out, to.y)} ${point(to.x, to.y)}`;
-  }
-  const middle = (from.x + to.x) / 2;
-  return `M${point(from.x, from.y)}C${point(middle, from.y)} ${point(middle, to.y)} ${point(to.x, to.y)}`;
-}
-
-/** How long the marker takes per stop: a hop each, but never a long wait. */
-export function hopTime(stops: number): number {
-  return Math.round(Math.max(90, Math.min(220, 1100 / Math.max(stops, 1))));
 }
