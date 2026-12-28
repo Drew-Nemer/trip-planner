@@ -2,7 +2,7 @@
 
 import { Undo2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { SLOT_ICONS } from "@/components/icons";
+import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { frost, PieceTile } from "@/components/kit/day";
 import { DragArea, DropTarget } from "@/components/kit/motion";
 import { hairName, stylingFor } from "../croquis/croquis";
@@ -46,10 +46,7 @@ export function DressingRoom({
     <DragArea onDrop={room.drop} className={styles.room}>
       <div className={styles.stage}>
         <Scenery view={view} />
-        <DropTarget
-          id="stage"
-          className={`${styles.target} ${room.lifted ? "after:hidden!" : ""}`}
-        >
+        <DropTarget id="stage" className={`${styles.target} after:hidden!`}>
           <div {...room.standProps} className={styles.figure}>
             <OutfitFigure
               pieces={room.onFigure}
@@ -90,7 +87,7 @@ export function DressingRoom({
       <DropTarget
         id="tray"
         accepts={wearing.map((piece) => wornKind(piece.id))}
-        className={styles.railPlace}
+        className={`${styles.railPlace} rounded-[22px]`}
       >
         <ClosetRail />
       </DropTarget>
@@ -182,7 +179,7 @@ function Worn() {
         />
       </PieceTile>
       {pieces.map((piece) => {
-        const Icon = SLOT_ICONS[piece.slot];
+        const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
         return (
           <PieceTile
             key={piece.id}

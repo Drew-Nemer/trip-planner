@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, Luggage, PersonStanding } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { SLOT_ICONS } from "@/components/icons";
+import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { HangerItem, HangerRail } from "@/components/kit/day";
 import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
 import { Sheet } from "@/components/sheet";
@@ -18,6 +18,7 @@ import { CroquisFigure } from "../croquis/croquis-figure";
 import { PieceEditor } from "../croquis/piece-editor";
 import { PiecePicture } from "../croquis/piece-picture";
 import { SLOTS } from "../garments";
+import { ONE_AT_A_TIME } from "../use-dressing";
 import { useParts, useRoom } from "./dressing";
 import { hairSaid } from "./hair-note";
 import { NONE, shortNames } from "./names";
@@ -66,42 +67,38 @@ function PartRail() {
     ...room.pieces.filter((piece) => !first.includes(piece.id)),
   ];
   const names = shortNames(pieces);
-  const Icon = SLOT_ICONS[slot];
   const rail = useInView(chosen?.id);
+  const wornIds = wornHere.map((piece) => piece.id);
 
-  return (
-    <div ref={rail}>
-      <HangerRail
-        rod="brass"
-        label={SLOTS[slot]}
-        noneLabel={pieces.length > 0 ? NONE[slot] : undefined}
-        value={chosen?.id ?? null}
-        onChange={(id) => {
-          const piece = pieces.find((each) => each.id === id);
-          if (piece && room.on.includes(piece.id)) room.pick(piece.id);
-          else if (piece) room.putOn(piece);
-          else if (wornHere.length > 0) {
-            room.swap(
-              wornHere.map((each) => each.id),
-              null,
-            );
-          }
-        }}
-        head={
-          <>
-            <Chosen none={`${SLOTS[slot]}: none on`} />
-            <span className="flex-1" />
-            <ClosetMenu />
-          </>
-        }
-      >
-        {pieces.map((piece) => (
-          <HangerItem
-            key={piece.id}
-            value={piece.id}
-            name={names.get(piece.id) ?? piece.name}
-          >
-            <span data-hanger={piece.id} data-garment className="block">
+  const takeOff = (ids: string[]) => ids.length > 0 && room.swap(ids, null);
+  const putOn = (id: string) => {
+    const piece = pieces.find((each) => each.id === id);
+    if (piece) room.putOn(piece);
+  };
+  const shared = {
+    rod: "brass" as const,
+    label: SLOTS[slot],
+    noneLabel: pieces.length > 0 ? NONE[slot] : undefined,
+    head: (
+      <>
+        <Chosen none={SLOTS[slot]} />
+        <span className="flex-1" />
+        <ClosetMenu />
+      </>
+    ),
+    children: (
+      <>
+        {pieces.map((piece) => {
+          const Icon = iconFor(piece.name, SLOT_ICONS[slot]);
+          return (
+            <HangerItem
+              key={piece.id}
+              value={piece.id}
+              name={names.get(piece.id) ?? piece.name}
+              label={piece.name}
+              // What is on is picked up from the figure, not from its hanger.
+              drag={wornIds.includes(piece.id) ? undefined : { id: piece.id }}
+            >
               <PiecePicture
                 name={piece.name}
                 slot={slot}
@@ -109,15 +106,37 @@ function PartRail() {
                 size={56}
                 fallback={<Icon className="size-7" />}
               />
-            </span>
-          </HangerItem>
-        ))}
+            </HangerItem>
+          );
+        })}
         {pieces.length === 0 && (
           <p className="grid h-[86px] flex-1 place-items-center px-4 text-center text-sm font-semibold">
             Nothing here yet. “+ Item” adds something and puts it on her.
           </p>
         )}
-      </HangerRail>
+      </>
+    ),
+  };
+  return (
+    <div ref={rail}>
+      {ONE_AT_A_TIME.has(slot) ? (
+        <HangerRail
+          {...shared}
+          value={chosen?.id ?? null}
+          onChange={(id) => (id ? putOn(id) : takeOff(wornIds))}
+        />
+      ) : (
+        // Necklaces and earrings go together, so here a tap adds or removes.
+        <HangerRail
+          {...shared}
+          value={wornIds}
+          onChange={(ids) => {
+            const added = ids.find((id) => !wornIds.includes(id));
+            if (added) putOn(added);
+            else takeOff(wornIds.filter((id) => !ids.includes(id)));
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -148,12 +167,13 @@ function WearingRail() {
       }
     >
       {room.wearing.map((piece) => {
-        const Icon = SLOT_ICONS[piece.slot];
+        const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
         return (
           <HangerItem
             key={piece.id}
             value={piece.id}
             name={names.get(piece.id) ?? piece.name}
+            label={piece.name}
           >
             <PiecePicture
               name={piece.name}
@@ -280,24 +300,27 @@ export function Chosen({ none }: { none: string }) {
 function ClosetMenu() {
   const room = useRoom();
   const parts = useParts();
+  const onlyWorn = room.wearingOnly && !room.atHair;
+  const showing = room.atHair
+    ? "her hair"
+    : onlyWorn
+      ? "what’s on"
+      : SLOTS[room.slot].toLowerCase();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         data-closet
-        aria-label={`Showing ${room.wearingOnly ? "what’s on" : `the closet, ${SLOTS[room.slot].toLowerCase()}`}. Show something else`}
+        aria-label={`Showing ${showing}. Show something else`}
         className="-mr-1 inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 px-1.5 text-sm font-bold"
       >
-        {room.wearingOnly ? "What’s on" : "Closet"}
+        {onlyWorn ? "What’s on" : "Closet"}
         <ChevronDown className="size-[15px]" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={MENU_PANEL}>
-        <DropdownMenuItem
-          className={MENU_ROW}
-          onSelect={() => !room.wearingOnly && room.toggleWearing()}
-        >
+        <DropdownMenuItem className={MENU_ROW} onSelect={room.showWorn}>
           <PersonStanding aria-hidden />
           <span className="flex-1">Only what’s on</span>
-          {room.wearingOnly && <Check aria-label="Showing now" />}
+          {onlyWorn && <Check aria-label="Showing now" />}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {parts.map(({ slot, count }) => {

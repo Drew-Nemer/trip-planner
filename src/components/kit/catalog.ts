@@ -481,18 +481,19 @@ export const KIT: KitEntry[] = [
   {
     id: "piece-tile",
     asked: "Tile for a piece of clothing",
-    name: "PieceTile and HangerRail",
+    name: "PieceTile, HangerRail and ChoiceCard",
     verdict: "new",
     purpose:
-      "The pieces of the outfit beside the figure, each with its own packed mark, and a rail of hangers with what could be worn instead.",
+      "The pieces of the outfit beside the figure, each with its own packed mark, a rail of hangers with what could be worn instead, and the choices A, B and C of one look.",
     usedIn: ["The day screen", "An opened plan", "The dressing room"],
     instead:
       "Things that are not worn go in the packing list as rows. More than about ten choices need search or groups before a rail.",
     files: [
       "src/components/kit/day/piece-tile.tsx",
       "src/components/kit/day/hanger-rail.tsx",
+      "src/components/kit/day/choice-card.tsx",
     ],
-    note: "The tile shows the garment’s own drawing. The first hanger takes the piece off.",
+    note: "The tile shows the garment’s own drawing. The first hanger takes the piece off. Pull a piece up off the rail to carry it; accessories can be worn together.",
   },
   {
     id: "name-plate",

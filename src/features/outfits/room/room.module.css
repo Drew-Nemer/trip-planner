@@ -79,6 +79,10 @@
   height: calc(180 * var(--u));
   background-size: 100% 100%;
 }
+/* A piece from the closet is held over her: the podium lights up. */
+.stage:has(.target[data-over]) .podium {
+  filter: brightness(1.12) drop-shadow(0 0 16px rgb(255 255 255 / 0.9));
+}
 .shadow {
   top: calc(var(--foot) - 58 * var(--u));
   left: calc(var(--mid) - 88 * var(--u));

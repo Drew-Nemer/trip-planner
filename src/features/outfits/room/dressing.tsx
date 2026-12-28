@@ -71,9 +71,10 @@ function useRoomState({
       if (!wearingOnly) dressing.open(piece.slot);
       dressing.setPicked(id);
     },
-    toggleWearing: () => {
+    /** Leaves the closet for only what she has on. */
+    showWorn: () => {
       setAtHair(false);
-      dressing.toggleWearing();
+      if (!wearingOnly) dressing.toggleWearing();
     },
   };
 }

@@ -20,11 +20,10 @@ import {
 } from "./garments";
 import { lastStep, remember, type Step, undoLabel } from "./history";
 import { flip, letGo, slotAt, type Zone } from "./rack";
-import type { TrayPiece } from "./tray";
 import { flyToHanger, type InHand, spotOf } from "./worn-pieces";
 
 /** Parts where putting one piece on takes the other off. */
-const ONE_AT_A_TIME: ReadonlySet<Slot> = new Set([
+export const ONE_AT_A_TIME: ReadonlySet<Slot> = new Set([
   "layer",
   "dress",
   "top",
@@ -59,8 +58,8 @@ export type Wardrobe = {
  *   figure) and "tray" (which accepts `wornKind` of what is on), and `Hand`
  *   last inside it, with `onChange={setInHand}`;
  * - `standProps` on the box round the figure, to tell a flick from a pull;
- * - `data-hanger={id}` round each closet picture (an svg in a `.tile`) and
- *   `id={`part-${slot}`}` on each part's button, for pieces to fly home to.
+ * - `data-hanger={id}` round each closet picture, as `HangerItem` has, and
+ *   `data-closet` on what opens the closet, for pieces to fly home to.
  */
 export function useDressing({
   closet: kept,
@@ -158,11 +157,6 @@ export function useDressing({
     setAdding(false);
     // The coat has to be on to see it change.
     if (next === "layer") setCoatOff(false);
-    requestAnimationFrame(() =>
-      document
-        .getElementById(`part-${next}`)
-        ?.scrollIntoView({ inline: "center", block: "nearest" }),
-    );
   };
 
   /** Opens the closet at one part. */
@@ -174,7 +168,7 @@ export function useDressing({
   const wear = (off: string[], pieces: string[], from?: DOMRect) => {
     for (const piece of wearing.filter(({ id }) => off.includes(id))) {
       const spot = from ?? spotOf(piece.id);
-      if (spot) flyToHanger(piece.id, piece.slot, spot);
+      if (spot) flyToHanger(piece.id, spot);
     }
     startTransition(async () => {
       change({ off, on: pieces });
@@ -350,7 +344,7 @@ export function useDressing({
     (piece) => !(coatOff && piece.slot === "layer"),
   );
   /** A tap on a garment the figure wears. */
-  const tapWorn = (piece: Pick<TrayPiece, "id" | "slot">) => {
+  const tapWorn = (piece: { id: string; slot: Slot }) => {
     if (wearingOnly) setPicked(piece.id);
     else open(piece.slot);
   };
