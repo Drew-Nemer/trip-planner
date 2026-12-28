@@ -115,11 +115,13 @@ export default async function OutfitsPage({
           )}
         </div>
         {outfits.length > 0 && (
-          <NewOutfit
-            people={people}
-            defaultPersonId={only?.id ?? null}
-            onAdd={add}
-          />
+          <div className="shrink-0" data-tour="outfits-add">
+            <NewOutfit
+              people={people}
+              defaultPersonId={only?.id ?? null}
+              onAdd={add}
+            />
+          </div>
         )}
       </div>
 
@@ -130,15 +132,17 @@ export default async function OutfitsPage({
             below, then tap its figure to dress it. New pieces go on the packing
             list for you.
           </Empty>
-          <PersonQuickAdd
-            key={who}
-            people={people}
-            defaultPersonId={only?.id ?? null}
-            unowned="Anyone"
-            onAdd={add}
-            label="Name a new outfit"
-            placeholder="Saturday dinner"
-          />
+          <div data-tour="outfits-add">
+            <PersonQuickAdd
+              key={who}
+              people={people}
+              defaultPersonId={only?.id ?? null}
+              unowned="Anyone"
+              onAdd={add}
+              label="Name a new outfit"
+              placeholder="Saturday dinner"
+            />
+          </div>
         </div>
       )}
 
