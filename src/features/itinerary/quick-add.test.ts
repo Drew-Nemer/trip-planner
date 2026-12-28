@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { guessActivityCategory, parseQuickActivity } from "./quick-add";
+import {
+  guessActivityCategory,
+  parseQuickActivity,
+  timeInName,
+} from "./quick-add";
 
 describe("parseQuickActivity", () => {
   it("reads a time and a kind of plan from one line", () => {
@@ -151,5 +155,28 @@ describe("how a plan is reached", () => {
       start_time: "19:00",
       travel_mode: null,
     });
+  });
+});
+
+describe("timeInName", () => {
+  it("lifts a typed time out of a plan's name", () => {
+    expect(timeInName("Museum 2pm")).toEqual({
+      title: "Museum",
+      start_time: "14:00",
+      end_time: null,
+    });
+    expect(timeInName("Skiing 9am-3pm")).toEqual({
+      title: "Skiing",
+      start_time: "09:00",
+      end_time: "15:00",
+    });
+  });
+
+  it("leaves a name alone when it has no time, or is only a time", () => {
+    expect(timeInName("Museum of Modern Art")).toBeNull();
+    expect(timeInName("Studio 54")).toBeNull();
+    expect(timeInName("Dinner for 6")).toBeNull();
+    expect(timeInName("Room 7 at the lodge")).toBeNull();
+    expect(timeInName("2pm")).toBeNull();
   });
 });
