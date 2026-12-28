@@ -6,6 +6,7 @@ import { visitorNow } from "@/lib/visitor-clock";
 import { Countdown } from "./countdown";
 import { tripMenu } from "./queries";
 import { besideDay, StripDay, TitleStrip, type Turn } from "./title-strip";
+import type { Days, Look } from "./trip-views";
 
 /** For a page about one day: the day, and the way to the ones beside it. */
 export type DayTurn = {
@@ -37,6 +38,7 @@ export async function TitleBar({
   days,
   one,
   tools,
+  zoom,
   add,
 }: {
   spaceKey: string;
@@ -49,8 +51,10 @@ export async function TitleBar({
   days?: DayTurn;
   /** The same for a page about one bag, or anything else with neighbours. */
   one?: OneOf;
-  /** How to look at the page: its View button. */
+  /** How to look at the page: `TripTools`, or the page's View button. */
   tools?: ReactNode;
+  /** For a look at the trip: how many days it shows now. */
+  zoom?: { look: Look; days: Days };
   /** An `AddButton` that names what it adds here. */
   add?: ReactNode;
 }) {
@@ -126,6 +130,7 @@ export async function TitleBar({
       }
       beside={countdown}
       tools={tools}
+      zoom={zoom && { spaceKey, trip, ...zoom }}
       add={add}
     />
   );

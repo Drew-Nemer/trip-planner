@@ -1,37 +1,17 @@
 import { byTime } from "@/features/itinerary/days";
 import { isMoment } from "@/features/itinerary/kinds";
+import type { Days } from "@/features/navigation/trip-views";
 import type { Activity } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
 
-/** How much of the trip the calendar shows at once. */
-export const VIEWS = {
-  day: { label: "1", days: 1 },
-  "3days": { label: "3", days: 3 },
-  week: { label: "Week", days: 7 },
-  trip: { label: "All", days: null },
-} as const;
-
-export type View = keyof typeof VIEWS;
-
-export const VIEW_VALUES = Object.keys(VIEWS) as View[];
-
-export function isView(value: string | undefined): value is View {
-  return value !== undefined && value in VIEWS;
-}
-
 /**
- * The days a view shows. `from` is the first one; a whole-trip view always
- * shows every day that has something on it. A week runs on past the end of
- * the trip, the way a calendar does.
+ * The days on screen, starting with `from`. A row of days runs on past the
+ * end of a trip that is shorter, the way a calendar does.
  */
-export function daysShown(
-  view: View,
-  from: string,
-  allDays: string[],
-): string[] {
-  const count = VIEWS[view].days;
-  if (count === null) return allDays;
-  return Array.from({ length: count }, (_, index) => addDays(from, index));
+export function daysShown(days: Days, from: string, allDays: string[]) {
+  return days === "all"
+    ? allDays
+    : Array.from({ length: days }, (_, index) => addDays(from, index));
 }
 
 /** A stretch of one day, in minutes after midnight. */

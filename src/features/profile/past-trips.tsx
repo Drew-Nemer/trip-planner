@@ -3,7 +3,7 @@
 import { ChevronRight, History } from "lucide-react";
 import { Empty } from "@/components/empty";
 import { useToday } from "@/components/use-today";
-import { OpenTrip } from "@/features/navigation/last-view";
+import { OpenTrip } from "@/features/navigation/trip-place";
 import { formatDateRange } from "@/lib/dates";
 import { pastTrips } from "./details";
 
@@ -47,7 +47,7 @@ export function PastTrips({
         <li key={trip.id}>
           <OpenTrip
             spaceKey={spaceKey}
-            tripId={trip.id}
+            trip={trip}
             className="flex min-h-14 items-center gap-3 py-2.5 hover:text-foreground"
           >
             <span className="min-w-0 flex-1">

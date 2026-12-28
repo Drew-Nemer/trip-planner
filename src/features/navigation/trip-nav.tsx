@@ -6,9 +6,9 @@ import { usePathname } from "next/navigation";
 import type { CSSProperties } from "react";
 import { AREA_ICONS } from "@/components/icons";
 import { routes } from "@/lib/routes";
-import { useTripHref } from "./last-view";
 import { type MenuProps, TripMenu } from "./trip-menus";
-import { isTripView } from "./trip-views";
+import { useTripHome, useTripPlace } from "./trip-place";
+import { isTripView, type TripSpan, tripHref } from "./trip-views";
 
 type Area = {
   href: string;
@@ -21,30 +21,32 @@ type Area = {
 
 /**
  * How you move around a trip. Its three areas are what you will do, what you
- * will wear and what you bring. Trip opens in the view used last, and its
- * View button holds the others.
+ * will wear and what you bring. Coming back to Trip finds it as you left it;
+ * a tap on it while you are there goes to what fits the moment.
  * On a phone they are one floating bar within thumb reach. From tablet width
  * up they join the title in one bar at the top: this draws its surface and
  * its left end, and each page's `TitleBar` lies over its right end. There is
  * no side menu; the trip's name opens everything else.
  */
 export function TripNav({
-  tripName,
+  trip,
   ...menu
-}: MenuProps & { tripName: string }) {
+}: MenuProps & { trip: TripSpan & { name: string } }) {
   const { spaceKey, tripId } = menu;
   const pathname = usePathname();
   const at = (href: string) => pathname === href;
   const within = (href: string) => at(href) || pathname.startsWith(`${href}/`);
-  const tripHref = useTripHref(spaceKey, tripId);
+  const home = useTripHome(spaceKey, trip);
+  const place = useTripPlace(tripId);
+  const here = isTripView(pathname, spaceKey, tripId);
 
   const areas: Area[] = [
     {
-      href: tripHref,
+      href: here || !place ? home : tripHref(spaceKey, tripId, place),
       label: "Trip",
       icon: House,
       color: "#3f5964",
-      current: isTripView(pathname, spaceKey, tripId),
+      current: here,
     },
     {
       href: routes.outfits(spaceKey, tripId),
@@ -65,7 +67,6 @@ export function TripNav({
   const on = areas.findIndex(({ current }) => current);
   // The highlight is drawn by the row itself, from which area it rests on.
   const bar = {
-    "data-tour": "nav-areas",
     "data-on": on >= 0 ? "" : undefined,
     style: {
       "--areas": areas.length,
@@ -85,7 +86,11 @@ export function TripNav({
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden"
       >
         <div className="glass pointer-events-auto mx-auto max-w-md rounded-[1.375rem] p-1">
-          <ul {...bar} className="area-bar rounded-[1.0625rem]">
+          <ul
+            {...bar}
+            data-tour="nav-areas"
+            className="area-bar rounded-[1.0625rem]"
+          >
             {areas.map(({ href, label, icon: Icon, current }) => (
               <li key={label}>
                 <Link
@@ -103,9 +108,13 @@ export function TripNav({
       </nav>
 
       <div className="glass fixed inset-x-3 top-[calc(0.75rem+var(--safe-top))] z-20 hidden h-15 items-center gap-2 rounded-[1.375rem] pl-2 md:flex lg:gap-4">
-        <TripMenu tripName={tripName} {...menu} />
+        <TripMenu tripName={trip.name} {...menu} />
         <nav aria-label="Trip areas">
-          <ul {...bar} className="area-bar rounded-[0.875rem]">
+          <ul
+            {...bar}
+            data-tour="nav-areas"
+            className="area-bar rounded-[0.875rem]"
+          >
             {areas.map(({ href, label, icon: Icon, current }) => (
               <li key={label}>
                 <Link

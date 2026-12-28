@@ -5,7 +5,8 @@ import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
-import { TripViewButton } from "@/features/navigation/trip-view-button";
+import { TripTools } from "@/features/navigation/trip-tools";
+import { tripHref } from "@/features/navigation/trip-views";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { sceneryFor } from "@/features/pictures/scenery";
@@ -14,7 +15,6 @@ import { figureOf } from "@/features/spaces/avatar";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { getTrip } from "@/features/trips/queries";
-import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 
 export const metadata: Metadata = { title: "Trip" };
@@ -28,9 +28,8 @@ export default async function BoardPage({ params }: Props) {
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
-        tools={
-          <TripViewButton spaceKey={spaceKey} tripId={tripId} current="board" />
-        }
+        tools={<TripTools spaceKey={spaceKey} tripId={tripId} look="path" />}
+        zoom={{ look: "path", days: "all" }}
         add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
       />
       <PlanPanels spaceKey={spaceKey} tripId={tripId}>
@@ -74,7 +73,7 @@ async function TripBoard({ params }: Props) {
       dayHrefs={Object.fromEntries(
         days.map(({ day }) => [
           day,
-          `${routes.schedule(spaceKey, tripId)}?view=day&from=${day}`,
+          tripHref(spaceKey, tripId, { look: "calendar", days: 1, day }),
         ]),
       )}
     />

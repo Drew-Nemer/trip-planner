@@ -21,9 +21,9 @@ import {
 import { useToday } from "@/components/use-today";
 import { openHelp } from "@/features/guide/help-button";
 import { routes } from "@/lib/routes";
-import { OpenTrip } from "./last-view";
 import { nearTrips } from "./near-trips";
 import type { TripLink } from "./queries";
+import { OpenTrip } from "./trip-place";
 import { openTripSettings } from "./trip-settings";
 
 type Props = {
@@ -43,7 +43,7 @@ function TripRows({ spaceKey, tripId, trips }: Props) {
       <DropdownMenuLabel className="eyebrow px-3 pt-2">Trips</DropdownMenuLabel>
       {nearTrips(trips, tripId, today).map((trip) => (
         <DropdownMenuItem key={trip.id} asChild className={ROW}>
-          <OpenTrip spaceKey={spaceKey} tripId={trip.id}>
+          <OpenTrip spaceKey={spaceKey} trip={trip}>
             <span className="min-w-0 flex-1 truncate">{trip.name}</span>
             {trip.id === tripId && <Check aria-label="Open now" />}
           </OpenTrip>

@@ -10,7 +10,7 @@ import { slotFor } from "@/features/outfits/garments";
 import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { packingState } from "@/features/outfits/looks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
-import type { OutfitView } from "@/features/outfits/queries";
+import { type OutfitView, shownPieces } from "@/features/outfits/queries";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { figureOf } from "@/features/spaces/avatar";
 import type {
@@ -121,7 +121,7 @@ function Figure({
 }) {
   return (
     <OutfitFigure
-      pieces={outfit.pieces.map((piece) => ({
+      pieces={shownPieces(outfit).map((piece) => ({
         id: piece.id,
         name: piece.name,
         slot: slotFor(piece),
@@ -844,8 +844,6 @@ export function Calendar({
                 <h2 className="min-w-0">
                   <Link
                     href={dayHref(day)}
-                    replace
-                    scroll={false}
                     className="flex items-baseline gap-1.5 hover:underline"
                   >
                     <span className="font-display text-2xl leading-none">

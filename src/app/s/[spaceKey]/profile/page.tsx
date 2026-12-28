@@ -2,12 +2,14 @@ import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RememberSpace } from "@/components/resume-link";
+import { BackToTrip } from "@/features/navigation/trip-place";
 import { PetsSection } from "@/features/pets/pets-section";
 import { BagsSection } from "@/features/profile/bags-section";
 import { PastTrips } from "@/features/profile/past-trips";
 import { PeopleSection } from "@/features/profile/people-section";
 import { SettingsSection } from "@/features/profile/settings-section";
 import { HomeSection } from "@/features/spaces/home-section";
+import { getMe } from "@/features/spaces/me";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { listTrips } from "@/features/trips/queries";
 import { routes } from "@/lib/routes";
@@ -30,9 +32,10 @@ export default async function ProfilePage({
   const { spaceKey } = await params;
   const { who, trip: tripId } = await searchParams;
   const space = await getSpace(spaceKey);
-  const [people, trips] = await Promise.all([
+  const [people, trips, me] = await Promise.all([
     listPeople(spaceKey),
     listTrips(spaceKey),
+    getMe(spaceKey),
   ]);
   // Opened from inside a trip, the way back leads to that trip.
   const cameFrom = trips.find((trip) => trip.id === tripId);
@@ -40,19 +43,21 @@ export default async function ProfilePage({
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-4 pb-16 sm:pt-6">
       <RememberSpace spaceKey={spaceKey} />
-      <Link
-        href={
-          cameFrom
-            ? routes.overview(spaceKey, cameFrom.id)
-            : routes.space(spaceKey)
-        }
-        className="tool -ml-2.5 max-w-full"
-      >
-        <ArrowLeft className="size-4 shrink-0" aria-hidden />
-        <span className="as-typed truncate">
-          {cameFrom ? cameFrom.name : "All trips"}
-        </span>
-      </Link>
+      {cameFrom ? (
+        <BackToTrip
+          spaceKey={spaceKey}
+          trip={cameFrom}
+          className="tool -ml-2.5 max-w-full"
+        >
+          <ArrowLeft className="size-4 shrink-0" aria-hidden />
+          <span className="as-typed truncate">{cameFrom.name}</span>
+        </BackToTrip>
+      ) : (
+        <Link href={routes.space(spaceKey)} className="tool -ml-2.5 max-w-full">
+          <ArrowLeft className="size-4 shrink-0" aria-hidden />
+          All trips
+        </Link>
+      )}
       <p className="eyebrow mt-3">
         <span className="as-typed">{space.name}</span>
       </p>
@@ -61,6 +66,7 @@ export default async function ProfilePage({
       <PeopleSection
         spaceKey={spaceKey}
         people={people}
+        me={me}
         who={who}
         tripId={cameFrom?.id}
       />

@@ -6,6 +6,7 @@ import { Sheet } from "@/components/sheet";
 import { SavedAccounts } from "@/features/accounts/saved-accounts";
 import { ShareLink } from "@/features/spaces/share-link";
 import type { Space } from "@/lib/database.types";
+import { routes } from "@/lib/routes";
 import { renameSpace } from "./actions";
 
 /**
@@ -76,7 +77,10 @@ export function SettingsSection({
         </div>
         {/* Reads nothing about who is signed in while the page is drawn. */}
         <Suspense fallback={null}>
-          <SavedAccounts spaceKey={spaceKey} />
+          <SavedAccounts
+            spaceKey={spaceKey}
+            backTo={`${routes.profile(spaceKey)}#sharing`}
+          />
         </Suspense>
       </div>
     </section>
