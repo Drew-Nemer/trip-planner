@@ -1,26 +1,21 @@
 "use client";
 
 import {
-  BedDouble,
   CalendarDays,
-  Camera,
   Check,
-  Coffee,
   Ellipsis,
   List,
   Map as MapIcon,
-  MountainSnow,
   Shirt,
-  TrainFront,
-  Utensils,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Suitcase } from "@/components/icons";
-import { type BoardStop, GamePiece, PathBoard } from "./board";
 import { Dock, DockItem } from "./dock";
 import { DragArea, DragPiece, DropTarget } from "./drag";
 import { ExpandGroup, ExpandRow } from "./expand-row";
 import { PressAndHold, SwipeRow } from "./gestures";
+import { moveRow } from "./logic";
+import { MoveBoard, MoveList, MoveRow } from "./move";
 import { RollingNumber } from "./rolling-number";
 import { SendButton } from "./send-button";
 import { FadeSwap, SlidingSegments } from "./sliding-segments";
@@ -501,137 +496,73 @@ function HoldDemo() {
   );
 }
 
-// ── The board ──────────────────────────────────────────────────────────────
+// ── Plans you pick up and move ─────────────────────────────────────────────
 
-const WEEKEND: BoardStop[] = [
+const DAYS: {
+  id: string;
+  label: string;
+  sorted?: boolean;
+  rows: { id: string; name: string; when: string }[];
+}[] = [
   {
-    id: "train",
-    label: "Train up",
-    detail: "Fri 8:15 AM",
-    icon: TrainFront,
-    color: "var(--stop-stay)",
-    mark: "done",
+    id: "sat",
+    label: "Saturday",
+    sorted: true,
+    rows: [
+      { id: "lesson", name: "Ski lesson", when: "9:00 AM" },
+      { id: "lunch", name: "Lunch at the lodge", when: "12:30 PM" },
+    ],
   },
+  { id: "sun", label: "Sunday", sorted: true, rows: [] },
   {
-    id: "lodge",
-    label: "Lodge check-in",
-    detail: "Fri 3:00 PM",
-    icon: BedDouble,
-    color: "#7c3aed",
-  },
-  {
-    id: "dinner",
-    label: "Dinner",
-    detail: "Fri 7:30 PM",
-    icon: Utensils,
-    color: "var(--stop-food)",
-    mark: "todo",
-  },
-  {
-    id: "ski",
-    label: "Ski lesson",
-    detail: "Sat 9:00 AM",
-    icon: MountainSnow,
-    color: "var(--stop-activity)",
-    mark: "todo",
-  },
-  {
-    id: "lunch",
-    label: "Lunch",
-    detail: "Sat 12:30 PM",
-    icon: Coffee,
-    color: "var(--stop-food)",
-    maybe: true,
-  },
-  { id: "evening", label: "Sat evening", open: true },
-  {
-    id: "photos",
-    label: "Horse ranch photos",
-    detail: "Sun 10:00 AM",
-    icon: Camera,
-    color: "var(--stop-evening)",
-  },
-  {
-    id: "home",
-    label: "Train home",
-    detail: "Sun 2:10 PM",
-    icon: TrainFront,
-    color: "var(--stop-stay)",
+    id: "ideas",
+    label: "Ideas, in any order",
+    rows: [
+      { id: "sled", name: "Sledding", when: "" },
+      { id: "cider", name: "Cider mill", when: "" },
+      { id: "photos", name: "Horse ranch photos", when: "" },
+    ],
   },
 ];
 
-function BoardDemo({ say }: { say: Say }) {
-  const [stops, setStops] = useState(WEEKEND);
-  const [at, setAt] = useState("dinner");
-  const stop = stops.find((each) => each.id === at);
+function MoveDemo({ say }: { say: Say }) {
+  const [days, setDays] = useState(DAYS);
   return (
-    <>
-      <PathBoard
-        label="The weekend as a board"
-        stops={stops}
-        at={at}
-        doneTo="dinner"
-        markerName="Maya"
-        onArrive={setAt}
-        onOpen={() => say("The add box would open here")}
-        onPlace={(id, space) => {
-          const before = stops;
-          const piece = stops.find((each) => each.id === id);
-          setStops((now) =>
-            now.map((each) =>
-              each.id === space
-                ? { ...(piece ?? each), detail: "Sat evening" }
-                : each.id === id
-                  ? { id: space, label: "Now free", open: true }
-                  : each,
-            ),
-          );
-          say(`${piece?.label} moved to Saturday evening`, () =>
-            setStops(before),
-          );
-        }}
-      />
-      <p aria-live="polite" className="text-center text-sm">
-        <span className="font-semibold">{stop?.label}</span>
-        {stop?.detail && ` · ${stop.detail}`}
-      </p>
-      <p className="mt-3 text-sm text-muted-foreground">
-        Tap a stop and the marker walks there, or pick the marker up and set it
-        down. Press and hold a piece (drag it with a mouse) to carry it to the
-        open space.
-      </p>
-    </>
-  );
-}
-
-function PiecesDemo() {
-  const [chosen, setChosen] = useState("ski");
-  const pieces = [
-    { id: "ski", icon: MountainSnow, color: "var(--stop-activity)" },
-    { id: "food", icon: Utensils, color: "var(--stop-food)" },
-    { id: "train", icon: TrainFront, color: "var(--stop-stay)" },
-  ];
-  return (
-    <div className="flex flex-wrap items-center gap-4 pt-2">
-      {pieces.map((piece) => (
-        <button
-          key={piece.id}
-          type="button"
-          aria-label={piece.id}
-          aria-pressed={chosen === piece.id}
-          className="cursor-pointer"
-          onClick={() => setChosen(piece.id)}
-        >
-          <GamePiece {...piece} chosen={chosen === piece.id} />
-        </button>
-      ))}
-      <button type="button" aria-label="Clothes" className="cursor-pointer">
-        <GamePiece icon={Shirt} material="wood" shape="tile" mark="done" />
-      </button>
-      <button type="button" aria-label="Coffee" className="cursor-pointer">
-        <GamePiece icon={Coffee} material="wood" shape="tile" mark="todo" />
-      </button>
-    </div>
+    <MoveBoard
+      days={days}
+      onMove={(id, to) => {
+        const before = days;
+        const next = moveRow(days, id, to);
+        setDays(days.map((day, index) => ({ ...day, rows: next[index].rows })));
+        const day = days.find((each) => each.id === to.list);
+        const row = days.flatMap((each) => each.rows).find((r) => r.id === id);
+        say(`${row?.name}: ${day?.label}`, () => setDays(before));
+      }}
+    >
+      <div className="grid gap-5">
+        {days.map((day) => (
+          <div key={day.id}>
+            <h3 className="mb-2.5 text-sm font-semibold">{day.label}</h3>
+            <MoveList day={day.id}>
+              {day.rows.map((row) => (
+                <MoveRow
+                  key={row.id}
+                  id={row.id}
+                  className="bg-paper shadow-sm ring-1 ring-foreground/10"
+                >
+                  <p className="flex min-h-12 items-center justify-between gap-3 pr-4">
+                    <span className="font-medium">{row.name}</span>
+                    <span className="text-sm text-muted-foreground tabular-nums">
+                      {row.when}
+                    </span>
+                  </p>
+                </MoveRow>
+              ))}
+            </MoveList>
+          </div>
+        ))}
+      </div>
+    </MoveBoard>
   );
 }
 
@@ -651,16 +582,10 @@ export function MotionGallery() {
         in place.
       </p>
       <Section
-        title="The board and its marker"
-        where="A day or a whole trip as a board game: one of the calendar's views."
+        title="Plans you pick up and move"
+        where="Plan and the calendar. Drag a row by its grip to another day, or tap the grip for buttons and arrow keys. Saturday and Sunday keep their order by time; ideas can go in any order."
       >
-        <BoardDemo say={say} />
-      </Section>
-      <Section
-        title="Game pieces"
-        where="Thick counters and wooden tiles for any button that stands for a plan or a thing. They rise when chosen and sink when pressed."
-      >
-        <PiecesDemo />
+        <MoveDemo say={say} />
       </Section>
       <Section
         title="The view switch"
