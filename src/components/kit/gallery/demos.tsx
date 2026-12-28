@@ -113,7 +113,7 @@ function States({
   );
 }
 
-/** For an element another thread is building or drawing. */
+/** For an element that is still being built or drawn. */
 function Waiting({ children }: { children: ReactNode }) {
   return (
     <p className="flex max-w-prose items-start gap-2.5 text-[15px] text-muted-foreground">
@@ -699,9 +699,8 @@ function TitleLineDemo() {
         </div>
       </Shown>
       <Waiting>
-        The line itself is TitleBar, which the navigation thread builds once
-        Drew has approved its blueprint. What is shown here are the kit’s tools
-        sitting in the theme’s toolbar.
+        Still to come: this line on every page of the app. The tools in it are
+        ready.
       </Waiting>
     </div>
   );
@@ -1295,9 +1294,8 @@ export const DEMOS: Record<string, ComponentType> = {
   progress: ProgressDemo,
   "side-navigation": () => (
     <Waiting>
-      The live app has a floating bar on a phone and a side menu on a computer.
-      The navigation thread’s blueprint replaces both with AreaNav, built once
-      Drew has approved it, so it is not copied here.
+      Still to come here. The app has a floating bar on a phone and a side menu
+      on a computer.
     </Waiting>
   ),
   skeleton: SkeletonDemo,
@@ -1315,18 +1313,13 @@ export const DEMOS: Record<string, ComponentType> = {
   avatar: AvatarDemo,
   icon: IconDemo,
   logo: () => (
-    <Waiting>
-      No mark has been drawn yet, and the app still carries the starter icon.
-      The design thread decides it.
-    </Waiting>
+    <Waiting>Still to come. The app’s own mark has not been drawn yet.</Waiting>
   ),
   photo: PhotoDemo,
   board: () => (
     <Waiting>
-      The board view of a trip is being built by the thread “Prototype board
-      game trip view”, with picture cards for the stops and a marker that looks
-      like a person. It shows here once it is in. No round counters: Drew ruled
-      those out.
+      Still to come: the trip as a path you travel, with a picture card for each
+      stop and a marker that is a person.
     </Waiting>
   ),
   motion: MotionGallery,

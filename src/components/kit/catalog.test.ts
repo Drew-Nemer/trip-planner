@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { KIT } from "./catalog";
 import { SWATCHES, tintFor } from "./swatches";
 
-/** The list Drew gave on 2026-12-28, in Drew's order. "Stackless" is read as steppers. */
+/** The list as it was asked for, in its order. "Stackless" is read as steppers. */
 const ASKED = [
   "Accordions",
   "Color picker",

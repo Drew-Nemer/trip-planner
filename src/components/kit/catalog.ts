@@ -1,4 +1,4 @@
-// Every element Drew asked about on 2026-12-28, in the order he listed them:
+// Every element that was asked for on 2026-12-28, in the order of the request:
 // what it is for in this app, where it is used, when to reach for something
 // else, and where it stands. The gallery page at /kit is drawn from this
 // list, and a test checks that each file named here exists.
@@ -11,7 +11,7 @@ export type Verdict =
   | "improved"
   /** The app had nothing for this; it is built now. */
   | "new"
-  /** Another thread is building or drawing it. It shows here once that is in. */
+  /** Still being built or drawn. It shows here once it is in. */
   | "waiting"
   /** It does not earn a place. The entry says what does the job. */
   | "left-out";
@@ -19,20 +19,18 @@ export type Verdict =
 export type KitEntry = {
   /** Its anchor on the gallery page. */
   id: string;
-  /** Drew's word for it. */
+  /** The word it was asked for by. */
   asked: string;
   /** What the kit calls it. */
   name: string;
   verdict: Verdict;
-  /** The thread that owns it, when that is not the kit's thread. */
-  owner?: string;
   /** What it is for in this app, in one sentence. */
   purpose: string;
   /** The screens and flows that use it. */
   usedIn: string[];
   /** When to pick something else, and what. */
   instead: string;
-  /** Where it lives. Empty while another thread's work is not merged. */
+  /** Where it lives. Empty until it is built. */
   files: string[];
   /** Anything still open. */
   note?: string;
@@ -52,21 +50,19 @@ export const KIT: KitEntry[] = [
     asked: "Buttons",
     name: "Button, tool, tag and ViewPanel",
     verdict: "had",
-    owner: "Explore design directions for trip planner",
     purpose:
       "Four kinds of control with four looks, so a thing that does something never looks like a thing that only says something.",
     usedIn: ["Everywhere"],
     instead:
       "One black button per screen for the main action; every other action is a plain tool. A tag is never tappable. A filter is one tool that opens a menu. A layout is changed with one View button that opens small pictures, never with a row of toggles on the page.",
     files: ["src/app/globals.css", "src/components/kit/view-panel.tsx"],
-    note: "These are classes in the theme, which the design thread owns. The kit's pieces are built from them.",
+    note: "These are classes in the theme. The kit's pieces are built from them.",
   },
   {
     id: "board",
     asked: "Board view",
     name: "The trip as a board",
     verdict: "waiting",
-    owner: "Prototype board game trip view",
     purpose:
       "The whole trip as a path you travel, with a picture card for each stop and a marker that is a person.",
     usedIn: ["Plan and Overview: one of the choices in the View button"],
@@ -104,7 +100,7 @@ export const KIT: KitEntry[] = [
       "Outfits: a piece's color when its name does not say it",
     ],
     instead:
-      "A free color wheel is left out: it is slow and gives colors that clash with the page. Skin tone is a continuous range in the avatar editor, which the design thread owns. Colors for kinds of plan and packing groups are fixed by the icon set and are not picked.",
+      "A free color wheel is left out: it is slow and gives colors that clash with the page. Skin tone is a continuous range, picked in the avatar editor. Colors for kinds of plan and packing groups are fixed by the icon set and are not picked.",
     files: [
       "src/components/kit/swatch-picker.tsx",
       "src/components/kit/swatches.ts",
@@ -170,14 +166,13 @@ export const KIT: KitEntry[] = [
     asked: "Side navigation",
     name: "AreaNav",
     verdict: "had",
-    owner: "Build trip planner navigation and packing",
     purpose:
       "On a tablet or computer, moves between the four areas and switches trips.",
     usedIn: ["Every trip page from tablet width up"],
     instead:
       "A phone uses the floating bar at the bottom. There is one way to move around per screen size, never two.",
     files: ["src/features/navigation/trip-nav.tsx"],
-    note: "The navigation thread's blueprint redraws the computer layout as a slim menu, a main view and one panel. It builds AreaNav, TripSwitcher, AddAnything and SidePanel after Drew's yes.",
+    note: "A slimmer menu and one side panel are planned for the computer layout.",
   },
   {
     id: "skeleton",
@@ -212,7 +207,6 @@ export const KIT: KitEntry[] = [
     instead:
       "A list row shows ×3 after the name and has no stepper. A value along a range is a slider. The steps of a walkthrough (2 of 4, Back, Next) are the guided tour's StepActions.",
     files: ["src/components/kit/stepper.tsx", "src/components/kit/count.ts"],
-    note: "Drew's list said “stackless”, read here as “steppers”, which Drew asked for by name at 3:47 PM. If something else was meant, this entry changes.",
   },
   {
     id: "status-dot",
@@ -236,7 +230,6 @@ export const KIT: KitEntry[] = [
     asked: "Top navigation bar",
     name: "TitleBar",
     verdict: "improved",
-    owner: "Build trip planner navigation and packing",
     purpose:
       "The one line at the top of every page: the page's name, one fact such as the countdown, the View button, and “more”.",
     usedIn: ["Every page"],
@@ -246,14 +239,13 @@ export const KIT: KitEntry[] = [
       "src/components/kit/view-panel.tsx",
       "src/components/kit/tool-menu.tsx",
     ],
-    note: "TitleBar is the navigation thread's, built after Drew's yes to the blueprint. The kit supplies the tools that go in it.",
+    note: "The tools are built. The bar that holds them on every page is still to come.",
   },
   {
     id: "coach-mark",
     asked: "Coaching marks",
     name: "CoachMark and the Help panel",
     verdict: "new",
-    owner: "Add guided tour and how-tos",
     purpose:
       "Points at one real control and says what it does, once, at the moment it helps.",
     usedIn: [
@@ -266,7 +258,7 @@ export const KIT: KitEntry[] = [
       "src/features/guide/coach-mark.tsx",
       "src/features/guide/help-panel.tsx",
     ],
-    note: "Built by the guided tour thread. Add a new note to the list in src/features/guide/guides.ts.",
+    note: "Add a new note to the list in src/features/guide/guides.ts.",
   },
   {
     id: "context-menu",
@@ -365,7 +357,6 @@ export const KIT: KitEntry[] = [
     instead:
       "On a phone the same choice opens a sheet. A list of actions is a drop-down menu. A name for an icon is a tooltip.",
     files: ["src/components/ui/popover.tsx"],
-    note: "This file is the guided tour thread's, copied exactly so the two pull requests merge cleanly.",
   },
   {
     id: "toast",
@@ -410,7 +401,6 @@ export const KIT: KitEntry[] = [
     asked: "Avatar",
     name: "PersonAvatar",
     verdict: "improved",
-    owner: "Explore design directions for trip planner",
     purpose: "Shows whose something is, as a small round face.",
     usedIn: [
       "Packing rows and the people filter",
@@ -423,14 +413,13 @@ export const KIT: KitEntry[] = [
       "src/components/kit/person-avatar.tsx",
       "src/components/ui/avatar.tsx",
     ],
-    note: "The kit has the frame, with the person's initial until a face exists. The drawn face and its editor are the design thread's.",
+    note: "It shows the person's initial until they have a drawn face.",
   },
   {
     id: "icon",
     asked: "Icon",
     name: "The app's icon set",
     verdict: "had",
-    owner: "Explore design directions for trip planner",
     purpose:
       "One set of icons for areas, kinds of plan, packing groups, clothes and pets, with a soft color each.",
     usedIn: ["Everywhere"],
@@ -443,14 +432,13 @@ export const KIT: KitEntry[] = [
     asked: "Logo",
     name: "Not drawn yet",
     verdict: "waiting",
-    owner: "Explore design directions for trip planner",
     purpose:
       "The app's mark: the Home Screen icon, the launch picture, the sign-in page.",
     usedIn: ["Home Screen", "Sign-in", "The top of the side menu"],
     instead:
       "Inside the app the trip's name is the title, so a logo is not repeated on every page.",
     files: [],
-    note: "A gap, not a decision. The app still carries the starter icon. The design thread decides the mark.",
+    note: "The app still carries the starter icon.",
   },
   {
     id: "photo",
@@ -484,6 +472,5 @@ export const KIT: KitEntry[] = [
       "src/components/kit/motion/index.ts",
       "src/components/kit/motion/motion.module.css",
     ],
-    note: "Built by the thread “Build motion effects for the app”, now looked after here.",
   },
 ];
