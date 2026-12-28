@@ -6,6 +6,7 @@ import {
   notYetListed,
   parseThings,
   petProgress,
+  petsStanding,
   sitterMessage,
   whoIsWhere,
 } from "./care";
@@ -200,5 +201,23 @@ describe("starter lists", () => {
         expect(names.every((name) => name.length <= 120)).toBe(true);
       }
     }
+  });
+});
+
+describe("switching pets off", () => {
+  const on = { pets_on: true };
+  const off = { pets_on: false };
+
+  it("shows pets while the household and the trip both have them on", () => {
+    expect(petsStanding(on, on)).toBe("on");
+  });
+
+  it("leaves them out of one trip", () => {
+    expect(petsStanding(on, off)).toBe("trip-off");
+  });
+
+  it("gives the household's switch as the reason when both are off", () => {
+    expect(petsStanding(off, on)).toBe("household-off");
+    expect(petsStanding(off, off)).toBe("household-off");
   });
 });

@@ -39,6 +39,8 @@ export type Space = {
   name: string;
   /** Keys, the alarm, who to call: what a pet sitter needs to know. */
   sitter_notes: string | null;
+  /** Off hides pets on every trip. The pets and their lists are kept. */
+  pets_on: boolean;
   created_at: string;
 };
 
@@ -76,6 +78,8 @@ export type Trip = {
   get_ready_minutes: number;
   /** The usual way of getting around on this trip. */
   travel_mode: TravelMode;
+  /** Off leaves pets out of this one trip. */
+  pets_on: boolean;
   created_at: string;
 };
 
@@ -154,9 +158,14 @@ export type PackingItem = {
   name: string;
   category: PackingCategory;
   person_id: string | null;
+  /** The bag it is in, or is meant for. Null is "not in a bag yet". */
+  bag_id: string | null;
+  /** That bag's name, kept in step with `bag_id` for readers that only show it. */
   bag: string | null;
   /** The pocket or compartment of the bag, when someone says. */
   pocket: string | null;
+  /** Facts only some kinds of item have. Read through `detailsOf`. */
+  details: Record<string, unknown>;
   /** As written on the label: "M", "8", "32x30". */
   size: string | null;
   /** Set only when the name alone does not say where it is worn. */
@@ -164,6 +173,30 @@ export type PackingItem = {
   quantity: number;
   packed: boolean;
   packed_at: string | null;
+  created_at: string;
+};
+
+/** A bag the household owns. It lives on between trips. */
+export type Bag = {
+  id: string;
+  space_id: string;
+  /** Null means the bag is shared. */
+  person_id: string | null;
+  name: string;
+  /** One of the app's kinds of bag; see the packing feature. */
+  kind: string;
+  /** One of the app's named colours, or null for plain. */
+  color: string | null;
+  /** Pocket names, in the order they are shown. */
+  pockets: string[];
+  created_at: string;
+};
+
+/** A bag that is coming on a trip. */
+export type TripBag = {
+  trip_id: string;
+  bag_id: string;
+  space_id: string;
   created_at: string;
 };
 
@@ -281,12 +314,12 @@ type Generated = "id" | "created_at";
 export type Database = {
   public: {
     Tables: {
-      spaces: Table<Space, Generated | "sitter_notes">;
+      spaces: Table<Space, Generated | "sitter_notes" | "pets_on">;
       space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
       people: Table<Person, Generated | "avatar">;
       trips: Table<
         Trip,
-        Generated | "notes" | "get_ready_minutes" | "travel_mode"
+        Generated | "notes" | "get_ready_minutes" | "travel_mode" | "pets_on"
       >;
       stops: Table<Stop, Generated>;
       activities: Table<
@@ -318,14 +351,18 @@ export type Database = {
         | Generated
         | "category"
         | "person_id"
+        | "bag_id"
         | "bag"
         | "pocket"
+        | "details"
         | "size"
         | "slot"
         | "quantity"
         | "packed"
         | "packed_at"
       >;
+      bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
+      trip_bags: Table<TripBag, "created_at">;
       todos: Table<
         Todo,
         Generated | "person_id" | "due_date" | "done" | "done_at" | "notes"

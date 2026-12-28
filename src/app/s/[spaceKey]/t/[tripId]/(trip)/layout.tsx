@@ -8,7 +8,7 @@ import { MoreMenu } from "@/features/navigation/trip-menus";
 import { TripNav } from "@/features/navigation/trip-nav";
 import { TRIP_SETTINGS_ID } from "@/features/navigation/trip-settings";
 import { getOutfitLinks } from "@/features/outfits/queries";
-import { listPets } from "@/features/pets/queries";
+import { petsInUse } from "@/features/pets/queries";
 import { listStops } from "@/features/stops/queries";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
@@ -31,14 +31,13 @@ export default async function TripLayout({
   children: ReactNode;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trip, stops, trips, pets, looks] = await Promise.all([
+  const [trip, stops, trips, hasPets, looks] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
-    listPets(spaceKey),
+    petsInUse(spaceKey),
     getOutfitLinks(spaceKey, tripId),
   ]);
-  const hasPets = pets.length > 0;
   // The figure needs an outfit to dress. Without one, the way in is naming one.
   const firstOutfit = looks.outfits[0];
   const dressHref = firstOutfit
