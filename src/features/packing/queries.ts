@@ -1,5 +1,5 @@
 import "server-only";
-import type { PackingItem } from "@/lib/database.types";
+import type { Bag, PackingItem } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 
 export async function listPackingItems(
@@ -13,4 +13,22 @@ export async function listPackingItems(
       .eq("trip_id", tripId)
       .order("created_at"),
   );
+}
+
+/**
+ * Every bag the household has saved, and which of them are coming on this
+ * trip. A bag lives on between trips; a trip only says which ones it takes.
+ */
+export async function listBags(
+  spaceKey: string,
+  tripId: string,
+): Promise<{ saved: Bag[]; onTrip: Bag[] }> {
+  const client = db(spaceKey);
+  const [saved, coming] = await Promise.all([
+    client.from("bags").select("*").order("created_at"),
+    client.from("trip_bags").select("bag_id").eq("trip_id", tripId),
+  ]);
+  const bags = unwrap(saved);
+  const ids = new Set(unwrap(coming).map((row) => row.bag_id));
+  return { saved: bags, onTrip: bags.filter((bag) => ids.has(bag.id)) };
 }
