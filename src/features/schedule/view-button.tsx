@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AREA_ICONS } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 
 export type ViewChoice = {
@@ -185,4 +186,10 @@ export function ViewLayer({
       </span>
     </Link>
   );
+}
+
+/** The outfits laid over the plans, in every look at the trip that has them. */
+export function OutfitsLayer(layer: { on: boolean; href: string }) {
+  const Hanger = AREA_ICONS.outfits;
+  return <ViewLayer icon={<Hanger aria-hidden />} label="Outfits" {...layer} />;
 }

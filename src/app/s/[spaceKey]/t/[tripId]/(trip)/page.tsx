@@ -15,10 +15,13 @@ import {
   type Show,
   shows,
 } from "@/features/itinerary/show";
+import { DayKeeper } from "@/features/navigation/day-keeper";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { TripTools } from "@/features/navigation/trip-tools";
+import { readDay } from "@/features/navigation/trip-views";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
-import { PlanViewSwitch } from "@/features/schedule/toolbar";
+import { OutfitsLayer } from "@/features/schedule/view-button";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
@@ -48,7 +51,11 @@ function ShowIcon({ show }: { show: Show }) {
 
 type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
-  searchParams: Promise<{ outfits?: string; show?: string | string[] }>;
+  searchParams: Promise<{
+    day?: string;
+    outfits?: string;
+    show?: string | string[];
+  }>;
 };
 
 export default async function ItineraryPage({ params, searchParams }: Props) {
@@ -61,18 +68,12 @@ export default async function ItineraryPage({ params, searchParams }: Props) {
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
-        title="Plan"
         tools={
-          <PlanViewSwitch
-            current="list"
-            listHref={planLink(spaceKey, tripId, {
-              show,
-              outfits: showOutfits,
-            })}
-            boardHref={routes.board(spaceKey, tripId)}
-            viewHref={(view) =>
-              `${routes.schedule(spaceKey, tripId)}?view=${view}${showOutfits ? "" : "&outfits=off"}`
-            }
+          <TripTools
+            spaceKey={spaceKey}
+            tripId={tripId}
+            look="calendar"
+            days={1}
             kinds={{
               current: show,
               choices: SHOW_VALUES.map((value) => ({
@@ -85,17 +86,20 @@ export default async function ItineraryPage({ params, searchParams }: Props) {
                 }),
               })),
             }}
-            outfits={{
-              on: showOutfits,
-              href: planLink(spaceKey, tripId, {
+          >
+            <OutfitsLayer
+              on={showOutfits}
+              href={planLink(spaceKey, tripId, {
                 show,
                 outfits: !showOutfits,
-              }),
-            }}
-          />
+              })}
+            />
+          </TripTools>
         }
+        zoom={{ look: "calendar", days: 1 }}
         add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
       />
+      <DayKeeper tripId={tripId} day={readDay(search.day)} />
       <Itinerary params={params} searchParams={searchParams} />
     </>
   );
