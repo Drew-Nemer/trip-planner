@@ -168,7 +168,7 @@ export default async function ItineraryPage({
                         aria-hidden
                       />
                       {/* The smallest phones keep the line with the icon alone. */}
-                      <span className="max-[359px]:sr-only">Paste</span>
+                      <span className="max-[389px]:sr-only">Paste</span>
                     </>
                   }
                 >
@@ -182,6 +182,15 @@ export default async function ItineraryPage({
                 mode={trip.travel_mode}
                 onChange={setTripTravelMode.bind(null, spaceKey, tripId)}
               />
+              {/* The same plans laid out by the hour, with outfits beside. */}
+              <Link
+                href={routes.schedule(spaceKey, tripId)}
+                title="See the plan as a calendar"
+                className="chip hover:border-pine/40"
+              >
+                <CalendarDays className="size-4 text-pine" aria-hidden />
+                <span className="max-sm:sr-only">Calendar</span>
+              </Link>
               {activities.length > 0 && (
                 <nav aria-label="What the plan shows">
                   <LayerChip
