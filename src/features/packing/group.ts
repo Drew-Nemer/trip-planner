@@ -1,9 +1,11 @@
 import { groupByPerson } from "@/features/spaces/by-person";
 import type {
+  Bag,
   PackingCategory,
   PackingItem,
   Person,
 } from "@/lib/database.types";
+import { sortBags } from "./bags";
 import { PACKING_CATEGORIES, PACKING_CATEGORY_VALUES } from "./categories";
 import { kindOf, kindsOf } from "./words";
 
@@ -64,6 +66,40 @@ export function toPackingView(value: string | undefined): PackingView {
   return PACKING_VIEWS.find((view) => view === value) ?? "list";
 }
 
+/** Which of the things to show. "loose" is what is not in a bag yet. */
+export const PACKING_SHOWS = ["all", "left", "packed", "loose"] as const;
+export type PackingShow = (typeof PACKING_SHOWS)[number];
+
+export function toPackingShow(value: string | undefined): PackingShow {
+  return PACKING_SHOWS.find((show) => show === value) ?? "all";
+}
+
+export function filterByShow(
+  items: PackingItem[],
+  show: PackingShow,
+): PackingItem[] {
+  if (show === "left") return items.filter((item) => !item.packed);
+  if (show === "packed") return items.filter((item) => item.packed);
+  if (show === "loose") return items.filter((item) => !item.bag_id);
+  return items;
+}
+
+/** The order inside a group. */
+export const PACKING_SORTS = ["left", "name", "new"] as const;
+export type PackingSort = (typeof PACKING_SORTS)[number];
+
+export function toPackingSort(value: string | undefined): PackingSort {
+  return PACKING_SORTS.find((sort) => sort === value) ?? "left";
+}
+
+const ORDERS: Record<PackingSort, (a: PackingItem, b: PackingItem) => number> =
+  {
+    left: byWorkLeft,
+    name: (a, b) => a.name.localeCompare(b.name),
+    new: (a, b) =>
+      b.created_at.localeCompare(a.created_at) || a.name.localeCompare(b.name),
+  };
+
 /**
  * A run of items under one small heading inside a group: a pocket of a bag,
  * or a kind of thing in a category (underwear and hosiery, hair tools).
@@ -79,7 +115,7 @@ export type PackingBlock = {
   key: string;
   label: string;
   /** The bag this block stands for in the bags view; null is "not in a bag". */
-  bag?: string | null;
+  bag?: Bag | null;
   sections: PackingSection[];
   total: number;
   /** How many are still to pack. */
@@ -90,7 +126,7 @@ function block(
   key: string,
   label: string,
   sections: PackingSection[],
-  bag?: string | null,
+  bag?: Bag | null,
 ): PackingBlock {
   const items = sections.flatMap((section) => section.items);
   return {
@@ -136,44 +172,30 @@ function byKind(
   return sections.length > 1 ? sections : flat;
 }
 
-/** The bags in use, in the order they are shown. */
-export function bagNames(items: PackingItem[]): string[] {
-  return [...new Set(items.flatMap((item) => item.bag ?? []))].sort(
-    alphabetical,
-  );
-}
-
-/** Each bag's pockets, by bag name. */
-export function pocketNames(items: PackingItem[]): Record<string, string[]> {
-  const pockets: Record<string, Set<string>> = {};
-  for (const item of items) {
-    if (!item.bag || !item.pocket) continue;
-    pockets[item.bag] ??= new Set();
-    pockets[item.bag].add(item.pocket);
-  }
-  return Object.fromEntries(
-    Object.entries(pockets).map(([bag, names]) => [
-      bag,
-      [...names].sort(alphabetical),
-    ]),
-  );
-}
-
 /**
  * Lays the list out for a view. As a list, a long category is split into
- * its kinds. By bag, the things not in a bag yet come
- * first, as the pile still to be put somewhere, and each bag is split into
- * its pockets with the loose items on top.
+ * its kinds. By bag, the things not in a bag yet come first, as the pile
+ * still to be put somewhere, then every bag that is coming on the trip, empty
+ * ones too, each split into its pockets with the loose items on top.
  */
 export function layOutPacking(
   items: PackingItem[],
   view: PackingView,
   people: Person[],
+  {
+    bags = [],
+    sort = "left",
+  }: {
+    /** The bags coming on the trip. */
+    bags?: Bag[];
+    sort?: PackingSort;
+  } = {},
 ): PackingBlock[] {
+  const order = ORDERS[sort];
   if (view === "people") {
     return groupByPerson(items, people, "Shared").map((group) =>
       block(group.key, group.label, [
-        { key: "all", label: null, items: [...group.items].sort(byWorkLeft) },
+        { key: "all", label: null, items: [...group.items].sort(order) },
       ]),
     );
   }
@@ -182,36 +204,14 @@ export function layOutPacking(
       block(
         group.key,
         group.label,
-        byKind(group.items, group.key as PackingCategory),
+        byKind([...group.items].sort(order), group.key as PackingCategory),
       ),
     );
   }
-  const loose = items.filter((item) => !item.bag).sort(byWorkLeft);
-  const bags = bagNames(items).map((bag) => {
-    const inBag = items.filter((item) => item.bag === bag);
-    const pockets = [
-      ...new Set(inBag.flatMap((item) => item.pocket ?? [])),
-    ].sort(alphabetical);
-    return block(
-      `bag:${bag}`,
-      bag,
-      [
-        {
-          key: "loose",
-          label: null,
-          items: inBag.filter((item) => !item.pocket).sort(byWorkLeft),
-        },
-        ...pockets.map((pocket) => ({
-          key: `pocket:${pocket}`,
-          label: pocket,
-          items: inBag
-            .filter((item) => item.pocket === pocket)
-            .sort(byWorkLeft),
-        })),
-      ].filter((section) => section.items.length > 0),
-      bag,
-    );
-  });
+  const coming = new Set(bags.map((bag) => bag.id));
+  const loose = items
+    .filter((item) => !item.bag_id || !coming.has(item.bag_id))
+    .sort(order);
   return [
     ...(loose.length > 0
       ? [
@@ -223,7 +223,33 @@ export function layOutPacking(
           ),
         ]
       : []),
-    ...bags,
+    ...sortBags(bags, people).map((bag) => {
+      const inBag = items.filter((item) => item.bag_id === bag.id);
+      // The bag's own pockets in its order, then any name it does not list.
+      const pockets = [
+        ...bag.pockets,
+        ...[...new Set(inBag.flatMap((item) => item.pocket ?? []))]
+          .filter((pocket) => !bag.pockets.includes(pocket))
+          .sort(alphabetical),
+      ];
+      return block(
+        `bag:${bag.id}`,
+        bag.name,
+        [
+          {
+            key: "loose",
+            label: null,
+            items: inBag.filter((item) => !item.pocket).sort(order),
+          },
+          ...pockets.map((pocket) => ({
+            key: `pocket:${pocket}`,
+            label: pocket,
+            items: inBag.filter((item) => item.pocket === pocket).sort(order),
+          })),
+        ].filter((section) => section.items.length > 0),
+        bag,
+      );
+    }),
   ];
 }
 
@@ -252,4 +278,19 @@ export function whatIsLeft(items: PackingItem[], show = 3): string | null {
   return more > 0
     ? `${names.slice(0, show).join(", ")} and ${more} more`
     : names.join(", ");
+}
+
+/**
+ * How full a bag is: everything in it and how much of that is still out.
+ * Counted over the whole trip, so narrowing the list never changes it.
+ */
+export function inBag(
+  items: PackingItem[],
+  bagId: string,
+): { total: number; left: number } {
+  const inside = items.filter((item) => item.bag_id === bagId);
+  return {
+    total: inside.length,
+    left: inside.filter((item) => !item.packed).length,
+  };
 }
