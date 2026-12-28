@@ -252,7 +252,7 @@ export const KIT: KitEntry[] = [
     id: "coach-mark",
     asked: "Coaching marks",
     name: "CoachMark and the Help panel",
-    verdict: "waiting",
+    verdict: "new",
     owner: "Add guided tour and how-tos",
     purpose:
       "Points at one real control and says what it does, once, at the moment it helps.",
@@ -262,8 +262,11 @@ export const KIT: KitEntry[] = [
     ],
     instead:
       "An empty state should teach first. A tooltip names an icon. A banner carries news. Never a set of slides to swipe through.",
-    files: [],
-    note: "Built by the guided tour thread in src/features/guide/ (pull request 21). It appears here once that is merged.",
+    files: [
+      "src/features/guide/coach-mark.tsx",
+      "src/features/guide/help-panel.tsx",
+    ],
+    note: "Built by the guided tour thread. Add a new note to the list in src/features/guide/guides.ts.",
   },
   {
     id: "context-menu",

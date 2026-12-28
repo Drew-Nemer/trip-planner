@@ -16,6 +16,7 @@ import {
   ListFilter,
   type LucideIcon,
   Pencil,
+  Plus,
   Printer,
   Search,
   Share,
@@ -40,6 +41,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CoachMark, StepActions } from "@/features/guide/coach-mark";
 import { cn } from "@/lib/utils";
 import { Banner } from "../banner";
 import { ConfirmDialog } from "../confirm-dialog";
@@ -705,6 +707,91 @@ function TitleLineDemo() {
   );
 }
 
+const STEPS = [
+  {
+    title: "Everything you’re taking",
+    body: "Tick a thing when it’s in the bag. It moves to Packed at the bottom.",
+  },
+  {
+    title: "Add as you think of it",
+    body: "Type a word and pick from the list, or press Enter to add it as it is.",
+  },
+];
+
+function CoachMarkDemo() {
+  // The note's place: a step of the walk, or the single note.
+  const [at, setAt] = useState<"one" | 0 | 1 | null>(null);
+  const [row, setRow] = useState<HTMLElement | null>(null);
+  const [add, setAdd] = useState<HTMLElement | null>(null);
+  const step = at === "one" ? 1 : (at ?? 0);
+  const close = () => setAt(null);
+  return (
+    <div className="grid max-w-md gap-4">
+      <ul className="divide-y divide-border">
+        <li ref={setRow} className={LINE}>
+          <Line
+            icon={PACKING_ICONS.electronics}
+            tint={PACKING_TINTS.electronics}
+            name="Phone charger"
+          />
+        </li>
+      </ul>
+      <button
+        ref={setAdd}
+        type="button"
+        className="tool press justify-self-start"
+        onClick={() => setAt("one")}
+      >
+        <Plus aria-hidden className="size-4" />
+        Add a thing
+      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-quiet press"
+          onClick={() => setAt("one")}
+        >
+          One mark
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet press"
+          onClick={() => setAt(0)}
+        >
+          A walk of two
+        </button>
+      </div>
+      {/* It dims and holds the whole page while mounted, so only for a note. */}
+      {at !== null && (
+        <CoachMark
+          onClose={close}
+          note={{
+            eyebrow: "Packing",
+            ...STEPS[step],
+            target: step === 0 ? row : add,
+            actions:
+              at === "one" ? (
+                <StepActions
+                  index={0}
+                  count={1}
+                  onBack={close}
+                  onNext={close}
+                />
+              ) : (
+                <StepActions
+                  index={step}
+                  count={2}
+                  onBack={() => setAt(0)}
+                  onNext={() => (step === 0 ? setAt(1) : close())}
+                />
+              ),
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 function rowEntries(name: string): MenuEntry[] {
   return [
     {
@@ -1217,12 +1304,7 @@ export const DEMOS: Record<string, ComponentType> = {
   stepper: StepperDemo,
   "status-dot": StatusDemo,
   "top-bar": TitleLineDemo,
-  "coach-mark": () => (
-    <Waiting>
-      The guided tour thread has built CoachMark, the walkthrough’s Back and
-      Next, and the Help panel. They show here once its pull request is merged.
-    </Waiting>
-  ),
+  "coach-mark": CoachMarkDemo,
   "context-menu": RowMenuDemo,
   dialog: DialogDemo,
   overlay: OverlayDemo,
