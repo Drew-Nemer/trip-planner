@@ -2,8 +2,16 @@
 
 import { Ban, Check, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import {
+  type PointerEvent,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { iconFor, SLOT_ICONS, Suitcase } from "@/components/icons";
+import { DragArea, DragPiece, DropTarget } from "@/components/kit/motion";
 import { QuickAdd } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
@@ -24,7 +32,14 @@ import {
   slotTyped,
 } from "./garments";
 import { OutfitFigure, uncoloredPiece } from "./outfit-figure";
-import { flip, slotAt, type Zone } from "./rack";
+import { flip, letGo, slotAt, type Zone } from "./rack";
+import {
+  flyToHanger,
+  Hand,
+  type InHand,
+  WornPieces,
+  wornKind,
+} from "./worn-pieces";
 
 /** Parts where putting one piece on takes the other off. */
 const ONE_AT_A_TIME: ReadonlySet<Slot> = new Set([
@@ -103,7 +118,8 @@ const SPOTS: {
  * with a round button for each part of the look, and the wearer's things hang
  * in a tray underneath, one part at a time. Tapping a piece puts it on,
  * tapping it again takes it off, and swiping across the figure flips through
- * the pieces for that part like a rack.
+ * the pieces for that part like a rack. Pieces can be dragged too: from the
+ * tray onto the figure, and off the figure, back to their hangers.
  */
 export function Dresser({
   closet,
@@ -189,6 +205,26 @@ export function Dresser({
   const [coatOff, setCoatOff] = useState(false);
   const hasLayer = wearing.some((piece) => piece.slot === "layer");
   const [adding, setAdding] = useState(false);
+  const [inHand, setInHand] = useState<InHand | null>(null);
+  /** The garment lifted off the figure, while it is in the hand. */
+  const lifted = inHand?.worn ? inHand.id : null;
+  const stand = useRef<HTMLDivElement>(null);
+  // How the finger moved, to tell a flick from a pull when it lets go.
+  const hand = useRef({ x: 0, y: 0, at: 0, dx: 0, dy: 0, ms: 0 });
+  const press = (event: PointerEvent) => {
+    hand.current = {
+      ...hand.current,
+      x: event.clientX,
+      y: event.clientY,
+      at: event.timeStamp,
+    };
+  };
+  const release = (event: PointerEvent) => {
+    const { x, y, at } = hand.current;
+    hand.current.dx = event.clientX - x;
+    hand.current.dy = event.clientY - y;
+    hand.current.ms = event.timeStamp - at;
+  };
   const [justPacked, setJustPacked] = useState<string[] | null>(null);
 
   // The Undo for packing stays for five seconds.
@@ -210,11 +246,20 @@ export function Dresser({
     );
   };
 
-  const swap = (off: string[], piece: string | null) =>
+  /** Where a worn piece is on the screen, before it comes off. */
+  const spotOf = (id: string) =>
+    document.querySelector(`[data-worn="${id}"]`)?.getBoundingClientRect();
+
+  const swap = (off: string[], piece: string | null, from?: DOMRect) => {
+    for (const id of off) {
+      const spot = from ?? spotOf(id);
+      if (spot) flyToHanger(id, spot);
+    }
     startTransition(async () => {
       change({ off, on: piece ? [piece] : [] });
       await saved(() => onSwap(off, piece));
     });
+  };
 
   /** Flips the rack for one part of the outfit, one piece along. */
   const flipRack = (part: Slot, step: 1 | -1) => {
@@ -224,18 +269,19 @@ export function Dresser({
     swap(next.off ? [next.off.id] : [], next.on?.id ?? null);
   };
 
-  /** A tap on a piece in the tray: on, or off if it was on. */
-  const tap = (piece: PackingItem) => {
-    if (on.includes(piece.id)) {
-      startTransition(async () => {
-        change({ off: [piece.id], on: [] });
-        await saved(() => onWear(piece.id, false));
-      });
-      return;
-    }
-    const replaced = ONE_AT_A_TIME.has(slot)
-      ? pieces.filter((other) => on.includes(other.id)).map((other) => other.id)
-      : [];
+  /** What comes off when this piece goes on. */
+  const replacedBy = (piece: PackingItem): string[] => {
+    const part = slotFor(piece);
+    if (on.includes(piece.id) || !ONE_AT_A_TIME.has(part)) return [];
+    return (bySlot.get(part) ?? [])
+      .filter((other) => on.includes(other.id))
+      .map((other) => other.id);
+  };
+
+  /** Puts a piece on, in place of what is on that part already. */
+  const putOn = (piece: PackingItem) => {
+    if (on.includes(piece.id)) return;
+    const replaced = replacedBy(piece);
     if (replaced.length > 0) {
       swap(replaced, piece.id);
       return;
@@ -244,6 +290,39 @@ export function Dresser({
       change({ off: [], on: [piece.id] });
       await saved(() => onWear(piece.id, true));
     });
+  };
+
+  /** A tap on a piece in the tray: on, or off if it was on. */
+  const tap = (piece: PackingItem) => {
+    if (on.includes(piece.id)) swap([piece.id], null);
+    else putOn(piece);
+  };
+
+  /** Something was let go: on the figure, on the tray or beside them. */
+  const drop = (id: string, target: string) => {
+    const piece = closet.find((each) => each.id === id);
+    if (!piece) return;
+    if (!lifted) {
+      if (target === "stage") putOn(piece);
+      return;
+    }
+    const part = slotFor(piece);
+    const { dx, dy, ms } = hand.current;
+    const spot = spotOf(id);
+    const meant =
+      target !== "stage"
+        ? "off"
+        : letGo({ dx, dy, ms }, stand.current?.clientWidth ?? 160);
+    if (meant === "next" || meant === "back") {
+      flipRack(part, meant === "next" ? 1 : -1);
+    } else if (meant === "off") {
+      open(part);
+      swap(
+        [id],
+        null,
+        spot && new DOMRect(spot.x + dx, spot.y + dy, spot.width, spot.height),
+      );
+    }
   };
 
   /** What was typed goes on, in place of what was on there. */
@@ -296,6 +375,13 @@ export function Dresser({
     slots.find((value) => bySlot.has(value)) ??
     slots[0];
 
+  // Held over the figure, a piece fades the one it would take the place of.
+  const trying =
+    inHand && !inHand.worn && inHand.overStage
+      ? closet.find((piece) => piece.id === inHand.id)
+      : undefined;
+  const fading = trying ? replacedBy(trying) : [];
+
   const wornHere = pieces.filter((piece) => on.includes(piece.id));
   const packedCount = wearing.filter((piece) =>
     packed.includes(piece.id),
@@ -310,8 +396,14 @@ export function Dresser({
   const showAdd = adding || pieces.length === 0;
 
   return (
-    <div className="lg:grid lg:grid-cols-[500px_minmax(0,1fr)] lg:items-start lg:gap-5">
-      <div className="stage relative -mx-5 h-[min(404px,56dvh)] min-h-80 overflow-hidden sm:mx-0 sm:rounded-[26px] lg:sticky lg:top-3 lg:h-[min(580px,72dvh)]">
+    <DragArea
+      onDrop={drop}
+      className="lg:grid lg:grid-cols-[500px_minmax(0,1fr)] lg:items-start lg:gap-5"
+    >
+      <DropTarget
+        id="stage"
+        className={`stage relative -mx-5 h-[min(404px,56dvh)] min-h-80 overflow-hidden sm:mx-0 sm:rounded-[26px] lg:sticky lg:top-3 lg:h-[min(580px,72dvh)] ${lifted ? "after:hidden!" : ""}`}
+      >
         <div className="absolute top-3 left-4 z-[1] w-[124px]">
           <h1 className="font-display text-[27px] leading-[1.05]">{name}</h1>
           <p className="mt-1 text-sm font-semibold">{subtitle}</p>
@@ -323,9 +415,16 @@ export function Dresser({
           )}
         </div>
 
-        <div className="absolute top-[9px] bottom-[9px] left-[112px]">
+        <div
+          ref={stand}
+          className="absolute top-[9px] bottom-[9px] left-[112px]"
+          onPointerDownCapture={press}
+          onPointerUpCapture={release}
+        >
           <OutfitFigure
-            pieces={wearing}
+            pieces={wearing
+              .filter((piece) => piece.id !== lifted)
+              .map((piece) => ({ ...piece, faded: fading.includes(piece.id) }))}
             label={`${name} outfit`}
             styling={styling}
             figure={figure}
@@ -334,6 +433,12 @@ export function Dresser({
             <FigureZones
               onTap={(zone) => open(partAt(zone, "tap"))}
               onSwipe={(zone, step) => flipRack(partAt(zone, "swipe"), step)}
+            />
+            <WornPieces
+              pieces={wearing.filter(
+                (piece) => !(coatOff && piece.slot === "layer"),
+              )}
+              onOpen={(piece) => open(piece.slot)}
             />
             {SPOTS.map((spot) => {
               const part = partOf(spot.slots);
@@ -463,222 +568,230 @@ export function Dresser({
             </li>
           ))}
         </ol>
-      </div>
+      </DropTarget>
 
-      <section
-        aria-label="Things to wear"
-        className="tray relative z-[2] -mx-2.5 mt-2 px-3 pt-1.5 pb-3 sm:mx-0 lg:mt-0"
+      <DropTarget
+        id="tray"
+        accepts={wearing.map((piece) => wornKind(piece.id))}
+        className="relative z-[2] -mx-2.5 mt-2 rounded-[26px] sm:mx-0 lg:mt-0"
       >
-        <div
-          role="tablist"
-          aria-label="Part of the outfit"
-          className="-mx-1 flex h-10 items-center gap-0.5 overflow-x-auto px-1 [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] [scrollbar-width:none]"
-        >
-          {tabs.map((value) => {
-            const Icon = SLOT_ICONS[value];
-            const isOpen = value === slot;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                id={`part-${value}`}
-                aria-selected={isOpen}
-                aria-label={SLOTS[value]}
-                className={
-                  isOpen
-                    ? "press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-foreground pr-3.5 pl-2.5 text-sm font-bold text-background"
-                    : `press grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent ${
-                        bySlot.has(value) ? "" : "opacity-45"
-                      }`
-                }
-                onClick={() => open(value)}
-              >
-                <Icon className="size-[18px]" aria-hidden />
-                {isOpen && SLOTS[value]}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
-          <div aria-live="polite" className="flex min-w-0 flex-wrap gap-x-3">
-            {wornHere.length === 0 && (
-              <span className="font-display text-[17px] leading-tight">
-                No {label} on
-              </span>
-            )}
-            {wornHere.map((piece) =>
-              lookWith(piece.name, slot) ? (
-                <Sheet
-                  key={piece.id}
-                  title={piece.name}
-                  triggerLabel={`Change how ${piece.name} looks`}
-                  triggerClassName="press inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-left"
-                  trigger={
-                    <>
-                      <span className="line-clamp-2 min-w-0 font-display text-[17px] leading-tight">
-                        {piece.name}
-                      </span>
-                      <span className="tag">
-                        <Pencil className="size-3" aria-hidden /> Change
-                      </span>
-                    </>
-                  }
-                >
-                  <PieceEditor
-                    name={piece.name}
-                    slot={slot}
-                    changes={looks.get(piece.id)}
-                    onChange={(look) => restyle(piece.id, look)}
-                  />
-                </Sheet>
-              ) : (
-                <span
-                  key={piece.id}
-                  className="self-center font-display text-[17px] leading-tight"
-                >
-                  {piece.name}
-                </span>
-              ),
-            )}
-          </div>
-          <span className="label-tiny shrink-0 text-muted-foreground">
-            {wornHere.length} of {pieces.length}
-          </span>
-        </div>
-
-        <div className="relative mt-1">
+        <section aria-label="Things to wear" className="tray px-3 pt-1.5 pb-3">
           <div
-            aria-hidden
-            className="absolute inset-x-0 top-0 h-0.5 bg-foreground lg:hidden"
-          />
-          <ul className="flex touch-pan-x gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:gap-y-3 lg:overflow-visible">
-            {pieces.length > 0 && (
-              <li className="w-[76px] shrink-0">
-                <button
-                  type="button"
-                  aria-label={`No ${label}`}
-                  aria-pressed={wornHere.length === 0}
-                  className="press block w-full cursor-pointer text-center"
-                  onClick={() => {
-                    if (wornHere.length > 0) {
-                      swap(
-                        wornHere.map((piece) => piece.id),
-                        null,
-                      );
-                    }
-                  }}
-                >
-                  <TileHook faded />
-                  <span className="tile tile-empty mx-auto grid place-items-center">
-                    <Ban
-                      className="size-[22px] text-muted-foreground/70"
-                      aria-hidden
-                    />
-                  </span>
-                  <span className="label-tiny mt-1 block truncate text-muted-foreground">
-                    None
-                  </span>
-                </button>
-              </li>
-            )}
-            {pieces.map((piece) => {
-              const isOn = on.includes(piece.id);
-              const Icon = iconFor(piece.name, SLOT_ICONS[slot]);
-              const look = lookWith(piece.name, slot, looks.get(piece.id));
+            role="tablist"
+            aria-label="Part of the outfit"
+            className="-mx-1 flex h-10 items-center gap-0.5 overflow-x-auto px-1 [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] [scrollbar-width:none]"
+          >
+            {tabs.map((value) => {
+              const Icon = SLOT_ICONS[value];
+              const isOpen = value === slot;
               return (
-                <li key={piece.id} className="w-[76px] shrink-0">
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  id={`part-${value}`}
+                  aria-selected={isOpen}
+                  aria-label={SLOTS[value]}
+                  className={
+                    isOpen
+                      ? "press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-foreground pr-3.5 pl-2.5 text-sm font-bold text-background"
+                      : `press grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent ${
+                          bySlot.has(value) ? "" : "opacity-45"
+                        }`
+                  }
+                  onClick={() => open(value)}
+                >
+                  <Icon className="size-[18px]" aria-hidden />
+                  {isOpen && SLOTS[value]}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+            <div aria-live="polite" className="flex min-w-0 flex-wrap gap-x-3">
+              {wornHere.length === 0 && (
+                <span className="font-display text-[17px] leading-tight">
+                  No {label} on
+                </span>
+              )}
+              {wornHere.map((piece) =>
+                lookWith(piece.name, slot) ? (
+                  <Sheet
+                    key={piece.id}
+                    title={piece.name}
+                    triggerLabel={`Change how ${piece.name} looks`}
+                    triggerClassName="press inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-left"
+                    trigger={
+                      <>
+                        <span className="line-clamp-2 min-w-0 font-display text-[17px] leading-tight">
+                          {piece.name}
+                        </span>
+                        <span className="tag">
+                          <Pencil className="size-3" aria-hidden /> Change
+                        </span>
+                      </>
+                    }
+                  >
+                    <PieceEditor
+                      name={piece.name}
+                      slot={slot}
+                      changes={looks.get(piece.id)}
+                      onChange={(look) => restyle(piece.id, look)}
+                    />
+                  </Sheet>
+                ) : (
+                  <span
+                    key={piece.id}
+                    className="self-center font-display text-[17px] leading-tight"
+                  >
+                    {piece.name}
+                  </span>
+                ),
+              )}
+            </div>
+            <span className="label-tiny shrink-0 text-muted-foreground">
+              {wornHere.length} of {pieces.length}
+            </span>
+          </div>
+
+          <div className="relative mt-1">
+            <div
+              aria-hidden
+              className="absolute inset-x-0 top-0 h-0.5 bg-foreground lg:hidden"
+            />
+            <ul className="flex touch-pan-x gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:gap-y-3 lg:overflow-visible">
+              {pieces.length > 0 && (
+                <li className="w-[76px] shrink-0">
                   <button
                     type="button"
-                    aria-label={piece.name}
-                    aria-pressed={isOn}
-                    title={
-                      piece.size
-                        ? `${piece.name}, size ${piece.size}`
-                        : piece.name
-                    }
+                    aria-label={`No ${label}`}
+                    aria-pressed={wornHere.length === 0}
                     className="press block w-full cursor-pointer text-center"
-                    onClick={() => tap(piece)}
+                    onClick={() => {
+                      if (wornHere.length > 0) {
+                        swap(
+                          wornHere.map((piece) => piece.id),
+                          null,
+                        );
+                      }
+                    }}
                   >
-                    <TileHook />
-                    <span
-                      className={`tile mx-auto grid place-items-center ${isOn ? "tile-on" : ""}`}
-                    >
-                      {look ? (
-                        <LookPicture look={look} size={54} />
-                      ) : (
-                        <Icon
-                          className={`size-[26px] ${isOn ? "text-foreground" : "text-muted-foreground"}`}
-                          aria-hidden
-                        />
-                      )}
-                      {isOn && (
-                        <span className="animate-land absolute -top-px -right-px grid size-4 place-items-center bg-foreground text-background">
-                          <Check className="size-3 stroke-[3]" aria-hidden />
-                        </span>
-                      )}
+                    <TileHook faded />
+                    <span className="tile tile-empty mx-auto grid place-items-center">
+                      <Ban
+                        className="size-[22px] text-muted-foreground/70"
+                        aria-hidden
+                      />
                     </span>
-                    <span
-                      className={`as-typed mt-1 line-clamp-2 text-[11px] leading-[13px] font-semibold text-balance ${isOn ? "" : "text-muted-foreground"}`}
-                    >
-                      {piece.name}
+                    <span className="label-tiny mt-1 block truncate text-muted-foreground">
+                      None
                     </span>
                   </button>
                 </li>
-              );
-            })}
-            {pieces.length > 0 && (
-              <li className="w-[76px] shrink-0">
-                <button
-                  type="button"
-                  aria-label="Add another"
-                  aria-expanded={adding}
-                  className="press block w-full cursor-pointer text-center"
-                  onClick={() => setAdding(!adding)}
-                >
-                  <TileHook faded />
-                  <span className="tile tile-empty mx-auto grid place-items-center">
-                    <Plus className="size-6" aria-hidden />
-                  </span>
-                  <span className="label-tiny mt-1 block truncate text-muted-foreground">
-                    Add
-                  </span>
-                </button>
-              </li>
-            )}
-          </ul>
-        </div>
-
-        {showAdd && (
-          <div className="mt-2">
-            {pieces.length === 0 && (
-              <p className="mb-2 text-sm text-muted-foreground">
-                Nothing under {label} yet. Type it here and it goes straight on.
-              </p>
-            )}
-            <QuickAdd
-              onAdd={(text) => addTyped(text)}
-              label={`Add to ${label}`}
-              placeholder={`Add to ${label}…`}
-              suggestions={GARMENT_SUGGESTIONS.filter(
-                (name) => slotByName(name) === slot,
               )}
-              preview={(typed) => {
-                const look = lookWith(typed, slotTyped(typed, slot));
+              {pieces.map((piece) => {
+                const isOn = on.includes(piece.id);
+                const Icon = iconFor(piece.name, SLOT_ICONS[slot]);
+                const look = lookWith(piece.name, slot, looks.get(piece.id));
                 return (
-                  look && (
-                    <p className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
-                      <LookPicture look={look} size={64} />
-                      {summaryOf(look)}
-                    </p>
-                  )
+                  <li
+                    key={piece.id}
+                    data-hanger={piece.id}
+                    className="w-[76px] shrink-0"
+                  >
+                    <DragPiece
+                      id={piece.id}
+                      aria-label={piece.name}
+                      aria-pressed={isOn}
+                      title={
+                        piece.size
+                          ? `${piece.name}, size ${piece.size}`
+                          : piece.name
+                      }
+                      className="w-full text-center"
+                      onActivate={() => tap(piece)}
+                    >
+                      <TileHook />
+                      <span
+                        className={`tile mx-auto grid place-items-center ${isOn ? "tile-on" : ""}`}
+                      >
+                        {look ? (
+                          <LookPicture look={look} size={54} />
+                        ) : (
+                          <Icon
+                            className={`size-[26px] ${isOn ? "text-foreground" : "text-muted-foreground"}`}
+                            aria-hidden
+                          />
+                        )}
+                        {isOn && (
+                          <span className="animate-land absolute -top-px -right-px grid size-4 place-items-center bg-foreground text-background">
+                            <Check className="size-3 stroke-[3]" aria-hidden />
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={`as-typed mt-1 line-clamp-2 text-[11px] leading-[13px] font-semibold text-balance ${isOn ? "" : "text-muted-foreground"}`}
+                      >
+                        {piece.name}
+                      </span>
+                    </DragPiece>
+                  </li>
                 );
-              }}
-            />
+              })}
+              {pieces.length > 0 && (
+                <li className="w-[76px] shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Add another"
+                    aria-expanded={adding}
+                    className="press block w-full cursor-pointer text-center"
+                    onClick={() => setAdding(!adding)}
+                  >
+                    <TileHook faded />
+                    <span className="tile tile-empty mx-auto grid place-items-center">
+                      <Plus className="size-6" aria-hidden />
+                    </span>
+                    <span className="label-tiny mt-1 block truncate text-muted-foreground">
+                      Add
+                    </span>
+                  </button>
+                </li>
+              )}
+            </ul>
           </div>
-        )}
-      </section>
+
+          {showAdd && (
+            <div className="mt-2">
+              {pieces.length === 0 && (
+                <p className="mb-2 text-sm text-muted-foreground">
+                  Nothing under {label} yet. Type it here and it goes straight
+                  on.
+                </p>
+              )}
+              <QuickAdd
+                onAdd={(text) => addTyped(text)}
+                label={`Add to ${label}`}
+                placeholder={`Add to ${label}…`}
+                suggestions={GARMENT_SUGGESTIONS.filter(
+                  (name) => slotByName(name) === slot,
+                )}
+                preview={(typed) => {
+                  const look = lookWith(typed, slotTyped(typed, slot));
+                  return (
+                    look && (
+                      <p className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
+                        <LookPicture look={look} size={64} />
+                        {summaryOf(look)}
+                      </p>
+                    )
+                  );
+                }}
+              />
+            </div>
+          )}
+        </section>
+      </DropTarget>
 
       {uncolored && (
         <p className="mt-3 text-sm text-muted-foreground lg:col-start-2">
@@ -706,7 +819,8 @@ export function Dresser({
           </output>
         </div>
       )}
-    </div>
+      <Hand worn={on} onChange={setInHand} />
+    </DragArea>
   );
 }
 

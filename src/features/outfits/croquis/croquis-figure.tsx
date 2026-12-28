@@ -118,6 +118,7 @@ export function CroquisFigure({
   label,
   className,
   crop = "figure",
+  faded,
   ...options
 }: {
   looks: readonly Look[];
@@ -126,6 +127,8 @@ export function CroquisFigure({
   className?: string;
   /** "face" shows the head alone, for a person's avatar. */
   crop?: "figure" | "face";
+  /** Places in `looks` drawn faintly: the pieces about to be swapped out. */
+  faded?: readonly number[];
 } & FigureOptions) {
   const id = useId();
   const shapes = drawFigure(looks, options).map((shape, order) => ({
@@ -167,9 +170,15 @@ export function CroquisFigure({
         <FigureDefs id={id} shapes={shapes.map(({ shape }) => shape)} />
       </defs>
       <g filter={`url(#${id}-wobble)`}>
-        {shapes.map(({ shape, key }) => (
-          <Piece key={key} shape={shape} id={id} />
-        ))}
+        {shapes.map(({ shape, key }) =>
+          shape.piece !== undefined && faded?.includes(shape.piece) ? (
+            <g key={key} opacity={0.35}>
+              <Piece shape={shape} id={id} />
+            </g>
+          ) : (
+            <Piece key={key} shape={shape} id={id} />
+          ),
+        )}
       </g>
     </svg>
   );

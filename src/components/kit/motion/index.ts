@@ -4,7 +4,13 @@
  * belongs: design/ui-elements.md, "Movement".
  */
 export { Dock, DockItem } from "./dock";
-export { DragArea, DragPiece, DropTarget, useDropTarget } from "./drag";
+export {
+  DragArea,
+  DragPiece,
+  DropTarget,
+  useCarried,
+  useDropTarget,
+} from "./drag";
 export { ExpandGroup, ExpandRow } from "./expand-row";
 export {
   PressAndHold,

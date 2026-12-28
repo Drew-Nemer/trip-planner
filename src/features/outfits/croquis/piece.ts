@@ -88,3 +88,21 @@ export function drawPiece(look: Look, pad = 4): PieceDrawing {
   }).filter((shape) => shape.piece === 0);
   return { shapes, viewBox: box(shapes, pad) };
 }
+
+/**
+ * The box a piece fills on the figure, in the figure's own space, for picking
+ * it up there. A bag's strap is left out, so it does not cover the top.
+ */
+export function pieceBox(look: Look): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  viewBox: string;
+} {
+  const { shapes } = drawPiece(look);
+  const filled = shapes.filter((shape) => shape.fill);
+  const viewBox = box(filled.length > 0 ? filled : shapes, 2);
+  const [left, top, width, height] = viewBox.split(" ").map(Number);
+  return { left, top, width, height, viewBox };
+}
