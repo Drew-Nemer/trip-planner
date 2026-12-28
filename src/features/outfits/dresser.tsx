@@ -1,10 +1,12 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
 import type { Figure } from "@/features/spaces/avatar";
 import type { PackingItem } from "@/lib/database.types";
+import { FigureZones } from "./figure-zones";
 import {
   GARMENT_SUGGESTIONS,
   SLOT_VALUES,
@@ -14,11 +16,13 @@ import {
   slotFor,
 } from "./garments";
 import { OutfitFigure } from "./outfit-figure";
+import { flip, slotAt, type Zone } from "./rack";
 
 /**
  * Dressing an outfit: the look stays in view on top while the wearer's
  * things are browsed underneath, one part of the body at a time. Tapping a
- * piece puts it on, tapping again takes it off.
+ * piece puts it on, tapping again takes it off. Swiping across the figure, or
+ * the arrows under it, flips through the pieces for that part like a rack.
  */
 export function Dresser({
   closet,
@@ -27,6 +31,7 @@ export function Dresser({
   styling,
   figure,
   onWear,
+  onSwap,
   onAdd,
 }: {
   /** The outfit's name and styling note, for the sketch. */
@@ -39,19 +44,26 @@ export function Dresser({
   /** The ids of the pieces in this outfit. */
   worn: string[];
   onWear: (packingItemId: string, worn: boolean) => Promise<unknown>;
+  /** One flip of the rack: these come off and that one goes on, together. */
+  onSwap: (off: string[], on: string | null) => Promise<unknown>;
   /** Adds typed pieces; the slot is where they were typed. */
   onAdd: (text: string, typedUnder: Slot) => Promise<unknown>;
 }) {
-  const [on, toggle] = useOptimistic(worn, (current, id: string) =>
-    current.includes(id)
-      ? current.filter((other) => other !== id)
-      : [...current, id],
+  const [on, change] = useOptimistic(
+    worn,
+    (current, { off, on }: { off: string[]; on: string[] }) => [
+      ...current.filter((id) => !off.includes(id)),
+      ...on.filter((id) => !current.includes(id)),
+    ],
   );
   const [, startTransition] = useTransition();
 
   const bySlot = Map.groupBy(closet, slotFor);
   const [slot, setSlot] = useState<Slot>(
-    () => SLOT_VALUES.find((value) => bySlot.has(value)) ?? "top",
+    () =>
+      (["top", "dress"] as const).find((value) => bySlot.has(value)) ??
+      SLOT_VALUES.find((value) => bySlot.has(value)) ??
+      "top",
   );
   const pieces = bySlot.get(slot) ?? [];
   const wearing = closet
@@ -60,6 +72,43 @@ export function Dresser({
   const label = SLOTS[slot].toLowerCase();
   const [coatOff, setCoatOff] = useState(false);
   const hasLayer = wearing.some((piece) => piece.slot === "layer");
+
+  const open = (next: Slot) => {
+    setSlot(next);
+    // The coat has to be on to see it change.
+    if (next === "layer") setCoatOff(false);
+    document
+      .getElementById(`part-${next}`)
+      ?.scrollIntoView({ inline: "center", block: "nearest" });
+  };
+
+  /** Flips the rack for one part of the outfit, one piece along. */
+  const flipRack = (part: Slot, step: 1 | -1) => {
+    open(part);
+    const swap = flip(bySlot.get(part) ?? [], on, step);
+    if (!swap.off && !swap.on) return;
+    const off = swap.off ? [swap.off.id] : [];
+    startTransition(async () => {
+      change({ off, on: swap.on ? [swap.on.id] : [] });
+      await saved(() => onSwap(off, swap.on?.id ?? null));
+    });
+  };
+
+  /** Which part a touch on the figure means; a coat that is off is skipped. */
+  const partAt = (zone: Zone, gesture: "tap" | "swipe") =>
+    slotAt(
+      zone,
+      slot,
+      new Set(
+        wearing
+          .map((piece) => piece.slot)
+          .filter((worn) => !(coatOff && worn === "layer")),
+      ),
+      new Set(bySlot.keys()),
+      gesture,
+    );
+
+  const onNow = pieces.findLast((piece) => on.includes(piece.id));
 
   return (
     <>
@@ -70,6 +119,12 @@ export function Dresser({
           styling={styling}
           figure={figure}
           withoutLayers={coatOff}
+          overlay={
+            <FigureZones
+              onTap={(zone) => open(partAt(zone, "tap"))}
+              onSwipe={(zone, step) => flipRack(partAt(zone, "swipe"), step)}
+            />
+          }
         />
         {hasLayer && (
           <button
@@ -94,6 +149,7 @@ export function Dresser({
               key={value}
               type="button"
               role="tab"
+              id={`part-${value}`}
               aria-selected={value === slot}
               className={`chip shrink-0 cursor-pointer ${
                 value === slot ? "chip-on" : "hover:border-pine/40"
@@ -112,6 +168,37 @@ export function Dresser({
           );
         })}
       </div>
+
+      {pieces.length > 0 && (
+        <div className="mb-3 flex items-center gap-1">
+          <button
+            type="button"
+            aria-label={`Previous ${label}`}
+            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-accent"
+            onClick={() => flipRack(slot, -1)}
+          >
+            <ChevronLeft className="size-5" aria-hidden />
+          </button>
+          <p aria-live="polite" className="min-w-0 flex-1 text-center">
+            <span className="block truncate font-display leading-tight">
+              {onNow ? onNow.name : `No ${label} on`}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {onNow
+                ? `${pieces.indexOf(onNow) + 1} of ${pieces.length}`
+                : `${pieces.length} to flip through`}
+            </span>
+          </p>
+          <button
+            type="button"
+            aria-label={`Next ${label}`}
+            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-accent"
+            onClick={() => flipRack(slot, 1)}
+          >
+            <ChevronRight className="size-5" aria-hidden />
+          </button>
+        </div>
+      )}
 
       {pieces.length === 0 ? (
         <p className="py-4 text-sm text-muted-foreground">
@@ -133,7 +220,11 @@ export function Dresser({
                   }`}
                   onClick={() =>
                     startTransition(async () => {
-                      toggle(piece.id);
+                      change(
+                        isOn
+                          ? { off: [piece.id], on: [] }
+                          : { off: [], on: [piece.id] },
+                      );
                       await saved(() => onWear(piece.id, !isOn));
                     })
                   }

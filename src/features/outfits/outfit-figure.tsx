@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Figure } from "@/features/spaces/avatar";
 import { lookFor, stylingFor } from "./croquis/croquis";
 import { CroquisFigure } from "./croquis/croquis-figure";
@@ -16,6 +17,7 @@ export function OutfitFigure({
   styling,
   figure,
   withoutLayers = false,
+  overlay,
 }: {
   pieces: WornPiece[];
   /** What a screen reader calls the sketch, such as "Saturday dinner outfit". */
@@ -26,6 +28,8 @@ export function OutfitFigure({
   figure?: Figure;
   /** Draws the look with the coat off. The list still names it. */
   withoutLayers?: boolean;
+  /** Laid exactly over the sketch, for touches on the figure itself. */
+  overlay?: ReactNode;
 }) {
   const looks = pieces
     .filter((piece) => !(withoutLayers && piece.slot === "layer"))
@@ -34,17 +38,22 @@ export function OutfitFigure({
 
   return (
     <div className="flex w-full items-stretch gap-3">
-      <CroquisFigure
-        looks={looks}
-        label={label}
-        className="h-full w-auto shrink-0"
-        skin={figure?.skin}
-        build={figure?.build}
-        {...stylingFor(styling ?? "", figure?.hair)}
-      />
+      <div className="relative h-full shrink-0">
+        <CroquisFigure
+          looks={looks}
+          label={label}
+          className="h-full w-auto"
+          skin={figure?.skin}
+          build={figure?.build}
+          {...stylingFor(styling ?? "", figure?.hair)}
+        />
+        {overlay}
+      </div>
       {pieces.length === 0 ? (
         <p className="m-auto max-w-40 text-center text-sm text-muted-foreground">
-          Nothing on yet. Tap a piece below to put it on.
+          {overlay
+            ? "Nothing on yet. Swipe across the figure, or tap a piece below."
+            : "Nothing on yet. Tap a piece below to put it on."}
         </p>
       ) : (
         <div className="my-auto min-w-0 flex-1 overflow-y-auto">

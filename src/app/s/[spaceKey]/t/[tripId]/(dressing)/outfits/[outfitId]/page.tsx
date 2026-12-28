@@ -3,7 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Sheet } from "@/components/sheet";
-import { addPieces, setPieceWorn } from "@/features/outfits/actions";
+import {
+  addPieces,
+  setPieceWorn,
+  swapPieces,
+} from "@/features/outfits/actions";
 import { Dresser } from "@/features/outfits/dresser";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { whenLabel } from "@/features/outfits/when";
@@ -79,6 +83,7 @@ export default async function OutfitPage({
         styling={outfit.styling}
         figure={wearer && figureOf(wearer.avatar)}
         onWear={setPieceWorn.bind(null, spaceKey, outfit.id)}
+        onSwap={swapPieces.bind(null, spaceKey, outfit.id)}
         onAdd={addPieces.bind(null, spaceKey, outfit.id)}
       />
     </main>
