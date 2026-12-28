@@ -1,6 +1,7 @@
 /** Every in-app URL is built here, so the shape of a link is decided in one place. */
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
+  manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
   /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
   /** The plan as a calendar: hours down, plans beside what is worn for them. */

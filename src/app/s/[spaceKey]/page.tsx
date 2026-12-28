@@ -13,6 +13,7 @@ import { PetsSection } from "@/features/pets/pets-section";
 import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
 import { figureOf } from "@/features/spaces/avatar";
 import { FigurePicker } from "@/features/spaces/figure-picker";
+import { HomeSection } from "@/features/spaces/home-section";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { ShareLink } from "@/features/spaces/share-link";
 import { createTrip } from "@/features/trips/actions";
@@ -187,6 +188,7 @@ export default async function SpacePage({
           <SavedAccounts spaceKey={spaceKey} />
         </Suspense>
       </section>
+      <HomeSection spaceKey={spaceKey} />
       <PetsSection spaceKey={spaceKey} />
     </main>
   );
