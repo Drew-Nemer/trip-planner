@@ -7,6 +7,7 @@ import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
 import type { ActivityStatus } from "@/lib/database.types";
+import { addDays, daysBetween } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -104,6 +105,41 @@ export async function deleteActivity(spaceKey: string, activityId: string) {
   );
   // The plan after it is now reached from somewhere else.
   if (deleted) after(() => locateTrip(spaceKey, deleted.trip_id));
+  refresh();
+}
+
+/**
+ * Moves a plan to another day, keeping its time. A stay keeps its number of
+ * nights, so its check-out day moves with it.
+ */
+export async function moveActivity(
+  spaceKey: string,
+  activityId: string,
+  toDay: string,
+) {
+  const to = day.parse(toDay);
+  const client = db(spaceKey);
+  const plan = unwrapRow(
+    await client
+      .from("activities")
+      .select("trip_id, day, end_day")
+      .eq("id", id.parse(activityId))
+      .single(),
+  );
+  if (plan.day === to) return;
+  unwrap(
+    await client
+      .from("activities")
+      .update({
+        day: to,
+        end_day: plan.end_day
+          ? addDays(to, daysBetween(plan.day, plan.end_day))
+          : null,
+      })
+      .eq("id", activityId),
+  );
+  // It is now reached from a different plan, and so is the one after it.
+  after(() => locateTrip(spaceKey, plan.trip_id));
   refresh();
 }
 
