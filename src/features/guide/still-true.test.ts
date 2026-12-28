@@ -17,6 +17,9 @@ import { HOW_TOS, MARKERS, TOUR } from "./guides";
 const NAMES = [
   "Help and how-tos",
   "Trip settings",
+  "Getting around",
+  "Show",
+  "Add a stop",
   "To-dos",
   "Save",
   "Paste a confirmation",
