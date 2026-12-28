@@ -1,5 +1,6 @@
 -- Access rules for saving a household to a Google account
--- (migration 20261228120000_accounts). Proves that signing in opens nothing
+-- (migrations 20261228120000_accounts and 20261228210000_account_person).
+-- Proves that signing in opens nothing
 -- by itself, that an account reads only the households saved to it, and that
 -- the private link works exactly as before.
 --
@@ -20,6 +21,9 @@ insert into auth.users (id, email) values
 insert into public.spaces (id, access_key, name) values
   ('00000000-0000-0000-0000-00000000000a', 'key-a-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'A'),
   ('00000000-0000-0000-0000-00000000000b', 'key-b-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'B');
+insert into public.people (id, space_id, name) values
+  ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000000a', 'Maya'),
+  ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-00000000000b', 'Lee');
 insert into public.trips (space_id, name, start_date, end_date) values
   ('00000000-0000-0000-0000-00000000000a', 'Trip A', '2027-01-01', '2027-01-03'),
   ('00000000-0000-0000-0000-00000000000b', 'Trip B', '2027-01-01', '2027-01-03');
@@ -41,7 +45,7 @@ begin
   execute statement;
   get diagnostics changed = row_count;
   return changed = 0;
-exception when insufficient_privilege or check_violation then return true;
+exception when insufficient_privilege or check_violation or foreign_key_violation then return true;
 end $$;
 create function pg_temp.check(test text, pass boolean) returns void language sql as $$
   insert into pg_temp.results (test, pass) values (test, pass)
@@ -73,6 +77,15 @@ insert into public.space_accounts (space_id) values ('00000000-0000-0000-0000-00
 select pg_temp.check('saving twice changes nothing', (select count(*) = 1 from public.space_accounts));
 select pg_temp.check('a saved row cannot be edited', pg_temp.refused($$update public.space_accounts set email = 'x@example.com'$$));
 
+-- "This is me": which person of the household the account is.
+select pg_temp.check('an account can say which person it is', not pg_temp.refused($$update public.space_accounts set person_id = '00000000-0000-0000-0000-0000000000c1' where user_id = '00000000-0000-0000-0000-0000000000a1'$$));
+select pg_temp.check('it cannot be a person of another household', pg_temp.refused($$update public.space_accounts set person_id = '00000000-0000-0000-0000-0000000000c2' where user_id = '00000000-0000-0000-0000-0000000000a1'$$));
+select pg_temp.check('nothing else of the row can be edited along the way', pg_temp.refused($$update public.space_accounts set person_id = null, space_id = '00000000-0000-0000-0000-00000000000b'$$));
+select pg_temp.be('authenticated', :sam, 'sam@example.com', :keyA);
+select pg_temp.check('nobody says it for someone else''s account, key or not', pg_temp.refused($$update public.space_accounts set person_id = null$$));
+select pg_temp.be('anon', null, null, :keyA);
+select pg_temp.check('nor does the link alone', pg_temp.refused($$update public.space_accounts set person_id = null$$));
+
 -- Maya on a new device: signed in, no key. Gets A back, key included, and only A.
 select pg_temp.be('authenticated', :maya, 'maya@example.com', null);
 select pg_temp.check('account reads its saved space and key', (select count(*) = 1 from public.spaces where access_key = :keyA));
@@ -90,6 +103,8 @@ select pg_temp.check('a signed-in stranger sees no spaces', (select count(*) = 0
 
 -- The household (link only, not signed in) sees and can remove its accounts.
 select pg_temp.be('anon', null, null, :keyA);
+delete from public.people where id = '00000000-0000-0000-0000-0000000000c1';
+select pg_temp.check('removing the person keeps the account, now nobody in particular', (select count(*) = 1 and bool_and(person_id is null) from public.space_accounts));
 select pg_temp.check('the household sees its saved accounts', (select count(*) = 1 and bool_and(email = 'maya@example.com') from public.space_accounts));
 select pg_temp.check('the link still opens the trip as before', (select count(*) = 1 and bool_and(name = 'Trip A') from public.trips));
 delete from public.space_accounts;

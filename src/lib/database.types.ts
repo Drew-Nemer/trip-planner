@@ -47,6 +47,8 @@ export type SpaceAccount = {
   space_id: string;
   user_id: string;
   email: string;
+  /** Which person of the household the account is, once they have said. */
+  person_id: string | null;
   created_at: string;
 };
 
@@ -311,7 +313,10 @@ export type Database = {
   public: {
     Tables: {
       spaces: Table<Space, Generated | "sitter_notes">;
-      space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
+      space_accounts: Table<
+        SpaceAccount,
+        "user_id" | "email" | "person_id" | "created_at"
+      >;
       people: Table<Person, Generated | "avatar">;
       trips: Table<
         Trip,
