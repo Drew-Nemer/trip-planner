@@ -116,6 +116,7 @@ function Figure({
         id: piece.id,
         name: piece.name,
         slot: slotFor(piece),
+        look: piece.look,
       }))}
       label={`${outfit.name} outfit`}
       styling={outfit.styling}

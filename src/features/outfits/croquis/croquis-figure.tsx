@@ -7,87 +7,64 @@ import {
   type Shape,
   VIEW_BOX,
 } from "./croquis";
+import { materialFill, printFill, SurfaceDefs } from "./surfaces";
 
 const INK = "#2b2420";
-const PAPER = "#fbf9f3";
 
-/** Whether a colour is dark enough to need a light print on top. */
-function isDark(hex: string): boolean {
-  const value = Number.parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
-}
-
-/** The printed patterns, once in a light tone and once in a dark one. */
-function Prints({ id, tone }: { id: string; tone: "light" | "dark" }) {
-  const color = tone === "light" ? PAPER : INK;
+/**
+ * The fills every drawing needs: soft shading, pencil hatching for a piece
+ * with no colour yet, and the patterns and materials its shapes use.
+ */
+export function FigureDefs({
+  id,
+  shapes,
+}: {
+  id: string;
+  shapes: readonly Shape[];
+}) {
   return (
     <>
+      <linearGradient id={`${id}-volume`}>
+        <stop offset="0" stopColor="#fff" stopOpacity=".3" />
+        <stop offset=".32" stopColor="#fff" stopOpacity="0" />
+        <stop offset=".6" stopColor="#000" stopOpacity="0" />
+        <stop offset="1" stopColor="#000" stopOpacity=".2" />
+      </linearGradient>
       <pattern
-        id={`${id}-stripes-${tone}`}
-        width="8"
-        height="8"
+        id={`${id}-hatch`}
+        width="5"
+        height="5"
         patternUnits="userSpaceOnUse"
+        patternTransform="rotate(38)"
       >
-        <rect width="8" height="3.1" fill={color} opacity=".78" />
+        <line y2="5" stroke={INK} strokeWidth=".7" opacity=".3" />
       </pattern>
-      <pattern
-        id={`${id}-plaid-${tone}`}
-        width="15"
-        height="15"
-        patternUnits="userSpaceOnUse"
-      >
-        <rect width="15" height="4.5" fill={color} opacity=".42" />
-        <rect width="4.5" height="15" fill={color} opacity=".42" />
-        <rect x="9" width="1" height="15" fill={color} opacity=".5" />
-        <rect y="9" width="15" height="1" fill={color} opacity=".5" />
-      </pattern>
-      <pattern
-        id={`${id}-dots-${tone}`}
-        width="9"
-        height="9"
-        patternUnits="userSpaceOnUse"
-      >
-        <circle cx="2.5" cy="2.5" r="1.5" fill={color} opacity=".85" />
-        <circle cx="7" cy="7" r="1.5" fill={color} opacity=".85" />
-      </pattern>
-      <pattern
-        id={`${id}-floral-${tone}`}
-        width="17"
-        height="17"
-        patternUnits="userSpaceOnUse"
-      >
-        <g fill={color} opacity=".85">
-          <circle cx="4" cy="4" r="1.6" />
-          <circle cx="6.6" cy="5.2" r="1.6" />
-          <circle cx="4.6" cy="6.8" r="1.6" />
-          <circle cx="12.5" cy="12" r="1.5" />
-          <circle cx="14.6" cy="13.6" r="1.5" />
-          <circle cx="12.2" cy="14.6" r="1.5" />
-        </g>
-        <circle cx="5.1" cy="5.3" r=".9" fill="#e0822f" />
-        <circle cx="13.1" cy="13.4" r=".9" fill="#e0822f" />
-      </pattern>
-      <pattern
-        id={`${id}-animal-${tone}`}
-        width="16"
-        height="16"
-        patternUnits="userSpaceOnUse"
-      >
-        <g fill="#3a2a1e" opacity=".8">
-          <path d="M2 3q2-2 4 0q-1 3-3 2z" />
-          <path d="M10 6q3-1 3 2q-2 2-4 0z" />
-          <path d="M4 11q2-1 3 1q-1 3-3 2z" />
-          <path d="M12 13q2-2 3 0q0 2-2 2z" />
-        </g>
-      </pattern>
+      <SurfaceDefs id={id} shapes={shapes} />
     </>
   );
 }
 
-/** One shape: colour wash, print, soft shading, then the ink line on top. */
-function Piece({ shape, id }: { shape: Shape; id: string }) {
+/**
+ * One shape: colour wash, print, material, soft shading, then the ink line on
+ * top. `crisp` keeps the line the same weight however small the drawing is
+ * shown, for a picture of one piece.
+ */
+export function Piece({
+  shape,
+  id,
+  crisp = false,
+}: {
+  shape: Shape;
+  id: string;
+  crisp?: boolean;
+}) {
   const line = shape.line ?? "ink";
+  const print = printFill(id, shape);
+  const material = materialFill(id, shape);
+  const steady = crisp ? "non-scaling-stroke" : undefined;
+  // Sheer cloth lets what is behind it show through.
+  const wash =
+    shape.material === "sheer" ? (shape.opacity ?? 1) * 0.5 : shape.opacity;
   return (
     <>
       {shape.fill && (
@@ -96,16 +73,12 @@ function Piece({ shape, id }: { shape: Shape; id: string }) {
           <path
             d={shape.d}
             fill={shape.fill}
-            opacity={shape.opacity}
-            transform="translate(1 .7)"
+            opacity={wash}
+            transform={crisp ? undefined : "translate(1 .7)"}
           />
           {shape.sketch && <path d={shape.d} fill={`url(#${id}-hatch)`} />}
-          {shape.print && (
-            <path
-              d={shape.d}
-              fill={`url(#${id}-${shape.print}-${isDark(shape.fill) ? "light" : "dark"})`}
-            />
-          )}
+          {print && <path d={shape.d} fill={print} />}
+          {material && <path d={shape.d} fill={material} />}
           <path d={shape.d} fill={`url(#${id}-volume)`} />
         </>
       )}
@@ -129,6 +102,7 @@ function Piece({ shape, id }: { shape: Shape; id: string }) {
           }
           strokeLinecap="round"
           strokeLinejoin="round"
+          vectorEffect={steady}
         />
       )}
     </>
@@ -144,6 +118,7 @@ export function CroquisFigure({
   label,
   className,
   crop = "figure",
+  faded,
   ...options
 }: {
   looks: readonly Look[];
@@ -152,6 +127,8 @@ export function CroquisFigure({
   className?: string;
   /** "face" shows the head alone, for a person's avatar. */
   crop?: "figure" | "face";
+  /** Places in `looks` drawn faintly: the pieces about to be swapped out. */
+  faded?: readonly number[];
 } & FigureOptions) {
   const id = useId();
   const shapes = drawFigure(looks, options).map((shape, order) => ({
@@ -190,28 +167,18 @@ export function CroquisFigure({
             yChannelSelector="G"
           />
         </filter>
-        <linearGradient id={`${id}-volume`}>
-          <stop offset="0" stopColor="#fff" stopOpacity=".3" />
-          <stop offset=".32" stopColor="#fff" stopOpacity="0" />
-          <stop offset=".6" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity=".2" />
-        </linearGradient>
-        <pattern
-          id={`${id}-hatch`}
-          width="5"
-          height="5"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(38)"
-        >
-          <line y2="5" stroke={INK} strokeWidth=".7" opacity=".3" />
-        </pattern>
-        <Prints id={id} tone="light" />
-        <Prints id={id} tone="dark" />
+        <FigureDefs id={id} shapes={shapes.map(({ shape }) => shape)} />
       </defs>
       <g filter={`url(#${id}-wobble)`}>
-        {shapes.map(({ shape, key }) => (
-          <Piece key={key} shape={shape} id={id} />
-        ))}
+        {shapes.map(({ shape, key }) =>
+          shape.piece !== undefined && faded?.includes(shape.piece) ? (
+            <g key={key} opacity={0.35}>
+              <Piece shape={shape} id={id} />
+            </g>
+          ) : (
+            <Piece key={key} shape={shape} id={id} />
+          ),
+        )}
       </g>
     </svg>
   );

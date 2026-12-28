@@ -91,8 +91,31 @@ describe("lookFor", () => {
   });
 
   it("leaves out what is never drawn", () => {
-    expect(lookFor("underwear", "under")).toBeNull();
+    expect(lookFor("slippers bag", "under")).toBeNull();
     expect(lookFor("phone charger", "extra")).toBeNull();
+  });
+
+  it("reads what is worn underneath", () => {
+    expect(look("black bra", "under")).toMatchObject({
+      draw: "bra",
+      straps: true,
+      under: true,
+    });
+    expect(look("strapless bra", "under")).toMatchObject({ straps: false });
+    expect(look("underwear", "under")).toMatchObject({
+      draw: "briefs",
+      rise: "low",
+      colorKnown: true,
+    });
+    expect(look("high-waisted briefs", "under")).toMatchObject({
+      rise: "high",
+    });
+    expect(look("shapewear shorts", "under")).toMatchObject({
+      draw: "shapewear",
+      style: "shorts",
+    });
+    expect(look("pantyhose", "under").draw).toBe("tights");
+    expect(look("black dress", "dress").under).toBeUndefined();
   });
 });
 
@@ -247,6 +270,22 @@ describe("drawFigure", () => {
       for (const shape of shapes)
         expect(shape.d, build).toMatch(/^M[-\d. CaZ]+$/);
     }
+  });
+
+  it("shows a bra, underwear and shapewear only in the under layer", () => {
+    const looks = [
+      look("black dress", "dress"),
+      look("camel coat", "layer"),
+      look("black tights", "under"),
+      look("black bra", "under"),
+      look("underwear", "under"),
+    ];
+    const pieces = (shapes: { piece?: number }[]) =>
+      [...new Set(shapes.map((shape) => shape.piece))]
+        .filter((piece) => piece !== undefined)
+        .sort();
+    expect(pieces(drawFigure(looks))).toEqual([0, 1, 2]);
+    expect(pieces(drawFigure(looks, { layer: "under" }))).toEqual([2, 3, 4]);
   });
 
   it("puts a coat over a dress, and the dress over the body", () => {

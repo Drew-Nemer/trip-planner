@@ -1,15 +1,22 @@
 "use client";
 
 import {
+  BedDouble,
   CalendarDays,
+  Camera,
   Check,
+  Coffee,
   Ellipsis,
   List,
   Map as MapIcon,
+  MountainSnow,
   Shirt,
+  TrainFront,
+  Utensils,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Suitcase } from "@/components/icons";
+import { type BoardStop, GamePiece, PathBoard } from "./board";
 import { Dock, DockItem } from "./dock";
 import { DragArea, DragPiece, DropTarget } from "./drag";
 import { ExpandGroup, ExpandRow } from "./expand-row";
@@ -494,6 +501,140 @@ function HoldDemo() {
   );
 }
 
+// ── The board ──────────────────────────────────────────────────────────────
+
+const WEEKEND: BoardStop[] = [
+  {
+    id: "train",
+    label: "Train up",
+    detail: "Fri 8:15 AM",
+    icon: TrainFront,
+    color: "var(--stop-stay)",
+    mark: "done",
+  },
+  {
+    id: "lodge",
+    label: "Lodge check-in",
+    detail: "Fri 3:00 PM",
+    icon: BedDouble,
+    color: "#7c3aed",
+  },
+  {
+    id: "dinner",
+    label: "Dinner",
+    detail: "Fri 7:30 PM",
+    icon: Utensils,
+    color: "var(--stop-food)",
+    mark: "todo",
+  },
+  {
+    id: "ski",
+    label: "Ski lesson",
+    detail: "Sat 9:00 AM",
+    icon: MountainSnow,
+    color: "var(--stop-activity)",
+    mark: "todo",
+  },
+  {
+    id: "lunch",
+    label: "Lunch",
+    detail: "Sat 12:30 PM",
+    icon: Coffee,
+    color: "var(--stop-food)",
+    maybe: true,
+  },
+  { id: "evening", label: "Sat evening", open: true },
+  {
+    id: "photos",
+    label: "Horse ranch photos",
+    detail: "Sun 10:00 AM",
+    icon: Camera,
+    color: "var(--stop-evening)",
+  },
+  {
+    id: "home",
+    label: "Train home",
+    detail: "Sun 2:10 PM",
+    icon: TrainFront,
+    color: "var(--stop-stay)",
+  },
+];
+
+function BoardDemo({ say }: { say: Say }) {
+  const [stops, setStops] = useState(WEEKEND);
+  const [at, setAt] = useState("dinner");
+  const stop = stops.find((each) => each.id === at);
+  return (
+    <>
+      <PathBoard
+        label="The weekend as a board"
+        stops={stops}
+        at={at}
+        doneTo="dinner"
+        markerName="Maya"
+        onArrive={setAt}
+        onOpen={() => say("The add box would open here")}
+        onPlace={(id, space) => {
+          const before = stops;
+          const piece = stops.find((each) => each.id === id);
+          setStops((now) =>
+            now.map((each) =>
+              each.id === space
+                ? { ...(piece ?? each), detail: "Sat evening" }
+                : each.id === id
+                  ? { id: space, label: "Now free", open: true }
+                  : each,
+            ),
+          );
+          say(`${piece?.label} moved to Saturday evening`, () =>
+            setStops(before),
+          );
+        }}
+      />
+      <p aria-live="polite" className="text-center text-sm">
+        <span className="font-semibold">{stop?.label}</span>
+        {stop?.detail && ` · ${stop.detail}`}
+      </p>
+      <p className="mt-3 text-sm text-muted-foreground">
+        Tap a stop and the marker walks there, or pick the marker up and set it
+        down. Press and hold a piece (drag it with a mouse) to carry it to the
+        open space.
+      </p>
+    </>
+  );
+}
+
+function PiecesDemo() {
+  const [chosen, setChosen] = useState("ski");
+  const pieces = [
+    { id: "ski", icon: MountainSnow, color: "var(--stop-activity)" },
+    { id: "food", icon: Utensils, color: "var(--stop-food)" },
+    { id: "train", icon: TrainFront, color: "var(--stop-stay)" },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-4 pt-2">
+      {pieces.map((piece) => (
+        <button
+          key={piece.id}
+          type="button"
+          aria-label={piece.id}
+          aria-pressed={chosen === piece.id}
+          className="cursor-pointer"
+          onClick={() => setChosen(piece.id)}
+        >
+          <GamePiece {...piece} chosen={chosen === piece.id} />
+        </button>
+      ))}
+      <button type="button" aria-label="Clothes" className="cursor-pointer">
+        <GamePiece icon={Shirt} material="wood" shape="tile" mark="done" />
+      </button>
+      <button type="button" aria-label="Coffee" className="cursor-pointer">
+        <GamePiece icon={Coffee} material="wood" shape="tile" mark="todo" />
+      </button>
+    </div>
+  );
+}
+
 /**
  * Every movement in the kit with made-up trip data, to try by hand. The
  * kit's gallery page shows it as one of its sections.
@@ -509,6 +650,18 @@ export function MotionGallery() {
         version: turn on Reduce Motion in the phone's settings and things change
         in place.
       </p>
+      <Section
+        title="The board and its marker"
+        where="A day or a whole trip as a board game: one of the calendar's views."
+      >
+        <BoardDemo say={say} />
+      </Section>
+      <Section
+        title="Game pieces"
+        where="Thick counters and wooden tiles for any button that stands for a plan or a thing. They rise when chosen and sink when pressed."
+      >
+        <PiecesDemo />
+      </Section>
       <Section
         title="The view switch"
         where="Day, Week and Trip on the calendar; List, Bags and People on Packing. The thumb slides from where it was."

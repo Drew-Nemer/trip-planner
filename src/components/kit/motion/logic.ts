@@ -272,3 +272,54 @@ export function leanToward(
   // +0 keeps a dead-centre point from reading as "minus zero degrees".
   return { rx: -down * max + 0, ry: across * max + 0 };
 }
+
+// ── The board ─────────────────────────────────────────────────────────────
+
+/** How much board one row of stops takes, in pixels, before it is tilted. */
+export const BOARD_ROW = 148;
+
+/** How many rows the board has, and how tall it is on screen. */
+export function boardSize(stops: number, columns: number) {
+  const rows = Math.max(1, Math.ceil(stops / columns));
+  return { rows, height: rows * BOARD_ROW + 12 };
+}
+
+/** A place on the board, in hundredths of its width and depth. */
+export type Spot = { x: number; y: number };
+
+/**
+ * Where each stop stands. The path starts at the top left and winds back and
+ * forth down the board, so the day reads the way a page does, rising and
+ * dipping a little so it looks like a path and not like a table.
+ */
+export function boardSpots(stops: number, columns: number): Spot[] {
+  const { rows } = boardSize(stops, columns);
+  return Array.from({ length: stops }, (_, index) => {
+    const row = Math.floor(index / columns);
+    const step = index % columns;
+    const column = row % 2 === 0 ? step : columns - 1 - step;
+    const wave = index % 2 === 0 ? 0.06 : -0.06;
+    return {
+      x: ((column + 0.5) / columns) * 100,
+      y: ((row + 0.34 + wave) / rows) * 100,
+    };
+  });
+}
+
+/** The stretch of road from one stop to the next, as an SVG path. */
+export function roadBetween(from: Spot, to: Spot): string {
+  const point = (x: number, y: number) =>
+    `${Math.round(x * 100) / 100} ${Math.round(y * 100) / 100}`;
+  if (Math.abs(from.x - to.x) < 1) {
+    // The turn at the end of a row swings out toward the edge.
+    const out = from.x > 50 ? 13 : -13;
+    return `M${point(from.x, from.y)}C${point(from.x + out, from.y)} ${point(to.x + out, to.y)} ${point(to.x, to.y)}`;
+  }
+  const middle = (from.x + to.x) / 2;
+  return `M${point(from.x, from.y)}C${point(middle, from.y)} ${point(middle, to.y)} ${point(to.x, to.y)}`;
+}
+
+/** How long the marker takes per stop: a hop each, but never a long wait. */
+export function hopTime(stops: number): number {
+  return Math.round(Math.max(90, Math.min(220, 1100 / Math.max(stops, 1))));
+}
