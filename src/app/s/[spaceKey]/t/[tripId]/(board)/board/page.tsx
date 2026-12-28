@@ -14,7 +14,9 @@ import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { figureOf } from "@/features/spaces/avatar";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
+import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
+import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 
 export const metadata: Metadata = { title: "Trip" };
@@ -41,7 +43,7 @@ export default async function BoardPage({ params }: Props) {
 
 async function TripBoard({ params }: Props) {
   const { spaceKey, tripId } = await params;
-  const [trip, places, activities, links, items, people, adding, now] =
+  const [trip, places, activities, links, items, people, adding, timings, now] =
     await Promise.all([
       getTrip(spaceKey, tripId),
       listStops(spaceKey, tripId),
@@ -50,6 +52,7 @@ async function TripBoard({ params }: Props) {
       listPackingItems(spaceKey, tripId),
       listPeople(spaceKey),
       addingTo(spaceKey, tripId),
+      getPlanTimings(spaceKey, tripId),
       visitorNow(),
     ]);
   const outfits = buildOutfitViews(links, items, activities);
@@ -62,7 +65,7 @@ async function TripBoard({ params }: Props) {
   return (
     <Board
       days={days}
-      looks={looksOf(outfits)}
+      looks={looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id))}
       who={{
         name: who?.name ?? null,
         figure: who ? figureOf(who.avatar) : undefined,
@@ -75,6 +78,11 @@ async function TripBoard({ params }: Props) {
           day,
           tripHref(spaceKey, tripId, { look: "calendar", days: 1, day }),
         ]),
+      )}
+      leaveBy={Object.fromEntries(
+        [...timings].flatMap(([id, { leaveBy }]) =>
+          leaveBy ? [[id, leaveBy]] : [],
+        ),
       )}
     />
   );

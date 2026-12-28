@@ -146,7 +146,7 @@ export function TitleStrip({
       {strip}
       <ZoomButtons
         {...zoom}
-        className="glass fixed right-2.5 bottom-[calc(var(--frame-bottom)+0.5rem)] z-20 rounded-2xl md:hidden"
+        className="glass fixed right-2.5 bottom-[calc(var(--frame-bottom)+0.625rem)] z-20 rounded-2xl md:hidden"
       />
     </>
   ) : (

@@ -5,6 +5,7 @@ import { slotFor } from "@/features/outfits/garments";
 import type { WornPiece } from "@/features/outfits/outfit-figure";
 import type { OutfitView } from "@/features/outfits/queries";
 import type { Activity, Person } from "@/lib/database.types";
+import { daysBetween } from "@/lib/dates";
 
 /** One card on the path: a plan, or the end of a stay. */
 export type Stop = {
@@ -22,6 +23,8 @@ export type Stop = {
 /** What she can be seen in: an outfit, and how far along its packing is. */
 export type Look = {
   name: string;
+  /** Where she is dressed in it. */
+  href: string;
   pieces: WornPiece[];
   styling: string | null;
   packed: number;
@@ -104,12 +107,16 @@ export function stopsOf(
   });
 }
 
-export function looksOf(outfits: OutfitView[]): Record<string, Look> {
+export function looksOf(
+  outfits: OutfitView[],
+  hrefOf: (outfitId: string) => string,
+): Record<string, Look> {
   return Object.fromEntries(
     outfits.map((outfit) => [
       outfit.id,
       {
         name: outfit.name,
+        href: hrefOf(outfit.id),
         pieces: outfit.pieces.map((piece) => ({
           id: piece.id,
           name: piece.name,
@@ -156,14 +163,24 @@ export function clock(time: string): string {
   return `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3, 5)}`;
 }
 
-const minutesOf = (time: string) =>
+/**
+ * From when to when, as a card says it. A stay ends on another day, where it
+ * has a card of its own.
+ */
+export function hoursOf({ time, checkOut, plan }: Stop): string | undefined {
+  if (!time) return undefined;
+  const end = checkOut || plan.category === "lodging" ? null : plan.end_time;
+  return end && end !== time ? `${clock(time)} to ${clock(end)}` : clock(time);
+}
+
+/** The clock of whoever is looking. */
+export type Now = { today: string; minutes: number };
+
+export const minutesOf = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** Whether a stop is behind her, by the clock of whoever is looking. */
-export function isOver(
-  stop: Stop,
-  now: { today: string; minutes: number } | null,
-): boolean {
+export function isOver(stop: Stop, now: Now | null): boolean {
   if (stop.plan.status === "done" && !stop.checkOut) return true;
   if (!now) return false;
   if (stop.day !== now.today) return stop.day < now.today;
@@ -183,15 +200,27 @@ export function isOver(
  * The stop she is at or on her way to, while the trip is on: the first one
  * today that is not over, or the last one of the day.
  */
-export function stopNow(
-  stops: Stop[],
-  now: { today: string; minutes: number } | null,
-): Stop | null {
+export function stopNow(stops: Stop[], now: Now | null): Stop | null {
   if (!now) return null;
   const today = stops.filter((stop) => stop.day === now.today);
   return (
     today.find((stop) => stop.time && !isOver(stop, now)) ??
     today[today.length - 1] ??
     null
+  );
+}
+
+/**
+ * The stop to leave for next: the first with a time that has not begun, today
+ * or, in the evening, tomorrow. Further ahead nobody watches the clock.
+ */
+export function nextStop(stops: Stop[], now: Now | null): Stop | null {
+  if (!now) return null;
+  return (
+    stops.find(({ day, time, plan }) => {
+      if (!time || plan.status === "idea") return false;
+      const ahead = daysBetween(now.today, day);
+      return ahead === 1 || (ahead === 0 && minutesOf(time) > now.minutes);
+    }) ?? null
   );
 }

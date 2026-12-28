@@ -43,6 +43,15 @@ export function isWornIn(mark: Mark | undefined, choice: number): boolean {
   return mark == null || mark.includes(choice);
 }
 
+/** The pieces each choice wears, A first. */
+export function wornInEach(look: Choices): string[][] {
+  return numbers(look.count).map((choice) =>
+    look.pieces
+      .filter((piece) => isWornIn(piece.choices, choice))
+      .map((piece) => piece.packing_item_id),
+  );
+}
+
 /** Every choice, in one form: sorted, in range, and nothing for "in all". */
 function tidy(worn: number[], count: number): Mark {
   const kept = numbers(count).filter((choice) => worn.includes(choice));
