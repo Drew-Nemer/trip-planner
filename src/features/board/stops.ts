@@ -27,6 +27,13 @@ export type Look = {
   packed: number;
 };
 
+/** What she stands in before any outfit is chosen. */
+export const BASE_CLOTHES: WornPiece[] = [
+  { id: "base-top", name: "White t-shirt", slot: "top" },
+  { id: "base-bottom", name: "Light grey leggings", slot: "bottom" },
+  { id: "base-shoes", name: "White sneakers", slot: "shoes" },
+];
+
 /**
  * Whose trip the path shows: the person asked for, or else the first one who
  * has an outfit, since the figure is there to wear them.

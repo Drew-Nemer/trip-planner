@@ -130,29 +130,34 @@ function randomFrom(seed: number): () => number {
   };
 }
 
-/** A smooth line through all the points, cut into steps of about 5 pixels. */
+/**
+ * A smooth line through all the points, cut into steps of about 5 pixels. At
+ * each point it heads the way its neighbours lie, and how hard it pulls that
+ * way goes by the piece it is on, so a short piece after a long one does not
+ * swing out into a loop.
+ */
 export function smooth(points: Point[]): PathPoint[] {
+  const heading = points.map((_, i) => {
+    const a = points[Math.max(0, i - 1)];
+    const b = points[Math.min(points.length - 1, i + 1)];
+    const far = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: (b.x - a.x) / far, y: (b.y - a.y) / far };
+  });
   const line: PathPoint[] = [];
   let run = 0;
   for (let i = 0; i < points.length - 1; i += 1) {
-    const b = points[i];
-    const c = points[i + 1];
-    const a = points[i - 1] ?? b;
-    const d = points[i + 2] ?? c;
-    const steps = Math.max(4, Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / 5));
-    // The curve known as Catmull-Rom, which goes through every point.
-    const at = (t: number, p0: number, p1: number, p2: number, p3: number) =>
-      0.5 *
-      (2 * p1 +
-        (p2 - p0) * t +
-        (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
-        (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+    const from = points[i];
+    const to = points[i + 1];
+    const far = Math.hypot(to.x - from.x, to.y - from.y);
+    const steps = Math.max(4, Math.ceil(far / 5));
+    // A cubic Hermite curve between the two.
+    const at = (t: number, axis: "x" | "y") =>
+      (2 * t ** 3 - 3 * t ** 2 + 1) * from[axis] +
+      (t ** 3 - 2 * t ** 2 + t) * far * heading[i][axis] +
+      (3 * t ** 2 - 2 * t ** 3) * to[axis] +
+      (t ** 3 - t ** 2) * far * heading[i + 1][axis];
     for (let step = i === 0 ? 0 : 1; step <= steps; step += 1) {
-      const t = step / steps;
-      const point = {
-        x: at(t, a.x, b.x, c.x, d.x),
-        y: at(t, a.y, b.y, c.y, d.y),
-      };
+      const point = { x: at(step / steps, "x"), y: at(step / steps, "y") };
       const last = line[line.length - 1];
       if (last) run += Math.hypot(point.x - last.x, point.y - last.y);
       line.push({ ...point, at: run });
@@ -330,9 +335,11 @@ export function layOut(
             Math.max(from, other.x - other.half),
         ),
       );
+    // Touching her a little is better than ending up on the far side.
+    const cost = (from: number) => covered(from) + (from - x) * 0.08;
     let best = x;
     for (let at = x; at < width - x - wide; at += 4) {
-      if (covered(at) < covered(best) - 1) best = at;
+      if (cost(at) < cost(best)) best = at;
     }
     return { x: best, y: top, width: wide };
   };

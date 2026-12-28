@@ -81,7 +81,7 @@ const word = (words: string) => new RegExp(`(^|[^a-z])(${words})`, "i");
 const FINER: Finer[] = [
   {
     within: ["travel"],
-    words: word("flight|fly|flying|plane|airport|land|takeoff|boarding"),
+    words: word("flight|fly|flying|plane|land|takeoff|boarding"),
     label: "Flight",
     icon: Plane,
   },
@@ -121,6 +121,13 @@ const FINER: Finer[] = [
     words: word("drive|driving|car|road trip|gas"),
     label: "Drive",
     icon: Car,
+  },
+  {
+    // After the ways of getting there: "Taxi to the airport" is a ride.
+    within: ["travel"],
+    words: word("airport"),
+    label: "Flight",
+    icon: Plane,
   },
   {
     // The trip back to where they are staying. A named way of getting
@@ -202,7 +209,9 @@ const FINER: Finer[] = [
   },
   {
     within: ["activity"],
-    words: word("show|concert|theat|opera|ballet|movie|cinema|comedy"),
+    words: word(
+      "show|concert|live music|theat|opera|ballet|movie|cinema|comedy",
+    ),
     label: "Show",
     icon: Drama,
   },

@@ -26,22 +26,19 @@ export default async function BoardPage({ params }: Props) {
   const calendar = routes.schedule(spaceKey, tripId);
   return (
     <>
-      {/* The strip floats over the landscape, which starts at the very top. */}
-      <div className="pointer-events-none absolute inset-0 z-20 px-5 pt-[calc(0.625rem+var(--safe-top))] *:pointer-events-auto">
-        <TitleBar
-          spaceKey={spaceKey}
-          tripId={tripId}
-          tools={
-            <PlanViewSwitch
-              current="board"
-              listHref={routes.trip(spaceKey, tripId)}
-              boardHref={routes.board(spaceKey, tripId)}
-              viewHref={(view) => `${calendar}?view=${view}`}
-            />
-          }
-          add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
-        />
-      </div>
+      <TitleBar
+        spaceKey={spaceKey}
+        tripId={tripId}
+        tools={
+          <PlanViewSwitch
+            current="board"
+            listHref={routes.trip(spaceKey, tripId)}
+            boardHref={routes.board(spaceKey, tripId)}
+            viewHref={(view) => `${calendar}?view=${view}`}
+          />
+        }
+        add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
+      />
       <PlanPanels spaceKey={spaceKey} tripId={tripId}>
         <TripBoard params={params} />
       </PlanPanels>

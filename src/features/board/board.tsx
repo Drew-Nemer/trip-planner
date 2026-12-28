@@ -32,6 +32,7 @@ import { layOut, pictureHeight, pointAt, WIDE } from "./land";
 import { Planks } from "./planks";
 import { CHECK_OUT, sceneOf } from "./scene-pictures";
 import {
+  BASE_CLOTHES,
   clock,
   isOver,
   type Look,
@@ -372,7 +373,7 @@ export function Board({
             style={{ height: sizes.figure }}
           >
             <OutfitFigure
-              pieces={worn?.pieces ?? []}
+              pieces={worn?.pieces.length ? worn.pieces : BASE_CLOTHES}
               styling={worn?.styling}
               figure={who.figure}
               label={`${who.name ?? "You"} at ${dressedFor?.name}${worn ? `, wearing ${worn.name}` : ""}`}
