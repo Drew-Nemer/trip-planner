@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Hanger } from "@/components/icons";
@@ -61,11 +62,15 @@ function stopClasses(plan: PlanView, tone: StopTone): string {
     .join(" ");
 }
 
+/** An empty day still shows its road, with these spaces waiting on it. */
+const OPEN_DAY = ["Morning", "Afternoon", "Evening"];
+
 /**
  * One day as a path: its plans as stops along a winding road, in the order
  * they happen. A stop opens the plan in a panel. Each stop shows whether it
  * has an outfit and whether that outfit is packed, so a day can be checked
- * against the suitcase at a glance.
+ * against the suitcase at a glance. The road ends in a space to fill, and an
+ * empty day is all spaces: tapping one puts the cursor in the add box.
  */
 export function DayPath({
   day,
@@ -73,6 +78,7 @@ export function DayPath({
   tones,
   today,
   planHref,
+  addBoxId,
 }: {
   day: string;
   /** The day's plans in the order they happen, maybes included. */
@@ -81,8 +87,12 @@ export function DayPath({
   /** Whether the day is today, when directions start from here. */
   today: boolean;
   planHref: string;
+  /** The add box the spaces lead to. Without it the road has no spaces. */
+  addBoxId?: string;
 }) {
-  const road = roadPath(plans.length);
+  const spaces = !addBoxId ? [] : plans.length === 0 ? OPEN_DAY : ["Add"];
+  const columns = plans.length + spaces.length;
+  const road = roadPath(columns);
   // A long day scrolls sideways, and opens on what is on now or next.
   const scroller = useRef<HTMLDivElement>(null);
   const tone = (plan: PlanView) => tones.get(plan.id);
@@ -103,11 +113,11 @@ export function DayPath({
     >
       <div
         className="relative w-full"
-        style={{ minWidth: STOP_WIDTH * plans.length }}
+        style={{ minWidth: STOP_WIDTH * columns }}
       >
         <svg
           aria-hidden="true"
-          viewBox={`0 0 ${STOP_WIDTH * plans.length} ${ROAD_HEIGHT}`}
+          viewBox={`0 0 ${STOP_WIDTH * columns} ${ROAD_HEIGHT}`}
           preserveAspectRatio="none"
           fill="none"
           strokeLinecap="round"
@@ -138,7 +148,7 @@ export function DayPath({
           aria-label={`Stops on ${formatShortDay(day)}`}
           className="relative grid"
           style={{
-            gridTemplateColumns: `repeat(${plans.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
           }}
         >
           {plans.map((plan, index) => {
@@ -191,7 +201,7 @@ export function DayPath({
                     {look && <p className="text-sm">{look}</p>}
                     <Link
                       href={planHref}
-                      className="inline-block text-sm font-medium text-brand underline-offset-4 hover:underline"
+                      className="inline-block text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
                     >
                       Open the plan
                     </Link>
@@ -211,6 +221,30 @@ export function DayPath({
               </li>
             );
           })}
+          {spaces.map((label, index) => (
+            <li
+              key={label}
+              data-space
+              className="flex min-w-0 flex-col items-center pb-1"
+              style={{
+                paddingTop: stopPoint(plans.length + index).y - SLOT / 2,
+              }}
+            >
+              <button
+                type="button"
+                aria-label={`Add a plan for ${formatShortDay(day)}${plans.length === 0 ? `, ${label.toLowerCase()}` : ""}`}
+                className="press grid size-16 shrink-0 cursor-pointer place-items-center rounded-full"
+                onClick={() => document.getElementById(addBoxId ?? "")?.focus()}
+              >
+                <span className="stop stop-maybe text-muted-foreground">
+                  <Plus className="size-5" aria-hidden />
+                </span>
+              </button>
+              <p className="label-tiny w-full px-1 text-center text-muted-foreground">
+                {label}
+              </p>
+            </li>
+          ))}
         </ol>
       </div>
     </div>
