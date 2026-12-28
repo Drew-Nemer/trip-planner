@@ -63,6 +63,16 @@ const MARKS = {
   },
 };
 
+/** Nothing to wear yet: a dashed figure with a plus. */
+const Dashed = () => (
+  <>
+    <GhostFigure className={`${styles.figure} ${styles.dashed}`} />
+    <span className={styles.plus}>
+      <Plus className="size-5" strokeWidth={2.4} aria-hidden />
+    </span>
+  </>
+);
+
 /**
  * One look on its shelf. The figure opens the dressing room. The plate with
  * its name opens everything else about it. A look with choices shows them
@@ -73,6 +83,7 @@ export function LookStand({
   outfit,
   wearer,
   spaceKey,
+  isDressing = false,
   told,
   details,
 }: {
@@ -81,6 +92,8 @@ export function LookStand({
   /** Whose wardrobe it stands in. */
   wearer: Person | null;
   spaceKey: string;
+  /** It is the one in the dressing room next to the wardrobe. */
+  isDressing?: boolean;
   /** Words beside the figure, where there is room for them. */
   told?: ReactNode;
   /** What the name plate opens. */
@@ -89,6 +102,8 @@ export function LookStand({
   const { left } = packingState(outfit);
   const front = shownChoice(outfit) - 1;
   const several = outfit.looks.length > 1;
+  // Started, with nothing on yet: the same dashes as a plan without a look.
+  const isBare = outfit.pieces.length === 0;
   const marks = MARKS[!several ? "one" : told ? "told" : "choices"];
   // The one that counts first, then the others in order behind it.
   const order = [
@@ -102,34 +117,42 @@ export function LookStand({
       style={{ "--figures": outfit.looks.length } as CSSProperties}
       data-choices={several ? "" : undefined}
       data-told={told ? "" : undefined}
+      data-dressing={isDressing ? "" : undefined}
     >
       <Link
         href={routes.outfit(spaceKey, outfit.trip_id, outfit.id)}
+        aria-current={isDressing ? "page" : undefined}
         data-tour="outfit-figure"
         aria-label={lookLabel(stand, outfit)}
         className={styles.look}
       >
-        <span className={styles.shadow} />
-        {order
-          .map((choice, behind) => (
-            <span
-              key={choice}
-              className={styles.figure}
-              style={{
-                translate: `calc(${behind} * var(--step)) 0`,
-                scale: 1 - behind * 0.04,
-                transformOrigin: "50% 100%",
-              }}
-            >
-              <OutfitFigure
-                pieces={worn(outfit.looks[choice])}
-                label={`${stand.name} outfit`}
-                styling={outfit.styling}
-                figure={wearer ? figureOf(wearer.avatar) : undefined}
-              />
-            </span>
-          ))
-          .reverse()}
+        {isBare ? (
+          <Dashed />
+        ) : (
+          <>
+            <span className={styles.shadow} />
+            {order
+              .map((choice, behind) => (
+                <span
+                  key={choice}
+                  className={styles.figure}
+                  style={{
+                    translate: `calc(${behind} * var(--step)) 0`,
+                    scale: 1 - behind * 0.04,
+                    transformOrigin: "50% 100%",
+                  }}
+                >
+                  <OutfitFigure
+                    pieces={worn(outfit.looks[choice])}
+                    label={`${stand.name} outfit`}
+                    styling={outfit.styling}
+                    figure={wearer ? figureOf(wearer.avatar) : undefined}
+                  />
+                </span>
+              ))
+              .reverse()}
+          </>
+        )}
         {left > 0 ? (
           <ToPack count={left} style={marks.toPack} />
         ) : (
@@ -151,7 +174,7 @@ export function LookStand({
           title={outfit.name}
           triggerLabel={`Pieces and details of ${stand.name}`}
           triggerClassName={styles.name}
-          trigger={<NamePlate>{stand.name}</NamePlate>}
+          trigger={<NamePlate empty={isBare}>{stand.name}</NamePlate>}
         >
           {details}
         </Sheet>
@@ -187,14 +210,7 @@ export function EmptyStand({
             : `Choose a look for ${stand.name}`
         }
         triggerClassName={styles.look}
-        trigger={
-          <>
-            <GhostFigure className={`${styles.figure} ${styles.dashed}`} />
-            <span className={styles.plus}>
-              <Plus className="size-5" strokeWidth={2.4} aria-hidden />
-            </span>
-          </>
-        }
+        trigger={<Dashed />}
       >
         {children}
       </Sheet>

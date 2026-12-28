@@ -72,7 +72,7 @@ export async function AccountPanel({ children }: { children: ReactNode }) {
             Continue with Google
           </ActionButton>
           <p className="mt-2 text-center text-sm text-muted-foreground">
-            Sign in to get back to trips you have saved.
+            No name or password to fill in. Your trips are there on any device.
           </p>
           <SignInNotice />
         </section>

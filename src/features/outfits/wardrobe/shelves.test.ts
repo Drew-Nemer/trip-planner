@@ -26,8 +26,8 @@ const look = (id: string, over: Partial<OutfitView>): OutfitView =>
     day: null,
     day_place: null,
     time_of_day: null,
-    pieces: [],
-    looks: [[]],
+    pieces: [{ id: "coat", name: "Coat" }],
+    looks: [[{ id: "coat", name: "Coat" }]],
     plans: [],
     ...over,
   }) as unknown as OutfitView;
@@ -98,6 +98,14 @@ describe("shelvesFor", () => {
     ]);
     expect(countLooks(all)).toBe("1 look, 1 to choose");
     expect(countLooks(all, true)).toBe("1 to choose");
+  });
+
+  it("counts a look with nothing on yet as still to choose, once", () => {
+    const again = { ...ski, id: "Ski again", day: DAYS[2] };
+    const all = shelves([
+      look("Started", { plans: [ski, again], pieces: [], looks: [[]] }),
+    ]);
+    expect(countLooks(all)).toBe("No looks yet, 1 to choose");
   });
 });
 

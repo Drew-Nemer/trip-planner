@@ -22,6 +22,8 @@ export type WardrobeProps = {
   packingItems: PackingItem[];
   outfits: OutfitView[];
   shelves: Shelf[];
+  /** The look in the dressing room next to it, when they stand together. */
+  dressing?: string;
 };
 
 /**

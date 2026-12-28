@@ -109,15 +109,18 @@ export function shelvesFor({
 }
 
 /**
- * What the wardrobe holds, each look once: "5 looks, 1 to choose". Next to a
- * day there is only room for the half that matters.
+ * What the wardrobe holds, each look once: "5 looks, 1 to choose". A look
+ * that was started and has nothing on yet is still to choose. Next to a day
+ * there is only room for the half that matters.
  */
 export function countLooks(shelves: Shelf[], short = false): string {
   const standing = shelves.flatMap(({ stands }) => stands);
-  const looks = new Set(
-    standing.flatMap(({ outfit }) => (outfit ? [outfit.id] : [])),
-  ).size;
-  const missing = standing.filter(({ outfit }) => !outfit).length;
+  const worn = [
+    ...new Set(standing.flatMap(({ outfit }) => (outfit ? [outfit] : []))),
+  ];
+  const looks = worn.filter(({ pieces }) => pieces.length > 0).length;
+  const bare = worn.length - looks;
+  const missing = bare + standing.filter(({ outfit }) => !outfit).length;
   const toChoose = missing > 0 && `${missing} to choose`;
   const held =
     looks > 0 ? `${looks} ${looks === 1 ? "look" : "looks"}` : "no looks yet";

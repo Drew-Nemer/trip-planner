@@ -302,6 +302,26 @@
   cursor: pointer;
 }
 
+/* ---- Beside the dressing room ------------------------------------------- */
+
+/* The plank on top and the posts stand out a little, so there is room for
+   them inside the part that slides. */
+.beside {
+  height: 100%;
+  padding: 7px 3px 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.stand[data-dressing]::before {
+  content: "";
+  position: absolute;
+  inset: 5px -4px 3px;
+  border: 3px solid var(--foreground);
+  border-radius: 20px;
+  background: rgb(255 250 246 / 0.36);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .figure {
     transition: none;
