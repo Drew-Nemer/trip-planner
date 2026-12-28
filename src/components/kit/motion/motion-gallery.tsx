@@ -14,11 +14,13 @@ import { Dock, DockItem } from "./dock";
 import { DragArea, DragPiece, DropTarget } from "./drag";
 import { ExpandGroup, ExpandRow } from "./expand-row";
 import { PressAndHold, SwipeRow } from "./gestures";
+import { LeanCard, LeanLayer, RisingPin } from "./lean";
 import { moveRow } from "./logic";
 import { MoveBoard, MoveList, MoveRow } from "./move";
 import { RollingNumber } from "./rolling-number";
 import { SendButton } from "./send-button";
 import { FadeSwap, SlidingSegments } from "./sliding-segments";
+import { Trail, TrailStop } from "./trail";
 
 /**
  * A stand-in for the kit's Undo notice, so this gallery works by itself.
@@ -496,6 +498,73 @@ function HoldDemo() {
   );
 }
 
+// ── The trail ──────────────────────────────────────────────────────────────
+
+const DAY = [
+  { time: "8:15 AM", title: "Train up", state: "past" },
+  { time: "11:40 AM", title: "Shuttle to the lodge", state: "past" },
+  { time: "3:00 PM", title: "Lodge check-in", state: "now" },
+  { time: "5:30 PM", title: "Get ready", state: "next" },
+  { time: "7:30 PM", title: "Dinner at the inn", state: "next" },
+  { time: "9:00 PM", title: "Fire pit", state: "next" },
+] as const;
+
+function TrailDemo() {
+  return (
+    <Trail label="Friday" className="grid gap-9">
+      {DAY.map((stop) => (
+        <TrailStop key={stop.time} state={stop.state}>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {stop.time}
+          </p>
+          <p className="font-medium">{stop.title}</p>
+        </TrailStop>
+      ))}
+    </Trail>
+  );
+}
+
+// ── Depth ──────────────────────────────────────────────────────────────────
+
+function LeanDemo() {
+  const [chosen, setChosen] = useState("map");
+  const pins = [
+    { id: "map", name: "Lodge", icon: MapIcon },
+    { id: "shirt", name: "Photo spot", icon: Shirt },
+    { id: "day", name: "Dinner", icon: CalendarDays },
+  ];
+  return (
+    <div className="flex flex-wrap items-end gap-x-14 gap-y-20">
+      <LeanCard className="w-56">
+        <div className="rounded-2xl bg-paper p-5 shadow-lg ring-1 ring-foreground/10">
+          <LeanLayer depth={44}>
+            <Suitcase className="size-16" />
+          </LeanLayer>
+          <LeanLayer depth={24} className="mt-4">
+            <p className="font-display text-2xl">Weekend bag</p>
+          </LeanLayer>
+          <p className="mt-1 text-sm text-muted-foreground">9 of 21 packed</p>
+        </div>
+      </LeanCard>
+      <div className="flex gap-8">
+        {pins.map(({ id, name, icon: Icon }) => (
+          <RisingPin
+            key={id}
+            name={name}
+            chosen={chosen === id}
+            onClick={() => setChosen(id)}
+            head={
+              <span className="grid size-11 place-items-center rounded-xl bg-paper shadow-md ring-1 ring-foreground/15">
+                <Icon className="size-5" aria-hidden />
+              </span>
+            }
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ── Plans you pick up and move ─────────────────────────────────────────────
 
 const DAYS: {
@@ -586,6 +655,18 @@ export function MotionGallery() {
         where="Plan and the calendar. Drag a row by its grip to another day, or tap the grip for buttons and arrow keys. Saturday and Sunday keep their order by time; ideas can go in any order."
       >
         <MoveDemo say={say} />
+      </Section>
+      <Section
+        title="The trail down the day"
+        where="A day on Plan and Today. The line draws itself as you scroll, teal up to now."
+      >
+        <TrailDemo />
+      </Section>
+      <Section
+        title="Cards that lean, pins that rise"
+        where="Outfit and plan cards, and pins on the map. Move the mouse over the card or press it; tap a pin."
+      >
+        <LeanDemo />
       </Section>
       <Section
         title="The view switch"

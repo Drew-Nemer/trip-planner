@@ -532,7 +532,7 @@
     }
   }
 
-  /* ── Depth: a card that leans, a pin that stands on a board ──────────── */
+  /* ── Depth: a card that leans ────────────────────────────────────────── */
 
   .depth {
     perspective: 900px;
@@ -542,6 +542,11 @@
     transform-style: preserve-3d;
     transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
     transition: transform 300ms var(--spring);
+  }
+  /* The card itself passes the depth on to its layers. A card that clips its
+     contents (overflow: hidden) flattens them, so clip a picture inside. */
+  .depthInner > * {
+    transform-style: preserve-3d;
   }
   /* While the pointer is on it the card follows closely, with no lag. */
   .depth[data-tracking] .depthInner {
@@ -554,22 +559,6 @@
   .depth[data-raised] .depthLayer,
   .depth:focus-within .depthLayer {
     transform: translateZ(var(--depth, 0px));
-  }
-  .depthShade {
-    position: absolute;
-    inset: 6% 4% -3%;
-    z-index: -1;
-    border-radius: inherit;
-    background: rgb(17 17 20 / 0.5);
-    filter: blur(16px);
-    opacity: 0.18;
-    transform: translateZ(-1px);
-    transition: opacity 300ms ease-out;
-    pointer-events: none;
-  }
-  .depth[data-raised] .depthShade,
-  .depth:focus-within .depthShade {
-    opacity: 0.4;
   }
 
   /* ── The trail: a line that draws itself down the day ────────────────── */
@@ -634,17 +623,85 @@
       0 0 0 4px var(--foreground);
   }
 
-  /* The same idea on the snowy road: the part already travelled. */
-  .roadSoFar {
-    transform-box: fill-box;
-    transform-origin: 0 50%;
+  /* ── A pin that rises off the map ────────────────────────────────────── */
+
+  .pin {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-items: end;
+    min-width: 48px;
+    min-height: 48px;
+    padding-bottom: 6px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .roadSoFar[data-draw] {
-    animation: road-draw 400ms ease-out;
+  .pinHead {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    transform-origin: 50% 100%;
+    transition: transform 240ms var(--spring);
   }
-  @keyframes road-draw {
-    from {
-      transform: scaleX(0);
+  .pinStem {
+    position: absolute;
+    bottom: 6px;
+    left: calc(50% - 1.5px);
+    width: 3px;
+    height: 28px;
+    border-radius: 2px;
+    background: var(--foreground);
+    transform: scaleY(0);
+    transform-origin: 50% 100%;
+    transition: transform 240ms var(--spring);
+  }
+  .pinSpot {
+    position: absolute;
+    bottom: 0;
+    left: calc(50% - 13px);
+    width: 26px;
+    height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(rgb(17 17 20 / 0.5) 20%, transparent 70%);
+  }
+  .pinName {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    padding: 3px 8px;
+    border-radius: 8px;
+    color: var(--background);
+    background: var(--foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+  .pin:focus-visible,
+  .pin[aria-pressed="true"] {
+    z-index: 1;
+  }
+  :is(.pin:focus-visible, .pin[aria-pressed="true"]) .pinHead {
+    transform: translateY(-26px) scale(1.08);
+  }
+  :is(.pin:focus-visible, .pin[aria-pressed="true"]) .pinStem {
+    transform: none;
+  }
+  :is(.pin:focus-visible, .pin[aria-pressed="true"]) .pinName {
+    opacity: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pin:hover {
+      z-index: 2;
+    }
+    .pin:hover .pinHead {
+      transform: translateY(-26px) scale(1.08);
+    }
+    .pin:hover .pinStem {
+      transform: none;
+    }
+    .pin:hover .pinName {
+      opacity: 1;
     }
   }
 
