@@ -2,6 +2,7 @@ import "server-only";
 import { getSpace } from "@/features/spaces/queries";
 import { type AccountClient, accountClient, signedInEmail } from "@/lib/auth";
 import { unwrap } from "@/lib/db";
+import { agreeOnMe } from "./agree-on-me";
 
 /**
  * Saves a space to the signed-in account. The client must carry both the
@@ -18,6 +19,7 @@ export async function saveSpace(client: AccountClient, spaceKey: string) {
         { onConflict: "space_id,user_id", ignoreDuplicates: true },
       ),
   );
+  await agreeOnMe(client);
 }
 
 /**

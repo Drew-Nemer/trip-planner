@@ -15,6 +15,7 @@ import { Sheet } from "@/components/sheet";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { addReadPlans } from "@/features/confirmations/actions";
 import { PasteConfirmation } from "@/features/confirmations/paste-confirmation";
+import { CheckGmail } from "@/features/gmail/check-gmail";
 import {
   addReturnToStay,
   deleteActivity,
@@ -177,6 +178,7 @@ export default async function ItineraryPage({
                     around={{ from: trip.start_date, to: trip.end_date }}
                     onAdd={addReadPlans.bind(null, spaceKey, tripId)}
                   />
+                  <CheckGmail spaceKey={spaceKey} tripId={tripId} />
                 </Sheet>
               </span>
               <TripModeSelect
