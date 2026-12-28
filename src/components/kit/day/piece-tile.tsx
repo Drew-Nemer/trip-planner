@@ -5,12 +5,11 @@ import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
 import { frost } from "./frost";
 import { pieceLabel } from "./labels";
-import { Tick } from "./marks";
 
 /**
- * One piece of what she wears, as a small picture on glass beside her. A teal
- * tick when it is packed; a red ring and the words when it is not; a black
- * ring while it is the one being changed.
+ * One piece of what she wears, as a small picture on glass beside her. A red
+ * ring and the words while it is still to pack, and nothing once it is in; a
+ * black ring while it is the one being changed.
  *
  * With `onClick` it is a button. Without, it is only the picture, to put
  * inside something that already is one, such as a `DragPiece`.
@@ -45,13 +44,8 @@ export function PieceTile({
       <span className={styles.drawing} aria-hidden>
         {children}
       </span>
-      {packed && <Tick />}
       {packed === false && (
-        <span
-          className={cn(frost("words"), styles.toPack)}
-          data-side={wordsAt}
-          aria-hidden
-        >
+        <span className={styles.toPack} data-side={wordsAt} aria-hidden>
           To pack
         </span>
       )}
