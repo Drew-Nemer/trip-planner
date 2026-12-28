@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS, AREA_TINTS, DressForm } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
+import { PeoplePanel } from "@/features/invite/people-panel";
 import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { BeforeYouGoCard } from "@/features/itinerary/before-you-go-card";
 import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
@@ -57,6 +58,7 @@ export default async function OverviewPage({ params }: Props) {
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
+        tools={<PeoplePanel spaceKey={spaceKey} tripId={tripId} />}
         add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
       />
       <Overview params={params} />

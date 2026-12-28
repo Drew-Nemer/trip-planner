@@ -4,13 +4,14 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
+import { getAccount } from "@/features/accounts/queries";
 import { saveSpaceIfSignedIn } from "@/features/accounts/save";
 import {
   BUILDS_OFFERED,
   HAIR_STYLES,
 } from "@/features/outfits/croquis/croquis";
 import { locateTrip } from "@/features/travel/locate-trip";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { db, unwrap } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -20,45 +21,42 @@ import {
   text,
 } from "@/lib/forms";
 import { routes } from "@/lib/routes";
-import { openSpace } from "./create";
+import { insertPerson, openSpace } from "./create";
+import { householdName, NO_NAME } from "./names";
 import { getSpace } from "./queries";
 
-const newSpace = z.object({
-  your_name: text(40),
-  partner_name: blankable(text(40)),
-});
-
-export async function createSpace(formData: FormData): Promise<ActionResult> {
-  const parsed = parseForm(newSpace, formData);
-  if ("failure" in parsed) return parsed.failure;
-  const names = [parsed.data.your_name, parsed.data.partner_name].filter(
-    (name): name is string => name !== null,
-  );
-
-  const spaceKey = await openSpace(
-    { name: `${names.join(" & ")}’s trips` },
-    names,
-  );
+/** Makes a household for these people and opens its first-time steps. */
+async function begin(people: string[]): Promise<never> {
+  const spaceKey = await openSpace({ name: householdName(people) }, people);
   if (!spaceKey) throw new Error("A new space was refused");
   // Someone signed in gets their new space saved to their account.
   await saveSpaceIfSignedIn(spaceKey);
-  redirect(routes.space(spaceKey));
+  redirect(routes.welcome(spaceKey));
 }
 
-const person = z.object({ name: text(40) });
+/** Starts planning with nothing to fill in; a name is asked for next. */
+export async function startSpace() {
+  const account = await getAccount();
+  await begin([account?.name ?? NO_NAME]);
+}
+
+/** A household of its own for trips with somebody else. */
+export async function startSpaceWith(
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(z.object({ name: text(40) }), formData);
+  if ("failure" in parsed) return parsed.failure;
+  const account = await getAccount();
+  return begin([account?.name ?? NO_NAME, parsed.data.name]);
+}
 
 export async function addPerson(
   spaceKey: string,
   formData: FormData,
 ): Promise<ActionResult> {
-  const parsed = parseForm(person, formData);
+  const parsed = parseForm(z.object({ name: text(40) }), formData);
   if ("failure" in parsed) return parsed.failure;
-  const space = await getSpace(spaceKey);
-  unwrap(
-    await db(spaceKey)
-      .from("people")
-      .insert({ space_id: space.id, name: parsed.data.name }),
-  );
+  await insertPerson(spaceKey, parsed.data.name);
   refresh();
   return ok;
 }

@@ -1,6 +1,13 @@
+/** The first-time steps, in order. */
+export const WELCOME_STEPS = ["you", "along", "trip"] as const;
+export type WelcomeStep = (typeof WELCOME_STEPS)[number];
+
 /** Every in-app URL is built here, so the shape of a link is decided in one place. */
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
+  /** The first-time steps, one question each. */
+  welcome: (spaceKey: string, step: WelcomeStep = "you") =>
+    `/s/${spaceKey}/welcome${step === "you" ? "" : `?step=${step}`}`,
   /**
    * What the household reuses on every trip: its people, bags and pets.
    * Opened from inside a trip, it remembers which, to offer the way back.
@@ -13,6 +20,12 @@ export const routes = {
     return `/s/${spaceKey}/profile${options}`;
   },
   manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
+  /**
+   * What an invite opens: the trip, and "Which one is you?". `keep` is the
+   * offer after it, to save the trips to a Google account.
+   */
+  join: (spaceKey: string, tripId: string, step?: "keep") =>
+    `/s/${spaceKey}/t/${tripId}/join${step ? `?step=${step}` : ""}`,
   /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
   /** The plan as a calendar: hours down, plans beside what is worn for them. */
@@ -40,4 +53,12 @@ export function spaceKeyIn(text: string): string | null {
   const pasted = text.trim();
   const fromLink = /\/s\/([\w-]{32,})/.exec(pasted)?.[1];
   return fromLink ?? (/^[\w-]{32,}$/.test(pasted) ? pasted : null);
+}
+
+/** The page a pasted link leads to: an invite's own trip, or all the trips. */
+export function pageIn(text: string): string | null {
+  const spaceKey = spaceKeyIn(text);
+  if (!spaceKey) return null;
+  const tripId = /\/t\/([0-9a-f-]{36})\/join/i.exec(text)?.[1];
+  return tripId ? routes.join(spaceKey, tripId) : routes.space(spaceKey);
 }

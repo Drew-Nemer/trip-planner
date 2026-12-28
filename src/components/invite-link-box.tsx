@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { routes, spaceKeyIn } from "@/lib/routes";
+import { pageIn } from "@/lib/routes";
 
 /**
  * A way back in for someone who has their invite link but not the page: an
@@ -19,8 +19,8 @@ export function InviteLinkBox() {
       className="card p-5"
       onSubmit={(event) => {
         event.preventDefault();
-        const spaceKey = spaceKeyIn(value);
-        if (spaceKey) router.push(routes.space(spaceKey));
+        const page = pageIn(value);
+        if (page) router.push(page);
         else setUnreadable(true);
       }}
     >
