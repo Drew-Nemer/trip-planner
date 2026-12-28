@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import type { Activity, Person } from "@/lib/database.types";
 import { deleteOpenOutfit, updateOutfit } from "../actions";
@@ -16,12 +17,15 @@ export function AboutLook({
   people,
   activities,
   days,
+  place,
 }: {
   spaceKey: string;
   outfit: OutfitView;
   people: Person[];
   activities: Activity[];
   days: string[];
+  /** Moves a look without a plan earlier or later in its day. */
+  place?: ReactNode;
 }) {
   const inspo = parseInspo(outfit.inspo);
   return (
@@ -42,6 +46,7 @@ export function AboutLook({
           ))}
         </ul>
       )}
+      {place}
       <OutfitForm
         action={updateOutfit.bind(null, spaceKey, outfit.id)}
         outfit={outfit}
