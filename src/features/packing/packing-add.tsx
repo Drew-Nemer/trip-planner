@@ -93,7 +93,8 @@ function StarterSets({ listed, onAdd }: { listed: string[]; onAdd: Add }) {
   return (
     <ul
       aria-label="Starter sets"
-      className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 [scrollbar-width:none]"
+      // The right edge fades out, which is what says the row slides.
+      className="-mx-1 flex items-center gap-1.5 overflow-x-auto pr-8 pl-1 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none]"
     >
       <li aria-hidden className="label-tiny shrink-0 text-muted-foreground">
         Sets

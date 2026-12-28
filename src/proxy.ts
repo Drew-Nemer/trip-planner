@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { sessionCookies } from "@/lib/session-cookies";
 
 /**
  * Keeps a signed-in session fresh for the start page, the one page that
@@ -21,6 +22,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   try {
     const client = createServerClient(url, key, {
+      cookieOptions: sessionCookies,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(renewed, headers) {
