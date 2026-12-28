@@ -2,6 +2,7 @@
 
 import {
   CalendarDays,
+  CircleHelp,
   House,
   LayoutGrid,
   ListChecks,
@@ -13,6 +14,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AREA_ICONS, DressForm } from "@/components/icons";
+import { HelpButton } from "@/features/guide/help-button";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import type { TripLink } from "./queries";
@@ -119,7 +121,10 @@ export function TripNav({
         aria-label="Trip areas"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden"
       >
-        <ul className="glass pointer-events-auto mx-auto flex max-w-md gap-1 rounded-full p-1.5">
+        <ul
+          data-tour="nav-areas"
+          className="glass pointer-events-auto mx-auto flex max-w-md gap-1 rounded-full p-1.5"
+        >
           {areas.map(({ href, label, icon: Icon, current }) => (
             <li key={href} className="min-w-0 flex-1">
               <Link
@@ -148,9 +153,16 @@ export function TripNav({
           trips={trips}
         />
         <nav aria-label="Trip areas" className="flex flex-1 flex-col gap-1">
-          {areas.map((area) => (
-            <SideLink key={area.href} {...area} />
-          ))}
+          {/* One box round the four areas, for the tour to point at. */}
+          <div
+            data-tour="nav-areas"
+            data-tour-side="right"
+            className="flex flex-col gap-1"
+          >
+            {areas.map((area) => (
+              <SideLink key={area.href} {...area} />
+            ))}
+          </div>
           <SideLink
             href={dressHref}
             label="Dress the figure"
@@ -171,7 +183,7 @@ export function TripNav({
           <button
             type="button"
             onClick={openTripSettings}
-            className="flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-center text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm"
+            className={SIDE_BUTTON}
           >
             <Settings2 className="size-5 shrink-0" aria-hidden />
             <span className="lg:hidden" aria-hidden>
@@ -179,11 +191,23 @@ export function TripNav({
             </span>
             <span className="sr-only lg:not-sr-only">Trip settings</span>
           </button>
+          <HelpButton
+            data-tour="help"
+            data-tour-side="right"
+            className={SIDE_BUTTON}
+          >
+            <CircleHelp className="size-5 shrink-0" aria-hidden />
+            Help
+          </HelpButton>
         </nav>
       </aside>
     </>
   );
 }
+
+/** A row of the side menu that opens something in place, not a link. */
+const SIDE_BUTTON =
+  "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-center text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm";
 
 /** A row of the side menu, which is an icon over a word on the slim rail. */
 function SideLink({ href, label, short, icon: Icon, current }: Destination) {
