@@ -330,3 +330,15 @@ export function hintsFor(slots: Set<Slot>): string[] {
   if (!slots.has("shoes")) hints.push("No shoes yet");
   return hints;
 }
+
+/**
+ * A piece under a new name. It stays on the part of the body it was on: a
+ * name that would read as something else has its old part written down.
+ */
+export function renamedPiece<
+  T extends Pick<PackingItem, "name" | "category"> & { slot?: Slot | null },
+>(item: T, name: string): T {
+  const part = slotFor(item);
+  const next = { ...item, name };
+  return slotFor(next) === part ? next : { ...next, slot: part };
+}

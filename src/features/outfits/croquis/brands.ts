@@ -253,6 +253,16 @@ export function brandIn(
   return { text: lower };
 }
 
+/** Where a brand sits in a name, from its first letter to after its last. */
+export function brandSpan(name: string): [start: number, end: number] | null {
+  for (const [pattern] of MATCHERS) {
+    const match = pattern.exec(name);
+    if (match)
+      return [match.index + match[1].length, match.index + match[0].length];
+  }
+  return null;
+}
+
 /** Where a brand on its own is worn: "Levi's" on the legs, "Docs" on the feet. */
 export function brandSlot(name: string): GarmentSlot | null {
   for (const [pattern, brand] of MATCHERS)

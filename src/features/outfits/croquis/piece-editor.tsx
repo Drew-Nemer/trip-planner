@@ -11,7 +11,7 @@
 
 import { Check, RotateCcw, Undo2 } from "lucide-react";
 import { useState } from "react";
-import type { CroquisSlot, Look } from "./croquis";
+import { type CroquisSlot, type Look, lookFor } from "./croquis";
 import {
   type Changes,
   type Choice,
@@ -23,6 +23,7 @@ import {
   summaryOf,
 } from "./details";
 import { LookPicture, Swatch } from "./piece-picture";
+import { renamed } from "./rename";
 
 /** The order the tabs come in; anything not named here follows. */
 const ORDER = [
@@ -66,6 +67,19 @@ function tabsFor(look: Look): { key: string; label: string; of: Detail[] }[] {
   ];
 }
 
+/** A piece as it should be kept: its name, and what the name leaves out. */
+export type Restyled = { name: string; look: Changes | null };
+
+/** What a look needs besides its name to be drawn again exactly. */
+function restyled(look: Look, slot: CroquisSlot): Restyled {
+  const read = lookFor(look.name, slot);
+  const left = read ? changesBetween(read, look) : {};
+  return {
+    name: look.name,
+    look: Object.keys(left).length > 0 ? left : null,
+  };
+}
+
 export function PieceEditor({
   name,
   slot,
@@ -76,25 +90,25 @@ export function PieceEditor({
   slot: CroquisSlot;
   /** What was changed before, as kept with the piece. */
   changes: unknown;
-  /** Called after every tap with everything that now differs from the name. */
-  onChange: (changes: Changes | null) => void;
+  /** Called after every tap; the name follows what the piece now looks like. */
+  onChange: (piece: Restyled) => void;
 }) {
   const [look, setLook] = useState(() => lookWith(name, slot, changes));
   const [before, setBefore] = useState<Look[]>([]);
   const [tab, setTab] = useState<string | null>(null);
-  const read = lookWith(name, slot);
-  if (!look || !read) return null;
+  if (!look) return null;
 
   const show = (next: Look) => {
     setLook(next);
-    const all = changesBetween(read, next);
-    onChange(Object.keys(all).length > 0 ? all : null);
+    onChange(restyled(next, slot));
   };
   const pick = (key: string, value: string) => {
     const next = change(look, key, value);
     if (next === look) return;
+    const called = renamed(look.name, slot, look, next, key);
+    const kept = restyled({ ...next, name: called }, slot);
     setBefore([...before, look]);
-    show(next);
+    show(lookWith(called, slot, kept.look) ?? next);
   };
   const undo = () => {
     const last = before.at(-1);
@@ -106,7 +120,6 @@ export function PieceEditor({
   const tabs = tabsFor(look);
   const open = tabs.find((each) => each.key === tab) ?? tabs[0];
   const main = open.of[0];
-  const changed = Object.keys(changesBetween(read, look)).length > 0;
 
   /** A tap on the big picture steps to the next choice of the open tab. */
   const step = () => {
@@ -123,7 +136,7 @@ export function PieceEditor({
           className="press grid size-36 shrink-0 cursor-pointer place-items-center rounded-2xl bg-secondary"
           onClick={step}
         >
-          <LookPicture look={look} size={124} label={name} />
+          <LookPicture look={look} size={124} label={look.name} />
         </button>
         <div className="min-w-0 flex-1">
           <p aria-live="polite" className="text-sm leading-relaxed">
@@ -138,16 +151,16 @@ export function PieceEditor({
             >
               <Undo2 className="size-4" aria-hidden /> Undo
             </button>
-            {changed && (
+            {before.length > 1 && (
               <button
                 type="button"
                 className="tool press"
                 onClick={() => {
-                  setBefore([...before, look]);
-                  show(read);
+                  setBefore([]);
+                  show(before[0]);
                 }}
               >
-                <RotateCcw className="size-4" aria-hidden /> As named
+                <RotateCcw className="size-4" aria-hidden /> Start over
               </button>
             )}
           </div>
