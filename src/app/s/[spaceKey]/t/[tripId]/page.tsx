@@ -8,6 +8,7 @@ import { ActivityForm } from "@/features/itinerary/activity-form";
 import { DayHeading } from "@/features/itinerary/day-heading";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
+import { getOutfitLinks } from "@/features/outfits/queries";
 import { getTrip } from "@/features/trips/queries";
 import { formatWeekday } from "@/lib/dates";
 
@@ -19,8 +20,20 @@ export default async function ItineraryPage({
   params: Promise<{ spaceKey: string; tripId: string }>;
 }) {
   const { spaceKey, tripId } = await params;
-  const trip = await getTrip(spaceKey, tripId);
-  const days = buildItinerary(trip, await listActivities(spaceKey, tripId));
+  const [trip, activities, outfitLinks] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+  ]);
+  const days = buildItinerary(trip, activities);
+  const outfitsFor = (activityId: string) =>
+    outfitLinks.activities
+      .filter((link) => link.activity_id === activityId)
+      .flatMap(
+        (link) =>
+          outfitLinks.outfits.find((outfit) => outfit.id === link.outfit_id) ??
+          [],
+      );
 
   return (
     <div className="space-y-10">
@@ -53,12 +66,17 @@ export default async function ItineraryPage({
                   Check out of {stayName(stay.title)}
                 </p>
               ))}
-              {plans.map((activity) => (
+              {plans.map((activity, index) => (
                 <ActivityCard
                   key={activity.id}
                   activity={activity}
                   spaceKey={spaceKey}
                   tripId={tripId}
+                  outfits={outfitsFor(activity.id)}
+                  comingFrom={
+                    plans.slice(0, index).findLast((plan) => plan.location)
+                      ?.location
+                  }
                 />
               ))}
               {maybes.length > 0 && (
@@ -70,6 +88,7 @@ export default async function ItineraryPage({
                       activity={activity}
                       spaceKey={spaceKey}
                       tripId={tripId}
+                      outfits={outfitsFor(activity.id)}
                     />
                   ))}
                 </div>

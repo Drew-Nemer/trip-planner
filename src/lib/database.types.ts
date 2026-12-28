@@ -7,12 +7,15 @@ export type ActivityCategory =
   | "lodging"
   | "food"
   | "activity"
+  | "photo"
   | "downtime"
   | "other";
 export type ActivityStatus = "idea" | "planned" | "booked" | "done" | "skipped";
 export type PackingCategory =
   | "clothing"
   | "shoes"
+  | "accessories"
+  | "beauty"
   | "toiletries"
   | "health"
   | "electronics"
@@ -92,6 +95,30 @@ export type Todo = {
   created_at: string;
 };
 
+export type Outfit = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  name: string;
+  person_id: string | null;
+  styling: string | null;
+  inspo: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type OutfitItem = {
+  outfit_id: string;
+  packing_item_id: string;
+  space_id: string;
+};
+
+export type OutfitActivity = {
+  outfit_id: string;
+  activity_id: string;
+  space_id: string;
+};
+
 /** Columns the database fills in when an insert leaves them out. */
 type Table<Row, Defaulted extends keyof Row> = {
   Row: Row;
@@ -137,6 +164,12 @@ export type Database = {
         Todo,
         Generated | "person_id" | "due_date" | "done" | "done_at" | "notes"
       >;
+      outfits: Table<
+        Outfit,
+        Generated | "person_id" | "styling" | "inspo" | "notes"
+      >;
+      outfit_items: Table<OutfitItem, never>;
+      outfit_activities: Table<OutfitActivity, never>;
     };
     Views: Record<never, never>;
     Functions: Record<never, never>;

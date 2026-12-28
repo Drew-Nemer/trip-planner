@@ -1,15 +1,29 @@
-import { ExternalLink, Hash, MapPin, Phone } from "lucide-react";
+import {
+  ExternalLink,
+  Hash,
+  MapPin,
+  Navigation,
+  Phone,
+  Shirt,
+} from "lucide-react";
+import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
 import type { Activity } from "@/lib/database.types";
 import { formatShortDay, formatTime } from "@/lib/dates";
+import { routes } from "@/lib/routes";
 import { deleteActivity, saveActivity, setActivityStatus } from "./actions";
 import { ActivityForm } from "./activity-form";
 import { ACTIVITY_CATEGORIES } from "./categories";
 
 function mapLink(location: string): string {
   return `https://maps.apple.com/?q=${encodeURIComponent(location)}`;
+}
+
+function directionsLink(from: string, to: string): string {
+  const query = new URLSearchParams({ saddr: from, daddr: to });
+  return `https://maps.apple.com/?${query}`;
 }
 
 function timeLabel(activity: Activity): string | null {
@@ -28,10 +42,16 @@ export function ActivityCard({
   activity,
   spaceKey,
   tripId,
+  outfits = [],
+  comingFrom,
 }: {
   activity: Activity;
   spaceKey: string;
   tripId: string;
+  /** Outfits planned for this. */
+  outfits?: { id: string; name: string }[];
+  /** Where the day's previous plan is, for a directions link. */
+  comingFrom?: string | null;
 }) {
   const { icon: Icon, tint, label } = ACTIVITY_CATEGORIES[activity.category];
   const maybe = activity.status === "idea";
@@ -45,7 +65,8 @@ export function ActivityCard({
     activity.location ||
       activity.url ||
       activity.phone ||
-      activity.confirmation,
+      activity.confirmation ||
+      outfits.length > 0,
   );
 
   return (
@@ -131,6 +152,18 @@ export function ActivityCard({
               <span className="max-w-48 truncate">{activity.location}</span>
             </a>
           )}
+          {activity.location &&
+            comingFrom &&
+            comingFrom !== activity.location && (
+              <a
+                href={directionsLink(comingFrom, activity.location)}
+                target="_blank"
+                rel="noreferrer"
+                className={LINK}
+              >
+                <Navigation className="size-4 shrink-0" /> Directions
+              </a>
+            )}
           {activity.confirmation && (
             <span className={`${LINK} select-all font-mono`}>
               <Hash className="size-4 shrink-0" />
@@ -152,6 +185,16 @@ export function ActivityCard({
               <Phone className="size-4" /> Call
             </a>
           )}
+          {outfits.map((outfit) => (
+            <Link
+              key={outfit.id}
+              href={`${routes.outfits(spaceKey, tripId)}#outfit-${outfit.id}`}
+              className={LINK}
+            >
+              <Shirt className="size-4 shrink-0" />
+              <span className="max-w-48 truncate">{outfit.name}</span>
+            </Link>
+          ))}
         </div>
       )}
     </article>

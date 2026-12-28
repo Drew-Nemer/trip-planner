@@ -5,6 +5,7 @@ import {
   ListChecks,
   type LucideIcon,
   Luggage,
+  Shirt,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -25,6 +26,7 @@ export function TripTabs({
   const tabs: { href: string; label: string; icon: LucideIcon }[] = [
     { href: routes.trip(spaceKey, tripId), label: "Plan", icon: CalendarDays },
     { href: routes.packing(spaceKey, tripId), label: "Packing", icon: Luggage },
+    { href: routes.outfits(spaceKey, tripId), label: "Outfits", icon: Shirt },
     { href: routes.todos(spaceKey, tripId), label: "To-dos", icon: ListChecks },
   ];
 

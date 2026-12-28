@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { type ReactNode, useRef, useState, useTransition } from "react";
+import { type ReactNode, useId, useRef, useState, useTransition } from "react";
 
 /**
  * The one-line box for getting something out of your head: type, press
@@ -12,6 +12,7 @@ export function QuickAdd({
   placeholder,
   label,
   aside,
+  suggestions,
 }: {
   onAdd: (text: string) => Promise<unknown>;
   placeholder: string;
@@ -19,10 +20,13 @@ export function QuickAdd({
   label: string;
   /** An extra control shown beside the input, such as who an item is for. */
   aside?: ReactNode;
+  /** Offered as autocomplete while typing. */
+  suggestions?: string[];
 }) {
   const [value, setValue] = useState("");
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
 
   return (
     <form
@@ -52,7 +56,15 @@ export function QuickAdd({
         aria-label={label}
         enterKeyHint="done"
         autoComplete="off"
+        list={suggestions ? listId : undefined}
       />
+      {suggestions && (
+        <datalist id={listId}>
+          {suggestions.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
+      )}
       {aside}
       <button
         type="submit"

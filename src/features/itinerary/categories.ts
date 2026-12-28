@@ -1,5 +1,6 @@
 import {
   BedDouble,
+  Camera,
   Coffee,
   type LucideIcon,
   MapPin,
@@ -32,6 +33,11 @@ export const ACTIVITY_CATEGORIES: Record<
     label: "Activity",
     icon: Ticket,
     tint: "bg-emerald-100 text-emerald-800",
+  },
+  photo: {
+    label: "Photo spot",
+    icon: Camera,
+    tint: "bg-pink-100 text-pink-800",
   },
   downtime: {
     label: "Downtime",

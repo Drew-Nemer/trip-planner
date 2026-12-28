@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
+import { PersonQuickAdd } from "@/components/person-quick-add";
 import { addPackingItems, unpackAll } from "@/features/packing/actions";
 import { PACKING_CATEGORIES } from "@/features/packing/categories";
 import {
@@ -11,7 +12,6 @@ import {
   progress,
 } from "@/features/packing/group";
 import { PackingItemRow } from "@/features/packing/packing-item-row";
-import { PackingQuickAdd } from "@/features/packing/packing-quick-add";
 import { listPackingItems } from "@/features/packing/queries";
 import { listPeople } from "@/features/spaces/queries";
 import type { PackingCategory } from "@/lib/database.types";
@@ -20,7 +20,7 @@ import { routes } from "@/lib/routes";
 export const metadata: Metadata = { title: "Packing" };
 
 const STARTER_LIST =
-  "Underwear, Socks, T-shirts, Pants, Sweater, Pajamas, Jacket, Shoes, Toothbrush, Toothpaste, Deodorant, Phone charger, Medications, Wallet";
+  "Underwear, Bras, Socks, Pajamas, T-shirts, Pants, Sweater, Jacket, Shoes, Toothbrush, Toothpaste, Deodorant, Hairbrush, Skincare, Makeup, Towel, Medications, Supplements, Phone charger, Wallet, ID";
 
 export default async function PackingPage({
   params,
@@ -61,11 +61,13 @@ export default async function PackingPage({
 
   return (
     <div className="space-y-6">
-      <PackingQuickAdd
+      <PersonQuickAdd
         key={who}
         people={people}
         defaultPersonId={person?.id ?? null}
         onAdd={addPackingItems.bind(null, spaceKey, tripId)}
+        label="Add things to pack"
+        placeholder="3 socks, charger, toothbrush"
       />
 
       {allItems.length === 0 ? (

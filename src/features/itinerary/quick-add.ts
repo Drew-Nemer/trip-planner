@@ -78,6 +78,20 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
     ],
   ],
   [
+    "photo",
+    [
+      "photo",
+      "photos",
+      "photoshoot",
+      "photo shoot",
+      "pics",
+      "pictures",
+      "shoot",
+      "selfie",
+      "golden hour",
+    ],
+  ],
+  [
     "downtime",
     [
       "rest",

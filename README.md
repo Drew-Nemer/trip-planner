@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tripkit
 
-## Getting Started
+A trip planner for people who would rather not fill in forms. Type what you
+are bringing, what you are doing and what you are wearing, in any order, and
+the app sorts it out: it files packing items into categories, reads times and
+kinds of plan from what you typed, and lays outfits out head to toe with a
+note of what is still to pack.
 
-First, run the development server:
+## What it does
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Plan**: a day-by-day itinerary. `Dinner 7pm` becomes a timed meal;
+  `sushi?` becomes a "maybe" you can pick later. Stays, confirmation numbers,
+  map and directions links live on each plan.
+- **Packing**: `3 socks, charger, toothbrush` adds three categorized items.
+  Per-person lists, bags, progress, and one tap to repack for the way home.
+- **Outfits**: named outfits built from the packing list. New pieces are added
+  to packing automatically. Attach outfits to plans, keep styling notes and
+  inspiration links.
+- **To-dos**: the short list of things to sort out before leaving.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+There are no accounts. Each household gets a private link, and anyone with
+the link can plan together.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it is built
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- [Next.js](https://nextjs.org) App Router with Server Components and Server
+  Functions. No client-side data layer.
+- [Supabase](https://supabase.com) Postgres. Every table has row level
+  security tied to the household's private key, which the server sends as a
+  request header (see `supabase/migrations`).
+- Tailwind CSS, Biome for linting and formatting.
 
-## Learn More
+Code is grouped by feature under `src/features` (itinerary, packing, outfits,
+todos, trips, spaces). Each feature keeps its queries, actions and components
+together; shared pieces live in `src/components` and `src/lib`.
 
-To learn more about Next.js, take a look at the following resources:
+## Run it yourself
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Create a Supabase project and run the SQL files in `supabase/migrations`
+   in order.
+2. Copy `.env.example` to `.env.local` and fill in the project URL and
+   publishable key.
+3. `npm install`, then `npm run dev`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Checks: `npm run typecheck`, `npx biome check .`, `npm run build`.

@@ -1,0 +1,176 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { z } from "zod";
+import { guessCategory } from "@/features/packing/categories";
+import { parseQuickAdd } from "@/features/packing/quick-add";
+import { getTrip } from "@/features/trips/queries";
+import { db, unwrap, unwrapRow } from "@/lib/db";
+import {
+  type ActionResult,
+  blankable,
+  id,
+  ok,
+  parseForm,
+  text,
+} from "@/lib/forms";
+
+export async function addOutfit(
+  spaceKey: string,
+  tripId: string,
+  personId: string | null,
+  input: string,
+) {
+  const name = input.trim().slice(0, 80);
+  if (!name) return;
+  const trip = await getTrip(spaceKey, tripId);
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .insert({
+        name: name[0].toUpperCase() + name.slice(1),
+        person_id: personId ? id.parse(personId) : null,
+        trip_id: trip.id,
+        space_id: trip.space_id,
+      }),
+  );
+  refresh();
+}
+
+/**
+ * Adds pieces to an outfit from one typed line. A piece already on the
+ * wearer's packing list is reused; anything new is added to the packing
+ * list first, so an outfit can never hold something that is not being packed.
+ */
+export async function addPieces(
+  spaceKey: string,
+  outfitId: string,
+  input: string,
+) {
+  const typed = parseQuickAdd(input.slice(0, 500));
+  if (typed.length === 0) return;
+  const client = db(spaceKey);
+  const outfit = unwrapRow(
+    await client
+      .from("outfits")
+      .select("*")
+      .eq("id", id.parse(outfitId))
+      .single(),
+  );
+  const packed = unwrap(
+    await client
+      .from("packing_items")
+      .select("id, name, person_id")
+      .eq("trip_id", outfit.trip_id),
+  );
+
+  const pieceIds: string[] = [];
+  for (const piece of typed) {
+    const wanted = piece.name.toLowerCase();
+    const sameName = packed.filter(
+      (item) => item.name.toLowerCase() === wanted,
+    );
+    // Prefer the wearer's own item, then a shared one.
+    const existing =
+      sameName.find((item) => item.person_id === outfit.person_id) ??
+      sameName.find((item) => item.person_id === null);
+    if (existing) {
+      pieceIds.push(existing.id);
+      continue;
+    }
+    const created = unwrapRow(
+      await client
+        .from("packing_items")
+        .insert({
+          ...piece,
+          category: guessCategory(piece.name),
+          person_id: outfit.person_id,
+          trip_id: outfit.trip_id,
+          space_id: outfit.space_id,
+        })
+        .select("id")
+        .single(),
+    );
+    pieceIds.push(created.id);
+  }
+
+  unwrap(
+    await client.from("outfit_items").upsert(
+      [...new Set(pieceIds)].map((packing_item_id) => ({
+        outfit_id: outfit.id,
+        packing_item_id,
+        space_id: outfit.space_id,
+      })),
+      { ignoreDuplicates: true },
+    ),
+  );
+  refresh();
+}
+
+/** Takes a piece out of an outfit. It stays on the packing list. */
+export async function removePiece(
+  spaceKey: string,
+  outfitId: string,
+  packingItemId: string,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("outfit_items")
+      .delete()
+      .eq("outfit_id", id.parse(outfitId))
+      .eq("packing_item_id", id.parse(packingItemId)),
+  );
+  refresh();
+}
+
+const outfit = z.object({
+  name: text(80),
+  person_id: blankable(id),
+  styling: blankable(text(500)),
+  inspo: blankable(text(2000)),
+  notes: blankable(text(2000)),
+});
+
+export async function updateOutfit(
+  spaceKey: string,
+  outfitId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(outfit, formData);
+  if ("failure" in parsed) return parsed.failure;
+  const planIds = z.array(id).parse(formData.getAll("plans"));
+  const client = db(spaceKey);
+  const saved = unwrapRow(
+    await client
+      .from("outfits")
+      .update(parsed.data)
+      .eq("id", id.parse(outfitId))
+      .select("id, space_id")
+      .single(),
+  );
+
+  // Replace the outfit's plans with the ones ticked in the form.
+  unwrap(
+    await client.from("outfit_activities").delete().eq("outfit_id", saved.id),
+  );
+  if (planIds.length > 0) {
+    unwrap(
+      await client.from("outfit_activities").insert(
+        planIds.map((activity_id) => ({
+          outfit_id: saved.id,
+          activity_id,
+          space_id: saved.space_id,
+        })),
+      ),
+    );
+  }
+  refresh();
+  return ok;
+}
+
+export async function deleteOutfit(spaceKey: string, outfitId: string) {
+  unwrap(
+    await db(spaceKey).from("outfits").delete().eq("id", id.parse(outfitId)),
+  );
+  refresh();
+}
