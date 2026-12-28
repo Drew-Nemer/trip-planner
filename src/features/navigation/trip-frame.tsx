@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
+import { forLeg, legOf } from "@/features/packing/leg";
+import { listTicks } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
@@ -29,15 +31,18 @@ export async function TripFrame({
   tripId: string;
   children: ReactNode;
 }) {
-  const [trip, stops, menu] = await Promise.all([
+  const [trip, stops, ticks, menu] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
+    listTicks(spaceKey, tripId),
     tripMenu(spaceKey, tripId),
   ]);
 
+  const toPack = forLeg(ticks, legOf(trip)).filter(({ packed }) => !packed);
+
   return (
     <div className="group/trip flex min-w-0 flex-1 flex-col">
-      <TripNav trip={trip} {...menu} />
+      <TripNav trip={trip} toPack={toPack.length} {...menu} />
       {/* Opened from the menus; the trip is renamed here and nowhere else. */}
       <Sheet
         title="Trip settings"

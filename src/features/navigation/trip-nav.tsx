@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { CSSProperties } from "react";
 import { AREA_ICONS } from "@/components/icons";
+import { useToday } from "@/components/use-today";
+import type { Trip } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { type MenuProps, TripMenu } from "./trip-menus";
 import { useTripHome, useTripPlace } from "./trip-place";
@@ -18,6 +20,8 @@ type Area = {
   color: string;
   /** The same, a step lighter, for the dark bar on a phone. */
   onDark: string;
+  /** How many things are left to do there, shown as a tag on its icon. */
+  left?: number;
   current: boolean;
 };
 
@@ -25,16 +29,21 @@ type Area = {
  * How you move around a trip. Its three areas are what you will do, what you
  * will wear and what you bring. Coming back to Trip finds it as you left it;
  * a tap on it while you are there goes to what fits the moment.
- * On a phone they are a dark bar along the bottom edge, which the page ends
- * above, so it reads as its own thing over any scenery. From tablet width
+ * On a phone they are a bar of dark glass along the bottom edge, so it reads
+ * as its own thing over any scenery. From tablet width
  * up they join the title in one bar at the top: this draws its surface and
  * its left end, and each page's `TitleBar` lies over its right end. There is
  * no side menu; the trip's name opens everything else.
  */
 export function TripNav({
   trip,
+  toPack,
   ...menu
-}: MenuProps & { trip: TripSpan & { name: string } }) {
+}: MenuProps & {
+  trip: TripSpan & Pick<Trip, "name" | "repacking_since">;
+  /** How many things are not in a bag yet, for the way there or back. */
+  toPack: number;
+}) {
   const { spaceKey, tripId } = menu;
   const pathname = usePathname();
   const at = (href: string) => pathname === href;
@@ -42,6 +51,9 @@ export function TripNav({
   const home = useTripHome(spaceKey, trip);
   const place = useTripPlace(tripId);
   const here = isTripView(pathname, spaceKey, tripId);
+  // Once away, what stayed at home is no longer something to do.
+  const today = useToday();
+  const packUntil = trip.repacking_since ? trip.end_date : trip.start_date;
 
   const areas: Area[] = [
     {
@@ -50,7 +62,11 @@ export function TripNav({
       icon: House,
       color: "var(--color-indigo-600)",
       onDark: "#5a54d0",
-      current: here,
+      // To-dos and pets open from the trip's own menu.
+      current:
+        here ||
+        within(routes.todos(spaceKey, tripId)) ||
+        within(routes.pets(spaceKey, tripId)),
     },
     {
       href: routes.outfits(spaceKey, tripId),
@@ -66,6 +82,7 @@ export function TripNav({
       icon: AREA_ICONS.packing,
       color: "var(--color-amber-600)",
       onDark: "#a8651a",
+      left: today && today <= packUntil ? toPack : 0,
       current: within(routes.packing(spaceKey, tripId)),
     },
   ];
@@ -80,11 +97,6 @@ export function TripNav({
     } as CSSProperties,
   });
 
-  // Dressing takes the whole screen, and has its own way back.
-  if (within(routes.outfits(spaceKey, tripId)) && !at(areas[1].href)) {
-    return null;
-  }
-
   return (
     <>
       <nav
@@ -96,7 +108,7 @@ export function TripNav({
           data-tour="nav-areas"
           className="area-bar mx-auto max-w-md"
         >
-          {areas.map(({ href, label, icon: Icon, onDark, current }) => (
+          {areas.map(({ href, label, icon: Icon, onDark, left, current }) => (
             <li key={label}>
               <Link
                 href={href}
@@ -106,8 +118,19 @@ export function TripNav({
               >
                 <span className="relative grid h-7 place-items-center">
                   <Icon className="size-5.5" aria-hidden />
+                  {Boolean(left) && (
+                    <span
+                      aria-hidden
+                      className="absolute -top-1 left-[calc(100%-0.5rem)] grid h-4.5 min-w-4.5 place-items-center rounded-full bg-[#c22e18] px-1 text-[11px] leading-none font-bold text-white tabular-nums"
+                    >
+                      {left}
+                    </span>
+                  )}
                 </span>
                 <span className="relative">{label}</span>
+                {Boolean(left) && (
+                  <span className="sr-only">, {left} to pack</span>
+                )}
               </Link>
             </li>
           ))}
