@@ -587,6 +587,43 @@
   .btn {
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
   }
+  /* The tools at the end of the title strip: small to look at, with the full
+     44 px to touch. */
+  .strip-tool {
+    @apply relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-[0.8125rem] border border-foreground/10 bg-glass-strong px-2 text-sm font-semibold whitespace-nowrap lg:px-2.5;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -3px 0;
+    }
+    &:hover {
+      @apply border-foreground/25;
+    }
+  }
+  .strip-add {
+    @apply border-primary bg-primary pr-3 pl-2 font-bold text-primary-foreground hover:border-primary hover:bg-pine-deep;
+  }
+  /* One of the four areas in the menu. The current one fills with its own
+     deep color: the area's shade, halfway to ink. */
+  .area-link {
+    @apply flex items-center font-semibold text-muted-foreground transition-colors hover:text-foreground;
+    &[aria-current="page"] {
+      background: color-mix(in oklab, var(--area-shade) 50%, var(--foreground));
+      @apply font-bold text-white;
+    }
+  }
+  .area-trip {
+    --area-shade: #3f5964;
+  }
+  .area-plan {
+    --area-shade: var(--color-indigo-600);
+  }
+  .area-outfits {
+    --area-shade: var(--color-pink-600);
+  }
+  .area-packing {
+    --area-shade: var(--color-amber-600);
+  }
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-pine-deep;
   }
@@ -697,7 +734,7 @@
 }
 
 dialog.sheet {
-  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl p-0 text-foreground sm:m-auto sm:max-w-lg sm:rounded-3xl;
+  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl p-0 text-foreground sm:m-auto sm:max-w-lg sm:rounded-3xl lg:mt-21 lg:mr-3 lg:mb-auto lg:ml-auto lg:max-h-[calc(100dvh-6rem)] lg:w-104;
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
@@ -707,6 +744,13 @@ dialog.sheet {
 }
 dialog.sheet::backdrop {
   background: rgb(14 16 32 / 0.35);
+}
+/* On a computer it is a panel under the right end of the bar, and the page
+   stays in plain sight beside it. */
+@media (width >= 64rem) {
+  dialog.sheet::backdrop {
+    background: rgb(14 16 32 / 0.08);
+  }
 }
 
 /* shadcn/ui's floating pieces get the same glass. */
@@ -753,6 +797,25 @@ dialog.sheet::backdrop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+}
+
+/* Where the bars at the top begin: under the phone's own status bar, and
+   under the line that says there is no signal while it is showing. */
+:root {
+  --safe-top: env(safe-area-inset-top);
+  /* Where the bars end, for a page that is a scene and runs under them:
+     its own words and tools stay between these two. */
+  --frame-top: calc(4.125rem + var(--safe-top));
+  --frame-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+@media (width >= 48rem) {
+  :root {
+    --frame-top: calc(4.5rem + var(--safe-top));
+    --frame-bottom: 0rem;
+  }
+}
+:root:has([data-offline]) {
+  --safe-top: calc(env(safe-area-inset-top) + 2.75rem);
 }
 
 /* Less motion when the phone asks for it: things change, nothing travels. */

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { QuickAdd } from "@/components/quick-add";
+import { AddButton } from "@/features/navigation/add-button";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { listPeople } from "@/features/spaces/queries";
 import { addTodo } from "@/features/todos/actions";
 import { listTodos } from "@/features/todos/queries";
@@ -7,11 +9,34 @@ import { TodoRow } from "@/features/todos/todo-row";
 
 export const metadata: Metadata = { title: "To-dos" };
 
-export default async function TodosPage({
-  params,
-}: {
+type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
-}) {
+};
+
+export default async function TodosPage(props: Props) {
+  const { spaceKey, tripId } = await props.params;
+  return (
+    <>
+      <TitleBar
+        spaceKey={spaceKey}
+        tripId={tripId}
+        title="To-dos"
+        add={
+          <AddButton adds="To-do" title="Add a to-do">
+            <QuickAdd
+              onAdd={addTodo.bind(null, spaceKey, tripId)}
+              label="Add a to-do"
+              placeholder="Book the dog sitter"
+            />
+          </AddButton>
+        }
+      />
+      <Todos {...props} />
+    </>
+  );
+}
+
+async function Todos({ params }: Props) {
   const { spaceKey, tripId } = await params;
   const [todos, people] = await Promise.all([
     listTodos(spaceKey, tripId),
@@ -22,11 +47,6 @@ export default async function TodosPage({
 
   return (
     <div className="space-y-6">
-      <QuickAdd
-        onAdd={addTodo.bind(null, spaceKey, tripId)}
-        label="Add a to-do"
-        placeholder="Book the dog sitter"
-      />
       {todos.length === 0 && (
         <p className="card p-6 text-muted-foreground">
           Things to sort out before you leave: bookings, errands, who is

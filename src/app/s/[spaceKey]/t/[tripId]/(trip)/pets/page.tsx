@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { petProgress, sitterMessage, whoIsWhere } from "@/features/pets/care";
 import { HouseNotes } from "@/features/pets/house-notes";
 import { PetBlock } from "@/features/pets/pet-block";
@@ -14,11 +15,21 @@ export const metadata: Metadata = { title: "Pets" };
  * The pets on one trip: who looks after each, what to leave out or pack for
  * it, and the words to send a sitter. None of it is part of the packing list.
  */
-export default async function PetsPage({
-  params,
-}: {
+type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
-}) {
+};
+
+export default async function PetsPage(props: Props) {
+  const { spaceKey, tripId } = await props.params;
+  return (
+    <>
+      <TitleBar spaceKey={spaceKey} tripId={tripId} title="Pets" />
+      <Pets {...props} />
+    </>
+  );
+}
+
+async function Pets({ params }: Props) {
   const { spaceKey, tripId } = await params;
   const [trip, space, pets] = await Promise.all([
     getTrip(spaceKey, tripId),
@@ -29,7 +40,6 @@ export default async function PetsPage({
   if (pets.length === 0) {
     return (
       <div className="space-y-4">
-        <h2 className="font-display text-2xl">Pets</h2>
         <p className="text-muted-foreground">
           Add who stays behind and each trip gets a list of what the sitter
           needs: food, litter, hay, care notes. It never mixes with your own
@@ -53,7 +63,6 @@ export default async function PetsPage({
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl">Pets</h2>
             <p className="text-sm text-muted-foreground">{whoIsWhere(pets)}</p>
           </div>
           {message && <SendToSitter message={message} />}

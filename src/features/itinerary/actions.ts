@@ -21,7 +21,7 @@ import {
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { byTime, stayName, stayPhrase } from "./days";
-import { parseQuickActivity, timeInName } from "./quick-add";
+import { parseQuickActivity } from "./quick-add";
 
 /** People paste links without the scheme; store them as working https links. */
 const link = z
@@ -85,19 +85,10 @@ export async function saveActivity(
     );
   } else {
     const trip = await getTrip(spaceKey, tripId);
-    // "Museum 2pm" with the time boxes left empty is a plan at 2 PM. A name
-    // changed later is taken as typed.
-    const typed =
-      plan.start_time === null && plan.end_time === null
-        ? timeInName(plan.title)
-        : null;
     unwrap(
-      await client.from("activities").insert({
-        ...plan,
-        ...typed,
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      }),
+      await client
+        .from("activities")
+        .insert({ ...plan, trip_id: trip.id, space_id: trip.space_id }),
     );
   }
   after(() => locateTrip(spaceKey, tripId));

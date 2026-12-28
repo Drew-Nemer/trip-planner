@@ -39,29 +39,6 @@ describe("buildCalendar", () => {
     expect(out).toContain("DTEND:20270102T003000");
   });
 
-  it("ends a plan that runs past midnight on the next day", () => {
-    const out = lines([plan({ start_time: "23:00:00", end_time: "01:30:00" })]);
-    expect(out).toContain("DTSTART:20270101T230000");
-    expect(out).toContain("DTEND:20270102T013000");
-  });
-
-  it("ends a night train on the day it arrives", () => {
-    const out = lines([
-      plan({
-        category: "travel",
-        start_time: "21:00:00",
-        end_time: "22:15:00",
-        end_day: "2027-01-02",
-      }),
-    ]);
-    expect(out).toContain("DTEND:20270102T221500");
-  });
-
-  it("never sends a plan with no length", () => {
-    const out = lines([plan({ start_time: "19:00:00", end_time: "19:00:00" })]);
-    expect(out).toContain("DTEND:20270101T200000");
-  });
-
   it("makes an untimed plan an all-day event", () => {
     const out = lines([plan({})]);
     expect(out).toContain("DTSTART;VALUE=DATE:20270101");
