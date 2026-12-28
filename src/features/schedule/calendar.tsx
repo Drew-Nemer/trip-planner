@@ -12,6 +12,7 @@ import type { OutfitView } from "@/features/outfits/queries";
 import { figureOf } from "@/features/spaces/avatar";
 import type {
   Activity,
+  ActivityCategory,
   Outfit,
   Person,
   TravelMode,
@@ -28,7 +29,7 @@ import {
   sideBySide,
   wearBlocks,
 } from "./layout";
-import { NowLine } from "./now-line";
+import { NowLine, TodayMark } from "./now-line";
 import { OutfitPicker } from "./outfit-picker";
 import { PlanPanel } from "./plan-panel";
 
@@ -57,6 +58,52 @@ type Shared = {
 };
 
 const HOUR_REM = { roomy: 5.5, compact: 3.75 };
+
+/**
+ * Each family of plan keeps its colour from the Plan page, so travel, meals,
+ * time in and outings can be told apart before a word is read: `edge` down
+ * the side of a block, `line` for a moment, `ink` for its icon.
+ */
+const KIND_COLOUR: Record<
+  ActivityCategory,
+  { edge: string; line: string; ink: string }
+> = {
+  travel: {
+    edge: "border-l-sky-500",
+    line: "border-t-sky-500",
+    ink: "text-sky-700",
+  },
+  lodging: {
+    edge: "border-l-violet-500",
+    line: "border-t-violet-500",
+    ink: "text-violet-700",
+  },
+  food: {
+    edge: "border-l-orange-500",
+    line: "border-t-orange-500",
+    ink: "text-orange-700",
+  },
+  activity: {
+    edge: "border-l-emerald-500",
+    line: "border-t-emerald-500",
+    ink: "text-emerald-700",
+  },
+  photo: {
+    edge: "border-l-pink-500",
+    line: "border-t-pink-500",
+    ink: "text-pink-700",
+  },
+  downtime: {
+    edge: "border-l-amber-500",
+    line: "border-t-amber-500",
+    ink: "text-amber-700",
+  },
+  other: {
+    edge: "border-l-stone-400",
+    line: "border-t-stone-400",
+    ink: "text-stone-600",
+  },
+};
 
 function inLane(outfit: Outfit, lane: Lane, people: Person[]): boolean {
   if (lane.person) return outfit.person_id === lane.person.id;
@@ -297,7 +344,7 @@ function PlanFace({
   /** How many lines of the name fit. */
   lines: 1 | 2 | 3 | 4;
 }) {
-  const { icon: Icon, tint } = planKind(activity);
+  const { icon: Icon, tint, label } = planKind(activity);
   const clamp = {
     1: "line-clamp-1",
     2: "line-clamp-2",
@@ -319,6 +366,8 @@ function PlanFace({
         </span>
         {time && (
           <span className="label-tiny block truncate text-muted-foreground tabular-nums">
+            {/* The kind in a word, where the block is wide enough for it. */}
+            <span className="hidden @min-[11rem]:inline">{label} · </span>
             {time.from}
             {/* The end time gives way first when the block is narrow. */}
             {time.to && (
@@ -332,7 +381,34 @@ function PlanFace({
 }
 
 const BLOCK =
-  "flex h-full w-full cursor-pointer items-start overflow-hidden rounded-xl border border-line bg-card px-1.5 py-1 shadow-[0_1px_0_rgb(17_17_20/0.04)] transition-[border-color,transform] duration-150 hover:border-foreground/50 active:scale-[0.98]";
+  "flex h-full w-full cursor-pointer items-start overflow-hidden rounded-xl border border-l-[3px] border-line bg-card px-1.5 py-1 shadow-[0_1px_0_rgb(17_17_20/0.04)] transition-[border-color,transform] duration-150 hover:border-y-foreground/50 hover:border-r-foreground/50 active:scale-[0.98]";
+
+/** A moment: a line across the lane at its time, named just under it. */
+const MOMENT =
+  "flex h-full w-full cursor-pointer items-start gap-1 overflow-hidden rounded-b-md border-t-2 px-1 pt-px text-left transition-colors hover:bg-card";
+
+/** Getting up, lights out, checking in: what the line says. */
+function MomentFace({ block }: { block: PlanBlock }) {
+  const { activity, leaving } = block;
+  const { icon: Icon } = planKind(activity);
+  const time = planTime(block);
+  return (
+    <>
+      <Icon
+        className={`mt-0.5 size-3.5 shrink-0 ${KIND_COLOUR[activity.category].ink}`}
+        aria-hidden
+      />
+      <span className="as-typed min-w-0 truncate text-[12px] leading-[1.35] font-semibold">
+        {planTitle(activity, leaving)}
+      </span>
+      {time && (
+        <span className="label-tiny hidden shrink-0 leading-[1.5] text-muted-foreground tabular-nums @min-[7.5rem]:inline">
+          {time.from}
+        </span>
+      )}
+    </>
+  );
+}
 
 /** The plans of a day at their hours. */
 function PlanLane({
@@ -368,7 +444,7 @@ function PlanLane({
               </div>
             )}
             <div
-              className="@container absolute min-h-7 p-px"
+              className={`@container absolute ${block.moment ? "min-h-5 px-px" : "min-h-7 p-px"}`}
               style={place(block, fromHour, block)}
             >
               <PlanPanel
@@ -379,20 +455,27 @@ function PlanLane({
                 spaceKey={shared.spaceKey}
                 tripId={shared.tripId}
                 tripMode={shared.tripMode}
-                className={BLOCK}
+                className={
+                  block.moment
+                    ? `${MOMENT} ${KIND_COLOUR[block.activity.category].line}`
+                    : `${BLOCK} ${KIND_COLOUR[block.activity.category].edge}`
+                }
               >
-                <PlanFace
-                  activity={block.activity}
-                  leaving={block.leaving}
-                  time={height >= 44 ? planTime(block) : null}
-                  lines={
-                    Math.min(Math.max(Math.floor((height - 24) / 16), 1), 4) as
-                      | 1
-                      | 2
-                      | 3
-                      | 4
-                  }
-                />
+                {block.moment ? (
+                  <MomentFace block={block} />
+                ) : (
+                  <PlanFace
+                    activity={block.activity}
+                    leaving={block.leaving}
+                    time={height >= 44 ? planTime(block) : null}
+                    lines={
+                      Math.min(
+                        Math.max(Math.floor((height - 24) / 16), 1),
+                        4,
+                      ) as 1 | 2 | 3 | 4
+                    }
+                  />
+                )}
               </PlanPanel>
             </div>
           </div>
@@ -565,12 +648,15 @@ export function Calendar({
 }) {
   const { lanes, roomy } = shared;
   const count = hours.to - hours.from;
+  // With outfits switched off there are no lanes and plans take the width.
+  const rail = (lane: string) =>
+    lanes.length > 0 ? ` repeat(${lanes.length}, ${lane})` : "";
   const laneColumns = roomy
-    ? `minmax(0, 1.15fr) repeat(${lanes.length}, minmax(0, 1fr))`
-    : `minmax(5.25rem, 1fr) repeat(${lanes.length}, minmax(2.25rem, 4rem))`;
+    ? `minmax(0, 1.15fr)${rail("minmax(0, 1fr)")}`
+    : `minmax(5.25rem, 1fr)${rail("minmax(2.25rem, 4rem)")}`;
   const dayWidth = roomy
     ? "minmax(0, 1fr)"
-    : `minmax(${5.25 + lanes.length * 2.25}rem, 1fr)`;
+    : `minmax(${lanes.length > 0 ? 5.25 + lanes.length * 2.25 : 6.5}rem, 1fr)`;
   const hourLines = Array.from(
     { length: count - 1 },
     (_, index) => hours.from + index + 1,
@@ -613,6 +699,7 @@ export function Calendar({
                     <span className="eyebrow truncate">
                       {roomy ? name : formatWeekday(day).slice(0, 3)}
                     </span>
+                    <TodayMark day={day} roomy={roomy} />
                   </Link>
                 </h2>
                 <Sheet
@@ -637,9 +724,11 @@ export function Calendar({
                 className="grid"
                 style={{ gridTemplateColumns: "var(--lanes)" }}
               >
-                <span className="label-tiny pl-1.5 text-muted-foreground">
-                  Plans
-                </span>
+                {lanes.length > 0 && (
+                  <span className="label-tiny pl-1.5 text-muted-foreground">
+                    Plans
+                  </span>
+                )}
                 {lanes.map((lane) => (
                   <Link
                     key={lane.key}

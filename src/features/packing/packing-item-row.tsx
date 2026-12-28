@@ -2,22 +2,23 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { CheckToggle } from "@/components/check-toggle";
 import { ConfirmButton } from "@/components/confirm-button";
-import { Field } from "@/components/field";
 import { Hanger, iconFor } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
-import { SLOT_VALUES, SLOTS, slotFor } from "@/features/outfits/garments";
 import { PersonTag } from "@/features/spaces/person-tag";
-import type { PackingItem, Person } from "@/lib/database.types";
+import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { deletePackingItem, setPacked, updatePackingItem } from "./actions";
-import { PACKING_CATEGORIES, PACKING_CATEGORY_VALUES } from "./categories";
+import { PACKING_CATEGORIES } from "./categories";
+import { asksFor, detailTags } from "./details";
+import { ItemFields } from "./item-fields";
 import { Selectable } from "./selection";
+import { SwipeToPack } from "./swipe-to-pack";
 
 export function PackingItemRow({
   item,
   people,
   bags,
-  pockets,
+  more,
   outfits,
   spaceKey,
   showOwner,
@@ -25,10 +26,10 @@ export function PackingItemRow({
 }: {
   item: PackingItem;
   people: Person[];
-  /** Bag names already in use on this trip, offered as suggestions. */
-  bags: string[];
-  /** Pocket names already in use, offered as suggestions. */
-  pockets: string[];
+  /** The bags coming on this trip. */
+  bags: Bag[];
+  /** Saved bags that are not coming yet. */
+  more: Bag[];
   /** The outfits this item is part of. */
   outfits: { id: string; name: string }[];
   spaceKey: string;
@@ -41,7 +42,8 @@ export function PackingItemRow({
       ? `${item.bag}${item.pocket ? ` › ${item.pocket}` : ""}`
       : null;
   const details = [
-    item.size && `Size ${item.size}`,
+    item.size && asksFor(item.category, "size") && `Size ${item.size}`,
+    ...detailTags(item),
     ...outfits.map((outfit) => outfit.name),
     place,
   ]
@@ -57,7 +59,7 @@ export function PackingItemRow({
       name={item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name}
       detail={details}
     >
-      <li className="flex items-center">
+      <SwipeToPack packed={item.packed}>
         <CheckToggle
           checked={item.packed}
           onChange={setPacked.bind(null, spaceKey, item.id)}
@@ -75,7 +77,7 @@ export function PackingItemRow({
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
                   <span
-                    className={`truncate ${item.packed ? "text-muted-foreground line-through" : ""}`}
+                    className={`line-clamp-2 min-w-0 break-words ${item.packed ? "text-muted-foreground line-through" : ""}`}
                   >
                     {item.name}
                   </span>
@@ -92,11 +94,8 @@ export function PackingItemRow({
                 )}
               </span>
               {showOwner && (
-                <PersonTag
-                  people={people}
-                  personId={item.person_id}
-                  unowned="Shared"
-                />
+                // A shared thing carries no tag: only a name says something.
+                <PersonTag people={people} personId={item.person_id} />
               )}
             </>
           }
@@ -114,114 +113,7 @@ export function PackingItemRow({
               </ConfirmButton>
             }
           >
-            <div className="grid grid-cols-[1fr_5rem] gap-3">
-              <Field label="Item">
-                <input
-                  name="name"
-                  className="input"
-                  required
-                  maxLength={120}
-                  defaultValue={item.name}
-                />
-              </Field>
-              <Field label="How many">
-                <input
-                  type="number"
-                  name="quantity"
-                  className="input"
-                  min={1}
-                  max={99}
-                  inputMode="numeric"
-                  defaultValue={item.quantity}
-                />
-              </Field>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Category">
-                <select
-                  name="category"
-                  className="input"
-                  defaultValue={item.category}
-                >
-                  {PACKING_CATEGORY_VALUES.map((value) => (
-                    <option key={value} value={value}>
-                      {PACKING_CATEGORIES[value].label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Whose">
-                <select
-                  name="person_id"
-                  className="input"
-                  defaultValue={item.person_id ?? ""}
-                >
-                  <option value="">Shared</option>
-                  {people.map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Bag" hint="optional">
-                <input
-                  name="bag"
-                  className="input"
-                  maxLength={40}
-                  list="bag-names"
-                  defaultValue={item.bag ?? ""}
-                  placeholder="Carry-on, backpack…"
-                />
-                <datalist id="bag-names">
-                  {bags.map((bag) => (
-                    <option key={bag} value={bag} />
-                  ))}
-                </datalist>
-              </Field>
-              <Field label="Pocket" hint="optional">
-                <input
-                  name="pocket"
-                  className="input"
-                  maxLength={40}
-                  list="pocket-names"
-                  defaultValue={item.pocket ?? ""}
-                  placeholder="Front pocket, lid…"
-                />
-                <datalist id="pocket-names">
-                  {pockets.map((pocket) => (
-                    <option key={pocket} value={pocket} />
-                  ))}
-                </datalist>
-              </Field>
-            </div>
-            <Field label="Size" hint="optional">
-              <input
-                name="size"
-                className="input"
-                maxLength={20}
-                defaultValue={item.size ?? ""}
-                placeholder="M, 8, 32"
-              />
-            </Field>
-            {slotFor(item) !== "extra" && (
-              <Field label="Worn as" hint="for outfits">
-                <select
-                  name="slot"
-                  className="input"
-                  defaultValue={item.slot ?? ""}
-                >
-                  <option value="">Work it out from the name</option>
-                  {SLOT_VALUES.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {SLOTS[slot]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
+            <ItemFields item={item} people={people} bags={bags} more={more} />
           </ActionForm>
           {outfits.length > 0 && (
             <p className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
@@ -239,7 +131,7 @@ export function PackingItemRow({
             </p>
           )}
         </Sheet>
-      </li>
+      </SwipeToPack>
     </Selectable>
   );
 }

@@ -43,6 +43,13 @@ export type PlanKind = {
   /** Background and text colour classes for the icon. */
   tint: string;
   outfit: OutfitRule;
+  /**
+   * A kind that is a point in the day unless it was given a length: getting
+   * up, lights out, getting ready, packing, checking in or out. Drawn as one
+   * line at its time, never as a made-up hour. Ask `isMoment` about one
+   * plan, since an end time makes it a stretch.
+   */
+  moment: boolean;
 };
 
 type Finer = {
@@ -52,6 +59,7 @@ type Finer = {
   label: string;
   icon: LucideIcon;
   outfit?: OutfitRule;
+  moment?: true;
 };
 
 const BY_CATEGORY: Record<ActivityCategory, OutfitRule> = {
@@ -128,6 +136,7 @@ const FINER: Finer[] = [
     label: "Wake up",
     icon: AlarmClock,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["downtime", "other", "activity"],
@@ -135,6 +144,7 @@ const FINER: Finer[] = [
     label: "Sleep",
     icon: Moon,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["downtime", "other", "activity"],
@@ -144,6 +154,7 @@ const FINER: Finer[] = [
     label: "Get ready",
     icon: Sparkles,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["downtime", "other", "activity"],
@@ -151,6 +162,7 @@ const FINER: Finer[] = [
     label: "Pack",
     icon: Luggage,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["food"],
@@ -239,7 +251,23 @@ export function planKind(
     icon: finer?.icon ?? family.icon,
     tint: family.tint,
     outfit: finer?.outfit ?? BY_CATEGORY[activity.category],
+    // A stay's two times are a check-in and a check-out, days apart.
+    moment: finer?.moment ?? activity.category === "lodging",
   };
+}
+
+/**
+ * True for a plan to draw as a single line at its time: getting up, lights
+ * out, getting ready, packing, a check-in or a check-out. The same rule as
+ * the calendar's. Anything of those kinds that was given an end time
+ * ("Get ready 6 to 7") lasts, and is a stretch like any other. A stay's end
+ * time is its check-out, so a stay is always two moments.
+ */
+export function isMoment(
+  activity: Pick<Activity, "title" | "category" | "end_time">,
+): boolean {
+  if (!planKind(activity).moment) return false;
+  return activity.category === "lodging" || !activity.end_time;
 }
 
 /** True for a plan that can be counted as missing an outfit. */
