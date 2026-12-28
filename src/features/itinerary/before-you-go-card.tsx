@@ -57,7 +57,9 @@ export function BeforeYouGoCard({
     <details className="card group overflow-hidden">
       <summary className={`${SUMMARY} min-h-16 px-4 py-3`}>
         {icon}
-        <span className="min-w-0 flex-1 text-balance font-semibold">{line}</span>
+        <span className="min-w-0 flex-1 text-balance font-semibold">
+          {line}
+        </span>
         <ChevronDown
           className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
           aria-hidden
