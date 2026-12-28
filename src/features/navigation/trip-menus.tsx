@@ -20,9 +20,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useToday } from "@/components/use-today";
 import { openHelp } from "@/features/guide/help-button";
 import { APP_NAME } from "@/lib/app";
 import { routes } from "@/lib/routes";
+import { nearTrips } from "./near-trips";
 import type { TripLink } from "./queries";
 import { openTripSettings } from "./trip-settings";
 
@@ -35,12 +37,13 @@ type Props = {
 /** Tall enough for a thumb, which the menu's stock rows are not. */
 const ROW = "min-h-11 cursor-pointer px-3 text-[15px]";
 
-/** The household's trips, with a tick on the one that is open. */
+/** The nearest trips, with a tick on the open one, and the way to them all. */
 function TripRows({ spaceKey, tripId, trips }: Props) {
+  const today = useToday();
   return (
     <>
       <DropdownMenuLabel className="eyebrow px-3 pt-2">Trips</DropdownMenuLabel>
-      {trips.map((trip) => (
+      {nearTrips(trips, tripId, today).map((trip) => (
         <DropdownMenuItem key={trip.id} asChild className={ROW}>
           <Link href={routes.overview(spaceKey, trip.id)}>
             <span className="min-w-0 flex-1 truncate">{trip.name}</span>
