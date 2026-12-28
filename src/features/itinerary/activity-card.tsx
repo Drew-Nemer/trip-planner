@@ -138,7 +138,7 @@ export function ActivityCard({
             </span>
             <span className="min-w-0 flex-1">
               <span
-                className={`block font-medium leading-snug ${skipped ? "line-through" : ""}`}
+                className={`as-typed block font-medium leading-snug ${skipped ? "line-through" : ""}`}
               >
                 {activity.title}
               </span>
@@ -153,12 +153,13 @@ export function ActivityCard({
                 )}
                 {activity.status === "done" && <span>Done</span>}
                 {skipped && <span>Skipped</span>}
-                {!time && !stay && activity.status === "planned" && (
-                  <span>Any time</span>
-                )}
+                {!time &&
+                  !stay &&
+                  !timing?.leaveBy &&
+                  activity.status === "planned" && <span>Any time</span>}
               </span>
               {timing && !skipped && (
-                <span className="mt-1 flex items-start gap-1.5 text-sm text-pine-deep">
+                <span className="as-typed mt-1 flex items-start gap-1.5 text-sm text-pine-deep">
                   <WayIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>
                     {journeyLine(activity, timing)}
@@ -173,20 +174,20 @@ export function ActivityCard({
               )}
               {!timing && !skipped && activity.travel_mode && (
                 // Chosen, with nothing yet to work a time out from.
-                <span className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span className="as-typed mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
                   <WayIcon className="size-4 shrink-0" aria-hidden />
                   {capitalised(way.by === "drive" ? "by car" : way.by)}
                 </span>
               )}
               {unpinned && (
-                <span className="mt-1 block text-sm text-muted-foreground">
+                <span className="as-typed mt-1 block text-sm text-muted-foreground">
                   {activity.location
                     ? "This address was not found on the map, so there is no travel time. You can type one in."
                     : "Not found on the map by name. Add the address for a travel time, or type one in."}
                 </span>
               )}
               {activity.notes && (
-                <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">
+                <span className="as-typed mt-1 line-clamp-2 block text-sm text-muted-foreground">
                   {activity.notes}
                 </span>
               )}
@@ -229,10 +230,11 @@ export function ActivityCard({
               href={mapLink(findOnMap)}
               target="_blank"
               rel="noreferrer"
-              className="plan-link"
+              className="plan-link min-h-11 max-w-full rounded-2xl py-2"
             >
               <MapPin className="size-4 shrink-0" />
-              <span className="max-w-48 truncate">
+              {/* An address is shown whole: it wraps instead of being cut. */}
+              <span className="as-typed min-w-0 break-words">
                 {activity.location ?? "Map"}
               </span>
             </a>
@@ -245,7 +247,7 @@ export function ActivityCard({
                 href={directionsLink(comingFrom, findOnMap)}
                 target="_blank"
                 rel="noreferrer"
-                className="plan-link"
+                className="plan-link min-h-11"
               >
                 <Navigation className="size-4 shrink-0" /> Directions
               </a>
@@ -258,7 +260,7 @@ export function ActivityCard({
             />
           )}
           {activity.confirmation && (
-            <span className="plan-link select-all font-mono">
+            <span className="as-typed plan-link select-all font-mono">
               <Hash className="size-4 shrink-0" />
               {activity.confirmation}
             </span>
@@ -268,13 +270,13 @@ export function ActivityCard({
               href={activity.url}
               target="_blank"
               rel="noreferrer"
-              className="plan-link"
+              className="plan-link min-h-11"
             >
               <ExternalLink className="size-4" /> Website
             </a>
           )}
           {activity.phone && (
-            <a href={`tel:${activity.phone}`} className="plan-link">
+            <a href={`tel:${activity.phone}`} className="plan-link min-h-11">
               <Phone className="size-4" /> Call
             </a>
           )}

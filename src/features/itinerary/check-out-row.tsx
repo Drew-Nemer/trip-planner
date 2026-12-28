@@ -35,7 +35,7 @@ export function CheckOutRow({
               aria-hidden
             />
             <span className="min-w-0">
-              <span className="block font-medium leading-snug">
+              <span className="as-typed block font-medium leading-snug">
                 Check out of {stayName(stay.title)}
               </span>
               <span className="block text-sm text-muted-foreground">
