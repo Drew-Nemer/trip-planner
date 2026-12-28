@@ -34,6 +34,21 @@ function addHour(day: string, time: string): { day: string; time: string } {
 }
 
 /**
+ * When a timed plan is over: on the day it says, or the morning after when
+ * its end is an earlier hour than its start, such as 11 PM to 1:30 AM. A
+ * calendar drops an event that ends before it begins.
+ */
+function endOf(activity: Activity, start: string) {
+  const time = activity.end_time?.padEnd(8, ":00");
+  if (!time) return addHour(activity.day, start);
+  if (activity.end_day && activity.end_day > activity.day) {
+    return { day: activity.end_day, time };
+  }
+  if (time === start) return addHour(activity.day, start);
+  return { day: time < start ? addDays(activity.day, 1) : activity.day, time };
+}
+
+/**
  * When an event happens. Times are "floating": 7 PM means 7 PM wherever the
  * phone is, which matches how the plan is written. Untimed plans and stays
  * become all-day events.
@@ -53,9 +68,7 @@ function timing(activity: Activity): string[] {
     ];
   }
   const start = activity.start_time.padEnd(8, ":00");
-  const end = activity.end_time
-    ? { day: activity.day, time: activity.end_time.padEnd(8, ":00") }
-    : addHour(activity.day, start);
+  const end = endOf(activity, start);
   return [
     `DTSTART:${compactDay(activity.day)}T${compactTime(start)}`,
     `DTEND:${compactDay(end.day)}T${compactTime(end.time)}`,
