@@ -464,14 +464,14 @@ export const KIT: KitEntry[] = [
   {
     id: "motion",
     asked: "Moving effects",
-    name: "SlidingSegments, RollingNumber, ExpandRow, Dock, SwipeRow, DragArea, SendButton",
+    name: "MoveBoard, Trail, LeanCard, SlidingSegments, RollingNumber, ExpandRow, Dock, SwipeRow, DragArea and SendButton",
     verdict: "new",
     purpose:
-      "Movement that answers a touch: a switch that slides, a count that rolls, a row that opens where it stands, a dock, swipe, drag and hold, and a paper plane that sends.",
+      "Movement that answers a touch: plans you drag to another day, a line that draws itself down the day, a card that leans, a count that rolls, a row that opens where it stands, a dock, swipe and hold, and a paper plane that sends.",
     usedIn: [
       "Outfits and the View panel: the sliding highlight",
       "Packing: swipe a row to pack it, drag a thing onto a bag, the count that rolls",
-      "Plan: a row that opens in place",
+      "Plan: a row that opens in place, moving a plan to another day, the line down the day",
       "Dressing: the dock of pieces, and drag and drop",
       "Pets: sending the sitter's list",
     ],
