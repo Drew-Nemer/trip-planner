@@ -237,7 +237,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Set check-in and check-out",
-        body: "Each day then starts from where you’re staying, and the last one shows “Check out by”.",
+        body: "Each day then starts from where you’re staying, and the last one shows “Check out of…” with the time.",
       },
     ],
   },
