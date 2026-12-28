@@ -23,6 +23,7 @@ import { shownChoice } from "../choices";
 import { LookDetails } from "../look-details";
 import { DAY_PARTS, type DayPart, placeAtEnd } from "../place";
 import { Bay, Bays } from "./bay";
+import { fitOf } from "./fit";
 import { MoveLook } from "./move-look";
 import { type LookFor, NewLook } from "./new-look";
 import {
@@ -35,11 +36,14 @@ import {
 import { PickChoice } from "./pick-choice";
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
-import { EmptyStand, LookStand } from "./stand";
+import { EmptyStand, isBare, LookStand } from "./stand";
 import styles from "./wardrobe.module.css";
 import { EveryDayPicture, OneDayPicture } from "./wardrobe-pictures";
 
-/** The wardrobe's address, for a person and a day. */
+/**
+ * The wardrobe's address, for a person and a day. Every day is said out loud:
+ * without it, a computer opens the dressing room with the next look.
+ */
 function hrefFor(
   { spaceKey, trip }: WardrobeProps,
   to: { person: Person | null; day: string | null },
@@ -47,8 +51,8 @@ function hrefFor(
   const query = new URLSearchParams();
   if (to.person) query.set("who", to.person.id);
   if (to.day) query.set("day", to.day);
-  const text = query.toString();
-  return `${routes.outfits(spaceKey, trip.id)}${text ? `?${text}` : ""}`;
+  else query.set("days", "all");
+  return `${routes.outfits(spaceKey, trip.id)}?${query}`;
 }
 
 const looksOn = (shelves: Shelf[], day: string) =>
@@ -190,7 +194,9 @@ export function Wardrobe(props: WardrobeProps) {
   const { shelves, outfits, day } = props;
   const isEmpty = shelves.every(({ stands }) => stands.length === 0);
   return (
-    <div className="mx-auto w-full max-w-[88rem] px-1.5 pt-[calc(var(--frame-top)+0.75rem)] pb-[calc(var(--frame-bottom)+1.5rem)] md:px-5 md:pt-[calc(var(--frame-top)+1.75rem)]">
+    <div
+      className={`mx-auto w-full max-w-[150rem] px-1.5 pt-[calc(var(--frame-top)+0.75rem)] pb-[calc(var(--frame-bottom)+1.5rem)] md:px-5 md:pt-[calc(var(--frame-top)+1.25rem)]`}
+    >
       {outfits.length === 0 && isEmpty && (
         <div className={`${frost("open")} mb-5 rounded-3xl`}>
           <Empty icon={AREA_ICONS.outfits} title="No looks yet">
@@ -212,7 +218,7 @@ export function EveryDay(props: WardrobeProps) {
   const { shelves, person } = props;
   // Looks with neither a plan nor a day have a shelf of their own, last.
   return (
-    <Bays>
+    <Bays count={shelves.length} fit={fitOf(shelves)}>
       {shelves.map((shelf) => (
         <Bay
           key={shelf.day ?? "none"}
@@ -233,6 +239,7 @@ export function EveryDay(props: WardrobeProps) {
           line={shelf.day ? formatMonthDay(shelf.day) : "No day yet"}
           object={shelf.day ? objectFor(shelf.main) : OBJECTS.suitcase}
           many={shelf.stands.length > 2}
+          rail={shelf.stands.some(isBare)}
         >
           {shelf.stands.map((stand) => (
             <OnShelf
@@ -258,15 +265,17 @@ function OneDay(props: WardrobeProps & { day: string }) {
   const { day, shelves, activities } = props;
   const stands = looksOn(shelves, day).flatMap((shelf) => shelf.stands);
   const plans = activities.filter((plan) => plan.day === day);
+  const parts = partShelves(stands, plans);
   return (
-    <Bays>
-      {partShelves(stands, plans).map(({ part, label, line, stands: here }) => (
+    <Bays count={parts.length} fit={fitOf(parts)}>
+      {parts.map(({ part, label, line, stands: here }) => (
         <Bay
           key={part}
           name={label}
           line={line}
           object={PART_OBJECTS[part]}
           many={here.length > 1}
+          rail={here.some(isBare)}
           add={<AddHere {...props} part={part} stands={here} />}
         >
           {here.map((stand) => (
@@ -380,7 +389,12 @@ function OnShelf({
   const { outfit, plan } = stand;
   if (!outfit) {
     return (
-      <EmptyStand stand={stand} who={person?.name ?? null} told={told}>
+      <EmptyStand
+        stand={stand}
+        object={objectFor(plan)}
+        who={person?.name ?? null}
+        told={told}
+      >
         <OutfitPicker
           activity={plan as Activity}
           outfits={outfits}
@@ -396,6 +410,7 @@ function OnShelf({
     <LookStand
       stand={stand}
       outfit={outfit}
+      object={objectFor(plan) ?? OBJECTS.suitcase}
       wearer={person}
       spaceKey={spaceKey}
       isDressing={outfit.id === dressing}

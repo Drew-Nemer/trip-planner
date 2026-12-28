@@ -19,6 +19,11 @@ export function packingState(outfit: Pick<OutfitView, "pieces">): {
     : { left, text: `${left} to pack`, tone: "text-hot" };
 }
 
+/** A look that is ready: every piece in every choice is in a bag. */
+export function isLocked(outfit: Pick<OutfitView, "pieces">): boolean {
+  return outfit.pieces.length > 0 && packingState(outfit).left === 0;
+}
+
 /**
  * Where an outfit falls in the trip, as text that sorts. The plans it is
  * worn for say it best; without any, the day and time of day it was given.

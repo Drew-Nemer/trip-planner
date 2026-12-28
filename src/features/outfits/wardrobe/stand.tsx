@@ -1,17 +1,20 @@
-import { Plus } from "lucide-react";
+import { Lock, Plus } from "lucide-react";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { Letter, NamePlate, Tick, ToPack } from "@/components/kit/day";
+import { iconFor, SLOT_ICONS } from "@/components/icons";
+import { Letter, Missing, NamePlate } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
 import { figureOf } from "@/features/spaces/avatar";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { CHOICE_LETTERS, shownChoice } from "../choices";
+import { PiecePicture } from "../croquis/piece-picture";
 import { slotFor } from "../garments";
-import { GhostFigure } from "../ghost-figure";
-import { packingState } from "../looks";
+import { isLocked, packingState } from "../looks";
 import { OutfitFigure } from "../outfit-figure";
 import type { OutfitView } from "../queries";
+import { letters } from "./fit";
 import { timeOfStand } from "./one-day";
 import type { Stand } from "./shelves";
 import styles from "./wardrobe.module.css";
@@ -39,39 +42,87 @@ function lookLabel(stand: Stand, outfit: OutfitView): string {
     .join(", ");
 }
 
-/** Where the tick, the tag and the letters go, by how much room there is. */
+/** Whether there is nothing to wear yet: no look, or one with nothing on. */
+export const isBare = ({ outfit }: Stand) => !outfit?.pieces.length;
+
+/** The room its name takes on the plate, in letters: see `fit.ts`. */
+const sizes = (stand: Stand, figures = 1) =>
+  ({
+    "--letters": letters(stand.name),
+    "--figures": figures,
+  }) as CSSProperties;
+
+/** Where the marks go, by how much room there is beside the figure. */
 const MARKS = {
-  one: {
-    packed: { left: 74, top: 12 },
-    toPack: { left: 56, right: "auto", top: 10 },
-    letter: () => ({}),
-  },
-  /** Choices: the letters one under the other, right of the last figure. */
-  choices: {
-    packed: { right: 2, top: 10 },
-    toPack: { right: -8, top: 8 },
-    letter: (at: number) => ({ left: "auto", right: 1, top: 36 + at * 26 }),
-  },
-  /** With words beside it, they head the words, in a row. */
-  told: {
-    packed: { left: "calc(100% + 4px)", top: 10 },
-    toPack: { left: "calc(100% + 4px)", right: "auto", top: 10 },
-    letter: (at: number) => ({
-      left: `calc(100% + ${4 + at * 26}px)`,
-      top: 37,
-    }),
-  },
+  one: styles.besideOne,
+  /** Choices: right of the last figure, the letters one under the other. */
+  choices: styles.besideAll,
+  /** With words beside it, the letters head the words, in a row. */
+  told: styles.besideTold,
 };
 
-/** Nothing to wear yet: a dashed figure with a plus. */
-const Dashed = () => (
+/**
+ * Nothing to wear yet: an empty hanger on the rail, and under it what the
+ * look is for.
+ */
+const Hanger = ({ object }: { object: StaticImageData | null }) => (
   <>
-    <GhostFigure className={`${styles.figure} ${styles.dashed}`} />
+    <svg
+      viewBox="0 0 60 34"
+      className={styles.hanger}
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path
+        d="M30 19V14C30 11 35 11 35 6.5A5 5 0 0 0 25 6"
+        stroke="#b98a3e"
+        strokeWidth="2.6"
+      />
+      <path
+        d="M4 32C14 27 22 20 30 19C38 20 46 27 56 32"
+        stroke="#7c4a2e"
+        strokeWidth="4.6"
+      />
+    </svg>
     <span className={styles.plus}>
       <Plus className="size-5" strokeWidth={2.4} aria-hidden />
     </span>
+    {object && <Image src={object} alt="" className={styles.subject} />}
   </>
 );
+
+/** What is still to pack, as itself, or a small lock once she is ready. */
+function State({ outfit }: { outfit: OutfitView }) {
+  if (isLocked(outfit)) {
+    return (
+      <span className={styles.lock} aria-hidden>
+        <Lock strokeWidth={2.6} />
+      </span>
+    );
+  }
+  const missing = outfit.pieces.filter((piece) => !piece.packed);
+  if (missing.length === 0) return null;
+  return (
+    <Missing style={{ position: "static" }}>
+      {missing.slice(0, 3).map((piece) => {
+        const slot = slotFor(piece);
+        const Icon = iconFor(piece.name, SLOT_ICONS[slot]);
+        return (
+          <PiecePicture
+            key={piece.id}
+            name={piece.name}
+            slot={slot}
+            changes={piece.look}
+            size={20}
+            fallback={<Icon className="size-5" />}
+          />
+        );
+      })}
+    </Missing>
+  );
+}
 
 /**
  * One look on its shelf. The figure opens the dressing room. The plate with
@@ -81,6 +132,7 @@ const Dashed = () => (
 export function LookStand({
   stand,
   outfit,
+  object,
   wearer,
   spaceKey,
   isDressing = false,
@@ -89,6 +141,8 @@ export function LookStand({
 }: {
   stand: Stand;
   outfit: OutfitView;
+  /** What the look is for, under its hanger while nothing is on it. */
+  object: StaticImageData | null;
   /** Whose wardrobe it stands in. */
   wearer: Person | null;
   spaceKey: string;
@@ -99,12 +153,10 @@ export function LookStand({
   /** What the name plate opens. */
   details: ReactNode;
 }) {
-  const { left } = packingState(outfit);
   const front = shownChoice(outfit) - 1;
   const several = outfit.looks.length > 1;
-  // Started, with nothing on yet: the same dashes as a plan without a look.
-  const isBare = outfit.pieces.length === 0;
-  const marks = MARKS[!several ? "one" : told ? "told" : "choices"];
+  // Started, with nothing on yet: the same hanger as a plan without a look.
+  const bare = isBare(stand);
   // The one that counts first, then the others in order behind it.
   const order = [
     front,
@@ -114,7 +166,7 @@ export function LookStand({
     <li
       id={`outfit-${outfit.id}`}
       className={styles.stand}
-      style={{ "--figures": outfit.looks.length } as CSSProperties}
+      style={sizes(stand, outfit.looks.length)}
       data-choices={several ? "" : undefined}
       data-told={told ? "" : undefined}
       data-dressing={isDressing ? "" : undefined}
@@ -126,8 +178,8 @@ export function LookStand({
         aria-label={lookLabel(stand, outfit)}
         className={styles.look}
       >
-        {isBare ? (
-          <Dashed />
+        {bare ? (
+          <Hanger object={object} />
         ) : (
           <>
             <span className={styles.shadow} />
@@ -153,20 +205,25 @@ export function LookStand({
               .reverse()}
           </>
         )}
-        {left > 0 ? (
-          <ToPack count={left} style={marks.toPack} />
-        ) : (
-          outfit.pieces.length > 0 && <Tick style={marks.packed} />
+        <span
+          className={`${styles.marks} ${MARKS[!several ? "one" : told ? "told" : "choices"]}`}
+        >
+          <State outfit={outfit} />
+        </span>
+        {several && (
+          <span className={styles.letters}>
+            {CHOICE_LETTERS.slice(0, outfit.looks.length).map(
+              (letter, choice) => (
+                <Letter
+                  key={letter}
+                  letter={letter}
+                  on={choice === front}
+                  style={{ position: "static" }}
+                />
+              ),
+            )}
+          </span>
         )}
-        {several &&
-          CHOICE_LETTERS.slice(0, outfit.looks.length).map((letter, choice) => (
-            <Letter
-              key={letter}
-              letter={letter}
-              on={choice === front}
-              style={marks.letter(choice)}
-            />
-          ))}
       </Link>
       {told && <p className={styles.told}>{told}</p>}
       <span data-tour="outfit-more">
@@ -174,7 +231,11 @@ export function LookStand({
           title={outfit.name}
           triggerLabel={`Pieces and details of ${stand.name}`}
           triggerClassName={styles.name}
-          trigger={<NamePlate empty={isBare}>{stand.name}</NamePlate>}
+          trigger={
+            <NamePlate empty={bare} className={styles.plate}>
+              {stand.name}
+            </NamePlate>
+          }
         >
           {details}
         </Sheet>
@@ -183,14 +244,17 @@ export function LookStand({
   );
 }
 
-/** A plan with nothing to wear for it yet: a dashed figure with a plus. */
+/** A plan with nothing to wear for it yet. */
 export function EmptyStand({
   stand,
+  object,
   who,
   told,
   children,
 }: {
   stand: Stand;
+  /** The plan's picture. */
+  object: StaticImageData | null;
   who: string | null;
   told?: ReactNode;
   /** What a tap opens: a new look, or one she already has. */
@@ -201,6 +265,7 @@ export function EmptyStand({
       className={styles.stand}
       data-tour="outfit-undressed"
       data-told={told ? "" : undefined}
+      style={sizes(stand)}
     >
       <Sheet
         title={who ? `${who}, for ${stand.name}` : `For ${stand.name}`}
@@ -210,13 +275,15 @@ export function EmptyStand({
             : `Choose a look for ${stand.name}`
         }
         triggerClassName={styles.look}
-        trigger={<Dashed />}
+        trigger={<Hanger object={object} />}
       >
         {children}
       </Sheet>
       {told && <p className={styles.told}>{told}</p>}
       <span className={`${styles.name} pointer-events-none`} aria-hidden>
-        <NamePlate empty>{stand.name}</NamePlate>
+        <NamePlate empty className={styles.plate}>
+          {stand.name}
+        </NamePlate>
       </span>
     </li>
   );
