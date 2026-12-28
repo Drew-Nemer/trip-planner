@@ -216,11 +216,12 @@ export type TimeOfDay =
   | "evening"
   | "travel";
 
-export type Outfit = {
+export type OutfitRow = {
   id: string;
   space_id: string;
   trip_id: string;
-  name: string;
+  /** What someone called it, if they did. Screens show `Outfit.name`. */
+  name: string | null;
   person_id: string | null;
   /** When it is worn, for a look that goes with a day more than with one plan. */
   day: string | null;
@@ -229,6 +230,18 @@ export type Outfit = {
   inspo: string | null;
   notes: string | null;
   created_at: string;
+};
+
+/**
+ * An outfit as the app shows it. `name` always says something: the name it
+ * was given or, without one, the plan it is for or its main pieces.
+ */
+export type Outfit = OutfitRow & {
+  name: string;
+  /** The name someone gave it. */
+  own_name: string | null;
+  /** Its main pieces, "Black turtleneck, Wide-leg jeans". */
+  look: string | null;
 };
 
 export type OutfitItem = {
@@ -364,8 +377,9 @@ export type Database = {
         Generated | "person_id" | "due_date" | "done" | "done_at" | "notes"
       >;
       outfits: Table<
-        Outfit,
+        OutfitRow,
         | Generated
+        | "name"
         | "person_id"
         | "day"
         | "time_of_day"
