@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { buildItinerary } from "./days";
+import { buildItinerary, stayPhrase } from "./days";
 
 const trip = { start_date: "2027-01-01", end_date: "2027-01-03" };
 
@@ -50,5 +50,17 @@ describe("buildItinerary", () => {
     expect(
       days.filter((day) => day.staying.length > 0).map((d) => d.day),
     ).toEqual(["2027-01-02", "2027-01-03"]);
+  });
+});
+
+describe("stayPhrase", () => {
+  it("uses the stay's name", () => {
+    expect(stayPhrase("Check in at the Fieldstone Lodge")).toBe(
+      "Fieldstone Lodge",
+    );
+  });
+
+  it("uses a plain phrase for a stay that was never named", () => {
+    expect(stayPhrase("Place to stay")).toBe("where you’re staying");
   });
 });

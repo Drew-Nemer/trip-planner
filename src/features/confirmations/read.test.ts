@@ -279,6 +279,10 @@ Check-in: Friday, January 1, 2027 at 4:00 PM
 Check-out: Sunday, January 3, 2027 at 11:00 AM`,
         trip,
       )?.plans[0]?.title;
+    // A name alone on its line, with two joining words in a row.
+    expect(named("The Inn at the Mountain")).toBe("The Inn at the Mountain");
+    expect(named("Lodge on the Lake")).toBe("Lodge on the Lake");
+    expect(named("Cabin by the River")).toBe("Cabin by the River");
     expect(named("Thank you for choosing The Lodge at Spruce Peak.")).toBe(
       "The Lodge at Spruce Peak",
     );

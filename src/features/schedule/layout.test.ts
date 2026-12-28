@@ -5,6 +5,7 @@ import {
   daysShown,
   hourLabel,
   hoursShown,
+  isMoment,
   isView,
   layOutDay,
   minutesOf,
@@ -124,13 +125,52 @@ describe("where a plan sits on a day's hours", () => {
 
   it("draws a stay as checking in and, days later, checking out", () => {
     const lodge = stay();
-    expect(spanOn(lodge, SATURDAY)).toEqual({ start: 900, end: 930 });
+    expect(spanOn(lodge, SATURDAY)).toEqual({ start: 900, end: 920 });
     expect(spanOn(lodge, SUNDAY)).toBeNull();
-    expect(spanOn(lodge, MONDAY)).toEqual({ start: 660, end: 690 });
+    expect(spanOn(lodge, MONDAY)).toEqual({ start: 660, end: 680 });
   });
 
   it("leaves a check-out with no time off the hours", () => {
     expect(spanOn(stay({ end_time: null }), MONDAY)).toBeNull();
+  });
+});
+
+describe("a moment, drawn as a line and not a block", () => {
+  const at7 = { category: "downtime" as const, start_time: "07:00:00" };
+
+  it("is getting up, lights out or getting ready with no end time", () => {
+    expect(isMoment(plan({ ...at7, title: "Wake up" }))).toBe(true);
+    expect(isMoment(plan({ ...at7, title: "Lights out" }))).toBe(true);
+    expect(isMoment(plan({ ...at7, title: "Get ready" }))).toBe(true);
+    expect(isMoment(stay())).toBe(true);
+  });
+
+  it("takes a sliver of the hour, not the whole of it", () => {
+    const wake = plan({ ...at7, title: "Wake up" });
+    expect(spanOn(wake, SATURDAY)).toEqual({ start: 420, end: 440 });
+    expect(layOutDay(SATURDAY, [wake]).timed[0].moment).toBe(true);
+  });
+
+  it("is a block again once it is given an end time", () => {
+    const ready = plan({ ...at7, title: "Get ready", end_time: "07:45:00" });
+    expect(isMoment(ready)).toBe(false);
+    expect(spanOn(ready, SATURDAY)).toEqual({ start: 420, end: 465 });
+  });
+
+  it("is never an ordinary plan, a meal or a journey", () => {
+    expect(isMoment(plan({ title: "Skiing", start_time: "09:00:00" }))).toBe(
+      false,
+    );
+    expect(
+      isMoment(
+        plan({ title: "Dinner", category: "food", start_time: "19:00:00" }),
+      ),
+    ).toBe(false);
+    expect(
+      isMoment(
+        plan({ title: "Train", category: "travel", start_time: "08:15:00" }),
+      ),
+    ).toBe(false);
   });
 });
 
