@@ -6,13 +6,12 @@ import {
   LayoutGrid,
   ListChecks,
   type LucideIcon,
-  Luggage,
   PawPrint,
-  Shirt,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AREA_ICONS } from "@/components/icons";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import type { TripLink } from "./queries";
@@ -67,13 +66,13 @@ export function TripNav({
     {
       href: routes.outfits(spaceKey, tripId),
       label: "Outfits",
-      icon: Shirt,
+      icon: AREA_ICONS.outfits,
       current: within(routes.outfits(spaceKey, tripId)),
     },
     {
       href: routes.packing(spaceKey, tripId),
       label: "Packing",
-      icon: Luggage,
+      icon: AREA_ICONS.packing,
       current: within(routes.packing(spaceKey, tripId)),
     },
   ];

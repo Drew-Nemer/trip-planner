@@ -31,6 +31,7 @@ export function QuickAdd({
   aside,
   suggestions,
   suggest,
+  id,
 }: {
   onAdd: (text: string) => Promise<unknown>;
   placeholder: string;
@@ -45,6 +46,8 @@ export function QuickAdd({
    * on one adds everything typed so far with that guess in place.
    */
   suggest?: (typed: string) => string[];
+  /** For the input, so a button elsewhere can put the cursor in it. */
+  id?: string;
 }) {
   const [value, setValue] = useState("");
   const [pending, startTransition] = useTransition();
@@ -71,6 +74,7 @@ export function QuickAdd({
     >
       <input
         ref={input}
+        id={id}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         className="input min-w-0 flex-1"

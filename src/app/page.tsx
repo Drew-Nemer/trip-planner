@@ -1,8 +1,10 @@
 import { Luggage } from "lucide-react";
+import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { InviteLinkBox } from "@/components/invite-link-box";
 import { ResumeLink } from "@/components/resume-link";
+import { AccountPanel } from "@/features/accounts/account-panel";
 import { createSpace } from "@/features/spaces/actions";
 import { APP_NAME } from "@/lib/app";
 
@@ -25,7 +27,12 @@ export default function LandingPage() {
         </p>
       </header>
 
-      <ResumeLink />
+      {/* Who is signed in is only known once the page is asked for. */}
+      <Suspense fallback={<ResumeLink />}>
+        <AccountPanel>
+          <ResumeLink />
+        </AccountPanel>
+      </Suspense>
 
       <section className="card p-5">
         <h2 className="font-display text-xl">Start planning</h2>

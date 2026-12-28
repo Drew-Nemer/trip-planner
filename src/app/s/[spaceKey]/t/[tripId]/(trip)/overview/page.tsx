@@ -1,11 +1,15 @@
-import { CalendarDays, ListChecks, Luggage, Shirt } from "lucide-react";
+import { CalendarDays, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Empty } from "@/components/empty";
+import { AREA_ICONS } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
+import { quickAddActivity } from "@/features/itinerary/actions";
 import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
 import { mapLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
+import { addPlace } from "@/features/overview/actions";
 import { AreaRow } from "@/features/overview/area-row";
 import { DayRows } from "@/features/overview/day-rows";
 import {
@@ -138,12 +142,21 @@ export default async function OverviewPage({
     outfits,
   );
 
+  // Day by day only says something once a day has a plan or an outfit.
+  const showDays = activities.length > 0 || outfits.length > 0;
+
   return (
+    // One column on a phone, two on a computer, and on a large screen the
+    // days get a column of their own, so the width is used.
     <div
       data-wide
-      className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start"
+      className={`grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start ${
+        showDays
+          ? "2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.9fr)]"
+          : ""
+      }`}
     >
-      <div className="space-y-6">
+      <div className="space-y-6 lg:col-start-1">
         <TripStanding
           start={trip.start_date}
           end={trip.end_date}
@@ -151,6 +164,12 @@ export default async function OverviewPage({
           staying={staying}
           planHref={routes.trip(spaceKey, tripId)}
           packingHref={routes.packing(spaceKey, tripId)}
+          onAddPlan={quickAddActivity.bind(null, spaceKey, tripId)}
+          onAddPlace={
+            stops.length === 0
+              ? addPlace.bind(null, spaceKey, tripId)
+              : undefined
+          }
         />
         <nav aria-label="Areas of the trip">
           <ul className="card divide-y divide-border overflow-hidden">
@@ -159,7 +178,7 @@ export default async function OverviewPage({
               icon={CalendarDays}
               title="Plan"
               figure={
-                plans.length > 0 ? count(plans.length, "plan") : "Nothing yet"
+                plans.length > 0 ? count(plans.length, "plan") : "No plans yet"
               }
               detail={
                 maybes.length > 0
@@ -171,12 +190,12 @@ export default async function OverviewPage({
             />
             <AreaRow
               href={routes.outfits(spaceKey, tripId)}
-              icon={Shirt}
+              icon={AREA_ICONS.outfits}
               title="Outfits"
               figure={
                 outfits.length > 0
                   ? count(outfits.length, "outfit")
-                  : "None yet"
+                  : "No outfits yet"
               }
               detail={
                 outfits.length === 0
@@ -188,11 +207,11 @@ export default async function OverviewPage({
             />
             <AreaRow
               href={routes.packing(spaceKey, tripId)}
-              icon={Luggage}
+              icon={AREA_ICONS.packing}
               title="Packing"
               figure={
                 packing.total === 0
-                  ? "Empty list"
+                  ? "No list yet"
                   : packing.done
                     ? "All packed"
                     : `${packing.packed} of ${packing.total} packed`
@@ -206,47 +225,40 @@ export default async function OverviewPage({
                 packing.total > 0 ? packing.packed / packing.total : undefined
               }
             />
-            <AreaRow
-              href={routes.todos(spaceKey, tripId)}
-              icon={ListChecks}
-              title="To-dos"
-              figure={
-                openTodos.length > 0
-                  ? `${openTodos.length} to do`
-                  : todos.length > 0
-                    ? "All done"
-                    : "None yet"
-              }
-              detail={
-                todos.length > openTodos.length
-                  ? `${todos.length - openTodos.length} done`
-                  : "Before you leave"
-              }
-            />
             <PetsAreaRow spaceKey={spaceKey} tripId={tripId} />
           </ul>
         </nav>
-        <DayRows
-          days={days}
-          people={people}
-          spaceKey={spaceKey}
-          tripId={tripId}
-        />
         {trip.notes && (
-          <p className="card whitespace-pre-line p-4 text-muted-foreground">
+          <p className="card as-typed whitespace-pre-line p-4 text-muted-foreground">
             {trip.notes}
           </p>
         )}
       </div>
 
-      <section aria-labelledby="overview-todos" className="space-y-3">
+      {showDays && (
+        <div className="lg:col-start-1 2xl:col-start-2 2xl:row-start-1">
+          <DayRows
+            days={days}
+            people={people}
+            spaceKey={spaceKey}
+            tripId={tripId}
+          />
+        </div>
+      )}
+
+      <section
+        aria-labelledby="overview-todos"
+        className={`space-y-3 lg:col-start-2 lg:row-start-1 ${
+          showDays ? "lg:row-span-2 2xl:col-start-3 2xl:row-span-1" : ""
+        }`}
+      >
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="overview-todos" className="font-display text-xl">
             To sort out
           </h2>
           <Link
             href={routes.todos(spaceKey, tripId)}
-            className="text-sm font-medium text-brand underline-offset-4 hover:underline"
+            className="text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
           >
             All to-dos
           </Link>
@@ -267,12 +279,16 @@ export default async function OverviewPage({
               />
             ))}
           </ul>
-        ) : (
+        ) : todos.length > 0 ? (
           <p className="card p-5 text-muted-foreground">
-            {todos.length > 0
-              ? "Everything is sorted."
-              : "Bookings, errands, who waters the plants: jot them here."}
+            Everything is sorted.
           </p>
+        ) : (
+          <div className="card">
+            <Empty icon={ListChecks} title="No to-dos yet">
+              Bookings, errands, who waters the plants. Type one above.
+            </Empty>
+          </div>
         )}
         {openTodos.length > TODOS_SHOWN && (
           <p className="text-sm text-muted-foreground">

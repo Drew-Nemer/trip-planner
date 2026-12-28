@@ -50,6 +50,7 @@ export function PasteConfirmation({
   const [reading, setReading] = useState<Reading | null>();
   const [plans, setPlans] = useState<ReadPlan[]>([]);
   const [pending, startTransition] = useTransition();
+  const [failed, setFailed] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   function read(pasted: string) {
@@ -68,7 +69,7 @@ export function PasteConfirmation({
     const ready = plans.every((plan) => plan.day);
     return (
       <div ref={root} className="space-y-4">
-        <p className="text-sm text-muted-foreground">
+        <p className="as-typed text-sm text-muted-foreground">
           Read from {reading.source}. Have a look before adding. Anything can be
           changed afterwards by tapping the plan.
         </p>
@@ -115,12 +116,12 @@ export function PasteConfirmation({
                     )}
                   </div>
                   {!plan.day && (
-                    <p className="text-sm text-clay">
+                    <p className="as-typed text-sm text-clay">
                       No date found. Pick the day.
                     </p>
                   )}
                   {outside && (
-                    <p className="text-sm text-clay">
+                    <p className="as-typed text-sm text-clay">
                       This day is outside the trip, so it won’t show on the
                       plan.
                     </p>
@@ -159,6 +160,13 @@ export function PasteConfirmation({
             );
           })}
         </ul>
+        {failed && (
+          // Said here as well, since the app's own notice sits under a panel.
+          <p role="alert" className="as-typed text-sm text-clay">
+            That didn’t save. Check your connection and tap Add again. What was
+            read is still here.
+          </p>
+        )}
         <div className="flex items-center justify-between gap-3">
           <button type="button" className="btn btn-quiet" onClick={startOver}>
             Start over
@@ -170,7 +178,9 @@ export function PasteConfirmation({
             onClick={() =>
               startTransition(async () => {
                 const dialog = root.current?.closest("dialog");
-                if (await saved(() => onAdd(plans))) dialog?.close();
+                const worked = await saved(() => onAdd(plans));
+                setFailed(!worked);
+                if (worked) dialog?.close();
               })
             }
           >
@@ -193,7 +203,7 @@ export function PasteConfirmation({
         read(text);
       }}
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="as-typed text-sm text-muted-foreground">
         Copy the confirmation email or page for a train, flight, hotel, lift
         ticket or table, and paste all of it here.
       </p>
@@ -218,7 +228,7 @@ export function PasteConfirmation({
         }}
       />
       {reading === null && (
-        <p role="alert" className="text-sm text-clay">
+        <p role="alert" className="as-typed text-sm text-clay">
           Nothing in that looks like a booking: no date, time or confirmation
           number. Try pasting the whole email, or add the plan with the + beside
           its day.

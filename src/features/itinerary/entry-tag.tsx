@@ -26,7 +26,7 @@ export function EntryTag({
       type="button"
       aria-pressed={shown}
       title={shown ? "You have this. Tap to undo." : "Tap once you have this"}
-      className={`plan-link cursor-pointer ${
+      className={`as-typed plan-link min-h-11 max-w-full cursor-pointer ${
         shown ? "text-pine-deep" : "text-clay ring-1 ring-clay/40 ring-inset"
       }`}
       onClick={() =>
@@ -37,8 +37,8 @@ export function EntryTag({
       }
     >
       <Icon className="size-4 shrink-0" aria-hidden />
-      <span className="max-w-44 truncate">{entry}</span>
-      <span className={shown ? "sr-only" : "text-xs font-normal"}>
+      <span className="truncate">{entry}</span>
+      <span className={shown ? "sr-only" : "shrink-0 text-sm font-normal"}>
         {shown ? "in hand" : "to get"}
       </span>
     </button>

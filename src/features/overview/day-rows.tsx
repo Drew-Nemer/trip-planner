@@ -1,6 +1,7 @@
-import { CalendarDays, Check, ChevronRight, Shirt } from "lucide-react";
+import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { CheckToggle } from "@/components/check-toggle";
+import { Hanger } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { setPacked } from "@/features/packing/actions";
 import { PersonTag } from "@/features/spaces/person-tag";
@@ -14,7 +15,7 @@ import type { DayReadiness } from "./readiness";
 function PackedTag({ day }: { day: DayReadiness }) {
   if (day.pieces === 0) return null;
   return day.toPack > 0 ? (
-    <span className="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand">
+    <span className="shrink-0 rounded-full bg-hot/10 px-2.5 py-1 text-xs font-semibold text-hot">
       {day.toPack} to pack
     </span>
   ) : (
@@ -69,7 +70,7 @@ export function DayRows({
                             {day.plans.length}
                           </span>
                           <span className="inline-flex items-center gap-1.5">
-                            <Shirt className="size-4" aria-hidden />
+                            <Hanger className="size-4" aria-hidden />
                             {day.dressed}
                           </span>
                         </>
@@ -113,9 +114,9 @@ export function DayRows({
                                   tripId,
                                   outfit.id,
                                 )}
-                                className="inline-flex items-center gap-1.5 font-medium text-brand underline-offset-4 hover:underline"
+                                className="inline-flex items-center gap-1.5 font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
                               >
-                                <Shirt className="size-4" aria-hidden />
+                                <Hanger className="size-4" aria-hidden />
                                 {outfit.name}
                               </Link>
                               <PersonTag

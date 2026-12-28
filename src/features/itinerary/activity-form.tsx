@@ -240,7 +240,7 @@ export function ActivityForm({
               />
             </Field>
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="as-typed text-sm text-muted-foreground">
             What you fill in here is locked in. Left blank, a car or a taxi gets
             an estimate, and a shuttle, bus or train waits for you to say.
           </p>

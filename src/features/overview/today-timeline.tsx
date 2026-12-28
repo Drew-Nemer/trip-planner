@@ -86,7 +86,7 @@ export function TodayTimeline({
         </h2>
         <Link
           href={planHref}
-          className="text-sm font-medium text-brand underline-offset-4 hover:underline"
+          className="text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
         >
           Whole plan
         </Link>

@@ -27,7 +27,10 @@ export function TripModeSelect({
     >
       <Icon className="size-4 text-pine" aria-hidden />
       <span className="sr-only">Usually getting around by</span>
-      <span aria-hidden>{TRAVEL_MODES[mode].label}</span>
+      {/* Says what the chip sets: "Usually by car", "Usually on foot". */}
+      <span aria-hidden>
+        Usually {mode === "drive" ? "by car" : TRAVEL_MODES[mode].by}
+      </span>
       <select
         className="absolute inset-0 size-full cursor-pointer opacity-0"
         value={mode}

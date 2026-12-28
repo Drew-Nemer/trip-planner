@@ -1,4 +1,4 @@
-import { BedDouble, ClipboardPaste, Plus, Shirt } from "lucide-react";
+import { BedDouble, ClipboardPaste, ListPlus, Shirt } from "lucide-react";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import { LayerChip } from "@/components/layer-chip";
@@ -119,7 +119,7 @@ export default async function ItineraryPage({
               trigger={
                 <>
                   <ClipboardPaste className="size-4 text-pine" aria-hidden />
-                  <span className="max-sm:sr-only">Paste</span>
+                  Paste
                 </>
               }
             >
@@ -186,7 +186,7 @@ export default async function ItineraryPage({
                 title="New plan"
                 triggerLabel={`Add a detailed plan for ${dayName}`}
                 triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
-                trigger={<Plus className="size-5" />}
+                trigger={<ListPlus className="size-5" />}
               >
                 <ActivityForm
                   action={saveActivity.bind(null, spaceKey, tripId, null)}
@@ -275,7 +275,7 @@ export default async function ItineraryPage({
                 label={`Add a plan for ${dayName}`}
                 placeholder={
                   activities.length === 0
-                    ? "Dinner 7pm, or “sushi?” for a maybe"
+                    ? "Dinner 7pm, or “sushi?”"
                     : "Add another…"
                 }
               />
@@ -285,7 +285,7 @@ export default async function ItineraryPage({
                   className="flex items-center gap-1.5 pt-1 text-sm text-muted-foreground"
                 >
                   <BedDouble className="size-4" /> Tonight:{" "}
-                  {stayName(stay.title)}
+                  <span className="as-typed">{stayName(stay.title)}</span>
                 </p>
               ))}
             </div>

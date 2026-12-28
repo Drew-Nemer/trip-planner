@@ -2,6 +2,7 @@ import { MapPin, Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
+import { HeaderTiming } from "@/features/navigation/header-timing";
 import { listTripLinks } from "@/features/navigation/queries";
 import { MoreMenu } from "@/features/navigation/trip-menus";
 import { TripNav } from "@/features/navigation/trip-nav";
@@ -10,14 +11,14 @@ import { listStops } from "@/features/stops/queries";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
-import { TripTiming } from "@/features/trips/trip-timing";
 import { formatDateRange } from "@/lib/dates";
 
 /**
  * The frame around every area of a trip: its name and dates on top, and the
  * navigation, which sits at the bottom of a phone and at the side of
  * anything wider. A page fills a reading-width column unless its outermost
- * element is marked `data-wide`, which lets it spread into columns.
+ * element is marked `data-wide`, which lets it spread into columns, and
+ * into more of them on a large screen.
  */
 export default async function TripLayout({
   params,
@@ -44,7 +45,7 @@ export default async function TripLayout({
         trips={trips}
         hasPets={hasPets}
       />
-      <header className="mx-auto w-full max-w-5xl px-5 pt-4 sm:pt-6 lg:px-8">
+      <header className="mx-auto w-full max-w-5xl px-5 pt-4 sm:pt-6 lg:px-8 2xl:max-w-7xl">
         <div className="flex items-start justify-between gap-2">
           <h1 className="min-w-0 font-display text-3xl leading-tight sm:text-4xl">
             {trip.name}
@@ -88,10 +89,10 @@ export default async function TripLayout({
               {stops.map((stop) => stop.place).join(" → ")}
             </span>
           )}
-          <TripTiming start={trip.start_date} end={trip.end_date} />
+          <HeaderTiming start={trip.start_date} end={trip.end_date} />
         </p>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 pt-6 lg:px-8 [&>*:not([data-wide])]:max-w-2xl">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-5 pt-6 lg:px-8 2xl:max-w-7xl [&>*:not([data-wide])]:max-w-2xl">
         {children}
       </main>
     </div>
