@@ -6,6 +6,7 @@ import { HeaderTiming } from "@/features/navigation/header-timing";
 import { listTripLinks } from "@/features/navigation/queries";
 import { MoreMenu } from "@/features/navigation/trip-menus";
 import { TripNav } from "@/features/navigation/trip-nav";
+import { listPets } from "@/features/pets/queries";
 import { listStops } from "@/features/stops/queries";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
@@ -27,11 +28,13 @@ export default async function TripLayout({
   children: ReactNode;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trip, stops, trips] = await Promise.all([
+  const [trip, stops, trips, pets] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
+    listPets(spaceKey),
   ]);
+  const hasPets = pets.length > 0;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col pb-28 sm:pb-10 sm:pl-[6.5rem] lg:pl-72">
@@ -40,6 +43,7 @@ export default async function TripLayout({
         tripId={trip.id}
         tripName={trip.name}
         trips={trips}
+        hasPets={hasPets}
       />
       <header className="mx-auto w-full max-w-5xl px-5 pt-4 sm:pt-6 lg:px-8 2xl:max-w-7xl">
         <div className="flex items-start justify-between gap-2">
@@ -69,7 +73,12 @@ export default async function TripLayout({
                 }
               />
             </Sheet>
-            <MoreMenu spaceKey={spaceKey} tripId={trip.id} trips={trips} />
+            <MoreMenu
+              spaceKey={spaceKey}
+              tripId={trip.id}
+              trips={trips}
+              hasPets={hasPets}
+            />
           </div>
         </div>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">

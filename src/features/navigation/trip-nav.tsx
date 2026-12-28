@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   ListChecks,
   type LucideIcon,
+  PawPrint,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -36,11 +37,14 @@ export function TripNav({
   tripId,
   tripName,
   trips,
+  hasPets,
 }: {
   spaceKey: string;
   tripId: string;
   tripName: string;
   trips: TripLink[];
+  /** Whether the household has any pets to arrange care for. */
+  hasPets: boolean;
 }) {
   const pathname = usePathname();
   const at = (href: string) => pathname === href;
@@ -77,6 +81,12 @@ export function TripNav({
     label: "To-dos",
     icon: ListChecks,
     current: at(routes.todos(spaceKey, tripId)),
+  };
+  const pets: Destination = {
+    href: routes.pets(spaceKey, tripId),
+    label: "Pets",
+    icon: PawPrint,
+    current: at(routes.pets(spaceKey, tripId)),
   };
   const household: Destination[] = [
     {
@@ -135,6 +145,7 @@ export function TripNav({
           ))}
           <span aria-hidden className="mx-3 my-1.5 h-px shrink-0 bg-border" />
           <SideLink {...todos} />
+          {hasPets && <SideLink {...pets} />}
         </nav>
         <nav aria-label="Household" className="flex flex-col gap-1">
           {household.map((link) => (

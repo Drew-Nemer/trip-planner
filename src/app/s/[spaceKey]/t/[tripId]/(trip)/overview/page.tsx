@@ -20,6 +20,7 @@ import { dayReadiness } from "@/features/overview/readiness";
 import { TripStanding } from "@/features/overview/trip-standing";
 import { progress, whatIsLeft } from "@/features/packing/group";
 import { listPackingItems } from "@/features/packing/queries";
+import { PetsAreaRow } from "@/features/pets/pet-links";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
@@ -224,6 +225,7 @@ export default async function OverviewPage({
                 packing.total > 0 ? packing.packed / packing.total : undefined
               }
             />
+            <PetsAreaRow spaceKey={spaceKey} tripId={tripId} />
           </ul>
         </nav>
         {trip.notes && (

@@ -9,6 +9,10 @@ const COLD_C = 10;
 const HOT_C = 25;
 /** A chance of rain or snow worth dressing for, in percent. */
 const WET = 50;
+/** A spread this wide while an outfit is on wants a layer that comes off; 14°F. */
+const SWING_C = 8;
+/** At or above this at the cool end, a swing needs no layer; 64°F. */
+const MILD_C = 18;
 
 /** Roughly when each time of day falls, for an outfit tied to no plan. */
 const HOUR: Record<NonNullable<Outfit["time_of_day"]>, number | null> = {
@@ -110,6 +114,13 @@ function nudgeFor(
     return "Nothing warm goes over this yet.";
   }
   if (wet >= WET && !covered) return "Nothing goes over this if it is wet.";
+  // Cool at one end and warm at the other: a layer that comes off is what
+  // lets one outfit do both, so it is never called too warm here.
+  if (celsius(high) - celsius(low) >= SWING_C && celsius(low) < MILD_C) {
+    return covered
+      ? null
+      : `A ${Math.round(high - low)}° swing while this is on, and no layer to take off.`;
+  }
   if (celsius(high) > HOT_C && covered) {
     return "The layer may be too warm for this.";
   }

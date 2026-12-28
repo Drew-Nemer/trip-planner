@@ -340,6 +340,29 @@ describe("planTimings by other ways of travelling", () => {
       planTimings([alone], new Map(), 45, new Map()).get(alone.id)?.from,
     ).toBe("where you are");
   });
+
+  it("never names waking up or getting ready as where a journey starts", () => {
+    const wakeUp = plan({
+      title: "Wake up",
+      category: "downtime",
+      start_time: "07:00",
+    });
+    const skiing = plan({
+      title: "Skiing",
+      start_time: "09:30",
+      travel_mode: "shuttle",
+      travel_minutes: 25,
+    });
+    expect(
+      planTimings([lodge, wakeUp, skiing], new Map(), 45, new Map()).get(
+        skiing.id,
+      )?.from,
+    ).toBe("Field Guide Lodge");
+    expect(
+      planTimings([wakeUp, skiing], new Map(), 45, new Map()).get(skiing.id)
+        ?.from,
+    ).toBe("where you are");
+  });
 });
 
 describe("drivesNeeded by other ways of travelling", () => {
