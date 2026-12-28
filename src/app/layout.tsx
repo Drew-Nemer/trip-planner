@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Bodoni_Moda, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { SaveFailedNotice } from "@/components/save-failed";
 import { APP_NAME, APP_TAGLINE } from "@/lib/app";
@@ -8,6 +8,13 @@ import "./globals.css";
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
   subsets: ["latin"],
+});
+// The title typeface. The optical size lets it stay crisp from a tag to a page title.
+const bodoni = Bodoni_Moda({
+  variable: "--font-bodoni",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  axes: ["opsz"],
 });
 
 export const metadata: Metadata = {
@@ -18,13 +25,16 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#eef1f5",
+  themeColor: "#f4f5f6",
   viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${jakarta.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${jakarta.variable} ${bodoni.variable} h-full antialiased`}
+    >
       <body className="flex min-h-full flex-col font-sans">
         {children}
         <SaveFailedNotice />
