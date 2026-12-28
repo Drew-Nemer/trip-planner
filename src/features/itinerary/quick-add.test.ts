@@ -55,6 +55,8 @@ describe("parseQuickActivity", () => {
     expect(time("Train 07:30")).toBe("07:30");
     expect(time("Ski lesson 10:00")).toBe("10:00");
     expect(time("Drinks at 9")).toBe("21:00");
+    expect(time("Flight 6:15")).toBe("06:15");
+    expect(time("Train 2:40")).toBe("14:40");
   });
 
   it("reads noon, midnight and a bare hour after at or by", () => {

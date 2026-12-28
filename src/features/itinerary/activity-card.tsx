@@ -54,6 +54,9 @@ export function ActivityCard({
   const { icon: Icon, tint, label } = ACTIVITY_CATEGORIES[activity.category];
   const maybe = activity.status === "idea";
   const skipped = activity.status === "skipped";
+  // Looked up by name and not found, which only an address can fix.
+  const unpinned =
+    activity.located_as !== null && activity.lat === null && !skipped;
   const time = timeLabel(activity);
   const stay =
     activity.category === "lodging" && activity.end_day
@@ -118,6 +121,12 @@ export function ActivityCard({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                </span>
+              )}
+              {unpinned && (
+                <span className="mt-1 block text-sm text-muted-foreground">
+                  Not found on the map by name. Add the address to get drive
+                  times.
                 </span>
               )}
               {activity.notes && (

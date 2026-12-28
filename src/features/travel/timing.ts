@@ -50,8 +50,8 @@ function toClock(minutes: number): string | null {
 }
 
 /**
- * Where each plan is reached from: the plan before it that day, or the place
- * the travellers woke up when it is the first outing or follows a long gap.
+ * Where each plan is reached from: the timed plan shortly before it that
+ * day, or else the place the travellers woke up.
  * Only plans that have been found on the map have an origin.
  */
 export function origins(activities: Activity[]): Map<string, Located> {
@@ -66,16 +66,21 @@ export function origins(activities: Activity[]): Map<string, Located> {
       .find(isLocated);
     plans.forEach((plan, index) => {
       if (!isLocated(plan)) return;
-      const before = plans
-        .slice(0, index)
-        .filter(isHappening)
-        .findLast(isLocated);
+      // A plan with no time could come at any point in the day, and one
+      // hours after the last is not reached from it. Either way the only
+      // honest starting point is the stay; with no stay, say nothing.
+      const before = plan.start_time
+        ? plans
+            .slice(0, index)
+            .filter((other) => isHappening(other) && other.start_time)
+            .findLast(isLocated)
+        : undefined;
       const since = before?.end_time ?? before?.start_time;
-      const longGap =
+      const soonAfter =
         plan.start_time && since
-          ? toMinutes(plan.start_time) - toMinutes(since) > LONG_GAP
+          ? toMinutes(plan.start_time) - toMinutes(since) <= LONG_GAP
           : false;
-      const origin = longGap && wokeUpAt ? wokeUpAt : (before ?? wokeUpAt);
+      const origin = before && soonAfter ? before : wokeUpAt;
       if (!origin || origin.id === plan.id) return;
       if (pointKey(origin) === pointKey(plan)) return;
       found.set(plan.id, origin);

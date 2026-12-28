@@ -54,6 +54,9 @@ export function mapQuery(
   return `${venue(activity.title)}, ${town}`;
 }
 
+const NOT_A_NAME =
+  /^(\d{1,2}(:\d\d)?\s*([ap]\.?m\.?)?|noon|midnight|lodge|hotel|inn|motel|resort|cabin|chalet|condo|airbnb|rental|house|home|apartment|room|place|pool|spa|gym|bar|pub|restaurant|cafe|café|mountain|beach|lake|park|trail|airport|station|store|shop|market|mall|town|village|bridge|covered bridge)$/i;
+
 /**
  * What to look a plan up as when its position has to be right, as it does
  * for a drive time. Stricter than `mapQuery`: an address, a stay, or a title
@@ -67,6 +70,11 @@ export function placeQuery(
   if (activity.location) return mapQuery(activity, town);
   if (!town) return null;
   if (activity.category === "lodging") return mapQuery(activity, town);
-  const named = /\s(?:at|@)\s+(?:the\s+)?(\S.*?)\??$/i.exec(activity.title);
-  return named ? `${named[1]}, ${town}` : null;
+  const named = /\s(?:at|@)\s+(?:the\s+|our\s+)?(\S.*?)\??$/i.exec(
+    activity.title,
+  )?.[1];
+  // "Spa at 4" names a time and "Lunch at the lodge" names no lodge in
+  // particular; a search would still pin both somewhere.
+  if (!named || NOT_A_NAME.test(named)) return null;
+  return `${named}, ${town}`;
 }

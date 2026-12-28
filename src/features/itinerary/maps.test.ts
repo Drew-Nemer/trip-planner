@@ -59,14 +59,26 @@ describe("placeQuery", () => {
     expect(placeQuery(plan("Dinner at Hen of the Wood?"), "Stowe, VT")).toBe(
       "Hen of the Wood, Stowe, VT",
     );
-    expect(placeQuery(plan("Skiing @ the Mountain", "activity"), "Stowe")).toBe(
-      "Mountain, Stowe",
-    );
+    expect(
+      placeQuery(plan("Skiing @ the Spruce Peak lifts", "activity"), "Stowe"),
+    ).toBe("Spruce Peak lifts, Stowe");
   });
 
   it("does not guess a place for a plan that names none", () => {
     expect(placeQuery(plan("Dinner"), "Stowe, VT")).toBeNull();
     expect(placeQuery(plan("Movie night", "activity"), "Stowe, VT")).toBeNull();
     expect(placeQuery(plan("Dinner at Hen of the Wood"))).toBeNull();
+  });
+
+  it("does not take a time or a kind of place for a name", () => {
+    expect(placeQuery(plan("Spa at 4", "activity"), "Stowe, VT")).toBeNull();
+    expect(placeQuery(plan("Drinks at 9:30pm"), "Stowe, VT")).toBeNull();
+    expect(placeQuery(plan("Lunch at the lodge"), "Stowe, VT")).toBeNull();
+    expect(
+      placeQuery(plan("Photos at the covered bridge", "photo"), "Stowe"),
+    ).toBeNull();
+    expect(placeQuery(plan("Lunch at the Lodge at Spruce Peak"), "Stowe")).toBe(
+      "Lodge at Spruce Peak, Stowe",
+    );
   });
 });

@@ -104,12 +104,22 @@ export async function quickAddActivity(
   const parsed = parseQuickActivity(input.slice(0, 300));
   if (!parsed) return;
   const trip = await getTrip(spaceKey, tripId);
+  const on = day.parse(dayText);
+  // "Check in at the lodge" is a stay, and a stay with no check-out day
+  // covers no nights. Assume the rest of the trip; it is easy to shorten.
+  const staysUntil =
+    parsed.category === "lodging" &&
+    !/check(ing)?[\s-]*out/i.test(parsed.title) &&
+    on < trip.end_date
+      ? trip.end_date
+      : null;
   unwrap(
     await db(spaceKey)
       .from("activities")
       .insert({
         ...parsed,
-        day: day.parse(dayText),
+        day: on,
+        end_day: staysUntil,
         trip_id: trip.id,
         space_id: trip.space_id,
       }),

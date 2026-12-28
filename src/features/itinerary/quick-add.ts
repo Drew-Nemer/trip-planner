@@ -148,6 +148,8 @@ const BARE_HOUR = /\b(?:at|by|@)\s*(1[0-2]|[1-9])(?=\s*(?:$|[,;?]))/i;
 const EVENING =
   /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|tonight|evening|night|sunset|party/i;
 
+const TRANSPORT = /flight|fly|train|amtrak|bus|ferry|shuttle|depart|airport/i;
+
 type Typed = { hour: string; minute?: string; meridiem?: string };
 
 function pad(value: number): string {
@@ -177,7 +179,10 @@ function guess(typed: Typed, text: string): number | null {
   if (hour === 0 || hour >= 12 || typed.hour.startsWith("0")) {
     return minutesOf(typed, null);
   }
-  return minutesOf(typed, hour <= 6 || EVENING.test(text));
+  // A 6:15 flight or train is as likely the morning one, so only 1 to 4
+  // is moved to the afternoon for those.
+  const afternoon = TRANSPORT.test(text) ? hour <= 4 : hour <= 6;
+  return minutesOf(typed, afternoon || EVENING.test(text));
 }
 
 const HALF_DAY = 12 * 60;

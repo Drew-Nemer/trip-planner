@@ -69,13 +69,10 @@ export function Dresser({
         {hasLayer && (
           <button
             type="button"
-            aria-pressed={coatOff}
-            className={`chip absolute right-5 bottom-3 cursor-pointer ${
-              coatOff ? "chip-on" : ""
-            }`}
+            className="chip absolute top-3 right-5 cursor-pointer"
             onClick={() => setCoatOff(!coatOff)}
           >
-            Coat off
+            {coatOff ? "Put coat on" : "Take coat off"}
           </button>
         )}
       </div>
@@ -83,7 +80,7 @@ export function Dresser({
       <div
         role="tablist"
         aria-label="Part of the outfit"
-        className="-mx-5 flex gap-1.5 overflow-x-auto px-5 py-3"
+        className="relative -mx-5 flex gap-1.5 overflow-x-auto px-5 py-3"
       >
         {SLOT_VALUES.map((value) => {
           const count = wearing.filter((piece) => piece.slot === value).length;

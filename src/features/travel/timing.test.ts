@@ -77,15 +77,26 @@ describe("origins", () => {
     expect(origins([lodge, lunch, dinner]).get(dinner.id)?.id).toBe(lodge.id);
   });
 
-  it("uses the plan before when there is no stay", () => {
-    expect(origins([lunch, dinner]).get(dinner.id)?.id).toBe(lunch.id);
+  it("says nothing after a long gap when there is no stay to go back to", () => {
+    expect(origins([lunch, dinner]).has(dinner.id)).toBe(false);
+  });
+
+  it("starts a plan with no time from the stay, never from the card above", () => {
+    const sometime = plan({ title: "Covered bridge", ...DINNER });
+    expect(origins([lodge, lunch, sometime]).get(sometime.id)?.id).toBe(
+      lodge.id,
+    );
+    expect(origins([lunch, sometime]).has(sometime.id)).toBe(false);
+    const after = plan({ start_time: "13:00", ...LODGE });
+    expect(origins([lunch, sometime, after]).get(after.id)?.id).toBe(lunch.id);
   });
 
   it("skips maybes, skipped plans and plans not found on the map", () => {
+    const drinks = plan({ start_time: "17:30", ...LODGE });
     const maybe = plan({ start_time: "18:00", status: "idea", ...LUNCH });
     const lost = plan({ start_time: "18:30" });
-    const found = origins([lunch, maybe, lost, dinner]);
-    expect(found.get(dinner.id)?.id).toBe(lunch.id);
+    const found = origins([drinks, maybe, lost, dinner]);
+    expect(found.get(dinner.id)?.id).toBe(drinks.id);
     expect(found.has(lost.id)).toBe(false);
   });
 

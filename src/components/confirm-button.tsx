@@ -11,8 +11,8 @@ const DOUBLE_TAP_MS = 500;
  * lands within half a second is a double tap, not an answer, and is ignored.
  *
  * With `careful`, for something big like a whole trip, the first tap swaps
- * the button for a question with "Keep it" where the thumb already is and
- * the delete beside it, so a double tap cannot go through.
+ * the button for "Keep it" where the thumb already is, with the delete
+ * above it, so two taps on one spot cannot go through.
  */
 export function ConfirmButton({
   action,
@@ -47,18 +47,20 @@ export function ConfirmButton({
 
   if (careful && armed) {
     return (
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="relative inline-block">
+        {/* In the flow, so it lands on the spot the first tap hit. */}
         <button
           type="button"
-          className="btn btn-quiet"
+          className="btn btn-quiet min-w-28"
           disabled={pending}
           onClick={() => setArmed(false)}
         >
           Keep it
         </button>
+        {/* Out of the flow, above, so it can never slide under the thumb. */}
         <button
           type="button"
-          className="btn btn-danger"
+          className="btn btn-danger absolute bottom-full left-0 mb-2 whitespace-nowrap"
           disabled={pending}
           onClick={run}
         >
