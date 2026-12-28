@@ -62,7 +62,11 @@ export function TripNav({
       icon: House,
       color: "var(--color-indigo-600)",
       onDark: "#5a54d0",
-      current: here,
+      // To-dos and pets open from the trip's own menu.
+      current:
+        here ||
+        within(routes.todos(spaceKey, tripId)) ||
+        within(routes.pets(spaceKey, tripId)),
     },
     {
       href: routes.outfits(spaceKey, tripId),
