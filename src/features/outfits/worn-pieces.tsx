@@ -147,50 +147,65 @@ function Handle({
   );
 }
 
+/** Where a worn piece is on the screen, before it comes off. */
+export const spotOf = (pieceId: string) =>
+  document.querySelector(`[data-worn="${pieceId}"]`)?.getBoundingClientRect();
+
 type Spot = { left: number; top: number; width: number; height: number };
 
 /**
  * Sends a garment's picture from where it was to its hanger in the tray, so
- * it is clear where it went. Purely for show: a copy flies and is removed.
+ * it is clear where it went. When its part of the closet is not open there is
+ * no hanger, and it goes to that part's button instead. Purely for show: a
+ * copy flies and is removed. Call it before the piece comes off.
  */
-export function flyToHanger(pieceId: string, from: Spot) {
+export function flyToHanger(pieceId: string, part: Slot, from: Spot) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const worn = document
+    .querySelector(`[data-worn="${pieceId}"] svg`)
+    ?.cloneNode(true);
   // The tray may be turning to this piece's part; wait for its hanger.
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      const hanger = document.querySelector(`[data-hanger="${pieceId}"]`);
-      const picture = hanger?.querySelector(".tile svg");
-      const row = hanger?.closest("ul")?.getBoundingClientRect();
-      if (!hanger || !picture || !row) return;
-      const to = picture.getBoundingClientRect();
-      // A hanger scrolled out of sight: head for the edge it is behind.
-      const x = Math.min(
-        Math.max(to.left, row.left - to.width / 2),
-        row.right - to.width / 2,
+      const hung = document.querySelector(
+        `[data-hanger="${pieceId}"] .tile svg`,
       );
-      const hidden = x !== to.left;
-      const copy = picture.cloneNode(true) as SVGSVGElement;
+      const home = hung ?? document.getElementById(`part-${part}`);
+      const row = home?.closest("ul, [role=tablist]")?.getBoundingClientRect();
+      const copy = (hung?.cloneNode(true) ?? worn) as SVGSVGElement | undefined;
+      if (!home || !row || !copy) return;
+      const at = home.getBoundingClientRect();
+      const height = hung ? at.height : 24;
+      const width = hung ? at.width : (24 * from.width) / from.height;
+      const left = at.left + (at.width - width) / 2;
+      const top = at.top + (at.height - height) / 2;
+      // Scrolled out of sight: head for the edge it is behind.
+      const x = Math.min(
+        Math.max(left, row.left - width / 2),
+        row.right - width / 2,
+      );
       Object.assign(copy.style, {
         position: "fixed",
         left: `${x}px`,
-        top: `${to.top}px`,
-        width: `${to.width}px`,
-        height: `${to.height}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        height: `${height}px`,
         zIndex: "55",
         pointerEvents: "none",
       });
       document.body.append(copy);
-      const dx = from.left + from.width / 2 - (x + to.width / 2);
-      const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-      const big = from.height / to.height;
+      const dx = from.left + from.width / 2 - (x + width / 2);
+      const dy = from.top + from.height / 2 - (top + height / 2);
+      const big = from.height / height;
       const flight = copy.animate(
         [
           { transform: `translate(${dx}px, ${dy}px) scale(${big})` },
           {
-            transform: `translate(${dx * 0.45}px, ${dy * 0.55 - 24}px) scale(${1 + (big - 1) * 0.55}) rotate(-6deg)`,
-            offset: 0.5,
+            transform: `translate(${dx * 0.3}px, ${dy * 0.35 - 20}px) scale(${1 + (big - 1) * 0.35}) rotate(-6deg)`,
+            opacity: 1,
+            offset: 0.7,
           },
-          { transform: "none", opacity: hidden ? 0 : 1 },
+          { transform: "none", opacity: hung && x === left ? 1 : 0 },
         ],
         { duration: 420, easing: "cubic-bezier(0.3, 0.6, 0.2, 1)" },
       );

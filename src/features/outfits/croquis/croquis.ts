@@ -292,7 +292,7 @@ const INK_PAPER = "#f7f1e6";
 // ---------------------------------------------------------------------------
 
 // First match wins, so the specific shades sit above the plain ones.
-const COLORS: [RegExp, string][] = (
+export const COLORS: [RegExp, string][] = (
   [
     ["off[- ]?white|ivory|cream|ecru|oatmeal|bone|eggshell", "#efe5d0"],
     ["white", "#fbf9f3"],

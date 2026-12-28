@@ -212,16 +212,15 @@ export async function setPieceWorn(
   refresh();
 }
 
-/** Takes a piece out of an outfit. It stays on the packing list. */
 /**
- * Takes some pieces off an outfit and puts another on, as one step: what a
- * swipe through the rack does.
+ * Takes some pieces off an outfit and puts others on, as one step: what a
+ * swipe through the rack does, and what Undo does.
  */
 export async function swapPieces(
   spaceKey: string,
   outfitId: string,
   off: string[],
-  on: string | null,
+  on: string[],
 ) {
   const client = db(spaceKey);
   const outfit = unwrapRow(
@@ -232,15 +231,16 @@ export async function swapPieces(
       .single(),
   );
   const taken = z.array(id).max(50).parse(off);
+  const added = z.array(id).max(50).parse(on);
   // On first, so a failure halfway leaves one piece too many and never none.
-  if (on !== null) {
+  if (added.length > 0) {
     unwrap(
       await client.from("outfit_items").upsert(
-        {
+        added.map((itemId) => ({
           outfit_id: outfit.id,
-          packing_item_id: id.parse(on),
+          packing_item_id: itemId,
           space_id: outfit.space_id,
-        },
+        })),
         { ignoreDuplicates: true },
       ),
     );
