@@ -1,4 +1,5 @@
 import { byTime, stayName } from "@/features/itinerary/days";
+import { isTimeIn } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import { TRAVEL_MODES } from "./modes";
 
@@ -179,7 +180,12 @@ export function planTimings(
 ): Map<string, PlanTiming> {
   const timings = new Map<string, PlanTiming>();
   const measured = origins(activities);
-  const named = reachedFrom(activities, (plan): plan is Activity => true);
+  // Waking up or getting ready happens where they already are, so it is
+  // never named as where a journey starts.
+  const named = reachedFrom(
+    activities,
+    (plan): plan is Activity => !isTimeIn(plan),
+  );
   for (const plan of activities) {
     const mode = plan.travel_mode ?? tripMode;
     const start = plan.start_time ? toMinutes(plan.start_time) : null;
