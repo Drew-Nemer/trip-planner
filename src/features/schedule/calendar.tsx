@@ -1,10 +1,9 @@
 import { BedDouble, Check, Plus } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { PLAN_TINTS } from "@/components/icons";
+import { AREA_ICONS, PLAN_TINTS } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
-import { saveActivity } from "@/features/itinerary/actions";
-import { ActivityForm } from "@/features/itinerary/activity-form";
+import { quickAddActivity, saveActivity } from "@/features/itinerary/actions";
 import { stayName } from "@/features/itinerary/days";
 import { planKind, wantsOutfit } from "@/features/itinerary/kinds";
 import { slotFor } from "@/features/outfits/garments";
@@ -21,6 +20,7 @@ import type {
 } from "@/lib/database.types";
 import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
+import { AddPlan, type AddTo, FreeHours } from "./add-plan";
 import {
   covered,
   type DayPlans,
@@ -34,6 +34,7 @@ import {
 import { NowLine, TodayMark } from "./now-line";
 import { OutfitPicker } from "./outfit-picker";
 import { PlanPanel } from "./plan-panel";
+import { ShowAdded } from "./show-added";
 
 /** One column of the outfit rail: a person, or outfits that are nobody's. */
 export type Lane = {
@@ -198,6 +199,7 @@ function EmptySlot({
   row?: boolean;
 }) {
   const who = lane.person?.name;
+  const Hanger = AREA_ICONS.outfits;
   return (
     <Sheet
       title={who ? `${who}, for ${activity.title}` : `For ${activity.title}`}
@@ -211,8 +213,9 @@ function EmptySlot({
         <span className="flex h-full max-h-28 w-full items-center justify-center gap-2 p-0.5">
           <span className="relative grid h-full place-items-center">
             <GhostFigure className="h-full max-w-full opacity-45" />
-            <span className="absolute grid size-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition-transform group-hover:scale-110">
-              <Plus className="size-3.5" strokeWidth={2.5} />
+            {/* A hanger, so it is not taken for the button that adds a plan. */}
+            <span className="absolute grid size-6 place-items-center rounded-full border border-line bg-card text-foreground shadow-sm transition-transform group-hover:scale-110">
+              <Hanger className="size-3.5" aria-hidden />
             </span>
           </span>
           <span className="label-tiny hidden text-left @min-[8rem]:block">
@@ -350,19 +353,37 @@ function MomentFace({ block }: { block: PlanBlock }) {
   );
 }
 
+/** Everything the ways of adding a plan need to know about a day. */
+function addTo(day: string, shared: Shared): AddTo {
+  const { spaceKey, tripId, tripMode } = shared;
+  return {
+    day,
+    name: `${formatWeekday(day)}, ${formatMonthDay(day)}`,
+    tripMode,
+    onAdd: quickAddActivity.bind(null, spaceKey, tripId, day),
+    onSave: saveActivity.bind(null, spaceKey, tripId, null),
+  };
+}
+
 /** The plans of a day at their hours. */
 function PlanLane({
   plans,
-  fromHour,
+  hours,
   shared,
 }: {
   plans: DayPlans;
-  fromHour: number;
+  hours: { from: number; to: number };
   shared: Shared;
 }) {
+  const fromHour = hours.from;
   const hourPx = (shared.roomy ? HOUR_REM.roomy : HOUR_REM.compact) * 16;
   return (
     <div className="relative">
+      <FreeHours
+        to={addTo(plans.day, shared)}
+        fromHour={hours.from}
+        toHour={hours.to}
+      />
       {plans.timed.map((block) => {
         const height = ((block.end - block.start) / 60) * hourPx;
         return (
@@ -384,6 +405,7 @@ function PlanLane({
               </div>
             )}
             <div
+              data-plan={block.leaving ? undefined : block.activity.id}
               className={`@container absolute ${block.moment ? "min-h-5 px-px" : "min-h-7 p-px"}`}
               style={place(block, fromHour, block)}
             >
@@ -486,7 +508,7 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
           className="grid items-stretch"
           style={{ gridTemplateColumns: "var(--lanes)" }}
         >
-          <div className="@container p-px">
+          <div className="@container p-px" data-plan={activity.id}>
             <PlanPanel
               activity={activity}
               outfits={[...shared.outfits.values()]}
@@ -564,8 +586,8 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
  * The trip as a calendar. Hours run down the page and each day is a column
  * with two sides: its plans on the left, and on the right a rail with one
  * narrow lane per person, where each outfit stands for as long as it is
- * worn. Tapping a plan opens it, tapping a figure opens dressing, and an
- * empty slot offers to pick what to wear.
+ * worn. Tapping a plan opens it, tapping a free hour adds one there, tapping
+ * a figure opens dressing, and an empty slot offers to pick what to wear.
  */
 export function Calendar({
   days,
@@ -603,6 +625,14 @@ export function Calendar({
 
   return (
     <div className={roomy ? "" : "-mx-5 overflow-x-auto px-5 lg:mx-0 lg:px-0"}>
+      <ShowAdded
+        days={days.map(({ day }) => day).join()}
+        plans={days.flatMap(({ timed, anyTime }) =>
+          [...timed.map(({ activity }) => activity), ...anyTime].map(
+            ({ id, title }) => ({ id, title }),
+          ),
+        )}
+      />
       <div
         className="grid"
         style={
@@ -619,7 +649,7 @@ export function Calendar({
           return (
             <header
               key={day}
-              className={`border-l border-line pb-1 ${inTrip.has(day) ? "" : "opacity-60"}`}
+              className={`@container border-l border-line pb-1 ${inTrip.has(day) ? "" : "opacity-60"}`}
             >
               <div className="flex items-center justify-between gap-1 pl-1.5">
                 <h2 className="min-w-0">
@@ -638,23 +668,15 @@ export function Calendar({
                     <TodayMark day={day} roomy={roomy} />
                   </Link>
                 </h2>
-                <Sheet
-                  title="New plan"
-                  triggerLabel={`Add a plan for ${name}`}
-                  triggerClassName="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-                  trigger={<Plus className="size-4" />}
-                >
-                  <ActivityForm
-                    action={saveActivity.bind(
-                      null,
-                      shared.spaceKey,
-                      shared.tripId,
-                      null,
-                    )}
-                    day={day}
-                    tripMode={shared.tripMode}
-                  />
-                </Sheet>
+                {/* A day on its own has the typing box above it instead. */}
+                {!roomy && (
+                  <AddPlan to={addTo(day, shared)}>
+                    <Plus className="size-3.5" strokeWidth={2.5} aria-hidden />
+                    <span className="hidden pr-0.5 @min-[9rem]:inline">
+                      Plan
+                    </span>
+                  </AddPlan>
+                )}
               </div>
               <div
                 className="grid"
@@ -723,7 +745,7 @@ export function Calendar({
               backgroundSize: "100% var(--hour)",
             }}
           >
-            <PlanLane plans={plans} fromHour={hours.from} shared={shared} />
+            <PlanLane plans={plans} hours={hours} shared={shared} />
             {lanes.map((lane) => (
               <WearLane
                 key={lane.key}
