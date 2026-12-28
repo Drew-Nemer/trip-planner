@@ -184,3 +184,30 @@ export function layOutPacking(
     ...bags,
   ];
 }
+
+/** What nobody wants to arrive without comes first. */
+const ESSENTIALS = ["documents", "health", "electronics"];
+
+/**
+ * The things still to pack, as a few words for a summary line: "Passport,
+ * Phone charger, Snow boots and 9 more". Null once everything is packed.
+ */
+export function whatIsLeft(items: PackingItem[], show = 3): string | null {
+  const rank = (item: PackingItem) => {
+    const index = ESSENTIALS.indexOf(item.category);
+    return index === -1 ? ESSENTIALS.length : index;
+  };
+  const names = [
+    ...new Set(
+      items
+        .filter((item) => !item.packed)
+        .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+        .map((item) => item.name),
+    ),
+  ];
+  if (names.length === 0) return null;
+  const more = names.length - show;
+  return more > 0
+    ? `${names.slice(0, show).join(", ")} and ${more} more`
+    : names.join(", ");
+}

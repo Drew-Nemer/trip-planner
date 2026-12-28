@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { guessCategory } from "./categories";
-import { layOutPacking, pocketNames, toPackingView } from "./group";
+import { layOutPacking, pocketNames, toPackingView, whatIsLeft } from "./group";
 import { parseQuickAdd } from "./quick-add";
 
 describe("parseQuickAdd", () => {
@@ -84,6 +84,20 @@ describe("layOutPacking", () => {
     expect(pocketNames(items)).toEqual({
       "Carry-on": ["Front pocket", "Garment sleeve"],
     });
+  });
+
+  it("names what is left, essentials first", () => {
+    const left = [
+      thing("Socks"),
+      thing("Charger", { category: "electronics" }),
+      thing("Passport", { category: "documents" }),
+      thing("Vitamins", { category: "health" }),
+      thing("Coat", { packed: true }),
+      thing("Boots"),
+    ];
+    expect(whatIsLeft(left)).toBe("Passport, Vitamins, Charger and 2 more");
+    expect(whatIsLeft(left.slice(0, 2))).toBe("Charger, Socks");
+    expect(whatIsLeft([thing("Coat", { packed: true })])).toBeNull();
   });
 
   it("falls back to the list for an unknown view", () => {

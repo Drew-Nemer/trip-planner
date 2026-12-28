@@ -1,7 +1,8 @@
-import { Briefcase, List, Users } from "lucide-react";
+import { Briefcase, Eye, EyeOff, List, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
 import { FilterChips } from "@/components/filter-chips";
+import { LayerChip } from "@/components/layer-chip";
 import { PersonQuickAdd } from "@/components/person-quick-add";
 import { QuickAdd } from "@/components/quick-add";
 import { SegmentedLinks } from "@/components/segmented-links";
@@ -46,10 +47,22 @@ export default async function PackingPage({
   searchParams,
 }: {
   params: Promise<{ spaceKey: string; tripId: string }>;
-  searchParams: Promise<{ who?: string; view?: string; by?: string }>;
+  searchParams: Promise<{
+    who?: string;
+    view?: string;
+    by?: string;
+    packed?: string;
+  }>;
 }) {
   const { spaceKey, tripId } = await params;
-  const { who = "all", view: viewParam, by } = await searchParams;
+  const {
+    who = "all",
+    view: viewParam,
+    by,
+    packed: packedParam,
+  } = await searchParams;
+  // A layer that can be switched off: with a lot ticked, only what is left shows.
+  const hidePacked = packedParam === "hide";
   // "by=bag" is how the bags view was addressed before it had a switch.
   const view = toPackingView(viewParam ?? (by === "bag" ? "bags" : undefined));
   const [allItems, people, outfitLinks] = await Promise.all([
@@ -83,12 +96,17 @@ export default async function PackingPage({
         ? "the shared things"
         : `${person?.name ?? "these"}'s things`;
 
-  const href = (next: { who?: string; view?: PackingView }) => {
+  const href = (next: {
+    who?: string;
+    view?: PackingView;
+    hidePacked?: boolean;
+  }) => {
     const query = new URLSearchParams();
     const nextWho = next.who ?? who;
     const nextView = next.view ?? view;
     if (nextView !== "list") query.set("view", nextView);
     if (nextWho !== "all") query.set("who", nextWho);
+    if (next.hidePacked ?? hidePacked) query.set("packed", "hide");
     const suffix = query.size > 0 ? `?${query}` : "";
     return routes.packing(spaceKey, tripId) + suffix;
   };
@@ -166,17 +184,35 @@ export default async function PackingPage({
               <SelectToggle />
             </div>
 
-            {people.length > 0 && view !== "people" && (
-              <FilterChips
-                label="Whose things"
-                current={who}
-                options={[
-                  { value: "all", label: "Everyone" },
-                  ...people.map((p) => ({ value: p.id, label: p.name })),
-                  { value: "shared", label: "Shared" },
-                ].map((chip) => ({ ...chip, href: href({ who: chip.value }) }))}
-              />
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {people.length > 0 && view !== "people" && (
+                <FilterChips
+                  label="Whose things"
+                  current={who}
+                  options={[
+                    { value: "all", label: "Everyone" },
+                    ...people.map((p) => ({ value: p.id, label: p.name })),
+                    { value: "shared", label: "Shared" },
+                  ].map((chip) => ({
+                    ...chip,
+                    href: href({ who: chip.value }),
+                  }))}
+                />
+              )}
+              {packed > 0 && (
+                <LayerChip
+                  on={hidePacked}
+                  href={href({ hidePacked: !hidePacked })}
+                >
+                  {hidePacked ? (
+                    <EyeOff className="size-4" aria-hidden />
+                  ) : (
+                    <Eye className="size-4" aria-hidden />
+                  )}
+                  {hidePacked ? "Packed hidden" : "Hide packed"}
+                </LayerChip>
+              )}
+            </div>
 
             {view === "bags" && bags.length === 0 && (
               <p className="text-sm text-muted-foreground">
@@ -221,34 +257,45 @@ export default async function PackingPage({
                         {block.left === 0 ? "Done" : `${block.left} to go`}
                       </span>
                     </h2>
-                    {block.sections.map((section) => (
-                      <div key={section.key}>
-                        {section.label && (
-                          <h3 className="eyebrow mt-2 border-t border-border px-3 pt-2.5">
-                            {section.label}
-                          </h3>
-                        )}
-                        <ul>
-                          {section.items.map((item) => (
-                            <PackingItemRow
-                              key={item.id}
-                              item={item}
-                              people={people}
-                              bags={bags}
-                              pockets={allPockets}
-                              outfits={outfitsWith(item.id)}
-                              spaceKey={spaceKey}
-                              showOwner={
-                                view !== "people" &&
-                                who === "all" &&
-                                people.length > 0
-                              }
-                              showPlace={view !== "bags"}
-                            />
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
+                    {block.sections.map((section) => {
+                      const rows = hidePacked
+                        ? section.items.filter((item) => !item.packed)
+                        : section.items;
+                      if (rows.length === 0) return null;
+                      return (
+                        <div key={section.key}>
+                          {section.label && (
+                            <h3 className="eyebrow mt-2 border-t border-border px-3 pt-2.5">
+                              {section.label}
+                            </h3>
+                          )}
+                          <ul>
+                            {rows.map((item) => (
+                              <PackingItemRow
+                                key={item.id}
+                                item={item}
+                                people={people}
+                                bags={bags}
+                                pockets={allPockets}
+                                outfits={outfitsWith(item.id)}
+                                spaceKey={spaceKey}
+                                showOwner={
+                                  view !== "people" &&
+                                  who === "all" &&
+                                  people.length > 0
+                                }
+                                showPlace={view !== "bags"}
+                              />
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })}
+                    {hidePacked && block.total > block.left && (
+                      <p className="px-3 pb-2 text-xs text-muted-foreground">
+                        {block.total - block.left} packed
+                      </p>
+                    )}
                     {view === "bags" && block.bag && (
                       <div className="mt-1 border-t border-border px-2 pt-2 pb-1.5">
                         <QuickAdd

@@ -1,6 +1,7 @@
-import { BedDouble, Plus } from "lucide-react";
+import { BedDouble, Plus, Shirt } from "lucide-react";
 import type { Metadata } from "next";
 import { Fragment } from "react";
+import { LayerChip } from "@/components/layer-chip";
 import { QuickAdd } from "@/components/quick-add";
 import { Sheet } from "@/components/sheet";
 import { CalendarLink } from "@/features/calendar/calendar-link";
@@ -46,10 +47,14 @@ function comesBefore(
 
 export default async function ItineraryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ spaceKey: string; tripId: string }>;
+  searchParams: Promise<{ outfits?: string }>;
 }) {
   const { spaceKey, tripId } = await params;
+  // A layer that can be switched off, to read the plan as a plain itinerary.
+  const showOutfits = (await searchParams).outfits !== "off";
   const [trip, stops, activities, outfitLinks, people, timings] =
     await Promise.all([
       getTrip(spaceKey, tripId),
@@ -67,25 +72,51 @@ export default async function ItineraryPage({
   const forecast = await getRouteForecast(
     legs.map(({ stop, from, to }) => ({ place: stop.place, from, to })),
   );
-  const outfitsFor = (activity: Activity) => (
-    <PlanOutfits
-      activity={activity}
-      outfits={outfitLinks.outfits}
-      worn={
-        new Set(
-          outfitLinks.activities
-            .filter((link) => link.activity_id === activity.id)
-            .map((link) => link.outfit_id),
-        )
-      }
-      people={people}
-      spaceKey={spaceKey}
-    />
-  );
+  const outfitsFor = (activity: Activity) =>
+    showOutfits && (
+      <PlanOutfits
+        activity={activity}
+        outfits={outfitLinks.outfits}
+        worn={
+          new Set(
+            outfitLinks.activities
+              .filter((link) => link.activity_id === activity.id)
+              .map((link) => link.outfit_id),
+          )
+        }
+        people={people}
+        spaceKey={spaceKey}
+      />
+    );
 
   return (
     <div className="space-y-10">
-      <StopsStrip trip={trip} stops={stops} legs={legs} spaceKey={spaceKey} />
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <StopsStrip
+            trip={trip}
+            stops={stops}
+            legs={legs}
+            spaceKey={spaceKey}
+          />
+        </div>
+        {activities.length > 0 && (
+          <nav aria-label="What the plan shows" className="shrink-0">
+            <LayerChip
+              on={showOutfits}
+              href={`${routes.trip(spaceKey, tripId)}${showOutfits ? "?outfits=off" : ""}`}
+              title={showOutfits ? "Hide outfits" : "Show outfits"}
+            >
+              <Shirt className="size-4" aria-hidden />
+              {/* The shirt says it on a phone, where the row is short. */}
+              <span className="max-sm:sr-only">Outfits</span>
+              <span className="sr-only">
+                {showOutfits ? "are showing" : "are hidden"}
+              </span>
+            </LayerChip>
+          </nav>
+        )}
+      </div>
       {trip.notes && (
         <p className="card whitespace-pre-line p-4 text-muted-foreground">
           {trip.notes}
