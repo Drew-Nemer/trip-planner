@@ -125,13 +125,25 @@ const PRINTS: Record<Print, (id: string, color: string) => ReactNode> = {
     </Tile>
   ),
   // Leopard: the spots are always dark, whatever is underneath.
-  animal: (id) => (
-    <Tile id={id} width={16} height={16}>
-      <g fill="#3a2a1e" opacity=".8">
-        <path d="M2 3q2-2 4 0q-1 3-3 2z" />
-        <path d="M10 6q3-1 3 2q-2 2-4 0z" />
-        <path d="M4 11q2-1 3 1q-1 3-3 2z" />
-        <path d="M12 13q2-2 3 0q0 2-2 2z" />
+  // Open spots with a warm middle; on dark cloth the spots turn to tan.
+  animal: (id, color) => (
+    <Tile id={id} width={16} height={16} turn={12}>
+      <g fill={color === PAPER ? "#7d5a34" : "#8a5a2c"} opacity=".75">
+        <circle cx="4" cy="4.2" r="1.7" />
+        <circle cx="12" cy="7.8" r="1.6" />
+        <circle cx="5.4" cy="12.4" r="1.7" />
+      </g>
+      <g
+        fill="none"
+        stroke={color === PAPER ? "#e2bd86" : "#2f2118"}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity=".9"
+      >
+        <path d="M2.2 5.6q-1-3 1.6-3.6M5.6 2.8q1.4 2-.6 3.6" />
+        <path d="M10.2 8.8q-.6-2.8 1.8-3.2M13.8 7q.6 2.6-1.6 3.2" />
+        <path d="M3.6 13.6q-.8-2.6 1.4-3.2M7 11.4q1 2.2-1 3.2" />
+        <path d="M13.4 13.8l.1.1M9.2 1.6l.1.1" />
       </g>
     </Tile>
   ),

@@ -7,12 +7,14 @@
  * the rest of the name does not say what the piece is, those words stand in.
  */
 
+import type { GarmentSlot } from "@/lib/database.types";
+
 type Brand = {
   /** Matched against the name in lower case. */
   words: string;
   name: string;
   /** What the brand alone means, and the slot where it means that. */
-  means?: [slot: string, words: string];
+  means?: [slot: GarmentSlot, words: string];
 };
 
 const BRANDS: Brand[] = [
@@ -249,4 +251,11 @@ export function brandIn(
     return { brand: brand.name, text: `${rest}${stands}`.trim() };
   }
   return { text: lower };
+}
+
+/** Where a brand on its own is worn: "Levi's" on the legs, "Docs" on the feet. */
+export function brandSlot(name: string): GarmentSlot | null {
+  for (const [pattern, brand] of MATCHERS)
+    if (pattern.test(name)) return brand.means?.[0] ?? null;
+  return null;
 }

@@ -21,6 +21,7 @@ import {
   type Slot,
   slotByName,
   slotFor,
+  slotTyped,
 } from "./garments";
 import { OutfitFigure, uncoloredPiece } from "./outfit-figure";
 import { flip, slotAt, type Zone } from "./rack";
@@ -243,6 +244,22 @@ export function Dresser({
       change({ off: [], on: [piece.id] });
       await saved(() => onWear(piece.id, true));
     });
+  };
+
+  /** What was typed goes on, in place of what was on there. */
+  const addTyped = async (text: string) => {
+    const goes = slotTyped(text, slot);
+    const off = ONE_AT_A_TIME.has(goes)
+      ? wearing.filter((piece) => piece.slot === goes).map((piece) => piece.id)
+      : [];
+    const already = closet.find(
+      (piece) => piece.name.toLowerCase() === text.trim().toLowerCase(),
+    );
+    await onAdd(text, slot);
+    // On first and off second, so a failure leaves one too many, never none.
+    const replaced = off.filter((id) => id !== already?.id);
+    if (replaced.length > 0) await onSwap(replaced, null);
+    if (goes !== slot) open(goes);
   };
 
   const restyle = (id: string, look: Changes | null) =>
@@ -641,14 +658,14 @@ export function Dresser({
               </p>
             )}
             <QuickAdd
-              onAdd={(text) => onAdd(text, slot)}
+              onAdd={(text) => addTyped(text)}
               label={`Add to ${label}`}
               placeholder={`Add to ${label}…`}
               suggestions={GARMENT_SUGGESTIONS.filter(
                 (name) => slotByName(name) === slot,
               )}
               preview={(typed) => {
-                const look = lookWith(typed, slotByName(typed) ?? slot);
+                const look = lookWith(typed, slotTyped(typed, slot));
                 return (
                   look && (
                     <p className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">

@@ -15,7 +15,7 @@ import {
   parseForm,
   text,
 } from "@/lib/forms";
-import { SLOT_VALUES, slotByName } from "./garments";
+import { SLOT_VALUES, slotByName, slotTyped } from "./garments";
 import { TIME_OF_DAY_VALUES } from "./when";
 
 /** Names a new outfit. Started from a plan, it is set to be worn for that plan. */
@@ -143,7 +143,10 @@ export async function addPieces(
         .insert({
           ...piece,
           category: guessCategory(piece.name),
-          slot: slotByName(piece.name) ? null : under,
+          slot:
+            under && !slotByName(piece.name)
+              ? slotTyped(piece.name, under)
+              : null,
           person_id: outfit.person_id,
           trip_id: outfit.trip_id,
           space_id: outfit.space_id,
