@@ -361,6 +361,23 @@ export type TripPetCheck = {
   checked_at: string;
 };
 
+/** One picture kept with a plan. Lists read when it changed, never the picture. */
+export type PlanPhoto = {
+  activity_id: string;
+  /** What the plan looks like, or its ticket. A plan can have one of each. */
+  kind: "photo" | "ticket";
+  space_id: string;
+  trip_id: string;
+  /** The bytes, written the way Postgres does: `\x` and then hex. */
+  picture: string;
+  type: "image/jpeg" | "image/webp" | "image/png";
+  /** One from an email never replaces one that was added. */
+  source: "added" | "email";
+  changed_at: string;
+  /** When it was taken off, or its plan was deleted. */
+  left_at: string | null;
+};
+
 /** Columns the database fills in when an insert leaves them out. */
 type Table<Row, Defaulted extends keyof Row> = {
   Row: Row;
@@ -477,6 +494,10 @@ export type Database = {
       pet_items: Table<PetItem, Generated>;
       trip_pets: Table<TripPet, never>;
       trip_pet_checks: Table<TripPetCheck, "checked_at">;
+      plan_photos: Table<
+        PlanPhoto,
+        "kind" | "source" | "changed_at" | "left_at"
+      >;
     };
     Views: Record<never, never>;
     Functions: {
