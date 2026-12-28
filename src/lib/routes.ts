@@ -3,6 +3,9 @@ export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
   /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
+  /** The plan as a calendar: hours down, plans beside what is worn for them. */
+  schedule: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/schedule`,
   /** A trip's home: the big picture, and today while the trip is on. */
   overview: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/overview`,
