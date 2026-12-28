@@ -5,10 +5,10 @@ import { addDays } from "@/lib/dates";
 
 /** How much of the trip the calendar shows at once. */
 export const VIEWS = {
-  day: { label: "Day", days: 1 },
-  "3days": { label: "3 days", days: 3 },
+  day: { label: "1", days: 1 },
+  "3days": { label: "3", days: 3 },
   week: { label: "Week", days: 7 },
-  trip: { label: "Trip", days: null },
+  trip: { label: "All", days: null },
 } as const;
 
 export type View = keyof typeof VIEWS;

@@ -1,6 +1,5 @@
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, UserRound } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { QuickAdd } from "@/components/quick-add";
 import { quickAddActivity } from "@/features/itinerary/actions";
@@ -8,28 +7,30 @@ import { AddPlan } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { TripViewButton } from "@/features/navigation/trip-view-button";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { Calendar, type Lane } from "@/features/schedule/calendar";
-import { DayStrip } from "@/features/schedule/day-strip";
+import { DaysShown } from "@/features/schedule/days-shown";
 import { KeepBox } from "@/features/schedule/keep-box";
 import {
   daysShown,
   hoursShown,
   isView,
   layOutDay,
+  VIEW_VALUES,
   VIEWS,
   type View,
 } from "@/features/schedule/layout";
-import { CalendarToolbar, PlanViewSwitch } from "@/features/schedule/toolbar";
+import { ViewLayer } from "@/features/schedule/view-button";
 import { listPeople } from "@/features/spaces/queries";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
 import {
   addDays,
+  formatDays,
   formatMonthDay,
-  formatShortDay,
   formatWeekday,
 } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -179,12 +180,17 @@ export default async function SchedulePage({
     view === "day"
       ? { day: first, earlier: beside(-1), later: beside(1) }
       : undefined;
-  // A row of the trip's days, unless they are all on screen already or, for
-  // one day of a short trip, all in the title strip.
-  const dayStrip =
-    !allDays.every((day) => shown.includes(day)) &&
-    !(oneDay && allDays.length <= 3);
-  const arrows = !oneDay && (earlier || later);
+  // Several days go by their dates, and turn by as many as are on screen.
+  const someDays =
+    view === "day" || view === "trip"
+      ? undefined
+      : {
+          name: formatDays(first, last),
+          before: earlier
+            ? { label: "Earlier days", href: earlier }
+            : undefined,
+          after: later ? { label: "Later days", href: later } : undefined,
+        };
 
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
@@ -192,19 +198,34 @@ export default async function SchedulePage({
         <TitleBar
           spaceKey={spaceKey}
           tripId={tripId}
-          title="Plan"
           days={oneDay}
+          one={someDays}
           tools={
-            <PlanViewSwitch
-              current={view}
-              listHref={`${routes.trip(spaceKey, tripId)}${showOutfits ? "" : "?outfits=off"}`}
-              boardHref={routes.board(spaceKey, tripId)}
-              viewHref={(value) => link({ view: value })}
+            <TripViewButton
+              spaceKey={spaceKey}
+              tripId={tripId}
+              current="calendar"
+              days={view}
               outfits={{
                 on: showOutfits,
                 href: link({ outfits: !showOutfits }),
               }}
-            />
+            >
+              <DaysShown
+                view={view}
+                hrefs={Object.fromEntries(
+                  VIEW_VALUES.map((value) => [value, link({ view: value })]),
+                )}
+              />
+              {only && (
+                <ViewLayer
+                  icon={<UserRound aria-hidden />}
+                  label={`Only ${only.label}`}
+                  on
+                  href={link({ who: null })}
+                />
+              )}
+            </TripViewButton>
           }
           add={
             <AddPlan
@@ -214,43 +235,6 @@ export default async function SchedulePage({
             />
           }
         />
-        {(dayStrip || arrows || only) && (
-          <CalendarToolbar
-            earlier={oneDay ? null : earlier}
-            later={oneDay ? null : later}
-          >
-            {/* Where there is room; a phone has the arrows, or the strip's days. */}
-            {dayStrip && (
-              <div className="hidden min-w-0 flex-1 sm:block">
-                <DayStrip
-                  days={allDays.map((day) => ({
-                    day,
-                    weekday: formatShortDay(day).slice(0, 3),
-                    date: Number(day.slice(8)),
-                    href: link({
-                      from: day,
-                      view: view === "trip" ? "day" : view,
-                    }),
-                    shown: shown.includes(day),
-                    inTrip: inTrip.has(day),
-                  }))}
-                />
-              </div>
-            )}
-            {only && (
-              <Link
-                href={link({ who: null })}
-                replace
-                scroll={false}
-                className="chip chip-on shrink-0"
-              >
-                <span className="as-typed">{only.label}</span> only
-                <X className="size-3.5" aria-label="Show everyone" />
-              </Link>
-            )}
-          </CalendarToolbar>
-        )}
-
         <p className="sr-only" aria-live="polite">
           Showing{" "}
           {first === last

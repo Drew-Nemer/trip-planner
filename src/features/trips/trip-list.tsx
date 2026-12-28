@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronRight, MapPin } from "lucide-react";
-import Link from "next/link";
+import { OpenTrip } from "@/features/navigation/last-view";
 import { formatDateRange } from "@/lib/dates";
-import { routes } from "@/lib/routes";
 import { sortTrips } from "./order";
 import type { TripSummary } from "./queries";
 import { TripTiming } from "./trip-timing";
@@ -9,8 +8,9 @@ import { TripTiming } from "./trip-timing";
 /** The trip under way or coming up, with room for where and how far along. */
 function NextTrip({ spaceKey, trip }: { spaceKey: string; trip: TripSummary }) {
   return (
-    <Link
-      href={routes.overview(spaceKey, trip.id)}
+    <OpenTrip
+      spaceKey={spaceKey}
+      tripId={trip.id}
       className="card press block p-5"
     >
       <div className="flex items-start justify-between gap-3">
@@ -39,7 +39,7 @@ function NextTrip({ spaceKey, trip }: { spaceKey: string; trip: TripSummary }) {
           </p>
         </div>
       )}
-    </Link>
+    </OpenTrip>
   );
 }
 
@@ -55,8 +55,9 @@ function TripRows({
     <ul className="divide-y divide-line">
       {trips.map((trip) => (
         <li key={trip.id}>
-          <Link
-            href={routes.overview(spaceKey, trip.id)}
+          <OpenTrip
+            spaceKey={spaceKey}
+            tripId={trip.id}
             className="press flex min-h-16 items-center gap-3 px-1 py-2.5"
           >
             <span className="min-w-0 flex-1">
@@ -73,7 +74,7 @@ function TripRows({
               className="size-4 shrink-0 text-muted-foreground"
               aria-hidden
             />
-          </Link>
+          </OpenTrip>
         </li>
       ))}
     </ul>

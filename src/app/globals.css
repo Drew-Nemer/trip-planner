@@ -623,26 +623,39 @@
   .strip-add {
     @apply border-primary bg-primary pr-3 pl-2 font-bold text-primary-foreground hover:border-primary hover:bg-pine-deep;
   }
-  /* One of the four areas in the menu. The current one fills with its own
-     deep color: the area's shade, halfway to ink. */
-  .area-link {
-    @apply flex items-center font-semibold text-muted-foreground transition-colors hover:text-foreground;
-    &[aria-current="page"] {
-      background: color-mix(in oklab, var(--area-shade) 50%, var(--foreground));
-      @apply font-bold text-white;
+  /* The areas of a trip, in columns of one width, so that the highlight under
+     the current one can slide to the next by counting columns. It rests in
+     the area's own deep color: the area's shade, halfway to ink. */
+  .area-bar {
+    @apply relative grid auto-cols-fr grid-flow-col;
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      left: 0;
+      width: calc(100% / var(--areas));
+      border-radius: inherit;
+      background: color-mix(
+        in oklab,
+        var(--area-shade, var(--foreground)) 50%,
+        var(--foreground)
+      );
+      transform: translateX(calc(100% * var(--at, 0)));
+      opacity: 0;
+      transition:
+        transform 280ms var(--spring),
+        background-color 200ms ease-out,
+        opacity 150ms ease-out;
+    }
+    &[data-on]::before {
+      opacity: 1;
     }
   }
-  .area-trip {
-    --area-shade: #3f5964;
-  }
-  .area-plan {
-    --area-shade: var(--color-indigo-600);
-  }
-  .area-outfits {
-    --area-shade: var(--color-pink-600);
-  }
-  .area-packing {
-    --area-shade: var(--color-amber-600);
+  .area-link {
+    @apply relative flex w-full items-center justify-center font-semibold text-muted-foreground transition-colors hover:text-foreground;
+    &[aria-current="page"] {
+      @apply font-bold text-white;
+    }
   }
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-pine-deep;

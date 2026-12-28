@@ -1,55 +1,36 @@
 import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
-import { petsInUse } from "@/features/pets/queries";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
-import { listTripLinks } from "./queries";
+import { tripMenu } from "./queries";
 import { TripNav } from "./trip-nav";
 import { TRIP_SETTINGS_ID } from "./trip-settings";
 
 /**
- * The frame around every area of a trip: the navigation, which sits at the
- * bottom of a phone and in one bar at the top of anything wider. Each page
- * puts its own `TitleBar` in place. A page fills a reading-width column
- * unless its outermost element is marked `data-wide`, which lets it spread
- * into columns, and into more of them on a large screen.
+ * The frame around a trip: the navigation, which sits at the bottom of a
+ * phone and in one bar at the top of anything wider, and the trip's settings.
+ * It stays while the pages inside it change. A page sits in a `TripPage` and
+ * puts its own `TitleBar` in place.
  */
 export async function TripFrame({
   spaceKey,
   tripId,
-  edge = false,
   children,
 }: {
   spaceKey: string;
   tripId: string;
-  /**
-   * For a page that is a scene and runs to the edges of the screen, under
-   * the bars. It keeps its own words between `--frame-top` and
-   * `--frame-bottom`, where the bars end.
-   */
-  edge?: boolean;
   children: ReactNode;
 }) {
-  const [trip, trips, hasPets] = await Promise.all([
+  const [trip, menu] = await Promise.all([
     getTrip(spaceKey, tripId),
-    listTripLinks(spaceKey),
-    petsInUse(spaceKey),
+    tripMenu(spaceKey, tripId),
   ]);
 
   return (
-    <div
-      data-edge={edge ? "" : undefined}
-      className={`group/trip flex min-w-0 flex-1 flex-col ${edge ? "" : "pb-28 md:pb-10"}`}
-    >
-      <TripNav
-        spaceKey={spaceKey}
-        tripId={trip.id}
-        tripName={trip.name}
-        trips={trips}
-        hasPets={hasPets}
-      />
+    <div className="group/trip flex min-w-0 flex-1 flex-col">
+      <TripNav tripName={trip.name} {...menu} />
       {/* Opened from the menus; the trip is renamed here and nowhere else. */}
       <Sheet
         title="Trip settings"
@@ -74,13 +55,35 @@ export async function TripFrame({
           }
         />
       </Sheet>
-      {edge ? (
-        <main className="flex min-w-0 flex-1 flex-col">{children}</main>
-      ) : (
-        <main className="mx-auto w-full max-w-5xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))] md:pt-[calc(5.75rem+var(--safe-top))] lg:px-6 2xl:max-w-7xl [&>*:not([data-wide])]:max-w-2xl">
-          {children}
-        </main>
-      )}
+      {children}
     </div>
+  );
+}
+
+/**
+ * Where a page's own content goes. It fills a reading-width column unless its
+ * outermost element is marked `data-wide`, which lets it spread into columns,
+ * and into more of them on a large screen.
+ */
+export function TripPage({
+  edge = false,
+  children,
+}: {
+  /**
+   * For a page that is a scene and runs to the edges of the screen, under
+   * the bars. It keeps its own words between `--frame-top` and
+   * `--frame-bottom`, where the bars end.
+   */
+  edge?: boolean;
+  children: ReactNode;
+}) {
+  return edge ? (
+    <main data-edge className="group/page flex min-w-0 flex-1 flex-col">
+      {children}
+    </main>
+  ) : (
+    <main className="group/page mx-auto w-full max-w-5xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))] pb-28 md:pt-[calc(5.75rem+var(--safe-top))] md:pb-10 lg:px-6 2xl:max-w-7xl [&>*:not([data-wide])]:max-w-2xl">
+      {children}
+    </main>
   );
 }

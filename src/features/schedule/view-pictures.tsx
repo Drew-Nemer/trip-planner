@@ -1,5 +1,5 @@
-/** Every way of looking at the plan that has a picture. */
-export type PlanView = "list" | "board" | "day" | "3days" | "week" | "trip";
+/** Every way of looking at a trip that has a picture. */
+export type PicturedView = "list" | "calendar" | "board" | "overview";
 
 const HOURS = [9, 17, 25, 33];
 
@@ -26,7 +26,7 @@ function Columns({ blocks }: { blocks: [number, number, number, number][] }) {
   );
 }
 
-const PICTURES: Record<PlanView, React.ReactNode> = {
+const PICTURES: Record<PicturedView, React.ReactNode> = {
   list: [8, 17, 26, 35].map((y, index) => (
     <g key={y} fill="currentColor">
       <circle cx={8} cy={y} r={2.5} opacity={0.8} />
@@ -59,28 +59,7 @@ const PICTURES: Record<PlanView, React.ReactNode> = {
       </g>
     </>
   ),
-  day: (
-    <Columns
-      blocks={[
-        [10, 6, 38, 9],
-        [10, 18, 38, 6],
-        [10, 27, 38, 10],
-      ]}
-    />
-  ),
-  "3days": (
-    <Columns
-      blocks={[
-        [5, 6, 14, 12],
-        [5, 22, 14, 8],
-        [21, 10, 14, 15],
-        [21, 29, 14, 7],
-        [37, 6, 14, 8],
-        [37, 18, 14, 14],
-      ]}
-    />
-  ),
-  week: (
+  calendar: (
     <Columns
       blocks={[
         [4, 6, 5.5, 10],
@@ -93,23 +72,11 @@ const PICTURES: Record<PlanView, React.ReactNode> = {
       ]}
     />
   ),
-  trip: (
+  overview: (
     <g fill="currentColor">
-      {[4, 15, 26, 37].map((x, index) => (
-        <g key={x}>
-          <rect x={x} y={5} width={9} height={3} rx={1.5} opacity={0.8} />
-          <rect
-            x={x}
-            y={11}
-            width={9}
-            height={[24, 16, 20, 11][index]}
-            rx={2}
-            opacity={index % 2 ? 0.8 : 0.4}
-          />
-        </g>
-      ))}
-      <rect x={48} y={5} width={4} height={3} rx={1.5} opacity={0.3} />
-      <rect x={48} y={11} width={4} height={18} rx={2} opacity={0.2} />
+      <rect x={5} y={5} width={46} height={12} rx={3} opacity={0.8} />
+      <rect x={5} y={21} width={21} height={16} rx={3} opacity={0.4} />
+      <rect x={30} y={21} width={21} height={16} rx={3} opacity={0.4} />
     </g>
   ),
 };
@@ -119,7 +86,7 @@ export function ViewPicture({
   view,
   className,
 }: {
-  view: PlanView;
+  view: PicturedView;
   className?: string;
 }) {
   return (

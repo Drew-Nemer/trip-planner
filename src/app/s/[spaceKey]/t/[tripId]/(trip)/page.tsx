@@ -16,9 +16,9 @@ import {
   shows,
 } from "@/features/itinerary/show";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { TripViewButton } from "@/features/navigation/trip-view-button";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
-import { PlanViewSwitch } from "@/features/schedule/toolbar";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
@@ -63,18 +63,11 @@ export default async function ItineraryPage({ params, searchParams }: Props) {
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
-        title="Plan"
         tools={
-          <PlanViewSwitch
+          <TripViewButton
+            spaceKey={spaceKey}
+            tripId={tripId}
             current="list"
-            listHref={planLink(spaceKey, tripId, {
-              show: readShow(search.show),
-              outfits: showOutfits,
-            })}
-            boardHref={routes.board(spaceKey, tripId)}
-            viewHref={(view) =>
-              `${routes.schedule(spaceKey, tripId)}?view=${view}${showOutfits ? "" : "&outfits=off"}`
-            }
             outfits={{
               on: showOutfits,
               href: planLink(spaceKey, tripId, {

@@ -5,11 +5,11 @@ import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { TripViewButton } from "@/features/navigation/trip-view-button";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { sceneryFor } from "@/features/pictures/scenery";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
-import { PlanViewSwitch } from "@/features/schedule/toolbar";
 import { figureOf } from "@/features/spaces/avatar";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
@@ -23,19 +23,13 @@ type Props = { params: Promise<{ spaceKey: string; tripId: string }> };
 
 export default async function BoardPage({ params }: Props) {
   const { spaceKey, tripId } = await params;
-  const calendar = routes.schedule(spaceKey, tripId);
   return (
     <>
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
         tools={
-          <PlanViewSwitch
-            current="board"
-            listHref={routes.trip(spaceKey, tripId)}
-            boardHref={routes.board(spaceKey, tripId)}
-            viewHref={(view) => `${calendar}?view=${view}`}
-          />
+          <TripViewButton spaceKey={spaceKey} tripId={tripId} current="board" />
         }
         add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
       />

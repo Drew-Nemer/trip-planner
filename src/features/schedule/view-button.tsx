@@ -50,7 +50,7 @@ export function ViewButton({
           </>
         }
       >
-        <ul className="grid grid-cols-3 gap-3">
+        <ul className="grid grid-cols-4 gap-2">
           {choices.map(({ value, label, picture, href, push }) => (
             <li key={value}>
               <Link
@@ -64,7 +64,7 @@ export function ViewButton({
                 className="group block rounded-2xl text-center"
               >
                 <span className="press grid h-24 place-items-center rounded-2xl border border-line bg-scene-ridge/60 text-muted-foreground transition-colors group-hover:border-foreground group-hover:text-foreground group-aria-[current]:border-primary group-aria-[current]:bg-primary group-aria-[current]:text-primary-foreground">
-                  <span className="grid h-14 w-[4.75rem] place-items-center [&>svg]:size-full">
+                  <span className="grid h-12 w-4/5 place-items-center [&>svg]:size-full">
                     {picture}
                   </span>
                 </span>
