@@ -11,9 +11,10 @@ export type Place = {
 };
 
 const AREA_PATHS: Record<Area, (spaceKey: string, tripId: string) => string> = {
-  overview: routes.overview,
+  trip: routes.board,
   plan: routes.trip,
   calendar: routes.schedule,
+  overview: routes.overview,
   outfits: routes.outfits,
   packing: routes.packing,
   todos: routes.todos,
@@ -29,6 +30,13 @@ export const areaHref = (area: Area, spaceKey: string, tripId: string) =>
  */
 export const stepHref = (area: Area, spaceKey: string, tripId: string) =>
   `${areaHref(area, spaceKey, tripId)}${area === "outfits" ? "?days=all" : ""}`;
+
+/**
+ * Whether someone standing in `at` can follow a step for `area` right there.
+ * "trip" is any look at the trip, so nobody is moved off the one they chose.
+ */
+export const isIn = (area: Area, at: Area | null) =>
+  at === area || (area === "trip" && (at === "plan" || at === "calendar"));
 
 /** Reads a path such as "/s/<key>/t/<trip>/packing". Null outside a household. */
 export function placeOf(pathname: string): Place | null {

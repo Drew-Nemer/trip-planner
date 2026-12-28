@@ -12,7 +12,7 @@ import {
 } from "./guides";
 import { onHelpAsked } from "./help-button";
 import { HelpPanel } from "./help-panel";
-import { areaHref, placeOf, stepHref } from "./place";
+import { isIn, placeOf, stepHref } from "./place";
 import { hasSeen, markSeen } from "./seen";
 import { bringIntoView, findTarget, isOffScreen } from "./target";
 
@@ -38,6 +38,7 @@ export function Guide() {
   const place = useMemo(() => placeOf(pathname), [pathname]);
   const spaceKey = place?.spaceKey ?? null;
   const tripId = place?.tripId ?? null;
+  const area = place?.area ?? null;
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [offering, setOffering] = useState(false);
@@ -54,7 +55,7 @@ export function Guide() {
 
   // The first time one of a trip's areas is opened on this device, offer the
   // tour. Whatever the answer, it is never offered again.
-  const inAnArea = place?.area != null;
+  const inAnArea = area !== null;
   useEffect(() => {
     if (!inAnArea || hasSeen(TOUR.id)) return;
     const timer = setTimeout(() => {
@@ -88,12 +89,12 @@ export function Guide() {
       setShown({ step, target });
     };
 
-    const at =
+    const home =
       step.area && spaceKey && tripId
-        ? ([step.area, spaceKey, tripId] as const)
+        ? stepHref(step.area, spaceKey, tripId)
         : null;
-    if (at && areaHref(...at) !== pathname) {
-      router.push(stepHref(...at));
+    if (home && step.area && !isIn(step.area, area)) {
+      router.push(home);
       // This runs again when the address changes. If it never does, say with
       // no signal, the step is still shown, just without its pointer.
       const stuck = setTimeout(() => show(null), PATIENCE_MS);
@@ -101,8 +102,8 @@ export function Guide() {
     }
 
     // One look is open: the shelves are the same page, so this goes on below.
-    if (at && new URLSearchParams(window.location.search).has("look")) {
-      router.push(stepHref(...at));
+    if (home && new URLSearchParams(window.location.search).has("look")) {
+      router.push(home);
     }
 
     const marker = step.target;
@@ -130,7 +131,7 @@ export function Guide() {
     check();
     const checking = setInterval(check, CHECK_EVERY_MS);
     return () => clearInterval(checking);
-  }, [step, pathname, spaceKey, tripId, router]);
+  }, [step, area, spaceKey, tripId, router]);
 
   let note: Note | null = null;
   if (offering) {
@@ -184,7 +185,7 @@ export function Guide() {
     <>
       {helpOpen && (
         <HelpPanel
-          area={place?.area ?? null}
+          area={area}
           tripOpen={tripId !== null}
           onPick={start}
           onClose={() => setHelpOpen(false)}
