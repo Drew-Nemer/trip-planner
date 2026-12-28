@@ -30,10 +30,18 @@ export type Space = {
   created_at: string;
 };
 
+/** How a person's figure is drawn. Every part is optional. */
+export type Avatar = {
+  skin?: string;
+  build?: string;
+  hair?: { style?: string; color?: string };
+};
+
 export type Person = {
   id: string;
   space_id: string;
   name: string;
+  avatar: Avatar | null;
   created_at: string;
 };
 
@@ -188,7 +196,7 @@ export type Database = {
   public: {
     Tables: {
       spaces: Table<Space, Generated>;
-      people: Table<Person, Generated>;
+      people: Table<Person, Generated | "avatar">;
       trips: Table<Trip, Generated | "notes" | "get_ready_minutes">;
       stops: Table<Stop, Generated>;
       activities: Table<
