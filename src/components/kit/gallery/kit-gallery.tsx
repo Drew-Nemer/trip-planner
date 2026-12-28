@@ -13,8 +13,8 @@ import { DEMOS } from "./demos";
 
 /**
  * The color each area lends to the pieces inside it, through `--area`.
- * These are stand-ins taken from the icon set's area tints: the design
- * thread decides each area's real color, paper and texture.
+ * These are stand-ins taken from the icon set's area tints, until the theme
+ * sets `--area` from `data-area` itself.
  */
 const AREAS: {
   key: string;
@@ -219,14 +219,6 @@ function Element({ entry }: { entry: KitEntry }) {
               <div>
                 <dt className="label-tiny text-muted-foreground">Note</dt>
                 <dd>{entry.note}</dd>
-              </div>
-            )}
-            {entry.owner && (
-              <div>
-                <dt className="label-tiny text-muted-foreground">
-                  Looked after by
-                </dt>
-                <dd>The thread “{entry.owner}”</dd>
               </div>
             )}
             {entry.files.length > 0 && (
