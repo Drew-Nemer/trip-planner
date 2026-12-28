@@ -1,54 +1,58 @@
-import { Check, ChevronLeft, ChevronRight, List } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AREA_ICONS } from "@/components/icons";
 import { VIEW_VALUES, VIEWS, type View } from "./layout";
+import { ViewButton, type ViewChoice } from "./view-button";
+import type { PlanView } from "./view-pictures";
 
 const TRACK =
   "inline-flex shrink-0 rounded-full border border-glass-border bg-glass-strong p-1";
 const SEGMENT =
-  "inline-flex min-h-9 items-center gap-1 rounded-full px-1 text-[13px] font-medium whitespace-nowrap transition-colors min-[375px]:px-1.5 min-[400px]:px-2.5 sm:px-3 sm:text-sm";
+  "inline-flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1 text-[13px] font-medium whitespace-nowrap transition-colors min-[375px]:px-1.5 min-[400px]:px-2.5 sm:px-3 sm:text-sm";
 const ON = "bg-primary text-primary-foreground";
 const OFF = "text-muted-foreground hover:text-foreground";
 
 /**
- * Every way of looking at the plan in one switch: as a list, or as a
- * calendar of one day, three, a week or the whole trip. Each choice is a
- * link, so the view is part of the address and Back undoes it.
+ * Every way of looking at the plan behind one button: as a list, as the
+ * board, or as a calendar of one day, three, a week or the whole trip. Each
+ * choice is a link, so the view is part of the address.
  */
 export function PlanViewSwitch({
   current,
   listHref,
+  boardHref,
   viewHref,
 }: {
-  current: "list" | View;
+  current: PlanView;
   listHref: string;
+  /** Left out, the board is not offered. */
+  boardHref?: string;
   viewHref: (view: View) => string;
 }) {
-  return (
-    <nav aria-label="Plan view" className={TRACK}>
-      <Link
-        href={listHref}
-        aria-current={current === "list" ? "true" : undefined}
-        className={`${SEGMENT} ${current === "list" ? ON : OFF}`}
-      >
-        <List className="size-4" aria-hidden />
-        <span className="max-sm:sr-only">List</span>
-      </Link>
-      {VIEW_VALUES.map((view) => (
-        <Link
-          key={view}
-          href={viewHref(view)}
-          replace={current !== "list"}
-          scroll={false}
-          aria-current={view === current ? "true" : undefined}
-          className={`${SEGMENT} ${view === current ? ON : OFF}`}
-        >
-          {VIEWS[view].label}
-        </Link>
-      ))}
-    </nav>
-  );
+  // Between calendar views Back leaves the calendar instead of replaying
+  // every view tried. The list and the board are pages of their own.
+  const onCalendar = current !== "list" && current !== "board";
+  const choices: ViewChoice[] = [
+    { value: "list", label: "List", href: listHref, push: true },
+    ...(boardHref
+      ? [
+          {
+            value: "board" as const,
+            label: "Board",
+            href: boardHref,
+            push: true,
+          },
+        ]
+      : []),
+    ...VIEW_VALUES.map((view) => ({
+      value: view,
+      label: VIEWS[view].label,
+      href: viewHref(view),
+      push: !onCalendar,
+    })),
+  ];
+  return <ViewButton current={current} choices={choices} />;
 }
 
 /**
@@ -59,6 +63,7 @@ export function PlanViewSwitch({
 export function CalendarToolbar({
   view,
   listHref,
+  boardHref,
   viewHref,
   outfits,
   earlier,
@@ -67,6 +72,7 @@ export function CalendarToolbar({
 }: {
   view: View;
   listHref: string;
+  boardHref?: string;
   viewHref: (view: View) => string;
   /** Whether the outfit lanes are showing, and the link that flips it. */
   outfits: { on: boolean; href: string };
@@ -96,7 +102,12 @@ export function CalendarToolbar({
 
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
-      <PlanViewSwitch current={view} listHref={listHref} viewHref={viewHref} />
+      <PlanViewSwitch
+        current={view}
+        listHref={listHref}
+        boardHref={boardHref}
+        viewHref={viewHref}
+      />
       <span className={TRACK}>
         <Link
           href={outfits.href}

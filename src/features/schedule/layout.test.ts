@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { isMoment } from "@/features/itinerary/kinds";
 import type { Activity } from "@/lib/database.types";
 import {
   covered,
   daysShown,
   hourLabel,
   hoursShown,
-  isMoment,
   isView,
   layOutDay,
   minutesOf,
