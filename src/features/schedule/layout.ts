@@ -233,6 +233,21 @@ export function covered(span: Span, by: Span[]): boolean {
 }
 
 /**
+ * The half hour at a point down a day's column, from 0 at its top to 1 at
+ * its foot: where a tap on free time starts a plan.
+ */
+export function timeAt(
+  along: number,
+  fromHour: number,
+  toHour: number,
+): string {
+  const halves = Math.floor((toHour - fromHour) * 2 * along);
+  const last = (toHour - fromHour) * 2 - 1;
+  const minutes = fromHour * 60 + Math.min(Math.max(halves, 0), last) * 30;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/**
  * The hours the grid runs from and to. It always covers an ordinary day,
  * and stretches for an early train or a late dinner.
  */
