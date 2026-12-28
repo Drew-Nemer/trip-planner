@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Luggage, PersonStanding } from "lucide-react";
+import { ChevronDown, Luggage, PersonStanding } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { HangerItem, HangerRail } from "@/components/kit/day";
@@ -320,12 +320,11 @@ export function Chosen({ none = "" }: { none?: string }) {
       >
         <button
           type="button"
-          aria-pressed={isPacked}
-          className={`btn mb-4 w-full ${isPacked ? "btn-quiet text-brand" : "btn-primary"}`}
+          className={`btn mb-4 w-full ${isPacked ? "btn-quiet" : "btn-primary"}`}
           onClick={() => pack([piece.id], !isPacked)}
         >
-          {isPacked ? <Check aria-hidden /> : <Luggage aria-hidden />}
-          {isPacked ? "Packed" : "Mark as packed"}
+          <Luggage aria-hidden />
+          {isPacked ? "Take it out of the bag" : "Pack it"}
         </button>
         <PieceEditor
           name={piece.name}

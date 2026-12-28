@@ -2,6 +2,7 @@
 
 import { ArrowUpToLine, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
+import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { ChoiceCard } from "@/components/kit/day";
 import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import { CHOICE_LETTERS } from "../choices";
+import { PiecePicture } from "../croquis/piece-picture";
 import { slotFor } from "../garments";
 import { OutfitFigure } from "../outfit-figure";
 import { choiceNames } from "./choice-names";
@@ -51,16 +53,29 @@ export function ChoiceStack() {
         const choice = at + 1;
         const letter = CHOICE_LETTERS[at];
         const pieces = closet.filter((piece) => worn.includes(piece.id));
+        const missing = pieces.filter(
+          (piece) => !room.packed.includes(piece.id),
+        );
         return (
           <ContextMenu key={letter}>
             <ContextMenuTrigger asChild>
               <ChoiceCard
                 letter={letter}
                 name={names[at]}
-                toPack={
-                  pieces.filter((piece) => !room.packed.includes(piece.id))
-                    .length
-                }
+                toPack={missing.length}
+                missing={missing.slice(0, 3).map((piece) => {
+                  const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
+                  return (
+                    <PiecePicture
+                      key={piece.id}
+                      name={piece.name}
+                      slot={piece.slot}
+                      changes={piece.look}
+                      size={20}
+                      fallback={<Icon className="size-5" />}
+                    />
+                  );
+                })}
                 chosen={choice === shown}
                 onClick={choice === shown ? openMenu : () => room.show(choice)}
                 className="press cursor-pointer select-none"
