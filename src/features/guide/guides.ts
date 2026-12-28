@@ -195,7 +195,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "plan",
-        title: "Tap Paste at the top of Plan",
+        title: "Tap Paste, the clipboard at the top",
         body: "Copy the whole email or page for a train, flight, hotel, lift ticket or table, and paste it in.",
       },
       {
@@ -239,7 +239,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Set check-in and check-out",
-        body: "Each day then starts from where you’re staying, and the last one shows “Check out of…” with the time.",
+        body: "Each day then starts from where you’re staying, and the last one says when to check out.",
       },
     ],
   },
