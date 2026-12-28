@@ -75,7 +75,11 @@ export function DressingRail({
     <DropTarget
       id="tray"
       accepts={room.wearing.map((piece) => wornKind(piece.id))}
-      className={cn("rounded-[22px]", className)}
+      className={cn(
+        "rounded-[22px]",
+        room.locked && "[&_label:not(:has(:checked))]:opacity-45",
+        className,
+      )}
     >
       {room.atHair ? (
         <HairRail {...looks} />
@@ -135,7 +139,11 @@ function PartRail({ rod, head }: RailLooks) {
               label={piece.name}
               letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
               // What is on is picked up from the figure, not from its hanger.
-              drag={wornIds.includes(piece.id) ? undefined : { id: piece.id }}
+              drag={
+                wornIds.includes(piece.id) || room.locked
+                  ? undefined
+                  : { id: piece.id }
+              }
             >
               <PiecePicture
                 name={piece.name}
@@ -306,9 +314,24 @@ export function NoteButton() {
 
 /** The piece Change is about: its name, and the sheet that changes it. */
 export function Chosen({ none = "" }: { none?: string }) {
-  const { chosen: piece, packed, pack, restyle } = useRoom();
+  const { chosen: piece, packed, pack, restyle, locked } = useRoom();
   if (!piece) return <span className={NAME}>{none}</span>;
   const isPacked = packed.includes(piece.id);
+  if (locked)
+    return (
+      <>
+        <span className={NAME}>{piece.name}</span>
+        {!isPacked && (
+          <button
+            type="button"
+            className={SMALL}
+            onClick={() => pack([piece.id], true)}
+          >
+            <Luggage className="size-4" aria-hidden /> Pack it
+          </button>
+        )}
+      </>
+    );
   return (
     <>
       <span className={NAME}>{piece.name}</span>
