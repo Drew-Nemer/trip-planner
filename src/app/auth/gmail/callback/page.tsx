@@ -151,7 +151,7 @@ async function Finds({ answer }: { answer: Answer }) {
   const onThePlan = unwrap(
     await db(check.spaceKey)
       .from("activities")
-      .select("confirmation, day, category")
+      .select("confirmation, day, category, title, start_time")
       .eq("trip_id", trip.id)
       .not("confirmation", "is", null),
   );

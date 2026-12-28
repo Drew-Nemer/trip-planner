@@ -31,7 +31,11 @@ describe("bookingQuery", () => {
     const query = bookingQuery();
     expect(query).toContain("newer_than:1y");
     expect(query).toContain("-category:promotions");
-    expect(query).toMatch(/\{from:\(.*amtrak\.com.*\) subject:\(.*\)\}/);
+    // What Gmail itself files as a booking, or a known sender's email whose
+    // subject says so. A subject alone opens too much other mail.
+    expect(query).toMatch(
+      /\{category:reservations \(from:\(.*amtrak\.com.*\) subject:\(.*\)\)\}$/,
+    );
   });
 });
 
@@ -53,7 +57,7 @@ describe("textsOf", () => {
     });
     expect(texts).toHaveLength(2);
     expect(texts[0]).toBe(
-      "OpenTable\nYour table at Hen of the Wood\nParty of 2 at 7:00 PM",
+      "OpenTable\nSubject: Your table at Hen of the Wood\nParty of 2 at 7:00 PM",
     );
     expect(texts[1]).toContain("<p>OpenTable</p>");
     expect(texts[1]).toContain("<b>Party of 2</b>");
@@ -129,10 +133,43 @@ describe("plansToOffer", () => {
         plan({ confirmation: "XYZ789", title: "Train", category: "travel" }),
       ],
       around,
-      [{ confirmation: "ABC123", day: "2027-01-02", category: "food" }],
+      [plan({ confirmation: "ABC123", title: "Our dinner" })],
     );
     expect(fresh.map((found) => found.confirmation)).toEqual(["XYZ789"]);
     expect(already).toBe(1);
+  });
+
+  it("keeps both flights of a day under one number", () => {
+    const flight = (title: string, start_time: string) =>
+      plan({ title, start_time, category: "travel", confirmation: "QXRTKV" });
+    const both = [
+      flight("Flight to Boston", "08:00"),
+      flight("Flight to Burlington", "11:00"),
+    ];
+    expect(plansToOffer(both, around, []).fresh).toHaveLength(2);
+    // One of them is on the plan, under a name she gave it.
+    const { fresh, already } = plansToOffer(both, around, [
+      // The database writes its times with seconds.
+      flight("To my sister's", "08:00:00"),
+    ]);
+    expect(fresh.map((found) => found.title)).toEqual(["Flight to Burlington"]);
+    expect(already).toBe(1);
+  });
+
+  it("offers a flight once, as the newest email has it, when its time moved", () => {
+    const flight = (start_time: string) =>
+      plan({
+        title: "Flight to Boston",
+        start_time,
+        category: "travel",
+        confirmation: "QXRTKV",
+      });
+    const { fresh } = plansToOffer(
+      [flight("09:15"), flight("08:00")],
+      around,
+      [],
+    );
+    expect(fresh.map((found) => found.start_time)).toEqual(["09:15"]);
   });
 
   it("puts what is found in the order it happens", () => {
@@ -302,5 +339,163 @@ describe("readAll", () => {
     );
     expect(plans).toHaveLength(1);
     expect(unread).toEqual([]);
+  });
+
+  const marked = (over: object = {}) =>
+    `<html><head><script type="application/ld+json">${JSON.stringify({
+      "@context": "http://schema.org",
+      "@type": "FoodEstablishmentReservation",
+      reservationNumber: "50318",
+      reservationStatus: "http://schema.org/ReservationConfirmed",
+      reservationFor: {
+        "@type": "FoodEstablishment",
+        name: "The Copper Kettle",
+      },
+      startTime: "2027-01-02T19:30:00-05:00",
+      partySize: 2,
+      ...over,
+    })}</script></head><body><p>The Copper Kettle, (802) 555-0142</p><a href="https://tables.example/view/7">View reservation</a></body></html>`;
+
+  it("trusts what the email states for machines over its words", () => {
+    const { plans } = readAll(
+      [
+        letter(
+          "Tables Example <no-reply@tables.example>",
+          "Your reservation is confirmed",
+          "Hello Priya\nThis was sent on December 20, 2026 at 9:00 AM",
+          marked(),
+        ),
+      ],
+      around,
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({
+      title: "Dinner at The Copper Kettle",
+      day: "2027-01-02",
+      start_time: "19:30",
+      confirmation: "50318",
+      // The gaps are filled from the words and the buttons.
+      phone: "(802) 555-0142",
+      url: "https://tables.example/view/7",
+    });
+  });
+
+  it("reads the formatted copy when the plain one says next to nothing", () => {
+    const { plans } = readAll(
+      [
+        letter(
+          "The Copper Kettle <hello@tables.example>",
+          "Confirmation of your reservation at The Copper Kettle",
+          "Confirmation of your reservation at The Copper Kettle",
+          "<p>Date</p><p>Saturday, 2 January</p><p>Hour</p><p>7:30 PM</p><p>2 people</p>",
+        ),
+      ],
+      around,
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({ day: "2027-01-02", start_time: "19:30" });
+  });
+
+  it("settles a date without a year by when the email was sent", () => {
+    const sent = (date: string) => {
+      const email = letter(
+        "OpenTable <no-reply@opentable.com>",
+        "Your table at The Copper Kettle",
+        dinner("Saturday, January 2"),
+      );
+      email.headers.push({ name: "Date", value: date });
+      return readAll([email], around).plans[0].day;
+    };
+    expect(sent("Sun, 20 Dec 2026 09:12:30 -0500")).toBe("2027-01-02");
+    expect(sent("Sat, 20 Dec 2025 09:12:30 -0500")).toBe("2026-01-02");
+    expect(sent("not a date")).toBe("2027-01-02");
+  });
+
+  describe("cancelled bookings", () => {
+    const booked = letter(
+      "OpenTable <no-reply@opentable.com>",
+      "Your table at The Copper Kettle",
+      dinner("Saturday, January 2, 2027"),
+    );
+
+    it("does not offer one, or the older email that made it", () => {
+      const cancelled = letter(
+        "OpenTable <no-reply@opentable.com>",
+        "Your reservation at The Copper Kettle has been cancelled",
+        dinner("Saturday, January 2, 2027"),
+      );
+      expect(readAll([cancelled, booked], around)).toEqual({
+        plans: [],
+        unread: [],
+      });
+      // Booked again after it was cancelled: the newer email stands.
+      expect(readAll([booked, cancelled], around).plans).toHaveLength(1);
+    });
+
+    it("knows one by its place, day and time when it has no number", () => {
+      const table = (subject: string, hour: string) =>
+        letter(
+          "The Copper Kettle <hello@tables.example>",
+          subject,
+          `Saturday, 2 January 2027\nHour\n${hour}\n2 people`,
+        );
+      const { plans } = readAll(
+        [
+          table(
+            "Confirmation of your reservation at The Copper Kettle",
+            "7:30 PM",
+          ),
+          table(
+            "Cancellation of your reservation at The Copper Kettle",
+            "8:00 PM",
+          ),
+          table(
+            "Confirmation of your reservation at The Copper Kettle",
+            "8:00 PM",
+          ),
+        ],
+        around,
+      );
+      expect(plans.map((found) => found.start_time)).toEqual(["19:30"]);
+    });
+
+    it("believes an email that says so only for machines", () => {
+      const gone = letter(
+        "Tables Example <no-reply@tables.example>",
+        "About your reservation",
+        "Saturday, January 2, 2027 at 7:30 PM",
+        marked({
+          reservationStatus: "http://schema.org/ReservationCancelled",
+          reservationNumber: "3310459871",
+        }),
+      );
+      expect(readAll([gone, booked], around).plans).toEqual([]);
+    });
+
+    it("takes a refund for a cancelled trip only when it says so", () => {
+      const refund = (body: string) =>
+        letter("Amtrak <etickets@amtrak.com>", "Amtrak: Refund Receipt", body);
+      const ticket = letter(
+        "Amtrak <etickets@amtrak.com>",
+        "Amtrak: eTicket and Receipt for Your 01/01/2027 Trip",
+        "Reservation Number - 4F7C2A\nTrain 56: NEW YORK (PENN STATION), NY - WATERBURY-STOWE, VT\nDepart 11:30 AM, Friday, January 1, 2027",
+      );
+      const number = "Reservation Number - 4F7C2A\nTotal Refunded $20.00";
+      expect(
+        readAll([refund(`${number}\nReservation Canceled`), ticket], around),
+      ).toEqual({ plans: [], unread: [] });
+      const kept = readAll([refund(number), ticket], around);
+      expect(kept.plans).toHaveLength(1);
+      expect(kept.unread).toEqual([]);
+    });
+
+    it("does not take a cancellation policy for a cancelled booking", () => {
+      const strict = letter(
+        "OpenTable <no-reply@opentable.com>",
+        "Your table at The Copper Kettle: cancellation policy",
+        `${dinner("Saturday, January 2, 2027")}\nIf your reservation is cancelled late, a fee applies.`,
+      );
+      expect(readAll([strict], around).plans).toHaveLength(1);
+    });
   });
 });
