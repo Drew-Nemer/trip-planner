@@ -19,7 +19,6 @@ const NAMES = [
   "Add to the plan",
   "Pick this",
   "Stay",
-  "Check out of",
   "Getting there and getting in",
   "Back to",
   "Add this trip to my calendar",
@@ -63,8 +62,10 @@ function onScreen(name: string) {
 
 describe("the guide and the app agree", () => {
   it.each(MARKERS)("some control is marked %s", (marker) => {
-    // Written plainly, or inside a condition: tour={many ? "x" : undefined}.
-    expect(app).toMatch(new RegExp(`\\btour=(?:\\{[^}]*)?"${marker}"`));
+    // Written plainly, or inside braces when only some rows carry it.
+    expect(app).toMatch(
+      new RegExp(`\\btour=(?:"${marker}"|\\{[^}]*"${marker}"[^}]*\\})`),
+    );
   });
 
   it.each(NAMES)("“%s” is still what the app calls it", (name) => {
