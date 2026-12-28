@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
+import { agreeOnMe } from "@/features/accounts/agree-on-me";
 import { readySpaces } from "@/features/accounts/ready-space";
 import { saveSpace } from "@/features/accounts/save";
 import {
@@ -46,5 +47,6 @@ export async function GET(request: NextRequest) {
     console.error(fault);
     return [];
   });
+  await agreeOnMe(client);
   redirect(spaces.length === 1 ? routes.space(spaces[0]) : "/");
 }

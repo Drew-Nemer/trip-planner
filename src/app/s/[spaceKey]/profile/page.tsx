@@ -8,6 +8,7 @@ import { PastTrips } from "@/features/profile/past-trips";
 import { PeopleSection } from "@/features/profile/people-section";
 import { SettingsSection } from "@/features/profile/settings-section";
 import { HomeSection } from "@/features/spaces/home-section";
+import { getMe } from "@/features/spaces/me";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { listTrips } from "@/features/trips/queries";
 import { routes } from "@/lib/routes";
@@ -30,9 +31,10 @@ export default async function ProfilePage({
   const { spaceKey } = await params;
   const { who, trip: tripId } = await searchParams;
   const space = await getSpace(spaceKey);
-  const [people, trips] = await Promise.all([
+  const [people, trips, me] = await Promise.all([
     listPeople(spaceKey),
     listTrips(spaceKey),
+    getMe(spaceKey),
   ]);
   // Opened from inside a trip, the way back leads to that trip.
   const cameFrom = trips.find((trip) => trip.id === tripId);
@@ -61,6 +63,7 @@ export default async function ProfilePage({
       <PeopleSection
         spaceKey={spaceKey}
         people={people}
+        me={me}
         who={who}
         tripId={cameFrom?.id}
       />
