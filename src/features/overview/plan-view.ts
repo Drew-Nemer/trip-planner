@@ -1,4 +1,4 @@
-import type { ActivityStatus } from "@/lib/database.types";
+import type { ActivityCategory, ActivityStatus } from "@/lib/database.types";
 
 /** What the overview shows about one plan, in a shape that can be sent to the browser. */
 export type PlanView = {
@@ -8,6 +8,8 @@ export type PlanView = {
   start_time: string | null;
   end_time: string | null;
   status: ActivityStatus;
+  /** What kind of plan it is, for its icon. */
+  category: ActivityCategory;
   /** The place on the map, when there is one to look up. */
   mapHref: string | null;
   /** Directions there from wherever this device is. */
@@ -21,6 +23,9 @@ export type PlanView = {
   } | null;
   /** What is being worn for it. */
   outfits: { id: string; name: string; href: string }[];
+  /** The pieces of those outfits, each counted once, and how many are not packed yet. */
+  pieces: number;
+  toPack: number;
 };
 
 /** Google Maps directions that start from the device's own position. */
