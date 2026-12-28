@@ -99,10 +99,12 @@ describe("moments", () => {
     end_time: string | null = null,
   ) => ({ title, category, end_time });
 
-  it("counts getting up and lights out as a point in the day", () => {
+  it("counts getting up, lights out, getting ready and packing as a point in the day", () => {
     expect(isMoment(plan("Wake up", "downtime"))).toBe(true);
     expect(isMoment(plan("Get up", "other"))).toBe(true);
     expect(isMoment(plan("Lights out", "downtime"))).toBe(true);
+    expect(isMoment(plan("Get ready", "downtime"))).toBe(true);
+    expect(isMoment(plan("Pack", "downtime"))).toBe(true);
   });
 
   it("counts a stay as two moments, check-in and check-out", () => {
@@ -112,13 +114,13 @@ describe("moments", () => {
 
   it("lets anything that was given an end time last", () => {
     expect(isMoment(plan("Nap", "downtime", "15:00"))).toBe(false);
+    expect(isMoment(plan("Get ready", "downtime", "19:00"))).toBe(false);
   });
 
   it("leaves things that take time as they are", () => {
     for (const [title, category] of [
-      ["Get ready", "downtime"],
-      ["Pack", "downtime"],
       ["Dinner at the inn", "food"],
+      ["Afternoon in", "downtime"],
       ["Train to Waterbury", "travel"],
       ["Ski day", "activity"],
     ] as const) {
