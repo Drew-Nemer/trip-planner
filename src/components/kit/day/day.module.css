@@ -1,0 +1,695 @@
+/* The pieces that stand on the scenery. The sizes and colors are the day
+   screen's drawing. The ones that are this screen's own have a variable, so
+   the theme can take them over. */
+
+/* ---- The frosted surface ------------------------------------------------ */
+
+/* Only variables: `.glass` in the theme draws it, and swaps in plain white
+   where see-through is missing or unwanted. */
+.frost {
+  --glass: rgb(255 255 255 / calc(var(--frost) + var(--frost-lift, 0)));
+  --glass-border: rgb(255 255 255 / 0.85);
+  --glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 14px 30px -18px rgb(34 58 74 / 0.55);
+}
+.strip {
+  --frost: 0.62;
+}
+.bar {
+  --frost: 0.66;
+}
+.rail {
+  --frost: 0.6;
+}
+.tile {
+  --frost: 0.72;
+}
+.button {
+  --frost: 0.86;
+}
+.open {
+  --frost: 0.9;
+  --glass-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.9), 0 26px 44px -16px rgb(34 58 74 / 0.7);
+}
+.words {
+  --frost: 0.9;
+  --glass-shadow: 0 4px 10px -6px rgb(34 58 74 / 0.5);
+}
+.darkScene {
+  --frost-lift: 0.14;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .frost {
+    --frost-lift: 1;
+    --glass-border: rgb(17 17 20 / 0.22);
+  }
+}
+
+/* ---- Shared by the card and the tile ------------------------------------ */
+
+.tick {
+  --tick: 20px;
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--tick);
+  height: var(--tick);
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--card-rim, #f6f2ea);
+}
+.tick svg {
+  width: 62%;
+  height: 62%;
+}
+
+/* How much is still to pack, on the corner of a card. */
+.tag {
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  right: -6px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--hot);
+  color: #fff;
+  font-size: 11.5px;
+  line-height: 21px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ---- A stop as a picture card ------------------------------------------- */
+
+.stop {
+  --w: 82px;
+  --time: 11.5px;
+  --name: 13px;
+  --edge: 4px;
+  position: relative;
+  display: block;
+  width: var(--w);
+  padding: 4px 4px 6px;
+  border-radius: calc(var(--w) * 0.14);
+  background: var(--card-paper, #fdfaf4);
+  box-shadow:
+    0 var(--edge) 0 var(--card-edge, #d9ccb6),
+    0 14px 18px -8px rgb(34 58 74 / 0.45);
+  color: var(--foreground);
+  text-align: left;
+  text-decoration: none;
+  transition: transform 160ms var(--spring);
+}
+.stop[data-size="far"] {
+  --w: 74px;
+  --time: 11px;
+  --name: 11.5px;
+}
+.stop[data-size="near"] {
+  --w: 92px;
+  --time: 12.5px;
+  --name: 14px;
+  --edge: 5px;
+}
+@media (min-width: 64rem) {
+  .stop {
+    --w: 122px;
+    --time: 13.5px;
+    --name: 15px;
+    --edge: 5px;
+  }
+  .stop[data-size="far"] {
+    --w: 104px;
+    --time: 13px;
+    --name: 14px;
+  }
+  .stop[data-size="near"] {
+    --w: 138px;
+    --time: 14px;
+    --name: 16px;
+  }
+}
+a.stop:hover,
+button.stop:hover {
+  transform: translateY(-2px);
+}
+a.stop:active,
+button.stop:active {
+  transform: translateY(2px);
+}
+.stop[data-maybe] {
+  background: var(--card-paper-maybe, rgb(253 250 244 / 0.82));
+  outline: 1.5px dashed var(--card-dash, #a58f70);
+  outline-offset: -1px;
+}
+.stop[data-to-pack]:not([data-maybe]) {
+  outline: 2px solid var(--hot);
+  outline-offset: 0;
+}
+.stop[data-open] {
+  outline: 2.5px solid var(--foreground);
+  outline-offset: 0;
+}
+.scene {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 10 / 7;
+  border-radius: calc(var(--w) * 0.098);
+}
+.scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scene svg {
+  width: 40%;
+  height: auto;
+}
+.stop[data-maybe] .scene {
+  opacity: 0.8;
+}
+.time {
+  display: block;
+  margin: 5px 4px 0;
+  font-size: var(--time);
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0 4px;
+  font-size: var(--name);
+  line-height: 1.25;
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+.scene + .name {
+  margin-top: 5px;
+}
+.stop .tick {
+  --tick: 20px;
+  top: -6px;
+  right: -6px;
+}
+
+/* ---- The name on a shelf's edge ----------------------------------------- */
+
+.plate {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 3px 10px 4px;
+  border-radius: 9px;
+  background: var(--card-paper, #fdfaf4);
+  box-shadow:
+    0 2px 0 var(--card-edge, #d9ccb6),
+    0 6px 10px -5px rgb(74 48 28 / 0.6);
+  color: var(--foreground);
+  font-size: 13.5px;
+  line-height: 17px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.plate[data-empty] {
+  box-shadow: 0 2px 0 var(--card-edge, #d9ccb6);
+}
+
+/* ---- One piece of clothing ---------------------------------------------- */
+
+.piece {
+  --size: 54px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: calc(var(--size) * 0.3);
+}
+.piece[data-on="curtain"] {
+  --size: 56px;
+}
+@media (min-width: 64rem) {
+  .piece,
+  .piece[data-on="curtain"] {
+    --size: 66px;
+  }
+}
+.piece[data-to-pack] {
+  outline: 2.5px solid var(--hot);
+}
+.piece[data-chosen] {
+  outline: 2.5px solid var(--foreground);
+}
+.drawing {
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: calc(var(--size) * 0.24);
+}
+.piece[data-on="curtain"] .drawing {
+  inset: 5px 7px;
+}
+.drawing > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+.piece .tick {
+  --tick: 18px;
+  top: -6px;
+  right: -6px;
+}
+/* The words take no room, so a tile that gets packed moves nothing. */
+.toPack {
+  position: absolute;
+  z-index: 1;
+  padding: 1px 6px;
+  border-radius: 8px;
+  color: var(--hot);
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.toPack[data-side="below"] {
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.toPack[data-side="before"] {
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+}
+.piece[data-on="curtain"] .toPack {
+  --frost: 0.95;
+}
+/* In the hand only the piece itself travels, not the words about it. */
+[data-in-hand] .toPack {
+  display: none;
+}
+
+/* ---- The bag ------------------------------------------------------------ */
+
+.bag {
+  display: inline-grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 104px;
+  color: var(--foreground);
+  text-decoration: none;
+}
+.bag img {
+  width: 89px;
+  height: auto;
+  transition: transform 200ms var(--spring);
+}
+/* `DropTarget` around it says when a piece is above. */
+[data-over] > .bag img {
+  transform: translateY(-4px) scale(1.08);
+}
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.count[data-full] {
+  color: var(--brand);
+}
+
+/* ---- What is left to pack ----------------------------------------------- */
+
+/* The words, one mark for each thing, and how many are in. */
+.packCount {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "left marks in";
+  align-items: center;
+  column-gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.packLeft {
+  grid-area: left;
+}
+.packIn {
+  grid-area: in;
+  color: var(--brand);
+}
+.marks {
+  display: flex;
+  grid-area: marks;
+  gap: 3px;
+  height: 6px;
+}
+.marks > span {
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(17 17 20 / 0.16);
+  transition: background-color 200ms;
+}
+.marks > [data-in] {
+  background: var(--brand);
+}
+/* Too many things for a mark each: one line that fills. */
+.marks[data-line] {
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(17 17 20 / 0.16);
+}
+.marks[data-line] > span {
+  flex: none;
+  transition: width 300ms;
+}
+
+/* A tray above the bottom bar on a phone, a panel beside the bag on a
+   computer. */
+.shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 9px;
+  border-radius: 22px;
+}
+.things {
+  display: flex;
+  /* Names take one line or two; the pictures still stand in one row. */
+  align-items: flex-start;
+  gap: 6px;
+  /* The row runs to the shelf's edge, so a sixth thing peeks out. */
+  margin: -4px -12px 0;
+  padding: 4px 12px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 12px;
+  scrollbar-width: none;
+}
+.things::-webkit-scrollbar {
+  display: none;
+}
+.thing {
+  display: block;
+  flex: none;
+  width: 64px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+.things:has(> :nth-child(6)) .thing {
+  width: 61px;
+}
+.thingPicture {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  height: 62px;
+  border-radius: 15px;
+  background: rgb(255 255 255 / 0.82);
+  box-shadow: 0 6px 12px -8px rgb(74 48 28 / 0.6);
+}
+.thingPicture > * {
+  max-width: 48px;
+  max-height: 50px;
+}
+.thingName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+/* Said aloud everywhere; written only where there is room. */
+.forLook {
+  display: none;
+  color: var(--hot);
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 800;
+}
+@media (min-width: 64rem) {
+  .shelf {
+    gap: 14px;
+    width: 352px;
+    padding: 18px 18px 14px;
+    border-radius: 26px;
+  }
+  .shelf .packCount {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "left in" "marks marks";
+    align-items: baseline;
+    row-gap: 10px;
+    font-size: 16px;
+  }
+  .shelf .packLeft {
+    font-family: var(--display-family);
+    font-size: 30px;
+    line-height: 34px;
+    font-weight: var(--display-weight);
+    font-variation-settings: "opsz" var(--display-opsz);
+    letter-spacing: var(--display-tracking);
+  }
+  .things {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 12px;
+    min-height: 0;
+    margin: -4px -18px -14px;
+    padding: 4px 18px 14px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .thing,
+  .things:has(> :nth-child(6)) .thing {
+    width: auto;
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .thingPicture {
+    height: 88px;
+    border-radius: 18px;
+  }
+  .thingPicture > * {
+    max-width: 66px;
+    max-height: 68px;
+  }
+  .thingName {
+    margin-top: 6px;
+  }
+  .forLook {
+    display: block;
+  }
+}
+
+/* ---- The looks a bag holds ---------------------------------------------- */
+
+.looks {
+  display: flex;
+  gap: 10px;
+  /* Room for the marks that stand out from the corners. */
+  padding: 10px 8px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.looks::-webkit-scrollbar {
+  display: none;
+}
+.looks > :first-child {
+  margin-inline-start: auto;
+}
+.looks > :last-child {
+  margin-inline-end: auto;
+}
+.look {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 92px;
+  padding: 4px 4px 6px;
+  border-radius: 11px;
+  background: var(--card-paper, #fdfaf4);
+  box-shadow:
+    0 3px 0 var(--card-edge, #d9ccb6),
+    0 8px 12px -6px rgb(74 48 28 / 0.6);
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+.look[data-chosen] {
+  outline: 2.5px solid var(--foreground);
+}
+.lookPicture {
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  overflow: hidden;
+  height: 52px;
+  border-radius: 8px;
+  background: var(--look-back, #dfe9ee);
+}
+.lookName {
+  display: block;
+  overflow: hidden;
+  margin-top: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.look .tick {
+  --tick: 19px;
+  top: -7px;
+  right: -6px;
+}
+@media (min-width: 64rem) {
+  .looks {
+    gap: 28px;
+  }
+  .look {
+    width: 138px;
+    font-size: 13px;
+  }
+  .lookPicture {
+    height: 77px;
+  }
+}
+
+/* ---- The rail of hangers ------------------------------------------------ */
+
+.hangers {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.hangerHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 8px 0 14px;
+}
+.rod {
+  position: relative;
+}
+/* The rod stays put while the hangers slide along it. */
+.rod::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 9px 0 auto;
+  height: 4px;
+  background: linear-gradient(
+    to bottom,
+    var(--rod-top, #8a6a4c),
+    var(--rod-under, #5f4431)
+  );
+}
+.hangers[data-rod="brass"] .rod::before {
+  inset: 2px 0 auto;
+  height: 5px;
+  background: linear-gradient(to bottom, #f0d9a4, #d3a451 45%, #8f6526);
+}
+/* Five fit across a phone. With more, the sixth peeks out. */
+.hangers[data-rod="brass"] .hangerRow {
+  gap: 8px;
+  padding: 3px 12px 10px;
+}
+.hangers[data-rod="brass"] .hangerRow:has(> :nth-child(6)) {
+  gap: 6px;
+}
+.hangers[data-rod="brass"] :is(.hanger, .garment) {
+  width: 62px;
+}
+.hangerRow {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 14px;
+  padding: 7px 14px 10px;
+  scrollbar-width: none;
+}
+.hangerRow::-webkit-scrollbar {
+  display: none;
+}
+/* In the middle when they all fit, from the left edge when they do not. */
+.hangerRow > :first-child {
+  margin-inline-start: auto;
+}
+.hangerRow > :last-child {
+  margin-inline-end: auto;
+}
+.hanger {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  width: 66px;
+  cursor: pointer;
+  text-align: center;
+}
+.hook {
+  display: block;
+  width: 12px;
+  height: 15px;
+  color: var(--hook, #4b3a2d);
+}
+.garment {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 64px;
+  height: 64px;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 0.75);
+  transition: box-shadow 140ms;
+}
+.garment > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+.hangerName {
+  overflow: hidden;
+  max-width: 76px;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hanger input:checked ~ .garment {
+  box-shadow: 0 0 0 2.5px var(--foreground);
+}
+.hanger input:checked ~ .hangerName {
+  font-weight: 800;
+}
+.hanger input:focus-visible ~ .garment {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+}
