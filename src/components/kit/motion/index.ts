@@ -3,8 +3,15 @@
  * code, written from how the effect should behave. Rules and where each one
  * belongs: design/ui-elements.md, "Movement".
  */
+export { type BoardStop, GamePiece, PathBoard, Pawn } from "./board";
 export { Dock, DockItem } from "./dock";
-export { DragArea, DragPiece, DropTarget, useDropTarget } from "./drag";
+export {
+  DragArea,
+  DragPiece,
+  DropTarget,
+  useCarried,
+  useDropTarget,
+} from "./drag";
 export { ExpandGroup, ExpandRow } from "./expand-row";
 export {
   PressAndHold,

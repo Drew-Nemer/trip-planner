@@ -270,6 +270,7 @@ export function DragPiece({
   axis = "x",
   lift = "pull",
   onActivate,
+  movable = true,
   disabled = false,
   className,
   children,
@@ -283,6 +284,8 @@ export function DragPiece({
   lift?: "pull" | "hold";
   /** The tap that does what dragging does. */
   onActivate?: () => void;
+  /** `false` keeps it a plain button: it can be tapped but not carried. */
+  movable?: boolean;
   disabled?: boolean;
 } & Omit<ComponentProps<"button">, "id" | "type" | "onClick">) {
   const area = use(AreaContext);
@@ -324,7 +327,7 @@ export function DragPiece({
   }
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-    if (!area || disabled || event.button !== 0) return;
+    if (!area || disabled || !movable || event.button !== 0) return;
     const finger = event.pointerType === "touch";
     press.current = {
       pointer: event.pointerId,
@@ -423,6 +426,21 @@ export function DragPiece({
       {children}
     </button>
   );
+}
+
+/**
+ * What is in the hand right now and which target it is over, or null. For a
+ * screen that shows what a drop would do before the piece is let go.
+ */
+export function useCarried(): {
+  id: string;
+  type?: string;
+  over: string | null;
+} | null {
+  const area = use(AreaContext);
+  if (!area?.carrying) return null;
+  const { id, type } = area.carrying;
+  return { id, type, over: area.over };
 }
 
 /**

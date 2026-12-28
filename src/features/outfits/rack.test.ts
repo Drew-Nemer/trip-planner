@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flip, slotAt, ZONES } from "./rack";
+import { flip, letGo, slotAt, ZONES } from "./rack";
 
 const [head, topHalf, legs] = ZONES;
 const rack = [{ id: "a" }, { id: "b" }, { id: "c" }];
@@ -75,5 +75,18 @@ describe("flip", () => {
 
   it("has nowhere to go on an empty rack", () => {
     expect(ids(flip([], [], 1))).toEqual([null, null]);
+  });
+});
+
+describe("letGo", () => {
+  const figure = 165;
+  it.each([
+    ["a quick flick left turns to the next piece", -60, 4, 120, "next"],
+    ["a quick flick right turns back", 60, -8, 120, "back"],
+    ["a slow pull to the side takes it off", -90, 10, 600, "off"],
+    ["a pull down to the tray takes it off", 10, 140, 200, "off"],
+    ["a small move leaves it on", 20, 12, 500, "stay"],
+  ] as const)("%s", (_, dx, dy, ms, expected) => {
+    expect(letGo({ dx, dy, ms }, figure)).toBe(expected);
   });
 });

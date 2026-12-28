@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardSize,
+  boardSpots,
   boxAt,
   dropBox,
+  hopTime,
   landingIndex,
   leanToward,
   moveRow,
   placeOf,
   pullDecision,
+  roadBetween,
   rollCells,
   stepPlace,
   swipeDone,
@@ -245,5 +249,44 @@ describe("a card that leans", () => {
 
   it("never leans further than asked, even from outside", () => {
     expect(leanToward(box, 900, -500, 8)).toEqual({ rx: 8, ry: 8 });
+  });
+});
+
+describe("the board", () => {
+  it("adds a row when the last one is full", () => {
+    expect(boardSize(3, 3).rows).toBe(1);
+    expect(boardSize(4, 3).rows).toBe(2);
+    expect(boardSize(0, 3).rows).toBe(1);
+  });
+
+  it("winds back and forth, so every step is to a neighbour", () => {
+    const columns = boardSpots(7, 3).map((spot) => Math.floor(spot.x / 33.4));
+    expect(columns).toEqual([0, 1, 2, 2, 1, 0, 0]);
+  });
+
+  it("reads down the page, and stays on the board", () => {
+    const spots = boardSpots(20, 3);
+    expect(spots[3].y).toBeGreaterThan(spots[2].y);
+    for (const { x, y } of spots) {
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(100);
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(100);
+    }
+  });
+
+  it("swings the road out toward the edge where a row ends", () => {
+    expect(roadBetween({ x: 80, y: 20 }, { x: 80, y: 60 })).toBe(
+      "M80 20C93 20 93 60 80 60",
+    );
+    expect(roadBetween({ x: 20, y: 60 }, { x: 20, y: 90 })).toBe(
+      "M20 60C7 60 7 90 20 90",
+    );
+  });
+
+  it("walks a long way faster, so nobody waits for the marker", () => {
+    expect(hopTime(1)).toBe(220);
+    expect(hopTime(10) * 10).toBeLessThanOrEqual(1100);
+    expect(hopTime(100)).toBe(90);
   });
 });
