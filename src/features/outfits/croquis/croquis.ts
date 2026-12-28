@@ -39,6 +39,8 @@ export type Shape = {
   stroke?: string;
   strokeWidth?: number;
   opacity?: number;
+  /** Which of the looks passed to drawFigure this belongs to. Body parts have none. */
+  piece?: number;
 };
 
 type Neck =
@@ -123,6 +125,9 @@ type Cut =
     }
   | { draw: "tights" }
   | { draw: "socks" }
+  | { draw: "bra"; straps: boolean }
+  | { draw: "briefs"; rise: "low" | "high" }
+  | { draw: "shapewear"; style: "bodysuit" | "shorts" }
   | {
       draw: "accessory";
       style:
@@ -142,7 +147,12 @@ type Cut =
     };
 
 /** How one piece is drawn: its paint plus its cut. */
-export type Look = Paint & Cut & { name: string };
+export type Look = Paint &
+  Cut & {
+    name: string;
+    /** Worn underneath. A bra, underwear and shapewear show only in the under layer. */
+    under?: boolean;
+  };
 
 export type Hair = {
   style: "long" | "bob" | "bun" | "ponytail" | "braids" | "curly" | "short";
@@ -160,6 +170,11 @@ export type FigureOptions = {
   hair?: Hair;
   /** Lip colour, when the styling note mentions one. */
   lips?: string;
+  /**
+   * "under" shows only what is worn underneath, for dressing that layer.
+   * The default, "outfit", leaves a bra, underwear and shapewear out.
+   */
+  layer?: "outfit" | "under";
 };
 
 /** The hairstyles the figure can wear, for an avatar picker. */
@@ -249,6 +264,10 @@ const USUAL_COLORS: [RegExp, string][] = [
   [/gold|hoop|necklace|pendant|bracelet|bangle|earring|stud|jewel/, "#c9a24d"],
   [/sunglasses|shades/, "#27221f"],
   [/tights|stocking/, "#27221f"],
+  [
+    /\bbras?\b|bralette|underwear|undies|pant(y|ies)|briefs?|thong|shapewear|spanx/,
+    "#e6c7b2",
+  ],
   [/belt/, "#7a5236"],
 ];
 
@@ -260,7 +279,11 @@ const PRINTS: [RegExp, Print][] = [
   [/leopard|cheetah|animal|zebra|snake|tiger/, "animal"],
 ];
 
-function paintFor(text: string): Paint {
+/**
+ * The colour and print a name asks for, such as "navy striped". Give it the
+ * name in lower case. `colorKnown` is false when no colour was named.
+ */
+export function paintFor(text: string): Paint {
   const print = PRINTS.find(([words]) => words.test(text))?.[1];
   // "Blue jeans" are denim, not bright blue.
   const denim = /jean|denim/.test(text) && !/black|white|gr[ae]y/.test(text);
@@ -565,8 +588,32 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       return { draw: "bag", style };
     }
     case "under": {
-      if (/tights|stocking|pantyhose/.test(text)) return { draw: "tights" };
+      if (/tights|stocking|panty ?hose|hosiery|nylons/.test(text))
+        return { draw: "tights" };
       if (/sock/.test(text)) return { draw: "socks" };
+      if (
+        /shapewear|spanx|shaper|slip shorts?|waist trainer|control/.test(text)
+      )
+        return {
+          draw: "shapewear",
+          style: /bodysuit|body ?shaper|one-piece/.test(text)
+            ? "bodysuit"
+            : "shorts",
+        };
+      if (/\bbras?\b|bralette|bandeau|nipple|pasties/.test(text))
+        return {
+          draw: "bra",
+          straps: !/strapless|bandeau|stick|adhesive|nipple|pasties/.test(text),
+        };
+      if (
+        /underwear|undies|pant(y|ies)|briefs?|thong|boxers?|knickers|boy ?shorts?/.test(
+          text,
+        )
+      )
+        return {
+          draw: "briefs",
+          rise: /high|full|boy ?short|boxer/.test(text) ? "high" : "low",
+        };
       if (/cami|bodysuit|thermal|base layer/.test(text))
         return {
           draw: "top",
@@ -608,7 +655,9 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
 export function lookFor(name: string, slot: CroquisSlot): Look | null {
   const text = name.toLowerCase();
   const cut = cutFor(text, slot);
-  return cut ? { name, ...paintFor(text), ...cut } : null;
+  if (!cut) return null;
+  const look = { name, ...paintFor(text), ...cut };
+  return slot === "under" ? { ...look, under: true } : look;
 }
 
 const DEFAULT_HAIR: Hair = { style: "long", color: "#4a3024" };
@@ -2129,10 +2178,114 @@ function face(lips?: string): Shape[] {
 }
 
 // ---------------------------------------------------------------------------
+// Underneath
+// ---------------------------------------------------------------------------
+
+/** How far out the body's side is at a height, with a hair to spare. */
+const hug = (y: number) => at(BODY_HALF, y) + 0.8;
+
+function braShapes(look: Paint, cut: Extract<Cut, { draw: "bra" }>): Shape[] {
+  const shapes: Shape[] = [];
+  if (cut.straps)
+    shapes.push(
+      ...both(
+        tube([
+          [CX + 16, 110, 1.1],
+          [CX + 16.5, 85.5, 1.1],
+        ]),
+      ).map((points) => paint(points, look)),
+    );
+  shapes.push(
+    paint(
+      sym([
+        [0, 120.5],
+        [6, 112.5],
+        [16, 109],
+        [26, 112.5],
+        ...corner(hug(120), 119.5),
+        [hug(131) - 0.5, 131],
+        [0, 133.5],
+      ]),
+      look,
+    ),
+    ...both([
+      [CX + 2.5, 127.5],
+      [CX + 16, 130],
+      [CX + 29, 126.5],
+    ]).map((points) => seam(points)),
+  );
+  return shapes;
+}
+
+function briefsShapes(
+  look: Paint,
+  cut: Extract<Cut, { draw: "briefs" }>,
+): Shape[] {
+  const top = cut.rise === "high" ? 184 : 212;
+  const sides: Pt[] = [200, 224]
+    .filter((y) => y > top + 6)
+    .map((y) => [hug(y), y] as const);
+  return [
+    paint(
+      sym([
+        [0, top + 1.5],
+        ...corner(hug(top), top),
+        ...sides,
+        ...corner(hug(238), 238),
+        [22, 247],
+        [9, 254.5],
+        [0, 258.5],
+      ]),
+      look,
+    ),
+    seam([
+      [CX - hug(top) + 1, top + 4],
+      [CX, top + 5.5],
+      [CX + hug(top) - 1, top + 4],
+    ]),
+  ];
+}
+
+function shapewearShapes(
+  look: Paint,
+  cut: Extract<Cut, { draw: "shapewear" }>,
+): Shape[] {
+  if (cut.style === "bodysuit")
+    return [
+      ...briefsShapes(look, { draw: "briefs", rise: "low" }),
+      ...topShapes(look, {
+        draw: "top",
+        neck: "scoop",
+        sleeve: "none",
+        fit: "fitted",
+        length: "hip",
+        knit: false,
+        hood: false,
+        buttons: false,
+      }),
+    ];
+  return [
+    ...pantsShapes(look, { leg: "skinny", length: "short", denim: false }),
+    paint(
+      sym([
+        [0, 139],
+        ...corner(hug(138), 138),
+        [hug(152), 152],
+        ...corner(hug(173), 173),
+        [0, 174.5],
+      ]),
+      look,
+    ),
+  ];
+}
+
+// ---------------------------------------------------------------------------
 // Putting it together
 // ---------------------------------------------------------------------------
 
 const TALL_BOOTS = new Set(["knee", "snow", "chunky", "ankle"]);
+/** Drawn only while she is dressing the layer underneath. */
+const UNDER_ONLY = new Set<Cut["draw"]>(["bra", "briefs", "shapewear"]);
 
 // How much wider than the drawn figure each build is, as [height, times].
 const BUILDS: Record<Exclude<Build, "regular">, Pt[]> = {
@@ -2188,12 +2341,26 @@ function widen(d: string, times: readonly Pt[]): string {
 /** Draws the figure wearing these looks, as shapes listed back to front. */
 export function drawFigure(
   looks: readonly Look[],
-  { skin = SKIN_TONES[0], build = "regular", hair, lips }: FigureOptions = {},
+  {
+    skin = SKIN_TONES[0],
+    build = "regular",
+    hair,
+    lips,
+    layer = "outfit",
+  }: FigureOptions = {},
 ): Shape[] {
+  const shown = looks.filter((look) =>
+    layer === "under" ? look.under : !UNDER_ONLY.has(look.draw),
+  );
   const of = <D extends Cut["draw"]>(draw: D) =>
-    looks.filter(
+    shown.filter(
       (look): look is Look & Extract<Cut, { draw: D }> => look.draw === draw,
     );
+  // Every shape of a piece carries the piece's place in `looks`.
+  const mark = (look: Look, shapes: Shape[]): Shape[] => {
+    const piece = looks.indexOf(look);
+    return shapes.map((shape) => ({ ...shape, piece }));
+  };
   const hairParts = hairShapes(hair ?? DEFAULT_HAIR);
   // Looser tops go over closer-fitting ones.
   const tops = of("top").sort((a, b) => EASE[a.fit] - EASE[b.fit]);
@@ -2217,62 +2384,75 @@ export function drawFigure(
     ...body(skin),
     ...face(lips),
     ...of("tights").flatMap((look) =>
-      [...both(tube(LEG_YS.map((y) => legRib(y, 0.4)))), ...both(FOOT)].map(
-        (points) => paint(points, look, { opacity: 0.72 }),
+      mark(
+        look,
+        [...both(tube(LEG_YS.map((y) => legRib(y, 0.4)))), ...both(FOOT)].map(
+          (points) => paint(points, look, { opacity: 0.72 }),
+        ),
       ),
     ),
     ...of("socks").flatMap((look) =>
-      [
-        ...both(tube([legRib(436, 1.6), legRib(456, 1.8), legRib(478, 2)])),
-        ...both(FOOT),
-      ].map((points) => paint(points, look)),
+      mark(
+        look,
+        [
+          ...both(tube([legRib(436, 1.6), legRib(456, 1.8), legRib(478, 2)])),
+          ...both(FOOT),
+        ].map((points) => paint(points, look)),
+      ),
+    ),
+    ...of("briefs").flatMap((look) => mark(look, briefsShapes(look, look))),
+    ...of("bra").flatMap((look) => mark(look, braShapes(look, look))),
+    ...of("shapewear").flatMap((look) =>
+      mark(look, shapewearShapes(look, look)),
     ),
     ...shoes
       .filter((look) => !over(look))
-      .flatMap((look) => shoeShapes(look, look)),
+      .flatMap((look) => mark(look, shoeShapes(look, look))),
     ...tops
       .filter((look) => look.length === "waist")
-      .flatMap((look) => topShapes(look, look)),
-    ...bottoms.flatMap((look) => pantsShapes(look, look)),
-    ...of("skirt").flatMap((look) => skirtShapes(look, look)),
-    ...of("jumpsuit").flatMap((look) => [
-      ...pantsShapes(look, {
-        leg: look.leg,
-        length: look.length,
-        denim: false,
-      }),
-      ...topShapes(look, {
-        draw: "top",
-        neck: look.neck,
-        sleeve: look.sleeve,
-        fit: "fitted",
-        length: "waist",
-        knit: false,
-        hood: false,
-        buttons: false,
-      }),
-    ]),
+      .flatMap((look) => mark(look, topShapes(look, look))),
+    ...bottoms.flatMap((look) => mark(look, pantsShapes(look, look))),
+    ...of("skirt").flatMap((look) => mark(look, skirtShapes(look, look))),
+    ...of("jumpsuit").flatMap((look) =>
+      mark(look, [
+        ...pantsShapes(look, {
+          leg: look.leg,
+          length: look.length,
+          denim: false,
+        }),
+        ...topShapes(look, {
+          draw: "top",
+          neck: look.neck,
+          sleeve: look.sleeve,
+          fit: "fitted",
+          length: "waist",
+          knit: false,
+          hood: false,
+          buttons: false,
+        }),
+      ]),
+    ),
     ...tops
       .filter((look) => look.length !== "waist")
-      .flatMap((look) => topShapes(look, look)),
-    ...of("dress").flatMap((look) => dressShapes(look, look)),
-    ...worn("belt").flatMap((look) => accessoryShapes(look, look)),
-    ...shoes.filter(over).flatMap((look) => shoeShapes(look, look)),
-    ...of("outer").flatMap((look) => outerShapes(look, look)),
+      .flatMap((look) => mark(look, topShapes(look, look))),
+    ...of("dress").flatMap((look) => mark(look, dressShapes(look, look))),
+    ...worn("belt").flatMap((look) => mark(look, accessoryShapes(look, look))),
+    ...shoes.filter(over).flatMap((look) => mark(look, shoeShapes(look, look))),
+    ...of("outer").flatMap((look) => mark(look, outerShapes(look, look))),
     ...of("accessory")
       .filter((look) => neck.includes(look.style))
-      .flatMap((look) => accessoryShapes(look, look)),
-    ...of("bag").flatMap((look) => bagShapes(look, look)),
+      .flatMap((look) => mark(look, accessoryShapes(look, look))),
+    ...of("bag").flatMap((look) => mark(look, bagShapes(look, look))),
     ...["bracelet", "gloves"].flatMap((style) =>
-      worn(style).flatMap((look) => accessoryShapes(look, look)),
+      worn(style).flatMap((look) => mark(look, accessoryShapes(look, look))),
     ),
     ...hairParts.front,
     ...["earrings", "hoops", "sunglasses"].flatMap((style) =>
-      worn(style).flatMap((look) => accessoryShapes(look, look)),
+      worn(style).flatMap((look) => mark(look, accessoryShapes(look, look))),
     ),
     ...of("accessory")
       .filter((look) => head.includes(look.style))
-      .flatMap((look) => accessoryShapes(look, look)),
+      .flatMap((look) => mark(look, accessoryShapes(look, look))),
   ];
   if (build === "regular") return shapes;
   return shapes.map((shape) => ({
