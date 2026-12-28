@@ -52,7 +52,9 @@ export type Sizes = {
   rowGap: number;
   /** The same, with a day's name in between. */
   dayGap: number;
-  /** How far down the landscape's horizon is. */
+  /** How far the landscape is moved up, under the bars, to leave more ground. */
+  lift: number;
+  /** How far down the board the landscape's horizon then is. */
   horizon: number;
 };
 
@@ -82,8 +84,9 @@ export function sizesFor(width: number): Sizes {
       figure: 124,
       rowGap: 30,
       dayGap: 70,
+      lift: Math.round((width / 390) * 44),
       // The upright picture is 390 wide with its horizon 300 down.
-      horizon: Math.round((width / 390) * 300),
+      horizon: Math.round((width / 390) * (300 - 44)),
     };
   }
   const land = Math.min(width - 72, 1240);
@@ -97,8 +100,9 @@ export function sizesFor(width: number): Sizes {
     figure: 164,
     rowGap: 46,
     dayGap: 98,
+    lift: Math.round(pictureHeight(width) * (50 / 800)),
     // The wide picture is 1280 by 800 with its horizon 330 down.
-    horizon: Math.round(pictureHeight(width) * (330 / 800)),
+    horizon: Math.round(pictureHeight(width) * ((330 - 50) / 800)),
   };
 }
 

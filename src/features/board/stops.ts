@@ -144,6 +144,11 @@ export function leftToPack(
   return look.packed > 0 || soon ? left : 0;
 }
 
+/** "7:30", the way a card has room for. */
+export function clock(time: string): string {
+  return `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3, 5)}`;
+}
+
 const minutesOf = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 

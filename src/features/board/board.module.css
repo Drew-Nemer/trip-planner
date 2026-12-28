@@ -53,3 +53,38 @@
   border-radius: 50%;
   background: radial-gradient(closest-side, rgb(30 50 65 / 0.5), transparent);
 }
+
+/* Under her feet while the trip is on. */
+.now {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  transform: translateX(-50%);
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* A day with nothing on it yet: a place for a card. */
+.empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  aspect-ratio: 0.8;
+  border: 1.5px dashed #a58f70;
+  border-radius: 0.875rem;
+  background: rgb(253 250 244 / 0.72);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.empty:hover {
+  background: rgb(253 250 244 / 0.94);
+}
