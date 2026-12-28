@@ -92,6 +92,8 @@ export type Trip = {
   get_ready_minutes: number;
   /** The usual way of getting around on this trip. */
   travel_mode: TravelMode;
+  /** Set while the household is packing to go home, null for the way out. */
+  repacking_since: string | null;
   /** Off leaves pets out of this one trip. */
   pets_on: boolean;
   created_at: string;
@@ -190,8 +192,12 @@ export type PackingItem = {
    */
   look: Record<string, string> | null;
   quantity: number;
+  /** Ticked for the way out. Going home has its own tick, below. */
   packed: boolean;
   packed_at: string | null;
+  /** How it was accounted for on the way home. Null is "not yet". */
+  home: "packed" | "used_up" | "left" | "worn" | null;
+  home_at: string | null;
   created_at: string;
 };
 
@@ -371,7 +377,12 @@ export type Database = {
       people: Table<Person, Generated | "avatar" | "birth_year" | "sex">;
       trips: Table<
         Trip,
-        Generated | "notes" | "get_ready_minutes" | "travel_mode" | "pets_on"
+        | Generated
+        | "notes"
+        | "get_ready_minutes"
+        | "travel_mode"
+        | "repacking_since"
+        | "pets_on"
       >;
       stops: Table<Stop, Generated>;
       activities: Table<
@@ -413,6 +424,8 @@ export type Database = {
         | "quantity"
         | "packed"
         | "packed_at"
+        | "home"
+        | "home_at"
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
       trip_bags: Table<TripBag, "created_at">;

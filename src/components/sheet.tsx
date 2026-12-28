@@ -34,11 +34,6 @@ export function Sheet({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
 
   return (
     <>
@@ -65,35 +60,60 @@ export function Sheet({
         </button>
       )}
       {open && (
-        // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
-        <dialog
-          ref={dialog}
-          className="sheet text-left"
-          onClose={(event) => {
-            // React also reports the closing of a panel opened from this one.
-            if (event.target === event.currentTarget) setOpen(false);
-          }}
-          onClick={(event) => {
-            // A click on the dialog element itself is a click on the backdrop.
-            if (event.target === dialog.current) dialog.current.close();
-          }}
-        >
-          <div className="p-5 sm:p-6">
-            <header className="mb-4 flex items-center justify-between gap-4">
-              <h2 className="font-display text-2xl">{title}</h2>
-              <button
-                type="button"
-                aria-label="Close"
-                className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
-                onClick={() => dialog.current?.close()}
-              >
-                <X className="size-5" />
-              </button>
-            </header>
-            {children}
-          </div>
-        </dialog>
+        <SheetPanel title={title} onClose={() => setOpen(false)}>
+          {children}
+        </SheetPanel>
       )}
     </>
+  );
+}
+
+/**
+ * The panel itself, open for as long as it is rendered. For a screen where
+ * many things open the same panel, so none of them has to hold it.
+ */
+export function SheetPanel({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
+    <dialog
+      ref={dialog}
+      className="sheet text-left"
+      onClose={(event) => {
+        // React also reports the closing of a panel opened from this one.
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onClick={(event) => {
+        // A click on the dialog element itself is a click on the backdrop.
+        if (event.target === dialog.current) dialog.current.close();
+      }}
+    >
+      <div className="p-5 sm:p-6">
+        <header className="mb-4 flex items-center justify-between gap-4">
+          <h2 className="font-display text-2xl">{title}</h2>
+          <button
+            type="button"
+            aria-label="Close"
+            className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
+            onClick={() => dialog.current?.close()}
+          >
+            <X className="size-5" />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
   );
 }

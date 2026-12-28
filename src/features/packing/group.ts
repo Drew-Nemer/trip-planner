@@ -11,9 +11,6 @@ import { kindOf, kindsOf } from "./words";
 
 /** Whose items to show: everyone's, one person's, or the shared ones. */
 export type Who = "all" | "shared" | (string & {});
-export type GroupBy = "category" | "bag";
-
-export type PackingGroup = { key: string; label: string; items: PackingItem[] };
 
 export function filterByWho(items: PackingItem[], who: Who): PackingItem[] {
   if (who === "all") return items;
@@ -21,32 +18,14 @@ export function filterByWho(items: PackingItem[], who: Who): PackingItem[] {
   return items.filter((item) => item.person_id === who);
 }
 
+/** What is in none of these bags, one that stays at home included. */
+export function inNoBag(items: PackingItem[], bags: Bag[]): PackingItem[] {
+  return items.filter((item) => !bags.some((bag) => bag.id === item.bag_id));
+}
+
 /** Still-to-pack items first, then alphabetical, so the work left is on top. */
 function byWorkLeft(a: PackingItem, b: PackingItem): number {
   return Number(a.packed) - Number(b.packed) || a.name.localeCompare(b.name);
-}
-
-export function groupItems(items: PackingItem[], by: GroupBy): PackingGroup[] {
-  const keyOf = (item: PackingItem) =>
-    by === "bag" ? (item.bag ?? "") : item.category;
-  const keys =
-    by === "bag"
-      ? // Named bags alphabetically, then the items not in a bag yet.
-        [...new Set(items.map(keyOf))].sort(
-          (a, b) => Number(a === "") - Number(b === "") || a.localeCompare(b),
-        )
-      : PACKING_CATEGORY_VALUES;
-
-  return keys
-    .map((key) => ({
-      key,
-      label:
-        by === "bag"
-          ? key || "No bag yet"
-          : PACKING_CATEGORIES[key as keyof typeof PACKING_CATEGORIES].label,
-      items: items.filter((item) => keyOf(item) === key).sort(byWorkLeft),
-    }))
-    .filter((group) => group.items.length > 0);
 }
 
 export function progress(items: PackingItem[]) {
@@ -58,13 +37,8 @@ export function progress(items: PackingItem[]) {
   };
 }
 
-/** The ways to look at the same list: by kind of thing, by bag, by owner. */
-export const PACKING_VIEWS = ["list", "bags", "people"] as const;
-export type PackingView = (typeof PACKING_VIEWS)[number];
-
-export function toPackingView(value: string | undefined): PackingView {
-  return PACKING_VIEWS.find((view) => view === value) ?? "list";
-}
+/** The ways to group the same list: by kind of thing, by bag, by owner. */
+export type PackingView = "list" | "bags" | "people";
 
 /** Which of the things to show. "loose" is what is not in a bag yet. */
 export const PACKING_SHOWS = ["all", "left", "packed", "loose"] as const;
@@ -200,18 +174,17 @@ export function layOutPacking(
     );
   }
   if (view === "list") {
-    return groupItems(items, "category").map((group) =>
-      block(
-        group.key,
-        group.label,
-        byKind([...group.items].sort(order), group.key as PackingCategory),
-      ),
-    );
+    return PACKING_CATEGORY_VALUES.flatMap((category) => {
+      const here = items.filter((item) => item.category === category);
+      if (here.length === 0) return [];
+      return block(
+        category,
+        PACKING_CATEGORIES[category].label,
+        byKind(here.sort(order), category),
+      );
+    });
   }
-  const coming = new Set(bags.map((bag) => bag.id));
-  const loose = items
-    .filter((item) => !item.bag_id || !coming.has(item.bag_id))
-    .sort(order);
+  const loose = inNoBag(items, bags).sort(order);
   return [
     ...(loose.length > 0
       ? [
@@ -278,38 +251,4 @@ export function whatIsLeft(items: PackingItem[], show = 3): string | null {
   return more > 0
     ? `${names.slice(0, show).join(", ")} and ${more} more`
     : names.join(", ");
-}
-
-/**
- * How full a bag is: everything in it and how much of that is still out.
- * Counted over the whole trip, so narrowing the list never changes it.
- */
-export function inBag(
-  items: PackingItem[],
-  bagId: string,
-): { total: number; left: number } {
-  const inside = items.filter((item) => item.bag_id === bagId);
-  return {
-    total: inside.length,
-    left: inside.filter((item) => !item.packed).length,
-  };
-}
-
-/**
- * The address for one way of showing the list. The usual choices are left
- * out, so the plain page stays the plain address.
- */
-export function packingQuery(state: {
-  view: PackingView;
-  who: string;
-  show: PackingShow;
-  sort: PackingSort;
-}): string {
-  const query = new URLSearchParams();
-  if (state.view !== "list") query.set("view", state.view);
-  if (state.who !== "all") query.set("who", state.who);
-  if (state.show !== "all") query.set("show", state.show);
-  if (state.sort !== "left") query.set("sort", state.sort);
-  const text = query.toString();
-  return text ? `?${text}` : "";
 }
