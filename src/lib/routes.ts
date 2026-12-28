@@ -1,7 +1,11 @@
 /** Every in-app URL is built here, so the shape of a link is decided in one place. */
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
+  /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
+  /** A trip's home: the big picture, and today while the trip is on. */
+  overview: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/overview`,
   packing: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/packing`,
   outfits: (spaceKey: string, tripId: string) =>

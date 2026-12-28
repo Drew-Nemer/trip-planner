@@ -66,7 +66,7 @@ export default async function SpacePage({
             {trips.map((trip) => (
               <li key={trip.id}>
                 <Link
-                  href={routes.trip(spaceKey, trip.id)}
+                  href={routes.overview(spaceKey, trip.id)}
                   className="card block p-5 transition-colors hover:border-pine/40"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -106,7 +106,7 @@ export default async function SpacePage({
         )}
       </section>
 
-      <section className="mt-10">
+      <section id="people" className="mt-10">
         <h2 className="font-display text-2xl">Who’s planning</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Anyone with the invite link can see and edit everything here. Share it
