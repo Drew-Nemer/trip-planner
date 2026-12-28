@@ -1,0 +1,40 @@
+# Checks every pull request, and every push to the branches that go live,
+# the same way a release is checked by hand: lint, types, tests, build.
+# Needs no secrets: the build does not talk to the database.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, claude/weather-calendar]
+
+# A newer push to the same branch replaces a run that is still going.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Lint and formatting
+        run: npx biome ci .
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
