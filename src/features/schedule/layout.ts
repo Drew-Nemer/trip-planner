@@ -1,5 +1,5 @@
 import { byTime } from "@/features/itinerary/days";
-import { planKind } from "@/features/itinerary/kinds";
+import { isMoment } from "@/features/itinerary/kinds";
 import type { Activity } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
 
@@ -51,17 +51,6 @@ export function minutesOf(time: string): number {
 
 const isStay = (activity: Activity) =>
   activity.category === "lodging" && activity.end_day !== null;
-
-/**
- * True for something that happens at a time and has no length of its own:
- * getting up, lights out, checking in or out. The calendar draws it as a
- * line at its time, not as an hour-long block. Giving it an end time makes
- * it a block again, so "Get ready 6 to 6:45" still takes its 45 minutes.
- */
-export function isMoment(activity: Activity): boolean {
-  if (isStay(activity)) return true;
-  return !activity.end_time && planKind(activity).outfit === "never";
-}
 
 /**
  * When a plan sits on a day's hours, or null when it has no time there.

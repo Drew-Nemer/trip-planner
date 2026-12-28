@@ -1,6 +1,7 @@
 import { BedDouble, Check, Plus } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { PLAN_TINTS } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { saveActivity } from "@/features/itinerary/actions";
 import { ActivityForm } from "@/features/itinerary/activity-form";
@@ -12,7 +13,6 @@ import type { OutfitView } from "@/features/outfits/queries";
 import { figureOf } from "@/features/spaces/avatar";
 import type {
   Activity,
-  ActivityCategory,
   Outfit,
   Person,
   TravelMode,
@@ -58,52 +58,6 @@ type Shared = {
 };
 
 const HOUR_REM = { roomy: 5.5, compact: 3.75 };
-
-/**
- * Each family of plan keeps its colour from the Plan page, so travel, meals,
- * time in and outings can be told apart before a word is read: `edge` down
- * the side of a block, `line` for a moment, `ink` for its icon.
- */
-const KIND_COLOUR: Record<
-  ActivityCategory,
-  { edge: string; line: string; ink: string }
-> = {
-  travel: {
-    edge: "border-l-sky-500",
-    line: "border-t-sky-500",
-    ink: "text-sky-700",
-  },
-  lodging: {
-    edge: "border-l-violet-500",
-    line: "border-t-violet-500",
-    ink: "text-violet-700",
-  },
-  food: {
-    edge: "border-l-orange-500",
-    line: "border-t-orange-500",
-    ink: "text-orange-700",
-  },
-  activity: {
-    edge: "border-l-emerald-500",
-    line: "border-t-emerald-500",
-    ink: "text-emerald-700",
-  },
-  photo: {
-    edge: "border-l-pink-500",
-    line: "border-t-pink-500",
-    ink: "text-pink-700",
-  },
-  downtime: {
-    edge: "border-l-amber-500",
-    line: "border-t-amber-500",
-    ink: "text-amber-700",
-  },
-  other: {
-    edge: "border-l-stone-400",
-    line: "border-t-stone-400",
-    ink: "text-stone-600",
-  },
-};
 
 function inLane(outfit: Outfit, lane: Lane, people: Person[]): boolean {
   if (lane.person) return outfit.person_id === lane.person.id;
@@ -362,6 +316,11 @@ function PlanFace({
         <span
           className={`as-typed text-[13px] leading-[1.2] font-semibold ${clamp[lines]}`}
         >
+          {/* A narrow block has no room beside the name, so the icon leads it. */}
+          <KindIcon
+            activity={activity}
+            className="mr-1 inline size-3.5 align-[-0.15em] @min-[6rem]:hidden"
+          />
           {planTitle(activity, leaving)}
         </span>
         {time && (
@@ -380,24 +339,40 @@ function PlanFace({
   );
 }
 
+/**
+ * What kind of plan it is. The icon carries all of the colour: blocks and
+ * lines stay neutral, whatever they are for.
+ */
+function KindIcon({
+  activity,
+  className,
+}: {
+  activity: Activity;
+  className: string;
+}) {
+  const { icon: Icon } = planKind(activity);
+  return (
+    <Icon
+      className={`icon-ink ${PLAN_TINTS[activity.category]} ${className}`}
+      aria-hidden
+    />
+  );
+}
+
 const BLOCK =
-  "flex h-full w-full cursor-pointer items-start overflow-hidden rounded-xl border border-l-[3px] border-line bg-card px-1.5 py-1 shadow-[0_1px_0_rgb(17_17_20/0.04)] transition-[border-color,transform] duration-150 hover:border-y-foreground/50 hover:border-r-foreground/50 active:scale-[0.98]";
+  "flex h-full w-full cursor-pointer items-start overflow-hidden rounded-xl border border-line bg-card px-1.5 py-1 shadow-[0_1px_0_rgb(17_17_20/0.04)] transition-[border-color,transform] duration-150 hover:border-foreground/50 active:scale-[0.98]";
 
 /** A moment: a line across the lane at its time, named just under it. */
 const MOMENT =
-  "flex h-full w-full cursor-pointer items-start gap-1 overflow-hidden rounded-b-md border-t-2 px-1 pt-px text-left transition-colors hover:bg-card";
+  "flex h-full w-full cursor-pointer items-start gap-1 overflow-hidden rounded-b-md border-t-2 border-foreground/35 px-1 pt-px text-left transition-colors hover:bg-card";
 
 /** Getting up, lights out, checking in: what the line says. */
 function MomentFace({ block }: { block: PlanBlock }) {
   const { activity, leaving } = block;
-  const { icon: Icon } = planKind(activity);
   const time = planTime(block);
   return (
     <>
-      <Icon
-        className={`mt-0.5 size-3.5 shrink-0 ${KIND_COLOUR[activity.category].ink}`}
-        aria-hidden
-      />
+      <KindIcon activity={activity} className="mt-0.5 size-3.5 shrink-0" />
       <span className="as-typed min-w-0 truncate text-[12px] leading-[1.35] font-semibold">
         {planTitle(activity, leaving)}
       </span>
@@ -455,11 +430,7 @@ function PlanLane({
                 spaceKey={shared.spaceKey}
                 tripId={shared.tripId}
                 tripMode={shared.tripMode}
-                className={
-                  block.moment
-                    ? `${MOMENT} ${KIND_COLOUR[block.activity.category].line}`
-                    : `${BLOCK} ${KIND_COLOUR[block.activity.category].edge}`
-                }
+                className={block.moment ? MOMENT : BLOCK}
               >
                 {block.moment ? (
                   <MomentFace block={block} />
