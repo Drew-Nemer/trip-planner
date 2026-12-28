@@ -1,8 +1,10 @@
 import "server-only";
 import { cacheLife, io } from "next/cache";
-import { accountClient, signedInEmail } from "@/lib/auth";
+import { cache } from "react";
+import { accountClient, signedInPerson } from "@/lib/auth";
 import type { SpaceAccount } from "@/lib/database.types";
 import { db, env, unwrap } from "@/lib/db";
+import { firstName } from "./first-space";
 
 /**
  * Whether signing in with Google is switched on for this app's Supabase
@@ -25,6 +27,8 @@ export async function googleSignInOn(): Promise<boolean> {
 
 export type Account = {
   email: string;
+  /** Their first name as Google has it, if it gives one. */
+  name: string | null;
   /** The spaces saved to the account, oldest first. */
   spaces: { name: string; access_key: string }[];
 };
@@ -34,26 +38,26 @@ export type Account = {
  * nobody is signed in. A fault in signing in also reads as "not signed in":
  * the private link is the way in that must always work.
  */
-export async function getAccount(): Promise<Account | null> {
+export const getAccount = cache(async (): Promise<Account | null> => {
   // Who is signed in is decided afresh for each request, never ahead of
   // time. Both waits sit outside the `try` so Next.js can see them.
   await io();
   const client = await accountClient();
   try {
-    const email = await signedInEmail(client);
-    if (!email) return null;
+    const person = await signedInPerson(client);
+    if (!person) return null;
     const spaces = unwrap(
       await client
         .from("spaces")
         .select("name, access_key")
         .order("created_at"),
     );
-    return { email, spaces };
+    return { email: person.email, name: firstName(person.profile), spaces };
   } catch (fault) {
     console.error(fault);
     return null;
   }
-}
+});
 
 /**
  * The accounts a space is saved to, for the household to see, or null when

@@ -71,6 +71,7 @@ export default async function ItineraryPage({ params, searchParams }: Props) {
               show: readShow(search.show),
               outfits: showOutfits,
             })}
+            boardHref={routes.board(spaceKey, tripId)}
             viewHref={(view) =>
               `${routes.schedule(spaceKey, tripId)}?view=${view}${showOutfits ? "" : "&outfits=off"}`
             }
