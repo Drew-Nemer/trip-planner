@@ -1,9 +1,8 @@
-import { CalendarDays, List, X } from "lucide-react";
+import { CalendarDays, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { QuickAdd } from "@/components/quick-add";
-import { SegmentedLinks } from "@/components/segmented-links";
 import { quickAddActivity } from "@/features/itinerary/actions";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
@@ -16,14 +15,19 @@ import {
   hoursShown,
   isView,
   layOutDay,
-  VIEW_VALUES,
   VIEWS,
   type View,
 } from "@/features/schedule/layout";
+import { CalendarToolbar } from "@/features/schedule/toolbar";
 import { listPeople } from "@/features/spaces/queries";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
-import { formatMonthDay, formatShortDay, formatWeekday } from "@/lib/dates";
+import {
+  addDays,
+  formatMonthDay,
+  formatShortDay,
+  formatWeekday,
+} from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Calendar" };
@@ -35,7 +39,12 @@ export default async function SchedulePage({
   searchParams,
 }: {
   params: Promise<{ spaceKey: string; tripId: string }>;
-  searchParams: Promise<{ view?: string; from?: string; who?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    from?: string;
+    who?: string;
+    outfits?: string;
+  }>;
 }) {
   const { spaceKey, tripId } = await params;
   const query = await searchParams;
@@ -52,21 +61,41 @@ export default async function SchedulePage({
   // Every day of the trip, and any day either side with something on it.
   const allDays = buildItinerary(trip, activities).map(({ day }) => day);
   const view: View = isView(query.view) ? query.view : "3days";
-  const from = query.from && DAY.test(query.from) ? query.from : allDays[0];
+  // It opens on the trip's first day, even when something is planned for
+  // the days before it, which the arrows and the day strip still reach.
+  const opening = allDays.includes(trip.start_date)
+    ? trip.start_date
+    : allDays[0];
+  const from = query.from && DAY.test(query.from) ? query.from : opening;
   const shown = daysShown(view, from, allDays);
   const inTrip = new Set(
     allDays.filter((day) => trip.start_date <= day && day <= trip.end_date),
   );
 
+  // Outfits sit beside the plans unless they are switched off.
+  const showOutfits = query.outfits !== "off";
+
   const base = routes.schedule(spaceKey, tripId);
-  const link = (next: { view?: View; from?: string; who?: string | null }) => {
-    const to = { view, from, who: query.who ?? null, ...next };
+  const link = (next: {
+    view?: View;
+    from?: string;
+    who?: string | null;
+    outfits?: boolean;
+  }) => {
+    const to = {
+      view,
+      from,
+      who: query.who ?? null,
+      outfits: showOutfits,
+      ...next,
+    };
     const search = new URLSearchParams();
     if (to.view !== "3days") search.set("view", to.view);
-    if (to.from !== allDays[0] && to.view !== "trip") {
+    if (to.from !== opening && to.view !== "trip") {
       search.set("from", to.from);
     }
-    if (to.who) search.set("who", to.who);
+    if (to.who && to.outfits) search.set("who", to.who);
+    if (!to.outfits) search.set("outfits", "off");
     const text = search.toString();
     return text ? `${base}?${text}` : base;
   };
@@ -93,11 +122,28 @@ export default async function SchedulePage({
         ]
       : []),
   ];
-  const only = everyLane.find((lane) => lane.key === query.who);
-  const lanes: Lane[] = (only ? [only] : everyLane).map((lane) => ({
-    ...lane,
-    href: link({ who: only ? null : lane.key }),
-  }));
+  const only = showOutfits
+    ? everyLane.find((lane) => lane.key === query.who)
+    : undefined;
+  const lanes: Lane[] = showOutfits
+    ? (only ? [only] : everyLane).map((lane) => ({
+        ...lane,
+        href: link({ who: only ? null : lane.key }),
+      }))
+    : [];
+
+  // The arrows move by as many days as are on screen, and stop at the
+  // trip's first and last day.
+  const step = VIEWS[view].days;
+  const lastDay = allDays[allDays.length - 1];
+  const before = step === null ? from : addDays(from, -step);
+  const after = step === null ? from : addDays(from, step);
+  const earlier =
+    step !== null && from > allDays[0]
+      ? link({ from: before < allDays[0] ? allDays[0] : before })
+      : null;
+  const later =
+    step !== null && after <= lastDay ? link({ from: after }) : null;
 
   const wornFor = new Map<string, string[]>();
   for (const { activity_id, outfit_id } of links.activities) {
@@ -124,47 +170,27 @@ export default async function SchedulePage({
 
   return (
     <div data-wide className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <SegmentedLinks
-          label="Plan view"
-          current="calendar"
-          options={[
-            {
-              value: "list",
-              label: "List",
-              href: routes.trip(spaceKey, tripId),
-              icon: List,
-            },
-            {
-              value: "calendar",
-              label: "Calendar",
-              href: base,
-              icon: CalendarDays,
-            },
-          ]}
-        />
-        <SegmentedLinks
-          label="How many days to show"
-          current={view}
-          options={VIEW_VALUES.map((value) => ({
-            value,
-            label: VIEWS[value].label,
-            href: link({ view: value }),
-          }))}
-        />
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <DayStrip
-          days={allDays.map((day) => ({
-            day,
-            weekday: formatShortDay(day).slice(0, 3),
-            date: Number(day.slice(8)),
-            href: link({ from: day, view: view === "trip" ? "day" : view }),
-            shown: shown.includes(day),
-            inTrip: inTrip.has(day),
-          }))}
-        />
+      <CalendarToolbar
+        view={view}
+        listHref={routes.trip(spaceKey, tripId)}
+        viewHref={(value) => link({ view: value })}
+        outfits={{ on: showOutfits, href: link({ outfits: !showOutfits }) }}
+        earlier={earlier}
+        later={later}
+      >
+        {/* Beside the switches where there is room; a phone has the arrows. */}
+        <div className="hidden min-w-0 flex-1 sm:block">
+          <DayStrip
+            days={allDays.map((day) => ({
+              day,
+              weekday: formatShortDay(day).slice(0, 3),
+              date: Number(day.slice(8)),
+              href: link({ from: day, view: view === "trip" ? "day" : view }),
+              shown: shown.includes(day),
+              inTrip: inTrip.has(day),
+            }))}
+          />
+        </div>
         {only && (
           <Link
             href={link({ who: null })}
@@ -176,7 +202,7 @@ export default async function SchedulePage({
             <X className="size-3.5" aria-label="Show everyone" />
           </Link>
         )}
-      </div>
+      </CalendarToolbar>
 
       <p className="sr-only" aria-live="polite">
         Showing{" "}

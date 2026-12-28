@@ -1,6 +1,27 @@
 "use client";
 
 import { useNow } from "@/components/use-now";
+import { useToday } from "@/components/use-today";
+
+/**
+ * Marks the heading of the day it is, by the traveller's clock: the word
+ * where there is room, a dot where days share the width.
+ */
+export function TodayMark({ day, roomy }: { day: string; roomy: boolean }) {
+  const today = useToday();
+  if (today !== day) return null;
+  return roomy ? (
+    <span className="label-tiny rounded-full bg-brand px-1.5 py-0.5 leading-none text-white">
+      Today
+    </span>
+  ) : (
+    <span
+      role="img"
+      aria-label="Today"
+      className="size-2 shrink-0 self-center rounded-full bg-brand"
+    />
+  );
+}
 
 /**
  * The line across today's column at the present minute. It is drawn by the
