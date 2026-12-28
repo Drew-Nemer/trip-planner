@@ -48,12 +48,14 @@ export const MARKERS = [
   "plan-back",
   /** "Add this trip to my calendar" on Plan. */
   "plan-calendar",
-  /** The box that names a new outfit. */
+  /** "New outfit", or the box that names the first one. */
   "outfits-add",
-  /** The box that adds pieces to an outfit. */
-  "outfit-pieces",
   /** An outfit's figure, which opens the dressing screen. */
   "outfit-figure",
+  /** The three dots on an outfit. */
+  "outfit-more",
+  /** An empty figure: a plan with nothing to wear yet. */
+  "outfit-undressed",
   /** The box that adds things to pack. */
   "packing-add",
   /** The picker that groups the list by kind, bag or person. */
@@ -117,7 +119,7 @@ export const TOUR: Guide = {
       target: "outfits-add",
       area: "outfits",
       title: "Name an outfit",
-      body: "Then type its pieces. Anything new joins the packing list by itself.",
+      body: "Then tap its figure to dress it. Anything new joins the packing list by itself.",
     },
     {
       target: "packing-add",
@@ -318,26 +320,53 @@ export const HOW_TOS: Guide[] = [
   {
     id: "build-outfit",
     title: "Build an outfit",
-    summary: "Name it, add pieces, try it on",
+    summary: "Name it, then dress the figure",
     group: "outfits",
     steps: [
       {
         target: "outfits-add",
         area: "outfits",
-        title: "Name it first",
-        body: "“Saturday dinner” will do. Choose who wears it beside the box.",
-      },
-      {
-        target: "outfit-pieces",
-        area: "outfits",
-        title: "Type its pieces",
-        body: "“Black turtleneck, jeans, boots”. Each one lands in its part of the outfit and on the packing list.",
+        title: "Start with a name",
+        body: "Tap here and type one, like “Saturday dinner”. Choose who wears it, too.",
       },
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap the figure to try it on",
-        body: "Tap a piece in the tray to wear it, and again to take it off. Swipe across the figure to flip through the others.",
+        title: "Tap its figure to dress it",
+        body: "Pick a part, like Top or Shoes, and type what goes there. It’s on the figure and the packing list at once.",
+      },
+      {
+        area: "outfits",
+        title: "Try pieces on",
+        body: "While dressing, tap a piece to wear it and again to take it off. Swipe across the figure to flip through the others.",
+      },
+    ],
+  },
+  {
+    id: "undressed",
+    title: "See which plans need an outfit",
+    summary: "And choose one on the spot",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-undressed",
+        area: "outfits",
+        title: "Look under Nothing chosen yet",
+        body: "Each dashed figure is a plan with nothing to wear. Tap one and choose, and it leaves the row.",
+      },
+    ],
+  },
+  {
+    id: "change-outfit",
+    title: "Change an outfit",
+    summary: "Its pieces, name, plans and notes",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-more",
+        area: "outfits",
+        title: "Tap the three dots",
+        body: "Take pieces out or add more. Its name, plans and notes are at the bottom, and so is Delete.",
       },
     ],
   },
