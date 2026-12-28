@@ -44,6 +44,7 @@ export function ActivityCard({
   tripId,
   outfits = [],
   comingFrom,
+  temperature,
 }: {
   activity: Activity;
   spaceKey: string;
@@ -52,6 +53,8 @@ export function ActivityCard({
   outfits?: { id: string; name: string }[];
   /** Where the day's previous plan is, for a directions link. */
   comingFrom?: string | null;
+  /** The forecast temperature when this starts, in whole degrees. */
+  temperature?: number;
 }) {
   const { icon: Icon, tint, label } = ACTIVITY_CATEGORIES[activity.category];
   const maybe = activity.status === "idea";
@@ -93,6 +96,9 @@ export function ActivityCard({
               </span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted">
                 {time && <span>{time}</span>}
+                {time && temperature !== undefined && (
+                  <span>{temperature}°</span>
+                )}
                 {stay && <span>{stay}</span>}
                 {activity.status === "booked" && (
                   <span className="font-medium text-pine">Booked</span>

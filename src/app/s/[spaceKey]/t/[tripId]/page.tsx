@@ -2,6 +2,7 @@ import { BedDouble, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { QuickAdd } from "@/components/quick-add";
 import { Sheet } from "@/components/sheet";
+import { CalendarLink } from "@/features/calendar/calendar-link";
 import { quickAddActivity, saveActivity } from "@/features/itinerary/actions";
 import { ActivityCard } from "@/features/itinerary/activity-card";
 import { ActivityForm } from "@/features/itinerary/activity-form";
@@ -10,7 +11,10 @@ import { buildItinerary, stayName } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { getTrip } from "@/features/trips/queries";
+import { DayWeather } from "@/features/weather/day-weather";
+import { getForecast } from "@/features/weather/forecast";
 import { formatWeekday } from "@/lib/dates";
+import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Plan" };
 
@@ -26,6 +30,11 @@ export default async function ItineraryPage({
     getOutfitLinks(spaceKey, tripId),
   ]);
   const days = buildItinerary(trip, activities);
+  const forecast = await getForecast(
+    trip.destination,
+    days[0].day,
+    days[days.length - 1].day,
+  );
   const outfitsFor = (activityId: string) =>
     outfitLinks.activities
       .filter((link) => link.activity_id === activityId)
@@ -46,7 +55,11 @@ export default async function ItineraryPage({
         return (
           <section key={day} aria-label={formatWeekday(day)}>
             <div className="mb-3 flex items-center justify-between gap-3">
-              <DayHeading day={day} />
+              <DayHeading day={day}>
+                {forecast?.days[day] && (
+                  <DayWeather weather={forecast.days[day]} />
+                )}
+              </DayHeading>
               <Sheet
                 title="New plan"
                 triggerLabel={`Add a detailed plan for ${formatWeekday(day)}`}
@@ -73,6 +86,11 @@ export default async function ItineraryPage({
                   spaceKey={spaceKey}
                   tripId={tripId}
                   outfits={outfitsFor(activity.id)}
+                  temperature={
+                    forecast?.hours[
+                      `${activity.day}T${activity.start_time?.slice(0, 2)}`
+                    ]
+                  }
                   comingFrom={
                     plans.slice(0, index).findLast((plan) => plan.location)
                       ?.location
@@ -115,6 +133,27 @@ export default async function ItineraryPage({
           </section>
         );
       })}
+      <footer className="space-y-3">
+        <CalendarLink path={routes.calendar(spaceKey, tripId)} />
+        <p className="text-center text-xs text-muted">
+          Your calendar keeps itself up to date as the plan changes.
+          {forecast && (
+            <>
+              {" "}
+              Weather for {forecast.place} by{" "}
+              <a
+                href="https://open-meteo.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                Open-Meteo
+              </a>
+              .
+            </>
+          )}
+        </p>
+      </footer>
     </div>
   );
 }

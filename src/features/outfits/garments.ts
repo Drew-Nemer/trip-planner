@@ -117,6 +117,12 @@ const KEYWORDS: [Slot, string[]][] = [
     [
       "necklace",
       "earring",
+      "hoop",
+      "stud",
+      "pendant",
+      "choker",
+      "bangle",
+      "anklet",
       "bracelet",
       "ring",
       "watch",

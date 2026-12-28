@@ -6,6 +6,8 @@ export const routes = {
     `/s/${spaceKey}/t/${tripId}/packing`,
   outfits: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/outfits`,
+  calendar: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/calendar.ics`,
   todos: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/todos`,
 };
