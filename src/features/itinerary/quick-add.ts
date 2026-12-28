@@ -300,6 +300,23 @@ function extractTime(text: string): Found {
 }
 
 /**
+ * The time someone typed into a plan's name, for a form whose own time boxes
+ * were left empty: "Museum 2pm" is the Museum at 14:00. Null when the name
+ * holds no time, or nothing but a time. The words stay as they were typed.
+ */
+export function timeInName(
+  name: string,
+): { title: string; start_time: string; end_time: string | null } | null {
+  const { rest, time, end } = extractTime(name);
+  const title = rest
+    .replace(/\s+/g, " ")
+    .replace(/[\s,;:@-]+$/, "")
+    .trim();
+  if (!time || !title) return null;
+  return { title, start_time: time, end_time: end };
+}
+
+/**
  * Turns one typed line into a plan. "Dinner at Hen of the Wood 7pm" becomes
  * a food plan at 19:00, "Skiing 9am-3pm" gets a start and an end, "sushi?"
  * or "maybe sushi" becomes a maybe, and "Ski 9am by shuttle" is reached by
