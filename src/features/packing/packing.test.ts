@@ -3,6 +3,7 @@ import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { guessBagKind, parsePockets } from "./bags";
 import { guessCategory } from "./categories";
 import { detailsFor, detailsOf, detailTags } from "./details";
+import { listTarget, OUT, PACKED, readDrop, trayTarget } from "./drop";
 import {
   filterByShow,
   inBag,
@@ -501,5 +502,36 @@ describe("readyLists", () => {
       expect(new Set(names).size).toBe(names.length);
       expect(list.offers.some((offer) => !offer.extra)).toBe(true);
     }
+  });
+});
+
+describe("readDrop", () => {
+  const loose = { bag_id: null, packed: false };
+  const planned = { bag_id: "duffel", packed: false };
+  const packed = { bag_id: "duffel", packed: true };
+
+  it("packs a thing in the bag it is let go over", () => {
+    const into = { does: "bag", bagId: "tote" };
+    expect(readDrop(loose, trayTarget("tote"))).toEqual(into);
+    expect(readDrop(packed, listTarget("tote"))).toEqual(into);
+  });
+
+  it("ticks a thing carried to the bag it was planned for", () => {
+    expect(readDrop(planned, trayTarget("duffel"))).toEqual({ does: "tick" });
+    expect(readDrop(loose, trayTarget(PACKED))).toEqual({ does: "tick" });
+  });
+
+  it("does nothing when a thing is put back down where it was", () => {
+    const nothing = { does: "nothing" };
+    expect(readDrop(planned, listTarget("duffel"))).toEqual(nothing);
+    expect(readDrop(packed, trayTarget("duffel"))).toEqual(nothing);
+    expect(readDrop(loose, trayTarget(OUT))).toEqual(nothing);
+  });
+
+  it("takes a thing out of its bag, or unticks one that had none", () => {
+    expect(readDrop(planned, listTarget(OUT))).toEqual({ does: "out" });
+    expect(readDrop({ bag_id: null, packed: true }, trayTarget(OUT))).toEqual({
+      does: "out",
+    });
   });
 });

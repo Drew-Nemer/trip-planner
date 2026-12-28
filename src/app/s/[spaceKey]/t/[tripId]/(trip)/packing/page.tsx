@@ -3,6 +3,7 @@ import { ActionButton } from "@/components/action-button";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { addPackingItems, addToBag } from "@/features/packing/actions";
 import { AddBag, BagIcon, EditBag } from "@/features/packing/bag-sheet";
+import { BagSection } from "@/features/packing/bag-tray";
 import { bagOwner } from "@/features/packing/bags";
 import { PACKING_CATEGORIES } from "@/features/packing/categories";
 import {
@@ -110,8 +111,9 @@ export default async function PackingPage({
     <PackingSelection
       spaceKey={spaceKey}
       tripId={tripId}
-      items={allItems.map(({ id, bag_id, bag, pocket, packed }) => ({
+      items={allItems.map(({ id, name, bag_id, bag, pocket, packed }) => ({
         id,
+        name,
         bag_id,
         bag,
         pocket,
@@ -185,7 +187,7 @@ export default async function PackingPage({
                 <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
                   {onTrip.length === 0
                     ? "No bags on this trip yet. Add one, then tick things into it."
-                    : "A tick means it is in the bag."}
+                    : "A tick means it is in the bag. You can also hold a thing and drag it to its bag."}
                 </p>
               </div>
             )}
@@ -217,7 +219,7 @@ export default async function PackingPage({
                   const count = block.bag
                     ? inBag(allItems, block.bag.id)
                     : { total: block.total, left: block.left };
-                  return (
+                  const section = (
                     <section
                       key={block.key}
                       aria-label={block.label}
@@ -303,6 +305,17 @@ export default async function PackingPage({
                         </div>
                       )}
                     </section>
+                  );
+                  return view === "bags" ? (
+                    <BagSection
+                      key={block.key}
+                      bagId={block.bag?.id ?? null}
+                      bags={onTrip}
+                    >
+                      {section}
+                    </BagSection>
+                  ) : (
+                    section
                   );
                 })}
               </div>
