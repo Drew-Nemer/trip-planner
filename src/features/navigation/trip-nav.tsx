@@ -7,15 +7,17 @@ import {
   ListChecks,
   type LucideIcon,
   PawPrint,
+  Settings2,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AREA_ICONS } from "@/components/icons";
+import { AREA_ICONS, DressForm } from "@/components/icons";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import type { TripLink } from "./queries";
 import { TripSwitcher } from "./trip-menus";
+import { openTripSettings } from "./trip-settings";
 
 type Destination = {
   href: string;
@@ -38,6 +40,7 @@ export function TripNav({
   tripName,
   trips,
   hasPets,
+  dressHref,
 }: {
   spaceKey: string;
   tripId: string;
@@ -45,6 +48,8 @@ export function TripNav({
   trips: TripLink[];
   /** Whether the household has any pets to arrange care for. */
   hasPets: boolean;
+  /** Straight to the figure: the first outfit, or where one is named. */
+  dressHref: string;
 }) {
   const pathname = usePathname();
   const at = (href: string) => pathname === href;
@@ -61,7 +66,10 @@ export function TripNav({
       href: routes.trip(spaceKey, tripId),
       label: "Plan",
       icon: CalendarDays,
-      current: at(routes.trip(spaceKey, tripId)),
+      // The calendar is another view of the plan.
+      current:
+        at(routes.trip(spaceKey, tripId)) ||
+        within(`${routes.trip(spaceKey, tripId)}/schedule`),
     },
     {
       href: routes.outfits(spaceKey, tripId),
@@ -118,7 +126,7 @@ export function TripNav({
                 href={href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors",
+                  "label-tiny flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full transition-colors",
                   current
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground",
@@ -143,6 +151,15 @@ export function TripNav({
           {areas.map((area) => (
             <SideLink key={area.href} {...area} />
           ))}
+          <SideLink
+            href={dressHref}
+            label="Dress the figure"
+            short="Dress"
+            icon={DressForm}
+            current={pathname.startsWith(
+              `${routes.outfits(spaceKey, tripId)}/`,
+            )}
+          />
           <span aria-hidden className="mx-3 my-1.5 h-px shrink-0 bg-border" />
           <SideLink {...todos} />
           {hasPets && <SideLink {...pets} />}
@@ -151,6 +168,17 @@ export function TripNav({
           {household.map((link) => (
             <SideLink key={link.href} {...link} />
           ))}
+          <button
+            type="button"
+            onClick={openTripSettings}
+            className="flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-center text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm"
+          >
+            <Settings2 className="size-5 shrink-0" aria-hidden />
+            <span className="lg:hidden" aria-hidden>
+              Settings
+            </span>
+            <span className="sr-only lg:not-sr-only">Trip settings</span>
+          </button>
         </nav>
       </aside>
     </>

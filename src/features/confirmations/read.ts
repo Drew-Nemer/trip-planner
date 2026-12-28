@@ -312,8 +312,15 @@ function partySize(text: string): string | null {
   return size ? `Table for ${size}` : null;
 }
 
-const NOT_A_NAME =
-  /^(mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|you|your|the following|tonight|today|tomorrow)/i;
+const DAY_OR_MONTH =
+  "mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+// A date, or a word that starts a sentence about the booking. "Sun Valley
+// Lodge" and "Marriott" are names: only a day or month followed by more of a
+// date, or by nothing, is not.
+const NOT_A_NAME = new RegExp(
+  `^(?:(?:${DAY_OR_MONTH})\\b[\\s,.]*(?:\\d|$|(?:${DAY_OR_MONTH})\\b)|(?:you|your|the following|tonight|today|tomorrow)\\b)`,
+  "i",
+);
 
 /** The first of the patterns to find a believable name. */
 function nameFrom(text: string, patterns: RegExp[]): string | null {
@@ -321,7 +328,10 @@ function nameFrom(text: string, patterns: RegExp[]): string | null {
     const name = pattern
       .exec(text)?.[1]
       ?.trim()
-      .replace(/[\s,.!:-]+$/, "");
+      .replace(/[\s,.!:-]+$/, "")
+      // "at the Fieldstone Lodge" is Fieldstone Lodge; "The Snowline Inn"
+      // keeps its capital The.
+      .replace(/^the\s+/, "");
     if (name && name.length >= 2 && !NOT_A_NAME.test(name)) return name;
   }
   return null;
@@ -580,31 +590,42 @@ const STAY_WORD =
   "Hotel|Inn|Lodge|Resort|Suites|Motel|Hostel|B&B|Cabin|Chalet|Cottage|House|Guesthouse|Retreat";
 
 function readStay(text: string, around: Around): Reading {
-  const outAt = text.search(/\b(check[\s-]?out|departure|departing)\b/i);
-  const inAt = text.search(/\b(check[\s-]?in|arrival|arriving)\b/i);
-  const slice = (from: number, until: number) =>
-    from < 0
-      ? ""
-      : text.slice(
-          from,
-          until > from ? Math.min(until, from + 160) : from + 160,
-        );
-  const arriving = slice(inAt, outAt);
-  const leaving = slice(outAt, inAt);
-  let day = findDates(arriving, around)[0]?.value ?? null;
-  let checkIn = findTimes(arriving)[0]?.value ?? null;
-  let endDay: string | null = null;
-  let checkOut: string | null = null;
-  if (day) {
-    endDay = findDates(leaving, around)[0]?.value ?? null;
-    checkOut = findTimes(leaving)[0]?.value ?? null;
-  } else {
+  // Every "check-in", "arrival", "check-out" or "departure" owns the text up
+  // to the next such word. A date and a time are each taken from the first
+  // piece of the right kind that has one, so "Arrival: Friday, April 9" and
+  // "Check-in time: 4:00 PM" three lines later belong together.
+  const labels = [
+    ...text.matchAll(
+      /\b(?:(check[\s-]?in|arrival|arriving|arrive)|(check[\s-]?out|departure|departing|depart))\b/gi,
+    ),
+  ].map((match) => ({ at: match.index, arriving: match[1] !== undefined }));
+  const pieces = labels.map(({ at, arriving }, index) => ({
+    arriving,
+    text: text.slice(at, Math.min(labels[index + 1]?.at ?? at + 160, at + 160)),
+  }));
+  const first = <Value>(
+    arriving: boolean,
+    find: (piece: string) => Found<Value>[],
+  ): Value | null => {
+    for (const piece of pieces) {
+      if (piece.arriving !== arriving) continue;
+      const found = find(piece.text)[0];
+      if (found) return found.value;
+    }
+    return null;
+  };
+  const dates = (piece: string) => findDates(piece, around);
+  let day = first(true, dates);
+  let checkIn = first(true, findTimes);
+  let endDay = first(false, dates);
+  let checkOut = first(false, findTimes);
+  if (!day) {
     // Laid out as a table: both headings first, then both dates.
-    const after = text.slice(Math.max(Math.min(inAt, outAt), 0));
-    const [first, second] = findDates(after, around);
+    const after = text.slice(labels[0]?.at ?? 0);
+    const [arrives, leaves] = findDates(after, around);
     const [early, late] = findTimes(after);
-    day = first?.value ?? null;
-    endDay = second?.value ?? null;
+    day = arrives?.value ?? null;
+    endDay = leaves?.value ?? null;
     checkIn = early?.value ?? null;
     checkOut = late?.value ?? null;
   }
@@ -617,16 +638,13 @@ function readStay(text: string, around: Around): Reading {
         `(?:reservation|booking|stay|room)\\s+(?:at|with)\\s+(?:the\\s+)?([A-Z][^\\n.,!:]{2,60}?)${end}`,
       ),
       new RegExp(
-        `thank you for (?:choosing|booking with|booking|staying at|staying with)\\s+(?:the\\s+)?([A-Z][^\\n.,!:]{2,60}?)${end}`,
+        `thank you for (?:choosing|booking with|booking|staying at|staying with)\\s+([A-Z][^\\n.,!:]{2,60}?)${end}`,
         "i",
       ),
-      new RegExp(
-        `welcome to\\s+(?:the\\s+)?([A-Z][^\\n.,!:]{2,60}?)${end}`,
-        "i",
-      ),
+      new RegExp(`welcome to\\s+([A-Z][^\\n.,!:]{2,60}?)${end}`, "i"),
       /(?:hotel|property|lodging)(?: name)?\s*:\s*([^\n]{2,60})/i,
       new RegExp(
-        `^((?:[A-Z][A-Za-z'&.-]*\\s+){0,4}(?:${STAY_WORD})(?:\\s+[A-Z][A-Za-z'&.-]*){0,3})$`,
+        `^((?:[A-Z][A-Za-z'&.-]*\\s+){0,4}(?:${STAY_WORD})(?:\\s+(?:(?:at|of|on|by|in|and|the|de|du|la|le)\\s+)?[A-Z][A-Za-z'&.-]*){0,4})(?:\\s*\\([^)\\n]{1,30}\\))?$`,
         "m",
       ),
     ]) ?? "Place to stay";
@@ -794,6 +812,13 @@ export function readConfirmation(raw: string, around: Around): Reading | null {
     if (/\bresy\b/i.test(text)) return readTable(text, around, "Resy");
     if (flightMarkers(text).length > 0) return readFlight(text, around);
     if (/\bcheck[\s-]?in\b/i.test(text) && /\bcheck[\s-]?out\b/i.test(text)) {
+      return readStay(text, around);
+    }
+    if (
+      /\barrival\b/i.test(text) &&
+      /\bdeparture\b/i.test(text) &&
+      /\b(rooms?|nights?|guests?|hotel|inn|lodge|resort)\b/i.test(text)
+    ) {
       return readStay(text, around);
     }
     if (PASS.test(text)) return readPass(text, around);

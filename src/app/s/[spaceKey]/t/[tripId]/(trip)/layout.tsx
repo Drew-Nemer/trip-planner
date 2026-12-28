@@ -1,4 +1,4 @@
-import { MapPin, Pencil } from "lucide-react";
+import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
@@ -6,12 +6,15 @@ import { HeaderTiming } from "@/features/navigation/header-timing";
 import { listTripLinks } from "@/features/navigation/queries";
 import { MoreMenu } from "@/features/navigation/trip-menus";
 import { TripNav } from "@/features/navigation/trip-nav";
+import { TRIP_SETTINGS_ID } from "@/features/navigation/trip-settings";
+import { getOutfitLinks } from "@/features/outfits/queries";
 import { petsInUse } from "@/features/pets/queries";
 import { listStops } from "@/features/stops/queries";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
 import { formatDateRange } from "@/lib/dates";
+import { routes } from "@/lib/routes";
 
 /**
  * The frame around every area of a trip: its name and dates on top, and the
@@ -28,12 +31,18 @@ export default async function TripLayout({
   children: ReactNode;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trip, stops, trips, hasPets] = await Promise.all([
+  const [trip, stops, trips, hasPets, looks] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
     petsInUse(spaceKey),
+    getOutfitLinks(spaceKey, tripId),
   ]);
+  // The figure needs an outfit to dress. Without one, the way in is naming one.
+  const firstOutfit = looks.outfits[0];
+  const dressHref = firstOutfit
+    ? routes.outfit(spaceKey, tripId, firstOutfit.id)
+    : routes.outfits(spaceKey, tripId);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col pb-28 sm:pb-10 sm:pl-[6.5rem] lg:pl-72">
@@ -43,6 +52,7 @@ export default async function TripLayout({
         tripName={trip.name}
         trips={trips}
         hasPets={hasPets}
+        dressHref={dressHref}
       />
       <header className="mx-auto w-full max-w-5xl px-5 pt-4 sm:pt-6 lg:px-8 2xl:max-w-7xl">
         <div className="flex items-start justify-between gap-2">
@@ -51,10 +61,11 @@ export default async function TripLayout({
           </h1>
           <div className="-mr-2 flex shrink-0 items-center">
             <Sheet
-              title="Edit trip"
-              triggerLabel="Edit trip"
-              triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent"
-              trigger={<Pencil className="size-5" />}
+              title="Trip settings"
+              triggerId={TRIP_SETTINGS_ID}
+              triggerLabel="Trip settings"
+              triggerClassName="hidden"
+              trigger={null}
             >
               <TripForm
                 action={updateTrip.bind(null, spaceKey, trip.id)}
@@ -77,6 +88,7 @@ export default async function TripLayout({
               tripId={trip.id}
               trips={trips}
               hasPets={hasPets}
+              dressHref={dressHref}
             />
           </div>
         </div>

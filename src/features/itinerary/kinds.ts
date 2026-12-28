@@ -8,6 +8,7 @@ import {
   Croissant,
   Drama,
   Footprints,
+  House,
   Landmark,
   type LucideIcon,
   Luggage,
@@ -112,6 +113,14 @@ const FINER: Finer[] = [
     words: word("drive|driving|car|road trip|gas"),
     label: "Drive",
     icon: Car,
+  },
+  {
+    // The trip back to where they are staying. A named way of getting
+    // there ("Shuttle back to the lodge") has already matched above.
+    within: ["travel", "downtime", "other"],
+    words: word("back to|return to|head(ing)? back|go(ing)? back|back home"),
+    label: "Way back",
+    icon: House,
   },
   {
     within: ["downtime", "other", "activity"],
@@ -251,4 +260,21 @@ export function isTimeIn(
   return (
     activity.category !== "lodging" && planKind(activity).outfit === "never"
   );
+}
+
+const RETURN = /^(?:back|return(?:ing)?|head(?:ing)? back|go(?:ing)? back)\b/i;
+
+/**
+ * True for the trip back to where the travellers are staying: "Back to the
+ * lodge". It starts wherever the day's last plan was, never from the stay.
+ */
+export function isReturn(
+  activity: Pick<Activity, "title" | "category">,
+): boolean {
+  return activity.category !== "lodging" && RETURN.test(activity.title.trim());
+}
+
+/** Where a trip back ends: "Back to the Fieldstone Lodge" is "Fieldstone Lodge". */
+export function returnsTo(title: string): string {
+  return title.replace(/^.*?\bto\s+(?:the\s+|our\s+)?/i, "") || title;
 }

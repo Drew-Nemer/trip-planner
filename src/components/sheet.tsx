@@ -13,6 +13,7 @@ export function Sheet({
   trigger,
   triggerClassName,
   triggerLabel,
+  triggerId,
   children,
 }: {
   title: string;
@@ -20,6 +21,8 @@ export function Sheet({
   triggerClassName?: string;
   /** Accessible name for the trigger when its content is not text. */
   triggerLabel?: string;
+  /** Lets another control open the panel by clicking this trigger. */
+  triggerId?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -33,6 +36,7 @@ export function Sheet({
     <>
       <button
         type="button"
+        id={triggerId}
         className={triggerClassName}
         aria-label={triggerLabel}
         onClick={() => setOpen(true)}
