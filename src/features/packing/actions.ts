@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { SLOT_VALUES } from "@/features/outfits/garments";
 import { EACH_PERSON } from "@/features/spaces/by-person";
-import { listPeople } from "@/features/spaces/queries";
+import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import type { Bag } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
@@ -440,6 +440,37 @@ const bagForm = z.object({
   pockets: z.string().max(600).default(""),
 });
 
+async function insertBag(
+  spaceKey: string,
+  spaceId: string,
+  bag: z.infer<typeof bagForm>,
+) {
+  return unwrapRow(
+    await db(spaceKey)
+      .from("bags")
+      .insert({
+        ...bag,
+        pockets: parsePockets(bag.pockets),
+        space_id: spaceId,
+      })
+      .select("id")
+      .single(),
+  );
+}
+
+/** Saves a new bag to the household, ready for any trip. */
+export async function saveBag(
+  spaceKey: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(bagForm, formData);
+  if ("failure" in parsed) return parsed.failure;
+  const space = await getSpace(spaceKey);
+  await insertBag(spaceKey, space.id, parsed.data);
+  refresh();
+  return ok;
+}
+
 /** Saves a new bag to the household and brings it on this trip. */
 export async function createBag(
   spaceKey: string,
@@ -449,20 +480,9 @@ export async function createBag(
   const parsed = parseForm(bagForm, formData);
   if ("failure" in parsed) return parsed.failure;
   const trip = await getTrip(spaceKey, tripId);
-  const client = db(spaceKey);
-  const bag = unwrapRow(
-    await client
-      .from("bags")
-      .insert({
-        ...parsed.data,
-        pockets: parsePockets(parsed.data.pockets),
-        space_id: trip.space_id,
-      })
-      .select("id")
-      .single(),
-  );
+  const bag = await insertBag(spaceKey, trip.space_id, parsed.data);
   unwrap(
-    await client
+    await db(spaceKey)
       .from("trip_bags")
       .insert({ trip_id: trip.id, bag_id: bag.id, space_id: trip.space_id }),
   );
