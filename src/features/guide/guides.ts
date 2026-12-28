@@ -362,21 +362,26 @@ export const HOW_TOS: Guide[] = [
       {
         target: "packing-add",
         area: "packing",
-        title: "Or start from a set",
-        body: "Tap a set under the box, then tap what you’re taking. Each one goes on the list as you tap it.",
+        title: "Or start from a ready-made list",
+        body: "Tap Lists under the box and pick one, like Snow day. Tap what you’re taking, or Add all. The amounts fit how long the trip is.",
       },
     ],
   },
   {
     id: "swipe-to-pack",
-    title: "Tick things off with a swipe",
-    summary: "On a phone or tablet",
+    title: "Swipe or drag to pack",
+    summary: "Quicker than tapping each circle",
     group: "packing",
     steps: [
       {
         area: "packing",
         title: "Swipe a row to the right",
-        body: "It’s packed. Swipe it again to unpack it. Tapping its circle does the same.",
+        body: "On a phone or tablet, that packs it. Swipe it again to unpack it. Tapping its circle does the same.",
+      },
+      {
+        area: "packing",
+        title: "Or hold it and drop it in a bag",
+        body: "Your bags line up at the bottom of the screen while you hold it. With a mouse, just drag. Undo is right there.",
       },
     ],
   },
