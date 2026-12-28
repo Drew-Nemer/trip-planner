@@ -52,25 +52,15 @@ export function minutesOf(time: string): number {
 const isStay = (activity: Activity) =>
   activity.category === "lodging" && activity.end_day !== null;
 
-/** The kinds that are a point in the day, by the word `planKind` gives. */
-const POINTS = new Set(["Wake up", "Sleep"]);
-
 /**
  * True for something that happens at a time and has no length of its own:
  * getting up, lights out, checking in or out. The calendar draws it as a
  * line at its time, not as an hour-long block. Giving it an end time makes
- * it a block again, so "Nap 2 to 3" still takes its hour. Getting ready and
- * packing take time, so they stay blocks.
- *
- * The Plan page is gaining the same question in `kinds.ts`; ask it there
- * once it is in, so the list and the calendar cannot drift apart.
+ * it a block again, so "Get ready 6 to 6:45" still takes its 45 minutes.
  */
 export function isMoment(activity: Activity): boolean {
   if (isStay(activity)) return true;
-  if (activity.end_time) return false;
-  return (
-    activity.category === "lodging" || POINTS.has(planKind(activity).label)
-  );
+  return !activity.end_time && planKind(activity).outfit === "never";
 }
 
 /**

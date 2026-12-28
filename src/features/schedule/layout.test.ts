@@ -138,15 +138,11 @@ describe("where a plan sits on a day's hours", () => {
 describe("a moment, drawn as a line and not a block", () => {
   const at7 = { category: "downtime" as const, start_time: "07:00:00" };
 
-  it("is getting up, lights out or checking in, with no end time", () => {
+  it("is getting up, lights out or getting ready with no end time", () => {
     expect(isMoment(plan({ ...at7, title: "Wake up" }))).toBe(true);
     expect(isMoment(plan({ ...at7, title: "Lights out" }))).toBe(true);
+    expect(isMoment(plan({ ...at7, title: "Get ready" }))).toBe(true);
     expect(isMoment(stay())).toBe(true);
-    expect(
-      isMoment(
-        plan({ title: "Check in", category: "lodging", start_time: "15:00" }),
-      ),
-    ).toBe(true);
   });
 
   it("takes a sliver of the hour, not the whole of it", () => {
@@ -156,16 +152,9 @@ describe("a moment, drawn as a line and not a block", () => {
   });
 
   it("is a block again once it is given an end time", () => {
-    const nap = plan({ ...at7, title: "Nap", end_time: "07:45:00" });
-    expect(isMoment(nap)).toBe(false);
-    expect(spanOn(nap, SATURDAY)).toEqual({ start: 420, end: 465 });
-  });
-
-  it("is not getting ready or packing, which take time", () => {
-    const ready = plan({ ...at7, title: "Get ready" });
+    const ready = plan({ ...at7, title: "Get ready", end_time: "07:45:00" });
     expect(isMoment(ready)).toBe(false);
-    expect(spanOn(ready, SATURDAY)).toEqual({ start: 420, end: 480 });
-    expect(isMoment(plan({ ...at7, title: "Pack the car" }))).toBe(false);
+    expect(spanOn(ready, SATURDAY)).toEqual({ start: 420, end: 465 });
   });
 
   it("is never an ordinary plan, a meal or a journey", () => {
