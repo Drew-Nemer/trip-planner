@@ -1,8 +1,9 @@
 import "server-only";
 import { buildItinerary } from "@/features/itinerary/days";
 import { placeQuery } from "@/features/itinerary/maps";
+import { homePoint } from "@/features/spaces/home";
 import { layOutRoute, legOn } from "@/features/stops/route";
-import type { Activity } from "@/lib/database.types";
+import type { Activity, Space } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { drive, locate, type Point } from "./services";
 import { drivesNeeded, legKey } from "./timing";
@@ -28,6 +29,7 @@ function toPoint(key: string): Point {
  */
 export async function locateTrip(spaceKey: string, tripId: string) {
   try {
+    await findHome(spaceKey);
     await findPlans(spaceKey, tripId);
     await fetchDrives(spaceKey, tripId);
   } catch (error) {
@@ -39,6 +41,27 @@ async function readActivities(spaceKey: string, tripId: string) {
   return unwrap(
     await db(spaceKey).from("activities").select("*").eq("trip_id", tripId),
   );
+}
+
+/** Finds the household's home on the map, once for each address typed. */
+async function findHome(spaceKey: string) {
+  const client = db(spaceKey);
+  const space: Space | null = unwrap(
+    await client.from("spaces").select("*").maybeSingle(),
+  );
+  if (!space || space.home === space.home_located_as) return;
+  const point = space.home === null ? null : await locate(space.home);
+  unwrap(
+    await client
+      .from("spaces")
+      .update({
+        home_lat: point?.lat ?? null,
+        home_lon: point?.lon ?? null,
+        home_located_as: space.home,
+      })
+      .eq("id", space.id),
+  );
+  if (space.home !== null) await pause();
 }
 
 async function findPlans(spaceKey: string, tripId: string) {
@@ -99,15 +122,20 @@ async function findPlans(spaceKey: string, tripId: string) {
 
 async function fetchDrives(spaceKey: string, tripId: string) {
   const client = db(spaceKey);
-  const [activities, legs, trips] = await Promise.all([
+  const [activities, legs, trips, space] = await Promise.all([
     readActivities(spaceKey, tripId),
     client.from("travel_legs").select("origin, destination").then(unwrap),
     client.from("trips").select("travel_mode").eq("id", tripId).then(unwrap),
+    client.from("spaces").select("*").maybeSingle().then(unwrap),
   ]);
   const space_id = activities[0]?.space_id;
   if (!space_id) return;
   const have = new Set(legs.map((leg) => legKey(leg.origin, leg.destination)));
-  const missing = drivesNeeded(activities, trips[0]?.travel_mode)
+  const missing = drivesNeeded(
+    activities,
+    trips[0]?.travel_mode,
+    space && homePoint(space),
+  )
     .filter((leg) => !have.has(legKey(leg.origin, leg.destination)))
     .slice(0, MOST_AT_ONCE);
 
