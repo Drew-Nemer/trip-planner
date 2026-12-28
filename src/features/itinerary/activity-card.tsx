@@ -1,19 +1,13 @@
-import {
-  ExternalLink,
-  Hash,
-  Lock,
-  MapPin,
-  Navigation,
-  Phone,
-} from "lucide-react";
+import { ExternalLink, Lock, MapPin, Navigation, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
+import { CopyButton } from "@/components/copy-button";
 import { Sheet } from "@/components/sheet";
 import { TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { formatShortDay, formatTime } from "@/lib/dates";
+import { daysBetween, formatShortDay, formatTime } from "@/lib/dates";
 import {
   deleteActivity,
   moveActivity,
@@ -23,6 +17,7 @@ import {
 } from "./actions";
 import { ActivityForm } from "./activity-form";
 import { EntryTag } from "./entry-tag";
+import { JourneyStrip } from "./journey-strip";
 import { planKind } from "./kinds";
 import { directionsLink, mapLink } from "./maps";
 import { MovePlan } from "./move-plan";
@@ -106,12 +101,22 @@ export function ActivityCard({
     !skipped &&
     !timing &&
     way.byRoad;
-  const time = timeLabel(activity);
+  // A leg with both of its times is drawn like a ticket instead.
+  const asTicket =
+    activity.category === "travel" &&
+    activity.start_time !== null &&
+    activity.end_time !== null;
+  const time = asTicket ? null : timeLabel(activity);
+  const nights =
+    isStay(activity) && activity.end_day
+      ? daysBetween(activity.day, activity.end_day)
+      : 0;
   const stay =
     isStay(activity) && activity.end_day
       ? [
           `Check-out ${formatShortDay(activity.end_day)}`,
           activity.end_time && formatTime(activity.end_time),
+          nights > 1 && `${nights} nights`,
         ]
           .filter(Boolean)
           .join(", ")
@@ -150,20 +155,24 @@ export function ActivityCard({
                 </span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                   {time && <span>{time}</span>}
-                  {time && temperature !== undefined && (
+                  {(time || asTicket) && temperature !== undefined && (
                     <span>{temperature}°</span>
                   )}
                   {stay && <span>{stay}</span>}
                   {activity.status === "booked" && (
-                    <span className="font-medium text-pine">Booked</span>
+                    <span className="rounded-md bg-success/12 px-1.5 py-px text-xs font-semibold text-success">
+                      Booked
+                    </span>
                   )}
                   {activity.status === "done" && <span>Done</span>}
                   {skipped && <span>Skipped</span>}
                   {!time &&
                     !stay &&
+                    !asTicket &&
                     !timing?.leaveBy &&
                     activity.status === "planned" && <span>Any time</span>}
                 </span>
+                {asTicket && <JourneyStrip activity={activity} />}
                 {timing && !skipped && (
                   <span className="as-typed mt-1 flex items-start gap-1.5 text-sm text-pine-deep">
                     <WayIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -275,9 +284,13 @@ export function ActivityCard({
             />
           )}
           {activity.confirmation && (
-            <span className="as-typed plan-link select-all font-mono">
-              <Hash className="size-4 shrink-0" />
-              {activity.confirmation}
+            <span className="inline-flex">
+              <span className="sr-only">Confirmation code, tap to copy:</span>
+              <CopyButton
+                text={activity.confirmation}
+                label={activity.confirmation}
+                className="as-typed plan-link min-h-11 cursor-pointer font-mono"
+              />
             </span>
           )}
           {activity.url && (
