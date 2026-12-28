@@ -12,6 +12,7 @@ import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { Calendar, type Lane } from "@/features/schedule/calendar";
 import { DayStrip } from "@/features/schedule/day-strip";
+import { KeepBox } from "@/features/schedule/keep-box";
 import {
   daysShown,
   hoursShown,
@@ -248,16 +249,21 @@ export default async function SchedulePage({
                 : `No plans on ${first === last ? "this day" : "these days"} yet`
             }
           >
-            Dinner at 7, a ski lesson, the train home. Type one below and it
-            lands on the calendar at its time.
+            Dinner at 7, a ski lesson, the train home. Pick an hour to put one
+            there, or type it here with its time.
           </Empty>
+        </div>
+      )}
+      {/* Above the hours, where it can be seen without scrolling past them. */}
+      <KeepBox key={`${view} ${from}`} wanted={empty || view === "day"}>
+        <div className="max-w-2xl">
           <QuickAdd
             onAdd={quickAddActivity.bind(null, spaceKey, tripId, first)}
             label={`Add a plan for ${formatWeekday(first)}, ${formatMonthDay(first)}`}
-            placeholder="Dinner 7pm, or “sushi?” for a maybe"
+            placeholder={`${formatWeekday(first)}: dinner 7pm`}
           />
         </div>
-      )}
+      </KeepBox>
 
       <Calendar
         days={days}
@@ -273,16 +279,6 @@ export default async function SchedulePage({
         tripMode={trip.travel_mode}
         roomy={shown.length === 1}
       />
-
-      {view === "day" && !empty && (
-        <div className="max-w-2xl">
-          <QuickAdd
-            onAdd={quickAddActivity.bind(null, spaceKey, tripId, first)}
-            label={`Add a plan for ${formatWeekday(first)}, ${formatMonthDay(first)}`}
-            placeholder="Add another… “Dinner 7pm”"
-          />
-        </div>
-      )}
     </div>
   );
 }

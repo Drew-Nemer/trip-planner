@@ -1,24 +1,26 @@
 import { BedDouble, Check, Plus } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { AREA_ICONS, PLAN_TINTS } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
-import { saveActivity } from "@/features/itinerary/actions";
-import { ActivityForm } from "@/features/itinerary/activity-form";
+import { quickAddActivity, saveActivity } from "@/features/itinerary/actions";
 import { stayName } from "@/features/itinerary/days";
 import { planKind, wantsOutfit } from "@/features/itinerary/kinds";
 import { slotFor } from "@/features/outfits/garments";
+import { GhostFigure } from "@/features/outfits/ghost-figure";
+import { packingState } from "@/features/outfits/looks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import type { OutfitView } from "@/features/outfits/queries";
 import { figureOf } from "@/features/spaces/avatar";
 import type {
   Activity,
-  ActivityCategory,
   Outfit,
   Person,
   TravelMode,
 } from "@/lib/database.types";
 import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
+import { AddPlan, type AddTo, FreeHours } from "./add-plan";
 import {
   covered,
   type DayPlans,
@@ -32,6 +34,7 @@ import {
 import { NowLine, TodayMark } from "./now-line";
 import { OutfitPicker } from "./outfit-picker";
 import { PlanPanel } from "./plan-panel";
+import { ShowAdded } from "./show-added";
 
 /** One column of the outfit rail: a person, or outfits that are nobody's. */
 export type Lane = {
@@ -58,52 +61,6 @@ type Shared = {
 };
 
 const HOUR_REM = { roomy: 5.5, compact: 3.75 };
-
-/**
- * Each family of plan keeps its colour from the Plan page, so travel, meals,
- * time in and outings can be told apart before a word is read: `edge` down
- * the side of a block, `line` for a moment, `ink` for its icon.
- */
-const KIND_COLOUR: Record<
-  ActivityCategory,
-  { edge: string; line: string; ink: string }
-> = {
-  travel: {
-    edge: "border-l-sky-500",
-    line: "border-t-sky-500",
-    ink: "text-sky-700",
-  },
-  lodging: {
-    edge: "border-l-violet-500",
-    line: "border-t-violet-500",
-    ink: "text-violet-700",
-  },
-  food: {
-    edge: "border-l-orange-500",
-    line: "border-t-orange-500",
-    ink: "text-orange-700",
-  },
-  activity: {
-    edge: "border-l-emerald-500",
-    line: "border-t-emerald-500",
-    ink: "text-emerald-700",
-  },
-  photo: {
-    edge: "border-l-pink-500",
-    line: "border-t-pink-500",
-    ink: "text-pink-700",
-  },
-  downtime: {
-    edge: "border-l-amber-500",
-    line: "border-t-amber-500",
-    ink: "text-amber-700",
-  },
-  other: {
-    edge: "border-l-stone-400",
-    line: "border-t-stone-400",
-    ink: "text-stone-600",
-  },
-};
 
 function inLane(outfit: Outfit, lane: Lane, people: Person[]): boolean {
   if (lane.person) return outfit.person_id === lane.person.id;
@@ -146,29 +103,6 @@ function place(
   };
 }
 
-/** The outline of someone not dressed yet, for an empty slot. */
-function GhostFigure({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 240 560"
-      role="img"
-      aria-label="Nothing chosen yet"
-      className={className}
-    >
-      <g
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="7"
-        strokeLinejoin="round"
-        strokeDasharray="16 12"
-      >
-        <ellipse cx="120" cy="52" rx="30" ry="36" />
-        <path d="M82 118q38-18 76 0l22 150h-34l10 250h-36l-10-200-10 200H74l10-250H50z" />
-      </g>
-    </svg>
-  );
-}
-
 function Figure({
   outfit,
   person,
@@ -191,21 +125,6 @@ function Figure({
   );
 }
 
-/** What is left to pack for an outfit, in a word. */
-function packing(outfit: OutfitView): {
-  left: number;
-  text: string;
-  tone: string;
-} {
-  const left = outfit.pieces.filter((piece) => !piece.packed).length;
-  if (outfit.pieces.length === 0) {
-    return { left, text: "No pieces yet", tone: "text-muted-foreground" };
-  }
-  return left === 0
-    ? { left, text: "Packed", tone: "text-success" }
-    : { left, text: `${left} to pack`, tone: "text-hot" };
-}
-
 function wearerOf(outfit: Outfit, people: Person[]): Person | null {
   return people.find((person) => person.id === outfit.person_id) ?? null;
 }
@@ -221,7 +140,7 @@ function WearBlock({
   shared: Shared;
 }) {
   const wearer = wearerOf(outfit, shared.people);
-  const status = packing(outfit);
+  const status = packingState(outfit);
   return (
     <div className="@container absolute p-px" style={style}>
       <Link
@@ -280,6 +199,7 @@ function EmptySlot({
   row?: boolean;
 }) {
   const who = lane.person?.name;
+  const Hanger = AREA_ICONS.outfits;
   return (
     <Sheet
       title={who ? `${who}, for ${activity.title}` : `For ${activity.title}`}
@@ -293,8 +213,9 @@ function EmptySlot({
         <span className="flex h-full max-h-28 w-full items-center justify-center gap-2 p-0.5">
           <span className="relative grid h-full place-items-center">
             <GhostFigure className="h-full max-w-full opacity-45" />
-            <span className="absolute grid size-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition-transform group-hover:scale-110">
-              <Plus className="size-3.5" strokeWidth={2.5} />
+            {/* A hanger, so it is not taken for the button that adds a plan. */}
+            <span className="absolute grid size-6 place-items-center rounded-full border border-line bg-card text-foreground shadow-sm transition-transform group-hover:scale-110">
+              <Hanger className="size-3.5" aria-hidden />
             </span>
           </span>
           <span className="label-tiny hidden text-left @min-[8rem]:block">
@@ -363,6 +284,11 @@ function PlanFace({
         <span
           className={`as-typed text-[13px] leading-[1.2] font-semibold ${clamp[lines]}`}
         >
+          {/* A narrow block has no room beside the name, so the icon leads it. */}
+          <KindIcon
+            activity={activity}
+            className="mr-1 inline size-3.5 align-[-0.15em] @min-[6rem]:hidden"
+          />
           {planTitle(activity, leaving)}
         </span>
         {time && (
@@ -381,24 +307,40 @@ function PlanFace({
   );
 }
 
+/**
+ * What kind of plan it is. The icon carries all of the colour: blocks and
+ * lines stay neutral, whatever they are for.
+ */
+function KindIcon({
+  activity,
+  className,
+}: {
+  activity: Activity;
+  className: string;
+}) {
+  const { icon: Icon } = planKind(activity);
+  return (
+    <Icon
+      className={`icon-ink ${PLAN_TINTS[activity.category]} ${className}`}
+      aria-hidden
+    />
+  );
+}
+
 const BLOCK =
-  "flex h-full w-full cursor-pointer items-start overflow-hidden rounded-xl border border-l-[3px] border-line bg-card px-1.5 py-1 shadow-[0_1px_0_rgb(17_17_20/0.04)] transition-[border-color,transform] duration-150 hover:border-y-foreground/50 hover:border-r-foreground/50 active:scale-[0.98]";
+  "flex h-full w-full cursor-pointer items-start overflow-hidden rounded-xl border border-line bg-card px-1.5 py-1 shadow-[0_1px_0_rgb(17_17_20/0.04)] transition-[border-color,transform] duration-150 hover:border-foreground/50 active:scale-[0.98]";
 
 /** A moment: a line across the lane at its time, named just under it. */
 const MOMENT =
-  "flex h-full w-full cursor-pointer items-start gap-1 overflow-hidden rounded-b-md border-t-2 px-1 pt-px text-left transition-colors hover:bg-card";
+  "flex h-full w-full cursor-pointer items-start gap-1 overflow-hidden rounded-b-md border-t-2 border-foreground/35 px-1 pt-px text-left transition-colors hover:bg-card";
 
 /** Getting up, lights out, checking in: what the line says. */
 function MomentFace({ block }: { block: PlanBlock }) {
   const { activity, leaving } = block;
-  const { icon: Icon } = planKind(activity);
   const time = planTime(block);
   return (
     <>
-      <Icon
-        className={`mt-0.5 size-3.5 shrink-0 ${KIND_COLOUR[activity.category].ink}`}
-        aria-hidden
-      />
+      <KindIcon activity={activity} className="mt-0.5 size-3.5 shrink-0" />
       <span className="as-typed min-w-0 truncate text-[12px] leading-[1.35] font-semibold">
         {planTitle(activity, leaving)}
       </span>
@@ -411,19 +353,37 @@ function MomentFace({ block }: { block: PlanBlock }) {
   );
 }
 
+/** Everything the ways of adding a plan need to know about a day. */
+function addTo(day: string, shared: Shared): AddTo {
+  const { spaceKey, tripId, tripMode } = shared;
+  return {
+    day,
+    name: `${formatWeekday(day)}, ${formatMonthDay(day)}`,
+    tripMode,
+    onAdd: quickAddActivity.bind(null, spaceKey, tripId, day),
+    onSave: saveActivity.bind(null, spaceKey, tripId, null),
+  };
+}
+
 /** The plans of a day at their hours. */
 function PlanLane({
   plans,
-  fromHour,
+  hours,
   shared,
 }: {
   plans: DayPlans;
-  fromHour: number;
+  hours: { from: number; to: number };
   shared: Shared;
 }) {
+  const fromHour = hours.from;
   const hourPx = (shared.roomy ? HOUR_REM.roomy : HOUR_REM.compact) * 16;
   return (
     <div className="relative">
+      <FreeHours
+        to={addTo(plans.day, shared)}
+        fromHour={hours.from}
+        toHour={hours.to}
+      />
       {plans.timed.map((block) => {
         const height = ((block.end - block.start) / 60) * hourPx;
         return (
@@ -445,6 +405,7 @@ function PlanLane({
               </div>
             )}
             <div
+              data-plan={block.leaving ? undefined : block.activity.id}
               className={`@container absolute ${block.moment ? "min-h-5 px-px" : "min-h-7 p-px"}`}
               style={place(block, fromHour, block)}
             >
@@ -456,11 +417,7 @@ function PlanLane({
                 spaceKey={shared.spaceKey}
                 tripId={shared.tripId}
                 tripMode={shared.tripMode}
-                className={
-                  block.moment
-                    ? `${MOMENT} ${KIND_COLOUR[block.activity.category].line}`
-                    : `${BLOCK} ${KIND_COLOUR[block.activity.category].edge}`
-                }
+                className={block.moment ? MOMENT : BLOCK}
               >
                 {block.moment ? (
                   <MomentFace block={block} />
@@ -551,7 +508,7 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
           className="grid items-stretch"
           style={{ gridTemplateColumns: "var(--lanes)" }}
         >
-          <div className="@container p-px">
+          <div className="@container p-px" data-plan={activity.id}>
             <PlanPanel
               activity={activity}
               outfits={[...shared.outfits.values()]}
@@ -589,8 +546,8 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
                       shared.tripId,
                       outfit.id,
                     )}
-                    title={`${outfit.name} · ${packing(outfit).text}`}
-                    aria-label={`${outfit.name}. ${packing(outfit).text}. Open to dress.`}
+                    title={`${outfit.name} · ${packingState(outfit).text}`}
+                    aria-label={`${outfit.name}. ${packingState(outfit).text}. Open to dress.`}
                     className="block h-14 shrink-0 rounded-lg border border-line bg-scene-ridge/70 p-0.5 hover:border-foreground/50"
                   >
                     <Figure
@@ -629,8 +586,8 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
  * The trip as a calendar. Hours run down the page and each day is a column
  * with two sides: its plans on the left, and on the right a rail with one
  * narrow lane per person, where each outfit stands for as long as it is
- * worn. Tapping a plan opens it, tapping a figure opens dressing, and an
- * empty slot offers to pick what to wear.
+ * worn. Tapping a plan opens it, tapping a free hour adds one there, tapping
+ * a figure opens dressing, and an empty slot offers to pick what to wear.
  */
 export function Calendar({
   days,
@@ -668,6 +625,14 @@ export function Calendar({
 
   return (
     <div className={roomy ? "" : "-mx-5 overflow-x-auto px-5 lg:mx-0 lg:px-0"}>
+      <ShowAdded
+        days={days.map(({ day }) => day).join()}
+        plans={days.flatMap(({ timed, anyTime }) =>
+          [...timed.map(({ activity }) => activity), ...anyTime].map(
+            ({ id, title }) => ({ id, title }),
+          ),
+        )}
+      />
       <div
         className="grid"
         style={
@@ -684,7 +649,7 @@ export function Calendar({
           return (
             <header
               key={day}
-              className={`border-l border-line pb-1 ${inTrip.has(day) ? "" : "opacity-60"}`}
+              className={`@container border-l border-line pb-1 ${inTrip.has(day) ? "" : "opacity-60"}`}
             >
               <div className="flex items-center justify-between gap-1 pl-1.5">
                 <h2 className="min-w-0">
@@ -703,23 +668,15 @@ export function Calendar({
                     <TodayMark day={day} roomy={roomy} />
                   </Link>
                 </h2>
-                <Sheet
-                  title="New plan"
-                  triggerLabel={`Add a plan for ${name}`}
-                  triggerClassName="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-                  trigger={<Plus className="size-4" />}
-                >
-                  <ActivityForm
-                    action={saveActivity.bind(
-                      null,
-                      shared.spaceKey,
-                      shared.tripId,
-                      null,
-                    )}
-                    day={day}
-                    tripMode={shared.tripMode}
-                  />
-                </Sheet>
+                {/* A day on its own has the typing box above it instead. */}
+                {!roomy && (
+                  <AddPlan to={addTo(day, shared)}>
+                    <Plus className="size-3.5" strokeWidth={2.5} aria-hidden />
+                    <span className="hidden pr-0.5 @min-[9rem]:inline">
+                      Plan
+                    </span>
+                  </AddPlan>
+                )}
               </div>
               <div
                 className="grid"
@@ -788,7 +745,7 @@ export function Calendar({
               backgroundSize: "100% var(--hour)",
             }}
           >
-            <PlanLane plans={plans} fromHour={hours.from} shared={shared} />
+            <PlanLane plans={plans} hours={hours} shared={shared} />
             {lanes.map((lane) => (
               <WearLane
                 key={lane.key}

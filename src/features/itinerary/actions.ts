@@ -213,15 +213,23 @@ export async function addReturnToStay(
   return added.id;
 }
 
-/** Adds a plan from one typed line, working out its time and category. */
+/**
+ * Adds a plan from one typed line, working out its time and category. `at`
+ * is the time it starts when the line does not say one.
+ */
 export async function quickAddActivity(
   spaceKey: string,
   tripId: string,
   dayText: string,
   input: string,
+  at: string | null = null,
 ) {
-  const parsed = parseQuickActivity(input.slice(0, 300));
-  if (!parsed) return;
+  const read = parseQuickActivity(input.slice(0, 300));
+  if (!read) return;
+  const parsed = {
+    ...read,
+    start_time: read.start_time ?? time.nullable().parse(at),
+  };
   const trip = await getTrip(spaceKey, tripId);
   const on = day.parse(dayText);
   const client = db(spaceKey);

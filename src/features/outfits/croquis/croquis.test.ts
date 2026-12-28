@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BUILDS_OFFERED,
   type CroquisSlot,
   drawFigure,
   type HAIR_STYLES,
@@ -278,7 +279,7 @@ describe("drawFigure", () => {
     const looks = [look("black dress", "dress"), look("camel coat", "layer")];
     const regular = drawFigure(looks);
     expect(drawFigure(looks, { build: "regular" })).toEqual(regular);
-    for (const build of ["slim", "curvy", "full"] as const) {
+    for (const build of BUILDS_OFFERED.filter((name) => name !== "regular")) {
       const shapes = drawFigure(looks, { build });
       expect(shapes).toHaveLength(regular.length);
       expect(shapes).not.toEqual(regular);

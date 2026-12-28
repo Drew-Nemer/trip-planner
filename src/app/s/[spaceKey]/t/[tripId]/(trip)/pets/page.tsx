@@ -1,9 +1,20 @@
+import { PawPrint } from "lucide-react";
 import type { Metadata } from "next";
+import { ActionButton } from "@/components/action-button";
+import { Empty } from "@/components/empty";
 import { TitleBar } from "@/features/navigation/title-bar";
-import { petProgress, sitterMessage, whoIsWhere } from "@/features/pets/care";
+import { setPetsOn, setTripPetsOn } from "@/features/pets/actions";
+import {
+  nameList,
+  petProgress,
+  petsStanding,
+  sitterMessage,
+  whoIsWhere,
+} from "@/features/pets/care";
 import { HouseNotes } from "@/features/pets/house-notes";
 import { PetBlock } from "@/features/pets/pet-block";
 import { AddPet } from "@/features/pets/pet-sheets";
+import { PetsOnOff } from "@/features/pets/pets-switch";
 import { getPetCare } from "@/features/pets/queries";
 import { SendToSitter } from "@/features/pets/send-to-sitter";
 import { getSpace } from "@/features/spaces/queries";
@@ -37,16 +48,37 @@ async function Pets({ params }: Props) {
     getPetCare(spaceKey, tripId),
   ]);
 
-  if (pets.length === 0) {
+  const standing = petsStanding(space, trip);
+
+  if (standing === "household-off") {
     return (
       <div className="space-y-4">
         <p className="text-muted-foreground">
-          Add who stays behind and each trip gets a list of what the sitter
-          needs: food, litter, hay, care notes. It never mixes with your own
-          packing.
+          Pets are switched off for your household, so nothing about them shows
+          on your trips. Your pets, their lists and notes are kept.
         </p>
-        <AddPet spaceKey={spaceKey} triggerClassName="btn btn-primary" />
+        <ActionButton
+          action={setPetsOn.bind(null, spaceKey, true)}
+          className="btn btn-primary"
+        >
+          Switch pets back on
+        </ActionButton>
       </div>
+    );
+  }
+
+  if (pets.length === 0) {
+    return (
+      <Empty
+        icon={PawPrint}
+        title="No pets yet"
+        action={
+          <AddPet spaceKey={spaceKey} triggerClassName="btn btn-primary" />
+        }
+      >
+        Who stays home, and what the sitter needs: food, litter, hay, care
+        notes. Never mixed with your own packing.
+      </Empty>
     );
   }
 
@@ -59,41 +91,59 @@ async function Pets({ params }: Props) {
   });
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">{whoIsWhere(pets)}</p>
-          </div>
-          {message && <SendToSitter message={message} />}
-        </div>
-        {total > 0 && (
-          <div>
-            <p className="mb-1.5 text-sm font-medium">
-              {done ? "All ready" : `${ready} of ${total} ready`}
-            </p>
-            <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-              <div
-                className="h-full rounded-full bg-brand transition-[width]"
-                style={{ width: `${(ready / total) * 100}%` }}
-              />
+    <div className="space-y-3">
+      <PetsOnOff
+        on={standing === "on"}
+        name="Pets on this trip"
+        label="On this trip"
+        onChange={setTripPetsOn.bind(null, spaceKey, trip.id)}
+        title={
+          <p className="min-w-0 text-sm text-muted-foreground">
+            {standing === "on" && whoIsWhere(pets)}
+          </p>
+        }
+        whenOff={
+          <p className="text-muted-foreground">
+            Nothing to arrange for {nameList(pets.map(({ pet }) => pet.name))}{" "}
+            on this trip. Switch it back on and the lists are as you left them.
+          </p>
+        }
+        whenOn={
+          <div className="space-y-6">
+            <div className="space-y-3">
+              {message && <SendToSitter message={message} />}
+              {total > 0 && (
+                <div>
+                  <p className="mb-1.5 text-sm font-medium">
+                    {done ? "All ready" : `${ready} of ${total} ready`}
+                  </p>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
+                    <div
+                      className="h-full rounded-full bg-brand transition-[width]"
+                      style={{ width: `${(ready / total) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
+
+            {pets.map((view) => (
+              <PetBlock
+                key={view.pet.id}
+                view={view}
+                spaceKey={spaceKey}
+                tripId={trip.id}
+              />
+            ))}
+
+            {message && (
+              <HouseNotes spaceKey={spaceKey} notes={space.sitter_notes} />
+            )}
+
+            <AddPet spaceKey={spaceKey} triggerClassName="btn btn-quiet" />
           </div>
-        )}
-      </div>
-
-      {pets.map((view) => (
-        <PetBlock
-          key={view.pet.id}
-          view={view}
-          spaceKey={spaceKey}
-          tripId={trip.id}
-        />
-      ))}
-
-      {message && <HouseNotes spaceKey={spaceKey} notes={space.sitter_notes} />}
-
-      <AddPet spaceKey={spaceKey} triggerClassName="btn btn-quiet" />
+        }
+      />
     </div>
   );
 }

@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { isMoment } from "@/features/itinerary/kinds";
 import type { Activity } from "@/lib/database.types";
 import {
   covered,
   daysShown,
   hourLabel,
   hoursShown,
-  isMoment,
   isView,
   layOutDay,
   minutesOf,
   sideBySide,
   spanOn,
+  timeAt,
   wearBlocks,
 } from "./layout";
 
@@ -372,6 +373,17 @@ describe("the hours on the grid", () => {
       "1 PM",
       "12 AM",
     ]);
+  });
+
+  it("reads the half hour at a point down the column", () => {
+    expect(timeAt(0, 8, 21)).toBe("08:00");
+    expect(timeAt(0.5, 8, 20)).toBe("14:00");
+    expect(timeAt(0.55, 8, 20)).toBe("14:30");
+  });
+
+  it("stays on the grid at its very edges", () => {
+    expect(timeAt(-0.01, 8, 21)).toBe("08:00");
+    expect(timeAt(1, 8, 24)).toBe("23:30");
   });
 
   it("knows whether a moment falls inside a stretch", () => {

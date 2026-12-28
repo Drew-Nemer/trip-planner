@@ -2,7 +2,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { getOutfitLinks } from "@/features/outfits/queries";
-import { listPets } from "@/features/pets/queries";
+import { petsInUse } from "@/features/pets/queries";
 import { listStops } from "@/features/stops/queries";
 import { getTrip } from "@/features/trips/queries";
 import { formatDays, formatMonthDay, formatWeekday } from "@/lib/dates";
@@ -62,11 +62,11 @@ export async function TitleBar({
   /** An `AddButton` that names what it adds here. */
   add?: ReactNode;
 }) {
-  const [trip, stops, trips, pets, looks] = await Promise.all([
+  const [trip, stops, trips, hasPets, looks] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
-    listPets(spaceKey),
+    petsInUse(spaceKey),
     getOutfitLinks(spaceKey, tripId),
   ]);
   const onTrip = title === "Trip";
@@ -144,7 +144,7 @@ export async function TitleBar({
           spaceKey={spaceKey}
           tripId={trip.id}
           trips={trips}
-          hasPets={pets.length > 0}
+          hasPets={hasPets}
           dressHref={
             firstOutfit
               ? routes.outfit(spaceKey, tripId, firstOutfit.id)

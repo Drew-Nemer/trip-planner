@@ -93,8 +93,8 @@ function MenuRows({ hasPets, dressHref, ...props }: MenuProps) {
         </DropdownMenuItem>
       )}
       <DropdownMenuItem asChild className={ROW}>
-        <Link href={`${routes.space(spaceKey)}#people`}>
-          <Users /> People and invite
+        <Link href={routes.profile(spaceKey, { tripId })}>
+          <Users /> Profile
         </Link>
       </DropdownMenuItem>
       <DropdownMenuItem className={ROW} onSelect={openTripSettings}>

@@ -10,9 +10,19 @@ import { routes } from "@/lib/routes";
 import { deletePackingItem, setPacked, updatePackingItem } from "./actions";
 import { PACKING_CATEGORIES } from "./categories";
 import { asksFor, detailTags } from "./details";
+import { OUT } from "./drop";
 import { ItemFields } from "./item-fields";
 import { Selectable } from "./selection";
 import { SwipeToPack } from "./swipe-to-pack";
+
+const ROW =
+  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-3 text-left";
+/**
+ * Off the list and in the hand, where the copy is a div, it is a card. It
+ * rides above the finger, so the bag underneath stays in view.
+ */
+const IN_HAND =
+  "[div&]:-mt-12 [div&]:max-w-60 [div&]:rounded-2xl [div&]:bg-card [div&]:px-3";
 
 export function PackingItemRow({
   item,
@@ -67,7 +77,8 @@ export function PackingItemRow({
         />
         <Sheet
           title="Edit item"
-          triggerClassName="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-3 text-left"
+          piece={{ id: item.id, type: item.bag_id ?? OUT }}
+          triggerClassName={`${ROW} ${IN_HAND}`}
           trigger={
             <>
               <Icon

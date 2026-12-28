@@ -23,13 +23,6 @@ export type Note = {
   actions: ReactNode;
 };
 
-const SIDES: Record<string, "top" | "right" | "bottom" | "left"> = {
-  top: "top",
-  right: "right",
-  bottom: "bottom",
-  left: "left",
-};
-
 /** Room left around a control inside the light. */
 const HALO = 6;
 /** How long the light takes to open on a control. */
@@ -127,13 +120,8 @@ export function CoachMark({
     return () => cancelAnimationFrame(frame);
   }, [noteKey]);
 
-  // A note goes under its control, or over it when there is no room. A
-  // control in a side menu says so itself (`data-tour-side`), so its note
-  // sits beside the menu instead of on top of it.
-  const side =
-    target === null
-      ? "top"
-      : (SIDES[target.dataset.tourSide ?? ""] ?? "bottom");
+  // A note goes under its control, or over it when there is no room.
+  const side = target === null ? "top" : "bottom";
 
   return (
     <>

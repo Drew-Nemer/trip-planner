@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import Link from "next/link";
+import { RollingNumber } from "@/components/kit/motion";
 
 const RADIUS = 9;
 const AROUND = 2 * Math.PI * RADIUS;
@@ -79,7 +80,13 @@ export function ProgressPill({
           />
         </svg>
       )}
-      {done ? "All packed" : `${packed} of ${total} packed`}
+      {done ? (
+        "All packed"
+      ) : (
+        <span>
+          <RollingNumber value={packed} /> of {total} packed
+        </span>
+      )}
     </Link>
   );
 }

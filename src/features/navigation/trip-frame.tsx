@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
 import { getOutfitLinks } from "@/features/outfits/queries";
-import { listPets } from "@/features/pets/queries";
+import { petsInUse } from "@/features/pets/queries";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
@@ -34,13 +34,12 @@ export async function TripFrame({
   edge?: boolean;
   children: ReactNode;
 }) {
-  const [trip, trips, pets, looks] = await Promise.all([
+  const [trip, trips, hasPets, looks] = await Promise.all([
     getTrip(spaceKey, tripId),
     listTripLinks(spaceKey),
-    listPets(spaceKey),
+    petsInUse(spaceKey),
     getOutfitLinks(spaceKey, tripId),
   ]);
-  const hasPets = pets.length > 0;
   // The figure needs an outfit to dress. Without one, the way in is naming one.
   const firstOutfit = looks.outfits[0];
   const dressHref = firstOutfit
@@ -49,6 +48,7 @@ export async function TripFrame({
 
   return (
     <div
+      data-edge={edge ? "" : undefined}
       className={`group/trip flex min-w-0 flex-1 flex-col ${edge ? "" : "pb-28 md:pb-10"}`}
     >
       <TripNav

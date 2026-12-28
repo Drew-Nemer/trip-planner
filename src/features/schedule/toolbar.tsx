@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AREA_ICONS } from "@/components/icons";
 import { VIEW_VALUES, VIEWS, type View } from "./layout";
 import { ViewButton, type ViewChoice, ViewLayer } from "./view-button";
-import type { PlanView } from "./view-pictures";
+import { type PlanView, ViewPicture } from "./view-pictures";
 
 /**
  * Every way of looking at the plan behind one button: as a list, as the
@@ -30,7 +30,7 @@ export function PlanViewSwitch({
   // Between calendar views Back leaves the calendar instead of replaying
   // every view tried. The list and the board are pages of their own.
   const onCalendar = current !== "list" && current !== "board";
-  const choices: ViewChoice[] = [
+  const choices: (Omit<ViewChoice, "picture"> & { value: PlanView })[] = [
     { value: "list", label: "List", href: listHref, push: true },
     ...(boardHref
       ? [
@@ -50,7 +50,14 @@ export function PlanViewSwitch({
     })),
   ];
   return (
-    <ViewButton current={current} choices={choices}>
+    <ViewButton
+      tour="plan-view"
+      current={current}
+      choices={choices.map((choice) => ({
+        ...choice,
+        picture: <ViewPicture view={choice.value} className="" />,
+      }))}
+    >
       {outfits && (
         <ViewLayer icon={<Hanger aria-hidden />} label="Outfits" {...outfits} />
       )}

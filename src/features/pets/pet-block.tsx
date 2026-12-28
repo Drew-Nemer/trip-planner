@@ -44,7 +44,7 @@ export function PetBlock({
           triggerClassName="flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 text-left"
           trigger={
             <>
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">
+              <span className="icon-tile tint-orange-600 grid size-10 shrink-0 place-items-center rounded-full">
                 <Icon className="size-5" aria-hidden />
               </span>
               <span className="min-w-0 truncate font-display text-2xl">

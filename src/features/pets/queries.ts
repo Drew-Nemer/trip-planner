@@ -1,8 +1,10 @@
 import "server-only";
 import { cache } from "react";
+import { getSpace } from "@/features/spaces/queries";
+import { getTrip } from "@/features/trips/queries";
 import type { Pet } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
-import { layOutPetCare, type PetOnTrip } from "./care";
+import { layOutPetCare, type PetOnTrip, petsStanding } from "./care";
 
 /** The household's pets, in the order they were added. */
 export const listPets = cache(
@@ -34,5 +36,34 @@ export const getPetCare = cache(
         .then(unwrap),
     ]);
     return layOutPetCare(pets, items, tripPets, checks);
+  },
+);
+
+/**
+ * True once the household has a pet and has not switched pets off. The menus
+ * offer Pets only then.
+ */
+export const petsInUse = cache(async (spaceKey: string): Promise<boolean> => {
+  const [space, pets] = await Promise.all([
+    getSpace(spaceKey),
+    listPets(spaceKey),
+  ]);
+  return space.pets_on && pets.length > 0;
+});
+
+/**
+ * The pets to show on a trip's other pages. Empty while pets are switched
+ * off for the household or left out of this trip, so those pages say nothing
+ * about them.
+ */
+export const getShownPetCare = cache(
+  async (spaceKey: string, tripId: string): Promise<PetOnTrip[]> => {
+    const [space, trip] = await Promise.all([
+      getSpace(spaceKey),
+      getTrip(spaceKey, tripId),
+    ]);
+    return petsStanding(space, trip) === "on"
+      ? getPetCare(spaceKey, tripId)
+      : [];
   },
 );

@@ -22,6 +22,7 @@ export function AddPlanPanel({
   onAdd,
   onPaste,
   onSave,
+  mail,
 }: {
   days: string[];
   /** The day already chosen when the panel opens. */
@@ -30,6 +31,8 @@ export function AddPlanPanel({
   onAdd: (day: string, input: string) => Promise<unknown>;
   onPaste: (plans: ReadPlan[]) => Promise<unknown>;
   onSave: (formData: FormData) => Promise<ActionResult>;
+  /** Another way to bring bookings in, shown under the paste box. */
+  mail?: ReactNode;
 }) {
   const [day, setDay] = useState(openOn);
   const [added, setAdded] = useState<string | null>(null);
@@ -76,6 +79,7 @@ export function AddPlanPanel({
             around={{ from: days[0], to: days[days.length - 1] }}
             onAdd={onPaste}
           />
+          {mail}
         </Fold>
         <Fold icon={<ListPlus />} title="Fill in every detail">
           <ActivityForm
