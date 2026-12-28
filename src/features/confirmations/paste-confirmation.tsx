@@ -5,6 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import { planKind } from "@/features/itinerary/kinds";
 import { formatShortDay, formatTime } from "@/lib/dates";
+import { saysCancelled } from "./cancelled";
 import {
   type Around,
   type Reading,
@@ -54,18 +55,54 @@ export function PasteConfirmation({
   const [plans, setPlans] = useState<ReadPlan[]>(found?.plans ?? []);
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
+  // The text says the booking is off, and she has not chosen to go on.
+  const [cancelled, setCancelled] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   function read(pasted: string) {
     const found = readConfirmation(pasted, around);
     setReading(found);
     setPlans(found?.plans ?? []);
+    setCancelled(saysCancelled(pasted));
   }
 
   function startOver() {
     setText("");
     setReading(undefined);
     setPlans([]);
+    setCancelled(false);
+  }
+
+  if (cancelled) {
+    return (
+      <div className="space-y-4">
+        <div role="alert" className="as-typed space-y-1">
+          <p className="font-medium">This booking looks cancelled</p>
+          <p className="text-sm text-muted-foreground">
+            What you pasted says so, and nothing was added. If it is on your
+            plan already, open it there and tap Delete.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {plans.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => setCancelled(false)}
+            >
+              Look at it anyway
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary ml-auto"
+            onClick={startOver}
+          >
+            Paste another
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (reading && plans.length > 0) {
