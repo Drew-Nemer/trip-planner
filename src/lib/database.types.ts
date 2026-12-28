@@ -41,6 +41,12 @@ export type Space = {
   sitter_notes: string | null;
   /** Off hides pets on every trip. The pets and their lists are kept. */
   pets_on: boolean;
+  /** Where trips start from: an address or a town, as typed. */
+  home: string | null;
+  home_lat: number | null;
+  home_lon: number | null;
+  /** The address the point was looked up for; no point means not found. */
+  home_located_as: string | null;
   created_at: string;
 };
 
@@ -49,6 +55,8 @@ export type SpaceAccount = {
   space_id: string;
   user_id: string;
   email: string;
+  /** Which person of the household the account is, once they have said. */
+  person_id: string | null;
   created_at: string;
 };
 
@@ -231,19 +239,38 @@ export type TimeOfDay =
   | "evening"
   | "travel";
 
-export type Outfit = {
+export type OutfitRow = {
   id: string;
   space_id: string;
   trip_id: string;
-  name: string;
+  /** What someone called it, if they did. Screens show `Outfit.name`. */
+  name: string | null;
   person_id: string | null;
   /** When it is worn, for a look that goes with a day more than with one plan. */
   day: string | null;
   time_of_day: TimeOfDay | null;
+  /** Its place among that day's plans, in minutes after midnight. Never shown. */
+  day_place: number | null;
+  /** How many choices it has, 1 to 3: A, B and C. */
+  choice_count: number;
+  /** The choice picked for the day, or null while A counts. */
+  chosen_choice: number | null;
   styling: string | null;
   inspo: string | null;
   notes: string | null;
   created_at: string;
+};
+
+/**
+ * An outfit as the app shows it. `name` always says something: the name it
+ * was given or, without one, the plan it is for or its main pieces.
+ */
+export type Outfit = OutfitRow & {
+  name: string;
+  /** The name someone gave it. */
+  own_name: string | null;
+  /** Its main pieces, "Black turtleneck, Wide-leg jeans". */
+  look: string | null;
 };
 
 export type OutfitItem = {
@@ -252,6 +279,8 @@ export type OutfitItem = {
   space_id: string;
   /** Drawing choices a person corrected for this piece, or null. */
   cut: Record<string, string> | null;
+  /** The choices it is worn in, 1 for A. Null means all of them. */
+  choices: number[] | null;
 };
 
 export type OutfitActivity = {
@@ -325,8 +354,20 @@ type Generated = "id" | "created_at";
 export type Database = {
   public: {
     Tables: {
-      spaces: Table<Space, Generated | "sitter_notes" | "pets_on">;
-      space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
+      spaces: Table<
+        Space,
+        | Generated
+        | "sitter_notes"
+        | "pets_on"
+        | "home"
+        | "home_lat"
+        | "home_lon"
+        | "home_located_as"
+      >;
+      space_accounts: Table<
+        SpaceAccount,
+        "user_id" | "email" | "person_id" | "created_at"
+      >;
       people: Table<Person, Generated | "avatar" | "birth_year" | "sex">;
       trips: Table<
         Trip,
@@ -380,16 +421,20 @@ export type Database = {
         Generated | "person_id" | "due_date" | "done" | "done_at" | "notes"
       >;
       outfits: Table<
-        Outfit,
+        OutfitRow,
         | Generated
+        | "name"
         | "person_id"
         | "day"
         | "time_of_day"
+        | "day_place"
+        | "choice_count"
+        | "chosen_choice"
         | "styling"
         | "inspo"
         | "notes"
       >;
-      outfit_items: Table<OutfitItem, "cut">;
+      outfit_items: Table<OutfitItem, "cut" | "choices">;
       outfit_activities: Table<OutfitActivity, never>;
       pets: Table<
         Pet,
@@ -400,7 +445,19 @@ export type Database = {
       trip_pet_checks: Table<TripPetCheck, "checked_at">;
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      save_outfit_choices: {
+        Args: {
+          for_outfit: string;
+          count_before: number;
+          new_count: number;
+          new_chosen: number | null;
+          pieces: { packing_item_id: string; choices: number[] | null }[];
+          gone: string[];
+        };
+        Returns: boolean;
+      };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };

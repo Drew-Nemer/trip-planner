@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
+import { agreeOnMe } from "@/features/accounts/agree-on-me";
+import { readySpaces } from "@/features/accounts/ready-space";
 import { saveSpace } from "@/features/accounts/save";
 import {
   PENDING_SPACE,
@@ -27,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (!code) redirect(signInFailedAt(back));
 
   const client = await accountClient(pending?.spaceKey);
-  const { error } = await client.auth.exchangeCodeForSession(code);
+  const { data, error } = await client.auth.exchangeCodeForSession(code);
   if (error) {
     console.error(error.message);
     redirect(signInFailedAt(back));
@@ -38,7 +40,13 @@ export async function GET(request: NextRequest) {
     redirect(back);
   }
 
-  // Signed in from the start page: with one space saved, go straight to it.
-  const { data: spaces } = await client.from("spaces").select("access_key");
-  redirect(spaces?.length === 1 ? routes.space(spaces[0].access_key) : "/");
+  // Signed in from the start page: straight to their trips. Someone new gets
+  // a household ready to use; with several, the start page lists them. If
+  // that fails they are still signed in, and the start page says what to do.
+  const spaces = await readySpaces(client, data.user).catch((fault) => {
+    console.error(fault);
+    return [];
+  });
+  await agreeOnMe(client);
+  redirect(spaces.length === 1 ? routes.space(spaces[0]) : "/");
 }

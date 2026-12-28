@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, ClipboardPaste, ListPlus } from "lucide-react";
+import { ChevronDown, ClipboardPaste, ListPlus, MapPin } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { PasteConfirmation } from "@/features/confirmations/paste-confirmation";
 import type { ReadPlan } from "@/features/confirmations/read";
+import { StopForm } from "@/features/stops/stop-form";
 import type { TravelMode } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
 import type { ActionResult } from "@/lib/forms";
@@ -12,8 +13,8 @@ import { ActivityForm } from "./activity-form";
 
 /**
  * What the Plan button opens: pick a day, type one line, and it is in. The
- * two slower ways, a pasted confirmation and the full form, stay folded
- * until they are wanted.
+ * slower ways, a pasted confirmation, the full form and the next place on the
+ * trip, stay folded until they are wanted.
  */
 export function AddPlanPanel({
   days,
@@ -22,6 +23,7 @@ export function AddPlanPanel({
   onAdd,
   onPaste,
   onSave,
+  onStop,
   mail,
 }: {
   days: string[];
@@ -31,6 +33,8 @@ export function AddPlanPanel({
   onAdd: (day: string, input: string) => Promise<unknown>;
   onPaste: (plans: ReadPlan[]) => Promise<unknown>;
   onSave: (formData: FormData) => Promise<ActionResult>;
+  /** Adds the next place the trip goes. */
+  onStop: (formData: FormData) => Promise<ActionResult>;
   /** Another way to bring bookings in, shown under the paste box. */
   mail?: ReactNode;
 }) {
@@ -87,6 +91,14 @@ export function AddPlanPanel({
             action={onSave}
             day={day}
             tripMode={tripMode}
+          />
+        </Fold>
+        <Fold icon={<MapPin />} title="Add a stop">
+          <StopForm
+            key={day}
+            action={onStop}
+            arriveOn={day}
+            submitLabel="Add"
           />
         </Fold>
       </div>

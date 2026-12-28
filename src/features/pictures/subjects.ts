@@ -165,6 +165,7 @@ const CLOSER: Partial<Record<PlanSubject, [RegExp, PlanSubject][]>> = {
     [says("bonfire|campfire|fire ?pit|s'more"), "fire"],
   ],
   meal: [
+    [says("cocoa|hot chocolate"), "coffee"],
     [says("dinner|supper"), "dinner"],
     [says("lunch|lunches"), "lunch"],
   ],

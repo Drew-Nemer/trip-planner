@@ -3,7 +3,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AREA_ICONS } from "@/components/icons";
 import { VIEW_VALUES, VIEWS, type View } from "./layout";
-import { ViewButton, type ViewChoice, ViewLayer } from "./view-button";
+import {
+  type KindChoice,
+  ViewButton,
+  type ViewChoice,
+  ViewKinds,
+  ViewLayer,
+} from "./view-button";
 import { type PlanView, ViewPicture } from "./view-pictures";
 
 /**
@@ -16,6 +22,7 @@ export function PlanViewSwitch({
   listHref,
   boardHref,
   viewHref,
+  kinds,
   outfits,
 }: {
   current: PlanView;
@@ -23,6 +30,8 @@ export function PlanViewSwitch({
   /** Left out, the board is not offered. */
   boardHref?: string;
   viewHref: (view: View) => string;
+  /** The kinds of plan it can be narrowed to; the first shows everything. */
+  kinds?: { current: string; choices: KindChoice[] };
   /** Whether outfits are laid over the plan, and the link that flips it. */
   outfits?: { on: boolean; href: string };
 }) {
@@ -49,15 +58,20 @@ export function PlanViewSwitch({
       push: !onCalendar,
     })),
   ];
+  const only = kinds?.choices
+    .slice(1)
+    .find(({ value }) => value === kinds.current);
   return (
     <ViewButton
       tour="plan-view"
       current={current}
+      only={only && { icon: only.icon, label: only.label }}
       choices={choices.map((choice) => ({
         ...choice,
         picture: <ViewPicture view={choice.value} className="" />,
       }))}
     >
+      {kinds && <ViewKinds {...kinds} />}
       {outfits && (
         <ViewLayer icon={<Hanger aria-hidden />} label="Outfits" {...outfits} />
       )}

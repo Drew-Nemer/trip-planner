@@ -11,6 +11,7 @@ import {
   setStyling,
   swapPieces,
 } from "@/features/outfits/actions";
+import { isWornIn, shownChoice } from "@/features/outfits/choices";
 import { Dresser } from "@/features/outfits/dresser";
 import { slotFor } from "@/features/outfits/garments";
 import { setPieceLook } from "@/features/outfits/look-actions";
@@ -49,7 +50,11 @@ export default async function OutfitPage({
       !wearer || item.person_id === wearer.id || item.person_id === null,
   );
   const worn = links.items
-    .filter((link) => link.outfit_id === outfit.id)
+    .filter(
+      (link) =>
+        link.outfit_id === outfit.id &&
+        isWornIn(link.choices, shownChoice(outfit)),
+    )
     .map((link) => link.packing_item_id);
   const planIds = new Set(
     links.activities

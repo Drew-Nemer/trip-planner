@@ -776,7 +776,7 @@ dialog.sheet::backdrop {
 /* One plan, opened: a card between the bars on a phone, a panel down the
    right side of a computer, where the plans beside it stay in view. */
 dialog.plan-panel {
-  @apply mx-auto mt-auto mb-[calc(0.625rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-3 lg:mr-3 lg:max-h-[calc(100dvh-1.5rem)] lg:w-[23.5rem];
+  @apply mx-auto mt-auto mb-[calc(0.625rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-[23.5rem];
   background: var(--glass-strong);
   border: 1px solid rgb(255 255 255 / 0.85);
   box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
