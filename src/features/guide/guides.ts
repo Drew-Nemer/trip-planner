@@ -569,6 +569,12 @@ export const HOW_TOS: Guide[] = [
         title: "Switch back whenever you like",
         body: "The same button brings back the way there. What you ticked for it is still ticked, and so is what you’ve packed to go home.",
       },
+      {
+        target: "packing-add",
+        area: "packing",
+        title: "Add what you got there",
+        body: "Souvenirs and gifts go on the list for going home only. You can add them as soon as the trip starts.",
+      },
     ],
   },
   {

@@ -184,7 +184,7 @@ export function OpenBag({
                   )}
                 >
                   {left.length + loose.length > 0
-                    ? "Nothing in it yet. Tap a thing below to put it in."
+                    ? "Nothing in it yet. Tap a thing to put it in."
                     : "Nothing in it yet"}
                 </span>
               </p>

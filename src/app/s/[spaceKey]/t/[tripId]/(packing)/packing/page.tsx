@@ -94,11 +94,17 @@ export default async function PackingPage({ params, searchParams }: Props) {
                   : "Shared bag"
                 : "The whole trip"
           }
-          tools={<ViewMenu people={people} links={links} />}
+          tools={
+            <ViewMenu people={people} links={links} starts={trip.start_date} />
+          }
           add={
             <AddItem
               people={people}
               days={daysBetween(trip.start_date, trip.end_date) + 1}
+              starts={trip.start_date}
+              got={listed
+                .filter((item) => item.home_only)
+                .map((item) => item.name)}
             />
           }
         />
