@@ -1,0 +1,14 @@
+{
+  "name": "Reminder test",
+  "short_name": "Reminder test",
+  "description": "A short test of trip reminders on iPhone.",
+  "start_url": "/test/",
+  "scope": "/test/",
+  "display": "standalone",
+  "background_color": "#f4f5f6",
+  "theme_color": "#f4f5f6",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
