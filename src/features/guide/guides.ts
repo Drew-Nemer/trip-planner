@@ -56,11 +56,11 @@ export const MARKERS = [
   "outfit-figure",
   /** The box that adds things to pack. */
   "packing-add",
-  /** List, Bags, People. */
+  /** The picker that groups the list by kind, bag or person. */
   "packing-views",
   /** Select, which starts picking several things. */
   "packing-select",
-  /** Hide packed. */
+  /** The eye, which picks what the list shows. */
   "packing-hide-packed",
   /** Repack for the way home. */
   "packing-repack",
@@ -368,6 +368,19 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "swipe-to-pack",
+    title: "Tick things off with a swipe",
+    summary: "On a phone or tablet",
+    group: "packing",
+    steps: [
+      {
+        area: "packing",
+        title: "Swipe a row to the right",
+        body: "It’s packed. Swipe it again to unpack it. Tapping its circle does the same.",
+      },
+    ],
+  },
+  {
     id: "bags",
     title: "Put things in bags",
     summary: "Move several in one go",
@@ -382,13 +395,13 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap Move to…",
-        body: "Pick a bag and a pocket, or name a new one. Tick “Mark them packed too” if they’re going straight in.",
+        body: "Pick a bag and a pocket. “Mark them packed too” ticks them off, because a tick means it’s in the bag.",
       },
       {
         target: "packing-views",
         area: "packing",
-        title: "Bags shows each bag",
-        body: "Switch here to see what’s in each one, and what isn’t in a bag yet.",
+        title: "Choose By bag to see each one",
+        body: "Add a bag there too: its name, kind, color and pockets. It’s saved, so you can bring it next time.",
       },
     ],
   },
@@ -401,8 +414,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "packing-hide-packed",
         area: "packing",
-        title: "Tap Hide packed",
-        body: "It appears once something is ticked. Only what’s left stays on screen, and another tap brings it all back.",
+        title: "Tap the eye, then Left to pack",
+        body: "Or tap the count floating above the menu, like “3 of 14 packed”. Another tap shows everything again.",
       },
     ],
   },
