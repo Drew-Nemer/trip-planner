@@ -453,6 +453,60 @@ export const KIT: KitEntry[] = [
     files: ["src/components/kit/photo.tsx"],
   },
   {
+    id: "frost",
+    asked: "Frosted surface",
+    name: "frost",
+    verdict: "new",
+    purpose:
+      "What floats on the scenery: the strip on top, the bar at the bottom, trays and tiles. The scenery shows through and the words stay easy to read.",
+    usedIn: ["The day screen", "Every screen that stands on scenery"],
+    instead:
+      "Lists and long reading go on a plain card. Red and teal words need the thicker kinds, “words” or “open”. A stop on the path is paper, not glass.",
+    files: ["src/components/kit/day/frost.ts"],
+    note: "Devices that ask for less see-through get plain white. An evening or night scene adds more white by itself.",
+  },
+  {
+    id: "stop-card",
+    asked: "Picture card for a stop",
+    name: "StopCard",
+    verdict: "new",
+    purpose:
+      "One stop of the day on the path: a picture, the time and the name. It shows what is undecided, what is done and how much is still to pack.",
+    usedIn: ["The day screen", "The whole trip as a path"],
+    instead:
+      "Where many plans are compared or edited, use the list or the calendar. The card is for seeing the day.",
+    files: ["src/components/kit/day/stop-card.tsx"],
+    note: "Your own photo wins over the drawn scene. There are six scenes so far; other kinds of plan show their icon.",
+  },
+  {
+    id: "piece-tile",
+    asked: "Tile for a piece of clothing",
+    name: "PieceTile and HangerRail",
+    verdict: "new",
+    purpose:
+      "The pieces of the outfit beside the figure, each with its own packed mark, and a rail of hangers with what could be worn instead.",
+    usedIn: ["The day screen", "An opened plan", "Dressing"],
+    instead:
+      "Things that are not worn go in the packing list as rows. More than about ten choices need search or groups before a rail.",
+    files: [
+      "src/components/kit/day/piece-tile.tsx",
+      "src/components/kit/day/hanger-rail.tsx",
+    ],
+    note: "The first hanger takes the piece off.",
+  },
+  {
+    id: "bag",
+    asked: "Suitcase with its count",
+    name: "BagCount",
+    verdict: "new",
+    purpose:
+      "How much is packed, on the thing it is packed in. Pieces can be dropped on it, and a tap opens the packing list.",
+    usedIn: ["The day screen", "Dressing"],
+    instead:
+      "On the packing page itself the progress line says it. Never both on one screen.",
+    files: ["src/components/kit/day/bag-count.tsx"],
+  },
+  {
     id: "motion",
     asked: "Moving effects",
     name: "MoveBoard, Trail, LeanCard, SlidingSegments, RollingNumber, ExpandRow, Dock, SwipeRow, DragArea and SendButton",
