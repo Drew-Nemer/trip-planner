@@ -21,6 +21,22 @@ export const PET_CARE: Record<
 
 export const PET_CARE_VALUES = Object.keys(PET_CARE) as PetCare[];
 
+/** Whether pets show on a trip, and if not, which switch is off. */
+export type PetsStanding = "on" | "household-off" | "trip-off";
+
+/**
+ * Pets show on a trip only while the household and the trip both have them
+ * on. The household's switch is the wider one, so it is the reason given
+ * when both are off.
+ */
+export function petsStanding(
+  space: { pets_on: boolean },
+  trip: { pets_on: boolean },
+): PetsStanding {
+  if (!space.pets_on) return "household-off";
+  return trip.pets_on ? "on" : "trip-off";
+}
+
 /** A sitter is the usual case, so a pet nobody has set anything for has one. */
 const USUAL_CARE: PetCare = "sitter";
 

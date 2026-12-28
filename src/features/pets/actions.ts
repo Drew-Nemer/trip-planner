@@ -256,3 +256,36 @@ export async function setSitterNotes(
   refresh();
   return ok;
 }
+
+const onOff = z.boolean();
+
+/**
+ * Switches pets on or off for the household. Off hides them on every trip
+ * and keeps every pet, list and note.
+ */
+export async function setPetsOn(spaceKey: string, on: boolean) {
+  const space = await getSpace(spaceKey);
+  unwrap(
+    await db(spaceKey)
+      .from("spaces")
+      .update({ pets_on: onOff.parse(on) })
+      .eq("id", space.id),
+  );
+  refresh();
+}
+
+/** Leaves pets out of one trip, or brings them back as they were. */
+export async function setTripPetsOn(
+  spaceKey: string,
+  tripId: string,
+  on: boolean,
+) {
+  const trip = await getTrip(spaceKey, tripId);
+  unwrap(
+    await db(spaceKey)
+      .from("trips")
+      .update({ pets_on: onOff.parse(on) })
+      .eq("id", trip.id),
+  );
+  refresh();
+}

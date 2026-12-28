@@ -6,7 +6,7 @@ import { HeaderTiming } from "@/features/navigation/header-timing";
 import { listTripLinks } from "@/features/navigation/queries";
 import { MoreMenu } from "@/features/navigation/trip-menus";
 import { TripNav } from "@/features/navigation/trip-nav";
-import { listPets } from "@/features/pets/queries";
+import { petsInUse } from "@/features/pets/queries";
 import { listStops } from "@/features/stops/queries";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
@@ -28,13 +28,12 @@ export default async function TripLayout({
   children: ReactNode;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trip, stops, trips, pets] = await Promise.all([
+  const [trip, stops, trips, hasPets] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
-    listPets(spaceKey),
+    petsInUse(spaceKey),
   ]);
-  const hasPets = pets.length > 0;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col pb-28 sm:pb-10 sm:pl-[6.5rem] lg:pl-72">
