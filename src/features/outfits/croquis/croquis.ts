@@ -162,6 +162,27 @@ export type FigureOptions = {
   lips?: string;
 };
 
+/** The hairstyles the figure can wear, for an avatar picker. */
+export const HAIR_STYLES: Hair["style"][] = [
+  "long",
+  "bob",
+  "short",
+  "curly",
+  "ponytail",
+  "braids",
+  "bun",
+];
+/** Natural hair colours, dark to light, for an avatar picker. */
+export const HAIR_TONES = [
+  "#221d1c",
+  "#4a3024",
+  "#a8502e",
+  "#dcbd7c",
+  "#ece0c4",
+  "#b9b6b2",
+];
+export const BUILDS_OFFERED: Build[] = ["slim", "regular", "curvy", "full"];
+
 export const SKIN_TONES = [
   "#f6e3d4",
   "#ecc9a9",
