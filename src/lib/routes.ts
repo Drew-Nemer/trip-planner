@@ -16,6 +16,8 @@ export const routes = {
     `/s/${spaceKey}/t/${tripId}/calendar.ics`,
   todos: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/todos`,
+  /** Who looks after the pets, and what they need, for this trip. */
+  pets: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}/pets`,
 };
 
 /** The key inside a pasted invite link, or the key on its own. */

@@ -7,6 +7,7 @@ import { Field } from "@/components/field";
 import { RememberSpace } from "@/components/resume-link";
 import { Sheet } from "@/components/sheet";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
+import { PetsSection } from "@/features/pets/pets-section";
 import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
 import { figureOf } from "@/features/spaces/avatar";
 import { FigurePicker } from "@/features/spaces/figure-picker";
@@ -181,6 +182,7 @@ export default async function SpacePage({
           <ShareLink spaceKey={spaceKey} />
         </div>
       </section>
+      <PetsSection spaceKey={spaceKey} />
     </main>
   );
 }
