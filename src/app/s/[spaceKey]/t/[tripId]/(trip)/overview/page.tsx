@@ -89,6 +89,15 @@ export default async function OverviewPage({
     .map((activity) => {
       const place = mapQuery(activity, legOn(legs, activity.day)?.stop.place);
       const timing = timings.get(activity.id);
+      const worn = outfits.filter((outfit) =>
+        outfit.plans.some((p) => p.id === activity.id),
+      );
+      // A piece worn in two of the plan's outfits is still one thing to pack.
+      const pieces = new Map(
+        worn.flatMap((outfit) =>
+          outfit.pieces.map((piece) => [piece.id, piece.packed] as const),
+        ),
+      );
       return {
         id: activity.id,
         title: activity.title,
@@ -96,6 +105,7 @@ export default async function OverviewPage({
         start_time: activity.start_time,
         end_time: activity.end_time,
         status: activity.status,
+        category: activity.category,
         mapHref: place && mapLink(place),
         directionsHref: place && directionsFromHere(place),
         drive: timing
@@ -106,13 +116,13 @@ export default async function OverviewPage({
               getReadyBy: timing.getReadyBy,
             }
           : null,
-        outfits: outfits
-          .filter((outfit) => outfit.plans.some((p) => p.id === activity.id))
-          .map((outfit) => ({
-            id: outfit.id,
-            name: outfit.name,
-            href: routes.outfit(spaceKey, tripId, outfit.id),
-          })),
+        outfits: worn.map((outfit) => ({
+          id: outfit.id,
+          name: outfit.name,
+          href: routes.outfit(spaceKey, tripId, outfit.id),
+        })),
+        pieces: pieces.size,
+        toPack: [...pieces.values()].filter((packed) => !packed).length,
       };
     });
   const staying = Object.fromEntries(

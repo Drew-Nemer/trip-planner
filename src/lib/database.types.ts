@@ -196,6 +196,8 @@ export type OutfitItem = {
   outfit_id: string;
   packing_item_id: string;
   space_id: string;
+  /** Drawing choices a person corrected for this piece, or null. */
+  cut: Record<string, string> | null;
 };
 
 export type OutfitActivity = {
@@ -275,7 +277,7 @@ export type Database = {
         | "inspo"
         | "notes"
       >;
-      outfit_items: Table<OutfitItem, never>;
+      outfit_items: Table<OutfitItem, "cut">;
       outfit_activities: Table<OutfitActivity, never>;
     };
     Views: Record<never, never>;

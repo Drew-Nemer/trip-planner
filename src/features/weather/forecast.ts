@@ -17,6 +17,8 @@ export type Forecast = {
   days: Record<string, DayWeather>;
   /** Temperature by hour, keyed "2027-01-02T19". */
   hours: Record<string, number>;
+  /** Whether temperatures are in Fahrenheit. Unknown on an older saved copy. */
+  fahrenheit?: boolean;
 };
 
 /** Forecasts reach about two weeks ahead. */
@@ -155,6 +157,7 @@ async function fetchForecast(
   const { daily, hourly } = await getJson<ForecastResponse>(url);
   return {
     place: [place.name, place.admin1].filter(Boolean).join(", "),
+    fahrenheit: place.country_code === "US",
     days: Object.fromEntries(
       daily.time.map((day, i) => [
         day,
@@ -211,6 +214,8 @@ export async function getRouteForecast(
   if (parts.length === 0) return null;
   return {
     place: [...new Set(parts.map((part) => part.place))].join(" · "),
+    // A route that crosses units is rare; the first stop's unit stands.
+    fahrenheit: parts[0].fahrenheit,
     days: Object.assign({}, ...parts.map((part) => part.days)),
     hours: Object.assign({}, ...parts.map((part) => part.hours)),
   };

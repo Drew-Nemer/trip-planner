@@ -1,11 +1,12 @@
 "use client";
 
-import { BedDouble, MapPin, Navigation, Shirt, Sunrise } from "lucide-react";
+import { BedDouble, Sunrise } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Now } from "@/components/use-now";
 import { formatDrive } from "@/features/travel/timing";
 import { formatTime } from "@/lib/dates";
+import { PlanLinks } from "./plan-links";
 import type { PlanView } from "./plan-view";
 import { formatCountdown, leaveCue, splitDay, toMinutes } from "./timeline";
 
@@ -41,38 +42,6 @@ function Row({
       </span>
       <div className="min-w-0">{children}</div>
     </li>
-  );
-}
-
-/** The map, the way there and what to wear, as small links under a plan. */
-function PlanLinks({
-  plan,
-  directions,
-}: {
-  plan: PlanView;
-  directions?: boolean;
-}) {
-  const place = directions ? plan.directionsHref : plan.mapHref;
-  if (!place && plan.outfits.length === 0) return null;
-  return (
-    <div className="mt-2 flex flex-wrap gap-2">
-      {place && (
-        <a href={place} target="_blank" rel="noreferrer" className="plan-link">
-          {directions ? (
-            <Navigation className="size-4 shrink-0" aria-hidden />
-          ) : (
-            <MapPin className="size-4 shrink-0" aria-hidden />
-          )}
-          {directions ? "Directions" : "Map"}
-        </a>
-      )}
-      {plan.outfits.map((outfit) => (
-        <Link key={outfit.id} href={outfit.href} className="plan-link">
-          <Shirt className="size-4 shrink-0" aria-hidden />
-          <span className="max-w-40 truncate">{outfit.name}</span>
-        </Link>
-      ))}
-    </div>
   );
 }
 

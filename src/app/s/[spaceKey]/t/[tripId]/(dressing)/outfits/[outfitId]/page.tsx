@@ -2,13 +2,17 @@ import { ChevronLeft, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Sheet } from "@/components/sheet";
+import { listActivities } from "@/features/itinerary/queries";
 import {
   addPieces,
   setPieceWorn,
   swapPieces,
 } from "@/features/outfits/actions";
 import { Dresser } from "@/features/outfits/dresser";
+import { slotFor } from "@/features/outfits/garments";
+import { OutfitWeather } from "@/features/outfits/outfit-weather";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { whenLabel } from "@/features/outfits/when";
 import { listPackingItems } from "@/features/packing/queries";
@@ -26,10 +30,11 @@ export default async function OutfitPage({
   params: Promise<{ spaceKey: string; tripId: string; outfitId: string }>;
 }) {
   const { spaceKey, tripId, outfitId } = await params;
-  const [links, packingItems, people] = await Promise.all([
+  const [links, packingItems, people, activities] = await Promise.all([
     getOutfitLinks(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
     listPeople(spaceKey),
+    listActivities(spaceKey, tripId),
   ]);
   const outfit = links.outfits.find((candidate) => candidate.id === outfitId);
   if (!outfit) notFound();
@@ -43,6 +48,11 @@ export default async function OutfitPage({
   const worn = links.items
     .filter((link) => link.outfit_id === outfit.id)
     .map((link) => link.packing_item_id);
+  const planIds = new Set(
+    links.activities
+      .filter((link) => link.outfit_id === outfit.id)
+      .map((link) => link.activity_id),
+  );
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-3 pb-10">
@@ -76,6 +86,20 @@ export default async function OutfitPage({
           </Sheet>
         )}
       </div>
+      <Suspense>
+        <OutfitWeather
+          spaceKey={spaceKey}
+          tripId={tripId}
+          outfit={outfit}
+          wornFor={activities.filter((activity) => planIds.has(activity.id))}
+          activities={activities}
+          slots={
+            new Set(
+              closet.filter((item) => worn.includes(item.id)).map(slotFor),
+            )
+          }
+        />
+      </Suspense>
       <Dresser
         closet={closet}
         worn={worn}
