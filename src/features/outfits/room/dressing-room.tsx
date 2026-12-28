@@ -12,11 +12,9 @@ import { ChoiceStack, KeepBoth } from "./choice-stack";
 import { Closet, PieceBar } from "./closet";
 import { useRoom } from "./dressing";
 import { DressingRail } from "./dressing-rail";
-import { ROOM, VIEWS } from "./pictures";
 import styles from "./room.module.css";
+import { Scenery, type View } from "./scenery";
 import { WornTiles } from "./worn-tiles";
-
-const picture = (src: string) => ({ backgroundImage: `url("${src}")` });
 
 /**
  * The dressing room: she stands on the podium in front of the window, what
@@ -33,7 +31,7 @@ export function DressingRoom({
 }: {
   /** The look's name. */
   name: string;
-  view?: keyof typeof VIEWS;
+  view?: View;
   /** What the weather will be, if it is known. */
   weather?: ReactNode;
   /** The trip's looks, to stand beside her where there is room. */
@@ -143,28 +141,3 @@ const useWide = () =>
     () => window.matchMedia(WIDE).matches,
     () => null,
   );
-
-/** The wallpaper, the floor, the window and what is outside, the curtains. */
-function Scenery({ view }: { view: keyof typeof VIEWS }) {
-  const layer = (name: string) => `${styles.layer} ${name}`;
-  return (
-    <div aria-hidden>
-      <div className={layer(styles.wall)} style={picture(ROOM.wall)} />
-      <div className={layer(styles.floor)} style={picture(ROOM.floor)} />
-      <div className={layer(styles.view)} style={picture(VIEWS[view])} />
-      <div className={layer(styles.frame)} style={picture(ROOM.frame)} />
-      <div
-        className={layer(styles.curtain)}
-        data-side="left"
-        style={picture(ROOM.curtainLeft)}
-      />
-      <div
-        className={layer(styles.curtain)}
-        data-side="right"
-        style={picture(ROOM.curtainRight)}
-      />
-      <div className={layer(styles.podium)} style={picture(ROOM.podium)} />
-      <div className={layer(styles.shadow)} />
-    </div>
-  );
-}
