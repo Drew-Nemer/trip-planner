@@ -75,6 +75,7 @@ export function PackingSelection({
   items,
   bags,
   more,
+  floating,
   children,
 }: {
   spaceKey: string;
@@ -85,6 +86,8 @@ export function PackingSelection({
   bags: Bag[];
   /** Saved bags that are not coming yet. */
   more: Bag[];
+  /** Floats at the foot of the screen while nothing is being picked. */
+  floating?: ReactNode;
   children: ReactNode;
 }) {
   const [selecting, setSelecting] = useState(false);
@@ -157,6 +160,7 @@ export function PackingSelection({
       {children}
       {/* Room under the list, so the bar never sits on the last row. */}
       {selecting && <div aria-hidden className="h-24" />}
+      {!selecting && floating && <div aria-hidden className="h-16" />}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:pl-[6.5rem] lg:pl-72">
         {notice && (
           <output className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
@@ -176,7 +180,7 @@ export function PackingSelection({
             )}
           </output>
         )}
-        {selecting && <SelectionBar />}
+        {selecting ? <SelectionBar /> : floating}
       </div>
     </SelectionContext>
   );
@@ -441,6 +445,7 @@ export function SelectToggle() {
     <button
       type="button"
       aria-pressed={selecting}
+      data-tour="packing-select"
       className={`chip cursor-pointer ${selecting ? "chip-on" : ""}`}
       onClick={selecting ? stop : start}
     >
@@ -533,6 +538,7 @@ export function RepackButton({
   return (
     <button
       type="button"
+      data-tour="packing-repack"
       className="btn btn-quiet"
       onClick={() => {
         const before = items.filter((item) => ids.includes(item.id));
