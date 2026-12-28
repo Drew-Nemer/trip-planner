@@ -14,6 +14,7 @@ import {
   type CroquisSlot,
   type Cut,
   type Fit,
+  HEADWEAR,
   type Leg,
   type Look,
   lookFor,
@@ -170,6 +171,18 @@ const BAGS = list<BagStyle>(
   ["beltbag", "Belt bag"],
   ["backpack", "Backpack"],
   ["duffel", "Weekender"],
+);
+const HATS = list<Extract<Look, { draw: "accessory" }>["style"]>(
+  ["beanie", "Beanie"],
+  ["pom-beanie", "Pom-pom beanie"],
+  ["trapper", "Trapper"],
+  ["earmuffs", "Earmuffs"],
+  ["beret", "Beret"],
+  ["cap", "Baseball cap"],
+  ["hat", "Small brim"],
+  ["wide-brim", "Wide brim"],
+  ["headscarf", "Headscarf"],
+  ["hijab", "Hijab"],
 );
 const PRINTS = list<Print | "none">(
   ["none", "Plain"],
@@ -332,6 +345,10 @@ export function detailsFor(look: Look): Detail[] {
       return [d("style", "Kind", look.style, SHOES), ...surface];
     case "bag":
       return [d("style", "Kind", look.style, BAGS), ...surface];
+    case "accessory":
+      return HEADWEAR.has(look.style)
+        ? [d("style", "Kind", look.style, HATS), ...surface]
+        : surface;
     default:
       return surface;
   }
@@ -522,6 +539,7 @@ export function summaryOf(look: Look): string {
       break;
     case "shoes":
     case "bag":
+    case "accessory":
       parts.push(label("style"));
       break;
   }

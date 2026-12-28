@@ -189,6 +189,8 @@ describe("a piece's name follows its look", () => {
       ["Brown cowboy boots", "shoes"],
       ["Leopard clutch", "bag"],
       ["Grey wool scarf", "accessory"],
+      ["Cream pom-pom beanie", "accessory"],
+      ["Black hat", "accessory"],
     ];
     const plain = (look: ReturnType<typeof lookFor>) =>
       look && detailsFor(look).map(({ key, value }) => `${key}=${value}`);
