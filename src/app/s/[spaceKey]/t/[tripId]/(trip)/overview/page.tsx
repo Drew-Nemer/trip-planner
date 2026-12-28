@@ -2,18 +2,29 @@ import { CalendarDays, ListChecks, Luggage, Shirt } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { QuickAdd } from "@/components/quick-add";
-import { byTime } from "@/features/itinerary/days";
+import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
+import { mapLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { AreaRow } from "@/features/overview/area-row";
+import { DayRows } from "@/features/overview/day-rows";
+import {
+  directionsFromHere,
+  type PlanView,
+} from "@/features/overview/plan-view";
+import { dayReadiness } from "@/features/overview/readiness";
 import { TripStanding } from "@/features/overview/trip-standing";
 import { progress } from "@/features/packing/group";
 import { listPackingItems } from "@/features/packing/queries";
 import { listPeople } from "@/features/spaces/queries";
+import { listStops } from "@/features/stops/queries";
+import { layOutRoute, legOn } from "@/features/stops/route";
 import { addTodo } from "@/features/todos/actions";
 import { listTodos } from "@/features/todos/queries";
 import { TodoRow } from "@/features/todos/todo-row";
+import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
+import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -26,7 +37,7 @@ const count = (n: number, one: string, many = `${one}s`) =>
 
 /**
  * A trip's home: where it stands at each level, from the big picture down to
- * what is still to pack and sort out.
+ * what is still to pack and sort out. During the trip its top is today.
  */
 export default async function OverviewPage({
   params,
@@ -34,15 +45,25 @@ export default async function OverviewPage({
   params: Promise<{ spaceKey: string; tripId: string }>;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trip, activities, outfitLinks, packingItems, todos, people] =
-    await Promise.all([
-      getTrip(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      getOutfitLinks(spaceKey, tripId),
-      listPackingItems(spaceKey, tripId),
-      listTodos(spaceKey, tripId),
-      listPeople(spaceKey),
-    ]);
+  const [
+    trip,
+    stops,
+    activities,
+    outfitLinks,
+    packingItems,
+    todos,
+    people,
+    timings,
+  ] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    listTodos(spaceKey, tripId),
+    listPeople(spaceKey),
+    getPlanTimings(spaceKey, tripId),
+  ]);
 
   const plans = activities
     .filter((a) => a.status !== "idea" && a.status !== "skipped")
@@ -57,6 +78,55 @@ export default async function OverviewPage({
   const packing = progress(packingItems);
   const openTodos = todos.filter((todo) => !todo.done);
 
+  const itinerary = buildItinerary(trip, activities);
+  const legs = layOutRoute(
+    stops,
+    itinerary.map(({ day }) => day),
+  );
+  const planViews: PlanView[] = activities
+    .filter((activity) => activity.status !== "skipped")
+    .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b))
+    .map((activity) => {
+      const place = mapQuery(activity, legOn(legs, activity.day)?.stop.place);
+      const timing = timings.get(activity.id);
+      return {
+        id: activity.id,
+        title: activity.title,
+        day: activity.day,
+        start_time: activity.start_time,
+        end_time: activity.end_time,
+        status: activity.status,
+        mapHref: place && mapLink(place),
+        directionsHref: place && directionsFromHere(place),
+        drive: timing
+          ? {
+              minutes: timing.travelMinutes,
+              from: timing.from,
+              leaveBy: timing.leaveBy,
+              getReadyBy: timing.getReadyBy,
+            }
+          : null,
+        outfits: outfits
+          .filter((outfit) => outfit.plans.some((p) => p.id === activity.id))
+          .map((outfit) => ({
+            id: outfit.id,
+            name: outfit.name,
+            href: routes.outfit(spaceKey, tripId, outfit.id),
+          })),
+      };
+    });
+  const staying = Object.fromEntries(
+    itinerary.map(({ day, staying }) => [
+      day,
+      staying.map((stay) => stayName(stay.title)),
+    ]),
+  );
+  const days = dayReadiness(
+    eachDay(trip.start_date, trip.end_date),
+    activities,
+    outfits,
+  );
+
   return (
     <div
       data-wide
@@ -66,12 +136,10 @@ export default async function OverviewPage({
         <TripStanding
           start={trip.start_date}
           end={trip.end_date}
-          plans={plans.map(({ id, title, day, start_time }) => ({
-            id,
-            title,
-            day,
-            start_time,
-          }))}
+          plans={planViews}
+          staying={staying}
+          planHref={routes.trip(spaceKey, tripId)}
+          packingHref={routes.packing(spaceKey, tripId)}
         />
         <nav aria-label="Areas of the trip">
           <ul className="card divide-y divide-border overflow-hidden">
@@ -142,6 +210,12 @@ export default async function OverviewPage({
             />
           </ul>
         </nav>
+        <DayRows
+          days={days}
+          people={people}
+          spaceKey={spaceKey}
+          tripId={tripId}
+        />
         {trip.notes && (
           <p className="card whitespace-pre-line p-4 text-muted-foreground">
             {trip.notes}
