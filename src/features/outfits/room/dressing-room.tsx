@@ -28,6 +28,7 @@ export function DressingRoom({
   name,
   view = "mountains",
   weather,
+  wardrobe,
   children,
 }: {
   /** The look's name. */
@@ -35,6 +36,8 @@ export function DressingRoom({
   view?: keyof typeof VIEWS;
   /** What the weather will be, if it is known. */
   weather?: ReactNode;
+  /** The trip's looks, to stand beside her where there is room. */
+  wardrobe?: ReactNode;
   /** The strip on top. */
   children?: ReactNode;
 }) {
@@ -91,13 +94,19 @@ export function DressingRoom({
             <KeepBoth />
           </div>
         )}
-        {wide !== false && <PieceBar />}
+        {wide !== false && (
+          <>
+            <KeepBoth className={styles.keepBoth} />
+            <PieceBar />
+          </>
+        )}
       </div>
       {children}
       {wide !== true && (
         <DressingRail rod="brass" className={styles.railPlace} />
       )}
       {wide !== false && <Closet />}
+      {wardrobe && <div className={styles.beside}>{wardrobe}</div>}
       <ol aria-label="Wearing" className="sr-only">
         {SLOT_VALUES.flatMap((slot) => {
           const here = wearing.filter((piece) => piece.slot === slot);

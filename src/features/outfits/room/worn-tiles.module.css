@@ -24,4 +24,6 @@
 /* The words lie over the tile's lower edge, so several in a row stay clear. */
 .tiles [data-side="below"] {
   top: calc(100% - 9px);
+  background: var(--hot);
+  color: white;
 }

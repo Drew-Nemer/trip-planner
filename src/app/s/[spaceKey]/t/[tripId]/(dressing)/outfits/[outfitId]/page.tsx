@@ -12,6 +12,7 @@ import { Dressing } from "@/features/outfits/room/dressing";
 import { dressingFor } from "@/features/outfits/room/dressing-for";
 import { DressingRoom } from "@/features/outfits/room/dressing-room";
 import { RoomMenu } from "@/features/outfits/room/room-menu";
+import { WardrobeBeside } from "@/features/outfits/wardrobe/beside";
 import { inWearingOrder, wornLine } from "@/features/outfits/when";
 import { listPackingItems } from "@/features/packing/queries";
 import { setAvatar } from "@/features/spaces/actions";
@@ -74,6 +75,15 @@ export default async function OutfitPage({
     >
       <DressingRoom
         name={outfit.name}
+        wardrobe={
+          <Suspense>
+            <WardrobeBeside
+              spaceKey={spaceKey}
+              tripId={tripId}
+              outfitId={outfit.id}
+            />
+          </Suspense>
+        }
         weather={
           <Suspense>
             <OutfitWeather

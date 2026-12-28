@@ -3,7 +3,7 @@
 import { ChevronDown, Undo2 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
-import { frost } from "@/components/kit/day";
+import { frost, Letter } from "@/components/kit/day";
 import { MENU_PANEL } from "@/components/kit/menu-style";
 import { DragPiece } from "@/components/kit/motion";
 import {
@@ -11,6 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { CHOICE_LETTERS } from "../choices";
 import { HAIR_STYLES, hairName, stylingFor } from "../croquis/croquis";
 import { CroquisFigure } from "../croquis/croquis-figure";
 import { lookWith } from "../croquis/details";
@@ -19,7 +20,7 @@ import { LookPicture, PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot, slotFor } from "../garments";
 import { ONE_AT_A_TIME } from "../use-dressing";
 import { arrange, STANDS } from "./arrange";
-import { KeepBoth } from "./choice-stack";
+import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
 import { Chosen, NoteButton, SMALL } from "./dressing-rail";
 import { hairSaid } from "./hair-note";
@@ -60,14 +61,18 @@ export function Closet() {
     ? hairRows(room)
     : arrange(shown).map((row, at) => (
         <Row key={at === 2 ? "shelf" : `rod-${at + 1}`} stands={at === 2}>
-          {row.map((piece) => (
-            <Garment
-              key={piece.id}
-              piece={piece}
-              movable={!onlyWorn}
-              onUse={() => use(piece)}
-            />
-          ))}
+          {row.map((piece) => {
+            const choice = letteredChoice(room.looks, room.shown, piece.id);
+            return (
+              <Garment
+                key={piece.id}
+                piece={piece}
+                letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
+                movable={!onlyWorn}
+                onUse={() => use(piece)}
+              />
+            );
+          })}
         </Row>
       ));
 
@@ -166,10 +171,13 @@ function Row({ stands, children }: { stands: boolean; children: ReactNode }) {
 /** A garment as she would wear it, at one scale for the whole closet. */
 function Garment({
   piece,
+  letter,
   movable,
   onUse,
 }: {
   piece: Piece;
+  /** The choice of the look it belongs to, when not all have it. */
+  letter?: string;
   movable: boolean;
   onUse: () => void;
 }) {
@@ -184,7 +192,7 @@ function Garment({
       id={piece.id}
       movable={movable}
       axis="none"
-      aria-label={movable ? `Put on ${piece.name}` : piece.name}
+      aria-label={`${movable ? "Put on " : ""}${piece.name}${letter ? `, choice ${letter}` : ""}`}
       title={piece.name}
       onActivate={onUse}
       className={styles.garment}
@@ -196,6 +204,11 @@ function Garment({
       }
     >
       {!stands && <HangerDrawing />}
+      {letter && (
+        <span className={styles.letterAt}>
+          <Letter letter={letter} />
+        </span>
+      )}
       <span data-hanger={piece.id} className={styles.cloth}>
         {look && !stands ? (
           <LookPicture look={look} size={width} className="size-full" />
@@ -311,7 +324,6 @@ export function PieceBar() {
           <Undo2 className="size-[18px]" aria-hidden /> Undo
         </button>
       )}
-      <KeepBoth className="h-9 rounded-xl" />
     </div>
   );
 }
