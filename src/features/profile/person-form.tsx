@@ -60,8 +60,8 @@ export function PersonForm({
           />
         </Field>
         <UsedFor>
-          For packing suggestions that fit an age, such as a child’s things. A
-          year is kept instead of an age, so it stays right.
+          Not used yet. It’s for packing suggestions that fit an age, still to
+          come. A year stays right, where an age goes out of date.
         </UsedFor>
       </div>
 
@@ -75,7 +75,10 @@ export function PersonForm({
           options={SEX_CHOICES}
           defaultValue={person.sex ?? ""}
         />
-        <UsedFor>For a figure and packing suggestions that fit.</UsedFor>
+        <UsedFor>
+          Not used yet. It’s for suggestions that fit, still to come. The figure
+          is set separately.
+        </UsedFor>
       </div>
     </ActionForm>
   );
