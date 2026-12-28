@@ -241,16 +241,16 @@ export default async function PackingPage({
                     className={`px-1 pt-3 pb-1 ${view === "bags" ? "card" : ""}`}
                   >
                     <h2 className="flex items-center gap-2 px-3 pb-1 text-sm font-semibold">
-                      {Icon && (
-                        <Icon className="size-4 text-brand" aria-hidden />
-                      )}
+                      {Icon && <Icon className="size-[18px]" aria-hidden />}
                       {block.label}
                       <SelectAll
                         ids={block.sections.flatMap((section) =>
                           section.items.map((item) => item.id),
                         )}
                       />
-                      <span className="ml-auto font-normal text-muted-foreground">
+                      <span
+                        className={`ml-auto font-normal ${block.left === 0 ? "text-brand" : "text-muted-foreground"}`}
+                      >
                         {block.left === 0 ? "Done" : `${block.left} to go`}
                       </span>
                     </h2>

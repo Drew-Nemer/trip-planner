@@ -1,6 +1,7 @@
-import { CalendarDays, Check, ChevronRight, Shirt } from "lucide-react";
+import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { CheckToggle } from "@/components/check-toggle";
+import { Hanger } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { setPacked } from "@/features/packing/actions";
 import { PersonTag } from "@/features/spaces/person-tag";
@@ -69,7 +70,7 @@ export function DayRows({
                             {day.plans.length}
                           </span>
                           <span className="inline-flex items-center gap-1.5">
-                            <Shirt className="size-4" aria-hidden />
+                            <Hanger className="size-4" aria-hidden />
                             {day.dressed}
                           </span>
                         </>
@@ -115,7 +116,7 @@ export function DayRows({
                                 )}
                                 className="inline-flex items-center gap-1.5 font-medium text-brand underline-offset-4 hover:underline"
                               >
-                                <Shirt className="size-4" aria-hidden />
+                                <Hanger className="size-4" aria-hidden />
                                 {outfit.name}
                               </Link>
                               <PersonTag

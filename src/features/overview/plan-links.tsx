@@ -1,5 +1,6 @@
-import { MapPin, Navigation, Shirt } from "lucide-react";
+import { MapPin, Navigation } from "lucide-react";
 import Link from "next/link";
+import { Hanger } from "@/components/icons";
 import type { PlanView } from "./plan-view";
 
 /** The map, the way there and what to wear, as small links under a plan. */
@@ -26,7 +27,7 @@ export function PlanLinks({
       )}
       {plan.outfits.map((outfit) => (
         <Link key={outfit.id} href={outfit.href} className="plan-link">
-          <Shirt className="size-4 shrink-0" aria-hidden />
+          <Hanger className="size-4 shrink-0" aria-hidden />
           <span className="max-w-40 truncate">{outfit.name}</span>
         </Link>
       ))}

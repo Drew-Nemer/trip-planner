@@ -1,8 +1,8 @@
 "use client";
 
-import { Shirt } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { Hanger } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { ACTIVITY_CATEGORIES } from "@/features/itinerary/categories";
 import { formatDrive } from "@/features/travel/timing";
@@ -146,7 +146,7 @@ export function DayPath({
             // A plan with an outfit shows it; the colour still says the kind.
             const Icon =
               plan.outfits.length > 0
-                ? Shirt
+                ? Hanger
                 : ACTIVITY_CATEGORIES[plan.category].icon;
             const time = plan.start_time ? formatTime(plan.start_time) : null;
             const look = lookLine(plan);

@@ -1,6 +1,7 @@
-import { CalendarDays, ListChecks, Luggage, Shirt } from "lucide-react";
+import { CalendarDays, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AREA_ICONS } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
 import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
 import { mapLink, mapQuery } from "@/features/itinerary/maps";
@@ -170,7 +171,7 @@ export default async function OverviewPage({
             />
             <AreaRow
               href={routes.outfits(spaceKey, tripId)}
-              icon={Shirt}
+              icon={AREA_ICONS.outfits}
               title="Outfits"
               figure={
                 outfits.length > 0
@@ -187,7 +188,7 @@ export default async function OverviewPage({
             />
             <AreaRow
               href={routes.packing(spaceKey, tripId)}
-              icon={Luggage}
+              icon={AREA_ICONS.packing}
               title="Packing"
               figure={
                 packing.total === 0
