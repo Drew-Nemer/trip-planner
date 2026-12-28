@@ -10,6 +10,7 @@ import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
 import { mapLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { TripTools } from "@/features/navigation/trip-tools";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { addPlace } from "@/features/overview/actions";
 import { AreaRow } from "@/features/overview/area-row";
@@ -59,6 +60,7 @@ export default async function OverviewPage({ params }: Props) {
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
+        tools={<TripTools spaceKey={spaceKey} tripId={tripId} />}
         add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
       />
       <Overview params={params} />
@@ -219,7 +221,7 @@ async function Overview({ params }: Props) {
               href={routes.trip(spaceKey, tripId)}
               icon={CalendarDays}
               tint={AREA_TINTS.plan}
-              title="Plan"
+              title="Plans"
               figure={
                 plans.length > 0 ? count(plans.length, "plan") : "No plans yet"
               }

@@ -103,8 +103,8 @@ export const TOUR: Guide = {
     {
       target: "nav-areas",
       area: "overview",
-      title: "A trip has four parts",
-      body: "The big picture, what you’ll do, what you’ll wear and what you’ll bring. Start with whichever is on your mind.",
+      title: "A trip has three parts",
+      body: "Your days, what you’ll wear and what you’ll bring. Start with whichever is on your mind.",
     },
     {
       target: "plan-add",
@@ -376,8 +376,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "plan",
-        title: "Tap here to change the view",
-        body: "Pick one day, 3 days, a week or the whole trip, laid out by the hour. List brings this page back. Outfits can be hidden there, too.",
+        title: "Path or Calendar, one tap apart",
+        body: "The magnifiers show more days or fewer, from one day to the whole trip. Tap the look you’re in to hide the outfits or see only one kind of plan.",
       },
       {
         area: "calendar",

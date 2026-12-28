@@ -53,7 +53,7 @@ export function Toaster({ className }: { className?: string }) {
       )}
       <Toast.Viewport
         className={cn(
-          "fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[60] m-0 mx-auto flex max-w-md list-none flex-col p-0 outline-none sm:bottom-6",
+          "fixed inset-x-4 bottom-[calc(var(--frame-bottom)+0.75rem)] z-[60] m-0 mx-auto flex max-w-md list-none flex-col p-0 outline-none md:bottom-6",
           className,
         )}
       />
