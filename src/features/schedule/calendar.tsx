@@ -569,6 +569,7 @@ function PlanLane({
       {folds.map(({ under, blocks }) => (
         <div
           key={under.key}
+          data-holds={blocks.map((block) => block.activity.id).join(" ")}
           className={`absolute right-0 left-1.5 z-10 ${splitOf(under)?.piled}`}
           style={{
             top: `calc(var(--hour) * ${(under.top + under.inSight - fromHour * 60) / 60})`,

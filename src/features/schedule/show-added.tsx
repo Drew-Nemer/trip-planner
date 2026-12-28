@@ -41,7 +41,13 @@ export function ShowAdded({
 
     const show = () => {
       window.removeEventListener(SAVED, show);
-      const plan = document.querySelector(`[data-plan="${fresh[0].id}"]`);
+      // One of many at the same hour can be folded away behind "+1 more",
+      // which is then what lights up.
+      const plan = [
+        ...document.querySelectorAll(
+          `[data-plan="${fresh[0].id}"], [data-holds~="${fresh[0].id}"]`,
+        ),
+      ].find((element) => element.getClientRects().length > 0);
       const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
       plan?.scrollIntoView({
         block: "center",
