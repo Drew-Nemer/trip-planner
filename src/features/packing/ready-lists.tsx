@@ -177,6 +177,7 @@ export function ReadyLists({
   days,
   personId,
   listed: names,
+  opensOn,
   onAdd,
 }: {
   /** How long the trip is, which decides how many socks. */
@@ -184,11 +185,15 @@ export function ReadyLists({
   personId: string | null;
   /** Names already on the list, lower case. */
   listed: string[];
+  /** The list to start on, by its key. */
+  opensOn?: string;
   onAdd: AddFor;
 }) {
   const { groups, kits } = useMemo(() => readyLists(days), [days]);
   const listed = new Set(names);
-  const [open, setOpen] = useState<ReadyList | null>(null);
+  const [open, setOpen] = useState<ReadyList | null>(
+    () => [...kits, ...groups].find((list) => list.key === opensOn) ?? null,
+  );
   if (open) {
     return (
       <div className="space-y-3">

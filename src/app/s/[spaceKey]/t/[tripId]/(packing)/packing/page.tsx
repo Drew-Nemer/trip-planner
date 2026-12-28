@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { ActionButton } from "@/components/action-button";
 import { frost } from "@/components/kit/day";
 import { TitleBar } from "@/features/navigation/title-bar";
@@ -8,6 +9,7 @@ import { bagOwner, sortBags } from "@/features/packing/bags";
 import { forLeg, legOf, mayBeAtHome } from "@/features/packing/leg";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { AddItem } from "@/features/packing/room/add-item";
+import { ColdWeather } from "@/features/packing/room/cold-weather";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
   type RoomQuery,
@@ -106,6 +108,17 @@ export default async function PackingPage({ params, searchParams }: Props) {
           leftBehind={listed
             .filter((item) => mayBeAtHome(item, trip))
             .map((item) => item.id)}
+          offer={
+            leg === "out" && (
+              <Suspense>
+                <ColdWeather
+                  spaceKey={spaceKey}
+                  tripId={tripId}
+                  people={people}
+                />
+              </Suspense>
+            )
+          }
           empty={
             <div
               className={`${frost("open")} mx-auto max-w-md space-y-3 rounded-[22px] p-5`}
