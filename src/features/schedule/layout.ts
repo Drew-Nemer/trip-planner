@@ -1,4 +1,5 @@
 import { byTime } from "@/features/itinerary/days";
+import { planKind } from "@/features/itinerary/kinds";
 import type { Activity } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
 
@@ -39,8 +40,8 @@ export type Span = { start: number; end: number };
 const DAY_END = 24 * 60;
 /** A plan with no end time is drawn this long. */
 const USUAL_LENGTH = 60;
-/** Checking in or out is a moment, drawn just long enough to read. */
-const MOMENT = 30;
+/** A moment is a line at its time, given just enough room to read. */
+const MOMENT = 20;
 
 /** "14:30:00" is 870. */
 export function minutesOf(time: string): number {
@@ -50,6 +51,17 @@ export function minutesOf(time: string): number {
 
 const isStay = (activity: Activity) =>
   activity.category === "lodging" && activity.end_day !== null;
+
+/**
+ * True for something that happens at a time and has no length of its own:
+ * getting up, lights out, checking in or out. The calendar draws it as a
+ * line at its time, not as an hour-long block. Giving it an end time makes
+ * it a block again, so "Get ready 6 to 6:45" still takes its 45 minutes.
+ */
+export function isMoment(activity: Activity): boolean {
+  if (isStay(activity)) return true;
+  return !activity.end_time && planKind(activity).outfit === "never";
+}
 
 /**
  * When a plan sits on a day's hours, or null when it has no time there.
@@ -66,6 +78,9 @@ export function spanOn(activity: Activity, day: string): Span | null {
   }
   if (activity.day !== day || !activity.start_time) return null;
   const start = minutesOf(activity.start_time);
+  if (isMoment(activity)) {
+    return { start, end: Math.min(start + MOMENT, DAY_END) };
+  }
   const stated = activity.end_time ? minutesOf(activity.end_time) : null;
   // An end before the start means it runs past midnight.
   const end =
@@ -116,6 +131,8 @@ export type PlanBlock = Span & {
   activity: Activity;
   /** True for the check-out end of a stay. */
   leaving: boolean;
+  /** True for a point in time, drawn as a line: see `isMoment`. */
+  moment: boolean;
   /** When to set off for it, if that is known and earlier than its start. */
   leaveAt: number | null;
 };
@@ -150,6 +167,7 @@ export function layOutDay(
         key: leaving ? `${activity.id}:out` : activity.id,
         activity,
         leaving,
+        moment: isMoment(activity),
         leaveAt: leaveAt !== null && leaveAt < span.start ? leaveAt : null,
       });
     } else if (activity.day === day) {
