@@ -48,7 +48,10 @@ export function Sheet({
         <dialog
           ref={dialog}
           className="sheet"
-          onClose={() => setOpen(false)}
+          onClose={(event) => {
+            // React also reports the closing of a panel opened from this one.
+            if (event.target === event.currentTarget) setOpen(false);
+          }}
           onClick={(event) => {
             // A click on the dialog element itself is a click on the backdrop.
             if (event.target === dialog.current) dialog.current.close();
