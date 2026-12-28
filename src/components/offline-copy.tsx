@@ -49,7 +49,10 @@ export function OfflineCopy() {
 
   if (online) return null;
   return (
-    <output className="sticky top-0 z-40 flex items-center justify-center gap-2 bg-ink px-4 py-2 text-center text-sm font-medium text-white">
+    <output
+      data-offline
+      className="sticky top-0 z-40 flex items-center justify-center gap-2 bg-ink px-4 py-2 text-center text-sm font-medium text-white"
+    >
       <WifiOff className="size-4 shrink-0" aria-hidden />
       No signal. This is the copy saved on this device. Changes need a
       connection.

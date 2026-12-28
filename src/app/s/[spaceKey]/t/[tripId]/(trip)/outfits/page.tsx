@@ -4,6 +4,7 @@ import { AREA_ICONS } from "@/components/icons";
 import { SlidingSegments } from "@/components/kit/motion";
 import { PersonQuickAdd } from "@/components/person-quick-add";
 import { listActivities } from "@/features/itinerary/queries";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { addOutfit } from "@/features/outfits/actions";
 import { LookDetails } from "@/features/outfits/look-details";
 import { EmptyLook, LookTile } from "@/features/outfits/look-tile";
@@ -20,13 +21,22 @@ import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Outfits" };
 
-export default async function OutfitsPage({
-  params,
-  searchParams,
-}: {
+type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
   searchParams: Promise<{ who?: string }>;
-}) {
+};
+
+export default async function OutfitsPage(props: Props) {
+  const { spaceKey, tripId } = await props.params;
+  return (
+    <>
+      <TitleBar spaceKey={spaceKey} tripId={tripId} title="Outfits" />
+      <Outfits {...props} />
+    </>
+  );
+}
+
+async function Outfits({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const { who } = await searchParams;
   const [trip, links, packingItems, activities, people] = await Promise.all([

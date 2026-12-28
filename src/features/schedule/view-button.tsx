@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Sheet } from "@/components/sheet";
 import { type PlanView, ViewPicture } from "./view-pictures";
 
@@ -20,9 +21,12 @@ export type ViewChoice = {
 export function ViewButton({
   current,
   choices,
+  children,
 }: {
   current: PlanView;
   choices: ViewChoice[];
+  /** What else changes the view, such as whether outfits are laid over it. */
+  children?: ReactNode;
 }) {
   const now = choices.find(({ value }) => value === current);
 
@@ -31,11 +35,11 @@ export function ViewButton({
       <Sheet
         title="View"
         triggerLabel={`View: ${now?.label ?? "Plan"}. Change it.`}
-        triggerClassName="press inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-glass-border bg-glass-strong pr-3 pl-2.5 text-sm font-semibold whitespace-nowrap"
+        triggerClassName="strip-tool"
         trigger={
           <>
-            <ViewPicture view={current} className="h-6 w-8" />
-            {now?.label}
+            <ViewPicture view={current} className="h-5.5 w-7" />
+            <span className="max-lg:hidden">{now?.label}</span>
             <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
           </>
         }
@@ -63,7 +67,45 @@ export function ViewButton({
             </li>
           ))}
         </ul>
+        {children}
       </Sheet>
     </span>
+  );
+}
+
+/**
+ * Something laid over a view that can be taken away, such as the outfits on
+ * the plan. It is a link like the views, so the choice is in the address,
+ * and the panel stays open to show it change.
+ */
+export function ViewLayer({
+  icon,
+  label,
+  on,
+  href,
+}: {
+  icon: ReactNode;
+  label: string;
+  on: boolean;
+  /** Where the other state lives. */
+  href: string;
+}) {
+  return (
+    <Link
+      href={href}
+      replace
+      scroll={false}
+      aria-label={`${label} ${on ? "are showing. Hide them." : "are hidden. Show them."}`}
+      className="mt-5 flex min-h-12 items-center gap-3 border-t border-border pt-3 text-[15px] font-semibold [&_svg]:size-5"
+    >
+      <span className="text-muted-foreground">{icon}</span>
+      <span className="flex-1">{label}</span>
+      <span
+        aria-hidden
+        className={`flex h-7 w-12 items-center rounded-full p-0.5 transition-colors ${on ? "justify-end bg-primary" : "bg-foreground/20"}`}
+      >
+        <span className="size-6 rounded-full bg-white" />
+      </span>
+    </Link>
   );
 }

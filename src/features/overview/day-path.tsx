@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Hanger } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { ACTIVITY_CATEGORIES } from "@/features/itinerary/categories";
@@ -70,7 +70,7 @@ const OPEN_DAY = ["Morning", "Afternoon", "Evening"];
  * they happen. A stop opens the plan in a panel. Each stop shows whether it
  * has an outfit and whether that outfit is packed, so a day can be checked
  * against the suitcase at a glance. The road ends in a space to fill, and an
- * empty day is all spaces: tapping one puts the cursor in the add box.
+ * empty day is all spaces: tapping one opens the panel that adds a plan.
  */
 export function DayPath({
   day,
@@ -78,7 +78,7 @@ export function DayPath({
   tones,
   today,
   planHref,
-  addBoxId,
+  addPanel,
 }: {
   day: string;
   /** The day's plans in the order they happen, maybes included. */
@@ -87,10 +87,10 @@ export function DayPath({
   /** Whether the day is today, when directions start from here. */
   today: boolean;
   planHref: string;
-  /** The add box the spaces lead to. Without it the road has no spaces. */
-  addBoxId?: string;
+  /** What a space opens to fill it. Without it the road has no spaces. */
+  addPanel?: ReactNode;
 }) {
-  const spaces = !addBoxId ? [] : plans.length === 0 ? OPEN_DAY : ["Add"];
+  const spaces = !addPanel ? [] : plans.length === 0 ? OPEN_DAY : ["Add"];
   const columns = plans.length + spaces.length;
   const road = roadPath(columns);
   // A long day scrolls sideways, and opens on what is on now or next.
@@ -239,16 +239,18 @@ export function DayPath({
                 paddingTop: stopPoint(plans.length + index).y - SLOT / 2,
               }}
             >
-              <button
-                type="button"
-                aria-label={`Add a plan for ${formatShortDay(day)}${plans.length === 0 ? `, ${label.toLowerCase()}` : ""}`}
-                className="press grid size-16 shrink-0 cursor-pointer place-items-center rounded-full"
-                onClick={() => document.getElementById(addBoxId ?? "")?.focus()}
+              <Sheet
+                title="Add a plan"
+                triggerLabel={`Add a plan for ${formatShortDay(day)}${plans.length === 0 ? `, ${label.toLowerCase()}` : ""}`}
+                triggerClassName="press grid size-16 shrink-0 cursor-pointer place-items-center rounded-full"
+                trigger={
+                  <span className="stop stop-maybe text-muted-foreground">
+                    <Plus className="size-5" aria-hidden />
+                  </span>
+                }
               >
-                <span className="stop stop-maybe text-muted-foreground">
-                  <Plus className="size-5" aria-hidden />
-                </span>
-              </button>
+                {addPanel}
+              </Sheet>
               <p className="label-tiny w-full px-1 text-center text-muted-foreground">
                 {label}
               </p>
