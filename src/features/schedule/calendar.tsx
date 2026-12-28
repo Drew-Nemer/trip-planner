@@ -827,7 +827,7 @@ export function Calendar({
         days={days.map(({ day }) => day).join()}
         plans={days.flatMap(({ timed, anyTime }) =>
           [...timed.map(({ activity }) => activity), ...anyTime].map(
-            ({ id, title }) => ({ id, title }),
+            ({ id, title, created_at }) => ({ id, title, created_at }),
           ),
         )}
       />
