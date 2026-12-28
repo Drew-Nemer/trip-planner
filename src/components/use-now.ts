@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
+import type { Stamp } from "@/lib/clock";
 
 const TICK_MS = 15_000;
 
-/** This device's date and time to the minute: "2027-01-02T14:05". */
-function localStamp(): string {
+/** This device's date and time to the minute. */
+function localStamp(): Stamp {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
@@ -29,11 +30,12 @@ export type Now = {
 };
 
 /**
- * The date and time on this device, kept current to the minute, or null
- * while rendering on the server, which does not know the traveller's clock.
+ * The date and time on this device, kept current to the minute. The server
+ * does not know the traveller's clock: it draws for the time it was given, so
+ * nothing moves when the page wakes up, or for null when it has none.
  */
-export function useNow(): Now | null {
-  const stamp = useSyncExternalStore(subscribe, localStamp, () => null);
+export function useNow(onServer: Stamp | null = null): Now | null {
+  const stamp = useSyncExternalStore(subscribe, localStamp, () => onServer);
   return useMemo(
     () =>
       stamp
