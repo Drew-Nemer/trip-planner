@@ -120,6 +120,28 @@ describe("drivesNeeded", () => {
   });
 });
 
+describe("origins on arrival day", () => {
+  it("starts from the stay once checked in, however long after", () => {
+    const firstDinner = plan({
+      day: "2027-01-01",
+      start_time: "19:30",
+      ...DINNER,
+    });
+    expect(origins([lodge, firstDinner]).get(firstDinner.id)?.id).toBe(
+      lodge.id,
+    );
+  });
+
+  it("does not start from a stay that is not checked into yet", () => {
+    const lunchOnTheWay = plan({
+      day: "2027-01-01",
+      start_time: "12:00",
+      ...LUNCH,
+    });
+    expect(origins([lodge, lunchOnTheWay]).has(lunchOnTheWay.id)).toBe(false);
+  });
+});
+
 describe("planTimings", () => {
   const drives = new Map([[key(LODGE, DINNER), 22]]);
 
