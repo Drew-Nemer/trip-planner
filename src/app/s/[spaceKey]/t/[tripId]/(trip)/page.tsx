@@ -26,7 +26,11 @@ import { ActivityForm } from "@/features/itinerary/activity-form";
 import { BackToStay } from "@/features/itinerary/back-to-stay";
 import { CheckOutRow } from "@/features/itinerary/check-out-row";
 import { DayHeading } from "@/features/itinerary/day-heading";
-import { buildItinerary, stayName } from "@/features/itinerary/days";
+import {
+  buildItinerary,
+  stayName,
+  stayPhrase,
+} from "@/features/itinerary/days";
 import { isMoment, planKind } from "@/features/itinerary/kinds";
 import { mapQuery } from "@/features/itinerary/maps";
 import { fitsOneLine, MomentRow } from "@/features/itinerary/moment-row";
@@ -358,6 +362,7 @@ export default async function ItineraryPage({
                           timing={timings.get(activity.id)}
                           tripMode={trip.travel_mode}
                           moveTo={moveTo}
+                          tripEnd={trip.end_date}
                           temperature={
                             forecast?.hours[
                               `${activity.day}T${activity.start_time?.slice(0, 2)}`
@@ -399,6 +404,7 @@ export default async function ItineraryPage({
                         timing={timings.get(activity.id)}
                         tripMode={trip.travel_mode}
                         moveTo={moveTo}
+                        tripEnd={trip.end_date}
                       >
                         {outfitsFor(activity)}
                       </ActivityCard>
@@ -417,7 +423,7 @@ export default async function ItineraryPage({
                   />
                 )}
                 {(!narrowed || show === "stays") &&
-                  staying.map((stay) => (
+                  staying.map((stay, index) => (
                     <div
                       key={stay.id}
                       className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1"
@@ -431,16 +437,19 @@ export default async function ItineraryPage({
                             `, night ${daysBetween(stay.day, day) + 1} of ${daysBetween(stay.day, stay.end_day)}`}
                         </span>
                       </p>
-                      <BackToStay
-                        stay={stayName(stay.title)}
-                        onAdd={addReturnToStay.bind(
-                          null,
-                          spaceKey,
-                          stay.id,
-                          day,
-                        )}
-                        onUndo={deleteActivity.bind(null, spaceKey)}
-                      />
+                      {/* One way back a night: to the stay that began last. */}
+                      {index === staying.length - 1 && (
+                        <BackToStay
+                          stay={stayPhrase(stay.title)}
+                          onAdd={addReturnToStay.bind(
+                            null,
+                            spaceKey,
+                            stay.id,
+                            day,
+                          )}
+                          onUndo={deleteActivity.bind(null, spaceKey)}
+                        />
+                      )}
                     </div>
                   ))}
               </div>
