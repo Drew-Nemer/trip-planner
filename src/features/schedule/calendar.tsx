@@ -8,6 +8,8 @@ import { ActivityForm } from "@/features/itinerary/activity-form";
 import { stayName } from "@/features/itinerary/days";
 import { planKind, wantsOutfit } from "@/features/itinerary/kinds";
 import { slotFor } from "@/features/outfits/garments";
+import { GhostFigure } from "@/features/outfits/ghost-figure";
+import { packingState } from "@/features/outfits/looks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import type { OutfitView } from "@/features/outfits/queries";
 import { figureOf } from "@/features/spaces/avatar";
@@ -100,29 +102,6 @@ function place(
   };
 }
 
-/** The outline of someone not dressed yet, for an empty slot. */
-function GhostFigure({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 240 560"
-      role="img"
-      aria-label="Nothing chosen yet"
-      className={className}
-    >
-      <g
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="7"
-        strokeLinejoin="round"
-        strokeDasharray="16 12"
-      >
-        <ellipse cx="120" cy="52" rx="30" ry="36" />
-        <path d="M82 118q38-18 76 0l22 150h-34l10 250h-36l-10-200-10 200H74l10-250H50z" />
-      </g>
-    </svg>
-  );
-}
-
 function Figure({
   outfit,
   person,
@@ -144,21 +123,6 @@ function Figure({
   );
 }
 
-/** What is left to pack for an outfit, in a word. */
-function packing(outfit: OutfitView): {
-  left: number;
-  text: string;
-  tone: string;
-} {
-  const left = outfit.pieces.filter((piece) => !piece.packed).length;
-  if (outfit.pieces.length === 0) {
-    return { left, text: "No pieces yet", tone: "text-muted-foreground" };
-  }
-  return left === 0
-    ? { left, text: "Packed", tone: "text-success" }
-    : { left, text: `${left} to pack`, tone: "text-hot" };
-}
-
 function wearerOf(outfit: Outfit, people: Person[]): Person | null {
   return people.find((person) => person.id === outfit.person_id) ?? null;
 }
@@ -174,7 +138,7 @@ function WearBlock({
   shared: Shared;
 }) {
   const wearer = wearerOf(outfit, shared.people);
-  const status = packing(outfit);
+  const status = packingState(outfit);
   return (
     <div className="@container absolute p-px" style={style}>
       <Link
@@ -559,8 +523,8 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
                       shared.tripId,
                       outfit.id,
                     )}
-                    title={`${outfit.name} · ${packing(outfit).text}`}
-                    aria-label={`${outfit.name}. ${packing(outfit).text}. Open to dress.`}
+                    title={`${outfit.name} · ${packingState(outfit).text}`}
+                    aria-label={`${outfit.name}. ${packingState(outfit).text}. Open to dress.`}
                     className="block h-14 shrink-0 rounded-lg border border-line bg-scene-ridge/70 p-0.5 hover:border-foreground/50"
                   >
                     <Figure
