@@ -47,6 +47,7 @@ import {
 import { WaitRow } from "@/features/itinerary/wait-row";
 import { PlanOutfits } from "@/features/outfits/plan-outfits";
 import { getOutfitLinks } from "@/features/outfits/queries";
+import { PlanViewSwitch } from "@/features/schedule/toolbar";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
@@ -153,9 +154,17 @@ export default async function ItineraryPage({
     <PlanNotices>
       <div className="space-y-10">
         <div className="space-y-3">
-          {/* The page's name and its tools share one line, on a phone too. */}
+          {/* The view and the page's tools share one line, on a phone too. The
+              View button stands where the calendar has it. */}
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-2xl leading-tight">Plan</h2>
+            <h2 className="sr-only">Plan</h2>
+            <PlanViewSwitch
+              current="list"
+              listHref={routes.trip(spaceKey, tripId)}
+              viewHref={(view) =>
+                `${routes.schedule(spaceKey, tripId)}?view=${view}`
+              }
+            />
             <div className="flex shrink-0 items-center gap-1.5">
               <span data-tour="plan-paste">
                 <Sheet
@@ -169,7 +178,7 @@ export default async function ItineraryPage({
                         aria-hidden
                       />
                       {/* The smallest phones keep the line with the icon alone. */}
-                      <span className="max-[359px]:sr-only">Paste</span>
+                      <span className="max-[374px]:sr-only">Paste</span>
                     </>
                   }
                 >
