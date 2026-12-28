@@ -47,7 +47,7 @@ export function Sheet({
         // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
         <dialog
           ref={dialog}
-          className="sheet"
+          className="sheet text-left"
           onClose={() => setOpen(false)}
           onClick={(event) => {
             // A click on the dialog element itself is a click on the backdrop.

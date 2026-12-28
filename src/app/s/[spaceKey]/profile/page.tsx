@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { RememberSpace } from "@/components/resume-link";
 import { PetsSection } from "@/features/pets/pets-section";
+import { BagsSection } from "@/features/profile/bags-section";
 import { PastTrips } from "@/features/profile/past-trips";
 import { PeopleSection } from "@/features/profile/people-section";
 import { SettingsSection } from "@/features/profile/settings-section";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Profile" };
 
 /**
  * One home for what the household reuses on every trip: its people and how
- * they are drawn, its pets, and its settings, with the trips already taken
+ * they are drawn, its bags and pets, and its settings, with the trips already taken
  * at the end. It opens with the private link alone; nothing here needs
  * signing in.
  */
@@ -62,6 +63,7 @@ export default async function ProfilePage({
         who={who}
         tripId={cameFrom?.id}
       />
+      <BagsSection spaceKey={spaceKey} people={people} />
       <PetsSection spaceKey={spaceKey} />
       <SettingsSection spaceKey={spaceKey} space={space} />
 
