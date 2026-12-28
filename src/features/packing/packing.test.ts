@@ -14,6 +14,7 @@ import {
 } from "./group";
 import { parseQuickAdd } from "./quick-add";
 import { STARTERS } from "./starters";
+import { pull, readSwipe, SWIPE_TO_TICK } from "./swipe";
 import { fileItem, PACKING_KINDS, suggestPacking } from "./words";
 
 describe("parseQuickAdd", () => {
@@ -448,5 +449,26 @@ describe("starter sets", () => {
     ]) {
       expect(all).toContain(name);
     }
+  });
+});
+
+describe("swiping a row", () => {
+  it("waits until the finger has really moved", () => {
+    expect(readSwipe(4, 3)).toBe("undecided");
+  });
+
+  it("takes a drag to the right as a swipe, anything else as a scroll", () => {
+    expect(readSwipe(30, 4)).toBe("swipe");
+    expect(readSwipe(12, 30)).toBe("scroll");
+    expect(readSwipe(-30, 2)).toBe("scroll");
+    expect(readSwipe(20, 18)).toBe("scroll");
+  });
+
+  it("follows the finger, then drags its feet past the point of ticking", () => {
+    expect(pull(-20)).toBe(0);
+    expect(pull(40)).toBe(40);
+    expect(pull(SWIPE_TO_TICK)).toBe(SWIPE_TO_TICK);
+    expect(pull(SWIPE_TO_TICK + 30)).toBe(SWIPE_TO_TICK + 10);
+    expect(pull(2000)).toBe(128);
   });
 });

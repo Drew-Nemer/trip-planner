@@ -10,7 +10,12 @@ import {
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useTransition } from "react";
-import type { PackingShow, PackingSort, PackingView } from "./group";
+import {
+  type PackingShow,
+  type PackingSort,
+  type PackingView,
+  packingQuery,
+} from "./group";
 
 type Option<Value extends string> = { value: Value; label: string };
 
@@ -43,6 +48,7 @@ function Menu<Value extends string>({
   usual,
   options,
   quiet = false,
+  tour,
   onPick,
 }: {
   icon: LucideIcon;
@@ -52,8 +58,13 @@ function Menu<Value extends string>({
   /** The value it has when nobody has touched it. */
   usual: Value;
   options: Option<Value>[];
-  /** Shows only its icon on a phone while it is set to the usual. */
+  /**
+   * Shows only its icon while at the usual. Once set it turns dark, and
+   * where there is room it names what it is set to.
+   */
   quiet?: boolean;
+  /** The name the guided tour points at this control by. */
+  tour?: string;
   onPick: (value: Value) => void;
 }) {
   const current = options.find((option) => option.value === value);
@@ -69,6 +80,7 @@ function Menu<Value extends string>({
   return (
     <label
       title={label}
+      data-tour={tour}
       className={`relative inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-foreground ${
         changed
           ? "border-primary bg-primary text-primary-foreground"
@@ -78,13 +90,13 @@ function Menu<Value extends string>({
       <Icon className="size-4 shrink-0" aria-hidden />
       <span
         aria-hidden
-        className={`max-w-32 truncate ${quiet && !changed ? "hidden sm:inline" : ""}`}
+        className={`max-w-32 truncate ${!quiet ? "" : changed ? "hidden sm:inline" : "hidden"}`}
       >
         {current?.label}
       </span>
       <ChevronDown
         aria-hidden
-        className={`size-3.5 shrink-0 opacity-60 ${quiet && !changed ? "hidden sm:inline" : ""}`}
+        className={`size-3.5 shrink-0 opacity-60 ${!quiet ? "" : changed ? "hidden sm:inline" : "hidden"}`}
       />
       <select
         ref={select}
@@ -138,17 +150,10 @@ export function PackingToolbar({
   function go(
     change: Partial<Record<"view" | "who" | "show" | "sort", string>>,
   ) {
-    const next = { ...wanted.current, ...change };
-    wanted.current = next as typeof wanted.current;
-    const query = new URLSearchParams();
-    if (next.view !== "list") query.set("view", next.view);
-    if (next.who !== "all") query.set("who", next.who);
-    if (next.show !== "all") query.set("show", next.show);
-    if (next.sort !== "left") query.set("sort", next.sort);
+    const next = { ...wanted.current, ...change } as typeof wanted.current;
+    wanted.current = next;
     startTransition(() =>
-      router.replace(`${pathname}${query.size > 0 ? `?${query}` : ""}`, {
-        scroll: false,
-      }),
+      router.replace(`${pathname}${packingQuery(next)}`, { scroll: false }),
     );
   }
 
@@ -163,6 +168,7 @@ export function PackingToolbar({
         label="Group the list"
         value={view}
         usual="list"
+        tour="packing-views"
         options={GROUPS}
         onPick={(value) => go({ view: value })}
       />
@@ -190,6 +196,7 @@ export function PackingToolbar({
         value={show}
         usual="all"
         quiet
+        tour="packing-hide-packed"
         options={SHOWS}
         onPick={(value) => go({ show: value })}
       />

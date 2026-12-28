@@ -10,6 +10,7 @@ import {
   filterByWho,
   inBag,
   layOutPacking,
+  packingQuery,
   progress,
   toPackingShow,
   toPackingSort,
@@ -17,6 +18,7 @@ import {
 } from "@/features/packing/group";
 import { BagAdd, PackingAdd } from "@/features/packing/packing-add";
 import { PackingItemRow } from "@/features/packing/packing-item-row";
+import { ProgressPill } from "@/features/packing/progress-pill";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import {
   PackingSelection,
@@ -29,6 +31,7 @@ import { PetsPackingLink } from "@/features/pets/pet-links";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 import type { PackingCategory } from "@/lib/database.types";
+import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Packing" };
 
@@ -90,7 +93,7 @@ export default async function PackingPage({
   const items = filterByWho(allItems, who);
   const shown = filterByShow(items, show);
   const blocks = layOutPacking(shown, view, people, { bags: onTrip, sort });
-  const { packed, total, done } = progress(items);
+  const { packed, total } = progress(items);
   const packedIds = items.filter((item) => item.packed).map((item) => item.id);
   const whose =
     who === "all"
@@ -112,15 +115,32 @@ export default async function PackingPage({
       }))}
       bags={onTrip}
       more={more}
+      floating={
+        total > 0 && (
+          <ProgressPill
+            packed={packed}
+            total={total}
+            narrowed={show === "left"}
+            href={`${routes.packing(spaceKey, tripId)}${packingQuery({
+              view,
+              who,
+              show: show === "left" ? "all" : "left",
+              sort,
+            })}`}
+          />
+        )
+      }
     >
       <div className="space-y-5">
-        <PackingAdd
-          key={who}
-          people={people}
-          defaultPersonId={person?.id ?? null}
-          listed={items.map((item) => item.name.toLowerCase())}
-          onAdd={addPackingItems.bind(null, spaceKey, tripId)}
-        />
+        <div data-tour="packing-add">
+          <PackingAdd
+            key={who}
+            people={people}
+            defaultPersonId={person?.id ?? null}
+            listed={items.map((item) => item.name.toLowerCase())}
+            onAdd={addPackingItems.bind(null, spaceKey, tripId)}
+          />
+        </div>
 
         {allItems.length === 0 ? (
           <div className="card space-y-3 p-6">
@@ -144,22 +164,6 @@ export default async function PackingPage({
           </div>
         ) : (
           <>
-            <div>
-              <p className="mb-1.5 text-sm font-medium">
-                {done
-                  ? "All packed"
-                  : total === 0
-                    ? "Nothing here yet"
-                    : `${packed} of ${total} packed`}
-              </p>
-              <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-                <div
-                  className="h-full rounded-full bg-brand transition-[width]"
-                  style={{ width: `${total ? (packed / total) * 100 : 0}%` }}
-                />
-              </div>
-            </div>
-
             <PackingToolbar
               view={view}
               who={who}

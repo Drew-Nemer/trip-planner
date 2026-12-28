@@ -12,6 +12,7 @@ import { PACKING_CATEGORIES } from "./categories";
 import { asksFor, detailTags } from "./details";
 import { ItemFields } from "./item-fields";
 import { Selectable } from "./selection";
+import { SwipeToPack } from "./swipe-to-pack";
 
 export function PackingItemRow({
   item,
@@ -58,7 +59,7 @@ export function PackingItemRow({
       name={item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name}
       detail={details}
     >
-      <li className="flex items-center">
+      <SwipeToPack packed={item.packed}>
         <CheckToggle
           checked={item.packed}
           onChange={setPacked.bind(null, spaceKey, item.id)}
@@ -130,7 +131,7 @@ export function PackingItemRow({
             </p>
           )}
         </Sheet>
-      </li>
+      </SwipeToPack>
     </Selectable>
   );
 }

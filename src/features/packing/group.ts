@@ -294,3 +294,22 @@ export function inBag(
     left: inside.filter((item) => !item.packed).length,
   };
 }
+
+/**
+ * The address for one way of showing the list. The usual choices are left
+ * out, so the plain page stays the plain address.
+ */
+export function packingQuery(state: {
+  view: PackingView;
+  who: string;
+  show: PackingShow;
+  sort: PackingSort;
+}): string {
+  const query = new URLSearchParams();
+  if (state.view !== "list") query.set("view", state.view);
+  if (state.who !== "all") query.set("who", state.who);
+  if (state.show !== "all") query.set("show", state.show);
+  if (state.sort !== "left") query.set("sort", state.sort);
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}
