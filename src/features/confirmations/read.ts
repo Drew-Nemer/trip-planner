@@ -644,7 +644,7 @@ function readStay(text: string, around: Around): Reading {
       new RegExp(`welcome to\\s+([A-Z][^\\n.,!:]{2,60}?)${end}`, "i"),
       /(?:hotel|property|lodging)(?: name)?\s*:\s*([^\n]{2,60})/i,
       new RegExp(
-        `^((?:[A-Z][A-Za-z'&.-]*\\s+){0,4}(?:${STAY_WORD})(?:\\s+(?:(?:at|of|on|by|in|and|the|de|du|la|le)\\s+)?[A-Z][A-Za-z'&.-]*){0,4})(?:\\s*\\([^)\\n]{1,30}\\))?$`,
+        `^((?:[A-Z][A-Za-z'&.-]*\\s+){0,4}(?:${STAY_WORD})(?:\\s+(?:(?:at|of|on|by|in|and|the|de|du|la|le)\\s+){0,2}[A-Z][A-Za-z'&.-]*){0,4})(?:\\s*\\([^)\\n]{1,30}\\))?$`,
         "m",
       ),
     ]) ?? "Place to stay";

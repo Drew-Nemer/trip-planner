@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -39,11 +40,27 @@ export function usePlanRun(): Run {
 export function PlanNotices({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [, startTransition] = useTransition();
+  const undoButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!notice) return;
     const hide = setTimeout(() => setNotice(null), NOTICE_MS);
     return () => clearTimeout(hide);
+  }, [notice]);
+
+  // A plan that moves takes the button that moved it along, and the
+  // keyboard's place on the page with it. Undo is the next thing wanted, so
+  // it gets the focus, but only when nothing else has it.
+  useEffect(() => {
+    if (!notice?.undo) return;
+    const claim = () => {
+      const active = document.activeElement;
+      if (!active || active === document.body) undoButton.current?.focus();
+    };
+    claim();
+    // Again once the page has finished redrawing the plan in its new place.
+    const later = [setTimeout(claim, 150), setTimeout(claim, 500)];
+    return () => later.forEach(clearTimeout);
   }, [notice]);
 
   const run = useCallback<Run>((text, action, undo) => {
@@ -57,10 +74,12 @@ export function PlanNotices({ children }: { children: ReactNode }) {
       {children}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:pl-[6.5rem] lg:pl-72">
         {notice && (
-          <output className="as-typed pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
-            <span className="min-w-0 truncate py-1.5">{notice.text}</span>
+          <output className="as-typed pointer-events-auto flex max-w-md items-center gap-3 rounded-[1.75rem] bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
+            {/* Shown whole: a longer notice wraps instead of being cut. */}
+            <span className="min-w-0 py-1.5">{notice.text}</span>
             {notice.undo && (
               <button
+                ref={undoButton}
                 type="button"
                 className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
                 onClick={() => {
