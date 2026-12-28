@@ -1,5 +1,10 @@
 import { byTime, stayName } from "@/features/itinerary/days";
-import { isReturn, isTimeIn, returnsTo } from "@/features/itinerary/kinds";
+import {
+  isGettingReady,
+  isReturn,
+  isTimeIn,
+  returnsTo,
+} from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import { TRAVEL_MODES } from "./modes";
 
@@ -17,7 +22,10 @@ export type PlanTiming = {
    * to arrive a few minutes ahead. Null when only a timetable can say.
    */
   leaveBy: string | null;
-  /** When to start getting ready, for a plan with an outfit picked. */
+  /**
+   * When to start getting ready, for a plan with an outfit picked. Null when
+   * the traveller has a "Get ready" of their own before it.
+   */
   getReadyBy: string | null;
   /** True when that is a change of outfit and not the day's first getting ready. */
   changing: boolean;
@@ -231,7 +239,7 @@ export function planTimings(
         ? Math.floor((start - travelMinutes - ARRIVE_EARLY) / 5) * 5
         : null);
     const ready =
-      leave === null
+      leave === null || ownGetReady(plan, activities)
         ? 0
         : readyMinutes(plan, activities, outfits, getReadyMinutes);
     const from = origin ?? named.get(plan.id);
@@ -252,6 +260,32 @@ export function planTimings(
     });
   }
   return timings;
+}
+
+/**
+ * The "Get ready" the traveller has put in the day themselves for this plan:
+ * the last one before it, with nothing else to be at in between. Their time
+ * stands, so the app does not work out one of its own beside it.
+ */
+export function ownGetReady(
+  plan: Activity,
+  activities: Activity[],
+): Activity | undefined {
+  const start = plan.start_time;
+  if (!start || isTimeIn(plan)) return undefined;
+  const before = activities
+    .filter(
+      (other) =>
+        other.id !== plan.id &&
+        other.day === plan.day &&
+        isHappening(other) &&
+        other.category !== "lodging" &&
+        other.start_time !== null &&
+        other.start_time <= start,
+    )
+    .sort(byTime);
+  const lastElsewhere = before.findLastIndex((other) => !isTimeIn(other));
+  return before.slice(lastElsewhere + 1).findLast(isGettingReady);
 }
 
 /**

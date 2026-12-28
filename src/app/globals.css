@@ -752,6 +752,13 @@ dialog.plan-panel::backdrop {
     backdrop-filter: none;
   }
 }
+/* On the panel's own white, a small button wears the pale blue of the four. */
+dialog.plan-panel .plan-link {
+  background: rgb(228 237 242 / 0.8);
+}
+dialog.plan-panel .plan-link:hover {
+  background: #d7e4eb;
+}
 @keyframes plan-panel-in {
   from {
     opacity: 0;

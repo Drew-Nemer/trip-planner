@@ -10,6 +10,7 @@ import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
+import { ownGetReady } from "@/features/travel/timing";
 import { getTrip } from "@/features/trips/queries";
 import { PanelHost } from "./panel-host";
 import type { OpenableLook, OpenablePlan } from "./types";
@@ -53,6 +54,7 @@ export async function PlanPanels({
         return {
           activity,
           timing: timings.get(activity.id),
+          readyAt: ownGetReady(activity, onDay)?.start_time ?? null,
           findOnMap: mapQuery(activity, town),
           comingFrom: before ? mapQuery(before, town) : null,
           worn: links.activities

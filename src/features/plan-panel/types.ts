@@ -11,6 +11,8 @@ import type {
 export type OpenablePlan = {
   activity: Activity;
   timing?: PlanTiming;
+  /** When the traveller's own "Get ready" before it starts, if there is one. */
+  readyAt: string | null;
   /** What to search the map for to find it, if anything. */
   findOnMap: string | null;
   /** The same for the day's plan before it, for directions. */

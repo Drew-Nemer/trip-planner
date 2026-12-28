@@ -59,7 +59,7 @@ export function PlanLooks({
       <Link
         href={routes.outfit(trip.spaceKey, trip.tripId, outfit.id)}
         aria-label={`Dress ${outfit.name}`}
-        className="press relative flex h-[14.125rem] w-[7.75rem] shrink-0 justify-center overflow-hidden rounded-2xl bg-cover bg-center py-2"
+        className="press relative flex h-[14.125rem] w-[6.75rem] shrink-0 justify-center overflow-hidden rounded-2xl bg-cover bg-center py-2 min-[390px]:w-[7.75rem]"
         style={{ backgroundImage: `url(${backdrop.src})` }}
       >
         <OutfitFigure
@@ -71,7 +71,7 @@ export function PlanLooks({
       </Link>
       <div className="min-w-0 flex-1">
         <div className="flex min-h-9 items-center justify-between gap-1">
-          <h3 className="as-typed min-w-0 truncate font-display text-2xl leading-tight italic">
+          <h3 className="as-typed min-w-0 font-display text-2xl break-words leading-tight italic">
             {wearer ? `${wearer.name}’s look` : "The look"}
           </h3>
           {looks.length > 1 && (

@@ -2,7 +2,8 @@
 
 import { ArrowLeft, Check, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { saveActivity } from "@/features/itinerary/actions";
+import { ActionButton } from "@/components/action-button";
+import { saveActivity, setActivityStatus } from "@/features/itinerary/actions";
 import { ActivityForm } from "@/features/itinerary/activity-form";
 import { stayName } from "@/features/itinerary/days";
 import { planKind } from "@/features/itinerary/kinds";
@@ -100,16 +101,13 @@ export function OpenedPlan({
         </header>
         {view === "edit" && (
           <ActivityForm
-            action={async (form) => {
-              const saved = await saveActivity(
-                trip.spaceKey,
-                trip.tripId,
-                activity.id,
-                form,
-              );
-              if (saved.ok) back();
-              return saved;
-            }}
+            action={saveActivity.bind(
+              null,
+              trip.spaceKey,
+              trip.tripId,
+              activity.id,
+            )}
+            onSaved={back}
             activity={activity}
             tripMode={trip.tripMode}
           />
@@ -160,7 +158,7 @@ export function OpenedPlan({
             {whenAndWhere(activity)}
           </p>
         </header>
-        <TimeTrack stops={trackFor(activity, plan.timing)} />
+        <TimeTrack stops={trackFor(activity, plan.timing, plan.readyAt)} />
         {dressedFor && (
           <PlanLooks
             planName={activity.title}
@@ -173,6 +171,16 @@ export function OpenedPlan({
           <p className="as-typed text-sm whitespace-pre-line break-words text-muted-foreground">
             {activity.notes}
           </p>
+        )}
+        {activity.status === "idea" && (
+          <ActionButton
+            action={() =>
+              setActivityStatus(trip.spaceKey, activity.id, "planned")
+            }
+            className="btn btn-primary min-h-11 w-full"
+          >
+            Pick this
+          </ActionButton>
         )}
         <PlanTools plan={plan} trip={trip} onView={setView} onClose={onClose} />
       </div>

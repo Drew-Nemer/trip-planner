@@ -26,10 +26,14 @@ function vehicle(mode: TravelMode): StaticImageData {
   return planObject({ title: "", category: "travel", travel_mode: mode });
 }
 
-/** What a plan is in a word: "Dinner" for a restaurant at 8, not "Food". */
-function kindWord(plan: Activity): string {
+/**
+ * What happens at the plan's time, in a word: "Dinner" for a restaurant at
+ * 8, not "Food", and "Arrive" where the kind says no more than its name does.
+ */
+function startWord(plan: Activity): string {
   const [subject] = planPictures(plan);
-  return plan.category === "food" && /^(breakfast|lunch|dinner)$/.test(subject)
+  if (plan.category !== "food") return "Arrive";
+  return /^(breakfast|lunch|dinner)$/.test(subject)
     ? subject[0].toUpperCase() + subject.slice(1)
     : planKind(plan).label;
 }
@@ -46,6 +50,8 @@ const shortDay = (day: string) => formatWeekday(day).slice(0, 3);
 export function trackFor(
   plan: Activity,
   timing: PlanTiming | undefined,
+  /** The start of their own "Get ready" before it, which wins. */
+  readyAt: string | null = null,
 ): TrackStop[] {
   if (!plan.start_time) return [];
   if (plan.category === "lodging" && plan.end_day) {
@@ -61,10 +67,11 @@ export function trackFor(
       : [];
   }
   const stops: TrackStop[] = [];
-  if (timing?.getReadyBy) {
+  const ready = readyAt ?? timing?.getReadyBy;
+  if (ready) {
     stops.push({
-      at: timing.getReadyBy,
-      label: timing.changing ? "Change" : "Get ready",
+      at: ready,
+      label: !readyAt && timing?.changing ? "Change" : "Get ready",
       picture: OBJECTS.wake,
     });
   }
@@ -78,7 +85,7 @@ export function trackFor(
   const journey = plan.category === "travel" && plan.end_time !== null;
   stops.push({
     at: plan.start_time,
-    label: journey ? "Departs" : kindWord(plan),
+    label: plan.category === "travel" ? "Departs" : startWord(plan),
     picture: planObject(plan),
   });
   if (journey && plan.end_time) {

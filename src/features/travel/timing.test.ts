@@ -218,6 +218,26 @@ describe("planTimings", () => {
     expect(timing).toMatchObject({ getReadyBy: null, changing: false });
   });
 
+  it("leaves getting ready to the traveller's own plan for it", () => {
+    const readyBy = (...others: Activity[]) =>
+      planTimings(
+        [lodge, ...others, dinner],
+        drives,
+        45,
+        new Map([[dinner.id, new Set(["dinner look"])]]),
+      ).get(dinner.id)?.getReadyBy;
+    const own = plan({
+      title: "Get ready for dinner",
+      category: "downtime",
+      start_time: "17:30",
+    });
+    expect(readyBy(own)).toBeNull();
+    expect(readyBy({ ...own, status: "skipped" })).toBe("17:45");
+    // One before something else that day was for that, not for dinner.
+    const drinks = plan({ title: "Drinks", start_time: "18:00" });
+    expect(readyBy(own, drinks)).toBe("17:45");
+  });
+
   it("gives the drive alone for a plan with no time", () => {
     const sometime = plan({ ...DINNER });
     const timing = planTimings([lodge, sometime], drives, 45, new Map()).get(

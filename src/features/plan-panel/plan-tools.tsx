@@ -320,6 +320,7 @@ function TextPart({
         {field === "notes" ? (
           <textarea
             name="typed"
+            className="input"
             rows={3}
             maxLength={2000}
             defaultValue={activity.notes ?? ""}
@@ -328,6 +329,7 @@ function TextPart({
         ) : (
           <input
             name="typed"
+            className="input"
             maxLength={300}
             defaultValue={activity.location ?? ""}
             placeholder={placeholder}
@@ -345,7 +347,7 @@ function TextPart({
   );
 }
 
-/** Changing it, moving it, choosing between maybes, and deleting it. */
+/** Changing it, moving it, setting it aside as a maybe, and deleting it. */
 function MorePart({
   activity,
   trip,
@@ -359,7 +361,6 @@ function MorePart({
 }) {
   const run = usePlanRun();
   const { spaceKey } = trip;
-  const maybe = activity.status === "idea";
   return (
     <div className="flex flex-wrap gap-2">
       <button type="button" className={LINK} onClick={() => onView("edit")}>
@@ -370,19 +371,14 @@ function MorePart({
           <CalendarArrowUp className="size-4" aria-hidden /> Move
         </button>
       )}
-      <ActionButton
-        action={() =>
-          setActivityStatus(spaceKey, activity.id, maybe ? "planned" : "idea")
-        }
-        className={LINK}
-      >
-        {maybe ? (
-          <Check className="size-4" aria-hidden />
-        ) : (
-          <Lightbulb className="size-4" aria-hidden />
-        )}
-        {maybe ? "Pick this" : "Make it a maybe"}
-      </ActionButton>
+      {activity.status !== "idea" && (
+        <ActionButton
+          action={() => setActivityStatus(spaceKey, activity.id, "idea")}
+          className={LINK}
+        >
+          <Lightbulb className="size-4" aria-hidden /> Make it a maybe
+        </ActionButton>
+      )}
       <button
         type="button"
         className={`${LINK} text-destructive`}
