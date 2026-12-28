@@ -1,4 +1,5 @@
 import { Luggage } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { InviteLinkBox } from "@/components/invite-link-box";
 import { ResumeLink } from "@/components/resume-link";
@@ -37,6 +38,15 @@ export default function LandingPage() {
       </Suspense>
 
       <InviteLinkBox />
+
+      <footer className="flex justify-center gap-5 text-sm text-muted-foreground">
+        <Link href="/about" className="min-h-11 content-center">
+          About
+        </Link>
+        <Link href="/privacy" className="min-h-11 content-center">
+          Privacy
+        </Link>
+      </footer>
     </main>
   );
 }

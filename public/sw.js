@@ -1,7 +1,8 @@
 // Keeps a copy of the trip on this device, so it opens with no signal.
 //
 // Pages are always fetched fresh when there is a connection and the copy is
-// only shown when there is none (or the connection is too slow to answer).
+// only shown when there is none (or the connection is too slow to answer), or
+// when somebody asks for it with "?saved".
 // Nothing is ever saved from here: changes need a connection, and the app
 // says so when one fails.
 
@@ -11,6 +12,11 @@ const ASSETS = "assets-v1";
 const SLOW_MS = 5000;
 /** Most pages kept in one go: a trip's tabs and each outfit's screen. */
 const MOST_PAGES = 40;
+/**
+ * How old a copy may be before opening another page fetches it again. Without
+ * this, every page opened would download the whole trip once more.
+ */
+const FRESH_MS = 10 * 60 * 1000;
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -38,7 +44,9 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "keep") event.waitUntil(keep(event.data.urls));
+  if (event.data?.type === "keep") {
+    event.waitUntil(keep(event.data.urls, event.data.changed === true));
+  }
 });
 
 /** Built files never change under the same name, so the copy is as good. */
@@ -51,42 +59,94 @@ async function asset(request) {
   return response;
 }
 
+/**
+ * Pages are sent in pieces, so one that fails halfway, or names a trip that
+ * is not there, has already answered "OK". The fault is only in its text.
+ */
+const wentWrong = (html) => /:E\{\\"digest\\"/.test(html);
+
+/** Keeps a page, unless it went wrong: then the older copy is worth more. */
+async function keepIfGood(cache, path, response) {
+  const type = response.headers.get("Content-Type") ?? "";
+  if (!response.ok || !type.includes("text/html")) return null;
+  const html = await response.clone().text();
+  if (wentWrong(html)) return null;
+  await cache.put(path, response);
+  return html;
+}
+
 async function page(event) {
   const { request } = event;
   const cache = await caches.open(PAGES);
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const kept = () => cache.match(path, { ignoreVary: true });
+  if (url.searchParams.has("saved")) {
+    const copy = await kept();
+    if (copy) return copy;
+  }
   const fresh = fetch(request).then((response) => {
-    if (response.ok) event.waitUntil(cache.put(path, response.clone()));
+    const copy = response.clone();
+    event.waitUntil(keepIfGood(cache, path, copy).catch(() => {}));
     return response;
   });
-  const kept = () => cache.match(path, { ignoreVary: true });
   try {
     const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS));
     const response = await Promise.race([fresh, slow]);
     // Too slow: show the copy if there is one, else keep waiting.
     return response ?? (await kept()) ?? (await fresh);
   } catch {
-    return (await kept()) ?? notKept();
+    return (await kept()) ?? notKept(path);
   }
 }
 
-function notKept() {
+/** Drawn here in full, because with no signal nothing else can be fetched. */
+function notKept(path) {
+  const trips = /^\/s\/[\w-]+/.exec(path)?.[0];
+  const words = trips
+    ? "This page hasn’t been opened on this device yet, so there is no saved copy. The pages you have opened still work."
+    : "This page needs a connection.";
+  const back = trips
+    ? `<a class="black" href="${trips}">Your saved trips</a>`
+    : "";
   return new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>No signal</title><body style="font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#eef1f5;color:#17212b"><main style="max-width:22rem;padding:1.25rem"><h1 style="font-size:1.75rem;margin:0 0 .5rem">No signal</h1><p>This page has not been opened on this device yet, so there is no saved copy of it. Go back, or try again when you have a connection.</p><p><a href="" style="color:inherit;font-weight:600">Try again</a></p></main>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>No signal</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;color:#111114;background:linear-gradient(#6f7fa6,#b9b6cd 45%,#eceaf0 45.2%,#f7f7fa)}
+svg{position:fixed;inset:auto 0 55% 0;width:100%;height:22vh}
+main{position:relative;width:min(22rem,calc(100% - 2rem));box-sizing:border-box;padding:1.75rem 1.25rem 1.25rem;border-radius:1.5rem;text-align:center;background:rgb(255 255 255/.92);box-shadow:0 26px 44px -16px rgb(34 58 74/.6)}
+h1{margin:0 0 .5rem;font:500 1.75rem/1.15 "Bodoni 72",Didot,Georgia,serif}
+p{margin:0 0 1.25rem;color:#4a4a55}
+a{display:block;margin-top:.5rem;padding:.7rem 1rem;border-radius:99px;border:1px solid rgb(17 17 20/.14);color:inherit;font-weight:600;text-decoration:none}
+a.black{background:#111114;color:#fff;border-color:#111114}
+</style>
+<svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><path fill="#55618a" d="M0 100V62l50-34 38 26 52-48 60 56 44-30 48 40 46-30 62 40v18z"/><path fill="#fff" d="M140 6l22 21-14 5-10-6-12 5zM244 32l17 14-12 3-8-5-9 3zM50 28l14 10-10 3-6-4-9 3z"/></svg>
+<main><h1>No signal</h1><p>${words}</p>${back}<a href="">Try again</a></main>
+<script>addEventListener("online",()=>location.reload())</script></html>`,
     { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
 }
 
+/** Files to save elsewhere, not pages: the calendar and a household's copy. */
+const isDownload = (link) =>
+  link.endsWith(".ics") || link.endsWith("/copies/file");
+
+/** When each page was last kept. Forgotten when the browser stops the worker. */
+const keptAt = new Map();
+
 /**
- * Saves fresh copies of the given pages, the pages of the same household
- * they link to, and the built files those pages load. Stops quietly when the
- * connection goes.
+ * Saves copies of the given pages, the pages of the same household they link
+ * to, and the built files those pages load. The first page is always fetched.
+ * The others are left alone while their copy is recent, unless something was
+ * changed. Stops quietly when the connection goes.
  */
-async function keep(urls) {
+async function keep(urls, changed) {
   const pages = await caches.open(PAGES);
   const assets = await caches.open(ASSETS);
   const household = /^\/s\/[\w-]+/.exec(urls[0] ?? "")?.[0];
   if (!household) return;
+  const started = Date.now();
+  if (changed) keptAt.clear();
   const queue = [...urls];
   const seen = new Set();
   try {
@@ -94,11 +154,15 @@ async function keep(urls) {
       const path = queue.shift();
       if (seen.has(path)) continue;
       seen.add(path);
-      const response = await fetch(path, { headers: { Accept: "text/html" } });
-      const type = response.headers.get("Content-Type") ?? "";
-      if (!response.ok || !type.includes("text/html")) continue;
-      const html = await response.clone().text();
-      await pages.put(path, response);
+      const recent = started - (keptAt.get(path) ?? 0) < FRESH_MS;
+      if (recent && path !== urls[0]) continue;
+      const html = await keepIfGood(
+        pages,
+        path,
+        await fetch(path, { headers: { Accept: "text/html" } }),
+      );
+      if (html === null) continue;
+      keptAt.set(path, Date.now());
       for (const [, file] of html.matchAll(
         /["'(](\/_next\/static\/[^"'()\\\s<>]+)/g,
       )) {
@@ -107,9 +171,7 @@ async function keep(urls) {
         if (built.ok) await assets.put(file, built);
       }
       for (const [, link] of html.matchAll(/href="(\/s\/[^"#?]+)"/g)) {
-        if (link.startsWith(household) && !link.endsWith(".ics")) {
-          queue.push(link);
-        }
+        if (link.startsWith(household) && !isDownload(link)) queue.push(link);
       }
     }
   } catch {
