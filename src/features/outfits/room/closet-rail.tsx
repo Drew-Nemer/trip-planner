@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, Luggage, PersonStanding } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SLOT_ICONS } from "@/components/icons";
 import { HangerItem, HangerRail } from "@/components/kit/day";
 import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
@@ -27,18 +27,21 @@ const SMALL =
 
 const NAME = "min-w-0 truncate text-base font-extrabold";
 
-/** Slides the rail along until the piece that is on can be seen. */
-function useInView(value: string | null, part: string) {
+/** Slides the rail along when the piece that is on hangs out of sight. */
+function useInView(value: string | undefined) {
   const rail = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another part of the closet is another row
   useEffect(() => {
-    const hanger = rail.current?.querySelector("input:checked + svg");
-    const label = hanger?.closest("label");
-    const row = label?.parentElement;
-    if (!label || !row) return;
-    const middle = label.offsetLeft - (row.clientWidth - label.offsetWidth) / 2;
-    row.scrollTo({ left: middle, behavior: "smooth" });
-  }, [value, part]);
+    if (!value) return;
+    const hanger = rail.current?.querySelector("input:checked")?.parentElement;
+    const row = hanger?.parentElement;
+    if (!hanger || !row) return;
+    const at = hanger.offsetLeft - row.scrollLeft;
+    if (at >= 0 && at + hanger.offsetWidth <= row.clientWidth) return;
+    row.scrollTo({
+      left: hanger.offsetLeft - (row.clientWidth - hanger.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [value]);
   return rail;
 }
 
@@ -46,16 +49,25 @@ function useInView(value: string | null, part: string) {
 export function ClosetRail() {
   const room = useRoom();
   if (room.atHair) return <HairRail />;
-  return room.wearingOnly ? <WearingRail /> : <PartRail />;
+  if (room.wearingOnly) return <WearingRail />;
+  return <PartRail key={room.slot} />;
 }
 
-/** One part of the closet: the coats, the shoes. */
+/**
+ * One part of the closet: the coats, the shoes. What she had on when it was
+ * opened hangs first, and nothing changes places while she tries things.
+ */
 function PartRail() {
   const room = useRoom();
-  const { pieces, slot, chosen, wornHere } = room;
+  const { slot, chosen, wornHere } = room;
+  const [first] = useState(() => wornHere.map((piece) => piece.id));
+  const pieces = [
+    ...room.pieces.filter((piece) => first.includes(piece.id)),
+    ...room.pieces.filter((piece) => !first.includes(piece.id)),
+  ];
   const names = shortNames(pieces);
   const Icon = SLOT_ICONS[slot];
-  const rail = useInView(chosen?.id ?? null, slot);
+  const rail = useInView(chosen?.id);
 
   return (
     <div ref={rail}>

@@ -126,6 +126,10 @@
 .worn button[data-on="curtain"] {
   --size: calc(var(--step) * 0.78);
 }
+.worn button svg[viewBox] {
+  width: calc(var(--size) - 10px);
+  height: calc(var(--size) - 10px);
+}
 /* The words lie over the tile's lower edge, so several in a row stay clear. */
 .worn button [data-side="below"] {
   top: calc(100% - 9px);
