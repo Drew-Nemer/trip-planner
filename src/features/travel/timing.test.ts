@@ -252,6 +252,30 @@ describe("planTimings", () => {
     expect(planTimings([lodge, dinner], far, 45, new Map()).size).toBe(0);
   });
 
+  it("gives a drive that is the plan itself no drive of its own", () => {
+    const toDinner = plan({
+      title: "Drive to the coast",
+      category: "travel",
+      travel_mode: "drive",
+      travel_minutes: 345,
+      start_time: "10:00",
+      end_time: "15:45",
+      ...DINNER,
+    });
+    const looks = new Map([[toDinner.id, new Set(["road look"])]]);
+    const day = [lodge, toDinner];
+    expect(planTimings(day, drives, 45, looks).size).toBe(0);
+    expect(
+      drivesNeeded([lodge, { ...toDinner, travel_minutes: null }]),
+    ).toEqual([]);
+    // A train still has to be reached, and so does the lodge at night.
+    const train = { ...toDinner, travel_mode: "train" as const };
+    expect(
+      planTimings([lodge, { ...train, travel_minutes: 15 }], drives, 45, looks)
+        .size,
+    ).toBe(1);
+  });
+
   it("does not put a leave time on the day before", () => {
     const early = plan({ start_time: "00:10", ...DINNER });
     const timing = planTimings([lodge, early], drives, 45, new Map()).get(

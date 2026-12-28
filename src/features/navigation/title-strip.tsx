@@ -49,11 +49,13 @@ export function StripDay({ day }: { day: string }) {
 export function TitleStrip({
   menu,
   title,
+  letters = typeof title === "string" ? title.length : 0,
   named = false,
   below,
   beside,
   turn,
-  onlyPhone = false,
+  scrolls = false,
+  onlyPhone = scrolls,
   tools,
   zoom,
   add,
@@ -61,6 +63,8 @@ export function TitleStrip({
   /** What a tap on the title opens. */
   menu: MenuProps;
   title: ReactNode;
+  /** How long it is, for a title that is not plain text. */
+  letters?: number;
   /** A name someone chose, or a day: set in the title typeface's italic. */
   named?: boolean;
   /** The small line under the title on a phone. */
@@ -69,6 +73,12 @@ export function TitleStrip({
   beside?: ReactNode;
   /** What lies on either side of the title, if it is one of several. */
   turn?: Turn;
+  /**
+   * The page scrolls on from one day to the next and names each as it comes,
+   * so the strip keeps its shape from day to day: arrows beside the name,
+   * none on the smallest phones, and no names at all in the wide bar.
+   */
+  scrolls?: boolean;
   /** The wide bar already says this title, so it is only read out there. */
   onlyPhone?: boolean;
   /** How to look at the page: `TripTools`, or the page's View button. */
@@ -81,25 +91,30 @@ export function TitleStrip({
   /** An `AddButton` that names what it adds here. */
   add?: ReactNode;
 }) {
-  const name = typeof title === "string" ? title : "";
-  const isLong = turn !== undefined && name.length > LONG_NAME;
+  const isLong = turn !== undefined && letters > LONG_NAME;
   const isCut = [turn?.before, turn?.after].some(
     (next) => next?.name && next.name.length > BESIDE_LETTERS,
   );
   const arrows =
     isLong || isCut
       ? "always"
-      : turn && isTooWide(name, turn)
+      : scrolls ||
+          (turn && isTooWide(letters, turn, zoom ? ROOM_BY_SWITCH : ROOM))
         ? "narrow"
         : "small";
   const strip = (
     <header
       data-wide
-      data-days={turn ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.before ? "max-md:pl-2" : ""}`}
+      data-days={turn && !scrolls ? "" : undefined}
+      className={`${TITLE_BAR} ${turn?.before ? "max-md:pl-2" : ""} ${scrolls ? "max-md:gap-1" : ""}`}
     >
       {turn?.before && (
-        <Neighbour side="before" to={turn.before} arrows={arrows} />
+        <Neighbour
+          side="before"
+          to={turn.before}
+          arrows={arrows}
+          gives={scrolls}
+        />
       )}
       <div className={`relative min-w-0 ${turn ? "" : "max-md:flex-1"}`}>
         <h1
@@ -110,7 +125,7 @@ export function TitleStrip({
             isLong && "md:max-w-40 2xl:max-w-80",
             // A long name of a trip takes two lines on a phone, in the type
             // that still reads at that size, rather than lose its end.
-            !turn && name.length > LONG_NAME
+            !turn && letters > LONG_NAME
               ? "max-md:line-clamp-2 max-md:font-sans max-md:text-[15px] max-md:leading-4.5 max-md:font-bold max-md:not-italic md:truncate"
               : "truncate",
           )}
@@ -125,13 +140,19 @@ export function TitleStrip({
         <TitleMenu {...menu} />
       </div>
       {turn?.after && (
-        <Neighbour side="after" to={turn.after} arrows={arrows} />
+        <Neighbour
+          side="after"
+          to={turn.after}
+          arrows={arrows}
+          gives={scrolls}
+        />
       )}
       {/* Pages outside the areas say their name here, and on a tablet the
-          name needs the room. */}
+          name needs the room. So do the days of the calendar, with its zoom
+          buttons in the same bar. */}
       {beside && (
         <span
-          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong ? "max-2xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
+          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong || (turn && zoom) ? "max-2xl:hidden" : zoom ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
         >
           {beside}
         </span>
@@ -163,15 +184,17 @@ const TITLE_LETTER = 12.5;
 const BESIDE_LETTER = 7.5;
 /** What the View and add buttons leave for the names on a phone. */
 const ROOM = 175;
+/** The same beside the switch between two looks, which is wider. */
+const ROOM_BY_SWITCH = 140;
 /** Longer than this, a name needs its neighbours' room on a computer too. */
 const LONG_NAME = 14;
 /** Longer than this, the name next door would be cut off: an arrow says it. */
 const BESIDE_LETTERS = 9;
 
 /** Whether the names beside a long one would leave it cut off on a phone. */
-function isTooWide(name: string, { before, after }: Turn) {
+function isTooWide(letters: number, { before, after }: Turn, room: number) {
   const beside = (before?.name?.length ?? 0) + (after?.name?.length ?? 0);
-  return name.length * TITLE_LETTER + beside * BESIDE_LETTER > ROOM;
+  return letters * TITLE_LETTER + beside * BESIDE_LETTER > room;
 }
 
 /** Where the way next door is an arrow, and where it is a name. */
@@ -189,16 +212,21 @@ function Neighbour({
   side,
   to,
   arrows,
+  gives,
 }: {
   side: "before" | "after";
   to: Beside;
   arrows: keyof typeof ARROWS;
+  /** It gives way where the room is short; see `scrolls`. */
+  gives: boolean;
 }) {
   const Arrow = side === "before" ? ChevronLeft : ChevronRight;
   const shared = {
     "aria-label": to.label,
-    className:
+    className: cn(
       "grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground md:px-1.5",
+      gives && "max-w-7 min-w-7 px-0 max-[359px]:hidden md:hidden",
+    ),
   };
   const inside = (
     <>

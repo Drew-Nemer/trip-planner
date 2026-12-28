@@ -26,12 +26,14 @@ export function AllBags({
   people,
   onEdit,
   empty,
+  offer,
   children,
 }: {
   people: Person[];
   onEdit: (id: string) => void;
   /** What stands here while nothing is on the list. */
   empty: ReactNode;
+  offer?: ReactNode;
   children?: ReactNode;
 }) {
   const { items: all, bags, leg, tick } = usePacking();
@@ -77,6 +79,7 @@ export function AllBags({
         <AddBag people={people} />
       </div>
 
+      {offer}
       {all.length === 0 && empty}
       <ul className={styles.quilt}>
         {loose.map((item) => (
