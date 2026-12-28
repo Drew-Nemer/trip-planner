@@ -10,7 +10,18 @@ import { SignInNotice } from "./sign-in-notice";
  * accounts they are saved to. Shows nothing until Google sign-in is set up,
  * and nothing if it cannot be read, so the page never depends on it.
  */
-export async function SavedAccounts({ spaceKey }: { spaceKey: string }) {
+export async function SavedAccounts({
+  spaceKey,
+  backTo,
+}: {
+  spaceKey: string;
+  /**
+   * The page to land on after signing in at Google, section included, such
+   * as `/s/<key>/profile#sharing`. It has to be a page of this household.
+   * Left out, it is the household's own page.
+   */
+  backTo?: string;
+}) {
   const [accounts, google] = await Promise.all([
     listSpaceAccounts(spaceKey),
     googleSignInOn(),
@@ -46,7 +57,7 @@ export async function SavedAccounts({ spaceKey }: { spaceKey: string }) {
       {google && (
         <div className="mt-3">
           <ActionButton
-            action={saveSpaceToAccount.bind(null, spaceKey)}
+            action={saveSpaceToAccount.bind(null, spaceKey, backTo)}
             className="btn btn-quiet"
           >
             Save to my Google account

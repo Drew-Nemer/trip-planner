@@ -7,7 +7,7 @@ import { type AccountClient, accountClient, signedInEmail } from "@/lib/auth";
 import { db, unwrap } from "@/lib/db";
 import { id } from "@/lib/forms";
 import { saveSpace } from "./save";
-import { PENDING_SPACE, SIGN_IN_PATH } from "./sign-in";
+import { PENDING_SPACE, pendingSave, SIGN_IN_PATH } from "./sign-in";
 
 /** Where Google sends the person back to: this app, at the address in use. */
 async function returnAddress(): Promise<string> {
@@ -35,16 +35,17 @@ export async function continueWithGoogle() {
 /**
  * Saves the open space to the person's Google account, signing them in on
  * the way if need be. The space is remembered in a cookie meanwhile, so its
- * key is never part of an address sent to Google or Supabase.
+ * key is never part of an address sent to Google or Supabase. `backTo` is
+ * the page of the space to land on afterwards, when it is not its own page.
  */
-export async function saveSpaceToAccount(spaceKey: string) {
+export async function saveSpaceToAccount(spaceKey: string, backTo?: unknown) {
   const client = await accountClient(spaceKey);
   if (await signedInEmail(client)) {
     await saveSpace(client, spaceKey);
     refresh();
     return;
   }
-  (await cookies()).set(PENDING_SPACE, spaceKey, {
+  (await cookies()).set(PENDING_SPACE, pendingSave(spaceKey, backTo), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
