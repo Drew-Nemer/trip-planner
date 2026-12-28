@@ -6,23 +6,18 @@
  * Drawn in a 100 by 100 box with the toe to the right and the ground at 90.
  */
 
-import type { Look, Shape, ShoeStyle } from "./croquis";
+import type { Look, Paint, Shape, ShoeStyle } from "./croquis";
 
-export const SHOE_VIEW_BOX = "2 0 98 98";
-
-/** What a part is made of: the shoe's own colour, or one of the soles. */
+/** What a part is made of: the piece's own colour, or one of the soles. */
 type Wash = "own" | "paper" | "dark" | "cork" | "fuzzy";
 type Part = readonly [d: string, wash: Wash];
-type Drawing = { parts: readonly Part[]; lines?: readonly string[] };
+export type Drawing = { parts: readonly Part[]; lines?: readonly string[] };
 
 const SOLES = { paper: "#f7f3ea", dark: "#3a322d", cork: "#d8c3a0" } as const;
 
 // A ballet flat's outline, which a Mary Jane shares.
 const FLAT =
   "M10 62C14 60 18 61 20 65C27 76 44 78 58 68C68 67 88 74 93 83C94 87 92 88 88 88L16 88C11 88 8 72 10 62Z";
-// A pump's arch, which every high heel shares.
-const PUMP =
-  "M10 40C13 37 18 39 21 45C30 61 46 73 61 69C70 69 87 77 95 86C96 89 94 90 90 90L72 90C55 90 41 80 27 67L12 62C8 56 8 46 10 40Z";
 const TREAD =
   "M8 76L93 76L94 88L86 88L83 85L78 88L70 88L67 85L62 88L38 88L35 91L8 91Z";
 
@@ -117,8 +112,13 @@ const SIDES: Record<ShoeStyle, Drawing> = {
   },
   heels: {
     parts: [
-      ["M12 58L28 66L20 91L16 91Z", "own"],
-      [PUMP, "own"],
+      ["M10 46L31 56C25 66 22 78 21.5 92L14.5 92C15 76 13 60 10 46Z", "own"],
+      // The lining, where the foot goes in.
+      ["M12 21C24 22 34 52 62 62L60 70C38 68 20 50 12 21Z", "paper"],
+      [
+        "M8 22C11 18 16 18 18 23C24 46 40 66 60 66C70 62 90 70 97 84C98 89 96 91 91 91L74 91C55 91 42 78 31 58L11 51C5 44 5 31 8 22Z",
+        "own",
+      ],
     ],
   },
   platforms: {
@@ -139,6 +139,7 @@ const SIDES: Record<ShoeStyle, Drawing> = {
       ],
       ["M11 79L93 79L93 84L35 84L33 91L12 91Z", "dark"],
     ],
+    lines: ["M30 23L29 62", "M29 62L33 66"],
   },
   chelsea: {
     parts: [
@@ -225,9 +226,12 @@ const SIDES: Record<ShoeStyle, Drawing> = {
   },
 };
 
-/** One shoe from the side, in the piece's own colour, print and material. */
-export function shoeSide(look: Extract<Look, { draw: "shoes" }>): Shape[] {
-  const { parts, lines = [] } = SIDES[look.style];
+/** One shoe from the side. */
+export const shoeSide = (look: Extract<Look, { draw: "shoes" }>): Shape[] =>
+  painted(SIDES[look.style], look);
+
+/** A drawing in the piece's own colour, print and material. */
+export function painted({ parts, lines = [] }: Drawing, look: Paint): Shape[] {
   return [
     ...parts.map(
       ([d, wash]): Shape =>

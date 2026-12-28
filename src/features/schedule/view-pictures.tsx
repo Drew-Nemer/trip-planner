@@ -1,5 +1,4 @@
-/** Every way of looking at the plan that has a picture. */
-export type PlanView = "list" | "board" | "day" | "3days" | "week" | "trip";
+import type { Look } from "@/features/navigation/trip-views";
 
 const HOURS = [9, 17, 25, 33];
 
@@ -26,21 +25,8 @@ function Columns({ blocks }: { blocks: [number, number, number, number][] }) {
   );
 }
 
-const PICTURES: Record<PlanView, React.ReactNode> = {
-  list: [8, 17, 26, 35].map((y, index) => (
-    <g key={y} fill="currentColor">
-      <circle cx={8} cy={y} r={2.5} opacity={0.8} />
-      <rect
-        x={15}
-        y={y - 1.75}
-        width={[34, 24, 30, 18][index]}
-        height={3.5}
-        rx={1.75}
-        opacity={index % 2 ? 0.4 : 0.8}
-      />
-    </g>
-  )),
-  board: (
+const PICTURES: Record<Look, React.ReactNode> = {
+  path: (
     <>
       <path
         d="M8 34H38a7 7 0 0 0 0-14H18a6 6 0 0 1 0-12H48"
@@ -59,28 +45,7 @@ const PICTURES: Record<PlanView, React.ReactNode> = {
       </g>
     </>
   ),
-  day: (
-    <Columns
-      blocks={[
-        [10, 6, 38, 9],
-        [10, 18, 38, 6],
-        [10, 27, 38, 10],
-      ]}
-    />
-  ),
-  "3days": (
-    <Columns
-      blocks={[
-        [5, 6, 14, 12],
-        [5, 22, 14, 8],
-        [21, 10, 14, 15],
-        [21, 29, 14, 7],
-        [37, 6, 14, 8],
-        [37, 18, 14, 14],
-      ]}
-    />
-  ),
-  week: (
+  calendar: (
     <Columns
       blocks={[
         [4, 6, 5.5, 10],
@@ -93,25 +58,6 @@ const PICTURES: Record<PlanView, React.ReactNode> = {
       ]}
     />
   ),
-  trip: (
-    <g fill="currentColor">
-      {[4, 15, 26, 37].map((x, index) => (
-        <g key={x}>
-          <rect x={x} y={5} width={9} height={3} rx={1.5} opacity={0.8} />
-          <rect
-            x={x}
-            y={11}
-            width={9}
-            height={[24, 16, 20, 11][index]}
-            rx={2}
-            opacity={index % 2 ? 0.8 : 0.4}
-          />
-        </g>
-      ))}
-      <rect x={48} y={5} width={4} height={3} rx={1.5} opacity={0.3} />
-      <rect x={48} y={11} width={4} height={18} rx={2} opacity={0.2} />
-    </g>
-  ),
 };
 
 /** A tiny drawing of a layout, so a view is picked by what it looks like. */
@@ -119,7 +65,7 @@ export function ViewPicture({
   view,
   className,
 }: {
-  view: PlanView;
+  view: Look;
   className?: string;
 }) {
   return (

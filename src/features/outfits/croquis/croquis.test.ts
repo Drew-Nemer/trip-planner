@@ -69,6 +69,64 @@ describe("lookFor", () => {
     expect(look("olive jumpsuit", "dress")).toMatchObject({ draw: "jumpsuit" });
   });
 
+  it("draws swimwear as swimwear, not as a T-shirt", () => {
+    expect(look("Swimsuit", "dress")).toMatchObject({
+      draw: "swim",
+      style: "onepiece",
+      neck: "scoop",
+    });
+    expect(look("Strapless bathing suit", "dress")).toMatchObject({
+      draw: "swim",
+      style: "onepiece",
+      neck: "strapless",
+    });
+    expect(look("High-waisted halter bikini", "dress")).toMatchObject({
+      draw: "swim",
+      style: "bikini",
+      neck: "halter",
+      rise: "high",
+    });
+    expect(look("Bikini top", "top")).toMatchObject({ style: "top" });
+    expect(look("Bikini bottoms", "bottom")).toMatchObject({
+      style: "bottoms",
+    });
+    expect(look("Swim trunks", "bottom")).toMatchObject({
+      draw: "pants",
+      length: "short",
+    });
+    expect(look("Swim shirt", "top")).toMatchObject({ draw: "top" });
+  });
+
+  it("reads pajamas and matching sets as two pieces", () => {
+    expect(look("Silk pajamas", "dress")).toMatchObject({
+      draw: "set",
+      neck: "collar",
+      buttons: true,
+      bottom: "trousers",
+      material: "satin",
+    });
+    expect(look("Plaid pajama short set", "dress")).toMatchObject({
+      draw: "set",
+      sleeve: "short",
+      bottom: "shorts",
+    });
+    expect(look("Skirt set", "dress")).toMatchObject({ bottom: "skirt" });
+    expect(look("Grey tracksuit", "dress")).toMatchObject({
+      draw: "set",
+      leg: "jogger",
+      buttons: false,
+    });
+    expect(look("Snowsuit", "dress")).toMatchObject({ draw: "jumpsuit" });
+    expect(look("Nightgown", "dress")).toMatchObject({
+      draw: "dress",
+      length: "midi",
+    });
+    expect(look("Robe", "layer")).toMatchObject({
+      style: "coat",
+      belted: true,
+    });
+  });
+
   it("tells coats, puffers and blazers apart", () => {
     expect(look("long camel coat", "layer")).toMatchObject({
       style: "coat",
@@ -224,6 +282,14 @@ describe("drawFigure", () => {
     ["shirt dress", "dress"],
     ["romper", "dress"],
     ["matching set", "dress"],
+    ["skirt set", "dress"],
+    ["pajamas", "dress"],
+    ["nightgown", "dress"],
+    ["swimsuit", "dress"],
+    ["halter bikini", "dress"],
+    ["sweetheart bikini", "dress"],
+    ["bandeau bikini top", "top"],
+    ["bikini bottoms", "bottom"],
     ["trench coat", "layer"],
     ["cropped denim jacket", "layer"],
     ["long cardigan", "layer"],
@@ -256,6 +322,8 @@ describe("drawFigure", () => {
     ["pearl earrings", "accessory"],
     ["watch", "accessory"],
     ["gloves", "accessory"],
+    ["mittens", "accessory"],
+    ["pearl studs", "accessory"],
     ["headband", "accessory"],
     ["tie", "accessory"],
   ];

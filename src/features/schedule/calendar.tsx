@@ -844,8 +844,6 @@ export function Calendar({
                 <h2 className="min-w-0">
                   <Link
                     href={dayHref(day)}
-                    replace
-                    scroll={false}
                     className="flex items-baseline gap-1.5 hover:underline"
                   >
                     <span className="font-display text-2xl leading-none">
