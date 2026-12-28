@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 
-function env(name: "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY"): string {
+export function env(name: "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY"): string {
   const value = process.env[name];
   if (!value) throw new Error(`Missing environment variable ${name}`);
   return value;

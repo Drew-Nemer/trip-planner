@@ -1,11 +1,13 @@
 import { MapPin, Plus, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { RememberSpace } from "@/components/resume-link";
 import { Sheet } from "@/components/sheet";
+import { SavedAccounts } from "@/features/accounts/saved-accounts";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { PetsSection } from "@/features/pets/pets-section";
 import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
@@ -181,6 +183,9 @@ export default async function SpacePage({
         <div className="mt-4">
           <ShareLink spaceKey={spaceKey} />
         </div>
+        <Suspense fallback={null}>
+          <SavedAccounts spaceKey={spaceKey} />
+        </Suspense>
       </section>
       <PetsSection spaceKey={spaceKey} />
     </main>

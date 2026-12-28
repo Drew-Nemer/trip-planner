@@ -42,6 +42,14 @@ export type Space = {
   created_at: string;
 };
 
+/** A Google account a space is saved to, so its owner can sign back in. */
+export type SpaceAccount = {
+  space_id: string;
+  user_id: string;
+  email: string;
+  created_at: string;
+};
+
 /** How a person's figure is drawn. Every part is optional. */
 export type Avatar = {
   skin?: string;
@@ -274,6 +282,7 @@ export type Database = {
   public: {
     Tables: {
       spaces: Table<Space, Generated | "sitter_notes">;
+      space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
       people: Table<Person, Generated | "avatar">;
       trips: Table<
         Trip,
