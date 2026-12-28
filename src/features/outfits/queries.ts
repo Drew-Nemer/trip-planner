@@ -2,12 +2,16 @@ import "server-only";
 import { cache } from "react";
 import type { Activity, Outfit, PackingItem } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
+import { isWornIn, type Mark, shownChoice } from "./choices";
 import { nameOutfits } from "./name";
 
 export type OutfitLinks = {
   outfits: Outfit[];
-  /** Which packing items are in which outfit. */
-  items: { outfit_id: string; packing_item_id: string }[];
+  /**
+   * Which packing items are in which outfit, one row each however many of its
+   * choices wear it. `choices` says which do: see `choices.ts`.
+   */
+  items: { outfit_id: string; packing_item_id: string; choices: Mark }[];
   /** Which plans each outfit is worn for. */
   activities: { outfit_id: string; activity_id: string }[];
 };
@@ -28,7 +32,7 @@ export const getOutfitLinks = cache(
     const [items, activities] = await Promise.all([
       client
         .from("outfit_items")
-        .select("outfit_id, packing_item_id")
+        .select("outfit_id, packing_item_id, choices")
         .in("outfit_id", ids)
         .then(unwrap),
       client
@@ -73,9 +77,23 @@ export const getOutfitLinks = cache(
 );
 
 export type OutfitView = Outfit & {
+  /** Everything in it, for packing: the pieces of all its choices, once each. */
   pieces: PackingItem[];
+  /**
+   * What one figure wears: the pieces of each choice, A first. An ordinary
+   * outfit has one. Draw `shownPieces`, never `pieces`, or two coats go on.
+   */
+  looks: PackingItem[][];
   plans: Activity[];
 };
+
+/**
+ * What to draw where there is room for one figure: the pieces of the choice
+ * picked for the day, else those of A.
+ */
+export function shownPieces(outfit: OutfitView): PackingItem[] {
+  return outfit.looks[shownChoice(outfit) - 1];
+}
 
 /** Joins the links to the rows they point at. */
 export function buildOutfitViews(
@@ -85,18 +103,29 @@ export function buildOutfitViews(
 ): OutfitView[] {
   const itemsById = new Map(packingItems.map((item) => [item.id, item]));
   const activitiesById = new Map(activities.map((a) => [a.id, a]));
-  return links.outfits.map((outfit) => ({
-    ...outfit,
-    pieces: links.items
+  return links.outfits.map((outfit) => {
+    const worn = links.items
       .filter((link) => link.outfit_id === outfit.id)
-      .flatMap((link) => itemsById.get(link.packing_item_id) ?? []),
-    plans: links.activities
-      .filter((link) => link.outfit_id === outfit.id)
-      .flatMap((link) => activitiesById.get(link.activity_id) ?? [])
-      .sort(
-        (a, b) =>
-          a.day.localeCompare(b.day) ||
-          (a.start_time ?? "").localeCompare(b.start_time ?? ""),
+      .flatMap(({ packing_item_id, choices }) => {
+        const piece = itemsById.get(packing_item_id);
+        return piece ? [{ piece, choices }] : [];
+      });
+    return {
+      ...outfit,
+      pieces: worn.map(({ piece }) => piece),
+      looks: Array.from({ length: outfit.choice_count }, (_, index) =>
+        worn
+          .filter(({ choices }) => isWornIn(choices, index + 1))
+          .map(({ piece }) => piece),
       ),
-  }));
+      plans: links.activities
+        .filter((link) => link.outfit_id === outfit.id)
+        .flatMap((link) => activitiesById.get(link.activity_id) ?? [])
+        .sort(
+          (a, b) =>
+            a.day.localeCompare(b.day) ||
+            (a.start_time ?? "").localeCompare(b.start_time ?? ""),
+        ),
+    };
+  });
 }

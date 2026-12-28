@@ -4,6 +4,7 @@ import type {
   OutfitRow,
   PackingItem,
 } from "@/lib/database.types";
+import { isWornIn, type Mark, shownChoice } from "./choices";
 import { type Slot, slotFor } from "./garments";
 import { whenLabel } from "./when";
 
@@ -35,7 +36,7 @@ const inOrder = (a: Plan, b: Plan) =>
 export function nameOutfits(
   rows: OutfitRow[],
   links: {
-    items: { outfit_id: string; packing_item_id: string }[];
+    items: { outfit_id: string; packing_item_id: string; choices: Mark }[];
     activities: { outfit_id: string; activity_id: string }[];
   },
   plans: Plan[],
@@ -53,7 +54,11 @@ export function nameOutfits(
     }
     const look = mainPieces(
       links.items
-        .filter((link) => link.outfit_id === row.id)
+        .filter(
+          (link) =>
+            link.outfit_id === row.id &&
+            isWornIn(link.choices, shownChoice(row)),
+        )
         .flatMap((link) => pieceById.get(link.packing_item_id) ?? []),
     );
     const [plan] = links.activities

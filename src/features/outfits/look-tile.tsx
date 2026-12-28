@@ -10,7 +10,7 @@ import { slotFor } from "./garments";
 import { GhostFigure } from "./ghost-figure";
 import { packingState, wornFor } from "./looks";
 import { OutfitFigure } from "./outfit-figure";
-import type { OutfitView } from "./queries";
+import { type OutfitView, shownPieces } from "./queries";
 
 const STAGE =
   "press flex h-60 w-full items-center justify-center rounded-2xl p-3 sm:h-72";
@@ -42,7 +42,7 @@ export function LookTile({
         className={`${STAGE} bg-scene-ridge/70 hover:bg-scene-ridge`}
       >
         <OutfitFigure
-          pieces={outfit.pieces.map((piece) => ({
+          pieces={shownPieces(outfit).map((piece) => ({
             id: piece.id,
             name: piece.name,
             slot: slotFor(piece),
