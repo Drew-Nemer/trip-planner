@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { EDGE_GUARD, HOLD_MS, HOLD_SLOP, swipeDone, swipeStart } from "./logic";
 import styles from "./motion.module.css";
+import { useReducedMotion } from "./use-reduced-motion";
 
 export type SwipeAction = {
   /** The word shown under the row while it slides: "Packed". */
@@ -21,6 +22,11 @@ export type SwipeAction = {
   tone?: "done" | "plain";
   onSwipe: () => void;
 };
+
+/** When a nudge starts, turns back and is over, in milliseconds. */
+const NUDGE = { out: 700, back: 1500, end: 1760 };
+/** How far it slides: enough to read the word underneath. */
+const NUDGE_BY = 104;
 
 /**
  * A row you can swipe sideways with a finger to finish it: swipe a thing on
@@ -42,6 +48,7 @@ export function SwipeRow({
   right,
   left,
   disabled = false,
+  nudge = false,
   children,
   className,
   faceClassName,
@@ -51,9 +58,17 @@ export function SwipeRow({
   /** What a swipe to the left does. */
   left?: SwipeAction;
   disabled?: boolean;
+  /**
+   * Slides the row open and back once, to show that it can be swiped. For one
+   * row, the first time someone sees the list; the screen decides when.
+   */
+  nudge?: boolean;
   children: ReactNode;
   className?: string;
-  /** The row's own surface. It needs a solid background. */
+  /**
+   * The row's own surface. It needs a solid background, at least while it has
+   * `data-side`, which is while it is open.
+   */
   faceClassName?: string;
 }) {
   const row = useRef<HTMLDivElement>(null);
@@ -70,6 +85,32 @@ export function SwipeRow({
   const skipClick = useRef(false);
   const [side, setSide] = useState<"right" | "left" | null>(null);
   const [armed, setArmed] = useState(false);
+  const still = useReducedMotion();
+  const way = right ? "right" : left ? "left" : null;
+
+  useEffect(() => {
+    if (!nudge || !way || still) return;
+    // A finger that got there first knows already.
+    const step = (at: number, act: () => void) =>
+      window.setTimeout(() => !slide.current && act(), at);
+    const slideTo = (dx: number) =>
+      face.current?.style.setProperty("--dx", `${dx}px`);
+    const steps = [
+      step(NUDGE.out, () => {
+        setSide(way);
+        setArmed(true);
+        slideTo(way === "right" ? NUDGE_BY : -NUDGE_BY);
+      }),
+      step(NUDGE.back, () => slideTo(0)),
+      step(NUDGE.end, () => {
+        setSide(null);
+        setArmed(false);
+      }),
+    ];
+    return () => {
+      for (const one of steps) window.clearTimeout(one);
+    };
+  }, [nudge, way, still]);
 
   // Once a row is sliding, the page must not start to scroll under it. Only
   // a listener that is allowed to cancel the touch can promise that.
@@ -120,7 +161,7 @@ export function SwipeRow({
         right: Boolean(right),
         left: Boolean(left),
       });
-      if (start === "scroll") slide.current = null;
+      if (start === "scroll") settle();
       if (start !== "swipe") return;
       now.sliding = true;
       try {
@@ -187,7 +228,11 @@ export function SwipeRow({
           </span>
         </div>
       )}
-      <div ref={face} className={cn(styles.swipeFace, faceClassName)}>
+      <div
+        ref={face}
+        className={cn(styles.swipeFace, faceClassName)}
+        data-side={side ?? undefined}
+      >
         {children}
       </div>
     </div>

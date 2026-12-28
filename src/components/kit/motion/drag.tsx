@@ -39,10 +39,10 @@ import {
 } from "./flights";
 import {
   type Box,
-  dropBox,
   edgePush,
   HOLD_MS,
   HOLD_SLOP,
+  landsOn,
   type PullAxis,
   pullDecision,
 } from "./logic";
@@ -59,7 +59,14 @@ type Carried = {
   width: number;
   height: number;
 };
-type Target = { element: HTMLElement; accepts?: string[]; near?: number };
+type Target = {
+  element: HTMLElement;
+  accepts?: string[];
+  /** How many pixels around it still count as on it. */
+  near?: number;
+  /** A short slide toward it counts as letting go on it. */
+  draws?: boolean;
+};
 type Point = { x: number; y: number };
 
 /** What is in the hand, and everything about how it moves. */
@@ -79,7 +86,7 @@ type Hand = {
   /** The drawing's place inside the copy, and its shape. */
   drawing: Box | null;
   aspect: number;
-  boxes: { id: string; box: Box }[];
+  boxes: { id: string; box: Box; draws?: boolean }[];
   over: string | null;
   /** The target it has grown to its real size over. */
   grown: string | null;
@@ -236,10 +243,11 @@ export function DragArea({
     if (!now) return;
     now.boxes = [...targets.current]
       .filter(([, target]) => fits(target.accepts, now.piece))
-      .map(([id, { element, near = 0 }]) => {
+      .map(([id, { element, near = 0, draws }]) => {
         const { left, top, right, bottom } = boxOf(element);
         return {
           id,
+          draws,
           box: {
             left: left - near,
             top: top - near,
@@ -403,7 +411,7 @@ export function DragArea({
           if (hand.current !== now || now.returning || now.land) return;
           place();
           if (now.piece.fast) return;
-          const id = dropBox(now.boxes, now.at.x, now.at.y, reach)?.id ?? null;
+          const id = landsOn(now.boxes, now.press, now.at, reach)?.id ?? null;
           if (id !== now.over) {
             now.over = id;
             setOver(id);
@@ -420,7 +428,7 @@ export function DragArea({
         const now = hand.current;
         if (!now || now.returning || now.land) return;
         now.at = { x, y };
-        const target = dropBox(now.boxes, x, y, reach);
+        const target = landsOn(now.boxes, now.press, now.at, reach);
         if (target) drop(target.id);
         else abandon();
       },
@@ -838,7 +846,11 @@ export function useCarried(): {
  * element, `armed` while a fitting piece is in the hand, and `over` while
  * that piece is on it. `DropTarget` is the ready-made version.
  */
-export function useDropTarget(id: string, accepts?: string[], near = 0) {
+export function useDropTarget(
+  id: string,
+  accepts?: string[],
+  { near = 0, draws = false }: { near?: number; draws?: boolean } = {},
+) {
   const area = use(AreaContext);
   const element = useRef<HTMLElement | null>(null);
   const ref = useCallback((node: HTMLElement | null) => {
@@ -852,8 +864,9 @@ export function useDropTarget(id: string, accepts?: string[], near = 0) {
       element: element.current,
       accepts: kinds === undefined ? undefined : kinds.split("|"),
       near,
+      draws,
     });
-  }, [add, id, kinds, near]);
+  }, [add, id, kinds, near, draws]);
 
   const piece = area?.carrying;
   const armed = Boolean(piece && fits(accepts, piece));
@@ -869,6 +882,7 @@ export function DropTarget({
   id,
   accepts,
   near,
+  draws,
   takes,
   children,
   className,
@@ -878,12 +892,20 @@ export function DropTarget({
   accepts?: string[];
   /** How many pixels around it still count as on it. */
   near?: number;
+  /**
+   * Draws a piece in: a short slide toward it is enough, without carrying the
+   * piece all the way. For the one place that is the obvious way to go.
+   */
+  draws?: boolean;
   /** "in" for a bag: what is let go shrinks into it, and it gives a little. */
   takes?: "in";
   children: ReactNode;
   className?: string;
 }) {
-  const { ref, armed, over } = useDropTarget(id, accepts, near);
+  const { ref, armed, over } = useDropTarget(id, accepts, {
+    near,
+    draws,
+  });
   return (
     <div
       ref={ref}
