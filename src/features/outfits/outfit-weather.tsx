@@ -4,16 +4,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { buildItinerary } from "@/features/itinerary/days";
-import { listStops } from "@/features/stops/queries";
-import { layOutRoute } from "@/features/stops/route";
-import { getTrip } from "@/features/trips/queries";
 import { conditionFor } from "@/features/weather/conditions";
-import { getRouteForecast } from "@/features/weather/forecast";
 import type { Activity, Outfit } from "@/lib/database.types";
 import type { Slot } from "./garments";
 import styles from "./room/room.module.css";
 import { WeatherHint } from "./room/weather-hint";
+import { tripForecast } from "./trip-forecast";
 import { weatherNote } from "./weather-note";
 
 /**
@@ -38,17 +34,7 @@ export async function OutfitWeather({
   /** The parts of the outfit that have something on. */
   slots: ReadonlySet<Slot>;
 }) {
-  const [trip, stops] = await Promise.all([
-    getTrip(spaceKey, tripId),
-    listStops(spaceKey, tripId),
-  ]);
-  const legs = layOutRoute(
-    stops,
-    buildItinerary(trip, activities).map(({ day }) => day),
-  );
-  const forecast = await getRouteForecast(
-    legs.map(({ stop, from, to }) => ({ place: stop.place, from, to })),
-  );
+  const forecast = await tripForecast(spaceKey, tripId, activities);
   const note = forecast && weatherNote(forecast, outfit, wornFor, slots);
   if (!note) return null;
   const { label, icon: Icon } = conditionFor(note.code);

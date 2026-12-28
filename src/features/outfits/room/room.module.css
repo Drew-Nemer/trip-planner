@@ -4,6 +4,11 @@
    the rail), and `--mid` is the middle of the window and the podium. The
    figure therefore always stands on the podium, on any phone and beside the
    closet on a computer. */
+@property --rail {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 166px;
+}
 .room {
   --h: max(100dvh, 32rem);
   --rail: 166px;
@@ -15,6 +20,15 @@
   height: var(--h);
   overflow: hidden;
   background-color: #e8cec7;
+  transition: --rail 380ms cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+.inside {
+  position: absolute;
+  inset: 0;
+}
+/* Ready: the rail slides out of the way and she takes its room. */
+.room:has(> .inside[data-locked]) {
+  --rail: 46px;
 }
 .stage {
   --u: min(
@@ -109,12 +123,47 @@
   height: calc(486 * var(--u));
 }
 
+/* Nothing on yet: her outline, and a warm light round it. */
+.glow {
+  position: absolute;
+  inset: -10% -30% -4%;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 246 224 / 0.85),
+    rgb(255 246 224 / 0.45) 55%,
+    rgb(255 246 224 / 0)
+  );
+}
+.outline {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  height: 95%;
+  overflow: visible;
+  fill: rgb(255 255 255 / 0.55);
+  stroke: var(--plum, #6d1640);
+  stroke-width: 0.95;
+  stroke-dasharray: 3.2 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translateX(-50%);
+}
+
 /* What she wears, down the right curtain. */
 .worn {
   --room: calc(var(--foot) - var(--ceiling) - 14px);
   position: absolute;
   top: var(--ceiling);
   right: 0;
+}
+/* It stands on the podium, beside her feet. */
+.lockPlace {
+  --lock: clamp(40px, calc(48 * var(--u)), 84px);
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--foot) - 30 * var(--u));
+  left: calc(var(--mid) + 74 * var(--u));
+  transform: translate(-50%, -100%);
 }
 /* The choices of this look, and the weather under them, down the left one. */
 .besideHer {
@@ -150,10 +199,15 @@
 
 .actions {
   position: absolute;
+  right: 10px;
   bottom: calc(var(--floor-gap) + 10px);
   left: 10px;
   display: flex;
   gap: 8px;
+  pointer-events: none;
+}
+.actions > * {
+  pointer-events: auto;
 }
 .action {
   display: inline-flex;
@@ -213,11 +267,28 @@
   right: 10px;
   bottom: calc(var(--frame-bottom) + 10px);
   left: 10px;
+  transition:
+    transform 380ms cubic-bezier(0.3, 0.9, 0.4, 1),
+    opacity 260ms ease-out;
+}
+.inside[data-locked] .railPlace {
+  opacity: 0;
+  transform: translateY(110%);
+  pointer-events: none;
+}
+.unlock {
+  position: absolute;
+  bottom: calc(var(--frame-bottom) + 10px);
+  left: 50%;
+  display: flex;
+  transform: translateX(-50%);
 }
 
 /* On a computer she stands to the left, and the closet itself is on the right
    instead of a rail. The curtains hang beside the window rather than at the
-   edges of the screen. */
+   edges of the screen. She is as tall as the window allows. Width that she
+   has no use for goes to the closet and the looks beside her, and past what
+   those can use it is wall, `--out`, on both sides of the three. */
 .bar,
 .keepBoth,
 .closet,
@@ -225,27 +296,44 @@
   display: none;
 }
 @media (min-width: 64rem) {
+  .glow {
+    inset-inline: -42%;
+  }
   .room {
-    --closet: clamp(20rem, 26.7cqw, 29rem);
-    --side: calc(var(--closet) + 28px);
-    --wardrobe: 0px;
     --floor-gap: 0px;
     --foot: calc(var(--h) - 41px);
     --ceiling: calc(var(--frame-top) + 8px);
+    --tall: calc((var(--foot) - var(--ceiling)) / 530);
+    --looks: 0px;
+    --closet-least: clamp(20rem, 26.7cqw, 29rem);
+    --spare: max(
+      0px,
+      100cqw -
+      var(--looks) -
+      var(--closet-least) -
+      28px -
+      400 *
+      var(--tall)
+    );
+    --wardrobe: var(--looks);
+    --closet: min(var(--closet-least) + 0.6 * var(--spare), 40rem);
+    --side: calc(var(--closet) + 28px);
+    --out: max(
+      0px,
+      (100cqw - var(--wardrobe) - var(--side) - 560 * var(--tall)) /
+      2
+    );
   }
   .stage {
-    --u: min(
-      calc((var(--foot) - var(--ceiling)) / 530),
-      calc((100cqw - var(--side) - var(--wardrobe)) / 400)
-    );
+    --u: min(var(--tall), calc((100cqw - var(--side) - var(--wardrobe)) / 400));
     --mid: calc((100cqw - var(--side) + var(--wardrobe)) / 2);
   }
   .target {
-    right: var(--side);
-    left: var(--wardrobe);
+    right: calc(var(--side) + var(--out));
+    left: calc(var(--wardrobe) + var(--out));
   }
   .figure {
-    left: calc(var(--mid) - 104 * var(--u) - var(--wardrobe));
+    left: calc(var(--mid) - 104 * var(--u) - var(--wardrobe) - var(--out));
   }
   .curtain[data-side="left"] {
     left: calc(var(--mid) - 184 * var(--u));
@@ -263,14 +351,18 @@
     transform: translateX(-50%);
   }
   .actions,
-  .railPlace {
+  .railPlace,
+  .unlock {
     display: none;
   }
   /* In the middle of the other curtain. */
   .besideHer {
     top: calc(var(--ceiling) + 14px);
     bottom: 80px;
-    left: max(calc(var(--wardrobe) + 50px), calc(var(--mid) - 159 * var(--u)));
+    left: max(
+      calc(var(--wardrobe) + var(--out) + 50px),
+      calc(var(--mid) - 159 * var(--u))
+    );
     align-items: center;
     justify-content: flex-start;
     gap: 16px;
@@ -287,7 +379,7 @@
     align-items: center;
     gap: 6px;
     height: 52px;
-    max-width: calc(330 * var(--u));
+    max-width: calc(380 * var(--u));
     padding: 0 8px 0 20px;
     border-radius: 18px;
     transform: translateX(-50%);
@@ -295,21 +387,32 @@
   .keepBoth {
     position: absolute;
     bottom: 78px;
-    left: var(--mid);
+    /* Its other side is where the lock stands. */
+    left: calc(var(--mid) + 48 * var(--u));
     display: inline-flex;
-    transform: translateX(-50%);
+    transform: translateX(-100%);
   }
 
-  /* Its drawing is 342 wide: `--g` is one of the drawing's pixels. */
+  /* Its drawing is 342 by 694: `--g` is one of the drawing's pixels. A closet
+     that is wider than that has more room on its rods, not larger clothes. */
   .closet {
-    --g: calc(var(--closet) / 342);
+    --g: min(
+      calc(var(--closet) / 342),
+      calc((var(--h) - var(--frame-top) - 36px) / 694)
+    );
     position: absolute;
     top: calc(var(--frame-top) + 22px);
-    right: 14px;
+    right: calc(14px + var(--out));
     bottom: 14px;
     display: grid;
     grid-template-rows: 296fr 240fr 158fr;
     width: var(--closet);
+  }
+  .closet[data-locked] .row {
+    opacity: 0.38;
+  }
+  .closet[data-locked] .closetHead {
+    display: none;
   }
   .cap {
     position: absolute;
@@ -342,6 +445,10 @@
     left: calc(12 * var(--g));
     display: flex;
     justify-content: space-evenly;
+  }
+  /* On a full rod the first and the last would hang over the ends. */
+  .row:has(> :nth-child(8)) {
+    padding: 0 calc(15 * var(--g));
   }
   .bay:nth-child(1) .row {
     top: 24.5%;
@@ -400,11 +507,12 @@
     width: calc(48 * var(--g));
     transform: translateX(-50%);
   }
-  .row[data-stand] .garment {
+  .garment[data-stand] {
+    align-self: flex-end;
     height: auto;
     aspect-ratio: 1;
   }
-  .row[data-stand] .cloth {
+  .garment[data-stand] .cloth {
     top: auto;
     bottom: 0;
     height: calc(68 * var(--g));
@@ -441,14 +549,21 @@
 /* With more room still, every look of the trip hangs on her other side. */
 @media (min-width: 80rem) {
   .room:has(.beside) {
-    --wardrobe: 26.25rem;
+    --looks: 26.25rem;
+    --wardrobe: var(--looks);
   }
   .beside {
     position: absolute;
     top: calc(var(--frame-top) + 12px);
     bottom: 0;
-    left: 12px;
+    left: calc(12px + var(--out));
     display: block;
     width: calc(var(--wardrobe) - 20px);
+  }
+}
+/* Four days or more stand in two columns where there is room for them. */
+@media (min-width: 100rem) {
+  .room:has(.beside [data-columns="2"]) {
+    --looks: 37.5rem;
   }
 }

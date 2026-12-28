@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Slot } from "./garments";
-import { weatherNote } from "./weather-note";
+import { airFor, weatherNote } from "./weather-note";
 
 const forecast = {
   fahrenheit: true,
@@ -121,5 +121,27 @@ describe("weatherNote", () => {
     const later = { title: "Gala", day: "2027-03-01", start_time: "19:00" };
     expect(weatherNote(forecast, none, [later], wearing("top"))).toBeNull();
     expect(weatherNote(forecast, none, [], wearing("top"))).toBeNull();
+  });
+});
+
+describe("airFor", () => {
+  it("is the air at the time of the first plan", () => {
+    expect(airFor(forecast, none, [dinner])).toEqual({
+      degrees: 22,
+      feels: "cold",
+    });
+  });
+
+  it("is the day's high when there is no time", () => {
+    const outfit = { day: "2027-07-04", time_of_day: null };
+    expect(airFor(forecast, outfit, [])).toEqual({ degrees: 88, feels: "hot" });
+  });
+
+  it("is not known beyond the forecast, or without a unit", () => {
+    const later = { day: "2027-09-01", time_of_day: null };
+    expect(airFor(forecast, later, [])).toBeNull();
+    expect(
+      airFor({ ...forecast, fahrenheit: undefined }, none, [dinner]),
+    ).toBeNull();
   });
 });

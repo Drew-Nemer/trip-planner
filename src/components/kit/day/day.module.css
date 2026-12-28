@@ -782,6 +782,9 @@ button.stop:active {
 .missing > svg + svg {
   margin-top: -6px;
 }
+.missing > svg:nth-child(n + 4) {
+  display: none;
+}
 .choiceName {
   position: absolute;
   inset: auto 3px 4px;

@@ -10,8 +10,9 @@ import { useRoom } from "./dressing";
 
 /** "+ Item" in the strip: type a piece and it is drawn, packed for and on. */
 export function AddItem() {
-  const { addTyped, slot } = useRoom();
+  const { addTyped, slot, locked } = useRoom();
   const panel = useRef<HTMLDivElement>(null);
+  if (locked) return null;
   return (
     <AddButton adds="Item" title="Add an item">
       <div

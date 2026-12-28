@@ -5,22 +5,32 @@ import { type Slot, slotFor } from "./garments";
 /**
  * One thing that can be undone on the dressing screen: what one choice wore
  * before a piece went on or off, a piece as it was before it was changed, or
- * all the choices as they were before one was added, moved or taken away.
+ * all the choices as they were before one was added, moved or taken away, or
+ * the lock before it was closed or opened.
  */
 export type Step =
   | { worn: string[]; choice: number }
   | { piece: PackingItem }
-  | { look: Choices; shown: number };
+  | { look: Choices; shown: number }
+  | { lock: Lock };
+
+/** Whether it was closed, by hand or not, and opened though all is packed. */
+export type Lock = { closed: boolean; byHand: boolean; opened: boolean };
 
 /** What undoing a step does. */
 export type Reversal =
   | { off: PackingItem[]; on: PackingItem[]; choice: number }
   | { piece: PackingItem }
-  | { look: Choices; shown: number; label: string };
+  | { look: Choices; shown: number; label: string }
+  | { lock: Lock };
 
-/** Several taps in the Change sheet are one step: back to how it was. */
+/**
+ * Several taps in the Change sheet are one step: back to how it was. A lock
+ * that is closed and opened again is as it was, so nothing is left to undo.
+ */
 export function remember(steps: Step[], step: Step): Step[] {
   const last = steps.at(-1);
+  if (last && "lock" in last && "lock" in step) return steps.slice(0, -1);
   const same =
     last &&
     "piece" in last &&
@@ -45,6 +55,7 @@ function reverse(
         JSON.stringify(piece.look) !== JSON.stringify(step.piece.look));
     return changed ? { piece: step.piece } : null;
   }
+  if ("lock" in step) return step;
   const looks = wornInEach(now);
   if ("look" in step) {
     const before = wornInEach(step.look);
@@ -95,6 +106,8 @@ const names = (pieces: PackingItem[]) =>
 export function undoLabel(reversal: Reversal): string {
   if ("piece" in reversal) return `Undo, back to ${reversal.piece.name}`;
   if ("look" in reversal) return reversal.label;
+  if ("lock" in reversal)
+    return `Undo, the lock ${reversal.lock.closed ? "closes" : "opens"} again`;
   const { off, on } = reversal;
   return `Undo, ${[
     on.length > 0 && `${names(on)} back on`,
@@ -139,7 +152,7 @@ export function lastSwap(
   let before = worn;
   let part: string | undefined;
   for (const step of steps.toReversed()) {
-    if ("piece" in step) continue;
+    if ("piece" in step || "lock" in step) continue;
     if ("look" in step || step.choice !== shown) break;
     const touched = [...parts(step.worn, before)];
     if (touched.length === 0) continue;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Activity, Person } from "@/lib/database.types";
 import type { OutfitView } from "../queries";
 import { partShelves, standsBetween, stepOver } from "./one-day";
-import { countLooks, mainPlan, shelvesFor } from "./shelves";
+import { countLooks, mainPlan, nextLook, shelvesFor } from "./shelves";
 
 const DAYS = ["2027-01-01", "2027-01-02", "2027-01-03"];
 
@@ -157,5 +157,39 @@ describe("one day", () => {
     const same = [stands[0], { ...stands[0], name: "Twin" }, stands[2]];
     const step = stepOver(stands[2], same, "earlier");
     expect(step?.place).toBeLessThan(stands[0].place);
+  });
+});
+
+describe("the look on the stage", () => {
+  const all = shelves(
+    [
+      look("ski", { plans: [ski] }),
+      look("dinner", { plans: [dinner] }),
+      look("home", { day: DAYS[2] }),
+    ],
+    [ski, dinner],
+  );
+  const at = (today: string, minutes: number) =>
+    nextLook(all, { today, minutes })?.id;
+
+  it("is the first of the trip before it starts, and once it is over", () => {
+    expect(nextLook(all, null)?.id).toBe("ski");
+    expect(at("2026-12-28", 600)).toBe("ski");
+    expect(at("2027-02-01", 600)).toBe("ski");
+  });
+
+  it("is the next one she wears during the trip", () => {
+    expect(at(DAYS[1], 8 * 60)).toBe("ski");
+    expect(at(DAYS[1], 12 * 60)).toBe("dinner");
+    expect(at(DAYS[1], 22 * 60)).toBe("home");
+  });
+
+  it("is one with something on, if there is any", () => {
+    const bare = look("bare", { day: DAYS[0], pieces: [], looks: [[]] });
+    expect(
+      nextLook(shelves([bare, look("home", { day: DAYS[2] })]), null)?.id,
+    ).toBe("home");
+    expect(nextLook(shelves([bare]), null)?.id).toBe("bare");
+    expect(nextLook(shelves([]), null)).toBeNull();
   });
 });

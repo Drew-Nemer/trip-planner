@@ -146,10 +146,13 @@ function renumber(look: Choices, order: number[]): Choices {
   };
 }
 
-/** "Make this A": it goes first, and the others keep their order after it. */
+/**
+ * "Make this A": it goes first and counts from now on, and the others keep
+ * their order after it.
+ */
 export function makeFirst(look: Choices, choice: number): Choices {
   const others = numbers(look.count).filter((other) => other !== choice);
-  return renumber(look, [choice, ...others]);
+  return { ...renumber(look, [choice, ...others]), chosen: null };
 }
 
 /**

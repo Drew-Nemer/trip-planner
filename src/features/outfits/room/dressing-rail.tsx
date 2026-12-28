@@ -24,6 +24,8 @@ import { ONE_AT_A_TIME } from "../use-dressing";
 import { wornKind } from "../worn-pieces";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
+import { ForThePlan } from "./first-pieces";
+import type { Occasion } from "./for-plan";
 import { hairSaid } from "./hair-note";
 import { MenuChoice } from "./menu-choice";
 import { NONE, shortNames } from "./names";
@@ -75,9 +77,15 @@ export function DressingRail({
     <DropTarget
       id="tray"
       accepts={room.wearing.map((piece) => wornKind(piece.id))}
-      className={cn("rounded-[22px]", className)}
+      className={cn(
+        "rounded-[22px]",
+        room.locked && "[&_label:not(:has(:checked))]:opacity-45",
+        className,
+      )}
     >
-      {room.atHair ? (
+      {room.occasion && room.closet.length > 0 ? (
+        <FirstRail {...looks} occasion={room.occasion} />
+      ) : room.atHair ? (
         <HairRail {...looks} />
       ) : room.wearingOnly ? (
         <WearingRail {...looks} />
@@ -135,7 +143,11 @@ function PartRail({ rod, head }: RailLooks) {
               label={piece.name}
               letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
               // What is on is picked up from the figure, not from its hanger.
-              drag={wornIds.includes(piece.id) ? undefined : { id: piece.id }}
+              drag={
+                wornIds.includes(piece.id) || room.locked
+                  ? undefined
+                  : { id: piece.id }
+              }
             >
               <PiecePicture
                 name={piece.name}
@@ -176,6 +188,63 @@ function PartRail({ rod, head }: RailLooks) {
         />
       )}
     </div>
+  );
+}
+
+/** Nothing on yet: what suits the plan hangs first, then all the rest. */
+function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
+  const room = useRoom();
+  return (
+    <ForThePlan occasion={occasion}>
+      {({ first, rest, heading }) => {
+        const pieces = [...first, ...rest];
+        const names = shortNames(pieces);
+        return (
+          <HangerRail
+            rod={looks.rod}
+            label="What to start with"
+            value={null}
+            onChange={(id) => {
+              const piece = pieces.find((each) => each.id === id);
+              if (!piece) return;
+              room.open(piece.slot);
+              room.putOn(piece);
+              room.setPicked(piece.id);
+            }}
+            head={
+              looks.head ?? (
+                <>
+                  {heading}
+                  <span className="flex-1" />
+                  <ClosetMenu />
+                </>
+              )
+            }
+          >
+            {pieces.map((piece) => {
+              const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
+              return (
+                <HangerItem
+                  key={piece.id}
+                  value={piece.id}
+                  name={names.get(piece.id) ?? piece.name}
+                  label={piece.name}
+                  drag={{ id: piece.id }}
+                >
+                  <PiecePicture
+                    name={piece.name}
+                    slot={piece.slot}
+                    changes={piece.look}
+                    size={56}
+                    fallback={<Icon className="size-7" />}
+                  />
+                </HangerItem>
+              );
+            })}
+          </HangerRail>
+        );
+      }}
+    </ForThePlan>
   );
 }
 
@@ -306,9 +375,24 @@ export function NoteButton() {
 
 /** The piece Change is about: its name, and the sheet that changes it. */
 export function Chosen({ none = "" }: { none?: string }) {
-  const { chosen: piece, packed, pack, restyle } = useRoom();
+  const { chosen: piece, packed, pack, restyle, locked } = useRoom();
   if (!piece) return <span className={NAME}>{none}</span>;
   const isPacked = packed.includes(piece.id);
+  if (locked)
+    return (
+      <>
+        <span className={NAME}>{piece.name}</span>
+        {!isPacked && (
+          <button
+            type="button"
+            className={SMALL}
+            onClick={() => pack([piece.id], true)}
+          >
+            <Luggage className="size-4" aria-hidden /> Pack it
+          </button>
+        )}
+      </>
+    );
   return (
     <>
       <span className={NAME}>{piece.name}</span>

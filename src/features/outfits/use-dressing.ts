@@ -28,6 +28,7 @@ import {
   slotTyped,
 } from "./garments";
 import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
+import { isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
 import { flyToHanger, type InHand, spotOf } from "./worn-pieces";
 
@@ -47,6 +48,8 @@ export type Wardrobe = {
   closet: PackingItem[];
   /** The pieces in this outfit, and which of its choices wear them. */
   look: Choices;
+  /** She closed the lock on it. With everything packed it is locked anyway. */
+  locked: boolean;
   /** These come off one choice and those go on it, together. */
   onSwap: (off: string[], on: string[], choice: number) => Promise<unknown>;
   /** Adds typed pieces to one choice; the slot is where they were typed. */
@@ -57,6 +60,8 @@ export type Wardrobe = {
   onRemoveChoice: (choice: number) => Promise<unknown>;
   /** Puts the choices back as they were. */
   onRestore: (before: Choices) => Promise<unknown>;
+  /** Closes or opens the lock. */
+  onLock: (locked: boolean) => Promise<unknown>;
   /** Ticks pieces as packed, or unticks them. */
   onPack: (ids: string[], packed: boolean) => Promise<unknown>;
   /** Keeps a changed piece: its new name, and what the name leaves out. */
@@ -78,12 +83,14 @@ export type Wardrobe = {
 export function useDressing({
   closet: kept,
   look: keptLook,
+  locked: keptLocked,
   onSwap,
   onAdd,
   onKeepBoth,
   onMakeFirst,
   onRemoveChoice,
   onRestore,
+  onLock,
   onPack,
   onLook,
 }: Wardrobe) {
@@ -113,6 +120,27 @@ export function useDressing({
         : current.filter((id) => !ids.includes(id)),
   );
   const [, startTransition] = useTransition();
+
+  const inLook = closet
+    .filter((piece) =>
+      look.pieces.some((worn) => worn.packing_item_id === piece.id),
+    )
+    .map((piece) => ({ packed: packed.includes(piece.id) }));
+  const [lockedByHand, showLocked] = useOptimistic(keptLocked);
+  /**
+   * A look that is packed can be opened too. That only counts for now: it is
+   * not saved, and once something is missing the lock follows the packing.
+   */
+  const [opened, setOpened] = useState(false);
+  const isPacked = isLocked({ locked: false, pieces: inLook });
+  if (opened && !isPacked) setOpened(false);
+  const locked = lockedByHand || (isPacked && !opened);
+  /** How often a change was tried while it is locked, for the lock to say so. */
+  const [refused, setRefused] = useState(0);
+  const refuse = () => {
+    if (locked) setRefused((times) => times + 1);
+    return locked;
+  };
 
   const bySlot = Map.groupBy(closet, slotFor);
   const [slot, setSlot] = useState<Slot>(() => {
@@ -205,6 +233,7 @@ export function useDressing({
   };
 
   const swap = (off: string[], piece: string | null, from?: DOMRect) => {
+    if (refuse()) return;
     step({ worn: on, choice: shown });
     if (piece && picked && off.includes(picked)) setPicked(piece);
     wear(off, piece ? [piece] : [], from);
@@ -229,7 +258,7 @@ export function useDressing({
 
   /** Puts a piece on, in place of what is on that part already. */
   const putOn = (piece: PackingItem) => {
-    if (on.includes(piece.id)) return;
+    if (on.includes(piece.id) || refuse()) return;
     const replaced = replacedBy(piece);
     if (replaced.length > 0) {
       swap(replaced, piece.id);
@@ -274,6 +303,7 @@ export function useDressing({
 
   /** What was typed goes on, in place of what was on there. */
   const addTyped = async (text: string) => {
+    if (refuse()) return;
     const goes = slotTyped(text, slot);
     const off = ONE_AT_A_TIME.has(goes)
       ? wearing.filter((piece) => piece.slot === goes).map((piece) => piece.id)
@@ -296,6 +326,7 @@ export function useDressing({
     });
 
   const restyle = (id: string, restyled: Restyled) => {
+    if (refuse()) return;
     const piece = closet.find((each) => each.id === id);
     if (piece) step({ piece });
     keep(id, restyled);
@@ -305,7 +336,10 @@ export function useDressing({
     if (!undoable) return;
     const { reversal, rest } = undoable;
     setSteps(rest);
-    if ("piece" in reversal) {
+    if ("lock" in reversal) {
+      setOpened(reversal.lock.opened);
+      keepLock(reversal.lock.byHand);
+    } else if ("piece" in reversal) {
       const { id, name, look } = reversal.piece;
       keep(id, { name, look });
     } else if ("look" in reversal) {
@@ -325,6 +359,22 @@ export function useDressing({
     }
   };
 
+  const keepLock = (nowLocked: boolean) => {
+    if (nowLocked === lockedByHand) return;
+    startTransition(async () => {
+      showLocked(nowLocked);
+      await saved(() => onLock(nowLocked));
+    });
+  };
+
+  /** Closes the lock when the look is ready, or opens it to change something. */
+  const toggleLock = () => {
+    step({ lock: { closed: locked, byHand: lockedByHand, opened } });
+    setPicked(null);
+    setOpened(locked);
+    keepLock(!locked);
+  };
+
   /** Adds, moves or takes away a choice. */
   const rearrange = (
     next: (now: Choices) => Choices,
@@ -337,7 +387,7 @@ export function useDressing({
 
   /** What she wore before the swap stays, and what she wears is the next. */
   const keepBothLooks = () => {
-    if (!swapped) return;
+    if (!swapped || refuse()) return;
     const { off, on } = swapped;
     step({ look, shown });
     show(look.count + 1);
@@ -349,6 +399,7 @@ export function useDressing({
 
   /** "Make this A." The figure goes on wearing what it wears. */
   const makeA = (which: number) => {
+    if (refuse()) return;
     step({ look, shown });
     show(which === shown ? 1 : which > shown ? shown + 1 : shown);
     rearrange(
@@ -358,6 +409,7 @@ export function useDressing({
   };
 
   const removeLook = (which: number) => {
+    if (refuse()) return;
     step({ look, shown });
     show(which === shown ? 1 : which < shown ? shown - 1 : shown);
     rearrange(
@@ -416,7 +468,7 @@ export function useDressing({
     .map((piece) => ({ ...piece, faded: fading.includes(piece.id) }));
   /** What can be picked up off the figure. */
   const liftable = wearing.filter(
-    (piece) => !(coatOff && piece.slot === "layer"),
+    (piece) => !locked && !(coatOff && piece.slot === "layer"),
   );
   /** A tap on a garment the figure wears. */
   const tapWorn = (piece: { id: string; slot: Slot }) => {
@@ -474,16 +526,23 @@ export function useDressing({
     setCoatOff,
     // Changing a piece, and going back a step.
     restyle,
-    undo: undoable && {
-      label: undoLabel(undoable.reversal),
-      run: undo,
-    },
+    // While it is locked, opening the lock is all there is to do.
+    undo: undoable &&
+      !locked && {
+        label: undoLabel(undoable.reversal),
+        run: undo,
+      },
+    // Ready: nothing goes on or comes off until the lock is opened.
+    locked,
+    toggleLock,
+    refuse,
+    refused,
     // Choices A, B and C: what each wears, and which one is on the figure.
     looks,
     shown,
     show,
     /** There is a swap to keep both sides of. */
-    keepBoth: swapped ? keepBothLooks : undefined,
+    keepBoth: swapped && !locked ? keepBothLooks : undefined,
     makeA,
     removeLook,
     // Packing.

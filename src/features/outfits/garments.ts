@@ -19,6 +19,10 @@ export const SLOTS: Record<Slot, string> = {
 
 export const SLOT_VALUES = Object.keys(SLOTS) as Slot[];
 
+// "Bikini" and "pajamas" are the whole thing, unless only half is named.
+const NOT_HALF =
+  "(?!s? (?:tops?|shirts?|tee|bottoms?|briefs?|pants|trousers|shorts))";
+
 // Checked in order: a "sweater dress" is a dress, a "puffer vest" a layer.
 // Each word is a pattern, so it can say what must not follow it: "dress"
 // is not the start of "dress shirt".
@@ -75,10 +79,36 @@ const KEYWORDS: [Slot, string[]][] = [
     "dress",
     [
       "dress(?! (?:shirt|pants|trousers|socks))",
-      "gown",
+      "(?<!dressing )gown",
+      "nightgown",
+      "nightie",
+      "nightdress",
+      "nightshirt",
+      "cover-?up",
+      "[ck]aftan",
       "jumpsuit",
       "romper",
       "playsuit",
+      "onesie",
+      "catsuit",
+      "overall",
+      "dungaree",
+      "snow ?suit",
+      "ski suit",
+      "wetsuit",
+      "swim ?suit",
+      "swimwear",
+      "(?:bathing|swimming) (?:suit|costume)",
+      "one-piece(?! shapewear)",
+      "monokini",
+      `(?:bikini|tankini)${NOT_HALF}`,
+      `(?:pajama|pyjama|pj|jammie)${NOT_HALF}`,
+      "sleepwear",
+      "loungewear",
+      "tracksuit",
+      "sweatsuit",
+      "pantsuit",
+      "suit(?! (?:jacket|coat|vest|shirt|pants|trousers|skirt))",
       "set",
     ],
   ],
@@ -89,6 +119,10 @@ const KEYWORDS: [Slot, string[]][] = [
       "bralette",
       "underwear",
       "undies",
+      "lingerie",
+      "(?<!swim )brief",
+      "boxer",
+      "knickers",
       "panties",
       "thong",
       "shapewear",
@@ -122,6 +156,9 @@ const KEYWORDS: [Slot, string[]][] = [
       "shacket",
       "poncho",
       "shawl",
+      "robe",
+      "bathrobe",
+      "dressing gown",
       "raincoat",
       "peacoat",
       "overcoat",
@@ -147,6 +184,12 @@ const KEYWORDS: [Slot, string[]][] = [
       "leggings",
       "trousers",
       "sweatpants",
+      "sweats",
+      "bottoms",
+      "(?:swim )?trunks",
+      "swim brief",
+      "board ?shorts",
+      "sarong",
       "joggers",
       "slacks",
       "skort",
@@ -173,6 +216,7 @@ const KEYWORDS: [Slot, string[]][] = [
       "crewneck",
       "henley",
       "tunic",
+      "rash ?guard",
       "bodysuit",
       "corset",
       "bustier",
@@ -308,6 +352,14 @@ export const GARMENT_SUGGESTIONS = [
   "Maxi dress",
   "Little black dress",
   "Jumpsuit",
+  "Matching set",
+  "Swimsuit",
+  "Bikini",
+  "Swim trunks",
+  "Cover-up",
+  "Pajamas",
+  "Nightgown",
+  "Robe",
   "Tights",
   "Wool socks",
   "Sneakers",
@@ -329,18 +381,6 @@ export const GARMENT_SUGGESTIONS = [
   "Gloves",
   "Sunglasses",
 ];
-
-/** Gentle observations about what an outfit might still want. Never required. */
-export function hintsFor(slots: Set<Slot>): string[] {
-  if (slots.size === 0) return [];
-  const hints: string[] = [];
-  if (!slots.has("dress")) {
-    if (slots.has("top") && !slots.has("bottom")) hints.push("No bottom yet");
-    if (slots.has("bottom") && !slots.has("top")) hints.push("No top yet");
-  }
-  if (!slots.has("shoes")) hints.push("No shoes yet");
-  return hints;
-}
 
 /**
  * A piece under a new name. It stays on the part of the body it was on: a

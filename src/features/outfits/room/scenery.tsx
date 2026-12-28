@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ROOM, VIEWS } from "./pictures";
 import styles from "./room.module.css";
 
@@ -27,6 +28,26 @@ export function Scenery({ view }: { view: View }) {
       />
       <div className={layer(styles.podium)} style={picture(ROOM.podium)} />
       <div className={layer(styles.shadow)} />
+    </div>
+  );
+}
+
+/**
+ * The room itself: how large everything in it is, and the trip's looks beside
+ * her where there is space. They stand outside the look being dressed, so
+ * they stay where they are when another look steps onto the stage.
+ */
+export function Room({
+  wardrobe,
+  children,
+}: {
+  wardrobe?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.room}>
+      {children}
+      {wardrobe && <div className={styles.beside}>{wardrobe}</div>}
     </div>
   );
 }
