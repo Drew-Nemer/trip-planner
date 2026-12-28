@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Compass, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { hasClosed, useModal } from "@/components/use-modal";
 import { type Area, type Guide, helpList, TOUR } from "./guides";
 
 /**
@@ -22,11 +22,7 @@ export function HelpPanel({
   onPick: (guide: Guide) => void;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
+  const dialog = useModal();
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
@@ -34,7 +30,9 @@ export function HelpPanel({
       ref={dialog}
       className="sheet"
       aria-labelledby="help-title"
-      onClose={onClose}
+      onClose={(event) => {
+        if (hasClosed(event)) onClose();
+      }}
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
         if (event.target === dialog.current) dialog.current.close();

@@ -81,4 +81,31 @@ describe("placeQuery", () => {
       "Lodge at Spruce Peak, Stowe",
     );
   });
+
+  it("takes the town from the name when it says one", () => {
+    const museum = plan("Shelburne Museum in Shelburne, VT", "activity");
+    expect(placeQuery(museum)).toBe("Shelburne Museum, Shelburne, VT");
+    expect(placeQuery(museum, "Stowe, VT")).toBe(
+      "Shelburne Museum, Shelburne, VT",
+    );
+    expect(mapQuery(museum, "Stowe, VT")).toBe(
+      "Shelburne Museum, Shelburne, VT",
+    );
+    expect(
+      placeQuery(plan("Dinner at Hen of the Wood in Burlington, VT"), "Stowe"),
+    ).toBe("Hen of the Wood, Burlington, VT");
+    expect(placeQuery(plan("Musée d’Orsay in Paris, France", "activity"))).toBe(
+      "Musée d’Orsay, Paris, France",
+    );
+    expect(
+      placeQuery(plan("Ben & Jerry’s Factory in Waterbury, Vermont")),
+    ).toBe("Ben & Jerry’s Factory, Waterbury, Vermont");
+  });
+
+  it("still does not guess when only the town is named", () => {
+    expect(placeQuery(plan("Dinner in Stowe, VT"))).toBeNull();
+    expect(placeQuery(plan("Ice skating in Stowe, VT", "activity"))).toBeNull();
+    expect(placeQuery(plan("Lunch at the lodge in Stowe, VT"))).toBeNull();
+    expect(placeQuery(plan("Breakfast in bed, slow start"))).toBeNull();
+  });
 });
