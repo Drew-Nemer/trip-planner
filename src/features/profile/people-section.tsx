@@ -214,7 +214,6 @@ function PersonBlock({
                   action={removePerson.bind(null, spaceKey, person.id)}
                   confirmLabel="Remove, and keep their things"
                   pendingLabel="Removing…"
-                  careful
                 >
                   Remove
                 </ConfirmButton>

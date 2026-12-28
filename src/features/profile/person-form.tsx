@@ -31,51 +31,55 @@ export function PersonForm({
       footer={footer}
       className="space-y-5"
     >
-      <div>
-        <Field label="First name">
-          <input
-            name="name"
-            className="input"
-            required
-            maxLength={40}
-            defaultValue={person.name}
-            autoComplete="off"
-          />
-        </Field>
-        <UsedFor>Shown on their things, outfits and to-dos.</UsedFor>
-      </div>
+      {/* One wrapper, because the form's own spacing does not reach fields
+          inside its locking fieldset. */}
+      <div className="space-y-5">
+        <div>
+          <Field label="First name">
+            <input
+              name="name"
+              className="input"
+              required
+              maxLength={40}
+              defaultValue={person.name}
+              autoComplete="off"
+            />
+          </Field>
+          <UsedFor>Shown on their things, outfits and to-dos.</UsedFor>
+        </div>
 
-      <div>
-        <Field label="Year of birth" hint="optional">
-          <input
-            name="birth_year"
-            className="input max-w-36"
-            type="number"
-            inputMode="numeric"
-            min={EARLIEST_BIRTH_YEAR}
-            step={1}
-            placeholder="1992"
-            defaultValue={person.birth_year ?? ""}
-            autoComplete="off"
-          />
-        </Field>
-        <UsedFor>
-          For packing suggestions that fit an age, such as a child’s things. A
-          year is kept instead of an age, so it stays right.
-        </UsedFor>
-      </div>
+        <div>
+          <Field label="Year of birth" hint="optional">
+            <input
+              name="birth_year"
+              className="input max-w-36"
+              type="number"
+              inputMode="numeric"
+              min={EARLIEST_BIRTH_YEAR}
+              step={1}
+              placeholder="1992"
+              defaultValue={person.birth_year ?? ""}
+              autoComplete="off"
+            />
+          </Field>
+          <UsedFor>
+            For packing suggestions that fit an age, such as a child’s things. A
+            year is kept instead of an age, so it stays right.
+          </UsedFor>
+        </div>
 
-      <div>
-        <span className="field-label">
-          Sex<span className="font-normal opacity-80"> · optional</span>
-        </span>
-        <SegChoice
-          name="sex"
-          legend="Sex"
-          options={SEX_CHOICES}
-          defaultValue={person.sex ?? ""}
-        />
-        <UsedFor>For a figure and packing suggestions that fit.</UsedFor>
+        <div>
+          <span className="field-label">
+            Sex<span className="font-normal opacity-80"> · optional</span>
+          </span>
+          <SegChoice
+            name="sex"
+            legend="Sex"
+            options={SEX_CHOICES}
+            defaultValue={person.sex ?? ""}
+          />
+          <UsedFor>For a figure and packing suggestions that fit.</UsedFor>
+        </div>
       </div>
     </ActionForm>
   );
