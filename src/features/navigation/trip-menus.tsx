@@ -3,6 +3,7 @@
 import {
   Check,
   ChevronsUpDown,
+  CircleHelp,
   Ellipsis,
   ListChecks,
   PawPrint,
@@ -19,6 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { openHelp } from "@/features/guide/help-button";
 import { APP_NAME } from "@/lib/app";
 import { routes } from "@/lib/routes";
 import type { TripLink } from "./queries";
@@ -94,6 +96,7 @@ export function MoreMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="More"
+        data-tour="help"
         className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent sm:hidden"
       >
         <Ellipsis className="size-5" />
@@ -123,6 +126,9 @@ export function MoreMenu({
         </DropdownMenuItem>
         <DropdownMenuItem className={ROW} onSelect={openTripSettings}>
           <Settings2 /> Trip settings
+        </DropdownMenuItem>
+        <DropdownMenuItem className={ROW} onSelect={openHelp}>
+          <CircleHelp /> Help and how-tos
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <TripRows {...props} />
