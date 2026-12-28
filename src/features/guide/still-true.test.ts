@@ -36,7 +36,7 @@ const NAMES = [
   "Left to pack",
   "Repack for the way home",
   "All trips",
-  "People and invite",
+  "Profile",
   "Copy invite link",
 ];
 
