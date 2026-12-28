@@ -1,0 +1,19 @@
+/**
+ * Movement and finger gestures for the whole app. Each piece is our own
+ * code, written from how the effect should behave. Rules and where each one
+ * belongs: design/ui-elements.md, "Movement".
+ */
+export { type BoardStop, GamePiece, PathBoard, Pawn } from "./board";
+export { Dock, DockItem } from "./dock";
+export { DragArea, DragPiece, DropTarget, useDropTarget } from "./drag";
+export { ExpandGroup, ExpandRow } from "./expand-row";
+export {
+  PressAndHold,
+  type SwipeAction,
+  SwipeRow,
+  usePressAndHold,
+} from "./gestures";
+export { RollingNumber } from "./rolling-number";
+export { SendButton } from "./send-button";
+export { FadeSwap, type Segment, SlidingSegments } from "./sliding-segments";
+export { useReducedMotion } from "./use-reduced-motion";
