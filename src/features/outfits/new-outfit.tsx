@@ -1,9 +1,8 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { type ComponentProps, useRef } from "react";
 import { PersonQuickAdd } from "@/components/person-quick-add";
-import { Sheet } from "@/components/sheet";
+import { AddButton } from "@/features/navigation/add-button";
 
 type AddProps = Pick<
   ComponentProps<typeof PersonQuickAdd>,
@@ -35,18 +34,10 @@ function NameIt({ onAdd, ...props }: AddProps) {
 /** The one button on the Outfits page that adds: a name, and whose it is. */
 export function NewOutfit(props: AddProps) {
   return (
-    <Sheet
-      title="New outfit"
-      triggerLabel="New outfit"
-      triggerClassName="btn btn-primary shrink-0 px-3 sm:px-5"
-      trigger={
-        <>
-          <Plus className="size-5" aria-hidden />
-          <span className="max-sm:sr-only">New outfit</span>
-        </>
-      }
-    >
-      <NameIt {...props} />
-    </Sheet>
+    <span data-tour="outfits-add" className="inline-flex">
+      <AddButton adds="Outfit" title="New outfit">
+        <NameIt {...props} />
+      </AddButton>
+    </span>
   );
 }

@@ -22,18 +22,18 @@ export type Area = (typeof AREAS)[number];
 /**
  * Every control the guide can point at. A screen marks one by adding
  * `data-tour="<name>"` to it. Where two layouts each have the control (the
- * bar on a phone, the side menu on a computer) both carry the name and the
- * one on screen is used.
+ * bar at the bottom of a phone, the one at the top elsewhere) both carry the
+ * name and the one on screen is used.
  *
  * A marker that is missing breaks nothing: the step shows without a pointer.
  * So a screen can be rebuilt first and marked again afterwards.
  */
 export const MARKERS = [
-  /** The four areas: the bar on a phone, the side menu on a computer. */
+  /** The four areas: the bar at the bottom of a phone, at the top elsewhere. */
   "nav-areas",
-  /** Whatever opens Help: the More button on a phone, the Help row elsewhere. */
+  /** What opens the menu Help is in: the title on a phone, else the trip's name. */
   "help",
-  /** Overview's "Day by day" list. */
+  /** "Day by day" on Trip. */
   "overview-days",
   /** A day's one-line box on Plan. */
   "plan-add",
@@ -41,13 +41,13 @@ export const MARKERS = [
   "plan-add-detailed",
   /** The chip on Plan that says how the trip usually gets around. */
   "plan-travel-mode",
-  /** Paste, at the top of Plan. */
+  /** "+ Plan" at the top, whose panel has "Paste a confirmation" folded in it. */
   "plan-paste",
   /** The button on a plan that moves it to another day. */
   "plan-move",
   /** "Back to the lodge" under a day with somewhere to stay. */
   "plan-back",
-  /** The View button: list, one day, 3 days, a week, the whole trip. */
+  /** The View button at the top of Plan and of the calendar. */
   "plan-view",
   /** "Add this trip to my calendar" on Plan. */
   "plan-calendar",
@@ -69,6 +69,8 @@ export const MARKERS = [
   "packing-hide-packed",
   /** Repack for the way home. */
   "packing-repack",
+  /** "+ To-do" at the top of To-dos. */
+  "todo-add",
 ] as const;
 export type Marker = (typeof MARKERS)[number];
 
@@ -122,18 +124,18 @@ export const TOUR: Guide = {
       target: "outfits-add",
       area: "outfits",
       title: "Name an outfit",
-      body: "Then tap its figure to dress it. Anything new joins the packing list by itself.",
+      body: "Tap here to add one, then tap its figure to dress it. Anything new joins the packing list by itself.",
     },
     {
       target: "packing-add",
       area: "packing",
       title: "Empty your head here",
-      body: "Several things at once: “3 socks, charger, toothbrush”. Each one is sorted for you.",
+      body: "Tap here and type several things at once: “3 socks, charger, toothbrush”. Each one is sorted for you.",
     },
     {
       target: "help",
-      title: "Help lives here",
-      body: "Every how-to, and this tour again, whenever you want them.",
+      title: "Help is in this menu",
+      body: "Tap here, then Help and how-tos, for every how-to and this tour again. To-dos and settings are in there too.",
     },
   ],
 };
@@ -148,7 +150,7 @@ export const HELP_IS_HERE: Guide = {
     {
       target: "help",
       title: "No problem",
-      body: "The tour and the how-tos are here whenever you want them.",
+      body: "The tour and the how-tos are in this menu whenever you want them.",
     },
   ],
 };
@@ -170,6 +172,20 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "trip-settings",
+    title: "Change the trip’s name or dates",
+    summary: "Both are in Trip settings",
+    group: "overview",
+    steps: [
+      {
+        target: "help",
+        area: "overview",
+        title: "Tap here, then Trip settings",
+        body: "Change what you like and tap Save. Deleting the trip is in there as well, and it asks first.",
+      },
+    ],
+  },
+  {
     id: "add-plan",
     title: "Add a plan",
     summary: "Type it the way you’d say it",
@@ -187,6 +203,12 @@ export const HOW_TOS: Guide[] = [
         title: "Or open the full form",
         body: "It’s the button beside the day’s name. Where it is, a booking number, a website, notes. All optional.",
       },
+      {
+        target: "plan-paste",
+        area: "overview",
+        title: "You can add one from Trip, too",
+        body: "Tap here, pick the day and type it. The calendar has the same button.",
+      },
     ],
   },
   {
@@ -198,7 +220,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "plan",
-        title: "Tap Paste, the clipboard at the top",
+        title: "Tap here, then Paste a confirmation",
         body: "Copy the whole email or page for a train, flight, hotel, lift ticket or table, and paste it in.",
       },
       {
@@ -289,7 +311,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-travel-mode",
         area: "plan",
         title: "Pick how you usually travel",
-        body: "It’s the chip at the top of Plan. Travel times and “leave by” are worked out this way.",
+        body: "It’s near the top of Plan. Travel times and “leave by” are worked out this way.",
       },
       {
         area: "plan",
@@ -333,9 +355,9 @@ export const HOW_TOS: Guide[] = [
     steps: [
       {
         target: "plan-view",
-        area: "calendar",
-        title: "Choose how many days to see",
-        body: "One day, 3 days, a week or the whole trip. The calendar opens from the top of Plan, and List takes you back.",
+        area: "plan",
+        title: "Tap here to change the view",
+        body: "Pick one day, 3 days, a week or the whole trip, laid out by the hour. List brings this page back. Outfits can be hidden there, too.",
       },
       {
         area: "calendar",
@@ -420,7 +442,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "packing-add",
         area: "packing",
-        title: "Type several at once",
+        title: "Tap here, then type several",
         body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”.",
       },
       {
@@ -509,18 +531,39 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "todos",
+    title: "Keep a to-do list",
+    summary: "What to sort out before you go",
+    group: "todos",
+    steps: [
+      {
+        target: "help",
+        area: "overview",
+        title: "Tap here, then To-dos",
+        body: "The first few are on Trip as well, so you see them without looking for them.",
+      },
+      {
+        target: "todo-add",
+        area: "todos",
+        title: "Add one in a few words",
+        body: "Like “Book the dog sitter”. Tap it on the list to say who does it and by when.",
+      },
+    ],
+  },
+  {
     id: "home-screen",
     title: "Put it on your Home Screen",
     summary: "Open it like any app on an iPhone",
     group: "anywhere",
     steps: [
       {
-        title: "Open All trips in Safari",
-        body: "It’s in the ··· menu. That’s the page to save, so the icon always opens on your trips.",
+        target: "help",
+        title: "Open your trips page in Safari",
+        body: "In a trip, tap the title at the top, then All trips and new trip. Save that page, so the icon always opens on your trips.",
       },
       {
         title: "Tap Share",
-        body: "The square with an arrow, at the bottom of Safari.",
+        body: "The square with an arrow. If you don’t see it, open Safari’s own menu beside the address and it’s in there.",
       },
       {
         title: "Choose Add to Home Screen",
@@ -551,8 +594,9 @@ export const HOW_TOS: Guide[] = [
     group: "anywhere",
     steps: [
       {
+        target: "help",
         title: "Open Profile",
-        body: "It’s in the ··· menu on a phone and the side menu on a computer.",
+        body: "In a trip, it’s in the menu: tap the title at the top of a phone, or the trip’s name on a bigger screen.",
       },
       {
         title: "Tap Copy invite link",
@@ -564,7 +608,7 @@ export const HOW_TOS: Guide[] = [
 
 /** What Help calls each group, in the order it lists them. */
 export const GROUPS: { group: Guide["group"]; label: string }[] = [
-  { group: "overview", label: "Overview" },
+  { group: "overview", label: "Trip" },
   { group: "plan", label: "Plan" },
   { group: "outfits", label: "Outfits" },
   { group: "packing", label: "Packing" },

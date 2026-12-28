@@ -32,27 +32,37 @@ export function PackingAdd({
 }) {
   // Settled on arrival, so the row does not vanish from under the first tap.
   const [started] = useState(listed.length > 0);
+  const [added, setAdded] = useState<string | null>(null);
   const lists = { days, listed, onAdd };
   return (
-    <PersonQuickAdd
-      people={people}
-      defaultPersonId={defaultPersonId}
-      offerEach
-      onAdd={onAdd}
-      label="Add things to pack"
-      placeholder={started ? "Add things" : "Socks, charger…"}
-      suggest={suggestPacking}
-      inside={
-        started
-          ? (personId) => <ListsButton personId={personId} {...lists} />
-          : undefined
-      }
-      below={
-        started
-          ? undefined
-          : (personId) => <ReadyLists personId={personId} {...lists} />
-      }
-    />
+    <>
+      <PersonQuickAdd
+        people={people}
+        defaultPersonId={defaultPersonId}
+        offerEach
+        onAdd={async (personId, input) => {
+          await onAdd(personId, input);
+          setAdded(input);
+        }}
+        label="Add things to pack"
+        placeholder={started ? "Add things" : "Socks, charger…"}
+        suggest={suggestPacking}
+        inside={
+          started
+            ? (personId) => <ListsButton personId={personId} {...lists} />
+            : undefined
+        }
+        below={
+          started
+            ? undefined
+            : (personId) => <ReadyLists personId={personId} {...lists} />
+        }
+      />
+      {/* The panel covers the list, so it says what just went on it. */}
+      <p aria-live="polite" className="mt-2 text-sm text-muted-foreground">
+        {added && `Added ${added}`}
+      </p>
+    </>
   );
 }
 
