@@ -21,10 +21,7 @@ import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { PlanViewSwitch } from "@/features/schedule/toolbar";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
-import { StopsStrip } from "@/features/stops/stops-strip";
-import { setTripTravelMode } from "@/features/travel/actions";
 import { getPlanTimings } from "@/features/travel/queries";
-import { TripModeSelect } from "@/features/travel/trip-mode-select";
 import { getTrip } from "@/features/trips/queries";
 import { getRouteForecast } from "@/features/weather/forecast";
 import type { Activity } from "@/lib/database.types";
@@ -33,7 +30,7 @@ import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Plan" };
 
-/** The colour of a kind is worn by its icon, on its tab as on its plans. */
+/** The colour of a kind is worn by its icon, in the View panel as on its plans. */
 const SHOW_ICONS: Partial<Record<Show, { icon: LucideIcon; tint: string }>> = {
   stays: { icon: PLAN_ICONS.lodging, tint: PLAN_TINTS.lodging },
   travel: { icon: PLAN_ICONS.travel, tint: PLAN_TINTS.travel },
@@ -58,6 +55,7 @@ export default async function ItineraryPage({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const search = await searchParams;
   const showOutfits = search.outfits !== "off";
+  const show = readShow(search.show);
   return (
     <>
       <TitleBar
@@ -68,17 +66,29 @@ export default async function ItineraryPage({ params, searchParams }: Props) {
           <PlanViewSwitch
             current="list"
             listHref={planLink(spaceKey, tripId, {
-              show: readShow(search.show),
+              show,
               outfits: showOutfits,
             })}
             boardHref={routes.board(spaceKey, tripId)}
             viewHref={(view) =>
               `${routes.schedule(spaceKey, tripId)}?view=${view}${showOutfits ? "" : "&outfits=off"}`
             }
+            kinds={{
+              current: show,
+              choices: SHOW_VALUES.map((value) => ({
+                value,
+                label: SHOWS[value].tab,
+                icon: <ShowIcon show={value} />,
+                href: planLink(spaceKey, tripId, {
+                  show: value,
+                  outfits: showOutfits,
+                }),
+              })),
+            }}
             outfits={{
               on: showOutfits,
               href: planLink(spaceKey, tripId, {
-                show: readShow(search.show),
+                show,
                 outfits: !showOutfits,
               }),
             }}
@@ -144,48 +154,6 @@ async function Itinerary({ params, searchParams }: Props) {
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
       <div className="space-y-10">
-        <div className="space-y-3">
-          {activities.length > 0 && (
-            // One line of tabs that slides sideways on a phone.
-            <nav
-              aria-label="Kind of plan"
-              data-tour="plan-kinds"
-              className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]"
-            >
-              {SHOW_VALUES.map((value) => (
-                <Link
-                  key={value}
-                  href={planHref({ show: value })}
-                  replace
-                  scroll={false}
-                  aria-current={value === show ? "true" : undefined}
-                  className={`chip min-h-11 shrink-0 snap-start ${value === show ? "chip-on" : ""}`}
-                >
-                  <ShowIcon show={value} />
-                  {SHOWS[value].tab}
-                </Link>
-              ))}
-            </nav>
-          )}
-          {/* Where the trip goes, and how you get around once there. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <StopsStrip
-              trip={trip}
-              stops={stops}
-              legs={legs}
-              spaceKey={spaceKey}
-            />
-            <TripModeSelect
-              mode={trip.travel_mode}
-              onChange={setTripTravelMode.bind(null, spaceKey, tripId)}
-            />
-          </div>
-        </div>
-        {trip.notes && (
-          <p className="card whitespace-pre-line p-4 text-muted-foreground">
-            {trip.notes}
-          </p>
-        )}
         {activities.length === 0 && (
           <div className="card">
             <Empty icon={CalendarDays} title="No plans yet">

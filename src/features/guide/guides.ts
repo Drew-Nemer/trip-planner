@@ -39,8 +39,6 @@ export const MARKERS = [
   "plan-add",
   /** The button beside a day's name on Plan, which opens the full form. */
   "plan-add-detailed",
-  /** The chip on Plan that says how the trip usually gets around. */
-  "plan-travel-mode",
   /** "+ Plan" at the top, whose panel has "Paste a confirmation" folded in it. */
   "plan-paste",
   /** The button on a plan that moves it to another day. */
@@ -310,10 +308,10 @@ export const HOW_TOS: Guide[] = [
     group: "plan",
     steps: [
       {
-        target: "plan-travel-mode",
+        target: "help",
         area: "plan",
-        title: "Pick how you usually travel",
-        body: "It’s near the top of Plan. Travel times and “leave by” are worked out this way.",
+        title: "Tap here, then Trip settings",
+        body: "Under Getting around, pick how you usually travel. Travel times and “leave by” are worked out this way.",
       },
       {
         area: "plan",
@@ -346,6 +344,34 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap a plan, then Choose an outfit",
         body: "Pick one, or a few to decide between later. You can name a new outfit right there.",
+      },
+    ],
+  },
+  {
+    id: "one-kind",
+    title: "See only one kind of plan",
+    summary: "Just the food, or just the travel",
+    group: "plan",
+    steps: [
+      {
+        target: "plan-view",
+        area: "plan",
+        title: "Tap here, then pick under Show",
+        body: "The button then says what you’re seeing, like Food. Pick All there to bring every plan back.",
+      },
+    ],
+  },
+  {
+    id: "stops",
+    title: "Add another stop",
+    summary: "For a trip to more than one place",
+    group: "plan",
+    steps: [
+      {
+        target: "plan-paste",
+        area: "plan",
+        title: "Tap here, then Add a stop",
+        body: "Say where it is and the day you get there. To change or remove a stop later, look in Trip settings.",
       },
     ],
   },
