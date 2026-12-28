@@ -1,6 +1,7 @@
 import { addReadPlans } from "@/features/confirmations/actions";
 import { CheckGmail } from "@/features/gmail/check-gmail";
 import { AddButton } from "@/features/navigation/add-button";
+import { addStop } from "@/features/stops/actions";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -16,6 +17,7 @@ export async function addingTo(spaceKey: string, tripId: string) {
     onAdd: quickAddActivity.bind(null, spaceKey, tripId),
     onPaste: addReadPlans.bind(null, spaceKey, tripId),
     onSave: saveActivity.bind(null, spaceKey, tripId, null),
+    onStop: addStop.bind(null, spaceKey, tripId),
     // Beside pasting a booking: finding them in the mail. Empty until reading
     // Gmail is set up.
     mail: <CheckGmail spaceKey={spaceKey} tripId={tripId} />,

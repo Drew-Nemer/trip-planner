@@ -34,9 +34,11 @@ import { CHECK_OUT, sceneOf } from "./scene-pictures";
 import {
   BASE_CLOTHES,
   clock,
+  hoursOf,
   isOver,
   type Look,
   leftToPack,
+  nextStop,
   type Stop,
   stopNow,
   wearingAt,
@@ -81,6 +83,7 @@ export function Board({
   nowOnServer,
   adding,
   dayHrefs,
+  leaveBy,
 }: {
   days: { day: string; stops: Stop[] }[];
   looks: Record<string, Look>;
@@ -90,20 +93,20 @@ export function Board({
   adding: Omit<ComponentProps<typeof AddPlanPanel>, "openOn">;
   /** Each day's own page. */
   dayHrefs: Record<string, string>;
+  /** When to set off for a plan, "HH:MM", for those where that is known. */
+  leaveBy: Record<string, string>;
 }) {
   const measured = useWidth();
   const width = measured ?? SERVER_WIDTH;
-  const board = useMemo(
-    () =>
-      layOut(
-        days.map(({ day, stops }) => ({
-          day,
-          stops: stops.length ? stops.map(({ id }) => id) : [emptyId(day)],
-        })),
-        width,
-      ),
-    [days, width],
+  // The page fetches itself anew every few seconds. The board is only laid out
+  // again when a stop came, went or moved, so nobody is stopped on her way.
+  const order = JSON.stringify(
+    days.map(({ day, stops }) => ({
+      day,
+      stops: stops.length ? stops.map(({ id }) => id) : [emptyId(day)],
+    })),
   );
+  const board = useMemo(() => layOut(JSON.parse(order), width), [order, width]);
   const stops = useMemo(() => days.flatMap(({ stops }) => stops), [days]);
   const cards = useMemo(
     () => new Map(board.days.flatMap((day) => day.cards.map((c) => [c.id, c]))),
@@ -114,6 +117,7 @@ export function Board({
   const calm = useReducedMotion();
   const openPlan = useOpenPlan();
   const current = stopNow(stops, now);
+  const next = nextStop(stops, now);
 
   const [chosenId, setChosenId] = useState<string | null>(null);
   // Somebody else may just have deleted the stop she was at.
@@ -126,6 +130,9 @@ export function Board({
     stops.find((stop) => stop.id === arrivedId) ?? chosen ?? null;
   const wornId = dressedFor && wearingAt(stops, dressedFor.id);
   const worn = wornId ? looks[wornId] : undefined;
+
+  const chosenOutfit = chosen && wearingAt(stops, chosen.id);
+  const chosenLook = chosenOutfit ? looks[chosenOutfit] : undefined;
 
   const marker = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLDivElement>(null);
@@ -159,16 +166,31 @@ export function Board({
     [board, drawStep],
   );
 
-  // Puts her at her stop whenever the board is laid out anew.
+  // Playing walks to the next stop, waits, and walks on.
+  const waiting = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pause = useCallback(() => {
+    if (waiting.current) clearTimeout(waiting.current);
+    waiting.current = null;
+    setPlaying(false);
+  }, []);
+  useEffect(() => pause, [pause]);
+
+  // Puts her at her stop whenever the board is laid out anew, which also ends
+  // a walk along the old path.
   const standing = chosen?.id;
   const card = standing ? cards.get(standing) : undefined;
   const settled = useRef<typeof board | null>(null);
   useBrowserLayoutEffect(() => {
     if (settled.current === board) return;
+    const first = settled.current === null;
     settled.current = board;
     stopWalking.current?.();
+    stopWalking.current = null;
     standOn(card?.stand.at ?? 0);
-  }, [board, card, standOn]);
+    if (first) return;
+    pause();
+    setArrivedId(standing ?? null);
+  }, [board, card, standing, standOn, pause]);
 
   // During the trip the page opens on today.
   const opened = useRef(false);
@@ -233,15 +255,6 @@ export function Board({
     },
     [board, calm, cards, drawStep, standOn],
   );
-
-  // Playing walks to the next stop, waits, and walks on.
-  const waiting = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pause = useCallback(() => {
-    if (waiting.current) clearTimeout(waiting.current);
-    waiting.current = null;
-    setPlaying(false);
-  }, []);
-  useEffect(() => pause, [pause]);
 
   const play = () => {
     if (playing) {
@@ -334,6 +347,11 @@ export function Board({
                     width={sizes.cardWidth}
                     chosen={stop.id === chosen?.id}
                     done={isOver(stop, now)}
+                    leave={
+                      stop.id === next?.id && !stop.checkOut
+                        ? leaveBy[stop.plan.id]
+                        : undefined
+                    }
                     toPack={leftToPack(
                       stop.outfit ? looks[stop.outfit] : undefined,
                       today ? daysBetween(today, stop.day) : null,
@@ -419,12 +437,12 @@ export function Board({
             </span>
             <span className="block truncate text-xs leading-4 font-medium text-muted-foreground">
               {formatWeekday(chosen.day)}
-              {chosen.time && `, ${clock(chosen.time)}`}
+              {chosen.time && `, ${hoursOf(chosen)}`}
               {worn && `, in ${worn.name}`}
             </span>
           </button>
           <Link
-            href={dayHrefs[chosen.day]}
+            href={chosenLook?.href ?? dayHrefs[chosen.day]}
             className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-white/70 px-3 text-sm font-bold hover:bg-white"
           >
             <Hanger className="size-4.5" aria-hidden />
@@ -444,6 +462,7 @@ function Card({
   width,
   chosen,
   done,
+  leave,
   toPack,
   onTap,
 }: {
@@ -451,24 +470,29 @@ function Card({
   width: number;
   chosen: boolean;
   done: boolean;
+  /** When to set off for it, on the stop that comes next. */
+  leave: string | undefined;
   toPack: number;
   onTap: () => void;
 }) {
   const { plan } = stop;
   return (
-    <StopCard
-      name={stop.name}
-      time={stop.time ? clock(stop.time) : undefined}
-      scene={stop.checkOut ? CHECK_OUT : sceneOf(plan)}
-      icon={PLAN_ICONS[plan.category]}
-      tint={PLAN_TINTS[plan.category]}
-      maybe={plan.status === "idea"}
-      done={done}
-      toPack={toPack}
-      open={chosen}
-      onClick={onTap}
-      style={{ "--w": `${width}px` } as React.CSSProperties}
-    />
+    <>
+      <StopCard
+        name={stop.name}
+        time={hoursOf(stop)}
+        scene={stop.checkOut ? CHECK_OUT : sceneOf(plan)}
+        icon={PLAN_ICONS[plan.category]}
+        tint={PLAN_TINTS[plan.category]}
+        maybe={plan.status === "idea"}
+        done={done}
+        toPack={toPack}
+        open={chosen}
+        onClick={onTap}
+        style={{ "--w": `${width}px` } as React.CSSProperties}
+      />
+      {leave && <span className={styles.leave}>Leave {clock(leave)}</span>}
+    </>
   );
 }
 

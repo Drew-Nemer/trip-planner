@@ -2,9 +2,15 @@ import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
 import { petsInUse } from "@/features/pets/queries";
+import { listStops } from "@/features/stops/queries";
+import { layOutRoute } from "@/features/stops/route";
+import { StopsStrip } from "@/features/stops/stops-strip";
+import { setTripTravelMode } from "@/features/travel/actions";
+import { TripModeSelect } from "@/features/travel/trip-mode-select";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
+import { eachDay } from "@/lib/dates";
 import { listTripLinks } from "./queries";
 import { TripNav } from "./trip-nav";
 import { TRIP_SETTINGS_ID } from "./trip-settings";
@@ -32,8 +38,9 @@ export async function TripFrame({
   edge?: boolean;
   children: ReactNode;
 }) {
-  const [trip, trips, hasPets] = await Promise.all([
+  const [trip, stops, trips, hasPets] = await Promise.all([
     getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
     petsInUse(spaceKey),
   ]);
@@ -58,6 +65,26 @@ export async function TripFrame({
         triggerClassName="hidden"
         trigger={null}
       >
+        {/* Set once for a trip, and saved on the pick, so they stand apart
+            from the form and its Save button. */}
+        <div className="mb-5 space-y-4 border-b border-border pb-5">
+          <div>
+            <h3 className="field-label">Stops</h3>
+            <StopsStrip
+              trip={trip}
+              stops={stops}
+              legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
+              spaceKey={spaceKey}
+            />
+          </div>
+          <div>
+            <h3 className="field-label">Getting around</h3>
+            <TripModeSelect
+              mode={trip.travel_mode}
+              onChange={setTripTravelMode.bind(null, spaceKey, trip.id)}
+            />
+          </div>
+        </div>
         <TripForm
           action={updateTrip.bind(null, spaceKey, trip.id)}
           trip={trip}

@@ -150,7 +150,7 @@ export async function TitleBar({
         <Neighbour side="after" to={turn.after} arrows={arrows} />
       )}
       {/* Pages outside the four areas say their name here, and on a tablet
-          the name needs the room. */}
+          the name needs the room. So does the name of a look or a bag. */}
       <span
         className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong ? "max-2xl:hidden" : turn || AREAS.includes(title) ? "max-md:hidden" : "max-lg:hidden"}`}
       >

@@ -154,12 +154,12 @@ export const spotOf = (pieceId: string) =>
 type Spot = { left: number; top: number; width: number; height: number };
 
 /**
- * Sends a garment's picture from where it was to its hanger in the tray, so
+ * Sends a garment's picture from where it was to its hanger on the rail, so
  * it is clear where it went. When its part of the closet is not open there is
- * no hanger, and it goes to that part's button instead. Purely for show: a
+ * no hanger, and it goes to the closet's button instead. Purely for show: a
  * copy flies and is removed. Call it before the piece comes off.
  */
-export function flyToHanger(pieceId: string, part: Slot, from: Spot) {
+export function flyToHanger(pieceId: string, from: Spot) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const worn = document
     .querySelector(`[data-worn="${pieceId}"] svg`)
@@ -167,11 +167,11 @@ export function flyToHanger(pieceId: string, part: Slot, from: Spot) {
   // The tray may be turning to this piece's part; wait for its hanger.
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      const hung = document.querySelector(
-        `[data-hanger="${pieceId}"] .tile svg`,
-      );
-      const home = hung ?? document.getElementById(`part-${part}`);
-      const row = home?.closest("ul, [role=tablist]")?.getBoundingClientRect();
+      const hung = document.querySelector(`[data-hanger="${pieceId}"] svg`);
+      const home = hung ?? document.querySelector("[data-closet]");
+      const row = home
+        ?.closest("fieldset, [data-rail], [data-closet]")
+        ?.getBoundingClientRect();
       const copy = (hung?.cloneNode(true) ?? worn) as SVGSVGElement | undefined;
       if (!home || !row || !copy) return;
       const at = home.getBoundingClientRect();

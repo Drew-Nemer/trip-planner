@@ -1,0 +1,61 @@
+import "server-only";
+import { setPackedMany } from "@/features/packing/actions";
+import { figureOf } from "@/features/spaces/avatar";
+import type { Outfit, PackingItem, Person } from "@/lib/database.types";
+import {
+  addPieces,
+  keepBothChoices,
+  makeChoiceFirst,
+  removeOutfitChoice,
+  restoreChoices,
+  setStyling,
+  swapPieces,
+} from "../actions";
+import { setPieceLook } from "../look-actions";
+import type { OutfitLinks } from "../queries";
+
+/**
+ * Everything `<Dressing>` needs for one outfit, from what a trip's pages read
+ * anyway: what there is to wear, what is on, how she looks, and how each
+ * change is saved.
+ */
+export function dressingFor({
+  spaceKey,
+  outfit,
+  links,
+  packingItems,
+  people,
+}: {
+  spaceKey: string;
+  outfit: Outfit;
+  links: Pick<OutfitLinks, "items">;
+  packingItems: PackingItem[];
+  people: Person[];
+}) {
+  const wearer = people.find((person) => person.id === outfit.person_id);
+  return {
+    // An outfit for nobody in particular can draw on everything.
+    closet: packingItems.filter(
+      (item) =>
+        !wearer || item.person_id === wearer.id || item.person_id === null,
+    ),
+    look: {
+      count: outfit.choice_count,
+      chosen: outfit.chosen_choice,
+      pieces: links.items
+        .filter((link) => link.outfit_id === outfit.id)
+        .map(({ packing_item_id, choices }) => ({ packing_item_id, choices })),
+    },
+    styling: outfit.styling,
+    figure: wearer && figureOf(wearer.avatar),
+    onSwap: swapPieces.bind(null, spaceKey, outfit.id),
+    onAdd: addPieces.bind(null, spaceKey, outfit.id),
+    onKeepBoth: keepBothChoices.bind(null, spaceKey, outfit.id),
+    onMakeFirst: makeChoiceFirst.bind(null, spaceKey, outfit.id),
+    onRemoveChoice: removeOutfitChoice.bind(null, spaceKey, outfit.id),
+    onRestore: restoreChoices.bind(null, spaceKey, outfit.id),
+    onPack: setPackedMany.bind(null, spaceKey),
+    onStyling: setStyling.bind(null, spaceKey, outfit.id),
+    onLook: setPieceLook.bind(null, spaceKey),
+  };
+}
