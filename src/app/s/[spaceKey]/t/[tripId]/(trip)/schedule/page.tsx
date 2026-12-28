@@ -192,6 +192,7 @@ export default async function SchedulePage({
             <PlanViewSwitch
               current={view}
               listHref={`${routes.trip(spaceKey, tripId)}${showOutfits ? "" : "?outfits=off"}`}
+              boardHref={routes.board(spaceKey, tripId)}
               viewHref={(value) => link({ view: value })}
               outfits={{
                 on: showOutfits,
