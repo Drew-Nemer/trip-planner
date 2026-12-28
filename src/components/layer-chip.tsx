@@ -26,7 +26,7 @@ export function LayerChip({
       scroll={false}
       title={title}
       aria-current={on ? "true" : undefined}
-      className={`chip ${on ? "chip-on" : ""}`}
+      className={`chip min-h-11 min-w-11 justify-center ${on ? "chip-on" : ""}`}
     >
       {children}
     </Link>

@@ -70,7 +70,8 @@ export function ExpandRow({
 
   // Escape closes the row from anywhere inside it.
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== "Escape" || !open) return;
+    const inDialog = (event.target as Element).closest("dialog");
+    if (event.key !== "Escape" || !open || inDialog) return;
     event.stopPropagation();
     toggle();
     button.current?.focus();
