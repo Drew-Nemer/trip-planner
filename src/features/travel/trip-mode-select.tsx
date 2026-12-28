@@ -21,14 +21,14 @@ export function TripModeSelect({
   const Icon = TRAVEL_MODES[mode].icon;
   return (
     <label
-      className={`chip relative cursor-pointer ${pending ? "opacity-60" : ""}`}
+      className={`chip relative min-h-11 min-w-11 cursor-pointer justify-center ${pending ? "opacity-60" : ""}`}
       title="How you usually get around on this trip"
       data-tour="plan-travel-mode"
     >
       <Icon className="size-4 text-pine" aria-hidden />
       <span className="sr-only">Usually getting around by</span>
-      {/* Says what the chip sets: "Usually by car", "Usually on foot". */}
-      {/* The icon says it on a phone, so the tools fit on one line. */}
+      {/* Says what the chip sets: "Usually by car", "Usually on foot". On a
+          phone the icon alone does, so the tools fit on the title's line. */}
       <span aria-hidden className="max-sm:hidden">
         Usually {mode === "drive" ? "by car" : TRAVEL_MODES[mode].by}
       </span>

@@ -219,8 +219,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "plan",
-        title: "Tap Pick this when you know",
-        body: "The one you pick becomes a plan. The others stay as backups.",
+        title: "Tap it, then Pick this",
+        body: "The one you pick becomes a plan in the day. The others stay as backups.",
       },
     ],
   },
@@ -252,8 +252,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-move",
         area: "plan",
-        title: "Tap the calendar arrow on a plan",
-        body: "Then pick the day. It moves at once and keeps its time. The notice that says so can put it back.",
+        title: "Tap the plan, then Move",
+        body: "Pick the day. It moves at once and keeps its time. The notice that says so can put it back.",
       },
     ],
   },
@@ -272,7 +272,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "One plan is different?",
-        body: "Open it and tap “Getting there and getting in”. There you can also fix how long it takes and when to leave.",
+        body: "Tap it, then Edit, then “Getting there and getting in”. There you can also fix how long it takes and when to leave.",
       },
     ],
   },
@@ -298,7 +298,7 @@ export const HOW_TOS: Guide[] = [
     steps: [
       {
         area: "plan",
-        title: "Tap + Outfit under a plan",
+        title: "Tap a plan, then + Outfit",
         body: "Pick one, or a few to decide between later. You can name a new outfit right there.",
       },
     ],

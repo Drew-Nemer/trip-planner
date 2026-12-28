@@ -63,7 +63,8 @@ function onScreen(name: string) {
 
 describe("the guide and the app agree", () => {
   it.each(MARKERS)("some control is marked %s", (marker) => {
-    expect(app).toMatch(new RegExp(`\\btour="${marker}"`));
+    // Written plainly, or inside a condition: tour={many ? "x" : undefined}.
+    expect(app).toMatch(new RegExp(`\\btour=(?:\\{[^}]*)?"${marker}"`));
   });
 
   it.each(NAMES)("“%s” is still what the app calls it", (name) => {

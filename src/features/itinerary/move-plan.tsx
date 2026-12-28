@@ -36,12 +36,16 @@ export function MovePlan({
 }) {
   const run = usePlanRun();
   return (
-    <span data-tour="plan-move" className="shrink-0">
+    <span className="inline-flex">
       <Sheet
         title="Move to another day"
         triggerLabel={`Move ${title} to another day`}
-        triggerClassName="mt-2.5 mr-2 grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
-        trigger={<CalendarArrowUp className="size-5" />}
+        triggerClassName="plan-link min-h-11 cursor-pointer"
+        trigger={
+          <>
+            <CalendarArrowUp className="size-4 shrink-0" aria-hidden /> Move
+          </>
+        }
       >
         <p className="as-typed mb-4 text-sm text-muted-foreground">
           {title} is on {formatWeekday(day)}. Pick the day it moves to. Its time
