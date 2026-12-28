@@ -35,15 +35,13 @@ export const MARKERS = [
   "help",
   /** "Day by day" on Trip. */
   "overview-days",
-  /** A day's one-line box on Plan. */
+  /** The plus in a day's free time on Plan. */
   "plan-add",
-  /** The button beside a day's name on Plan, which opens the full form. */
-  "plan-add-detailed",
   /** "+ Plan" at the top, whose panel has "Paste a confirmation" folded in it. */
   "plan-paste",
-  /** The button on a plan that moves it to another day. */
+  /** A plan in its day. Moving it is inside. */
   "plan-move",
-  /** "Back to the lodge" under a day with somewhere to stay. */
+  /** "Way back" at the end of a day with somewhere to stay. */
   "plan-back",
   /** The View button at the top of Plan and of the calendar. */
   "plan-view",
@@ -105,14 +103,14 @@ export const TOUR: Guide = {
     {
       target: "nav-areas",
       area: "overview",
-      title: "A trip has four parts",
-      body: "The big picture, what you’ll do, what you’ll wear and what you’ll bring. Start with whichever is on your mind.",
+      title: "A trip has three parts",
+      body: "Your days, what you’ll wear and what you’ll bring. Start with whichever is on your mind.",
     },
     {
       target: "plan-add",
       area: "plan",
       title: "Say it, and it’s planned",
-      body: "Type “Dinner 7pm” under a day. Not sure yet? End with a question mark and it waits as a maybe.",
+      body: "Tap the plus in any free time and type “Dinner 7pm”. Not sure yet? End with a question mark and it waits as a maybe.",
     },
     {
       target: "outfits-add",
@@ -188,14 +186,13 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-add",
         area: "plan",
-        title: "Type it under its day",
-        body: "“Dinner 7pm” is enough. The time and the kind of plan are read from your words.",
+        title: "Tap the plus in free time",
+        body: "The day is picked for you. “Dinner 7pm” is enough: the time and the kind of plan are read from your words.",
       },
       {
-        target: "plan-add-detailed",
         area: "plan",
-        title: "Or open the full form",
-        body: "It’s the button beside the day’s name. Where it is, a booking number, a website, notes. All optional.",
+        title: "Know more already?",
+        body: "In the same panel, tap Fill in every detail. Where it is, a booking number, a website, notes. All optional.",
       },
       {
         target: "plan-paste",
@@ -234,7 +231,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-add",
         area: "plan",
         title: "End it with a question mark",
-        body: "“Sushi?” waits under Maybe on that day. Add as many options as you like.",
+        body: "“Sushi?” waits as a maybe at the end of that day. Add as many options as you like.",
       },
       {
         area: "plan",
@@ -250,10 +247,10 @@ export const HOW_TOS: Guide[] = [
     group: "plan",
     steps: [
       {
-        target: "plan-add-detailed",
+        target: "plan-add",
         area: "plan",
-        title: "Open the full form on arrival day",
-        body: "It’s the button beside the day’s name. In the panel, choose Stay as the kind.",
+        title: "Tap the plus on arrival day",
+        body: "Then tap Fill in every detail, and choose Stay as the kind.",
       },
       {
         area: "plan",
@@ -323,8 +320,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-back",
         area: "plan",
-        title: "Tap Back to… under a day",
-        body: "It shows on nights you have somewhere to stay, and adds the trip back at the end of that day.",
+        title: "Tap Way back at the end of a day",
+        body: "It’s beside where you’re staying that night, on days that take you somewhere. It adds the trip back, and you can undo it.",
       },
     ],
   },
@@ -378,8 +375,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "plan",
-        title: "Tap here to change the view",
-        body: "Pick one day, 3 days, a week or the whole trip, laid out by the hour. List brings this page back. Outfits can be hidden there, too.",
+        title: "Path or Calendar, one tap apart",
+        body: "The magnifiers show more days or fewer, from one day to the whole trip. Tap the look you’re in to hide the outfits or see only one kind of plan.",
       },
       {
         area: "calendar",

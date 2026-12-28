@@ -3,9 +3,16 @@ import Image from "next/image";
 import { isReturn } from "@/features/itinerary/kinds";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
+import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import type { Activity } from "@/lib/database.types";
-import { SKY_BAR, SKY_SOFT, SKY_WRONG, shortClock } from "./row-style";
-import { MOST_STANDING, Stands } from "./stands";
+import {
+  MOST_STANDING,
+  SKY_BAR,
+  SKY_SOFT,
+  SKY_WRONG,
+  shortClock,
+} from "./row-style";
+import { Stands } from "./stands";
 
 /** What was still to do is not worth saying once a plan is over. */
 const GONE = "group-data-over/row:hidden";
@@ -25,11 +32,14 @@ function saysWhere(title: string, place: string): boolean {
 
 /**
  * What a plan says under its name: where it is and until when, or for a
- * journey where it leaves from and when it arrives.
+ * journey when it arrives. A train's place is where it leaves from; a drive's
+ * is where it ends.
  */
 function detailOf(plan: Activity): string {
   const place = plan.location && placeName(plan.location);
   const goes = plan.category === "travel";
+  const mode = goes ? modeOf(plan) : null;
+  const leavesFrom = mode !== null && !TRAVEL_MODES[mode].ownPace;
   const named = place && !saysWhere(plan.title, place);
   const until =
     plan.end_time &&
@@ -41,7 +51,7 @@ function detailOf(plan: Activity): string {
       : until;
   const said = [
     // A way back has its address at the end of it.
-    named && !isReturn(plan) && `${goes ? "from " : ""}${place}`,
+    named && !isReturn(plan) && `${leavesFrom ? "from " : ""}${place}`,
     when,
   ]
     .filter(Boolean)
@@ -103,7 +113,7 @@ export function PlanBar({
         <span className="min-w-0 flex-1" data-tour="plan-move">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span
-              className={`as-typed min-w-0 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "line-through" : ""}`}
+              className={`as-typed line-clamp-3 min-w-0 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "line-through" : ""}`}
             >
               {plan.title}
             </span>

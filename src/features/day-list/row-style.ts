@@ -23,6 +23,9 @@ export const SKY_SOFT = "text-[#4a4a55]";
 /** Something wrong, readable on every bar by day and by night. */
 export const SKY_WRONG = "text-[#a3190f]";
 
+/** More people than this on one row would cover the plan's name. */
+export const MOST_STANDING = 2;
+
 /** "7:15", with the half of the day left to the sky and to screen readers. */
 export function shortClock(clock: string): string {
   const hour = Number(clock.slice(0, 2)) % 12 || 12;

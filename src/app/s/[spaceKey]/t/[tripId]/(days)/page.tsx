@@ -1,6 +1,5 @@
 import { Lightbulb, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
-import type { ComponentProps } from "react";
 import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
 import { AddInGap } from "@/features/add-plan/add-in-gap";
 import { DayList } from "@/features/day-list/day-list";
@@ -11,9 +10,10 @@ import {
   SHOWS,
   type Show,
 } from "@/features/itinerary/show";
-import { TitleBar } from "@/features/navigation/title-bar";
+import { TripTools } from "@/features/navigation/trip-tools";
+import { readDay } from "@/features/navigation/trip-views";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
-import { PlanViewSwitch } from "@/features/schedule/toolbar";
+import { OutfitsLayer } from "@/features/schedule/view-button";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Plan" };
@@ -34,94 +34,69 @@ function ShowIcon({ show }: { show: Show }) {
   return <Icon className={`size-4 icon-ink ${tint}`} aria-hidden />;
 }
 
-type Props = {
+/** The trip's calendar at its closest: its days one below the other. */
+export default async function PlanPage({
+  params,
+  searchParams,
+}: {
   params: Promise<{ spaceKey: string; tripId: string }>;
   searchParams: Promise<{
+    day?: string;
     outfits?: string;
     show?: string | string[];
-    day?: string;
   }>;
-};
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-export default async function PlanPage({ params, searchParams }: Props) {
+}) {
   const { spaceKey, tripId } = await params;
   const search = await searchParams;
-  const showOutfits = search.outfits !== "off";
+  // A layer that can be switched off, to read the plan as a plain itinerary.
+  const outfits = search.outfits !== "off";
+  // One kind of plan at a time: only the stays, only the travel.
   const show = readShow(search.show);
-  const day = DAY.test(search.day ?? "") ? (search.day ?? null) : null;
+  const day = readDay(search.day);
+  /** Both choices live in the address, so each link keeps the other. */
+  const planLink = (to: { show?: Show; outfits?: boolean }) => {
+    const next = { show, outfits, ...to };
+    const query = new URLSearchParams();
+    if (next.show !== "all") query.set("show", next.show);
+    if (!next.outfits) query.set("outfits", "off");
+    const text = query.toString();
+    return `${routes.trip(spaceKey, tripId)}${text && `?${text}`}`;
+  };
+
   return (
-    <>
-      <TitleBar
-        spaceKey={spaceKey}
-        tripId={tripId}
-        title="Plan"
-        tools={
-          <PlanViewSwitch
-            current="list"
-            listHref={planLink(spaceKey, tripId, {
-              show,
-              outfits: showOutfits,
-            })}
-            boardHref={routes.board(spaceKey, tripId)}
-            viewHref={(view) =>
-              `${routes.schedule(spaceKey, tripId)}?view=${view}${showOutfits ? "" : "&outfits=off"}`
-            }
-            kinds={{
-              current: show,
-              choices: SHOW_VALUES.map((value) => ({
-                value,
-                label: SHOWS[value].tab,
-                icon: <ShowIcon show={value} />,
-                href: planLink(spaceKey, tripId, {
-                  show: value,
-                  outfits: showOutfits,
-                }),
-              })),
-            }}
-            outfits={{
-              on: showOutfits,
-              href: planLink(spaceKey, tripId, {
-                show,
-                outfits: !showOutfits,
-              }),
-            }}
-          />
-        }
-        add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
-      />
-      <PlanPanels spaceKey={spaceKey} tripId={tripId}>
-        <Days
+    <PlanPanels spaceKey={spaceKey} tripId={tripId}>
+      <AddInGap adding={await addingTo(spaceKey, tripId)}>
+        <DayList
           spaceKey={spaceKey}
           tripId={tripId}
           show={show}
-          withLooks={showOutfits}
+          withLooks={outfits}
           openOn={day}
+          tools={
+            <TripTools
+              spaceKey={spaceKey}
+              tripId={tripId}
+              look="calendar"
+              days={1}
+              kinds={{
+                current: show,
+                choices: SHOW_VALUES.map((value) => ({
+                  value,
+                  label: SHOWS[value].tab,
+                  icon: <ShowIcon show={value} />,
+                  href: planLink({ show: value }),
+                })),
+              }}
+            >
+              <OutfitsLayer
+                on={outfits}
+                href={planLink({ outfits: !outfits })}
+              />
+            </TripTools>
+          }
+          add={<AddPlan spaceKey={spaceKey} tripId={tripId} day={day} />}
         />
-      </PlanPanels>
-    </>
-  );
-}
-
-/** Both choices live in the address, so each link keeps the other. */
-function planLink(
-  spaceKey: string,
-  tripId: string,
-  to: { show: Show; outfits: boolean },
-) {
-  const query = new URLSearchParams();
-  if (to.show !== "all") query.set("show", to.show);
-  if (!to.outfits) query.set("outfits", "off");
-  const text = query.toString();
-  return `${routes.trip(spaceKey, tripId)}${text ? `?${text}` : ""}`;
-}
-
-async function Days(props: ComponentProps<typeof DayList>) {
-  const adding = await addingTo(props.spaceKey, props.tripId);
-  return (
-    <AddInGap adding={adding}>
-      <DayList {...props} />
-    </AddInGap>
+      </AddInGap>
+    </PlanPanels>
   );
 }

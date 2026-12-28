@@ -1,11 +1,14 @@
 import { CalendarDays, MapPin } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
 import { leftToPack, looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { buildItinerary } from "@/features/itinerary/days";
+import { goersByLooks } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
 import { SHOWS, type Show } from "@/features/itinerary/show";
+import { tripMenu } from "@/features/navigation/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { type SunTimes, sunTimes } from "@/features/sky/sun";
@@ -24,8 +27,11 @@ import { daysBetween, formatDays } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { buildRows, DayScene, type SceneFacts } from "./day-scene";
-import { OpenOnDay } from "./open-on-day";
+import { DayStrip } from "./day-strip";
 import { townIn } from "./town";
+
+/** A plan says what is still to pack for it from this many days before. */
+const PACK_WITHIN = 2;
 
 /** "24° and snow". */
 const inWords = (weather: DayWeather | undefined) =>
@@ -43,15 +49,20 @@ export async function DayList({
   show,
   withLooks,
   openOn,
+  tools,
+  add,
 }: {
   spaceKey: string;
   tripId: string;
   show: Show;
   withLooks: boolean;
   /** The day asked for in the address, if any. */
-  openOn: string | null;
+  openOn: string | undefined;
+  /** The strip's own: how to look at the trip, and its add button. */
+  tools: ReactNode;
+  add: ReactNode;
 }) {
-  const [trip, stops, activities, links, items, timings, now] =
+  const [trip, stops, activities, links, items, timings, now, menu] =
     await Promise.all([
       getTrip(spaceKey, tripId),
       listStops(spaceKey, tripId),
@@ -60,6 +71,7 @@ export async function DayList({
       listPackingItems(spaceKey, tripId),
       getPlanTimings(spaceKey, tripId),
       visitorNow(),
+      tripMenu(spaceKey, tripId),
     ]);
   const itinerary = buildItinerary(trip, activities);
   const legs = layOutRoute(
@@ -88,7 +100,8 @@ export async function DayList({
     return sunTimes(place ? found[places.indexOf(place)] : null, day);
   };
 
-  const looks = looksOf(buildOutfitViews(links, items, activities));
+  const outfits = buildOutfitViews(links, items, activities);
+  const looks = looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id));
   const today = now?.slice(0, 10) ?? null;
   const pickedFor = (plan: Activity) =>
     links.activities
@@ -100,6 +113,16 @@ export async function DayList({
     const dressed = picked.filter((id) => looks[id]?.pieces.length > 0);
     return dressed.length > 0 ? dressed : picked.slice(0, 1);
   };
+  // Only what is near: the same red on every day of a long trip says nothing,
+  // and Packing has the whole of it.
+  const toPackFor = (plan: Activity) => {
+    const away = today ? daysBetween(today, plan.day) : null;
+    if (away === null || away < 0 || away > PACK_WITHIN) return 0;
+    return pickedFor(plan).reduce(
+      (count, id) => count + leftToPack(looks[id], away),
+      0,
+    );
+  };
   const facts: SceneFacts = {
     spaceKey,
     trip,
@@ -107,13 +130,8 @@ export async function DayList({
     timings,
     withLooks,
     wornFor,
-    toPackFor: (plan) =>
-      pickedFor(plan).reduce(
-        (count, id) =>
-          count +
-          leftToPack(looks[id], today ? daysBetween(today, plan.day) : null),
-        0,
-      ),
+    toPackFor,
+    goersOf: goersByLooks(outfits),
     today,
   };
 
@@ -130,24 +148,42 @@ export async function DayList({
     // While one kind is showing, a day with none of it steps aside.
     .filter(({ built }) => !narrowed || built.rows.length > 0);
 
+  // With nothing of a kind to show, the strip still says which days these are.
+  const days = (
+    drawn.length > 0 ? drawn.map(({ plan }) => plan) : itinerary
+  ).map(({ day }) => ({ day, high: forecast?.days[day]?.high ?? null }));
+  const strip = (
+    <DayStrip
+      menu={menu}
+      zoom={{ spaceKey, trip, look: "calendar", days: 1 }}
+      days={days}
+      openOn={openOn}
+      nowOnServer={now}
+      tools={tools}
+      add={add}
+    />
+  );
   if (drawn.length === 0) {
     return (
-      <div className="grid flex-1 place-items-center bg-linear-to-b from-[#bcd8e8] to-[#f6e2d0] px-5 pt-(--frame-top) pb-(--frame-bottom)">
-        <Empty
-          icon={CalendarDays}
-          title={`No ${SHOWS[show].none} yet`}
-          action={
-            <Link href={routes.trip(spaceKey, tripId)} className="plan-link">
-              Show all plans
-            </Link>
-          }
-        />
-      </div>
+      <>
+        {strip}
+        <div className="grid flex-1 place-items-center bg-linear-to-b from-[#bcd8e8] to-[#f6e2d0] px-5 pt-(--frame-top) pb-(--frame-bottom)">
+          <Empty
+            icon={CalendarDays}
+            title={`No ${SHOWS[show].none} yet`}
+            action={
+              <Link href={routes.trip(spaceKey, tripId)} className="plan-link">
+                Show all plans
+              </Link>
+            }
+          />
+        </div>
+      </>
     );
   }
   return (
-    <div className="flex-1 bg-[#4c54a3] pb-(--frame-bottom) md:bg-[#545fa9]">
-      <OpenOnDay day={openOn} />
+    <div className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+3.5rem)] md:bg-[#545fa9]">
+      {strip}
       {drawn.map(({ plan, sun, built }, index) => {
         const arriving =
           legs.length > 1

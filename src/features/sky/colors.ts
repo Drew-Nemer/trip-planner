@@ -142,6 +142,12 @@ export function inkOn(sun: SunTimes, from: number, to: number): SkyInk {
   return worst(WHITE) >= READABLE ? "white" : "frost";
 }
 
+/** The better of ink and white on the sky at one time. */
+export const inkAt = (sun: SunTimes, at: number): "ink" | "white" => {
+  const color = colorAt(stopsOf(sun), at);
+  return contrast(INK, color) >= contrast(WHITE, color) ? "ink" : "white";
+};
+
 /** Whether a bar here has night behind it. */
 export const isDark = (sun: SunTimes, at: number) =>
   contrast(WHITE, colorAt(stopsOf(sun), at)) >= READABLE;

@@ -4,6 +4,7 @@ import { addReturnToStay, deleteActivity } from "@/features/itinerary/actions";
 import { BackToStay } from "@/features/itinerary/back-to-stay";
 import { type ItineraryDay, stayPhrase } from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
+import type { GoersOf } from "@/features/itinerary/goers";
 import { isMoment, isReturn } from "@/features/itinerary/kinds";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
@@ -18,8 +19,8 @@ import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DaySky } from "./day-sky";
 import { PlanBar } from "./plan-bar";
-import { toMinutes } from "./row-style";
-import { type SceneRow, withEnds } from "./scene";
+import { MOST_STANDING, toMinutes } from "./row-style";
+import { isEarlier, type SceneRow, withEnds, withLine } from "./scene";
 import { LineTag, SkyLine } from "./sky-line";
 import { Tonight } from "./tonight";
 
@@ -34,8 +35,10 @@ export type SceneFacts = {
   withLooks: boolean;
   /** Ids of the outfits picked for a plan. */
   wornFor: (plan: Activity) => string[];
-  /** Pieces of those outfits still to pack; 0 until packing has begun. */
+  /** Pieces of those outfits still to pack; 0 until the plan is near. */
   toPackFor: (plan: Activity) => number;
+  /** Who goes to a plan, so two for different people are no clash. */
+  goersOf: GoersOf;
   /** Today where the traveller is, when that is known. */
   today: string | null;
 };
@@ -51,17 +54,20 @@ const USUAL = 60;
 
 /**
  * Whether a check-out belongs just above this plan: the plan is the first
- * one of the day that the check-out is not later than.
+ * one of the day that the check-out is not later than. At the same minute the
+ * plan goes first, except a journey, which starts with leaving.
  */
 function comesBefore(
   stay: Activity,
   plan: Activity,
   planBefore: Activity | undefined,
 ): boolean {
-  const after = (other: Activity | undefined) =>
-    Boolean(
-      stay.end_time && other?.start_time && other.start_time <= stay.end_time,
-    );
+  const after = (other: Activity | undefined) => {
+    if (!stay.end_time || !other?.start_time) return false;
+    return other.category === "travel"
+      ? other.start_time < stay.end_time
+      : other.start_time <= stay.end_time;
+  };
   return !after(plan) && (planBefore === undefined || after(planBefore));
 }
 
@@ -113,7 +119,7 @@ export function buildRows(
 ): BuiltRows {
   const { spaceKey, trip, show, timings, withLooks } = facts;
   const narrowed = show !== "all";
-  const rows: SceneRow[] = [];
+  let rows: SceneRow[] = [];
   const nodes: Record<string, ReactNode> = {};
   const add = (row: SceneRow, node?: ReactNode) => {
     rows.push(row);
@@ -129,7 +135,7 @@ export function buildRows(
   );
   // A check-out is part of a stay, so it shows with the stays.
   const checkingOut = !narrowed || show === "stays" ? plan.checkingOut : [];
-  const glue = glueFor(happening, timings);
+  const glue = glueFor(happening, timings, facts.goersOf);
 
   // Packing up is worth offering from the evening before.
   const leavingSoon =
@@ -168,7 +174,7 @@ export function buildRows(
     }
     const between = glue.get(activity.id);
     if (between && !narrowed) {
-      addBetween(activity, between, timings.get(activity.id), add);
+      addBetween(activity, between, timings.get(activity.id));
     }
     addPlan(activity, narrowed ? null : problemWith(between));
   });
@@ -179,6 +185,81 @@ export function buildRows(
     if (!placed) addCheckOut(stay);
   }
   for (const maybe of maybes) addPlan(maybe, null);
+
+  /** What comes before a plan: time to spare, getting ready, setting off. */
+  function addBetween(
+    activity: Activity,
+    { free, wait, readyAt, changing, leaveAt }: Glue,
+    timing: PlanTiming | undefined,
+  ) {
+    const start = activity.start_time ? toMinutes(activity.start_time) : null;
+    const opens = readyAt ?? leaveAt ?? activity.start_time;
+    if (start !== null && wait !== null && wait > 0) {
+      add({
+        key: `wait-${activity.id}`,
+        type: "open",
+        at: start - wait,
+        until: start,
+        known: true,
+        waiting: true,
+        first: false,
+      });
+    } else if (free && opens) {
+      const until = toMinutes(opens);
+      add({
+        key: `free-${activity.id}`,
+        type: "open",
+        at: until - free.minutes,
+        until,
+        known: free.known,
+        waiting: false,
+        first: false,
+      });
+    }
+    const line = (kind: string, clock: string | null, node: ReactNode) => {
+      const key = `${kind}-${activity.id}`;
+      const at = clock ? toMinutes(clock) : null;
+      rows = withLine(rows, { key, type: "line", at });
+      nodes[key] = node;
+    };
+    // Right above its plan the line needs no name; above another it does.
+    const early = isEarlier(rows, opens ? toMinutes(opens) : null);
+    const named = (word: string) => (
+      <span className={early ? "" : "sr-only"}>
+        {" "}
+        {word} {activity.title}
+      </span>
+    );
+    if (readyAt) {
+      line(
+        "ready",
+        readyAt,
+        <SkyLine picture={OBJECTS.ready} opens={activity.id}>
+          {changing ? "Get changed" : "Get ready"}
+          {named("for")}
+        </SkyLine>,
+      );
+    }
+    if (timing) {
+      const way = `${formatDrive(timing.travelMinutes)} ${TRAVEL_MODES[timing.mode].by}`;
+      line(
+        "leave",
+        leaveAt,
+        <SkyLine
+          picture={planObject({
+            title: "",
+            category: "travel",
+            travel_mode: timing.mode,
+          })}
+          opens={activity.id}
+        >
+          {/* With no time to leave by, where it is from says more. */}
+          {leaveAt ? `Leave, ${way}` : `${way} from ${timing.from}`}
+          {named("to")}
+        </SkyLine>,
+      );
+    }
+  }
 
   function addPlan(activity: Activity, problem: string | null) {
     const key = `plan-${activity.id}`;
@@ -202,7 +283,7 @@ export function buildRows(
             : end > at
               ? end
               : 24 * 60,
-        dressed: withLooks && worn.length > 0,
+        standing: withLooks ? Math.min(worn.length, MOST_STANDING) : 0,
         maybe,
         overAt: overAt(activity, plan.activities),
         done: activity.status === "done",
@@ -260,70 +341,6 @@ function Moment({ plan }: { plan: Activity }) {
       </span>
     </SkyLine>
   );
-}
-
-/** What comes before a plan: time to spare, getting ready, setting off. */
-function addBetween(
-  plan: Activity,
-  { free, wait, readyAt, changing, leaveAt }: Glue,
-  timing: PlanTiming | undefined,
-  add: (row: SceneRow, node?: ReactNode) => void,
-) {
-  const start = plan.start_time ? toMinutes(plan.start_time) : null;
-  const opens = readyAt ?? leaveAt ?? plan.start_time;
-  if (start !== null && wait !== null && wait > 0) {
-    add({
-      key: `wait-${plan.id}`,
-      type: "open",
-      at: start - wait,
-      until: start,
-      known: true,
-      waiting: true,
-      first: false,
-    });
-  } else if (free && opens) {
-    const until = toMinutes(opens);
-    add({
-      key: `free-${plan.id}`,
-      type: "open",
-      at: until - free.minutes,
-      until,
-      known: free.known,
-      waiting: false,
-      first: false,
-    });
-  }
-  if (readyAt) {
-    add(
-      { key: `ready-${plan.id}`, type: "line", at: toMinutes(readyAt) },
-      <SkyLine picture={OBJECTS.ready} opens={plan.id}>
-        {changing ? "Get changed" : "Get ready"}
-        <span className="sr-only"> for {plan.title}</span>
-      </SkyLine>,
-    );
-  }
-  if (timing) {
-    const way = `${formatDrive(timing.travelMinutes)} ${TRAVEL_MODES[timing.mode].by}`;
-    add(
-      {
-        key: `leave-${plan.id}`,
-        type: "line",
-        at: leaveAt ? toMinutes(leaveAt) : null,
-      },
-      <SkyLine
-        picture={planObject({
-          title: "",
-          category: "travel",
-          travel_mode: timing.mode,
-        })}
-        opens={plan.id}
-      >
-        {/* With no time to leave by, where it is from says more. */}
-        {leaveAt ? `Leave, ${way}` : `${way} from ${timing.from}`}
-        <span className="sr-only"> to {plan.title}</span>
-      </SkyLine>,
-    );
-  }
 }
 
 /**

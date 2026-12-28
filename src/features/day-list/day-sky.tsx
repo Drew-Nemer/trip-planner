@@ -8,6 +8,7 @@ import { type ShownDraft, useAdding } from "@/features/add-plan/adding";
 import { stampOf } from "@/features/itinerary/over";
 import {
   firstLight,
+  inkAt,
   inkOn,
   isDark,
   type SkyInk,
@@ -100,6 +101,9 @@ export function DaySky({
   const sky = laySky(withNow(withDraft(rows, draft), today ? past : null), sun);
   const opensAt = sky.rows[0]?.from ?? sky.opens;
   const lastAt = sky.rows.at(-1)?.to ?? opensAt;
+  // The day's name is read on one color where the light changes too fast.
+  const opens =
+    inkOn(sun, sky.opens, opensAt) === "frost" ? opensAt : sky.opens;
   const wearing = lookWornBy(sky.rows, worn);
   const sunIn = today ? null : sunRow(sky.rows, sun);
   const [weekday, date] = name.split(", ");
@@ -107,21 +111,27 @@ export function DaySky({
   return (
     <section
       aria-label={name}
+      // A link to this day, and the strip that names it, look for it here.
+      id={`day-${day}`}
       data-day={day}
-      className="relative isolate overflow-x-clip [--land:#4c54a3] md:[--land:#545fa9]"
+      // Its morning is under the strip then, with its name just below.
+      className="relative isolate scroll-mt-[calc(var(--frame-top)-3.25rem)] overflow-x-clip [--land:#4c54a3] md:[--land:#545fa9]"
     >
       {!first && (
         // Out of last night's snow and into this morning's first light.
-        <div aria-hidden className="h-16" style={dawn(sun, sky.opens)} />
+        <div aria-hidden className="h-16" style={dawn(sun, opens)} />
       )}
       <header
         className={`pb-3 ${first ? "pt-[calc(var(--frame-top)+0.75rem)]" : "pt-1"}`}
         style={{
-          background: skyBetween(sun, sky.opens, opensAt),
-          color: inkColor(inkOn(sun, sky.opens, opensAt)),
+          background: skyBetween(sun, opens, opensAt),
+          color: inkColor(inkAt(sun, opens)),
         }}
       >
-        <h2 className="relative z-2 mx-auto w-full max-w-2xl px-4 font-display text-3xl leading-9 italic">
+        {/* On a phone the first day's name is in the strip from the start. */}
+        <h2
+          className={`relative z-2 mx-auto w-full max-w-2xl px-4 font-display text-3xl leading-9 italic ${first ? "max-md:sr-only" : ""}`}
+        >
           {weekday}
           <span className="as-typed ml-2 font-sans text-sm font-bold not-italic">
             {date}
@@ -134,18 +144,13 @@ export function DaySky({
           </div>
         )}
       </header>
-      {/* A link to this day lands here, with its name up in the strip. */}
-      <span
-        id={`day-${day}`}
-        data-day-top={day}
-        className="block scroll-mt-(--frame-top)"
-      />
       <ol>
         {sky.rows.map((row, index) => (
           <Row
             key={row.key}
             row={row}
             before={sky.rows[index - 1]}
+            after={sky.rows[index + 1]}
             sun={sun}
             over={isOver(row, past, now)}
             order={index}
@@ -240,6 +245,7 @@ function sunRow(rows: LaidRow[], sun: SunTimes): string | null {
 function Row({
   row,
   before,
+  after,
   sun,
   over,
   order,
@@ -248,6 +254,7 @@ function Row({
 }: {
   row: LaidRow;
   before: LaidRow | undefined;
+  after: LaidRow | undefined;
   sun: SunTimes;
   over: boolean;
   order: number;
@@ -270,8 +277,11 @@ function Row({
   // A figure stands taller than her bar, so the bar above needs the room.
   const crowded =
     row.type === "bar" &&
-    row.dressed &&
+    row.standing > 0 &&
     (before?.type === "bar" || before?.type === "draft");
+
+  // The words of a line stop short of whoever stands on the bar under it.
+  const under = row.type === "line" && after?.type === "bar" && after.standing;
 
   return (
     <li
@@ -305,7 +315,11 @@ function Row({
         {row.type !== "now" && row.type !== "open" && (
           <TimeLabel row={row} ink={labelInk} />
         )}
-        <div className="col-start-2 min-w-0">{children}</div>
+        <div
+          className={`col-start-2 min-w-0 ${under ? (under > 1 ? "pr-26" : "pr-14") : ""}`}
+        >
+          {children}
+        </div>
       </div>
     </li>
   );

@@ -4,9 +4,7 @@ import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { useLooks } from "@/features/plan-panel/panel-host";
 import { figureOf } from "@/features/spaces/avatar";
-
-/** More people than this in one place would cover the plan's name. */
-export const MOST_STANDING = 2;
+import { MOST_STANDING } from "./row-style";
 
 /**
  * Whoever wears these outfits, standing with their feet at the bottom of

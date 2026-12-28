@@ -1,0 +1,141 @@
+"use client";
+
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { useNow } from "@/components/use-now";
+import {
+  besideDay,
+  StripDay,
+  TitleStrip,
+} from "@/features/navigation/title-strip";
+import { keepPlace } from "@/features/navigation/trip-place";
+import type { Stamp } from "@/lib/clock";
+import { formatMonthDay, formatWeekday } from "@/lib/dates";
+
+type Strip = ComponentProps<typeof TitleStrip>;
+
+const sectionOf = (day: string) => document.getElementById(`day-${day}`);
+
+/** How far below the strip a day's name counts as being read, in pixels. */
+const LINE_PX = 160;
+
+/**
+ * The strip above the day list. It names the day being read, changes as the
+ * list is scrolled, and goes to the day before or after with a tap.
+ */
+export function DayStrip({
+  menu,
+  zoom,
+  days,
+  openOn,
+  nowOnServer,
+  tools,
+  add,
+}: {
+  menu: Strip["menu"];
+  zoom: NonNullable<Strip["zoom"]>;
+  /** The days on the page, in order. */
+  days: { day: string; high: number | null }[];
+  /** The day in the address, if any. */
+  openOn: string | undefined;
+  nowOnServer: Stamp | null;
+  tools: ReactNode;
+  add: ReactNode;
+}) {
+  const today = useNow(nowOnServer)?.today;
+  const [read, setRead] = useState(openOn ?? today);
+  const at = Math.max(
+    0,
+    days.findIndex(({ day }) => day === read),
+  );
+  const { day, high } = days[at];
+  const tripId = zoom.trip.id;
+
+  useOpenOn(openOn, today);
+  useEffect(() => {
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const passed = days.findLast(
+        (one) =>
+          (sectionOf(one.day)?.getBoundingClientRect().top ?? Infinity) <=
+          LINE_PX,
+      );
+      if (!passed) return;
+      setRead(passed.day);
+      keepPlace(tripId, { day: passed.day });
+    };
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(look);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [days, tripId]);
+
+  const next = (which: "before" | "after") => {
+    const beside = days[which === "before" ? at - 1 : at + 1]?.day;
+    return (
+      beside && {
+        ...besideDay(which, beside),
+        onPick: () => sectionOf(beside)?.scrollIntoView(),
+      }
+    );
+  };
+  const date = day === today ? "Today" : formatMonthDay(day);
+  return (
+    <TitleStrip
+      menu={menu}
+      title={<StripDay day={day} />}
+      letters={formatWeekday(day).length}
+      named
+      scrolls
+      turn={{
+        before: next("before") || undefined,
+        after: next("after") || undefined,
+      }}
+      below={
+        <span className="as-typed min-w-0 truncate">
+          {date}
+          {high !== null && `, ${high}°`}
+        </span>
+      }
+      tools={tools}
+      zoom={zoom}
+      add={add}
+    />
+  );
+}
+
+/**
+ * Brings a day up when the page opens: the one asked for, or else today,
+ * with the line of now in view. A page come back to stays where it was.
+ */
+function useOpenOn(day: string | undefined, today: string | undefined) {
+  const opened = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: midnight passing must not move the page
+  useEffect(() => {
+    // After the browser and the router have put the page where they want it.
+    const frame = requestAnimationFrame(() => {
+      const again = opened.current;
+      opened.current = true;
+      if (!again && (window.scrollY > 0 || window.location.hash)) return;
+      const line =
+        day === undefined || day === today
+          ? document.getElementById("now")
+          : null;
+      if (line) line.scrollIntoView({ block: "center", behavior: "instant" });
+      else if (day ?? today) {
+        sectionOf(day ?? today ?? "")?.scrollIntoView({ behavior: "instant" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [day]);
+}

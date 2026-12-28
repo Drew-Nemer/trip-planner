@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type BarRow,
+  type LineRow,
   laySky,
   type OpenRow,
   openHeight,
@@ -8,6 +9,7 @@ import {
   saysFree,
   withDraft,
   withEnds,
+  withLine,
   withNow,
 } from "./scene";
 
@@ -19,12 +21,12 @@ const bar = (key: string, from: string | null, until?: string): BarRow => ({
   type: "bar",
   at: from === null ? null : at(from),
   until: until ? at(until) : null,
-  dressed: false,
+  standing: 0,
   maybe: false,
   overAt: null,
   done: false,
 });
-const line = (key: string, when: string): SceneRow => ({
+const line = (key: string, when: string): LineRow => ({
   key,
   type: "line",
   at: at(when),
@@ -133,7 +135,7 @@ describe("the line that marks now", () => {
 
   it("does not draw her twice", () => {
     const dressed = saturday.map((row) =>
-      row.key === "ski" ? { ...(row as BarRow), dressed: true } : row,
+      row.key === "ski" ? { ...(row as BarRow), standing: 1 } : row,
     );
     expect(withNow(dressed, at("11:00"))[4]).toMatchObject({ close: true });
     expect(withNow(dressed, at("13:30"))[5]).toMatchObject({ close: false });
@@ -175,6 +177,12 @@ describe("laying the sky", () => {
     expect(laySky([line("up", "04:30")], sun).opens).toBe(at("04:10"));
   });
 
+  it("opens on first light, and no earlier, when the morning is free", () => {
+    const free = withEnds([bar("lunch", "12:00")], sun);
+    expect(laySky(free, sun).opens).toBe(sun.rise - 60);
+    expect(laySky(withEnds([], sun), sun).opens).toBe(sun.rise - 60);
+  });
+
   it("gives plans with no time the light they stand in", () => {
     const { rows, ends } = laySky(
       [bar("ski", "09:30", "15:00"), bar("cocoa", null)],
@@ -182,6 +190,29 @@ describe("laying the sky", () => {
     );
     expect(rows[1]).toMatchObject({ from: 570, to: 570 });
     expect(ends).toBe(sun.set + 90);
+  });
+});
+
+describe("withLine", () => {
+  it("goes last, above the plan that comes next", () => {
+    const rows = [bar("ski", "09:30", "15:00")];
+    expect(keys(withLine(rows, line("leave", "17:35")))).toEqual([
+      "ski",
+      "leave",
+    ]);
+  });
+
+  it("goes above another plan that starts later, and ends the free time", () => {
+    const rows = withLine(
+      [
+        bar("pools", "08:00", "09:00"),
+        open("free", "09:00", "11:00"),
+        bar("massage", "11:00", "12:00"),
+      ],
+      line("leave", "10:15"),
+    );
+    expect(keys(rows)).toEqual(["pools", "free", "leave", "massage"]);
+    expect(rows[1]).toMatchObject({ until: at("10:15") });
   });
 });
 

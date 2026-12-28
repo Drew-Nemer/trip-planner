@@ -17,8 +17,8 @@ export type BarRow = Base & {
   type: "bar";
   /** When it is over, if that is known. */
   until: number | null;
-  /** Someone stands on it in what is worn for it. */
-  dressed: boolean;
+  /** How many people stand on it in what they wear for it. */
+  standing: number;
   maybe: boolean;
   /** When it is behind her, or null for never. See `overAt`. */
   overAt: Stamp | null;
@@ -148,6 +148,35 @@ function placeAt(rows: SceneRow[], at: number): number {
   return rows.findLastIndex((row) => row.at !== null) + 1;
 }
 
+/** Whether a time comes before something already in the day. */
+export function isEarlier(rows: SceneRow[], at: number | null): boolean {
+  return at !== null && rows.some((row) => row.at !== null && row.at > at);
+}
+
+/**
+ * Adds what comes before a plan. It goes last, except when two plans meet:
+ * getting ready for the second can come before the first one starts, and
+ * then it stands there and ends the free time it falls in.
+ */
+export function withLine(rows: SceneRow[], line: LineRow): SceneRow[] {
+  const { at } = line;
+  if (at === null || !isEarlier(rows, at)) return [...rows, line];
+  const index = rows.findIndex((row) => row.at !== null && row.at > at);
+  const before = rows[index - 1];
+  const cut =
+    before?.type === "open" && before.until !== null && before.until > at
+      ? [{ ...before, until: at }]
+      : before
+        ? [before]
+        : [];
+  return [
+    ...rows.slice(0, Math.max(0, index - 1)),
+    ...cut,
+    line,
+    ...rows.slice(index),
+  ];
+}
+
 /** Puts the plan being typed into its day. */
 export function withDraft(
   rows: SceneRow[],
@@ -190,7 +219,7 @@ export function withNow(rows: SceneRow[], now: number | null): SceneRow[] {
     at: now,
     left: at?.until && at.until > now ? at.until - now : null,
     after: at?.key ?? null,
-    close: under !== undefined && under === at && at.dressed,
+    close: under !== undefined && under === at && at.standing > 0,
   };
   if (under?.type === "open") {
     const [above, below] = split(under, now, now);
@@ -215,9 +244,12 @@ export function laySky(
   rows: SceneRow[],
   sun: SunTimes,
 ): { rows: LaidRow[]; opens: number; ends: number } {
-  const first = rows.find((row) => row.at !== null)?.at ?? firstLight(sun);
-  // Before the first plan there is a little of the time before it.
-  const opens = Math.max(0, Math.min(first - 20, firstLight(sun)));
+  const top = rows.find((row) => row.at !== null);
+  const first = top?.at ?? firstLight(sun);
+  // Before the first plan there is a little of the time before it. Open sky
+  // needs none: it is that time.
+  const lead = top?.type === "open" ? 0 : 20;
+  const opens = Math.max(0, Math.min(first - lead, firstLight(sun)));
   let clock = opens;
   const starts = rows.map((row) => {
     if (row.at !== null) clock = Math.max(clock, row.at);

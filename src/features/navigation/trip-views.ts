@@ -1,0 +1,165 @@
+import { addDays, daysBetween } from "@/lib/dates";
+import { routes } from "@/lib/routes";
+
+/**
+ * The two ways of looking at a trip: walking its path, or its days as a
+ * calendar. They are one area. Both can be closer by or further away, and
+ * show the same days when you switch.
+ */
+export const LOOKS = {
+  path: { label: "Path" },
+  calendar: { label: "Calendar" },
+} as const;
+
+export type Look = keyof typeof LOOKS;
+
+/** How many days there are across the screen. */
+export type Days = number | "all";
+
+/**
+ * How close each look can come, nearest first. A page that learns to draw
+ * another number of days adds it here, and the zoom buttons, the switch and
+ * what a trip opens on all follow.
+ */
+export const LEVELS: Record<Look, Days[]> = {
+  path: ["all"],
+  calendar: [1, 3, 7, "all"],
+};
+
+/** What someone is looking at. It is also what the address says. */
+export type TripPlace = {
+  look: Look;
+  days: Days;
+  /** The day being looked at. */
+  day?: string;
+  /** The one kind of plan showing, as the day list spells it. */
+  show?: string;
+  /** Left out, outfits are laid over the plans. */
+  outfits?: "off";
+};
+
+/** Just enough of a trip to know how far it stretches. */
+export type TripSpan = { id: string; start_date: string; end_date: string };
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function readDay(value: string | null | undefined): string | undefined {
+  return value && DAY.test(value) ? value : undefined;
+}
+
+/** What links said before both looks counted their days. */
+const OLD_VIEWS: Record<string, Days> = {
+  day: 1,
+  "3days": 3,
+  week: 7,
+  trip: "all",
+};
+
+/** Reads `days`, or the `view` of a link from before. */
+export function readDays(
+  value: string | null | undefined,
+  oldView?: string | null,
+): Days | undefined {
+  if (value === "all") return "all";
+  if (value && /^[1-9]\d?$/.test(value)) return Number(value);
+  return oldView && Object.hasOwn(OLD_VIEWS, oldView)
+    ? OLD_VIEWS[oldView]
+    : undefined;
+}
+
+/**
+ * The address that shows a trip in a certain way. The calendar at one day is
+ * the day list, which has a page of its own.
+ */
+export function tripHref(
+  spaceKey: string,
+  tripId: string,
+  { look, days, day, show, outfits }: TripPlace,
+): string {
+  const list = look === "calendar" && nearestLevel(look, days) === 1;
+  const query = new URLSearchParams();
+  if (!list && !(look === "path" && days === "all")) {
+    query.set("days", String(days));
+  }
+  if (day) query.set("day", day);
+  if (show) query.set("show", show);
+  if (outfits) query.set("outfits", outfits);
+  const page = list
+    ? routes.trip
+    : look === "path"
+      ? routes.board
+      : routes.schedule;
+  const text = query.toString();
+  return `${page(spaceKey, tripId)}${text && `?${text}`}`;
+}
+
+const size = (days: Days) => (days === "all" ? Infinity : days);
+
+/** The closest level a look can draw that leaves none of the days out. */
+export function nearestLevel(look: Look, days: Days): Days {
+  return LEVELS[look].find((level) => size(level) >= size(days)) ?? "all";
+}
+
+/**
+ * One step closer or further away, or null when there is none. Levels that
+ * would show more days than the trip has are passed over.
+ */
+export function zoomed(
+  look: Look,
+  days: Days,
+  trip: TripSpan,
+  way: "in" | "out",
+): Days | null {
+  const length = daysBetween(trip.start_date, trip.end_date) + 1;
+  const now = size(nearestLevel(look, days));
+  const levels = LEVELS[look].filter(
+    (level) => level === "all" || level === 1 || level < length,
+  );
+  const next =
+    way === "in"
+      ? levels.findLast((level) => size(level) < now)
+      : levels.find((level) => size(level) > now);
+  return next ?? null;
+}
+
+/**
+ * What fits the moment: the whole trip before leaving, today during it, and
+ * its last day once it is over. It keeps the look used last, unless that one
+ * cannot come so close yet.
+ */
+export function homePlace(
+  trip: TripSpan,
+  today: string | null,
+  look: Look,
+): TripPlace {
+  if (today === null || today < trip.start_date) return { look, days: "all" };
+  const day = today > trip.end_date ? trip.end_date : today;
+  return {
+    look: LEVELS[look].includes(1) ? look : "calendar",
+    days: 1,
+    day,
+  };
+}
+
+/** The first day on screen, so that no row of days runs off the trip's end. */
+export function firstShown(
+  day: string,
+  days: Days,
+  first: string,
+  last: string,
+): string {
+  if (days === "all" || day <= first) return first;
+  const latest = addDays(last, 1 - days);
+  return latest <= first ? first : day > latest ? latest : day;
+}
+
+/** Whether an address is one of the looks at a trip. */
+export function isTripView(
+  pathname: string,
+  spaceKey: string,
+  tripId: string,
+): boolean {
+  return [routes.trip, routes.schedule, routes.board, routes.overview].some(
+    (page) => page(spaceKey, tripId) === pathname,
+  );
+}
