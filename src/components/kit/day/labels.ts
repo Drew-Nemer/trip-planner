@@ -33,8 +33,28 @@ export function pieceLabel(name: string, packed?: boolean): string {
   ]);
 }
 
-export function bagLabel(packed: number, total: number): string {
-  if (total <= 0) return "Your bag, nothing in it yet";
-  if (packed >= total) return `Your bag, all ${total} packed`;
-  return `Your bag, ${packed} of ${total} packed`;
+/** `where` is the trip the ticks are for, when it is not the way there. */
+export function countLabel(packed: number, total: number, where = ""): string {
+  const end = `packed${where && ` ${where}`}`;
+  if (total <= 0) return "Nothing to pack yet";
+  if (packed >= total) return `All ${total} ${end}`;
+  return `${packed} of ${total} ${end}`;
+}
+
+export function bagLabel(
+  packed: number,
+  total: number,
+  name = "Your bag",
+): string {
+  if (total <= 0) return `${name}, nothing in it yet`;
+  if (packed >= total) return `${name}, all ${total} packed`;
+  return `${name}, ${packed} of ${total} packed`;
+}
+
+export function thingLabel(name: string, forLook?: string): string {
+  return joined([name, "still to pack", forLook && `for ${forLook}`]);
+}
+
+export function lookLabel(name: string, toPack: number): string {
+  return joined([name, toPack > 0 ? `${toPack} to pack` : "all packed"]);
 }

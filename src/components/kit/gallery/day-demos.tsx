@@ -216,13 +216,16 @@ export function BagDemo() {
               </li>
             ))}
           </ul>
-          <DropTarget id="bag" className="rounded-2xl p-2">
-            <BagCount
-              packed={11 + inBag.length}
-              total={14}
-              onClick={() => setInBag([])}
-            />
-          </DropTarget>
+          <div className="flex items-end gap-2">
+            <BagCount bag="tote" name="Tote" packed={4} total={6} />
+            <DropTarget id="bag" className="rounded-2xl p-2">
+              <BagCount
+                packed={11 + inBag.length}
+                total={14}
+                onClick={() => setInBag([])}
+              />
+            </DropTarget>
+          </div>
         </div>
       </DragArea>
     </Scenery>

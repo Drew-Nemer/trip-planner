@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
 import { frost } from "./frost";
 import { pieceLabel } from "./labels";
-import { Tick } from "./tick";
+import { Tick } from "./marks";
 
 /**
  * One piece of what she wears, as a small picture on glass beside her. A teal
@@ -33,7 +33,7 @@ export function PieceTile({
   /** Where "To pack" stands: under the tile, or before it where rows are tight. */
   wordsAt?: "below" | "before";
   onClick?: () => void;
-  /** The drawing of the piece. */
+  /** The garment's own drawing, `PiecePicture`. An icon only for what has none. */
   children: ReactNode;
   className?: string;
 }) {
