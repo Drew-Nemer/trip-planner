@@ -77,7 +77,8 @@
   --color-stop-activity: var(--stop-activity);
   --color-stop-food: var(--stop-food);
   --color-stop-evening: var(--stop-evening);
-  /* Small caps read about a size smaller, so the two small steps go up 1px. */
+  --color-tint: var(--tint);
+  /* Three clear steps: a name at 16px, a detail at 15px, a small note at 13px. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.125rem;
   --text-sm: 0.9375rem;
@@ -103,8 +104,10 @@
 
   --display-family:
     var(--font-bodoni), "Bodoni Moda", Didot, "Times New Roman", serif;
-  --display-weight: 500;
-  --display-tracking: 0;
+  --display-weight: 600;
+  --display-tracking: -0.005em;
+  /* Bodoni's own setting for small print: the thin strokes stay visible. */
+  --display-opsz: 16;
   --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
 
   --background: #f4f5f6;
@@ -120,7 +123,7 @@
   --secondary: rgb(17 17 20 / 0.06);
   --secondary-foreground: #111114;
   --muted: rgb(17 17 20 / 0.05);
-  --muted-foreground: #5c5c66;
+  --muted-foreground: #4a4a55;
   --accent: rgb(17 17 20 / 0.07);
   --accent-foreground: #111114;
   --destructive: #c22e18;
@@ -364,21 +367,11 @@
   body {
     background: transparent;
     color: var(--foreground);
-    font-variant-caps: small-caps;
-    letter-spacing: 0.015em;
   }
-  /* One line weight for every icon, lucide's and the ones drawn for the app.
-     A stroke-* class on the icon still wins. */
-  :where(.lucide) {
-    stroke-width: 1.75;
-  }
-  /* What a person types stays as they typed it. */
-  input,
-  textarea,
-  select,
-  [contenteditable="true"],
+  /* Names, plans, items and sentences are in ordinary letters. Capitals are
+     for short labels only: see `caps`, `eyebrow` and `label-tiny`. */
   .as-typed {
-    font-variant-caps: normal;
+    text-transform: none;
     letter-spacing: normal;
   }
   /* The wash sits still behind everything, so scrolling stays smooth. */
@@ -397,28 +390,63 @@
   }
 }
 
-/* Titles: one class, so a palette can swap the typeface. */
+/* Titles. The title typeface is for big titles only: from 24px (text-2xl) up.
+   A smaller heading is set in the text typeface, bold, so it stays easy to read. */
 @utility font-display {
-  font-family: var(--display-family);
-  font-weight: var(--display-weight);
-  letter-spacing: var(--display-tracking);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  &:where(.text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-6xl, .text-7xl) {
+    font-family: var(--display-family);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-tracking);
+    font-variation-settings: "opsz" var(--display-opsz);
+  }
 }
 
-/* A page's title: "Saturday" in big italic small caps. */
+/* A page's title: "Saturday", big and italic. */
 @utility title-page {
   font-family: var(--display-family);
   font-style: italic;
   font-weight: var(--display-weight);
+  font-variation-settings: "opsz" var(--display-opsz);
   font-size: 3rem;
   line-height: 1;
-  letter-spacing: 0;
+  letter-spacing: var(--display-tracking);
 }
-/* Text under 13px can't be read in small caps: set it in tracked capitals. */
+/* Colour through an icon. `tint-sky-600` names the colour, from any colour
+   in the theme; `icon-tile` wears it as a soft tile and `icon-ink` as the
+   icon's own colour. Both get deeper on a light page and lighter on a dark
+   one, so the icon always stands out from its tile. */
+@utility tint-* {
+  --tint: --value(--color-*);
+}
+@utility icon-tile {
+  color: color-mix(in oklab, var(--tint, var(--brand)) 80%, var(--foreground));
+  background: color-mix(
+    in oklab,
+    var(--tint, var(--brand)) 14%,
+    var(--surface)
+  );
+}
+@utility icon-ink {
+  color: color-mix(in oklab, var(--tint, var(--brand)) 80%, var(--foreground));
+}
+
+/* Small capitals for a short label of one to three words: a tab, a section
+   name, a status. Never for a name, a plan, an item or a sentence. */
+@utility caps {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+/* The smallest label, such as a badge on a stop. Nothing goes under 11px. */
 @utility label-tiny {
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   line-height: 0.875rem;
   font-weight: 700;
-  font-variant-caps: normal;
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -567,11 +595,11 @@
     @apply text-destructive hover:bg-destructive/10;
   }
   .field-label {
-    @apply mb-1.5 block text-[13px] font-medium text-muted-foreground;
+    @apply mb-1.5 block text-[13px] font-semibold text-muted-foreground;
   }
   /* 16px text keeps iOS from zooming the page when a field is focused. */
   .input {
-    @apply block min-h-11 w-full rounded-xl border border-input bg-glass-strong px-3.5 text-base text-foreground placeholder:text-muted-foreground/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring;
+    @apply block min-h-11 w-full rounded-xl border border-input bg-glass-strong px-3.5 text-base text-foreground placeholder:text-muted-foreground/85 focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring;
   }
   textarea.input {
     @apply py-2.5;
@@ -587,8 +615,7 @@
     @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-glass-strong px-3 text-sm font-medium text-foreground hover:bg-card;
   }
   .eyebrow {
-    @apply text-[10.5px] font-semibold tracking-[0.14em] text-muted-foreground uppercase;
-    font-variant-caps: normal;
+    @apply text-[11.5px] font-bold tracking-[0.12em] text-muted-foreground uppercase;
   }
 }
 

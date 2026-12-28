@@ -79,6 +79,10 @@ export function TripStanding({
   }
 
   const tomorrow = now ? addDays(now.today, 1) : null;
+  // Until the device's date is known the path is drawn as a day still to
+  // come, so nothing below it moves when the date arrives.
+  const today = now?.today ?? null;
+  const over = today !== null && shown < today;
 
   return (
     <div className="space-y-5">
@@ -103,75 +107,69 @@ export function TripStanding({
           </div>
         )}
       </section>
-      {now && (
-        <section aria-label="The trip day by day" className="space-y-2">
-          {days.length > 1 && (
-            <nav
-              aria-label="Days of the trip"
-              className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none]"
-            >
-              {days.map((day, index) => (
-                <Fragment key={day}>
-                  {index > 0 && (
+      <section aria-label="The trip day by day" className="space-y-2">
+        {days.length > 1 && (
+          <nav
+            aria-label="Days of the trip"
+            className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none]"
+          >
+            {days.map((day, index) => (
+              <Fragment key={day}>
+                {index > 0 && (
+                  <span
+                    aria-hidden
+                    className="h-px min-w-3 flex-1 bg-foreground/25"
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-pressed={day === shown}
+                  onClick={() => setPicked(day)}
+                  className={`label-tiny press flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 ${day === shown ? "text-foreground" : "font-semibold text-muted-foreground"}`}
+                >
+                  {day === shown && (
                     <span
                       aria-hidden
-                      className="h-px min-w-3 flex-1 bg-foreground/25"
+                      className="size-1.5 rounded-full bg-hot"
                     />
                   )}
-                  <button
-                    type="button"
-                    aria-pressed={day === shown}
-                    onClick={() => setPicked(day)}
-                    className={`label-tiny press flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 ${day === shown ? "text-foreground" : "font-semibold text-muted-foreground"}`}
-                  >
-                    {day === shown && (
-                      <span
-                        aria-hidden
-                        className="size-1.5 rounded-full bg-hot"
-                      />
-                    )}
-                    {day === now.today
-                      ? "Today"
-                      : `${formatWeekday(day).slice(0, 3)} ${Number(day.slice(8))}`}
-                  </button>
-                </Fragment>
-              ))}
-            </nav>
+                  {day === today
+                    ? "Today"
+                    : `${formatWeekday(day).slice(0, 3)} ${Number(day.slice(8))}`}
+                </button>
+              </Fragment>
+            ))}
+          </nav>
+        )}
+        <DayPath
+          key={shown}
+          day={shown}
+          plans={stops}
+          tones={stopTones(
+            stops,
+            now && shown === today ? now.minutes : over ? "over" : null,
           )}
-          <DayPath
-            key={shown}
-            day={shown}
-            plans={stops}
-            tones={stopTones(
-              stops,
-              shown === now.today
-                ? now.minutes
-                : shown < now.today
-                  ? "over"
-                  : null,
-            )}
-            today={shown === now.today}
-            planHref={planHref}
-            // A day that is over has no spaces to fill.
-            addBoxId={shown >= now.today ? addBoxId : undefined}
-          />
-          {shown >= now.today && (
-            <div className="max-w-md">
-              <QuickAdd
-                key={shown}
-                id={addBoxId}
-                onAdd={(input) => onAddPlan(shown, input)}
-                label={`Add a plan for ${formatWeekday(shown)}`}
-                placeholder={
-                  stops.length === 0
-                    ? `${formatWeekday(shown)}: dinner 7pm, or “skiing?”`
-                    : `Add to ${formatWeekday(shown)}…`
-                }
-              />
-            </div>
-          )}
-        </section>
-      )}
+          today={shown === today}
+          planHref={planHref}
+          // A day that is over has no spaces to fill.
+          addBoxId={over ? undefined : addBoxId}
+        />
+        {!over && (
+          <div className="max-w-md">
+            <QuickAdd
+              key={shown}
+              id={addBoxId}
+              onAdd={(input) => onAddPlan(shown, input)}
+              label={`Add a plan for ${formatWeekday(shown)}`}
+              placeholder={
+                stops.length === 0
+                  ? `${formatWeekday(shown)}: dinner 7pm, or “skiing?”`
+                  : `Add to ${formatWeekday(shown)}…`
+              }
+            />
+          </div>
+        )}
+      </section>
       {now && stage?.phase === "during" && (
         <TodayTimeline
           now={now}
