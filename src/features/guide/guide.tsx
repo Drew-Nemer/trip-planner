@@ -89,12 +89,12 @@ export function Guide() {
       setShown({ step, target });
     };
 
-    const goTo =
+    const home =
       step.area && spaceKey && tripId
         ? stepHref(step.area, spaceKey, tripId)
         : null;
-    if (goTo && step.area && !isIn(step.area, area)) {
-      router.push(goTo);
+    if (home && step.area && !isIn(step.area, area)) {
+      router.push(home);
       // This runs again when the address changes. If it never does, say with
       // no signal, the step is still shown, just without its pointer.
       const stuck = setTimeout(() => show(null), PATIENCE_MS);
@@ -102,8 +102,8 @@ export function Guide() {
     }
 
     // One look is open: the shelves are the same page, so this goes on below.
-    if (goTo && new URLSearchParams(window.location.search).has("look")) {
-      router.push(goTo);
+    if (home && new URLSearchParams(window.location.search).has("look")) {
+      router.push(home);
     }
 
     const marker = step.target;

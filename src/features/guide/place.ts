@@ -25,18 +25,18 @@ export const areaHref = (area: Area, spaceKey: string, tripId: string) =>
   AREA_PATHS[area](spaceKey, tripId);
 
 /**
- * Whether someone standing in `at` can follow a step for `area` right there.
- * "trip" is any look at the trip, so nobody is moved off the one they chose.
- */
-export const isIn = (area: Area, at: Area | null) =>
-  at === area || (area === "trip" && (at === "plan" || at === "calendar"));
-
-/**
  * Where a step finds the controls it points at. On a computer Outfits opens
  * on the stage, and what the steps name is on the shelves.
  */
 export const stepHref = (area: Area, spaceKey: string, tripId: string) =>
   `${areaHref(area, spaceKey, tripId)}${area === "outfits" ? "?days=all" : ""}`;
+
+/**
+ * Whether someone standing in `at` can follow a step for `area` right there.
+ * "trip" is any look at the trip, so nobody is moved off the one they chose.
+ */
+export const isIn = (area: Area, at: Area | null) =>
+  at === area || (area === "trip" && (at === "plan" || at === "calendar"));
 
 /** Reads a path such as "/s/<key>/t/<trip>/packing". Null outside a household. */
 export function placeOf(pathname: string): Place | null {
