@@ -30,7 +30,9 @@ import { PackingToolbar } from "@/features/packing/toolbar";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
+import { getTrip } from "@/features/trips/queries";
 import type { PackingCategory } from "@/lib/database.types";
+import { daysBetween } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Packing" };
@@ -71,12 +73,14 @@ export default async function PackingPage({
     query.show ?? (query.packed === "hide" ? "left" : undefined),
   );
   const sort = toPackingSort(query.sort);
-  const [allItems, people, outfitLinks, { saved, onTrip }] = await Promise.all([
-    listPackingItems(spaceKey, tripId),
-    listPeople(spaceKey),
-    getOutfitLinks(spaceKey, tripId),
-    listBags(spaceKey, tripId),
-  ]);
+  const [trip, allItems, people, outfitLinks, { saved, onTrip }] =
+    await Promise.all([
+      getTrip(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      listPeople(spaceKey),
+      getOutfitLinks(spaceKey, tripId),
+      listBags(spaceKey, tripId),
+    ]);
   const more = saved.filter((bag) => !onTrip.includes(bag));
   const person = people.find((p) => p.id === who) ?? null;
   const outfitsWith = (itemId: string) =>
@@ -137,6 +141,7 @@ export default async function PackingPage({
             key={who}
             people={people}
             defaultPersonId={person?.id ?? null}
+            days={daysBetween(trip.start_date, trip.end_date) + 1}
             listed={items.map((item) => item.name.toLowerCase())}
             onAdd={addPackingItems.bind(null, spaceKey, tripId)}
           />

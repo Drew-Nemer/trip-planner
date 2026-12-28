@@ -7,6 +7,7 @@ import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import type { Bag } from "@/lib/database.types";
+import { addDays } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -550,15 +551,33 @@ export async function leaveBagBehind(
   refresh();
 }
 
-/** Deletes a saved bag for good. What was in it, on any trip, is kept. */
+/**
+ * Deletes a bag for good. On trips still to come its things go back to "not
+ * in a bag"; trips that are over keep the bag's name as words, so an old
+ * list still reads the way it was packed.
+ */
 export async function deleteBag(spaceKey: string, bagId: string) {
   const client = db(spaceKey);
-  unwrap(
-    await client
-      .from("packing_items")
-      .update(NO_BAG)
-      .eq("bag_id", id.parse(bagId)),
+  id.parse(bagId);
+  // The server keeps world time: a day's grace, so a trip ending tonight at
+  // home is not taken for one that is over.
+  const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
+  const current = unwrap(
+    await client.from("trips").select("id").gte("end_date", yesterday),
   );
+  if (current.length > 0) {
+    unwrap(
+      await client
+        .from("packing_items")
+        .update(NO_BAG)
+        .eq("bag_id", bagId)
+        .in(
+          "trip_id",
+          current.map((trip) => trip.id),
+        ),
+    );
+  }
+  // The link on the remaining items empties itself when the bag goes.
   unwrap(await client.from("bags").delete().eq("id", bagId));
   refresh();
 }

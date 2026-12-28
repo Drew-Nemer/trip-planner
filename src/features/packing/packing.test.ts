@@ -13,7 +13,7 @@ import {
   whatIsLeft,
 } from "./group";
 import { parseQuickAdd } from "./quick-add";
-import { STARTERS } from "./starters";
+import { readyLists, STARTERS, typedAs } from "./starters";
 import { pull, readSwipe, SWIPE_TO_TICK } from "./swipe";
 import { fileItem, PACKING_KINDS, suggestPacking } from "./words";
 
@@ -470,5 +470,36 @@ describe("swiping a row", () => {
     expect(pull(SWIPE_TO_TICK)).toBe(SWIPE_TO_TICK);
     expect(pull(SWIPE_TO_TICK + 30)).toBe(SWIPE_TO_TICK + 10);
     expect(pull(2000)).toBe(128);
+  });
+});
+
+describe("readyLists", () => {
+  const all = (days: number) => {
+    const { groups, kits } = readyLists(days);
+    return [...kits, ...groups];
+  };
+
+  it("offers more of the daily things for a longer trip", () => {
+    const socks = (days: number) =>
+      readyLists(days)
+        .kits.find((kit) => kit.key === "basics")
+        ?.offers.find((offer) => offer.name === "Socks")?.quantity ?? 0;
+    expect(socks(5)).toBeGreaterThan(socks(2));
+  });
+
+  it("says every thing the way the add box reads it back", () => {
+    for (const list of all(5)) {
+      expect(parseQuickAdd(typedAs(list.offers))).toEqual(
+        list.offers.map(({ name, quantity }) => ({ name, quantity })),
+      );
+    }
+  });
+
+  it("names each thing once per list, and never offers only extras", () => {
+    for (const list of all(3)) {
+      const names = list.offers.map((offer) => offer.name.toLowerCase());
+      expect(new Set(names).size).toBe(names.length);
+      expect(list.offers.some((offer) => !offer.extra)).toBe(true);
+    }
   });
 });
