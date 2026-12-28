@@ -37,6 +37,8 @@ export type Space = {
   id: string;
   access_key: string;
   name: string;
+  /** Keys, the alarm, who to call: what a pet sitter needs to know. */
+  sitter_notes: string | null;
   created_at: string;
 };
 
@@ -206,6 +208,58 @@ export type OutfitActivity = {
   space_id: string;
 };
 
+export type PetKind =
+  | "cat"
+  | "dog"
+  | "rabbit"
+  | "small"
+  | "bird"
+  | "fish"
+  | "reptile"
+  | "other";
+/** A pet's two standing lists: left out for a sitter, or packed to come along. */
+export type PetList = "sitter" | "travel";
+/** What happens to a pet on one trip. */
+export type PetCare = "sitter" | "along" | "skip";
+
+/** A pet belongs to the household, so it is there on every trip. */
+export type Pet = {
+  id: string;
+  space_id: string;
+  name: string;
+  kind: PetKind;
+  feeding: string | null;
+  medication: string | null;
+  vet: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type PetItem = {
+  id: string;
+  space_id: string;
+  pet_id: string;
+  name: string;
+  list: PetList;
+  created_at: string;
+};
+
+/** No row for a pet on a trip means a sitter looks after it. */
+export type TripPet = {
+  trip_id: string;
+  pet_id: string;
+  space_id: string;
+  care: PetCare;
+};
+
+/** A row means the thing is ready for that trip. */
+export type TripPetCheck = {
+  trip_id: string;
+  pet_item_id: string;
+  space_id: string;
+  checked_at: string;
+};
+
 /** Columns the database fills in when an insert leaves them out. */
 type Table<Row, Defaulted extends keyof Row> = {
   Row: Row;
@@ -219,7 +273,7 @@ type Generated = "id" | "created_at";
 export type Database = {
   public: {
     Tables: {
-      spaces: Table<Space, Generated>;
+      spaces: Table<Space, Generated | "sitter_notes">;
       people: Table<Person, Generated | "avatar">;
       trips: Table<
         Trip,
@@ -279,6 +333,13 @@ export type Database = {
       >;
       outfit_items: Table<OutfitItem, "cut">;
       outfit_activities: Table<OutfitActivity, never>;
+      pets: Table<
+        Pet,
+        Generated | "kind" | "feeding" | "medication" | "vet" | "notes"
+      >;
+      pet_items: Table<PetItem, Generated>;
+      trip_pets: Table<TripPet, never>;
+      trip_pet_checks: Table<TripPetCheck, "checked_at">;
     };
     Views: Record<never, never>;
     Functions: Record<never, never>;

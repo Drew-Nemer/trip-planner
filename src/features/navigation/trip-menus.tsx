@@ -5,6 +5,7 @@ import {
   ChevronsUpDown,
   Ellipsis,
   ListChecks,
+  PawPrint,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -76,7 +77,7 @@ export function TripSwitcher({
 }
 
 /** On a phone, everything that is not one of the four areas. */
-export function MoreMenu(props: Props) {
+export function MoreMenu({ hasPets, ...props }: Props & { hasPets: boolean }) {
   const { spaceKey, tripId } = props;
   return (
     <DropdownMenu>
@@ -92,6 +93,13 @@ export function MoreMenu(props: Props) {
             <ListChecks /> To-dos
           </Link>
         </DropdownMenuItem>
+        {hasPets && (
+          <DropdownMenuItem asChild className={ROW}>
+            <Link href={routes.pets(spaceKey, tripId)}>
+              <PawPrint /> Pets
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild className={ROW}>
           <Link href={`${routes.space(spaceKey)}#people`}>
             <Users /> People and invite

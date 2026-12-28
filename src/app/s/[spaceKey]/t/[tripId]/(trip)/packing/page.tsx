@@ -26,6 +26,7 @@ import {
   SelectAll,
   SelectToggle,
 } from "@/features/packing/selection";
+import { PetsPackingLink } from "@/features/pets/pet-links";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 import type { PackingCategory } from "@/lib/database.types";
@@ -329,6 +330,7 @@ export default async function PackingPage({
             )}
           </>
         )}
+        <PetsPackingLink spaceKey={spaceKey} tripId={tripId} />
       </div>
     </PackingSelection>
   );
