@@ -7,6 +7,12 @@
  */
 
 import { brandIn } from "./brands";
+import {
+  type CoveringStyle,
+  EXTRA_HAIR,
+  type ExtraHairStyle,
+  HEAD_COVERINGS,
+} from "./hair-extra";
 
 export const VIEW_BOX = "0 0 240 560";
 /** The head alone, for a person's avatar. */
@@ -209,7 +215,7 @@ export type Cut =
       style:
         | "beanie"
         | "hat"
-        | "cap"
+        | CoveringStyle
         | "scarf"
         | "sunglasses"
         | "belt"
@@ -233,7 +239,15 @@ export type Look = Paint &
   };
 
 export type Hair = {
-  style: "long" | "bob" | "bun" | "ponytail" | "braids" | "curly" | "short";
+  style:
+    | "long"
+    | "bob"
+    | "bun"
+    | "ponytail"
+    | "braids"
+    | "curly"
+    | "short"
+    | ExtraHairStyle;
   color: string;
 };
 
@@ -258,13 +272,29 @@ export type FigureOptions = {
 /** The hairstyles the figure can wear, for an avatar picker. */
 export const HAIR_STYLES: Hair["style"][] = [
   "long",
+  "wavy",
+  "fringe",
+  "lob",
   "bob",
   "short",
+  "pixie",
   "curly",
+  "afro",
+  "locs",
   "ponytail",
+  "half-up",
   "braids",
+  "side-braid",
   "bun",
+  "low-bun",
+  "top-knot",
+  "space-buns",
 ];
+const extraHair = (style: Hair["style"]) =>
+  style in EXTRA_HAIR ? EXTRA_HAIR[style as ExtraHairStyle] : undefined;
+/** A hairstyle's name, as a picker shows it. */
+export const hairName = (style: Hair["style"]) =>
+  extraHair(style)?.label ?? style[0].toUpperCase() + style.slice(1);
 /** Natural hair colours, dark to light, for an avatar picker. */
 export const HAIR_TONES = [
   "#221d1c",
@@ -794,8 +824,13 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       return null;
     }
     case "accessory": {
+      // The particular hats first: a "bobble hat" is not just a hat.
+      const covering = (Object.keys(HEAD_COVERINGS) as CoveringStyle[]).find(
+        (style) => HEAD_COVERINGS[style].match.test(text),
+      );
+      if (covering) return { draw: "accessory", style: covering };
       const styles = [
-        [/beanie|toque|knit hat|beret/, "beanie"],
+        [/beanie|toque|knit hat/, "beanie"],
         [/\bcap\b|baseball/, "cap"],
         [/hat|fedora|bucket/, "hat"],
         [/scarf|bandana|neckerchief/, "scarf"],
@@ -845,17 +880,30 @@ function closureFor(text: string): Closure | undefined {
 const DEFAULT_HAIR: Hair = { style: "long", color: "#4a3024" };
 // Words that only ever describe hair, so they count wherever they appear.
 const HAIR_WORDS: [RegExp, Hair["style"]][] = [
-  [/\bbun\b|top ?knot|updo|chignon/, "bun"],
+  [/(space|double) buns/, "space-buns"],
+  [/half[- ]up/, "half-up"],
+  [/top[- ]?knot|(high|top) bun/, "top-knot"],
+  [/low bun|chignon/, "low-bun"],
+  [/\bbun\b|updo/, "bun"],
   [/pony/, "ponytail"],
+  [/(side|fishtail) (braid|plait)/, "side-braid"],
   [/braid|plait|pigtail/, "braids"],
-  [/\bbob\b|\blob\b/, "bob"],
-  [/pixie|buzz/, "short"],
-  [/afro|blowout|ringlets|\bcurls\b|\bwaves\b/, "curly"],
+  [/\blob\b|long bob/, "lob"],
+  [/\bbob\b/, "bob"],
+  [/pixie/, "pixie"],
+  [/buzz/, "short"],
+  [/afro/, "afro"],
+  [/\blocs\b|dreadlocks/, "locs"],
+  [/blowout|ringlets|\bcurls\b/, "curly"],
+  [/\bwaves\b/, "wavy"],
+  [/\bbangs\b/, "fringe"],
 ];
 // Words that could be about lashes or lips too: they need hair named nearby.
 const LOOSE_HAIR_WORDS: [RegExp, Hair["style"]][] = [
   [/short|cropped/, "short"],
-  [/curl|coil|wave|wavy/, "curly"],
+  [/curl|coil/, "curly"],
+  [/wave|wavy/, "wavy"],
+  [/fringe/, "fringe"],
   [/long|straight|sleek|down/, "long"],
 ];
 const HAIR_SHADES: [RegExp, string][] = [
@@ -2544,12 +2592,35 @@ function bagShapes(look: Paint, cut: Extract<Cut, { draw: "bag" }>): Shape[] {
   }
 }
 
+/** Outlines that are already written as paths, painted like a piece. */
+const traced = (
+  outlines: readonly string[],
+  look: Paint,
+  lines: readonly string[] = [],
+): Shape[] => [
+  ...outlines.map((d) => ({ ...paint([[0, 0]], look), d })),
+  ...lines.map((d): Shape => ({ d, line: "detail" })),
+];
+
+/** Everything worn on the head that is a piece of its own to choose. */
+export const HEADWEAR: ReadonlySet<string> = new Set([
+  "beanie",
+  "hat",
+  ...Object.keys(HEAD_COVERINGS),
+]);
+const isCovering = (style: string): style is CoveringStyle =>
+  style in HEAD_COVERINGS;
+
 function accessoryShapes(
   look: Paint,
   cut: Extract<Cut, { draw: "accessory" }>,
 ): Shape[] {
   const line = (points: Pt[], width: number): Shape =>
     seam(points, { stroke: look.color, strokeWidth: width, line: "none" });
+  if (isCovering(cut.style)) {
+    const { front, lines } = HEAD_COVERINGS[cut.style];
+    return traced(front, look, lines);
+  }
   switch (cut.style) {
     case "beanie":
       return [
@@ -2591,24 +2662,6 @@ function accessoryShapes(
           [CX, 27.5],
           [CX + 18, 25],
         ]),
-      ];
-    case "cap":
-      return [
-        paint(
-          sym([[0, 10], [13, 12.5], [19, 25], ...corner(19.5, 34), [0, 32]]),
-          look,
-        ),
-        paint(
-          [
-            [CX - 19, 33],
-            [CX, 30.5],
-            [CX + 19, 33],
-            [CX + 25, 39.5],
-            [CX, 42.5],
-            [CX - 25, 39.5],
-          ],
-          look,
-        ),
       ];
     case "scarf":
       return [
@@ -2758,8 +2811,34 @@ function accessoryShapes(
   }
 }
 
+/** Hair worn high has to come down to fit under a hat. */
+const UNDER_A_HAT: Partial<Record<Hair["style"], Hair["style"]>> = {
+  bun: "low-bun",
+  "top-knot": "low-bun",
+  "space-buns": "low-bun",
+  "half-up": "long",
+  afro: "curly",
+};
+/** What sits on the crown of the head. Earmuffs and a headband go round it. */
+const ON_THE_CROWN = new Set([
+  "beanie",
+  "hat",
+  "pom-beanie",
+  "trapper",
+  "beret",
+  "headscarf",
+  "wide-brim",
+  "cap",
+]);
+
 function hairShapes(hair: Hair): { back: Shape[]; front: Shape[] } {
   const tint = { color: hair.color, colorKnown: true };
+  const extra = extraHair(hair.style);
+  if (extra)
+    return {
+      back: traced(extra.back, tint),
+      front: traced(extra.front, tint, extra.lines),
+    };
   const cap = paint(
     sym([
       [0, 11.5],
@@ -3112,7 +3191,6 @@ export function drawFigure(
     const piece = looks.indexOf(look);
     return shapes.map((shape) => ({ ...shape, piece }));
   };
-  const hairParts = hairShapes(hair ?? DEFAULT_HAIR);
   // Looser tops go over closer-fitting ones.
   const tops = of("top").sort((a, b) => EASE[a.fit] - EASE[b.fit]);
   const bottoms = of("pants");
@@ -3129,11 +3207,26 @@ export function drawFigure(
     (TALL_BOOTS.has(look.style) && !looseHem);
   const worn = (style: string) =>
     of("accessory").filter((look) => look.style === style);
-  const head = ["beanie", "hat", "cap", "headband"];
+  const head = of("accessory").filter(
+    ({ style }) => style === "headband" || HEADWEAR.has(style),
+  );
+  const usual = hair ?? DEFAULT_HAIR;
+  const hairParts = head.some(({ style }) => style === "hijab")
+    ? { back: [], front: [] }
+    : hairShapes(
+        head.some(({ style }) => ON_THE_CROWN.has(style))
+          ? { ...usual, style: UNDER_A_HAT[usual.style] ?? usual.style }
+          : usual,
+      );
   const neck = ["scarf", "necklace", "tie"];
 
   const shapes = [
     ...hairParts.back,
+    ...head.flatMap((look) =>
+      isCovering(look.style)
+        ? mark(look, traced(HEAD_COVERINGS[look.style].back ?? [], look))
+        : [],
+    ),
     ...body(skin),
     ...face(lips),
     ...of("tights").flatMap((look) =>
@@ -3203,9 +3296,7 @@ export function drawFigure(
     ...["earrings", "hoops", "sunglasses"].flatMap((style) =>
       worn(style).flatMap((look) => mark(look, accessoryShapes(look, look))),
     ),
-    ...of("accessory")
-      .filter((look) => head.includes(look.style))
-      .flatMap((look) => mark(look, accessoryShapes(look, look))),
+    ...head.flatMap((look) => mark(look, accessoryShapes(look, look))),
   ];
   if (build === "regular") return shapes;
   return shapes.map((shape) => ({

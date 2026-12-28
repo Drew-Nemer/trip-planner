@@ -287,6 +287,18 @@ const BAG_KINDS: Record<string, string> = {
   backpack: "backpack",
   duffel: "weekender",
 };
+const HAT_KINDS: Record<string, string> = {
+  beanie: "beanie",
+  "pom-beanie": "pom-pom beanie",
+  trapper: "trapper hat",
+  earmuffs: "earmuffs",
+  beret: "beret",
+  cap: "baseball cap",
+  hat: "hat",
+  "wide-brim": "wide-brim hat",
+  headscarf: "headscarf",
+  hijab: "hijab",
+};
 const OUTER_KINDS: Record<string, string> = {
   jacket: "jacket",
   blazer: "blazer",
@@ -312,6 +324,9 @@ const NOUNS: Partial<Record<Look["draw"], RegExp>> = {
   ),
   shoes: words(
     "((over[- ]the[- ]knee|otk|thigh[- ]high|knee[- ]high|tall|riding|cowboy|cowgirl|western|rain|rubber|snow|winter|hiking|combat|work|chelsea|ankle([- ]strap)?|lace[- ]up|strappy|heeled|platform|wedge|ballet|running|tennis|high[- ]top|stiletto|slingback|kitten|block)[- ]+)*(boots?|booties|heels?|pumps?|stilettos?|slingbacks?|sneakers?|trainers|runners|high[- ]tops?|flats?|loafers?|oxfords?|brogues?|moccasins?|mules?|clogs?|slippers?|slides?|sandals?|flip[- ]?flops?|platforms?|wedges?|espadrilles?|mary[- ]?janes?|wellies|shoes?)",
+  ),
+  accessory: words(
+    "(((wide|small)[- ]brim(med)?|trapper|bobble|pom([- ]?pom)?s?|sun|bucket|ski|winter|baseball|ball|aviator|bomber|floppy|panama)[- ]+)*(hats?|beanies?|toques?|caps?)|berets?|head[- ]?scar(f|ves)|hijab|ear[- ]?muffs|fedora|ushanka|snapback|scarf|scarves|bandana|gloves?|mittens?|belts?|sunglasses|necklace|earrings?|hoops|bracelet|headband|tie",
   ),
   bag: words(
     "((cross-?body|shoulder|mini|micro|bucket|tote|top[- ]handle|belt|fanny|bum|waist|duffel|duffle|gym|weekender|overnight|evening|messenger|saddle|sling|camera|hobo)[- ]+)*(bag|pack|tote|clutch|wristlet|pouch|backpack|rucksack|daypack|weekender|duffel|duffle|purse|handbag|satchel|cross-?body|hobo|messenger|shopper)",
@@ -375,6 +390,10 @@ function nounFor(from: Look, to: Look, now: string): string | null {
       return from.draw === "bag" && from.style === to.style
         ? null
         : BAG_KINDS[to.style];
+    case "accessory":
+      return from.draw === "accessory" && from.style === to.style
+        ? null
+        : HAT_KINDS[to.style];
     default:
       return null;
   }
