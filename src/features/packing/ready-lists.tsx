@@ -249,22 +249,40 @@ function AllLists({
   );
 }
 
+type ListsProps = {
+  /** How long the trip is, which decides how many socks. */
+  days: number;
+  personId: string | null;
+  /** Names already on the list, lower case. */
+  listed: string[];
+  onAdd: AddFor;
+};
+
+/** Every ready-made list behind one icon, for the end of the add box. */
+export function ListsButton({ days, personId, listed, onAdd }: ListsProps) {
+  const lists = useMemo(() => readyLists(days), [days]);
+  return (
+    <Sheet
+      title="Ready-made lists"
+      triggerLabel="Ready-made lists"
+      triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:text-foreground"
+      trigger={<ListPlus className="size-5" aria-hidden />}
+    >
+      <AllLists
+        {...lists}
+        personId={personId}
+        listed={new Set(listed)}
+        onAdd={onAdd}
+      />
+    </Sheet>
+  );
+}
+
 /**
  * The row under the add box. The first button holds every ready-made list;
  * the ones most often needed sit beside it, one tap away.
  */
-export function ReadyLists({
-  days,
-  personId,
-  listed,
-  onAdd,
-}: {
-  /** How long the trip is, which decides how many socks. */
-  days: number;
-  personId: string | null;
-  listed: string[];
-  onAdd: AddFor;
-}) {
+export function ReadyLists({ days, personId, listed, onAdd }: ListsProps) {
   const { groups, kits } = useMemo(() => readyLists(days), [days]);
   const rest = { personId, listed: new Set(listed), onAdd };
   const close = [...kits.filter((kit) => kit.key === "basics"), ...groups];

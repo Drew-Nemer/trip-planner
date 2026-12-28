@@ -363,7 +363,7 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Or start from a ready-made list",
-        body: "Tap Lists under the box and pick one, like Snow day. Tap what you’re taking, or Add all. The amounts fit how long the trip is.",
+        body: "Open the lists from the box and pick one, like Snow day. Tap what you’re taking, or Add all. The amounts fit how long the trip is.",
       },
     ],
   },

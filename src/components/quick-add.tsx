@@ -29,6 +29,7 @@ export function QuickAdd({
   placeholder,
   label,
   aside,
+  inside,
   suggestions,
   suggest,
   id,
@@ -39,6 +40,8 @@ export function QuickAdd({
   label: string;
   /** An extra control shown beside the input, such as who an item is for. */
   aside?: ReactNode;
+  /** A round button at the end of the empty box; it steps aside for typing. */
+  inside?: ReactNode;
   /** Offered as autocomplete while typing. */
   suggestions?: string[];
   /**
@@ -72,18 +75,25 @@ export function QuickAdd({
         if (text) add(text);
       }}
     >
-      <input
-        ref={input}
-        id={id}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        className="input min-w-0 flex-1"
-        placeholder={placeholder}
-        aria-label={label}
-        enterKeyHint="done"
-        autoComplete="off"
-        list={suggestions ? listId : undefined}
-      />
+      <div className="relative min-w-0 flex-1">
+        <input
+          ref={input}
+          id={id}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          className={`input w-full ${inside && !value ? "pr-11" : ""}`}
+          placeholder={placeholder}
+          aria-label={label}
+          enterKeyHint="done"
+          autoComplete="off"
+          list={suggestions ? listId : undefined}
+        />
+        {inside && !value && (
+          <span className="absolute inset-y-0 right-0 grid place-items-center">
+            {inside}
+          </span>
+        )}
+      </div>
       {suggestions && (
         <datalist id={listId}>
           {suggestions.map((suggestion) => (
