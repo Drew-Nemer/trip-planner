@@ -109,7 +109,7 @@ export function TripPage({
       {children}
     </main>
   ) : (
-    <main className="group/page mx-auto w-full max-w-5xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))] pb-28 md:pt-[calc(5.75rem+var(--safe-top))] md:pb-10 lg:px-6 2xl:max-w-7xl [&>*:not([data-wide])]:max-w-2xl">
+    <main className="group/page mx-auto w-full max-w-5xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))] pb-[calc(var(--frame-bottom)+4.25rem)] md:pt-[calc(5.75rem+var(--safe-top))] md:pb-10 lg:px-6 2xl:max-w-7xl [&>*:not([data-wide])]:max-w-2xl">
       {children}
     </main>
   );

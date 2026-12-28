@@ -16,6 +16,8 @@ type Area = {
   icon: LucideIcon;
   /** The deep color the highlight takes on while it rests here. */
   color: string;
+  /** The same, a step lighter, for the dark bar on a phone. */
+  onDark: string;
   current: boolean;
 };
 
@@ -23,7 +25,8 @@ type Area = {
  * How you move around a trip. Its three areas are what you will do, what you
  * will wear and what you bring. Coming back to Trip finds it as you left it;
  * a tap on it while you are there goes to what fits the moment.
- * On a phone they are one floating bar within thumb reach. From tablet width
+ * On a phone they are a dark bar along the bottom edge, which the page ends
+ * above, so it reads as its own thing over any scenery. From tablet width
  * up they join the title in one bar at the top: this draws its surface and
  * its left end, and each page's `TitleBar` lies over its right end. There is
  * no side menu; the trip's name opens everything else.
@@ -45,7 +48,8 @@ export function TripNav({
       href: here || !place ? home : tripHref(spaceKey, tripId, place),
       label: "Trip",
       icon: House,
-      color: "#3f5964",
+      color: "var(--color-indigo-600)",
+      onDark: "#5a54d0",
       current: here,
     },
     {
@@ -53,6 +57,7 @@ export function TripNav({
       label: "Outfits",
       icon: AREA_ICONS.outfits,
       color: "var(--color-pink-600)",
+      onDark: "#b8326f",
       current: within(routes.outfits(spaceKey, tripId)),
     },
     {
@@ -60,19 +65,20 @@ export function TripNav({
       label: "Packing",
       icon: AREA_ICONS.packing,
       color: "var(--color-amber-600)",
+      onDark: "#a8651a",
       current: within(routes.packing(spaceKey, tripId)),
     },
   ];
 
   const on = areas.findIndex(({ current }) => current);
   // The highlight is drawn by the row itself, from which area it rests on.
-  const bar = {
+  const bar = (shade: "color" | "onDark") => ({
     "data-on": on >= 0 ? "" : undefined,
     style: {
       "--areas": areas.length,
-      ...(on >= 0 && { "--at": on, "--area-shade": areas[on].color }),
+      ...(on >= 0 && { "--at": on, "--area-shade": areas[on][shade] }),
     } as CSSProperties,
-  };
+  });
 
   // Dressing takes the whole screen, and has its own way back.
   if (within(routes.outfits(spaceKey, tripId)) && !at(areas[1].href)) {
@@ -83,35 +89,36 @@ export function TripNav({
     <>
       <nav
         aria-label="Trip areas"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden"
+        className="tab-bar fixed inset-x-0 bottom-0 z-20 md:hidden"
       >
-        <div className="glass pointer-events-auto mx-auto max-w-md rounded-[1.375rem] p-1">
-          <ul
-            {...bar}
-            data-tour="nav-areas"
-            className="area-bar rounded-[1.0625rem]"
-          >
-            {areas.map(({ href, label, icon: Icon, current }) => (
-              <li key={label}>
-                <Link
-                  href={href}
-                  aria-current={current ? "page" : undefined}
-                  className="area-link min-h-12.5 flex-col gap-0.5 rounded-[1.0625rem] text-xs leading-4"
-                >
-                  <Icon className="size-5" aria-hidden />
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul
+          {...bar("onDark")}
+          data-tour="nav-areas"
+          className="area-bar mx-auto max-w-md"
+        >
+          {areas.map(({ href, label, icon: Icon, onDark, current }) => (
+            <li key={label}>
+              <Link
+                href={href}
+                aria-current={current ? "page" : undefined}
+                style={{ "--area-shade": onDark } as CSSProperties}
+                className="area-link h-11 flex-col text-xs leading-4"
+              >
+                <span className="relative grid h-7 place-items-center">
+                  <Icon className="size-5.5" aria-hidden />
+                </span>
+                <span className="relative">{label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
 
       <div className="glass fixed inset-x-3 top-[calc(0.75rem+var(--safe-top))] z-20 hidden h-15 items-center gap-2 rounded-[1.375rem] pl-2 md:flex lg:gap-4">
         <TripMenu tripName={trip.name} {...menu} />
         <nav aria-label="Trip areas">
           <ul
-            {...bar}
+            {...bar("color")}
             data-tour="nav-areas"
             className="area-bar rounded-[0.875rem]"
           >

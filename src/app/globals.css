@@ -657,6 +657,41 @@
       @apply font-bold text-white;
     }
   }
+  /* The areas on a phone: a bar in ink along the bottom edge, through the
+     space around the phone's home line. The highlight turns light on it. */
+  .tab-bar {
+    padding: 0.375rem 0.5rem var(--tab-bar-foot);
+    background: var(--tab-bar);
+    /* The highlight is only a shape behind the icon here. */
+    & .area-bar::before,
+    & .area-link::before {
+      background: var(--area-shade);
+      clip-path: inset(0 calc(50% - 30px) calc(100% - 28px) round 14px);
+      transition-duration: 220ms;
+    }
+    & .area-link {
+      color: #b4b4bf;
+      /* The whole height of the bar can be tapped. */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -0.375rem 0 calc(-1 * var(--tab-bar-foot));
+      }
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+      }
+      &:active::before {
+        opacity: 0.4;
+      }
+      &[aria-current="page"] {
+        color: #fff;
+        font-weight: 800;
+      }
+    }
+  }
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-pine-deep;
   }
@@ -878,7 +913,9 @@ dialog.plan-panel .plan-link:hover {
   /* Where the bars end, for a page that is a scene and runs under them:
      its own words and tools stay between these two. */
   --frame-top: calc(4.125rem + var(--safe-top));
-  --frame-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  --tab-bar: #111114;
+  --tab-bar-foot: max(0.375rem, env(safe-area-inset-bottom) - 0.375rem);
+  --frame-bottom: calc(3.125rem + var(--tab-bar-foot));
 }
 @media (width >= 48rem) {
   :root {
