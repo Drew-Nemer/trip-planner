@@ -98,6 +98,8 @@ export type PackingItem = {
   category: PackingCategory;
   person_id: string | null;
   bag: string | null;
+  /** The pocket or compartment of the bag, when someone says. */
+  pocket: string | null;
   /** As written on the label: "M", "8", "32x30". */
   size: string | null;
   /** Set only when the name alone does not say where it is worn. */
@@ -193,6 +195,7 @@ export type Database = {
         | "category"
         | "person_id"
         | "bag"
+        | "pocket"
         | "size"
         | "slot"
         | "quantity"
