@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SAVED } from "@/components/save-failed";
+import type { Activity } from "@/lib/database.types";
 
 /** How long after a save a new plan counts as the one just added. */
 const JUST_SAVED_MS = 5000;
@@ -16,7 +17,7 @@ export function ShowAdded({
   days,
 }: {
   /** The plans on screen. */
-  plans: { id: string; title: string }[];
+  plans: Pick<Activity, "id" | "title" | "created_at">[];
   /** The days on screen. Looking at other days is not adding to them. */
   days: string;
 }) {
@@ -36,8 +37,12 @@ export function ShowAdded({
     const old = before.current;
     before.current = { days, ids: new Set(plans.map(({ id }) => id)) };
     if (old.days !== days) return;
-    const fresh = plans.filter(({ id }) => !old.ids.has(id));
-    if (fresh.length !== 1) return;
+    // A save also brings in what others added meanwhile. The newest is the
+    // one just made here.
+    const fresh = plans
+      .filter(({ id }) => !old.ids.has(id))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    if (!fresh) return;
 
     const show = () => {
       window.removeEventListener(SAVED, show);
@@ -45,7 +50,7 @@ export function ShowAdded({
       // which is then what lights up.
       const plan = [
         ...document.querySelectorAll(
-          `[data-plan="${fresh[0].id}"], [data-holds~="${fresh[0].id}"]`,
+          `[data-plan="${fresh.id}"], [data-holds~="${fresh.id}"]`,
         ),
       ].find((element) => element.getClientRects().length > 0);
       const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -61,7 +66,7 @@ export function ShowAdded({
         ],
         { duration: 1800, easing: "ease-in" },
       );
-      setAdded(`${fresh[0].title} is on the calendar.`);
+      setAdded(`${fresh.title} is on the calendar.`);
     };
     // The new plan and the word that it saved can arrive in either order.
     if (performance.now() - savedAt.current < JUST_SAVED_MS) return show();
