@@ -2,7 +2,13 @@
 
 import { CalendarArrowUp, Check } from "lucide-react";
 import { Sheet } from "@/components/sheet";
-import { formatMonthDay, formatWeekday } from "@/lib/dates";
+import {
+  addDays,
+  daysBetween,
+  formatMonthDay,
+  formatShortDay,
+  formatWeekday,
+} from "@/lib/dates";
 import { usePlanRun } from "./plan-notice";
 
 /**
@@ -13,6 +19,8 @@ export function MovePlan({
   title,
   day,
   days,
+  endDay,
+  tripEnd,
   onMove,
 }: {
   title: string;
@@ -20,6 +28,10 @@ export function MovePlan({
   day: string;
   /** The days it can go to: every day of the trip. */
   days: string[];
+  /** For a stay: its check-out day, which moves with it. */
+  endDay?: string | null;
+  /** The trip's last day, to say when a moved stay now runs past it. */
+  tripEnd?: string;
   onMove: (to: string) => Promise<unknown>;
 }) {
   const run = usePlanRun();
@@ -51,8 +63,14 @@ export function MovePlan({
                   }`}
                   onClick={(event) => {
                     event.currentTarget.closest("dialog")?.close();
+                    // A stay keeps its nights, so its check-out moves too.
+                    const leaves = endDay
+                      ? addDays(endDay, daysBetween(day, to))
+                      : null;
                     run(
-                      `Moved to ${formatWeekday(to)}`,
+                      leaves && tripEnd && leaves > tripEnd
+                        ? `Moved to ${formatWeekday(to)}. Check-out is now ${formatShortDay(leaves)}, after the trip ends`
+                        : `Moved to ${formatWeekday(to)}`,
                       () => onMove(to),
                       () => onMove(day),
                     );

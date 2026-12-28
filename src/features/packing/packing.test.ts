@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { PackingItem, Person } from "@/lib/database.types";
+import type { Bag, PackingItem, Person } from "@/lib/database.types";
+import { guessBagKind, parsePockets } from "./bags";
 import { guessCategory } from "./categories";
-import { layOutPacking, pocketNames, toPackingView, whatIsLeft } from "./group";
+import { detailsFor, detailsOf, detailTags } from "./details";
+import {
+  filterByShow,
+  inBag,
+  layOutPacking,
+  toPackingShow,
+  toPackingSort,
+  toPackingView,
+  whatIsLeft,
+} from "./group";
 import { parseQuickAdd } from "./quick-add";
 import { STARTERS } from "./starters";
+import { pull, readSwipe, SWIPE_TO_TICK } from "./swipe";
 import { fileItem, PACKING_KINDS, suggestPacking } from "./words";
 
 describe("parseQuickAdd", () => {
@@ -35,35 +46,108 @@ describe("layOutPacking", () => {
       name,
       category: "clothing",
       person_id: null,
+      bag_id: null,
       bag: null,
       pocket: null,
       packed: false,
+      details: {},
+      created_at: "2026-12-28T12:00:00Z",
       ...rest,
     }) as PackingItem;
   const maya = { id: "maya", name: "Maya" } as Person;
+  const bag = (id: string, name: string, rest: Partial<Bag> = {}): Bag =>
+    ({
+      id,
+      name,
+      person_id: null,
+      kind: "suitcase",
+      pockets: [],
+      ...rest,
+    }) as Bag;
+  const carryOn = bag("carry-on", "Carry-on", {
+    pockets: ["Garment sleeve", "Front pocket"],
+  });
+  const tote = bag("tote", "Tote");
+  const duffel = bag("duffel", "Duffel", { person_id: "maya" });
+  const inCarryOn = { bag_id: "carry-on", bag: "Carry-on" };
   const items = [
-    thing("Dress", { bag: "Carry-on", pocket: "Garment sleeve" }),
-    thing("Boots", { bag: "Carry-on", person_id: "maya" }),
-    thing("Coat", { bag: "Carry-on", packed: true }),
-    thing("Hoops", { bag: "Carry-on", pocket: "Front pocket", packed: true }),
-    thing("Charger", { bag: "Tote", category: "electronics" }),
+    thing("Dress", { ...inCarryOn, pocket: "Garment sleeve" }),
+    thing("Boots", { ...inCarryOn, person_id: "maya" }),
+    thing("Coat", { ...inCarryOn, packed: true }),
+    thing("Hoops", { ...inCarryOn, pocket: "Front pocket", packed: true }),
+    thing("Charger", { bag_id: "tote", bag: "Tote", category: "electronics" }),
     thing("Umbrella"),
   ];
 
   it("by bag: the pile with no bag first, then each bag split by pocket", () => {
-    const blocks = layOutPacking(items, "bags", [maya]);
-    expect(blocks.map((b) => [b.label, b.bag, b.left, b.total])).toEqual([
-      ["Not in a bag yet", null, 1, 1],
-      ["Carry-on", "Carry-on", 2, 4],
-      ["Tote", "Tote", 1, 1],
+    const blocks = layOutPacking(items, "bags", [maya], {
+      bags: [tote, carryOn],
+    });
+    expect(blocks.map((b) => [b.label, b.bag?.id, b.left, b.total])).toEqual([
+      ["Not in a bag yet", undefined, 1, 1],
+      ["Carry-on", "carry-on", 2, 4],
+      ["Tote", "tote", 1, 1],
     ]);
+    // Pockets come in the bag's own order, not the alphabet's.
     expect(
       blocks[1].sections.map((s) => [s.label, s.items.map((i) => i.name)]),
     ).toEqual([
       [null, ["Boots", "Coat"]],
-      ["Front pocket", ["Hoops"]],
       ["Garment sleeve", ["Dress"]],
+      ["Front pocket", ["Hoops"]],
     ]);
+  });
+
+  it("by bag: an empty bag still shows, a person's bags before shared ones", () => {
+    const blocks = layOutPacking(items, "bags", [maya], {
+      bags: [tote, carryOn, duffel],
+    });
+    expect(blocks.map((b) => [b.label, b.total])).toEqual([
+      ["Not in a bag yet", 1],
+      ["Duffel", 0],
+      ["Carry-on", 4],
+      ["Tote", 1],
+    ]);
+  });
+
+  it("by bag: a thing whose bag is not coming waits in the pile", () => {
+    const blocks = layOutPacking(items, "bags", [maya], { bags: [carryOn] });
+    expect(blocks[0].sections[0].items.map((i) => i.name)).toEqual([
+      "Charger",
+      "Umbrella",
+    ]);
+  });
+
+  it("counts a whole bag, even when the list is narrowed to what is left", () => {
+    expect(inBag(items, carryOn.id)).toEqual({ total: 4, left: 2 });
+    expect(inBag(filterByShow(items, "left"), carryOn.id).total).toBe(2);
+    expect(inBag(items, duffel.id)).toEqual({ total: 0, left: 0 });
+  });
+
+  it("shows everything, what is left, what is packed, or what has no bag", () => {
+    const names = (show: Parameters<typeof filterByShow>[1]) =>
+      filterByShow(items, show).map((i) => i.name);
+    expect(names("all")).toHaveLength(6);
+    expect(names("left")).toEqual(["Dress", "Boots", "Charger", "Umbrella"]);
+    expect(names("packed")).toEqual(["Coat", "Hoops"]);
+    expect(names("loose")).toEqual(["Umbrella"]);
+    expect(toPackingShow("nonsense")).toBe("all");
+    expect(toPackingSort(undefined)).toBe("left");
+  });
+
+  it("orders a group by what is left, by name, or newest first", () => {
+    const mixed = [
+      thing("Socks", { packed: true, created_at: "2026-12-28T12:03:00Z" }),
+      thing("Belt", { created_at: "2026-12-28T12:01:00Z" }),
+      thing("Hat", { created_at: "2026-12-28T12:02:00Z" }),
+    ];
+    const order = (sort: "left" | "name" | "new") =>
+      layOutPacking(mixed, "people", [], { sort })[0].sections[0].items.map(
+        (i) => i.name,
+      );
+    expect(order("left")).toEqual(["Belt", "Hat", "Socks"]);
+    expect(order("name")).toEqual(["Belt", "Hat", "Socks"]);
+    expect(order("new")).toEqual(["Socks", "Hat", "Belt"]);
   });
 
   it("by person: each person, then what is shared", () => {
@@ -140,10 +224,35 @@ describe("layOutPacking", () => {
     ).toEqual([null]);
   });
 
-  it("knows each bag's pockets", () => {
-    expect(pocketNames(items)).toEqual({
-      "Carry-on": ["Front pocket", "Garment sleeve"],
+  it("reads a bag's kind from its name and tidies typed pockets", () => {
+    expect(guessBagKind("Blue backpack")).toBe("backpack");
+    expect(guessBagKind("carry-on")).toBe("carry_on");
+    expect(guessBagKind("Makeup bag")).toBe("toiletry");
+    expect(guessBagKind("Big one")).toBe("suitcase");
+    expect(parsePockets(" Lid, front pocket,, lid ; Shoe bag ")).toEqual([
+      "Lid",
+      "front pocket",
+      "Shoe bag",
+    ]);
+  });
+
+  it("keeps only the facts that fit the kind of thing", () => {
+    const all = { when: "morning", keep_close: true, charge: true } as const;
+    expect(detailsFor("health", all)).toEqual({
+      when: "morning",
+      keep_close: true,
     });
+    expect(detailsFor("clothing", all)).toEqual({});
+    expect(detailsFor("electronics", { ...all, last: true })).toEqual({
+      keep_close: true,
+      charge: true,
+      last: true,
+    });
+    // Whatever is stored, an item reads safely.
+    expect(detailsOf({ details: { when: "noon", other: 1 } })).toEqual({});
+    expect(
+      detailTags({ category: "health", details: { when: "both", last: true } }),
+    ).toEqual(["Morning and evening", "Last thing"]);
   });
 
   it("names what is left, essentials first", () => {
@@ -340,5 +449,26 @@ describe("starter sets", () => {
     ]) {
       expect(all).toContain(name);
     }
+  });
+});
+
+describe("swiping a row", () => {
+  it("waits until the finger has really moved", () => {
+    expect(readSwipe(4, 3)).toBe("undecided");
+  });
+
+  it("takes a drag to the right as a swipe, anything else as a scroll", () => {
+    expect(readSwipe(30, 4)).toBe("swipe");
+    expect(readSwipe(12, 30)).toBe("scroll");
+    expect(readSwipe(-30, 2)).toBe("scroll");
+    expect(readSwipe(20, 18)).toBe("scroll");
+  });
+
+  it("follows the finger, then drags its feet past the point of ticking", () => {
+    expect(pull(-20)).toBe(0);
+    expect(pull(40)).toBe(40);
+    expect(pull(SWIPE_TO_TICK)).toBe(SWIPE_TO_TICK);
+    expect(pull(SWIPE_TO_TICK + 30)).toBe(SWIPE_TO_TICK + 10);
+    expect(pull(2000)).toBe(128);
   });
 });
