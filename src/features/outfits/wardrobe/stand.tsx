@@ -13,9 +13,9 @@ import { slotFor } from "../garments";
 import { isLocked, packingState } from "../looks";
 import { OutfitFigure } from "../outfit-figure";
 import type { OutfitView } from "../queries";
+import lockClosed from "../room/pictures/lock-closed.webp";
 import { letters } from "./fit";
 import { timeOfStand } from "./one-day";
-import padlock from "./padlock.webp";
 import type { Stand } from "./shelves";
 import styles from "./wardrobe.module.css";
 
@@ -122,7 +122,7 @@ const Plate = ({
 }) => (
   <span className={styles.name} aria-hidden>
     <NamePlate empty={empty} className={styles.plate}>
-      {locked && <Image src={padlock} alt="" className={styles.lock} />}
+      {locked && <Image src={lockClosed} alt="" className={styles.lock} />}
       <span className={styles.words}>{name}</span>
     </NamePlate>
   </span>

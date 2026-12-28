@@ -1,5 +1,3 @@
-import { X } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { listActivities } from "@/features/itinerary/queries";
@@ -22,6 +20,8 @@ import { Dressing } from "./dressing";
 import { dressingFor } from "./dressing-for";
 import { DressingRoom } from "./dressing-room";
 import { LookMenu } from "./look-menu";
+import { occasionOf } from "./occasion";
+import { Room, type View } from "./scenery";
 
 /**
  * One look, worn and ready to be changed: the strip on top, her on the
@@ -35,20 +35,32 @@ export async function LookRoom({
   outfitId,
   wardrobe,
   closeHref = `${routes.outfits(spaceKey, tripId)}#outfit-${outfitId}`,
-  tools,
+  views,
   place,
+  view,
+  others,
+  looks,
 }: {
   spaceKey: string;
   tripId: string;
   outfitId: string;
-  /** The trip's looks, beside her where there is room. */
+  /**
+   * The trip's looks, beside her where there is room. With `data-columns="2"`
+   * on it, it gets the width for two on a very wide screen.
+   */
   wardrobe?: ReactNode;
-  /** Back to every look, where the wardrobe does not fit beside her. */
+  /** Every look on its shelf: "Every day" in the View menu. */
   closeHref?: string;
-  /** How to look at the wardrobe, where it stands beside her. */
-  tools?: ReactNode;
-  /** Moves it within its day, in the panel with its name and plans. */
+  /** More lines for the View menu, after "Every day". */
+  views?: ReactNode;
+  /** The other people's looks: lines for the same menu, after "One look". */
+  others?: ReactNode;
+  /** The looks one can step through, by id, in the order of the trip. */
+  looks: string[];
+  /** Moves a look without a plan in its day; stands with its name and plans. */
   place?: ReactNode;
+  /** What is outside the window. */
+  view?: View;
 }) {
   const [trip, links, packingItems, people, activities] = await Promise.all([
     getTrip(spaceKey, tripId),
@@ -57,71 +69,94 @@ export async function LookRoom({
     listPeople(spaceKey),
     listActivities(spaceKey, tripId),
   ]);
-  const outfit = buildOutfitViews(links, packingItems, activities).find(
-    (candidate) => candidate.id === outfitId,
-  );
+  const all = buildOutfitViews(links, packingItems, activities);
+  const outfit = all.find((candidate) => candidate.id === outfitId);
   if (!outfit) notFound();
 
   const wearer = people.find((person) => person.id === outfit.person_id);
+  const at = looks.indexOf(outfit.id);
+  const nextTo = (id: string | undefined, which: string) => {
+    const look = id && all.find((candidate) => candidate.id === id);
+    return look
+      ? {
+          name: inShort(look.name),
+          label: `The look ${which}, ${look.name}`,
+          href: routes.outfit(spaceKey, tripId, look.id),
+        }
+      : undefined;
+  };
   const dressing = dressingFor({
     spaceKey,
     outfit,
     links,
     packingItems,
     people,
+    occasion: occasionOf({
+      spaceKey,
+      tripId,
+      outfit,
+      plans: outfit.plans,
+      activities,
+    }),
   });
   // The weather is about what she would go out in: the choice that counts.
   const goesOut = wornInEach(dressing.look)[shownChoice(outfit) - 1];
 
   return (
-    <Dressing
-      // A look next door is another room, not this one with new clothes.
-      key={outfit.id}
-      {...dressing}
-    >
-      <DressingRoom
-        name={outfit.name}
-        wardrobe={wardrobe && <Suspense>{wardrobe}</Suspense>}
-        weather={
-          <Suspense>
-            <OutfitWeather
+    <Room wardrobe={wardrobe && <Suspense>{wardrobe}</Suspense>}>
+      <Dressing
+        // A look next door is dressed afresh, not this one with new clothes.
+        key={outfit.id}
+        {...dressing}
+      >
+        <DressingRoom
+          name={outfit.name}
+          view={view}
+          weather={
+            <Suspense>
+              <OutfitWeather
+                spaceKey={spaceKey}
+                tripId={tripId}
+                outfit={outfit}
+                wornFor={outfit.plans}
+                activities={activities}
+                slots={
+                  new Set(
+                    packingItems
+                      .filter((item) => goesOut.includes(item.id))
+                      .map(slotFor),
+                  )
+                }
+              />
+            </Suspense>
+          }
+        >
+          <div className="relative z-20 px-5 pt-[calc(0.625rem+var(--safe-top))]">
+            <TitleBar
               spaceKey={spaceKey}
               tripId={tripId}
-              outfit={outfit}
-              wornFor={outfit.plans}
-              activities={activities}
-              slots={
-                new Set(
-                  packingItems
-                    .filter((item) => goesOut.includes(item.id))
-                    .map(slotFor),
-                )
+              title={outfit.name}
+              line={
+                wornLine(outfit, outfit.plans) ?? wearer?.name ?? "For anyone"
               }
-            />
-          </Suspense>
-        }
-      >
-        <div className="relative z-20 px-5 pt-[calc(0.625rem+var(--safe-top))]">
-          <TitleBar
-            spaceKey={spaceKey}
-            tripId={tripId}
-            title={outfit.name}
-            line={
-              wornLine(outfit, outfit.plans) ?? wearer?.name ?? "For anyone"
-            }
-            one={{ name: outfit.name }}
-            tools={
-              <>
-                {tools && <div className="contents max-xl:hidden">{tools}</div>}
+              one={{
+                name: outfit.name,
+                before: nextTo(looks[at - 1], "before"),
+                after: nextTo(at < 0 ? undefined : looks[at + 1], "after"),
+              }}
+              tools={
                 <LookMenu
+                  everyHref={closeHref}
+                  views={views}
+                  others={others}
                   about={
                     <AboutLook
-                      place={place}
                       spaceKey={spaceKey}
                       outfit={outfit}
                       people={people}
                       activities={activities}
                       days={eachDay(trip.start_date, trip.end_date)}
+                      place={place}
                     />
                   }
                   person={wearer?.name}
@@ -134,23 +169,16 @@ export async function LookRoom({
                     />
                   )}
                 </LookMenu>
-              </>
-            }
-            add={
-              <>
-                <AddItem />
-                <Link
-                  href={closeHref}
-                  aria-label="Close, back to all looks"
-                  className="strip-tool px-2.5 xl:hidden"
-                >
-                  <X className="size-5" aria-hidden />
-                </Link>
-              </>
-            }
-          />
-        </div>
-      </DressingRoom>
-    </Dressing>
+              }
+              add={<AddItem />}
+            />
+          </div>
+        </DressingRoom>
+      </Dressing>
+    </Room>
   );
 }
+
+/** "Dinner in town" is "Dinner" where it only names the look next door. */
+const inShort = (name: string) =>
+  name.split(/ (?:in|at|on|to|with|for|by|and|&) |, /i)[0];

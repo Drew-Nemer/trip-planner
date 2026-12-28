@@ -449,7 +449,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfit-figure",
         area: "outfits",
         title: "Tap the look",
-        body: "Tap or drag clothes on and off. The three dots at the top have its name, plans and notes, and Delete.",
+        body: "Tap or drag clothes on and off. The hanger at the top has its name, plans and notes, and Delete.",
       },
     ],
   },
@@ -468,7 +468,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "outfits",
         title: "Tap the plus on a shelf",
-        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap the three dots, then “Name, plans and notes”.",
+        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap the hanger at the top, then “Name, plans and notes”.",
       },
     ],
   },
