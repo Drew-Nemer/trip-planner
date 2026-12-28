@@ -1,0 +1,98 @@
+"use client";
+
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { frost } from "@/components/kit/day";
+import styles from "./wardrobe.module.css";
+
+/** How much of a look has to be in view for it to count as in view. */
+const WHOLE = 0.97;
+
+/**
+ * What stands on a shelf. When it is more than fits, the shelf slides
+ * sideways, by finger or with an arrow at the end that has more. A look that
+ * is only partly in view fades out, so no figure is ever cut in half.
+ */
+export function Row({ children }: { children: ReactNode }) {
+  const row = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+
+  const look = useCallback(() => {
+    const shelf = row.current;
+    if (!shelf) return;
+    const { left, width } = shelf.getBoundingClientRect();
+    const slides = shelf.scrollWidth > shelf.clientWidth + 1;
+    for (const stand of shelf.children) {
+      const box = stand.getBoundingClientRect();
+      const seen = Math.min(box.right, left + width) - Math.max(box.left, left);
+      const isWhole = seen >= Math.min(box.width, width) * WHOLE;
+      stand.toggleAttribute("data-cut", slides && !isWhole);
+    }
+    const next = {
+      left: slides && shelf.scrollLeft > 2,
+      right:
+        slides && shelf.scrollLeft + shelf.clientWidth < shelf.scrollWidth - 2,
+    };
+    setMore((now) =>
+      now.left === next.left && now.right === next.right ? now : next,
+    );
+  }, []);
+
+  // Runs again when looks come and go: `children` is new then.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    const shelf = row.current;
+    if (!shelf) return;
+    look();
+    const sizes = new ResizeObserver(look);
+    sizes.observe(shelf);
+    return () => sizes.disconnect();
+  }, [look, children]);
+
+  /** On to the first look that is not whole yet, on that side. */
+  const slide = (side: -1 | 1) => {
+    const shelf = row.current;
+    if (!shelf) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    shelf.scrollBy({
+      left: side * shelf.clientWidth * 0.7,
+      behavior: calm ? "instant" : "smooth",
+    });
+  };
+
+  return (
+    <>
+      <ul ref={row} className={styles.row} onScroll={look}>
+        {children}
+      </ul>
+      {more.left && (
+        <button
+          type="button"
+          aria-label="Earlier looks"
+          className={`${frost("button")} ${styles.slide}`}
+          data-side="left"
+          onClick={() => slide(-1)}
+        >
+          <ChevronLeft className="size-5" aria-hidden />
+        </button>
+      )}
+      {more.right && (
+        <button
+          type="button"
+          aria-label="Later looks"
+          className={`${frost("button")} ${styles.slide}`}
+          data-side="right"
+          onClick={() => slide(1)}
+        >
+          <ChevronRight className="size-5" aria-hidden />
+        </button>
+      )}
+    </>
+  );
+}

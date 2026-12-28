@@ -20,7 +20,7 @@ import {
 } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DAY_PARTS, type DayPart, placeAtEnd } from "../place";
-import { Bay, Bays } from "./bay";
+import { Bay, Bays, MANY_DAYS } from "./bay";
 import { fitOf } from "./fit";
 import { MoveLook } from "./move-look";
 import { type LookFor, NewLook } from "./new-look";
@@ -34,7 +34,7 @@ import {
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
 import { ShowDressing } from "./show-dressing";
-import { EmptyStand, isBare, LookStand } from "./stand";
+import { EmptyStand, LookStand } from "./stand";
 import styles from "./wardrobe.module.css";
 import {
   EveryDayPicture,
@@ -302,7 +302,12 @@ const objectFor = (plan: Activity | null) =>
  */
 export function ShelvesBeside(props: WardrobeProps) {
   return (
-    <nav className={styles.beside} aria-label="All looks">
+    <nav
+      className={styles.beside}
+      aria-label="All looks"
+      // On a very wide screen the room gives two columns of days more width.
+      data-columns={props.shelves.length >= MANY_DAYS ? 2 : undefined}
+    >
       {props.dressing && <ShowDressing outfitId={props.dressing} />}
       <EveryDay {...props} />
     </nav>
@@ -334,8 +339,6 @@ function EveryDay(props: WardrobeProps) {
           }
           line={shelf.day ? formatMonthDay(shelf.day) : "No day yet"}
           object={shelf.day ? objectFor(shelf.main) : OBJECTS.suitcase}
-          many={shelf.stands.length > 2}
-          rail={shelf.stands.some(isBare)}
         >
           {shelf.stands.map((stand) => (
             <OnShelf
@@ -369,8 +372,6 @@ function OneDay(props: WardrobeProps & { day: string }) {
           name={label}
           line={line}
           object={PART_OBJECTS[part]}
-          many={here.length > 1}
-          rail={here.some(isBare)}
           add={<AddHere {...props} part={part} stands={here} />}
         >
           {here.map((stand) => (

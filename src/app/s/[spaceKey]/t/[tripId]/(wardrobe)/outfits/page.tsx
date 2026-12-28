@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { LookRoom } from "@/features/outfits/room/look-room";
 import { EmptyRoom } from "@/features/outfits/room/scenery";
+import { Arriving } from "@/features/outfits/wardrobe/arriving";
 import { OpenOnWide } from "@/features/outfits/wardrobe/open-on-wide";
 import { readWardrobe } from "@/features/outfits/wardrobe/read";
 import {
@@ -35,7 +36,15 @@ type Props = {
  * both beside each other. A phone shows the shelves, and a look opens over
  * them.
  */
-export default async function OutfitsPage({ params, searchParams }: Props) {
+export default function OutfitsPage(props: Props) {
+  return (
+    <Arriving>
+      <Outfits {...props} />
+    </Arriving>
+  );
+}
+
+async function Outfits({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const search = await searchParams;
   const wardrobe = await readWardrobe({ spaceKey, tripId }, search);
