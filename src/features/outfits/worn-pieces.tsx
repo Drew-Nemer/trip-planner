@@ -168,10 +168,15 @@ export function flyToHanger(pieceId: string, part: Slot, from: Spot) {
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       const hung = document.querySelector(
-        `[data-hanger="${pieceId}"] .tile svg`,
+        `[data-hanger="${pieceId}"] .tile svg, [data-hanger="${pieceId}"][data-garment] svg`,
       );
-      const home = hung ?? document.getElementById(`part-${part}`);
-      const row = home?.closest("ul, [role=tablist]")?.getBoundingClientRect();
+      const home =
+        hung ??
+        document.getElementById(`part-${part}`) ??
+        document.querySelector("[data-closet]");
+      const row = home
+        ?.closest("ul, [role=tablist], [role=radiogroup], [data-closet]")
+        ?.getBoundingClientRect();
       const copy = (hung?.cloneNode(true) ?? worn) as SVGSVGElement | undefined;
       if (!home || !row || !copy) return;
       const at = home.getBoundingClientRect();

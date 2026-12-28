@@ -1,0 +1,178 @@
+/* The dressing room. Its drawing is 390 by 844 on a phone, and everything in
+   it is placed in that drawing's own pixels: `--u` is how large one of them is
+   on this screen, `--foot` is where the drawing's line 596 falls (the top of
+   the rail), and `--mid` is the middle of the window and the podium. The
+   figure therefore always stands on the podium, on any phone and beside the
+   closet on a computer. */
+.room {
+  --h: max(100dvh, 32rem);
+  --rail: 166px;
+  --floor-gap: calc(var(--frame-bottom) + 10px + var(--rail));
+  --foot: calc(var(--h) - var(--floor-gap));
+  --ceiling: var(--frame-top);
+  position: relative;
+  container-type: inline-size;
+  height: var(--h);
+  overflow: hidden;
+  background-color: #e8cec7;
+}
+.stage {
+  --u: min(
+    calc((var(--foot) - var(--ceiling)) / 530),
+    calc((100cqw - 84px) / 258)
+  );
+  --mid: calc((100cqw - 70px) / 2);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.stage[data-choices] {
+  --mid: calc((100cqw - 18px) / 2);
+}
+.layer {
+  position: absolute;
+  pointer-events: none;
+}
+.wall {
+  inset: 0;
+  background-size: 130px 130px;
+}
+.floor {
+  inset: calc(var(--foot) - 124 * var(--u)) 0 0;
+  background-position: calc(var(--mid) - 160 * var(--u)) 0;
+  background-repeat: repeat-x;
+  background-size: calc(368 * var(--u)) max(calc(372 * var(--u)), 100%);
+}
+.view {
+  top: calc(var(--foot) - 512 * var(--u));
+  left: calc(var(--mid) - 112 * var(--u));
+  width: calc(224 * var(--u));
+  height: calc(358 * var(--u));
+  border-radius: calc(112 * var(--u)) calc(112 * var(--u)) 0 0;
+  background-size: cover;
+  background-position: bottom;
+}
+.frame {
+  top: calc(var(--foot) - 538 * var(--u));
+  left: calc(var(--mid) - 150 * var(--u));
+  width: calc(300 * var(--u));
+  height: calc(420 * var(--u));
+  background-size: 100% 100%;
+}
+.curtain {
+  top: 0;
+  height: calc(var(--foot) - 88 * var(--u));
+  background-size: 100% 100%;
+}
+.curtain[data-side="left"] {
+  left: -8px;
+  width: 56px;
+}
+.curtain[data-side="right"] {
+  right: -10px;
+  width: 124px;
+}
+.podium {
+  top: calc(var(--foot) - 145 * var(--u));
+  left: calc(var(--mid) - 180 * var(--u));
+  width: calc(360 * var(--u));
+  height: calc(180 * var(--u));
+  background-size: 100% 100%;
+}
+.shadow {
+  top: calc(var(--foot) - 58 * var(--u));
+  left: calc(var(--mid) - 88 * var(--u));
+  width: calc(182 * var(--u));
+  height: calc(26 * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(60 44 30 / 0.42),
+    rgb(60 44 30 / 0)
+  );
+}
+/* Where a piece can be let go to put it on: the room above the rail. */
+.target {
+  position: absolute;
+  inset: 0 0 var(--floor-gap);
+}
+.figure {
+  position: absolute;
+  top: calc(var(--foot) - 505 * var(--u));
+  left: calc(var(--mid) - 104 * var(--u));
+  height: calc(486 * var(--u));
+}
+
+/* What she wears, down the right curtain. `--worn` is how many there are: the
+   tiles draw together, and shrink a little, before the last one is cut off. */
+.worn {
+  --room: calc(var(--foot) - var(--ceiling) - 14px);
+  --step: clamp(50px, calc(var(--room) / var(--worn)), 72px);
+  position: absolute;
+  top: var(--ceiling);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--step) * 0.22);
+  max-height: calc(var(--foot) - var(--ceiling));
+  overflow-y: auto;
+  padding: 14px 12px 10px 14px;
+  scrollbar-width: none;
+}
+.worn::-webkit-scrollbar {
+  display: none;
+}
+.worn button[data-on="curtain"] {
+  --size: calc(var(--step) * 0.78);
+}
+/* The words lie over the tile's lower edge, so several in a row stay clear. */
+.worn button [data-side="below"] {
+  top: calc(100% - 9px);
+}
+
+.actions {
+  position: absolute;
+  bottom: calc(var(--floor-gap) + 10px);
+  left: 10px;
+  display: flex;
+  gap: 8px;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 14px 0 11px;
+  border-radius: 15px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+}
+.weather {
+  position: absolute;
+  bottom: calc(var(--floor-gap) + 64px);
+  left: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  cursor: pointer;
+}
+.nudge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--hot);
+}
+.railPlace {
+  position: absolute;
+  right: 10px;
+  bottom: calc(var(--frame-bottom) + 10px);
+  left: 10px;
+}

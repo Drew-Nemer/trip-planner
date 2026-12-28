@@ -1,0 +1,54 @@
+import { COLORS } from "../croquis/croquis";
+import type { Slot } from "../garments";
+
+/** What the empty hanger on each part's rail says. */
+export const NONE: Record<Slot, string> = {
+  beauty: "None",
+  layer: "No coat",
+  dress: "No dress",
+  top: "No top",
+  bottom: "No bottoms",
+  under: "None",
+  shoes: "No shoes",
+  bag: "No bag",
+  accessory: "None",
+  extra: "None",
+};
+
+// Words that say too little on their own: a "puffer jacket" is a "Puffer".
+const PLAIN =
+  /^(jackets?|tops?|shirts?|pants|trousers|boots?|shoes?|bags?|hats?|heels|sneakers|set|suit|outfit)$/i;
+const ROOM = 11;
+
+const isColor = (word: string) =>
+  COLORS.some(([words]) => word.match(words)?.[0].length === word.length);
+const title = (words: string) => words[0].toUpperCase() + words.slice(1);
+
+/** One or two words for a small label: "Camel wool coat" is "Wool coat". */
+export function shortName(name: string): string {
+  const all = name.trim().split(/\s+/);
+  const words = all.filter((word) => !isColor(word.toLowerCase()));
+  const last = words.at(-1) ?? all.at(-1) ?? name;
+  const before = words.at(-2);
+  if (before && `${before} ${last}`.length <= ROOM) {
+    return title(`${before} ${last}`);
+  }
+  return title(before && PLAIN.test(last) ? before : last);
+}
+
+/**
+ * Short names for pieces that hang side by side. Two that would read the
+ * same go by the start of their whole names instead, which is where people
+ * put the color.
+ */
+export function shortNames(
+  pieces: { id: string; name: string }[],
+): Map<string, string> {
+  const short = pieces.map((piece) => shortName(piece.name));
+  return new Map(
+    pieces.map((piece, place) => {
+      const same = short.filter((each) => each === short[place]).length > 1;
+      return [piece.id, same ? piece.name : short[place]];
+    }),
+  );
+}

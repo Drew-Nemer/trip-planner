@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { GarmentPicture } from "../garment-picture/garment-picture";
 import { garmentShapeFor } from "../garment-picture/shapes";
 import type { CroquisSlot, Look, Shape } from "./croquis";
@@ -86,6 +86,7 @@ export function PiecePicture({
   size = 40,
   label,
   className,
+  fallback = null,
 }: {
   name: string;
   slot: CroquisSlot;
@@ -94,6 +95,8 @@ export function PiecePicture({
   size?: number;
   label?: string;
   className?: string;
+  /** Shown for a piece that has no drawing, such as an icon. */
+  fallback?: ReactNode;
 }) {
   const look = lookWith(name, slot, changes);
   if (look)
@@ -113,5 +116,7 @@ export function PiecePicture({
       label={label}
       className={className}
     />
-  ) : null;
+  ) : (
+    fallback
+  );
 }

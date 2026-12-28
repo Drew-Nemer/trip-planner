@@ -1,5 +1,5 @@
-import type { Outfit, TimeOfDay } from "@/lib/database.types";
-import { formatShortDay } from "@/lib/dates";
+import type { Activity, Outfit, TimeOfDay } from "@/lib/database.types";
+import { formatShortDay, formatTime, formatWeekday } from "@/lib/dates";
 
 /** Times of day an outfit can be for, in the order a day runs. */
 export const TIMES_OF_DAY: Record<TimeOfDay, string> = {
@@ -21,6 +21,20 @@ export function whenLabel(
     outfit.time_of_day && TIMES_OF_DAY[outfit.time_of_day],
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** "Sat 7:30 PM, Harrison’s": the plan a look is for, or else its own day. */
+export function wornLine(
+  outfit: Pick<Outfit, "day" | "time_of_day">,
+  plans: Pick<Activity, "day" | "start_time" | "location" | "title">[],
+): string | null {
+  const plan = plans[0];
+  if (!plan) return whenLabel(outfit);
+  const day = formatWeekday(plan.day).slice(0, 3);
+  const when = plan.start_time ? `${day} ${formatTime(plan.start_time)}` : day;
+  // An address begins with the place's name; the street is on the plan.
+  const place = plan.location?.split(",")[0].trim();
+  return `${when}, ${place || plan.title}`;
 }
 
 /** Outfits in the order they are worn; ones with no day set come last. */

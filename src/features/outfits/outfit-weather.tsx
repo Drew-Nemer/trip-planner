@@ -1,3 +1,9 @@
+import { frost } from "@/components/kit/day";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
@@ -6,10 +12,12 @@ import { conditionFor } from "@/features/weather/conditions";
 import { getRouteForecast } from "@/features/weather/forecast";
 import type { Activity, Outfit } from "@/lib/database.types";
 import type { Slot } from "./garments";
+import styles from "./room/room.module.css";
 import { weatherNote } from "./weather-note";
 
 /**
- * One line on the weather this outfit will be worn in, and what it lacks for
+ * The weather this outfit will be worn in, as a small button in the room that
+ * says more when tapped, with a red dot when the outfit lacks something for
  * it. Weather is a nicety: with no forecast, nothing is shown.
  */
 export async function OutfitWeather({
@@ -45,15 +53,24 @@ export async function OutfitWeather({
   const { label, icon: Icon } = conditionFor(note.code);
 
   return (
-    <p className="mb-3 flex items-start gap-1.5 text-sm text-muted-foreground">
-      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span>
-        <span className="sr-only">{label}. </span>
+    <Popover>
+      <PopoverTrigger
+        aria-label={`Weather: ${label}, ${note.forecast}`}
+        className={`press ${frost("button")} ${styles.weather}`}
+      >
+        <Icon className="size-[22px]" aria-hidden />
+        {note.nudge && <span className={styles.nudge} aria-hidden />}
+      </PopoverTrigger>
+      <PopoverContent
+        side="right"
+        align="end"
+        className="w-60 rounded-2xl text-[15px] leading-snug"
+      >
         {note.forecast}.
         {note.nudge && (
-          <span className="font-medium text-ink"> {note.nudge}</span>
+          <span className="mt-1 block font-bold">{note.nudge}</span>
         )}
-      </span>
-    </p>
+      </PopoverContent>
+    </Popover>
   );
 }
