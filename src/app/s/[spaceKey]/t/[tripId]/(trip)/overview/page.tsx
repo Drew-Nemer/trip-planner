@@ -5,6 +5,7 @@ import { Empty } from "@/components/empty";
 import { AREA_ICONS, AREA_TINTS, DressForm } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
 import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
+import { BeforeYouGoCard } from "@/features/itinerary/before-you-go-card";
 import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
 import { mapLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
@@ -85,11 +86,13 @@ async function Overview({ params }: Props) {
     getPlanTimings(spaceKey, tripId),
   ]);
   const now = await visitorNow();
+  const today = now?.slice(0, 10) ?? null;
+  const phase = today && tripStage(trip.start_date, trip.end_date, today).phase;
   // A trip that is over has nothing left to get ready.
-  const over =
-    now !== null &&
-    tripStage(trip.start_date, trip.end_date, now.slice(0, 10)).phase ===
-      "after";
+  const over = phase === "after";
+  // Before they go, and only then: on the trip itself, a list of what is
+  // still missing would read as a backlog.
+  const beforeTheTrip = phase === "before";
 
   const plans = activities
     .filter((a) => a.status !== "idea" && a.status !== "skipped")
@@ -196,6 +199,13 @@ async function Overview({ params }: Props) {
               : undefined
           }
         />
+        {beforeTheTrip && (
+          <BeforeYouGoCard
+            trip={trip}
+            activities={activities}
+            planHref={routes.trip(spaceKey, tripId)}
+          />
+        )}
         <nav aria-label="Areas of the trip">
           <ul className="card divide-y divide-border overflow-hidden">
             <AreaRow

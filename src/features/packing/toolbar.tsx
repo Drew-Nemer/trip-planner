@@ -4,7 +4,6 @@ import {
   ArrowUpDown,
   ChevronDown,
   Eye,
-  LayoutList,
   type LucideIcon,
   Users,
 } from "lucide-react";
@@ -19,11 +18,6 @@ import {
 
 type Option<Value extends string> = { value: Value; label: string };
 
-const GROUPS: Option<PackingView>[] = [
-  { value: "list", label: "By kind" },
-  { value: "bags", label: "By bag" },
-  { value: "people", label: "By person" },
-];
 const SHOWS: Option<PackingShow>[] = [
   { value: "all", label: "Everything" },
   { value: "left", label: "Left to pack" },
@@ -90,13 +84,13 @@ function Menu<Value extends string>({
       <Icon className="size-4 shrink-0" aria-hidden />
       <span
         aria-hidden
-        className={`max-w-32 truncate ${!quiet ? "" : changed ? "hidden sm:inline" : "hidden"}`}
+        className={`max-w-32 truncate ${!quiet ? "max-[359px]:hidden" : changed ? "hidden sm:inline" : "hidden"}`}
       >
         {current?.label}
       </span>
       <ChevronDown
         aria-hidden
-        className={`size-3.5 shrink-0 opacity-60 ${!quiet ? "" : changed ? "hidden sm:inline" : "hidden"}`}
+        className={`size-3.5 shrink-0 opacity-60 ${!quiet ? "max-[389px]:hidden" : changed ? "hidden sm:inline" : "hidden"}`}
       />
       <select
         ref={select}
@@ -116,8 +110,8 @@ function Menu<Value extends string>({
 }
 
 /**
- * The one row that says how the list is laid out: how it is grouped, whose
- * things, which of them, and in what order. Each choice lives in the address,
+ * The one row that narrows the list: whose things, which of them, and in what
+ * order. How it is grouped is the View button up in the title strip. Each choice lives in the address,
  * so going back, reloading or sharing the page keeps it.
  */
 export function PackingToolbar({
@@ -163,15 +157,6 @@ export function PackingToolbar({
       aria-label="How the list is shown"
       className="flex flex-wrap items-center gap-1.5"
     >
-      <Menu
-        icon={LayoutList}
-        label="Group the list"
-        value={view}
-        usual="list"
-        tour="packing-views"
-        options={GROUPS}
-        onPick={(value) => go({ view: value })}
-      />
       {people.length > 0 && view !== "people" && (
         <Menu
           icon={Users}

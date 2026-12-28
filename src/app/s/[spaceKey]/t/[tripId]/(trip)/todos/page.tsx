@@ -22,13 +22,15 @@ export default async function TodosPage(props: Props) {
         tripId={tripId}
         title="To-dos"
         add={
-          <AddButton adds="To-do" title="Add a to-do">
-            <QuickAdd
-              onAdd={addTodo.bind(null, spaceKey, tripId)}
-              label="Add a to-do"
-              placeholder="Book the dog sitter"
-            />
-          </AddButton>
+          <span data-tour="todo-add" className="inline-flex">
+            <AddButton adds="To-do" title="Add a to-do">
+              <QuickAdd
+                onAdd={addTodo.bind(null, spaceKey, tripId)}
+                label="Add a to-do"
+                placeholder="Book the dog sitter"
+              />
+            </AddButton>
+          </span>
         }
       />
       <Todos {...props} />

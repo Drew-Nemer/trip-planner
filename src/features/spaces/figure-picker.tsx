@@ -1,6 +1,14 @@
 "use client";
 
-import { type ReactNode, useOptimistic, useTransition } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { saved } from "@/components/save-failed";
 import {
   BUILDS_OFFERED,
@@ -13,6 +21,7 @@ import {
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import type { Person } from "@/lib/database.types";
 import { type Figure, figureOf } from "./avatar";
+import { SkinSlider } from "./skin-slider";
 
 /** Plain clothes, so the figure's shape and hair are what you look at. */
 const BASICS = [
@@ -63,9 +72,39 @@ function Swatch({
   );
 }
 
+/** How long a slider rests before its place is saved. */
+const SETTLED_MS = 400;
+
 /**
- * Picks how a person's figure is drawn. Each tap shows on the figure at once
- * and saves by itself; nothing here has to be filled in.
+ * Holds back a save while a value is still moving. It runs once the value
+ * has rested, or at once when `now` is called or the panel closes.
+ */
+function useSettled(save: () => void) {
+  const latest = useRef(save);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    latest.current = save;
+  });
+  const cancel = useCallback(() => {
+    const waiting = timer.current !== undefined;
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    return waiting;
+  }, []);
+  const now = useCallback(() => {
+    if (cancel()) latest.current();
+  }, [cancel]);
+  const soon = useCallback(() => {
+    cancel();
+    timer.current = setTimeout(now, SETTLED_MS);
+  }, [cancel, now]);
+  useEffect(() => now, [now]);
+  return { soon, now, cancel };
+}
+
+/**
+ * Picks how a person's figure is drawn. Each change shows on the figure at
+ * once and saves by itself; nothing here has to be filled in.
  */
 export function FigurePicker({
   name,
@@ -76,14 +115,22 @@ export function FigurePicker({
   avatar: Person["avatar"];
   onChange: (figure: Figure) => Promise<unknown>;
 }) {
-  const [figure, show] = useOptimistic(figureOf(avatar));
+  const [kept, show] = useOptimistic(figureOf(avatar));
   const [, startTransition] = useTransition();
-  const choose = (change: Partial<Figure>) =>
+  // The tone under the finger, until it has settled and is saved.
+  const [sliding, setSliding] = useState<string>();
+  const figure = sliding ? { ...kept, skin: sliding } : kept;
+  const settle = useSettled(() => choose({}));
+
+  function choose(change: Partial<Figure>) {
+    settle.cancel();
+    setSliding(undefined);
     startTransition(async () => {
       const next = { ...figure, ...change };
       show(next);
       await saved(() => onChange(next));
     });
+  }
   const skin = figure.skin ?? SKIN_TONES[0];
   const build = figure.build ?? "regular";
 
@@ -92,20 +139,19 @@ export function FigurePicker({
       <CroquisFigure
         looks={BASICS}
         label={`${name}’s figure`}
-        className="stage h-72 w-auto shrink-0 self-start rounded-2xl"
+        className="stage sticky top-4 h-72 w-auto shrink-0 self-start rounded-2xl"
         {...figure}
       />
       <div className="min-w-0 flex-1 space-y-4">
         <Choices label="Skin">
-          {SKIN_TONES.map((tone, index) => (
-            <Swatch
-              key={tone}
-              color={tone}
-              name={`Skin tone ${index + 1} of ${SKIN_TONES.length}`}
-              chosen={tone === skin}
-              onChoose={() => choose({ skin: tone })}
-            />
-          ))}
+          <SkinSlider
+            skin={skin}
+            onSlide={(tone) => {
+              setSliding(tone);
+              settle.soon();
+            }}
+            onRelease={settle.now}
+          />
         </Choices>
         <Choices label="Build">
           {BUILDS_OFFERED.map((value) => (

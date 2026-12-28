@@ -51,7 +51,7 @@ export function BagIcon({
  * "Backpack" picks the kind, and the kind suggests the pockets, until either
  * is set by hand.
  */
-function BagFields({ bag, people }: { bag?: Bag; people: Person[] }) {
+export function BagFields({ bag, people }: { bag?: Bag; people: Person[] }) {
   const [kind, setKind] = useState<BagKind>(
     bag && bag.kind in BAG_KINDS ? (bag.kind as BagKind) : "suitcase",
   );

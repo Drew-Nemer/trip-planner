@@ -1,0 +1,35 @@
+# A second, independent caller for the app's keep-alive address, so the free
+# database is not paused for lack of use even if the daily call from Vercel
+# stops (for example after going back to a version from before it existed).
+# It also fails loudly when the app or the database does not answer.
+#
+# Scheduled workflows only run from the default branch, and this one needs
+# the repository variable APP_URL (Settings > Secrets and variables >
+# Actions > Variables), set to the live address with no trailing slash.
+# Without it the run says so and passes.
+name: Keep the database awake
+
+on:
+  schedule:
+    - cron: "23 3,15 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Call the keep-alive address
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call it
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "::notice::APP_URL is not set, so nothing was called."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 \
+            --retry 3 --retry-delay 20 --retry-all-errors \
+            "$APP_URL/api/keep-alive"

@@ -30,9 +30,28 @@ export default async function OutfitsPage(props: Props) {
   const { spaceKey, tripId } = await props.params;
   return (
     <>
-      <TitleBar spaceKey={spaceKey} tripId={tripId} title="Outfits" />
+      <TitleBar
+        spaceKey={spaceKey}
+        tripId={tripId}
+        title="Outfits"
+        add={<AddOutfit {...props} />}
+      />
       <Outfits {...props} />
     </>
+  );
+}
+
+/** Opens on whoever the page is showing. */
+async function AddOutfit({ params, searchParams }: Props) {
+  const { spaceKey, tripId } = await params;
+  const { who } = await searchParams;
+  const people = await listPeople(spaceKey);
+  return (
+    <NewOutfit
+      people={people}
+      defaultPersonId={people.find((person) => person.id === who)?.id ?? null}
+      onAdd={addOutfit.bind(null, spaceKey, tripId, null)}
+    />
   );
 }
 
@@ -98,42 +117,31 @@ async function Outfits({ params, searchParams }: Props) {
 
   return (
     <div data-wide className="space-y-5">
-      <div className="flex items-center justify-between gap-2">
+      {people.length > 1 && (
         <div className="min-w-0 overflow-x-auto [scrollbar-width:none]">
-          {people.length > 1 && (
-            <SlidingSegments
-              label="Whose outfits"
-              value={only ? only.id : onlyNobodys ? "shared" : "all"}
-              options={[
-                { value: "all", label: "Everyone", href: base },
-                ...people.map((person) => ({
-                  value: person.id,
-                  label: person.name,
-                  href: `${base}?who=${person.id}`,
-                })),
-                ...(nobodys.length > 0
-                  ? [
-                      {
-                        value: "shared",
-                        label: "Anyone",
-                        href: `${base}?who=shared`,
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          )}
+          <SlidingSegments
+            label="Whose outfits"
+            value={only ? only.id : onlyNobodys ? "shared" : "all"}
+            options={[
+              { value: "all", label: "Everyone", href: base },
+              ...people.map((person) => ({
+                value: person.id,
+                label: person.name,
+                href: `${base}?who=${person.id}`,
+              })),
+              ...(nobodys.length > 0
+                ? [
+                    {
+                      value: "shared",
+                      label: "Anyone",
+                      href: `${base}?who=shared`,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
-        {outfits.length > 0 && (
-          <div className="shrink-0" data-tour="outfits-add">
-            <NewOutfit
-              people={people}
-              defaultPersonId={only?.id ?? null}
-              onAdd={add}
-            />
-          </div>
-        )}
-      </div>
+      )}
 
       {outfits.length === 0 && (
         <div className="max-w-2xl">
@@ -142,17 +150,15 @@ async function Outfits({ params, searchParams }: Props) {
             below, then tap its figure to dress it. New pieces go on the packing
             list for you.
           </Empty>
-          <div data-tour="outfits-add">
-            <PersonQuickAdd
-              key={who}
-              people={people}
-              defaultPersonId={only?.id ?? null}
-              unowned="Anyone"
-              onAdd={add}
-              label="Name a new outfit"
-              placeholder="Saturday dinner"
-            />
-          </div>
+          <PersonQuickAdd
+            key={who}
+            people={people}
+            defaultPersonId={only?.id ?? null}
+            unowned="Anyone"
+            onAdd={add}
+            label="Name a new outfit"
+            placeholder="Saturday dinner"
+          />
         </div>
       )}
 
