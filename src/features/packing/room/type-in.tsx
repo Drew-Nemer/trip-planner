@@ -114,43 +114,73 @@ export function TypeIn({
   );
 }
 
-/** A new thing that what is typed could mean, drawn as it will look. */
+/**
+ * A new thing to add with one tap, drawn as it will look: what the typed words
+ * could mean, or something this trip asks for.
+ */
 export function Offer({
   name,
   onAdd,
+  why,
+  onTurnDown,
   className = "w-17!",
 }: {
   name: string;
   onAdd: () => void;
+  /** A few words on why it is offered: "Rain on Tuesday". */
+  why?: string;
+  /** Puts a small cross in its corner, for "not on this trip". */
+  onTurnDown?: () => void;
   /** Its width, like the things it stands among. */
   className?: string;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={`Add ${name}`}
-      className="relative shrink-0 cursor-pointer self-start"
-      // The field keeps the cursor, ready for the next one.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onAdd}
-    >
-      <ShelfThing name={name} className={className}>
-        <span className="opacity-55">
-          <Drawn
-            item={{
-              name,
-              category: guessCategory(name),
-              slot: null,
-              look: null,
-            }}
-          />
-        </span>
-      </ShelfThing>
-      <Plus
-        className="absolute top-1 right-1 size-4 rounded-[5px] bg-foreground p-0.5 text-background"
-        strokeWidth={3}
-        aria-hidden
-      />
-    </button>
+    <span className="relative shrink-0 self-start">
+      <button
+        type="button"
+        aria-label={why ? `Add ${name}. ${why}` : `Add ${name}`}
+        className="relative block w-full cursor-pointer"
+        // The field keeps the cursor, ready for the next one.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onAdd}
+      >
+        <ShelfThing name={name} className={className}>
+          <span className="opacity-55">
+            <Drawn
+              item={{
+                name,
+                category: guessCategory(name),
+                slot: null,
+                look: null,
+              }}
+            />
+          </span>
+        </ShelfThing>
+        {why && (
+          <span className="line-clamp-2 px-0.5 text-center text-[11px] leading-3.5 text-muted-foreground">
+            {why}
+          </span>
+        )}
+        <Plus
+          className={cn(
+            "absolute top-1 size-4 rounded-[5px] bg-foreground p-0.5 text-background",
+            onTurnDown ? "left-1" : "right-1",
+          )}
+          strokeWidth={3}
+          aria-hidden
+        />
+      </button>
+      {onTurnDown && (
+        <button
+          type="button"
+          aria-label={`Not ${name} this time`}
+          className="absolute -top-1.5 -right-1.5 grid size-9 cursor-pointer place-items-center text-muted-foreground"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onTurnDown}
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      )}
+    </span>
   );
 }

@@ -484,17 +484,12 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Beside the box, “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
         title: "Or type right into an open bag",
         body: "Open a bag and use its Add or find a thing box. It stays ready for the next one, and shows a thing you already have, in whichever bag it is.",
-      },
-      {
-        area: "packing",
-        title: "Say whose it is",
-        body: "Beside the box, pick who it’s for. “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
