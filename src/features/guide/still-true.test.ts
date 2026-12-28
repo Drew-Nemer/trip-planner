@@ -21,6 +21,8 @@ const NAMES = [
   "Stay",
   "Getting there and getting in",
   "Back to",
+  "List",
+  "3 days",
   "Add this trip to my calendar",
   "Top",
   "Shoes",

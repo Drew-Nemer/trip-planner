@@ -13,6 +13,7 @@ export type Place = {
 const AREA_PATHS: Record<Area, (spaceKey: string, tripId: string) => string> = {
   overview: routes.overview,
   plan: routes.trip,
+  calendar: routes.schedule,
   outfits: routes.outfits,
   packing: routes.packing,
   todos: routes.todos,
@@ -30,11 +31,8 @@ export function placeOf(pathname: string): Place | null {
   const area =
     tripId === null
       ? null
-      : // The calendar is another way of looking at the plan.
-        pathname === routes.schedule(spaceKey, tripId)
-        ? "plan"
-        : ((Object.keys(AREA_PATHS) as Area[]).find(
-            (name) => areaHref(name, spaceKey, tripId) === pathname,
-          ) ?? null);
+      : ((Object.keys(AREA_PATHS) as Area[]).find(
+          (name) => areaHref(name, spaceKey, tripId) === pathname,
+        ) ?? null);
   return { spaceKey, tripId, area };
 }

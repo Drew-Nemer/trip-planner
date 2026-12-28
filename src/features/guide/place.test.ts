@@ -9,6 +9,7 @@ describe("placeOf", () => {
     for (const area of [
       "overview",
       "plan",
+      "calendar",
       "outfits",
       "packing",
       "todos",
@@ -19,10 +20,6 @@ describe("placeOf", () => {
         area,
       });
     }
-  });
-
-  it("counts the calendar as part of the plan", () => {
-    expect(placeOf(`/s/${KEY}/t/${TRIP}/schedule`)?.area).toBe("plan");
   });
 
   it("has a trip but no area on the dressing screen", () => {
