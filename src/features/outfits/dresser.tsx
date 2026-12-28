@@ -21,9 +21,14 @@ import { OutfitFigure } from "./outfit-figure";
 export function Dresser({
   closet,
   worn,
+  name,
+  styling,
   onWear,
   onAdd,
 }: {
+  /** The outfit's name and styling note, for the sketch. */
+  name: string;
+  styling: string | null;
   /** Everything the wearer is packing, plus what is shared. */
   closet: PackingItem[];
   /** The ids of the pieces in this outfit. */
@@ -48,11 +53,30 @@ export function Dresser({
     .filter((piece) => on.includes(piece.id))
     .map((piece) => ({ id: piece.id, name: piece.name, slot: slotFor(piece) }));
   const label = SLOTS[slot].toLowerCase();
+  const [coatOff, setCoatOff] = useState(false);
+  const hasLayer = wearing.some((piece) => piece.slot === "layer");
 
   return (
     <>
-      <div className="sticky top-0 z-10 -mx-5 flex h-[45dvh] min-h-64 overflow-y-auto border-b border-line bg-card px-5 py-4">
-        <OutfitFigure pieces={wearing} />
+      <div className="sticky top-0 z-10 -mx-5 flex h-[45dvh] min-h-64 border-b border-line bg-card px-5 py-3">
+        <OutfitFigure
+          pieces={wearing}
+          label={`${name} outfit`}
+          styling={styling}
+          withoutLayers={coatOff}
+        />
+        {hasLayer && (
+          <button
+            type="button"
+            aria-pressed={coatOff}
+            className={`chip absolute right-5 bottom-3 cursor-pointer ${
+              coatOff ? "chip-on" : ""
+            }`}
+            onClick={() => setCoatOff(!coatOff)}
+          >
+            Coat off
+          </button>
+        )}
       </div>
 
       <div

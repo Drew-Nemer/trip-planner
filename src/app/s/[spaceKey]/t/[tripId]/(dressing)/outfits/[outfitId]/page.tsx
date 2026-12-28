@@ -52,6 +52,8 @@ export default async function OutfitPage({
       <Dresser
         closet={closet}
         worn={worn}
+        name={outfit.name}
+        styling={outfit.styling}
         onWear={setPieceWorn.bind(null, spaceKey, outfit.id)}
         onAdd={addPieces.bind(null, spaceKey, outfit.id)}
       />
