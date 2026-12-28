@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useOptimistic, useTransition } from "react";
+import { saved } from "./save-failed";
 
 /** A chip that switches on or off the moment it is tapped, then saves. */
 export function ToggleChip({
@@ -23,7 +24,7 @@ export function ToggleChip({
       onClick={() =>
         startTransition(async () => {
           setShown(!shown);
-          await onChange(!shown);
+          await saved(() => onChange(!shown));
         })
       }
     >

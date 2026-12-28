@@ -1,13 +1,16 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/forms";
+import { SAVE_FAILED_MESSAGE } from "./save-failed";
 
 /**
  * A form wired to a server action. While the action runs the fields lock and
  * the submit button shows it is working. On success the form clears and, if
  * it sits inside a sheet, the sheet closes. On a validation failure the
- * message appears and what the person typed is kept.
+ * message appears and what the person typed is kept. The same goes for a
+ * save that never reached the server, such as on a dropped signal.
  */
 export function ActionForm({
   action,
@@ -31,7 +34,16 @@ export function ActionForm({
     const form = event.currentTarget;
     const formData = new FormData(form);
     startTransition(async () => {
-      const result = await action(formData);
+      let result: ActionResult;
+      try {
+        result = await action(formData);
+      } catch (failure) {
+        // Some saves finish by moving to another page; let those through.
+        unstable_rethrow(failure);
+        console.error(failure);
+        setError(`${SAVE_FAILED_MESSAGE} What you typed is still here.`);
+        return;
+      }
       if (result.ok) {
         setError(null);
         form.reset();

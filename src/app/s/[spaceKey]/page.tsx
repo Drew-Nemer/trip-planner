@@ -118,7 +118,7 @@ export default async function SpacePage({
               {person.name}
               <ConfirmButton
                 action={removePerson.bind(null, spaceKey, person.id)}
-                confirmLabel="Remove?"
+                confirmLabel={`Remove ${person.name}?`}
                 className="grid min-h-7 min-w-7 cursor-pointer place-items-center rounded-full px-1.5 text-xs text-muted hover:bg-line/60"
               >
                 <X className="size-3.5" aria-label={`Remove ${person.name}`} />

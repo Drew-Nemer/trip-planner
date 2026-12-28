@@ -2,6 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { QuickAdd } from "@/components/quick-add";
+import { saved } from "@/components/save-failed";
 import type { PackingItem } from "@/lib/database.types";
 import {
   GARMENT_SUGGESTIONS,
@@ -131,7 +132,7 @@ export function Dresser({
                   onClick={() =>
                     startTransition(async () => {
                       toggle(piece.id);
-                      await onWear(piece.id, !isOn);
+                      await saved(() => onWear(piece.id, !isOn));
                     })
                   }
                 >

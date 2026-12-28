@@ -1,6 +1,7 @@
 import { Luggage } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
+import { InviteLinkBox } from "@/components/invite-link-box";
 import { ResumeLink } from "@/components/resume-link";
 import { createSpace } from "@/features/spaces/actions";
 import { APP_NAME } from "@/lib/app";
@@ -51,6 +52,8 @@ export default function LandingPage() {
           </Field>
         </ActionForm>
       </section>
+
+      <InviteLinkBox />
     </main>
   );
 }

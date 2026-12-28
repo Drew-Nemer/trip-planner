@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useTransition } from "react";
+import { saved } from "./save-failed";
 
 /** A button that runs a server action and shows it is working meanwhile. */
 export function ActionButton({
@@ -20,7 +21,7 @@ export function ActionButton({
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
-          await action();
+          await saved(action);
         })
       }
     >

@@ -49,7 +49,9 @@ export default async function TripLayout({
               footer={
                 <ConfirmButton
                   action={deleteTrip.bind(null, spaceKey, trip.id)}
-                  confirmLabel="Tap again to delete the trip"
+                  confirmLabel="Delete everything in it"
+                  pendingLabel="Deleting…"
+                  careful
                 >
                   Delete trip
                 </ConfirmButton>

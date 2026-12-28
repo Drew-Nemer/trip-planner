@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { type ReactNode, useId, useRef, useState, useTransition } from "react";
+import { saved } from "./save-failed";
 
 /**
  * The one-line box for getting something out of your head: type, press
@@ -38,12 +39,8 @@ export function QuickAdd({
         setValue("");
         input.current?.focus();
         startTransition(async () => {
-          try {
-            await onAdd(text);
-          } catch (error) {
-            setValue(text);
-            throw error;
-          }
+          // Put the words back if they did not save, unless more was typed.
+          if (!(await saved(() => onAdd(text)))) setValue((now) => now || text);
         });
       }}
     >

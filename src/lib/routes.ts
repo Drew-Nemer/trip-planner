@@ -13,3 +13,10 @@ export const routes = {
   todos: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/todos`,
 };
+
+/** The key inside a pasted invite link, or the key on its own. */
+export function spaceKeyIn(text: string): string | null {
+  const pasted = text.trim();
+  const fromLink = /\/s\/([\w-]{32,})/.exec(pasted)?.[1];
+  return fromLink ?? (/^[\w-]{32,}$/.test(pasted) ? pasted : null);
+}
