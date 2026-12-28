@@ -18,9 +18,14 @@ import { ActivityForm } from "./activity-form";
 import { ACTIVITY_CATEGORIES } from "./categories";
 import { directionsLink, mapLink } from "./maps";
 
+/** A stay's two times are check-in and check-out, days apart, not a range. */
+const isStay = (activity: Activity) =>
+  activity.category === "lodging" && activity.end_day !== null;
+
 function timeLabel(activity: Activity): string | null {
   if (!activity.start_time) return null;
   const start = formatTime(activity.start_time);
+  if (isStay(activity)) return `Check-in ${start}`;
   return activity.end_time
     ? `${start} – ${formatTime(activity.end_time)}`
     : start;
@@ -59,8 +64,13 @@ export function ActivityCard({
     activity.located_as !== null && activity.lat === null && !skipped;
   const time = timeLabel(activity);
   const stay =
-    activity.category === "lodging" && activity.end_day
-      ? `Until ${formatShortDay(activity.end_day)}`
+    isStay(activity) && activity.end_day
+      ? [
+          `Check-out ${formatShortDay(activity.end_day)}`,
+          activity.end_time && formatTime(activity.end_time),
+        ]
+          .filter(Boolean)
+          .join(", ")
       : null;
   const hasLinks = Boolean(
     findOnMap ||
@@ -116,7 +126,7 @@ export function ActivityCard({
                       timing.leaveBy &&
                         `leave by ${formatTime(timing.leaveBy)}`,
                       timing.getReadyBy &&
-                        `get ready from ${formatTime(timing.getReadyBy)}`,
+                        `${timing.changing ? "change outfits" : "get ready"} from ${formatTime(timing.getReadyBy)}`,
                     ]
                       .filter(Boolean)
                       .join(" · ")}

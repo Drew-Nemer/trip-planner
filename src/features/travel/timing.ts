@@ -11,10 +11,14 @@ export type PlanTiming = {
   leaveBy: string | null;
   /** When to start getting ready, for a plan with an outfit picked. */
   getReadyBy: string | null;
+  /** True when that is a change of outfit and not the day's first getting ready. */
+  changing: boolean;
 };
 
 /** Arriving this many minutes early is built into "leave by". */
 const ARRIVE_EARLY = 5;
+/** Swapping one outfit for another takes this long, or less if getting ready does. */
+const CHANGE_MINUTES = 15;
 /** With this long between two plans, people go back to where they are staying. */
 const LONG_GAP = 180;
 /** A longer drive than this within a day is more likely a wrong pin than a plan. */
@@ -114,8 +118,8 @@ export function planTimings(
   /** Minutes by `legKey`. */
   drives: Map<string, number>,
   getReadyMinutes: number,
-  /** Ids of the plans with an outfit. */
-  dressedFor: Set<string>,
+  /** The outfits picked for each plan, by the plan's id. */
+  outfits: Map<string, ReadonlySet<string>>,
 ): Map<string, PlanTiming> {
   const timings = new Map<string, PlanTiming>();
   for (const [planId, origin] of origins(activities)) {
@@ -129,18 +133,52 @@ export function planTimings(
           (toMinutes(plan.start_time) - travelMinutes - ARRIVE_EARLY) / 5,
         ) * 5
       : null;
+    const ready =
+      leave === null
+        ? 0
+        : readyMinutes(plan, activities, outfits, getReadyMinutes);
     timings.set(planId, {
       travelMinutes,
       from:
         origin.category === "lodging" ? stayName(origin.title) : origin.title,
       leaveBy: leave === null ? null : toClock(leave),
-      getReadyBy:
-        leave !== null && getReadyMinutes > 0 && dressedFor.has(planId)
-          ? toClock(leave - getReadyMinutes)
-          : null,
+      getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
+      changing: ready > 0 && ready < getReadyMinutes,
     });
   }
   return timings;
+}
+
+/**
+ * How long to allow before leaving for a plan with an outfit: the whole
+ * getting ready for the first dressed plan of the day, a quick change when
+ * the outfit differs from the one already on, and nothing when it is the same.
+ */
+function readyMinutes(
+  plan: Activity,
+  activities: Activity[],
+  outfits: Map<string, ReadonlySet<string>>,
+  getReadyMinutes: number,
+): number {
+  const wearing = outfits.get(plan.id);
+  if (!wearing?.size || !plan.start_time) return 0;
+  const dressedEarlier = activities
+    .filter(
+      (other) =>
+        other.day === plan.day &&
+        isHappening(other) &&
+        other.start_time !== null &&
+        other.start_time < (plan.start_time as string) &&
+        outfits.get(other.id)?.size,
+    )
+    .sort(byTime)
+    .at(-1);
+  if (!dressedEarlier) return getReadyMinutes;
+  const alreadyOn = outfits.get(dressedEarlier.id) as ReadonlySet<string>;
+  const same =
+    alreadyOn.size === wearing.size &&
+    [...wearing].every((outfit) => alreadyOn.has(outfit));
+  return same ? 0 : Math.min(CHANGE_MINUTES, getReadyMinutes);
 }
 
 /** "18 min" or "1 hr 5 min". */

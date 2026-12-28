@@ -1,6 +1,7 @@
 import { useId } from "react";
 import {
   drawFigure,
+  FACE_VIEW_BOX,
   type FigureOptions,
   type Look,
   type Shape,
@@ -142,12 +143,15 @@ export function CroquisFigure({
   looks,
   label,
   className,
+  crop = "figure",
   ...options
 }: {
   looks: readonly Look[];
   /** What a screen reader says, such as "Saturday dinner outfit". */
   label: string;
   className?: string;
+  /** "face" shows the head alone, for a person's avatar. */
+  crop?: "figure" | "face";
 } & FigureOptions) {
   const id = useId();
   const shapes = drawFigure(looks, options).map((shape, order) => ({
@@ -155,16 +159,21 @@ export function CroquisFigure({
     key: `shape-${order}`,
   }));
   return (
-    <svg viewBox={VIEW_BOX} role="img" aria-label={label} className={className}>
+    <svg
+      viewBox={crop === "face" ? FACE_VIEW_BOX : VIEW_BOX}
+      role="img"
+      aria-label={label}
+      className={className}
+    >
       <defs>
         {/* A slight wobble turns the exact curves into a hand-drawn line. */}
         <filter
           id={`${id}-wobble`}
           filterUnits="userSpaceOnUse"
           x="0"
-          y="0"
+          y="-10"
           width="240"
-          height="560"
+          height="570"
         >
           <feTurbulence
             type="fractalNoise"

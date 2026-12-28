@@ -96,7 +96,61 @@ describe("lookFor", () => {
   });
 });
 
+describe("how a piece is worn", () => {
+  it("tucks a top in, or leaves it out, when the name says so", () => {
+    expect(look("white shirt tucked in", "top")).toMatchObject({
+      length: "waist",
+    });
+    expect(look("fitted tee untucked", "top")).toMatchObject({ length: "hip" });
+    expect(look("oxford shirt, sleeves rolled", "top")).toMatchObject({
+      sleeve: "elbow",
+    });
+  });
+
+  it("wears a coat open unless it is done up", () => {
+    expect(look("camel coat", "layer")).toMatchObject({ closed: false });
+    expect(look("camel coat buttoned", "layer")).toMatchObject({
+      closed: true,
+    });
+    expect(look("puffer jacket unzipped", "layer")).toMatchObject({
+      closed: false,
+    });
+    expect(look("blazer draped over the shoulders", "layer")).toMatchObject({
+      style: "blazer",
+      sleeves: false,
+    });
+  });
+});
+
 describe("stylingFor", () => {
+  const usual = { style: "curly", color: "#221d1c" } as const;
+
+  it("keeps a person's usual hair when the note says nothing about hair", () => {
+    expect(stylingFor("", usual).hair).toEqual(usual);
+    // Make-up colours are not hair colours.
+    expect(stylingFor("red lip, pink blush, black liner", usual).hair).toEqual(
+      usual,
+    );
+  });
+
+  it("lets one outfit change the hair, as a wig or a style does", () => {
+    expect(stylingFor("blonde bob wig", usual).hair).toEqual({
+      style: "bob",
+      color: "#dcbd7c",
+    });
+    expect(stylingFor("pink wig, red lip", usual)).toEqual({
+      hair: { style: "curly", color: "#e58fa9" },
+      lips: "#b3262b",
+    });
+    expect(stylingFor("slicked back bun", usual).hair).toEqual({
+      style: "bun",
+      color: usual.color,
+    });
+    expect(stylingFor("hair down and straight", usual).hair?.style).toBe(
+      "long",
+    );
+  });
+
   it("reads hair and lips from a styling note", () => {
     expect(stylingFor("sleek bun, red lip")).toEqual({
       hair: { style: "bun", color: "#4a3024" },
@@ -180,6 +234,19 @@ describe("drawFigure", () => {
     for (const note of ["bun", "ponytail", "braids", "bob", "pixie", "curls"])
       for (const shape of drawFigure([], stylingFor(note)))
         expect(shape.d, note).toMatch(/^M[-\d. CaZ]+$/);
+  });
+
+  it("draws each build from the same pieces", () => {
+    const looks = [look("black dress", "dress"), look("camel coat", "layer")];
+    const regular = drawFigure(looks);
+    expect(drawFigure(looks, { build: "regular" })).toEqual(regular);
+    for (const build of ["slim", "curvy", "full"] as const) {
+      const shapes = drawFigure(looks, { build });
+      expect(shapes).toHaveLength(regular.length);
+      expect(shapes).not.toEqual(regular);
+      for (const shape of shapes)
+        expect(shape.d, build).toMatch(/^M[-\d. CaZ]+$/);
+    }
   });
 
   it("puts a coat over a dress, and the dress over the body", () => {

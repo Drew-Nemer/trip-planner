@@ -7,6 +7,8 @@
  */
 
 export const VIEW_BOX = "0 0 240 560";
+/** The head alone, for a person's avatar. */
+export const FACE_VIEW_BOX = "82 -8 76 76";
 
 /** The same keys as SLOTS in garments.ts. */
 export type CroquisSlot =
@@ -100,6 +102,8 @@ type Cut =
       length: "crop" | "hip" | "thigh" | "knee" | "long";
       hood: boolean;
       belted: boolean;
+      /** Done up. Outerwear is drawn open unless its name says otherwise. */
+      closed: boolean;
     }
   | {
       draw: "shoes";
@@ -145,12 +149,39 @@ export type Hair = {
   color: string;
 };
 
+export type Build = "slim" | "regular" | "curvy" | "full";
+
+/** What a person looks like. Kept with the person, used on every outfit. */
+export type Avatar = { skin?: string; build?: Build; hair?: Hair };
+
 export type FigureOptions = {
   skin?: string;
+  build?: Build;
   hair?: Hair;
   /** Lip colour, when the styling note mentions one. */
   lips?: string;
 };
+
+/** The hairstyles the figure can wear, for an avatar picker. */
+export const HAIR_STYLES: Hair["style"][] = [
+  "long",
+  "bob",
+  "short",
+  "curly",
+  "ponytail",
+  "braids",
+  "bun",
+];
+/** Natural hair colours, dark to light, for an avatar picker. */
+export const HAIR_TONES = [
+  "#221d1c",
+  "#4a3024",
+  "#a8502e",
+  "#dcbd7c",
+  "#ece0c4",
+  "#b9b6b2",
+];
+export const BUILDS_OFFERED: Build[] = ["slim", "regular", "curvy", "full"];
 
 export const SKIN_TONES = [
   "#f6e3d4",
@@ -258,6 +289,7 @@ function neckFor(text: string, fallback: Neck): Neck {
 }
 
 function sleeveFor(text: string, fallback: Sleeve): Sleeve {
+  if (/rolled|pushed[- ]up/.test(text)) return "elbow";
   if (/long[- ]sleeve/.test(text)) return "long";
   if (/short[- ]sleeve/.test(text)) return "short";
   if (/3\/4|three[- ]quarter|elbow/.test(text)) return "elbow";
@@ -317,13 +349,15 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
   switch (slot) {
     case "top": {
       const fit = fitFor(text, /turtleneck/.test(text) ? "fitted" : "regular");
-      const length = /crop/.test(text)
+      const length = /crop|knotted/.test(text)
         ? "crop"
         : /tunic|longline/.test(text)
           ? "long"
-          : fit === "fitted"
-            ? "waist"
-            : "hip";
+          : /untucked/.test(text)
+            ? "hip"
+            : /tuck/.test(text) || fit === "fitted"
+              ? "waist"
+              : "hip";
       return {
         draw: "top",
         neck: neckFor(text, "crew"),
@@ -407,6 +441,10 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
                 : "knee"
               : fallback;
       const hood = /hood|parka|anorak|rain/.test(text);
+      const closed =
+        /closed|buttoned|zipped|done up|fastened/.test(text) &&
+        !/un(buttoned|zipped)/.test(text);
+      const draped = /draped|over (the|her|his|my|their) shoulders/.test(text);
       // A hoodie or sweatshirt is pulled on over the head, not worn open.
       if (
         /hoodie|sweatshirt|pullover|quarter[- ]zip|half[- ]zip/.test(text) &&
@@ -430,6 +468,7 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           length: "hip",
           hood: false,
           belted: false,
+          closed,
         };
       if (/vest|gilet/.test(text))
         return {
@@ -439,52 +478,58 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           length: length("hip"),
           hood,
           belted: false,
+          closed,
         };
       if (/puffer|down|quilt|parka|ski|snow|anorak/.test(text))
         return {
           draw: "outer",
           style: "puffer",
-          sleeves: true,
+          sleeves: !draped,
           length: length(/parka/.test(text) ? "thigh" : "hip"),
           hood,
           belted: false,
+          closed,
         };
       if (/blazer|sport ?coat|suit jacket/.test(text))
         return {
           draw: "outer",
           style: "blazer",
-          sleeves: true,
+          sleeves: !draped,
           length: length("hip"),
           hood: false,
           belted: false,
+          closed,
         };
       if (/trench|coat|duster|robe/.test(text))
         return {
           draw: "outer",
           style: "coat",
-          sleeves: true,
+          sleeves: !draped,
           length: length(/pea ?coat|rain/.test(text) ? "thigh" : "knee"),
           hood,
           belted: /trench|wrap|robe|belted/.test(text),
+          closed,
         };
       if (/cardigan|shrug/.test(text))
         return {
           draw: "outer",
           style: "cardigan",
-          sleeves: true,
+          sleeves: !draped,
           length: length("hip"),
           hood: false,
           belted: false,
+          closed,
         };
       return {
         draw: "outer",
         style: "jacket",
-        sleeves: true,
+        sleeves: !draped,
         length: length(
           /denim|jean|leather|moto|bomber/.test(text) ? "crop" : "hip",
         ),
         hood,
         belted: false,
+        closed,
       };
     }
     case "shoes": {
@@ -566,33 +611,72 @@ export function lookFor(name: string, slot: CroquisSlot): Look | null {
   return cut ? { name, ...paintFor(text), ...cut } : null;
 }
 
-const HAIR_COLORS: [RegExp, string][] = [
+const DEFAULT_HAIR: Hair = { style: "long", color: "#4a3024" };
+// Words that only ever describe hair, so they count wherever they appear.
+const HAIR_WORDS: [RegExp, Hair["style"]][] = [
+  [/\bbun\b|top ?knot|updo|chignon/, "bun"],
+  [/pony/, "ponytail"],
+  [/braid|plait|pigtail/, "braids"],
+  [/\bbob\b|\blob\b/, "bob"],
+  [/pixie|buzz/, "short"],
+  [/afro|blowout|ringlets|\bcurls\b|\bwaves\b/, "curly"],
+];
+// Words that could be about lashes or lips too: they need hair named nearby.
+const LOOSE_HAIR_WORDS: [RegExp, Hair["style"]][] = [
+  [/short|cropped/, "short"],
+  [/curl|coil|wave|wavy/, "curly"],
+  [/long|straight|sleek|down/, "long"],
+];
+const HAIR_SHADES: [RegExp, string][] = [
   [/platinum|bleach/, "#ece0c4"],
-  [/blonde?|honey/, "#dcbd7c"],
-  [/auburn|ginger|copper|redhead|red hair|red wig/, "#a8502e"],
-  [/pink/, "#e58fa9"],
+  [/blonde?/, "#dcbd7c"],
+  [/auburn|ginger|redhead/, "#a8502e"],
+  [/brunette/, "#4a3024"],
+];
+const LOOSE_HAIR_SHADES: [RegExp, string][] = [
+  [/honey|golden/, "#dcbd7c"],
+  [/copper/, "#a8502e"],
+  [/pink|rose/, "#e58fa9"],
+  [/\bred\b/, "#b8322c"],
+  [/purple|lilac|lavender|violet/, "#9b7fc4"],
+  [/blue|teal/, "#5b8fc9"],
+  [/green/, "#5f9b78"],
+  [/white/, "#f1ede4"],
   [/gr[ae]y|silver/, "#b9b6b2"],
   [/black|jet/, "#221d1c"],
-  [/brunette|brown|chestnut/, "#4a3024"],
+  [/brown|chestnut|chocolate/, "#4a3024"],
 ];
+const HAIR_NAMED = /hair|wig|locks|extensions|bangs|fringe/;
+const found = <T>(table: [RegExp, T][], text: string) =>
+  table.find(([words]) => words.test(text))?.[1];
 
-/** Reads a hairstyle and lip colour from a styling note. */
-export function stylingFor(note: string): Pick<FigureOptions, "hair" | "lips"> {
+/**
+ * Reads hair and lip colour from an outfit's styling note. Whatever the note
+ * leaves out stays as the person usually wears it, so "blonde bob wig" is one
+ * outfit's change and the next outfit is back to their own hair.
+ */
+export function stylingFor(
+  note: string,
+  usual: Hair = DEFAULT_HAIR,
+): Pick<FigureOptions, "hair" | "lips"> {
   const text = note.toLowerCase();
-  const style: Hair["style"] = /bun|top ?knot|updo|chignon/.test(text)
-    ? "bun"
-    : /pony/.test(text)
-      ? "ponytail"
-      : /braid|plait|pigtail/.test(text)
-        ? "braids"
-        : /bob|lob/.test(text)
-          ? "bob"
-          : /pixie|short hair|buzz/.test(text)
-            ? "short"
-            : /curl|coil|afro|wave|wavy|blowout/.test(text)
-              ? "curly"
-              : "long";
-  const color = HAIR_COLORS.find(([words]) => words.test(text))?.[1];
+  // The parts of the note that talk about hair: "red lip, pink wig" has one.
+  const aboutHair = text
+    .split(/[,.;\n/+&]|\band\b|\bwith\b/)
+    .filter(
+      (part) => HAIR_NAMED.test(part) || found(HAIR_WORDS, part) !== undefined,
+    )
+    .join(" ");
+  const hair: Hair = {
+    style:
+      found(HAIR_WORDS, text) ??
+      found(LOOSE_HAIR_WORDS, aboutHair) ??
+      usual.style,
+    color:
+      found(HAIR_SHADES, text) ??
+      found(LOOSE_HAIR_SHADES, aboutHair) ??
+      usual.color,
+  };
   const lips = /red lip/.test(text)
     ? "#b3262b"
     : /berry|plum|wine/.test(text)
@@ -600,7 +684,7 @@ export function stylingFor(note: string): Pick<FigureOptions, "hair" | "lips"> {
       : /lip|gloss/.test(text)
         ? "#c9716f"
         : undefined;
-  return { hair: { style, color: color ?? "#4a3024" }, lips };
+  return { hair, lips };
 }
 
 // ---------------------------------------------------------------------------
@@ -1298,8 +1382,14 @@ function outerShapes(
     cut.length
   ];
   const lapels = cut.style === "blazer" || cut.style === "coat";
-  const breakY = lapels ? 152 : cut.style === "cardigan" ? 146 : 128;
-  const gap = cut.style === "puffer" ? 3.5 : 6;
+  const breakY = lapels
+    ? 152
+    : cut.style === "cardigan"
+      ? 146
+      : cut.closed
+        ? 104
+        : 128;
+  const gap = cut.closed ? 0.6 : cut.style === "puffer" ? 3.5 : 6;
   const side = sideSeam(hemY, ease, 0.85, Math.max(0, hemY - 228) * 0.05);
   const hemHalf = side[side.length - 1][0];
   const shoulder: Pt[] = cut.sleeves
@@ -1368,6 +1458,9 @@ function outerShapes(
         line: "detail",
       });
   }
+  if (cut.closed && lapels)
+    for (let y = breakY + 12; y < Math.min(hemY - 8, 240); y += 24)
+      shapes.push({ d: circle(CX, y, 1.6), fill: INK_PAPER, line: "detail" });
   if (cut.belted) {
     const half = at(
       [
@@ -2041,16 +2134,67 @@ function face(lips?: string): Shape[] {
 
 const TALL_BOOTS = new Set(["knee", "snow", "chunky", "ankle"]);
 
+// How much wider than the drawn figure each build is, as [height, times].
+const BUILDS: Record<Exclude<Build, "regular">, Pt[]> = {
+  slim: [
+    [70, 1],
+    [92, 0.97],
+    [130, 0.94],
+    [176, 0.9],
+    [224, 0.92],
+    [300, 0.9],
+    [362, 0.93],
+    [478, 0.97],
+    [500, 1],
+  ],
+  curvy: [
+    [70, 1],
+    [92, 1.03],
+    [130, 1.07],
+    [176, 1.03],
+    [224, 1.12],
+    [300, 1.12],
+    [362, 1.05],
+    [478, 1],
+  ],
+  full: [
+    [70, 1],
+    [92, 1.08],
+    [130, 1.16],
+    [176, 1.22],
+    [224, 1.24],
+    [300, 1.2],
+    [362, 1.12],
+    [478, 1.05],
+    [500, 1.02],
+  ],
+};
+
+/** Moves a path's points out from the centre line, by how high they are. */
+function widen(d: string, times: readonly Pt[]): string {
+  const out = (x: number, y: number) => CX + (x - CX) * at(times, y);
+  // A circle is placed by its left edge: move its centre, so it stays round.
+  const circled = /^M([-\d.]+) ([-\d.]+)a([\d.]+)(.*)$/.exec(d);
+  if (circled) {
+    const [x, y, r] = circled.slice(1, 4).map(Number);
+    return `M${round(out(x + r, y) - r)} ${y}a${r}${circled[4]}`;
+  }
+  return d.replace(
+    /([-\d.]+) ([-\d.]+)/g,
+    (_, x: string, y: string) => `${round(out(Number(x), Number(y)))} ${y}`,
+  );
+}
+
 /** Draws the figure wearing these looks, as shapes listed back to front. */
 export function drawFigure(
   looks: readonly Look[],
-  { skin = SKIN_TONES[0], hair, lips }: FigureOptions = {},
+  { skin = SKIN_TONES[0], build = "regular", hair, lips }: FigureOptions = {},
 ): Shape[] {
   const of = <D extends Cut["draw"]>(draw: D) =>
     looks.filter(
       (look): look is Look & Extract<Cut, { draw: D }> => look.draw === draw,
     );
-  const hairParts = hairShapes(hair ?? { style: "long", color: "#4a3024" });
+  const hairParts = hairShapes(hair ?? DEFAULT_HAIR);
   // Looser tops go over closer-fitting ones.
   const tops = of("top").sort((a, b) => EASE[a.fit] - EASE[b.fit]);
   const bottoms = of("pants");
@@ -2068,7 +2212,7 @@ export function drawFigure(
   const head = ["beanie", "hat", "cap", "headband"];
   const neck = ["scarf", "necklace", "tie"];
 
-  return [
+  const shapes = [
     ...hairParts.back,
     ...body(skin),
     ...face(lips),
@@ -2130,4 +2274,9 @@ export function drawFigure(
       .filter((look) => head.includes(look.style))
       .flatMap((look) => accessoryShapes(look, look)),
   ];
+  if (build === "regular") return shapes;
+  return shapes.map((shape) => ({
+    ...shape,
+    d: widen(shape.d, BUILDS[build]),
+  }));
 }

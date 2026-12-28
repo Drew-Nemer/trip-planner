@@ -10,6 +10,20 @@ import {
   ACTIVITY_STATUSES,
 } from "./categories";
 
+/** A label that reads differently while "Stay" is the kind selected. */
+function StayAware({ plan, stay }: { plan: string; stay: string }) {
+  return (
+    <>
+      <span className="group-has-[input[value=lodging]:checked]:hidden">
+        {plan}
+      </span>
+      <span className="hidden group-has-[input[value=lodging]:checked]:inline">
+        {stay}
+      </span>
+    </>
+  );
+}
+
 /**
  * The full form for a plan. Only the name and day are required; everything
  * else can be filled in whenever it is known.
@@ -35,7 +49,7 @@ export function ActivityForm({
   );
 
   return (
-    // `group` lets the check-out field show only while "Stay" is selected.
+    // `group` lets the check-out fields show only while "Stay" is selected.
     <ActionForm
       action={action}
       submitLabel="Save"
@@ -87,7 +101,10 @@ export function ActivityForm({
             defaultValue={activity?.day ?? day}
           />
         </Field>
-        <Field label="Starts" hint="optional">
+        <Field
+          label={<StayAware plan="Starts" stay="Check-in time" />}
+          hint="optional"
+        >
           <input
             type="time"
             name="start_time"
@@ -95,7 +112,10 @@ export function ActivityForm({
             defaultValue={activity?.start_time?.slice(0, 5) ?? ""}
           />
         </Field>
-        <Field label="Ends" hint="optional">
+        <Field
+          label={<StayAware plan="Ends" stay="Check-out time" />}
+          hint="optional"
+        >
           <input
             type="time"
             name="end_time"

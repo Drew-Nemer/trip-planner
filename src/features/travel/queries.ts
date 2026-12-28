@@ -30,7 +30,14 @@ export const getPlanTimings = cache(
         legs.map((leg) => [legKey(leg.origin, leg.destination), leg.minutes]),
       ),
       trip.get_ready_minutes,
-      new Set(outfitLinks.activities.map((link) => link.activity_id)),
+      new Map(
+        [
+          ...Map.groupBy(outfitLinks.activities, (link) => link.activity_id),
+        ].map(([planId, links]) => [
+          planId,
+          new Set(links.map((link) => link.outfit_id)),
+        ]),
+      ),
     );
   },
 );
