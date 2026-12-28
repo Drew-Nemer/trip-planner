@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
+import { fitName } from "./fit";
 import { frost } from "./frost";
 import { thingLabel } from "./labels";
 
@@ -60,7 +61,9 @@ export function ShelfThing({
       <span className={styles.thingPicture} aria-hidden>
         {children}
       </span>
-      <span className={styles.thingName}>{name}</span>
+      <span className={styles.thingName} style={fitName(name)}>
+        {name}
+      </span>
       {forLook && <span className={styles.forLook}>For {forLook}</span>}
     </>
   );
