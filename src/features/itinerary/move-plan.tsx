@@ -36,7 +36,7 @@ export function MovePlan({
 }) {
   const run = usePlanRun();
   return (
-    <span data-tour="plan-move" className="inline-flex">
+    <span className="inline-flex">
       <Sheet
         title="Move to another day"
         triggerLabel={`Move ${title} to another day`}

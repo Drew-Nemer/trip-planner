@@ -146,7 +146,11 @@ export function PlanRow({
       // The arrow sits level with the name, however tall the row is.
       className={`${ROW_PATH} [&>div>button]:items-start [&>div>button>svg]:mt-2.5 ${skipped ? "opacity-60" : ""}`}
       summary={
-        <span className={ROW_COLUMNS}>
+        // The guide points at the plan itself: Move is inside it.
+        <span
+          className={ROW_COLUMNS}
+          data-tour={moveTo.length > 1 ? "plan-move" : undefined}
+        >
           <span className="pt-1">
             <RowTime at={activity.start_time} quiet={moment} />
           </span>
