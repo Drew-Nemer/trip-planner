@@ -43,9 +43,15 @@ const CHANGE_MINUTES = 15;
 const LONG_GAP = 180;
 /** A longer drive than this within a day is more likely a wrong pin than a plan. */
 const LONGEST_DRIVE = 240;
+/** The drive from home is the trip itself, so it may take most of a day. */
+const LONGEST_FROM_HOME = 720;
 
 type Point = { lat: number; lon: number };
 type Located = Activity & Point;
+/** Where a journey starts: a plan, a stay, or home. */
+type Origin = Pick<Activity, "id" | "title" | "category"> & Point;
+
+const HOME = { id: "home", title: "home", category: "activity" } as const;
 
 const isLocated = (activity: Activity): activity is Located =>
   activity.lat !== null && activity.lon !== null;
@@ -142,11 +148,51 @@ function reachedFrom<Usable extends Activity>(
 }
 
 /**
- * Where each plan is reached from, for the plans whose journey can be
- * measured: both ends have been found on the map, at different points.
+ * True for a plan that is the drive itself, such as "Drive up". It has no
+ * place of its own: it ends wherever the next plan is.
  */
-export function origins(activities: Activity[]): Map<string, Located> {
-  const found = reachedFrom(activities, isLocated);
+function isTheDrive(activity: Activity): boolean {
+  return (
+    activity.category === "travel" &&
+    !isLocated(activity) &&
+    (activity.travel_mode === "drive" ||
+      (activity.travel_mode === null &&
+        /\b(?:driv(?:e|ing)|road trip)\b/i.test(activity.title)))
+  );
+}
+
+/**
+ * The plan the travellers leave home for: the trip's first with a time that
+ * is somewhere to go. Often that is checking in, or the train there.
+ */
+function firstOutOfHome(activities: Activity[]): Activity | undefined {
+  return activities
+    .filter(
+      (activity) =>
+        isHappening(activity) &&
+        activity.start_time !== null &&
+        !isTimeIn(activity) &&
+        !isReturn(activity) &&
+        !isTheDrive(activity),
+    )
+    .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b))
+    .at(0);
+}
+
+/**
+ * Where each plan is reached from, for the plans whose journey can be
+ * measured: both ends have been found on the map, at different points. With
+ * a home on the map, the trip's first plan is reached from there.
+ */
+export function origins(
+  activities: Activity[],
+  home: Point | null = null,
+): Map<string, Origin> {
+  const found = new Map<string, Origin>(reachedFrom(activities, isLocated));
+  const first = home && firstOutOfHome(activities);
+  if (first && isLocated(first) && !found.has(first.id)) {
+    found.set(first.id, { ...HOME, ...home });
+  }
   for (const [planId, origin] of found) {
     const plan = activities.find((activity) => activity.id === planId);
     if (plan && isLocated(plan) && pointKey(origin) === pointKey(plan)) {
@@ -169,10 +215,11 @@ function goesByRoad(plan: Activity, tripMode: TravelMode): boolean {
 export function drivesNeeded(
   activities: Activity[],
   tripMode: TravelMode = "drive",
+  home: Point | null = null,
 ): { origin: string; destination: string }[] {
   const byId = new Map(activities.map((activity) => [activity.id, activity]));
   const drives = new Map<string, { origin: string; destination: string }>();
-  for (const [planId, from] of origins(activities)) {
+  for (const [planId, from] of origins(activities, home)) {
     const plan = byId.get(planId) as Located;
     if (plan.travel_minutes !== null || !goesByRoad(plan, tripMode)) continue;
     const origin = pointKey(from);
@@ -201,9 +248,12 @@ export function planTimings(
   outfits: Map<string, ReadonlySet<string>>,
   /** The usual way of getting around on this trip. */
   tripMode: TravelMode = "drive",
+  /** Where the travellers live, once it has been found on the map. */
+  home: Point | null = null,
 ): Map<string, PlanTiming> {
   const timings = new Map<string, PlanTiming>();
-  const measured = origins(activities);
+  const measured = origins(activities, home);
+  const first = home ? firstOutOfHome(activities)?.id : undefined;
   // Waking up or getting ready happens where they already are, so it is
   // never named as where a journey starts.
   const named = reachedFrom(
@@ -222,8 +272,8 @@ export function planTimings(
       origin && isLocated(plan) && goesByRoad(plan, tripMode)
         ? drives.get(legKey(pointKey(origin), pointKey(plan)))
         : undefined;
-    const estimate =
-      road !== undefined && road <= LONGEST_DRIVE ? road : undefined;
+    const longest = origin?.id === HOME.id ? LONGEST_FROM_HOME : LONGEST_DRIVE;
+    const estimate = road !== undefined && road <= longest ? road : undefined;
     // Leaving at 8:40 for something at 9:15 is a 35 minute journey.
     const doorToDoor =
       lockedLeave !== null && start !== null ? start - lockedLeave : undefined;
@@ -242,7 +292,8 @@ export function planTimings(
       leave === null || ownGetReady(plan, activities)
         ? 0
         : readyMinutes(plan, activities, outfits, getReadyMinutes);
-    const from = origin ?? named.get(plan.id);
+    const from =
+      origin ?? named.get(plan.id) ?? (plan.id === first ? HOME : undefined);
     timings.set(plan.id, {
       travelMinutes,
       from: !from

@@ -22,11 +22,17 @@ export type ViewChoice = {
 export function ViewButton({
   current,
   choices,
+  only,
   tour,
   children,
 }: {
   current: string;
   choices: ViewChoice[];
+  /**
+   * The one kind of thing showing while the rest is left out. The button
+   * wears it, so nobody thinks what is hidden has gone.
+   */
+  only?: { icon: ReactNode; label: string };
   /** The name the guided tour points at this button by. */
   tour: string;
   /** What else changes the view, such as whether outfits are laid over it. */
@@ -38,16 +44,33 @@ export function ViewButton({
     <span className="inline-flex" data-tour={tour}>
       <Sheet
         title="View"
-        triggerLabel={`View: ${now?.label ?? "Usual"}. Change it.`}
-        triggerClassName="strip-tool"
+        triggerLabel={
+          only
+            ? `View: ${now?.label ?? "Usual"}, only ${only.label}. Change it.`
+            : `View: ${now?.label ?? "Usual"}. Change it.`
+        }
+        triggerClassName={`strip-tool ${only ? "border-foreground! ring-1 ring-foreground" : ""}`}
         trigger={
-          <>
-            <span className="grid h-5.5 w-7 place-items-center [&>svg]:size-full">
-              {now?.picture}
-            </span>
-            <span className="max-lg:hidden">{now?.label}</span>
-            <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
-          </>
+          only ? (
+            <>
+              <span className="grid place-items-center [&>svg]:size-4.5">
+                {only.icon}
+              </span>
+              {only.label}
+              <ChevronDown className="size-4" aria-hidden />
+            </>
+          ) : (
+            <>
+              <span className="grid h-5.5 w-7 place-items-center [&>svg]:size-full">
+                {now?.picture}
+              </span>
+              <span className="max-lg:hidden">{now?.label}</span>
+              <ChevronDown
+                className="size-4 text-muted-foreground"
+                aria-hidden
+              />
+            </>
+          )
         }
       >
         <ul className="grid grid-cols-3 gap-3">
@@ -78,6 +101,52 @@ export function ViewButton({
         {children}
       </Sheet>
     </span>
+  );
+}
+
+export type KindChoice = {
+  value: string;
+  label: string;
+  icon?: ReactNode;
+  href: string;
+};
+
+/**
+ * Narrows a view to one kind of thing, such as only the food. Picking one
+ * closes the panel, since the page behind it is what was asked for.
+ */
+export function ViewKinds({
+  current,
+  choices,
+}: {
+  current: string;
+  choices: KindChoice[];
+}) {
+  return (
+    <nav aria-label="Show" className="mt-5 border-t border-border pt-4">
+      <p aria-hidden className="mb-2.5 text-[15px] font-semibold">
+        Show
+      </p>
+      <ul className="grid grid-cols-3 gap-2 max-[359px]:grid-cols-2 [&_svg]:shrink-0">
+        {choices.map(({ value, label, icon, href }) => (
+          <li key={value}>
+            <Link
+              href={href}
+              replace
+              scroll={false}
+              aria-current={value === current ? "true" : undefined}
+              onClick={(event) =>
+                event.currentTarget.closest("dialog")?.close()
+              }
+              className={`chip press min-h-11 w-full justify-center px-2 ${value === current ? "chip-on" : ""}`}
+            >
+              {icon}
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

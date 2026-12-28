@@ -12,9 +12,8 @@ import { routes } from "@/lib/routes";
 import { shownChoice, wornInEach } from "../choices";
 import { wornElsewhere } from "../find";
 import { slotFor } from "../garments";
-import { inTripOrder } from "../looks";
 import { OutfitWeather } from "../outfit-weather";
-import { buildOutfitViews, getOutfitLinks, type OutfitView } from "../queries";
+import { buildOutfitViews, getOutfitLinks } from "../queries";
 import { wornLine } from "../when";
 import { AboutLook } from "./about-look";
 import { AddItem } from "./add-item";
@@ -40,6 +39,8 @@ export async function LookRoom({
   views,
   place,
   view,
+  others,
+  looks,
 }: {
   spaceKey: string;
   tripId: string;
@@ -53,6 +54,10 @@ export async function LookRoom({
   closeHref?: string;
   /** More lines for the View menu, after "Every day". */
   views?: ReactNode;
+  /** The other people's looks: lines for the same menu, after "One look". */
+  others?: ReactNode;
+  /** The looks one can step through, by id, in the order of the trip. */
+  looks: string[];
   /** Moves a look without a plan in its day; stands with its name and plans. */
   place?: ReactNode;
   /** What is outside the window. */
@@ -70,16 +75,17 @@ export async function LookRoom({
   if (!outfit) notFound();
 
   const wearer = people.find((person) => person.id === outfit.person_id);
-  const hers = inTripOrder(
-    all.filter(({ person_id }) => person_id === outfit.person_id),
-  );
-  const at = hers.indexOf(outfit);
-  const nextTo = (look: OutfitView | undefined, which: string) =>
-    look && {
-      name: inShort(look.name),
-      label: `The look ${which}, ${look.name}`,
-      href: routes.outfit(spaceKey, tripId, look.id),
-    };
+  const at = looks.indexOf(outfit.id);
+  const nextTo = (id: string | undefined, which: string) => {
+    const look = id && all.find((candidate) => candidate.id === id);
+    return look
+      ? {
+          name: inShort(look.name),
+          label: `The look ${which}, ${look.name}`,
+          href: routes.outfit(spaceKey, tripId, look.id),
+        }
+      : undefined;
+  };
   const dressing = dressingFor({
     spaceKey,
     outfit,
@@ -93,7 +99,15 @@ export async function LookRoom({
       plans: outfit.plans,
       activities,
     }),
-    elsewhere: wornElsewhere(outfit, hers),
+    elsewhere: wornElsewhere(
+      outfit,
+      looks.flatMap(
+        (id) =>
+          all.find(
+            (each) => each.id === id && each.person_id === outfit.person_id,
+          ) ?? [],
+      ),
+    ),
   });
   // The weather is about what she would go out in: the choice that counts.
   const goesOut = wornInEach(dressing.look)[shownChoice(outfit) - 1];
@@ -137,13 +151,14 @@ export async function LookRoom({
               }
               one={{
                 name: outfit.name,
-                before: nextTo(hers[at - 1], "before"),
-                after: nextTo(hers[at + 1], "after"),
+                before: nextTo(looks[at - 1], "before"),
+                after: nextTo(at < 0 ? undefined : looks[at + 1], "after"),
               }}
               tools={
                 <LookMenu
                   everyHref={closeHref}
                   views={views}
+                  others={others}
                   about={
                     <AboutLook
                       spaceKey={spaceKey}

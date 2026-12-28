@@ -2,11 +2,11 @@
 
 import { Check, Luggage, PackageOpen } from "lucide-react";
 import type { ReactNode } from "react";
-import { DropTarget, useDropTarget } from "@/components/kit/motion";
-import type { Bag } from "@/lib/database.types";
-import { BagIcon } from "./bag-sheet";
-import { listTarget, OUT, PACKED, trayTarget } from "./drop";
-import type { Placed } from "./selection";
+import { BAGS } from "@/components/kit/day";
+import { useDropTarget } from "@/components/kit/motion";
+import type { Bag, PackingItem } from "@/lib/database.types";
+import { OUT, PACKED } from "./drop";
+import { standsAs } from "./room/standing";
 
 /** One place in the tray. It swells a little under the thing in the hand. */
 function Place({
@@ -23,7 +23,7 @@ function Place({
   /** The label is a name someone typed. */
   typed?: boolean;
 }) {
-  const { ref, over } = useDropTarget(trayTarget(id));
+  const { ref, over } = useDropTarget(id);
   return (
     <li
       ref={ref}
@@ -55,7 +55,13 @@ function Place({
  * carried, so any bag is in reach from anywhere in a long list. It keeps its
  * place while hidden, because a drop is measured from the moment of lifting.
  */
-export function BagTray({ bags, items }: { bags: Bag[]; items: Placed[] }) {
+export function BagTray({
+  bags,
+  items,
+}: {
+  bags: Bag[];
+  items: PackingItem[];
+}) {
   return (
     <ul
       aria-hidden
@@ -65,7 +71,14 @@ export function BagTray({ bags, items }: { bags: Bag[]; items: Placed[] }) {
         <Place
           key={bag.id}
           id={bag.id}
-          icon={<BagIcon bag={bag} className="size-7" />}
+          icon={
+            // biome-ignore lint/performance/noImgElement: a small drawing that ships with the app
+            <img
+              src={BAGS[standsAs(bag)].src}
+              alt=""
+              className="h-9 object-contain"
+            />
+          }
           label={bag.name}
           note={`${items.filter((item) => item.bag_id === bag.id && item.packed).length} in`}
           typed
@@ -93,33 +106,5 @@ export function BagTray({ bags, items }: { bags: Bag[]; items: Placed[] }) {
         label="Take out"
       />
     </ul>
-  );
-}
-
-/**
- * A bag's own section of the list, as a place to drop things from other
- * sections. What is already in it has nowhere to go here.
- */
-export function BagSection({
-  bagId,
-  bags,
-  children,
-}: {
-  /** Null for the things that are not in a bag. */
-  bagId: string | null;
-  bags: Bag[];
-  children: ReactNode;
-}) {
-  const here = bagId ?? OUT;
-  return (
-    <DropTarget
-      id={listTarget(here)}
-      accepts={[OUT, ...bags.map((bag) => bag.id)].filter(
-        (place) => place !== here,
-      )}
-      className="rounded-2xl"
-    >
-      {children}
-    </DropTarget>
   );
 }

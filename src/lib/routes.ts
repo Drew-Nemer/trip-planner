@@ -12,11 +12,18 @@ export const routes = {
     const options = query.size > 0 ? `?${query}` : "";
     return `/s/${spaceKey}/profile${options}`;
   },
+  manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
   /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
   /** The plan as a calendar: hours down, plans beside what is worn for them. */
   schedule: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/schedule`,
+  /** The whole trip as a path through its landscape, one card for each plan. */
+  board: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/board`,
+  /** One day of it, with her dressed for a plan. */
+  boardDay: (spaceKey: string, tripId: string, day: string) =>
+    `/s/${spaceKey}/t/${tripId}/board/${day}`,
   /** A trip's home: the big picture, and today while the trip is on. */
   overview: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/overview`,
@@ -24,8 +31,9 @@ export const routes = {
     `/s/${spaceKey}/t/${tripId}/packing`,
   outfits: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/outfits`,
+  /** Outfits, with one look on the stage to be dressed. */
   outfit: (spaceKey: string, tripId: string, outfitId: string) =>
-    `/s/${spaceKey}/t/${tripId}/outfits/${outfitId}`,
+    `/s/${spaceKey}/t/${tripId}/outfits?look=${outfitId}`,
   calendar: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/calendar.ics`,
   todos: (spaceKey: string, tripId: string) =>

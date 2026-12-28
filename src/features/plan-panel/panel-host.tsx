@@ -5,16 +5,22 @@ import {
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
-  useRef,
   useState,
 } from "react";
+import { hasClosed, useModal } from "@/components/use-modal";
 import { OpenedPlan } from "./opened-plan";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
 
 type Open = (planId: string, view?: PanelView) => void;
 
 const OpenContext = createContext<Open | null>(null);
+
+/** For opening a plan from code, where the thing tapped does more than that. */
+export function useOpenPlan(): Open {
+  const open = useContext(OpenContext);
+  if (!open) throw new Error("Plans are opened outside PlanPanels");
+  return open;
+}
 
 /** Opens a plan in the page's panel when it is tapped. */
 export function OpenPlan({
@@ -32,8 +38,7 @@ export function OpenPlan({
   className?: string;
   children: ReactNode;
 }) {
-  const open = useContext(OpenContext);
-  if (!open) throw new Error("OpenPlan is used outside PlanPanels");
+  const open = useOpenPlan();
   return (
     <button
       type="button"
@@ -77,15 +82,10 @@ export function PanelHost({
     (id, view = "plan") => setOpened({ id, view }),
     [],
   );
-  const dialog = useRef<HTMLDialogElement>(null);
   // A plan someone else has just deleted closes with it.
   const plan =
     opened && plans.find(({ activity }) => activity.id === opened.id);
-  const showing = Boolean(plan);
-
-  useEffect(() => {
-    if (showing) dialog.current?.showModal();
-  }, [showing]);
+  const dialog = useModal(Boolean(plan));
 
   return (
     <OpenContext value={open}>
@@ -97,8 +97,7 @@ export function PanelHost({
           aria-labelledby="opened-plan"
           className="plan-panel"
           onClose={(event) => {
-            // The closing of something inside it, such as a menu, is not its own.
-            if (event.target === dialog.current) setOpened(null);
+            if (hasClosed(event)) setOpened(null);
           }}
           onClick={(event) => {
             // A click on the dialog element itself is a click on the backdrop.

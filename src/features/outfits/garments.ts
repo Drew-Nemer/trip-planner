@@ -384,18 +384,6 @@ export const GARMENT_SUGGESTIONS = [
   "Sunglasses",
 ];
 
-/** Gentle observations about what an outfit might still want. Never required. */
-export function hintsFor(slots: Set<Slot>): string[] {
-  if (slots.size === 0) return [];
-  const hints: string[] = [];
-  if (!slots.has("dress")) {
-    if (slots.has("top") && !slots.has("bottom")) hints.push("No bottom yet");
-    if (slots.has("bottom") && !slots.has("top")) hints.push("No top yet");
-  }
-  if (!slots.has("shoes")) hints.push("No shoes yet");
-  return hints;
-}
-
 /**
  * A piece under a new name. It stays on the part of the body it was on: a
  * name that would read as something else has its old part written down.

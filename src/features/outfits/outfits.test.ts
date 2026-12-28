@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hintsFor, slotByName, slotFor } from "./garments";
+import { slotByName, slotFor } from "./garments";
 import { parseInspo } from "./inspo";
 import { inWearingOrder, whenLabel } from "./when";
 
@@ -86,20 +86,6 @@ describe("when an outfit is worn", () => {
       "sat",
       "any",
     ]);
-  });
-});
-
-describe("hintsFor", () => {
-  it("says nothing about an empty outfit", () => {
-    expect(hintsFor(new Set())).toEqual([]);
-  });
-
-  it("notices a missing half and missing shoes, but a dress is complete", () => {
-    expect(hintsFor(new Set(["top"] as const))).toEqual([
-      "No bottom yet",
-      "No shoes yet",
-    ]);
-    expect(hintsFor(new Set(["dress", "shoes"] as const))).toEqual([]);
   });
 });
 

@@ -29,7 +29,7 @@ export function QuickAdd({
   placeholder,
   label,
   aside,
-  inside,
+  leads = false,
   suggestions,
   suggest,
   preview,
@@ -42,8 +42,11 @@ export function QuickAdd({
   label: string;
   /** An extra control shown beside the input, such as who an item is for. */
   aside?: ReactNode;
-  /** A round button at the end of the empty box; it steps aside for typing. */
-  inside?: ReactNode;
+  /**
+   * For a box at the top of a panel: with a mouse, the cursor is in it as the
+   * panel opens. A phone's keyboard would cover the rest, so it waits there.
+   */
+  leads?: boolean;
   /** Offered as autocomplete while typing. */
   suggestions?: string[];
   /**
@@ -60,7 +63,7 @@ export function QuickAdd({
 }) {
   const [value, setValue] = useState("");
   const [pending, startTransition] = useTransition();
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement | null>(null);
   const listId = useId();
 
   function add(text: string) {
@@ -81,25 +84,23 @@ export function QuickAdd({
         if (text) add(text);
       }}
     >
-      <div className="relative min-w-0 flex-1">
-        <input
-          ref={input}
-          id={id}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          className={`input w-full ${inside && !value ? "pr-11" : ""}`}
-          placeholder={placeholder}
-          aria-label={label}
-          enterKeyHint="done"
-          autoComplete="off"
-          list={suggestions ? listId : undefined}
-        />
-        {inside && !value && (
-          <span className="absolute inset-y-0 right-0 grid place-items-center">
-            {inside}
-          </span>
-        )}
-      </div>
+      <input
+        ref={(element) => {
+          input.current = element;
+          if (leads && matchMedia("(pointer: fine)").matches) {
+            element?.setAttribute("autofocus", "");
+          }
+        }}
+        id={id}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        className="input min-w-0 flex-1"
+        placeholder={placeholder}
+        aria-label={label}
+        enterKeyHint="done"
+        autoComplete="off"
+        list={suggestions ? listId : undefined}
+      />
       {suggestions && (
         <datalist id={listId}>
           {suggestions.map((suggestion) => (

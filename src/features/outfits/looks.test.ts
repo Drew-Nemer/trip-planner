@@ -1,17 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Activity, Person } from "@/lib/database.types";
-import {
-  inTripOrder,
-  isLocked,
-  packingState,
-  undressedPlans,
-  wornFor,
-} from "./looks";
+import { isLocked, packingState, undressedPlans } from "./looks";
 import type { OutfitView } from "./queries";
 
-const FRIDAY = "2027-01-01";
 const SATURDAY = "2027-01-02";
-const SUNDAY = "2027-01-03";
 
 const ava = { id: "ava", name: "Ava" } as Person;
 const ben = { id: "ben", name: "Ben" } as Person;
@@ -79,49 +71,6 @@ describe("the lock on a look", () => {
 
   it("is open on a look with nothing on yet", () => {
     expect(isLocked({ locked: false, pieces: [] })).toBe(false);
-  });
-});
-
-describe("the order looks are shown in", () => {
-  it("follows the plans, then the day given, then the undated", () => {
-    const looks = [
-      outfit({ name: "undated" }),
-      outfit({ name: "sunday", plans: [plan({ day: SUNDAY })] }),
-      outfit({ name: "saturday evening", day: SATURDAY }),
-      outfit({
-        name: "saturday noon",
-        plans: [plan({ day: SATURDAY, start_time: "12:00:00" })],
-      }),
-      outfit({ name: "friday", day: FRIDAY }),
-    ];
-    expect(inTripOrder(looks).map(({ name }) => name)).toEqual([
-      "friday",
-      "saturday noon",
-      "saturday evening",
-      "sunday",
-      "undated",
-    ]);
-  });
-});
-
-describe("what a look is for", () => {
-  it("names its first plan and counts the others", () => {
-    const look = outfit({
-      plans: [plan({ title: "Skiing" }), plan({ title: "Lunch" })],
-    });
-    expect(wornFor(look)).toEqual({ text: "Sat · Skiing", more: 1 });
-  });
-
-  it("does not repeat the plan it is already called by", () => {
-    const look = outfit({
-      own_name: null,
-      plans: [plan({ title: "Skiing" })],
-    });
-    expect(wornFor(look)).toEqual({ text: "Sat", more: 0 });
-  });
-
-  it("is nothing for a look with no plan and no day", () => {
-    expect(wornFor(outfit({}))).toBeNull();
   });
 });
 

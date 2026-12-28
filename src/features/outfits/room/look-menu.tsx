@@ -25,6 +25,7 @@ const ABOUT_ID = "about-look";
 export function LookMenu({
   everyHref,
   views,
+  others,
   about,
   person,
   children,
@@ -33,6 +34,8 @@ export function LookMenu({
   everyHref: string;
   /** Other ways to look at them: lines for this menu. */
   views?: ReactNode;
+  /** The other people's looks: lines after "One look". */
+  others?: ReactNode;
   /** The panel with the look's name, plans and notes. */
   about: ReactNode;
   /** Whose look it is; nobody's has no figure of its own to change. */
@@ -59,6 +62,7 @@ export function LookMenu({
           <MenuChoice on onSelect={() => {}}>
             One look
           </MenuChoice>
+          {others}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className={MENU_ROW}

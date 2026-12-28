@@ -2,7 +2,7 @@ import { CalendarDays, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty } from "@/components/empty";
-import { AREA_ICONS, AREA_TINTS, DressForm } from "@/components/icons";
+import { AREA_ICONS, AREA_TINTS } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
 import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { BeforeYouGoCard } from "@/features/itinerary/before-you-go-card";
@@ -21,7 +21,9 @@ import {
 import { dayReadiness } from "@/features/overview/readiness";
 import { tripStage } from "@/features/overview/timeline";
 import { TripStanding } from "@/features/overview/trip-standing";
+import { packFor } from "@/features/packing/actions";
 import { progress, whatIsLeft } from "@/features/packing/group";
+import { forLeg, legOf } from "@/features/packing/leg";
 import { listPackingItems } from "@/features/packing/queries";
 import { PetsAreaRow } from "@/features/pets/pet-links";
 import { listPeople } from "@/features/spaces/queries";
@@ -99,15 +101,16 @@ async function Overview({ params }: Props) {
     .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b));
   const maybes = activities.filter((a) => a.status === "idea");
   const outfits = buildOutfitViews(outfitLinks, packingItems, activities);
-  // The outfit the figure opens on: one with nothing on it yet, or the first.
-  const toDress =
-    outfits.find((outfit) => outfit.pieces.length === 0) ?? outfits[0];
   const piecesToPack = new Set(
     outfits.flatMap((outfit) =>
       outfit.pieces.filter((piece) => !piece.packed).map((piece) => piece.id),
     ),
   ).size;
-  const packing = progress(packingItems);
+  // The outfits above go by what was packed on the way out. The list itself
+  // counts whichever way the household is packing for.
+  const goingHome = legOf(trip) === "home";
+  const toBring = forLeg(packingItems, legOf(trip));
+  const packing = progress(toBring);
   const openTodos = todos.filter((todo) => !todo.done);
 
   const itinerary = buildItinerary(trip, activities);
@@ -192,6 +195,10 @@ async function Overview({ params }: Props) {
           staying={staying}
           planHref={routes.trip(spaceKey, tripId)}
           packingHref={routes.packing(spaceKey, tripId)}
+          packedForHome={
+            goingHome ? `${packing.packed} of ${packing.total} packed` : null
+          }
+          onRepack={packFor.bind(null, spaceKey, tripId, "home")}
           adding={await addingTo(spaceKey, tripId)}
           onAddPlace={
             stops.length === 0 && !over
@@ -247,22 +254,6 @@ async function Overview({ params }: Props) {
               }
             />
             <AreaRow
-              href={
-                toDress
-                  ? routes.outfit(spaceKey, tripId, toDress.id)
-                  : routes.outfits(spaceKey, tripId)
-              }
-              icon={DressForm}
-              tint={AREA_TINTS.outfits}
-              title="Dress the figure"
-              figure="Try it on"
-              detail={
-                toDress
-                  ? `Opens ${toDress.name}`
-                  : "Start a look, and see it on a figure"
-              }
-            />
-            <AreaRow
               href={routes.packing(spaceKey, tripId)}
               icon={AREA_ICONS.packing}
               tint={AREA_TINTS.packing}
@@ -271,15 +262,17 @@ async function Overview({ params }: Props) {
                 packing.total === 0
                   ? "No list yet"
                   : packing.done
-                    ? "All packed"
-                    : `${packing.packed} of ${packing.total} packed`
+                    ? goingHome
+                      ? "All packed to go home"
+                      : "All packed"
+                    : `${packing.packed} of ${packing.total} packed${goingHome ? " to go home" : ""}`
               }
               detail={
                 over
                   ? undefined
                   : packing.total === 0
                     ? "List what to bring"
-                    : (whatIsLeft(packingItems) ?? undefined)
+                    : (whatIsLeft(toBring) ?? undefined)
               }
               progress={
                 packing.total > 0 ? packing.packed / packing.total : undefined

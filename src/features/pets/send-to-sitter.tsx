@@ -3,6 +3,7 @@
 import { Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { SendButton } from "@/components/kit/motion";
 import { Sheet } from "@/components/sheet";
 
 /**
@@ -35,16 +36,16 @@ export function SendToSitter({ message }: { message: string }) {
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <CopyButton text={message} label="Copy" />
         {canShare && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() =>
-              // Closing the share sheet without sending is not a failure.
-              navigator.share({ text: message }).catch(() => {})
+          <SendButton
+            onSend={() =>
+              // Closing the share sheet without sending is not a failure, but
+              // it is not "Sent" either.
+              navigator.share({ text: message }).then(
+                () => true,
+                () => false,
+              )
             }
-          >
-            <Send className="size-4" aria-hidden /> Send
-          </button>
+          />
         )}
       </div>
     </Sheet>

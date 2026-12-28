@@ -1,13 +1,15 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { db, unwrap } from "@/lib/db";
+import { holdMe } from "./me";
 
 /** What Postgres answers when a row with that id is already there. */
 const TAKEN = "23505";
 
 /**
  * Makes a household with its people and returns its private key, or null
- * when the `id` asked for is already taken.
+ * when the `id` asked for is already taken. The first of the people is the
+ * one making it, so this device is theirs.
  */
 export async function openSpace(
   space: { id?: string; name: string },
@@ -23,10 +25,8 @@ export async function openSpace(
     .single();
   if (made.error?.code === TAKEN) return null;
   const { id } = unwrap(made);
-  unwrap(
-    await client
-      .from("people")
-      .insert(people.map((name) => ({ space_id: id, name }))),
-  );
+  const rows = people.map((name) => ({ id: randomUUID(), space_id: id, name }));
+  unwrap(await client.from("people").insert(rows));
+  await holdMe(id, rows[0]?.id ?? null);
   return spaceKey;
 }

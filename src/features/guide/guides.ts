@@ -39,8 +39,6 @@ export const MARKERS = [
   "plan-add",
   /** The button beside a day's name on Plan, which opens the full form. */
   "plan-add-detailed",
-  /** The chip on Plan that says how the trip usually gets around. */
-  "plan-travel-mode",
   /** "+ Plan" at the top, whose panel has "Paste a confirmation" folded in it. */
   "plan-paste",
   /** The button on a plan that moves it to another day. */
@@ -55,22 +53,14 @@ export const MARKERS = [
   "outfits-add",
   /** The View button there: every day, or one. */
   "outfits-view",
-  /** A look on its shelf, which opens the dressing room. */
+  /** A look on its shelf, which a tap puts on her. */
   "outfit-figure",
-  /** The name plate under a look, which opens the rest about it. */
-  "outfit-more",
-  /** An empty figure: a plan with nothing to wear yet. */
+  /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
-  /** The box that adds things to pack. */
+  /** "+ Item" at the top of Packing. */
   "packing-add",
-  /** The picker that groups the list by kind, bag or person. */
+  /** The View button at the top of Packing. */
   "packing-views",
-  /** Select, which starts picking several things. */
-  "packing-select",
-  /** The eye, which picks what the list shows. */
-  "packing-hide-packed",
-  /** Repack for the way home. */
-  "packing-repack",
   /** "+ To-do" at the top of To-dos. */
   "todo-add",
 ] as const;
@@ -310,10 +300,10 @@ export const HOW_TOS: Guide[] = [
     group: "plan",
     steps: [
       {
-        target: "plan-travel-mode",
+        target: "help",
         area: "plan",
-        title: "Pick how you usually travel",
-        body: "It’s near the top of Plan. Travel times and “leave by” are worked out this way.",
+        title: "Tap here, then Trip settings",
+        body: "Under Getting around, pick how you usually travel. Travel times and “leave by” are worked out this way.",
       },
       {
         area: "plan",
@@ -346,6 +336,34 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap a plan, then Choose an outfit",
         body: "Pick one, or a few to decide between later. You can name a new outfit right there.",
+      },
+    ],
+  },
+  {
+    id: "one-kind",
+    title: "See only one kind of plan",
+    summary: "Just the food, or just the travel",
+    group: "plan",
+    steps: [
+      {
+        target: "plan-view",
+        area: "plan",
+        title: "Tap here, then pick under Show",
+        body: "The button then says what you’re seeing, like Food. Pick All there to bring every plan back.",
+      },
+    ],
+  },
+  {
+    id: "stops",
+    title: "Add another stop",
+    summary: "For a trip to more than one place",
+    group: "plan",
+    steps: [
+      {
+        target: "plan-paste",
+        area: "plan",
+        title: "Tap here, then Add a stop",
+        body: "Say where it is and the day you get there. To change or remove a stop later, look in Trip settings.",
       },
     ],
   },
@@ -397,8 +415,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap a figure to dress it",
-        body: "Pick a part, like Top or Shoes, and type what goes there. It’s on the figure and the packing list at once.",
+        title: "Tap a look to dress her in it",
+        body: "Pick a part, like Top or Shoes, and type what goes there. It’s on her and the packing list at once.",
       },
       {
         area: "outfits",
@@ -416,7 +434,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-undressed",
         area: "outfits",
-        title: "Look for a dashed figure",
+        title: "Look for an empty hanger",
         body: "Each one is a plan with nothing to wear yet. Tap it to start a look, or to pick one you already have.",
       },
     ],
@@ -428,10 +446,10 @@ export const HOW_TOS: Guide[] = [
     group: "outfits",
     steps: [
       {
-        target: "outfit-more",
+        target: "outfit-figure",
         area: "outfits",
-        title: "Tap the name under it",
-        body: "Take pieces out or add more. Its name, plans and notes are at the bottom, and so is Delete.",
+        title: "Tap the look",
+        body: "Tap or drag clothes on and off. The hanger at the top has its name, plans and notes, and Delete.",
       },
     ],
   },
@@ -450,7 +468,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "outfits",
         title: "Tap the plus on a shelf",
-        body: "The look goes there, with no plan needed. Tap its name to move it earlier or later in the day.",
+        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap the hanger at the top, then “Name, plans and notes”.",
       },
     ],
   },
@@ -463,63 +481,84 @@ export const HOW_TOS: Guide[] = [
       {
         target: "packing-add",
         area: "packing",
-        title: "Tap here, then type several",
+        title: "Tap here and type several",
         body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”.",
       },
       {
-        target: "packing-add",
         area: "packing",
         title: "Say whose it is",
-        body: "Pick a person beside the box. “Each of us” gives everyone their own.",
+        body: "Beside the box, pick who it’s for. “Each of us” gives everyone their own.",
       },
       {
-        target: "packing-add",
         area: "packing",
         title: "Or start from a ready-made list",
-        body: "Open the lists from the box and pick one, like Snow day. Tap what you’re taking, or Add all. The amounts fit how long the trip is.",
+        body: "They’re under the box. Pick one, like Snow day, and tap what you’re taking, or Add all. The amounts fit how long the trip is.",
       },
     ],
   },
   {
     id: "swipe-to-pack",
-    title: "Swipe or drag to pack",
-    summary: "Quicker than tapping each circle",
+    title: "Tap or drag to pack",
+    summary: "Into the bag, and out again",
     group: "packing",
     steps: [
       {
         area: "packing",
-        title: "Swipe a row to the right",
-        body: "On a phone or tablet, that packs it. Swipe it again to unpack it. Tapping its circle does the same.",
+        title: "Open a bag",
+        body: "Tap it. What’s packed lies inside, and what’s left waits on the shelf below.",
       },
       {
         area: "packing",
-        title: "Or hold it and drop it in a bag",
-        body: "Your bags line up at the bottom of the screen while you hold it. With a mouse, just drag. Undo is right there.",
+        title: "Tap a thing to pack it",
+        body: "It goes into the bag. Tap it there to take it out again. You can drag it both ways, too, or onto another bag.",
+      },
+      {
+        area: "packing",
+        title: "Hold a thing to change it",
+        body: "Rest your finger on it and let go to change its name, bag or look. With a mouse, right-click it.",
+      },
+    ],
+  },
+  {
+    id: "packing-list",
+    title: "See it all as a list",
+    summary: "By kind, by bag or by look",
+    group: "packing",
+    steps: [
+      {
+        target: "packing-views",
+        area: "packing",
+        title: "Tap here, then List",
+        body: "Group by sorts it by kind, bag or person. By look shows each outfit with its own things.",
+      },
+      {
+        area: "packing",
+        title: "Swipe a row to the right",
+        body: "On a phone or tablet, that packs it. Swipe it again to unpack it. Tapping its box does the same.",
       },
     ],
   },
   {
     id: "bags",
     title: "Put things in bags",
-    summary: "Move several in one go",
+    summary: "One at a time, or several in one go",
     group: "packing",
     steps: [
       {
-        target: "packing-select",
         area: "packing",
-        title: "Tap Select",
-        body: "Then tap everything that goes in the same bag.",
+        title: "Start with all your bags",
+        body: "Drag a thing onto a bag to pack it there. Add a bag saves a new one, with its kind, color and pockets, so you can bring it next time.",
+      },
+      {
+        target: "packing-views",
+        area: "packing",
+        title: "Tap here, then Pick several things",
+        body: "Tap everything that goes in the same bag.",
       },
       {
         area: "packing",
         title: "Tap Move to…",
         body: "Pick a bag and a pocket. “Mark them packed too” ticks them off, because a tick means it’s in the bag.",
-      },
-      {
-        target: "packing-views",
-        area: "packing",
-        title: "Choose By bag to see each one",
-        body: "Add a bag there too: its name, kind, color and pockets. It’s saved, so you can bring it next time.",
       },
     ],
   },
@@ -530,24 +569,29 @@ export const HOW_TOS: Guide[] = [
     group: "packing",
     steps: [
       {
-        target: "packing-hide-packed",
+        target: "packing-views",
         area: "packing",
-        title: "Tap the eye, then Left to pack",
-        body: "Or tap the count floating above the menu, like “3 of 14 packed”. Another tap shows everything again.",
+        title: "Tap here, then Show",
+        body: "Pick Left to pack. A red dot on this button means some things are hidden. Everything shows them again.",
       },
     ],
   },
   {
     id: "repack",
     title: "Repack for the way home",
-    summary: "Untick everything in one tap",
+    summary: "The same list with fresh ticks",
     group: "packing",
     steps: [
       {
-        target: "packing-repack",
+        target: "packing-views",
         area: "packing",
-        title: "Tap Repack for the way home",
-        body: "It’s at the end of the list once something is packed. Everything is unticked so you can pack again, and Undo is right there.",
+        title: "Tap here, then Pack to go home",
+        body: "It’s there once something is packed. You get fresh ticks for the same list, so there’s nothing to type again.",
+      },
+      {
+        area: "packing",
+        title: "Switch back whenever you like",
+        body: "The same button brings back the way there. What you ticked for it is still ticked, and so is what you’ve packed to go home.",
       },
     ],
   },

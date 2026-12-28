@@ -1,7 +1,7 @@
+import { formatWeekday } from "@/lib/dates";
 import type { Look } from "./croquis/croquis";
 import { lookWith, summaryOf } from "./croquis/details";
 import { SLOTS, type Slot } from "./garments";
-import { shortWhen } from "./looks";
 import type { OutfitView } from "./queries";
 
 /** The plain color word people would use for a drawing's color. */
@@ -67,6 +67,12 @@ export function finds(piece: Findable, typed: string): boolean {
     return words.some((each) => each.startsWith(one));
   });
 }
+
+/** The day a look is worn first, "Sat", or its name when it has no day. */
+const shortWhen = (outfit: OutfitView): string => {
+  const day = outfit.plans[0]?.day ?? outfit.day;
+  return day ? formatWeekday(day).slice(0, 3) : outfit.name;
+};
 
 /**
  * When she wears each piece in another look, such as "Sat", first day first.

@@ -129,3 +129,29 @@ export function countLooks(shelves: Shelf[], short = false): string {
     : [held, toChoose].filter(Boolean).join(", ");
   return words[0].toUpperCase() + words.slice(1);
 }
+
+/**
+ * The look to put on the stage: the next one she wears, or the first of the
+ * trip before it starts and after it is over. One with something on comes
+ * before one that was only started.
+ */
+export function nextLook(
+  shelves: Shelf[],
+  now: { today: string; minutes: number } | null,
+): OutfitView | null {
+  const looks = shelves.flatMap(({ day, stands }) =>
+    stands.flatMap(({ outfit, place }) =>
+      outfit ? [{ outfit, day, place }] : [],
+    ),
+  );
+  const dressed = looks.filter(({ outfit }) => outfit.pieces.length > 0);
+  const from = dressed.length > 0 ? dressed : looks;
+  const next =
+    now &&
+    from.find(
+      ({ day, place }) =>
+        day !== null &&
+        (day > now.today || (day === now.today && place >= now.minutes)),
+    );
+  return (next || from[0])?.outfit ?? null;
+}
