@@ -226,6 +226,72 @@ describe("readConfirmation", () => {
     });
   });
 
+  it("reads dates under Arrival and Departure and times on their own lines", () => {
+    const [plan] =
+      readConfirmation(
+        `Reservation confirmed
+The Lodge at Spruce Peak
+7412 Mountain Road, Stowe, VT 05672
+
+Arrival: Friday, April 9, 2027
+Departure: Sunday, April 11, 2027
+Check-in time: 4:00 PM
+Check-out time: 11:00 AM
+Guests: 2 adults
+Confirmation number: 55120987`,
+        { from: "2027-04-09", to: "2027-04-11" },
+      )?.plans ?? [];
+    expect(plan).toMatchObject({
+      title: "The Lodge at Spruce Peak",
+      category: "lodging",
+      day: "2027-04-09",
+      start_time: "16:00",
+      end_day: "2027-04-11",
+      end_time: "11:00",
+      confirmation: "55120987",
+    });
+  });
+
+  it("reads a stay that only says arrival and departure", () => {
+    const [plan] =
+      readConfirmation(
+        `Snowdrift Inn (test)
+Your room is booked for 2 nights.
+Arrival Friday, January 1, 2027 after 3:00 PM
+Departure Sunday, January 3, 2027 by 10:00 AM`,
+        trip,
+      )?.plans ?? [];
+    expect(plan).toMatchObject({
+      title: "Snowdrift Inn",
+      category: "lodging",
+      day: "2027-01-01",
+      start_time: "15:00",
+      end_day: "2027-01-03",
+      end_time: "10:00",
+    });
+  });
+
+  it("keeps a capital The and names that begin like a day or month", () => {
+    const named = (opening: string) =>
+      readConfirmation(
+        `${opening}
+Check-in: Friday, January 1, 2027 at 4:00 PM
+Check-out: Sunday, January 3, 2027 at 11:00 AM`,
+        trip,
+      )?.plans[0]?.title;
+    expect(named("Thank you for choosing The Lodge at Spruce Peak.")).toBe(
+      "The Lodge at Spruce Peak",
+    );
+    expect(named("Thank you for staying at the Fieldstone Lodge.")).toBe(
+      "Fieldstone Lodge",
+    );
+    expect(named("Thank you for choosing Sun Valley Lodge.")).toBe(
+      "Sun Valley Lodge",
+    );
+    expect(named("Welcome to Marriott Stowe.")).toBe("Marriott Stowe");
+    expect(named("Your stay begins soon.")).toBe("Place to stay");
+  });
+
   it("reads a lift ticket as a ski day with the ticket in hand", () => {
     const [plan] = read(SKI)?.plans ?? [];
     expect(plan).toMatchObject({
