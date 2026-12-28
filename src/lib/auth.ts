@@ -42,11 +42,23 @@ export async function accountClient(spaceKey?: string) {
 
 export type AccountClient = Awaited<ReturnType<typeof accountClient>>;
 
+/**
+ * The signed-in person's email and what Google says of them, or null when
+ * nobody is signed in. The profile is for filling a name in, never for
+ * deciding what someone may do.
+ */
+export async function signedInPerson(
+  client: AccountClient,
+): Promise<{ email: string; profile: unknown } | null> {
+  const { data } = await client.auth.getClaims();
+  const email = data?.claims.email;
+  if (typeof email !== "string") return null;
+  return { email, profile: data?.claims.user_metadata };
+}
+
 /** The signed-in person's email, or null when nobody is signed in. */
 export async function signedInEmail(
   client: AccountClient,
 ): Promise<string | null> {
-  const { data } = await client.auth.getClaims();
-  const email = data?.claims.email;
-  return typeof email === "string" ? email : null;
+  return (await signedInPerson(client))?.email ?? null;
 }

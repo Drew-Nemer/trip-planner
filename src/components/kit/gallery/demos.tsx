@@ -68,6 +68,9 @@ import {
   type View,
   ViewPanel,
 } from "../view-panel";
+import { BagDemo, FrostDemo, PieceDemo, StopDemo } from "./day-demos";
+import { PlateDemo } from "./outfit-demos";
+import { LookDemo, ShelfDemo } from "./pack-demos";
 
 /** A small flat drawing that stands in for a photo, so the page asks no other site for one. */
 function picture(sky: string, hill: string): string {
@@ -1317,5 +1320,12 @@ export const DEMOS: Record<string, ComponentType> = {
   ),
   photo: PhotoDemo,
   board: () => <Waiting>Still to come. It is being built now.</Waiting>,
+  frost: FrostDemo,
+  "stop-card": StopDemo,
+  "piece-tile": PieceDemo,
+  "name-plate": PlateDemo,
+  bag: BagDemo,
+  "pack-shelf": ShelfDemo,
+  "look-card": LookDemo,
   motion: MotionGallery,
 };
