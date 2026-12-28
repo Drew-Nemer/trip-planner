@@ -24,7 +24,7 @@ export function ProfileLink({
     <Link
       href={routes.profile(spaceKey)}
       aria-label="Profile: people, bags, pets and settings"
-      className="press flex min-h-11 shrink-0 items-center rounded-full pl-1 hover:bg-secondary"
+      className="press flex min-h-11 shrink-0 items-center rounded-full px-1 hover:bg-secondary"
     >
       <span className="flex -space-x-2.5">
         {people.slice(0, FACES).map((person) => (
@@ -43,8 +43,11 @@ export function ProfileLink({
           +{more}
         </span>
       )}
-      <span className="pl-1.5 text-sm font-semibold sm:pl-2">Profile</span>
-      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      <span className="pl-2 text-sm font-semibold max-sm:hidden">Profile</span>
+      <ChevronRight
+        className="size-4 text-muted-foreground max-sm:hidden"
+        aria-hidden
+      />
     </Link>
   );
 }
