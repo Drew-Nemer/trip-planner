@@ -125,8 +125,9 @@ export function ActivityCard({
               )}
               {unpinned && (
                 <span className="mt-1 block text-sm text-muted-foreground">
-                  Not found on the map by name. Add the address to get drive
-                  times.
+                  {activity.location
+                    ? "This address was not found on the map, so there are no drive times."
+                    : "Not found on the map by name. Add the address to get drive times."}
                 </span>
               )}
               {activity.notes && (
