@@ -1,7 +1,8 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
+import { hasClosed, useModal } from "./use-modal";
 
 /**
  * A button that opens its children in a panel: a bottom sheet on phones, a
@@ -26,11 +27,7 @@ export function Sheet({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
+  const dialog = useModal(open);
 
   return (
     <>
@@ -48,7 +45,9 @@ export function Sheet({
         <dialog
           ref={dialog}
           className="sheet"
-          onClose={() => setOpen(false)}
+          onClose={(event) => {
+            if (hasClosed(event)) setOpen(false);
+          }}
           onClick={(event) => {
             // A click on the dialog element itself is a click on the backdrop.
             if (event.target === dialog.current) dialog.current.close();
