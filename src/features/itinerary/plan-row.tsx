@@ -311,6 +311,9 @@ export function PlanRow({
   );
 }
 
+/** Steps aside while the row is open, where the details say the same. */
+const IN_DETAILS = "[[data-open]_&]:hidden";
+
 /**
  * What stands out about a plan without opening it. Teal means it is settled,
  * red means there is still something to do.
@@ -335,7 +338,7 @@ function Tags({
       )}
       {activity.entry && (
         <span
-          className={`tag as-typed max-w-full ${activity.entry_ready ? "[--tint:var(--success)]" : "[--tint:var(--destructive)]"}`}
+          className={`tag as-typed max-w-full ${IN_DETAILS} ${activity.entry_ready ? "[--tint:var(--success)]" : "[--tint:var(--destructive)]"}`}
         >
           {activity.entry_ready ? (
             <Check className="size-3 shrink-0" aria-hidden />
@@ -349,7 +352,10 @@ function Tags({
         </span>
       )}
       {worn.map((outfit) => (
-        <span key={outfit.id} className="tag as-typed max-w-full">
+        <span
+          key={outfit.id}
+          className={`tag as-typed max-w-full ${IN_DETAILS}`}
+        >
           <Shirt className="size-3 shrink-0" aria-hidden />
           <span className="truncate">{outfit.name}</span>
         </span>
