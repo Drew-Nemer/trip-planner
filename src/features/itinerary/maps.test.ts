@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import type { Activity } from "@/lib/database.types";
+import { directionsLink, mapLink, mapQuery } from "./maps";
+
+const plan = (
+  title: string,
+  category: Activity["category"] = "food",
+  location: string | null = null,
+) => ({ title, category, location });
+
+describe("mapQuery", () => {
+  it("uses a full address as typed", () => {
+    expect(
+      mapQuery(plan("Dinner", "food", "25 Main St, Stowe, VT"), "Stowe, VT"),
+    ).toBe("25 Main St, Stowe, VT");
+  });
+
+  it("adds the town to an address that names none", () => {
+    expect(mapQuery(plan("Dinner", "food", "25 Main St"), "Stowe, VT")).toBe(
+      "25 Main St, Stowe, VT",
+    );
+  });
+
+  it("looks a plan with no address up by name in that day's town", () => {
+    expect(mapQuery(plan("Dinner at Harrison's?"), "Stowe, VT")).toBe(
+      "Harrison's, Stowe, VT",
+    );
+    expect(
+      mapQuery(plan("Check in at the Green Mountain Inn", "lodging"), "Stowe"),
+    ).toBe("Green Mountain Inn, Stowe");
+  });
+
+  it("has nothing to look up for travel, rest, or a trip with no town", () => {
+    expect(mapQuery(plan("Drive up", "travel"), "Stowe")).toBeNull();
+    expect(mapQuery(plan("Nap", "downtime"), "Stowe")).toBeNull();
+    expect(mapQuery(plan("Dinner at Harrison's"))).toBeNull();
+  });
+});
+
+describe("map links", () => {
+  it("open Google Maps with the text safely encoded", () => {
+    expect(mapLink("Harrison's, Stowe & more")).toBe(
+      "https://www.google.com/maps/search/?api=1&query=Harrison%27s%2C+Stowe+%26+more",
+    );
+    expect(directionsLink("A St", "B Ave")).toBe(
+      "https://www.google.com/maps/dir/?api=1&origin=A+St&destination=B+Ave",
+    );
+  });
+});

@@ -3,15 +3,16 @@ import { CheckToggle } from "@/components/check-toggle";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { Sheet } from "@/components/sheet";
+import { PersonTag } from "@/features/spaces/person-tag";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { deletePackingItem, setPacked, updatePackingItem } from "./actions";
 import { PACKING_CATEGORIES, PACKING_CATEGORY_VALUES } from "./categories";
-import { personName } from "./group";
 
 export function PackingItemRow({
   item,
   people,
   bags,
+  outfits,
   spaceKey,
   showOwner,
 }: {
@@ -19,13 +20,12 @@ export function PackingItemRow({
   people: Person[];
   /** Bag names already in use on this trip, offered as suggestions. */
   bags: string[];
+  /** Names of the outfits this item is part of. */
+  outfits: string[];
   spaceKey: string;
   showOwner: boolean;
 }) {
-  const owner = personName(people, item.person_id);
-  const meta = [showOwner ? (owner ?? "Shared") : null, item.bag]
-    .filter(Boolean)
-    .join(" · ");
+  const details = [...outfits, item.bag].filter(Boolean).join(" · ");
 
   return (
     <li className="flex items-center">
@@ -36,23 +36,34 @@ export function PackingItemRow({
       />
       <Sheet
         title="Edit item"
-        triggerClassName="flex min-h-11 min-w-0 flex-1 cursor-pointer items-baseline gap-2 py-2 pr-3 text-left"
+        triggerClassName="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-3 text-left"
         trigger={
           <>
-            <span
-              className={`truncate ${item.packed ? "text-muted line-through" : ""}`}
-            >
-              {item.name}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-baseline gap-2">
+                <span
+                  className={`truncate ${item.packed ? "text-muted line-through" : ""}`}
+                >
+                  {item.name}
+                </span>
+                {item.quantity > 1 && (
+                  <span className="shrink-0 text-sm text-muted">
+                    ×{item.quantity}
+                  </span>
+                )}
+              </span>
+              {details && (
+                <span className="block truncate text-xs text-muted">
+                  {details}
+                </span>
+              )}
             </span>
-            {item.quantity > 1 && (
-              <span className="shrink-0 text-sm text-muted">
-                ×{item.quantity}
-              </span>
-            )}
-            {meta && (
-              <span className="ml-auto shrink-0 pl-2 text-xs text-muted">
-                {meta}
-              </span>
+            {showOwner && (
+              <PersonTag
+                people={people}
+                personId={item.person_id}
+                unowned="Shared"
+              />
             )}
           </>
         }

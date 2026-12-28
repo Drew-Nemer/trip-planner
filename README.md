@@ -8,14 +8,19 @@ note of what is still to pack.
 
 ## What it does
 
+- **Stops**: a trip can pass through several places. Each stop needs only a
+  name and an arrival day; it lasts until the next one. The plan is grouped by
+  stop and each stretch shows that place's weather.
 - **Plan**: a day-by-day itinerary. `Dinner 7pm` becomes a timed meal;
-  `sushi?` becomes a "maybe" you can pick later. Stays, confirmation numbers,
-  map and directions links live on each plan.
+  `sushi?` becomes a "maybe" you can pick later. Every plan gets a Google Maps
+  link, looked up by name in that day's town when no address is typed. Stays,
+  confirmation numbers and directions live on each plan.
 - **Packing**: `3 socks, charger, toothbrush` adds three categorized items.
-  Per-person lists, bags, progress, and one tap to repack for the way home.
-- **Outfits**: named outfits built from the packing list. New pieces are added
-  to packing automatically. Attach outfits to plans, keep styling notes and
-  inspiration links.
+  Every item is tagged with whose it is, and "Each of us" gives everyone their
+  own. Bags, progress, and one tap to repack for the way home.
+- **Outfits**: named outfits built from the packing list, grouped by person.
+  New pieces are added to packing automatically. A plan can hold any number of
+  outfits, one per person or a few options, chosen from the plan itself.
 - **To-dos**: the short list of things to sort out before leaving.
 
 There are no accounts. Each household gets a private link, and anyone with
@@ -30,8 +35,8 @@ the link can plan together.
   request header (see `supabase/migrations`).
 - Tailwind CSS, Biome for linting and formatting.
 
-Code is grouped by feature under `src/features` (itinerary, packing, outfits,
-todos, trips, spaces). Each feature keeps its queries, actions and components
+Code is grouped by feature under `src/features` (itinerary, stops, packing,
+outfits, todos, trips, spaces). Each feature keeps its queries, actions and components
 together; shared pieces live in `src/components` and `src/lib`.
 
 ## Run it yourself

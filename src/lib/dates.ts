@@ -56,13 +56,17 @@ export function formatShortDay(day: string): string {
   return shortDay.format(toUtc(day));
 }
 
-/** "Jan 1 – 3, 2027", "Dec 30 – Jan 2, 2027" or "Jan 1, 2027". */
-export function formatDateRange(start: string, end: string): string {
-  const year = end.slice(0, 4);
-  if (start === end) return `${formatMonthDay(start)}, ${year}`;
+/** "Jan 1 – 3", "Dec 30 – Jan 2" or "Jan 1". */
+export function formatDays(start: string, end: string): string {
+  if (start === end) return formatMonthDay(start);
   const sameMonth = start.slice(0, 7) === end.slice(0, 7);
   const last = sameMonth ? String(Number(end.slice(8))) : formatMonthDay(end);
-  return `${formatMonthDay(start)} – ${last}, ${year}`;
+  return `${formatMonthDay(start)} – ${last}`;
+}
+
+/** "Jan 1 – 3, 2027", "Dec 30 – Jan 2, 2027" or "Jan 1, 2027". */
+export function formatDateRange(start: string, end: string): string {
+  return `${formatDays(start, end)}, ${end.slice(0, 4)}`;
 }
 
 /** "14:30:00" becomes "2:30 PM"; "09:00" becomes "9 AM". */

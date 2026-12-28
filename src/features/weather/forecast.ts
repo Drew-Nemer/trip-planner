@@ -176,15 +176,14 @@ async function fetchForecast(
 }
 
 /**
- * The forecast for the part of a trip that is close enough to forecast.
+ * The forecast for the part of a stay that is close enough to forecast.
  * Weather is a nicety: any failure simply means no weather is shown.
  */
-export async function getForecast(
-  destination: string | null,
+async function getForecast(
+  destination: string,
   start: string,
   end: string,
 ): Promise<Forecast | null> {
-  if (!destination) return null;
   const today = new Date().toISOString().slice(0, 10);
   const from = start > today ? start : today;
   const horizon = addDays(today, HORIZON_DAYS);
@@ -195,4 +194,24 @@ export async function getForecast(
   } catch {
     return null;
   }
+}
+
+/**
+ * One forecast for a trip that moves between places: each run of days is
+ * forecast for the place the travellers are in.
+ */
+export async function getRouteForecast(
+  legs: { place: string; from: string; to: string }[],
+): Promise<Forecast | null> {
+  const parts = (
+    await Promise.all(
+      legs.map((leg) => getForecast(leg.place, leg.from, leg.to)),
+    )
+  ).filter((part) => part !== null);
+  if (parts.length === 0) return null;
+  return {
+    place: [...new Set(parts.map((part) => part.place))].join(" · "),
+    days: Object.assign({}, ...parts.map((part) => part.days)),
+    hours: Object.assign({}, ...parts.map((part) => part.hours)),
+  };
 }

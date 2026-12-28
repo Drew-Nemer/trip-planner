@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PersonQuickAdd } from "@/components/person-quick-add";
+import { getOutfitLinks } from "@/features/outfits/queries";
 import { addPackingItems, unpackAll } from "@/features/packing/actions";
 import { PACKING_CATEGORIES } from "@/features/packing/categories";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/features/packing/group";
 import { PackingItemRow } from "@/features/packing/packing-item-row";
 import { listPackingItems } from "@/features/packing/queries";
+import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 import type { PackingCategory } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
@@ -32,16 +34,28 @@ export default async function PackingPage({
   const { spaceKey, tripId } = await params;
   const { who = "all", by: byParam } = await searchParams;
   const by: GroupBy = byParam === "bag" ? "bag" : "category";
-  const [allItems, people] = await Promise.all([
+  const [allItems, people, outfitLinks] = await Promise.all([
     listPackingItems(spaceKey, tripId),
     listPeople(spaceKey),
+    getOutfitLinks(spaceKey, tripId),
   ]);
+  const person = people.find((p) => p.id === who) ?? null;
+  const outfitsWith = (itemId: string) =>
+    outfitLinks.items
+      .filter((link) => link.packing_item_id === itemId)
+      .flatMap(
+        (link) =>
+          outfitLinks.outfits.find((outfit) => outfit.id === link.outfit_id)
+            ?.name ?? [],
+      );
+  // On the everyone view the basics are personal: a wallet and an ID each.
+  const starterFor =
+    person?.id ?? (who === "all" && people.length > 1 ? EACH_PERSON : null);
 
   const items = filterByWho(allItems, who);
   const groups = groupItems(items, by);
   const { packed, total, done } = progress(items);
   const bags = [...new Set(allItems.flatMap((item) => item.bag ?? []))].sort();
-  const person = people.find((p) => p.id === who) ?? null;
 
   const href = (next: { who?: string; by?: GroupBy }) => {
     const query = new URLSearchParams();
@@ -65,6 +79,7 @@ export default async function PackingPage({
         key={who}
         people={people}
         defaultPersonId={person?.id ?? null}
+        offerEach
         onAdd={addPackingItems.bind(null, spaceKey, tripId)}
         label="Add things to pack"
         placeholder="3 socks, charger, toothbrush"
@@ -81,11 +96,13 @@ export default async function PackingPage({
               null,
               spaceKey,
               tripId,
-              person?.id ?? null,
+              starterFor,
               STARTER_LIST,
             )}
           >
-            Or start from the basics
+            {starterFor === EACH_PERSON
+              ? "Or start each of you with the basics"
+              : "Or start from the basics"}
           </ActionButton>
         </div>
       ) : (
@@ -155,6 +172,7 @@ export default async function PackingPage({
                       item={item}
                       people={people}
                       bags={bags}
+                      outfits={outfitsWith(item.id)}
                       spaceKey={spaceKey}
                       showOwner={who === "all" && people.length > 0}
                     />

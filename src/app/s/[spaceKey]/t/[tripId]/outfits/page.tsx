@@ -5,6 +5,7 @@ import { addOutfit } from "@/features/outfits/actions";
 import { OutfitCard } from "@/features/outfits/outfit-card";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { groupByPerson } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 
 export const metadata: Metadata = { title: "Outfits" };
@@ -22,12 +23,14 @@ export default async function OutfitsPage({
     listPeople(spaceKey),
   ]);
   const outfits = buildOutfitViews(links, packingItems, activities);
+  const groups = groupByPerson(outfits, people, "Anyone");
 
   return (
     <div className="space-y-4">
       <PersonQuickAdd
         people={people}
-        onAdd={addOutfit.bind(null, spaceKey, tripId)}
+        unowned="Anyone"
+        onAdd={addOutfit.bind(null, spaceKey, tripId, null)}
         label="Name a new outfit"
         placeholder="Saturday dinner"
       />
@@ -37,15 +40,20 @@ export default async function OutfitsPage({
           packing list for you, and each piece shows whether it’s packed.
         </p>
       )}
-      {outfits.map((outfit) => (
-        <OutfitCard
-          key={outfit.id}
-          outfit={outfit}
-          people={people}
-          activities={activities}
-          packingItems={packingItems}
-          spaceKey={spaceKey}
-        />
+      {groups.map((group) => (
+        <section key={group.key} className="space-y-4">
+          {groups.length > 1 && <h2 className="eyebrow pt-2">{group.label}</h2>}
+          {group.items.map((outfit) => (
+            <OutfitCard
+              key={outfit.id}
+              outfit={outfit}
+              people={people}
+              activities={activities}
+              packingItems={packingItems}
+              spaceKey={spaceKey}
+            />
+          ))}
+        </section>
       ))}
     </div>
   );

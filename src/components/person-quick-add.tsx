@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { QuickAdd } from "@/components/quick-add";
+import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Person } from "@/lib/database.types";
 
 const STORAGE_KEY = "last-person";
@@ -13,6 +14,8 @@ const STORAGE_KEY = "last-person";
 export function PersonQuickAdd({
   people,
   defaultPersonId,
+  unowned = "Shared",
+  offerEach = false,
   onAdd,
   label,
   placeholder,
@@ -21,20 +24,28 @@ export function PersonQuickAdd({
   people: Person[];
   /** Pre-selects a person, for example when the list is filtered to them. */
   defaultPersonId?: string | null;
+  /** What the picker calls a thing that belongs to nobody in particular. */
+  unowned?: string;
+  /** Offers "Each of us", which hands `onAdd` the value `EACH_PERSON`. */
+  offerEach?: boolean;
   onAdd: (personId: string | null, input: string) => Promise<unknown>;
   label: string;
   placeholder: string;
   suggestions?: string[];
 }) {
   const [personId, setPersonId] = useState(defaultPersonId ?? "");
+  const each = offerEach && people.length > 1;
 
   useEffect(() => {
     if (defaultPersonId) return;
     const remembered = localStorage.getItem(STORAGE_KEY);
-    if (remembered && people.some((person) => person.id === remembered)) {
-      setPersonId(remembered);
+    if (
+      people.some((person) => person.id === remembered) ||
+      (each && remembered === EACH_PERSON)
+    ) {
+      setPersonId(remembered ?? "");
     }
-  }, [defaultPersonId, people]);
+  }, [defaultPersonId, people, each]);
 
   return (
     <QuickAdd
@@ -46,19 +57,20 @@ export function PersonQuickAdd({
         people.length > 0 && (
           <select
             aria-label="Who is it for"
-            className="input w-auto max-w-28 shrink-0 px-2"
+            className="input w-auto max-w-32 shrink-0 px-2"
             value={personId}
             onChange={(event) => {
               setPersonId(event.target.value);
               localStorage.setItem(STORAGE_KEY, event.target.value);
             }}
           >
-            <option value="">Shared</option>
+            <option value="">{unowned}</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
               </option>
             ))}
+            {each && <option value={EACH_PERSON}>Each of us</option>}
           </select>
         )
       }

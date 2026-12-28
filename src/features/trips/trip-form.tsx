@@ -32,15 +32,16 @@ export function TripForm({
           placeholder="Vermont weekend"
         />
       </Field>
-      <Field label="Where" hint="optional">
-        <input
-          name="destination"
-          className="input"
-          maxLength={120}
-          defaultValue={trip?.destination ?? ""}
-          placeholder="Stowe, VT"
-        />
-      </Field>
+      {!trip && (
+        <Field label="Where" hint="optional, add more stops later">
+          <input
+            name="place"
+            className="input"
+            maxLength={120}
+            placeholder="Stowe, VT"
+          />
+        </Field>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="From">
           <input

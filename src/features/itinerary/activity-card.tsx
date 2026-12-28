@@ -1,30 +1,14 @@
-import {
-  ExternalLink,
-  Hash,
-  MapPin,
-  Navigation,
-  Phone,
-  Shirt,
-} from "lucide-react";
-import Link from "next/link";
+import { ExternalLink, Hash, MapPin, Navigation, Phone } from "lucide-react";
+import type { ReactNode } from "react";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
 import type { Activity } from "@/lib/database.types";
 import { formatShortDay, formatTime } from "@/lib/dates";
-import { routes } from "@/lib/routes";
 import { deleteActivity, saveActivity, setActivityStatus } from "./actions";
 import { ActivityForm } from "./activity-form";
 import { ACTIVITY_CATEGORIES } from "./categories";
-
-function mapLink(location: string): string {
-  return `https://maps.apple.com/?q=${encodeURIComponent(location)}`;
-}
-
-function directionsLink(from: string, to: string): string {
-  const query = new URLSearchParams({ saddr: from, daddr: to });
-  return `https://maps.apple.com/?${query}`;
-}
+import { directionsLink, mapLink } from "./maps";
 
 function timeLabel(activity: Activity): string | null {
   if (!activity.start_time) return null;
@@ -34,27 +18,27 @@ function timeLabel(activity: Activity): string | null {
     : start;
 }
 
-const LINK =
-  "inline-flex min-h-9 items-center gap-1.5 rounded-full bg-paper px-3 text-sm text-pine-deep hover:bg-mist";
-
 /** One plan on a day. Tapping it opens the full form. */
 export function ActivityCard({
   activity,
   spaceKey,
   tripId,
-  outfits = [],
+  findOnMap,
   comingFrom,
   temperature,
+  children,
 }: {
   activity: Activity;
   spaceKey: string;
   tripId: string;
-  /** Outfits planned for this. */
-  outfits?: { id: string; name: string }[];
-  /** Where the day's previous plan is, for a directions link. */
+  /** What to search the map for to find this plan, if anything. */
+  findOnMap?: string | null;
+  /** The same for the day's previous plan, for a directions link. */
   comingFrom?: string | null;
   /** The forecast temperature when this starts, in whole degrees. */
   temperature?: number;
+  /** More links for the row under the plan, such as its outfits. */
+  children?: ReactNode;
 }) {
   const { icon: Icon, tint, label } = ACTIVITY_CATEGORIES[activity.category];
   const maybe = activity.status === "idea";
@@ -65,11 +49,11 @@ export function ActivityCard({
       ? `Until ${formatShortDay(activity.end_day)}`
       : null;
   const hasLinks = Boolean(
-    activity.location ||
+    findOnMap ||
       activity.url ||
       activity.phone ||
       activity.confirmation ||
-      outfits.length > 0,
+      children,
   );
 
   return (
@@ -147,31 +131,34 @@ export function ActivityCard({
               Pick this
             </ActionButton>
           )}
-          {activity.location && (
+          {findOnMap && (
             <a
-              href={mapLink(activity.location)}
+              href={mapLink(findOnMap)}
               target="_blank"
               rel="noreferrer"
-              className={LINK}
+              className="plan-link"
             >
               <MapPin className="size-4 shrink-0" />
-              <span className="max-w-48 truncate">{activity.location}</span>
+              <span className="max-w-48 truncate">
+                {activity.location ?? "Map"}
+              </span>
             </a>
           )}
           {activity.location &&
+            findOnMap &&
             comingFrom &&
-            comingFrom !== activity.location && (
+            comingFrom !== findOnMap && (
               <a
-                href={directionsLink(comingFrom, activity.location)}
+                href={directionsLink(comingFrom, findOnMap)}
                 target="_blank"
                 rel="noreferrer"
-                className={LINK}
+                className="plan-link"
               >
                 <Navigation className="size-4 shrink-0" /> Directions
               </a>
             )}
           {activity.confirmation && (
-            <span className={`${LINK} select-all font-mono`}>
+            <span className="plan-link select-all font-mono">
               <Hash className="size-4 shrink-0" />
               {activity.confirmation}
             </span>
@@ -181,26 +168,17 @@ export function ActivityCard({
               href={activity.url}
               target="_blank"
               rel="noreferrer"
-              className={LINK}
+              className="plan-link"
             >
               <ExternalLink className="size-4" /> Website
             </a>
           )}
           {activity.phone && (
-            <a href={`tel:${activity.phone}`} className={LINK}>
+            <a href={`tel:${activity.phone}`} className="plan-link">
               <Phone className="size-4" /> Call
             </a>
           )}
-          {outfits.map((outfit) => (
-            <Link
-              key={outfit.id}
-              href={`${routes.outfits(spaceKey, tripId)}#outfit-${outfit.id}`}
-              className={LINK}
-            >
-              <Shirt className="size-4 shrink-0" />
-              <span className="max-w-48 truncate">{outfit.name}</span>
-            </Link>
-          ))}
+          {children}
         </div>
       )}
     </article>

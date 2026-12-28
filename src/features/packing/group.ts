@@ -1,4 +1,4 @@
-import type { PackingItem, Person } from "@/lib/database.types";
+import type { PackingItem } from "@/lib/database.types";
 import { PACKING_CATEGORIES, PACKING_CATEGORY_VALUES } from "./categories";
 
 /** Whose items to show: everyone's, one person's, or the shared ones. */
@@ -48,8 +48,4 @@ export function progress(items: PackingItem[]) {
     total: items.length,
     done: items.length > 0 && packed === items.length,
   };
-}
-
-export function personName(people: Person[], personId: string | null) {
-  return people.find((person) => person.id === personId)?.name ?? null;
 }

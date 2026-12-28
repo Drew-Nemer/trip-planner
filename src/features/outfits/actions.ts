@@ -15,25 +15,77 @@ import {
   text,
 } from "@/lib/forms";
 
+/** Names a new outfit. Started from a plan, it is set to be worn for that plan. */
 export async function addOutfit(
   spaceKey: string,
   tripId: string,
+  activityId: string | null,
   personId: string | null,
   input: string,
 ) {
   const name = input.trim().slice(0, 80);
   if (!name) return;
   const trip = await getTrip(spaceKey, tripId);
-  unwrap(
-    await db(spaceKey)
+  const client = db(spaceKey);
+  const created = unwrapRow(
+    await client
       .from("outfits")
       .insert({
         name: name[0].toUpperCase() + name.slice(1),
         person_id: personId ? id.parse(personId) : null,
         trip_id: trip.id,
         space_id: trip.space_id,
-      }),
+      })
+      .select("id")
+      .single(),
   );
+  if (activityId) {
+    unwrap(
+      await client.from("outfit_activities").insert({
+        outfit_id: created.id,
+        activity_id: id.parse(activityId),
+        space_id: trip.space_id,
+      }),
+    );
+  }
+  refresh();
+}
+
+/** Says whether an outfit is worn for a plan. A plan can have any number. */
+export async function setOutfitWorn(
+  spaceKey: string,
+  outfitId: string,
+  activityId: string,
+  worn: boolean,
+) {
+  const client = db(spaceKey);
+  if (worn) {
+    const outfit = unwrapRow(
+      await client
+        .from("outfits")
+        .select("id, space_id")
+        .eq("id", id.parse(outfitId))
+        .single(),
+    );
+    unwrap(
+      await client.from("outfit_activities").upsert(
+        {
+          outfit_id: outfit.id,
+          activity_id: id.parse(activityId),
+          space_id: outfit.space_id,
+        },
+        { ignoreDuplicates: true },
+      ),
+    );
+  } else {
+    unwrap(
+      await client
+        .from("outfit_activities")
+        .delete()
+        .eq("outfit_id", id.parse(outfitId))
+        .eq("activity_id", id.parse(activityId)),
+    );
+  }
   refresh();
 }
 

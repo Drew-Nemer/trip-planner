@@ -65,6 +65,10 @@
   .chip-on {
     @apply border-pine bg-pine text-white;
   }
+  /* The small links under a plan: map, website, outfits. */
+  .plan-link {
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-paper px-3 text-sm text-pine-deep hover:bg-mist;
+  }
   .eyebrow {
     @apply text-xs font-semibold tracking-[0.14em] text-muted uppercase;
   }

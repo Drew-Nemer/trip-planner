@@ -78,9 +78,10 @@ export default async function SpacePage({
                   <p className="mt-1 text-muted">
                     {formatDateRange(trip.start_date, trip.end_date)}
                   </p>
-                  {trip.destination && (
+                  {trip.places.length > 0 && (
                     <p className="mt-0.5 flex items-center gap-1.5 text-muted">
-                      <MapPin className="size-4" /> {trip.destination}
+                      <MapPin className="size-4 shrink-0" />
+                      {trip.places.join(" → ")}
                     </p>
                   )}
                   {trip.toPack > 0 && (

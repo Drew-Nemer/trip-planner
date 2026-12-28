@@ -2,6 +2,8 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { EACH_PERSON } from "@/features/spaces/by-person";
+import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
 import {
@@ -15,27 +17,37 @@ import {
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { parseQuickAdd } from "./quick-add";
 
-/** Adds whatever was typed in the add box, filing each item into a category. */
+/**
+ * Adds whatever was typed in the add box, filing each item into a category.
+ * `who` is a person, nobody (shared), or `EACH_PERSON` to give everyone
+ * their own: one line of "wallet, ID" becomes a wallet and an ID each.
+ */
 export async function addPackingItems(
   spaceKey: string,
   tripId: string,
-  personId: string | null,
+  who: string | null,
   input: string,
 ) {
   const items = parseQuickAdd(input.slice(0, 2000));
   if (items.length === 0) return;
   const trip = await getTrip(spaceKey, tripId);
+  const owners =
+    who === EACH_PERSON
+      ? (await listPeople(spaceKey)).map((person) => person.id)
+      : [who ? id.parse(who) : null];
   unwrap(
     await db(spaceKey)
       .from("packing_items")
       .insert(
-        items.map((item) => ({
-          ...item,
-          category: guessCategory(item.name),
-          person_id: personId ? id.parse(personId) : null,
-          trip_id: trip.id,
-          space_id: trip.space_id,
-        })),
+        owners.flatMap((person_id) =>
+          items.map((item) => ({
+            ...item,
+            category: guessCategory(item.name),
+            person_id,
+            trip_id: trip.id,
+            space_id: trip.space_id,
+          })),
+        ),
       ),
   );
   refresh();

@@ -8,12 +8,19 @@ import { ActivityCard } from "@/features/itinerary/activity-card";
 import { ActivityForm } from "@/features/itinerary/activity-form";
 import { DayHeading } from "@/features/itinerary/day-heading";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
+import { mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
+import { PlanOutfits } from "@/features/outfits/plan-outfits";
 import { getOutfitLinks } from "@/features/outfits/queries";
+import { listPeople } from "@/features/spaces/queries";
+import { listStops } from "@/features/stops/queries";
+import { layOutRoute, legOn } from "@/features/stops/route";
+import { StopsStrip } from "@/features/stops/stops-strip";
 import { getTrip } from "@/features/trips/queries";
 import { DayWeather } from "@/features/weather/day-weather";
-import { getForecast } from "@/features/weather/forecast";
-import { formatWeekday } from "@/lib/dates";
+import { getRouteForecast } from "@/features/weather/forecast";
+import type { Activity } from "@/lib/database.types";
+import { formatDays, formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Plan" };
@@ -24,36 +31,63 @@ export default async function ItineraryPage({
   params: Promise<{ spaceKey: string; tripId: string }>;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trip, activities, outfitLinks] = await Promise.all([
+  const [trip, stops, activities, outfitLinks, people] = await Promise.all([
     getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
     listActivities(spaceKey, tripId),
     getOutfitLinks(spaceKey, tripId),
+    listPeople(spaceKey),
   ]);
   const days = buildItinerary(trip, activities);
-  const forecast = await getForecast(
-    trip.destination,
-    days[0].day,
-    days[days.length - 1].day,
+  const legs = layOutRoute(
+    stops,
+    days.map(({ day }) => day),
   );
-  const outfitsFor = (activityId: string) =>
-    outfitLinks.activities
-      .filter((link) => link.activity_id === activityId)
-      .flatMap(
-        (link) =>
-          outfitLinks.outfits.find((outfit) => outfit.id === link.outfit_id) ??
-          [],
-      );
+  const forecast = await getRouteForecast(
+    legs.map(({ stop, from, to }) => ({ place: stop.place, from, to })),
+  );
+  const outfitsFor = (activity: Activity) => (
+    <PlanOutfits
+      activity={activity}
+      outfits={outfitLinks.outfits}
+      worn={
+        new Set(
+          outfitLinks.activities
+            .filter((link) => link.activity_id === activity.id)
+            .map((link) => link.outfit_id),
+        )
+      }
+      people={people}
+      spaceKey={spaceKey}
+    />
+  );
 
   return (
     <div className="space-y-10">
+      <StopsStrip trip={trip} stops={stops} legs={legs} spaceKey={spaceKey} />
       {trip.notes && (
         <p className="card whitespace-pre-line p-4 text-muted">{trip.notes}</p>
       )}
       {days.map(({ day, activities, staying, checkingOut }) => {
         const plans = activities.filter((a) => a.status !== "idea");
         const maybes = activities.filter((a) => a.status === "idea");
+        const arriving =
+          legs.length > 1 ? legs.find((leg) => leg.from === day) : undefined;
+        const town = legOn(legs, day)?.stop.place;
+        // Named with the date, since a long trip has more than one Friday.
+        const dayName = `${formatWeekday(day)}, ${formatMonthDay(day)}`;
         return (
-          <section key={day} aria-label={formatWeekday(day)}>
+          <section key={day} aria-label={dayName}>
+            {arriving && (
+              <h2 className="mb-5 flex items-baseline gap-2 border-b border-line pb-2">
+                <span className="eyebrow text-pine-deep">
+                  {arriving.stop.place}
+                </span>
+                <span className="text-sm text-muted">
+                  {formatDays(arriving.from, arriving.to)}
+                </span>
+              </h2>
+            )}
             <div className="mb-3 flex items-center justify-between gap-3">
               <DayHeading day={day}>
                 {forecast?.days[day] && (
@@ -62,7 +96,7 @@ export default async function ItineraryPage({
               </DayHeading>
               <Sheet
                 title="New plan"
-                triggerLabel={`Add a detailed plan for ${formatWeekday(day)}`}
+                triggerLabel={`Add a detailed plan for ${dayName}`}
                 triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted hover:bg-line/50"
                 trigger={<Plus className="size-5" />}
               >
@@ -79,24 +113,28 @@ export default async function ItineraryPage({
                   Check out of {stayName(stay.title)}
                 </p>
               ))}
-              {plans.map((activity, index) => (
-                <ActivityCard
-                  key={activity.id}
-                  activity={activity}
-                  spaceKey={spaceKey}
-                  tripId={tripId}
-                  outfits={outfitsFor(activity.id)}
-                  temperature={
-                    forecast?.hours[
-                      `${activity.day}T${activity.start_time?.slice(0, 2)}`
-                    ]
-                  }
-                  comingFrom={
-                    plans.slice(0, index).findLast((plan) => plan.location)
-                      ?.location
-                  }
-                />
-              ))}
+              {plans.map((activity, index) => {
+                const previous = plans
+                  .slice(0, index)
+                  .findLast((plan) => plan.location);
+                return (
+                  <ActivityCard
+                    key={activity.id}
+                    activity={activity}
+                    spaceKey={spaceKey}
+                    tripId={tripId}
+                    findOnMap={mapQuery(activity, town)}
+                    comingFrom={previous && mapQuery(previous, town)}
+                    temperature={
+                      forecast?.hours[
+                        `${activity.day}T${activity.start_time?.slice(0, 2)}`
+                      ]
+                    }
+                  >
+                    {outfitsFor(activity)}
+                  </ActivityCard>
+                );
+              })}
               {maybes.length > 0 && (
                 <div className="space-y-2.5 pt-1">
                   <p className="eyebrow">Maybe</p>
@@ -106,14 +144,16 @@ export default async function ItineraryPage({
                       activity={activity}
                       spaceKey={spaceKey}
                       tripId={tripId}
-                      outfits={outfitsFor(activity.id)}
-                    />
+                      findOnMap={mapQuery(activity, town)}
+                    >
+                      {outfitsFor(activity)}
+                    </ActivityCard>
                   ))}
                 </div>
               )}
               <QuickAdd
                 onAdd={quickAddActivity.bind(null, spaceKey, tripId, day)}
-                label={`Add a plan for ${formatWeekday(day)}`}
+                label={`Add a plan for ${dayName}`}
                 placeholder={
                   activities.length === 0
                     ? "Dinner 7pm, or “sushi?” for a maybe"

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
+import { listStops } from "@/features/stops/queries";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
@@ -19,7 +20,10 @@ export default async function TripLayout({
   children: ReactNode;
 }) {
   const { spaceKey, tripId } = await params;
-  const trip = await getTrip(spaceKey, tripId);
+  const [trip, stops] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+  ]);
 
   return (
     <div className="flex flex-1 flex-col pb-24 sm:pb-10">
@@ -55,9 +59,10 @@ export default async function TripLayout({
         </div>
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
           <span>{formatDateRange(trip.start_date, trip.end_date)}</span>
-          {trip.destination && (
+          {stops.length > 0 && (
             <span className="inline-flex items-center gap-1">
-              <MapPin className="size-4" /> {trip.destination}
+              <MapPin className="size-4 shrink-0" />
+              {stops.map((stop) => stop.place).join(" → ")}
             </span>
           )}
           <TripTiming start={trip.start_date} end={trip.end_date} />

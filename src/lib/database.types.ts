@@ -41,10 +41,19 @@ export type Trip = {
   id: string;
   space_id: string;
   name: string;
-  destination: string | null;
   start_date: string;
   end_date: string;
   notes: string | null;
+  created_at: string;
+};
+
+/** A place the trip passes through. It lasts until the next stop's arrival. */
+export type Stop = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  place: string;
+  arrive_on: string;
   created_at: string;
 };
 
@@ -134,7 +143,8 @@ export type Database = {
     Tables: {
       spaces: Table<Space, Generated>;
       people: Table<Person, Generated>;
-      trips: Table<Trip, Generated | "destination" | "notes">;
+      trips: Table<Trip, Generated | "notes">;
+      stops: Table<Stop, Generated>;
       activities: Table<
         Activity,
         | Generated
