@@ -6,7 +6,8 @@ import { SLOT_VALUES } from "@/features/outfits/garments";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
-import { db, unwrap } from "@/lib/db";
+import type { Bag } from "@/lib/database.types";
+import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -15,21 +16,100 @@ import {
   parseForm,
   text,
 } from "@/lib/forms";
+import {
+  BAG_COLOR_VALUES,
+  BAG_KIND_VALUES,
+  BAG_KINDS,
+  guessBagKind,
+  MAX_POCKETS,
+  parsePockets,
+} from "./bags";
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
+import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
 import { parseQuickAdd } from "./quick-add";
 
-type Placement = { bag: string | null; pocket: string | null };
+/**
+ * Where an item is: the bag it points at, that bag's name for readers that
+ * only show it, and the pocket.
+ */
+type Placement = {
+  bag_id: string | null;
+  bag: string | null;
+  pocket: string | null;
+};
+const NO_BAG: Placement = { bag_id: null, bag: null, pocket: null };
 
-const placement = z.object({
-  bag: blankable(text(40)),
-  pocket: blankable(text(40)),
+/** Where something is being put: a saved bag, or a new one by name. */
+export type Destination = {
+  bagId: string | null;
+  /** Names a bag to make. A name that is already a saved bag means that bag. */
+  newBag?: string | null;
+  pocket?: string | null;
+};
+const destination = z.object({
+  bagId: blankable(id).optional(),
+  newBag: blankable(text(40)).optional(),
+  pocket: blankable(text(40)).optional(),
 });
 const itemIds = z.array(id).min(1).max(500);
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** A pocket only means something inside a bag. */
-function place(bag: string | null, pocket: string | null): Placement {
-  const where = placement.parse({ bag, pocket });
-  return { bag: where.bag, pocket: where.bag ? where.pocket : null };
+/**
+ * Turns a destination into a placement. Whatever bag it names is brought on
+ * the trip, a new name becomes a saved bag, and a new pocket is added to the
+ * bag's own list, so a bag is always a real thing and never just a word.
+ */
+async function placeIn(
+  spaceKey: string,
+  trip: { id: string; space_id: string },
+  to: Destination,
+): Promise<Placement> {
+  const { bagId, newBag, pocket } = destination.parse(to);
+  const client = db(spaceKey);
+  let bag: Bag | null = null;
+  if (newBag) {
+    const saved = unwrap(await client.from("bags").select("*"));
+    bag = saved.find((known) => sameName(known.name, newBag)) ?? null;
+    if (!bag) {
+      const kind = guessBagKind(newBag);
+      bag = unwrapRow(
+        await client
+          .from("bags")
+          .insert({
+            space_id: trip.space_id,
+            name: newBag,
+            kind,
+            pockets: BAG_KINDS[kind].pockets,
+          })
+          .select()
+          .single(),
+      );
+    }
+  } else if (bagId) {
+    bag = unwrapRow(
+      await client.from("bags").select("*").eq("id", bagId).single(),
+    );
+  }
+  if (!bag) return NO_BAG;
+  unwrap(
+    await client
+      .from("trip_bags")
+      .upsert(
+        { trip_id: trip.id, bag_id: bag.id, space_id: trip.space_id },
+        { onConflict: "trip_id,bag_id", ignoreDuplicates: true },
+      ),
+  );
+  if (!pocket) return { bag_id: bag.id, bag: bag.name, pocket: null };
+  const known = bag.pockets.find((name) => sameName(name, pocket));
+  if (!known && bag.pockets.length < MAX_POCKETS) {
+    unwrap(
+      await client
+        .from("bags")
+        .update({ pockets: [...bag.pockets, pocket] })
+        .eq("id", bag.id),
+    );
+  }
+  return { bag_id: bag.id, bag: bag.name, pocket: known ?? pocket };
 }
 
 const packedNow = (packed: boolean) => ({
@@ -132,22 +212,39 @@ export async function addToBag(
   spaceKey: string,
   tripId: string,
   who: string | null,
-  bag: string,
+  bagId: string,
   input: string,
 ) {
-  await add(spaceKey, tripId, who, input, place(bag, null));
+  const trip = await getTrip(spaceKey, tripId);
+  await add(
+    spaceKey,
+    tripId,
+    who,
+    input,
+    await placeIn(spaceKey, trip, { bagId }),
+  );
 }
+
+/** What the bag and pocket pickers send for "a new one, named beside". */
+const NEW = "__new__";
 
 const item = z.object({
   name: text(120),
   quantity: z.coerce.number().int().min(1).max(99),
   category: z.enum(PACKING_CATEGORY_VALUES),
   person_id: blankable(id),
-  bag: blankable(text(40)),
-  pocket: blankable(text(40)),
-  size: blankable(text(20)),
-  // Only sent for things that are worn.
+  bag_id: blankable(z.union([id, z.literal(NEW)])),
+  bag_name: blankable(text(40)).optional(),
+  // The pocket is only asked once a bag is chosen.
+  pocket: blankable(text(40)).optional(),
+  pocket_name: blankable(text(40)).optional(),
+  // The rest are only asked of the kinds of thing they fit.
+  size: blankable(text(20)).optional(),
   slot: blankable(z.enum(SLOT_VALUES)).optional(),
+  when: blankable(z.enum(WHEN_VALUES)).optional(),
+  keep_close: z.literal("on").optional(),
+  charge: z.literal("on").optional(),
+  last: z.literal("on").optional(),
 });
 
 export async function updatePackingItem(
@@ -157,13 +254,51 @@ export async function updatePackingItem(
 ): Promise<ActionResult> {
   const parsed = parseForm(item, formData);
   if ("failure" in parsed) return parsed.failure;
+  const {
+    bag_id,
+    bag_name,
+    pocket,
+    pocket_name,
+    when,
+    keep_close,
+    charge,
+    last,
+    ...fields
+  } = parsed.data;
+  if (bag_id === NEW && !bag_name) {
+    return { ok: false, error: "Give the new bag a name." };
+  }
+  const client = db(spaceKey);
+  const before = unwrapRow(
+    await client
+      .from("packing_items")
+      .select("trip_id, space_id, details")
+      .eq("id", id.parse(itemId))
+      .single(),
+  );
+  const where = await placeIn(
+    spaceKey,
+    { id: before.trip_id, space_id: before.space_id },
+    {
+      bagId: bag_id === NEW ? null : bag_id,
+      newBag: bag_id === NEW ? bag_name : null,
+      pocket: pocket === NEW ? pocket_name : pocket,
+    },
+  );
   unwrap(
-    await db(spaceKey)
+    await client
       .from("packing_items")
       .update({
-        ...parsed.data,
-        // A pocket only means something inside a bag.
-        pocket: parsed.data.bag ? parsed.data.pocket : null,
+        ...fields,
+        ...where,
+        // What this kind of thing is asked, as answered; the rest is dropped.
+        details: detailsFor(fields.category, {
+          ...detailsOf(before),
+          when: when ?? undefined,
+          keep_close: keep_close ? true : undefined,
+          charge: charge ? true : undefined,
+          last: last ? true : undefined,
+        }),
       })
       .eq("id", id.parse(itemId)),
   );
@@ -186,20 +321,22 @@ export async function setPacked(
 }
 
 /**
- * Puts several things in a bag, and a pocket of it, in one go. A null bag
- * takes them out of whatever they were in.
+ * Puts several things in a bag, and a pocket of it, in one go. No bag takes
+ * them out of whatever they were in.
  */
 export async function moveItems(
   spaceKey: string,
+  tripId: string,
   ids: string[],
-  bag: string | null,
-  pocket: string | null,
+  to: Destination,
   alsoPacked: boolean,
 ) {
+  const trip = await getTrip(spaceKey, tripId);
+  const where = await placeIn(spaceKey, trip, to);
   unwrap(
     await db(spaceKey)
       .from("packing_items")
-      .update({ ...place(bag, pocket), ...(alsoPacked ? packedNow(true) : {}) })
+      .update({ ...where, ...(alsoPacked ? packedNow(true) : {}) })
       .in("id", itemIds.parse(ids)),
   );
   refresh();
@@ -224,6 +361,7 @@ const snapshot = z
   .array(
     z.object({
       id,
+      bag_id: id.nullable(),
       bag: z.string().max(40).nullable(),
       pocket: z.string().max(40).nullable(),
       packed: z.boolean(),
@@ -237,6 +375,7 @@ export async function restoreItems(
   spaceKey: string,
   before: {
     id: string;
+    bag_id: string | null;
     bag: string | null;
     pocket: string | null;
     packed: boolean;
@@ -246,7 +385,7 @@ export async function restoreItems(
   // Things that shared a place go back in one write.
   const places = new Map<string, z.infer<typeof snapshot>>();
   for (const row of snapshot.parse(before)) {
-    const key = JSON.stringify([row.bag, row.pocket, row.packed]);
+    const key = JSON.stringify([row.bag_id, row.pocket, row.packed]);
     places.set(key, [...(places.get(key) ?? []), row]);
   }
   await Promise.all(
@@ -255,6 +394,7 @@ export async function restoreItems(
         await client
           .from("packing_items")
           .update({
+            bag_id: rows[0].bag_id,
             bag: rows[0].bag,
             pocket: rows[0].pocket,
             ...packedNow(rows[0].packed),
@@ -287,5 +427,138 @@ export async function deletePackingItem(spaceKey: string, itemId: string) {
       .delete()
       .eq("id", id.parse(itemId)),
   );
+  refresh();
+}
+
+const bagForm = z.object({
+  name: text(40),
+  kind: z.enum(BAG_KIND_VALUES),
+  color: blankable(z.enum(BAG_COLOR_VALUES)),
+  person_id: blankable(id),
+  // "Lid, front pocket": one line, split into names.
+  pockets: z.string().max(600).default(""),
+});
+
+/** Saves a new bag to the household and brings it on this trip. */
+export async function createBag(
+  spaceKey: string,
+  tripId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(bagForm, formData);
+  if ("failure" in parsed) return parsed.failure;
+  const trip = await getTrip(spaceKey, tripId);
+  const client = db(spaceKey);
+  const bag = unwrapRow(
+    await client
+      .from("bags")
+      .insert({
+        ...parsed.data,
+        pockets: parsePockets(parsed.data.pockets),
+        space_id: trip.space_id,
+      })
+      .select("id")
+      .single(),
+  );
+  unwrap(
+    await client
+      .from("trip_bags")
+      .insert({ trip_id: trip.id, bag_id: bag.id, space_id: trip.space_id }),
+  );
+  refresh();
+  return ok;
+}
+
+/**
+ * Changes a bag itself, on every trip it is on. Things in it follow a new
+ * name, and things in a pocket that is taken away sit loose in the bag.
+ */
+export async function updateBag(
+  spaceKey: string,
+  bagId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(bagForm, formData);
+  if ("failure" in parsed) return parsed.failure;
+  const pockets = parsePockets(parsed.data.pockets);
+  const client = db(spaceKey);
+  unwrap(
+    await client
+      .from("bags")
+      .update({ ...parsed.data, pockets })
+      .eq("id", id.parse(bagId)),
+  );
+  const inside = unwrap(
+    await client.from("packing_items").select("id, pocket").eq("bag_id", bagId),
+  );
+  const loose = inside
+    .filter((row) => row.pocket && !pockets.includes(row.pocket))
+    .map((row) => row.id);
+  unwrap(
+    await client
+      .from("packing_items")
+      .update({ bag: parsed.data.name })
+      .eq("bag_id", bagId),
+  );
+  if (loose.length > 0) {
+    unwrap(
+      await client
+        .from("packing_items")
+        .update({ pocket: null })
+        .in("id", loose),
+    );
+  }
+  refresh();
+  return ok;
+}
+
+/** Brings a saved bag on this trip. */
+export async function bringBag(
+  spaceKey: string,
+  tripId: string,
+  bagId: string,
+) {
+  const trip = await getTrip(spaceKey, tripId);
+  await placeIn(spaceKey, trip, { bagId: id.parse(bagId) });
+  refresh();
+}
+
+/**
+ * Leaves a bag at home for this trip. The bag stays saved, and what was in
+ * it for this trip goes back to "not in a bag yet".
+ */
+export async function leaveBagBehind(
+  spaceKey: string,
+  tripId: string,
+  bagId: string,
+) {
+  const client = db(spaceKey);
+  unwrap(
+    await client
+      .from("packing_items")
+      .update(NO_BAG)
+      .eq("trip_id", id.parse(tripId))
+      .eq("bag_id", id.parse(bagId)),
+  );
+  unwrap(
+    await client
+      .from("trip_bags")
+      .delete()
+      .eq("trip_id", tripId)
+      .eq("bag_id", bagId),
+  );
+  refresh();
+}
+
+/** Deletes a saved bag for good. What was in it, on any trip, is kept. */
+export async function deleteBag(spaceKey: string, bagId: string) {
+  const client = db(spaceKey);
+  unwrap(
+    await client
+      .from("packing_items")
+      .update(NO_BAG)
+      .eq("bag_id", id.parse(bagId)),
+  );
+  unwrap(await client.from("bags").delete().eq("id", bagId));
   refresh();
 }

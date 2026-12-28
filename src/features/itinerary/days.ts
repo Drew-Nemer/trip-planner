@@ -36,13 +36,26 @@ export function buildItinerary(
   const stays = activities.filter(
     (activity) => activity.category === "lodging" && activity.end_day,
   );
+  // Checking out is something on a day too, even a day after the trip ends.
+  for (const stay of stays) days.add(stay.end_day as string);
 
   return [...days].sort().map((day) => ({
     day,
     activities: activities.filter((a) => a.day === day).sort(byTime),
-    staying: stays.filter((s) => s.day <= day && day < (s.end_day as string)),
+    staying: stays
+      .filter((s) => s.day <= day && day < (s.end_day as string))
+      .sort((a, b) => a.day.localeCompare(b.day)),
     checkingOut: stays.filter((s) => s.end_day === day && s.day !== day),
   }));
+}
+
+/**
+ * What to call a stay in a sentence: its name, or a plain phrase when it was
+ * never given one ("Back to where you’re staying").
+ */
+export function stayPhrase(title: string): string {
+  const name = stayName(title);
+  return /^place to stay$/i.test(name.trim()) ? "where you’re staying" : name;
 }
 
 /** A stay's name without the verb: "Check in at Green Mountain Inn" is "Green Mountain Inn". */

@@ -7,6 +7,7 @@ import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
 import type { ActivityStatus } from "@/lib/database.types";
+import { addDays, daysBetween } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -19,6 +20,7 @@ import {
   time,
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
+import { byTime, stayName, stayPhrase } from "./days";
 import { parseQuickActivity } from "./quick-add";
 
 /** People paste links without the scheme; store them as working https links. */
@@ -105,6 +107,101 @@ export async function deleteActivity(spaceKey: string, activityId: string) {
   // The plan after it is now reached from somewhere else.
   if (deleted) after(() => locateTrip(spaceKey, deleted.trip_id));
   refresh();
+}
+
+/**
+ * Moves a plan to another day, keeping its time. A stay keeps its number of
+ * nights, so its check-out day moves with it.
+ */
+export async function moveActivity(
+  spaceKey: string,
+  activityId: string,
+  toDay: string,
+) {
+  const to = day.parse(toDay);
+  const client = db(spaceKey);
+  const plan = unwrapRow(
+    await client
+      .from("activities")
+      .select("trip_id, day, end_day")
+      .eq("id", id.parse(activityId))
+      .single(),
+  );
+  if (plan.day === to) return;
+  unwrap(
+    await client
+      .from("activities")
+      .update({
+        day: to,
+        end_day: plan.end_day
+          ? addDays(to, daysBetween(plan.day, plan.end_day))
+          : null,
+      })
+      .eq("id", activityId),
+  );
+  // It is now reached from a different plan, and so is the one after it.
+  after(() => locateTrip(spaceKey, plan.trip_id));
+  refresh();
+}
+
+/**
+ * Adds the trip back to a stay at the end of a day: "Back to Fieldstone
+ * Lodge", at the stay's address, by the same means as the day's last plan.
+ * Returns the new plan's id, so it can be taken back.
+ */
+export async function addReturnToStay(
+  spaceKey: string,
+  stayId: string,
+  dayText: string,
+): Promise<string> {
+  const on = day.parse(dayText);
+  const client = db(spaceKey);
+  const stay = unwrapRow(
+    await client
+      .from("activities")
+      .select("trip_id, space_id, title, location")
+      .eq("id", id.parse(stayId))
+      .eq("category", "lodging")
+      .single(),
+  );
+  const sameDay = unwrap(
+    await client
+      .from("activities")
+      .select("*")
+      .eq("trip_id", stay.trip_id)
+      .eq("day", on),
+  );
+  const last = sameDay
+    .filter(
+      (plan) =>
+        plan.category !== "lodging" &&
+        plan.status !== "idea" &&
+        plan.status !== "skipped",
+    )
+    .sort(byTime)
+    .at(-1);
+  const name = stayName(stay.title);
+  const [added] = unwrap(
+    await client
+      .from("activities")
+      .insert({
+        title: `Back to ${stayPhrase(stay.title)}`.slice(0, 120),
+        category: "travel",
+        status: "planned",
+        day: on,
+        // Found on the map by its address, or else by its name, if it has
+        // one of its own.
+        location:
+          stay.location ?? (stayPhrase(stay.title) === name ? name : null),
+        travel_mode: last?.travel_mode ?? null,
+        trip_id: stay.trip_id,
+        space_id: stay.space_id,
+      })
+      .select("id"),
+  );
+  after(() => locateTrip(spaceKey, stay.trip_id));
+  refresh();
+  return added.id;
 }
 
 /** Adds a plan from one typed line, working out its time and category. */

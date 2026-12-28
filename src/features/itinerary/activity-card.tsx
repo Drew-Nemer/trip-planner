@@ -1,29 +1,26 @@
-import {
-  ExternalLink,
-  Hash,
-  Lock,
-  MapPin,
-  Navigation,
-  Phone,
-} from "lucide-react";
+import { ExternalLink, Lock, MapPin, Navigation, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
+import { CopyButton } from "@/components/copy-button";
 import { Sheet } from "@/components/sheet";
 import { TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { formatShortDay, formatTime } from "@/lib/dates";
+import { daysBetween, formatShortDay, formatTime } from "@/lib/dates";
 import {
   deleteActivity,
+  moveActivity,
   saveActivity,
   setActivityStatus,
   setEntryReady,
 } from "./actions";
 import { ActivityForm } from "./activity-form";
 import { EntryTag } from "./entry-tag";
+import { JourneyStrip } from "./journey-strip";
 import { planKind } from "./kinds";
 import { directionsLink, mapLink } from "./maps";
+import { MovePlan } from "./move-plan";
 
 /** A stay's two times are check-in and check-out, days apart, not a range. */
 const isStay = (activity: Activity) =>
@@ -70,6 +67,8 @@ export function ActivityCard({
   temperature,
   timing,
   tripMode = "drive",
+  moveTo,
+  tripEnd,
   children,
 }: {
   activity: Activity;
@@ -85,6 +84,10 @@ export function ActivityCard({
   timing?: PlanTiming;
   /** How the travellers usually get around on this trip. */
   tripMode?: TravelMode;
+  /** The days this plan can be moved to. Without them it stays put. */
+  moveTo?: string[];
+  /** The trip's last day, so moving a stay past it can be said. */
+  tripEnd?: string;
   /** More links for the row under the plan, such as its outfits. */
   children?: ReactNode;
 }) {
@@ -101,12 +104,22 @@ export function ActivityCard({
     !skipped &&
     !timing &&
     way.byRoad;
-  const time = timeLabel(activity);
+  // A leg with both of its times is drawn like a ticket instead.
+  const asTicket =
+    activity.category === "travel" &&
+    activity.start_time !== null &&
+    activity.end_time !== null;
+  const time = asTicket ? null : timeLabel(activity);
+  const nights =
+    isStay(activity) && activity.end_day
+      ? daysBetween(activity.day, activity.end_day)
+      : 0;
   const stay =
     isStay(activity) && activity.end_day
       ? [
           `Check-out ${formatShortDay(activity.end_day)}`,
           activity.end_time && formatTime(activity.end_time),
+          nights > 1 && `${nights} nights`,
         ]
           .filter(Boolean)
           .join(", ")
@@ -126,89 +139,105 @@ export function ActivityCard({
         skipped ? "opacity-60" : ""
       }`}
     >
-      <Sheet
-        title="Edit plan"
-        triggerClassName="flex w-full cursor-pointer items-start gap-3 p-4 text-left"
-        trigger={
-          <>
-            <span
-              className={`grid size-10 shrink-0 place-items-center rounded-xl ${tint}`}
-            >
-              <Icon className="size-5" aria-label={label} />
-            </span>
-            <span className="min-w-0 flex-1">
+      <div className="flex items-start">
+        <Sheet
+          title="Edit plan"
+          triggerClassName="flex min-w-0 flex-1 cursor-pointer items-start gap-3 p-4 text-left"
+          trigger={
+            <>
               <span
-                className={`as-typed block font-medium leading-snug ${skipped ? "line-through" : ""}`}
+                className={`grid size-10 shrink-0 place-items-center rounded-xl ${tint}`}
               >
-                {activity.title}
+                <Icon className="size-5" aria-label={label} />
               </span>
-              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                {time && <span>{time}</span>}
-                {time && temperature !== undefined && (
-                  <span>{temperature}°</span>
-                )}
-                {stay && <span>{stay}</span>}
-                {activity.status === "booked" && (
-                  <span className="font-medium text-pine">Booked</span>
-                )}
-                {activity.status === "done" && <span>Done</span>}
-                {skipped && <span>Skipped</span>}
-                {!time &&
-                  !stay &&
-                  !timing?.leaveBy &&
-                  activity.status === "planned" && <span>Any time</span>}
-              </span>
-              {timing && !skipped && (
-                <span className="as-typed mt-1 flex items-start gap-1.5 text-sm text-pine-deep">
-                  <WayIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span>
-                    {journeyLine(activity, timing)}
-                    {timing.locked && (
-                      <Lock
-                        className="ml-1 inline size-3 align-baseline opacity-70"
-                        aria-label="locked in by you"
-                      />
-                    )}
+              <span className="min-w-0 flex-1">
+                <span
+                  className={`as-typed block font-medium leading-snug ${skipped ? "line-through" : ""}`}
+                >
+                  {activity.title}
+                </span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                  {time && <span>{time}</span>}
+                  {(time || asTicket) && temperature !== undefined && (
+                    <span>{temperature}°</span>
+                  )}
+                  {stay && <span>{stay}</span>}
+                  {activity.status === "booked" && (
+                    <span className="rounded-md bg-success/12 px-1.5 py-px text-xs font-semibold text-success">
+                      Booked
+                    </span>
+                  )}
+                  {activity.status === "done" && <span>Done</span>}
+                  {skipped && <span>Skipped</span>}
+                  {!time &&
+                    !stay &&
+                    !asTicket &&
+                    !timing?.leaveBy &&
+                    activity.status === "planned" && <span>Any time</span>}
+                </span>
+                {asTicket && <JourneyStrip activity={activity} />}
+                {timing && !skipped && (
+                  <span className="as-typed mt-1 flex items-start gap-1.5 text-sm text-pine-deep">
+                    <WayIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span>
+                      {journeyLine(activity, timing)}
+                      {timing.locked && (
+                        <Lock
+                          className="ml-1 inline size-3 align-baseline opacity-70"
+                          aria-label="locked in by you"
+                        />
+                      )}
+                    </span>
                   </span>
-                </span>
-              )}
-              {!timing && !skipped && activity.travel_mode && (
-                // Chosen, with nothing yet to work a time out from.
-                <span className="as-typed mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <WayIcon className="size-4 shrink-0" aria-hidden />
-                  {capitalised(way.by === "drive" ? "by car" : way.by)}
-                </span>
-              )}
-              {unpinned && (
-                <span className="as-typed mt-1 block text-sm text-muted-foreground">
-                  {activity.location
-                    ? "This address was not found on the map, so there is no travel time. You can type one in."
-                    : "Not found on the map by name. Add the address for a travel time, or type one in."}
-                </span>
-              )}
-              {activity.notes && (
-                <span className="as-typed mt-1 line-clamp-2 block text-sm text-muted-foreground">
-                  {activity.notes}
-                </span>
-              )}
-            </span>
-          </>
-        }
-      >
-        <ActivityForm
-          action={saveActivity.bind(null, spaceKey, tripId, activity.id)}
-          activity={activity}
-          tripMode={tripMode}
-          footer={
-            <ConfirmButton
-              action={deleteActivity.bind(null, spaceKey, activity.id)}
-              confirmLabel="Tap again to delete"
-            >
-              Delete
-            </ConfirmButton>
+                )}
+                {!timing && !skipped && activity.travel_mode && (
+                  // Chosen, with nothing yet to work a time out from.
+                  <span className="as-typed mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <WayIcon className="size-4 shrink-0" aria-hidden />
+                    {capitalised(way.by === "drive" ? "by car" : way.by)}
+                  </span>
+                )}
+                {unpinned && (
+                  <span className="as-typed mt-1 block text-sm text-muted-foreground">
+                    {activity.location
+                      ? "This address was not found on the map, so there is no travel time. You can type one in."
+                      : "Not found on the map by name. Add the address for a travel time, or type one in."}
+                  </span>
+                )}
+                {activity.notes && (
+                  <span className="as-typed mt-1 line-clamp-2 block text-sm text-muted-foreground">
+                    {activity.notes}
+                  </span>
+                )}
+              </span>
+            </>
           }
-        />
-      </Sheet>
+        >
+          <ActivityForm
+            action={saveActivity.bind(null, spaceKey, tripId, activity.id)}
+            activity={activity}
+            tripMode={tripMode}
+            footer={
+              <ConfirmButton
+                action={deleteActivity.bind(null, spaceKey, activity.id)}
+                confirmLabel="Tap again to delete"
+              >
+                Delete
+              </ConfirmButton>
+            }
+          />
+        </Sheet>
+        {moveTo && moveTo.length > 1 && (
+          <MovePlan
+            title={activity.title}
+            day={activity.day}
+            days={moveTo}
+            endDay={activity.category === "lodging" ? activity.end_day : null}
+            tripEnd={tripEnd}
+            onMove={moveActivity.bind(null, spaceKey, activity.id)}
+          />
+        )}
+      </div>
 
       {(hasLinks || maybe) && (
         <div className="flex flex-wrap gap-2 px-4 pb-4">
@@ -260,9 +289,13 @@ export function ActivityCard({
             />
           )}
           {activity.confirmation && (
-            <span className="as-typed plan-link select-all font-mono">
-              <Hash className="size-4 shrink-0" />
-              {activity.confirmation}
+            <span className="inline-flex">
+              <span className="sr-only">Confirmation code, tap to copy:</span>
+              <CopyButton
+                text={activity.confirmation}
+                label={activity.confirmation}
+                className="as-typed plan-link min-h-11 cursor-pointer font-mono"
+              />
             </span>
           )}
           {activity.url && (

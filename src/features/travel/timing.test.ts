@@ -365,6 +365,69 @@ describe("planTimings by other ways of travelling", () => {
   });
 });
 
+describe("the way back to the stay", () => {
+  const SKI = { lat: 44.5303, lon: -72.7814 };
+  const ski = plan({ title: "Ski at Stowe", start_time: "09:00", ...SKI });
+  const back = plan({
+    title: "Back to Field Guide Lodge",
+    category: "travel",
+    ...LODGE,
+  });
+
+  it("starts from the day's last plan, however long ago that began", () => {
+    expect(origins([lodge, ski, back]).get(back.id)?.id).toBe(ski.id);
+    const timing = planTimings(
+      [lodge, ski, back],
+      new Map([[key(SKI, LODGE), 24]]),
+      45,
+      new Map(),
+    ).get(back.id);
+    expect(timing).toMatchObject({
+      travelMinutes: 24,
+      from: "Ski at Stowe",
+      leaveBy: null,
+    });
+  });
+
+  it("is never reached from the stay it is going to", () => {
+    expect(origins([lodge, back]).get(back.id)).toBeUndefined();
+    const wake = plan({ title: "Wake up", category: "downtime" });
+    expect(origins([lodge, wake, back]).get(back.id)).toBeUndefined();
+  });
+
+  it("works back from an arrival time when it has one", () => {
+    const timed = { ...back, id: "back-timed", start_time: "16:30" };
+    const timing = planTimings(
+      [lodge, ski, timed],
+      new Map([[key(SKI, LODGE), 24]]),
+      45,
+      new Map(),
+    ).get(timed.id);
+    expect(timing).toMatchObject({ from: "Ski at Stowe", leaveBy: "16:00" });
+  });
+
+  it("names the stay, not the trip back, as where the next plan starts", () => {
+    const timed = { ...back, id: "back-early", start_time: "16:30" };
+    const timing = planTimings(
+      [lodge, ski, timed, dinner],
+      new Map([
+        [key(SKI, LODGE), 24],
+        [key(LODGE, DINNER), 18],
+      ]),
+      45,
+      new Map(),
+    ).get(dinner.id);
+    expect(timing?.from).toBe("Field Guide Lodge");
+  });
+
+  it("asks for the drive back", () => {
+    expect(drivesNeeded([lodge, ski, back])).toContainEqual({
+      origin: pointKey(SKI),
+      destination: pointKey(LODGE),
+    });
+  });
+});
+
 describe("drivesNeeded by other ways of travelling", () => {
   it("asks for no drive when the plan is not reached by road", () => {
     expect(drivesNeeded([lodge, { ...lunch, travel_mode: "walk" }])).toEqual(
