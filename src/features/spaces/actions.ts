@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { saveSpaceIfSignedIn } from "@/features/accounts/save";
 import {
   BUILDS_OFFERED,
   HAIR_STYLES,
@@ -47,6 +48,8 @@ export async function createSpace(formData: FormData): Promise<ActionResult> {
       .from("people")
       .insert(names.map((name) => ({ space_id: space.id, name }))),
   );
+  // Someone signed in gets their new space saved to their account.
+  await saveSpaceIfSignedIn(spaceKey);
   redirect(routes.space(spaceKey));
 }
 
