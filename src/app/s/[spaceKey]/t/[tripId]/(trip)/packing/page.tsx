@@ -3,8 +3,6 @@ import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
 import { FilterChips } from "@/components/filter-chips";
 import { LayerChip } from "@/components/layer-chip";
-import { PersonQuickAdd } from "@/components/person-quick-add";
-import { QuickAdd } from "@/components/quick-add";
 import { SegmentedLinks } from "@/components/segmented-links";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { addPackingItems, addToBag } from "@/features/packing/actions";
@@ -18,6 +16,7 @@ import {
   progress,
   toPackingView,
 } from "@/features/packing/group";
+import { BagAdd, PackingAdd } from "@/features/packing/packing-add";
 import { PackingItemRow } from "@/features/packing/packing-item-row";
 import { listPackingItems } from "@/features/packing/queries";
 import {
@@ -125,14 +124,12 @@ export default async function PackingPage({
       pockets={pockets}
     >
       <div className="space-y-5">
-        <PersonQuickAdd
+        <PackingAdd
           key={who}
           people={people}
           defaultPersonId={person?.id ?? null}
-          offerEach
+          listed={items.map((item) => item.name.toLowerCase())}
           onAdd={addPackingItems.bind(null, spaceKey, tripId)}
-          label="Add things to pack"
-          placeholder="3 socks, charger, toothbrush"
         />
 
         {allItems.length === 0 ? (
@@ -299,7 +296,8 @@ export default async function PackingPage({
                     )}
                     {view === "bags" && block.bag && (
                       <div className="mt-1 border-t border-border px-2 pt-2 pb-1.5">
-                        <QuickAdd
+                        <BagAdd
+                          bag={block.label}
                           onAdd={addToBag.bind(
                             null,
                             spaceKey,
@@ -307,8 +305,6 @@ export default async function PackingPage({
                             person?.id ?? null,
                             block.bag,
                           )}
-                          label={`Add to ${block.label}`}
-                          placeholder={`Add to ${block.label}`}
                         />
                       </div>
                     )}
