@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { Keep } from "@/features/navigation/trip-place";
 import { listPackingItems } from "@/features/packing/queries";
 import { setAvatar } from "@/features/spaces/actions";
 import { FigurePicker } from "@/features/spaces/figure-picker";
@@ -34,7 +35,7 @@ export async function LookRoom({
   tripId,
   outfitId,
   wardrobe,
-  closeHref = `${routes.outfits(spaceKey, tripId)}#outfit-${outfitId}`,
+  closeHref,
   tools,
 }: {
   spaceKey: string;
@@ -42,7 +43,10 @@ export async function LookRoom({
   outfitId: string;
   /** The trip's looks, beside her where there is room. */
   wardrobe?: ReactNode;
-  /** Back to every look, where the wardrobe does not fit beside her. */
+  /**
+   * Back to every look, where the wardrobe does not fit beside her. Left out,
+   * it is this look's place in its wearer's wardrobe.
+   */
   closeHref?: string;
   /** How to look at the wardrobe, where it stands beside her. */
   tools?: ReactNode;
@@ -60,6 +64,12 @@ export async function LookRoom({
   if (!outfit) notFound();
 
   const wearer = people.find((person) => person.id === outfit.person_id);
+  const wardrobeHref = `${routes.outfits(spaceKey, tripId)}${
+    wearer ? `?who=${wearer.id}` : ""
+  }#outfit-${outfit.id}`;
+  const worn = outfit.plans.map((plan) => plan.day);
+  // Whose it is matters once there are more people to dress.
+  const whose = people.length > 1 ? wearer?.name : undefined;
   const dressing = dressingFor({
     spaceKey,
     outfit,
@@ -76,6 +86,11 @@ export async function LookRoom({
       key={outfit.id}
       {...dressing}
     >
+      <Keep
+        tripId={tripId}
+        who={wearer?.id}
+        days={(worn.length > 0 ? worn : [outfit.day ?? ""]).join(" ")}
+      />
       <DressingRoom
         name={outfit.name}
         wardrobe={wardrobe && <Suspense>{wardrobe}</Suspense>}
@@ -103,9 +118,8 @@ export async function LookRoom({
             spaceKey={spaceKey}
             tripId={tripId}
             title={outfit.name}
-            line={
-              wornLine(outfit, outfit.plans) ?? wearer?.name ?? "For anyone"
-            }
+            whose={whose}
+            line={wornLine(outfit, outfit.plans) ?? undefined}
             one={{ name: outfit.name }}
             tools={
               <>
@@ -136,7 +150,7 @@ export async function LookRoom({
               <>
                 <AddItem />
                 <Link
-                  href={closeHref}
+                  href={closeHref ?? wardrobeHref}
                   aria-label="Close, back to all looks"
                   className="strip-tool px-2.5 xl:hidden"
                 >

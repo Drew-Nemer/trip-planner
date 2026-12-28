@@ -9,8 +9,14 @@ import { useToday } from "@/components/use-today";
 import type { Trip } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { type MenuProps, TripMenu } from "./trip-menus";
-import { useTripHome, useTripPlace } from "./trip-place";
-import { isTripView, type TripSpan, tripHref } from "./trip-views";
+import { useKept, useTripHome, useTripPlace } from "./trip-place";
+import {
+  isTripView,
+  outfitsHref,
+  packingHref,
+  type TripSpan,
+  tripHref,
+} from "./trip-views";
 
 type Area = {
   href: string;
@@ -27,8 +33,8 @@ type Area = {
 
 /**
  * How you move around a trip. Its three areas are what you will do, what you
- * will wear and what you bring. Coming back to Trip finds it as you left it;
- * a tap on it while you are there goes to what fits the moment.
+ * will wear and what you bring. Each opens on the day and the person you were
+ * looking at. A tap on the one you are in goes back to its beginning.
  * On a phone they are a bar of dark glass along the bottom edge, so it reads
  * as its own thing over any scenery. From tablet width
  * up they join the title in one bar at the top: this draws its surface and
@@ -50,6 +56,9 @@ export function TripNav({
   const within = (href: string) => at(href) || pathname.startsWith(`${href}/`);
   const home = useTripHome(spaceKey, trip);
   const place = useTripPlace(tripId);
+  const kept = useKept(tripId);
+  const outfits = routes.outfits(spaceKey, tripId);
+  const packing = routes.packing(spaceKey, tripId);
   const here = isTripView(pathname, spaceKey, tripId);
   // Once away, what stayed at home is no longer something to do.
   const today = useToday();
@@ -69,21 +78,24 @@ export function TripNav({
         within(routes.pets(spaceKey, tripId)),
     },
     {
-      href: routes.outfits(spaceKey, tripId),
+      href: outfitsHref(spaceKey, tripId, {
+        who: kept.who,
+        day: at(outfits) ? undefined : kept.day,
+      }),
       label: "Outfits",
       icon: AREA_ICONS.outfits,
       color: "var(--color-pink-600)",
       onDark: "#b8326f",
-      current: within(routes.outfits(spaceKey, tripId)),
+      current: within(outfits),
     },
     {
-      href: routes.packing(spaceKey, tripId),
+      href: at(packing) ? packing : packingHref(spaceKey, tripId, kept),
       label: "Packing",
       icon: AREA_ICONS.packing,
       color: "var(--color-amber-600)",
       onDark: "#a8651a",
       left: today && today <= packUntil ? toPack : 0,
-      current: within(routes.packing(spaceKey, tripId)),
+      current: within(packing),
     },
   ];
 

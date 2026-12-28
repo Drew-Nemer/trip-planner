@@ -35,6 +35,7 @@ export async function TitleBar({
   tripId,
   title = "Trip",
   line,
+  whose,
   days,
   one,
   tools,
@@ -47,6 +48,11 @@ export async function TitleBar({
   title?: string;
   /** Said under the title on a phone, in place of the dates and countdown. */
   line?: string;
+  /**
+   * Whose thing this is, where there are more people: first in the line on a
+   * phone, and beside the title in place of the countdown from tablet up.
+   */
+  whose?: string;
   /** Puts a day in the title's place, with its neighbours either side. */
   days?: DayTurn;
   /** The same for a page about one bag, or anything else with neighbours. */
@@ -111,8 +117,12 @@ export async function TitleBar({
         })
       }
       below={
-        line ? (
-          <span className="as-typed min-w-0 truncate">{line}</span>
+        line || whose ? (
+          <span className="as-typed min-w-0 truncate">
+            {whose && <b className="font-bold text-foreground">{whose}</b>}
+            {whose && line && " · "}
+            {line}
+          </span>
         ) : (
           <>
             {/* The smallest phones keep the countdown and drop the rest. */}
@@ -128,7 +138,10 @@ export async function TitleBar({
           </>
         )
       }
-      beside={countdown}
+      beside={
+        whose ? <b className="font-bold text-foreground">{whose}</b> : countdown
+      }
+      isBesideShort={Boolean(whose)}
       tools={tools}
       zoom={zoom && { spaceKey, trip, ...zoom }}
       add={add}

@@ -190,6 +190,7 @@
   width: 104px;
   height: 100%;
   scroll-snap-align: start;
+  scroll-margin-top: calc(var(--frame-top) + 1rem);
 }
 /* Choices stand behind each other, with room for their letters beside them. */
 .stand[data-choices] {

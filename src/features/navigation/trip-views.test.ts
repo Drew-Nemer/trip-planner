@@ -3,8 +3,11 @@ import {
   firstShown,
   homePlace,
   isTripView,
+  keeping,
   LEVELS,
   nearestLevel,
+  outfitsHref,
+  packingHref,
   readDay,
   readDays,
   type TripPlace,
@@ -141,5 +144,39 @@ describe("isTripView", () => {
   it("leaves the other areas out", () => {
     expect(at("/packing")).toBe(false);
     expect(at("/outfits")).toBe(false);
+  });
+});
+
+describe("what the other areas open on", () => {
+  it("takes the person and the day to Outfits", () => {
+    expect(outfitsHref("key", "trip", { who: "sam", day: DAY })).toBe(
+      "/s/key/t/trip/outfits?who=sam#day-2027-01-02",
+    );
+    expect(outfitsHref("key", "trip", {})).toBe("/s/key/t/trip/outfits");
+  });
+
+  it("opens the bag that was open, or else one of that person's", () => {
+    expect(packingHref("key", "trip", { who: "sam", bag: "tote" })).toBe(
+      "/s/key/t/trip/packing?bag=tote",
+    );
+    expect(packingHref("key", "trip", { who: "sam" })).toBe(
+      "/s/key/t/trip/packing?for=sam",
+    );
+    expect(packingHref("key", "trip", { day: DAY })).toBe(
+      "/s/key/t/trip/packing",
+    );
+  });
+
+  it("lets go of the bag when it turns to someone else", () => {
+    const before = { day: DAY, who: "sam", bag: "tote" };
+    expect(keeping(before, { who: "maya" })).toEqual({
+      day: DAY,
+      who: "maya",
+      bag: undefined,
+    });
+    expect(keeping(before, { who: "sam" })).toEqual(before);
+    expect(keeping(before, { who: "maya", bag: "carry-on" }).bag).toBe(
+      "carry-on",
+    );
   });
 });

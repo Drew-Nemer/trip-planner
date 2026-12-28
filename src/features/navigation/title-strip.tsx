@@ -52,6 +52,7 @@ export function TitleStrip({
   named = false,
   below,
   beside,
+  isBesideShort = false,
   turn,
   onlyPhone = false,
   tools,
@@ -67,6 +68,8 @@ export function TitleStrip({
   below: ReactNode;
   /** The small fact after the title from tablet width up. */
   beside?: ReactNode;
+  /** It is one word, such as a name, so it fits where a sentence would not. */
+  isBesideShort?: boolean;
   /** What lies on either side of the title, if it is one of several. */
   turn?: Turn;
   /** The wide bar already says this title, so it is only read out there. */
@@ -128,7 +131,7 @@ export function TitleStrip({
           buttons in the same bar. */}
       {beside && (
         <span
-          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong || (turn && zoom) ? "max-2xl:hidden" : zoom ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
+          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
         >
           {beside}
         </span>

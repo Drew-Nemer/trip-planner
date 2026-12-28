@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { DayKeeper } from "@/features/navigation/day-keeper";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { Keep } from "@/features/navigation/trip-place";
 import {
   readWardrobe,
   type WardrobeProps,
@@ -19,12 +21,18 @@ type Props = {
 };
 
 export default async function OutfitsPage({ params, searchParams }: Props) {
-  const wardrobe: WardrobeProps = await readWardrobe(
-    await params,
-    await searchParams,
-  );
+  const search = await searchParams;
+  const wardrobe: WardrobeProps = await readWardrobe(await params, search);
+  const { person, day } = wardrobe;
   return (
     <>
+      <Keep
+        tripId={wardrobe.trip.id}
+        // Only someone who was asked for: the first person is just a guess.
+        who={person?.id === search.who ? search.who : null}
+        days={day ?? undefined}
+      />
+      {!day && <DayKeeper key={person?.id} tripId={wardrobe.trip.id} />}
       <TitleBar
         spaceKey={wardrobe.spaceKey}
         tripId={wardrobe.trip.id}
