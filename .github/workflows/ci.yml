@@ -1,6 +1,7 @@
 # Checks every pull request, and every push to the branches that go live,
 # the same way a release is checked by hand: lint, types, tests, build.
-# Needs no secrets: the build does not talk to the database.
+# A second job builds the database from nothing and tests its access rules.
+# Needs no secrets: neither job talks to the hosted database.
 name: Checks
 
 on:
@@ -38,3 +39,27 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+  database:
+    name: Database builds from nothing, access rules hold
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        # The same major version as the hosted database.
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Every migration in order, then every SQL test
+        run: supabase/tests/run.sh
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
