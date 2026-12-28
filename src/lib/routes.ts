@@ -31,6 +31,12 @@ export const routes = {
   /** The plan as a calendar: hours down, plans beside what is worn for them. */
   schedule: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/schedule`,
+  /** The whole trip as a path through its landscape, one card for each plan. */
+  board: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/board`,
+  /** One day of it, with her dressed for a plan. */
+  boardDay: (spaceKey: string, tripId: string, day: string) =>
+    `/s/${spaceKey}/t/${tripId}/board/${day}`,
   /** A trip's home: the big picture, and today while the trip is on. */
   overview: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/overview`,

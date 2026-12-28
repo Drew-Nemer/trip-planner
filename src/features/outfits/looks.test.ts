@@ -28,6 +28,7 @@ function outfit(over: Partial<OutfitView>): OutfitView {
   return {
     id: over.name ?? "outfit",
     name: "Look",
+    own_name: over.name ?? "Look",
     person_id: null,
     day: null,
     time_of_day: null,
@@ -85,6 +86,14 @@ describe("what a look is for", () => {
       plans: [plan({ title: "Skiing" }), plan({ title: "Lunch" })],
     });
     expect(wornFor(look)).toEqual({ text: "Sat · Skiing", more: 1 });
+  });
+
+  it("does not repeat the plan it is already called by", () => {
+    const look = outfit({
+      own_name: null,
+      plans: [plan({ title: "Skiing" })],
+    });
+    expect(wornFor(look)).toEqual({ text: "Sat", more: 0 });
   });
 
   it("is nothing for a look with no plan and no day", () => {

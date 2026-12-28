@@ -16,6 +16,13 @@ type Open = (planId: string, view?: PanelView) => void;
 
 const OpenContext = createContext<Open | null>(null);
 
+/** For opening a plan from code, where the thing tapped does more than that. */
+export function useOpenPlan(): Open {
+  const open = useContext(OpenContext);
+  if (!open) throw new Error("Plans are opened outside PlanPanels");
+  return open;
+}
+
 /** Opens a plan in the page's panel when it is tapped. */
 export function OpenPlan({
   id,
@@ -32,8 +39,7 @@ export function OpenPlan({
   className?: string;
   children: ReactNode;
 }) {
-  const open = useContext(OpenContext);
-  if (!open) throw new Error("OpenPlan is used outside PlanPanels");
+  const open = useOpenPlan();
   return (
     <button
       type="button"

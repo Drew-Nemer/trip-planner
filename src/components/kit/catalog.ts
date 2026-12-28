@@ -453,6 +453,101 @@ export const KIT: KitEntry[] = [
     files: ["src/components/kit/photo.tsx"],
   },
   {
+    id: "frost",
+    asked: "Frosted surface",
+    name: "frost",
+    verdict: "new",
+    purpose:
+      "What floats on the scenery: the strip on top, the bar at the bottom, trays and tiles. The scenery shows through and the words stay easy to read.",
+    usedIn: ["The day screen", "Every screen that stands on scenery"],
+    instead:
+      "Lists and long reading go on a plain card. Red and teal words need the thicker kinds, “words” or “open”. A stop on the path is paper, not glass.",
+    files: ["src/components/kit/day/frost.ts"],
+    note: "Devices that ask for less see-through get plain white. An evening or night scene adds more white by itself.",
+  },
+  {
+    id: "stop-card",
+    asked: "Picture card for a stop",
+    name: "StopCard",
+    verdict: "new",
+    purpose:
+      "One stop of the day on the path: a picture, the time and the name. It shows what is undecided, what is done and how much is still to pack.",
+    usedIn: ["The day screen", "The whole trip as a path"],
+    instead:
+      "Where many plans are compared or edited, use the list or the calendar. The card is for seeing the day.",
+    files: ["src/components/kit/day/stop-card.tsx"],
+    note: "Your own photo wins over the drawn scene. There are fourteen scenes; a plan with none shows its icon.",
+  },
+  {
+    id: "piece-tile",
+    asked: "Tile for a piece of clothing",
+    name: "PieceTile, HangerRail and ChoiceCard",
+    verdict: "new",
+    purpose:
+      "The pieces of the outfit beside the figure, each with its own packed mark, a rail of hangers with what could be worn instead, and the choices A, B and C of one look.",
+    usedIn: ["The day screen", "An opened plan", "The dressing room"],
+    instead:
+      "Things that are not worn go in the packing list as rows. More than about ten choices need search or groups before a rail.",
+    files: [
+      "src/components/kit/day/piece-tile.tsx",
+      "src/components/kit/day/hanger-rail.tsx",
+      "src/components/kit/day/choice-card.tsx",
+    ],
+    note: "The tile shows the garment’s own drawing. The first hanger takes the piece off. Pull a piece up off the rail to carry it; accessories can be worn together.",
+  },
+  {
+    id: "name-plate",
+    asked: "Name on a shelf",
+    name: "NamePlate",
+    verdict: "new",
+    purpose:
+      "Says which look stands on the shelf above it: the look’s name, or its plan’s when it has none.",
+    usedIn: ["Outfits: the wardrobe with every look by day"],
+    instead:
+      "A look in the lid of a bag has its name on its own card. The look above the plate is what opens, never the plate.",
+    files: ["src/components/kit/day/name-plate.tsx"],
+  },
+  {
+    id: "bag",
+    asked: "Suitcase with its count",
+    name: "BagCount",
+    verdict: "new",
+    purpose:
+      "How much is packed, on the thing it is packed in. Pieces can be dropped on it, and a tap opens the packing list.",
+    usedIn: ["The day screen", "Dressing"],
+    instead:
+      "On the packing page itself the progress line says it. Never both on one screen.",
+    files: ["src/components/kit/day/bag-count.tsx"],
+  },
+  {
+    id: "pack-shelf",
+    asked: "Shelf of what is left to pack",
+    name: "PackShelf, ShelfThing and PackCount",
+    verdict: "new",
+    purpose:
+      "The things still waiting to go into the bag, under one count with a mark for each thing. A tap packs it, or it is dragged into the bag.",
+    usedIn: ["Packing"],
+    instead:
+      "Anything packed lies in the bag, not here. For reading, sorting or editing many things, use the list.",
+    files: [
+      "src/components/kit/day/pack-shelf.tsx",
+      "src/components/kit/day/pack-count.tsx",
+    ],
+    note: "Past 24 things the marks become one plain line. The count is the only one on the screen.",
+  },
+  {
+    id: "look-card",
+    asked: "Small card for a look",
+    name: "LookCard and LookRow",
+    verdict: "new",
+    purpose:
+      "The looks a bag holds, each with a tick when it is all packed or how many pieces are missing. A tap shows only that look’s things.",
+    usedIn: ["Packing: in the lid of the open bag"],
+    instead:
+      "A stop of the day is the larger picture card, with its time. A look opened to change it is the figure itself.",
+    files: ["src/components/kit/day/look-card.tsx"],
+  },
+  {
     id: "motion",
     asked: "Moving effects",
     name: "MoveBoard, Trail, LeanCard, SlidingSegments, RollingNumber, ExpandRow, Dock, SwipeRow, DragArea and SendButton",
