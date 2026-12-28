@@ -1,11 +1,13 @@
 import { BedDouble, Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { Sheet } from "@/components/sheet";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { quickAddActivity, saveActivity } from "@/features/itinerary/actions";
 import { ActivityCard } from "@/features/itinerary/activity-card";
 import { ActivityForm } from "@/features/itinerary/activity-form";
+import { CheckOutRow } from "@/features/itinerary/check-out-row";
 import { DayHeading } from "@/features/itinerary/day-heading";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
 import { mapQuery } from "@/features/itinerary/maps";
@@ -25,6 +27,22 @@ import { formatDays, formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Plan" };
+
+/**
+ * Whether a check-out belongs just above this plan: the plan is the first
+ * one of the day that the check-out is not later than.
+ */
+function comesBefore(
+  stay: Activity,
+  plan: Activity,
+  planBefore: Activity | undefined,
+): boolean {
+  const after = (other: Activity | undefined) =>
+    Boolean(
+      stay.end_time && other?.start_time && other.start_time <= stay.end_time,
+    );
+  return !after(plan) && (planBefore === undefined || after(planBefore));
+}
 
 export default async function ItineraryPage({
   params,
@@ -113,34 +131,58 @@ export default async function ItineraryPage({
             </div>
 
             <div className="space-y-2.5">
-              {checkingOut.map((stay) => (
-                <p key={stay.id} className="text-sm text-muted-foreground">
-                  Check out of {stayName(stay.title)}
-                </p>
-              ))}
               {plans.map((activity, index) => {
                 const previous = plans
                   .slice(0, index)
                   .findLast((plan) => plan.location);
+                // A check-out sits in time order: before the first plan that
+                // starts after it, or first thing when it has no time yet.
+                const leavingFirst = checkingOut.filter((stay) =>
+                  comesBefore(stay, activity, plans[index - 1]),
+                );
                 return (
-                  <ActivityCard
-                    key={activity.id}
-                    activity={activity}
-                    spaceKey={spaceKey}
-                    tripId={tripId}
-                    findOnMap={mapQuery(activity, town)}
-                    comingFrom={previous && mapQuery(previous, town)}
-                    timing={timings.get(activity.id)}
-                    temperature={
-                      forecast?.hours[
-                        `${activity.day}T${activity.start_time?.slice(0, 2)}`
-                      ]
-                    }
-                  >
-                    {outfitsFor(activity)}
-                  </ActivityCard>
+                  <Fragment key={activity.id}>
+                    {leavingFirst.map((stay) => (
+                      <CheckOutRow
+                        key={stay.id}
+                        stay={stay}
+                        spaceKey={spaceKey}
+                        tripId={tripId}
+                      />
+                    ))}
+                    <ActivityCard
+                      activity={activity}
+                      spaceKey={spaceKey}
+                      tripId={tripId}
+                      findOnMap={mapQuery(activity, town)}
+                      comingFrom={previous && mapQuery(previous, town)}
+                      timing={timings.get(activity.id)}
+                      temperature={
+                        forecast?.hours[
+                          `${activity.day}T${activity.start_time?.slice(0, 2)}`
+                        ]
+                      }
+                    >
+                      {outfitsFor(activity)}
+                    </ActivityCard>
+                  </Fragment>
                 );
               })}
+              {checkingOut
+                .filter(
+                  (stay) =>
+                    !plans.some((_, index) =>
+                      comesBefore(stay, plans[index], plans[index - 1]),
+                    ),
+                )
+                .map((stay) => (
+                  <CheckOutRow
+                    key={stay.id}
+                    stay={stay}
+                    spaceKey={spaceKey}
+                    tripId={tripId}
+                  />
+                ))}
               {maybes.length > 0 && (
                 <div className="space-y-2.5 pt-1">
                   <p className="eyebrow">Maybe</p>

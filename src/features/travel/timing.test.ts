@@ -124,7 +124,7 @@ describe("planTimings", () => {
   const drives = new Map([[key(LODGE, DINNER), 22]]);
 
   it("works back from the start: arrive five minutes early, on a round time", () => {
-    const timing = planTimings([lodge, dinner], drives, 45, new Set()).get(
+    const timing = planTimings([lodge, dinner], drives, 45, new Map()).get(
       dinner.id,
     );
     expect(timing).toEqual({
@@ -132,6 +132,7 @@ describe("planTimings", () => {
       from: "Field Guide Lodge",
       leaveBy: "18:30",
       getReadyBy: null,
+      changing: false,
     });
   });
 
@@ -140,28 +141,71 @@ describe("planTimings", () => {
       [lodge, dinner],
       drives,
       45,
-      new Set([dinner.id]),
+      new Map([[dinner.id, new Set(["dinner look"])]]),
     ).get(dinner.id);
-    expect(timing?.getReadyBy).toBe("17:45");
+    expect(timing).toMatchObject({ getReadyBy: "17:45", changing: false });
+  });
+
+  it("allows a quick change when the outfit differs from the one already on", () => {
+    const both = new Map([
+      [key(LODGE, LUNCH), 10],
+      [key(LODGE, DINNER), 22],
+    ]);
+    const timings = planTimings(
+      [lodge, lunch, dinner],
+      both,
+      45,
+      new Map([
+        [lunch.id, new Set(["ski look"])],
+        [dinner.id, new Set(["dinner look"])],
+      ]),
+    );
+    expect(timings.get(lunch.id)).toMatchObject({
+      getReadyBy: "11:00",
+      changing: false,
+    });
+    expect(timings.get(dinner.id)).toMatchObject({
+      leaveBy: "18:30",
+      getReadyBy: "18:15",
+      changing: true,
+    });
+  });
+
+  it("allows nothing when the same outfit is already on", () => {
+    const both = new Map([
+      [key(LODGE, LUNCH), 10],
+      [key(LODGE, DINNER), 22],
+    ]);
+    const same = new Set(["day look"]);
+    const timing = planTimings(
+      [lodge, lunch, dinner],
+      both,
+      45,
+      new Map([
+        [lunch.id, same],
+        [dinner.id, same],
+      ]),
+    ).get(dinner.id);
+    expect(timing).toMatchObject({ getReadyBy: null, changing: false });
   });
 
   it("gives the drive alone for a plan with no time", () => {
     const sometime = plan({ ...DINNER });
-    const timing = planTimings([lodge, sometime], drives, 45, new Set()).get(
+    const timing = planTimings([lodge, sometime], drives, 45, new Map()).get(
       sometime.id,
     );
     expect(timing).toMatchObject({ travelMinutes: 22, leaveBy: null });
   });
 
   it("says nothing until the drive is known, or when it looks like a wrong pin", () => {
-    expect(planTimings([lodge, dinner], new Map(), 45, new Set()).size).toBe(0);
+    expect(planTimings([lodge, dinner], new Map(), 45, new Map()).size).toBe(0);
     const far = new Map([[key(LODGE, DINNER), 600]]);
-    expect(planTimings([lodge, dinner], far, 45, new Set()).size).toBe(0);
+    expect(planTimings([lodge, dinner], far, 45, new Map()).size).toBe(0);
   });
 
   it("does not put a leave time on the day before", () => {
     const early = plan({ start_time: "00:10", ...DINNER });
-    const timing = planTimings([lodge, early], drives, 45, new Set()).get(
+    const timing = planTimings([lodge, early], drives, 45, new Map()).get(
       early.id,
     );
     expect(timing?.leaveBy).toBeNull();

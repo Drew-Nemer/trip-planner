@@ -105,24 +105,44 @@ export async function quickAddActivity(
   if (!parsed) return;
   const trip = await getTrip(spaceKey, tripId);
   const on = day.parse(dayText);
+  const client = db(spaceKey);
+  const checkingOut = /\bcheck(ing)?[\s-]*out\b/i.test(parsed.title);
+  // "Check out 11am" on the day a stay ends is that stay's check-out time,
+  // not a second plan beside the line the stay already puts on that day.
+  if (checkingOut && parsed.start_time) {
+    const ending = unwrap(
+      await client
+        .from("activities")
+        .select("id")
+        .eq("trip_id", trip.id)
+        .eq("category", "lodging")
+        .eq("end_day", on),
+    );
+    if (ending.length === 1) {
+      unwrap(
+        await client
+          .from("activities")
+          .update({ end_time: parsed.start_time })
+          .eq("id", ending[0].id),
+      );
+      refresh();
+      return;
+    }
+  }
   // "Check in at the lodge" is a stay, and a stay with no check-out day
   // covers no nights. Assume the rest of the trip; it is easy to shorten.
   const staysUntil =
-    parsed.category === "lodging" &&
-    !/check(ing)?[\s-]*out/i.test(parsed.title) &&
-    on < trip.end_date
+    parsed.category === "lodging" && !checkingOut && on < trip.end_date
       ? trip.end_date
       : null;
   unwrap(
-    await db(spaceKey)
-      .from("activities")
-      .insert({
-        ...parsed,
-        day: on,
-        end_day: staysUntil,
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      }),
+    await client.from("activities").insert({
+      ...parsed,
+      day: on,
+      end_day: staysUntil,
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    }),
   );
   after(() => locateTrip(spaceKey, trip.id));
   refresh();
