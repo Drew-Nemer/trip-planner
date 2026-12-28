@@ -88,3 +88,22 @@ export function flip<T extends { id: string }>(
   }
   return { off, on: null };
 }
+
+/** A sideways flick this quick and this long turns the rack. */
+const FLICK_MS = 260;
+const FLICK_PX = 28;
+
+/**
+ * What letting go of a garment lifted off the figure means. A quick sideways
+ * flick turns the rack one piece along. Pulled well away from its place, it
+ * comes off. Anything shorter and it stays on.
+ */
+export function letGo(
+  { dx, dy, ms }: { dx: number; dy: number; ms: number },
+  figureWidth: number,
+): "next" | "back" | "off" | "stay" {
+  const across = Math.abs(dx);
+  if (ms < FLICK_MS && across >= FLICK_PX && across > Math.abs(dy) * 1.5)
+    return dx < 0 ? "next" : "back";
+  return Math.hypot(dx, dy) > figureWidth * 0.4 ? "off" : "stay";
+}

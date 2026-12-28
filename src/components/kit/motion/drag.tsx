@@ -429,6 +429,21 @@ export function DragPiece({
 }
 
 /**
+ * What is in the hand right now and which target it is over, or null. For a
+ * screen that shows what a drop would do before the piece is let go.
+ */
+export function useCarried(): {
+  id: string;
+  type?: string;
+  over: string | null;
+} | null {
+  const area = use(AreaContext);
+  if (!area?.carrying) return null;
+  const { id, type } = area.carrying;
+  return { id, type, over: area.over };
+}
+
+/**
  * Makes any element a place pieces can be dropped. Returns a `ref` for the
  * element, `armed` while a fitting piece is in the hand, and `over` while
  * that piece is on it. `DropTarget` is the ready-made version.
