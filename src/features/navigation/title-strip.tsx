@@ -84,7 +84,7 @@ export function TitleStrip({
   const name = typeof title === "string" ? title : "";
   const isLong = turn !== undefined && name.length > LONG_NAME;
   const isCut = [turn?.before, turn?.after].some(
-    (next) => (next?.name?.length ?? 0) > BESIDE_LETTERS,
+    (next) => next?.name && next.name.length > BESIDE_LETTERS,
   );
   const arrows =
     isLong || isCut
