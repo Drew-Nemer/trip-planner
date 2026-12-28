@@ -369,6 +369,42 @@ export const PetCarrier = draw(
 // ---------------------------------------------------------------------------
 
 /** The four areas of the bottom bar, as screen D draws them. */
+/**
+ * A soft colour for each thing, worn by its icon. Put one beside `icon-tile`
+ * (a soft tile behind the icon) or `icon-ink` (the icon alone), both from the
+ * theme: `<span className={`icon-tile ${PACKING_TINTS.shoes}`}>`. Red and
+ * teal are left out on purpose: they mean "still to do" and "done".
+ */
+export const AREA_TINTS = {
+  plan: "tint-indigo-600",
+  outfits: "tint-pink-600",
+  packing: "tint-amber-600",
+  todos: "tint-sky-600",
+} as const;
+
+export const PLAN_TINTS = {
+  travel: "tint-sky-600",
+  lodging: "tint-violet-600",
+  food: "tint-orange-600",
+  activity: "tint-emerald-600",
+  photo: "tint-pink-600",
+  downtime: "tint-amber-600",
+  other: "tint-stone-500",
+} as const;
+
+export const PACKING_TINTS = {
+  documents: "tint-amber-600",
+  clothing: "tint-indigo-600",
+  shoes: "tint-orange-600",
+  accessories: "tint-violet-600",
+  beauty: "tint-pink-600",
+  toiletries: "tint-cyan-600",
+  health: "tint-emerald-600",
+  electronics: "tint-blue-600",
+  gear: "tint-lime-600",
+  other: "tint-stone-500",
+} as const;
+
 export const AREA_ICONS = {
   outfits: Hanger,
   packing: Suitcase,

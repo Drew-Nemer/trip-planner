@@ -25,8 +25,11 @@ note of what is still to pack.
   things by part of the body and tap pieces on and off.
 - **To-dos**: the short list of things to sort out before leaving.
 
-There are no accounts. Each household gets a private link, and anyone with
-the link can plan together.
+No account is needed. Each household gets a private link, and anyone with
+the link can plan together. Signing in with Google is optional: it saves the
+household to the account, so its owner can get back in from any device
+without keeping the link. The link stays the only thing that opens a
+household; an account just remembers which links its owner has used.
 
 ## How it is built
 
@@ -38,8 +41,8 @@ the link can plan together.
 - Tailwind CSS, Biome for linting and formatting.
 
 Code is grouped by feature under `src/features` (itinerary, stops, packing,
-outfits, todos, trips, spaces). Each feature keeps its queries, actions and components
-together; shared pieces live in `src/components` and `src/lib`.
+outfits, todos, trips, spaces, accounts). Each feature keeps its queries,
+actions and components together; shared pieces live in `src/components` and `src/lib`.
 
 ## Run it yourself
 
@@ -48,5 +51,12 @@ together; shared pieces live in `src/components` and `src/lib`.
 2. Copy `.env.example` to `.env.local` and fill in the project URL and
    publishable key.
 3. `npm install`, then `npm run dev`.
+
+Sign-in with Google is optional and needs no extra environment variable. In
+Supabase, switch on the Google provider under Authentication (the client ID
+and secret come from a Google Cloud OAuth client whose redirect URI is the
+project's `/auth/v1/callback`), set the Site URL to where the app lives, and
+add `<that address>/auth/callback` to the redirect URLs. Until that is done
+the app shows no sign-in button and works by private link alone.
 
 Checks: `npm run typecheck`, `npx biome check .`, `npm run build`.
