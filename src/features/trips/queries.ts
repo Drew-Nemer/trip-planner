@@ -20,7 +20,10 @@ export async function listTrips(spaceKey: string): Promise<TripSummary[]> {
   const [trips, stops, items] = await Promise.all([
     client.from("trips").select("*").order("start_date").then(unwrap),
     client.from("stops").select("*").then(unwrap),
-    client.from("packing_items").select("trip_id, packed, home").then(unwrap),
+    client
+      .from("packing_items")
+      .select("trip_id, packed, home, home_only")
+      .then(unwrap),
   ]);
   return trips.map((trip) => {
     const mine = forLeg(

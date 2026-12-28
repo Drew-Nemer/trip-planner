@@ -17,6 +17,7 @@ export function PackingRoom({
   links,
   leftBehind,
   empty,
+  offer,
   children,
 }: {
   people: Person[];
@@ -24,6 +25,8 @@ export function PackingRoom({
   leftBehind: string[];
   /** What stands here while nothing is on the list. */
   empty: ReactNode;
+  /** Something worth adding, said once above the things in no bag. */
+  offer?: ReactNode;
   /** Goes under the things of the whole trip. */
   children?: ReactNode;
 }) {
@@ -56,7 +59,12 @@ export function PackingRoom({
           onEdit={setEditing}
         />
       ) : (
-        <AllBags people={people} onEdit={setEditing} empty={empty}>
+        <AllBags
+          people={people}
+          onEdit={setEditing}
+          empty={empty}
+          offer={offer}
+        >
           {children}
         </AllBags>
       )}

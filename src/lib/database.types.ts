@@ -198,6 +198,8 @@ export type PackingItem = {
   /** How it was accounted for on the way home. Null is "not yet". */
   home: "packed" | "used_up" | "left" | "worn" | null;
   home_at: string | null;
+  /** Got on the trip: only on the list for going home. */
+  home_only: boolean;
   created_at: string;
 };
 
@@ -428,6 +430,7 @@ export type Database = {
         | "packed_at"
         | "home"
         | "home_at"
+        | "home_only"
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
       trip_bags: Table<TripBag, "created_at">;
