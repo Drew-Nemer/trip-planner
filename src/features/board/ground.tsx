@@ -55,30 +55,6 @@ const GROUNDS: Record<
     shade: "#b3aea6",
     trees: ["leafy", "lamp", "leafy"],
   },
-  "old-town": {
-    near: "#f9f3e9",
-    far: "#f0e7d8",
-    shade: "#c0ab8e",
-    trees: ["leafy", "lamp", "leafy"],
-  },
-  "harbor-city": {
-    near: "#f9f3e9",
-    far: "#ede6d8",
-    shade: "#bcaa90",
-    trees: ["leafy", "lamp", "leafy"],
-  },
-  brownstones: {
-    near: "#f8f3ea",
-    far: "#eee7dc",
-    shade: "#bba993",
-    trees: ["leafy", "lamp", "leafy"],
-  },
-  downtown: {
-    near: "#f9f7f2",
-    far: "#eae9e5",
-    shade: "#b3aea6",
-    trees: ["leafy", "lamp", "leafy"],
-  },
   lake: { near: "#f2f4e8", far: "#e5ecda", shade: "#9fb391", trees: ["fir"] },
   forest: { near: "#f2f5e6", far: "#e3ebd8", shade: "#9fb391", trees: ["fir"] },
   desert: {
