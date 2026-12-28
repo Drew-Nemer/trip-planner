@@ -36,6 +36,7 @@ export async function LookRoom({
   wardrobe,
   closeHref = `${routes.outfits(spaceKey, tripId)}#outfit-${outfitId}`,
   tools,
+  place,
 }: {
   spaceKey: string;
   tripId: string;
@@ -46,6 +47,8 @@ export async function LookRoom({
   closeHref?: string;
   /** How to look at the wardrobe, where it stands beside her. */
   tools?: ReactNode;
+  /** Moves it within its day, in the panel with its name and plans. */
+  place?: ReactNode;
 }) {
   const [trip, links, packingItems, people, activities] = await Promise.all([
     getTrip(spaceKey, tripId),
@@ -113,6 +116,7 @@ export async function LookRoom({
                 <LookMenu
                   about={
                     <AboutLook
+                      place={place}
                       spaceKey={spaceKey}
                       outfit={outfit}
                       people={people}

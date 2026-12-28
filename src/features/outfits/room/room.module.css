@@ -223,7 +223,9 @@
 
 /* On a computer she stands to the left, and the closet itself is on the right
    instead of a rail. The curtains hang beside the window rather than at the
-   edges of the screen. */
+   edges of the screen. She is as tall as the window allows. Width that she
+   has no use for goes to the closet and the looks beside her, and past what
+   those can use it is wall, `--out`, on both sides of the three. */
 .bar,
 .keepBoth,
 .closet,
@@ -232,26 +234,40 @@
 }
 @media (min-width: 64rem) {
   .room {
-    --closet: clamp(20rem, 26.7cqw, 29rem);
-    --side: calc(var(--closet) + 28px);
-    --wardrobe: 0px;
     --floor-gap: 0px;
     --foot: calc(var(--h) - 41px);
     --ceiling: calc(var(--frame-top) + 8px);
+    --tall: calc((var(--foot) - var(--ceiling)) / 530);
+    --looks: 0px;
+    --closet-least: clamp(20rem, 26.7cqw, 29rem);
+    --spare: max(
+      0px,
+      100cqw -
+      var(--looks) -
+      var(--closet-least) -
+      28px -
+      400 *
+      var(--tall)
+    );
+    --wardrobe: var(--looks);
+    --closet: min(var(--closet-least) + 0.6 * var(--spare), 40rem);
+    --side: calc(var(--closet) + 28px);
+    --out: max(
+      0px,
+      (100cqw - var(--wardrobe) - var(--side) - 560 * var(--tall)) /
+      2
+    );
   }
   .stage {
-    --u: min(
-      calc((var(--foot) - var(--ceiling)) / 530),
-      calc((100cqw - var(--side) - var(--wardrobe)) / 400)
-    );
+    --u: min(var(--tall), calc((100cqw - var(--side) - var(--wardrobe)) / 400));
     --mid: calc((100cqw - var(--side) + var(--wardrobe)) / 2);
   }
   .target {
-    right: var(--side);
-    left: var(--wardrobe);
+    right: calc(var(--side) + var(--out));
+    left: calc(var(--wardrobe) + var(--out));
   }
   .figure {
-    left: calc(var(--mid) - 104 * var(--u) - var(--wardrobe));
+    left: calc(var(--mid) - 104 * var(--u) - var(--wardrobe) - var(--out));
   }
   .curtain[data-side="left"] {
     left: calc(var(--mid) - 184 * var(--u));
@@ -282,7 +298,10 @@
   .besideHer {
     top: calc(var(--ceiling) + 14px);
     bottom: 80px;
-    left: max(calc(var(--wardrobe) + 50px), calc(var(--mid) - 159 * var(--u)));
+    left: max(
+      calc(var(--wardrobe) + var(--out) + 50px),
+      calc(var(--mid) - 159 * var(--u))
+    );
     align-items: center;
     justify-content: flex-start;
     gap: 16px;
@@ -312,12 +331,16 @@
     transform: translateX(-50%);
   }
 
-  /* Its drawing is 342 wide: `--g` is one of the drawing's pixels. */
+  /* Its drawing is 342 by 694: `--g` is one of the drawing's pixels. A closet
+     that is wider than that has more room on its rods, not larger clothes. */
   .closet {
-    --g: calc(var(--closet) / 342);
+    --g: min(
+      calc(var(--closet) / 342),
+      calc((var(--h) - var(--frame-top) - 36px) / 694)
+    );
     position: absolute;
     top: calc(var(--frame-top) + 22px);
-    right: 14px;
+    right: calc(14px + var(--out));
     bottom: 14px;
     display: grid;
     grid-template-rows: 296fr 240fr 158fr;
@@ -456,13 +479,14 @@
 /* With more room still, every look of the trip hangs on her other side. */
 @media (min-width: 80rem) {
   .room:has(.beside) {
-    --wardrobe: 26.25rem;
+    --looks: 26.25rem;
+    --wardrobe: min(var(--looks) + 0.4 * var(--spare), 35rem);
   }
   .beside {
     position: absolute;
     top: calc(var(--frame-top) + 12px);
     bottom: 0;
-    left: 12px;
+    left: calc(12px + var(--out));
     display: block;
     width: calc(var(--wardrobe) - 20px);
   }

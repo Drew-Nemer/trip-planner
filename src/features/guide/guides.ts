@@ -53,11 +53,9 @@ export const MARKERS = [
   "outfits-add",
   /** The View button there: every day, or one. */
   "outfits-view",
-  /** A look on its shelf, which opens the dressing room. */
+  /** A look on its shelf, which a tap puts on her. */
   "outfit-figure",
-  /** The name plate under a look, which opens the rest about it. */
-  "outfit-more",
-  /** An empty figure: a plan with nothing to wear yet. */
+  /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
   /** "+ Item" at the top of Packing. */
   "packing-add",
@@ -417,8 +415,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap a figure to dress it",
-        body: "Pick a part, like Top or Shoes, and type what goes there. It’s on the figure and the packing list at once.",
+        title: "Tap a look to dress her in it",
+        body: "Pick a part, like Top or Shoes, and type what goes there. It’s on her and the packing list at once.",
       },
       {
         area: "outfits",
@@ -436,7 +434,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-undressed",
         area: "outfits",
-        title: "Look for a dashed figure",
+        title: "Look for an empty hanger",
         body: "Each one is a plan with nothing to wear yet. Tap it to start a look, or to pick one you already have.",
       },
     ],
@@ -448,10 +446,10 @@ export const HOW_TOS: Guide[] = [
     group: "outfits",
     steps: [
       {
-        target: "outfit-more",
+        target: "outfit-figure",
         area: "outfits",
-        title: "Tap the name under it",
-        body: "Take pieces out or add more. Its name, plans and notes are at the bottom, and so is Delete.",
+        title: "Tap the look",
+        body: "Tap or drag clothes on and off. The three dots at the top have its name, plans and notes, and Delete.",
       },
     ],
   },
@@ -470,7 +468,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "outfits",
         title: "Tap the plus on a shelf",
-        body: "The look goes there, with no plan needed. Tap its name to move it earlier or later in the day.",
+        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap the three dots, then “Name, plans and notes”.",
       },
     ],
   },
