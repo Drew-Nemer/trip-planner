@@ -1,0 +1,19 @@
+# Third-party notices
+
+Tripkit includes code adapted from the projects below. Each is released under the MIT License, whose text is at the end of this file. A file that carries adapted code says so in a comment at its top.
+
+| Project | Copyright | What Tripkit adapted | Where it lives here |
+| --- | --- | --- | --- |
+| Duffel (github.com/tyler-class/Duffel) | Copyright (c) 2026 Tyler Class | The three kinds of amount rule and the way laundry shortens a trip (`src/shared/logic/quantity.ts`) | `src/features/packing/amounts.ts` |
+| packing-list by Josh Approved (github.com/Josh-Approved/packing-list) | Copyright (c) 2026 Josh Williams | The amount calculation, the starter kits with their three levels, and the "one is enough for the group" flag (`src/data/trip.ts`) | `src/features/packing/amounts.ts`, `src/features/packing/kits.ts` |
+| Pocket Wardrobe (github.com/abjelosevic88/pocket-homelab-wardrobe) | Copyright (c) 2026 Aleksandar Bjelosevic | 43 flat garment drawings (`web/src/components/Garment.tsx`) | `src/features/outfits/garment-picture/shapes.ts` |
+
+When code from another project is brought in, add a row for it here in the same change, and put an "adapted from" comment at the top of the file that carries it. Ideas rebuilt in Tripkit's own code need no entry.
+
+## MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
