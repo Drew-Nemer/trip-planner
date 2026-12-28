@@ -1,11 +1,9 @@
 import { Luggage } from "lucide-react";
 import { Suspense } from "react";
-import { ActionForm } from "@/components/action-form";
-import { Field } from "@/components/field";
 import { InviteLinkBox } from "@/components/invite-link-box";
 import { ResumeLink } from "@/components/resume-link";
 import { AccountPanel } from "@/features/accounts/account-panel";
-import { createSpace } from "@/features/spaces/actions";
+import { StartPlanning } from "@/features/accounts/start-planning";
 import { APP_NAME } from "@/lib/app";
 
 export default function LandingPage() {
@@ -34,31 +32,9 @@ export default function LandingPage() {
         </AccountPanel>
       </Suspense>
 
-      <section className="card p-5">
-        <h2 className="font-display text-xl">Start planning</h2>
-        <p className="mt-1 mb-4 text-sm text-muted-foreground">
-          No account needed. You get a private link to share with whoever is
-          coming along.
-        </p>
-        <ActionForm
-          action={createSpace}
-          submitLabel="Create our space"
-          className="space-y-4"
-        >
-          <Field label="Your first name">
-            <input
-              name="your_name"
-              className="input"
-              required
-              maxLength={40}
-              autoComplete="given-name"
-            />
-          </Field>
-          <Field label="Travelling with" hint="optional">
-            <input name="partner_name" className="input" maxLength={40} />
-          </Field>
-        </ActionForm>
-      </section>
+      <Suspense fallback={<div className="card h-80" aria-hidden />}>
+        <StartPlanning />
+      </Suspense>
 
       <InviteLinkBox />
     </main>
