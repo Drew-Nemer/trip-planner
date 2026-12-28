@@ -15,7 +15,11 @@ import { HOW_TOS, MARKERS, TOUR } from "./guides";
 
 /** Names of buttons and labels the how-tos tell people to look for. */
 const NAMES = [
-  "Paste",
+  "Help and how-tos",
+  "Trip settings",
+  "To-dos",
+  "Save",
+  "Paste a confirmation",
   "Add to the plan",
   "Pick this",
   "Stay",
@@ -36,7 +40,7 @@ const NAMES = [
   "Add a bag",
   "Left to pack",
   "Repack for the way home",
-  "All trips",
+  "All trips and new trip",
   "Profile",
   "Copy invite link",
 ];

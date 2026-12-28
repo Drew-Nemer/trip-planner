@@ -1,20 +1,10 @@
-import {
-  CalendarDays,
-  ClipboardPaste,
-  Lightbulb,
-  type LucideIcon,
-  Shirt,
-} from "lucide-react";
+import { CalendarDays, Lightbulb, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
-import { LayerChip } from "@/components/layer-chip";
-import { Sheet } from "@/components/sheet";
 import { CalendarLink } from "@/features/calendar/calendar-link";
-import { addReadPlans } from "@/features/confirmations/actions";
-import { PasteConfirmation } from "@/features/confirmations/paste-confirmation";
-import { CheckGmail } from "@/features/gmail/check-gmail";
+import { AddPlan } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { PlanDay } from "@/features/itinerary/plan-day";
 import { listActivities } from "@/features/itinerary/queries";
@@ -25,9 +15,9 @@ import {
   type Show,
   shows,
 } from "@/features/itinerary/show";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
-import type { View } from "@/features/schedule/layout";
 import { PlanViewSwitch } from "@/features/schedule/toolbar";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
@@ -59,35 +49,69 @@ function ShowIcon({ show }: { show: Show }) {
   return <Icon className={`size-4 icon-ink ${tint}`} aria-hidden />;
 }
 
-export default async function ItineraryPage({
-  params,
-  searchParams,
-}: {
+type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
   searchParams: Promise<{ outfits?: string; show?: string | string[] }>;
-}) {
+};
+
+export default async function ItineraryPage({ params, searchParams }: Props) {
+  const { spaceKey, tripId } = await params;
+  const search = await searchParams;
+  const showOutfits = search.outfits !== "off";
+  return (
+    <>
+      <TitleBar
+        spaceKey={spaceKey}
+        tripId={tripId}
+        title="Plan"
+        tools={
+          <PlanViewSwitch
+            current="list"
+            listHref={planLink(spaceKey, tripId, {
+              show: readShow(search.show),
+              outfits: showOutfits,
+            })}
+            viewHref={(view) =>
+              `${routes.schedule(spaceKey, tripId)}?view=${view}${showOutfits ? "" : "&outfits=off"}`
+            }
+            outfits={{
+              on: showOutfits,
+              href: planLink(spaceKey, tripId, {
+                show: readShow(search.show),
+                outfits: !showOutfits,
+              }),
+            }}
+          />
+        }
+        add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
+      />
+      <Itinerary params={params} searchParams={searchParams} />
+    </>
+  );
+}
+
+/** Both choices live in the address, so each link keeps the other. */
+function planLink(
+  spaceKey: string,
+  tripId: string,
+  to: { show: Show; outfits: boolean },
+) {
+  const query = new URLSearchParams();
+  if (to.show !== "all") query.set("show", to.show);
+  if (!to.outfits) query.set("outfits", "off");
+  const text = query.toString();
+  return `${routes.trip(spaceKey, tripId)}${text ? `?${text}` : ""}`;
+}
+
+async function Itinerary({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const search = await searchParams;
   // A layer that can be switched off, to read the plan as a plain itinerary.
   const showOutfits = search.outfits !== "off";
   // One kind of plan at a time: only the stays, only the travel.
   const show = readShow(search.show);
-  // Both choices live in the address, so each link keeps the other.
-  const planHref = (to: { show?: Show; outfits?: boolean }) => {
-    const query = new URLSearchParams();
-    if ((to.show ?? show) !== "all") query.set("show", to.show ?? show);
-    if (!(to.outfits ?? showOutfits)) query.set("outfits", "off");
-    const text = query.toString();
-    return `${routes.trip(spaceKey, tripId)}${text ? `?${text}` : ""}`;
-  };
-  // The calendar opens on three days unless its address says otherwise.
-  const calendarHref = (view: View) => {
-    const query = new URLSearchParams();
-    if (view !== "3days") query.set("view", view);
-    if (!showOutfits) query.set("outfits", "off");
-    const text = query.toString();
-    return `${routes.schedule(spaceKey, tripId)}${text ? `?${text}` : ""}`;
-  };
+  const planHref = (to: { show: Show }) =>
+    planLink(spaceKey, tripId, { ...to, outfits: showOutfits });
   const [trip, stops, activities, outfitLinks, timings] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
@@ -120,65 +144,6 @@ export default async function ItineraryPage({
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
       <div className="space-y-10">
         <div className="space-y-3">
-          {/* The page's name and its tools share one line, on a phone too. */}
-          <div className="flex items-center justify-between gap-2">
-            {/* On the smallest phones the menu below already says it. */}
-            <h2 className="font-display text-2xl leading-tight max-[359px]:sr-only">
-              Plan
-            </h2>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span data-tour="plan-view" className="inline-flex">
-                <PlanViewSwitch
-                  current="list"
-                  listHref={planHref({})}
-                  viewHref={calendarHref}
-                />
-              </span>
-              <span data-tour="plan-paste">
-                <Sheet
-                  title="Paste a confirmation"
-                  triggerLabel="Paste a confirmation"
-                  triggerClassName="chip min-h-11 min-w-11 cursor-pointer justify-center hover:border-pine/40"
-                  trigger={
-                    <>
-                      <ClipboardPaste
-                        className="size-4 text-pine"
-                        aria-hidden
-                      />
-                      {/* A phone keeps the line with the icon alone. */}
-                      <span className="max-sm:sr-only">Paste</span>
-                    </>
-                  }
-                >
-                  <PasteConfirmation
-                    around={{ from: trip.start_date, to: trip.end_date }}
-                    onAdd={addReadPlans.bind(null, spaceKey, tripId)}
-                  />
-                  <CheckGmail spaceKey={spaceKey} tripId={tripId} />
-                </Sheet>
-              </span>
-              <TripModeSelect
-                mode={trip.travel_mode}
-                onChange={setTripTravelMode.bind(null, spaceKey, tripId)}
-              />
-              {activities.length > 0 && (
-                <nav aria-label="What the plan shows">
-                  <LayerChip
-                    on={showOutfits}
-                    href={planHref({ outfits: !showOutfits })}
-                    title={showOutfits ? "Hide outfits" : "Show outfits"}
-                  >
-                    <Shirt className="size-4" aria-hidden />
-                    {/* The shirt says it on a phone, where the row is short. */}
-                    <span className="max-sm:sr-only">Outfits</span>
-                    <span className="sr-only">
-                      {showOutfits ? "are showing" : "are hidden"}
-                    </span>
-                  </LayerChip>
-                </nav>
-              )}
-            </div>
-          </div>
           {activities.length > 0 && (
             // One line of tabs that slides sideways on a phone.
             <nav
@@ -201,12 +166,19 @@ export default async function ItineraryPage({
               ))}
             </nav>
           )}
-          <StopsStrip
-            trip={trip}
-            stops={stops}
-            legs={legs}
-            spaceKey={spaceKey}
-          />
+          {/* Where the trip goes, and how you get around once there. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <StopsStrip
+              trip={trip}
+              stops={stops}
+              legs={legs}
+              spaceKey={spaceKey}
+            />
+            <TripModeSelect
+              mode={trip.travel_mode}
+              onChange={setTripTravelMode.bind(null, spaceKey, tripId)}
+            />
+          </div>
         </div>
         {trip.notes && (
           <p className="card whitespace-pre-line p-4 text-muted-foreground">
