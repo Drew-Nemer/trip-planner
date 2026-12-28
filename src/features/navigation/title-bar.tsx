@@ -95,7 +95,11 @@ export async function TitleBar({
         <h1
           className={
             turn
-              ? "as-typed truncate font-display text-2xl leading-7 italic"
+              ? `as-typed truncate font-display text-2xl leading-7 italic ${
+                  // A look or a bag can have a long name, and the areas'
+                  // tabs stand right beside it.
+                  one ? "md:max-w-44 min-[1366px]:max-w-60" : ""
+                }`
               : `truncate font-display text-2xl leading-7 ${
                   onTrip ? "as-typed italic" : ""
                 } ${AREAS.includes(title) ? "md:sr-only" : ""}`
@@ -144,9 +148,9 @@ export async function TitleBar({
       </div>
       {turn?.after && <Neighbour side="after" to={turn.after} />}
       {/* Pages outside the four areas say their name here, and on a tablet
-          the name needs the room. */}
+          the name needs the room. So does the name of a look or a bag. */}
       <span
-        className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${turn || AREAS.includes(title) ? "max-md:hidden" : "max-lg:hidden"}`}
+        className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${one ? "max-2xl:hidden" : turn || AREAS.includes(title) ? "max-md:hidden" : "max-lg:hidden"}`}
       >
         {countdown}
       </span>
