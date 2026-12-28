@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import Image from "next/image";
+import { isReturn } from "@/features/itinerary/kinds";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
 import type { Activity } from "@/lib/database.types";
@@ -12,13 +13,24 @@ const GONE = "group-data-over/row:hidden";
 /** The part of an address worth a glance: "Doc Ponds", not its whole street. */
 export const placeName = (location: string) => location.split(",")[0].trim();
 
-/** What a plan says under its name: where it is and until when. */
+/** True when the name says the place already: "Ski at Stowe", "Back to the lodge". */
+function saysWhere(title: string, place: string): boolean {
+  const name = title.toLowerCase();
+  const heading = /\bto\s+(?:the\s+)?(\S.*)$/.exec(name)?.[1];
+  return (
+    name.includes(place.toLowerCase()) ||
+    (heading !== undefined && place.toLowerCase().includes(heading))
+  );
+}
+
+/**
+ * What a plan says under its name: where it is and until when, or for a
+ * journey where it leaves from and when it arrives.
+ */
 function detailOf(plan: Activity): string {
   const place = plan.location && placeName(plan.location);
-  // A journey is somewhere to leave from, and an hour to be there.
   const goes = plan.category === "travel";
-  const named =
-    place && !plan.title.toLowerCase().includes(place.toLowerCase());
+  const named = place && !saysWhere(plan.title, place);
   const until =
     plan.end_time &&
     `${goes ? "arrives" : "until"} ${shortClock(plan.end_time)}`;
@@ -27,7 +39,11 @@ function detailOf(plan: Activity): string {
     plan.status === "idea" && plan.start_time
       ? [shortClock(plan.start_time), until].filter(Boolean).join(" ")
       : until;
-  const said = [named && `${goes ? "from " : ""}${place}`, when]
+  const said = [
+    // A way back has its address at the end of it.
+    named && !isReturn(plan) && `${goes ? "from " : ""}${place}`,
+    when,
+  ]
     .filter(Boolean)
     .join(", ");
   return said && said[0].toUpperCase() + said.slice(1);

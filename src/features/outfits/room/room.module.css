@@ -1,0 +1,454 @@
+/* The dressing room. Its drawing is 390 by 844 on a phone, and everything in
+   it is placed in that drawing's own pixels: `--u` is how large one of them is
+   on this screen, `--foot` is where the drawing's line 596 falls (the top of
+   the rail), and `--mid` is the middle of the window and the podium. The
+   figure therefore always stands on the podium, on any phone and beside the
+   closet on a computer. */
+.room {
+  --h: max(100dvh, 32rem);
+  --rail: 166px;
+  --floor-gap: calc(var(--frame-bottom) + 10px + var(--rail));
+  --foot: calc(var(--h) - var(--floor-gap));
+  --ceiling: var(--frame-top);
+  position: relative;
+  container-type: inline-size;
+  height: var(--h);
+  overflow: hidden;
+  background-color: #e8cec7;
+}
+.stage {
+  --u: min(
+    calc((var(--foot) - var(--ceiling)) / 530),
+    calc((100cqw - 84px) / 258)
+  );
+  --mid: calc((100cqw - 70px) / 2);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+@media (max-width: 63.99rem) {
+  .stage[data-choices] {
+    --mid: calc((100cqw - 18px) / 2);
+  }
+}
+.layer {
+  position: absolute;
+  pointer-events: none;
+}
+.wall {
+  inset: 0;
+  background-size: 130px 130px;
+}
+.floor {
+  inset: calc(var(--foot) - 124 * var(--u)) 0 0;
+  background-position: calc(var(--mid) - 160 * var(--u)) 0;
+  background-repeat: repeat-x;
+  background-size: calc(368 * var(--u)) max(calc(372 * var(--u)), 100%);
+}
+.view {
+  top: calc(var(--foot) - 512 * var(--u));
+  left: calc(var(--mid) - 112 * var(--u));
+  width: calc(224 * var(--u));
+  height: calc(358 * var(--u));
+  border-radius: calc(112 * var(--u)) calc(112 * var(--u)) 0 0;
+  background-size: cover;
+  background-position: bottom;
+}
+.frame {
+  top: calc(var(--foot) - 538 * var(--u));
+  left: calc(var(--mid) - 150 * var(--u));
+  width: calc(300 * var(--u));
+  height: calc(420 * var(--u));
+  background-size: 100% 100%;
+}
+.curtain {
+  top: 0;
+  height: calc(var(--foot) - 88 * var(--u));
+  background-size: 100% 100%;
+}
+.curtain[data-side="left"] {
+  left: -8px;
+  width: 56px;
+}
+.curtain[data-side="right"] {
+  right: -10px;
+  width: 124px;
+}
+.podium {
+  top: calc(var(--foot) - 145 * var(--u));
+  left: calc(var(--mid) - 180 * var(--u));
+  width: calc(360 * var(--u));
+  height: calc(180 * var(--u));
+  background-size: 100% 100%;
+}
+/* A piece from the closet is held over her: the podium lights up. */
+.stage:has(.target[data-over]) .podium {
+  filter: brightness(1.12) drop-shadow(0 0 16px rgb(255 255 255 / 0.9));
+}
+.shadow {
+  top: calc(var(--foot) - 68 * var(--u));
+  left: calc(var(--mid) - 88 * var(--u));
+  width: calc(182 * var(--u));
+  height: calc(26 * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(60 44 30 / 0.42),
+    rgb(60 44 30 / 0)
+  );
+}
+/* Where a piece can be let go to put it on: the room above the rail. */
+.target {
+  position: absolute;
+  inset: 0 0 var(--floor-gap);
+}
+.figure {
+  position: absolute;
+  top: calc(var(--foot) - 514 * var(--u));
+  left: calc(var(--mid) - 104 * var(--u));
+  height: calc(486 * var(--u));
+}
+
+/* What she wears, down the right curtain. */
+.worn {
+  --room: calc(var(--foot) - var(--ceiling) - 14px);
+  position: absolute;
+  top: var(--ceiling);
+  right: 0;
+}
+/* The choices of this look, and the weather under them, down the left one. */
+.besideHer {
+  position: absolute;
+  top: calc(var(--ceiling) + 14px);
+  bottom: calc(var(--floor-gap) + 64px);
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.besideHer > * {
+  pointer-events: auto;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+/* On a low screen three cards and the weather still go above Undo. */
+@media (max-height: 760px) and (max-width: 63.99rem) {
+  .choices {
+    zoom: 0.72;
+  }
+}
+@media (max-height: 600px) and (max-width: 63.99rem) {
+  .choices {
+    zoom: 0.52;
+  }
+}
+
+.actions {
+  position: absolute;
+  bottom: calc(var(--floor-gap) + 10px);
+  left: 10px;
+  display: flex;
+  gap: 8px;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 14px 0 11px;
+  border-radius: 15px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+}
+.weather {
+  position: relative;
+  display: grid;
+  margin-top: auto;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  cursor: pointer;
+}
+.nudge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--hot);
+}
+.hint {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: calc(100% + 9px);
+  width: max-content;
+  max-width: 172px;
+  padding: 7px 11px;
+  border-radius: 13px;
+  font-size: 13.5px;
+  line-height: 1.3;
+  font-weight: 700;
+  text-align: left;
+  transform: translateY(-50%);
+  animation: say 200ms ease-out;
+}
+@keyframes say {
+  from {
+    opacity: 0;
+    transform: translate(-8px, -50%);
+  }
+}
+.railPlace {
+  position: absolute;
+  right: 10px;
+  bottom: calc(var(--frame-bottom) + 10px);
+  left: 10px;
+}
+
+/* On a computer she stands to the left, and the closet itself is on the right
+   instead of a rail. The curtains hang beside the window rather than at the
+   edges of the screen. */
+.bar,
+.keepBoth,
+.closet,
+.beside {
+  display: none;
+}
+@media (min-width: 64rem) {
+  .room {
+    --closet: clamp(20rem, 26.7cqw, 29rem);
+    --side: calc(var(--closet) + 28px);
+    --wardrobe: 0px;
+    --floor-gap: 0px;
+    --foot: calc(var(--h) - 41px);
+    --ceiling: calc(var(--frame-top) + 8px);
+  }
+  .stage {
+    --u: min(
+      calc((var(--foot) - var(--ceiling)) / 530),
+      calc((100cqw - var(--side) - var(--wardrobe)) / 400)
+    );
+    --mid: calc((100cqw - var(--side) + var(--wardrobe)) / 2);
+  }
+  .target {
+    right: var(--side);
+    left: var(--wardrobe);
+  }
+  .figure {
+    left: calc(var(--mid) - 104 * var(--u) - var(--wardrobe));
+  }
+  .curtain[data-side="left"] {
+    left: calc(var(--mid) - 184 * var(--u));
+    width: calc(50 * var(--u));
+  }
+  .curtain[data-side="right"] {
+    right: auto;
+    left: calc(var(--mid) + 138 * var(--u));
+    width: calc(59 * var(--u));
+  }
+  .worn {
+    --most: 85px;
+    right: auto;
+    left: calc(var(--mid) + 167.5 * var(--u));
+    transform: translateX(-50%);
+  }
+  .actions,
+  .railPlace {
+    display: none;
+  }
+  /* In the middle of the other curtain. */
+  .besideHer {
+    top: calc(var(--ceiling) + 14px);
+    bottom: 80px;
+    left: max(calc(var(--wardrobe) + 50px), calc(var(--mid) - 159 * var(--u)));
+    align-items: center;
+    justify-content: flex-start;
+    gap: 16px;
+    transform: translateX(-50%);
+  }
+  .weather {
+    margin-top: 0;
+  }
+  .bar {
+    position: absolute;
+    bottom: 14px;
+    left: var(--mid);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 52px;
+    max-width: calc(330 * var(--u));
+    padding: 0 8px 0 20px;
+    border-radius: 18px;
+    transform: translateX(-50%);
+  }
+  .keepBoth {
+    position: absolute;
+    bottom: 78px;
+    left: var(--mid);
+    display: inline-flex;
+    transform: translateX(-50%);
+  }
+
+  /* Its drawing is 342 wide: `--g` is one of the drawing's pixels. */
+  .closet {
+    --g: calc(var(--closet) / 342);
+    position: absolute;
+    top: calc(var(--frame-top) + 22px);
+    right: 14px;
+    bottom: 14px;
+    display: grid;
+    grid-template-rows: 296fr 240fr 158fr;
+    width: var(--closet);
+  }
+  .cap {
+    position: absolute;
+    inset: -10px -3px auto;
+    height: 10px;
+    background-size: 100% 100%;
+  }
+  .bay {
+    position: relative;
+    min-height: 0;
+    background-size: 100% 100%;
+  }
+  .closetHead {
+    position: absolute;
+    z-index: 2;
+    top: 10px;
+    right: 14px;
+    left: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 46px;
+    padding: 0 6px 0 16px;
+    border-radius: 16px;
+  }
+  .row {
+    position: absolute;
+    right: calc(12 * var(--g));
+    bottom: 7%;
+    left: calc(12 * var(--g));
+    display: flex;
+    justify-content: space-evenly;
+  }
+  .bay:nth-child(1) .row {
+    top: 24.5%;
+  }
+  .bay:nth-child(2) .row {
+    top: 6%;
+  }
+  .bay:nth-child(3) .row {
+    top: 14%;
+    bottom: 20%;
+  }
+  .row[data-stand] {
+    align-items: flex-end;
+  }
+  .bay:not(:nth-child(3)) .row[data-stand] {
+    bottom: 8.5%;
+  }
+  /* One garment, `--w` by `--h` in the figure's own units. It gives up its
+     width when the rod is full, so the pieces overlap as they do in a closet,
+     and comes to the front when it is pointed at. */
+  .garment {
+    --k: calc(0.62 * var(--g));
+    position: relative;
+    flex: 0 1 calc(var(--w) * var(--k));
+    min-width: 0;
+    height: 100%;
+    cursor: pointer;
+  }
+  .garment:is(:hover, :focus-visible, [data-in-hand]) {
+    z-index: 1;
+  }
+  .cloth {
+    position: absolute;
+    top: calc(17 * var(--g));
+    left: 50%;
+    display: grid;
+    place-items: center;
+    aspect-ratio: var(--w) / var(--h);
+    height: min(calc(var(--h) * var(--k)), calc(100% - 17 * var(--g)));
+    transform: translateX(-50%);
+    transition: transform 180ms var(--spring);
+  }
+  .garment:is(:hover, :focus-visible) .cloth {
+    transform: translateX(-50%) scale(1.05);
+  }
+  .garment .letterAt {
+    position: absolute;
+    z-index: 1;
+    top: calc(12 * var(--g));
+    left: calc(50% - 6px);
+  }
+  .woodHanger {
+    position: absolute;
+    top: calc(-5 * var(--g));
+    left: 50%;
+    width: calc(48 * var(--g));
+    transform: translateX(-50%);
+  }
+  .row[data-stand] .garment {
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .row[data-stand] .cloth {
+    top: auto;
+    bottom: 0;
+    height: calc(68 * var(--g));
+    aspect-ratio: 1;
+  }
+
+  .heads {
+    position: absolute;
+    inset: 4% 14px 9%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-content: end;
+    gap: 2px 6px;
+  }
+  .head {
+    display: grid;
+    justify-items: center;
+    padding: 3px 2px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 700;
+  }
+  .head > svg {
+    width: calc(50 * var(--g));
+  }
+  .head[aria-pressed="true"] {
+    outline: 2.5px solid var(--foreground);
+    background: rgb(255 255 255 / 0.55);
+  }
+}
+
+/* With more room still, every look of the trip hangs on her other side. */
+@media (min-width: 80rem) {
+  .room:has(.beside) {
+    --wardrobe: 26.25rem;
+  }
+  .beside {
+    position: absolute;
+    top: calc(var(--frame-top) + 12px);
+    bottom: 0;
+    left: 12px;
+    display: block;
+    width: calc(var(--wardrobe) - 20px);
+  }
+}

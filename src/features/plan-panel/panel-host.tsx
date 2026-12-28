@@ -5,11 +5,10 @@ import {
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
+import { hasClosed, useModal } from "@/components/use-modal";
 import { OpenedPlan } from "./opened-plan";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
 
@@ -91,15 +90,10 @@ export function PanelHost({
     (id, view = "plan") => setOpened({ id, view }),
     [],
   );
-  const dialog = useRef<HTMLDialogElement>(null);
   // A plan someone else has just deleted closes with it.
   const plan =
     opened && plans.find(({ activity }) => activity.id === opened.id);
-  const showing = Boolean(plan);
-
-  useEffect(() => {
-    if (showing) dialog.current?.showModal();
-  }, [showing]);
+  const dialog = useModal(Boolean(plan));
 
   const { looks, people } = trip;
   const wardrobe = useMemo(() => ({ looks, people }), [looks, people]);
@@ -114,8 +108,7 @@ export function PanelHost({
           aria-labelledby="opened-plan"
           className="plan-panel"
           onClose={(event) => {
-            // The closing of something inside it, such as a menu, is not its own.
-            if (event.target === dialog.current) setOpened(null);
+            if (hasClosed(event)) setOpened(null);
           }}
           onClick={(event) => {
             // A click on the dialog element itself is a click on the backdrop.

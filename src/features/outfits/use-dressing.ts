@@ -10,6 +10,15 @@ import {
 } from "react";
 import { saved } from "@/components/save-failed";
 import type { PackingItem } from "@/lib/database.types";
+import {
+  type Choices,
+  keepBoth,
+  makeFirst,
+  removeChoice,
+  shownChoice,
+  swapIn,
+  wornInEach,
+} from "./choices";
 import type { Restyled } from "./croquis/piece-editor";
 import {
   renamedPiece,
@@ -18,13 +27,12 @@ import {
   slotFor,
   slotTyped,
 } from "./garments";
-import { lastStep, remember, type Step, undoLabel } from "./history";
+import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
 import { flip, letGo, slotAt, type Zone } from "./rack";
-import type { TrayPiece } from "./tray";
 import { flyToHanger, type InHand, spotOf } from "./worn-pieces";
 
 /** Parts where putting one piece on takes the other off. */
-const ONE_AT_A_TIME: ReadonlySet<Slot> = new Set([
+export const ONE_AT_A_TIME: ReadonlySet<Slot> = new Set([
   "layer",
   "dress",
   "top",
@@ -37,13 +45,18 @@ const ONE_AT_A_TIME: ReadonlySet<Slot> = new Set([
 export type Wardrobe = {
   /** Everything the wearer is packing, plus what is shared. */
   closet: PackingItem[];
-  /** The ids of the pieces in this outfit. */
-  worn: string[];
-  onWear: (packingItemId: string, worn: boolean) => Promise<unknown>;
-  /** These come off and those go on, together. */
-  onSwap: (off: string[], on: string[]) => Promise<unknown>;
-  /** Adds typed pieces; the slot is where they were typed. */
-  onAdd: (text: string, typedUnder: Slot) => Promise<unknown>;
+  /** The pieces in this outfit, and which of its choices wear them. */
+  look: Choices;
+  /** These come off one choice and those go on it, together. */
+  onSwap: (off: string[], on: string[], choice: number) => Promise<unknown>;
+  /** Adds typed pieces to one choice; the slot is where they were typed. */
+  onAdd: (text: string, typedUnder: Slot, choice: number) => Promise<unknown>;
+  /** After a swap: the choice gets back what came off, the swap is the next. */
+  onKeepBoth: (choice: number, off: string[], on: string[]) => Promise<unknown>;
+  onMakeFirst: (choice: number) => Promise<unknown>;
+  onRemoveChoice: (choice: number) => Promise<unknown>;
+  /** Puts the choices back as they were. */
+  onRestore: (before: Choices) => Promise<unknown>;
   /** Ticks pieces as packed, or unticks them. */
   onPack: (ids: string[], packed: boolean) => Promise<unknown>;
   /** Keeps a changed piece: its new name, and what the name leaves out. */
@@ -59,25 +72,32 @@ export type Wardrobe = {
  *   figure) and "tray" (which accepts `wornKind` of what is on), and `Hand`
  *   last inside it, with `onChange={setInHand}`;
  * - `standProps` on the box round the figure, to tell a flick from a pull;
- * - `data-hanger={id}` round each closet picture (an svg in a `.tile`) and
- *   `id={`part-${slot}`}` on each part's button, for pieces to fly home to.
+ * - `data-hanger={id}` round each closet picture, as `HangerItem` has, and
+ *   `data-closet` on what opens the closet, for pieces to fly home to.
  */
 export function useDressing({
   closet: kept,
-  worn,
-  onWear,
+  look: keptLook,
   onSwap,
   onAdd,
+  onKeepBoth,
+  onMakeFirst,
+  onRemoveChoice,
+  onRestore,
   onPack,
   onLook,
 }: Wardrobe) {
-  const [on, change] = useOptimistic(
-    worn,
-    (current, { off, on }: { off: string[]; on: string[] }) => [
-      ...current.filter((id) => !off.includes(id)),
-      ...on.filter((id) => !current.includes(id)),
-    ],
+  const [look, change] = useOptimistic(
+    keptLook,
+    (current, next: (now: Choices) => Choices) => next(current),
   );
+  /** The choice on the figure, 1 for A. Everything here happens to that one. */
+  const [choice, show] = useState(() =>
+    shownChoice({ chosen_choice: look.chosen, choice_count: look.count }),
+  );
+  const shown = Math.min(choice, look.count);
+  const looks = wornInEach(look);
+  const on = looks[shown - 1];
   const [closet, showRestyled] = useOptimistic(
     kept,
     (current, { id, name, look }: Restyled & { id: string }) =>
@@ -97,7 +117,7 @@ export function useDressing({
   const bySlot = Map.groupBy(closet, slotFor);
   const [slot, setSlot] = useState<Slot>(() => {
     const wornSlots = new Set(
-      closet.filter((piece) => worn.includes(piece.id)).map(slotFor),
+      closet.filter((piece) => on.includes(piece.id)).map(slotFor),
     );
     return (
       (["dress", "top"] as const).find((value) => wornSlots.has(value)) ??
@@ -116,7 +136,9 @@ export function useDressing({
       look: piece.look,
     }));
   const [steps, setSteps] = useState<Step[]>([]);
-  const undoable = lastStep(steps, closet, on);
+  const undoable = lastStep(steps, closet, look);
+  const swapped = lastSwap(steps, closet, look, shown);
+  const step = (step: Step) => setSteps((steps) => remember(steps, step));
   /** Whether the tray shows only what is on, and which of it was tapped. */
   const [wearingOnly, setWearingOnly] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -158,11 +180,6 @@ export function useDressing({
     setAdding(false);
     // The coat has to be on to see it change.
     if (next === "layer") setCoatOff(false);
-    requestAnimationFrame(() =>
-      document
-        .getElementById(`part-${next}`)
-        ?.scrollIntoView({ inline: "center", block: "nearest" }),
-    );
   };
 
   /** Opens the closet at one part. */
@@ -171,19 +188,24 @@ export function useDressing({
     turnTo(next);
   };
 
-  const wear = (off: string[], pieces: string[], from?: DOMRect) => {
+  const wear = (
+    off: string[],
+    pieces: string[],
+    from?: DOMRect,
+    where = shown,
+  ) => {
     for (const piece of wearing.filter(({ id }) => off.includes(id))) {
       const spot = from ?? spotOf(piece.id);
-      if (spot) flyToHanger(piece.id, piece.slot, spot);
+      if (spot) flyToHanger(piece.id, spot);
     }
     startTransition(async () => {
-      change({ off, on: pieces });
-      await saved(() => onSwap(off, pieces));
+      change((now) => swapIn(now, where, off, pieces));
+      await saved(() => onSwap(off, pieces, where));
     });
   };
 
   const swap = (off: string[], piece: string | null, from?: DOMRect) => {
-    setSteps((steps) => remember(steps, { worn: on }));
+    step({ worn: on, choice: shown });
     if (piece && picked && off.includes(picked)) setPicked(piece);
     wear(off, piece ? [piece] : [], from);
   };
@@ -213,11 +235,8 @@ export function useDressing({
       swap(replaced, piece.id);
       return;
     }
-    setSteps((steps) => remember(steps, { worn: on }));
-    startTransition(async () => {
-      change({ off: [], on: [piece.id] });
-      await saved(() => onWear(piece.id, true));
-    });
+    step({ worn: on, choice: shown });
+    wear([], [piece.id]);
   };
 
   /** A tap on a piece in the tray: on, or off if it was on. */
@@ -262,11 +281,11 @@ export function useDressing({
     const already = closet.find(
       (piece) => piece.name.toLowerCase() === text.trim().toLowerCase(),
     );
-    setSteps((steps) => remember(steps, { worn: on }));
-    await onAdd(text, slot);
+    step({ worn: on, choice: shown });
+    await onAdd(text, slot, shown);
     // On first and off second, so a failure leaves one too many, never none.
     const replaced = off.filter((id) => id !== already?.id);
-    if (replaced.length > 0) await onSwap(replaced, []);
+    if (replaced.length > 0) await onSwap(replaced, [], shown);
     if (goes !== slot) open(goes);
   };
 
@@ -278,7 +297,7 @@ export function useDressing({
 
   const restyle = (id: string, restyled: Restyled) => {
     const piece = closet.find((each) => each.id === id);
-    if (piece) setSteps((steps) => remember(steps, { piece }));
+    if (piece) step({ piece });
     keep(id, restyled);
   };
 
@@ -289,12 +308,62 @@ export function useDressing({
     if ("piece" in reversal) {
       const { id, name, look } = reversal.piece;
       keep(id, { name, look });
+    } else if ("look" in reversal) {
+      show(reversal.shown);
+      rearrange(
+        () => reversal.look,
+        () => onRestore(reversal.look),
+      );
     } else {
+      show(reversal.choice);
       wear(
         reversal.off.map((piece) => piece.id),
         reversal.on.map((piece) => piece.id),
+        undefined,
+        reversal.choice,
       );
     }
+  };
+
+  /** Adds, moves or takes away a choice. */
+  const rearrange = (
+    next: (now: Choices) => Choices,
+    keepIt: () => Promise<unknown>,
+  ) =>
+    startTransition(async () => {
+      change(next);
+      await saved(keepIt);
+    });
+
+  /** What she wore before the swap stays, and what she wears is the next. */
+  const keepBothLooks = () => {
+    if (!swapped) return;
+    const { off, on } = swapped;
+    step({ look, shown });
+    show(look.count + 1);
+    rearrange(
+      (now) => keepBoth(now, shown, off, on),
+      () => onKeepBoth(shown, off, on),
+    );
+  };
+
+  /** "Make this A." The figure goes on wearing what it wears. */
+  const makeA = (which: number) => {
+    step({ look, shown });
+    show(which === shown ? 1 : which > shown ? shown + 1 : shown);
+    rearrange(
+      (now) => makeFirst(now, which),
+      () => onMakeFirst(which),
+    );
+  };
+
+  const removeLook = (which: number) => {
+    step({ look, shown });
+    show(which === shown ? 1 : which < shown ? shown - 1 : shown);
+    rearrange(
+      (now) => removeChoice(now, which),
+      () => onRemoveChoice(which),
+    );
   };
 
   const pack = (ids: string[], nowPacked: boolean) => {
@@ -350,7 +419,7 @@ export function useDressing({
     (piece) => !(coatOff && piece.slot === "layer"),
   );
   /** A tap on a garment the figure wears. */
-  const tapWorn = (piece: Pick<TrayPiece, "id" | "slot">) => {
+  const tapWorn = (piece: { id: string; slot: Slot }) => {
     if (wearingOnly) setPicked(piece.id);
     else open(piece.slot);
   };
@@ -362,7 +431,8 @@ export function useDressing({
   };
 
   return {
-    // What is worn, and the closet part that is open.
+    // What there is, what is worn, and the closet part that is open.
+    closet,
     on,
     wearing,
     onFigure,
@@ -408,6 +478,14 @@ export function useDressing({
       label: undoLabel(undoable.reversal),
       run: undo,
     },
+    // Choices A, B and C: what each wears, and which one is on the figure.
+    looks,
+    shown,
+    show,
+    /** There is a swap to keep both sides of. */
+    keepBoth: swapped ? keepBothLooks : undefined,
+    makeA,
+    removeLook,
     // Packing.
     packed,
     pack,
