@@ -179,6 +179,12 @@ export default async function SchedulePage({
     view === "day"
       ? { day: first, earlier: beside(-1), later: beside(1) }
       : undefined;
+  // A row of the trip's days, unless they are all on screen already or, for
+  // one day of a short trip, all in the title strip.
+  const dayStrip =
+    !allDays.every((day) => shown.includes(day)) &&
+    !(oneDay && allDays.length <= 3);
+  const arrows = !oneDay && (earlier || later);
 
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
@@ -208,35 +214,42 @@ export default async function SchedulePage({
             />
           }
         />
-        <CalendarToolbar
-          earlier={oneDay ? null : earlier}
-          later={oneDay ? null : later}
-        >
-          {/* Where there is room; a phone has the arrows, or the strip's days. */}
-          <div className="hidden min-w-0 flex-1 sm:block">
-            <DayStrip
-              days={allDays.map((day) => ({
-                day,
-                weekday: formatShortDay(day).slice(0, 3),
-                date: Number(day.slice(8)),
-                href: link({ from: day, view: view === "trip" ? "day" : view }),
-                shown: shown.includes(day),
-                inTrip: inTrip.has(day),
-              }))}
-            />
-          </div>
-          {only && (
-            <Link
-              href={link({ who: null })}
-              replace
-              scroll={false}
-              className="chip chip-on shrink-0"
-            >
-              <span className="as-typed">{only.label}</span> only
-              <X className="size-3.5" aria-label="Show everyone" />
-            </Link>
-          )}
-        </CalendarToolbar>
+        {(dayStrip || arrows || only) && (
+          <CalendarToolbar
+            earlier={oneDay ? null : earlier}
+            later={oneDay ? null : later}
+          >
+            {/* Where there is room; a phone has the arrows, or the strip's days. */}
+            {dayStrip && (
+              <div className="hidden min-w-0 flex-1 sm:block">
+                <DayStrip
+                  days={allDays.map((day) => ({
+                    day,
+                    weekday: formatShortDay(day).slice(0, 3),
+                    date: Number(day.slice(8)),
+                    href: link({
+                      from: day,
+                      view: view === "trip" ? "day" : view,
+                    }),
+                    shown: shown.includes(day),
+                    inTrip: inTrip.has(day),
+                  }))}
+                />
+              </div>
+            )}
+            {only && (
+              <Link
+                href={link({ who: null })}
+                replace
+                scroll={false}
+                className="chip chip-on shrink-0"
+              >
+                <span className="as-typed">{only.label}</span> only
+                <X className="size-3.5" aria-label="Show everyone" />
+              </Link>
+            )}
+          </CalendarToolbar>
+        )}
 
         <p className="sr-only" aria-live="polite">
           Showing{" "}
@@ -260,9 +273,9 @@ export default async function SchedulePage({
             </Empty>
           </div>
         )}
-
-        {/* Above the hours, where it can be seen without scrolling past them. */}
-        <KeepBox key={`${view} ${from}`} wanted={empty || view === "day"}>
+        {/* Only while there is nothing yet: from then on the title strip's
+            button adds to the day on screen, and so does a free hour. */}
+        <KeepBox key={`${view} ${from}`} wanted={empty}>
           <div className="max-w-2xl">
             <QuickAdd
               onAdd={quickAddActivity.bind(null, spaceKey, tripId, first)}

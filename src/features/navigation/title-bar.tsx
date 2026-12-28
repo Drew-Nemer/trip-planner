@@ -1,12 +1,10 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { getOutfitLinks } from "@/features/outfits/queries";
 import { petsInUse } from "@/features/pets/queries";
 import { listStops } from "@/features/stops/queries";
 import { getTrip } from "@/features/trips/queries";
 import { formatDays, formatMonthDay, formatWeekday } from "@/lib/dates";
-import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { Countdown } from "./countdown";
 import { listTripLinks } from "./queries";
@@ -62,18 +60,15 @@ export async function TitleBar({
   /** An `AddButton` that names what it adds here. */
   add?: ReactNode;
 }) {
-  const [trip, stops, trips, hasPets, looks] = await Promise.all([
+  const [trip, stops, trips, hasPets] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
     petsInUse(spaceKey),
-    getOutfitLinks(spaceKey, tripId),
   ]);
   const onTrip = title === "Trip";
   const dates = formatDays(trip.start_date, trip.end_date);
   const places = stops.map((stop) => stop.place).join(", ");
-  // The figure needs an outfit to dress. Without one, the way in is naming one.
-  const firstOutfit = looks.outfits[0];
   const day = days && {
     before: days.earlier && besideDay("The day before", days.earlier),
     after: days.later && besideDay("The day after", days.later),
@@ -145,11 +140,6 @@ export async function TitleBar({
           tripId={trip.id}
           trips={trips}
           hasPets={hasPets}
-          dressHref={
-            firstOutfit
-              ? routes.outfit(spaceKey, tripId, firstOutfit.id)
-              : routes.outfits(spaceKey, tripId)
-          }
         />
       </div>
       {turn?.after && <Neighbour side="after" to={turn.after} />}
