@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
 import { frost } from "./frost";
 import { choiceLabel } from "./labels";
-import { Tick, ToPack } from "./marks";
+import { Letter, Tick, ToPack } from "./marks";
 
 /**
  * One choice of a look: A, B or C, as a small figure with the one word that
@@ -42,9 +42,7 @@ export function ChoiceCard({
         {children}
       </span>
       <span className={styles.choiceName}>{name}</span>
-      <span className={styles.letter} aria-hidden>
-        {letter}
-      </span>
+      <Letter letter={letter} on={chosen} />
       {toPack === 0 && <Tick />}
       {toPack !== undefined && toPack > 0 && <ToPack count={toPack} />}
     </button>

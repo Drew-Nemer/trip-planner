@@ -720,8 +720,7 @@ button.stop:active {
   font-weight: 800;
   text-align: center;
 }
-.hanger input:checked ~ .letter,
-.choice[data-chosen] .letter {
+.letter[data-on] {
   background: var(--foreground);
   color: #fff;
 }

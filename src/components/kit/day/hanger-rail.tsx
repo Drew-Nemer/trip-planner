@@ -7,6 +7,7 @@ import { useDragPiece } from "../motion";
 import styles from "./day.module.css";
 import { frost } from "./frost";
 import { hangerLabel } from "./labels";
+import { Letter } from "./marks";
 
 const RailContext = createContext<{
   group: string;
@@ -182,11 +183,7 @@ export function HangerItem({
         {children}
       </span>
       <span className={styles.hangerName}>{name}</span>
-      {letter && (
-        <span className={styles.letter} aria-hidden>
-          {letter}
-        </span>
-      )}
+      {letter && <Letter letter={letter} on={rail.isOn(value)} />}
     </label>
   );
 }
