@@ -36,6 +36,15 @@ export function shortName(name: string): string {
   return title(before && PLAIN.test(last) ? before : last);
 }
 
+/** The one word a piece goes by: "Plaid pleated skirt" is "Skirt". */
+export function wordFor(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const last = words.at(-1) ?? name;
+  const before = words.at(-2);
+  const says = before && PLAIN.test(last) && !isColor(before.toLowerCase());
+  return title(says ? before : last);
+}
+
 /**
  * Short names for pieces that hang side by side. Two that would read the
  * same go by the start of their whole names instead, which is where people

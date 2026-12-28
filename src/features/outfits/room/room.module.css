@@ -254,7 +254,7 @@
 
   /* Its drawing is 342 wide: `--g` is one of the drawing's pixels. */
   .closet {
-    --g: calc(var(--closet) / 342px * 1px);
+    --g: calc(var(--closet) / 342);
     position: absolute;
     top: calc(var(--frame-top) + 22px);
     right: 14px;
