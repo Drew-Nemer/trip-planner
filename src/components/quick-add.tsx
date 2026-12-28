@@ -8,7 +8,7 @@ import { saved } from "./save-failed";
  * The piece being typed: what follows the last comma, without its number,
  * so "3 socks, 2 pan" is completing "pan".
  */
-function lastPiece(value: string) {
+export function lastPiece(value: string) {
   const at =
     Math.max(
       value.lastIndexOf(","),

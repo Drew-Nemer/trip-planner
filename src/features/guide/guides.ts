@@ -488,6 +488,11 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "packing",
+        title: "Or type right into an open bag",
+        body: "Open a bag and use its Add or find a thing box. It stays ready for the next one, and shows a thing you already have, in whichever bag it is.",
+      },
+      {
+        area: "packing",
         title: "Say whose it is",
         body: "Beside the box, pick who it’s for. “Each of us” gives everyone their own.",
       },
@@ -500,7 +505,7 @@ export const HOW_TOS: Guide[] = [
   },
   {
     id: "swipe-to-pack",
-    title: "Tap or drag to pack",
+    title: "Tap or slide to pack",
     summary: "Into the bag, and out again",
     group: "packing",
     steps: [
@@ -512,7 +517,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap a thing to pack it",
-        body: "It goes into the bag. Tap it there to take it out again. You can drag it both ways, too, or onto another bag.",
+        body: "Or slide it a little toward the bag. Tap it there to take it out again, or slide it back. You can carry it onto another bag, too. Undo puts it back.",
       },
       {
         area: "packing",
@@ -535,8 +540,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "packing",
-        title: "Swipe a row to the right",
-        body: "On a phone or tablet, that packs it. Swipe it again to unpack it. Tapping its box does the same.",
+        title: "Swipe right to pack",
+        body: "Swipe left to take it out. That’s for a phone or tablet. Tapping its box does the same everywhere.",
       },
     ],
   },
