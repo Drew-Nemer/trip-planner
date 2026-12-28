@@ -38,6 +38,7 @@ export const getPlanTimings = cache(
           new Set(links.map((link) => link.outfit_id)),
         ]),
       ),
+      trip.travel_mode,
     );
   },
 );

@@ -1,7 +1,7 @@
 import { DoorOpen } from "lucide-react";
 import Link from "next/link";
 import { Sheet } from "@/components/sheet";
-import type { Activity } from "@/lib/database.types";
+import type { Activity, TravelMode } from "@/lib/database.types";
 import { formatTime } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { saveActivity } from "./actions";
@@ -16,10 +16,12 @@ export function CheckOutRow({
   stay,
   spaceKey,
   tripId,
+  tripMode,
 }: {
   stay: Activity;
   spaceKey: string;
   tripId: string;
+  tripMode?: TravelMode;
 }) {
   return (
     <div className="flex items-center gap-1 border-l-2 border-line pl-3">
@@ -48,6 +50,7 @@ export function CheckOutRow({
         <ActivityForm
           action={saveActivity.bind(null, spaceKey, tripId, stay.id)}
           activity={stay}
+          tripMode={tripMode}
         />
       </Sheet>
       <Link href={routes.packing(spaceKey, tripId)} className="plan-link">

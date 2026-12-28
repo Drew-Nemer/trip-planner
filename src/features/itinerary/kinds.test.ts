@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import type { ActivityCategory } from "@/lib/database.types";
+import { planKind, wantsOutfit } from "./kinds";
+
+const kind = (title: string, category: ActivityCategory) =>
+  planKind({ title, category });
+
+describe("planKind", () => {
+  it("never asks for an outfit to wake up, get ready, sleep or pack", () => {
+    for (const title of [
+      "Wake up",
+      "Get ready",
+      "Shower and hair",
+      "Sleep",
+      "Bedtime",
+      "Pack",
+      "Repack for the train",
+    ]) {
+      expect(kind(title, "downtime").outfit, title).toBe("never");
+    }
+  });
+
+  it("never asks for an outfit to check in", () => {
+    expect(kind("Check in at Field Guide Lodge", "lodging").outfit).toBe(
+      "never",
+    );
+  });
+
+  it("allows an outfit for travel and time in, without missing one", () => {
+    expect(kind("Train to Waterbury", "travel").outfit).toBe("optional");
+    expect(kind("Relax by the fire", "downtime").outfit).toBe("optional");
+    expect(wantsOutfit({ title: "Train home", category: "travel" })).toBe(
+      false,
+    );
+  });
+
+  it("wants an outfit for meals, things to do and photos", () => {
+    expect(wantsOutfit({ title: "Dinner", category: "food" })).toBe(true);
+    expect(wantsOutfit({ title: "Ski day", category: "activity" })).toBe(true);
+    expect(wantsOutfit({ title: "Horse ranch", category: "photo" })).toBe(true);
+  });
+
+  it("names the way of travelling", () => {
+    expect(kind("Train to Waterbury", "travel").label).toBe("Train");
+    expect(kind("Flight to Burlington", "travel").label).toBe("Flight");
+    expect(kind("Shuttle to the mountain", "travel").label).toBe("Shuttle");
+    expect(kind("Bus to Boston", "travel").label).toBe("Bus");
+    expect(kind("Uber to dinner", "travel").label).toBe("Ride");
+    expect(kind("Head home", "travel").label).toBe("Travel");
+  });
+
+  it("reads the finer kind only within the plan's own category", () => {
+    expect(kind("Coffee at Black Cap", "food").label).toBe("Café");
+    expect(kind("Train to the coffee festival", "travel").label).toBe("Train");
+    expect(kind("Ski at Stowe Mountain Resort", "activity").label).toBe("Snow");
+    expect(kind("Dinner at the ski lodge", "food").label).toBe("Food");
+    expect(kind("Unpacking the history of Stowe", "food").outfit).toBe(
+      "wanted",
+    );
+  });
+});

@@ -11,6 +11,16 @@ export type ActivityCategory =
   | "downtime"
   | "other";
 export type ActivityStatus = "idea" | "planned" | "booked" | "done" | "skipped";
+/** How a plan is reached. Labels and icons are in the travel feature. */
+export type TravelMode =
+  | "drive"
+  | "ride"
+  | "shuttle"
+  | "bus"
+  | "train"
+  | "plane"
+  | "ferry"
+  | "walk";
 export type PackingCategory =
   | "clothing"
   | "shoes"
@@ -54,6 +64,8 @@ export type Trip = {
   notes: string | null;
   /** How long getting ready takes before going out, for "get ready from" times. */
   get_ready_minutes: number;
+  /** The usual way of getting around on this trip. */
+  travel_mode: TravelMode;
   created_at: string;
 };
 
@@ -89,6 +101,16 @@ export type Activity = {
   lon: number | null;
   /** The search that `lat` and `lon` answer, kept even when nothing was found. */
   located_as: string | null;
+  /** How this plan is reached, when it differs from the trip's usual way. */
+  travel_mode: TravelMode | null;
+  /** The journey there in minutes, as locked in by the traveller. */
+  travel_minutes: number | null;
+  /** When to set off, as locked in by the traveller. */
+  leave_at: string | null;
+  /** What it takes to get in: a lift ticket, a pass, ID. */
+  entry: string | null;
+  /** Whether that is in hand. */
+  entry_ready: boolean;
   created_at: string;
 };
 
@@ -197,7 +219,10 @@ export type Database = {
     Tables: {
       spaces: Table<Space, Generated>;
       people: Table<Person, Generated | "avatar">;
-      trips: Table<Trip, Generated | "notes" | "get_ready_minutes">;
+      trips: Table<
+        Trip,
+        Generated | "notes" | "get_ready_minutes" | "travel_mode"
+      >;
       stops: Table<Stop, Generated>;
       activities: Table<
         Activity,
@@ -216,6 +241,11 @@ export type Database = {
         | "lat"
         | "lon"
         | "located_as"
+        | "travel_mode"
+        | "travel_minutes"
+        | "leave_at"
+        | "entry"
+        | "entry_ready"
       >;
       travel_legs: Table<TravelLeg, "created_at">;
       packing_items: Table<

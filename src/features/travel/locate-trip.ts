@@ -99,14 +99,15 @@ async function findPlans(spaceKey: string, tripId: string) {
 
 async function fetchDrives(spaceKey: string, tripId: string) {
   const client = db(spaceKey);
-  const [activities, legs] = await Promise.all([
+  const [activities, legs, trips] = await Promise.all([
     readActivities(spaceKey, tripId),
     client.from("travel_legs").select("origin, destination").then(unwrap),
+    client.from("trips").select("travel_mode").eq("id", tripId).then(unwrap),
   ]);
   const space_id = activities[0]?.space_id;
   if (!space_id) return;
   const have = new Set(legs.map((leg) => legKey(leg.origin, leg.destination)));
-  const missing = drivesNeeded(activities)
+  const missing = drivesNeeded(activities, trips[0]?.travel_mode)
     .filter((leg) => !have.has(legKey(leg.origin, leg.destination)))
     .slice(0, MOST_AT_ONCE);
 
