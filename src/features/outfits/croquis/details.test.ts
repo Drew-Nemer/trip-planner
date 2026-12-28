@@ -11,7 +11,7 @@ import {
   summaryOf,
   withChanges,
 } from "./details";
-import { drawPiece } from "./piece";
+import { drawPicture, drawPiece } from "./piece";
 
 const look = (name: string, slot: Parameters<typeof lookFor>[1]) => {
   const read = lookFor(name, slot);
@@ -147,5 +147,44 @@ describe("changing a piece", () => {
 
   it("says what it understood", () => {
     expect(summaryOf(look("Black turtleneck", "top"))).toContain("Turtleneck");
+  });
+});
+
+describe("the small picture of a shoe", () => {
+  it("is drawn from the side, in the shoe's own color", () => {
+    const heels = look("Red heels", "shoes");
+    const { shapes, viewBox } = drawPicture(heels);
+    expect(viewBox).not.toBe(drawPiece(heels).viewBox);
+    expect(shapes.some((shape) => shape.fill === heels.color)).toBe(true);
+  });
+
+  it("differs between any two kinds of shoe", () => {
+    const names = [
+      "white sneakers",
+      "white high-tops",
+      "white flats",
+      "white loafers",
+      "white mary janes",
+      "white mules",
+      "white slippers",
+      "white sandals",
+      "white strappy heels",
+      "white heels",
+      "white platforms",
+      "white ankle boots",
+      "white chelsea boots",
+      "white combat boots",
+      "white cowboy boots",
+      "white snow boots",
+      "white rain boots",
+      "white knee-high boots",
+      "white over-the-knee boots",
+    ];
+    const drawn = names.map((name) =>
+      drawPicture(look(name, "shoes"))
+        .shapes.map((shape) => shape.d)
+        .join(),
+    );
+    expect(new Set(drawn).size).toBe(names.length);
   });
 });

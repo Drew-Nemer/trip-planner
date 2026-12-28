@@ -4,7 +4,7 @@ import { garmentShapeFor } from "../garment-picture/shapes";
 import type { CroquisSlot, Look, Shape } from "./croquis";
 import { FigureDefs, Piece } from "./croquis-figure";
 import { lookWith } from "./details";
-import { drawPiece, NECK_VIEW_BOX } from "./piece";
+import { drawPicture, NECK_VIEW_BOX } from "./piece";
 
 /**
  * A small picture of one piece as the figure would wear it: its own cut,
@@ -28,7 +28,7 @@ export function LookPicture({
   className?: string;
 }) {
   const id = useId();
-  const { shapes, viewBox } = drawPiece(look);
+  const { shapes, viewBox } = drawPicture(look);
   const keyed = shapes.map((shape, order) => ({ shape, key: `s${order}` }));
   return (
     <svg

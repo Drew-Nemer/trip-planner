@@ -5,6 +5,7 @@
  */
 
 import { drawFigure, type Look, type Shape } from "./croquis";
+import { SHOE_VIEW_BOX, shoeSide } from "./shoe-side";
 
 export type PieceDrawing = {
   shapes: Shape[];
@@ -87,6 +88,16 @@ export function drawPiece(look: Look, pad = 4): PieceDrawing {
     layer: UNDER_ONLY.has(look.draw) ? "under" : "outfit",
   }).filter((shape) => shape.piece === 0);
   return { shapes, viewBox: box(shapes, pad) };
+}
+
+/**
+ * One piece for a small picture. The same drawing as on the figure, except a
+ * shoe, which is shown from the side so it can be told from another.
+ */
+export function drawPicture(look: Look): PieceDrawing {
+  return look.draw === "shoes"
+    ? { shapes: shoeSide(look), viewBox: SHOE_VIEW_BOX }
+    : drawPiece(look);
 }
 
 /**
