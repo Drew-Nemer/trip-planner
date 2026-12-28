@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
 import { frost } from "./frost";
 import { choiceLabel } from "./labels";
-import { Letter, Tick, ToPack } from "./marks";
+import { Letter } from "./marks";
 
 /**
  * One choice of a look: A, B or C, as a small figure with the one word that
@@ -14,6 +14,7 @@ export function ChoiceCard({
   letter,
   name,
   toPack,
+  missing,
   chosen,
   children,
   className,
@@ -22,8 +23,10 @@ export function ChoiceCard({
   letter: string;
   /** What differs, in one word: "Cardigan". */
   name: string;
-  /** Pieces still to pack. 0 shows the tick. Leave out where nobody packs. */
+  /** How many pieces are still to pack, said aloud. Leave out where nobody packs. */
   toPack?: number;
+  /** Pictures of those pieces: 20 pixel SVGs, each put in a red ring. */
+  missing?: ReactNode;
   /** The figure wears it now. */
   chosen: boolean;
   /** The whole figure, about 37 by 88 pixels. */
@@ -43,8 +46,11 @@ export function ChoiceCard({
       </span>
       <span className={styles.choiceName}>{name}</span>
       <Letter letter={letter} on={chosen} />
-      {toPack === 0 && <Tick />}
-      {toPack !== undefined && toPack > 0 && <ToPack count={toPack} />}
+      {missing && (
+        <span className={styles.missing} aria-hidden>
+          {missing}
+        </span>
+      )}
     </button>
   );
 }

@@ -1,0 +1,383 @@
+"use client";
+
+import { ChevronDown, Luggage, PersonStanding } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { iconFor, SLOT_ICONS } from "@/components/icons";
+import { HangerItem, HangerRail } from "@/components/kit/day";
+import { MENU_PANEL } from "@/components/kit/menu-style";
+import { DropTarget } from "@/components/kit/motion";
+import { Sheet } from "@/components/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { CHOICE_LETTERS } from "../choices";
+import { HAIR_STYLES, hairName, stylingFor } from "../croquis/croquis";
+import { CroquisFigure } from "../croquis/croquis-figure";
+import { PieceEditor } from "../croquis/piece-editor";
+import { PiecePicture } from "../croquis/piece-picture";
+import { SLOTS } from "../garments";
+import { ONE_AT_A_TIME } from "../use-dressing";
+import { wornKind } from "../worn-pieces";
+import { letteredChoice } from "./choice-names";
+import { useParts, useRoom } from "./dressing";
+import { hairSaid } from "./hair-note";
+import { MenuChoice } from "./menu-choice";
+import { NONE, shortNames } from "./names";
+
+/** A small button beside the name of a piece. */
+export const SMALL =
+  "press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-[11px] bg-white/90 px-[11px] text-[13.5px] font-bold";
+
+const NAME = "min-w-0 truncate text-base font-extrabold";
+
+/** Slides the rail along when the piece that is on hangs out of sight. */
+function useInView(value: string | undefined) {
+  const rail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!value) return;
+    const hanger = rail.current?.querySelector("input:checked")?.parentElement;
+    const row = hanger?.parentElement;
+    if (!hanger || !row) return;
+    const at = hanger.offsetLeft - row.scrollLeft;
+    if (at >= 0 && at + hanger.offsetWidth <= row.clientWidth) return;
+    row.scrollTo({
+      left: hanger.offsetLeft - (row.clientWidth - hanger.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [value]);
+  return rail;
+}
+
+type RailLooks = {
+  rod: "brass" | "wood";
+  /**
+   * What stands above the rod instead of the piece's name, Change and the
+   * closet's menu, where a page has its own.
+   */
+  head?: ReactNode;
+};
+
+/**
+ * The rail under her: what she could wear instead of what was tapped. In a
+ * `DragArea`, a piece can be pulled up off it, and one she wears can be let
+ * go on it to take it off. Place it with `className`.
+ */
+export function DressingRail({
+  className,
+  ...looks
+}: RailLooks & { className?: string }) {
+  const room = useRoom();
+  return (
+    <DropTarget
+      id="tray"
+      accepts={room.wearing.map((piece) => wornKind(piece.id))}
+      className={cn("rounded-[22px]", className)}
+    >
+      {room.atHair ? (
+        <HairRail {...looks} />
+      ) : room.wearingOnly ? (
+        <WearingRail {...looks} />
+      ) : (
+        <PartRail key={room.slot} {...looks} />
+      )}
+    </DropTarget>
+  );
+}
+
+/**
+ * One part of the closet: the coats, the shoes. What she had on when it was
+ * opened hangs first, and nothing changes places while she tries things.
+ */
+function PartRail({ rod, head }: RailLooks) {
+  const room = useRoom();
+  const { slot, chosen, wornHere } = room;
+  const [first] = useState(() => wornHere.map((piece) => piece.id));
+  const pieces = [
+    ...room.pieces.filter((piece) => first.includes(piece.id)),
+    ...room.pieces.filter((piece) => !first.includes(piece.id)),
+  ];
+  const names = shortNames(pieces);
+  const rail = useInView(chosen?.id);
+  const wornIds = wornHere.map((piece) => piece.id);
+
+  const takeOff = (ids: string[]) => ids.length > 0 && room.swap(ids, null);
+  const putOn = (id: string) => {
+    const piece = pieces.find((each) => each.id === id);
+    if (!piece) return;
+    room.putOn(piece);
+    room.setPicked(id);
+  };
+  const shared = {
+    rod,
+    label: SLOTS[slot],
+    noneLabel: pieces.length > 0 ? NONE[slot] : undefined,
+    head: head ?? (
+      <>
+        <Chosen none={SLOTS[slot]} />
+        <span className="flex-1" />
+        <ClosetMenu />
+      </>
+    ),
+    children: (
+      <>
+        {pieces.map((piece) => {
+          const Icon = iconFor(piece.name, SLOT_ICONS[slot]);
+          const choice = letteredChoice(room.looks, room.shown, piece.id);
+          return (
+            <HangerItem
+              key={piece.id}
+              value={piece.id}
+              name={names.get(piece.id) ?? piece.name}
+              label={piece.name}
+              letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
+              // What is on is picked up from the figure, not from its hanger.
+              drag={wornIds.includes(piece.id) ? undefined : { id: piece.id }}
+            >
+              <PiecePicture
+                name={piece.name}
+                slot={slot}
+                changes={piece.look}
+                size={56}
+                fallback={<Icon className="size-7" />}
+              />
+            </HangerItem>
+          );
+        })}
+        {pieces.length === 0 && (
+          <p className="grid h-[86px] flex-1 place-items-center px-4 text-center text-sm font-semibold">
+            Nothing here yet. “+ Item” adds something and puts it on her.
+          </p>
+        )}
+      </>
+    ),
+  };
+  return (
+    <div ref={rail}>
+      {ONE_AT_A_TIME.has(slot) ? (
+        <HangerRail
+          {...shared}
+          value={chosen?.id ?? null}
+          onChange={(id) => (id ? putOn(id) : takeOff(wornIds))}
+        />
+      ) : (
+        // Necklaces and earrings go together, so here a tap adds or removes.
+        <HangerRail
+          {...shared}
+          value={wornIds}
+          onChange={(ids) => {
+            const added = ids.find((id) => !wornIds.includes(id));
+            if (added) putOn(added);
+            else takeOff(wornIds.filter((id) => !ids.includes(id)));
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Only what is on her, from every part, to change or take off. */
+function WearingRail({ rod, head }: RailLooks) {
+  const room = useRoom();
+  const { chosen } = room;
+  const names = shortNames(room.wearing);
+  return (
+    <HangerRail
+      rod={rod}
+      label="What’s on"
+      noneLabel={chosen && "Take off"}
+      value={chosen?.id ?? null}
+      onChange={(id) => {
+        if (id) room.pick(id);
+        else if (chosen) room.swap([chosen.id], null);
+      }}
+      head={
+        head ?? (
+          <>
+            <Chosen
+              none={room.wearing.length > 0 ? "Tap a piece" : "Nothing on yet"}
+            />
+            <span className="flex-1" />
+            <ClosetMenu />
+          </>
+        )
+      }
+    >
+      {room.wearing.map((piece) => {
+        const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
+        return (
+          <HangerItem
+            key={piece.id}
+            value={piece.id}
+            name={names.get(piece.id) ?? piece.name}
+            label={piece.name}
+          >
+            <PiecePicture
+              name={piece.name}
+              slot={piece.slot}
+              changes={piece.look}
+              size={56}
+              fallback={<Icon className="size-7" />}
+            />
+          </HangerItem>
+        );
+      })}
+    </HangerRail>
+  );
+}
+
+/** Every hairstyle on her own head. The first hanger is how she wears it. */
+function HairRail({ rod, head }: RailLooks) {
+  const room = useRoom();
+  const said = hairSaid(room.note);
+  const usual = room.figure?.hair;
+  const face = (note: string) => (
+    <CroquisFigure
+      looks={[]}
+      crop="face"
+      label=""
+      className="size-14"
+      skin={room.figure?.skin}
+      build={room.figure?.build}
+      {...stylingFor(note, usual)}
+    />
+  );
+  const now = stylingFor(room.note, usual).hair;
+
+  return (
+    <HangerRail
+      rod={rod}
+      label="Hair"
+      value={said ?? "usual"}
+      onChange={(style) =>
+        room.setHair(HAIR_STYLES.find((each) => each === style) ?? null)
+      }
+      head={
+        head ?? (
+          <>
+            <span className={NAME}>{now ? hairName(now.style) : "Hair"}</span>
+            <NoteButton />
+            <span className="flex-1" />
+            <ClosetMenu />
+          </>
+        )
+      }
+    >
+      <HangerItem value="usual" name="As usual">
+        {face("")}
+      </HangerItem>
+      {HAIR_STYLES.map((style) => (
+        <HangerItem key={style} value={style} name={hairName(style)}>
+          {face(`${hairName(style)} hair`)}
+        </HangerItem>
+      ))}
+    </HangerRail>
+  );
+}
+
+/** The styling note, for what tapping can't say: "curl the ends, red lip". */
+export function NoteButton() {
+  const { note, writeNote } = useRoom();
+  return (
+    <Sheet title="Styling note" trigger="Note" triggerClassName={SMALL}>
+      <form
+        action={(data) => writeNote(String(data.get("note") ?? "").trim())}
+        onSubmit={(event) => event.currentTarget.closest("dialog")?.close()}
+      >
+        <textarea
+          name="note"
+          aria-label="Styling note"
+          defaultValue={note}
+          rows={3}
+          maxLength={500}
+          placeholder="Sleek bun, red lip"
+          className="w-full resize-none rounded-xl border border-border bg-white p-3 text-base"
+        />
+        <button type="submit" className="btn btn-primary mt-3 w-full">
+          Save
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+/** The piece Change is about: its name, and the sheet that changes it. */
+export function Chosen({ none = "" }: { none?: string }) {
+  const { chosen: piece, packed, pack, restyle } = useRoom();
+  if (!piece) return <span className={NAME}>{none}</span>;
+  const isPacked = packed.includes(piece.id);
+  return (
+    <>
+      <span className={NAME}>{piece.name}</span>
+      <Sheet
+        title={piece.name}
+        trigger="Change"
+        triggerLabel={`Change ${piece.name}`}
+        triggerClassName={SMALL}
+      >
+        <button
+          type="button"
+          className={`btn mb-4 w-full ${isPacked ? "btn-quiet" : "btn-primary"}`}
+          onClick={() => pack([piece.id], !isPacked)}
+        >
+          <Luggage aria-hidden />
+          {isPacked ? "Take it out of the bag" : "Pack it"}
+        </button>
+        <PieceEditor
+          name={piece.name}
+          slot={piece.slot}
+          changes={piece.look}
+          onChange={(restyled) => restyle(piece.id, restyled)}
+        />
+      </Sheet>
+    </>
+  );
+}
+
+/** Which part of the closet hangs here, or only what is on her. */
+function ClosetMenu() {
+  const room = useRoom();
+  const parts = useParts();
+  const onlyWorn = room.wearingOnly && !room.atHair;
+  const showing = room.atHair
+    ? "her hair"
+    : onlyWorn
+      ? "what’s on"
+      : SLOTS[room.slot].toLowerCase();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-closet
+        aria-label={`Showing ${showing}. Show something else`}
+        className="-mr-1 inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 px-1.5 text-sm font-bold"
+      >
+        {onlyWorn ? "What’s on" : "Closet"}
+        <ChevronDown className="size-[15px]" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={MENU_PANEL}>
+        <MenuChoice
+          icon={PersonStanding}
+          on={onlyWorn}
+          onSelect={room.showWorn}
+        >
+          Only what’s on
+        </MenuChoice>
+        <DropdownMenuSeparator />
+        {parts.map(({ slot, count }) => (
+          <MenuChoice
+            key={slot}
+            icon={SLOT_ICONS[slot]}
+            count={count}
+            on={!room.wearingOnly && !room.atHair && room.slot === slot}
+            onSelect={() => room.open(slot)}
+          >
+            {SLOTS[slot]}
+          </MenuChoice>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

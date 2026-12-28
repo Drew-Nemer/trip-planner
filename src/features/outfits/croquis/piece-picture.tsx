@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { GarmentPicture } from "../garment-picture/garment-picture";
 import { garmentShapeFor } from "../garment-picture/shapes";
 import type { CroquisSlot, Look, Shape } from "./croquis";
@@ -76,8 +76,8 @@ export function Swatch({ look, size = 40 }: { look: Look; size?: number }) {
 /**
  * The picture for a piece known only by its name and where it is worn, with
  * any changes a person made. Pieces the figure does not draw (pyjamas, a
- * swimsuit) fall back to a flat garment drawing, and to nothing when there is
- * no drawing at all, so the caller can show its own icon.
+ * swimsuit) fall back to a flat garment drawing, and to the caller's own icon,
+ * or nothing, when there is no drawing at all.
  */
 export function PiecePicture({
   name,
@@ -86,6 +86,7 @@ export function PiecePicture({
   size = 40,
   label,
   className,
+  fallback = null,
 }: {
   name: string;
   slot: CroquisSlot;
@@ -94,6 +95,8 @@ export function PiecePicture({
   size?: number;
   label?: string;
   className?: string;
+  /** Shown for a thing that has no drawing, such as a toothbrush. */
+  fallback?: ReactNode;
 }) {
   const look = lookWith(name, slot, changes);
   if (look)
@@ -113,5 +116,7 @@ export function PiecePicture({
       label={label}
       className={className}
     />
-  ) : null;
+  ) : (
+    fallback
+  );
 }

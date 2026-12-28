@@ -78,14 +78,14 @@ export const WIDE = 640;
 
 export function sizesFor(width: number): Sizes {
   if (width < WIDE) {
-    const cardWidth = Math.min(116, Math.floor((width - 92) / 3));
+    const cardWidth = Math.min(116, Math.floor((width - 104) / 3));
     return {
       cardWidth,
       cardHeight: Math.round(cardWidth * 0.7 + 58),
       perRow: 3,
       side: 0,
       path: 15,
-      figure: 124,
+      figure: 116,
       letter: 11,
       rowGap: 30,
       dayGap: 70,
@@ -210,7 +210,7 @@ export function layOut(
     const firstRowTop = y - cardHeight / 2;
     for (const [place, ids] of rows.entries()) {
       const start = along === 1 ? edge : width - edge;
-      const inset = row === 0 ? 0 : phone ? 16 : 30;
+      const inset = row === 0 ? 0 : phone ? 6 : 30;
       const from = start + along * (cardWidth / 2 + inset);
       const to = width - start - along * (cardWidth / 2 + (phone ? 12 : 20));
       // A short row leaves its free ground at the end or in the middle, by

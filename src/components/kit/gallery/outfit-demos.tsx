@@ -141,7 +141,16 @@ export function DressingRoom() {
                 key={one.id}
                 letter={one.letter ?? ""}
                 name={one.name}
-                toPack={place * 2}
+                toPack={place}
+                missing={
+                  place > 0 && (
+                    <GarmentPicture
+                      shape={one.shape}
+                      color={one.color}
+                      size={20}
+                    />
+                  )
+                }
                 chosen={coat === one.id}
                 onClick={() => setCoat(one.id)}
               >
