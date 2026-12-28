@@ -35,6 +35,8 @@ describe("slotFor", () => {
     expect(slotByName("Ankle boots")).toBe("shoes");
     for (const hat of ["Fedora", "Ear muffs", "Silk headscarf", "Navy hijab"])
       expect(slotByName(hat)).toBe("accessory");
+    for (const hose of ["Pantyhose", "Nude panty hose", "Black nylons"])
+      expect(slotByName(hose)).toBe("under");
   });
 });
 
