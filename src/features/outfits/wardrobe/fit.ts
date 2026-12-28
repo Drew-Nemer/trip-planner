@@ -7,7 +7,7 @@ import type { Shelf } from "./shelves";
  */
 
 /** More looks than this on one shelf slide sideways. */
-const MOST = 4;
+const MOST = 6;
 /** What a shelf needs beside and below its figures, in pixels. */
 const SIDE = 150;
 const FOOT = 66;

@@ -254,9 +254,9 @@
 /* More than fit slide sideways, between the day's name and the post. */
 .row {
   position: absolute;
+  z-index: 1;
   inset: 0 var(--post) 0 126px;
   display: flex;
-  justify-content: safe space-evenly;
   gap: 18px;
   overflow: auto hidden;
   padding-inline: 6px 1px;
@@ -271,9 +271,16 @@
     transparent
   );
 }
-/* With more to see, the next one looks round the post. */
+/* With more to see, the next one looks round the post, and fades there. */
 .row[data-many] {
   gap: 4px;
+  padding-right: 26px;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 10px calc(100% - 34px),
+    transparent
+  );
 }
 .stand {
   --figures: 1;
@@ -286,7 +293,10 @@
   position: relative;
   flex: 0 0 max(calc(var(--figure) * 0.58), var(--plate));
   height: 100%;
+  /* They share out the shelf, and close up when it is full. */
+  margin-inline: auto;
   scroll-snap-align: start;
+  scroll-margin-top: calc(var(--frame-top) + 1rem);
 }
 /* Choices stand behind each other, with room for their letters beside them. */
 .stand[data-choices] {

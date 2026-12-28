@@ -6,7 +6,7 @@ export default function Loading() {
   return (
     <>
       <TitleBarLoading />
-      <Bays>
+      <Bays count={3} fit={{ looks: 2, isLong: false }}>
         {["first", "second", "third"].map((key) => (
           <Bay key={key} name="" object={null}>
             {null}

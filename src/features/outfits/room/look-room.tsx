@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import { X } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { shownChoice, wornInEach } from "@/features/outfits/choices";
@@ -11,24 +12,34 @@ import { AddItem } from "@/features/outfits/room/add-item";
 import { Dressing } from "@/features/outfits/room/dressing";
 import { dressingFor } from "@/features/outfits/room/dressing-for";
 import { DressingRoom } from "@/features/outfits/room/dressing-room";
-import { RoomMenu } from "@/features/outfits/room/room-menu";
-import { WardrobeBeside } from "@/features/outfits/wardrobe/beside";
 import { inWearingOrder, wornLine } from "@/features/outfits/when";
 import { listPackingItems } from "@/features/packing/queries";
-import { setAvatar } from "@/features/spaces/actions";
-import { FigurePicker } from "@/features/spaces/figure-picker";
 import { listPeople } from "@/features/spaces/queries";
 import type { Outfit } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 
-export const metadata: Metadata = { title: "Dress an outfit" };
-
-export default async function OutfitPage({
-  params,
+/**
+ * One look on the stage: she stands on the podium in it, with the closet to
+ * dress her from. It reads what it needs and brings its own strip.
+ */
+export async function LookRoom({
+  spaceKey,
+  tripId,
+  outfitId,
+  wardrobe,
+  closeHref,
+  tools,
 }: {
-  params: Promise<{ spaceKey: string; tripId: string; outfitId: string }>;
+  spaceKey: string;
+  tripId: string;
+  outfitId: string;
+  /** All looks, to stand beside her where there is room. */
+  wardrobe: ReactNode;
+  /** Back to the shelves, for a screen without room for them. */
+  closeHref: string;
+  /** The View button. */
+  tools: ReactNode;
 }) {
-  const { spaceKey, tripId, outfitId } = await params;
   const [links, packingItems, people, activities] = await Promise.all([
     getOutfitLinks(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
@@ -75,15 +86,7 @@ export default async function OutfitPage({
     >
       <DressingRoom
         name={outfit.name}
-        wardrobe={
-          <Suspense>
-            <WardrobeBeside
-              spaceKey={spaceKey}
-              tripId={tripId}
-              outfitId={outfit.id}
-            />
-          </Suspense>
-        }
+        wardrobe={wardrobe}
         weather={
           <Suspense>
             <OutfitWeather
@@ -115,18 +118,17 @@ export default async function OutfitPage({
               after: beside(looks[at + 1], "after"),
             }}
             tools={
-              <RoomMenu
-                allHref={`${routes.outfits(spaceKey, tripId)}#outfit-${outfit.id}`}
-                person={wearer?.name}
-              >
-                {wearer && (
-                  <FigurePicker
-                    name={wearer.name}
-                    avatar={wearer.avatar}
-                    onChange={setAvatar.bind(null, spaceKey, wearer.id)}
-                  />
-                )}
-              </RoomMenu>
+              <>
+                {tools}
+                <Link
+                  href={closeHref}
+                  replace
+                  aria-label="Close, back to all looks"
+                  className="strip-tool order-last min-[80rem]:hidden"
+                >
+                  <X className="size-5" aria-hidden />
+                </Link>
+              </>
             }
             add={<AddItem />}
           />

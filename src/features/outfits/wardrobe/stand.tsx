@@ -135,6 +135,7 @@ export function LookStand({
   object,
   wearer,
   spaceKey,
+  day,
   isDressing = false,
   told,
   details,
@@ -146,7 +147,9 @@ export function LookStand({
   /** Whose wardrobe it stands in. */
   wearer: Person | null;
   spaceKey: string;
-  /** It is the one in the dressing room next to the wardrobe. */
+  /** The one day the wardrobe shows, to come back to. */
+  day: string | null;
+  /** It is the one on the stage beside the shelves. */
   isDressing?: boolean;
   /** Words beside the figure, where there is room for them. */
   told?: ReactNode;
@@ -172,7 +175,7 @@ export function LookStand({
       data-dressing={isDressing ? "" : undefined}
     >
       <Link
-        href={routes.outfit(spaceKey, outfit.trip_id, outfit.id)}
+        href={`${routes.outfit(spaceKey, outfit.trip_id, outfit.id)}${day ? `&day=${day}` : ""}`}
         aria-current={isDressing ? "page" : undefined}
         data-tour="outfit-figure"
         aria-label={lookLabel(stand, outfit)}

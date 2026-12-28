@@ -75,7 +75,11 @@ export async function TitleBar({
   };
   const turn = one ?? day;
   const isLong = one !== undefined && one.name.length > LONG_NAME;
-  const arrows = isLong ? "always" : one && isTooWide(one) ? "narrow" : "small";
+  const isCut = [one?.before, one?.after].some(
+    (next) => next && next.name.length > BESIDE_LETTERS,
+  );
+  const arrows =
+    isLong || isCut ? "always" : one && isTooWide(one) ? "narrow" : "small";
   // The one part that needs the clock, so the rest can be ready before a tap.
   const countdown = (
     <Suspense fallback={null}>
@@ -193,6 +197,8 @@ const BESIDE_LETTER = 7.5;
 const ROOM = 175;
 /** Longer than this, a name needs its neighbours' room on a computer too. */
 const LONG_NAME = 14;
+/** Longer than this, the name next door would be cut off: an arrow says it. */
+const BESIDE_LETTERS = 9;
 
 /** Whether the names beside a long one would leave it cut off on a phone. */
 function isTooWide({ name, before, after }: OneOf) {

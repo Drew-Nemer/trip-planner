@@ -36,9 +36,14 @@ import {
 import { PickChoice } from "./pick-choice";
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
+import { ShowDressing } from "./show-dressing";
 import { EmptyStand, isBare, LookStand } from "./stand";
 import styles from "./wardrobe.module.css";
-import { EveryDayPicture, OneDayPicture } from "./wardrobe-pictures";
+import {
+  EveryDayPicture,
+  OneDayPicture,
+  OneLookPicture,
+} from "./wardrobe-pictures";
 
 /**
  * The wardrobe's address, for a person and a day. Every day is said out loud:
@@ -53,6 +58,23 @@ function hrefFor(
   if (to.day) query.set("day", to.day);
   else query.set("days", "all");
   return `${routes.outfits(spaceKey, trip.id)}?${query}`;
+}
+
+/** Where the stage opens for whoever's wardrobe this is, if they have looks. */
+export function stageHref({
+  spaceKey,
+  trip,
+  person,
+  next,
+}: WardrobeProps): string | null {
+  const look = next.get(person?.id ?? null);
+  return look ? routes.outfit(spaceKey, trip.id, look.id) : null;
+}
+
+/** Back from the stage to the shelf the look stands on. */
+export function closeHref(props: WardrobeProps): string {
+  const { person, day, dressing } = props;
+  return `${hrefFor(props, { person, day })}#outfit-${dressing}`;
 }
 
 const looksOn = (shelves: Shelf[], day: string) =>
@@ -98,23 +120,38 @@ export function wardrobeTitle(props: WardrobeProps): {
   };
 }
 
-/** Every day at once, or one day with its morning, afternoon and evening. */
+/** One look on the stage, every day at once, or one day from start to end. */
 export function WardrobeView(props: WardrobeProps) {
-  const { day, days, person, shelves } = props;
+  const { spaceKey, trip, day, days, people, person, next, shelves } = props;
+  const { dressing } = props;
   const busiest =
     shelves.find((shelf) => shelf.day && shelf.stands.length > 0)?.day ??
     days[0];
+  const stage = dressing
+    ? routes.outfit(spaceKey, trip.id, dressing)
+    : stageHref(props);
   return (
     <ViewButton
       tour="outfits-view"
-      current={day ? "day" : "all"}
+      current={dressing ? "look" : day ? "day" : "all"}
       choices={[
+        ...(stage
+          ? [
+              {
+                value: "look",
+                label: "One look",
+                picture: <OneLookPicture />,
+                href: stage,
+                push: true,
+              },
+            ]
+          : []),
         {
           value: "all",
           label: "Every day",
           picture: <EveryDayPicture />,
           href: hrefFor(props, { person, day: null }),
-          push: false,
+          push: dressing !== null,
         },
         {
           value: "day",
@@ -124,7 +161,32 @@ export function WardrobeView(props: WardrobeProps) {
           push: true,
         },
       ]}
-    />
+    >
+      {dressing && people.length > 1 && (
+        <nav
+          aria-label="Whose looks"
+          className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4"
+        >
+          {people.map((one) => {
+            const look = next.get(one.id);
+            return (
+              <Link
+                key={one.id}
+                href={
+                  look
+                    ? routes.outfit(spaceKey, trip.id, look.id)
+                    : hrefFor(props, { person: one, day: null })
+                }
+                aria-current={one.id === person?.id ? "true" : undefined}
+                className="as-typed inline-flex h-11 items-center rounded-full border border-line px-4 text-[15px] font-semibold aria-[current]:border-primary aria-[current]:bg-primary aria-[current]:text-primary-foreground"
+              >
+                {one.name}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </ViewButton>
   );
 }
 
@@ -213,8 +275,22 @@ export function Wardrobe(props: WardrobeProps) {
 const objectFor = (plan: Activity | null) =>
   plan && pickPicture(planPictures(plan), OBJECTS);
 
+/**
+ * The shelves as a column beside the stage, on a screen with room for both,
+ * with the look on the stage ringed. It fills the height it is given and
+ * slides when there are more days.
+ */
+export function ShelvesBeside(props: WardrobeProps) {
+  return (
+    <nav className={styles.beside} aria-label="All looks">
+      {props.dressing && <ShowDressing outfitId={props.dressing} />}
+      <EveryDay {...props} />
+    </nav>
+  );
+}
+
 /** A shelf for each day, with the looks worn then. */
-export function EveryDay(props: WardrobeProps) {
+function EveryDay(props: WardrobeProps) {
   const { shelves, person } = props;
   // Looks with neither a plan nor a day have a shelf of their own, last.
   return (
@@ -376,6 +452,7 @@ function OnShelf({
   activities,
   packingItems,
   outfits,
+  day,
   dressing,
   stand,
   all,
@@ -413,6 +490,7 @@ function OnShelf({
       object={objectFor(plan) ?? OBJECTS.suitcase}
       wearer={person}
       spaceKey={spaceKey}
+      day={day}
       isDressing={outfit.id === dressing}
       told={told}
       details={

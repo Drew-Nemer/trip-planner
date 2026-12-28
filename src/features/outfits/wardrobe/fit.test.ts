@@ -43,6 +43,6 @@ describe("what the shelves have to hold", () => {
 
   it("still has room for one on empty shelves", () => {
     expect(fitOf([]).looks).toBe(1);
-    expect(fitOf([shelf(..."abcdef")]).looks).toBe(4);
+    expect(fitOf([shelf(..."abcdefgh")]).looks).toBe(6);
   });
 });
