@@ -2,20 +2,20 @@
 export function GhostFigure({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 240 560"
+      viewBox="0 0 80 182"
       role="img"
       aria-label="Nothing chosen yet"
       className={className}
     >
       <g
-        fill="none"
+        fill="rgb(255 255 255 / 0.34)"
         stroke="currentColor"
-        strokeWidth="7"
+        strokeWidth="1.7"
         strokeLinejoin="round"
-        strokeDasharray="16 12"
+        strokeDasharray="4.5 4"
       >
-        <ellipse cx="120" cy="52" rx="30" ry="36" />
-        <path d="M82 118q38-18 76 0l22 150h-34l10 250h-36l-10-200-10 200H74l10-250H50z" />
+        <path d="M40 4c6 0 10 5 10 12s-4 13-10 13-10-6-10-13S34 4 40 4z" />
+        <path d="M35 33h10l13 5c3 1 4 3 5 7l6 45-6 1-9-36-1 25 2 24-4 34-2 38h-8l-1-60-1 60h-8l-2-38-4-34 2-24-1-25-9 36-6-1 6-45c1-4 2-6 5-7z" />
       </g>
     </svg>
   );

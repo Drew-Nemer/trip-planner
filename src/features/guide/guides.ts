@@ -51,11 +51,13 @@ export const MARKERS = [
   "plan-view",
   /** "Add this trip to my calendar" on Plan. */
   "plan-calendar",
-  /** "New outfit", or the box that names the first one. */
+  /** "+ Look" at the top of Outfits. */
   "outfits-add",
-  /** An outfit's figure, which opens the dressing screen. */
+  /** The View button there: every day, or one. */
+  "outfits-view",
+  /** A look on its shelf, which opens the dressing room. */
   "outfit-figure",
-  /** The three dots on an outfit. */
+  /** The name plate under a look, which opens the rest about it. */
   "outfit-more",
   /** An empty figure: a plan with nothing to wear yet. */
   "outfit-undressed",
@@ -123,8 +125,8 @@ export const TOUR: Guide = {
     {
       target: "outfits-add",
       area: "outfits",
-      title: "Name an outfit",
-      body: "Tap here to add one, then tap its figure to dress it. Anything new joins the packing list by itself.",
+      title: "Add a look",
+      body: "Pick what it’s for and dress the figure. A name is optional. Anything new joins the packing list by itself.",
     },
     {
       target: "packing-add",
@@ -383,19 +385,19 @@ export const HOW_TOS: Guide[] = [
   {
     id: "build-outfit",
     title: "Build an outfit",
-    summary: "Name it, then dress the figure",
+    summary: "Say what it’s for, then dress the figure",
     group: "outfits",
     steps: [
       {
         target: "outfits-add",
         area: "outfits",
-        title: "Start with a name",
-        body: "Tap here and type one, like “Saturday dinner”. Choose who wears it, too.",
+        title: "Start a look",
+        body: "Tap here and pick a plan, or a day with no plan. A name is optional: it goes by its plan until you give it one.",
       },
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap its figure to dress it",
+        title: "Tap a figure to dress it",
         body: "Pick a part, like Top or Shoes, and type what goes there. It’s on the figure and the packing list at once.",
       },
       {
@@ -414,8 +416,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-undressed",
         area: "outfits",
-        title: "Look under Nothing chosen yet",
-        body: "Each dashed figure is a plan with nothing to wear. Tap one and choose, and it leaves the row.",
+        title: "Look for a dashed figure",
+        body: "Each one is a plan with nothing to wear yet. Tap it to start a look, or to pick one you already have.",
       },
     ],
   },
@@ -428,8 +430,27 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-more",
         area: "outfits",
-        title: "Tap the three dots",
+        title: "Tap the name under it",
         body: "Take pieces out or add more. Its name, plans and notes are at the bottom, and so is Delete.",
+      },
+    ],
+  },
+  {
+    id: "look-without-plan",
+    title: "Add a look with no plan",
+    summary: "Anywhere between getting up and bed",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfits-view",
+        area: "outfits",
+        title: "Open one day",
+        body: "Choose One day here, or tap a day’s name. The shelves become its morning, afternoon and evening.",
+      },
+      {
+        area: "outfits",
+        title: "Tap the plus on a shelf",
+        body: "The look goes there, with no plan needed. Tap its name to move it earlier or later in the day.",
       },
     ],
   },

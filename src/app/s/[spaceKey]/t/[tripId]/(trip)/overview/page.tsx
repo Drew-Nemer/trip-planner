@@ -259,7 +259,7 @@ async function Overview({ params }: Props) {
               detail={
                 toDress
                   ? `Opens ${toDress.name}`
-                  : "Name an outfit, then see it on a figure"
+                  : "Start a look, and see it on a figure"
               }
             />
             <AreaRow

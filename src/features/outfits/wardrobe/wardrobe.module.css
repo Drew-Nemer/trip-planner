@@ -1,0 +1,312 @@
+/* The wardrobe: a bay for each day, drawn with gradients over two small wood
+   pictures, so it can be any width and hold any number of days. The numbers
+   are the drawing's. */
+
+/* ---- The room it stands in ---------------------------------------------- */
+
+.room {
+  --rose: #e8cec7;
+  flex: 1;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.2) 0 1.4px,
+      rgb(118 28 70 / 0.08) 1.4px 2.4px,
+      transparent 2.4px 26px
+    ),
+    repeating-linear-gradient(
+      135deg,
+      rgb(118 28 70 / 0.05) 0 1px,
+      transparent 1px 3.54px
+    ),
+    var(--rose);
+}
+
+/* ---- One bay ------------------------------------------------------------ */
+
+.wardrobe {
+  container-type: inline-size;
+}
+.bays {
+  display: grid;
+  gap: 0 18px;
+}
+@container (width >= 47rem) {
+  .bays {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width >= 74rem) {
+  .bays {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.bay {
+  --post: 9px;
+  --shelf: 32px;
+  --edge: 26px;
+  --inner: calc(100% - 2 * var(--post));
+  --back: calc(100% - var(--shelf) - var(--edge));
+  position: relative;
+  height: 228px;
+  scroll-margin-top: calc(var(--frame-top) + 1rem);
+  /* The front edge of the shelf. */
+  background:
+    linear-gradient(
+      rgb(255 252 246 / 0.55),
+      rgb(255 248 236 / 0.05) 14%,
+      rgb(122 80 46 / 0.34)
+    )
+    0 100% / 100% var(--edge) no-repeat,
+    url("./shelf.webp") 0 100% / 1125px var(--edge) repeat-x,
+    /* The two posts. */
+    linear-gradient(90deg, rgb(255 252 246 / 0.5), rgb(122 80 46 / 0.26)) 0 0 /
+    var(--post) 100% no-repeat,
+    linear-gradient(90deg, rgb(122 80 46 / 0.3), rgb(255 252 246 / 0.3)) 100% 0
+    / var(--post) 100% no-repeat,
+    url("./post.webp") 0 0 / var(--post) 300px repeat-y,
+    url("./post.webp") 100% 0 / var(--post) 300px repeat-y,
+    /* The shelf, seen from a little above. */
+    linear-gradient(
+      rgb(112 74 44 / 0.4),
+      rgb(255 248 236 / 0.1) 35%,
+      rgb(255 250 242 / 0.42)
+    ) 0 calc(100% - var(--edge)) / 100% var(--shelf) no-repeat,
+    url("./shelf.webp") -240px calc(100% - var(--edge)) / 1125px var(--shelf)
+    repeat-x,
+    /* The back: shade from the shelf above, light off the one below. */
+    linear-gradient(
+      rgb(70 22 42 / 0.42),
+      rgb(70 22 42 / 0.16) 40%,
+      rgb(70 22 42 / 0)
+    ) 0 0 / 100% 46px no-repeat,
+    linear-gradient(90deg, rgb(70 22 42 / 0.26), rgb(70 22 42 / 0)) var(--post)
+    0 / 40px 100% no-repeat,
+    linear-gradient(rgb(255 246 238 / 0), rgb(255 246 238 / 0.34)) 0
+    calc(100% - var(--edge) - var(--shelf)) / 100% 60px no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.2) 0 1.4px,
+      rgb(118 28 70 / 0.08) 1.4px 2.4px,
+      transparent 2.4px 26px
+    ),
+    repeating-linear-gradient(
+      135deg,
+      rgb(118 28 70 / 0.05) 0 1px,
+      transparent 1px 3.54px
+    ),
+    #dfbdb7;
+  box-shadow: 0 12px 26px rgb(70 30 40 / 0.4);
+  /* No shadow on the bay above. */
+  clip-path: inset(0 -40px -40px);
+}
+/* Only the top row has the plank that closes the wardrobe. */
+.bay:first-child {
+  clip-path: inset(-10px -40px -40px);
+}
+@container (width >= 47rem) {
+  .bay:nth-child(-n + 2) {
+    clip-path: inset(-10px -40px -40px);
+  }
+}
+@container (width >= 74rem) {
+  .bay:nth-child(-n + 3) {
+    clip-path: inset(-10px -40px -40px);
+  }
+}
+.bay::before {
+  content: "";
+  position: absolute;
+  inset: -7px -3px auto;
+  height: 10px;
+  border-radius: 2.5px;
+  background:
+    linear-gradient(rgb(255 252 246 / 0.6), rgb(122 80 46 / 0.3)),
+    url("./shelf.webp") -80px 0 / 1125px 10px;
+}
+
+/* ---- The day, at the side ----------------------------------------------- */
+
+.day {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 18px;
+}
+.dayName {
+  font-family: var(--font-bodoni), "Bodoni Moda", Didot, serif;
+  font-size: 25px;
+  line-height: 28px;
+  font-weight: 600;
+}
+.dayLine {
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 700;
+}
+/* The whole corner is the way into the day. */
+.dayLink::after {
+  content: "";
+  position: absolute;
+  inset: -12px -10px -10px -12px;
+}
+.object {
+  position: absolute;
+  bottom: 22px;
+  left: 14px;
+  width: auto;
+  max-width: 78px;
+  height: auto;
+  max-height: 70px;
+  pointer-events: none;
+}
+
+/* ---- What stands on the shelf ------------------------------------------- */
+
+/* More than fit slide sideways, past the day's name. */
+.row {
+  position: absolute;
+  inset: 0 0 0 126px;
+  display: flex;
+  gap: 18px;
+  overflow: auto hidden;
+  padding-inline: 6px 10px;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: 6px;
+  scrollbar-width: none;
+  /* What slides away goes behind the day's name softly. */
+  mask-image: linear-gradient(90deg, transparent, #000 10px);
+}
+/* With more to see, the next one looks round the post. */
+.row[data-many] {
+  gap: 4px;
+}
+.stand {
+  --figures: 1;
+  --step: 26px;
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 100%;
+  scroll-snap-align: start;
+}
+/* Choices stand behind each other, with room for their letters beside them. */
+.stand[data-choices] {
+  width: calc(122px + (var(--figures) - 1) * var(--step));
+}
+.look {
+  position: absolute;
+  inset: 6px 0 48px;
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.look:focus-visible,
+.name:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+.figure {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  height: 179px;
+  filter: drop-shadow(3px 3px 3px rgb(70 22 42 / 0.35));
+  transition: transform 180ms var(--spring);
+}
+.look:hover .figure {
+  transform: translateY(-3px);
+}
+.shadow {
+  position: absolute;
+  top: 170px;
+  left: 18px;
+  width: 74px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(70 40 26 / 0.5),
+    rgb(70 40 26 / 0)
+  );
+}
+.dashed {
+  color: #761c46;
+  filter: none;
+}
+.plus {
+  position: absolute;
+  top: 70px;
+  left: 34px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--foreground);
+  color: #fff;
+}
+/* The plate hangs on the edge; around it there is room for a thumb. */
+.name {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 2px;
+  height: 48px;
+  border-radius: 16px;
+  cursor: pointer;
+}
+.name > * {
+  min-width: 0;
+}
+
+/* ---- Beside a look when one day fills the wardrobe ---------------------- */
+
+.told {
+  position: absolute;
+  z-index: 1;
+  top: 68px;
+  left: calc(100% + 4px);
+  width: 108px;
+  font-size: 14.5px;
+  line-height: 19px;
+  text-wrap: balance;
+}
+.stand[data-told] {
+  margin-right: 100px;
+}
+.stand[data-choices][data-told] {
+  width: calc(104px + (var(--figures) - 1) * var(--step));
+}
+.stand[data-choices] .told {
+  top: 72px;
+}
+.add {
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  bottom: 46px;
+}
+.addButton {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figure {
+    transition: none;
+  }
+  .look:hover .figure {
+    transform: none;
+  }
+}

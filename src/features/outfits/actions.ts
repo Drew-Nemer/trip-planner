@@ -49,7 +49,7 @@ export async function addOutfit(
   wornFor: OutfitFor,
   personId: string | null,
   input: string,
-) {
+): Promise<string> {
   const name = input.trim().slice(0, 80);
   const activityId = typeof wornFor === "string" ? id.parse(wornFor) : null;
   const trip = await getTrip(spaceKey, tripId);
@@ -79,6 +79,7 @@ export async function addOutfit(
     );
   }
   refresh();
+  return created.id;
 }
 
 /** Says whether an outfit is worn for a plan. A plan can have any number. */
