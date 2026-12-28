@@ -1,6 +1,6 @@
 import { BedDouble, Check, Plus } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AREA_ICONS, PLAN_TINTS } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { quickAddActivity, saveActivity } from "@/features/itinerary/actions";
@@ -24,9 +24,12 @@ import { AddPlan, type AddTo, FreeHours } from "./add-plan";
 import {
   covered,
   type DayPlans,
+  foldsOf,
   hourLabel,
+  type Piled,
   type Placed,
   type PlanBlock,
+  pile,
   type Span,
   sideBySide,
   wearBlocks,
@@ -61,6 +64,12 @@ type Shared = {
 };
 
 const HOUR_REM = { roomy: 5.5, compact: 3.75 };
+
+function hourPx({ roomy }: Shared): number {
+  return (roomy ? HOUR_REM.roomy : HOUR_REM.compact) * 16;
+}
+
+type PiledPlan = Piled<Placed<PlanBlock>>;
 
 function inLane(outfit: Outfit, lane: Lane, people: Person[]): boolean {
   if (lane.person) return outfit.person_id === lane.person.id;
@@ -127,6 +136,62 @@ function Figure({
 
 function wearerOf(outfit: Outfit, people: Person[]): Person | null {
   return people.find((person) => person.id === outfit.person_id) ?? null;
+}
+
+/**
+ * Plans at the same hour stand side by side once each gets six rem of the
+ * column, and lie over each other in anything narrower. By how many columns
+ * that takes: the switch itself, and what is only shown on either side of it.
+ */
+const SPLIT = {
+  2: {
+    on: "@min-[12rem]/plans:[--split:1]",
+    piled: "@min-[12rem]/plans:hidden",
+    split: "hidden @min-[12rem]/plans:block",
+  },
+  3: {
+    on: "@min-[18rem]/plans:[--split:1]",
+    piled: "@min-[18rem]/plans:hidden",
+    split: "hidden @min-[18rem]/plans:block",
+  },
+  4: {
+    on: "@min-[24rem]/plans:[--split:1]",
+    piled: "@min-[24rem]/plans:hidden",
+    split: "hidden @min-[24rem]/plans:block",
+  },
+};
+
+function splitOf(block: { splitsAt: number }) {
+  return block.splitsAt < 2
+    ? null
+    : SPLIT[Math.min(block.splitsAt, 4) as keyof typeof SPLIT];
+}
+
+/** How far a plan stands in from the edge, for each one it lies over. */
+const STEP_REM = 0.375;
+
+/** Its place in the pile, moving to its place in the row as `--split` turns 1. */
+function placeInPile(
+  block: Piled<Placed<Span>>,
+  fromHour: number,
+): CSSProperties {
+  const either = (piled: string, split: string) =>
+    `calc(${piled} * (1 - var(--split)) + ${split} * var(--split))`;
+  const hours = (minutes: number) => `var(--hour) * ${minutes / 60}`;
+  const share = 100 / block.columns;
+  const step = block.column * STEP_REM;
+  return {
+    top: either(
+      hours(block.top - fromHour * 60),
+      hours(block.start - fromHour * 60),
+    ),
+    height: either(
+      hours(block.foot - block.top),
+      hours(block.end - block.start),
+    ),
+    left: either(`${step}rem`, `${share * block.column}%`),
+    width: either(`(100% - ${step}rem)`, `${share}%`),
+  };
 }
 
 /** An outfit standing in its stretch of the day. Tapping it opens dressing. */
@@ -253,6 +318,13 @@ function planTitle(activity: Activity, leaving: boolean): string {
   return leaving ? `Check out of ${stayName(activity.title)}` : activity.title;
 }
 
+const CLAMP = {
+  1: "line-clamp-1",
+  2: "line-clamp-2",
+  3: "line-clamp-3",
+  4: "line-clamp-4",
+};
+
 /** What a plan shows on the calendar, in a block or a row. */
 function PlanFace({
   activity,
@@ -267,27 +339,21 @@ function PlanFace({
   lines: 1 | 2 | 3 | 4;
 }) {
   const { icon: Icon, tint, label } = planKind(activity);
-  const clamp = {
-    1: "line-clamp-1",
-    2: "line-clamp-2",
-    3: "line-clamp-3",
-    4: "line-clamp-4",
-  };
   return (
     <span className="flex min-w-0 items-start gap-1.5 text-left">
       <span
-        className={`hidden size-5 shrink-0 place-items-center rounded-md @min-[6rem]:grid ${tint}`}
+        className={`hidden size-5 shrink-0 place-items-center rounded-md @min-[7.5rem]:grid ${tint}`}
       >
         <Icon className="size-3.5" aria-hidden />
       </span>
       <span className="min-w-0">
         <span
-          className={`as-typed text-[13px] leading-[1.2] font-semibold ${clamp[lines]}`}
+          className={`as-typed text-[13px] leading-[1.2] font-semibold ${CLAMP[lines]}`}
         >
           {/* A narrow block has no room beside the name, so the icon leads it. */}
           <KindIcon
             activity={activity}
-            className="mr-1 inline size-3.5 align-[-0.15em] @min-[6rem]:hidden"
+            className="mr-1 inline size-3.5 align-[-0.15em] @min-[7.5rem]:hidden"
           />
           {planTitle(activity, leaving)}
         </span>
@@ -365,29 +431,92 @@ function addTo(day: string, shared: Shared): AddTo {
   };
 }
 
+/** Room for a time with a name under it. */
+const STRIP_PX = 46;
+
+/** At most four lines of a name, and never none. */
+function linesIn(px: number): 1 | 2 | 3 | 4 {
+  return Math.min(Math.max(Math.floor(px / 16), 1), 4) as 1 | 2 | 3 | 4;
+}
+
+/**
+ * A plan in a pile: its time first, since it may have slid down from its
+ * hour, then its name across the full width.
+ */
+function PiledFace({ block, height }: { block: PlanBlock; height: number }) {
+  return (
+    <>
+      <span className="label-tiny flex items-center gap-1 text-muted-foreground tabular-nums">
+        <KindIcon activity={block.activity} className="size-3.5 shrink-0" />
+        <span className="truncate">{planTime(block)?.from}</span>
+      </span>
+      <span
+        className={`as-typed text-left text-[13px] leading-[1.2] font-semibold ${CLAMP[linesIn(height - 26)]}`}
+      >
+        {planTitle(block.activity, block.leaving)}
+      </span>
+    </>
+  );
+}
+
+/** Tapping what is inside opens the plan. */
+function Opens({
+  activity,
+  shared,
+  className,
+  children,
+}: {
+  activity: Activity;
+  shared: Shared;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <PlanPanel
+      activity={activity}
+      outfits={[...shared.outfits.values()]}
+      worn={new Set(shared.wornFor.get(activity.id) ?? [])}
+      people={shared.people}
+      spaceKey={shared.spaceKey}
+      tripId={shared.tripId}
+      tripMode={shared.tripMode}
+      className={className}
+    >
+      {children}
+    </PlanPanel>
+  );
+}
+
 /** The plans of a day at their hours. */
 function PlanLane({
   plans,
+  piled,
   hours,
   shared,
 }: {
   plans: DayPlans;
+  piled: PiledPlan[];
   hours: { from: number; to: number };
   shared: Shared;
 }) {
   const fromHour = hours.from;
-  const hourPx = (shared.roomy ? HOUR_REM.roomy : HOUR_REM.compact) * 16;
+  const toPx = (minutes: number) => (minutes / 60) * hourPx(shared);
+  const folds = foldsOf(piled);
   return (
-    <div className="relative">
+    <div className="@container/plans relative">
       <FreeHours
         to={addTo(plans.day, shared)}
         fromHour={hours.from}
         toHour={hours.to}
       />
-      {plans.timed.map((block) => {
-        const height = ((block.end - block.start) / 60) * hourPx;
+      {piled.map((block) => {
+        const splits = splitOf(block);
+        const height = toPx(block.end - block.start);
         return (
-          <div key={block.key}>
+          <div
+            key={block.key}
+            className={`[--split:0] ${splits?.on ?? ""} ${block.folded ? splits?.split : ""}`}
+          >
             {block.leaveAt !== null && (
               <div
                 className="pointer-events-none absolute border-l-2 border-dashed border-muted-foreground/50 pl-1"
@@ -407,60 +536,135 @@ function PlanLane({
             <div
               data-plan={block.leaving ? undefined : block.activity.id}
               className={`@container absolute ${block.moment ? "min-h-5 px-px" : "min-h-7 p-px"}`}
-              style={place(block, fromHour, block)}
+              style={placeInPile(block, fromHour)}
             >
-              <PlanPanel
+              <Opens
                 activity={block.activity}
-                outfits={[...shared.outfits.values()]}
-                worn={new Set(shared.wornFor.get(block.activity.id) ?? [])}
-                people={shared.people}
-                spaceKey={shared.spaceKey}
-                tripId={shared.tripId}
-                tripMode={shared.tripMode}
+                shared={shared}
                 className={block.moment ? MOMENT : BLOCK}
               >
                 {block.moment ? (
                   <MomentFace block={block} />
                 ) : (
-                  <PlanFace
-                    activity={block.activity}
-                    leaving={block.leaving}
-                    time={height >= 44 ? planTime(block) : null}
-                    lines={
-                      Math.min(
-                        Math.max(Math.floor((height - 24) / 16), 1),
-                        4,
-                      ) as 1 | 2 | 3 | 4
-                    }
-                  />
+                  <>
+                    {splits && (
+                      <span className={`min-w-0 flex-1 ${splits.piled}`}>
+                        <PiledFace block={block} height={toPx(block.inSight)} />
+                      </span>
+                    )}
+                    <span className={`min-w-0 flex-1 ${splits?.split ?? ""}`}>
+                      <PlanFace
+                        activity={block.activity}
+                        leaving={block.leaving}
+                        time={height >= 44 ? planTime(block) : null}
+                        lines={linesIn(height - 24)}
+                      />
+                    </span>
+                  </>
                 )}
-              </PlanPanel>
+              </Opens>
             </div>
           </div>
         );
       })}
+      {folds.map(({ under, blocks }) => (
+        <div
+          key={under.key}
+          data-holds={blocks.map((block) => block.activity.id).join(" ")}
+          className={`absolute right-0 left-1.5 z-10 ${splitOf(under)?.piled}`}
+          style={{
+            top: `calc(var(--hour) * ${(under.top + under.inSight - fromHour * 60) / 60})`,
+          }}
+        >
+          <Sheet
+            title={`Also on ${formatWeekday(plans.day)}, ${formatMonthDay(plans.day)}`}
+            triggerLabel={`${blocks.length} more at the same time`}
+            triggerClassName="press label-tiny flex h-6 cursor-pointer items-center rounded-full border border-foreground bg-card px-2 whitespace-nowrap"
+            trigger={`+${blocks.length} more`}
+          >
+            <ul className="space-y-2">
+              {blocks.map((block) => (
+                <li key={block.key} className="@container">
+                  <Opens
+                    activity={block.activity}
+                    shared={shared}
+                    className={`${BLOCK} min-h-11`}
+                  >
+                    <PlanFace
+                      activity={block.activity}
+                      leaving={block.leaving}
+                      time={planTime(block)}
+                      lines={2}
+                    />
+                  </Opens>
+                </li>
+              ))}
+            </ul>
+          </Sheet>
+        </div>
+      ))}
     </div>
   );
 }
 
-/** What one person wears through the day, lined up with the plans. */
+/**
+ * What one person wears through the day, lined up with the plans. Beside a
+ * pile each outfit stands next to the part of its plan that is in sight.
+ */
 function WearLane({
   plans,
+  piled,
   lane,
   fromHour,
   shared,
 }: {
   plans: DayPlans;
+  piled: PiledPlan[];
   lane: Lane;
   fromHour: number;
   shared: Shared;
 }) {
-  const worn = wearBlocks(plans.timed, (activityId) =>
+  const beside = piled
+    .filter((block) => !block.folded)
+    .map((block) => ({
+      ...block,
+      start: block.top,
+      end: block.top + block.inSight,
+    }));
+  const wear = { lane, fromHour, shared };
+  return (
+    <div className="@container/wear relative border-l border-line/70">
+      <div className="contents @min-[8rem]/wear:hidden">
+        <Worn blocks={beside} {...wear} />
+      </div>
+      {/* Only a day on its own ever gets this much room. */}
+      {shared.roomy && (
+        <div className="hidden @min-[8rem]/wear:contents">
+          <Worn blocks={plans.timed} {...wear} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Outfits for as long as they are worn, and a slot where one is missing. */
+function Worn({
+  blocks,
+  lane,
+  fromHour,
+  shared,
+}: {
+  blocks: PlanBlock[];
+  lane: Lane;
+  fromHour: number;
+  shared: Shared;
+}) {
+  const worn = wearBlocks(blocks, (activityId) =>
     laneOutfits(activityId, lane, shared).map((outfit) => outfit.id),
   );
   const bare = sideBySide(
     lane.offers
-      ? plans.timed.filter(
+      ? blocks.filter(
           (block) =>
             !block.leaving &&
             wantsOutfit(block.activity) &&
@@ -470,7 +674,7 @@ function WearLane({
       : [],
   );
   return (
-    <div className="relative border-l border-line/70">
+    <>
       {worn.map((block) => {
         const outfit = shared.outfits.get(block.outfitId);
         return (
@@ -493,7 +697,7 @@ function WearLane({
           <EmptySlot activity={block.activity} lane={lane} shared={shared} />
         </div>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -509,14 +713,9 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
           style={{ gridTemplateColumns: "var(--lanes)" }}
         >
           <div className="@container p-px" data-plan={activity.id}>
-            <PlanPanel
+            <Opens
               activity={activity}
-              outfits={[...shared.outfits.values()]}
-              worn={new Set(shared.wornFor.get(activity.id) ?? [])}
-              people={shared.people}
-              spaceKey={shared.spaceKey}
-              tripId={shared.tripId}
-              tripMode={shared.tripMode}
+              shared={shared}
               className={`${BLOCK} ${activity.status === "idea" ? "border-dashed bg-transparent shadow-none" : ""}`}
             >
               <PlanFace
@@ -524,7 +723,7 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
                 time={activity.status === "idea" ? { from: "Maybe" } : null}
                 lines={2}
               />
-            </PlanPanel>
+            </Opens>
           </div>
           {shared.lanes.map((lane) => {
             const outfits = laneOutfits(activity.id, lane, shared);
@@ -611,10 +810,10 @@ export function Calendar({
     lanes.length > 0 ? ` repeat(${lanes.length}, ${lane})` : "";
   const laneColumns = roomy
     ? `minmax(0, 1.15fr)${rail("minmax(0, 1fr)")}`
-    : `minmax(5.25rem, 1fr)${rail("minmax(2.25rem, 4rem)")}`;
+    : `minmax(6.5rem, 1fr)${rail("minmax(2.25rem, 4rem)")}`;
   const dayWidth = roomy
     ? "minmax(0, 1fr)"
-    : `minmax(${lanes.length > 0 ? 5.25 + lanes.length * 2.25 : 6.5}rem, 1fr)`;
+    : `minmax(${6.5 + lanes.length * 2.25}rem, 1fr)`;
   const hourLines = Array.from(
     { length: count - 1 },
     (_, index) => hours.from + index + 1,
@@ -651,7 +850,7 @@ export function Calendar({
               key={day}
               className={`@container border-l border-line pb-1 ${inTrip.has(day) ? "" : "opacity-60"}`}
             >
-              <div className="flex items-center justify-between gap-1 pl-1.5">
+              <div className="flex min-h-8 items-center justify-between gap-1 pl-1.5">
                 <h2 className="min-w-0">
                   <Link
                     href={dayHref(day)}
@@ -732,32 +931,45 @@ export function Calendar({
             </span>
           ))}
         </div>
-        {days.map((plans) => (
-          <section
-            key={plans.day}
-            aria-label={`${formatWeekday(plans.day)}, ${formatMonthDay(plans.day)}, by the hour`}
-            className={`relative grid border-t border-l border-line ${inTrip.has(plans.day) ? "" : "bg-muted"}`}
-            style={{
-              gridTemplateColumns: "var(--lanes)",
-              height: `calc(var(--hour) * ${count})`,
-              backgroundImage:
-                "linear-gradient(to bottom, transparent calc(100% - 1px), var(--border) calc(100% - 1px))",
-              backgroundSize: "100% var(--hour)",
-            }}
-          >
-            <PlanLane plans={plans} hours={hours} shared={shared} />
-            {lanes.map((lane) => (
-              <WearLane
-                key={lane.key}
+        {days.map((plans) => {
+          const piled = pile(plans.timed, (STRIP_PX / hourPx(shared)) * 60);
+          return (
+            <section
+              key={plans.day}
+              aria-label={`${formatWeekday(plans.day)}, ${formatMonthDay(plans.day)}, by the hour`}
+              className={`relative grid border-t border-l border-line ${inTrip.has(plans.day) ? "" : "bg-muted"}`}
+              style={{
+                gridTemplateColumns: "var(--lanes)",
+                height: `calc(var(--hour) * ${count})`,
+                backgroundImage:
+                  "linear-gradient(to bottom, transparent calc(100% - 1px), var(--border) calc(100% - 1px))",
+                backgroundSize: "100% var(--hour)",
+              }}
+            >
+              <PlanLane
                 plans={plans}
-                lane={lane}
-                fromHour={hours.from}
+                piled={piled}
+                hours={hours}
                 shared={shared}
               />
-            ))}
-            <NowLine day={plans.day} fromHour={hours.from} toHour={hours.to} />
-          </section>
-        ))}
+              {lanes.map((lane) => (
+                <WearLane
+                  key={lane.key}
+                  plans={plans}
+                  piled={piled}
+                  lane={lane}
+                  fromHour={hours.from}
+                  shared={shared}
+                />
+              ))}
+              <NowLine
+                day={plans.day}
+                fromHour={hours.from}
+                toHour={hours.to}
+              />
+            </section>
+          );
+        })}
       </div>
     </div>
   );

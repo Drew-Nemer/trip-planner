@@ -115,6 +115,78 @@ export function sideBySide<T extends Span>(blocks: T[]): Placed<T>[] {
   return placed;
 }
 
+/** Where a block goes in a column too narrow to split. */
+export type Piled<T> = T & {
+  /** Its top and foot, in minutes after midnight like a span. */
+  top: number;
+  foot: number;
+  /** How much of it stays in sight, before the next one covers it. */
+  inSight: number;
+  /** How many columns must fit before it moves back beside the others. */
+  splitsAt: number;
+  /** No room for it in the pile: it is listed behind "+2 more". */
+  folded: boolean;
+};
+
+/**
+ * The same blocks for a narrow column, where splitting it would leave no
+ * room to read. Each keeps the full width and its own hour, lying over the
+ * end of the one before. Where that would cover a name, it slides down just
+ * far enough, and a fourth at the same hour is folded away.
+ */
+export function pile<T extends Span & { moment: boolean }>(
+  blocks: Placed<T>[],
+  /** How many minutes tall a name and its time are. */
+  strip: number,
+): Piled<Placed<T>>[] {
+  const piled: Piled<Placed<T>>[] = [];
+  let last: Piled<Placed<T>> | null = null;
+  for (const block of blocks) {
+    const tangled = block.columns > 1;
+    const length = block.end - block.start;
+    const needs = block.moment ? MOMENT : tangled ? strip : length;
+    const free = last ? last.top + last.inSight : 0;
+    const top = Math.max(block.start, free);
+    const moved = top > block.start;
+    const folded = moved && top - block.start > strip * 2;
+    const next: Piled<Placed<T>> = {
+      ...block,
+      top,
+      foot: Math.max(block.end, top + needs),
+      inSight: Math.min(needs, strip),
+      splitsAt: tangled ? block.columns : moved && last ? last.splitsAt : 1,
+      folded,
+    };
+    piled.push(next);
+    if (!folded) last = next;
+  }
+  // Now that every top is known: what shows of each is what the next leaves.
+  const shown = piled.filter((block) => !block.folded);
+  shown.forEach((block, index) => {
+    const after = shown[index + 1];
+    block.inSight =
+      Math.min(block.foot, after ? after.top : block.foot) - block.top;
+  });
+  return piled;
+}
+
+/** What was folded away, by the last block still in sight above it. */
+export function foldsOf<T extends { folded: boolean }>(
+  piled: T[],
+): { under: T; blocks: T[] }[] {
+  const folds: { under: T; blocks: T[] }[] = [];
+  let under: T | null = null;
+  for (const block of piled) {
+    if (!block.folded) under = block;
+    else if (under) {
+      const fold = folds.find((known) => known.under === under);
+      if (fold) fold.blocks.push(block);
+      else folds.push({ under, blocks: [block] });
+    }
+  }
+  return folds;
+}
+
 export type PlanBlock = Span & {
   key: string;
   activity: Activity;
