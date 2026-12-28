@@ -33,6 +33,7 @@ type Carried = {
   type?: string;
   node: ReactNode;
   className?: string;
+  hangs: boolean;
   width: number;
   height: number;
 };
@@ -308,6 +309,8 @@ export function DragArea({
             ref={copy}
             aria-hidden="true"
             className={cn(styles.inHand, carrying.className)}
+            data-in-hand=""
+            data-hangs={carrying.hangs ? "" : undefined}
             style={{ width: carrying.width, height: carrying.height }}
           >
             {carrying.node}
@@ -328,6 +331,10 @@ export function DragArea({
  * scrolls, so scrolling still works. `lift="hold"` lifts it after a short
  * press and hold, for rows in a list that also swipe sideways. A mouse
  * always lifts it by dragging.
+ *
+ * The copy in the hand has `data-in-hand`, so a drawing with its own shadow
+ * can let it drop further there (`[data-in-hand] .card`). Such a piece turns
+ * the shared shadow off with the class `[--hand-shadow:none]`.
  */
 export function DragPiece({
   id,
@@ -337,6 +344,7 @@ export function DragPiece({
   onActivate,
   movable = true,
   carries,
+  hangs = false,
   disabled = false,
   className,
   children,
@@ -354,6 +362,8 @@ export function DragPiece({
   movable?: boolean;
   /** For a grip: the thing it belongs to, which is what the hand carries. */
   carries?: { whole: RefObject<HTMLElement | null>; face: ReactNode };
+  /** For clothes on a rail: it swings once from its hook when lifted. */
+  hangs?: boolean;
   disabled?: boolean;
 } & Omit<ComponentProps<"button">, "id" | "type" | "onClick">) {
   const area = use(AreaContext);
@@ -386,6 +396,7 @@ export function DragPiece({
         type,
         node: carries?.face ?? children,
         className: carries ? undefined : className,
+        hangs,
         width: box.width,
         height: box.height,
       },

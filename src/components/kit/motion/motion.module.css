@@ -111,7 +111,7 @@
     translate: var(--x, 0) var(--y, 0);
     rotate: -7deg;
     scale: 1.06;
-    filter: drop-shadow(0 16px 14px rgb(17 17 20 / 0.32));
+    filter: var(--hand-shadow, drop-shadow(0 16px 14px rgb(17 17 20 / 0.32)));
     transition:
       rotate 150ms var(--spring),
       scale 150ms var(--spring);
@@ -121,6 +121,23 @@
     .inHand {
       rotate: 0deg;
       scale: 1;
+    }
+  }
+  /* Clothes hang straight from the hook, after one small swing. */
+  .inHand[data-hangs] {
+    rotate: 0deg;
+    transform-origin: 50% 0;
+    animation: swing 400ms ease-out;
+  }
+  @keyframes swing {
+    25% {
+      transform: rotate(7deg);
+    }
+    60% {
+      transform: rotate(-4deg);
+    }
+    85% {
+      transform: rotate(1.5deg);
     }
   }
   /* Let go over nothing: it goes back where it came from. */
@@ -853,6 +870,9 @@
   .inHand:has(> .moveRow) {
     rotate: 0deg;
     scale: 1;
+  }
+  .inHand[data-hangs] {
+    animation: none;
   }
   .depthInner {
     transform: none;
