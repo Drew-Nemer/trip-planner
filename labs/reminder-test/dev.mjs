@@ -1,7 +1,7 @@
 // Runs the test on a laptop the way the host runs it: files from public/,
 // functions from api/, and the address rules from vercel.json.
 //
-//   VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... node dev.mjs
+//   VAPID_PRIVATE_KEY=... node dev.mjs
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";

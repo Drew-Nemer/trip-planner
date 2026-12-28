@@ -145,7 +145,6 @@ function readPass(authorization, publicKey) {
 // --- run the real function against them -------------------------------------
 
 const keys = generateVAPIDKeys();
-process.env.VAPID_PUBLIC_KEY = keys.publicKey;
 process.env.VAPID_PRIVATE_KEY = keys.privateKey;
 process.env.PUSH_HOSTS_FOR_CHECKS = host;
 // Trust the stand-in's certificate for this run only.

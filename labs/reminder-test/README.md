@@ -59,20 +59,22 @@ It runs as its own Vercel project with this folder as the root directory.
 
 ## Settings
 
-Two environment variables, a VAPID key pair (the keys a push service uses to
-know who is sending):
+One environment variable, the private half of a VAPID key pair (the keys a push
+service uses to know who is sending). The public half is worked out from it.
 
-- `VAPID_PUBLIC_KEY`
 - `VAPID_PRIVATE_KEY` (secret: only in the host's settings, never in the repo)
 
-Make a pair with `node -e "import('web-push').then(w => console.log(w.generateVAPIDKeys()))"`.
-Without them the page opens but says it can't turn reminders on.
+`/keys/#team/project` makes a new one in the browser and opens the host's form
+with the name filled in. That page is allowed to load its own files and nothing
+else, so it can't send the key anywhere. The trip planner's own key is made
+there too. Without a key the test page opens but says it can't turn reminders
+on.
 
 ## Run it here
 
 ```
 npm install
-VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... npm run dev   # http://localhost:3210
+VAPID_PRIVATE_KEY=... npm run dev   # http://localhost:3210
 npm run check                                            # sending, end to end, against a stand-in push service
 ```
 

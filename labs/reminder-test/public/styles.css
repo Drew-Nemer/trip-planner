@@ -114,6 +114,15 @@ ol.do {
   padding-left: 1.375rem;
 }
 
+ol.steps {
+  gap: 1.25rem;
+}
+
+ol.steps span {
+  display: block;
+  margin-top: 0.5rem;
+}
+
 /* What to expect after the tap, so nothing that happens is a surprise. */
 .next {
   display: grid;
@@ -149,7 +158,8 @@ summary {
   cursor: pointer;
 }
 
-button {
+button,
+a.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -166,7 +176,8 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-button:active {
+button:active,
+a.button:active {
   transform: scale(0.98);
 }
 
@@ -175,7 +186,8 @@ button:disabled {
   cursor: default;
 }
 
-button.plain {
+button.plain,
+a.button.plain {
   background: transparent;
   color: var(--ink);
   border-color: rgb(17 17 20 / 0.26);
@@ -261,7 +273,8 @@ button.choice {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button:active {
+  button:active,
+  a.button:active {
     transform: none;
   }
 }
