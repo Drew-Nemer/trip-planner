@@ -12,6 +12,7 @@
 export const AREAS = [
   "overview",
   "plan",
+  "calendar",
   "outfits",
   "packing",
   "todos",
@@ -46,6 +47,8 @@ export const MARKERS = [
   "plan-move",
   /** "Back to the lodge" under a day with somewhere to stay. */
   "plan-back",
+  /** The View button: list, one day, 3 days, a week, the whole trip. */
+  "plan-view",
   /** "Add this trip to my calendar" on Plan. */
   "plan-calendar",
   /** "New outfit", or the box that names the first one. */
@@ -84,7 +87,7 @@ export type Guide = {
   /** One line under the title in the Help list. */
   summary: string;
   /** Where Help files it: under an area, or with what applies everywhere. */
-  group: Area | "anywhere";
+  group: Exclude<Area, "calendar"> | "anywhere";
   steps: Step[];
 };
 
@@ -304,8 +307,27 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "calendar-view",
+    title: "See the plan as a calendar",
+    summary: "Days side by side, with outfits",
+    group: "plan",
+    steps: [
+      {
+        target: "plan-view",
+        area: "calendar",
+        title: "Choose how many days to see",
+        body: "One day, 3 days, a week or the whole trip. The calendar opens from the top of Plan, and List takes you back.",
+      },
+      {
+        area: "calendar",
+        title: "Tap a free hour to add a plan",
+        body: "The day and time are filled in, so a name is enough. If you type a time, like “Museum 2pm”, that one counts.",
+      },
+    ],
+  },
+  {
     id: "calendar",
-    title: "See the trip in your calendar",
+    title: "Add the trip to your own calendar",
     summary: "It keeps itself up to date",
     group: "plan",
     steps: [
@@ -313,7 +335,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-calendar",
         area: "plan",
         title: "Tap Add this trip to my calendar",
-        body: "Your phone offers to subscribe. Say yes once and the calendar follows every change.",
+        body: "It says what will happen, then opens the Calendar app. Choose Subscribe there once, and it follows every change.",
       },
     ],
   },
@@ -547,8 +569,10 @@ export function helpList(
   const offered = tripOpen
     ? HOW_TOS
     : HOW_TOS.filter((guide) => !needsTrip(guide));
-  const here = offered.filter((guide) => guide.group === area);
-  const sections = GROUPS.filter(({ group }) => group !== area).map(
+  // The calendar is another way of looking at the plan.
+  const group = area === "calendar" ? "plan" : area;
+  const here = offered.filter((guide) => guide.group === group);
+  const sections = GROUPS.filter((section) => section.group !== group).map(
     ({ group, label }) => ({
       label,
       guides: offered.filter((guide) => guide.group === group),
