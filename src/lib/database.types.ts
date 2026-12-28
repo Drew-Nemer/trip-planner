@@ -351,6 +351,15 @@ export type TripPetCheck = {
   checked_at: string;
 };
 
+/** A problem with the plan that somebody has looked at and is happy with. */
+export type QuietCheck = {
+  trip_id: string;
+  space_id: string;
+  /** The finding's `key`. */
+  key: string;
+  created_at: string;
+};
+
 /** Columns the database fills in when an insert leaves them out. */
 type Table<Row, Defaulted extends keyof Row> = {
   Row: Row;
@@ -413,6 +422,7 @@ export type Database = {
         | "entry_ready"
       >;
       travel_legs: Table<TravelLeg, "created_at">;
+      quiet_checks: Table<QuietCheck, "created_at">;
       packing_items: Table<
         PackingItem,
         | Generated
