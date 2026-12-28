@@ -41,6 +41,12 @@ export type Space = {
   sitter_notes: string | null;
   /** Off hides pets on every trip. The pets and their lists are kept. */
   pets_on: boolean;
+  /** Where trips start from: an address or a town, as typed. */
+  home: string | null;
+  home_lat: number | null;
+  home_lon: number | null;
+  /** The address the point was looked up for; no point means not found. */
+  home_located_as: string | null;
   created_at: string;
 };
 
@@ -325,7 +331,16 @@ type Generated = "id" | "created_at";
 export type Database = {
   public: {
     Tables: {
-      spaces: Table<Space, Generated | "sitter_notes" | "pets_on">;
+      spaces: Table<
+        Space,
+        | Generated
+        | "sitter_notes"
+        | "pets_on"
+        | "home"
+        | "home_lat"
+        | "home_lon"
+        | "home_located_as"
+      >;
       space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
       people: Table<Person, Generated | "avatar" | "birth_year" | "sex">;
       trips: Table<

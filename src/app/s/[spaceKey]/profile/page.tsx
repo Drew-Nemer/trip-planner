@@ -7,6 +7,7 @@ import { BagsSection } from "@/features/profile/bags-section";
 import { PastTrips } from "@/features/profile/past-trips";
 import { PeopleSection } from "@/features/profile/people-section";
 import { SettingsSection } from "@/features/profile/settings-section";
+import { HomeSection } from "@/features/spaces/home-section";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { listTrips } from "@/features/trips/queries";
 import { routes } from "@/lib/routes";
@@ -65,6 +66,7 @@ export default async function ProfilePage({
       />
       <BagsSection spaceKey={spaceKey} people={people} />
       <PetsSection spaceKey={spaceKey} />
+      <HomeSection spaceKey={spaceKey} />
       <SettingsSection spaceKey={spaceKey} space={space} />
 
       <section id="trips" className="mt-10 scroll-mt-6">

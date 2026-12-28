@@ -470,3 +470,76 @@ describe("formatDrive", () => {
     expect(formatDrive(0)).toBe("1 min");
   });
 });
+
+describe("leaving home", () => {
+  const HOME = { lat: 41.31, lon: -72.92 };
+  const drives = new Map([[legKey(pointKey(HOME), pointKey(LODGE)), 250]]);
+
+  it("reaches the trip's first plan from home, however long the drive", () => {
+    const timing = planTimings(
+      [lodge, lunch],
+      drives,
+      45,
+      new Map(),
+      "drive",
+      HOME,
+    ).get(lodge.id);
+    expect(timing).toMatchObject({
+      from: "home",
+      travelMinutes: 250,
+      leaveBy: "10:45",
+    });
+    expect(drivesNeeded([lodge], "drive", HOME)).toEqual([
+      { origin: pointKey(HOME), destination: pointKey(LODGE) },
+    ]);
+  });
+
+  it("starts only the first plan from home, and nothing without a home", () => {
+    const found = origins([lodge, lunch, dinner], HOME);
+    expect(found.get(lunch.id)?.id).toBe(lodge.id);
+    expect([...found.values()].filter(({ id }) => id === "home")).toHaveLength(
+      1,
+    );
+    expect(origins([lodge, lunch]).has(lodge.id)).toBe(false);
+  });
+
+  it("skips waking up, maybes and skipped plans when looking for the first", () => {
+    const first = [
+      plan({ title: "Wake up", day: "2027-01-01", start_time: "07:00" }),
+      plan({
+        day: "2027-01-01",
+        start_time: "08:00",
+        status: "idea",
+        ...LUNCH,
+      }),
+      plan({
+        day: "2027-01-01",
+        start_time: "09:00",
+        status: "skipped",
+        ...LUNCH,
+      }),
+      lodge,
+    ];
+    expect([...origins(first, HOME).keys()]).toEqual([lodge.id]);
+  });
+
+  it("looks past a plan that is the drive itself", () => {
+    const up = plan({
+      title: "Drive up",
+      category: "travel",
+      day: "2027-01-01",
+      start_time: "10:30",
+    });
+    expect([...origins([up, lodge], HOME).keys()]).toEqual([lodge.id]);
+  });
+
+  it("guesses nothing when the first plan is not on the map", () => {
+    const train = plan({
+      title: "Train to Stowe",
+      category: "travel",
+      day: "2027-01-01",
+      start_time: "09:00",
+    });
+    expect(origins([train, lodge], HOME).size).toBe(0);
+  });
+});
