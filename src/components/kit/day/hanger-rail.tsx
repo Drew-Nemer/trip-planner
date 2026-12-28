@@ -24,6 +24,8 @@ export function HangerRail({
   noneLabel,
   value,
   onChange,
+  head,
+  rod = "wood",
   children,
   className,
 }: {
@@ -34,6 +36,9 @@ export function HangerRail({
   /** The piece she has on, or `null` for none. */
   value: string | null;
   onChange: (value: string | null) => void;
+  /** One line above the rod: the piece's name and what can be done with it. */
+  head?: ReactNode;
+  rod?: "wood" | "brass";
   /** `HangerItem`s. */
   children: ReactNode;
   className?: string;
@@ -42,17 +47,19 @@ export function HangerRail({
   return (
     <RailContext value={{ group, value, onChange }}>
       <div
-        role="radiogroup"
-        aria-label={label}
-        className={cn(frost("rail"), styles.hangers, className)}
+        className={cn(frost(head ? "tile" : "rail"), styles.hangers, className)}
+        data-rod={rod}
       >
-        <div className={styles.hangerRow}>
-          {noneLabel && (
-            <HangerItem value={null} name={noneLabel}>
-              <Hanger className="size-6" />
-            </HangerItem>
-          )}
-          {children}
+        {head && <div className={styles.hangerHead}>{head}</div>}
+        <div role="radiogroup" aria-label={label} className={styles.rod}>
+          <div className={styles.hangerRow}>
+            {noneLabel && (
+              <HangerItem value={null} name={noneLabel}>
+                <Hanger className="size-6" />
+              </HangerItem>
+            )}
+            {children}
+          </div>
         </div>
       </div>
     </RailContext>

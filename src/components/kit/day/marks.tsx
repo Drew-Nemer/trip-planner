@@ -1,22 +1,30 @@
 import { Check } from "lucide-react";
+import type { CSSProperties } from "react";
 import styles from "./day.module.css";
 
 // The two marks a card or a tile can carry on its corner. The label of the
-// thing says the same in words.
+// thing says the same in words. The pieces here place their own; a screen that
+// puts one elsewhere, such as beside a figure on a shelf, says where in `style`.
 
 /** Teal means done or packed. */
-export function Tick() {
+export function Tick({ style }: { style?: CSSProperties }) {
   return (
-    <span className={styles.tick} aria-hidden>
+    <span className={styles.tick} style={style} aria-hidden>
       <Check strokeWidth={3.5} />
     </span>
   );
 }
 
 /** Red means there is still something to pack. */
-export function ToPack({ count }: { count: number }) {
+export function ToPack({
+  count,
+  style,
+}: {
+  count: number;
+  style?: CSSProperties;
+}) {
   return (
-    <span className={styles.tag} aria-hidden>
+    <span className={styles.tag} style={style} aria-hidden>
       {count} to pack
     </span>
   );

@@ -24,6 +24,9 @@
 .tile {
   --frost: 0.72;
 }
+.button {
+  --frost: 0.86;
+}
 .open {
   --frost: 0.9;
   --glass-shadow:
@@ -46,6 +49,7 @@
 /* ---- Shared by the card and the tile ------------------------------------ */
 
 .tick {
+  --tick: 20px;
   position: absolute;
   z-index: 1;
   display: grid;
@@ -197,6 +201,31 @@ button.stop:active {
   top: -6px;
   right: -6px;
 }
+
+/* ---- The name on a shelf's edge ----------------------------------------- */
+
+.plate {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 3px 10px 4px;
+  border-radius: 9px;
+  background: var(--card-paper, #fdfaf4);
+  box-shadow:
+    0 2px 0 var(--card-edge, #d9ccb6),
+    0 6px 10px -5px rgb(74 48 28 / 0.6);
+  color: var(--foreground);
+  font-size: 13.5px;
+  line-height: 17px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.plate[data-empty] {
+  box-shadow: 0 2px 0 var(--card-edge, #d9ccb6);
+}
+
 /* ---- One piece of clothing ---------------------------------------------- */
 
 .piece {
@@ -208,8 +237,12 @@ button.stop:active {
   height: var(--size);
   border-radius: calc(var(--size) * 0.3);
 }
+.piece[data-on="curtain"] {
+  --size: 56px;
+}
 @media (min-width: 64rem) {
-  .piece {
+  .piece,
+  .piece[data-on="curtain"] {
     --size: 66px;
   }
 }
@@ -226,6 +259,9 @@ button.stop:active {
   place-items: center;
   overflow: hidden;
   border-radius: calc(var(--size) * 0.24);
+}
+.piece[data-on="curtain"] .drawing {
+  inset: 5px 7px;
 }
 .drawing > * {
   max-width: 100%;
@@ -257,6 +293,9 @@ button.stop:active {
   top: 50%;
   right: calc(100% + 8px);
   transform: translateY(-50%);
+}
+.piece[data-on="curtain"] .toPack {
+  --frost: 0.95;
 }
 /* In the hand only the piece itself travels, not the words about it. */
 [data-in-hand] .toPack {
@@ -546,8 +585,18 @@ button.stop:active {
   overflow: hidden;
   border-radius: 22px;
 }
-/* The rod. It stays put while the hangers slide along it. */
-.hangers::before {
+.hangerHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 8px 0 14px;
+}
+.rod {
+  position: relative;
+}
+/* The rod stays put while the hangers slide along it. */
+.rod::before {
   content: "";
   position: absolute;
   z-index: 0;
@@ -558,6 +607,22 @@ button.stop:active {
     var(--rod-top, #8a6a4c),
     var(--rod-under, #5f4431)
   );
+}
+.hangers[data-rod="brass"] .rod::before {
+  inset: 2px 0 auto;
+  height: 5px;
+  background: linear-gradient(to bottom, #f0d9a4, #d3a451 45%, #8f6526);
+}
+/* Five fit across a phone. With more, the sixth peeks out. */
+.hangers[data-rod="brass"] .hangerRow {
+  gap: 8px;
+  padding: 3px 12px 10px;
+}
+.hangers[data-rod="brass"] .hangerRow:has(> :nth-child(6)) {
+  gap: 6px;
+}
+.hangers[data-rod="brass"] :is(.hanger, .garment) {
+  width: 62px;
 }
 .hangerRow {
   position: relative;

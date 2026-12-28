@@ -485,7 +485,7 @@ export const KIT: KitEntry[] = [
     verdict: "new",
     purpose:
       "The pieces of the outfit beside the figure, each with its own packed mark, and a rail of hangers with what could be worn instead.",
-    usedIn: ["The day screen", "An opened plan", "Dressing"],
+    usedIn: ["The day screen", "An opened plan", "The dressing room"],
     instead:
       "Things that are not worn go in the packing list as rows. More than about ten choices need search or groups before a rail.",
     files: [
@@ -493,6 +493,18 @@ export const KIT: KitEntry[] = [
       "src/components/kit/day/hanger-rail.tsx",
     ],
     note: "The tile shows the garment’s own drawing. The first hanger takes the piece off.",
+  },
+  {
+    id: "name-plate",
+    asked: "Name on a shelf",
+    name: "NamePlate",
+    verdict: "new",
+    purpose:
+      "Says which look stands on the shelf above it: the look’s name, or its plan’s when it has none.",
+    usedIn: ["Outfits: the wardrobe with every look by day"],
+    instead:
+      "A look in the lid of a bag has its name on its own card. The look above the plate is what opens, never the plate.",
+    files: ["src/components/kit/day/name-plate.tsx"],
   },
   {
     id: "bag",
