@@ -414,8 +414,8 @@ function installStep() {
       <h2>Put this page on your Home Screen</h2>
     </header>
     <ol class="do">
-      <li>In Safari, tap Share ${SHARE_ICON} at the bottom of the screen.</li>
-      <li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+      <li>In Safari, tap Share ${SHARE_ICON}. If you don't see it, tap the ••• button first.</li>
+      <li>Tap <strong>Add to Home Screen</strong>. Leave <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</li>
       <li>Open <strong>Reminder test</strong> from your Home Screen and carry on there.</li>
     </ol>
     <p class="small quiet">An iPhone only lets a web page send notifications once it is on the Home Screen, which is where the trip planner will live too.</p>
