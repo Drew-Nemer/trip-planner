@@ -8,10 +8,10 @@
  *   .dark          Midnight (dark)
  */
 @import "tailwindcss";
-/* When shadcn/ui is installed its two imports go here:
+/* The enter and exit animations shadcn/ui's pieces use. Its second stylesheet,
+   "shadcn/tailwind.css", goes here once a piece that needs its data-open
+   style variants is added; the dropdown menu does not. */
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
-*/
 
 @custom-variant dark (&:is(.dark *));
 
