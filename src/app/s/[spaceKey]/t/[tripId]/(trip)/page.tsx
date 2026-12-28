@@ -11,6 +11,7 @@ import { ActivityForm } from "@/features/itinerary/activity-form";
 import { CheckOutRow } from "@/features/itinerary/check-out-row";
 import { DayHeading } from "@/features/itinerary/day-heading";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
+import { planKind } from "@/features/itinerary/kinds";
 import { mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { PlanOutfits } from "@/features/outfits/plan-outfits";
@@ -19,7 +20,9 @@ import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
+import { setTripTravelMode } from "@/features/travel/actions";
 import { getPlanTimings } from "@/features/travel/queries";
+import { TripModeSelect } from "@/features/travel/trip-mode-select";
 import { getTrip } from "@/features/trips/queries";
 import { DayWeather } from "@/features/weather/day-weather";
 import { getRouteForecast } from "@/features/weather/forecast";
@@ -72,22 +75,26 @@ export default async function ItineraryPage({
   const forecast = await getRouteForecast(
     legs.map(({ stop, from, to }) => ({ place: stop.place, from, to })),
   );
-  const outfitsFor = (activity: Activity) =>
-    showOutfits && (
+  const outfitsFor = (activity: Activity) => {
+    if (!showOutfits) return null;
+    const worn = new Set(
+      outfitLinks.activities
+        .filter((link) => link.activity_id === activity.id)
+        .map((link) => link.outfit_id),
+    );
+    // Waking up, getting ready, sleeping and packing are not dressed for, so
+    // they don't offer an outfit. One already picked still shows.
+    if (worn.size === 0 && planKind(activity).outfit === "never") return null;
+    return (
       <PlanOutfits
         activity={activity}
         outfits={outfitLinks.outfits}
-        worn={
-          new Set(
-            outfitLinks.activities
-              .filter((link) => link.activity_id === activity.id)
-              .map((link) => link.outfit_id),
-          )
-        }
+        worn={worn}
         people={people}
         spaceKey={spaceKey}
       />
     );
+  };
 
   return (
     <div className="space-y-10">
@@ -100,22 +107,28 @@ export default async function ItineraryPage({
             spaceKey={spaceKey}
           />
         </div>
-        {activities.length > 0 && (
-          <nav aria-label="What the plan shows" className="shrink-0">
-            <LayerChip
-              on={showOutfits}
-              href={`${routes.trip(spaceKey, tripId)}${showOutfits ? "?outfits=off" : ""}`}
-              title={showOutfits ? "Hide outfits" : "Show outfits"}
-            >
-              <Shirt className="size-4" aria-hidden />
-              {/* The shirt says it on a phone, where the row is short. */}
-              <span className="max-sm:sr-only">Outfits</span>
-              <span className="sr-only">
-                {showOutfits ? "are showing" : "are hidden"}
-              </span>
-            </LayerChip>
-          </nav>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <TripModeSelect
+            mode={trip.travel_mode}
+            onChange={setTripTravelMode.bind(null, spaceKey, tripId)}
+          />
+          {activities.length > 0 && (
+            <nav aria-label="What the plan shows">
+              <LayerChip
+                on={showOutfits}
+                href={`${routes.trip(spaceKey, tripId)}${showOutfits ? "?outfits=off" : ""}`}
+                title={showOutfits ? "Hide outfits" : "Show outfits"}
+              >
+                <Shirt className="size-4" aria-hidden />
+                {/* The shirt says it on a phone, where the row is short. */}
+                <span className="max-sm:sr-only">Outfits</span>
+                <span className="sr-only">
+                  {showOutfits ? "are showing" : "are hidden"}
+                </span>
+              </LayerChip>
+            </nav>
+          )}
+        </div>
       </div>
       {trip.notes && (
         <p className="card whitespace-pre-line p-4 text-muted-foreground">
@@ -157,6 +170,7 @@ export default async function ItineraryPage({
                 <ActivityForm
                   action={saveActivity.bind(null, spaceKey, tripId, null)}
                   day={day}
+                  tripMode={trip.travel_mode}
                 />
               </Sheet>
             </div>
@@ -179,6 +193,7 @@ export default async function ItineraryPage({
                         stay={stay}
                         spaceKey={spaceKey}
                         tripId={tripId}
+                        tripMode={trip.travel_mode}
                       />
                     ))}
                     <ActivityCard
@@ -188,6 +203,7 @@ export default async function ItineraryPage({
                       findOnMap={mapQuery(activity, town)}
                       comingFrom={previous && mapQuery(previous, town)}
                       timing={timings.get(activity.id)}
+                      tripMode={trip.travel_mode}
                       temperature={
                         forecast?.hours[
                           `${activity.day}T${activity.start_time?.slice(0, 2)}`
@@ -212,6 +228,7 @@ export default async function ItineraryPage({
                     stay={stay}
                     spaceKey={spaceKey}
                     tripId={tripId}
+                    tripMode={trip.travel_mode}
                   />
                 ))}
               {maybes.length > 0 && (
@@ -225,6 +242,7 @@ export default async function ItineraryPage({
                       tripId={tripId}
                       findOnMap={mapQuery(activity, town)}
                       timing={timings.get(activity.id)}
+                      tripMode={trip.travel_mode}
                     >
                       {outfitsFor(activity)}
                     </ActivityCard>
@@ -275,7 +293,8 @@ export default async function ItineraryPage({
           {timings.size > 0 && (
             <>
               {" "}
-              Drive times are estimates without traffic, from{" "}
+              Travel times you did not type in are road estimates without
+              traffic, from{" "}
               <a
                 href="https://www.openstreetmap.org/copyright"
                 target="_blank"

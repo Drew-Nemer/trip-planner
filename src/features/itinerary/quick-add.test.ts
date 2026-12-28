@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuickActivity } from "./quick-add";
+import { guessActivityCategory, parseQuickActivity } from "./quick-add";
 
 describe("parseQuickActivity", () => {
   it("reads a time and a kind of plan from one line", () => {
@@ -91,5 +91,65 @@ describe("parseQuickActivity", () => {
     expect(times("Hike 9:30 - 11")).toEqual(["Hike", "09:30", "11:00"]);
     expect(times("Party 10pm-1am")).toEqual(["Party", "22:00", null]);
     expect(times("Drive Route 9-3")).toEqual(["Drive Route 9-3", null, null]);
+  });
+});
+
+describe("places to stay and things to do there", () => {
+  it("takes a lodge or resort named on its own as a stay", () => {
+    expect(guessActivityCategory("Field Guide Lodge")).toBe("lodging");
+    expect(guessActivityCategory("Check in at Field Guide Lodge")).toBe(
+      "lodging",
+    );
+    expect(guessActivityCategory("Topnotch Resort")).toBe("lodging");
+  });
+
+  it("does not turn a day at the resort into a stay", () => {
+    expect(guessActivityCategory("Ski at Stowe Mountain Resort")).toBe(
+      "activity",
+    );
+    expect(guessActivityCategory("Ski resort day")).toBe("activity");
+    expect(guessActivityCategory("Sledding by the cabin")).toBe("activity");
+    expect(guessActivityCategory("Shuttle to the lodge")).toBe("travel");
+    expect(guessActivityCategory("Drinks at the lodge")).toBe("food");
+  });
+
+  it("files waking up, getting ready and sleeping as downtime", () => {
+    for (const title of ["Wake up", "Getting ready", "Shower", "Bedtime"]) {
+      expect(guessActivityCategory(title), title).toBe("downtime");
+    }
+  });
+});
+
+describe("how a plan is reached", () => {
+  it("lifts the way of getting there out of the line", () => {
+    expect(parseQuickActivity("Ski at Stowe 9am by shuttle")).toMatchObject({
+      title: "Ski at Stowe",
+      start_time: "09:00",
+      travel_mode: "shuttle",
+      category: "activity",
+    });
+    expect(
+      parseQuickActivity("Dinner at Harrison's 7:30 by taxi"),
+    ).toMatchObject({
+      title: "Dinner at Harrison's",
+      start_time: "19:30",
+      travel_mode: "ride",
+    });
+    expect(parseQuickActivity("Covered bridge on foot")?.travel_mode).toBe(
+      "walk",
+    );
+  });
+
+  it("leaves a journey itself alone", () => {
+    expect(parseQuickActivity("Train to Waterbury 9:15am")).toMatchObject({
+      title: "Train to Waterbury",
+      category: "travel",
+      travel_mode: null,
+    });
+    expect(parseQuickActivity("Dinner by 7pm")).toMatchObject({
+      title: "Dinner",
+      start_time: "19:00",
+      travel_mode: null,
+    });
   });
 });

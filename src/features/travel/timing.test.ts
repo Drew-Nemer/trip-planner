@@ -32,6 +32,11 @@ function plan(fields: Partial<Activity>): Activity {
     lat: null,
     lon: null,
     located_as: null,
+    travel_mode: null,
+    travel_minutes: null,
+    leave_at: null,
+    entry: null,
+    entry_ready: false,
     created_at: `2026-12-28T00:00:${String(count).padStart(2, "0")}Z`,
     ...fields,
   };
@@ -155,6 +160,8 @@ describe("planTimings", () => {
       leaveBy: "18:30",
       getReadyBy: null,
       changing: false,
+      mode: "drive",
+      locked: false,
     });
   });
 
@@ -231,6 +238,121 @@ describe("planTimings", () => {
       early.id,
     );
     expect(timing?.leaveBy).toBeNull();
+  });
+});
+
+describe("planTimings by other ways of travelling", () => {
+  const drives = new Map([[key(LODGE, DINNER), 22]]);
+  const timing = (fields: object, tripMode?: "shuttle" | "train" | "walk") =>
+    planTimings(
+      [lodge, { ...dinner, ...fields }],
+      drives,
+      45,
+      new Map(),
+      tripMode,
+    ).get(dinner.id);
+
+  it("shows the road time for a shuttle but leaves the leave time to its timetable", () => {
+    expect(timing({ travel_mode: "shuttle" })).toMatchObject({
+      travelMinutes: 22,
+      leaveBy: null,
+      mode: "shuttle",
+      locked: false,
+    });
+  });
+
+  it("works back for a taxi as for a car", () => {
+    expect(timing({ travel_mode: "ride" })).toMatchObject({
+      travelMinutes: 22,
+      leaveBy: "18:30",
+      mode: "ride",
+    });
+  });
+
+  it("guesses nothing for a train, a plane or a walk", () => {
+    expect(timing({ travel_mode: "train" })).toBeUndefined();
+    expect(timing({ travel_mode: "plane" })).toBeUndefined();
+    expect(timing({ travel_mode: "walk" })).toBeUndefined();
+  });
+
+  it("follows the trip's usual way unless the plan says otherwise", () => {
+    expect(timing({}, "shuttle")?.mode).toBe("shuttle");
+    expect(timing({}, "train")).toBeUndefined();
+    expect(timing({ travel_mode: "drive" }, "train")?.leaveBy).toBe("18:30");
+  });
+
+  it("uses a locked journey time in place of the estimate, for any way", () => {
+    expect(timing({ travel_mode: "shuttle", travel_minutes: 30 })).toEqual({
+      travelMinutes: 30,
+      from: "Field Guide Lodge",
+      leaveBy: "18:25",
+      getReadyBy: null,
+      changing: false,
+      mode: "shuttle",
+      locked: true,
+    });
+    expect(timing({ travel_mode: "walk", travel_minutes: 10 })?.leaveBy).toBe(
+      "18:45",
+    );
+  });
+
+  it("keeps a locked leave time exactly as typed", () => {
+    expect(timing({ travel_mode: "shuttle", leave_at: "18:12" })).toMatchObject(
+      { travelMinutes: 48, leaveBy: "18:12", locked: true },
+    );
+    // Both locked: neither is recalculated.
+    expect(
+      timing({ travel_mode: "train", leave_at: "17:40", travel_minutes: 55 }),
+    ).toMatchObject({ travelMinutes: 55, leaveBy: "17:40" });
+  });
+
+  it("ignores a leave time that is after the plan starts", () => {
+    expect(timing({ leave_at: "19:30" })?.leaveBy).toBe("18:30");
+  });
+
+  it("counts getting ready back from a locked leave time", () => {
+    const worn = new Map([[dinner.id, new Set(["outfit"])]]);
+    const locked = { ...dinner, travel_mode: "shuttle", leave_at: "18:10" };
+    expect(
+      planTimings([lodge, locked as never], drives, 45, worn).get(dinner.id)
+        ?.getReadyBy,
+    ).toBe("17:25");
+  });
+
+  it("shows locked times for a plan that is not on the map", () => {
+    const train = plan({
+      title: "Train home",
+      category: "travel",
+      day: "2027-01-03",
+      start_time: "13:25",
+      leave_at: "12:40",
+    });
+    expect(
+      planTimings([lodge, train], new Map(), 45, new Map()).get(train.id),
+    ).toMatchObject({
+      travelMinutes: 45,
+      from: "Field Guide Lodge",
+      leaveBy: "12:40",
+      locked: true,
+    });
+    const alone = plan({ start_time: "09:00", travel_minutes: 20 });
+    expect(
+      planTimings([alone], new Map(), 45, new Map()).get(alone.id)?.from,
+    ).toBe("where you are");
+  });
+});
+
+describe("drivesNeeded by other ways of travelling", () => {
+  it("asks for no drive when the plan is not reached by road", () => {
+    expect(drivesNeeded([lodge, { ...lunch, travel_mode: "walk" }])).toEqual(
+      [],
+    );
+    expect(drivesNeeded([lodge, lunch], "train")).toEqual([]);
+    expect(drivesNeeded([lodge, lunch], "shuttle")).toHaveLength(1);
+  });
+
+  it("asks for no drive when the journey time is locked in", () => {
+    expect(drivesNeeded([lodge, { ...lunch, travel_minutes: 12 }])).toEqual([]);
   });
 });
 

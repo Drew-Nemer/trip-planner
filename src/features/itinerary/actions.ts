@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { locateTrip } from "@/features/travel/locate-trip";
+import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
 import type { ActivityStatus } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
@@ -45,6 +46,13 @@ const activity = z
     confirmation: blankable(text(80)),
     cost: blankable(z.coerce.number().min(0).max(99_999_999)),
     notes: blankable(text(2000)),
+    // Getting there. Blank means the trip's usual way, and an estimate.
+    travel_mode: blankable(z.enum(TRAVEL_MODE_VALUES)),
+    travel_minutes: blankable(z.coerce.number().int().min(0).max(1440)),
+    leave_at: blankable(time),
+    // Getting in: the ticket, pass or booking, and whether it is in hand.
+    entry: blankable(text(120)),
+    entry_ready: z.preprocess((value) => value === "on", z.boolean()),
   })
   .refine((value) => !value.end_day || value.end_day >= value.day, {
     path: ["end_day"],
@@ -60,12 +68,17 @@ export async function saveActivity(
 ): Promise<ActionResult> {
   const parsed = parseForm(activity, formData);
   if ("failure" in parsed) return parsed.failure;
+  // Nothing to get in with means nothing to have in hand.
+  const plan = {
+    ...parsed.data,
+    entry_ready: parsed.data.entry !== null && parsed.data.entry_ready,
+  };
   const client = db(spaceKey);
   if (activityId) {
     unwrap(
       await client
         .from("activities")
-        .update(parsed.data)
+        .update(plan)
         .eq("id", id.parse(activityId)),
     );
   } else {
@@ -73,7 +86,7 @@ export async function saveActivity(
     unwrap(
       await client
         .from("activities")
-        .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id }),
+        .insert({ ...plan, trip_id: trip.id, space_id: trip.space_id }),
     );
   }
   after(() => locateTrip(spaceKey, tripId));
@@ -163,5 +176,20 @@ export async function setActivityStatus(
   );
   // Picking a maybe changes which plan the next one is reached from.
   after(() => locateTrip(spaceKey, saved.trip_id));
+  refresh();
+}
+
+/** Ticks off the ticket, pass or booking a plan needs, or unticks it. */
+export async function setEntryReady(
+  spaceKey: string,
+  activityId: string,
+  ready: boolean,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("activities")
+      .update({ entry_ready: z.boolean().parse(ready) })
+      .eq("id", id.parse(activityId)),
+  );
   refresh();
 }

@@ -1,18 +1,29 @@
 import { byTime, stayName } from "@/features/itinerary/days";
-import type { Activity } from "@/lib/database.types";
+import type { Activity, TravelMode } from "@/lib/database.types";
+import { TRAVEL_MODES } from "./modes";
 
 /** What the app can say about getting to a plan. Clock times are "HH:MM". */
 export type PlanTiming = {
-  /** The drive, without traffic. */
+  /**
+   * The journey in minutes: what the traveller locked in, or else the road
+   * estimate, without traffic.
+   */
   travelMinutes: number;
-  /** Where the drive starts: the plan before, or where you are staying. */
+  /** Where the journey starts: the plan before, or where you are staying. */
   from: string;
-  /** When to set off to arrive a few minutes early. */
+  /**
+   * When to set off: the time the traveller locked in, or else early enough
+   * to arrive a few minutes ahead. Null when only a timetable can say.
+   */
   leaveBy: string | null;
   /** When to start getting ready, for a plan with an outfit picked. */
   getReadyBy: string | null;
   /** True when that is a change of outfit and not the day's first getting ready. */
   changing: boolean;
+  /** How the plan is reached. */
+  mode: TravelMode;
+  /** True when the journey or the leave time was locked in, not estimated. */
+  locked: boolean;
 };
 
 /** Arriving this many minutes early is built into "leave by". */
@@ -55,21 +66,24 @@ function toClock(minutes: number): string | null {
 
 /**
  * Where each plan is reached from: the timed plan shortly before it that
- * day, or else the place the travellers woke up.
- * Only plans that have been found on the map have an origin.
+ * day, or else the place the travellers woke up. `usable` says which plans
+ * can serve as either end.
  */
-export function origins(activities: Activity[]): Map<string, Located> {
+function reachedFrom<Usable extends Activity>(
+  activities: Activity[],
+  usable: (activity: Activity) => activity is Usable,
+): Map<string, Usable> {
   const stays = activities.filter(
     (activity) => activity.category === "lodging" && activity.end_day,
   );
-  const found = new Map<string, Located>();
+  const found = new Map<string, Usable>();
   for (const day of new Set(activities.map((activity) => activity.day))) {
     const plans = activities.filter((a) => a.day === day).sort(byTime);
     const wokeUpAt = stays
       .filter((stay) => stay.day < day && day <= (stay.end_day as string))
-      .find(isLocated);
+      .find(usable);
     plans.forEach((plan, index) => {
-      if (!isLocated(plan)) return;
+      if (!usable(plan)) return;
       // A plan with no time could come at any point in the day, and one
       // hours after the last is not reached from it. Either way the only
       // honest starting point is the stay; with no stay, say nothing.
@@ -77,7 +91,7 @@ export function origins(activities: Activity[]): Map<string, Located> {
         ? plans
             .slice(0, index)
             .filter((other) => isHappening(other) && other.start_time)
-            .findLast(isLocated)
+            .findLast(usable)
         : undefined;
       const since = before?.end_time ?? before?.start_time;
       const soonAfter =
@@ -93,35 +107,65 @@ export function origins(activities: Activity[]): Map<string, Located> {
             plan.start_time !== null &&
             stay.start_time <= plan.start_time,
         )
-        .find(isLocated);
+        .find(usable);
       const origin = before && soonAfter ? before : (checkedInto ?? wokeUpAt);
       if (!origin || origin.id === plan.id) return;
-      if (pointKey(origin) === pointKey(plan)) return;
       found.set(plan.id, origin);
     });
   }
   return found;
 }
 
-/** Every drive the plans call for, as origin and destination keys. */
+/**
+ * Where each plan is reached from, for the plans whose journey can be
+ * measured: both ends have been found on the map, at different points.
+ */
+export function origins(activities: Activity[]): Map<string, Located> {
+  const found = reachedFrom(activities, isLocated);
+  for (const [planId, origin] of found) {
+    const plan = activities.find((activity) => activity.id === planId);
+    if (plan && isLocated(plan) && pointKey(origin) === pointKey(plan)) {
+      found.delete(planId);
+    }
+  }
+  return found;
+}
+
+/** Whether the app's road estimate says anything about reaching this plan. */
+function goesByRoad(plan: Activity, tripMode: TravelMode): boolean {
+  return TRAVEL_MODES[plan.travel_mode ?? tripMode].byRoad;
+}
+
+/**
+ * Every drive the plans call for, as origin and destination keys. A plan
+ * reached by train or on foot calls for none, and neither does one whose
+ * journey time the traveller has locked in.
+ */
 export function drivesNeeded(
   activities: Activity[],
+  tripMode: TravelMode = "drive",
 ): { origin: string; destination: string }[] {
   const byId = new Map(activities.map((activity) => [activity.id, activity]));
   const drives = new Map<string, { origin: string; destination: string }>();
   for (const [planId, from] of origins(activities)) {
+    const plan = byId.get(planId) as Located;
+    if (plan.travel_minutes !== null || !goesByRoad(plan, tripMode)) continue;
     const origin = pointKey(from);
-    const destination = pointKey(byId.get(planId) as Located);
+    const destination = pointKey(plan);
     drives.set(legKey(origin, destination), { origin, destination });
   }
   return [...drives.values()];
 }
 
 /**
- * Works back from each plan's start: the drive there, when to leave, and,
+ * Works back from each plan's start: the journey there, when to leave, and,
  * for a plan someone has picked an outfit for, when to start getting ready.
- * Plans with no known drive are left out, so nothing is shown rather than a
- * guess.
+ *
+ * What the traveller locked in always wins: a journey time, a time to leave,
+ * or both. Without those, a plan reached by road gets the road estimate, and
+ * a "leave by" too when it is reached at the traveller's own pace (a car or
+ * a ride, not a shuttle that runs to a timetable). Plans the app knows
+ * nothing about are left out, so nothing is shown rather than a guess.
  */
 export function planTimings(
   activities: Activity[],
@@ -130,30 +174,57 @@ export function planTimings(
   getReadyMinutes: number,
   /** The outfits picked for each plan, by the plan's id. */
   outfits: Map<string, ReadonlySet<string>>,
+  /** The usual way of getting around on this trip. */
+  tripMode: TravelMode = "drive",
 ): Map<string, PlanTiming> {
   const timings = new Map<string, PlanTiming>();
-  for (const [planId, origin] of origins(activities)) {
-    const plan = activities.find((activity) => activity.id === planId);
-    if (!plan || !isLocated(plan)) continue;
-    const travelMinutes = drives.get(legKey(pointKey(origin), pointKey(plan)));
-    if (travelMinutes === undefined || travelMinutes > LONGEST_DRIVE) continue;
+  const measured = origins(activities);
+  const named = reachedFrom(activities, (plan): plan is Activity => true);
+  for (const plan of activities) {
+    const mode = plan.travel_mode ?? tripMode;
+    const start = plan.start_time ? toMinutes(plan.start_time) : null;
+    const lockedLeave =
+      plan.leave_at && (start === null || toMinutes(plan.leave_at) <= start)
+        ? toMinutes(plan.leave_at)
+        : null;
+    const origin = measured.get(plan.id);
+    const road =
+      origin && isLocated(plan) && goesByRoad(plan, tripMode)
+        ? drives.get(legKey(pointKey(origin), pointKey(plan)))
+        : undefined;
+    const estimate =
+      road !== undefined && road <= LONGEST_DRIVE ? road : undefined;
+    // Leaving at 8:40 for something at 9:15 is a 35 minute journey.
+    const doorToDoor =
+      lockedLeave !== null && start !== null ? start - lockedLeave : undefined;
+    const travelMinutes = plan.travel_minutes ?? doorToDoor ?? estimate;
+    if (travelMinutes === undefined) continue;
+
+    const locked = plan.travel_minutes !== null || lockedLeave !== null;
     // Rounded down to five minutes: "leave by 6:35" reads better than 6:37.
-    const leave = plan.start_time
-      ? Math.floor(
-          (toMinutes(plan.start_time) - travelMinutes - ARRIVE_EARLY) / 5,
-        ) * 5
-      : null;
+    const worksBack = locked || TRAVEL_MODES[mode].ownPace;
+    const leave =
+      lockedLeave ??
+      (start !== null && worksBack
+        ? Math.floor((start - travelMinutes - ARRIVE_EARLY) / 5) * 5
+        : null);
     const ready =
       leave === null
         ? 0
         : readyMinutes(plan, activities, outfits, getReadyMinutes);
-    timings.set(planId, {
+    const from = origin ?? named.get(plan.id);
+    timings.set(plan.id, {
       travelMinutes,
-      from:
-        origin.category === "lodging" ? stayName(origin.title) : origin.title,
+      from: !from
+        ? "where you are"
+        : from.category === "lodging"
+          ? stayName(from.title)
+          : from.title,
       leaveBy: leave === null ? null : toClock(leave),
       getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
       changing: ready > 0 && ready < getReadyMinutes,
+      mode,
+      locked,
     });
   }
   return timings;

@@ -1,4 +1,8 @@
-import type { ActivityCategory, ActivityStatus } from "@/lib/database.types";
+import type {
+  ActivityCategory,
+  ActivityStatus,
+  TravelMode,
+} from "@/lib/database.types";
 
 export type QuickActivity = {
   title: string;
@@ -6,6 +10,8 @@ export type QuickActivity = {
   status: ActivityStatus;
   start_time: string | null;
   end_time: string | null;
+  /** How it is reached, when the line says: "Ski 9am by shuttle". */
+  travel_mode: TravelMode | null;
 };
 
 // Checked in order, so "dinner at the hotel" is food and "drive to the inn"
@@ -78,13 +84,12 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "check-in",
       "check out",
       "check-out",
-      "lodge",
-      "cabin",
-      "resort",
       "motel",
       "hostel",
       "vrbo",
       "b&b",
+      "stay at",
+      "staying at",
     ],
   ],
   [
@@ -110,13 +115,29 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "pack",
       "unpack",
       "get ready",
+      "getting ready",
+      "shower",
+      "wake up",
+      "alarm",
+      "sleep",
       "sleep in",
+      "bedtime",
+      "bed time",
       "free time",
       "chill",
       "downtime",
     ],
   ],
 ];
+
+// A place to stay only when it is the subject of the line. "Field Guide
+// Lodge" is a stay; "Ski at Stowe Mountain Resort" and "Sledding by the
+// cabin" are things to do there.
+const STAY_NAME = /(^|[^a-z])(lodge|cabin|resort|chalet)(s)?($|[^a-z])/i;
+const SOMEWHERE =
+  /\b(at|to|from|near|by|in|around|behind)\s+(the\s+|our\s+)?.*\b(lodge|cabin|resort|chalet)/i;
+const DOING =
+  /(^|[^a-z])(ski|skiing|snowboard|sled|skat|hik|spa|massage|tour|swim|visit|shop|tubing|snowshoe|lift|day)/i;
 
 const MATCHERS = KEYWORDS.map(
   ([category, words]) =>
@@ -127,7 +148,39 @@ const MATCHERS = KEYWORDS.map(
 );
 
 export function guessActivityCategory(title: string): ActivityCategory {
-  return MATCHERS.find(([, pattern]) => pattern.test(title))?.[0] ?? "activity";
+  const matched = MATCHERS.find(([, pattern]) => pattern.test(title))?.[0];
+  if (matched) return matched;
+  const stay =
+    STAY_NAME.test(title) && !SOMEWHERE.test(title) && !DOING.test(title);
+  return stay ? "lodging" : "activity";
+}
+
+const BY: Record<string, TravelMode> = {
+  shuttle: "shuttle",
+  train: "train",
+  bus: "bus",
+  taxi: "ride",
+  cab: "ride",
+  uber: "ride",
+  lyft: "ride",
+  car: "drive",
+  plane: "plane",
+  ferry: "ferry",
+  foot: "walk",
+};
+const BY_WAY = new RegExp(
+  `[\\s,(]*\\b(?:by|via|on)\\s+(?:the\\s+)?(${Object.keys(BY).join("|")})\\b\\)?`,
+  "i",
+);
+
+/** Lifts "by shuttle" or "on foot" out of a line. */
+function extractWay(text: string): { rest: string; mode: TravelMode | null } {
+  const match = text.match(BY_WAY);
+  if (!match) return { rest: text, mode: null };
+  return {
+    rest: text.replace(match[0], " "),
+    mode: BY[match[1].toLowerCase()],
+  };
 }
 
 /** One clock time as typed: "7", "7:30", "7pm", "19:30". */
@@ -248,11 +301,13 @@ function extractTime(text: string): Found {
 
 /**
  * Turns one typed line into a plan. "Dinner at Hen of the Wood 7pm" becomes
- * a food plan at 19:00, "Skiing 9am-3pm" gets a start and an end, and
- * "sushi?" or "maybe sushi" becomes a maybe.
+ * a food plan at 19:00, "Skiing 9am-3pm" gets a start and an end, "sushi?"
+ * or "maybe sushi" becomes a maybe, and "Ski 9am by shuttle" is reached by
+ * shuttle.
  */
 export function parseQuickActivity(input: string): QuickActivity | null {
-  const { rest, time, end } = extractTime(input);
+  const { rest: timeless, time, end } = extractTime(input);
+  const { rest, mode } = extractWay(timeless);
   const maybe = /^\s*maybe\b[\s:,-]*/i.test(rest) || /\?\s*$/.test(rest);
   const title = rest
     .replace(/^\s*maybe\b[\s:,-]*/i, "")
@@ -268,5 +323,6 @@ export function parseQuickActivity(input: string): QuickActivity | null {
     status: maybe ? "idea" : "planned",
     start_time: time,
     end_time: end,
+    travel_mode: mode,
   };
 }

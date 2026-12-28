@@ -1,7 +1,7 @@
 import {
-  Car,
   ExternalLink,
   Hash,
+  Lock,
   MapPin,
   Navigation,
   Phone,
@@ -10,12 +10,19 @@ import type { ReactNode } from "react";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
+import { TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
-import type { Activity } from "@/lib/database.types";
+import type { Activity, TravelMode } from "@/lib/database.types";
 import { formatShortDay, formatTime } from "@/lib/dates";
-import { deleteActivity, saveActivity, setActivityStatus } from "./actions";
+import {
+  deleteActivity,
+  saveActivity,
+  setActivityStatus,
+  setEntryReady,
+} from "./actions";
 import { ActivityForm } from "./activity-form";
-import { ACTIVITY_CATEGORIES } from "./categories";
+import { EntryTag } from "./entry-tag";
+import { planKind } from "./kinds";
 import { directionsLink, mapLink } from "./maps";
 
 /** A stay's two times are check-in and check-out, days apart, not a range. */
@@ -31,6 +38,28 @@ function timeLabel(activity: Activity): string | null {
     : start;
 }
 
+const capitalised = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+/**
+ * The line about getting to a plan: "18 min drive from the lodge · leave by
+ * 6:35 PM". A time the traveller set reads "leave at", since it is theirs
+ * and not worked back from an estimate.
+ */
+function journeyLine(activity: Activity, timing: PlanTiming): string {
+  const theirLeaveTime =
+    timing.leaveBy !== null &&
+    activity.leave_at?.slice(0, 5) === timing.leaveBy;
+  return [
+    `${formatDrive(timing.travelMinutes)} ${TRAVEL_MODES[timing.mode].by} from ${timing.from}`,
+    timing.leaveBy &&
+      `leave ${theirLeaveTime ? "at" : "by"} ${formatTime(timing.leaveBy)}`,
+    timing.getReadyBy &&
+      `${timing.changing ? "change outfits" : "get ready"} from ${formatTime(timing.getReadyBy)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** One plan on a day. Tapping it opens the full form. */
 export function ActivityCard({
   activity,
@@ -40,6 +69,7 @@ export function ActivityCard({
   comingFrom,
   temperature,
   timing,
+  tripMode = "drive",
   children,
 }: {
   activity: Activity;
@@ -51,17 +81,26 @@ export function ActivityCard({
   comingFrom?: string | null;
   /** The forecast temperature when this starts, in whole degrees. */
   temperature?: number;
-  /** The drive here and when to leave, once known. */
+  /** The journey here and when to leave, once known. */
   timing?: PlanTiming;
+  /** How the travellers usually get around on this trip. */
+  tripMode?: TravelMode;
   /** More links for the row under the plan, such as its outfits. */
   children?: ReactNode;
 }) {
-  const { icon: Icon, tint, label } = ACTIVITY_CATEGORIES[activity.category];
+  const { icon: Icon, tint, label } = planKind(activity);
   const maybe = activity.status === "idea";
   const skipped = activity.status === "skipped";
-  // Looked up by name and not found, which only an address can fix.
+  const way = TRAVEL_MODES[timing?.mode ?? activity.travel_mode ?? tripMode];
+  const WayIcon = way.icon;
+  // Looked up by name and not found, which only an address can fix. It only
+  // matters for a plan the app would otherwise have estimated a drive to.
   const unpinned =
-    activity.located_as !== null && activity.lat === null && !skipped;
+    activity.located_as !== null &&
+    activity.lat === null &&
+    !skipped &&
+    !timing &&
+    way.byRoad;
   const time = timeLabel(activity);
   const stay =
     isStay(activity) && activity.end_day
@@ -77,6 +116,7 @@ export function ActivityCard({
       activity.url ||
       activity.phone ||
       activity.confirmation ||
+      activity.entry ||
       children,
   );
 
@@ -119,25 +159,30 @@ export function ActivityCard({
               </span>
               {timing && !skipped && (
                 <span className="mt-1 flex items-start gap-1.5 text-sm text-pine-deep">
-                  <Car className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <WayIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>
-                    {[
-                      `${formatDrive(timing.travelMinutes)} from ${timing.from}`,
-                      timing.leaveBy &&
-                        `leave by ${formatTime(timing.leaveBy)}`,
-                      timing.getReadyBy &&
-                        `${timing.changing ? "change outfits" : "get ready"} from ${formatTime(timing.getReadyBy)}`,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {journeyLine(activity, timing)}
+                    {timing.locked && (
+                      <Lock
+                        className="ml-1 inline size-3 align-baseline opacity-70"
+                        aria-label="locked in by you"
+                      />
+                    )}
                   </span>
+                </span>
+              )}
+              {!timing && !skipped && activity.travel_mode && (
+                // Chosen, with nothing yet to work a time out from.
+                <span className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <WayIcon className="size-4 shrink-0" aria-hidden />
+                  {capitalised(way.by === "drive" ? "by car" : way.by)}
                 </span>
               )}
               {unpinned && (
                 <span className="mt-1 block text-sm text-muted-foreground">
                   {activity.location
-                    ? "This address was not found on the map, so there are no drive times."
-                    : "Not found on the map by name. Add the address to get drive times."}
+                    ? "This address was not found on the map, so there is no travel time. You can type one in."
+                    : "Not found on the map by name. Add the address for a travel time, or type one in."}
                 </span>
               )}
               {activity.notes && (
@@ -152,6 +197,7 @@ export function ActivityCard({
         <ActivityForm
           action={saveActivity.bind(null, spaceKey, tripId, activity.id)}
           activity={activity}
+          tripMode={tripMode}
           footer={
             <ConfirmButton
               action={deleteActivity.bind(null, spaceKey, activity.id)}
@@ -204,6 +250,13 @@ export function ActivityCard({
                 <Navigation className="size-4 shrink-0" /> Directions
               </a>
             )}
+          {activity.entry && (
+            <EntryTag
+              entry={activity.entry}
+              ready={activity.entry_ready}
+              onChange={setEntryReady.bind(null, spaceKey, activity.id)}
+            />
+          )}
           {activity.confirmation && (
             <span className="plan-link select-all font-mono">
               <Hash className="size-4 shrink-0" />
