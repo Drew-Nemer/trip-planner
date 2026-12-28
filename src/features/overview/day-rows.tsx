@@ -44,7 +44,11 @@ export function DayRows({
   tripId: string;
 }) {
   return (
-    <section aria-labelledby="days-heading" className="space-y-3">
+    <section
+      aria-labelledby="days-heading"
+      data-tour="overview-days"
+      className="space-y-3"
+    >
       <h2 id="days-heading" className="font-display text-xl">
         Day by day
       </h2>
