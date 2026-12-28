@@ -1,6 +1,6 @@
 import { wantsOutfit } from "@/features/itinerary/kinds";
 import type { Activity, Outfit, Person } from "@/lib/database.types";
-import { formatShortDay } from "@/lib/dates";
+import { formatShortDay, formatTime } from "@/lib/dates";
 import type { OutfitView } from "./queries";
 import { TIME_OF_DAY_VALUES, whenLabel } from "./when";
 
@@ -46,13 +46,18 @@ export function wornFor(
 ): { text: string; more: number } | null {
   const [first, ...rest] = outfit.plans;
   if (first) {
+    // Without a name of its own it is already called by this plan, so the
+    // line under it says when instead of saying the plan twice.
+    const what = outfit.own_name
+      ? first.title
+      : first.start_time && formatTime(first.start_time);
     return {
-      text: `${shortDay(first.day)} · ${first.title}`,
+      text: [shortDay(first.day), what].filter(Boolean).join(" · "),
       more: rest.length,
     };
   }
   const when = whenLabel(outfit);
-  return when ? { text: when, more: 0 } : null;
+  return when && when !== outfit.name ? { text: when, more: 0 } : null;
 }
 
 /**

@@ -260,6 +260,7 @@ export default async function SchedulePage({
             </Empty>
           </div>
         )}
+
         {/* Above the hours, where it can be seen without scrolling past them. */}
         <KeepBox key={`${view} ${from}`} wanted={empty || view === "day"}>
           <div className="max-w-2xl">

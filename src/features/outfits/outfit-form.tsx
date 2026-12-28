@@ -34,13 +34,13 @@ export function OutfitForm({
       className="space-y-4"
     >
       <div className="grid grid-cols-[1fr_8rem] gap-3">
-        <Field label="Outfit name">
+        <Field label="Outfit name" hint="optional">
           <input
             name="name"
-            className="input"
-            required
+            className="input as-typed"
             maxLength={80}
-            defaultValue={outfit.name}
+            defaultValue={outfit.own_name ?? ""}
+            placeholder={outfit.own_name ? undefined : outfit.name}
           />
         </Field>
         <Field label="Whose">
