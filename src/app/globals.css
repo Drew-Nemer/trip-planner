@@ -602,9 +602,11 @@
   .field-label {
     @apply mb-1.5 block text-[13px] font-semibold text-muted-foreground;
   }
-  /* 16px text keeps iOS from zooming the page when a field is focused. */
+  /* 16px text keeps iOS from zooming the page when a field is focused.
+     A field is a box with corners, so it never reads as a pill button. */
   .input {
-    @apply block min-h-11 w-full rounded-xl border border-input bg-glass-strong px-3.5 text-base text-foreground placeholder:text-muted-foreground/85 focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring;
+    border-radius: 12px;
+    @apply block min-h-11 w-full border border-input bg-glass-strong px-3.5 text-base text-foreground placeholder:text-muted-foreground/85 focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring;
   }
   textarea.input {
     @apply py-2.5;
@@ -612,8 +614,78 @@
   .chip {
     @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-glass-border bg-glass-strong px-3.5 text-sm text-foreground;
   }
+  /* A filter that is on. Not ink: ink fill is for the one main action and
+     for where you are in the bar. */
   .chip-on {
-    @apply border-primary bg-primary text-primary-foreground;
+    @apply font-semibold;
+    border-color: color-mix(
+      in oklab,
+      var(--tint, var(--foreground)) 55%,
+      var(--foreground)
+    );
+    color: color-mix(
+      in oklab,
+      var(--tint, var(--foreground)) 55%,
+      var(--foreground)
+    );
+    background: color-mix(
+      in oklab,
+      var(--tint, var(--foreground)) 12%,
+      var(--surface)
+    );
+  }
+
+  /* The controls. Rules and pictures: design/ui-elements.md, "Controls".
+     One toolbar per screen, right under the title. */
+  .toolbar {
+    @apply flex min-h-11 items-center gap-1;
+  }
+  /* View switch: the same things, arranged another way. One joined track. */
+  .seg {
+    @apply inline-flex shrink-0 items-center rounded-full bg-secondary p-0.5;
+  }
+  .seg-item {
+    @apply inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-9 sm:px-3;
+  }
+  .seg-on {
+    @apply font-semibold text-foreground;
+    background: var(--surface);
+    box-shadow:
+      0 1px 2px rgb(17 17 20 / 0.12),
+      0 0 0 0.5px rgb(17 17 20 / 0.06);
+  }
+  /* A tool in the toolbar: filter, sort, more. No outline until it is on. */
+  .tool {
+    @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary sm:min-h-9 sm:min-w-9;
+  }
+  .tool-on {
+    @apply font-semibold;
+    color: color-mix(
+      in oklab,
+      var(--tint, var(--foreground)) 55%,
+      var(--foreground)
+    );
+    background: color-mix(
+      in oklab,
+      var(--tint, var(--foreground)) 12%,
+      var(--surface)
+    );
+  }
+  /* A tag says something about one thing: whose, which bag, what kind. It is
+     not a button, so it has corners, no outline, and no press. */
+  .tag {
+    @apply inline-flex h-[22px] shrink-0 items-center gap-1 px-1.5 text-xs leading-none font-semibold whitespace-nowrap;
+    border-radius: 6px;
+    color: color-mix(
+      in oklab,
+      var(--tint, var(--muted-foreground)) 60%,
+      var(--foreground)
+    );
+    background: color-mix(
+      in oklab,
+      var(--tint, var(--muted-foreground)) 12%,
+      var(--surface)
+    );
   }
   /* The small links under a plan: map, website, outfits. */
   .plan-link {

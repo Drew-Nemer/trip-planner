@@ -8,6 +8,7 @@ Tripkit includes code adapted from the projects below. Each is released under th
 | packing-list by Josh Approved (github.com/Josh-Approved/packing-list) | Copyright (c) 2026 Josh Williams | The amount calculation, the starter kits with their three levels, and the "one is enough for the group" flag (`src/data/trip.ts`) | `src/features/packing/amounts.ts`, `src/features/packing/kits.ts` |
 | Pocket Wardrobe (github.com/abjelosevic88/pocket-homelab-wardrobe) | Copyright (c) 2026 Aleksandar Bjelosevic | 43 flat garment drawings (`web/src/components/Garment.tsx`) | `src/features/outfits/garment-picture/shapes.ts` |
 | HumanForge Forge2D (github.com/abdulrehman043/humanforge) | Copyright (c) 2026 humanforge contributors | The outline and proportions of four hair and head-covering shapes (afro, half-up bun, space buns, hijab), re-fitted to Tripkit's figure (`src/forge2d/`) | `src/features/outfits/croquis/hair-extra.ts` |
+| NomadNote (github.com/Ghostsheep1/NomadNote) | Copyright (c) 2026 Henrique Ribeiro | Four of the trip checks: a day with too much in it, the same plan twice, a plan with no place, and a plan that may need booking (`analyzeTrip` in `features/itinerary/algorithm.ts`, `estimateReservationRisk` in `components/TripStressRadar.tsx`) | `src/features/itinerary/trip-check.ts` |
 
 When code from another project is brought in, add a row for it here in the same change, and put an "adapted from" comment at the top of the file that carries it. Ideas rebuilt in Tripkit's own code need no entry.
 

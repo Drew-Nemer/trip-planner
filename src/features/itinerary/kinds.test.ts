@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityCategory } from "@/lib/database.types";
-import { planKind, wantsOutfit } from "./kinds";
+import { isReturn, planKind, returnsTo, wantsOutfit } from "./kinds";
 
 const kind = (title: string, category: ActivityCategory) =>
   planKind({ title, category });
@@ -57,5 +57,37 @@ describe("planKind", () => {
     expect(kind("Unpacking the history of Stowe", "food").outfit).toBe(
       "wanted",
     );
+  });
+});
+
+describe("the way back", () => {
+  it("knows a trip back to the stay by its name", () => {
+    for (const title of [
+      "Back to Field Guide Lodge",
+      "Back to the lodge",
+      "Return to the hotel",
+      "Head back",
+    ]) {
+      expect(isReturn({ title, category: "travel" }), title).toBe(true);
+    }
+    expect(isReturn({ title: "Backcountry tour", category: "activity" })).toBe(
+      false,
+    );
+    expect(isReturn({ title: "Dinner at Back Bay", category: "food" })).toBe(
+      false,
+    );
+  });
+
+  it("shows it as the way back, and a named ride by the ride", () => {
+    expect(kind("Back to Field Guide Lodge", "travel").label).toBe("Way back");
+    expect(kind("Shuttle back to the lodge", "travel").label).toBe("Shuttle");
+    expect(kind("Back to Field Guide Lodge", "travel").outfit).toBe("optional");
+  });
+
+  it("names where it ends", () => {
+    expect(returnsTo("Back to the Field Guide Lodge")).toBe(
+      "Field Guide Lodge",
+    );
+    expect(returnsTo("Back to Trapp Family Lodge")).toBe("Trapp Family Lodge");
   });
 });
