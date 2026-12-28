@@ -124,10 +124,11 @@ export function TitleStrip({
         <Neighbour side="after" to={turn.after} arrows={arrows} />
       )}
       {/* Pages outside the areas say their name here, and on a tablet the
-          name needs the room. */}
+          name needs the room. So do the days of the calendar, with its zoom
+          buttons in the same bar. */}
       {beside && (
         <span
-          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong ? "max-2xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
+          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong || (turn && zoom) ? "max-2xl:hidden" : zoom ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
         >
           {beside}
         </span>
