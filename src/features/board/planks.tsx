@@ -16,7 +16,10 @@ export const Planks = memo(function Planks({ board }: { board: Board }) {
   const across = sizes.path * 2;
   const line = path
     .filter((_, index) => index % 2 === 0)
-    .map(({ x, y }, index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
+    .map(
+      ({ x, y }, index) =>
+        `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`,
+    )
     .join("");
 
   const planks = [];
@@ -33,7 +36,7 @@ export const Planks = memo(function Planks({ board }: { board: Board }) {
 
   return (
     <svg
-      aria-hidden
+      aria-hidden="true"
       className="pointer-events-none absolute top-0 left-0"
       width={width}
       height={height}

@@ -3,7 +3,6 @@ import bed from "./pictures/bed.jpg";
 import boat from "./pictures/boat.jpg";
 import breakfast from "./pictures/breakfast.jpg";
 import bus from "./pictures/bus.jpg";
-import cocoa from "./pictures/cocoa.jpg";
 import coffee from "./pictures/coffee.jpg";
 import dinner from "./pictures/dinner.jpg";
 import drinks from "./pictures/drinks.jpg";
@@ -42,7 +41,6 @@ export const SCENES = {
   boat: boat.src,
   breakfast: breakfast.src,
   bus: bus.src,
-  cocoa: cocoa.src,
   coffee: coffee.src,
   dinner: dinner.src,
   drinks: drinks.src,

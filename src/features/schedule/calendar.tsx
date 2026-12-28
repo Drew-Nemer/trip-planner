@@ -11,6 +11,7 @@ import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { packingState } from "@/features/outfits/looks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import type { OutfitView } from "@/features/outfits/queries";
+import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { figureOf } from "@/features/spaces/avatar";
 import type {
   Activity,
@@ -33,7 +34,6 @@ import {
 } from "./layout";
 import { NowLine, TodayMark } from "./now-line";
 import { OutfitPicker } from "./outfit-picker";
-import { PlanPanel } from "./plan-panel";
 import { ShowAdded } from "./show-added";
 
 /** One column of the outfit rail: a person, or outfits that are nobody's. */
@@ -409,14 +409,9 @@ function PlanLane({
               className={`@container absolute ${block.moment ? "min-h-5 px-px" : "min-h-7 p-px"}`}
               style={place(block, fromHour, block)}
             >
-              <PlanPanel
-                activity={block.activity}
-                outfits={[...shared.outfits.values()]}
-                worn={new Set(shared.wornFor.get(block.activity.id) ?? [])}
-                people={shared.people}
-                spaceKey={shared.spaceKey}
-                tripId={shared.tripId}
-                tripMode={shared.tripMode}
+              <OpenPlan
+                id={block.activity.id}
+                label={`${block.activity.title}. Open this plan.`}
                 className={block.moment ? MOMENT : BLOCK}
               >
                 {block.moment ? (
@@ -434,7 +429,7 @@ function PlanLane({
                     }
                   />
                 )}
-              </PlanPanel>
+              </OpenPlan>
             </div>
           </div>
         );
@@ -509,14 +504,9 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
           style={{ gridTemplateColumns: "var(--lanes)" }}
         >
           <div className="@container p-px" data-plan={activity.id}>
-            <PlanPanel
-              activity={activity}
-              outfits={[...shared.outfits.values()]}
-              worn={new Set(shared.wornFor.get(activity.id) ?? [])}
-              people={shared.people}
-              spaceKey={shared.spaceKey}
-              tripId={shared.tripId}
-              tripMode={shared.tripMode}
+            <OpenPlan
+              id={activity.id}
+              label={`${activity.title}. Open this plan.`}
               className={`${BLOCK} ${activity.status === "idea" ? "border-dashed bg-transparent shadow-none" : ""}`}
             >
               <PlanFace
@@ -524,7 +514,7 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
                 time={activity.status === "idea" ? { from: "Maybe" } : null}
                 lines={2}
               />
-            </PlanPanel>
+            </OpenPlan>
           </div>
           {shared.lanes.map((lane) => {
             const outfits = laneOutfits(activity.id, lane, shared);

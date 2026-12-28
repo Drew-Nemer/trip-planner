@@ -12,16 +12,56 @@ const GROUNDS: Record<
   Scene,
   { near: string; far: string; shade: string; trees: TreeKind[] }
 > = {
-  "snowy-mountains": { near: "#ffffff", far: "#e4ebf4", shade: "#9db3c4", trees: ["fir"] },
-  "snowy-city": { near: "#ffffff", far: "#e4ebf4", shade: "#9db3c4", trees: ["fir", "lamp", "fir"] },
-  "snowy-forest": { near: "#ffffff", far: "#e4ebf4", shade: "#9db3c4", trees: ["fir"] },
-  mountains: { near: "#f2f4e8", far: "#e3ebd8", shade: "#9fb391", trees: ["fir"] },
-  beach: { near: "#fef9ed", far: "#f8eedb", shade: "#cdb48c", trees: ["palm", "tuft", "tuft"] },
-  city: { near: "#f9f7f2", far: "#eae9e5", shade: "#b3aea6", trees: ["leafy", "lamp", "leafy"] },
+  "snowy-mountains": {
+    near: "#ffffff",
+    far: "#e4ebf4",
+    shade: "#9db3c4",
+    trees: ["fir"],
+  },
+  "snowy-city": {
+    near: "#ffffff",
+    far: "#e4ebf4",
+    shade: "#9db3c4",
+    trees: ["fir", "lamp", "fir"],
+  },
+  "snowy-forest": {
+    near: "#ffffff",
+    far: "#e4ebf4",
+    shade: "#9db3c4",
+    trees: ["fir"],
+  },
+  mountains: {
+    near: "#f2f4e8",
+    far: "#e3ebd8",
+    shade: "#9fb391",
+    trees: ["fir"],
+  },
+  beach: {
+    near: "#fef9ed",
+    far: "#f8eedb",
+    shade: "#cdb48c",
+    trees: ["palm", "tuft", "tuft"],
+  },
+  city: {
+    near: "#f9f7f2",
+    far: "#eae9e5",
+    shade: "#b3aea6",
+    trees: ["leafy", "lamp", "leafy"],
+  },
   lake: { near: "#f2f4e8", far: "#e5ecda", shade: "#9fb391", trees: ["fir"] },
   forest: { near: "#f2f5e6", far: "#e3ebd8", shade: "#9fb391", trees: ["fir"] },
-  desert: { near: "#fff1e2", far: "#f6e1c8", shade: "#cfa67f", trees: ["cactus", "tuft", "cactus"] },
-  countryside: { near: "#f2f4e8", far: "#e5ecda", shade: "#9fb391", trees: ["leafy"] },
+  desert: {
+    near: "#fff1e2",
+    far: "#f6e1c8",
+    shade: "#cfa67f",
+    trees: ["cactus", "tuft", "cactus"],
+  },
+  countryside: {
+    near: "#f2f4e8",
+    far: "#e5ecda",
+    shade: "#9fb391",
+    trees: ["leafy"],
+  },
 };
 
 /** What lies under the last hill, for the page behind the board. */
@@ -37,7 +77,7 @@ export function Ground({ board, scene }: { board: Board; scene: Scene }) {
   const later = days.slice(1);
   return (
     <svg
-      aria-hidden
+      aria-hidden="true"
       className="pointer-events-none absolute top-0 left-0"
       width={width}
       height={height}
@@ -66,10 +106,7 @@ export function Ground({ board, scene }: { board: Board; scene: Scene }) {
                 opacity={0.16}
               />
             ))}
-            <path
-              d={`${line}V${deep}H0Z`}
-              fill="url(#board-hill)"
-            />
+            <path d={`${line}V${deep}H0Z`} fill="url(#board-hill)" />
           </g>
         );
       })}
@@ -124,7 +161,10 @@ function TreeShapes() {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <path d="M0 0h4.500v-44a4.500 4.500 0 0 0-4.500-4.500z" fill="#578a72" />
+        <path
+          d="M0 0h4.500v-44a4.500 4.500 0 0 0-4.500-4.500z"
+          fill="#578a72"
+        />
       </g>
       <g id="tree-tuft">
         <path
@@ -137,7 +177,12 @@ function TreeShapes() {
       </g>
       <g id="tree-lamp">
         <ellipse cx="7" cy="0" rx="12" ry="3" fill="#4f6272" opacity="0.18" />
-        <path d="M-3.500 0h7M0 0V-44" stroke="#48535f" strokeWidth="2.600" strokeLinecap="round" />
+        <path
+          d="M-3.500 0h7M0 0V-44"
+          stroke="#48535f"
+          strokeWidth="2.600"
+          strokeLinecap="round"
+        />
         <path d="M-5-57h10l-2 13h-6z" fill="#ffe3a0" />
         <path d="M-7-57h14l-4-5h-6z" fill="#48535f" />
       </g>

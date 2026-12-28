@@ -139,7 +139,10 @@ export function smooth(points: Point[]): PathPoint[] {
         (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
     for (let step = i === 0 ? 0 : 1; step <= steps; step += 1) {
       const t = step / steps;
-      const point = { x: at(t, a.x, b.x, c.x, d.x), y: at(t, a.y, b.y, c.y, d.y) };
+      const point = {
+        x: at(t, a.x, b.x, c.x, d.x),
+        y: at(t, a.y, b.y, c.y, d.y),
+      };
       const last = line[line.length - 1];
       if (last) run += Math.hypot(point.x - last.x, point.y - last.y);
       line.push({ ...point, at: run });
@@ -170,7 +173,10 @@ export function layOut(
   const phone = width < WIDE;
   const edge = side + (phone ? 12 : 26);
   // The bend at the end of a row comes out a little past the last card.
-  const bend = { left: side + (phone ? 20 : 24), right: width - side - (phone ? 20 : 24) };
+  const bend = {
+    left: side + (phone ? 20 : 24),
+    right: width - side - (phone ? 20 : 24),
+  };
 
   type Placed = Omit<Card, "stand"> & { along: 1 | -1; last: boolean };
   const placed: Placed[] = [];
@@ -200,7 +206,8 @@ export function layOut(
       // A short row leaves its free ground at the end or in the middle, by
       // turns, so two days with as many plans do not look alike.
       const reach = ids.length === perRow || row % 2 === 1 ? 1 : 0.7;
-      const step = ids.length > 1 ? ((to - from) * reach) / (ids.length - 1) : 0;
+      const step =
+        ids.length > 1 ? ((to - from) * reach) / (ids.length - 1) : 0;
       const alone = ids.length === 1 ? (to - from) * 0.18 : 0;
       for (const [column, id] of ids.entries()) {
         const card: Placed = {
@@ -310,7 +317,11 @@ function plant({ width, height, sizes, days, path }: Omit<Board, "trees">) {
   const trees: Tree[] = [];
   // About one to every so much ground, and a limit on the looking.
   const wanted = Math.round(((height - from) * width) / 24000);
-  for (let tries = 0; tries < wanted * 40 && trees.length < wanted; tries += 1) {
+  for (
+    let tries = 0;
+    tries < wanted * 40 && trees.length < wanted;
+    tries += 1
+  ) {
     const x = random() * width;
     const y = from + random() * (height - from);
     const scale = 0.7 + random() * 0.45;
