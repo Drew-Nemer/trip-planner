@@ -13,31 +13,20 @@ const subscription = {
     auth: "tBHItJI5svbpez7KI4CCXg",
   },
 };
-const now = Date.parse("2026-12-28T21:40:00Z");
-const request = {
-  subscription,
-  round: "locked",
-  id: "locked-abc123",
-  due: now + 180_000,
-  timeZone: "America/New_York",
-};
-const read = (body, options) => readPushRequest(body, { now, ...options });
+const request = { subscription, id: "test-abc123", waitSeconds: 20 };
 
 describe("readPushRequest", () => {
   it("accepts a request from an iPhone", () => {
-    expect(read(request)).toEqual({
-      ok: true,
-      value: { ...request, due: new Date(request.due), waitMs: 180_000 },
-    });
+    expect(readPushRequest(request)).toEqual({ ok: true, value: request });
   });
 
-  it("sends at once when no time is given", () => {
-    const { due: _, ...atOnce } = request;
-    expect(read(atOnce).value.waitMs).toBe(0);
+  it("sends at once when no wait is given", () => {
+    const { waitSeconds: _, ...atOnce } = request;
+    expect(readPushRequest(atOnce).value.waitSeconds).toBe(0);
   });
 
   it("drops anything extra a subscription carries", () => {
-    const { value } = read({
+    const { value } = readPushRequest({
       ...request,
       subscription: { ...subscription, expirationTime: null, extra: "x" },
     });
@@ -53,7 +42,7 @@ describe("readPushRequest", () => {
     ["not an address", "web.push.apple.com"],
   ])("refuses to send to %s", (_name, endpoint) => {
     const body = { ...request, subscription: { ...subscription, endpoint } };
-    expect(read(body).ok).toBe(false);
+    expect(readPushRequest(body).ok).toBe(false);
   });
 
   it("allows a named extra host for checks on a laptop", () => {
@@ -62,8 +51,10 @@ describe("readPushRequest", () => {
       endpoint: "https://localhost:4444/push/1",
     };
     const body = { ...request, subscription: local };
-    expect(read(body).ok).toBe(false);
-    expect(read(body, { alsoAllowed: ["localhost:4444"] }).ok).toBe(true);
+    expect(readPushRequest(body).ok).toBe(false);
+    expect(readPushRequest(body, { alsoAllowed: ["localhost:4444"] }).ok).toBe(
+      true,
+    );
   });
 
   it.each([
@@ -79,47 +70,34 @@ describe("readPushRequest", () => {
         subscription: { ...subscription, keys: { p256dh: "a b", auth: "c" } },
       },
     ],
-    ["an unknown round", { ...request, round: "toString" }],
     ["an id with odd characters", { ...request, id: "x/../y" }],
-    [
-      "a time too far ahead",
-      { ...request, due: now + LONGEST_WAIT_SECONDS * 1000 + 1 },
-    ],
-    ["a time already past", { ...request, due: now - 1 }],
-    ["a time that is not a number", { ...request, due: "soon" }],
+    ["too long a wait", { ...request, waitSeconds: LONGEST_WAIT_SECONDS + 1 }],
+    ["a wait backwards", { ...request, waitSeconds: -1 }],
+    ["a wait that is not a number", { ...request, waitSeconds: "soon" }],
   ])("refuses %s", (_name, body) => {
-    expect(read(body).ok).toBe(false);
+    expect(readPushRequest(body).ok).toBe(false);
   });
 });
 
 describe("pushMessage", () => {
-  const due = new Date("2026-12-28T21:43:00Z");
   const message = JSON.parse(
-    pushMessage({
-      id: "locked-abc123",
-      round: "locked",
-      due,
-      timeZone: "America/New_York",
-      origin: "https://example.test",
-    }),
+    pushMessage({ id: "test-abc123", origin: "https://example.test" }),
   );
 
   it("is written in the standard form a phone can show by itself", () => {
     expect(message.web_push).toBe(8030);
-    expect(message.notification.title).toBe("App notification: phone locked");
-    expect(message.notification.navigate).toBe("https://example.test/test/");
+    expect(message.notification.title).toBe("Reminders are working");
   });
 
-  it("says when it was due, so a late one is obvious", () => {
-    expect(message.notification.body).toContain("Due at 4:43 PM.");
+  it("opens the page with its id when tapped, so the page knows it was seen", () => {
+    expect(message.notification.navigate).toBe(
+      "https://example.test/test/?tapped=test-abc123",
+    );
   });
 
-  it("is also handed to the background script, which logs its arrival", () => {
+  it("is also handed to the background script, which notes its arrival", () => {
     expect(message.mutable).toBe(true);
-    expect(message.notification.data).toEqual({
-      id: "locked-abc123",
-      due: due.getTime(),
-    });
+    expect(message.notification.data).toEqual({ id: "test-abc123" });
   });
 
   it("fits well inside the 4 KB a push may carry", () => {

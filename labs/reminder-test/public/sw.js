@@ -1,8 +1,8 @@
-// The page's background script. It shows each notification the server
-// sends and notes the moment it reached this phone, so the page can say
-// how late it was.
+// The page's background script. It shows each notification the server sends,
+// and notes when it reached this phone and when it was tapped, so the page can
+// say whether reminders work here.
 
-const ARRIVALS = "arrivals";
+const NOTES = "arrivals";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
@@ -20,13 +20,22 @@ function proposed(event) {
   }
 }
 
-async function remember(id, arrived) {
-  const cache = await caches.open(ARRIVALS);
-  await cache.put(`/arrived/${id}`, new Response(String(arrived)));
+/** Keeps a note where the page can read it: "arrived" or "tapped". */
+async function note(kind, id, details) {
+  const cache = await caches.open(NOTES);
+  await cache.put(`/${kind}/${id}`, Response.json(details));
+}
+
+const windows = () => self.clients.matchAll({ type: "window" });
+
+async function noteArrival(id) {
+  const at = Date.now();
+  const open = await windows();
+  const inView = open.some((page) => page.visibilityState === "visible");
+  await note("arrived", id, { at, inView });
 }
 
 self.addEventListener("push", (event) => {
-  const arrived = Date.now();
   const { title, body, tag, data } = proposed(event);
   event.waitUntil(
     Promise.all([
@@ -36,17 +45,19 @@ self.addEventListener("push", (event) => {
         tag: tag || undefined,
         data,
       }),
-      data?.id ? remember(data.id, arrived).catch(() => {}) : null,
+      data?.id ? noteArrival(data.id).catch(() => {}) : null,
     ]),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
+  const id = event.notification.data?.id;
   event.notification.close();
   event.waitUntil(
     (async () => {
-      const open = await self.clients.matchAll({ type: "window" });
-      if (open.length) return open[0].focus();
+      if (id) await note("tapped", id, { at: Date.now() }).catch(() => {});
+      const [open] = await windows();
+      if (open) return open.focus();
       return self.clients.openWindow("/test/");
     })(),
   );

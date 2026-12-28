@@ -5,7 +5,7 @@ import { pushMessage, readPushRequest } from "../lib/push-request.js";
 import { vapidKeys } from "../lib/vapid.js";
 
 // The function stays alive for the wait, then sends.
-export const config = { maxDuration: 300 };
+export const config = { maxDuration: 120 };
 
 /** A notification that is this late is no use, so the push service drops it. */
 const KEEP_SECONDS = 600;
@@ -39,13 +39,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Sends one notification and says how the push service answered. */
 async function send(job, { origin, keys, device }) {
-  const { subscription, id, round, due, timeZone } = job;
-  const started = Date.now();
-  const outcome = { id, round, device, due: due.toISOString() };
+  const { subscription, id } = job;
+  const outcome = { id, device, sentAt: new Date().toISOString() };
   try {
     const response = await sendNotification(
       subscription,
-      pushMessage({ id, round, due, timeZone, origin }),
+      pushMessage({ id, origin }),
       {
         // Who is sending, for the push service: it must be an https address.
         vapidDetails: { subject: origin.replace(/^http:/, "https:"), ...keys },
@@ -61,7 +60,6 @@ async function send(job, { origin, keys, device }) {
       reason: String(error.body || error.message).slice(0, 300),
     });
   }
-  outcome.sentLateMs = started - due.getTime();
   console.log(JSON.stringify({ event: "push", ...outcome }));
   return outcome;
 }
@@ -90,17 +88,17 @@ export default {
         { status: 429 },
       );
 
-    const { waitMs, ...job } = read.value;
+    const { waitSeconds, ...job } = read.value;
     const context = {
       origin: siteOrigin(request),
       keys,
       device: deviceKind(request.headers.get("user-agent")),
     };
-    if (waitMs === 0) {
+    if (waitSeconds === 0) {
       const outcome = await send(job, context);
       return Response.json(outcome, { status: outcome.accepted ? 200 : 502 });
     }
-    waitUntil(sleep(waitMs).then(() => send(job, context)));
+    waitUntil(sleep(waitSeconds * 1000).then(() => send(job, context)));
     return Response.json({ id: job.id }, { status: 202 });
   },
 };

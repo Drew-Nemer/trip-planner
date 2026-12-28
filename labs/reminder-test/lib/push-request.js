@@ -1,9 +1,7 @@
 // What the page may ask the server to send, and the message that is sent.
 
-import { clock, ROUNDS } from "./ics.js";
-
-/** The longest wait before sending. The function holding it lives 5 minutes. */
-export const LONGEST_WAIT_SECONDS = 270;
+/** The longest wait before sending. The function holding it lives 2 minutes. */
+export const LONGEST_WAIT_SECONDS = 60;
 
 /**
  * Only real browser push services may be sent to. Without this the server
@@ -42,20 +40,15 @@ function isPushService(endpoint, alsoAllowed) {
 }
 
 /**
- * Checks a request to send one notification. Returns what to send, or the
- * reason it was refused. `due` is when to send, in milliseconds; without it
- * the notification goes at once. `alsoAllowed` names extra hosts, for local
- * checks.
+ * Checks a request to send one test notification. Returns what to send, or
+ * the reason it was refused. `waitSeconds` gives the person time to lock the
+ * phone first. `alsoAllowed` names extra hosts, for local checks.
  */
-export function readPushRequest(
-  body,
-  { alsoAllowed = [], now = Date.now() } = {},
-) {
+export function readPushRequest(body, { alsoAllowed = [] } = {}) {
   const refuse = (error) => ({ ok: false, error });
   if (typeof body !== "object" || body === null)
     return refuse("Not a request.");
-  const { subscription, round, id, timeZone } = body;
-  const due = body.due ?? now;
+  const { subscription, id, waitSeconds = 0 } = body;
 
   if (
     typeof subscription?.endpoint !== "string" ||
@@ -68,16 +61,13 @@ export function readPushRequest(
     !isKey(subscription.keys?.auth, 64)
   )
     return refuse("The subscription's keys are missing.");
-  if (!Object.hasOwn(ROUNDS, round)) return refuse("Unknown round.");
   if (typeof id !== "string" || !ID.test(id)) return refuse("Bad id.");
   if (
-    !Number.isInteger(due) ||
-    due < now ||
-    due - now > LONGEST_WAIT_SECONDS * 1000
+    !Number.isInteger(waitSeconds) ||
+    waitSeconds < 0 ||
+    waitSeconds > LONGEST_WAIT_SECONDS
   )
-    return refuse(
-      `It must be due in the next ${LONGEST_WAIT_SECONDS} seconds.`,
-    );
+    return refuse(`The wait must be 0 to ${LONGEST_WAIT_SECONDS} seconds.`);
 
   return {
     ok: true,
@@ -89,11 +79,8 @@ export function readPushRequest(
           auth: subscription.keys.auth,
         },
       },
-      round,
       id,
-      due: new Date(due),
-      waitMs: due - now,
-      timeZone: typeof timeZone === "string" ? timeZone.slice(0, 64) : "UTC",
+      waitSeconds,
     },
   };
 }
@@ -102,16 +89,17 @@ export function readPushRequest(
  * The notification, written in the standard "declarative" form: the phone
  * can show it by itself, even if the page's background script has been
  * cleared. `mutable` also hands it to that script, which notes when it came.
+ * Tapping it opens the page with its id, so the page knows it was seen.
  */
-export function pushMessage({ id, round, due, timeZone, origin }) {
+export function pushMessage({ id, origin }) {
   return JSON.stringify({
     web_push: 8030,
     notification: {
-      title: `App notification: ${ROUNDS[round]}`,
-      body: `Due at ${clock(due, timeZone)}. If your clock says later, it came late.`,
-      navigate: `${origin}/test/`,
+      title: "Reminders are working",
+      body: "This is what one looks like. Tap it to finish the test.",
+      navigate: `${origin}/test/?tapped=${id}`,
       tag: id,
-      data: { id, due: due.getTime() },
+      data: { id },
     },
     mutable: true,
   });

@@ -184,9 +184,7 @@ try {
     async () => {
       const response = await ask({
         subscription: subscriptionAt("/push/now"),
-        round: "hello",
-        id: "hello-1",
-        timeZone: "America/New_York",
+        id: "test-1",
       });
       const answer = await response.json();
       assert.equal(response.status, 200);
@@ -197,14 +195,14 @@ try {
       assert.equal(headers.urgency, "high");
       const message = JSON.parse(decrypt(body));
       assert.equal(message.web_push, 8030);
-      assert.equal(message.notification.title, "App notification: first try");
+      assert.equal(message.notification.title, "Reminders are working");
       assert.equal(
         message.notification.navigate,
-        "https://reminders.example/test/",
+        "https://reminders.example/test/?tapped=test-1",
       );
-      assert.equal(message.notification.data.id, "hello-1");
+      assert.equal(message.notification.data.id, "test-1");
       assert.ok(
-        !body.toString("latin1").includes("App notification"),
+        !body.toString("latin1").includes("Reminders are"),
         "the text is not sent in the clear",
       );
     },
@@ -232,8 +230,7 @@ try {
     async () => {
       const response = await ask({
         subscription: subscriptionAt("/push/refuse"),
-        round: "hello",
-        id: "hello-2",
+        id: "test-2",
       });
       const answer = await response.json();
       assert.equal(response.status, 502);
@@ -246,12 +243,10 @@ try {
     "a notification with a wait is answered at once and sent when it is due",
     async () => {
       const asked = Date.now();
-      const due = asked + 2000;
       const response = await ask({
         subscription: subscriptionAt("/push/later"),
-        round: "locked",
-        id: "locked-1",
-        due,
+        id: "test-3",
+        waitSeconds: 2,
       });
       assert.equal(response.status, 202);
       assert.ok(
@@ -263,11 +258,7 @@ try {
       const sent = received.get("/push/later");
       assert.ok(sent, "it is sent once the wait is over");
       const message = JSON.parse(decrypt(sent.body));
-      assert.equal(message.notification.data.due, due);
-      assert.equal(
-        message.notification.title,
-        "App notification: phone locked",
-      );
+      assert.equal(message.notification.data.id, "test-3");
     },
   );
 
@@ -279,8 +270,7 @@ try {
           ...subscriptionAt("/x"),
           endpoint: "https://example.com/x",
         },
-        round: "locked",
-        id: "locked-2",
+        id: "test-4",
       });
       assert.equal(response.status, 400);
     },

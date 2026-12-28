@@ -82,20 +82,29 @@ h2 {
   outline: none;
 }
 
-.screen footer {
-  padding-top: 0.5rem;
+/* Whether reminders are on, always in the same place and always with a reason. */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
 }
 
-.bar {
-  height: 0.25rem;
-  border-radius: 99px;
-  background: var(--line);
+.status::before {
+  content: "";
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  border: 2px solid var(--quiet);
 }
 
-.bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
+.status.good {
+  color: var(--done);
+}
+
+.status.good::before {
+  border-color: var(--done);
   background: var(--done);
 }
 
@@ -205,19 +214,6 @@ button.link {
 .note.problem {
   background: var(--todo-soft);
   color: #8a1f10;
-}
-
-textarea {
-  width: 100%;
-  min-height: 11rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid rgb(17 17 20 / 0.26);
-  border-radius: 0.625rem;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.875rem;
-  line-height: 1.45;
 }
 
 .share-icon {
