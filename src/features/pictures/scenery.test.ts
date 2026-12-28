@@ -23,7 +23,7 @@ describe("sceneryFor", () => {
       sceneryFor({ places: ["Miami Beach"], plans: plans("Dinner") })[0],
     ).toBe("beach");
     expect(
-      sceneryFor({ places: ["New York City"], plans: plans("Museum") })[0],
+      sceneryFor({ places: ["Our city trip"], plans: plans("Museum") })[0],
     ).toBe("city");
     expect(
       sceneryFor({ places: ["Tahoe"], plans: plans("Kayak", "Lake house") }),
@@ -32,10 +32,58 @@ describe("sceneryFor", () => {
 
   it("puts snow on a city only when a plan mentions it", () => {
     const places = ["Quebec City"];
-    expect(sceneryFor({ places, plans: plans("Museum") })[0]).toBe("city");
+    expect(sceneryFor({ places, plans: plans("Museum") })[0]).toBe("old-town");
     expect(
-      sceneryFor({ places, plans: plans("Museum", "Ice skating") })[0],
-    ).toBe("snowy-city");
+      sceneryFor({ places, plans: plans("Museum", "Ice skating") }),
+    ).toEqual(["snowy-city", "old-town", "city", "countryside"]);
+  });
+
+  it("picks the kind of city that comes closest, then the skyline", () => {
+    const first = (place: string, ...titles: string[]) =>
+      sceneryFor({ places: [place], plans: plans(...titles) })[0];
+    expect(
+      sceneryFor({ places: ["Boston weekend"], plans: plans("Dinner") }),
+    ).toEqual(["brownstones", "city", "countryside"]);
+    expect(first("Rome")).toBe("old-town");
+    expect(first("Seattle", "Museum")).toBe("harbor-city");
+    expect(first("New York", "Broadway show")).toBe("downtown");
+    expect(first("Montréal", "Café")).toBe("brownstones");
+    // Nothing says which kind of city, so it stays the skyline.
+    expect(first("City weekend", "Museum")).toBe("city");
+  });
+
+  it("reads the kind of city from the plans when the name is not known", () => {
+    const places = ["City break"];
+    expect(
+      sceneryFor({ places, plans: plans("Cathedral", "Castle tour") })[0],
+    ).toBe("old-town");
+    expect(
+      sceneryFor({ places, plans: plans("Harbor walk", "Ferry") })[0],
+    ).toBe("harbor-city");
+  });
+
+  it("does not let one plan change what a city looks like", () => {
+    expect(
+      sceneryFor({ places: ["Rome"], plans: plans("Ferry", "Dinner") })[0],
+    ).toBe("old-town");
+  });
+
+  it("keeps a ski trip in the mountains when it starts in a city", () => {
+    expect(
+      sceneryFor({ places: ["Vermont", "Boston"], plans: plans("Ski") })[0],
+    ).toBe("snowy-mountains");
+    expect(sceneryFor({ places: ["Park City"], plans: [] })[0]).toBe(
+      "mountains",
+    );
+  });
+
+  it("does not take a train to a city for a trip to it", () => {
+    expect(
+      sceneryFor({ places: ["Vermont"], plans: plans("Train to Boston") }),
+    ).toEqual(["countryside"]);
+    expect(sceneryFor({ places: ["Salt Lake City"], plans: [] })[0]).toBe(
+      "city",
+    );
   });
 
   it("lets the trip's own name outweigh one plan", () => {

@@ -21,6 +21,9 @@ export function horizonAt(width: number, height: number): number {
   return Math.round(horizon * Math.max(width / w, height / h));
 }
 
+/** The small picture of a scene, 432 by 378, for choosing one from a list. */
+export const scenePostcard = (scene: Scene) => `/scenery/${scene}-card.webp`;
+
 /** The two pictures of a scene in one light. Show one of them, never both. */
 export function sceneFiles(scene: Scene, light: Light = "day") {
   const suffix = light === "evening" ? "-evening" : "";

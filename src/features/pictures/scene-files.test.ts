@@ -1,6 +1,12 @@
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { horizonAt, type Light, lightAt, sceneFiles } from "./scene-files";
+import {
+  horizonAt,
+  type Light,
+  lightAt,
+  sceneFiles,
+  scenePostcard,
+} from "./scene-files";
 import type { Scene } from "./scenery";
 
 // A record, so that a scene added to the type has to be added here too.
@@ -15,13 +21,18 @@ const SCENES: Record<Scene, true> = {
   forest: true,
   desert: true,
   countryside: true,
+  brownstones: true,
+  "old-town": true,
+  downtown: true,
+  "harbor-city": true,
 };
 const LIGHTS: Light[] = ["day", "evening"];
 
 describe("sceneFiles", () => {
-  const named = (Object.keys(SCENES) as Scene[]).flatMap((scene) =>
-    LIGHTS.flatMap((light) => Object.values(sceneFiles(scene, light))),
-  );
+  const named = (Object.keys(SCENES) as Scene[]).flatMap((scene) => [
+    scenePostcard(scene),
+    ...LIGHTS.flatMap((light) => Object.values(sceneFiles(scene, light))),
+  ]);
 
   it("names a picture that exists for every scene, light and screen", () => {
     expect(named.filter((file) => !existsSync(`public${file}`))).toEqual([]);
