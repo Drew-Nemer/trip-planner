@@ -1,5 +1,5 @@
 import { byTime, stayName } from "@/features/itinerary/days";
-import { isTimeIn } from "@/features/itinerary/kinds";
+import { isReturn, isTimeIn, returnsTo } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import { TRAVEL_MODES } from "./modes";
 
@@ -85,6 +85,22 @@ function reachedFrom<Usable extends Activity>(
       .find(usable);
     plans.forEach((plan, index) => {
       if (!usable(plan)) return;
+      if (isReturn(plan)) {
+        // The way back starts wherever the day's last plan was, however
+        // long ago that began, and never from the stay it is heading to.
+        const last = plans
+          .slice(0, index)
+          .filter(
+            (other) =>
+              isHappening(other) &&
+              other.category !== "lodging" &&
+              !isReturn(other) &&
+              !isTimeIn(other),
+          )
+          .at(-1);
+        if (last && usable(last)) found.set(plan.id, last);
+        return;
+      }
       // A plan with no time could come at any point in the day, and one
       // hours after the last is not reached from it. Either way the only
       // honest starting point is the stay; with no stay, say nothing.
@@ -225,7 +241,9 @@ export function planTimings(
         ? "where you are"
         : from.category === "lodging"
           ? stayName(from.title)
-          : from.title,
+          : isReturn(from)
+            ? returnsTo(from.title)
+            : from.title,
       leaveBy: leave === null ? null : toClock(leave),
       getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
       changing: ready > 0 && ready < getReadyMinutes,

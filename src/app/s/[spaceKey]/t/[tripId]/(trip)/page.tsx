@@ -14,9 +14,15 @@ import { Sheet } from "@/components/sheet";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { addReadPlans } from "@/features/confirmations/actions";
 import { PasteConfirmation } from "@/features/confirmations/paste-confirmation";
-import { quickAddActivity, saveActivity } from "@/features/itinerary/actions";
+import {
+  addReturnToStay,
+  deleteActivity,
+  quickAddActivity,
+  saveActivity,
+} from "@/features/itinerary/actions";
 import { ActivityCard } from "@/features/itinerary/activity-card";
 import { ActivityForm } from "@/features/itinerary/activity-form";
+import { BackToStay } from "@/features/itinerary/back-to-stay";
 import { CheckOutRow } from "@/features/itinerary/check-out-row";
 import { DayHeading } from "@/features/itinerary/day-heading";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
@@ -302,13 +308,20 @@ export default async function ItineraryPage({
                   }
                 />
                 {staying.map((stay) => (
-                  <p
+                  <div
                     key={stay.id}
-                    className="flex items-center gap-1.5 pt-1 text-sm text-muted-foreground"
+                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1"
                   >
-                    <BedDouble className="size-4" /> Tonight:{" "}
-                    <span className="as-typed">{stayName(stay.title)}</span>
-                  </p>
+                    <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <BedDouble className="size-4" /> Tonight:{" "}
+                      <span className="as-typed">{stayName(stay.title)}</span>
+                    </p>
+                    <BackToStay
+                      stay={stayName(stay.title)}
+                      onAdd={addReturnToStay.bind(null, spaceKey, stay.id, day)}
+                      onUndo={deleteActivity.bind(null, spaceKey)}
+                    />
+                  </div>
                 ))}
               </div>
             </section>
