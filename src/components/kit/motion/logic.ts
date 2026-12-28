@@ -128,12 +128,18 @@ export function swipeDone(
 // ── Moving a row within a list or to another ──────────────────────────────
 
 /**
- * Where a row would land among the others: before the first row whose middle
- * is below the pointer. `middles` are the other rows' middles, top to bottom.
+ * How many pixels to scroll this frame for a piece held at `at` between two
+ * edges: nothing in the middle, faster the nearer it is to an edge.
  */
-export function landingIndex(middles: number[], y: number): number {
-  const index = middles.findIndex((middle) => y < middle);
-  return index === -1 ? middles.length : index;
+export function edgePush(
+  at: number,
+  start: number,
+  end: number,
+  zone: number,
+): number {
+  if (end - start < zone * 3) return 0;
+  const into = Math.min(0, at - start - zone) || Math.max(0, at - end + zone);
+  return Math.round(Math.max(-1, Math.min(1, into / zone)) * 14);
 }
 
 export type Lists<T> = { id: string; rows: T[] }[];
@@ -174,6 +180,26 @@ export function moveRow<T extends { id: string }>(
     }
     return rows === list.rows ? list : { ...list, rows };
   });
+}
+
+/**
+ * Where a row dropped before place `slot` of a list ends up, counting without
+ * the row itself, or null when that is where it already is. In a list that
+ * keeps its own order (a day sorted by time) only changing lists counts.
+ */
+export function placeForSlot<T extends { id: string }>(
+  lists: (Lists<T>[number] & { sorted?: boolean })[],
+  rowId: string,
+  listId: string,
+  slot: number,
+): Place | null {
+  const from = placeOf(lists, rowId);
+  const list = lists.find((each) => each.id === listId);
+  if (!from || !list) return null;
+  if (from.list !== listId) return { list: listId, index: slot };
+  if (list.sorted) return null;
+  const index = slot > from.index ? slot - 1 : slot;
+  return index === from.index ? null : { list: listId, index };
 }
 
 /**

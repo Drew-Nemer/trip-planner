@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   boxAt,
   dropBox,
-  landingIndex,
+  edgePush,
   leanToward,
   moveRow,
+  placeForSlot,
   placeOf,
   pullDecision,
   rollCells,
@@ -103,11 +104,45 @@ describe("moving a row", () => {
   const ids = (lists: typeof days) =>
     lists.map((list) => list.rows.map((row) => row.id).join(","));
 
-  it("finds the place the pointer is at among the other rows", () => {
-    expect(landingIndex([20, 60, 100], 5)).toBe(0);
-    expect(landingIndex([20, 60, 100], 61)).toBe(2);
-    expect(landingIndex([20, 60, 100], 500)).toBe(3);
-    expect(landingIndex([], 10)).toBe(0);
+  it("puts a row before the slot it is dropped on", () => {
+    expect(placeForSlot(days, "lesson", "sat", 3)).toEqual({
+      list: "sat",
+      index: 2,
+    });
+    expect(placeForSlot(days, "dinner", "sat", 0)).toEqual({
+      list: "sat",
+      index: 0,
+    });
+    expect(placeForSlot(days, "dinner", "sun", 1)).toEqual({
+      list: "sun",
+      index: 1,
+    });
+  });
+
+  it("does nothing when a row is dropped on either side of itself", () => {
+    expect(placeForSlot(days, "lunch", "sat", 1)).toBeNull();
+    expect(placeForSlot(days, "lunch", "sat", 2)).toBeNull();
+    expect(placeForSlot(days, "nothing", "sat", 2)).toBeNull();
+  });
+
+  it("only moves a row to another day where the time decides the order", () => {
+    const timed = days.map((day) => ({ ...day, sorted: true }));
+    expect(placeForSlot(timed, "lesson", "sat", 3)).toBeNull();
+    expect(placeForSlot(timed, "lesson", "mon", 0)).toEqual({
+      list: "mon",
+      index: 0,
+    });
+  });
+
+  it("scrolls faster the nearer a piece is held to the edge", () => {
+    expect(edgePush(400, 0, 800, 48)).toBe(0);
+    expect(edgePush(24, 0, 800, 48)).toBe(-7);
+    expect(edgePush(800, 0, 800, 48)).toBe(14);
+    expect(edgePush(-50, 0, 800, 48)).toBe(-14);
+  });
+
+  it("does not scroll a row too narrow to have a middle", () => {
+    expect(edgePush(10, 0, 100, 48)).toBe(0);
   });
 
   it("knows where a row is", () => {

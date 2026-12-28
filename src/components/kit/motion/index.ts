@@ -12,7 +12,11 @@ export {
   SwipeRow,
   usePressAndHold,
 } from "./gestures";
+export { LeanCard, LeanLayer, RisingPin } from "./lean";
+export { moveRow, type Place } from "./logic";
+export { MoveBoard, type MoveDay, MoveList, MoveRow } from "./move";
 export { RollingNumber } from "./rolling-number";
 export { SendButton } from "./send-button";
 export { FadeSwap, type Segment, SlidingSegments } from "./sliding-segments";
+export { Trail, TrailStop } from "./trail";
 export { useReducedMotion } from "./use-reduced-motion";

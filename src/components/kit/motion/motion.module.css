@@ -167,11 +167,21 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-height: 48px;
-    margin: 0 0 var(--move-room, 0px);
+    /* An empty day is still somewhere to aim at. */
+    min-height: 52px;
+    margin: 0;
     padding: 0;
+    border-radius: 14px;
+    outline: 1.5px dashed transparent;
+    outline-offset: 4px;
     list-style: none;
-    transition: margin-bottom 200ms ease-out;
+  }
+  .moveList[data-armed] {
+    outline-color: rgb(17 17 20 / 0.22);
+  }
+  .moveList[data-armed][data-over],
+  .moveList[data-armed]:has([data-over]) {
+    outline: 2px solid var(--foreground);
   }
   .moveCell {
     position: relative;
@@ -180,115 +190,113 @@
     position: relative;
     display: flex;
     align-items: stretch;
-    transition: transform 200ms var(--spring);
-  }
-  /* In the hand: lifted, tilted a little (a row is wide), following exactly. */
-  .moveCell[data-lifted] {
-    z-index: 40;
-  }
-  .moveCell[data-lifted] .moveRow {
-    rotate: -2deg;
-    scale: 1.02;
-    filter: drop-shadow(0 14px 12px rgb(17 17 20 / 0.28));
+    border-radius: 14px;
     transition:
-      rotate 150ms var(--spring),
-      scale 150ms var(--spring);
-    cursor: grabbing;
+      transform 200ms var(--spring),
+      opacity 150ms ease-out;
   }
-  /* Let go: it settles into the open place. */
-  .moveCell[data-settling] {
-    z-index: 40;
-  }
-  .moveCell[data-settling] .moveRow {
-    transition:
-      translate 200ms var(--spring),
-      rotate 200ms var(--spring),
-      scale 200ms var(--spring);
-  }
-  /* Its old place, while it hovers over another day. */
-  .moveCell[data-away]::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border: 1.5px dashed rgb(17 17 20 / 0.18);
-    border-radius: 14px;
-  }
-  /* Picked up with the keyboard or a tap: marked, not moving. */
-  .moveCell[data-carried] .moveRow {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
-    border-radius: 14px;
-  }
-  /* The dashed place it will land in if you let go now. */
-  .moveGap {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: var(--gap-h, 0px);
-    transform: translateY(var(--gap-y, 0px));
-    border: 1.5px dashed rgb(17 17 20 / 0.35);
-    border-radius: 14px;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .moveList[data-target] .moveGap {
-    opacity: 1;
-    transition: transform 200ms var(--spring);
+  .moveBody {
+    flex: 1;
+    min-width: 0;
   }
   .moveGrip {
     display: grid;
     flex: none;
     place-items: center;
-    width: 36px;
-    min-height: 44px;
+    align-self: stretch;
+    width: 44px;
+    min-height: 48px;
     border-radius: 10px;
     color: var(--muted-foreground);
     cursor: grab;
-    /* The grip never scrolls the page, so a row lifts at once on a phone. */
-    touch-action: none;
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
   }
   .moveGrip:hover {
     color: var(--foreground);
   }
-  .moveBody {
-    flex: 1;
-    min-width: 0;
-    -webkit-touch-callout: none;
+  /* Its old place while the row itself is in the hand. */
+  .moveRow:has(> [data-empty]) {
+    opacity: 0.35;
+  }
+  .moveGrip[data-empty] > * {
+    visibility: visible;
+  }
+  .moveGrip[data-empty]::after {
+    content: none;
+  }
+  /* A row is wide, so it tilts less in the hand than a small piece does. */
+  .inHand:has(> .moveRow) {
+    rotate: -2deg;
+    scale: 1.02;
+  }
+  /* Picked up with a tap or the keyboard: marked, not moving. */
+  .moveRow[data-held] {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+  /* Each half of a row, with half the gap beside it, aims at the space above
+     or below the row. */
+  .moveSlot {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: calc(50% + 4px);
+    pointer-events: none;
+  }
+  .moveSlot[data-at="top"] {
+    top: -4px;
+  }
+  .moveSlot[data-at="bottom"] {
+    bottom: -4px;
+  }
+  .moveSlot[data-over]::after {
+    content: "";
+    position: absolute;
+    right: 6px;
+    left: 6px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--foreground);
+  }
+  .moveSlot[data-at="top"]::after {
+    top: -2px;
+  }
+  .moveSlot[data-at="bottom"]::after {
+    bottom: -2px;
+  }
+  /* The rows on either side draw apart to let it in. */
+  .moveCell:has(> .moveSlot[data-at="top"][data-over]) > .moveRow {
+    transform: translateY(5px);
+  }
+  .moveCell:has(> .moveSlot[data-at="bottom"][data-over]) > .moveRow,
+  .moveCell:has(+ .moveCell > .moveSlot[data-at="top"][data-over]) > .moveRow {
+    transform: translateY(-5px);
   }
   .moveSteps {
+    position: absolute;
+    top: 50%;
+    right: 6px;
     display: flex;
-    flex: none;
-    align-items: center;
     gap: 2px;
+    padding: 2px;
+    border-radius: 9999px;
+    color: var(--background);
+    background: var(--foreground);
+    translate: 0 -50%;
   }
   .moveStep {
     display: grid;
     place-items: center;
-    width: 40px;
-    min-height: 44px;
+    width: 44px;
+    height: 44px;
     border-radius: 9999px;
     cursor: pointer;
     transition: transform 120ms var(--spring);
   }
   .moveStep:hover {
-    background: var(--secondary);
+    background: rgb(255 255 255 / 0.16);
   }
   .moveStep:active {
-    transform: scale(0.94);
-  }
-  .moveStep:disabled {
-    opacity: 0.3;
-    cursor: default;
-  }
-  /* While a row is in the hand nothing else should be selected by accident. */
-  .moveBoard[data-moving] {
-    -webkit-user-select: none;
-    user-select: none;
-    cursor: grabbing;
+    transform: scale(0.92);
   }
 
   /* ── A row that opens where it stands ────────────────────────────────── */
@@ -524,7 +532,7 @@
     }
   }
 
-  /* ── Depth: a card that leans, a pin that stands on a board ──────────── */
+  /* ── Depth: a card that leans ────────────────────────────────────────── */
 
   .depth {
     perspective: 900px;
@@ -534,6 +542,11 @@
     transform-style: preserve-3d;
     transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
     transition: transform 300ms var(--spring);
+  }
+  /* The card itself passes the depth on to its layers. A card that clips its
+     contents (overflow: hidden) flattens them, so clip a picture inside. */
+  .depthInner > * {
+    transform-style: preserve-3d;
   }
   /* While the pointer is on it the card follows closely, with no lag. */
   .depth[data-tracking] .depthInner {
@@ -546,169 +559,6 @@
   .depth[data-raised] .depthLayer,
   .depth:focus-within .depthLayer {
     transform: translateZ(var(--depth, 0px));
-  }
-  .depthShade {
-    position: absolute;
-    inset: 6% 4% -3%;
-    z-index: -1;
-    border-radius: inherit;
-    background: rgb(17 17 20 / 0.5);
-    filter: blur(16px);
-    opacity: 0.18;
-    transform: translateZ(-1px);
-    transition: opacity 300ms ease-out;
-    pointer-events: none;
-  }
-  .depth[data-raised] .depthShade,
-  .depth:focus-within .depthShade {
-    opacity: 0.4;
-  }
-
-  .board {
-    position: relative;
-    perspective: 1100px;
-    perspective-origin: 50% 0%;
-  }
-  .boardPlane {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    transform-origin: 50% 100%;
-    transform: rotateX(var(--tilt, 50deg));
-    transform-style: preserve-3d;
-  }
-  .pinSpot {
-    position: absolute;
-    width: 0;
-    height: 0;
-    transform-style: preserve-3d;
-  }
-  /* Flat on the board: the pin's shadow, and one ring when it is chosen. */
-  .pinShadow {
-    position: absolute;
-    top: -7px;
-    left: -16px;
-    width: 32px;
-    height: 14px;
-    border-radius: 50%;
-    background: radial-gradient(rgb(17 17 20 / 0.34), transparent 70%);
-    transition:
-      transform 300ms var(--spring),
-      opacity 300ms ease-out;
-  }
-  .pinSpot[data-up] .pinShadow {
-    transform: scale(0.7);
-    opacity: 0.6;
-  }
-  .pinRing {
-    position: absolute;
-    top: -22px;
-    left: -22px;
-    width: 44px;
-    height: 44px;
-    border: 2px solid var(--foreground);
-    border-radius: 50%;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .pinSpot[data-chosen] .pinRing {
-    animation: pin-ring 400ms ease-out;
-  }
-  @keyframes pin-ring {
-    from {
-      transform: scale(0.4);
-      opacity: 0.5;
-    }
-    to {
-      transform: scale(1.7);
-      opacity: 0;
-    }
-  }
-  /* Upright on the board, standing on its point. */
-  .pinStand {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    transform-origin: 50% 100%;
-    transform: translateX(-50%) rotateX(calc(-1 * var(--tilt, 50deg)));
-  }
-  .pinHead {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    color: #fff;
-    background: var(--pin, var(--foreground));
-    box-shadow: 0 0 0 3px var(--surface);
-    cursor: pointer;
-    transform: translateY(6px);
-    transition: transform 300ms var(--spring);
-    -webkit-tap-highlight-color: transparent;
-  }
-  .pinStem {
-    width: 2px;
-    height: 16px;
-    background: var(--foreground);
-    transform-origin: 50% 100%;
-    transform: scaleY(0.6);
-    transition: transform 300ms var(--spring);
-  }
-  .pinLabel {
-    margin-bottom: 6px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    color: var(--background);
-    background: var(--foreground);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.125rem;
-    white-space: nowrap;
-    opacity: 0;
-    transform: translateY(12px);
-    transition:
-      transform 300ms var(--spring),
-      opacity 160ms ease-out;
-    pointer-events: none;
-  }
-  .pinSpot[data-up] .pinHead,
-  .pinSpot:has(:focus-visible) .pinHead {
-    transform: translateY(-6px);
-  }
-  .pinSpot[data-up] .pinStem,
-  .pinSpot:has(:focus-visible) .pinStem {
-    transform: scaleY(1.35);
-  }
-  .pinSpot[data-up] .pinLabel,
-  .pinSpot:has(:focus-visible) .pinLabel {
-    opacity: 1;
-    transform: translateY(-6px);
-  }
-  .pinSpot[data-chosen] .pinHead {
-    box-shadow:
-      0 0 0 3px var(--surface),
-      0 0 0 5px var(--foreground);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .pinSpot:hover .pinHead {
-      transform: translateY(-6px);
-    }
-    .pinSpot:hover .pinStem {
-      transform: scaleY(1.35);
-    }
-    .pinSpot:hover .pinLabel {
-      opacity: 1;
-      transform: translateY(-6px);
-    }
-    .pinSpot:hover .pinShadow {
-      transform: scale(0.7);
-      opacity: 0.6;
-    }
   }
 
   /* ── The trail: a line that draws itself down the day ────────────────── */
@@ -773,17 +623,85 @@
       0 0 0 4px var(--foreground);
   }
 
-  /* The same idea on the snowy road: the part already travelled. */
-  .roadSoFar {
-    transform-box: fill-box;
-    transform-origin: 0 50%;
+  /* ── A pin that rises off the map ────────────────────────────────────── */
+
+  .pin {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-items: end;
+    min-width: 48px;
+    min-height: 48px;
+    padding-bottom: 6px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .roadSoFar[data-draw] {
-    animation: road-draw 400ms ease-out;
+  .pinHead {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    transform-origin: 50% 100%;
+    transition: transform 240ms var(--spring);
   }
-  @keyframes road-draw {
-    from {
-      transform: scaleX(0);
+  .pinStem {
+    position: absolute;
+    bottom: 6px;
+    left: calc(50% - 1.5px);
+    width: 3px;
+    height: 28px;
+    border-radius: 2px;
+    background: var(--foreground);
+    transform: scaleY(0);
+    transform-origin: 50% 100%;
+    transition: transform 240ms var(--spring);
+  }
+  .pinSpot {
+    position: absolute;
+    bottom: 0;
+    left: calc(50% - 13px);
+    width: 26px;
+    height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(rgb(17 17 20 / 0.5) 20%, transparent 70%);
+  }
+  .pinName {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    padding: 3px 8px;
+    border-radius: 8px;
+    color: var(--background);
+    background: var(--foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+  .pin:focus-visible,
+  .pin[aria-pressed="true"] {
+    z-index: 1;
+  }
+  :is(.pin:focus-visible, .pin[aria-pressed="true"]) .pinHead {
+    transform: translateY(-26px) scale(1.08);
+  }
+  :is(.pin:focus-visible, .pin[aria-pressed="true"]) .pinStem {
+    transform: none;
+  }
+  :is(.pin:focus-visible, .pin[aria-pressed="true"]) .pinName {
+    opacity: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pin:hover {
+      z-index: 2;
+    }
+    .pin:hover .pinHead {
+      transform: translateY(-26px) scale(1.08);
+    }
+    .pin:hover .pinStem {
+      transform: none;
+    }
+    .pin:hover .pinName {
+      opacity: 1;
     }
   }
 
@@ -917,66 +835,6 @@
     transform: scale(0.97);
     transition: transform 350ms ease-out;
   }
-
-  /* ── The marker you move along the board ─────────────────────────────── */
-
-  .markerSpot {
-    position: absolute;
-    width: 0;
-    height: 0;
-    transform-style: preserve-3d;
-    transition:
-      left 380ms var(--spring),
-      top 380ms var(--spring);
-  }
-  .markerStand {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    transform-origin: 50% 100%;
-    transform: translateX(-50%) rotateX(calc(-1 * var(--tilt, 50deg)));
-  }
-  .marker {
-    display: block;
-    width: 44px;
-    height: 52px;
-    cursor: grab;
-  }
-  .markerBody {
-    display: block;
-    width: 100%;
-    height: 100%;
-    filter: drop-shadow(0 2px 2px rgb(17 17 20 / 0.3));
-  }
-  /* One hop as it sets off for the next stop. */
-  .markerBody[data-hop] {
-    animation: marker-hop 380ms ease-out;
-  }
-  @keyframes marker-hop {
-    45% {
-      transform: translateY(-16px);
-    }
-  }
-  /* A pin a carried marker can land on, and the one it is over. */
-  .pinSpot[data-armed] .pinHead {
-    box-shadow:
-      0 0 0 3px var(--surface),
-      0 0 0 4.5px rgb(17 17 20 / 0.35);
-  }
-  .pinSpot[data-over] .pinHead {
-    box-shadow:
-      0 0 0 3px var(--surface),
-      0 0 0 5px var(--foreground);
-    transform: translateY(-6px);
-  }
-}
-
-/* Outside the layer, so these win over every rule above without a fight.
-   Tidying up after a row has moved happens in one step, nothing sliding. */
-.moveBoard[data-snap] .moveRow,
-.moveBoard[data-snap] .moveList,
-.moveBoard[data-snap] .moveGap {
-  transition: none;
 }
 
 /* Less motion: things change in place. The app's stylesheet already ends
@@ -992,7 +850,7 @@
   }
   .inHand,
   .inHand[data-returning],
-  .moveCell[data-lifted] .moveRow {
+  .inHand:has(> .moveRow) {
     rotate: 0deg;
     scale: 1;
   }
@@ -1001,14 +859,6 @@
   }
   .depthLayer {
     transform: none;
-  }
-  .pinHead,
-  .pinStem,
-  .pinShadow {
-    transform: none;
-  }
-  .pinLabel {
-    transform: translateY(-6px);
   }
   .trailWindow,
   .trailLine {
