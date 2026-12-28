@@ -28,7 +28,7 @@ export function AreaRow({
         href={href}
         className="flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors hover:bg-accent active:bg-accent"
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground/5 text-foreground">
           <Icon className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">

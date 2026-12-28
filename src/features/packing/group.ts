@@ -1,6 +1,11 @@
 import { groupByPerson } from "@/features/spaces/by-person";
-import type { PackingItem, Person } from "@/lib/database.types";
+import type {
+  PackingCategory,
+  PackingItem,
+  Person,
+} from "@/lib/database.types";
 import { PACKING_CATEGORIES, PACKING_CATEGORY_VALUES } from "./categories";
+import { kindOf, kindsOf } from "./words";
 
 /** Whose items to show: everyone's, one person's, or the shared ones. */
 export type Who = "all" | "shared" | (string & {});
@@ -59,7 +64,10 @@ export function toPackingView(value: string | undefined): PackingView {
   return PACKING_VIEWS.find((view) => view === value) ?? "list";
 }
 
-/** A run of items under one heading inside a group: a pocket of a bag. */
+/**
+ * A run of items under one small heading inside a group: a pocket of a bag,
+ * or a kind of thing in a category (underwear and hosiery, hair tools).
+ */
 export type PackingSection = {
   key: string;
   /** Null for the items that sit loose in the group. */
@@ -97,6 +105,37 @@ function block(
 
 const alphabetical = (a: string, b: string) => a.localeCompare(b);
 
+/** A category shorter than this reads fine as one run. */
+const SPLIT_FROM = 6;
+
+/**
+ * Splits a long category into its kinds, worked out from each thing's name,
+ * with whatever the name gives no clue about last. A short category, or one
+ * that holds a single kind, stays flat: a heading over two things is noise.
+ */
+function byKind(
+  items: PackingItem[],
+  category: PackingCategory,
+): PackingSection[] {
+  const flat = [{ key: "all", label: null, items }];
+  if (items.length < SPLIT_FROM) return flat;
+  const filed = items.map((item) => ({
+    item,
+    kind: kindOf(item.name, category)?.key ?? null,
+  }));
+  const of = (kind: string | null) =>
+    filed.filter((entry) => entry.kind === kind).map((entry) => entry.item);
+  const sections = [
+    ...kindsOf(category).map((kind) => ({
+      key: `kind:${kind.key}`,
+      label: kind.label,
+      items: of(kind.key),
+    })),
+    { key: "kind:other", label: "Other", items: of(null) },
+  ].filter((section) => section.items.length > 0);
+  return sections.length > 1 ? sections : flat;
+}
+
 /** The bags in use, in the order they are shown. */
 export function bagNames(items: PackingItem[]): string[] {
   return [...new Set(items.flatMap((item) => item.bag ?? []))].sort(
@@ -121,7 +160,8 @@ export function pocketNames(items: PackingItem[]): Record<string, string[]> {
 }
 
 /**
- * Lays the list out for a view. By bag, the things not in a bag yet come
+ * Lays the list out for a view. As a list, a long category is split into
+ * its kinds. By bag, the things not in a bag yet come
  * first, as the pile still to be put somewhere, and each bag is split into
  * its pockets with the loose items on top.
  */
@@ -139,9 +179,11 @@ export function layOutPacking(
   }
   if (view === "list") {
     return groupItems(items, "category").map((group) =>
-      block(group.key, group.label, [
-        { key: "all", label: null, items: group.items },
-      ]),
+      block(
+        group.key,
+        group.label,
+        byKind(group.items, group.key as PackingCategory),
+      ),
     );
   }
   const loose = items.filter((item) => !item.bag).sort(byWorkLeft);

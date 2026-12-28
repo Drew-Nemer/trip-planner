@@ -3,6 +3,8 @@ import type { PackingItem, Person } from "@/lib/database.types";
 import { guessCategory } from "./categories";
 import { layOutPacking, pocketNames, toPackingView, whatIsLeft } from "./group";
 import { parseQuickAdd } from "./quick-add";
+import { STARTERS } from "./starters";
+import { fileItem, PACKING_KINDS, suggestPacking } from "./words";
 
 describe("parseQuickAdd", () => {
   it("splits one line into several items with quantities", () => {
@@ -80,6 +82,64 @@ describe("layOutPacking", () => {
     ]);
   });
 
+  it("as a list: essentials first, then from the body outward", () => {
+    const blocks = layOutPacking(
+      [
+        thing("Charger", { category: "electronics" }),
+        thing("Mascara", { category: "beauty" }),
+        thing("Socks"),
+        thing("Vitamins", { category: "health" }),
+        thing("Passport", { category: "documents" }),
+      ],
+      "list",
+      [],
+    );
+    expect(blocks.map((b) => b.label)).toEqual([
+      "Documents & money",
+      "Health",
+      "Clothing",
+      "Beauty & hair",
+      "Electronics",
+    ]);
+  });
+
+  it("as a list: a long category is split into its kinds, the unknown last", () => {
+    const [clothing] = layOutPacking(
+      [
+        thing("Jeans"),
+        thing("Tights"),
+        thing("Mystery thing"),
+        thing("Socks"),
+        thing("Pantyhose", { packed: true }),
+        thing("Bras"),
+      ],
+      "list",
+      [],
+    );
+    expect(
+      clothing.sections.map((s) => [s.label, s.items.map((i) => i.name)]),
+    ).toEqual([
+      ["Underwear and hosiery", ["Bras", "Socks", "Tights", "Pantyhose"]],
+      ["Bottoms", ["Jeans"]],
+      ["Other", ["Mystery thing"]],
+    ]);
+  });
+
+  it("as a list: a short category, or one kind of thing, stays flat", () => {
+    const flat = (names: string[]) =>
+      layOutPacking(
+        names.map((name) => thing(name)),
+        "list",
+        [],
+      )[0].sections.map((s) => s.label);
+    expect(flat(["Socks", "Jeans", "Dress", "Coat", "Pajamas"])).toEqual([
+      null,
+    ]);
+    expect(
+      flat(["Socks", "Bras", "Tights", "Slip", "Thong", "Camisole"]),
+    ).toEqual([null]);
+  });
+
   it("knows each bag's pockets", () => {
     expect(pocketNames(items)).toEqual({
       "Carry-on": ["Front pocket", "Garment sleeve"],
@@ -128,5 +188,157 @@ describe("guessCategory", () => {
     ["Something odd", "other"],
   ])("files %s under %s", (name, category) => {
     expect(guessCategory(name)).toBe(category);
+  });
+});
+
+describe("fileItem", () => {
+  it.each([
+    // What Drew asked for by name.
+    ["Pantyhose", "clothing", "underwear"],
+    ["pantyos", "clothing", "underwear"],
+    ["Panty hose", "clothing", "underwear"],
+    ["Nylons", "clothing", "underwear"],
+    ["Black tights", "clothing", "underwear"],
+    ["Shapewear", "clothing", "underwear"],
+    ["Spanx", "clothing", "underwear"],
+    ["Bras", "clothing", "underwear"],
+    ["Strapless bra", "clothing", "underwear"],
+    ["Underwear", "clothing", "underwear"],
+    ["Panties", "clothing", "underwear"],
+    ["Slip", "clothing", "underwear"],
+    ["Toiletry bag", "toiletries", "shower"],
+    ["Toiletries", "toiletries", "shower"],
+    ["Blow dryer", "beauty", "hair-tools"],
+    ["Hair dryer", "beauty", "hair-tools"],
+    ["Diffuser", "beauty", "hair-tools"],
+    ["Curling iron", "beauty", "hair-tools"],
+    ["Flat iron", "beauty", "hair-tools"],
+    ["Hairbrush", "beauty", "hair-tools"],
+    ["Medication", "health", "medication"],
+    ["Meds", "health", "medication"],
+    ["Allergy pills", "health", "medication"],
+    ["Tylenol", "health", "medication"],
+    ["Glasses", "accessories", "glasses"],
+    ["Reading glasses", "accessories", "glasses"],
+    ["Glasses case", "accessories", "glasses"],
+    ["Sunglasses", "accessories", "glasses"],
+    // The words that fit most of the name win.
+    ["Prescription glasses", "accessories", "glasses"],
+    ["Prescription sunglasses", "accessories", "glasses"],
+    ["Prescription", "health", "medication"],
+    ["Contact lenses", "health", "contacts"],
+    ["Contacts", "health", "contacts"],
+    ["Hair ties", "beauty", "hair-care"],
+    ["Leave in conditioner", "beauty", "hair-care"],
+    ["Conditioner", "toiletries", "shower"],
+    ["Makeup brush", "beauty", "makeup"],
+    ["Eyelash curler", "beauty", "makeup"],
+    ["Toothbrush", "toiletries", "teeth"],
+    ["Retainer", "toiletries", "teeth"],
+    ["Cotton pads", "toiletries", "skin"],
+    ["Pads", "toiletries", "period"],
+    ["Period underwear", "toiletries", "period"],
+    ["Heating pad", "health", "first-aid"],
+    ["iPad", "electronics", "devices"],
+    ["Ring light", "electronics", "devices"],
+    ["Gold ring", "accessories", "jewelry"],
+    ["Watch charger", "electronics", "chargers"],
+    ["Phone charger", "electronics", "chargers"],
+    ["Pajama top", "clothing", "sleepwear"],
+    ["Bikini top", "clothing", "swim"],
+    ["Short sleeve shirt", "clothing", "tops"],
+    ["Ski jacket", "clothing", "layers"],
+    ["Ski hat", "accessories", "warm"],
+    ["Scarves", "accessories", "warm"],
+    ["Slippers", "shoes", "shoes"],
+    ["Sleeping bag", "gear", "gear"],
+    ["Travel pillow", "gear", "gear"],
+    ["Insurance card", "documents", "id"],
+    ["Driver’s license", "documents", "id"],
+  ])("files %s under %s, %s", (name, category, kind) => {
+    expect(fileItem(name)).toEqual({ category, kind });
+  });
+
+  it("files every name it offers where that name is listed", () => {
+    for (const kind of PACKING_KINDS) {
+      for (const name of kind.offer) {
+        expect([name, fileItem(name)]).toEqual([
+          name,
+          { category: kind.category, kind: kind.key },
+        ]);
+      }
+    }
+  });
+
+  it("does not know what it does not know", () => {
+    expect(fileItem("Something odd")).toEqual({
+      category: "other",
+      kind: null,
+    });
+  });
+});
+
+describe("suggestPacking", () => {
+  it("offers names that start with what was typed, then other fits", () => {
+    expect(suggestPacking("pan")).toEqual([
+      "Pantyhose",
+      "Pants",
+      "Panty liners",
+      "Underwear",
+    ]);
+    expect(suggestPacking("gla")).toEqual([
+      "Glasses",
+      "Glasses case",
+      "Reading glasses",
+      "Sunglasses",
+    ]);
+  });
+
+  it("knows other names and misspellings", () => {
+    expect(suggestPacking("nyl")).toEqual(["Pantyhose"]);
+    expect(suggestPacking("pantyo")).toEqual(["Pantyhose"]);
+    expect(suggestPacking("hair dr")).toEqual(["Blow dryer"]);
+    expect(suggestPacking("meds")).toEqual(["Medication"]);
+    expect(suggestPacking("shades")).toEqual(["Sunglasses"]);
+  });
+
+  it("waits for two letters and stops at five guesses", () => {
+    expect(suggestPacking("p")).toEqual([]);
+    expect(suggestPacking("  ")).toEqual([]);
+    expect(suggestPacking("co")).toHaveLength(5);
+  });
+
+  it("does not offer what is already typed in full", () => {
+    expect(suggestPacking("pantyhose")).toEqual([]);
+  });
+});
+
+describe("starter sets", () => {
+  it("files every thing in a set somewhere, with no name twice", () => {
+    for (const starter of STARTERS) {
+      const names = starter.items.map((item) => item.name);
+      expect(new Set(names).size).toBe(names.length);
+      for (const item of starter.items) {
+        expect([item.name, item.category]).not.toEqual([item.name, "other"]);
+      }
+    }
+  });
+
+  it("covers what Drew asked for", () => {
+    const all = STARTERS.flatMap((starter) =>
+      starter.items.map((item) => item.name),
+    );
+    for (const name of [
+      "Pantyhose",
+      "Shapewear",
+      "Underwear",
+      "Bras",
+      "Blow dryer",
+      "Medication",
+      "Glasses",
+      "Sunglasses",
+    ]) {
+      expect(all).toContain(name);
+    }
   });
 });

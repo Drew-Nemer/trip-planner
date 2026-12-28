@@ -143,6 +143,8 @@ export function PackingSelection({
   return (
     <SelectionContext value={selection}>
       {children}
+      {/* Room under the list, so the bar never sits on the last row. */}
+      {selecting && <div aria-hidden className="h-24" />}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:pl-[6.5rem] lg:pl-72">
         {notice && (
           <output className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
@@ -471,7 +473,7 @@ export function SelectAll({ ids }: { ids: string[] }) {
   return (
     <button
       type="button"
-      className="cursor-pointer rounded-full px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft"
+      className="-my-1.5 min-h-9 min-w-11 cursor-pointer rounded-full px-3 text-xs font-semibold text-foreground underline underline-offset-4 hover:bg-foreground/5"
       onClick={() => setMany(ids, !all)}
     >
       {all ? "None" : "All"}
