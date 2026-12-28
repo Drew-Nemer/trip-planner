@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,6 +16,13 @@ import type { OpenablePlan, PanelView, TripFacts } from "./types";
 type Open = (planId: string, view?: PanelView) => void;
 
 const OpenContext = createContext<Open | null>(null);
+const LooksContext = createContext<Pick<TripFacts, "looks" | "people">>({
+  looks: [],
+  people: [],
+});
+
+/** Every outfit of the trip with its pieces, and who the people are. */
+export const useLooks = () => useContext(LooksContext);
 
 /** Opens a plan in the page's panel when it is tapped. */
 export function OpenPlan({
@@ -87,9 +95,12 @@ export function PanelHost({
     if (showing) dialog.current?.showModal();
   }, [showing]);
 
+  const { looks, people } = trip;
+  const wardrobe = useMemo(() => ({ looks, people }), [looks, people]);
+
   return (
     <OpenContext value={open}>
-      {children}
+      <LooksContext value={wardrobe}>{children}</LooksContext>
       {opened && plan && (
         // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
         <dialog

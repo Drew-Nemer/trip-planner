@@ -1,0 +1,199 @@
+import { describe, expect, it } from "vitest";
+import {
+  type BarRow,
+  laySky,
+  type OpenRow,
+  openHeight,
+  type SceneRow,
+  saysFree,
+  withDraft,
+  withEnds,
+  withNow,
+} from "./scene";
+
+const sun = { rise: 448, set: 984 };
+const at = (clock: string) =>
+  Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+const bar = (key: string, from: string | null, until?: string): BarRow => ({
+  key,
+  type: "bar",
+  at: from === null ? null : at(from),
+  until: until ? at(until) : null,
+  dressed: false,
+  maybe: false,
+});
+const line = (key: string, when: string): SceneRow => ({
+  key,
+  type: "line",
+  at: at(when),
+});
+const open = (key: string, from: string, until: string | null): OpenRow => ({
+  key,
+  type: "open",
+  at: at(from),
+  until: until === null ? null : at(until),
+  known: true,
+  waiting: false,
+  first: false,
+  roomFor: null,
+});
+const keys = (rows: SceneRow[]) => rows.map((row) => row.key);
+
+const saturday: SceneRow[] = [
+  line("up", "07:15"),
+  bar("breakfast", "08:00", "09:00"),
+  line("leave", "09:10"),
+  bar("ski", "09:30", "12:30"),
+  bar("lunch", "13:00", "14:00"),
+  open("free", "14:00", "18:30"),
+  line("ready", "18:30"),
+  bar("dinner", "19:30", "21:30"),
+];
+
+describe("the ends of a day", () => {
+  it("offers a whole empty day", () => {
+    const [only] = withEnds([], sun);
+    expect(only).toMatchObject({ type: "open", until: null, first: true });
+  });
+
+  it("calls a morning free only when the first plan is late", () => {
+    expect(keys(withEnds([bar("lunch", "12:30", "13:30")], sun))[0]).toBe(
+      "morning",
+    );
+    expect(keys(withEnds(saturday, sun, { last: at("21:30") }))).toEqual(
+      keys(saturday),
+    );
+  });
+
+  it("offers the rest of the day, but not on the way home", () => {
+    const rows = [bar("ski", "09:30", "15:00")];
+    expect(keys(withEnds(rows, sun, { last: at("15:00") }))).toEqual([
+      "ski",
+      "rest",
+    ]);
+    expect(
+      keys(withEnds(rows, sun, { last: at("15:00"), leaving: true })),
+    ).toEqual(["ski"]);
+  });
+});
+
+describe("a plan being typed", () => {
+  it("cuts free time in two", () => {
+    const rows = withDraft(saturday, { at: at("16:00"), until: at("17:00") });
+    expect(keys(rows).slice(5, 9)).toEqual([
+      "free-before",
+      "draft",
+      "free-after",
+      "ready",
+    ]);
+    expect(rows[5]).toMatchObject({ at: at("14:00"), until: at("16:00") });
+    expect(rows[7]).toMatchObject({ at: at("17:00"), until: at("18:30") });
+  });
+
+  it("leaves no empty sky when it fills the gap", () => {
+    const rows = withDraft(saturday, { at: at("14:00"), until: at("18:30") });
+    expect(keys(rows).slice(4, 7)).toEqual(["lunch", "draft", "ready"]);
+  });
+
+  it("goes between two plans, and first or last in the day", () => {
+    const where = (when: string) =>
+      keys(withDraft(saturday, { at: at(when), until: null })).indexOf("draft");
+    expect(where("10:00")).toBe(4);
+    expect(where("06:00")).toBe(0);
+    expect(where("22:00")).toBe(8);
+  });
+
+  it("with no time stands above the free evening", () => {
+    const rows = [bar("ski", "09:30", "15:00"), open("rest", "15:00", null)];
+    expect(keys(withDraft(rows, { at: null, until: null }))).toEqual([
+      "ski",
+      "draft",
+      "rest",
+    ]);
+  });
+});
+
+describe("the line that marks now", () => {
+  it("counts free time from now", () => {
+    const rows = withNow(saturday, at("14:40"));
+    expect(keys(rows).slice(5, 8)).toEqual([
+      "free-before",
+      "now",
+      "free-after",
+    ]);
+    expect(rows[6]).toMatchObject({ after: "lunch", left: null });
+    expect(rows[7]).toMatchObject({ at: at("14:40"), until: at("18:30") });
+  });
+
+  it("says how long is left of the plan under way", () => {
+    const rows = withNow(saturday, at("11:00"));
+    expect(rows[4]).toMatchObject({ key: "now", left: 90, after: "ski" });
+  });
+
+  it("does not draw her twice", () => {
+    const dressed = saturday.map((row) =>
+      row.key === "ski" ? { ...(row as BarRow), dressed: true } : row,
+    );
+    expect(withNow(dressed, at("11:00"))[4]).toMatchObject({ close: true });
+    expect(withNow(dressed, at("13:30"))[5]).toMatchObject({ close: false });
+  });
+
+  it("is there once at any time of day", () => {
+    for (let now = 0; now < 24 * 60; now += 7) {
+      const rows = withNow(saturday, now);
+      expect(rows.filter((row) => row.type === "now")).toHaveLength(1);
+    }
+  });
+});
+
+describe("laying the sky", () => {
+  it("runs without a gap from first light into the night", () => {
+    const { rows, opens, ends } = laySky(saturday, sun);
+    expect(opens).toBe(sun.rise - 60);
+    expect(rows[0].from).toBe(at("07:15"));
+    for (const [index, row] of rows.entries()) {
+      expect(row.to).toBeGreaterThanOrEqual(row.from);
+      if (rows[index + 1]) expect(row.to).toBe(rows[index + 1].from);
+    }
+    expect(ends).toBe(at("21:30"));
+  });
+
+  it("never runs backwards when plans overlap", () => {
+    const { rows } = laySky(
+      [
+        bar("spa", "10:00", "13:00"),
+        line("leave", "09:40"),
+        bar("lunch", "12:00", "13:00"),
+      ],
+      sun,
+    );
+    expect(rows.map((row) => row.from)).toEqual([600, 600, 720]);
+  });
+
+  it("opens a day that starts in the dark in the dark", () => {
+    expect(laySky([line("up", "04:30")], sun).opens).toBe(at("04:10"));
+  });
+
+  it("gives plans with no time the light they stand in", () => {
+    const { rows, ends } = laySky(
+      [bar("ski", "09:30", "15:00"), bar("cocoa", null)],
+      sun,
+    );
+    expect(rows[1]).toMatchObject({ from: 570, to: 570 });
+    expect(ends).toBe(sun.set + 90);
+  });
+});
+
+describe("open sky", () => {
+  it("is taller for longer, up to a point", () => {
+    const tall = (from: string, until: string | null) =>
+      openHeight(open("x", from, until));
+    expect(tall("10:00", "11:00")).toBeLessThan(tall("10:00", "13:00"));
+    expect(tall("10:00", "20:00")).toBe(168);
+  });
+
+  it("says nothing for less than an hour", () => {
+    expect(saysFree(open("x", "10:00", "10:45"))).toBe(false);
+    expect(saysFree(open("x", "10:00", "11:00"))).toBe(true);
+  });
+});
