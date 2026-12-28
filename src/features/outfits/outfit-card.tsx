@@ -1,9 +1,10 @@
-import { ExternalLink, Pencil, Shirt, X } from "lucide-react";
+import { ExternalLink, Pencil, X } from "lucide-react";
 import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { QuickAdd } from "@/components/quick-add";
 import { Sheet } from "@/components/sheet";
+import { figureOf } from "@/features/spaces/avatar";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { formatShortDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -17,6 +18,7 @@ import {
   slotFor,
 } from "./garments";
 import { parseInspo } from "./inspo";
+import { OutfitFigure } from "./outfit-figure";
 import { OutfitForm } from "./outfit-form";
 import type { OutfitView } from "./queries";
 import { whenLabel } from "./when";
@@ -39,7 +41,8 @@ export function OutfitCard({
   days: string[];
   spaceKey: string;
 }) {
-  const owner = people.find((person) => person.id === outfit.person_id)?.name;
+  const wearer = people.find((person) => person.id === outfit.person_id);
+  const owner = wearer?.name;
   const bySlot = new Map<Slot, PackingItem[]>();
   for (const piece of outfit.pieces) {
     const slot = slotFor(piece);
@@ -120,56 +123,80 @@ export function OutfitCard({
         </ul>
       )}
 
-      <dl className="mt-4 space-y-2.5">
-        {outfit.styling && (
-          <div className="grid grid-cols-[5.5rem_1fr] gap-2">
-            <dt className="pt-1.5 text-xs font-medium text-muted-foreground">
-              Styling
-            </dt>
-            <dd className="py-1 text-sm">{outfit.styling}</dd>
-          </div>
-        )}
-        {SLOT_VALUES.filter((slot) => bySlot.has(slot)).map((slot) => (
-          <div key={slot} className="grid grid-cols-[5.5rem_1fr] gap-2">
-            <dt className="pt-1.5 text-xs font-medium text-muted-foreground">
-              {SLOTS[slot]}
-            </dt>
-            <dd className="flex flex-wrap gap-1.5">
-              {bySlot.get(slot)?.map((piece) => (
-                <span
-                  key={piece.id}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-white py-0.5 pr-0.5 pl-2.5 text-sm"
-                >
+      <div className="mt-4 flex gap-3">
+        <Link
+          href={routes.outfit(spaceKey, outfit.trip_id, outfit.id)}
+          data-tour="outfit-figure"
+          aria-label={`Try on ${outfit.name}`}
+          className="press w-[84px] shrink-0 self-start text-center"
+        >
+          <span className="flex h-44 justify-center rounded-2xl bg-paper px-1.5 pt-2">
+            <OutfitFigure
+              pieces={outfit.pieces.map((piece) => ({
+                id: piece.id,
+                name: piece.name,
+                slot: slotFor(piece),
+              }))}
+              label={`${outfit.name} outfit`}
+              styling={outfit.styling}
+              figure={wearer ? figureOf(wearer.avatar) : undefined}
+            />
+          </span>
+          <span className="btn btn-quiet mt-1.5 w-full px-0 text-sm">
+            Try it on
+          </span>
+        </Link>
+        <dl className="min-w-0 flex-1 space-y-2.5">
+          {outfit.styling && (
+            <div className="gap-2 sm:grid sm:grid-cols-[5.5rem_1fr]">
+              <dt className="pb-1 text-xs font-medium text-muted-foreground sm:pt-1.5 sm:pb-0">
+                Styling
+              </dt>
+              <dd className="py-1 text-sm">{outfit.styling}</dd>
+            </div>
+          )}
+          {SLOT_VALUES.filter((slot) => bySlot.has(slot)).map((slot) => (
+            <div key={slot} className="gap-2 sm:grid sm:grid-cols-[5.5rem_1fr]">
+              <dt className="pb-1 text-xs font-medium text-muted-foreground sm:pt-1.5 sm:pb-0">
+                {SLOTS[slot]}
+              </dt>
+              <dd className="flex flex-wrap gap-1.5">
+                {bySlot.get(slot)?.map((piece) => (
                   <span
-                    role="img"
-                    className={`size-2 shrink-0 rounded-full ${
-                      piece.packed
-                        ? "bg-pine"
-                        : "border border-muted-foreground/60"
-                    }`}
-                    aria-label={piece.packed ? "Packed" : "Not packed yet"}
-                  />
-                  {piece.name}
-                  <ActionButton
-                    action={removePiece.bind(
-                      null,
-                      spaceKey,
-                      outfit.id,
-                      piece.id,
-                    )}
-                    className="grid size-7 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/60 disabled:opacity-50"
+                    key={piece.id}
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-white py-0.5 pr-0.5 pl-2.5 text-sm"
                   >
-                    <X
-                      className="size-3.5"
-                      aria-label={`Take ${piece.name} out of this outfit`}
+                    <span
+                      role="img"
+                      className={`size-2 shrink-0 rounded-full ${
+                        piece.packed
+                          ? "bg-pine"
+                          : "border border-muted-foreground/60"
+                      }`}
+                      aria-label={piece.packed ? "Packed" : "Not packed yet"}
                     />
-                  </ActionButton>
-                </span>
-              ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
+                    {piece.name}
+                    <ActionButton
+                      action={removePiece.bind(
+                        null,
+                        spaceKey,
+                        outfit.id,
+                        piece.id,
+                      )}
+                      className="-my-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/60 disabled:opacity-50"
+                    >
+                      <X
+                        className="size-3.5"
+                        aria-label={`Take ${piece.name} out of this outfit`}
+                      />
+                    </ActionButton>
+                  </span>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
 
       {hints.length > 0 && (
         <p className="mt-3 text-xs text-muted-foreground">
@@ -177,26 +204,17 @@ export function OutfitCard({
         </p>
       )}
 
-      <div className="mt-3 flex items-center gap-2">
-        <Link
-          href={routes.outfit(spaceKey, outfit.trip_id, outfit.id)}
-          className="btn btn-quiet shrink-0 px-4"
-        >
-          <Shirt className="size-4" /> Dress
-          <span className="sr-only"> {outfit.name}</span>
-        </Link>
-        <div className="min-w-0 flex-1">
-          <QuickAdd
-            onAdd={addPieces.bind(null, spaceKey, outfit.id)}
-            label={`Add pieces to ${outfit.name}`}
-            placeholder={
-              outfit.pieces.length === 0
-                ? "Black turtleneck, jeans, boots"
-                : "Add a piece…"
-            }
-            suggestions={suggestions}
-          />
-        </div>
+      <div className="mt-3">
+        <QuickAdd
+          onAdd={addPieces.bind(null, spaceKey, outfit.id)}
+          label={`Add pieces to ${outfit.name}`}
+          placeholder={
+            outfit.pieces.length === 0
+              ? "Black turtleneck, jeans, boots"
+              : "Add a piece…"
+          }
+          suggestions={suggestions}
+        />
       </div>
 
       {(inspo.length > 0 || outfit.notes) && (
