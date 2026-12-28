@@ -1,16 +1,15 @@
-import { CircleHelp, Mountain, Plus } from "lucide-react";
+import { CircleHelp, Mountain } from "lucide-react";
 import type { Metadata } from "next";
 import { Empty } from "@/components/empty";
 import { RememberSpace } from "@/components/resume-link";
-import { Sheet } from "@/components/sheet";
 import { HelpButton } from "@/features/guide/help-button";
+import { AddButton } from "@/features/navigation/add-button";
 import { ProfileLink } from "@/features/profile/profile-link";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { createTrip } from "@/features/trips/actions";
 import { listTrips } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
 import { TripList } from "@/features/trips/trip-list";
-import { APP_NAME } from "@/lib/app";
 import { visitorNow } from "@/lib/visitor-clock";
 
 export const metadata: Metadata = { title: "Trips" };
@@ -29,42 +28,37 @@ export default async function SpacePage({
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-8">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))] pb-10">
       <RememberSpace spaceKey={spaceKey} />
-      <div className="flex min-h-11 items-center gap-1">
-        <p className="eyebrow flex-1">{APP_NAME}</p>
+      <header className="glass sticky top-[calc(0.625rem+var(--safe-top))] z-20 -mx-2.5 mb-5 flex min-h-14 items-center gap-1.5 rounded-[1.25rem] py-1 pr-2 pl-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-2xl leading-7">
+            {/* The smallest phones have no room for both words. */}
+            <span className="max-[359px]:hidden">Your trips</span>
+            <span className="min-[360px]:hidden">Trips</span>
+          </h1>
+          <p className="as-typed truncate text-xs leading-4 font-medium text-muted-foreground">
+            {space.name}
+          </p>
+        </div>
         <HelpButton
           aria-label="Help and how-tos"
-          className="press grid size-11 cursor-pointer place-items-center rounded-full hover:bg-secondary"
+          className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-secondary"
         >
           <CircleHelp className="size-5" aria-hidden />
         </HelpButton>
         <ProfileLink spaceKey={spaceKey} people={people} />
-      </div>
-
-      <div className="mt-1 mb-5 flex items-center justify-between gap-3">
-        <h1 className="min-w-0 font-display text-2xl leading-tight text-balance wrap-anywhere min-[360px]:text-3xl sm:text-4xl">
-          {space.name}
-        </h1>
-        <Sheet
-          title="New trip"
-          triggerClassName="btn btn-primary shrink-0"
-          trigger={
-            <>
-              <Plus className="size-4" /> New trip
-            </>
-          }
-        >
+        <AddButton adds="Trip" title="New trip">
           <TripForm
             action={createTrip.bind(null, spaceKey)}
             submitLabel="Create trip"
           />
-        </Sheet>
-      </div>
+        </AddButton>
+      </header>
 
       {trips.length === 0 ? (
         <Empty icon={Mountain} title="No trips yet">
-          Tap New trip. A name and rough dates are enough to start.
+          Tap + Trip. A name and rough dates are enough to start.
         </Empty>
       ) : (
         <TripList
