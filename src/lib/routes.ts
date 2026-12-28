@@ -12,6 +12,7 @@ export const routes = {
     const options = query.size > 0 ? `?${query}` : "";
     return `/s/${spaceKey}/profile${options}`;
   },
+  manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
   /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
   /** The plan as a calendar: hours down, plans beside what is worn for them. */
