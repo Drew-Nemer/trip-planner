@@ -1,5 +1,6 @@
 import { CalendarDays, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS, AREA_TINTS, DressForm } from "@/components/icons";
@@ -17,6 +18,7 @@ import {
   type PlanView,
 } from "@/features/overview/plan-view";
 import { dayReadiness } from "@/features/overview/readiness";
+import { tripStage } from "@/features/overview/timeline";
 import { TripStanding } from "@/features/overview/trip-standing";
 import { progress, whatIsLeft } from "@/features/packing/group";
 import { listPackingItems } from "@/features/packing/queries";
@@ -29,6 +31,7 @@ import { listTodos } from "@/features/todos/queries";
 import { TodoRow } from "@/features/todos/todo-row";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
+import { stampIn } from "@/lib/clock";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
@@ -69,6 +72,14 @@ export default async function OverviewPage({
     listPeople(spaceKey),
     getPlanTimings(spaceKey, tripId),
   ]);
+  // Where the visitor's connection is, by the host's reckoning. Their device
+  // has the last word once the page wakes up.
+  const now = stampIn((await headers()).get("x-vercel-ip-timezone"));
+  // A trip that is over has nothing left to get ready.
+  const over =
+    now !== null &&
+    tripStage(trip.start_date, trip.end_date, now.slice(0, 10)).phase ===
+      "after";
 
   const plans = activities
     .filter((a) => a.status !== "idea" && a.status !== "skipped")
@@ -163,13 +174,14 @@ export default async function OverviewPage({
         <TripStanding
           start={trip.start_date}
           end={trip.end_date}
+          nowOnServer={now}
           plans={planViews}
           staying={staying}
           planHref={routes.trip(spaceKey, tripId)}
           packingHref={routes.packing(spaceKey, tripId)}
           onAddPlan={quickAddActivity.bind(null, spaceKey, tripId)}
           onAddPlace={
-            stops.length === 0
+            stops.length === 0 && !over
               ? addPlace.bind(null, spaceKey, tripId)
               : undefined
           }
@@ -189,7 +201,9 @@ export default async function OverviewPage({
                   ? `${count(maybes.length, "maybe")} to decide`
                   : plans.length > 0
                     ? "Day by day"
-                    : "Add what you want to do"
+                    : over
+                      ? undefined
+                      : "Add what you want to do"
               }
             />
             <AreaRow
@@ -203,11 +217,13 @@ export default async function OverviewPage({
                   : "No outfits yet"
               }
               detail={
-                outfits.length === 0
-                  ? "Plan what to wear"
-                  : piecesToPack > 0
-                    ? `${count(piecesToPack, "piece")} still to pack`
-                    : "Every piece is packed"
+                over
+                  ? undefined
+                  : outfits.length === 0
+                    ? "Plan what to wear"
+                    : piecesToPack > 0
+                      ? `${count(piecesToPack, "piece")} still to pack`
+                      : "Every piece is packed"
               }
             />
             <AreaRow
@@ -239,15 +255,17 @@ export default async function OverviewPage({
                     : `${packing.packed} of ${packing.total} packed`
               }
               detail={
-                packing.total === 0
-                  ? "List what to bring"
-                  : (whatIsLeft(packingItems) ?? undefined)
+                over
+                  ? undefined
+                  : packing.total === 0
+                    ? "List what to bring"
+                    : (whatIsLeft(packingItems) ?? undefined)
               }
               progress={
                 packing.total > 0 ? packing.packed / packing.total : undefined
               }
             />
-            <PetsAreaRow spaceKey={spaceKey} tripId={tripId} />
+            {!over && <PetsAreaRow spaceKey={spaceKey} tripId={tripId} />}
           </ul>
         </nav>
         {trip.notes && (

@@ -48,15 +48,17 @@ export default async function OutfitsPage({
 
   return (
     <div className="space-y-4">
-      <PersonQuickAdd
-        key={who}
-        people={people}
-        defaultPersonId={person?.id ?? null}
-        unowned="Anyone"
-        onAdd={addOutfit.bind(null, spaceKey, tripId, null)}
-        label="Name a new outfit"
-        placeholder="Saturday dinner"
-      />
+      <div data-tour="outfits-add">
+        <PersonQuickAdd
+          key={who}
+          people={people}
+          defaultPersonId={person?.id ?? null}
+          unowned="Anyone"
+          onAdd={addOutfit.bind(null, spaceKey, tripId, null)}
+          label="Name a new outfit"
+          placeholder="Saturday dinner"
+        />
+      </div>
       {people.length > 1 && outfits.length > 0 && (
         <FilterChips
           label="Whose outfits"
