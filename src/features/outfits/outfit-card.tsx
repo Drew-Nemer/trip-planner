@@ -1,10 +1,12 @@
-import { ExternalLink, Pencil, X } from "lucide-react";
+import { ExternalLink, Pencil, Shirt, X } from "lucide-react";
+import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { QuickAdd } from "@/components/quick-add";
 import { Sheet } from "@/components/sheet";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { formatShortDay } from "@/lib/dates";
+import { routes } from "@/lib/routes";
 import { addPieces, deleteOutfit, removePiece, updateOutfit } from "./actions";
 import {
   GARMENT_SUGGESTIONS,
@@ -17,6 +19,7 @@ import {
 import { parseInspo } from "./inspo";
 import { OutfitForm } from "./outfit-form";
 import type { OutfitView } from "./queries";
+import { whenLabel } from "./when";
 
 /** One outfit, laid out head to toe, with what is and isn't packed yet. */
 export function OutfitCard({
@@ -24,6 +27,7 @@ export function OutfitCard({
   people,
   activities,
   packingItems,
+  days,
   spaceKey,
 }: {
   outfit: OutfitView;
@@ -31,6 +35,8 @@ export function OutfitCard({
   activities: Activity[];
   /** The whole trip's packing list, the source of piece suggestions. */
   packingItems: PackingItem[];
+  /** The trip's days, for choosing when it is worn. */
+  days: string[];
   spaceKey: string;
 }) {
   const owner = people.find((person) => person.id === outfit.person_id)?.name;
@@ -63,9 +69,10 @@ export function OutfitCard({
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-2xl leading-tight">{outfit.name}</h2>
-          <p className="mt-0.5 text-sm text-muted">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {[
               owner,
+              whenLabel(outfit),
               outfit.pieces.length === 0
                 ? null
                 : unpacked === 0
@@ -79,7 +86,7 @@ export function OutfitCard({
         <Sheet
           title="Edit outfit"
           triggerLabel={`Edit ${outfit.name}`}
-          triggerClassName="-mt-1 -mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-line/50"
+          triggerClassName="-mt-1 -mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
           trigger={<Pencil className="size-5" />}
         >
           <OutfitForm
@@ -87,6 +94,7 @@ export function OutfitCard({
             outfit={outfit}
             people={people}
             activities={activities}
+            days={days}
             footer={
               <ConfirmButton
                 action={deleteOutfit.bind(null, spaceKey, outfit.id)}
@@ -115,13 +123,15 @@ export function OutfitCard({
       <dl className="mt-4 space-y-2.5">
         {outfit.styling && (
           <div className="grid grid-cols-[5.5rem_1fr] gap-2">
-            <dt className="pt-1.5 text-xs font-medium text-muted">Styling</dt>
+            <dt className="pt-1.5 text-xs font-medium text-muted-foreground">
+              Styling
+            </dt>
             <dd className="py-1 text-sm">{outfit.styling}</dd>
           </div>
         )}
         {SLOT_VALUES.filter((slot) => bySlot.has(slot)).map((slot) => (
           <div key={slot} className="grid grid-cols-[5.5rem_1fr] gap-2">
-            <dt className="pt-1.5 text-xs font-medium text-muted">
+            <dt className="pt-1.5 text-xs font-medium text-muted-foreground">
               {SLOTS[slot]}
             </dt>
             <dd className="flex flex-wrap gap-1.5">
@@ -133,7 +143,9 @@ export function OutfitCard({
                   <span
                     role="img"
                     className={`size-2 shrink-0 rounded-full ${
-                      piece.packed ? "bg-pine" : "border border-muted/60"
+                      piece.packed
+                        ? "bg-pine"
+                        : "border border-muted-foreground/60"
                     }`}
                     aria-label={piece.packed ? "Packed" : "Not packed yet"}
                   />
@@ -145,7 +157,7 @@ export function OutfitCard({
                       outfit.id,
                       piece.id,
                     )}
-                    className="grid size-7 cursor-pointer place-items-center rounded-full text-muted hover:bg-line/60 disabled:opacity-50"
+                    className="grid size-7 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/60 disabled:opacity-50"
                   >
                     <X
                       className="size-3.5"
@@ -160,26 +172,37 @@ export function OutfitCard({
       </dl>
 
       {hints.length > 0 && (
-        <p className="mt-3 text-xs text-muted">{hints.join(" · ")}</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {hints.join(" · ")}
+        </p>
       )}
 
-      <div className="mt-3">
-        <QuickAdd
-          onAdd={addPieces.bind(null, spaceKey, outfit.id)}
-          label={`Add pieces to ${outfit.name}`}
-          placeholder={
-            outfit.pieces.length === 0
-              ? "Black turtleneck, jeans, boots"
-              : "Add a piece…"
-          }
-          suggestions={suggestions}
-        />
+      <div className="mt-3 flex items-center gap-2">
+        <Link
+          href={routes.outfit(spaceKey, outfit.trip_id, outfit.id)}
+          className="btn btn-quiet shrink-0 px-4"
+        >
+          <Shirt className="size-4" /> Dress
+          <span className="sr-only"> {outfit.name}</span>
+        </Link>
+        <div className="min-w-0 flex-1">
+          <QuickAdd
+            onAdd={addPieces.bind(null, spaceKey, outfit.id)}
+            label={`Add pieces to ${outfit.name}`}
+            placeholder={
+              outfit.pieces.length === 0
+                ? "Black turtleneck, jeans, boots"
+                : "Add a piece…"
+            }
+            suggestions={suggestions}
+          />
+        </div>
       </div>
 
       {(inspo.length > 0 || outfit.notes) && (
         <footer className="mt-3 space-y-2 border-t border-line pt-3">
           {outfit.notes && (
-            <p className="whitespace-pre-line text-sm text-muted">
+            <p className="whitespace-pre-line text-sm text-muted-foreground">
               {outfit.notes}
             </p>
           )}

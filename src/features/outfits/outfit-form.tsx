@@ -5,12 +5,14 @@ import type { Activity, Person } from "@/lib/database.types";
 import { formatShortDay } from "@/lib/dates";
 import type { ActionResult } from "@/lib/forms";
 import type { OutfitView } from "./queries";
+import { TIME_OF_DAY_VALUES, TIMES_OF_DAY } from "./when";
 
 export function OutfitForm({
   action,
   outfit,
   people,
   activities,
+  days,
   footer,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
@@ -18,6 +20,8 @@ export function OutfitForm({
   people: Person[];
   /** Every plan on the trip, to choose where the outfit is worn. */
   activities: Activity[];
+  /** The trip's days, to say when it is worn. */
+  days: string[];
   footer?: ReactNode;
 }) {
   const worn = new Set(outfit.plans.map((plan) => plan.id));
@@ -55,10 +59,37 @@ export function OutfitForm({
         </Field>
       </div>
 
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Day" hint="optional">
+          <select name="day" className="input" defaultValue={outfit.day ?? ""}>
+            <option value="">Any day</option>
+            {days.map((day) => (
+              <option key={day} value={day}>
+                {formatShortDay(day)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Time of day" hint="optional">
+          <select
+            name="time_of_day"
+            className="input"
+            defaultValue={outfit.time_of_day ?? ""}
+          >
+            <option value="">Any time</option>
+            {TIME_OF_DAY_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {TIMES_OF_DAY[value]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
       <fieldset>
         <legend className="field-label">Wearing it for</legend>
         {activities.length === 0 ? (
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             Add plans on the Plan tab and they will show up here.
           </p>
         ) : (

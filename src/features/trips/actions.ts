@@ -19,15 +19,19 @@ import { routes } from "@/lib/routes";
 const trip = z
   .object({
     name: text(80),
-    destination: blankable(text(120)),
     start_date: day,
     end_date: day,
     notes: blankable(text(2000)),
+    // Only on the edit form; a new trip starts with the usual 45 minutes.
+    get_ready_minutes: z.coerce.number().int().min(0).max(240).optional(),
   })
   .refine((value) => value.end_date >= value.start_date, {
     path: ["end_date"],
     message: "The trip can't end before it starts",
   });
+
+/** A new trip can name its first stop; more are added from the plan. */
+const firstStop = z.object({ place: blankable(text(120)) });
 
 export async function createTrip(
   spaceKey: string,
@@ -35,14 +39,27 @@ export async function createTrip(
 ): Promise<ActionResult> {
   const parsed = parseForm(trip, formData);
   if ("failure" in parsed) return parsed.failure;
+  const stop = parseForm(firstStop, formData);
+  if ("failure" in stop) return stop.failure;
   const space = await getSpace(spaceKey);
+  const client = db(spaceKey);
   const created = unwrapRow(
-    await db(spaceKey)
+    await client
       .from("trips")
       .insert({ ...parsed.data, space_id: space.id })
       .select("id")
       .single(),
   );
+  if (stop.data.place) {
+    unwrap(
+      await client.from("stops").insert({
+        place: stop.data.place,
+        arrive_on: parsed.data.start_date,
+        trip_id: created.id,
+        space_id: space.id,
+      }),
+    );
+  }
   redirect(routes.trip(spaceKey, created.id));
 }
 

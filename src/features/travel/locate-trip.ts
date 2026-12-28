@@ -1,0 +1,124 @@
+import "server-only";
+import { buildItinerary } from "@/features/itinerary/days";
+import { placeQuery } from "@/features/itinerary/maps";
+import { layOutRoute, legOn } from "@/features/stops/route";
+import type { Activity } from "@/lib/database.types";
+import { db, unwrap } from "@/lib/db";
+import { drive, locate, type Point } from "./services";
+import { drivesNeeded, legKey } from "./timing";
+
+/** The services ask for no more than one request a second. */
+const PAUSE_MS = 1100;
+/** Most lookups in one go, so a pasted itinerary cannot become heavy use. */
+const MOST_AT_ONCE = 8;
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+
+function toPoint(key: string): Point {
+  const [lat, lon] = key.split(",").map(Number);
+  return { lat, lon };
+}
+
+/**
+ * Brings a trip's travel times up to date: finds on the map any plan whose
+ * address is new or changed, then fetches any drive between plans that is
+ * not known yet. Meant to run after a response has been sent. It never
+ * throws, because a plan must save whether or not a map service is up, and
+ * whatever it could not do is picked up the next time a plan changes.
+ */
+export async function locateTrip(spaceKey: string, tripId: string) {
+  try {
+    await findPlans(spaceKey, tripId);
+    await fetchDrives(spaceKey, tripId);
+  } catch (error) {
+    console.error("Travel times could not be updated", error);
+  }
+}
+
+async function readActivities(spaceKey: string, tripId: string) {
+  return unwrap(
+    await db(spaceKey).from("activities").select("*").eq("trip_id", tripId),
+  );
+}
+
+async function findPlans(spaceKey: string, tripId: string) {
+  const client = db(spaceKey);
+  const [trips, stops, activities] = await Promise.all([
+    client.from("trips").select("*").eq("id", tripId).then(unwrap),
+    client.from("stops").select("*").eq("trip_id", tripId).then(unwrap),
+    readActivities(spaceKey, tripId),
+  ]);
+  const trip = trips[0];
+  if (!trip) return;
+  const days = buildItinerary(trip, activities).map(({ day }) => day);
+  const legs = layOutRoute(stops, days);
+  const wanted = (activity: Activity) =>
+    placeQuery(activity, legOn(legs, activity.day)?.stop.place);
+
+  // Answers already known, so the hotel named on three days is asked once.
+  const known = new Map<string, Point | null>();
+  for (const activity of activities) {
+    if (activity.located_as && activity.located_as === wanted(activity)) {
+      known.set(
+        activity.located_as,
+        activity.lat !== null && activity.lon !== null
+          ? { lat: activity.lat, lon: activity.lon }
+          : null,
+      );
+    }
+  }
+
+  let asked = 0;
+  for (const activity of activities) {
+    const query = wanted(activity);
+    if (query === activity.located_as) continue;
+    let point: Point | null = null;
+    if (query !== null) {
+      if (known.has(query)) {
+        point = known.get(query) ?? null;
+      } else {
+        if (asked === MOST_AT_ONCE) continue;
+        if (asked > 0) await pause();
+        asked += 1;
+        point = await locate(query);
+        known.set(query, point);
+      }
+    }
+    unwrap(
+      await client
+        .from("activities")
+        .update({
+          lat: point?.lat ?? null,
+          lon: point?.lon ?? null,
+          located_as: query,
+        })
+        .eq("id", activity.id),
+    );
+  }
+}
+
+async function fetchDrives(spaceKey: string, tripId: string) {
+  const client = db(spaceKey);
+  const [activities, legs, trips] = await Promise.all([
+    readActivities(spaceKey, tripId),
+    client.from("travel_legs").select("origin, destination").then(unwrap),
+    client.from("trips").select("travel_mode").eq("id", tripId).then(unwrap),
+  ]);
+  const space_id = activities[0]?.space_id;
+  if (!space_id) return;
+  const have = new Set(legs.map((leg) => legKey(leg.origin, leg.destination)));
+  const missing = drivesNeeded(activities, trips[0]?.travel_mode)
+    .filter((leg) => !have.has(legKey(leg.origin, leg.destination)))
+    .slice(0, MOST_AT_ONCE);
+
+  for (const [index, leg] of missing.entries()) {
+    if (index > 0) await pause();
+    const found = await drive(toPoint(leg.origin), toPoint(leg.destination));
+    if (!found) continue;
+    unwrap(
+      await client
+        .from("travel_legs")
+        .upsert({ ...leg, ...found, space_id }, { ignoreDuplicates: true }),
+    );
+  }
+}

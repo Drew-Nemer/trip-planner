@@ -56,7 +56,7 @@ export function Sheet({
               <button
                 type="button"
                 aria-label="Close"
-                className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-full text-muted hover:bg-line/50"
+                className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
                 onClick={() => dialog.current?.close()}
               >
                 <X className="size-5" />

@@ -1,7 +1,9 @@
-import type { PackingItem } from "@/lib/database.types";
+import type { GarmentSlot, PackingItem } from "@/lib/database.types";
+
+export type Slot = GarmentSlot;
 
 /** Where a piece sits in an outfit, listed head to toe. */
-export const SLOTS = {
+export const SLOTS: Record<Slot, string> = {
   beauty: "Hair & beauty",
   layer: "Layers",
   dress: "Dress",
@@ -12,9 +14,8 @@ export const SLOTS = {
   bag: "Bag",
   accessory: "Accessories",
   extra: "Also bringing",
-} as const;
+};
 
-export type Slot = keyof typeof SLOTS;
 export const SLOT_VALUES = Object.keys(SLOTS) as Slot[];
 
 // Checked in order: a "sweater dress" is a dress, a "puffer vest" a layer.
@@ -117,6 +118,12 @@ const KEYWORDS: [Slot, string[]][] = [
     [
       "necklace",
       "earring",
+      "hoop",
+      "stud",
+      "pendant",
+      "choker",
+      "bangle",
+      "anklet",
       "bracelet",
       "ring",
       "watch",
@@ -141,10 +148,21 @@ const MATCHERS = KEYWORDS.map(
     [slot, new RegExp(`\\b(${words.join("|")})(s|es)?\\b`, "i")] as const,
 );
 
-/** Works out where a piece belongs in an outfit from its name and category. */
-export function slotFor(item: Pick<PackingItem, "name" | "category">): Slot {
+/** Where a name alone says a piece is worn, if it says. */
+export function slotByName(name: string): Slot | null {
+  return MATCHERS.find(([, pattern]) => pattern.test(name))?.[0] ?? null;
+}
+
+/**
+ * Where a piece belongs in an outfit: where someone said it goes, or else
+ * worked out from its name and category.
+ */
+export function slotFor(
+  item: Pick<PackingItem, "name" | "category"> & { slot?: Slot | null },
+): Slot {
+  if (item.slot) return item.slot;
   if (item.category === "beauty") return "beauty";
-  const byName = MATCHERS.find(([, pattern]) => pattern.test(item.name))?.[0];
+  const byName = slotByName(item.name);
   if (byName) return byName;
   if (item.category === "shoes") return "shoes";
   if (item.category === "accessories") return "accessory";

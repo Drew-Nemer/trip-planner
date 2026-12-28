@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
+import { saved } from "./save-failed";
 
 /** A round checkbox that flips the moment it is tapped, then saves. */
 export function CheckToggle({
@@ -27,13 +28,15 @@ export function CheckToggle({
         onChange={() =>
           startTransition(async () => {
             setShown(!shown);
-            await onChange(!shown);
+            await saved(() => onChange(!shown));
           })
         }
       />
       <span
         className={`grid size-6 place-items-center rounded-full border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pine ${
-          shown ? "border-pine bg-pine text-white" : "border-muted/50 bg-white"
+          shown
+            ? "border-pine bg-pine text-white"
+            : "border-muted-foreground/50 bg-white"
         }`}
       >
         {shown && <Check className="size-4" strokeWidth={3} />}

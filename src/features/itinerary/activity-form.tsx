@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import type { Activity } from "@/lib/database.types";
+import { TRAVEL_MODE_VALUES, TRAVEL_MODES } from "@/features/travel/modes";
+import type { Activity, TravelMode } from "@/lib/database.types";
 import type { ActionResult } from "@/lib/forms";
 import {
   ACTIVITY_CATEGORIES,
@@ -9,6 +10,31 @@ import {
   ACTIVITY_STATUS_VALUES,
   ACTIVITY_STATUSES,
 } from "./categories";
+
+/** A label that reads differently while "Stay" or "Travel" is the kind selected. */
+function KindAware({
+  plan,
+  stay,
+  travel,
+}: {
+  plan: string;
+  stay: string;
+  travel: string;
+}) {
+  return (
+    <>
+      <span className="group-has-[input[value=lodging]:checked]:hidden group-has-[input[value=travel]:checked]:hidden">
+        {plan}
+      </span>
+      <span className="hidden group-has-[input[value=lodging]:checked]:inline">
+        {stay}
+      </span>
+      <span className="hidden group-has-[input[value=travel]:checked]:inline">
+        {travel}
+      </span>
+    </>
+  );
+}
 
 /**
  * The full form for a plan. Only the name and day are required; everything
@@ -18,14 +44,24 @@ export function ActivityForm({
   action,
   activity,
   day,
+  tripMode = "drive",
   footer,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   activity?: Activity;
   /** The day a new plan starts on. */
   day?: string;
+  /** How the travellers usually get around on this trip. */
+  tripMode?: TravelMode;
   footer?: ReactNode;
 }) {
+  const hasJourney = Boolean(
+    activity &&
+      (activity.travel_mode ||
+        activity.travel_minutes !== null ||
+        activity.leave_at ||
+        activity.entry),
+  );
   const hasDetails = Boolean(
     activity &&
       (activity.url ||
@@ -35,7 +71,7 @@ export function ActivityForm({
   );
 
   return (
-    // `group` lets the check-out field show only while "Stay" is selected.
+    // `group` lets the check-out fields show only while "Stay" is selected.
     <ActionForm
       action={action}
       submitLabel="Save"
@@ -87,7 +123,12 @@ export function ActivityForm({
             defaultValue={activity?.day ?? day}
           />
         </Field>
-        <Field label="Starts" hint="optional">
+        <Field
+          label={
+            <KindAware plan="Starts" stay="Check-in time" travel="Departs" />
+          }
+          hint="optional"
+        >
           <input
             type="time"
             name="start_time"
@@ -95,7 +136,12 @@ export function ActivityForm({
             defaultValue={activity?.start_time?.slice(0, 5) ?? ""}
           />
         </Field>
-        <Field label="Ends" hint="optional">
+        <Field
+          label={
+            <KindAware plan="Ends" stay="Check-out time" travel="Arrives" />
+          }
+          hint="optional"
+        >
           <input
             type="time"
             name="end_time"
@@ -151,8 +197,82 @@ export function ActivityForm({
         </Field>
       </div>
 
+      <details open={hasJourney} className="rounded-xl border border-line">
+        <summary className="cursor-pointer px-3.5 py-3 text-sm font-medium text-muted-foreground">
+          Getting there and getting in
+        </summary>
+        <div className="space-y-4 px-3.5 pb-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="How you get there" className="col-span-2">
+              <select
+                name="travel_mode"
+                className="input"
+                defaultValue={activity?.travel_mode ?? ""}
+              >
+                <option value="">
+                  The usual way ({TRAVEL_MODES[tripMode].label.toLowerCase()})
+                </option>
+                {TRAVEL_MODE_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {TRAVEL_MODES[value].label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="It takes" hint="minutes">
+              <input
+                type="number"
+                name="travel_minutes"
+                className="input"
+                inputMode="numeric"
+                min={0}
+                max={1440}
+                defaultValue={activity?.travel_minutes ?? ""}
+                placeholder="30"
+              />
+            </Field>
+            <Field label="Leave at">
+              <input
+                type="time"
+                name="leave_at"
+                className="input"
+                defaultValue={activity?.leave_at?.slice(0, 5) ?? ""}
+              />
+            </Field>
+          </div>
+          <p className="as-typed text-sm text-muted-foreground">
+            What you fill in here is locked in. Left blank, a car or a taxi gets
+            an estimate, and a shuttle, bus or train waits for you to say.
+          </p>
+          <div className="flex items-end gap-3">
+            <Field
+              label="To get in"
+              hint="ticket, pass or booking"
+              className="min-w-0 flex-1"
+            >
+              <input
+                name="entry"
+                className="input"
+                maxLength={120}
+                defaultValue={activity?.entry ?? ""}
+                placeholder="Lift ticket"
+              />
+            </Field>
+            <label className="chip min-h-11 shrink-0 cursor-pointer has-checked:border-pine has-checked:bg-pine has-checked:text-white">
+              <input
+                type="checkbox"
+                name="entry_ready"
+                defaultChecked={activity?.entry_ready ?? false}
+                className="sr-only"
+              />
+              Have it
+            </label>
+          </div>
+        </div>
+      </details>
+
       <details open={hasDetails} className="rounded-xl border border-line">
-        <summary className="cursor-pointer px-3.5 py-3 text-sm font-medium text-muted">
+        <summary className="cursor-pointer px-3.5 py-3 text-sm font-medium text-muted-foreground">
           Link, phone, cost and notes
         </summary>
         <div className="space-y-4 px-3.5 pb-4">

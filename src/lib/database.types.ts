@@ -11,6 +11,16 @@ export type ActivityCategory =
   | "downtime"
   | "other";
 export type ActivityStatus = "idea" | "planned" | "booked" | "done" | "skipped";
+/** How a plan is reached. Labels and icons are in the travel feature. */
+export type TravelMode =
+  | "drive"
+  | "ride"
+  | "shuttle"
+  | "bus"
+  | "train"
+  | "plane"
+  | "ferry"
+  | "walk";
 export type PackingCategory =
   | "clothing"
   | "shoes"
@@ -27,13 +37,31 @@ export type Space = {
   id: string;
   access_key: string;
   name: string;
+  /** Keys, the alarm, who to call: what a pet sitter needs to know. */
+  sitter_notes: string | null;
   created_at: string;
+};
+
+/** A Google account a space is saved to, so its owner can sign back in. */
+export type SpaceAccount = {
+  space_id: string;
+  user_id: string;
+  email: string;
+  created_at: string;
+};
+
+/** How a person's figure is drawn. Every part is optional. */
+export type Avatar = {
+  skin?: string;
+  build?: string;
+  hair?: { style?: string; color?: string };
 };
 
 export type Person = {
   id: string;
   space_id: string;
   name: string;
+  avatar: Avatar | null;
   created_at: string;
 };
 
@@ -41,10 +69,23 @@ export type Trip = {
   id: string;
   space_id: string;
   name: string;
-  destination: string | null;
   start_date: string;
   end_date: string;
   notes: string | null;
+  /** How long getting ready takes before going out, for "get ready from" times. */
+  get_ready_minutes: number;
+  /** The usual way of getting around on this trip. */
+  travel_mode: TravelMode;
+  created_at: string;
+};
+
+/** A place the trip passes through. It lasts until the next stop's arrival. */
+export type Stop = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  place: string;
+  arrive_on: string;
   created_at: string;
 };
 
@@ -65,8 +106,46 @@ export type Activity = {
   confirmation: string | null;
   cost: number | null;
   notes: string | null;
+  /** Where it is on the map, once looked up. */
+  lat: number | null;
+  lon: number | null;
+  /** The search that `lat` and `lon` answer, kept even when nothing was found. */
+  located_as: string | null;
+  /** How this plan is reached, when it differs from the trip's usual way. */
+  travel_mode: TravelMode | null;
+  /** The journey there in minutes, as locked in by the traveller. */
+  travel_minutes: number | null;
+  /** When to set off, as locked in by the traveller. */
+  leave_at: string | null;
+  /** What it takes to get in: a lift ticket, a pass, ID. */
+  entry: string | null;
+  /** Whether that is in hand. */
+  entry_ready: boolean;
   created_at: string;
 };
+
+/** The drive between two points, each written "lat,lon". */
+export type TravelLeg = {
+  space_id: string;
+  origin: string;
+  destination: string;
+  minutes: number;
+  meters: number;
+  created_at: string;
+};
+
+/** Where a piece is worn, head to toe. Labels are in the outfits feature. */
+export type GarmentSlot =
+  | "beauty"
+  | "layer"
+  | "dress"
+  | "top"
+  | "bottom"
+  | "under"
+  | "shoes"
+  | "bag"
+  | "accessory"
+  | "extra";
 
 export type PackingItem = {
   id: string;
@@ -76,6 +155,12 @@ export type PackingItem = {
   category: PackingCategory;
   person_id: string | null;
   bag: string | null;
+  /** The pocket or compartment of the bag, when someone says. */
+  pocket: string | null;
+  /** As written on the label: "M", "8", "32x30". */
+  size: string | null;
+  /** Set only when the name alone does not say where it is worn. */
+  slot: GarmentSlot | null;
   quantity: number;
   packed: boolean;
   packed_at: string | null;
@@ -95,12 +180,22 @@ export type Todo = {
   created_at: string;
 };
 
+export type TimeOfDay =
+  | "morning"
+  | "daytime"
+  | "afternoon"
+  | "evening"
+  | "travel";
+
 export type Outfit = {
   id: string;
   space_id: string;
   trip_id: string;
   name: string;
   person_id: string | null;
+  /** When it is worn, for a look that goes with a day more than with one plan. */
+  day: string | null;
+  time_of_day: TimeOfDay | null;
   styling: string | null;
   inspo: string | null;
   notes: string | null;
@@ -111,12 +206,66 @@ export type OutfitItem = {
   outfit_id: string;
   packing_item_id: string;
   space_id: string;
+  /** Drawing choices a person corrected for this piece, or null. */
+  cut: Record<string, string> | null;
 };
 
 export type OutfitActivity = {
   outfit_id: string;
   activity_id: string;
   space_id: string;
+};
+
+export type PetKind =
+  | "cat"
+  | "dog"
+  | "rabbit"
+  | "small"
+  | "bird"
+  | "fish"
+  | "reptile"
+  | "other";
+/** A pet's two standing lists: left out for a sitter, or packed to come along. */
+export type PetList = "sitter" | "travel";
+/** What happens to a pet on one trip. */
+export type PetCare = "sitter" | "along" | "skip";
+
+/** A pet belongs to the household, so it is there on every trip. */
+export type Pet = {
+  id: string;
+  space_id: string;
+  name: string;
+  kind: PetKind;
+  feeding: string | null;
+  medication: string | null;
+  vet: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type PetItem = {
+  id: string;
+  space_id: string;
+  pet_id: string;
+  name: string;
+  list: PetList;
+  created_at: string;
+};
+
+/** No row for a pet on a trip means a sitter looks after it. */
+export type TripPet = {
+  trip_id: string;
+  pet_id: string;
+  space_id: string;
+  care: PetCare;
+};
+
+/** A row means the thing is ready for that trip. */
+export type TripPetCheck = {
+  trip_id: string;
+  pet_item_id: string;
+  space_id: string;
+  checked_at: string;
 };
 
 /** Columns the database fills in when an insert leaves them out. */
@@ -132,9 +281,14 @@ type Generated = "id" | "created_at";
 export type Database = {
   public: {
     Tables: {
-      spaces: Table<Space, Generated>;
-      people: Table<Person, Generated>;
-      trips: Table<Trip, Generated | "destination" | "notes">;
+      spaces: Table<Space, Generated | "sitter_notes">;
+      space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
+      people: Table<Person, Generated | "avatar">;
+      trips: Table<
+        Trip,
+        Generated | "notes" | "get_ready_minutes" | "travel_mode"
+      >;
+      stops: Table<Stop, Generated>;
       activities: Table<
         Activity,
         | Generated
@@ -149,13 +303,25 @@ export type Database = {
         | "confirmation"
         | "cost"
         | "notes"
+        | "lat"
+        | "lon"
+        | "located_as"
+        | "travel_mode"
+        | "travel_minutes"
+        | "leave_at"
+        | "entry"
+        | "entry_ready"
       >;
+      travel_legs: Table<TravelLeg, "created_at">;
       packing_items: Table<
         PackingItem,
         | Generated
         | "category"
         | "person_id"
         | "bag"
+        | "pocket"
+        | "size"
+        | "slot"
         | "quantity"
         | "packed"
         | "packed_at"
@@ -166,10 +332,23 @@ export type Database = {
       >;
       outfits: Table<
         Outfit,
-        Generated | "person_id" | "styling" | "inspo" | "notes"
+        | Generated
+        | "person_id"
+        | "day"
+        | "time_of_day"
+        | "styling"
+        | "inspo"
+        | "notes"
       >;
-      outfit_items: Table<OutfitItem, never>;
+      outfit_items: Table<OutfitItem, "cut">;
       outfit_activities: Table<OutfitActivity, never>;
+      pets: Table<
+        Pet,
+        Generated | "kind" | "feeding" | "medication" | "vet" | "notes"
+      >;
+      pet_items: Table<PetItem, Generated>;
+      trip_pets: Table<TripPet, never>;
+      trip_pet_checks: Table<TripPetCheck, "checked_at">;
     };
     Views: Record<never, never>;
     Functions: Record<never, never>;

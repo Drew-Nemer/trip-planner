@@ -1,12 +1,18 @@
 import { MapPin, Plus, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { RememberSpace } from "@/components/resume-link";
 import { Sheet } from "@/components/sheet";
-import { addPerson, removePerson } from "@/features/spaces/actions";
+import { SavedAccounts } from "@/features/accounts/saved-accounts";
+import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
+import { PetsSection } from "@/features/pets/pets-section";
+import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
+import { figureOf } from "@/features/spaces/avatar";
+import { FigurePicker } from "@/features/spaces/figure-picker";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { ShareLink } from "@/features/spaces/share-link";
 import { createTrip } from "@/features/trips/actions";
@@ -57,7 +63,7 @@ export default async function SpacePage({
         </div>
 
         {trips.length === 0 ? (
-          <p className="card p-6 text-muted">
+          <p className="card p-6 text-muted-foreground">
             No trips yet. Create one and start with whatever you know: a name
             and rough dates are enough.
           </p>
@@ -66,7 +72,7 @@ export default async function SpacePage({
             {trips.map((trip) => (
               <li key={trip.id}>
                 <Link
-                  href={routes.trip(spaceKey, trip.id)}
+                  href={routes.overview(spaceKey, trip.id)}
                   className="card block p-5 transition-colors hover:border-pine/40"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -75,12 +81,13 @@ export default async function SpacePage({
                     </h3>
                     <TripTiming start={trip.start_date} end={trip.end_date} />
                   </div>
-                  <p className="mt-1 text-muted">
+                  <p className="mt-1 text-muted-foreground">
                     {formatDateRange(trip.start_date, trip.end_date)}
                   </p>
-                  {trip.destination && (
-                    <p className="mt-0.5 flex items-center gap-1.5 text-muted">
-                      <MapPin className="size-4" /> {trip.destination}
+                  {trip.places.length > 0 && (
+                    <p className="mt-0.5 flex items-center gap-1.5 text-muted-foreground">
+                      <MapPin className="size-4 shrink-0" />
+                      {trip.places.join(" → ")}
                     </p>
                   )}
                   {trip.toPack > 0 && (
@@ -93,7 +100,7 @@ export default async function SpacePage({
                           }}
                         />
                       </div>
-                      <p className="mt-1.5 text-xs text-muted">
+                      <p className="mt-1.5 text-xs text-muted-foreground">
                         {trip.packed} of {trip.toPack} packed
                       </p>
                     </div>
@@ -105,20 +112,42 @@ export default async function SpacePage({
         )}
       </section>
 
-      <section className="mt-10">
+      <section id="people" className="mt-10">
         <h2 className="font-display text-2xl">Who’s planning</h2>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 text-sm text-muted-foreground">
           Anyone with the invite link can see and edit everything here. Share it
           only with the people coming along.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
           {people.map((person) => (
-            <li key={person.id} className="chip pr-1">
-              {person.name}
+            <li key={person.id} className="chip py-0.5 pr-1 pl-1">
+              <Sheet
+                title={`${person.name}’s figure`}
+                triggerLabel={`${person.name}’s figure`}
+                triggerClassName="flex min-h-9 cursor-pointer items-center gap-1.5"
+                trigger={
+                  <>
+                    <CroquisFigure
+                      looks={[]}
+                      label=""
+                      crop="face"
+                      className="size-8 rounded-full bg-card"
+                      {...figureOf(person.avatar)}
+                    />
+                    {person.name}
+                  </>
+                }
+              >
+                <FigurePicker
+                  name={person.name}
+                  avatar={person.avatar}
+                  onChange={setAvatar.bind(null, spaceKey, person.id)}
+                />
+              </Sheet>
               <ConfirmButton
                 action={removePerson.bind(null, spaceKey, person.id)}
-                confirmLabel="Remove?"
-                className="grid min-h-7 min-w-7 cursor-pointer place-items-center rounded-full px-1.5 text-xs text-muted hover:bg-line/60"
+                confirmLabel={`Remove ${person.name}?`}
+                className="grid min-h-7 min-w-7 cursor-pointer place-items-center rounded-full px-1.5 text-xs text-muted-foreground hover:bg-line/60"
               >
                 <X className="size-3.5" aria-label={`Remove ${person.name}`} />
               </ConfirmButton>
@@ -127,7 +156,7 @@ export default async function SpacePage({
           <li>
             <Sheet
               title="Add a person"
-              triggerClassName="chip cursor-pointer border-dashed text-muted hover:border-pine/40"
+              triggerClassName="chip cursor-pointer border-dashed text-muted-foreground hover:border-pine/40"
               trigger={
                 <>
                   <Plus className="size-4" /> Add
@@ -154,7 +183,11 @@ export default async function SpacePage({
         <div className="mt-4">
           <ShareLink spaceKey={spaceKey} />
         </div>
+        <Suspense fallback={null}>
+          <SavedAccounts spaceKey={spaceKey} />
+        </Suspense>
       </section>
+      <PetsSection spaceKey={spaceKey} />
     </main>
   );
 }

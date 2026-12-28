@@ -1,10 +1,17 @@
-import type { ActivityCategory, ActivityStatus } from "@/lib/database.types";
+import type {
+  ActivityCategory,
+  ActivityStatus,
+  TravelMode,
+} from "@/lib/database.types";
 
 export type QuickActivity = {
   title: string;
   category: ActivityCategory;
   status: ActivityStatus;
   start_time: string | null;
+  end_time: string | null;
+  /** How it is reached, when the line says: "Ski 9am by shuttle". */
+  travel_mode: TravelMode | null;
 };
 
 // Checked in order, so "dinner at the hotel" is food and "drive to the inn"
@@ -56,6 +63,15 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "dessert",
       "snack",
       "groceries",
+      "sushi",
+      "ramen",
+      "tacos",
+      "burger",
+      "bbq",
+      "wine",
+      "cocktail",
+      "ice cream",
+      "diner",
     ],
   ],
   [
@@ -68,13 +84,12 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "check-in",
       "check out",
       "check-out",
-      "lodge",
-      "cabin",
-      "resort",
       "motel",
       "hostel",
       "vrbo",
       "b&b",
+      "stay at",
+      "staying at",
     ],
   ],
   [
@@ -100,13 +115,29 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "pack",
       "unpack",
       "get ready",
+      "getting ready",
+      "shower",
+      "wake up",
+      "alarm",
+      "sleep",
       "sleep in",
+      "bedtime",
+      "bed time",
       "free time",
       "chill",
       "downtime",
     ],
   ],
 ];
+
+// A place to stay only when it is the subject of the line. "Field Guide
+// Lodge" is a stay; "Ski at Stowe Mountain Resort" and "Sledding by the
+// cabin" are things to do there.
+const STAY_NAME = /(^|[^a-z])(lodge|cabin|resort|chalet)(s)?($|[^a-z])/i;
+const SOMEWHERE =
+  /\b(at|to|from|near|by|in|around|behind)\s+(the\s+|our\s+)?.*\b(lodge|cabin|resort|chalet)/i;
+const DOING =
+  /(^|[^a-z])(ski|skiing|snowboard|sled|skat|hik|spa|massage|tour|swim|visit|shop|tubing|snowshoe|lift|day)/i;
 
 const MATCHERS = KEYWORDS.map(
   ([category, words]) =>
@@ -117,44 +148,166 @@ const MATCHERS = KEYWORDS.map(
 );
 
 export function guessActivityCategory(title: string): ActivityCategory {
-  return MATCHERS.find(([, pattern]) => pattern.test(title))?.[0] ?? "activity";
+  const matched = MATCHERS.find(([, pattern]) => pattern.test(title))?.[0];
+  if (matched) return matched;
+  const stay =
+    STAY_NAME.test(title) && !SOMEWHERE.test(title) && !DOING.test(title);
+  return stay ? "lodging" : "activity";
 }
 
-const TWELVE_HOUR =
-  /(?:\b(?:at|@)\s*)?\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\.?(?![a-z])/i;
-const TWENTY_FOUR_HOUR = /(?:\b(?:at|@)\s*)?\b([01]?\d|2[0-3]):([0-5]\d)\b/;
+const BY: Record<string, TravelMode> = {
+  shuttle: "shuttle",
+  train: "train",
+  bus: "bus",
+  taxi: "ride",
+  cab: "ride",
+  uber: "ride",
+  lyft: "ride",
+  car: "drive",
+  plane: "plane",
+  ferry: "ferry",
+  foot: "walk",
+};
+const BY_WAY = new RegExp(
+  `[\\s,(]*\\b(?:by|via|on)\\s+(?:the\\s+)?(${Object.keys(BY).join("|")})\\b\\)?`,
+  "i",
+);
+
+/** Lifts "by shuttle" or "on foot" out of a line. */
+function extractWay(text: string): { rest: string; mode: TravelMode | null } {
+  const match = text.match(BY_WAY);
+  if (!match) return { rest: text, mode: null };
+  return {
+    rest: text.replace(match[0], " "),
+    mode: BY[match[1].toLowerCase()],
+  };
+}
+
+/** One clock time as typed: "7", "7:30", "7pm", "19:30". */
+const CLOCK = "(\\d{1,2})(?::([0-5]\\d))?(?:\\s*([ap])\\.?m\\.?(?![a-z]))?";
+const LEAD = "(?:\\b(?:at|by|from|@)\\s*)?";
+const RANGE = new RegExp(
+  `${LEAD}\\b${CLOCK}\\s*(?:-|–|—|\\bto\\b|\\buntil\\b|\\btill\\b)\\s*${CLOCK}`,
+  "i",
+);
+const WITH_MERIDIEM = new RegExp(
+  `${LEAD}\\b(1[0-2]|0?[1-9])(?::([0-5]\\d))?\\s*([ap])\\.?m\\.?(?![a-z])`,
+  "i",
+);
+const WITH_MINUTES = new RegExp(`${LEAD}\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b`);
+const NAMED = /(?:\b(?:at|by|@)\s*)?\b(noon|midday|midnight)\b/i;
+/** A bare hour counts only after "at" or "by", at the end: "Spa at 4". */
+const BARE_HOUR = /\b(?:at|by|@)\s*(1[0-2]|[1-9])(?=\s*(?:$|[,;?]))/i;
+const EVENING =
+  /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|tonight|evening|night|sunset|party/i;
+
+const TRANSPORT = /flight|fly|train|amtrak|bus|ferry|shuttle|depart|airport/i;
+
+type Typed = { hour: string; minute?: string; meridiem?: string };
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-/** Finds a time such as "7pm", "7:30 PM" or "19:30" and lifts it out of the text. */
-function extractTime(text: string): { rest: string; time: string | null } {
-  const twelve = text.match(TWELVE_HOUR);
-  if (twelve) {
-    const afternoon = twelve[3].toLowerCase() === "p";
-    const hour = (Number(twelve[1]) % 12) + (afternoon ? 12 : 0);
+/** Minutes since midnight, or null for a number that is not a time. */
+function minutesOf(typed: Typed, afternoon: boolean | null): number | null {
+  const hour = Number(typed.hour);
+  const minute = Number(typed.minute ?? 0);
+  if (afternoon === null) return hour < 24 ? hour * 60 + minute : null;
+  if (hour < 1 || hour > 12) return null;
+  return ((hour % 12) + (afternoon ? 12 : 0)) * 60 + minute;
+}
+
+/**
+ * Reads a time typed without am or pm the way a person means it. "19:30"
+ * and "07:30" are taken as written. Otherwise 1 to 6 is the afternoon,
+ * because nobody plans lunch for 1 in the morning, and 7 to 11 is the evening
+ * only when the plan sounds like one ("Dinner 7:30").
+ */
+function guess(typed: Typed, text: string): number | null {
+  const hour = Number(typed.hour);
+  if (typed.meridiem) {
+    return minutesOf(typed, typed.meridiem.toLowerCase() === "p");
+  }
+  if (hour === 0 || hour >= 12 || typed.hour.startsWith("0")) {
+    return minutesOf(typed, null);
+  }
+  // A 6:15 flight or train is as likely the morning one, so only 1 to 4
+  // is moved to the afternoon for those.
+  const afternoon = TRANSPORT.test(text) ? hour <= 4 : hour <= 6;
+  return minutesOf(typed, afternoon || EVENING.test(text));
+}
+
+const HALF_DAY = 12 * 60;
+const format = (minutes: number) =>
+  `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+
+type Found = { rest: string; time: string | null; end: string | null };
+
+/** "9am-3pm", "9-3pm", "9:30 to 11": the half that says am or pm leads. */
+function extractRange(text: string): Found | null {
+  const match = text.match(RANGE);
+  if (!match) return null;
+  const from: Typed = { hour: match[1], minute: match[2], meridiem: match[3] };
+  const to: Typed = { hour: match[4], minute: match[5], meridiem: match[6] };
+  // "Route 9-3" is not a time: one side must look like a clock.
+  if (!from.meridiem && !to.meridiem && !from.minute && !to.minute) return null;
+  const rest = text.replace(match[0], " ");
+
+  let start = guess(
+    from.meridiem || !to.meridiem ? from : { ...from, meridiem: to.meridiem },
+    rest,
+  );
+  let end = guess(
+    to.meridiem || !from.meridiem ? to : { ...to, meridiem: from.meridiem },
+    rest,
+  );
+  if (start === null || end === null) return null;
+  // "9-3pm" starts in the morning; "9am-3" and "7:30-9:30" end after they start.
+  if (!from.meridiem && to.meridiem && start >= end) start -= HALF_DAY;
+  if (!to.meridiem && end <= start && end < HALF_DAY) end += HALF_DAY;
+  if (start < 0) return null;
+  return { rest, time: format(start), end: end > start ? format(end) : null };
+}
+
+/**
+ * Finds a time such as "7pm", "7:30", "19:30", "noon", "at 4" or "9am-3pm"
+ * and lifts it out of the text.
+ */
+function extractTime(text: string): Found {
+  const range = extractRange(text);
+  if (range) return range;
+
+  const named = text.match(NAMED);
+  if (named) {
     return {
-      rest: text.replace(twelve[0], " "),
-      time: `${pad(hour)}:${twelve[2] ?? "00"}`,
+      rest: text.replace(named[0], " "),
+      time: named[1].toLowerCase() === "midnight" ? "00:00" : "12:00",
+      end: null,
     };
   }
-  const twentyFour = text.match(TWENTY_FOUR_HOUR);
-  if (twentyFour) {
-    return {
-      rest: text.replace(twentyFour[0], " "),
-      time: `${pad(Number(twentyFour[1]))}:${twentyFour[2]}`,
-    };
+  for (const pattern of [WITH_MERIDIEM, WITH_MINUTES, BARE_HOUR]) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const rest = text.replace(match[0], " ");
+    const minutes = guess(
+      { hour: match[1], minute: match[2], meridiem: match[3] },
+      rest,
+    );
+    if (minutes !== null) return { rest, time: format(minutes), end: null };
   }
-  return { rest: text, time: null };
+  return { rest: text, time: null, end: null };
 }
 
 /**
  * Turns one typed line into a plan. "Dinner at Hen of the Wood 7pm" becomes
- * a food plan at 19:00, and "sushi?" or "maybe sushi" becomes a maybe.
+ * a food plan at 19:00, "Skiing 9am-3pm" gets a start and an end, "sushi?"
+ * or "maybe sushi" becomes a maybe, and "Ski 9am by shuttle" is reached by
+ * shuttle.
  */
 export function parseQuickActivity(input: string): QuickActivity | null {
-  const { rest, time } = extractTime(input);
+  const { rest: timeless, time, end } = extractTime(input);
+  const { rest, mode } = extractWay(timeless);
   const maybe = /^\s*maybe\b[\s:,-]*/i.test(rest) || /\?\s*$/.test(rest);
   const title = rest
     .replace(/^\s*maybe\b[\s:,-]*/i, "")
@@ -169,5 +322,7 @@ export function parseQuickActivity(input: string): QuickActivity | null {
     category: guessActivityCategory(title),
     status: maybe ? "idea" : "planned",
     start_time: time,
+    end_time: end,
+    travel_mode: mode,
   };
 }

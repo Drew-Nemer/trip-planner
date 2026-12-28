@@ -2,6 +2,23 @@
 
 import { Plus } from "lucide-react";
 import { type ReactNode, useId, useRef, useState, useTransition } from "react";
+import { saved } from "./save-failed";
+
+/**
+ * The piece being typed: what follows the last comma, without its number,
+ * so "3 socks, 2 pan" is completing "pan".
+ */
+function lastPiece(value: string) {
+  const at =
+    Math.max(
+      value.lastIndexOf(","),
+      value.lastIndexOf(";"),
+      value.lastIndexOf("\n"),
+    ) + 1;
+  const piece = value.slice(at);
+  const lead = piece.match(/^\s*(?:\d{1,2}\s*[x×]?\s+)?/)?.[0] ?? "";
+  return { before: value.slice(0, at) + lead, typed: piece.slice(lead.length) };
+}
 
 /**
  * The one-line box for getting something out of your head: type, press
@@ -13,6 +30,8 @@ export function QuickAdd({
   label,
   aside,
   suggestions,
+  suggest,
+  id,
 }: {
   onAdd: (text: string) => Promise<unknown>;
   placeholder: string;
@@ -22,36 +41,43 @@ export function QuickAdd({
   aside?: ReactNode;
   /** Offered as autocomplete while typing. */
   suggestions?: string[];
+  /**
+   * Guesses for the piece being typed, shown as chips under the box. A tap
+   * on one adds everything typed so far with that guess in place.
+   */
+  suggest?: (typed: string) => string[];
+  /** For the input, so a button elsewhere can put the cursor in it. */
+  id?: string;
 }) {
   const [value, setValue] = useState("");
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
 
-  return (
+  function add(text: string) {
+    setValue("");
+    input.current?.focus();
+    startTransition(async () => {
+      // Put the words back if they did not save, unless more was typed.
+      if (!(await saved(() => onAdd(text)))) setValue((now) => now || text);
+    });
+  }
+
+  const form = (
     <form
       className="flex items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         const text = value.trim();
-        if (!text) return;
-        setValue("");
-        input.current?.focus();
-        startTransition(async () => {
-          try {
-            await onAdd(text);
-          } catch (error) {
-            setValue(text);
-            throw error;
-          }
-        });
+        if (text) add(text);
       }}
     >
       <input
         ref={input}
+        id={id}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        className="input flex-1"
+        className="input min-w-0 flex-1"
         placeholder={placeholder}
         aria-label={label}
         enterKeyHint="done"
@@ -75,5 +101,35 @@ export function QuickAdd({
         <Plus className="size-5" />
       </button>
     </form>
+  );
+  if (!suggest) return form;
+
+  const { before, typed } = lastPiece(value);
+  const guesses = suggest(typed);
+  return (
+    <div>
+      {form}
+      {guesses.length > 0 && (
+        <ul
+          aria-label="Suggestions"
+          className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 [scrollbar-width:none]"
+        >
+          {guesses.map((guess) => (
+            <li key={guess} className="shrink-0">
+              <button
+                type="button"
+                className="chip press cursor-pointer"
+                // Keeps the keyboard up: the box never loses the cursor.
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => add(before + guess)}
+              >
+                <Plus className="size-3.5" aria-hidden />
+                {guess}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -1,10 +1,13 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
+import { locateTrip } from "@/features/travel/locate-trip";
+import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
 import type { ActivityStatus } from "@/lib/database.types";
-import { db, unwrap } from "@/lib/db";
+import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -43,6 +46,13 @@ const activity = z
     confirmation: blankable(text(80)),
     cost: blankable(z.coerce.number().min(0).max(99_999_999)),
     notes: blankable(text(2000)),
+    // Getting there. Blank means the trip's usual way, and an estimate.
+    travel_mode: blankable(z.enum(TRAVEL_MODE_VALUES)),
+    travel_minutes: blankable(z.coerce.number().int().min(0).max(1440)),
+    leave_at: blankable(time),
+    // Getting in: the ticket, pass or booking, and whether it is in hand.
+    entry: blankable(text(120)),
+    entry_ready: z.preprocess((value) => value === "on", z.boolean()),
   })
   .refine((value) => !value.end_day || value.end_day >= value.day, {
     path: ["end_day"],
@@ -58,12 +68,17 @@ export async function saveActivity(
 ): Promise<ActionResult> {
   const parsed = parseForm(activity, formData);
   if ("failure" in parsed) return parsed.failure;
+  // Nothing to get in with means nothing to have in hand.
+  const plan = {
+    ...parsed.data,
+    entry_ready: parsed.data.entry !== null && parsed.data.entry_ready,
+  };
   const client = db(spaceKey);
   if (activityId) {
     unwrap(
       await client
         .from("activities")
-        .update(parsed.data)
+        .update(plan)
         .eq("id", id.parse(activityId)),
     );
   } else {
@@ -71,20 +86,24 @@ export async function saveActivity(
     unwrap(
       await client
         .from("activities")
-        .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id }),
+        .insert({ ...plan, trip_id: trip.id, space_id: trip.space_id }),
     );
   }
+  after(() => locateTrip(spaceKey, tripId));
   refresh();
   return ok;
 }
 
 export async function deleteActivity(spaceKey: string, activityId: string) {
-  unwrap(
+  const [deleted] = unwrap(
     await db(spaceKey)
       .from("activities")
       .delete()
-      .eq("id", id.parse(activityId)),
+      .eq("id", id.parse(activityId))
+      .select("trip_id"),
   );
+  // The plan after it is now reached from somewhere else.
+  if (deleted) after(() => locateTrip(spaceKey, deleted.trip_id));
   refresh();
 }
 
@@ -98,16 +117,47 @@ export async function quickAddActivity(
   const parsed = parseQuickActivity(input.slice(0, 300));
   if (!parsed) return;
   const trip = await getTrip(spaceKey, tripId);
+  const on = day.parse(dayText);
+  const client = db(spaceKey);
+  const checkingOut = /\bcheck(ing)?[\s-]*out\b/i.test(parsed.title);
+  // "Check out 11am" on the day a stay ends is that stay's check-out time,
+  // not a second plan beside the line the stay already puts on that day.
+  if (checkingOut && parsed.start_time) {
+    const ending = unwrap(
+      await client
+        .from("activities")
+        .select("id")
+        .eq("trip_id", trip.id)
+        .eq("category", "lodging")
+        .eq("end_day", on),
+    );
+    if (ending.length === 1) {
+      unwrap(
+        await client
+          .from("activities")
+          .update({ end_time: parsed.start_time })
+          .eq("id", ending[0].id),
+      );
+      refresh();
+      return;
+    }
+  }
+  // "Check in at the lodge" is a stay, and a stay with no check-out day
+  // covers no nights. Assume the rest of the trip; it is easy to shorten.
+  const staysUntil =
+    parsed.category === "lodging" && !checkingOut && on < trip.end_date
+      ? trip.end_date
+      : null;
   unwrap(
-    await db(spaceKey)
-      .from("activities")
-      .insert({
-        ...parsed,
-        day: day.parse(dayText),
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      }),
+    await client.from("activities").insert({
+      ...parsed,
+      day: on,
+      end_day: staysUntil,
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    }),
   );
+  after(() => locateTrip(spaceKey, trip.id));
   refresh();
 }
 
@@ -116,10 +166,29 @@ export async function setActivityStatus(
   activityId: string,
   status: ActivityStatus,
 ) {
-  unwrap(
+  const saved = unwrapRow(
     await db(spaceKey)
       .from("activities")
       .update({ status: z.enum(ACTIVITY_STATUS_VALUES).parse(status) })
+      .eq("id", id.parse(activityId))
+      .select("trip_id")
+      .single(),
+  );
+  // Picking a maybe changes which plan the next one is reached from.
+  after(() => locateTrip(spaceKey, saved.trip_id));
+  refresh();
+}
+
+/** Ticks off the ticket, pass or booking a plan needs, or unticks it. */
+export async function setEntryReady(
+  spaceKey: string,
+  activityId: string,
+  ready: boolean,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("activities")
+      .update({ entry_ready: z.boolean().parse(ready) })
       .eq("id", id.parse(activityId)),
   );
   refresh();

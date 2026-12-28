@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { checkConnection } from "./connection";
 
 const INTERVAL_MS = 10_000;
 
@@ -13,11 +14,16 @@ export function AutoRefresh() {
   const router = useRouter();
 
   useEffect(() => {
-    const refreshIfVisible = () => {
-      // Skip while a sheet is open so a refresh never lands mid-edit.
-      if (document.visibilityState !== "visible") return;
-      if (document.querySelector("dialog[open]")) return;
-      router.refresh();
+    // Skip while a sheet is open so a refresh never lands mid-edit.
+    const idle = () =>
+      document.visibilityState === "visible" &&
+      !document.querySelector("dialog[open]");
+    const refreshIfVisible = async () => {
+      if (!idle()) return;
+      // A re-read that gets no answer makes the browser reload the page,
+      // which would lose whatever is being typed. So ask first, cheaply:
+      // a phone waking up, or on one bar, often has no connection yet.
+      if ((await checkConnection()) && idle()) router.refresh();
     };
     const timer = setInterval(refreshIfVisible, INTERVAL_MS);
     document.addEventListener("visibilitychange", refreshIfVisible);

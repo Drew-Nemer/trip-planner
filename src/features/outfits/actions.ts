@@ -9,31 +9,86 @@ import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
+  day,
   id,
   ok,
   parseForm,
   text,
 } from "@/lib/forms";
+import { SLOT_VALUES, slotByName } from "./garments";
+import { TIME_OF_DAY_VALUES } from "./when";
 
+/** Names a new outfit. Started from a plan, it is set to be worn for that plan. */
 export async function addOutfit(
   spaceKey: string,
   tripId: string,
+  activityId: string | null,
   personId: string | null,
   input: string,
 ) {
   const name = input.trim().slice(0, 80);
   if (!name) return;
   const trip = await getTrip(spaceKey, tripId);
-  unwrap(
-    await db(spaceKey)
+  const client = db(spaceKey);
+  const created = unwrapRow(
+    await client
       .from("outfits")
       .insert({
         name: name[0].toUpperCase() + name.slice(1),
         person_id: personId ? id.parse(personId) : null,
         trip_id: trip.id,
         space_id: trip.space_id,
-      }),
+      })
+      .select("id")
+      .single(),
   );
+  if (activityId) {
+    unwrap(
+      await client.from("outfit_activities").insert({
+        outfit_id: created.id,
+        activity_id: id.parse(activityId),
+        space_id: trip.space_id,
+      }),
+    );
+  }
+  refresh();
+}
+
+/** Says whether an outfit is worn for a plan. A plan can have any number. */
+export async function setOutfitWorn(
+  spaceKey: string,
+  outfitId: string,
+  activityId: string,
+  worn: boolean,
+) {
+  const client = db(spaceKey);
+  if (worn) {
+    const outfit = unwrapRow(
+      await client
+        .from("outfits")
+        .select("id, space_id")
+        .eq("id", id.parse(outfitId))
+        .single(),
+    );
+    unwrap(
+      await client.from("outfit_activities").upsert(
+        {
+          outfit_id: outfit.id,
+          activity_id: id.parse(activityId),
+          space_id: outfit.space_id,
+        },
+        { ignoreDuplicates: true },
+      ),
+    );
+  } else {
+    unwrap(
+      await client
+        .from("outfit_activities")
+        .delete()
+        .eq("outfit_id", id.parse(outfitId))
+        .eq("activity_id", id.parse(activityId)),
+    );
+  }
   refresh();
 }
 
@@ -41,12 +96,16 @@ export async function addOutfit(
  * Adds pieces to an outfit from one typed line. A piece already on the
  * wearer's packing list is reused; anything new is added to the packing
  * list first, so an outfit can never hold something that is not being packed.
+ * `typedUnder` is the part of the outfit the line was typed under, used for a
+ * new piece whose name does not say where it is worn.
  */
 export async function addPieces(
   spaceKey: string,
   outfitId: string,
   input: string,
+  typedUnder?: string,
 ) {
+  const under = typedUnder ? z.enum(SLOT_VALUES).parse(typedUnder) : null;
   const typed = parseQuickAdd(input.slice(0, 500));
   if (typed.length === 0) return;
   const client = db(spaceKey);
@@ -84,6 +143,7 @@ export async function addPieces(
         .insert({
           ...piece,
           category: guessCategory(piece.name),
+          slot: slotByName(piece.name) ? null : under,
           person_id: outfit.person_id,
           trip_id: outfit.trip_id,
           space_id: outfit.space_id,
@@ -107,7 +167,80 @@ export async function addPieces(
   refresh();
 }
 
+/** Puts a piece that is already being packed on an outfit, or takes it off. */
+export async function setPieceWorn(
+  spaceKey: string,
+  outfitId: string,
+  packingItemId: string,
+  worn: boolean,
+) {
+  if (!worn) return removePiece(spaceKey, outfitId, packingItemId);
+  const client = db(spaceKey);
+  const outfit = unwrapRow(
+    await client
+      .from("outfits")
+      .select("id, space_id")
+      .eq("id", id.parse(outfitId))
+      .single(),
+  );
+  unwrap(
+    await client.from("outfit_items").upsert(
+      {
+        outfit_id: outfit.id,
+        packing_item_id: id.parse(packingItemId),
+        space_id: outfit.space_id,
+      },
+      { ignoreDuplicates: true },
+    ),
+  );
+  refresh();
+}
+
 /** Takes a piece out of an outfit. It stays on the packing list. */
+/**
+ * Takes some pieces off an outfit and puts another on, as one step: what a
+ * swipe through the rack does.
+ */
+export async function swapPieces(
+  spaceKey: string,
+  outfitId: string,
+  off: string[],
+  on: string | null,
+) {
+  const client = db(spaceKey);
+  const outfit = unwrapRow(
+    await client
+      .from("outfits")
+      .select("id, space_id")
+      .eq("id", id.parse(outfitId))
+      .single(),
+  );
+  const taken = z.array(id).max(50).parse(off);
+  // On first, so a failure halfway leaves one piece too many and never none.
+  if (on !== null) {
+    unwrap(
+      await client.from("outfit_items").upsert(
+        {
+          outfit_id: outfit.id,
+          packing_item_id: id.parse(on),
+          space_id: outfit.space_id,
+        },
+        { ignoreDuplicates: true },
+      ),
+    );
+  }
+  if (taken.length > 0) {
+    unwrap(
+      await client
+        .from("outfit_items")
+        .delete()
+        .eq("outfit_id", outfit.id)
+        .in("packing_item_id", taken),
+    );
+  }
+  refresh();
+}
+
 export async function removePiece(
   spaceKey: string,
   outfitId: string,
@@ -126,6 +259,8 @@ export async function removePiece(
 const outfit = z.object({
   name: text(80),
   person_id: blankable(id),
+  day: blankable(day),
+  time_of_day: blankable(z.enum(TIME_OF_DAY_VALUES)),
   styling: blankable(text(500)),
   inspo: blankable(text(2000)),
   notes: blankable(text(2000)),
@@ -171,6 +306,22 @@ export async function updateOutfit(
 export async function deleteOutfit(spaceKey: string, outfitId: string) {
   unwrap(
     await db(spaceKey).from("outfits").delete().eq("id", id.parse(outfitId)),
+  );
+  refresh();
+}
+
+/** Changes only the styling note: hair, lips, how it is worn. Blank clears it. */
+export async function setStyling(
+  spaceKey: string,
+  outfitId: string,
+  input: string,
+) {
+  const styling = input.trim().slice(0, 500);
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .update({ styling: styling || null })
+      .eq("id", id.parse(outfitId)),
   );
   refresh();
 }

@@ -1,0 +1,276 @@
+import { byTime, stayName } from "@/features/itinerary/days";
+import { isTimeIn } from "@/features/itinerary/kinds";
+import type { Activity, TravelMode } from "@/lib/database.types";
+import { TRAVEL_MODES } from "./modes";
+
+/** What the app can say about getting to a plan. Clock times are "HH:MM". */
+export type PlanTiming = {
+  /**
+   * The journey in minutes: what the traveller locked in, or else the road
+   * estimate, without traffic.
+   */
+  travelMinutes: number;
+  /** Where the journey starts: the plan before, or where you are staying. */
+  from: string;
+  /**
+   * When to set off: the time the traveller locked in, or else early enough
+   * to arrive a few minutes ahead. Null when only a timetable can say.
+   */
+  leaveBy: string | null;
+  /** When to start getting ready, for a plan with an outfit picked. */
+  getReadyBy: string | null;
+  /** True when that is a change of outfit and not the day's first getting ready. */
+  changing: boolean;
+  /** How the plan is reached. */
+  mode: TravelMode;
+  /** True when the journey or the leave time was locked in, not estimated. */
+  locked: boolean;
+};
+
+/** Arriving this many minutes early is built into "leave by". */
+const ARRIVE_EARLY = 5;
+/** Swapping one outfit for another takes this long, or less if getting ready does. */
+const CHANGE_MINUTES = 15;
+/** With this long between two plans, people go back to where they are staying. */
+const LONG_GAP = 180;
+/** A longer drive than this within a day is more likely a wrong pin than a plan. */
+const LONGEST_DRIVE = 240;
+
+type Point = { lat: number; lon: number };
+type Located = Activity & Point;
+
+const isLocated = (activity: Activity): activity is Located =>
+  activity.lat !== null && activity.lon !== null;
+
+const isHappening = (activity: Activity) =>
+  activity.status !== "idea" && activity.status !== "skipped";
+
+/** A point as the key drives are kept under: about ten metres of precision. */
+export function pointKey(point: Point): string {
+  return `${point.lat.toFixed(4)},${point.lon.toFixed(4)}`;
+}
+
+export function legKey(origin: string, destination: string): string {
+  return `${origin}>${destination}`;
+}
+
+function toMinutes(clock: string): number {
+  const [hours, minutes] = clock.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+function toClock(minutes: number): string | null {
+  if (minutes < 0) return null;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/**
+ * Where each plan is reached from: the timed plan shortly before it that
+ * day, or else the place the travellers woke up. `usable` says which plans
+ * can serve as either end.
+ */
+function reachedFrom<Usable extends Activity>(
+  activities: Activity[],
+  usable: (activity: Activity) => activity is Usable,
+): Map<string, Usable> {
+  const stays = activities.filter(
+    (activity) => activity.category === "lodging" && activity.end_day,
+  );
+  const found = new Map<string, Usable>();
+  for (const day of new Set(activities.map((activity) => activity.day))) {
+    const plans = activities.filter((a) => a.day === day).sort(byTime);
+    const wokeUpAt = stays
+      .filter((stay) => stay.day < day && day <= (stay.end_day as string))
+      .find(usable);
+    plans.forEach((plan, index) => {
+      if (!usable(plan)) return;
+      // A plan with no time could come at any point in the day, and one
+      // hours after the last is not reached from it. Either way the only
+      // honest starting point is the stay; with no stay, say nothing.
+      const before = plan.start_time
+        ? plans
+            .slice(0, index)
+            .filter((other) => isHappening(other) && other.start_time)
+            .findLast(usable)
+        : undefined;
+      const since = before?.end_time ?? before?.start_time;
+      const soonAfter =
+        plan.start_time && since
+          ? toMinutes(plan.start_time) - toMinutes(since) <= LONG_GAP
+          : false;
+      // On arrival day the stay only counts once they have checked in.
+      const checkedInto = stays
+        .filter(
+          (stay) =>
+            stay.day === day &&
+            stay.start_time !== null &&
+            plan.start_time !== null &&
+            stay.start_time <= plan.start_time,
+        )
+        .find(usable);
+      const origin = before && soonAfter ? before : (checkedInto ?? wokeUpAt);
+      if (!origin || origin.id === plan.id) return;
+      found.set(plan.id, origin);
+    });
+  }
+  return found;
+}
+
+/**
+ * Where each plan is reached from, for the plans whose journey can be
+ * measured: both ends have been found on the map, at different points.
+ */
+export function origins(activities: Activity[]): Map<string, Located> {
+  const found = reachedFrom(activities, isLocated);
+  for (const [planId, origin] of found) {
+    const plan = activities.find((activity) => activity.id === planId);
+    if (plan && isLocated(plan) && pointKey(origin) === pointKey(plan)) {
+      found.delete(planId);
+    }
+  }
+  return found;
+}
+
+/** Whether the app's road estimate says anything about reaching this plan. */
+function goesByRoad(plan: Activity, tripMode: TravelMode): boolean {
+  return TRAVEL_MODES[plan.travel_mode ?? tripMode].byRoad;
+}
+
+/**
+ * Every drive the plans call for, as origin and destination keys. A plan
+ * reached by train or on foot calls for none, and neither does one whose
+ * journey time the traveller has locked in.
+ */
+export function drivesNeeded(
+  activities: Activity[],
+  tripMode: TravelMode = "drive",
+): { origin: string; destination: string }[] {
+  const byId = new Map(activities.map((activity) => [activity.id, activity]));
+  const drives = new Map<string, { origin: string; destination: string }>();
+  for (const [planId, from] of origins(activities)) {
+    const plan = byId.get(planId) as Located;
+    if (plan.travel_minutes !== null || !goesByRoad(plan, tripMode)) continue;
+    const origin = pointKey(from);
+    const destination = pointKey(plan);
+    drives.set(legKey(origin, destination), { origin, destination });
+  }
+  return [...drives.values()];
+}
+
+/**
+ * Works back from each plan's start: the journey there, when to leave, and,
+ * for a plan someone has picked an outfit for, when to start getting ready.
+ *
+ * What the traveller locked in always wins: a journey time, a time to leave,
+ * or both. Without those, a plan reached by road gets the road estimate, and
+ * a "leave by" too when it is reached at the traveller's own pace (a car or
+ * a ride, not a shuttle that runs to a timetable). Plans the app knows
+ * nothing about are left out, so nothing is shown rather than a guess.
+ */
+export function planTimings(
+  activities: Activity[],
+  /** Minutes by `legKey`. */
+  drives: Map<string, number>,
+  getReadyMinutes: number,
+  /** The outfits picked for each plan, by the plan's id. */
+  outfits: Map<string, ReadonlySet<string>>,
+  /** The usual way of getting around on this trip. */
+  tripMode: TravelMode = "drive",
+): Map<string, PlanTiming> {
+  const timings = new Map<string, PlanTiming>();
+  const measured = origins(activities);
+  // Waking up or getting ready happens where they already are, so it is
+  // never named as where a journey starts.
+  const named = reachedFrom(
+    activities,
+    (plan): plan is Activity => !isTimeIn(plan),
+  );
+  for (const plan of activities) {
+    const mode = plan.travel_mode ?? tripMode;
+    const start = plan.start_time ? toMinutes(plan.start_time) : null;
+    const lockedLeave =
+      plan.leave_at && (start === null || toMinutes(plan.leave_at) <= start)
+        ? toMinutes(plan.leave_at)
+        : null;
+    const origin = measured.get(plan.id);
+    const road =
+      origin && isLocated(plan) && goesByRoad(plan, tripMode)
+        ? drives.get(legKey(pointKey(origin), pointKey(plan)))
+        : undefined;
+    const estimate =
+      road !== undefined && road <= LONGEST_DRIVE ? road : undefined;
+    // Leaving at 8:40 for something at 9:15 is a 35 minute journey.
+    const doorToDoor =
+      lockedLeave !== null && start !== null ? start - lockedLeave : undefined;
+    const travelMinutes = plan.travel_minutes ?? doorToDoor ?? estimate;
+    if (travelMinutes === undefined) continue;
+
+    const locked = plan.travel_minutes !== null || lockedLeave !== null;
+    // Rounded down to five minutes: "leave by 6:35" reads better than 6:37.
+    const worksBack = locked || TRAVEL_MODES[mode].ownPace;
+    const leave =
+      lockedLeave ??
+      (start !== null && worksBack
+        ? Math.floor((start - travelMinutes - ARRIVE_EARLY) / 5) * 5
+        : null);
+    const ready =
+      leave === null
+        ? 0
+        : readyMinutes(plan, activities, outfits, getReadyMinutes);
+    const from = origin ?? named.get(plan.id);
+    timings.set(plan.id, {
+      travelMinutes,
+      from: !from
+        ? "where you are"
+        : from.category === "lodging"
+          ? stayName(from.title)
+          : from.title,
+      leaveBy: leave === null ? null : toClock(leave),
+      getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
+      changing: ready > 0 && ready < getReadyMinutes,
+      mode,
+      locked,
+    });
+  }
+  return timings;
+}
+
+/**
+ * How long to allow before leaving for a plan with an outfit: the whole
+ * getting ready for the first dressed plan of the day, a quick change when
+ * the outfit differs from the one already on, and nothing when it is the same.
+ */
+function readyMinutes(
+  plan: Activity,
+  activities: Activity[],
+  outfits: Map<string, ReadonlySet<string>>,
+  getReadyMinutes: number,
+): number {
+  const wearing = outfits.get(plan.id);
+  if (!wearing?.size || !plan.start_time) return 0;
+  const dressedEarlier = activities
+    .filter(
+      (other) =>
+        other.day === plan.day &&
+        isHappening(other) &&
+        other.start_time !== null &&
+        other.start_time < (plan.start_time as string) &&
+        outfits.get(other.id)?.size,
+    )
+    .sort(byTime)
+    .at(-1);
+  if (!dressedEarlier) return getReadyMinutes;
+  const alreadyOn = outfits.get(dressedEarlier.id) as ReadonlySet<string>;
+  const same =
+    alreadyOn.size === wearing.size &&
+    [...wearing].every((outfit) => alreadyOn.has(outfit));
+  return same ? 0 : Math.min(CHANGE_MINUTES, getReadyMinutes);
+}
+
+/** "18 min" or "1 hr 5 min". */
+export function formatDrive(minutes: number): string {
+  if (minutes < 60) return `${Math.max(minutes, 1)} min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} hr${rest ? ` ${rest} min` : ""}`;
+}

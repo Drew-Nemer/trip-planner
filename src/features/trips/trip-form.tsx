@@ -32,15 +32,16 @@ export function TripForm({
           placeholder="Vermont weekend"
         />
       </Field>
-      <Field label="Where" hint="optional">
-        <input
-          name="destination"
-          className="input"
-          maxLength={120}
-          defaultValue={trip?.destination ?? ""}
-          placeholder="Stowe, VT"
-        />
-      </Field>
+      {!trip && (
+        <Field label="Where" hint="optional, add more stops later">
+          <input
+            name="place"
+            className="input"
+            maxLength={120}
+            placeholder="Stowe, VT"
+          />
+        </Field>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="From">
           <input
@@ -61,6 +62,23 @@ export function TripForm({
           />
         </Field>
       </div>
+      {trip && (
+        <Field
+          label="Getting ready takes"
+          hint="minutes, for “get ready from” times"
+        >
+          <input
+            type="number"
+            name="get_ready_minutes"
+            className="input"
+            min={0}
+            max={240}
+            step={5}
+            inputMode="numeric"
+            defaultValue={trip.get_ready_minutes}
+          />
+        </Field>
+      )}
       <Field label="Notes" hint="optional">
         <textarea
           name="notes"

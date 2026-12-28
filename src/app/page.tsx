@@ -1,7 +1,10 @@
 import { Luggage } from "lucide-react";
+import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
+import { InviteLinkBox } from "@/components/invite-link-box";
 import { ResumeLink } from "@/components/resume-link";
+import { AccountPanel } from "@/features/accounts/account-panel";
 import { createSpace } from "@/features/spaces/actions";
 import { APP_NAME } from "@/lib/app";
 
@@ -18,17 +21,22 @@ export default function LandingPage() {
           <br />
           Skip the busywork.
         </h1>
-        <p className="mt-3 text-muted">
+        <p className="mt-3 text-muted-foreground">
           Jot down what to pack and what to do in whatever order it comes to
           you. It gets sorted, timed and shared for you.
         </p>
       </header>
 
-      <ResumeLink />
+      {/* Who is signed in is only known once the page is asked for. */}
+      <Suspense fallback={<ResumeLink />}>
+        <AccountPanel>
+          <ResumeLink />
+        </AccountPanel>
+      </Suspense>
 
       <section className="card p-5">
         <h2 className="font-display text-xl">Start planning</h2>
-        <p className="mt-1 mb-4 text-sm text-muted">
+        <p className="mt-1 mb-4 text-sm text-muted-foreground">
           No account needed. You get a private link to share with whoever is
           coming along.
         </p>
@@ -51,6 +59,8 @@ export default function LandingPage() {
           </Field>
         </ActionForm>
       </section>
+
+      <InviteLinkBox />
     </main>
   );
 }

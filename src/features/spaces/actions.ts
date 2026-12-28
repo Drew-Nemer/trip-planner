@@ -4,6 +4,11 @@ import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { saveSpaceIfSignedIn } from "@/features/accounts/save";
+import {
+  BUILDS_OFFERED,
+  HAIR_STYLES,
+} from "@/features/outfits/croquis/croquis";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -43,6 +48,8 @@ export async function createSpace(formData: FormData): Promise<ActionResult> {
       .from("people")
       .insert(names.map((name) => ({ space_id: space.id, name }))),
   );
+  // Someone signed in gets their new space saved to their account.
+  await saveSpaceIfSignedIn(spaceKey);
   redirect(routes.space(spaceKey));
 }
 
@@ -67,6 +74,28 @@ export async function addPerson(
 export async function removePerson(spaceKey: string, personId: string) {
   unwrap(
     await db(spaceKey).from("people").delete().eq("id", id.parse(personId)),
+  );
+  refresh();
+}
+
+const color = z.string().regex(/^#[0-9a-f]{6}$/i);
+const figure = z.object({
+  skin: color.optional(),
+  build: z.enum(BUILDS_OFFERED).optional(),
+  hair: z.object({ style: z.enum(HAIR_STYLES), color }),
+});
+
+/** Saves how a person's figure is drawn. */
+export async function setAvatar(
+  spaceKey: string,
+  personId: string,
+  avatar: unknown,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("people")
+      .update({ avatar: figure.parse(avatar) })
+      .eq("id", id.parse(personId)),
   );
   refresh();
 }

@@ -1,0 +1,95 @@
+import {
+  Bus,
+  Car,
+  CarTaxiFront,
+  Footprints,
+  type LucideIcon,
+  Plane,
+  Ship,
+  TrainFront,
+} from "lucide-react";
+import type { TravelMode } from "@/lib/database.types";
+
+/**
+ * The ways of getting to a plan. The app can estimate a journey by road, so
+ * a car or a ride gets a "leave by" from that estimate. A shuttle or a bus
+ * runs to its own timetable: the road time is still worth showing, but when
+ * to leave is only known once the traveller says. A train, plane, ferry or
+ * walk is never guessed at.
+ */
+export const TRAVEL_MODES: Record<
+  TravelMode,
+  {
+    label: string;
+    /** As in "18 min by shuttle". */
+    by: string;
+    icon: LucideIcon;
+    /** Goes by road, so the road estimate says how long the ride is. */
+    byRoad: boolean;
+    /** Leaves when you do, so the estimate also says when to set off. */
+    ownPace: boolean;
+  }
+> = {
+  drive: { label: "Car", by: "drive", icon: Car, byRoad: true, ownPace: true },
+  ride: {
+    label: "Taxi or ride",
+    by: "by taxi",
+    icon: CarTaxiFront,
+    byRoad: true,
+    ownPace: true,
+  },
+  shuttle: {
+    label: "Shuttle",
+    by: "by shuttle",
+    icon: Bus,
+    byRoad: true,
+    ownPace: false,
+  },
+  bus: { label: "Bus", by: "by bus", icon: Bus, byRoad: true, ownPace: false },
+  train: {
+    label: "Train",
+    by: "by train",
+    icon: TrainFront,
+    byRoad: false,
+    ownPace: false,
+  },
+  plane: {
+    label: "Plane",
+    by: "by plane",
+    icon: Plane,
+    byRoad: false,
+    ownPace: false,
+  },
+  ferry: {
+    label: "Ferry",
+    by: "by ferry",
+    icon: Ship,
+    byRoad: false,
+    ownPace: false,
+  },
+  walk: {
+    label: "On foot",
+    by: "on foot",
+    icon: Footprints,
+    byRoad: false,
+    ownPace: true,
+  },
+};
+
+export const TRAVEL_MODE_VALUES = Object.keys(TRAVEL_MODES) as TravelMode[];
+
+const WORDS: [TravelMode, RegExp][] = [
+  ["plane", /\b(flight|fly|flying|plane|airport)\b/i],
+  ["train", /\b(train|amtrak|rail|subway|metro|tram)\b/i],
+  ["shuttle", /\bshuttle\b/i],
+  ["bus", /\b(bus|coach|greyhound)\b/i],
+  ["ferry", /\b(ferry|boat)\b/i],
+  ["ride", /\b(uber|lyft|taxi|cab|rideshare|ride share)\b/i],
+  ["walk", /\b(walk|walking|on foot|stroll)\b/i],
+  ["drive", /\b(drive|driving|rental car|road trip)\b/i],
+];
+
+/** The way of travelling a line of text names, if it names one. */
+export function travelModeIn(text: string): TravelMode | null {
+  return WORDS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}

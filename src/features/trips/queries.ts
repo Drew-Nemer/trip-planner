@@ -1,22 +1,32 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { inOrder } from "@/features/stops/route";
 import type { Trip } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 
-export type TripSummary = Trip & { packed: number; toPack: number };
+export type TripSummary = Trip & {
+  /** The trip's stops in travel order. */
+  places: string[];
+  packed: number;
+  toPack: number;
+};
 
-/** A space's trips, soonest first, each with its packing progress. */
+/** A space's trips, soonest first, each with its stops and packing progress. */
 export async function listTrips(spaceKey: string): Promise<TripSummary[]> {
   const client = db(spaceKey);
-  const [trips, items] = await Promise.all([
+  const [trips, stops, items] = await Promise.all([
     client.from("trips").select("*").order("start_date").then(unwrap),
+    client.from("stops").select("*").then(unwrap),
     client.from("packing_items").select("trip_id, packed").then(unwrap),
   ]);
   return trips.map((trip) => {
     const mine = items.filter((item) => item.trip_id === trip.id);
     return {
       ...trip,
+      places: inOrder(stops.filter((stop) => stop.trip_id === trip.id)).map(
+        (stop) => stop.place,
+      ),
       packed: mine.filter((item) => item.packed).length,
       toPack: mine.length,
     };
