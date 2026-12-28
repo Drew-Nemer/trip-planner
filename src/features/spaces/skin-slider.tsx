@@ -29,7 +29,7 @@ export function SkinSlider({
   return (
     <div className="relative flex h-11 w-full items-center">
       <div
-        className="absolute inset-x-0 h-5 rounded-full border border-black/15"
+        className="absolute inset-x-0 h-5 rounded-full border border-black/15 bg-origin-border"
         style={{ backgroundImage: TRACK }}
         aria-hidden
       />
