@@ -30,8 +30,11 @@ export function placeOf(pathname: string): Place | null {
   const area =
     tripId === null
       ? null
-      : ((Object.keys(AREA_PATHS) as Area[]).find(
-          (name) => areaHref(name, spaceKey, tripId) === pathname,
-        ) ?? null);
+      : // The calendar is another way of looking at the plan.
+        pathname === routes.schedule(spaceKey, tripId)
+        ? "plan"
+        : ((Object.keys(AREA_PATHS) as Area[]).find(
+            (name) => areaHref(name, spaceKey, tripId) === pathname,
+          ) ?? null);
   return { spaceKey, tripId, area };
 }

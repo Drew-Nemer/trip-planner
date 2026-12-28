@@ -21,6 +21,10 @@ describe("placeOf", () => {
     }
   });
 
+  it("counts the calendar as part of the plan", () => {
+    expect(placeOf(`/s/${KEY}/t/${TRIP}/schedule`)?.area).toBe("plan");
+  });
+
   it("has a trip but no area on the dressing screen", () => {
     expect(placeOf(`/s/${KEY}/t/${TRIP}/outfits/abc`)).toEqual({
       spaceKey: KEY,
