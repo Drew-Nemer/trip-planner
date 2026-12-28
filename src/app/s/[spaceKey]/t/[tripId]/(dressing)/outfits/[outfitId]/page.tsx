@@ -8,6 +8,7 @@ import { listActivities } from "@/features/itinerary/queries";
 import {
   addPieces,
   setPieceWorn,
+  setStyling,
   swapPieces,
 } from "@/features/outfits/actions";
 import { Dresser } from "@/features/outfits/dresser";
@@ -15,6 +16,7 @@ import { slotFor } from "@/features/outfits/garments";
 import { OutfitWeather } from "@/features/outfits/outfit-weather";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { whenLabel } from "@/features/outfits/when";
+import { setPackedMany } from "@/features/packing/actions";
 import { listPackingItems } from "@/features/packing/queries";
 import { setAvatar } from "@/features/spaces/actions";
 import { figureOf } from "@/features/spaces/avatar";
@@ -55,19 +57,14 @@ export default async function OutfitPage({
   );
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-3 pb-10">
-      <Link
-        href={`${routes.outfits(spaceKey, tripId)}#outfit-${outfit.id}`}
-        className="-ml-1.5 inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-muted-foreground hover:text-ink"
-      >
-        <ChevronLeft className="size-4" /> All outfits
-      </Link>
-      <h1 className="font-display text-3xl leading-tight">{outfit.name}</h1>
-      <div className="mt-0.5 mb-3 flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {[wearer?.name, whenLabel(outfit)].filter(Boolean).join(" · ") ||
-            "For anyone"}
-        </p>
+    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-1 pb-10 md:max-w-4xl">
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href={`${routes.outfits(spaceKey, tripId)}#outfit-${outfit.id}`}
+          className="-ml-1.5 inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-muted-foreground hover:text-ink"
+        >
+          <ChevronLeft className="size-4" /> All outfits
+        </Link>
         {wearer && (
           <Sheet
             title={`${wearer.name}’s figure`}
@@ -104,11 +101,18 @@ export default async function OutfitPage({
         closet={closet}
         worn={worn}
         name={outfit.name}
+        subtitle={
+          [wearer?.name, whenLabel(outfit)].filter(Boolean).join(" · ") ||
+          "For anyone"
+        }
         styling={outfit.styling}
+        packingHref={`${routes.packing(spaceKey, tripId)}${wearer ? `?who=${wearer.id}` : ""}`}
         figure={wearer && figureOf(wearer.avatar)}
         onWear={setPieceWorn.bind(null, spaceKey, outfit.id)}
         onSwap={swapPieces.bind(null, spaceKey, outfit.id)}
         onAdd={addPieces.bind(null, spaceKey, outfit.id)}
+        onPack={setPackedMany.bind(null, spaceKey)}
+        onStyling={setStyling.bind(null, spaceKey, outfit.id)}
       />
     </main>
   );

@@ -309,3 +309,19 @@ export async function deleteOutfit(spaceKey: string, outfitId: string) {
   );
   refresh();
 }
+
+/** Changes only the styling note: hair, lips, how it is worn. Blank clears it. */
+export async function setStyling(
+  spaceKey: string,
+  outfitId: string,
+  input: string,
+) {
+  const styling = input.trim().slice(0, 500);
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .update({ styling: styling || null })
+      .eq("id", id.parse(outfitId)),
+  );
+  refresh();
+}

@@ -1,9 +1,12 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useOptimistic, useState, useTransition } from "react";
+import { Ban, Check, Plus } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { iconFor, SLOT_ICONS, Suitcase } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
+import { TileHook } from "@/components/tile-hook";
 import type { Figure } from "@/features/spaces/avatar";
 import type { PackingItem } from "@/lib/database.types";
 import { FigureZones } from "./figure-zones";
@@ -15,27 +18,105 @@ import {
   slotByName,
   slotFor,
 } from "./garments";
-import { OutfitFigure } from "./outfit-figure";
+import { OutfitFigure, uncoloredPiece } from "./outfit-figure";
 import { flip, slotAt, type Zone } from "./rack";
 
+/** Parts where putting one piece on takes the other off. */
+const ONE_AT_A_TIME: ReadonlySet<Slot> = new Set([
+  "layer",
+  "dress",
+  "top",
+  "bottom",
+  "shoes",
+  "bag",
+]);
+
 /**
- * Dressing an outfit: the look stays in view on top while the wearer's
- * things are browsed underneath, one part of the body at a time. Tapping a
- * piece puts it on, tapping again takes it off. Swiping across the figure, or
- * the arrows under it, flips through the pieces for that part like a rack.
+ * The round buttons beside the figure. `top` is how far down the figure the
+ * button sits, and `reach` how far in from its side the pointer line ends.
+ */
+const SPOTS: {
+  key: string;
+  side: "left" | "right";
+  top: number;
+  reach: number;
+  slots: Slot[];
+  label: string;
+}[] = [
+  {
+    key: "beauty",
+    side: "right",
+    top: 7,
+    reach: 44,
+    slots: ["beauty"],
+    label: "Hair and beauty",
+  },
+  {
+    key: "accessory",
+    side: "right",
+    top: 23,
+    reach: 47,
+    slots: ["accessory"],
+    label: "Accessories",
+  },
+  {
+    key: "bag",
+    side: "right",
+    top: 41,
+    reach: 24,
+    slots: ["bag"],
+    label: "Bag",
+  },
+  {
+    key: "layer",
+    side: "left",
+    top: 44,
+    reach: 30,
+    slots: ["layer"],
+    label: "Layers",
+  },
+  {
+    key: "body",
+    side: "left",
+    top: 63,
+    reach: 38,
+    slots: ["dress", "top", "bottom"],
+    label: "Dress, top and bottom",
+  },
+  {
+    key: "shoes",
+    side: "left",
+    top: 90,
+    reach: 40,
+    slots: ["shoes"],
+    label: "Shoes",
+  },
+];
+
+/**
+ * Dressing an outfit, as a dress-up screen: the figure stands on the stage
+ * with a round button for each part of the look, and the wearer's things hang
+ * in a tray underneath, one part at a time. Tapping a piece puts it on,
+ * tapping it again takes it off, and swiping across the figure flips through
+ * the pieces for that part like a rack.
  */
 export function Dresser({
   closet,
   worn,
   name,
+  subtitle,
   styling,
   figure,
+  packingHref,
   onWear,
   onSwap,
   onAdd,
+  onPack,
+  onStyling,
 }: {
-  /** The outfit's name and styling note, for the sketch. */
+  /** The outfit's name, who and when it is for, and its styling note. */
   name: string;
+  subtitle: string;
   styling: string | null;
   /** What the wearer looks like. */
   figure?: Figure;
@@ -43,11 +124,16 @@ export function Dresser({
   closet: PackingItem[];
   /** The ids of the pieces in this outfit. */
   worn: string[];
+  /** Where the bag leads: the wearer's packing list. */
+  packingHref: string;
   onWear: (packingItemId: string, worn: boolean) => Promise<unknown>;
-  /** One flip of the rack: these come off and that one goes on, together. */
+  /** These come off and that one goes on, together. */
   onSwap: (off: string[], on: string | null) => Promise<unknown>;
   /** Adds typed pieces; the slot is where they were typed. */
   onAdd: (text: string, typedUnder: Slot) => Promise<unknown>;
+  /** Ticks pieces as packed, or unticks them. */
+  onPack: (ids: string[], packed: boolean) => Promise<unknown>;
+  onStyling: (text: string) => Promise<unknown>;
 }) {
   const [on, change] = useOptimistic(
     worn,
@@ -55,6 +141,13 @@ export function Dresser({
       ...current.filter((id) => !off.includes(id)),
       ...on.filter((id) => !current.includes(id)),
     ],
+  );
+  const [packed, markPacked] = useOptimistic(
+    closet.filter((piece) => piece.packed).map((piece) => piece.id),
+    (current, { ids, packed }: { ids: string[]; packed: boolean }) =>
+      packed
+        ? [...new Set([...current, ...ids])]
+        : current.filter((id) => !ids.includes(id)),
   );
   const [, startTransition] = useTransition();
 
@@ -72,25 +165,69 @@ export function Dresser({
   const label = SLOTS[slot].toLowerCase();
   const [coatOff, setCoatOff] = useState(false);
   const hasLayer = wearing.some((piece) => piece.slot === "layer");
+  const [adding, setAdding] = useState(false);
+  const [justPacked, setJustPacked] = useState<string[] | null>(null);
+
+  // The Undo for packing stays for five seconds.
+  useEffect(() => {
+    if (!justPacked) return;
+    const timer = setTimeout(() => setJustPacked(null), 5000);
+    return () => clearTimeout(timer);
+  }, [justPacked]);
 
   const open = (next: Slot) => {
     setSlot(next);
+    setAdding(false);
     // The coat has to be on to see it change.
     if (next === "layer") setCoatOff(false);
-    document
-      .getElementById(`part-${next}`)
-      ?.scrollIntoView({ inline: "center", block: "nearest" });
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`part-${next}`)
+        ?.scrollIntoView({ inline: "center", block: "nearest" }),
+    );
   };
+
+  const swap = (off: string[], piece: string | null) =>
+    startTransition(async () => {
+      change({ off, on: piece ? [piece] : [] });
+      await saved(() => onSwap(off, piece));
+    });
 
   /** Flips the rack for one part of the outfit, one piece along. */
   const flipRack = (part: Slot, step: 1 | -1) => {
     open(part);
-    const swap = flip(bySlot.get(part) ?? [], on, step);
-    if (!swap.off && !swap.on) return;
-    const off = swap.off ? [swap.off.id] : [];
+    const next = flip(bySlot.get(part) ?? [], on, step);
+    if (!next.off && !next.on) return;
+    swap(next.off ? [next.off.id] : [], next.on?.id ?? null);
+  };
+
+  /** A tap on a piece in the tray: on, or off if it was on. */
+  const tap = (piece: PackingItem) => {
+    if (on.includes(piece.id)) {
+      startTransition(async () => {
+        change({ off: [piece.id], on: [] });
+        await saved(() => onWear(piece.id, false));
+      });
+      return;
+    }
+    const replaced = ONE_AT_A_TIME.has(slot)
+      ? pieces.filter((other) => on.includes(other.id)).map((other) => other.id)
+      : [];
+    if (replaced.length > 0) {
+      swap(replaced, piece.id);
+      return;
+    }
     startTransition(async () => {
-      change({ off, on: swap.on ? [swap.on.id] : [] });
-      await saved(() => onSwap(off, swap.on?.id ?? null));
+      change({ off: [], on: [piece.id] });
+      await saved(() => onWear(piece.id, true));
+    });
+  };
+
+  const pack = (ids: string[], nowPacked: boolean) => {
+    setJustPacked(nowPacked ? ids : null);
+    startTransition(async () => {
+      markPacked({ ids, packed: nowPacked });
+      await saved(() => onPack(ids, nowPacked));
     });
   };
 
@@ -108,161 +245,430 @@ export function Dresser({
       gesture,
     );
 
-  const onNow = pieces.findLast((piece) => on.includes(piece.id));
+  /** Which part a round button opens: what is on there, else the first of its parts. */
+  const partOf = (slots: Slot[]) =>
+    slots.find((value) => wearing.some((piece) => piece.slot === value)) ??
+    slots.find((value) => bySlot.has(value)) ??
+    slots[0];
+
+  const wornHere = pieces.filter((piece) => on.includes(piece.id));
+  const packedCount = wearing.filter((piece) =>
+    packed.includes(piece.id),
+  ).length;
+  const uncolored = uncoloredPiece(wearing);
+  // Parts with something to wear come first; the empty ones follow, dimmed,
+  // so there is always a way to start one.
+  const tabs = [
+    ...SLOT_VALUES.filter((value) => bySlot.has(value)),
+    ...SLOT_VALUES.filter((value) => !bySlot.has(value)),
+  ];
+  const showAdd = adding || pieces.length === 0;
 
   return (
-    <>
-      <div className="sticky top-0 z-10 -mx-5 flex h-[45dvh] min-h-64 stage glass-strong border-b border-line px-5 py-3">
-        <OutfitFigure
-          pieces={wearing}
-          label={`${name} outfit`}
-          styling={styling}
-          figure={figure}
-          withoutLayers={coatOff}
-          overlay={
+    <div className="md:grid md:grid-cols-[390px_minmax(0,1fr)] md:items-start md:gap-4">
+      <div className="stage relative -mx-5 h-[min(404px,56dvh)] min-h-80 overflow-hidden md:sticky md:top-3 md:mx-0 md:rounded-[26px]">
+        <div className="absolute top-3 left-4 z-[1] w-[124px]">
+          <h1 className="font-display text-[27px] leading-[1.05]">{name}</h1>
+          <p className="mt-1 text-sm font-semibold">{subtitle}</p>
+          <StylingNote styling={styling} onSave={onStyling} />
+          {wearing.length === 0 && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Nothing on yet. Tap a piece below, or swipe across the figure.
+            </p>
+          )}
+        </div>
+
+        <div className="absolute top-[9px] bottom-[9px] left-[112px]">
+          <OutfitFigure
+            pieces={wearing}
+            label={`${name} outfit`}
+            styling={styling}
+            figure={figure}
+            withoutLayers={coatOff}
+          >
             <FigureZones
               onTap={(zone) => open(partAt(zone, "tap"))}
               onSwipe={(zone, step) => flipRack(partAt(zone, "swipe"), step)}
             />
-          }
-        />
-        {hasLayer && (
-          <button
-            type="button"
-            className="chip absolute top-3 right-5 cursor-pointer"
-            onClick={() => setCoatOff(!coatOff)}
-          >
-            {coatOff ? "Put coat on" : "Take coat off"}
-          </button>
-        )}
-      </div>
-
-      <div
-        role="tablist"
-        aria-label="Part of the outfit"
-        className="relative -mx-5 flex gap-1.5 overflow-x-auto px-5 py-3"
-      >
-        {SLOT_VALUES.map((value) => {
-          const count = wearing.filter((piece) => piece.slot === value).length;
-          return (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              id={`part-${value}`}
-              aria-selected={value === slot}
-              className={`chip shrink-0 cursor-pointer ${
-                value === slot ? "chip-on" : "hover:border-pine/40"
-              }`}
-              onClick={() => setSlot(value)}
-            >
-              {SLOTS[value]}
-              {count > 0 && (
-                <span className="text-xs opacity-80">
-                  <span className="sr-only">, </span>
-                  {count}
-                  <span className="sr-only"> on</span>
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {pieces.length > 0 && (
-        <div className="mb-3 flex items-center gap-1">
-          <button
-            type="button"
-            aria-label={`Previous ${label}`}
-            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-accent"
-            onClick={() => flipRack(slot, -1)}
-          >
-            <ChevronLeft className="size-5" aria-hidden />
-          </button>
-          <p aria-live="polite" className="min-w-0 flex-1 text-center">
-            <span className="block truncate font-display leading-tight">
-              {onNow ? onNow.name : `No ${label} on`}
-            </span>
-            <span className="block text-xs text-muted-foreground">
-              {onNow
-                ? `${pieces.indexOf(onNow) + 1} of ${pieces.length}`
-                : `${pieces.length} to flip through`}
-            </span>
-          </p>
-          <button
-            type="button"
-            aria-label={`Next ${label}`}
-            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-accent"
-            onClick={() => flipRack(slot, 1)}
-          >
-            <ChevronRight className="size-5" aria-hidden />
-          </button>
+            {SPOTS.map((spot) => {
+              const part = partOf(spot.slots);
+              const Icon = SLOT_ICONS[part];
+              const here = wearing.filter((piece) =>
+                spot.slots.includes(piece.slot),
+              );
+              const toPack = here
+                .filter((piece) => !packed.includes(piece.id))
+                .map((piece) => piece.id);
+              const isOpen = spot.slots.includes(slot);
+              const edge = spot.side === "left" ? "left" : "right";
+              return (
+                <div key={spot.key}>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute h-px bg-foreground/35"
+                    style={{
+                      top: `${spot.top}%`,
+                      [edge]: -13,
+                      width: `calc(13px + ${spot.reach}%)`,
+                    }}
+                  >
+                    <span
+                      className="absolute -top-[2.5px] size-1.5 rounded-full bg-foreground"
+                      style={{ [edge === "left" ? "right" : "left"]: -3 }}
+                    />
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={
+                      here.length === 0
+                        ? spot.label
+                        : `${spot.label}: ${here.map((piece) => piece.name).join(", ")}, ${
+                            toPack.length === 0 ? "packed" : "not packed yet"
+                          }`
+                    }
+                    aria-pressed={isOpen}
+                    className={`hotspot press absolute cursor-pointer ${isOpen ? "hotspot-on" : ""}`}
+                    style={{ top: `calc(${spot.top}% - 21px)`, [edge]: -55 }}
+                    onClick={() => open(part)}
+                  >
+                    <Icon className="size-5" aria-hidden />
+                    {here.length > 0 &&
+                      (toPack.length === 0 ? (
+                        <span className="absolute -top-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full bg-brand text-white">
+                          <Check className="size-2.5 stroke-[3]" aria-hidden />
+                        </span>
+                      ) : (
+                        <span className="absolute -top-0.5 -right-0.5 size-3.5 rounded-full border-2 border-hot bg-white" />
+                      ))}
+                  </button>
+                  {toPack.length > 0 && (
+                    <button
+                      type="button"
+                      aria-label={`Mark ${spot.label.toLowerCase()} as packed`}
+                      className="press label-tiny absolute w-[68px] cursor-pointer py-1.5 text-center text-hot"
+                      style={{ top: `calc(${spot.top}% + 19px)`, [edge]: -68 }}
+                      onClick={() => pack(toPack, true)}
+                    >
+                      To pack
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </OutfitFigure>
         </div>
-      )}
 
-      {pieces.length === 0 ? (
-        <p className="py-4 text-sm text-muted-foreground">
-          Nothing under {label} yet. Type it below and it goes straight on.
-        </p>
-      ) : (
-        <ul className="grid grid-cols-3 gap-2">
-          {pieces.map((piece) => {
-            const isOn = on.includes(piece.id);
-            return (
-              <li key={piece.id}>
+        {hasLayer && (
+          <div
+            role="radiogroup"
+            aria-label="Coat"
+            className="absolute top-[58%] right-4 z-[1] flex flex-col rounded-[18px] border border-border bg-white p-0.5"
+          >
+            {[false, true].map((off) => (
+              // biome-ignore lint/a11y/useSemanticElements: two words in one pill, styled as a switch
+              <button
+                key={String(off)}
+                type="button"
+                role="radio"
+                aria-checked={coatOff === off}
+                className={`press label-tiny h-7 cursor-pointer rounded-full px-2.5 ${
+                  coatOff === off
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground"
+                }`}
+                onClick={() => setCoatOff(off)}
+              >
+                {off ? "Coat off" : "Coat on"}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <Link
+          href={packingHref}
+          aria-label={
+            wearing.length === 0
+              ? "Open packing"
+              : `${packedCount} of ${wearing.length} pieces of this outfit packed. Open packing`
+          }
+          className="press absolute right-4 bottom-3 z-[1] grid size-[62px] place-items-center content-center gap-0.5 rounded-[20px] bg-white text-brand ring-2 ring-brand"
+        >
+          <Suitcase
+            key={packedCount}
+            className={`size-6 ${justPacked ? "animate-hop" : ""}`}
+            aria-hidden
+          />
+          <span className="label-tiny text-foreground">
+            {wearing.length === 0
+              ? "Pack"
+              : `${packedCount} of ${wearing.length}`}
+          </span>
+        </Link>
+
+        <ol aria-label="Wearing" className="sr-only">
+          {SLOT_VALUES.filter((value) =>
+            wearing.some((piece) => piece.slot === value),
+          ).map((value) => (
+            <li key={value}>
+              {SLOTS[value]}:{" "}
+              {wearing
+                .filter((piece) => piece.slot === value)
+                .map((piece) => piece.name)
+                .join(", ")}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <section
+        aria-label="Things to wear"
+        className="tray relative z-[2] -mx-2.5 -mt-3 px-3 pt-1.5 pb-3 md:mx-0 md:mt-0"
+      >
+        <div className="flex h-10 items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Part of the outfit"
+            className="-ml-1 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5 pl-1"
+          >
+            {tabs.map((value) => {
+              const Icon = SLOT_ICONS[value];
+              const isOpen = value === slot;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  id={`part-${value}`}
+                  aria-selected={isOpen}
+                  aria-label={SLOTS[value]}
+                  className={
+                    isOpen
+                      ? "press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-foreground pr-3.5 pl-2.5 text-sm font-bold text-background"
+                      : `press grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent ${
+                          bySlot.has(value) ? "" : "opacity-45"
+                        }`
+                  }
+                  onClick={() => open(value)}
+                >
+                  <Icon className="size-[18px]" aria-hidden />
+                  {isOpen && SLOTS[value]}
+                </button>
+              );
+            })}
+          </div>
+          <p
+            aria-live="polite"
+            className="label-tiny shrink-0 text-muted-foreground"
+          >
+            <span className="sr-only">
+              {wornHere.length > 0
+                ? `${wornHere.map((piece) => piece.name).join(", ")} on. `
+                : `No ${label} on. `}
+            </span>
+            {wornHere.length} of {pieces.length}
+          </p>
+        </div>
+
+        <div className="relative mt-1">
+          <div
+            aria-hidden
+            className="absolute inset-x-0 top-0 h-0.5 bg-foreground md:hidden"
+          />
+          <ul className="flex touch-pan-x gap-2.5 overflow-x-auto pb-1 md:flex-wrap md:gap-y-3 md:overflow-visible">
+            {pieces.length > 0 && (
+              <li className="w-[66px] shrink-0">
                 <button
                   type="button"
-                  aria-pressed={isOn}
-                  className={`relative flex h-24 w-full cursor-pointer flex-col justify-end rounded-2xl border bg-card p-2.5 text-left transition-shadow ${
-                    isOn
-                      ? "border-ink shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
-                      : "border-line hover:border-pine/40"
-                  }`}
-                  onClick={() =>
-                    startTransition(async () => {
-                      change(
-                        isOn
-                          ? { off: [piece.id], on: [] }
-                          : { off: [], on: [piece.id] },
+                  aria-label={`No ${label}`}
+                  aria-pressed={wornHere.length === 0}
+                  className="press block w-full cursor-pointer text-center"
+                  onClick={() => {
+                    if (wornHere.length > 0) {
+                      swap(
+                        wornHere.map((piece) => piece.id),
+                        null,
                       );
-                      await saved(() => onWear(piece.id, !isOn));
-                    })
-                  }
+                    }
+                  }}
                 >
-                  <span
-                    role="img"
-                    aria-label={piece.packed ? "Packed" : "Not packed yet"}
-                    className={`absolute top-2.5 right-2.5 size-2 rounded-full ${
-                      piece.packed
-                        ? "bg-pine"
-                        : "border border-muted-foreground/60"
-                    }`}
-                  />
-                  <span className="line-clamp-2 text-sm leading-tight font-medium">
-                    {piece.name}
+                  <TileHook faded />
+                  <span className="tile tile-empty mx-auto grid place-items-center">
+                    <Ban
+                      className="size-[22px] text-muted-foreground/70"
+                      aria-hidden
+                    />
                   </span>
-                  {piece.size && (
-                    <span className="mt-0.5 text-xs text-muted-foreground">
-                      Size {piece.size}
-                    </span>
-                  )}
+                  <span className="label-tiny mt-1 block truncate text-muted-foreground">
+                    None
+                  </span>
                 </button>
               </li>
-            );
-          })}
-        </ul>
+            )}
+            {pieces.map((piece) => {
+              const isOn = on.includes(piece.id);
+              const Icon = iconFor(piece.name, SLOT_ICONS[slot]);
+              return (
+                <li key={piece.id} className="w-[66px] shrink-0">
+                  <button
+                    type="button"
+                    aria-label={piece.name}
+                    aria-pressed={isOn}
+                    title={
+                      piece.size
+                        ? `${piece.name}, size ${piece.size}`
+                        : piece.name
+                    }
+                    className="press block w-full cursor-pointer text-center"
+                    onClick={() => tap(piece)}
+                  >
+                    <TileHook />
+                    <span
+                      className={`tile mx-auto grid place-items-center ${isOn ? "tile-on" : ""}`}
+                    >
+                      <Icon
+                        className={`size-[26px] ${isOn ? "text-foreground" : "text-muted-foreground"}`}
+                        aria-hidden
+                      />
+                      {isOn && (
+                        <span className="animate-land absolute -top-px -right-px grid size-4 place-items-center bg-foreground text-background">
+                          <Check className="size-3 stroke-[3]" aria-hidden />
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className={`label-tiny mt-1 block truncate ${isOn ? "" : "text-muted-foreground"}`}
+                    >
+                      {piece.name}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+            {pieces.length > 0 && (
+              <li className="w-[66px] shrink-0">
+                <button
+                  type="button"
+                  aria-label="Add another"
+                  aria-expanded={adding}
+                  className="press block w-full cursor-pointer text-center"
+                  onClick={() => setAdding(!adding)}
+                >
+                  <TileHook faded />
+                  <span className="tile tile-empty mx-auto grid place-items-center">
+                    <Plus className="size-6" aria-hidden />
+                  </span>
+                  <span className="label-tiny mt-1 block truncate text-muted-foreground">
+                    Add
+                  </span>
+                </button>
+              </li>
+            )}
+          </ul>
+        </div>
+
+        {showAdd && (
+          <div className="mt-2">
+            {pieces.length === 0 && (
+              <p className="mb-2 text-sm text-muted-foreground">
+                Nothing under {label} yet. Type it here and it goes straight on.
+              </p>
+            )}
+            <QuickAdd
+              onAdd={(text) => onAdd(text, slot)}
+              label={`Add to ${label}`}
+              placeholder={`Add to ${label}…`}
+              suggestions={GARMENT_SUGGESTIONS.filter(
+                (name) => slotByName(name) === slot,
+              )}
+            />
+          </div>
+        )}
+      </section>
+
+      {uncolored && (
+        <p className="mt-3 text-sm text-muted-foreground md:col-start-2">
+          Add a color to a name, like “black {uncolored.toLowerCase()}”, to see
+          it colored in.
+        </p>
       )}
 
-      <div className="mt-3">
-        <QuickAdd
-          onAdd={(text) => onAdd(text, slot)}
-          label={`Add to ${label}`}
-          placeholder={`Add to ${label}…`}
-          suggestions={GARMENT_SUGGESTIONS.filter(
-            (name) => slotByName(name) === slot,
-          )}
-        />
-      </div>
-    </>
+      {justPacked && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
+          <output className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
+            <span className="py-1.5">
+              Packed{" "}
+              {justPacked.length === 1
+                ? "1 piece"
+                : `${justPacked.length} pieces`}
+            </span>
+            <button
+              type="button"
+              className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
+              onClick={() => pack(justPacked, false)}
+            >
+              Undo
+            </button>
+          </output>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The styling note under the outfit's name. Tapping it edits it in place. */
+function StylingNote({
+  styling,
+  onSave,
+}: {
+  styling: string | null;
+  onSave: (text: string) => Promise<unknown>;
+}) {
+  const [note, setNote] = useOptimistic(styling ?? "");
+  const [editing, setEditing] = useState(false);
+  const [, startTransition] = useTransition();
+
+  if (editing) {
+    return (
+      <textarea
+        // biome-ignore lint/a11y/noAutofocus: it appears because it was tapped
+        autoFocus
+        aria-label="Styling note"
+        defaultValue={note}
+        rows={3}
+        maxLength={500}
+        placeholder="Sleek bun, red lip"
+        className="mt-1.5 w-full resize-none rounded-lg border border-border bg-white/90 p-1.5 font-display text-[16px] leading-tight italic"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+          if (event.key === "Escape") setEditing(false);
+        }}
+        onBlur={(event) => {
+          const text = event.currentTarget.value.trim();
+          setEditing(false);
+          if (text === note) return;
+          startTransition(async () => {
+            setNote(text);
+            await saved(() => onSave(text));
+          });
+        }}
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={note ? `Styling note: ${note}. Edit` : "Add a styling note"}
+      className={
+        note
+          ? "as-typed mt-1.5 line-clamp-4 cursor-pointer text-left font-display text-[17px] leading-tight italic"
+          : "label-tiny mt-2 cursor-pointer text-left text-muted-foreground underline decoration-dotted underline-offset-4"
+      }
+      onClick={() => setEditing(true)}
+    >
+      {note || "Styling note"}
+    </button>
   );
 }

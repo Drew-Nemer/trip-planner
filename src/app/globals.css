@@ -367,6 +367,11 @@
     font-variant-caps: small-caps;
     letter-spacing: 0.015em;
   }
+  /* One line weight for every icon, lucide's and the ones drawn for the app.
+     A stroke-* class on the icon still wins. */
+  :where(.lucide) {
+    stroke-width: 1.75;
+  }
   /* What a person types stays as they typed it. */
   input,
   textarea,
