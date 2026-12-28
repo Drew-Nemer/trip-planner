@@ -75,9 +75,9 @@ export function Swatch({ look, size = 40 }: { look: Look; size?: number }) {
 
 /**
  * The picture for a piece known only by its name and where it is worn, with
- * any changes a person made. Pieces the figure does not draw (pyjamas, a
- * swimsuit) fall back to a flat garment drawing, and to nothing when there is
- * no drawing at all, so the caller can show its own icon.
+ * any changes a person made. What the figure does not draw falls back to a flat
+ * drawing, and to nothing when there is none, so the caller can show its own
+ * icon.
  */
 export function PiecePicture({
   name,

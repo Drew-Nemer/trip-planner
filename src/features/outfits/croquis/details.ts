@@ -330,6 +330,32 @@ export function detailsFor(look: Look): Detail[] {
         ),
         ...surface,
       ];
+    case "set":
+      return [
+        d("kind", "Kind", "set", DRESS_KINDS),
+        d("neck", "Neckline", look.neck, NECKS, "neck"),
+        d("sleeve", "Sleeves", look.sleeve, SLEEVES),
+        d("fit", "Fit", look.fit, FITS),
+        d("buttons", "Buttons", yes(look.buttons), flag("None", "Buttons")),
+        d("bottom", "Below", look.bottom, SET_BOTTOMS),
+        ...(look.bottom === "trousers"
+          ? [d("leg", "Leg", look.leg, LEGS)]
+          : []),
+        ...surface,
+      ];
+    case "swim": {
+      const kind = SWIM_KINDS[look.style];
+      return [
+        ...(kind ? [d("kind", "Kind", kind, DRESS_KINDS)] : []),
+        ...(look.style === "bottoms"
+          ? []
+          : [d("neck", "Neckline", look.neck, SWIM_NECKS)]),
+        ...(look.style === "bikini" || look.style === "bottoms"
+          ? [d("rise", "Waist", look.rise, RISES)]
+          : []),
+        ...surface,
+      ];
+    }
     case "outer":
       return [
         d("style", "Kind", look.style, OUTER_STYLES),
@@ -355,7 +381,32 @@ export function detailsFor(look: Look): Detail[] {
 }
 
 const BOTTOM_KINDS = list(["pants", "Trousers"], ["skirt", "Skirt"]);
-const DRESS_KINDS = list(["dress", "Dress"], ["jumpsuit", "Jumpsuit"]);
+const DRESS_KINDS = list(
+  ["dress", "Dress"],
+  ["jumpsuit", "Jumpsuit"],
+  ["set", "Two-piece set"],
+  ["swimsuit", "Swimsuit"],
+  ["bikini", "Bikini"],
+);
+const SET_BOTTOMS = list(
+  ["trousers", "Trousers"],
+  ["shorts", "Shorts"],
+  ["skirt", "Skirt"],
+);
+/** Half a bikini stays that half: it has no other kind to switch to. */
+const SWIM_KINDS: Partial<
+  Record<Extract<Look, { draw: "swim" }>["style"], string>
+> = { onepiece: "swimsuit", bikini: "bikini" };
+const SWIM_NECKS = list<Neck>(
+  ["scoop", "Scoop"],
+  ["v", "V-neck"],
+  ["square", "Square"],
+  ["straps", "Thin straps"],
+  ["halter", "Halter"],
+  ["sweetheart", "Sweetheart"],
+  ["strapless", "Strapless"],
+);
+const RISES = list(["low", "Low"], ["high", "High"]);
 
 function closureOf(look: Extract<Look, { draw: "outer" }>): Closure {
   if (look.closure) return look.closure;
@@ -385,6 +436,17 @@ const KINDS: Record<string, Cut> = {
     leg: "straight",
     length: "full",
   },
+  set: {
+    draw: "set",
+    neck: "crew",
+    sleeve: "long",
+    fit: "regular",
+    bottom: "trousers",
+    leg: "straight",
+    buttons: false,
+  },
+  swimsuit: { draw: "swim", style: "onepiece", neck: "scoop", rise: "low" },
+  bikini: { draw: "swim", style: "bikini", neck: "straps", rise: "low" },
 };
 
 const KNITS = new Set<string>(["knit", "cable", "ribbed"]);
@@ -413,10 +475,12 @@ function set(look: Look, key: string, value: string): Look {
     const paint = { color, colorKnown, print, material };
     const kept = { name, brand, under, ...paint };
     const cut: Record<string, unknown> = { ...KINDS[value] };
-    // A dress that becomes a jumpsuit keeps its neckline and sleeves.
-    for (const shared of ["neck", "sleeve"])
-      if (shared in cut && shared in look)
-        cut[shared] = (look as Record<string, unknown>)[shared];
+    // A dress that becomes a jumpsuit keeps its neckline and sleeves. What is
+    // swum in has its own, and hands neither on.
+    if (look.draw !== "swim" && cut.draw !== "swim")
+      for (const shared of ["neck", "sleeve"])
+        if (shared in cut && shared in look)
+          cut[shared] = (look as Record<string, unknown>)[shared];
     if ("denim" in cut) cut.denim = material === "denim";
     if ("knit" in cut) cut.knit = KNITS.has(material ?? "");
     return clean({ ...kept, ...cut }) as Look;
@@ -463,7 +527,8 @@ export function change(look: Look, key: string, value: string): Look {
 export function withChanges(look: Look, changes?: Changes | null): Look {
   if (!changes) return look;
   let next = changes.kind ? set(look, "kind", changes.kind) : look;
-  for (const { key } of detailsFor(next))
+  // Twice, because one choice can bring another: only trousers have a leg.
+  for (const { key } of [...detailsFor(next), ...detailsFor(next)])
     if (key !== "kind" && key in changes) next = set(next, key, changes[key]);
   return next;
 }
@@ -533,6 +598,12 @@ export function summaryOf(look: Look): string {
       break;
     case "jumpsuit":
       parts.push(label("neck"), label("leg"));
+      break;
+    case "set":
+      parts.push("Two-piece", label("neck"), label("bottom"));
+      break;
+    case "swim":
+      parts.push(label("kind"), label("neck"));
       break;
     case "outer":
       parts.push(label("style"), label("length"));

@@ -4,8 +4,9 @@
  * It is the same drawing the figure wears, cropped to the piece.
  */
 
-import { drawFigure, type Look, type Shape } from "./croquis";
-import { SHOE_VIEW_BOX, shoeSide } from "./shoe-side";
+import { drawFigure, halvesOf, type Look, type Shape } from "./croquis";
+import { painted, shoeSide } from "./shoe-side";
+import { stillOf } from "./stills";
 
 export type PieceDrawing = {
   shapes: Shape[];
@@ -30,6 +31,20 @@ const BACKPACK: { d: string; line?: Shape["line"] }[] = [
   { d: "M100 118C112 124 128 124 140 118", line: "detail" },
 ];
 
+type Point = [x: number, y: number];
+
+/** Points along one curve, from its start to its end. */
+const along = (from: Point, [a, b, to]: Point[]): Point[] =>
+  [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map((t) => {
+    const u = 1 - t;
+    const at = (axis: 0 | 1) =>
+      u ** 3 * from[axis] +
+      3 * u * u * t * a[axis] +
+      3 * u * t * t * b[axis] +
+      t ** 3 * to[axis];
+    return [at(0), at(1)];
+  });
+
 function box(shapes: readonly Shape[], pad: number): string {
   let [left, top, right, bottom] = [
     Number.POSITIVE_INFINITY,
@@ -52,8 +67,24 @@ function box(shapes: readonly Shape[], pad: number): string {
       take(x + 2 * r, y + r);
       continue;
     }
-    for (const [, x, y] of d.matchAll(/([-\d.]+) ([-\d.]+)/g))
-      take(Number(x), Number(y));
+    let from: Point = [0, 0];
+    for (const [, command, rest] of d.matchAll(/([MLC])([^MLCZ]*)/g)) {
+      const points = [...rest.matchAll(/([-\d.]+) ([-\d.]+)/g)].map(
+        ([, x, y]): Point => [Number(x), Number(y)],
+      );
+      // A curve stays well inside the points it bends towards, so the box
+      // follows the line itself.
+      const drawn =
+        command === "C"
+          ? points.flatMap((_, at) =>
+              at % 3 === 0
+                ? along(at ? points[at - 1] : from, points.slice(at, at + 3))
+                : [],
+            )
+          : points;
+      for (const [x, y] of drawn) take(x, y);
+      from = points.at(-1) ?? from;
+    }
   }
   if (!Number.isFinite(left)) return "0 0 240 560";
   const round = (value: number) => Math.round(value * 10) / 10;
@@ -90,14 +121,55 @@ export function drawPiece(look: Look, pad = 4): PieceDrawing {
   return { shapes, viewBox: box(shapes, pad) };
 }
 
+/** Shapes moved on the page, every point by the same amount. */
+const moved = (shapes: readonly Shape[], dx: number, dy: number): Shape[] =>
+  shapes.map((shape) => {
+    const circled = /^M([-\d.]+) ([-\d.]+)(a.*)$/.exec(shape.d);
+    if (circled) {
+      const [x, y] = circled.slice(1, 3).map(Number);
+      return { ...shape, d: `M${x + dx} ${y + dy}${circled[3]}` };
+    }
+    return {
+      ...shape,
+      d: shape.d.replace(
+        /([-\d.]+) ([-\d.]+)/g,
+        (_, x: string, y: string) =>
+          `${Math.round((Number(x) + dx) * 10) / 10} ${Math.round((Number(y) + dy) * 10) / 10}`,
+      ),
+    };
+  });
+
+/** Something drawn in a 100 by 100 box, put in the middle of its picture. */
+function centered(shapes: Shape[]): PieceDrawing {
+  const [, top, , height] = box(shapes, 0).split(" ").map(Number);
+  return { shapes, viewBox: `2 ${top + height / 2 - 49} 98 98` };
+}
+
 /**
- * One piece for a small picture. The same drawing as on the figure, except a
- * shoe, which is shown from the side so it can be told from another.
+ * One piece for a small picture. The same drawing as on the figure, except
+ * what the figure shows too small or from the wrong side: shoes, bags, gloves
+ * and jewellery have a drawing of their own, and the two halves of a set or a
+ * bikini are laid next to each other.
  */
 export function drawPicture(look: Look): PieceDrawing {
-  return look.draw === "shoes"
-    ? { shapes: shoeSide(look), viewBox: SHOE_VIEW_BOX }
-    : drawPiece(look);
+  if (look.draw === "shoes") return centered(shoeSide(look));
+  const still = stillOf(look);
+  if (still) return centered(painted(still, look));
+  if (look.draw === "set") {
+    const [below, top] = halvesOf(look).map((half) => drawPiece(half).shapes);
+    const shapes = [...moved(below, 92, -66), ...top];
+    return { shapes, viewBox: box(shapes, 4) };
+  }
+  if (look.draw === "swim" && look.style === "bikini") {
+    const half = (style: "top" | "bottoms") =>
+      drawPiece({ ...look, style }).shapes;
+    const shapes = [
+      ...moved(half("bottoms"), 0, look.rise === "high" ? -30 : -58),
+      ...half("top"),
+    ];
+    return { shapes, viewBox: box(shapes, 4) };
+  }
+  return drawPiece(look);
 }
 
 /**
