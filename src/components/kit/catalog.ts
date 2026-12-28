@@ -1,0 +1,486 @@
+// Every element Drew asked about on 2026-12-28, in the order he listed them:
+// what it is for in this app, where it is used, when to reach for something
+// else, and where it stands. The gallery page at /kit is drawn from this
+// list, and a test checks that each file named here exists.
+
+/** Where an element stood when the kit was started, and where it is now. */
+export type Verdict =
+  /** The app already had it and it does its job. */
+  | "had"
+  /** The app had something for this; the kit replaces or extends it. */
+  | "improved"
+  /** The app had nothing for this; it is built now. */
+  | "new"
+  /** Another thread is building or drawing it. It shows here once that is in. */
+  | "waiting"
+  /** It does not earn a place. The entry says what does the job. */
+  | "left-out";
+
+export type KitEntry = {
+  /** Its anchor on the gallery page. */
+  id: string;
+  /** Drew's word for it. */
+  asked: string;
+  /** What the kit calls it. */
+  name: string;
+  verdict: Verdict;
+  /** The thread that owns it, when that is not the kit's thread. */
+  owner?: string;
+  /** What it is for in this app, in one sentence. */
+  purpose: string;
+  /** The screens and flows that use it. */
+  usedIn: string[];
+  /** When to pick something else, and what. */
+  instead: string;
+  /** Where it lives. Empty while another thread's work is not merged. */
+  files: string[];
+  /** Anything still open. */
+  note?: string;
+};
+
+export const VERDICT_WORDS: Record<Verdict, string> = {
+  had: "Already had",
+  improved: "Had, now better",
+  new: "Was missing, now built",
+  waiting: "Still to come",
+  "left-out": "Left out",
+};
+
+export const KIT: KitEntry[] = [
+  {
+    id: "controls",
+    asked: "Buttons",
+    name: "Button, tool, tag and ViewPanel",
+    verdict: "had",
+    owner: "Explore design directions for trip planner",
+    purpose:
+      "Four kinds of control with four looks, so a thing that does something never looks like a thing that only says something.",
+    usedIn: ["Everywhere"],
+    instead:
+      "One black button per screen for the main action; every other action is a plain tool. A tag is never tappable. A filter is one tool that opens a menu. A layout is changed with one View button that opens small pictures, never with a row of toggles on the page.",
+    files: ["src/app/globals.css", "src/components/kit/view-panel.tsx"],
+    note: "These are classes in the theme, which the design thread owns. The kit's pieces are built from them.",
+  },
+  {
+    id: "board",
+    asked: "Board view",
+    name: "The trip as a board",
+    verdict: "waiting",
+    owner: "Prototype board game trip view",
+    purpose:
+      "The whole trip as a path you travel, with a picture card for each stop and a marker that is a person.",
+    usedIn: ["Plan and Overview: one of the choices in the View button"],
+    instead:
+      "Comparing days or changing many plans is quicker in the list or the calendar.",
+    files: [],
+  },
+  {
+    id: "accordion",
+    asked: "Accordions",
+    name: "Fold",
+    verdict: "new",
+    purpose:
+      "Folds a group of rows under its heading, so a long list shows what matters now.",
+    usedIn: [
+      "Packing: a bag and its pockets, and the Packed group that sinks to the bottom",
+      "Overview on a trip day: Earlier today",
+      "Help: the list of how-tos",
+      "Trip settings",
+    ],
+    instead:
+      "To open one row where it stands, use the motion kit's ExpandRow. For the details of one thing, use the sheet or the side panel. Never fold what the screen exists to show, and never put a fold inside a fold.",
+    files: ["src/components/kit/fold.tsx", "src/components/ui/accordion.tsx"],
+  },
+  {
+    id: "color-picker",
+    asked: "Color picker",
+    name: "SwatchPicker",
+    verdict: "new",
+    purpose:
+      "Picks one color from a short set in one tap: a person's color, a bag's, a piece's.",
+    usedIn: [
+      "Profile: each person's color",
+      "Bags: a bag's color",
+      "Outfits: a piece's color when its name does not say it",
+    ],
+    instead:
+      "A free color wheel is left out: it is slow and gives colors that clash with the page. Skin tone is a continuous range in the avatar editor, which the design thread owns. Colors for kinds of plan and packing groups are fixed by the icon set and are not picked.",
+    files: [
+      "src/components/kit/swatch-picker.tsx",
+      "src/components/kit/swatches.ts",
+    ],
+  },
+  {
+    id: "carousel",
+    asked: "Carousels",
+    name: "Rail",
+    verdict: "new",
+    purpose:
+      "A row that slides sideways and clicks into place, for browsing a few things in order.",
+    usedIn: [
+      "Plan and Overview: the days of the trip",
+      "Outfits: a day's looks",
+      "Dressing: the tray of pieces",
+      "Empty states: a row of suggestions",
+    ],
+    instead:
+      "Things people compare go in a grid or a table, where all of them show at once. A rail never moves by itself. It uses the browser's own scrolling, so no carousel package is added.",
+    files: ["src/components/kit/rail.tsx"],
+  },
+  {
+    id: "banner",
+    asked: "Banners",
+    name: "Banner",
+    verdict: "improved",
+    purpose:
+      "One line of news about the whole screen that stays until it stops being true.",
+    usedIn: [
+      "Everywhere: no signal",
+      "Overview: the trip starts tomorrow, things are in no bag",
+      "Plan: bookings found in email",
+      "Safari: add the app to the Home Screen",
+    ],
+    instead:
+      "When something worked, use a toast, which leaves by itself. A problem with one row is said on that row. Teaching is a coach mark. One banner per screen, under the title.",
+    files: ["src/components/kit/banner.tsx"],
+    note: "The app had two one-off strips (no signal, a failed save). They can move to this one piece.",
+  },
+  {
+    id: "progress",
+    asked: "Progress indicators",
+    name: "ProgressBar and ProgressRing",
+    verdict: "improved",
+    purpose:
+      "Says how far along in words and one thin teal line, or a small ring where space is tight.",
+    usedIn: [
+      "Packing: 4 of 18 packed, and a ring on each bag",
+      "Overview: one line per area",
+      "The Packing tab and the day strip: a ring",
+    ],
+    instead:
+      "Steps of a walkthrough use the guided tour's step marker. Waiting uses skeleton rows. A busy button changes its own words (Moving…). Never a percentage, and never a bar and a ring for the same number.",
+    files: [
+      "src/components/kit/progress.tsx",
+      "src/components/ui/progress.tsx",
+    ],
+    note: "Packing drew its own bar. A count that should roll wraps its number in the motion kit's RollingNumber.",
+  },
+  {
+    id: "side-navigation",
+    asked: "Side navigation",
+    name: "AreaNav",
+    verdict: "had",
+    owner: "Build trip planner navigation and packing",
+    purpose:
+      "On a tablet or computer, moves between the four areas and switches trips.",
+    usedIn: ["Every trip page from tablet width up"],
+    instead:
+      "A phone uses the floating bar at the bottom. There is one way to move around per screen size, never two.",
+    files: ["src/features/navigation/trip-nav.tsx"],
+    note: "The navigation thread's blueprint redraws the computer layout as a slim menu, a main view and one panel. It builds AreaNav, TripSwitcher, AddAnything and SidePanel after Drew's yes.",
+  },
+  {
+    id: "skeleton",
+    asked: "Skeleton",
+    name: "SkeletonRows",
+    verdict: "improved",
+    purpose:
+      "Gray shapes the size of the rows that are coming, so nothing jumps when they arrive.",
+    usedIn: [
+      "Every list while it loads: Packing, Plan, Overview",
+      "A photo while it loads",
+    ],
+    instead:
+      "A button that is working says so in its own words. Never a spinner that fills the screen. The real title and toolbar show at once, above the gray rows.",
+    files: [
+      "src/components/kit/skeleton-rows.tsx",
+      "src/components/ui/skeleton.tsx",
+    ],
+    note: "The one loading page drew plain blocks by hand.",
+  },
+  {
+    id: "stepper",
+    asked: "Steppers",
+    name: "Stepper",
+    verdict: "new",
+    purpose:
+      "Sets how many of something: minus, the number, plus. The number can be typed.",
+    usedIn: [
+      "Packing: how many, in an item's details",
+      "A trip: how many nights, how many people",
+    ],
+    instead:
+      "A list row shows ×3 after the name and has no stepper. A value along a range is a slider. The steps of a walkthrough (2 of 4, Back, Next) are the guided tour's StepActions.",
+    files: ["src/components/kit/stepper.tsx", "src/components/kit/count.ts"],
+    note: "Drew's list said “stackless”, read here as “steppers”, which Drew asked for by name at 3:47 PM. If something else was meant, this entry changes.",
+  },
+  {
+    id: "status-dot",
+    asked: "Status dots",
+    name: "Status and StatusDot",
+    verdict: "new",
+    purpose:
+      "Shows where one thing stands at a glance: done, now, still to do, not started, maybe.",
+    usedIn: [
+      "Plan: Booked, Maybe",
+      "The day strip: which day still needs something",
+      "Packing: a bag with things left",
+      "Overview on a trip day: Now",
+    ],
+    instead:
+      "Where there is room, a tag with a word reads faster. A count is a number, not a dot. A dot is never the only clue: it always has a word beside it or behind it for screen readers.",
+    files: ["src/components/kit/status-dot.tsx"],
+  },
+  {
+    id: "top-bar",
+    asked: "Top navigation bar",
+    name: "TitleBar",
+    verdict: "improved",
+    owner: "Build trip planner navigation and packing",
+    purpose:
+      "The one line at the top of every page: the page's name, one fact such as the countdown, the View button, and “more”.",
+    usedIn: ["Every page"],
+    instead:
+      "No second row of tools under it, and at most three tools on a phone. An action that belongs to one row lives on that row. Choices used less often go in “more”.",
+    files: [
+      "src/components/kit/view-panel.tsx",
+      "src/components/kit/tool-menu.tsx",
+    ],
+    note: "TitleBar is the navigation thread's, built after Drew's yes to the blueprint. The kit supplies the tools that go in it.",
+  },
+  {
+    id: "coach-mark",
+    asked: "Coaching marks",
+    name: "CoachMark and the Help panel",
+    verdict: "waiting",
+    owner: "Add guided tour and how-tos",
+    purpose:
+      "Points at one real control and says what it does, once, at the moment it helps.",
+    usedIn: [
+      "The first visit to each screen: one mark",
+      "Help: “Show me how” for each how-to",
+    ],
+    instead:
+      "An empty state should teach first. A tooltip names an icon. A banner carries news. Never a set of slides to swipe through.",
+    files: [],
+    note: "Built by the guided tour thread in src/features/guide/ (pull request 21). It appears here once that is merged.",
+  },
+  {
+    id: "context-menu",
+    asked: "Context menu",
+    name: "RowMenu",
+    verdict: "new",
+    purpose:
+      "Everything one thing can do, on a right-click with a mouse or press and hold on a phone.",
+    usedIn: [
+      "A packing item, a plan, an outfit, a bag: edit, move, duplicate, delete",
+    ],
+    instead:
+      "The gesture is a shortcut and never the only way: the same list sits behind a “more” button people can see. Actions for the whole page go in the toolbar.",
+    files: [
+      "src/components/kit/tool-menu.tsx",
+      "src/components/ui/context-menu.tsx",
+    ],
+  },
+  {
+    id: "dialog",
+    asked: "Dialogs",
+    name: "ConfirmDialog",
+    verdict: "improved",
+    purpose:
+      "Asks before something big goes for good: a whole trip, a bag with things in it, a person.",
+    usedIn: ["Trip settings: delete the trip", "Bags: delete a bag", "People"],
+    instead:
+      "Anything that can be put back is done at once with Undo in a toast, with no question. Details and forms open in the sheet or the side panel, not a pop-up in the middle of a phone.",
+    files: [
+      "src/components/kit/confirm-dialog.tsx",
+      "src/components/ui/alert-dialog.tsx",
+      "src/components/ui/dialog.tsx",
+    ],
+    note: "The app's own Sheet stays the panel for details. Its two-tap delete button stays for small things inside a sheet.",
+  },
+  {
+    id: "overlay",
+    asked: "Full screen overlay",
+    name: "Overlay",
+    verdict: "new",
+    purpose:
+      "Gives one task the whole screen for a moment, then hands it back.",
+    usedIn: [
+      "A photo seen large",
+      "The map on a phone",
+      "Checking a pasted confirmation before it is added",
+    ],
+    instead:
+      "Details of one thing open in the sheet, which leaves the list in view. Never an overlay on an overlay. A task that deserves its own address, like dressing the figure, is a page.",
+    files: ["src/components/kit/overlay.tsx", "src/components/ui/dialog.tsx"],
+  },
+  {
+    id: "dropdown-menu",
+    asked: "Dropdown menu",
+    name: "ToolMenu",
+    verdict: "improved",
+    purpose:
+      "A tool that opens a short list: Filter, Sort, “more”. A drop-down on a computer, a sheet on a phone, from one list.",
+    usedIn: [
+      "The toolbar of every page",
+      "The trip switcher",
+      "Add to calendar: Apple or Google",
+    ],
+    instead:
+      "Two to five choices that should always show are a view switch or chips. A long list that needs a search is a picker.",
+    files: [
+      "src/components/kit/tool-menu.tsx",
+      "src/components/ui/dropdown-menu.tsx",
+    ],
+    note: "The menu had plain lines only. It now has ticked lines and one-of-several lines, and names what is on.",
+  },
+  {
+    id: "navigation-menu",
+    asked: "Navigation menu",
+    name: "No separate piece",
+    verdict: "left-out",
+    purpose:
+      "As a ready-made element this is a website header with panels that fly out, made for marketing sites.",
+    usedIn: [],
+    instead:
+      "Moving around this app is already the bottom bar, the side menu and the “more” menu. A fourth way would be a second place to look.",
+    files: [],
+  },
+  {
+    id: "popover",
+    asked: "Popover",
+    name: "Popover",
+    verdict: "new",
+    purpose:
+      "A small floating box tied to the thing it changes, on a computer.",
+    usedIn: [
+      "The coach mark's box",
+      "Who a new item is for, at the end of the add row",
+      "Editing one cell of the packing table",
+    ],
+    instead:
+      "On a phone the same choice opens a sheet. A list of actions is a drop-down menu. A name for an icon is a tooltip.",
+    files: ["src/components/ui/popover.tsx"],
+    note: "This file is the guided tour thread's, copied exactly so the two pull requests merge cleanly.",
+  },
+  {
+    id: "toast",
+    asked: "Toast",
+    name: "toast() and Toaster",
+    verdict: "improved",
+    purpose:
+      "Says what the app just did and offers Undo, then leaves by itself.",
+    usedIn: [
+      "After every move, pack, add and delete",
+      "A save that did not work: Retry",
+    ],
+    instead:
+      "News that stays true is a banner. A tick needs no toast: the tick is the answer. One at a time, never a pile.",
+    files: [
+      "src/components/kit/toast.tsx",
+      "src/components/kit/toast-store.ts",
+    ],
+    note: "Packing and the dressing screen each had their own Undo notice, and a failed save had a third. This is one for the whole app, with no new package.",
+  },
+  {
+    id: "tooltip",
+    asked: "Tooltips",
+    name: "IconButton",
+    verdict: "new",
+    purpose:
+      "Names an icon-only button when the pointer rests on it, and for screen readers.",
+    usedIn: [
+      "Toolbar tools on a computer",
+      "Row actions that appear under the pointer",
+      "The icons of the side rail",
+    ],
+    instead:
+      "A phone has no tooltip, so an icon alone must be one people already know, or it keeps its word. A tooltip never holds something you need to read or a how-to.",
+    files: [
+      "src/components/kit/icon-button.tsx",
+      "src/components/ui/tooltip.tsx",
+    ],
+  },
+  {
+    id: "avatar",
+    asked: "Avatar",
+    name: "PersonAvatar",
+    verdict: "improved",
+    owner: "Explore design directions for trip planner",
+    purpose: "Shows whose something is, as a small round face.",
+    usedIn: [
+      "Packing rows and the people filter",
+      "Outfits: whose look",
+      "Profile, and the sitter for a pet",
+    ],
+    instead:
+      "Where there is room, a tag with the name reads faster. A pet uses its animal icon in the same round frame.",
+    files: [
+      "src/components/kit/person-avatar.tsx",
+      "src/components/ui/avatar.tsx",
+    ],
+    note: "The kit has the frame, with the person's initial until a face exists. The drawn face and its editor are the design thread's.",
+  },
+  {
+    id: "icon",
+    asked: "Icon",
+    name: "The app's icon set",
+    verdict: "had",
+    owner: "Explore design directions for trip planner",
+    purpose:
+      "One set of icons for areas, kinds of plan, packing groups, clothes and pets, with a soft color each.",
+    usedIn: ["Everywhere"],
+    instead:
+      "An icon replaces a word only when its meaning is obvious. The four areas keep their words. An icon-only button goes through IconButton, so it always has a name.",
+    files: ["src/components/icons.tsx"],
+  },
+  {
+    id: "logo",
+    asked: "Logo",
+    name: "Not drawn yet",
+    verdict: "waiting",
+    owner: "Explore design directions for trip planner",
+    purpose:
+      "The app's mark: the Home Screen icon, the launch picture, the sign-in page.",
+    usedIn: ["Home Screen", "Sign-in", "The top of the side menu"],
+    instead:
+      "Inside the app the trip's name is the title, so a logo is not repeated on every page.",
+    files: [],
+    note: "A gap, not a decision. The app still carries the starter icon. The design thread decides the mark.",
+  },
+  {
+    id: "photo",
+    asked: "Photos",
+    name: "Photo and PhotoGrid",
+    verdict: "new",
+    purpose:
+      "Shows a picture somebody added, holding its shape while it loads and saying so if it cannot be shown.",
+    usedIn: ["Outfits: inspiration pictures", "Plan: photo spots and places"],
+    instead:
+      "Clothes are drawn by the figure, a category is an icon, a person is an avatar. No stock pictures for decoration.",
+    files: ["src/components/kit/photo.tsx"],
+  },
+  {
+    id: "motion",
+    asked: "Moving effects",
+    name: "SlidingSegments, RollingNumber, ExpandRow, Dock, SwipeRow, DragArea, SendButton",
+    verdict: "new",
+    purpose:
+      "Movement that answers a touch: a switch that slides, a count that rolls, a row that opens where it stands, a dock, swipe, drag and hold, and a paper plane that sends.",
+    usedIn: [
+      "Outfits and the View panel: the sliding highlight",
+      "Packing: swipe a row to pack it, drag a thing onto a bag, the count that rolls",
+      "Plan: a row that opens in place",
+      "Dressing: the dock of pieces, and drag and drop",
+      "Pets: sending the sitter's list",
+    ],
+    instead:
+      "Nothing moves by itself, nothing loops, and with Reduce Motion on things change in place. Every gesture has a visible control that does the same by tap.",
+    files: [
+      "src/components/kit/motion/index.ts",
+      "src/components/kit/motion/motion.module.css",
+    ],
+    note: "Built by the thread “Build motion effects for the app”, now looked after here.",
+  },
+];

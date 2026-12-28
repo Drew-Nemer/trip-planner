@@ -8,8 +8,9 @@ import {
   Map as MapIcon,
   Shirt,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Suitcase } from "@/components/icons";
+import { toast } from "../toast";
 import { Dock, DockItem } from "./dock";
 import { DragArea, DragPiece, DropTarget } from "./drag";
 import { ExpandGroup, ExpandRow } from "./expand-row";
@@ -22,45 +23,11 @@ import { SendButton } from "./send-button";
 import { FadeSwap, SlidingSegments } from "./sliding-segments";
 import { Trail, TrailStop } from "./trail";
 
-/**
- * A stand-in for the kit's Undo notice, so this gallery works by itself.
- * On a real screen use `toast()` from `@/components/kit/toast` instead.
- */
-function useNotice() {
-  const [notice, setNotice] = useState<{
-    text: string;
-    undo?: () => void;
-  } | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  function say(text: string, undo?: () => void) {
-    window.clearTimeout(timer.current);
-    setNotice({ text, undo });
-    timer.current = window.setTimeout(() => setNotice(null), 6000);
-  }
-  const node = notice && (
-    <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
-      <output className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
-        {notice.text}
-        {notice.undo && (
-          <button
-            type="button"
-            className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
-            onClick={() => {
-              notice.undo?.();
-              setNotice(null);
-            }}
-          >
-            Undo
-          </button>
-        )}
-      </output>
-    </div>
-  );
-  return [node, say] as const;
-}
-
 type Say = (text: string, undo?: () => void) => void;
+
+const say: Say = (text, undo) => {
+  toast(text, undo && { action: { label: "Undo", onClick: undo } });
+};
 
 function Section({
   title,
@@ -73,9 +40,11 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="border-t border-border py-7">
-      <h2 className="text-lg font-bold">{title}</h2>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">{where}</p>
+    <section className="max-w-2xl">
+      <h3 className="font-semibold">{title}</h3>
+      <p className="mt-0.5 mb-4 max-w-prose text-sm text-muted-foreground">
+        {where}
+      </p>
       {children}
     </section>
   );
@@ -376,7 +345,7 @@ function DockDemo({ say }: { say: Say }) {
 
 // ── Swipe to finish, hold to pick up ───────────────────────────────────────
 
-const TOILETRIES = ["Toothbrush", "Face wash", "Moisturiser", "Hairbrush"];
+const TOILETRIES = ["Toothbrush", "Face wash", "Moisturizer", "Hairbrush"];
 
 function SwipeDemo({ say }: { say: Say }) {
   const [packed, setPacked] = useState<string[]>([]);
@@ -640,16 +609,8 @@ function MoveDemo({ say }: { say: Say }) {
  * kit's gallery page shows it as one of its sections.
  */
 export function MotionGallery() {
-  const [notice, say] = useNotice();
   return (
-    <div>
-      <p className="eyebrow">Kit</p>
-      <h1 className="font-display text-3xl">Movement and gestures</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">
-        Each one has a tap or keyboard way to do the same thing, and a calm
-        version: turn on Reduce Motion in the phone's settings and things change
-        in place.
-      </p>
+    <div className="grid grid-cols-1 gap-10">
       <Section
         title="Plans you pick up and move"
         where="Plan and the calendar. Drag a row by its grip to another day, or tap the grip for buttons and arrow keys. Saturday and Sunday keep their order by time; ideas can go in any order."
@@ -669,8 +630,8 @@ export function MotionGallery() {
         <LeanDemo />
       </Section>
       <Section
-        title="The view switch"
-        where="Day, Week and Trip on the calendar; List, Bags and People on Packing. The thumb slides from where it was."
+        title="The sliding highlight"
+        where="A small choice inside a panel, such as Day, Week or Trip, and whose things on Outfits. The thumb slides from where it was."
       >
         <ViewSwitchDemo />
       </Section>
@@ -710,7 +671,6 @@ export function MotionGallery() {
       >
         <SendDemo />
       </Section>
-      {notice}
     </div>
   );
 }
