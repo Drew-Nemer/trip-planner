@@ -1,11 +1,12 @@
 /*
- * Trip planner look, version 1: "glass".
- * Replaces src/app/globals.css. Read theme.md beside this file first.
+ * Trip planner look, version 2: "Lookbook mix", chosen by Drew on 2026-12-28.
+ * Magazine type in small caps on snow-white paper, ink for actions, red for
+ * what still needs doing, teal for what is done. Read theme.md first.
  *
- * Three palettes share every name below:
- *   :root          Frost    (cool light, the default)
- *   .theme-blush   Blush    (warm light)
- *   .dark          Midnight (dark)
+ *   :root          Paper    (the chosen look, the default)
+ *   .theme-frost   Frost    (version 1's pastel glass, kept for reference)
+ *   .theme-blush   Blush    (parked)
+ *   .dark          Midnight (parked)
  */
 @import "tailwindcss";
 /* The enter and exit animations shadcn/ui's pieces use. Its second stylesheet,
@@ -63,6 +64,24 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
   --color-success: var(--success);
+  --color-hot: var(--hot);
+  /* The day's path: the snowy road, its edge and dotted middle, the scenery. */
+  --color-path-snow: var(--path-snow);
+  --color-path-edge: var(--path-edge);
+  --color-path-dash: var(--path-dash);
+  --color-scene-ridge: var(--scene-ridge);
+  --color-scene-snow: var(--scene-snow);
+  --color-scene-tree: var(--scene-tree);
+  /* One colour per kind of stop on the path. */
+  --color-stop-stay: var(--stop-stay);
+  --color-stop-activity: var(--stop-activity);
+  --color-stop-food: var(--stop-food);
+  --color-stop-evening: var(--stop-evening);
+  /* Small caps read about a size smaller, so the two small steps go up 1px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
   --color-glass: var(--glass);
   --color-glass-strong: var(--glass-strong);
   --color-glass-border: var(--glass-border);
@@ -78,8 +97,89 @@
   --color-sand: var(--highlight);
 }
 
-/* Frost: cool morning light. Ink for actions, one teal accent. */
+/* Paper: snow-white page, ink type, one red and one teal. */
 :root {
+  --radius: 0.875rem;
+
+  --display-family:
+    var(--font-bodoni), "Bodoni Moda", Didot, "Times New Roman", serif;
+  --display-weight: 500;
+  --display-tracking: 0;
+  --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  --background: #f4f5f6;
+  --foreground: #111114;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #111114;
+  --popover: rgb(255 255 255 / 0.96);
+  --popover-foreground: #111114;
+  --primary: #111114;
+  --primary-deep: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(17 17 20 / 0.06);
+  --secondary-foreground: #111114;
+  --muted: rgb(17 17 20 / 0.05);
+  --muted-foreground: #5c5c66;
+  --accent: rgb(17 17 20 / 0.07);
+  --accent-foreground: #111114;
+  --destructive: #c22e18;
+  --border: rgb(17 17 20 / 0.14);
+  --input: rgb(17 17 20 / 0.26);
+  --ring: rgb(17 17 20 / 0.65);
+
+  /* Teal says done, packed, now. Red says still to do, and counts down. */
+  --brand: #0f766e;
+  --brand-foreground: #ffffff;
+  --brand-soft: rgb(15 118 110 / 0.12);
+  --success: #0f766e;
+  --hot: #c22e18;
+  --highlight: #fbe9e4;
+
+  --path-snow: #ffffff;
+  --path-edge: #d3dcd8;
+  --path-dash: #a9b8b2;
+  --scene-ridge: #e3eae7;
+  --scene-snow: #ffffff;
+  --scene-tree: #cfdcd6;
+  --stop-stay: #5562d8;
+  --stop-activity: #0d8377;
+  --stop-food: #b85a12;
+  --stop-evening: #a8325f;
+
+  /* What floats is white with a hairline. Only the bars keep a light blur. */
+  --glass: rgb(255 255 255 / 0.86);
+  --glass-strong: rgb(255 255 255 / 0.95);
+  --glass-solid: #ffffff;
+  --glass-border: rgb(17 17 20 / 0.14);
+  --glass-blur: 18px;
+  --glass-shadow: 0 14px 30px -16px rgb(17 17 20 / 0.4);
+  --card-shadow: 0 10px 24px -18px rgb(17 17 20 / 0.35);
+  /* The figure stands in the snow, with the ridge behind her. */
+  --stage:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 330' preserveAspectRatio='none'%3E%3Cpath d='M-10 190 48 114l34 28 68-98 36 42 52-76 46 60 36-34 80 110v184H-10Z' fill='%23e3eae7'/%3E%3Cpath d='m238 10-17 25 11-5 7 9 9-10 9 6zM150 44l-14 20 9-4 6 8 8-9 7 5z' fill='%23fff'/%3E%3Cpath d='M-10 258c80-40 160 18 240-12 70-26 120 10 170-12v96H-10Z' fill='%23fff'/%3E%3C/svg%3E")
+    center bottom / 100% min(100%, 330px) no-repeat,
+    linear-gradient(#f4f5f6, #f4f5f6);
+  --backdrop: none;
+
+  --chart-1: #0f766e;
+  --chart-2: #4a78b5;
+  --chart-3: #c22e18;
+  --chart-4: #c99a2b;
+  --chart-5: #5e3a78;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #111114;
+  --sidebar-primary: #111114;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(17 17 20 / 0.07);
+  --sidebar-accent-foreground: #111114;
+  --sidebar-border: rgb(17 17 20 / 0.14);
+  --sidebar-ring: rgb(17 17 20 / 0.65);
+}
+
+/* Frost: version 1, cool pastel glass. Kept so it can be compared. */
+.theme-frost {
   --radius: 0.875rem;
 
   --display-family: var(--font-jakarta), system-ui, sans-serif;
@@ -111,6 +211,7 @@
   --brand-foreground: #ffffff;
   --brand-soft: rgb(15 118 110 / 0.13);
   --success: #137a53;
+  --hot: #d42a48;
   --highlight: #ffe3d3;
 
   /* Glass floats above the page. Stage is the light sheet behind the figure. */
@@ -263,6 +364,17 @@
   body {
     background: transparent;
     color: var(--foreground);
+    font-variant-caps: small-caps;
+    letter-spacing: 0.015em;
+  }
+  /* What a person types stays as they typed it. */
+  input,
+  textarea,
+  select,
+  [contenteditable="true"],
+  .as-typed {
+    font-variant-caps: normal;
+    letter-spacing: normal;
   }
   /* The wash sits still behind everything, so scrolling stays smooth. */
   body::before {
@@ -287,7 +399,125 @@
   letter-spacing: var(--display-tracking);
 }
 
+/* A page's title: "Saturday" in big italic small caps. */
+@utility title-page {
+  font-family: var(--display-family);
+  font-style: italic;
+  font-weight: var(--display-weight);
+  font-size: 3rem;
+  line-height: 1;
+  letter-spacing: 0;
+}
+/* Text under 13px can't be read in small caps: set it in tracked capitals. */
+@utility label-tiny {
+  font-size: 0.625rem;
+  line-height: 0.875rem;
+  font-weight: 700;
+  font-variant-caps: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Movement: quick and springy. See "Movement" in design/ui-elements.md. */
+@utility press {
+  transition: transform 120ms var(--spring);
+  &:active {
+    transform: scale(0.94);
+  }
+}
+/* A piece in the hand, while it is dragged. */
+@utility lifted {
+  transform: rotate(-7deg) scale(1.06);
+  box-shadow: 0 20px 30px -12px rgb(17 17 20 / 0.5);
+  z-index: 50;
+}
+/* The bag, or a count, when something lands in it. */
+@utility animate-hop {
+  animation: hop 400ms var(--spring);
+}
+/* A piece arriving on the figure or back in the tray. */
+@utility animate-land {
+  animation: land 280ms var(--spring);
+}
+@keyframes hop {
+  30% {
+    transform: scale(0.86) rotate(-5deg);
+  }
+  65% {
+    transform: scale(1.08);
+  }
+}
+@keyframes land {
+  0% {
+    transform: translateY(-14px) scale(1.06);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(2px) scale(0.98);
+    opacity: 1;
+  }
+}
+
 @layer components {
+  /* The tray of her things, under the figure. */
+  .tray {
+    @apply rounded-[26px] bg-white;
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  /* One piece in the tray: a square picture, hairline, no rounding. */
+  .tile {
+    @apply relative block size-16 shrink-0 bg-background;
+    border: 1px solid var(--border);
+  }
+  .tile-on {
+    border-color: var(--foreground);
+  }
+  /* Its place while it is in the hand, or a piece with no picture yet. */
+  .tile-empty {
+    background: transparent;
+    border: 1.5px dashed rgb(17 17 20 / 0.35);
+  }
+  /* A round button beside the figure for one part of the outfit. */
+  .hotspot {
+    @apply relative inline-flex size-[42px] items-center justify-center rounded-full bg-white text-foreground;
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 6px 16px -8px rgb(17 17 20 / 0.4);
+  }
+  .hotspot-on {
+    outline: 2px solid var(--foreground);
+  }
+  /* A stop on the day's path: a round button in its kind's colour. */
+  .stop {
+    @apply relative inline-flex size-10 items-center justify-center rounded-full text-white;
+    box-shadow: 0 0 0 3px var(--path-snow);
+  }
+  /* Undecided: hollow with a dashed ring. */
+  .stop-maybe {
+    background: var(--path-snow);
+    color: var(--stop-food);
+    border: 1.5px dashed currentColor;
+  }
+  /* The stop that is on now, next, or open: larger, with an ink ring. */
+  .stop-on {
+    @apply size-[54px];
+    box-shadow:
+      0 0 0 3px var(--path-snow),
+      0 0 0 5px var(--foreground);
+  }
+  /* Has an outfit and it is all packed: a teal ring. Pieces left: a red dot. */
+  .stop-ready {
+    box-shadow:
+      0 0 0 3px var(--path-snow),
+      0 0 0 5px var(--brand);
+  }
+  .stop-todo::after {
+    content: "";
+    @apply absolute -top-0.5 -right-0.5 size-2.5 rounded-full;
+    background: var(--hot);
+    box-shadow: 0 0 0 2px var(--path-snow);
+  }
+
   /* Frosted glass, for what floats: bars, sheets, menus, floating buttons. */
   .glass,
   .glass-strong {
@@ -303,10 +533,9 @@
   .glass-strong {
     background: var(--glass-strong);
   }
-  /* The light sheet the sketched figure stands on. */
+  /* Where the sketched figure stands. Part of the page, so no border. */
   .stage {
     background: var(--stage);
-    border: 1px solid var(--glass-border);
   }
 
   /* Calm surface for lists and reading. No blur, so long pages scroll well. */
@@ -318,7 +547,7 @@
   }
 
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[background-color,transform] active:scale-[0.98] disabled:cursor-default disabled:opacity-60;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
   }
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-pine-deep;
@@ -353,7 +582,8 @@
     @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-glass-strong px-3 text-sm font-medium text-foreground hover:bg-card;
   }
   .eyebrow {
-    @apply text-xs font-bold tracking-[0.1em] text-muted-foreground uppercase;
+    @apply text-[10.5px] font-semibold tracking-[0.14em] text-muted-foreground uppercase;
+    font-variant-caps: normal;
   }
 }
 
@@ -413,5 +643,16 @@ dialog.sheet::backdrop {
     background: var(--glass-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+}
+
+/* Less motion when the phone asks for it: things change, nothing travels. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
