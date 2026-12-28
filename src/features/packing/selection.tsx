@@ -1,6 +1,13 @@
 "use client";
 
-import { Check, FolderInput, PackageCheck, Plus, X } from "lucide-react";
+import {
+  Check,
+  FolderInput,
+  ListChecks,
+  PackageCheck,
+  Plus,
+  X,
+} from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -508,7 +515,14 @@ export function SelectToggle() {
       className={`chip cursor-pointer ${selecting ? "chip-on" : ""}`}
       onClick={selecting ? stop : start}
     >
-      {selecting ? "Done" : "Select"}
+      {selecting ? (
+        "Done"
+      ) : (
+        <>
+          <ListChecks className="size-4 min-[390px]:hidden" aria-hidden />
+          <span className="max-[389px]:sr-only">Select</span>
+        </>
+      )}
     </button>
   );
 }

@@ -1,16 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import { PersonQuickAdd } from "@/components/person-quick-add";
 import { QuickAdd } from "@/components/quick-add";
 import type { Person } from "@/lib/database.types";
-import { ReadyLists } from "./ready-lists";
+import { ListsButton, ReadyLists } from "./ready-lists";
 import { suggestPacking } from "./words";
 
 type Add = (input: string) => Promise<unknown>;
 
 /**
  * The add box at the top of the packing list: type and press Enter, tap a
- * guess while typing, or open a ready-made list and tap what is coming.
+ * guess while typing, or open a ready-made list and tap what is coming. A new
+ * list shows the ready-made ones in a row; once things are on it they wait
+ * behind one button in the box.
  */
 export function PackingAdd({
   people,
@@ -27,6 +30,9 @@ export function PackingAdd({
   listed: string[];
   onAdd: (personId: string | null, input: string) => Promise<unknown>;
 }) {
+  // Settled on arrival, so the row does not vanish from under the first tap.
+  const [started] = useState(listed.length > 0);
+  const lists = { days, listed, onAdd };
   return (
     <PersonQuickAdd
       people={people}
@@ -34,16 +40,18 @@ export function PackingAdd({
       offerEach
       onAdd={onAdd}
       label="Add things to pack"
-      placeholder="Socks, charger…"
+      placeholder={started ? "Add things" : "Socks, charger…"}
       suggest={suggestPacking}
-      below={(personId) => (
-        <ReadyLists
-          days={days}
-          personId={personId}
-          listed={listed}
-          onAdd={onAdd}
-        />
-      )}
+      inside={
+        started
+          ? (personId) => <ListsButton personId={personId} {...lists} />
+          : undefined
+      }
+      below={
+        started
+          ? undefined
+          : (personId) => <ReadyLists personId={personId} {...lists} />
+      }
     />
   );
 }

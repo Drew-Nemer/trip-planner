@@ -181,13 +181,12 @@ export default async function PackingPage({
               <SelectToggle />
             </PackingToolbar>
 
-            {view === "bags" && (
+            {view === "bags" && onTrip.length === 0 && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <AddBag people={people} />
                 <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
-                  {onTrip.length === 0
-                    ? "No bags on this trip yet. Add one, then tick things into it."
-                    : "A tick means it is in the bag. You can also hold a thing and drag it to its bag."}
+                  No bags on this trip yet. Add one, then hold a thing and drag
+                  it in.
                 </p>
               </div>
             )}
@@ -320,6 +319,8 @@ export default async function PackingPage({
                 })}
               </div>
             )}
+
+            {view === "bags" && onTrip.length > 0 && <AddBag people={people} />}
 
             {packedIds.length > 0 && (
               <div className="flex flex-col items-start gap-1 pt-2">
