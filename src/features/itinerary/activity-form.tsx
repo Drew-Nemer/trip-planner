@@ -44,6 +44,7 @@ export function ActivityForm({
   action,
   activity,
   day,
+  start,
   tripMode = "drive",
   footer,
 }: {
@@ -51,10 +52,15 @@ export function ActivityForm({
   activity?: Activity;
   /** The day a new plan starts on. */
   day?: string;
+  /** What is already known about a new plan. */
+  start?: Partial<
+    Pick<Activity, "title" | "category" | "status" | "start_time" | "end_time">
+  >;
   /** How the travellers usually get around on this trip. */
   tripMode?: TravelMode;
   footer?: ReactNode;
 }) {
+  const known = activity ?? start;
   const hasJourney = Boolean(
     activity &&
       (activity.travel_mode ||
@@ -84,7 +90,7 @@ export function ActivityForm({
           className="input"
           required
           maxLength={120}
-          defaultValue={activity?.title}
+          defaultValue={known?.title}
           placeholder="Dinner, place to be decided"
         />
       </Field>
@@ -103,7 +109,7 @@ export function ActivityForm({
                   type="radio"
                   name="category"
                   value={value}
-                  defaultChecked={(activity?.category ?? "activity") === value}
+                  defaultChecked={(known?.category ?? "activity") === value}
                   className="sr-only"
                 />
                 <Icon className="size-4" /> {label}
@@ -133,7 +139,7 @@ export function ActivityForm({
             type="time"
             name="start_time"
             className="input"
-            defaultValue={activity?.start_time?.slice(0, 5) ?? ""}
+            defaultValue={known?.start_time?.slice(0, 5) ?? ""}
           />
         </Field>
         <Field
@@ -146,7 +152,7 @@ export function ActivityForm({
             type="time"
             name="end_time"
             className="input"
-            defaultValue={activity?.end_time?.slice(0, 5) ?? ""}
+            defaultValue={known?.end_time?.slice(0, 5) ?? ""}
           />
         </Field>
         <Field
@@ -177,7 +183,7 @@ export function ActivityForm({
           <select
             name="status"
             className="input"
-            defaultValue={activity?.status ?? "planned"}
+            defaultValue={known?.status ?? "planned"}
           >
             {ACTIVITY_STATUS_VALUES.map((value) => (
               <option key={value} value={value}>

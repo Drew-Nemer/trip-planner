@@ -15,6 +15,22 @@ export async function listPackingItems(
   );
 }
 
+/** Every bag the household has saved, with how many trips each has been on. */
+export async function listHouseholdBags(
+  spaceKey: string,
+): Promise<(Bag & { trips: number })[]> {
+  const client = db(spaceKey);
+  const [saved, used] = await Promise.all([
+    client.from("bags").select("*").order("created_at"),
+    client.from("trip_bags").select("bag_id"),
+  ]);
+  const uses = unwrap(used);
+  return unwrap(saved).map((bag) => ({
+    ...bag,
+    trips: uses.filter((use) => use.bag_id === bag.id).length,
+  }));
+}
+
 /**
  * Every bag the household has saved, and which of them are coming on this
  * trip. A bag lives on between trips; a trip only says which ones it takes.

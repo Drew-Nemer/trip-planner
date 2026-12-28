@@ -49,7 +49,7 @@ export function PlanOutfits({
       <Sheet
         title={`Outfits for ${activity.title}`}
         triggerLabel={`Choose outfits for ${activity.title}`}
-        triggerClassName="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-dashed border-line px-3 text-sm text-muted-foreground hover:border-pine/40"
+        triggerClassName="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-dashed border-line px-3 text-sm text-muted-foreground hover:border-pine/40"
         trigger={
           <>
             <Plus className="size-4" /> Outfit

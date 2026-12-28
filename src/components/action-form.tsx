@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/forms";
+import { cn } from "@/lib/utils";
 import { announceSaved, SAVE_FAILED_MESSAGE } from "./save-failed";
 
 /**
@@ -56,8 +57,9 @@ export function ActionForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className={className}>
-      <fieldset disabled={pending} className="contents">
+    <form onSubmit={handleSubmit}>
+      {/* The fieldset holds the fields, so the spacing goes on it. */}
+      <fieldset disabled={pending} className={cn("min-w-0", className)}>
         {children}
         {error && (
           <p role="alert" className="text-sm text-clay">

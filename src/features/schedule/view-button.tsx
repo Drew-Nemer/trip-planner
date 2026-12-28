@@ -4,11 +4,12 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Sheet } from "@/components/sheet";
-import { type PlanView, ViewPicture } from "./view-pictures";
 
 export type ViewChoice = {
-  value: PlanView;
+  value: string;
   label: string;
+  /** What the layout looks like, small enough to sit in the button too. */
+  picture: ReactNode;
   href: string;
   /** The page is another one, so Back should return here. */
   push: boolean;
@@ -21,31 +22,36 @@ export type ViewChoice = {
 export function ViewButton({
   current,
   choices,
+  tour,
   children,
 }: {
-  current: PlanView;
+  current: string;
   choices: ViewChoice[];
+  /** The name the guided tour points at this button by. */
+  tour: string;
   /** What else changes the view, such as whether outfits are laid over it. */
   children?: ReactNode;
 }) {
   const now = choices.find(({ value }) => value === current);
 
   return (
-    <span className="inline-flex" data-tour="plan-view">
+    <span className="inline-flex" data-tour={tour}>
       <Sheet
         title="View"
-        triggerLabel={`View: ${now?.label ?? "Plan"}. Change it.`}
+        triggerLabel={`View: ${now?.label ?? "Usual"}. Change it.`}
         triggerClassName="strip-tool"
         trigger={
           <>
-            <ViewPicture view={current} className="h-5.5 w-7" />
+            <span className="grid h-5.5 w-7 place-items-center [&>svg]:size-full">
+              {now?.picture}
+            </span>
             <span className="max-lg:hidden">{now?.label}</span>
             <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
           </>
         }
       >
         <ul className="grid grid-cols-3 gap-3">
-          {choices.map(({ value, label, href, push }) => (
+          {choices.map(({ value, label, picture, href, push }) => (
             <li key={value}>
               <Link
                 href={href}
@@ -58,7 +64,9 @@ export function ViewButton({
                 className="group block rounded-2xl text-center"
               >
                 <span className="press grid h-24 place-items-center rounded-2xl border border-line bg-scene-ridge/60 text-muted-foreground transition-colors group-hover:border-foreground group-hover:text-foreground group-aria-[current]:border-primary group-aria-[current]:bg-primary group-aria-[current]:text-primary-foreground">
-                  <ViewPicture view={value} className="h-14 w-[4.75rem]" />
+                  <span className="grid h-14 w-[4.75rem] place-items-center [&>svg]:size-full">
+                    {picture}
+                  </span>
                 </span>
                 <span className="mt-1.5 block text-sm font-semibold">
                   {label}

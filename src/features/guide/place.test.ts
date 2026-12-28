@@ -9,6 +9,7 @@ describe("placeOf", () => {
     for (const area of [
       "overview",
       "plan",
+      "calendar",
       "outfits",
       "packing",
       "todos",

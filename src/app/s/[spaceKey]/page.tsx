@@ -1,20 +1,10 @@
-import { MapPin, Plus, X } from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
-import { ActionForm } from "@/components/action-form";
-import { ConfirmButton } from "@/components/confirm-button";
-import { Field } from "@/components/field";
 import { RememberSpace } from "@/components/resume-link";
 import { Sheet } from "@/components/sheet";
-import { SavedAccounts } from "@/features/accounts/saved-accounts";
-import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
-import { PetsSection } from "@/features/pets/pets-section";
-import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
-import { figureOf } from "@/features/spaces/avatar";
-import { FigurePicker } from "@/features/spaces/figure-picker";
+import { ProfileLink } from "@/features/profile/profile-link";
 import { getSpace, listPeople } from "@/features/spaces/queries";
-import { ShareLink } from "@/features/spaces/share-link";
 import { createTrip } from "@/features/trips/actions";
 import { listTrips } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
@@ -40,7 +30,10 @@ export default async function SpacePage({
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-8">
       <RememberSpace spaceKey={spaceKey} />
-      <p className="eyebrow">{APP_NAME}</p>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <p className="eyebrow">{APP_NAME}</p>
+        <ProfileLink spaceKey={spaceKey} people={people} />
+      </div>
       <h1 className="mt-1 font-display text-4xl">{space.name}</h1>
 
       <section className="mt-8">
@@ -111,83 +104,6 @@ export default async function SpacePage({
           </ul>
         )}
       </section>
-
-      <section id="people" className="mt-10">
-        <h2 className="font-display text-2xl">Who’s planning</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Anyone with the invite link can see and edit everything here. Share it
-          only with the people coming along.
-        </p>
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {people.map((person) => (
-            <li key={person.id} className="chip py-0.5 pr-1 pl-1">
-              <Sheet
-                title={`${person.name}’s figure`}
-                triggerLabel={`${person.name}’s figure`}
-                triggerClassName="flex min-h-9 cursor-pointer items-center gap-1.5"
-                trigger={
-                  <>
-                    <CroquisFigure
-                      looks={[]}
-                      label=""
-                      crop="face"
-                      className="size-8 rounded-full bg-card"
-                      {...figureOf(person.avatar)}
-                    />
-                    {person.name}
-                  </>
-                }
-              >
-                <FigurePicker
-                  name={person.name}
-                  avatar={person.avatar}
-                  onChange={setAvatar.bind(null, spaceKey, person.id)}
-                />
-              </Sheet>
-              <ConfirmButton
-                action={removePerson.bind(null, spaceKey, person.id)}
-                confirmLabel={`Remove ${person.name}?`}
-                className="grid min-h-7 min-w-7 cursor-pointer place-items-center rounded-full px-1.5 text-xs text-muted-foreground hover:bg-line/60"
-              >
-                <X className="size-3.5" aria-label={`Remove ${person.name}`} />
-              </ConfirmButton>
-            </li>
-          ))}
-          <li>
-            <Sheet
-              title="Add a person"
-              triggerClassName="chip cursor-pointer border-dashed text-muted-foreground hover:border-pine/40"
-              trigger={
-                <>
-                  <Plus className="size-4" /> Add
-                </>
-              }
-            >
-              <ActionForm
-                action={addPerson.bind(null, spaceKey)}
-                submitLabel="Add"
-                className="space-y-4"
-              >
-                <Field label="First name">
-                  <input
-                    name="name"
-                    className="input"
-                    required
-                    maxLength={40}
-                  />
-                </Field>
-              </ActionForm>
-            </Sheet>
-          </li>
-        </ul>
-        <div className="mt-4">
-          <ShareLink spaceKey={spaceKey} />
-        </div>
-        <Suspense fallback={null}>
-          <SavedAccounts spaceKey={spaceKey} />
-        </Suspense>
-      </section>
-      <PetsSection spaceKey={spaceKey} />
     </main>
   );
 }

@@ -1,14 +1,5 @@
-import {
-  Bird,
-  Cat,
-  Dog,
-  Fish,
-  type LucideIcon,
-  PawPrint,
-  Rabbit,
-  Rat,
-  Turtle,
-} from "lucide-react";
+import { type LucideIcon, Rat } from "lucide-react";
+import { PET_ICONS } from "@/components/icons";
 import type { PetKind, PetList } from "@/lib/database.types";
 
 type Kind = {
@@ -22,7 +13,7 @@ type Kind = {
 export const PET_KINDS: Record<PetKind, Kind> = {
   cat: {
     label: "Cat",
-    icon: Cat,
+    icon: PET_ICONS.cat,
     starter: {
       sitter: [
         "Food",
@@ -48,7 +39,7 @@ export const PET_KINDS: Record<PetKind, Kind> = {
   },
   dog: {
     label: "Dog",
-    icon: Dog,
+    icon: PET_ICONS.dog,
     starter: {
       sitter: [
         "Food",
@@ -75,7 +66,7 @@ export const PET_KINDS: Record<PetKind, Kind> = {
   },
   rabbit: {
     label: "Rabbit",
-    icon: Rabbit,
+    icon: PET_ICONS.rabbit,
     starter: {
       sitter: [
         "Hay",
@@ -124,7 +115,7 @@ export const PET_KINDS: Record<PetKind, Kind> = {
   },
   bird: {
     label: "Bird",
-    icon: Bird,
+    icon: PET_ICONS.bird,
     starter: {
       sitter: [
         "Seed or pellets",
@@ -146,7 +137,7 @@ export const PET_KINDS: Record<PetKind, Kind> = {
   },
   fish: {
     label: "Fish",
-    icon: Fish,
+    icon: PET_ICONS.fish,
     starter: {
       sitter: [
         "Food, portioned by day",
@@ -160,7 +151,7 @@ export const PET_KINDS: Record<PetKind, Kind> = {
   },
   reptile: {
     label: "Reptile",
-    icon: Turtle,
+    icon: PET_ICONS.reptile,
     starter: {
       sitter: [
         "Food",
@@ -182,7 +173,7 @@ export const PET_KINDS: Record<PetKind, Kind> = {
   },
   other: {
     label: "Other",
-    icon: PawPrint,
+    icon: PET_ICONS.other,
     starter: {
       sitter: ["Food", "Treats", "Fresh water", "Bedding"],
       travel: ["Food", "Bowls", "Carrier", "Bedding", "Vaccination record"],
