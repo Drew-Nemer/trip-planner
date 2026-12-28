@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { addPackingItems, addToBag } from "@/features/packing/actions";
 import { AddBag, BagIcon, EditBag } from "@/features/packing/bag-sheet";
@@ -46,10 +47,7 @@ const NOTHING_TO_SHOW = {
   loose: "Everything here is in a bag.",
 } as const;
 
-export default async function PackingPage({
-  params,
-  searchParams,
-}: {
+type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
   searchParams: Promise<{
     who?: string;
@@ -59,7 +57,19 @@ export default async function PackingPage({
     sort?: string;
     packed?: string;
   }>;
-}) {
+};
+
+export default async function PackingPage(props: Props) {
+  const { spaceKey, tripId } = await props.params;
+  return (
+    <>
+      <TitleBar spaceKey={spaceKey} tripId={tripId} title="Packing" />
+      <Packing {...props} />
+    </>
+  );
+}
+
+async function Packing({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const query = await searchParams;
   const who = query.who ?? "all";
