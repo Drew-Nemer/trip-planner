@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import type { CSSProperties } from "react";
 import styles from "./day.module.css";
 
-// The two marks a card or a tile can carry on its corner. The label of the
+// The marks a card or a tile can carry on its corner. The label of the
 // thing says the same in words. The pieces here place their own; a screen that
 // puts one elsewhere, such as beside a figure on a shelf, says where in `style`.
 
@@ -26,6 +26,28 @@ export function ToPack({
   return (
     <span className={styles.tag} style={style} aria-hidden>
       {count} to pack
+    </span>
+  );
+}
+
+/** Which choice of a look something belongs to. Black while it is on. */
+export function Letter({
+  letter,
+  on = false,
+  style,
+}: {
+  letter: string;
+  on?: boolean;
+  style?: CSSProperties;
+}) {
+  return (
+    <span
+      className={styles.letter}
+      data-on={on ? "" : undefined}
+      style={style}
+      aria-hidden
+    >
+      {letter}
     </span>
   );
 }
