@@ -5,6 +5,7 @@ import { z } from "zod";
 import { guessCategory } from "@/features/packing/categories";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { getTrip } from "@/features/trips/queries";
+import type { PackingCategory } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -15,7 +16,7 @@ import {
   parseForm,
   text,
 } from "@/lib/forms";
-import { SLOT_VALUES, slotByName } from "./garments";
+import { SLOT_VALUES, type Slot, slotByName } from "./garments";
 import { TIME_OF_DAY_VALUES } from "./when";
 
 /** Names a new outfit. Started from a plan, it is set to be worn for that plan. */
@@ -142,7 +143,7 @@ export async function addPieces(
         .from("packing_items")
         .insert({
           ...piece,
-          category: guessCategory(piece.name),
+          category: categoryUnder(guessCategory(piece.name), under),
           slot: slotByName(piece.name) ? null : under,
           person_id: outfit.person_id,
           trip_id: outfit.trip_id,
@@ -165,6 +166,20 @@ export async function addPieces(
     ),
   );
   refresh();
+}
+
+/**
+ * The packing group for a piece typed under a part of the outfit. When its
+ * name gives nothing away ("Docs"), the part does: shoes go with the shoes.
+ */
+function categoryUnder(
+  guess: PackingCategory,
+  under: Slot | null,
+): PackingCategory {
+  if (guess !== "other" || !under || under === "extra") return guess;
+  if (under === "shoes" || under === "beauty") return under;
+  if (under === "bag" || under === "accessory") return "accessories";
+  return "clothing";
 }
 
 /** Puts a piece that is already being packed on an outfit, or takes it off. */
