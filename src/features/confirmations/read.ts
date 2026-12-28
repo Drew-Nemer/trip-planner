@@ -1,5 +1,6 @@
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { ActivityCategory } from "@/lib/database.types";
+import { decoded } from "./html";
 
 /**
  * Reads a booking confirmation as plain text and works out the plans in it.
@@ -38,8 +39,11 @@ export type Reading = {
   plans: ReadPlan[];
 };
 
-/** The trip the confirmation is for, to settle dates written without a year. */
-export type Around = { from: string; to: string };
+/**
+ * The trip the confirmation is for, to settle dates written without a year,
+ * and the day it was written, when that is known.
+ */
+export type Around = { from: string; to: string; written?: string };
 
 type Found<Value> = { value: Value; index: number; end: number };
 
@@ -47,24 +51,55 @@ type Found<Value> = { value: Value; index: number; end: number };
 
 /** Plain lines out of whatever was pasted: an email, a web page, raw HTML. */
 export function plainText(raw: string): string {
-  return raw
-    .replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, " ")
+  const lines = raw
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(head|title|style|script)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d|\/td|\/th)\b[^>]*>/gi, "\n")
     .replace(/<[a-z/!][^>]*>/gi, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&(#39|rsquo|lsquo|apos);/gi, "'")
-    .replace(/&quot;/gi, '"')
-    .replace(/&(ndash|mdash);/gi, "-")
-    .replace(/&rarr;/gi, "→")
+    .replace(/^\s*-->\s*$/gm, "");
+  return decoded(lines)
     .replace(/[\u00a0\u2000-\u200b\u202f]/g, " ")
+    .replace(/\u00ad|\u034f|\u200c|\u200d|\u2060|\ufeff/g, "")
     .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[\u2010-\u2015]/g, "-")
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((line) => line.replace(/[ \t]+/g, " ").trim())
     .filter(Boolean)
     .join("\n");
+}
+
+/**
+ * A forwarded email without the header its mail app put in: who sent it and
+ * its own subject go on top, and the day it was first sent is the day the
+ * booking was written, never the day of the booking.
+ */
+function unforwarded(
+  text: string,
+  around: Around,
+): { text: string; around: Around } {
+  const header =
+    /^(?:-+ ?Forwarded message ?-+|Begin forwarded message:)\n((?:(?:From|Date|Sent|Subject|To|Cc|Reply-To): ?.*\n)+)/im.exec(
+      text,
+    );
+  if (!header) return { text, around };
+  const line = (name: string) =>
+    new RegExp(`^(?:${name}): ?(.*)$`, "im").exec(header[1])?.[1].trim() ?? "";
+  const body = text.slice(header.index + header[0].length);
+  // Read back by a deeper forward's header first, if it holds another.
+  const inner = unforwarded(body, around);
+  if (inner.text !== body) return inner;
+  const sent = findDates(line("Date|Sent"), around)[0]?.value;
+  return {
+    text: [
+      line("From")
+        .replace(/<[^>]*>/g, "")
+        .trim(),
+      `Subject: ${line("Subject")}`,
+      body,
+    ].join("\n"),
+    around: sent ? { ...around, written: sent } : around,
+  };
 }
 
 const isShouting = (text: string) => !/[a-z]/.test(text);
@@ -129,10 +164,21 @@ function isoDay(year: number, month: number, dayOfMonth: number) {
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 
 /**
- * A date written without a year belongs to the year that puts it on the
- * trip, or failing that nearest to it.
+ * A date written without a year is the next one after the day it was
+ * written, so last winter's booking is not taken for this winter's. When
+ * that day is not known, it belongs to the year that puts it on the trip,
+ * or failing that nearest to it.
  */
 function settleYear(month: number, dayOfMonth: number, around: Around) {
+  if (around.written) {
+    // A day's grace: it can still be yesterday where the booking is.
+    const earliest = dayNumber(around.written) - 1;
+    const year = Number(around.written.slice(0, 4));
+    const next = [year, year + 1]
+      .map((candidate) => isoDay(candidate, month, dayOfMonth))
+      .find((day) => day !== null && dayNumber(day) >= earliest);
+    if (next) return next;
+  }
   const tripYear = Number(around.from.slice(0, 4));
   const candidates = [tripYear - 1, tripYear, tripYear + 1]
     .map((year) => isoDay(year, month, dayOfMonth))
@@ -162,24 +208,26 @@ export function findDates(text: string, around: Around): Found<string>[] {
       ? isoDay(Number(year), monthNumber(month), Number(dayOfMonth))
       : settleYear(monthNumber(month), Number(dayOfMonth), around);
 
-  // "January 1, 2027", "Jan 1", "Fri Jan 1 2027", "Jan 1st". A lower-case
-  // "may" is a verb, and a number followed by a colon is a time.
+  // "January 1, 2027", "Jan 1", "Fri Jan 1 2027", "Jan 1st", and "JAN 01"
+  // over "FRI" over "2027". A lower-case "may" is a verb, and a number
+  // followed by a colon is a time.
   const monthFirst = new RegExp(
-    `\\b${MONTH}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?![:\\d])(?:,?\\s+(\\d{4})\\b)?`,
+    `\\b${MONTH}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?![:\\d])(?:(?:,?\\s+(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)?,?\\s+(\\d{4})\\b)?`,
     "gi",
   );
   for (const match of text.matchAll(monthFirst)) {
     if (match[1][0] !== match[1][0].toUpperCase()) continue;
     add(match, written(match[1], match[2], match[3]));
   }
-  // "1 January 2027", "01JAN", "2 Jan".
+  // "1 January 2027", "01JAN", "2 Jan", "01JAN27".
   const dayFirst = new RegExp(
-    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*${MONTH}\\b\\.?(?:,?\\s+(\\d{4})\\b)?`,
+    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*${MONTH}(?:(\\d{2})\\b|(?=DEPART)|\\b\\.?(?:,?\\s+(\\d{4})\\b)?)`,
     "gi",
   );
   for (const match of text.matchAll(dayFirst)) {
     if (match[2][0] !== match[2][0].toUpperCase()) continue;
-    add(match, written(match[2], match[1], match[3]));
+    const year = match[3] ? `20${match[3]}` : match[4];
+    add(match, written(match[2], match[1], year));
   }
   for (const match of text.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) {
     add(match, isoDay(Number(match[1]), Number(match[2]), Number(match[3])));
@@ -249,7 +297,7 @@ export function findConfirmation(text: string): string | null {
   );
   // With a digit in it, a code is unmistakable.
   const numbered = new RegExp(
-    `^\\s*${qualifier}?\\s*(?:is\\b|[:#-])?\\s*#?\\s*([A-Za-z0-9][A-Za-z0-9.-]{3,19})(?![A-Za-z0-9])`,
+    `^\\s*${qualifier}?\\s*(?:is\\b)?[\\s:#-]*([A-Za-z0-9][A-Za-z0-9.-]{3,19})(?![A-Za-z0-9])`,
     "i",
   );
   for (const rest of afterLabels) {
@@ -264,7 +312,7 @@ export function findConfirmation(text: string): string | null {
   }
   // Airline codes are often six letters, which only count when labelled.
   const lettered = new RegExp(
-    `^\\s*(?:${qualifier}\\s*(?:is\\b|[:#-])?|is\\b|[:#-])\\s*#?\\s*([A-Za-z]{6})\\b`,
+    `^\\s*(?:${qualifier}\\s*(?:is\\b)?|is\\b|[:#-])[\\s:#-]*([A-Za-z]{6})\\b`,
     "i",
   );
   for (const rest of afterLabels) {
@@ -276,13 +324,32 @@ export function findConfirmation(text: string): string | null {
 
 export function findPhone(text: string): string | null {
   return (
-    text.match(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/)?.[0] ??
-    null
+    text.match(
+      // One from abroad starts with its country: "+33 1 40 00 01 42".
+      /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+[2-9]\d{0,2}(?:[ .()-]{0,2}\d){7,12}\b/,
+    )?.[0] ?? null
   );
 }
 
 const STREET =
-  "(?:Road|Rd|Street|St|Avenue|Ave|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Highway|Hwy|Route|Rte|Court|Ct|Place|Pl|Parkway|Pkwy|Trail|Trl|Square|Sq|Circle|Cir|Terrace|Turnpike|Pike|Plaza|Broadway)";
+  "(?:Road|Rd|Street|St|Avenue(?: [A-Z]\\b(?! ?[a-z]))?|Ave|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Highway|Hwy|Route|Rte|Court|Ct|Place|Pl|Parkway|Pkwy|Trail|Trl|Square|Sq|Circle|Cir|Terrace|Turnpike|Pike|Plaza|Broadway)";
+
+// "9, rue Exemple, 75009 Paris", or the postcode on the line below.
+const FRENCH_STREET =
+  /\b\d{1,4}(?: ?(?:bis|ter))?,? (?:[Rr]ue|[Aa]venue|[Bb]oulevard|[Pp]lace|[Qq]uai|[Ii]mpasse)(?: (?:d[eu]s?|la|les?|l'|d'|et|\p{Lu})[\p{L}'.-]*){1,7}/u;
+const FRENCH_TOWN = /^,?\s+\d{5} \p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)*/u;
+
+function findFrenchAddress(text: string): Found<string> | null {
+  const street = FRENCH_STREET.exec(text);
+  if (!street) return null;
+  const end = street.index + street[0].length;
+  const town = FRENCH_TOWN.exec(text.slice(end));
+  return {
+    value: street[0] + (town?.[0].replace(/^,?\s*\n/, ", ") ?? ""),
+    index: street.index,
+    end,
+  };
+}
 
 /** A street address, with its town and state when they follow it. */
 export function findAddress(text: string): string | null {
@@ -290,11 +357,19 @@ export function findAddress(text: string): string | null {
     `\\b\\d{1,6} +(?:[A-Za-z0-9.'-]+ +){0,5}?${STREET}\\b\\.?(?: +(?:N|S|E|W|NE|NW|SE|SW)\\b)?(?:,? *(?:Suite|Ste|Unit|#) *[A-Za-z0-9-]+)?`,
   );
   const match = street.exec(text);
-  if (!match) return null;
+  const french = findFrenchAddress(text);
+  if (!match) return french?.value ?? null;
   const rest = text.slice(match.index + match[0].length);
   const town = /^[,\s]*([A-Za-z .'-]{2,40}),\s*([A-Z]{2})\b(\s+\d{5})?/.exec(
     rest,
   );
+  // Whichever comes first: a company's own address is in the small print.
+  if (
+    french &&
+    (french.index < match.index || (french.index === match.index && !town))
+  ) {
+    return french.value;
+  }
   const address = town
     ? `${match[0]}, ${town[1].trim()}, ${town[2]}${town[3] ?? ""}`
     : match[0];
@@ -305,11 +380,21 @@ function findLink(text: string): string | null {
   return text.match(/https?:\/\/[^\s<>"')]+/i)?.[0] ?? null;
 }
 
+// "For 15 minutes" and "for 2 January" say how long and when, not how many.
+const NOT_HOW_MANY = `(?!\\s*(?:[:.%/]|-?\\s*(?:min|hour|hr|day|night|week|month|year|a\\.?m|p\\.?m)|${MONTH}\\b))`;
+const PARTY = [
+  `\\b(?:party of|table for|guests?:?)\\s+(\\d{1,2})\\b${NOT_HOW_MANY}`,
+  // Not the "up to 6 guests" of the small print.
+  "(?<!\\b(?:to|than|over|of)\\s)\\b(\\d{1,2})\\s+(?:guests|people|diners|adults)\\b",
+  `\\bfor\\s+(\\d{1,2})\\b${NOT_HOW_MANY}`,
+].map((pattern) => new RegExp(pattern, "i"));
+
 function partySize(text: string): string | null {
-  const size =
-    text.match(/\b(?:party of|table for|guests?:?|for)\s+(\d{1,2})\b/i)?.[1] ??
-    text.match(/\b(\d{1,2})\s+(?:guests|people|diners|adults)\b/i)?.[1];
-  return size ? `Table for ${size}` : null;
+  for (const pattern of PARTY) {
+    const size = pattern.exec(text)?.[1];
+    if (size) return `Table for ${size}`;
+  }
+  return null;
 }
 
 const DAY_OR_MONTH =
@@ -332,12 +417,14 @@ function nameFrom(text: string, patterns: RegExp[]): string | null {
       // "at the Fieldstone Lodge" is Fieldstone Lodge; "The Snowline Inn"
       // keeps its capital The.
       .replace(/^the\s+/, "");
-    if (name && name.length >= 2 && !NOT_A_NAME.test(name)) return name;
+    // "12 Saturday" out of "for 12 Saturday" is no name either.
+    const words = name?.replace(/^\d+\s+/, "") ?? "";
+    if (name && name.length >= 2 && !NOT_A_NAME.test(words)) return name;
   }
   return null;
 }
 
-const blank: Omit<ReadPlan, "title" | "category"> = {
+export const blank: Omit<ReadPlan, "title" | "category"> = {
   day: null,
   start_time: null,
   end_time: null,
@@ -352,7 +439,7 @@ const blank: Omit<ReadPlan, "title" | "category"> = {
 };
 
 /** Trims every field to what a plan can hold. */
-function tidy(plan: ReadPlan): ReadPlan {
+export function tidy(plan: ReadPlan): ReadPlan {
   return {
     ...plan,
     title: clip(plan.title, 120) ?? "Reservation",
@@ -411,6 +498,8 @@ function readTrain(text: string, around: Around): Reading {
       dates[0]?.value ??
       null;
     const number = numbered[index]?.[1];
+    // A refund, or an offer to upgrade, is mail about a train and no ticket.
+    if (!to && !number) return;
     // A summary line and a details line can name the same train twice.
     const again = plans.some(
       (plan) =>
@@ -461,10 +550,32 @@ const CARRIERS: Record<string, string> = {
   "9K": "Cape Air",
   PD: "Porter",
 };
-const CARRIER_NAMES = Object.values(CARRIERS).join("|");
+// These codes only count with the number run on, as "U21234": apart, "BA 12"
+// or "FR 55" can be part of a tax number or an address.
+const ABROAD: Record<string, string> = {
+  U2: "easyJet",
+  FR: "Ryanair",
+  BA: "British Airways",
+  AF: "Air France",
+  LH: "Lufthansa",
+  KL: "KLM",
+  EI: "Aer Lingus",
+  FI: "Icelandair",
+  IB: "Iberia",
+  VY: "Vueling",
+  VS: "Virgin Atlantic",
+  AZ: "ITA Airways",
+  TP: "TAP",
+  LX: "Swiss",
+};
+const CARRIER_NAMES = [
+  ...Object.values(CARRIERS),
+  ...Object.values(ABROAD),
+].join("|");
 const CARRIER_CODES = Object.keys(CARRIERS).join("|");
+const CODES_ABROAD = Object.keys(ABROAD).join("|");
 const FLIGHT = new RegExp(
-  `(?:\\b(${CARRIER_NAMES})(?:\\s+Air\\s?lines)?\\s+(?:flight\\s*)?#?\\s*|\\b(${CARRIER_CODES})\\s?|\\bflight\\s*(?:number|no\\.?|#)?\\s*:?\\s*)(\\d{1,4})\\b(?!\\s+of\\b)`,
+  `(?:\\b(${CARRIER_NAMES})(?:\\s+Air\\s?lines)?\\s+(?:flight\\s*)?#?\\s*|\\b((?:${CARRIER_CODES})(?=\\s?\\d)|(?:${CODES_ABROAD})(?=\\d))\\s?|\\bflight\\s*(?:number|no\\.?|#)?\\s*:?\\s*)(\\d{1,4})\\b(?!\\s+of\\b)`,
   "gi",
 );
 const NOT_AN_AIRPORT = new Set([
@@ -510,19 +621,43 @@ function airports(part: string): [string, string] | null {
       return [match[1], match[2]];
     }
   }
-  return null;
+  // "NEW YORK" over "07:35AM", then "BURLINGTON" over "08:50AM".
+  const cities = [
+    ...part.matchAll(
+      /^(?!(?:[Dd]epart|DEPART|[Aa]rriv|ARRIV|[Cc]heck|CHECK|[Bb]oard|BOARD))([A-Z][A-Za-z .,'-]{2,40})\n\d{1,2}:\d{2}\s?[AaPp]\.?[Mm]/gm,
+    ),
+  ].map((match) => titled(match[1]));
+  return cities.length >= 2 && cities[0] !== cities[1]
+    ? [cities[0], cities[1]]
+    : null;
 }
 
 function flightMarkers(text: string) {
-  return [...text.matchAll(FLIGHT)].filter(
+  const all = [...text.matchAll(FLIGHT)].filter(
     // "as 24 hours" is not Alaska flight 24: a code is written in capitals.
     (match) => !match[2] || match[2] === match[2].toUpperCase(),
+  );
+  // A receipt can list its flights once with their seats and again with
+  // their times. Only the second says when they are.
+  const timed = windows(
+    text,
+    all.map((match) => match.index),
+    500,
+  ).map((part) => findTimes(part).length > 0);
+  return all.filter(
+    (match, at) =>
+      timed[at] ||
+      !all.some((other, place) => timed[place] && other[3] === match[3]),
   );
 }
 
 function readFlight(text: string, around: Around): Reading {
   const dates = findDates(text, around);
-  const confirmation = findConfirmation(text);
+  // The airline's own code comes before the number of whoever sold it.
+  const confirmation =
+    /\b(?:[Bb]ooking [Rr]eference|[Rr]ecord [Ll]ocator)\W{1,3}([A-Z0-9]{5,8})\b/.exec(
+      text,
+    )?.[1] ?? findConfirmation(text);
   const markers = flightMarkers(text);
   const named = new RegExp(`\\b(${CARRIER_NAMES})\\b`, "i").exec(text)?.[1];
   // Some airlines write the date above each flight and some after it. The
@@ -536,10 +671,24 @@ function readFlight(text: string, around: Around): Reading {
     text,
     markers.map((match) => match.index),
     500,
-  ).forEach((part, index) => {
+  ).forEach((after, index) => {
     const marker = markers[index];
+    // Some print the number last, below the route and the times.
+    const before = text.slice(
+      Math.max(
+        marker.index - 300,
+        index > 0 ? markers[index - 1].index + markers[index - 1][0].length : 0,
+      ),
+      marker.index,
+    );
+    const numberLast =
+      findTimes(after).length === 0 &&
+      findTimes(before).length > 1 &&
+      airports(before) !== null;
+    const part = numberLast ? before : after;
+    const code = marker[2]?.toUpperCase();
     const carrier =
-      (marker[2] && CARRIERS[marker[2].toUpperCase()]) ||
+      (code && (CARRIERS[code] ?? ABROAD[code])) ||
       (marker[1] && titled(marker[1])) ||
       (named && titled(named)) ||
       null;
@@ -547,7 +696,7 @@ function readFlight(text: string, around: Around): Reading {
     const ends = airports(part);
     const [departs, arrives] = findTimes(part);
     const day =
-      (dateComesFirst
+      (dateComesFirst && !numberLast
         ? dateJustBefore(dates, marker.index, 500)
         : findDates(part, around)[0]?.value) ??
       dates[0]?.value ??
@@ -589,6 +738,28 @@ function readFlight(text: string, around: Around): Reading {
 const STAY_WORD =
   "Hotel|Inn|Lodge|Resort|Suites|Motel|Hostel|B&B|Cabin|Chalet|Cottage|House|Guesthouse|Retreat";
 
+/** Leaves on or after the day it starts, and within two months of it. */
+const plausibleStay = (day: string, endDay: string) =>
+  endDay >= day && dayNumber(endDay) - dayNumber(day) <= 60;
+
+/** The name printed on the line over a street address. */
+function nameAboveAddress(text: string): string | null {
+  const lines = text.split("\n");
+  const at = lines.findIndex(
+    (line) => /^\d{1,6} /.test(line) && findAddress(line) !== null,
+  );
+  const above = lines[at - 1];
+  const named =
+    above !== undefined &&
+    above.length <= 60 &&
+    /^[A-Z]/.test(above) &&
+    !/[:@|!?]|\d{3}|\b(address|location|directions|details|contact|map|your|confirmed|reservation|booking)\b/i.test(
+      above,
+    ) &&
+    !NOT_A_NAME.test(above);
+  return named ? above : null;
+}
+
 function readStay(text: string, around: Around): Reading {
   // Every "check-in", "arrival", "check-out" or "departure" owns the text up
   // to the next such word. A date and a time are each taken from the first
@@ -615,9 +786,16 @@ function readStay(text: string, around: Around): Reading {
     return null;
   };
   const dates = (piece: string) => findDates(piece, around);
-  let day = first(true, dates);
+  // Some print both dates large, above a "Check-in" that has only its time.
+  const above =
+    pieces[0] && dates(pieces[0].text).length === 0
+      ? dates(text.slice(0, labels[0].at)).slice(-2)
+      : [];
+  const [came, went] = above.map((found) => found.value);
+  const stacked = went !== undefined && plausibleStay(came, went);
+  let day = stacked ? came : first(true, dates);
   let checkIn = first(true, findTimes);
-  let endDay = first(false, dates);
+  let endDay = stacked ? went : first(false, dates);
   let checkOut = first(false, findTimes);
   if (!day) {
     // Laid out as a table: both headings first, then both dates.
@@ -629,7 +807,7 @@ function readStay(text: string, around: Around): Reading {
     checkIn = early?.value ?? null;
     checkOut = late?.value ?? null;
   }
-  if (day && endDay && endDay < day) endDay = null;
+  if (day && endDay && !plausibleStay(day, endDay)) endDay = null;
 
   const end = "(?=\\s+(?:is|has|was|on|for|from)\\b|[.,!:\\n]|$)";
   const name =
@@ -643,11 +821,17 @@ function readStay(text: string, around: Around): Reading {
       ),
       new RegExp(`welcome to\\s+([A-Z][^\\n.,!:]{2,60}?)${end}`, "i"),
       /(?:hotel|property|lodging)(?: name)?\s*:\s*([^\n]{2,60})/i,
+      // Expedia and its sister sites print it over their own number.
+      /^([A-Z][^\n:]{2,80})\n(?:Expedia|Hotels\.com|Vrbo|Orbitz|Travelocity) itinerary\b/im,
+    ]) ??
+    nameAboveAddress(text) ??
+    nameFrom(text, [
       new RegExp(
-        `^((?:[A-Z][A-Za-z'&.-]*\\s+){0,4}(?:${STAY_WORD})(?:\\s+(?:(?:at|of|on|by|in|and|the|de|du|la|le)\\s+){0,2}[A-Z][A-Za-z'&.-]*){0,4})(?:\\s*\\([^)\\n]{1,30}\\))?$`,
+        `^((?:[A-Z][A-Za-z'&.-]* +){0,4}(?:${STAY_WORD})(?: +(?:(?:at|of|on|by|in|and|the|de|du|la|le) +){0,2}[A-Z][A-Za-z'&.-]*){0,4})(?: *\\([^)\\n]{1,30}\\))?$`,
         "m",
       ),
-    ]) ?? "Place to stay";
+    ]) ??
+    "Place to stay";
 
   return {
     source: "a place to stay",
@@ -670,11 +854,29 @@ function readStay(text: string, around: Around): Reading {
 
 // ── Tables ────────────────────────────────────────────────────────────────
 
-function meal(time: string | null): string {
+export function meal(time: string | null): string {
   if (!time) return "Reservation";
   if (time < "11:00") return "Breakfast";
   if (time < "16:00") return "Lunch";
   return "Dinner";
+}
+
+/** Words that make it an outing, however many people are going. */
+const OUTING =
+  /\b(rides?|tours?|lessons?|class(es)?|rentals?|tickets?|spa|massage|tubing|skating|skiing|snowshoe\w*|hikes?|show|concert)\b/i;
+
+/** Says so, or is a reservation for a number of people at a time. */
+function isTable(text: string): boolean {
+  if (/\b(table for|party of|your table|dinner reservation)\b/i.test(text)) {
+    return true;
+  }
+  const opening = text.split("\n").slice(0, 3).join("\n");
+  return (
+    /\breservation\b/i.test(text) &&
+    /\b\d{1,2}\s+(guests|people|diners)\b/i.test(text) &&
+    findTimes(text).length > 0 &&
+    !OUTING.test(opening)
+  );
 }
 
 function readTable(text: string, around: Around, source: string): Reading {
@@ -683,7 +885,7 @@ function readTable(text: string, around: Around, source: string): Reading {
   const times = findTimes(text);
   const time =
     (date && times.find((found) => found.index >= date.index)) ?? times[0];
-  const end = "(?=\\s+(?:is|has|was|on|for|at)\\b|[.,!:\\n]|$)";
+  const end = "(?=\\s+(?:is|has|was|on|for|at)\\b|\\s*[.,!:|\\n]|$)";
   const lines = text.split("\n");
   const dateLine = date
     ? text.slice(0, date.index).split("\n").length - 1
@@ -691,14 +893,15 @@ function readTable(text: string, around: Around, source: string): Reading {
   const looksLikeAName = (line: string) =>
     line.length <= 50 &&
     /^[A-Z0-9]/.test(line) &&
-    !/\d{3}|[:@]|\b(reservation|confirmed|confirmation|booked|party|table|guests?|thank|hello|hi|dear|your|you're|you are|opentable|resy|see you|all set)\b/i.test(
+    !/\d{3}|[:@|]|\b(menu|directions|calendar|modify|cancel|contact|reservation|confirmed|confirmation|booked|party|table|guests?|thank|hello|hi|dear|your|you're|you are|opentable|resy|see you|all set)\b/i.test(
       line,
     ) &&
     !NOT_A_NAME.test(line);
   const name =
     nameFrom(text, [
       new RegExp(
-        `(?:reservation|table|booking)\\s+(?:confirmation\\s+)?(?:at|for)\\s+([A-Z][^\\n.,!:]{1,60}?)${end}`,
+        // "1799 Copper Kettle" is a name; "for 12 guests" is not.
+        `(?:[Rr]eservation|[Tt]able|[Bb]ooking)\\s+(?:[Cc]onfirm(?:ation|ed)\\s+)?(?:at|for)\\s+((?:\\d{2,}\\s+)?[A-Z][^\\n.,!:|]{1,60}?)${end}`,
       ),
       new RegExp(
         `you(?:'re| are) (?:booked|going|confirmed|all set)(?: (?:at|to|for))?\\s+([A-Z][^\\n.,!:]{1,60}?)${end}`,
@@ -801,9 +1004,10 @@ function readAnything(text: string, around: Around): Reading | null {
  * The plans in a confirmation, or null when nothing in the text looks like
  * a booking at all.
  */
-export function readConfirmation(raw: string, around: Around): Reading | null {
-  const text = plainText(raw);
-  if (!text) return null;
+export function readConfirmation(raw: string, nearby: Around): Reading | null {
+  const plain = plainText(raw);
+  if (!plain) return null;
+  const { text, around } = unforwarded(plain, nearby);
   const reading = (() => {
     if (/\bamtrak\b/i.test(text)) return readTrain(text, around);
     if (/\bopentable\b/i.test(text)) {
@@ -822,9 +1026,7 @@ export function readConfirmation(raw: string, around: Around): Reading | null {
       return readStay(text, around);
     }
     if (PASS.test(text)) return readPass(text, around);
-    if (/\b(table for|party of|your table|dinner reservation)\b/i.test(text)) {
-      return readTable(text, around, "a restaurant");
-    }
+    if (isTable(text)) return readTable(text, around, "a restaurant");
     return readAnything(text, around);
   })();
   return reading && reading.plans.length > 0 ? reading : null;
