@@ -1,9 +1,9 @@
-import { Shirt } from "lucide-react";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { CheckToggle } from "@/components/check-toggle";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
+import { Hanger, iconFor } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { SLOT_VALUES, SLOTS, slotFor } from "@/features/outfits/garments";
 import { PersonTag } from "@/features/spaces/person-tag";
@@ -48,6 +48,9 @@ export function PackingItemRow({
     .filter(Boolean)
     .join(" · ");
 
+  // A picture of the thing itself where there is one, else of its group.
+  const Icon = iconFor(item.name, PACKING_CATEGORIES[item.category].icon);
+
   return (
     <Selectable
       id={item.id}
@@ -65,6 +68,10 @@ export function PackingItemRow({
           triggerClassName="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-3 text-left"
           trigger={
             <>
+              <Icon
+                className={`size-[18px] shrink-0 ${item.packed ? "text-muted-foreground/50" : "text-muted-foreground"}`}
+                aria-hidden
+              />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
                   <span
@@ -225,7 +232,7 @@ export function PackingItemRow({
                   href={routes.outfit(spaceKey, item.trip_id, outfit.id)}
                   className="plan-link"
                 >
-                  <Shirt className="size-4 shrink-0" aria-hidden />
+                  <Hanger className="size-4 shrink-0" aria-hidden />
                   {outfit.name}
                 </Link>
               ))}
