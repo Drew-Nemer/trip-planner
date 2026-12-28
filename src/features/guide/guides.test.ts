@@ -62,16 +62,16 @@ describe("the words of the guide", () => {
   it("files every how-to under a group that Help lists", () => {
     const groups = GROUPS.map(({ group }) => group);
     for (const guide of HOW_TOS) expect(groups).toContain(guide.group);
-    // The calendar shares Plan's group.
-    for (const area of AREAS.filter((name) => name !== "calendar")) {
-      expect(groups).toContain(area);
+    // Every screen has how-tos of its own to put first.
+    for (const area of AREAS) {
+      expect(helpList(area, true)[0].label).toBe("On this screen");
     }
   });
 
-  it("walks the tour through each of the four areas once, then to Help", () => {
+  it("walks the tour through Trip, Outfits and Packing, then to Help", () => {
     expect(TOUR.steps.map((step) => step.area)).toEqual([
-      "overview",
-      "plan",
+      "trip",
+      "trip",
       "outfits",
       "packing",
       undefined,
@@ -88,10 +88,12 @@ describe("the Help list", () => {
     expect(rest.map((section) => section.label)).not.toContain("Packing");
   });
 
-  it("puts the Plan how-tos first on the calendar", () => {
-    const [first] = helpList("calendar", true);
-    expect(first.label).toBe("On this screen");
-    expect(first.guides.every((guide) => guide.group === "plan")).toBe(true);
+  it("puts the Trip how-tos first on every look at the trip", () => {
+    for (const area of ["trip", "plan", "calendar", "overview"] as const) {
+      const [first] = helpList(area, true);
+      expect(first.label).toBe("On this screen");
+      expect(first.guides.every((guide) => guide.group === "trip")).toBe(true);
+    }
   });
 
   it("lists every how-to exactly once", () => {
