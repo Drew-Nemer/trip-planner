@@ -1,8 +1,8 @@
 import { Briefcase, Eye, EyeOff, List, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { FilterChips } from "@/components/filter-chips";
+import { LayerChip } from "@/components/layer-chip";
 import { PersonQuickAdd } from "@/components/person-quick-add";
 import { QuickAdd } from "@/components/quick-add";
 import { SegmentedLinks } from "@/components/segmented-links";
@@ -200,12 +200,9 @@ export default async function PackingPage({
                 />
               )}
               {packed > 0 && (
-                <Link
+                <LayerChip
+                  on={hidePacked}
                   href={href({ hidePacked: !hidePacked })}
-                  replace
-                  scroll={false}
-                  aria-current={hidePacked ? "true" : undefined}
-                  className={`chip ${hidePacked ? "chip-on" : ""}`}
                 >
                   {hidePacked ? (
                     <EyeOff className="size-4" aria-hidden />
@@ -213,7 +210,7 @@ export default async function PackingPage({
                     <Eye className="size-4" aria-hidden />
                   )}
                   {hidePacked ? "Packed hidden" : "Hide packed"}
-                </Link>
+                </LayerChip>
               )}
             </div>
 
