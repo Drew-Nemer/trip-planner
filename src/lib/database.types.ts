@@ -141,6 +141,16 @@ export type Activity = {
   entry: string | null;
   /** Whether that is in hand. */
   entry_ready: boolean;
+  /** Who goes, or null for everyone. Read it with `goersIn`. */
+  goers: string[] | null;
+  /** An idea on the shelf above the days, not on its day yet. */
+  on_shelf: boolean;
+  /** Where a plan with no time stands, in minutes. Only `byTime` reads it. */
+  place_at: number | null;
+  /** Where a journey ends, when `location` is where it leaves from. */
+  arrives_at: string | null;
+  /** What a skipped plan was before. */
+  skipped_from: Exclude<ActivityStatus, "skipped"> | null;
   created_at: string;
 };
 
@@ -411,6 +421,11 @@ export type Database = {
         | "leave_at"
         | "entry"
         | "entry_ready"
+        | "goers"
+        | "on_shelf"
+        | "place_at"
+        | "arrives_at"
+        | "skipped_from"
       >;
       travel_legs: Table<TravelLeg, "created_at">;
       packing_items: Table<
