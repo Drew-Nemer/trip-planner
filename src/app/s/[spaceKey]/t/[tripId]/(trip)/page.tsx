@@ -152,8 +152,9 @@ export default async function ItineraryPage({
     <PlanNotices>
       <div className="space-y-10">
         <div className="space-y-3">
-          {/* The page's name and its tools share one line, on a phone too. */}
-          <div className="flex items-center justify-between gap-2">
+          {/* The page's name and its tools share one line, on all but the
+              smallest phones. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl leading-tight">Plan</h2>
             <div className="flex shrink-0 items-center gap-1.5">
               <span data-tour="plan-paste">
@@ -168,7 +169,7 @@ export default async function ItineraryPage({
                         aria-hidden
                       />
                       {/* The smallest phones keep the line with the icon alone. */}
-                      <span className="max-[359px]:sr-only">Paste</span>
+                      <span className="max-[389px]:sr-only">Paste</span>
                     </>
                   }
                 >
@@ -182,6 +183,15 @@ export default async function ItineraryPage({
                 mode={trip.travel_mode}
                 onChange={setTripTravelMode.bind(null, spaceKey, tripId)}
               />
+              {/* The same plans laid out by the hour, with outfits beside. */}
+              <Link
+                href={routes.schedule(spaceKey, tripId)}
+                title="See the plan as a calendar"
+                className="chip hover:border-pine/40"
+              >
+                <CalendarDays className="size-4 text-pine" aria-hidden />
+                <span className="max-sm:sr-only">Calendar</span>
+              </Link>
               {activities.length > 0 && (
                 <nav aria-label="What the plan shows">
                   <LayerChip
