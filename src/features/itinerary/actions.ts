@@ -20,6 +20,7 @@ import {
   time,
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
+import { byTime, stayName } from "./days";
 import { parseQuickActivity } from "./quick-add";
 
 /** People paste links without the scheme; store them as working https links. */
@@ -141,6 +142,64 @@ export async function moveActivity(
   // It is now reached from a different plan, and so is the one after it.
   after(() => locateTrip(spaceKey, plan.trip_id));
   refresh();
+}
+
+/**
+ * Adds the trip back to a stay at the end of a day: "Back to Fieldstone
+ * Lodge", at the stay's address, by the same means as the day's last plan.
+ * Returns the new plan's id, so it can be taken back.
+ */
+export async function addReturnToStay(
+  spaceKey: string,
+  stayId: string,
+  dayText: string,
+): Promise<string> {
+  const on = day.parse(dayText);
+  const client = db(spaceKey);
+  const stay = unwrapRow(
+    await client
+      .from("activities")
+      .select("trip_id, space_id, title, location")
+      .eq("id", id.parse(stayId))
+      .eq("category", "lodging")
+      .single(),
+  );
+  const sameDay = unwrap(
+    await client
+      .from("activities")
+      .select("*")
+      .eq("trip_id", stay.trip_id)
+      .eq("day", on),
+  );
+  const last = sameDay
+    .filter(
+      (plan) =>
+        plan.category !== "lodging" &&
+        plan.status !== "idea" &&
+        plan.status !== "skipped",
+    )
+    .sort(byTime)
+    .at(-1);
+  const name = stayName(stay.title);
+  const [added] = unwrap(
+    await client
+      .from("activities")
+      .insert({
+        title: `Back to ${name}`.slice(0, 120),
+        category: "travel",
+        status: "planned",
+        day: on,
+        // Found on the map by its address, or else by its name.
+        location: stay.location ?? name,
+        travel_mode: last?.travel_mode ?? null,
+        trip_id: stay.trip_id,
+        space_id: stay.space_id,
+      })
+      .select("id"),
+  );
+  after(() => locateTrip(spaceKey, stay.trip_id));
+  refresh();
+  return added.id;
 }
 
 /** Adds a plan from one typed line, working out its time and category. */
