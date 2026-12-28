@@ -6,9 +6,11 @@ import {
   Ellipsis,
   ListChecks,
   PawPrint,
+  Settings2,
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { DressForm } from "@/components/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +22,7 @@ import {
 import { APP_NAME } from "@/lib/app";
 import { routes } from "@/lib/routes";
 import type { TripLink } from "./queries";
+import { openTripSettings } from "./trip-settings";
 
 type Props = {
   spaceKey: string;
@@ -77,7 +80,15 @@ export function TripSwitcher({
 }
 
 /** On a phone, everything that is not one of the four areas. */
-export function MoreMenu({ hasPets, ...props }: Props & { hasPets: boolean }) {
+export function MoreMenu({
+  hasPets,
+  dressHref,
+  ...props
+}: Props & {
+  hasPets: boolean;
+  /** Straight to the figure: the first outfit, or where one is named. */
+  dressHref: string;
+}) {
   const { spaceKey, tripId } = props;
   return (
     <DropdownMenu>
@@ -88,6 +99,11 @@ export function MoreMenu({ hasPets, ...props }: Props & { hasPets: boolean }) {
         <Ellipsis className="size-5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 rounded-2xl p-1.5">
+        <DropdownMenuItem asChild className={ROW}>
+          <Link href={dressHref}>
+            <DressForm /> Dress the figure
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild className={ROW}>
           <Link href={routes.todos(spaceKey, tripId)}>
             <ListChecks /> To-dos
@@ -104,6 +120,9 @@ export function MoreMenu({ hasPets, ...props }: Props & { hasPets: boolean }) {
           <Link href={`${routes.space(spaceKey)}#people`}>
             <Users /> People and invite
           </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem className={ROW} onSelect={openTripSettings}>
+          <Settings2 /> Trip settings
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <TripRows {...props} />

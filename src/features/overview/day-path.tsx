@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Hanger } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { ACTIVITY_CATEGORIES } from "@/features/itinerary/categories";
@@ -105,11 +105,20 @@ export function DayPath({
     box.scrollLeft =
       stop.offsetLeft + stop.offsetWidth / 2 - box.clientWidth / 2;
   }, [focus]);
+  // A fade on the right says there are more stops that way.
+  const [more, setMore] = useState(false);
+  const measure = () => {
+    const box = scroller.current;
+    if (box) setMore(box.scrollWidth - box.clientWidth - box.scrollLeft > 8);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the number of stops changes
+  useEffect(measure, [columns]);
 
   return (
     <div
       ref={scroller}
-      className="-mx-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] lg:mx-0"
+      onScroll={measure}
+      className={`-mx-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] lg:mx-0 ${more ? "[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]" : ""}`}
     >
       <div
         className="relative w-full"
@@ -208,12 +217,12 @@ export function DayPath({
                   </div>
                 </Sheet>
                 <p
-                  className={`label-tiny w-full px-1 text-center ${tone === "now" || tone === "next" ? "" : "text-muted-foreground"}`}
+                  className={`w-full px-1 text-center text-xs leading-tight font-medium ${tone === "now" || tone === "next" ? "" : "text-muted-foreground"}`}
                 >
-                  <span className="block tabular-nums">
+                  <span className="label-tiny block tabular-nums">
                     {time ?? "Any time"}
                   </span>
-                  <span className="line-clamp-2">
+                  <span className="line-clamp-3">
                     {plan.title}
                     {tone === "maybe" && "?"}
                   </span>

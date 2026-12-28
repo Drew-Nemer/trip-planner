@@ -8,6 +8,7 @@ import Link from "next/link";
 export function AreaRow({
   href,
   icon: Icon,
+  tint,
   title,
   figure,
   detail,
@@ -15,6 +16,8 @@ export function AreaRow({
 }: {
   href: string;
   icon: LucideIcon;
+  /** The area's colour, such as `AREA_TINTS.packing`. */
+  tint?: string;
   title: string;
   /** The headline number or state: "12 of 30 packed", "4 plans". */
   figure: string;
@@ -28,13 +31,17 @@ export function AreaRow({
         href={href}
         className="flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors hover:bg-accent active:bg-accent"
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground/5 text-foreground">
+        <span
+          className={`icon-tile grid size-10 shrink-0 place-items-center rounded-full ${tint ?? ""}`}
+        >
           <Icon className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-3">
-            <span className="font-semibold">{title}</span>
-            <span className="truncate text-sm font-medium">{figure}</span>
+            <span className="shrink-0 font-semibold">{title}</span>
+            <span className="min-w-0 truncate text-sm font-medium">
+              {figure}
+            </span>
           </span>
           {progress !== undefined && (
             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-secondary">
