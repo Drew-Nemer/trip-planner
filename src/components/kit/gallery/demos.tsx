@@ -69,6 +69,7 @@ import {
   ViewPanel,
 } from "../view-panel";
 import { BagDemo, FrostDemo, PieceDemo, StopDemo } from "./day-demos";
+import { PlateDemo } from "./outfit-demos";
 import { LookDemo, ShelfDemo } from "./pack-demos";
 
 /** A small flat drawing that stands in for a photo, so the page asks no other site for one. */
@@ -1322,6 +1323,7 @@ export const DEMOS: Record<string, ComponentType> = {
   frost: FrostDemo,
   "stop-card": StopDemo,
   "piece-tile": PieceDemo,
+  "name-plate": PlateDemo,
   bag: BagDemo,
   "pack-shelf": ShelfDemo,
   "look-card": LookDemo,

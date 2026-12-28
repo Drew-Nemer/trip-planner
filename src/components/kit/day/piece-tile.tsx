@@ -20,6 +20,7 @@ export function PieceTile({
   packed,
   chosen = false,
   wordsAt = "below",
+  on = "scenery",
   onClick,
   children,
   className,
@@ -32,6 +33,8 @@ export function PieceTile({
   chosen?: boolean;
   /** Where "To pack" stands: under the tile, or before it where rows are tight. */
   wordsAt?: "below" | "before";
+  /** What it lies on. A curtain is dark, so the glass there is whiter. */
+  on?: "scenery" | "curtain";
   onClick?: () => void;
   /** The garment's own drawing, `PiecePicture`. An icon only for what has none. */
   children: ReactNode;
@@ -55,7 +58,12 @@ export function PieceTile({
     </>
   );
   const shared = {
-    className: cn(frost("tile"), styles.piece, className),
+    className: cn(
+      frost(on === "curtain" ? "button" : "tile"),
+      styles.piece,
+      className,
+    ),
+    "data-on": on,
     "data-to-pack": packed === false ? "" : undefined,
     "data-chosen": chosen ? "" : undefined,
     "aria-label": pieceLabel(name, packed),

@@ -10,6 +10,8 @@ export type Frost =
   | "rail"
   /** One piece of clothing. */
   | "tile"
+  /** A button on something dark or strongly colored, such as a curtain. */
+  | "button"
   /** Something opened, with sentences to read. */
   | "open"
   /** A few words lying straight on the scenery. */

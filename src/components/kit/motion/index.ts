@@ -9,6 +9,7 @@ export {
   DragPiece,
   DropTarget,
   useCarried,
+  useDragPiece,
   useDropTarget,
 } from "./drag";
 export { ExpandGroup, ExpandRow } from "./expand-row";

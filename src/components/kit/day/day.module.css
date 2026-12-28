@@ -24,6 +24,9 @@
 .tile {
   --frost: 0.72;
 }
+.button {
+  --frost: 0.86;
+}
 .open {
   --frost: 0.9;
   --glass-shadow:
@@ -46,6 +49,7 @@
 /* ---- Shared by the card and the tile ------------------------------------ */
 
 .tick {
+  --tick: 20px;
   position: absolute;
   z-index: 1;
   display: grid;
@@ -197,6 +201,31 @@ button.stop:active {
   top: -6px;
   right: -6px;
 }
+
+/* ---- The name on a shelf's edge ----------------------------------------- */
+
+.plate {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 3px 10px 4px;
+  border-radius: 9px;
+  background: var(--card-paper, #fdfaf4);
+  box-shadow:
+    0 2px 0 var(--card-edge, #d9ccb6),
+    0 6px 10px -5px rgb(74 48 28 / 0.6);
+  color: var(--foreground);
+  font-size: 13.5px;
+  line-height: 17px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.plate[data-empty] {
+  box-shadow: 0 2px 0 var(--card-edge, #d9ccb6);
+}
+
 /* ---- One piece of clothing ---------------------------------------------- */
 
 .piece {
@@ -208,8 +237,12 @@ button.stop:active {
   height: var(--size);
   border-radius: calc(var(--size) * 0.3);
 }
+.piece[data-on="curtain"] {
+  --size: 56px;
+}
 @media (min-width: 64rem) {
-  .piece {
+  .piece,
+  .piece[data-on="curtain"] {
     --size: 66px;
   }
 }
@@ -226,6 +259,9 @@ button.stop:active {
   place-items: center;
   overflow: hidden;
   border-radius: calc(var(--size) * 0.24);
+}
+.piece[data-on="curtain"] .drawing {
+  inset: 5px 7px;
 }
 .drawing > * {
   max-width: 100%;
@@ -257,6 +293,9 @@ button.stop:active {
   top: 50%;
   right: calc(100% + 8px);
   transform: translateY(-50%);
+}
+.piece[data-on="curtain"] .toPack {
+  --frost: 0.95;
 }
 /* In the hand only the piece itself travels, not the words about it. */
 [data-in-hand] .toPack {
@@ -546,8 +585,19 @@ button.stop:active {
   overflow: hidden;
   border-radius: 22px;
 }
-/* The rod. It stays put while the hangers slide along it. */
-.hangers::before {
+.hangerHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 8px 0 14px;
+}
+.rod {
+  position: relative;
+  min-width: 0;
+}
+/* The rod stays put while the hangers slide along it. */
+.rod::before {
   content: "";
   position: absolute;
   z-index: 0;
@@ -558,6 +608,22 @@ button.stop:active {
     var(--rod-top, #8a6a4c),
     var(--rod-under, #5f4431)
   );
+}
+.hangers[data-rod="brass"] .rod::before {
+  inset: 2px 0 auto;
+  height: 5px;
+  background: linear-gradient(to bottom, #f0d9a4, #d3a451 45%, #8f6526);
+}
+/* Five fit across a phone. With more, the sixth peeks out. */
+.hangers[data-rod="brass"] .hangerRow {
+  gap: 8px;
+  padding: 3px 12px 10px;
+}
+.hangers[data-rod="brass"] .hangerRow:has(> :nth-child(6)) {
+  gap: 6px;
+}
+.hangers[data-rod="brass"] :is(.hanger, .garment) {
+  width: 62px;
 }
 .hangerRow {
   position: relative;
@@ -618,6 +684,46 @@ button.stop:active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Off the rail and in the hand: the piece alone, without its tile. */
+.lifted {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.lifted > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+.garment[data-empty] {
+  outline: 1.5px dashed rgb(17 17 20 / 0.35);
+  outline-offset: -3px;
+}
+.garment[data-empty] > * {
+  visibility: hidden;
+}
+/* Which choice of a look this belongs to. */
+.letter {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: -5px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(17 17 20 / 0.16);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+.letter[data-on] {
+  background: var(--foreground);
+  color: #fff;
+}
 .hanger input:checked ~ .garment {
   box-shadow: 0 0 0 2.5px var(--foreground);
 }
@@ -627,4 +733,57 @@ button.stop:active {
 .hanger input:focus-visible ~ .garment {
   outline: 3px solid var(--ring);
   outline-offset: 4px;
+}
+
+/* ---- The choices of one look -------------------------------------------- */
+
+.choice {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 116px;
+  border-radius: 17px;
+  color: var(--foreground);
+}
+.choice[data-chosen] {
+  outline: 2.5px solid var(--foreground);
+}
+.choicePicture {
+  position: absolute;
+  inset: 7px 0 auto;
+  display: grid;
+  justify-items: center;
+  height: 88px;
+  /* A little to the right, clear of the letter. */
+  padding-left: 13px;
+  overflow: hidden;
+}
+.choicePicture > * {
+  max-width: 100%;
+  max-height: 88px;
+}
+.choiceName {
+  position: absolute;
+  inset: auto 3px 4px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choice .letter {
+  top: 5px;
+  left: 5px;
+}
+.choice .tick {
+  --tick: 18px;
+  top: -5px;
+  right: -5px;
+}
+.choice .tag {
+  top: -10px;
+  right: -27px;
 }

@@ -55,6 +55,20 @@ export function thingLabel(name: string, forLook?: string): string {
   return joined([name, "still to pack", forLook && `for ${forLook}`]);
 }
 
+/** A hanger shows a word or two; this is the whole of it. */
+export function hangerLabel(name: string, letter?: string): string {
+  return joined([name, letter && `choice ${letter}`]);
+}
+
+export function choiceLabel(
+  letter: string,
+  name: string,
+  toPack?: number,
+): string {
+  if (toPack === undefined) return joined([letter, name]);
+  return joined([letter, lookLabel(name, toPack)]);
+}
+
 export function lookLabel(name: string, toPack: number): string {
   return joined([name, toPack > 0 ? `${toPack} to pack` : "all packed"]);
 }

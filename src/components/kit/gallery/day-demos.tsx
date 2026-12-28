@@ -18,6 +18,7 @@ import {
   StopCard,
 } from "../day";
 import { DragArea, DragPiece, DropTarget } from "../motion";
+import { DressingRoom } from "./outfit-demos";
 import scenery from "./scenery.jpg";
 
 const NIGHT =
@@ -140,46 +141,51 @@ export function PieceDemo() {
   const [packed, setPacked] = useState(false);
   const on = COATS.find((one) => one.id === coat);
   return (
-    <Scenery className="grid max-w-3xl grid-cols-1 gap-9">
-      <div className="flex flex-wrap items-start gap-6">
-        <PieceTile name="Sleek bun">
-          <Hair className="size-7" />
-        </PieceTile>
-        <PieceTile
-          name="Gold necklace"
-          packed={packed}
-          onClick={() => setPacked(!packed)}
-        >
-          <GarmentPicture shape="jewellery" color="#c9a13b" size={44} />
-        </PieceTile>
-        <PieceTile
-          name={on?.name ?? "No coat"}
-          packed={on ? true : undefined}
-          chosen={changing}
-          onClick={() => setChanging(!changing)}
-        >
-          {on && <GarmentPicture shape={on.shape} color={on.color} size={48} />}
-        </PieceTile>
-        <PieceTile name="Black slip dress" packed>
-          <GarmentPicture shape="dress" color="#2b2b30" size={48} />
-        </PieceTile>
-      </div>
-      {changing && (
-        <HangerRail
-          label="Coats and layers"
-          noneLabel="No coat"
-          value={coat}
-          onChange={setCoat}
-          className="w-full max-w-lg justify-self-center"
-        >
-          {COATS.map((one) => (
-            <HangerItem key={one.id} value={one.id} name={one.name}>
-              <GarmentPicture shape={one.shape} color={one.color} size={56} />
-            </HangerItem>
-          ))}
-        </HangerRail>
-      )}
-    </Scenery>
+    <div className="grid grid-cols-1 gap-6">
+      <Scenery className="grid max-w-3xl grid-cols-1 gap-9">
+        <div className="flex flex-wrap items-start gap-6">
+          <PieceTile name="Sleek bun">
+            <Hair className="size-7" />
+          </PieceTile>
+          <PieceTile
+            name="Gold necklace"
+            packed={packed}
+            onClick={() => setPacked(!packed)}
+          >
+            <GarmentPicture shape="jewellery" color="#c9a13b" size={44} />
+          </PieceTile>
+          <PieceTile
+            name={on?.name ?? "No coat"}
+            packed={on ? true : undefined}
+            chosen={changing}
+            onClick={() => setChanging(!changing)}
+          >
+            {on && (
+              <GarmentPicture shape={on.shape} color={on.color} size={48} />
+            )}
+          </PieceTile>
+          <PieceTile name="Black slip dress" packed>
+            <GarmentPicture shape="dress" color="#2b2b30" size={48} />
+          </PieceTile>
+        </div>
+        {changing && (
+          <HangerRail
+            label="Coats and layers"
+            noneLabel="No coat"
+            value={coat}
+            onChange={setCoat}
+            className="w-full max-w-lg justify-self-center"
+          >
+            {COATS.map((one) => (
+              <HangerItem key={one.id} value={one.id} name={one.name}>
+                <GarmentPicture shape={one.shape} color={one.color} size={56} />
+              </HangerItem>
+            ))}
+          </HangerRail>
+        )}
+      </Scenery>
+      <DressingRoom />
+    </div>
   );
 }
 
