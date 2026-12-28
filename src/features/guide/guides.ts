@@ -52,8 +52,8 @@ export const MARKERS = [
   "outfits-add",
   /** The box that adds pieces to an outfit. */
   "outfit-pieces",
-  /** An outfit's Dress button. */
-  "outfit-dress",
+  /** An outfit's figure, which opens the dressing screen. */
+  "outfit-figure",
   /** The box that adds things to pack. */
   "packing-add",
   /** List, Bags, People. */
@@ -334,9 +334,9 @@ export const HOW_TOS: Guide[] = [
         body: "“Black turtleneck, jeans, boots”. Each one lands in its part of the outfit and on the packing list.",
       },
       {
-        target: "outfit-dress",
+        target: "outfit-figure",
         area: "outfits",
-        title: "Tap Dress to see it on",
+        title: "Tap the figure to try it on",
         body: "Tap a piece in the tray to wear it, and again to take it off. Swipe across the figure to flip through the others.",
       },
     ],
