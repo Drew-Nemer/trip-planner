@@ -8,11 +8,7 @@ import {
   useState,
 } from "react";
 import { useNow } from "@/components/use-now";
-import {
-  besideDay,
-  StripDay,
-  TitleStrip,
-} from "@/features/navigation/title-strip";
+import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
 import { keepPlace } from "@/features/navigation/trip-place";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
@@ -93,7 +89,7 @@ export function DayStrip({
   return (
     <TitleStrip
       menu={menu}
-      title={<StripDay day={day} />}
+      title={<DayName day={day} />}
       letters={formatWeekday(day).length}
       named
       scrolls
@@ -111,6 +107,17 @@ export function DayStrip({
       zoom={zoom}
       add={add}
     />
+  );
+}
+
+/** "Wednesday" whole beside the switch and the arrows, or else "Wed". */
+function DayName({ day }: { day: string }) {
+  const name = formatWeekday(day);
+  return (
+    <>
+      <span className="max-[429px]:text-xl max-[389px]:hidden">{name}</span>
+      <span className="min-[390px]:hidden">{name.slice(0, 3)}</span>
+    </>
   );
 }
 

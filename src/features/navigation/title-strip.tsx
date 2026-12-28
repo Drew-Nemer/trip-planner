@@ -75,8 +75,8 @@ export function TitleStrip({
   turn?: Turn;
   /**
    * The page scrolls on from one day to the next and names each as it comes,
-   * so the strip lets go of the names wherever it needs the room: the ones
-   * beside it on the smallest phones, and all of them in the wide bar.
+   * so the strip keeps its shape from day to day: arrows beside the name,
+   * none on the smallest phones, and no names at all in the wide bar.
    */
   scrolls?: boolean;
   /** The wide bar already says this title, so it is only read out there. */
@@ -94,14 +94,15 @@ export function TitleStrip({
   const isLong = turn !== undefined && letters > LONG_NAME;
   const arrows = isLong
     ? "always"
-    : turn && isTooWide(letters, turn, zoom ? ROOM_BY_SWITCH : ROOM)
+    : scrolls ||
+        (turn && isTooWide(letters, turn, zoom ? ROOM_BY_SWITCH : ROOM))
       ? "narrow"
       : "small";
   const strip = (
     <header
       data-wide
       data-days={turn && !scrolls ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.before ? "max-md:pl-2" : ""}`}
+      className={`${TITLE_BAR} ${turn?.before ? "max-md:pl-2" : ""} ${scrolls ? "max-md:gap-1" : ""}`}
     >
       {turn?.before && (
         <Neighbour
@@ -217,7 +218,7 @@ function Neighbour({
     "aria-label": to.label,
     className: cn(
       "grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground md:px-1.5",
-      gives && "max-[359px]:hidden md:hidden",
+      gives && "max-w-7 min-w-7 px-0 max-[359px]:hidden md:hidden",
     ),
   };
   const inside = (
