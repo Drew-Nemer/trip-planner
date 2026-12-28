@@ -226,7 +226,7 @@ export function PackingSelection({
               </output>
             )}
             {notice && (
-              <output className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
+              <output className="pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
                 <span className="min-w-0 truncate py-1.5">{notice.text}</span>
                 {notice.undo && (
                   <button

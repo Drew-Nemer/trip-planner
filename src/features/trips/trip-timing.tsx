@@ -11,7 +11,7 @@ export function TripTiming({ start, end }: { start: string; end: string }) {
   const past = timing === "Past";
   return (
     <span
-      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+      className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${
         past ? "bg-line/60 text-muted-foreground" : "bg-mist text-pine-deep"
       }`}
     >
