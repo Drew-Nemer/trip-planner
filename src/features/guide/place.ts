@@ -13,6 +13,7 @@ export type Place = {
 const AREA_PATHS: Record<Area, (spaceKey: string, tripId: string) => string> = {
   overview: routes.overview,
   plan: routes.trip,
+  calendar: routes.schedule,
   outfits: routes.outfits,
   packing: routes.packing,
   todos: routes.todos,

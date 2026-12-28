@@ -1,0 +1,84 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { HOW_TOS, MARKERS, TOUR } from "./guides";
+
+/**
+ * Keeps the tour and the how-tos true while the app changes. They describe
+ * controls that live in other folders, so whoever renames or removes one
+ * finds out here, not from someone following a how-to that no longer works.
+ *
+ * Failed after your change? Put the marker on whatever does that job now, or
+ * change the words in `guides.ts` to match the screen. If the control is gone
+ * for good, take its step out.
+ */
+
+/** Names of buttons and labels the how-tos tell people to look for. */
+const NAMES = [
+  "Help and how-tos",
+  "Trip settings",
+  "To-dos",
+  "Save",
+  "Paste a confirmation",
+  "Add to the plan",
+  "Pick this",
+  "Stay",
+  "Getting there and getting in",
+  "Back to",
+  "List",
+  "3 days",
+  "Add this trip to my calendar",
+  "Top",
+  "Shoes",
+  "Nothing chosen yet",
+  "Delete",
+  "Each of us",
+  "Select",
+  "Move to…",
+  "Mark them packed too",
+  "By bag",
+  "Add a bag",
+  "Left to pack",
+  "Repack for the way home",
+  "All trips and new trip",
+  "Profile",
+  "Copy invite link",
+];
+
+const SRC = join(process.cwd(), "src");
+
+/** The app's own code: not the guide itself, not tests, not comments. */
+const app = readdirSync(SRC, { recursive: true, encoding: "utf8" })
+  .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+  .filter((file) => !file.startsWith(join("features", "guide")))
+  .map((file) => readFileSync(join(SRC, file), "utf8"))
+  .join("\n")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/^\s*\/\/.*$/gm, "");
+
+const words = [TOUR, ...HOW_TOS]
+  .flatMap((guide) => guide.steps.flatMap((step) => [step.title, step.body]))
+  .join("\n");
+
+/** Whether this is the whole of some text on screen, or all of it up to a name filled in. */
+function onScreen(name: string) {
+  const exact = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`["'\`>}]\\s*${exact}\\s*["'\`<{$]`).test(app);
+}
+
+describe("the guide and the app agree", () => {
+  it.each(MARKERS)("some control is marked %s", (marker) => {
+    // Written plainly, or inside braces when only some rows carry it.
+    expect(app).toMatch(
+      new RegExp(`\\btour=(?:"${marker}"|\\{[^}]*"${marker}"[^}]*\\})`),
+    );
+  });
+
+  it.each(NAMES)("“%s” is still what the app calls it", (name) => {
+    expect(onScreen(name)).toBe(true);
+  });
+
+  it.each(NAMES)("“%s” is still something a how-to mentions", (name) => {
+    expect(words).toContain(name);
+  });
+});

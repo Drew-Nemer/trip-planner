@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { legMinutes } from "@/features/travel/legs";
 import { formatDrive } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
@@ -16,13 +17,21 @@ function destination(title: string): string | null {
  */
 export function JourneyStrip({
   activity,
+  children,
 }: {
-  activity: Pick<Activity, "title" | "location" | "start_time" | "end_time">;
+  activity: Pick<
+    Activity,
+    "title" | "location" | "start_time" | "end_time" | "status" | "entry"
+  >;
+  /** Goes under the tear line, such as whether it is booked. */
+  children?: ReactNode;
 }) {
   const minutes = legMinutes(activity);
   if (minutes === null || !activity.start_time || !activity.end_time) {
-    return null;
+    return <>{children}</>;
   }
+  // Nothing to put under a tear line leaves a plain stub.
+  const foot = activity.status === "booked" || activity.entry;
   const to = destination(activity.title);
   // A plan's place is usually where it starts ("Penn Station"), but for a
   // ride back it is where it ends. Only name it as the start when it is not
@@ -36,8 +45,8 @@ export function JourneyStrip({
   return (
     // Sized by its own width, not the screen's: on a narrow plan the line
     // drops under the two times, so the journey time is never squeezed.
-    <span className="@container mt-2 block">
-      <span className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1">
+    <span className="@container mt-2 block rounded-2xl border border-line bg-card">
+      <span className="grid px-3.5 pt-3 pb-3 grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1">
         <span className="col-start-1 row-start-1 font-semibold whitespace-nowrap tabular-nums text-foreground">
           <span className="sr-only">Leaves </span>
           {formatTime(activity.start_time)}
@@ -65,6 +74,20 @@ export function JourneyStrip({
         </span>
         <span className="sr-only">, {formatDrive(minutes)} in all</span>
       </span>
+      {foot && (
+        <span className="relative block border-t border-line border-dashed px-3.5 py-2.5">
+          {/* The two bites out of a ticket's edge, at its tear line. */}
+          <span
+            aria-hidden
+            className="absolute -top-1.5 -left-[7px] size-3 rounded-full border border-line bg-background [clip-path:inset(0_0_0_50%)]"
+          />
+          <span
+            aria-hidden
+            className="absolute -top-1.5 -right-[7px] size-3 rounded-full border border-line bg-background [clip-path:inset(0_50%_0_0)]"
+          />
+          {children}
+        </span>
+      )}
     </span>
   );
 }

@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { isMoment } from "@/features/itinerary/kinds";
 import type { Activity } from "@/lib/database.types";
 import {
   covered,
   daysShown,
+  foldsOf,
   hourLabel,
   hoursShown,
-  isMoment,
   isView,
   layOutDay,
   minutesOf,
+  pile,
   sideBySide,
   spanOn,
+  timeAt,
   wearBlocks,
 } from "./layout";
 
@@ -224,6 +227,71 @@ describe("plans that overlap", () => {
   });
 });
 
+describe("plans at the same time in a narrow column", () => {
+  const STRIP = 40;
+  const at = (start: number, end: number, moment = false) => ({
+    start,
+    end,
+    moment,
+  });
+  const piled = (...blocks: ReturnType<typeof at>[]) =>
+    pile(sideBySide(blocks), STRIP);
+
+  it("leaves plans that do not overlap at their own hours", () => {
+    const day = piled(at(540, 600), at(600, 615), at(615, 700));
+    expect(day.map(({ top, foot }) => [top, foot])).toEqual([
+      [540, 600],
+      [600, 615],
+      [615, 700],
+    ]);
+    expect(day.every(({ splitsAt }) => splitsAt === 1)).toBe(true);
+  });
+
+  it("lays lunch over a long day of skiing at its own hour", () => {
+    const [skiing, lunch] = piled(at(540, 960), at(720, 780));
+    expect([skiing.top, skiing.foot, skiing.inSight]).toEqual([540, 960, 180]);
+    expect([lunch.top, lunch.foot]).toEqual([720, 780]);
+    expect(lunch.splitsAt).toBe(2);
+  });
+
+  it("slides the second of two at the same hour down by one name", () => {
+    const [first, second] = piled(at(600, 660), at(600, 660));
+    expect([first.top, first.inSight]).toEqual([600, STRIP]);
+    expect([second.top, second.foot]).toEqual([640, 680]);
+  });
+
+  it("pushes on what follows, and only as far as it must", () => {
+    const [, , after, later] = piled(
+      at(600, 660),
+      at(600, 660),
+      at(660, 720),
+      at(780, 800),
+    );
+    expect([after.top, after.splitsAt]).toEqual([680, 2]);
+    expect([later.top, later.splitsAt]).toEqual([780, 1]);
+  });
+
+  it("folds away the fourth and fifth at the same hour", () => {
+    const day = piled(...Array.from({ length: 5 }, () => at(600, 660)));
+    expect(day.map(({ folded }) => folded)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
+    const folds = foldsOf(day);
+    expect(folds).toHaveLength(1);
+    expect(folds[0].under).toBe(day[2]);
+    expect(folds[0].blocks).toEqual([day[3], day[4]]);
+  });
+
+  it("has nothing to do on an empty day", () => {
+    expect(pile([], STRIP)).toEqual([]);
+    expect(foldsOf([])).toEqual([]);
+  });
+});
+
 describe("one day of the calendar", () => {
   it("sorts plans into timed and any time, and drops skipped ones", () => {
     const skiing = plan({ title: "Skiing", start_time: "09:00:00" });
@@ -372,6 +440,17 @@ describe("the hours on the grid", () => {
       "1 PM",
       "12 AM",
     ]);
+  });
+
+  it("reads the half hour at a point down the column", () => {
+    expect(timeAt(0, 8, 21)).toBe("08:00");
+    expect(timeAt(0.5, 8, 20)).toBe("14:00");
+    expect(timeAt(0.55, 8, 20)).toBe("14:30");
+  });
+
+  it("stays on the grid at its very edges", () => {
+    expect(timeAt(-0.01, 8, 21)).toBe("08:00");
+    expect(timeAt(1, 8, 24)).toBe("23:30");
   });
 
   it("knows whether a moment falls inside a stretch", () => {

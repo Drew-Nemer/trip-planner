@@ -1,4 +1,5 @@
 import type { GarmentSlot, PackingItem } from "@/lib/database.types";
+import { brandSlot } from "./croquis/brands";
 
 export type Slot = GarmentSlot;
 
@@ -19,10 +20,26 @@ export const SLOTS: Record<Slot, string> = {
 export const SLOT_VALUES = Object.keys(SLOTS) as Slot[];
 
 // Checked in order: a "sweater dress" is a dress, a "puffer vest" a layer.
+// Each word is a pattern, so it can say what must not follow it: "dress"
+// is not the start of "dress shirt".
 const KEYWORDS: [Slot, string[]][] = [
   [
     "bag",
-    ["purse", "clutch", "handbag", "tote", "crossbody", "backpack", "bag"],
+    [
+      "purse",
+      "clutch",
+      "handbag",
+      "tote",
+      "crossbody",
+      "backpack",
+      "bag",
+      "satchel",
+      "wristlet",
+      "duffel",
+      "duffle",
+      "weekender",
+      "fanny pack",
+    ],
   ],
   [
     "shoes",
@@ -38,9 +55,33 @@ const KEYWORDS: [Slot, string[]][] = [
       "pump",
       "mule",
       "clog",
+      "stiletto",
+      "wedge",
+      "platform",
+      "slide",
+      "croc",
+      "bootie",
+      "espadrille",
+      "moccasin",
+      "mary jane",
+      "high-top",
+      "high top",
+      "flip flop",
+      "flip-flop",
+      "trainers",
     ],
   ],
-  ["dress", ["dress", "gown", "jumpsuit", "romper", "set"]],
+  [
+    "dress",
+    [
+      "dress(?! (?:shirt|pants|trousers|socks))",
+      "gown",
+      "jumpsuit",
+      "romper",
+      "playsuit",
+      "set",
+    ],
+  ],
   [
     "under",
     [
@@ -54,13 +95,16 @@ const KEYWORDS: [Slot, string[]][] = [
       "slip",
       "tights",
       "stocking",
+      "pantyhose",
+      "panty hose",
+      "hosiery",
+      "nylons",
       "sock",
       "thermal",
       "base layer",
       "long johns",
       "camisole",
       "cami",
-      "bodysuit",
     ],
   ],
   [
@@ -73,12 +117,24 @@ const KEYWORDS: [Slot, string[]][] = [
       "blazer",
       "cardigan",
       "vest",
-      "fleece",
+      "fleece(?!.*(?:leggings|pants|joggers|tights|socks))",
       "hoodie",
       "shacket",
       "poncho",
       "shawl",
-      "wrap",
+      "raincoat",
+      "peacoat",
+      "overcoat",
+      "trench",
+      "bomber",
+      "anorak",
+      "windbreaker",
+      "kimono",
+      "duster",
+      "cape",
+      "bolero",
+      "gilet",
+      "wrap(?! (?:skirt|top|blouse))",
     ],
   ],
   [
@@ -93,6 +149,12 @@ const KEYWORDS: [Slot, string[]][] = [
       "sweatpants",
       "joggers",
       "slacks",
+      "skort",
+      "culotte",
+      "chino",
+      "capri",
+      "khakis",
+      "cords",
     ],
   ],
   [
@@ -111,6 +173,16 @@ const KEYWORDS: [Slot, string[]][] = [
       "crewneck",
       "henley",
       "tunic",
+      "bodysuit",
+      "corset",
+      "bustier",
+      "bandeau",
+      "halter",
+      "pullover",
+      "jumper",
+      "flannel",
+      "button-down",
+      "button-up",
     ],
   ],
   [
@@ -129,6 +201,19 @@ const KEYWORDS: [Slot, string[]][] = [
       "watch",
       "belt",
       "scarf",
+      "scarves",
+      "beret",
+      "ear ?muff",
+      "head ?scarf",
+      "head ?scarves",
+      "hijab",
+      "kerchief",
+      "fedora",
+      "ushanka",
+      "snapback",
+      "bandana",
+      "glasses",
+      "brooch",
       "hat",
       "beanie",
       "cap",
@@ -154,6 +239,17 @@ export function slotByName(name: string): Slot | null {
 }
 
 /**
+ * Where a piece typed under one part of an outfit goes: where its name says,
+ * or where its brand is known for ("Levi's" are jeans), or where it was typed.
+ */
+export function slotTyped(name: string, under: Slot): Slot {
+  return slotByName(name) ?? brandSlot(name) ?? under;
+}
+
+// A brand only decides for things that are worn: "Travel docs" are papers.
+const WORN = new Set(["clothing", "shoes", "accessories", "other"]);
+
+/**
  * Where a piece belongs in an outfit: where someone said it goes, or else
  * worked out from its name and category.
  */
@@ -164,6 +260,8 @@ export function slotFor(
   if (item.category === "beauty") return "beauty";
   const byName = slotByName(item.name);
   if (byName) return byName;
+  const byBrand = WORN.has(item.category) && brandSlot(item.name);
+  if (byBrand) return byBrand;
   if (item.category === "shoes") return "shoes";
   if (item.category === "accessories") return "accessory";
   if (item.category === "clothing") return "top";
@@ -178,6 +276,10 @@ export const GARMENT_SUGGESTIONS = [
   "Silk blouse",
   "Tank top",
   "Bodysuit",
+  "Tube top",
+  "Corset top",
+  "Halter top",
+  "Cowl neck top",
   "Turtleneck",
   "Knit sweater",
   "Cashmere sweater",
@@ -196,8 +298,12 @@ export const GARMENT_SUGGESTIONS = [
   "Leggings",
   "Mini skirt",
   "Midi skirt",
+  "Pencil skirt",
+  "Pleated skirt",
+  "Maxi skirt",
   "Shorts",
   "Slip dress",
+  "Bodycon dress",
   "Sweater dress",
   "Maxi dress",
   "Little black dress",
@@ -207,6 +313,7 @@ export const GARMENT_SUGGESTIONS = [
   "Sneakers",
   "Ankle boots",
   "Knee-high boots",
+  "Cowboy boots",
   "Snow boots",
   "Heels",
   "Loafers",
@@ -233,4 +340,16 @@ export function hintsFor(slots: Set<Slot>): string[] {
   }
   if (!slots.has("shoes")) hints.push("No shoes yet");
   return hints;
+}
+
+/**
+ * A piece under a new name. It stays on the part of the body it was on: a
+ * name that would read as something else has its old part written down.
+ */
+export function renamedPiece<
+  T extends Pick<PackingItem, "name" | "category"> & { slot?: Slot | null },
+>(item: T, name: string): T {
+  const part = slotFor(item);
+  const next = { ...item, name };
+  return slotFor(next) === part ? next : { ...next, slot: part };
 }

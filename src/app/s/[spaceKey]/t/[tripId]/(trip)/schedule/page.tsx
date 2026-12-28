@@ -4,12 +4,16 @@ import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { QuickAdd } from "@/components/quick-add";
 import { quickAddActivity } from "@/features/itinerary/actions";
+import { AddPlan } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { Calendar, type Lane } from "@/features/schedule/calendar";
 import { DayStrip } from "@/features/schedule/day-strip";
+import { KeepBox } from "@/features/schedule/keep-box";
 import {
   daysShown,
   hoursShown,
@@ -18,7 +22,7 @@ import {
   VIEWS,
   type View,
 } from "@/features/schedule/layout";
-import { CalendarToolbar } from "@/features/schedule/toolbar";
+import { CalendarToolbar, PlanViewSwitch } from "@/features/schedule/toolbar";
 import { listPeople } from "@/features/spaces/queries";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
@@ -167,95 +171,120 @@ export default async function SchedulePage({
   // A day view names its day; wider views say what they span.
   const first = shown[0];
   const last = shown[shown.length - 1];
+  const beside = (step: 1 | -1) => {
+    const day = allDays[allDays.indexOf(first) + step];
+    return day ? { day, href: link({ from: day }) } : undefined;
+  };
+  const oneDay =
+    view === "day"
+      ? { day: first, earlier: beside(-1), later: beside(1) }
+      : undefined;
 
   return (
-    <div data-wide className="space-y-4">
-      <CalendarToolbar
-        view={view}
-        listHref={routes.trip(spaceKey, tripId)}
-        viewHref={(value) => link({ view: value })}
-        outfits={{ on: showOutfits, href: link({ outfits: !showOutfits }) }}
-        earlier={earlier}
-        later={later}
-      >
-        {/* Beside the switches where there is room; a phone has the arrows. */}
-        <div className="hidden min-w-0 flex-1 sm:block">
-          <DayStrip
-            days={allDays.map((day) => ({
-              day,
-              weekday: formatShortDay(day).slice(0, 3),
-              date: Number(day.slice(8)),
-              href: link({ from: day, view: view === "trip" ? "day" : view }),
-              shown: shown.includes(day),
-              inTrip: inTrip.has(day),
-            }))}
-          />
-        </div>
-        {only && (
-          <Link
-            href={link({ who: null })}
-            replace
-            scroll={false}
-            className="chip chip-on shrink-0"
-          >
-            <span className="as-typed">{only.label}</span> only
-            <X className="size-3.5" aria-label="Show everyone" />
-          </Link>
+    <PlanPanels spaceKey={spaceKey} tripId={tripId}>
+      <div data-wide className="space-y-4">
+        <TitleBar
+          spaceKey={spaceKey}
+          tripId={tripId}
+          title="Plan"
+          days={oneDay}
+          tools={
+            <PlanViewSwitch
+              current={view}
+              listHref={`${routes.trip(spaceKey, tripId)}${showOutfits ? "" : "?outfits=off"}`}
+              viewHref={(value) => link({ view: value })}
+              outfits={{
+                on: showOutfits,
+                href: link({ outfits: !showOutfits }),
+              }}
+            />
+          }
+          add={
+            <AddPlan
+              spaceKey={spaceKey}
+              tripId={tripId}
+              day={shown.length === 1 ? first : undefined}
+            />
+          }
+        />
+        <CalendarToolbar
+          earlier={oneDay ? null : earlier}
+          later={oneDay ? null : later}
+        >
+          {/* Where there is room; a phone has the arrows, or the strip's days. */}
+          <div className="hidden min-w-0 flex-1 sm:block">
+            <DayStrip
+              days={allDays.map((day) => ({
+                day,
+                weekday: formatShortDay(day).slice(0, 3),
+                date: Number(day.slice(8)),
+                href: link({ from: day, view: view === "trip" ? "day" : view }),
+                shown: shown.includes(day),
+                inTrip: inTrip.has(day),
+              }))}
+            />
+          </div>
+          {only && (
+            <Link
+              href={link({ who: null })}
+              replace
+              scroll={false}
+              className="chip chip-on shrink-0"
+            >
+              <span className="as-typed">{only.label}</span> only
+              <X className="size-3.5" aria-label="Show everyone" />
+            </Link>
+          )}
+        </CalendarToolbar>
+
+        <p className="sr-only" aria-live="polite">
+          Showing{" "}
+          {first === last
+            ? `${formatWeekday(first)}, ${formatMonthDay(first)}`
+            : `${formatMonthDay(first)} to ${formatMonthDay(last)}`}
+        </p>
+
+        {empty && (
+          <div className="max-w-2xl">
+            <Empty
+              icon={CalendarDays}
+              title={
+                activities.length === 0
+                  ? "No plans yet"
+                  : `No plans on ${first === last ? "this day" : "these days"} yet`
+              }
+            >
+              Dinner at 7, a ski lesson, the train home. Pick an hour to put one
+              there, or type it here with its time.
+            </Empty>
+          </div>
         )}
-      </CalendarToolbar>
+        {/* Above the hours, where it can be seen without scrolling past them. */}
+        <KeepBox key={`${view} ${from}`} wanted={empty || view === "day"}>
+          <div className="max-w-2xl">
+            <QuickAdd
+              onAdd={quickAddActivity.bind(null, spaceKey, tripId, first)}
+              label={`Add a plan for ${formatWeekday(first)}, ${formatMonthDay(first)}`}
+              placeholder={`${formatWeekday(first)}: dinner 7pm`}
+            />
+          </div>
+        </KeepBox>
 
-      <p className="sr-only" aria-live="polite">
-        Showing{" "}
-        {first === last
-          ? `${formatWeekday(first)}, ${formatMonthDay(first)}`
-          : `${formatMonthDay(first)} to ${formatMonthDay(last)}`}
-      </p>
-
-      {empty && (
-        <div className="max-w-2xl">
-          <Empty
-            icon={CalendarDays}
-            title={
-              activities.length === 0
-                ? "No plans yet"
-                : `No plans on ${first === last ? "this day" : "these days"} yet`
-            }
-          >
-            Dinner at 7, a ski lesson, the train home. Type one below and it
-            lands on the calendar at its time.
-          </Empty>
-          <QuickAdd
-            onAdd={quickAddActivity.bind(null, spaceKey, tripId, first)}
-            label={`Add a plan for ${formatWeekday(first)}, ${formatMonthDay(first)}`}
-            placeholder="Dinner 7pm, or “sushi?” for a maybe"
-          />
-        </div>
-      )}
-
-      <Calendar
-        days={days}
-        hours={hours}
-        inTrip={inTrip}
-        dayHref={(day) => link({ view: "day", from: day })}
-        lanes={lanes}
-        outfits={new Map(outfits.map((outfit) => [outfit.id, outfit]))}
-        wornFor={wornFor}
-        people={people}
-        spaceKey={spaceKey}
-        tripId={tripId}
-        tripMode={trip.travel_mode}
-        roomy={shown.length === 1}
-      />
-
-      {view === "day" && !empty && (
-        <div className="max-w-2xl">
-          <QuickAdd
-            onAdd={quickAddActivity.bind(null, spaceKey, tripId, first)}
-            label={`Add a plan for ${formatWeekday(first)}, ${formatMonthDay(first)}`}
-            placeholder="Add another… “Dinner 7pm”"
-          />
-        </div>
-      )}
-    </div>
+        <Calendar
+          days={days}
+          hours={hours}
+          inTrip={inTrip}
+          dayHref={(day) => link({ view: "day", from: day })}
+          lanes={lanes}
+          outfits={new Map(outfits.map((outfit) => [outfit.id, outfit]))}
+          wornFor={wornFor}
+          people={people}
+          spaceKey={spaceKey}
+          tripId={tripId}
+          tripMode={trip.travel_mode}
+          roomy={shown.length === 1}
+        />
+      </div>
+    </PlanPanels>
   );
 }

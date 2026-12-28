@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
+import { AddButton } from "@/features/navigation/add-button";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { addPackingItems, addToBag } from "@/features/packing/actions";
 import { AddBag, BagIcon, EditBag } from "@/features/packing/bag-sheet";
+import { BagSection } from "@/features/packing/bag-tray";
 import { bagOwner } from "@/features/packing/bags";
 import { PACKING_CATEGORIES } from "@/features/packing/categories";
 import {
@@ -27,10 +30,13 @@ import {
   SelectToggle,
 } from "@/features/packing/selection";
 import { PackingToolbar } from "@/features/packing/toolbar";
+import { PackingViewSwitch } from "@/features/packing/view-switch";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
+import { getTrip } from "@/features/trips/queries";
 import type { PackingCategory } from "@/lib/database.types";
+import { daysBetween } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Packing" };
@@ -46,10 +52,7 @@ const NOTHING_TO_SHOW = {
   loose: "Everything here is in a bag.",
 } as const;
 
-export default async function PackingPage({
-  params,
-  searchParams,
-}: {
+type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
   searchParams: Promise<{
     who?: string;
@@ -59,18 +62,79 @@ export default async function PackingPage({
     sort?: string;
     packed?: string;
   }>;
-}) {
-  const { spaceKey, tripId } = await params;
+};
+
+/** How the address says the list is shown. */
+async function readShown(searchParams: Props["searchParams"]) {
   const query = await searchParams;
-  const who = query.who ?? "all";
   // "by=bag" and "packed=hide" are how older links said bags and left to pack.
-  const view = toPackingView(
-    query.view ?? (query.by === "bag" ? "bags" : undefined),
+  return {
+    who: query.who ?? "all",
+    view: toPackingView(
+      query.view ?? (query.by === "bag" ? "bags" : undefined),
+    ),
+    show: toPackingShow(
+      query.show ?? (query.packed === "hide" ? "left" : undefined),
+    ),
+    sort: toPackingSort(query.sort),
+  };
+}
+
+export default async function PackingPage(props: Props) {
+  const { spaceKey, tripId } = await props.params;
+  const shown = await readShown(props.searchParams);
+  return (
+    <>
+      <TitleBar
+        spaceKey={spaceKey}
+        tripId={tripId}
+        title="Packing"
+        tools={
+          <PackingViewSwitch spaceKey={spaceKey} tripId={tripId} {...shown} />
+        }
+        add={
+          <span data-tour="packing-add" className="inline-flex">
+            <AddButton adds="Item" title="Add an item">
+              <AddThings spaceKey={spaceKey} tripId={tripId} who={shown.who} />
+            </AddButton>
+          </span>
+        }
+      />
+      <Packing {...props} />
+    </>
   );
-  const show = toPackingShow(
-    query.show ?? (query.packed === "hide" ? "left" : undefined),
+}
+
+/** The box that adds things, for whoever the list is showing. */
+async function AddThings({
+  spaceKey,
+  tripId,
+  who,
+}: {
+  spaceKey: string;
+  tripId: string;
+  who: string;
+}) {
+  const [trip, items, people] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    listPeople(spaceKey),
+  ]);
+  return (
+    <PackingAdd
+      key={who}
+      people={people}
+      defaultPersonId={people.find((person) => person.id === who)?.id ?? null}
+      days={daysBetween(trip.start_date, trip.end_date) + 1}
+      listed={filterByWho(items, who).map((item) => item.name.toLowerCase())}
+      onAdd={addPackingItems.bind(null, spaceKey, tripId)}
+    />
   );
-  const sort = toPackingSort(query.sort);
+}
+
+async function Packing({ params, searchParams }: Props) {
+  const { spaceKey, tripId } = await params;
+  const { who, view, show, sort } = await readShown(searchParams);
   const [allItems, people, outfitLinks, { saved, onTrip }] = await Promise.all([
     listPackingItems(spaceKey, tripId),
     listPeople(spaceKey),
@@ -106,8 +170,9 @@ export default async function PackingPage({
     <PackingSelection
       spaceKey={spaceKey}
       tripId={tripId}
-      items={allItems.map(({ id, bag_id, bag, pocket, packed }) => ({
+      items={allItems.map(({ id, name, bag_id, bag, pocket, packed }) => ({
         id,
+        name,
         bag_id,
         bag,
         pocket,
@@ -132,16 +197,10 @@ export default async function PackingPage({
       }
     >
       <div className="space-y-5">
-        <div data-tour="packing-add">
-          <PackingAdd
-            key={who}
-            people={people}
-            defaultPersonId={person?.id ?? null}
-            listed={items.map((item) => item.name.toLowerCase())}
-            onAdd={addPackingItems.bind(null, spaceKey, tripId)}
-          />
-        </div>
-
+        {/* An empty list starts right here; later the strip's button adds. */}
+        {allItems.length === 0 && (
+          <AddThings spaceKey={spaceKey} tripId={tripId} who={who} />
+        )}
         {allItems.length === 0 ? (
           <div className="card space-y-3 p-6">
             <p className="text-muted-foreground">
@@ -174,13 +233,12 @@ export default async function PackingPage({
               <SelectToggle />
             </PackingToolbar>
 
-            {view === "bags" && (
+            {view === "bags" && onTrip.length === 0 && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <AddBag people={people} />
                 <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
-                  {onTrip.length === 0
-                    ? "No bags on this trip yet. Add one, then tick things into it."
-                    : "A tick means it is in the bag."}
+                  No bags on this trip yet. Add one, then hold a thing and drag
+                  it in.
                 </p>
               </div>
             )}
@@ -212,7 +270,7 @@ export default async function PackingPage({
                   const count = block.bag
                     ? inBag(allItems, block.bag.id)
                     : { total: block.total, left: block.left };
-                  return (
+                  const section = (
                     <section
                       key={block.key}
                       aria-label={block.label}
@@ -299,9 +357,22 @@ export default async function PackingPage({
                       )}
                     </section>
                   );
+                  return view === "bags" ? (
+                    <BagSection
+                      key={block.key}
+                      bagId={block.bag?.id ?? null}
+                      bags={onTrip}
+                    >
+                      {section}
+                    </BagSection>
+                  ) : (
+                    section
+                  );
                 })}
               </div>
             )}
+
+            {view === "bags" && onTrip.length > 0 && <AddBag people={people} />}
 
             {packedIds.length > 0 && (
               <div className="flex flex-col items-start gap-1 pt-2">

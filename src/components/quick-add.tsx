@@ -29,8 +29,10 @@ export function QuickAdd({
   placeholder,
   label,
   aside,
+  inside,
   suggestions,
   suggest,
+  preview,
   id,
 }: {
   onAdd: (text: string) => Promise<unknown>;
@@ -39,6 +41,8 @@ export function QuickAdd({
   label: string;
   /** An extra control shown beside the input, such as who an item is for. */
   aside?: ReactNode;
+  /** A round button at the end of the empty box; it steps aside for typing. */
+  inside?: ReactNode;
   /** Offered as autocomplete while typing. */
   suggestions?: string[];
   /**
@@ -46,6 +50,8 @@ export function QuickAdd({
    * on one adds everything typed so far with that guess in place.
    */
   suggest?: (typed: string) => string[];
+  /** Shown under the box for the piece being typed, such as its picture. */
+  preview?: (typed: string) => ReactNode;
   /** For the input, so a button elsewhere can put the cursor in it. */
   id?: string;
 }) {
@@ -72,18 +78,25 @@ export function QuickAdd({
         if (text) add(text);
       }}
     >
-      <input
-        ref={input}
-        id={id}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        className="input min-w-0 flex-1"
-        placeholder={placeholder}
-        aria-label={label}
-        enterKeyHint="done"
-        autoComplete="off"
-        list={suggestions ? listId : undefined}
-      />
+      <div className="relative min-w-0 flex-1">
+        <input
+          ref={input}
+          id={id}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          className={`input w-full ${inside && !value ? "pr-11" : ""}`}
+          placeholder={placeholder}
+          aria-label={label}
+          enterKeyHint="done"
+          autoComplete="off"
+          list={suggestions ? listId : undefined}
+        />
+        {inside && !value && (
+          <span className="absolute inset-y-0 right-0 grid place-items-center">
+            {inside}
+          </span>
+        )}
+      </div>
       {suggestions && (
         <datalist id={listId}>
           {suggestions.map((suggestion) => (
@@ -102,13 +115,14 @@ export function QuickAdd({
       </button>
     </form>
   );
-  if (!suggest) return form;
+  if (!suggest && !preview) return form;
 
   const { before, typed } = lastPiece(value);
-  const guesses = suggest(typed);
+  const guesses = suggest?.(typed) ?? [];
   return (
     <div>
       {form}
+      {typed.trim() && preview?.(typed.trim())}
       {guesses.length > 0 && (
         <ul
           aria-label="Suggestions"

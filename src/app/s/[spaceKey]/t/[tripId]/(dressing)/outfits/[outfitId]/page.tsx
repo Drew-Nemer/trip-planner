@@ -13,6 +13,7 @@ import {
 } from "@/features/outfits/actions";
 import { Dresser } from "@/features/outfits/dresser";
 import { slotFor } from "@/features/outfits/garments";
+import { setPieceLook } from "@/features/outfits/look-actions";
 import { OutfitWeather } from "@/features/outfits/outfit-weather";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { whenLabel } from "@/features/outfits/when";
@@ -113,6 +114,7 @@ export default async function OutfitPage({
         onAdd={addPieces.bind(null, spaceKey, outfit.id)}
         onPack={setPackedMany.bind(null, spaceKey)}
         onStyling={setStyling.bind(null, spaceKey, outfit.id)}
+        onLook={setPieceLook.bind(null, spaceKey)}
       />
     </main>
   );

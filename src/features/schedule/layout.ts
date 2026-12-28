@@ -1,5 +1,5 @@
 import { byTime } from "@/features/itinerary/days";
-import { planKind } from "@/features/itinerary/kinds";
+import { isMoment } from "@/features/itinerary/kinds";
 import type { Activity } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
 
@@ -51,17 +51,6 @@ export function minutesOf(time: string): number {
 
 const isStay = (activity: Activity) =>
   activity.category === "lodging" && activity.end_day !== null;
-
-/**
- * True for something that happens at a time and has no length of its own:
- * getting up, lights out, checking in or out. The calendar draws it as a
- * line at its time, not as an hour-long block. Giving it an end time makes
- * it a block again, so "Get ready 6 to 6:45" still takes its 45 minutes.
- */
-export function isMoment(activity: Activity): boolean {
-  if (isStay(activity)) return true;
-  return !activity.end_time && planKind(activity).outfit === "never";
-}
 
 /**
  * When a plan sits on a day's hours, or null when it has no time there.
@@ -124,6 +113,78 @@ export function sideBySide<T extends Span>(blocks: T[]): Placed<T>[] {
   }
   close();
   return placed;
+}
+
+/** Where a block goes in a column too narrow to split. */
+export type Piled<T> = T & {
+  /** Its top and foot, in minutes after midnight like a span. */
+  top: number;
+  foot: number;
+  /** How much of it stays in sight, before the next one covers it. */
+  inSight: number;
+  /** How many columns must fit before it moves back beside the others. */
+  splitsAt: number;
+  /** No room for it in the pile: it is listed behind "+2 more". */
+  folded: boolean;
+};
+
+/**
+ * The same blocks for a narrow column, where splitting it would leave no
+ * room to read. Each keeps the full width and its own hour, lying over the
+ * end of the one before. Where that would cover a name, it slides down just
+ * far enough, and a fourth at the same hour is folded away.
+ */
+export function pile<T extends Span & { moment: boolean }>(
+  blocks: Placed<T>[],
+  /** How many minutes tall a name and its time are. */
+  strip: number,
+): Piled<Placed<T>>[] {
+  const piled: Piled<Placed<T>>[] = [];
+  let last: Piled<Placed<T>> | null = null;
+  for (const block of blocks) {
+    const tangled = block.columns > 1;
+    const length = block.end - block.start;
+    const needs = block.moment ? MOMENT : tangled ? strip : length;
+    const free = last ? last.top + last.inSight : 0;
+    const top = Math.max(block.start, free);
+    const moved = top > block.start;
+    const folded = moved && top - block.start > strip * 2;
+    const next: Piled<Placed<T>> = {
+      ...block,
+      top,
+      foot: Math.max(block.end, top + needs),
+      inSight: Math.min(needs, strip),
+      splitsAt: tangled ? block.columns : moved && last ? last.splitsAt : 1,
+      folded,
+    };
+    piled.push(next);
+    if (!folded) last = next;
+  }
+  // Now that every top is known: what shows of each is what the next leaves.
+  const shown = piled.filter((block) => !block.folded);
+  shown.forEach((block, index) => {
+    const after = shown[index + 1];
+    block.inSight =
+      Math.min(block.foot, after ? after.top : block.foot) - block.top;
+  });
+  return piled;
+}
+
+/** What was folded away, by the last block still in sight above it. */
+export function foldsOf<T extends { folded: boolean }>(
+  piled: T[],
+): { under: T; blocks: T[] }[] {
+  const folds: { under: T; blocks: T[] }[] = [];
+  let under: T | null = null;
+  for (const block of piled) {
+    if (!block.folded) under = block;
+    else if (under) {
+      const fold = folds.find((known) => known.under === under);
+      if (fold) fold.blocks.push(block);
+      else folds.push({ under, blocks: [block] });
+    }
+  }
+  return folds;
 }
 
 export type PlanBlock = Span & {
@@ -241,6 +302,21 @@ export function covered(span: Span, by: Span[]): boolean {
   return by.some(
     (other) => other.start <= span.start && span.start < other.end,
   );
+}
+
+/**
+ * The half hour at a point down a day's column, from 0 at its top to 1 at
+ * its foot: where a tap on free time starts a plan.
+ */
+export function timeAt(
+  along: number,
+  fromHour: number,
+  toHour: number,
+): string {
+  const halves = Math.floor((toHour - fromHour) * 2 * along);
+  const last = (toHour - fromHour) * 2 - 1;
+  const minutes = fromHour * 60 + Math.min(Math.max(halves, 0), last) * 30;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 /**

@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { DragPiece } from "@/components/kit/motion";
 
 /**
  * A button that opens its children in a panel: a bottom sheet on phones, a
@@ -14,6 +15,7 @@ export function Sheet({
   triggerClassName,
   triggerLabel,
   triggerId,
+  piece,
   children,
 }: {
   title: string;
@@ -23,6 +25,12 @@ export function Sheet({
   triggerLabel?: string;
   /** Lets another control open the panel by clicking this trigger. */
   triggerId?: string;
+  /**
+   * Makes the trigger something to pick up as well: press and hold it, or
+   * drag it with a mouse, and drop it on a target of the `DragArea` around
+   * it. A tap still opens the panel.
+   */
+  piece?: { id: string; type?: string };
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -34,21 +42,37 @@ export function Sheet({
 
   return (
     <>
-      <button
-        type="button"
-        id={triggerId}
-        className={triggerClassName}
-        aria-label={triggerLabel}
-        onClick={() => setOpen(true)}
-      >
-        {trigger}
-      </button>
+      {piece ? (
+        <DragPiece
+          id={piece.id}
+          type={piece.type}
+          lift="hold"
+          className={triggerClassName}
+          aria-label={triggerLabel}
+          onActivate={() => setOpen(true)}
+        >
+          {trigger}
+        </DragPiece>
+      ) : (
+        <button
+          type="button"
+          id={triggerId}
+          className={triggerClassName}
+          aria-label={triggerLabel}
+          onClick={() => setOpen(true)}
+        >
+          {trigger}
+        </button>
+      )}
       {open && (
         // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
         <dialog
           ref={dialog}
-          className="sheet"
-          onClose={() => setOpen(false)}
+          className="sheet text-left"
+          onClose={(event) => {
+            // React also reports the closing of a panel opened from this one.
+            if (event.target === event.currentTarget) setOpen(false);
+          }}
           onClick={(event) => {
             // A click on the dialog element itself is a click on the backdrop.
             if (event.target === dialog.current) dialog.current.close();

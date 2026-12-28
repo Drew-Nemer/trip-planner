@@ -437,6 +437,26 @@
 @utility icon-ink {
   color: color-mix(in oklab, var(--tint, var(--brand)) 80%, var(--foreground));
 }
+/* A raised piece in the icon's colour, like a tile from a game: light along
+   its top edge, thickness along the bottom. The one spot of colour on a row
+   that is otherwise plain. `piece-outline` is where a piece would go. */
+@utility piece {
+  --piece: color-mix(in oklab, var(--tint, var(--brand)) 88%, black);
+  color: white;
+  background: linear-gradient(
+    color-mix(in oklab, var(--piece) 84%, white),
+    var(--piece)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 2px 0 color-mix(in oklab, var(--piece) 72%, black),
+    0 4px 6px -1px rgb(17 17 20 / 0.22);
+}
+@utility piece-outline {
+  color: color-mix(in oklab, var(--tint, var(--brand)) 80%, var(--foreground));
+  background: var(--background);
+  border: 1.5px dashed currentColor;
+}
 
 /* Small capitals for a short label of one to three words: a tab, a section
    name, a status. Never for a name, a plan, an item or a sentence. */
@@ -587,6 +607,43 @@
   .btn {
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
   }
+  /* The tools at the end of the title strip: small to look at, with the full
+     44 px to touch. */
+  .strip-tool {
+    @apply relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-[0.8125rem] border border-foreground/10 bg-glass-strong px-2 text-sm font-semibold whitespace-nowrap lg:px-2.5;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -3px 0;
+    }
+    &:hover {
+      @apply border-foreground/25;
+    }
+  }
+  .strip-add {
+    @apply border-primary bg-primary pr-3 pl-2 font-bold text-primary-foreground hover:border-primary hover:bg-pine-deep;
+  }
+  /* One of the four areas in the menu. The current one fills with its own
+     deep color: the area's shade, halfway to ink. */
+  .area-link {
+    @apply flex items-center font-semibold text-muted-foreground transition-colors hover:text-foreground;
+    &[aria-current="page"] {
+      background: color-mix(in oklab, var(--area-shade) 50%, var(--foreground));
+      @apply font-bold text-white;
+    }
+  }
+  .area-trip {
+    --area-shade: #3f5964;
+  }
+  .area-plan {
+    --area-shade: var(--color-indigo-600);
+  }
+  .area-outfits {
+    --area-shade: var(--color-pink-600);
+  }
+  .area-packing {
+    --area-shade: var(--color-amber-600);
+  }
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-pine-deep;
   }
@@ -697,7 +754,7 @@
 }
 
 dialog.sheet {
-  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl p-0 text-foreground sm:m-auto sm:max-w-lg sm:rounded-3xl;
+  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl p-0 text-foreground sm:m-auto sm:max-w-lg sm:rounded-3xl lg:mt-21 lg:mr-3 lg:mb-auto lg:ml-auto lg:max-h-[calc(100dvh-6rem)] lg:w-104;
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
@@ -707,6 +764,50 @@ dialog.sheet {
 }
 dialog.sheet::backdrop {
   background: rgb(14 16 32 / 0.35);
+}
+/* On a computer it is a panel under the right end of the bar, and the page
+   stays in plain sight beside it. */
+@media (width >= 64rem) {
+  dialog.sheet::backdrop {
+    background: rgb(14 16 32 / 0.08);
+  }
+}
+
+/* One plan, opened: a card between the bars on a phone, a panel down the
+   right side of a computer, where the plans beside it stay in view. */
+dialog.plan-panel {
+  @apply mx-auto mt-auto mb-[calc(0.625rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-3 lg:mr-3 lg:max-h-[calc(100dvh-1.5rem)] lg:w-[23.5rem];
+  background: var(--glass-strong);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  animation: plan-panel-in 180ms ease-out;
+}
+dialog.plan-panel::backdrop {
+  background: rgb(214 226 233 / 0.55);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+@media (min-width: 64rem) {
+  dialog.plan-panel::backdrop {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* On the panel's own white, a small button wears the pale blue of the four. */
+dialog.plan-panel .plan-link {
+  background: rgb(228 237 242 / 0.8);
+}
+dialog.plan-panel .plan-link:hover {
+  background: #d7e4eb;
+}
+@keyframes plan-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 
 /* shadcn/ui's floating pieces get the same glass. */
@@ -735,6 +836,7 @@ dialog.sheet::backdrop {
   .glass,
   .glass-strong,
   dialog.sheet,
+  dialog.plan-panel,
   [data-slot="dialog-content"],
   [data-slot="sheet-content"],
   [data-slot="drawer-content"] {
@@ -746,6 +848,7 @@ dialog.sheet::backdrop {
   .glass-strong,
   .card,
   dialog.sheet,
+  dialog.plan-panel,
   [data-slot="dialog-content"],
   [data-slot="sheet-content"],
   [data-slot="drawer-content"] {
@@ -753,6 +856,25 @@ dialog.sheet::backdrop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+}
+
+/* Where the bars at the top begin: under the phone's own status bar, and
+   under the line that says there is no signal while it is showing. */
+:root {
+  --safe-top: env(safe-area-inset-top);
+  /* Where the bars end, for a page that is a scene and runs under them:
+     its own words and tools stay between these two. */
+  --frame-top: calc(4.125rem + var(--safe-top));
+  --frame-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+@media (width >= 48rem) {
+  :root {
+    --frame-top: calc(4.5rem + var(--safe-top));
+    --frame-bottom: 0rem;
+  }
+}
+:root:has([data-offline]) {
+  --safe-top: calc(env(safe-area-inset-top) + 2.75rem);
 }
 
 /* Less motion when the phone asks for it: things change, nothing travels. */
