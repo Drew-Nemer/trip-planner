@@ -180,12 +180,13 @@ export function OutfitCard({
       <div className="mt-3 flex items-center gap-2">
         <Link
           href={routes.outfit(spaceKey, outfit.trip_id, outfit.id)}
+          data-tour="outfit-dress"
           className="btn btn-quiet shrink-0 px-4"
         >
           <Shirt className="size-4" /> Dress
           <span className="sr-only"> {outfit.name}</span>
         </Link>
-        <div className="min-w-0 flex-1">
+        <div data-tour="outfit-pieces" className="min-w-0 flex-1">
           <QuickAdd
             onAdd={addPieces.bind(null, spaceKey, outfit.id)}
             label={`Add pieces to ${outfit.name}`}

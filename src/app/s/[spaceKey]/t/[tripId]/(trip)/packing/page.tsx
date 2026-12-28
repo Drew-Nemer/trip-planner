@@ -124,13 +124,15 @@ export default async function PackingPage({
       pockets={pockets}
     >
       <div className="space-y-5">
-        <PackingAdd
-          key={who}
-          people={people}
-          defaultPersonId={person?.id ?? null}
-          listed={items.map((item) => item.name.toLowerCase())}
-          onAdd={addPackingItems.bind(null, spaceKey, tripId)}
-        />
+        <div data-tour="packing-add">
+          <PackingAdd
+            key={who}
+            people={people}
+            defaultPersonId={person?.id ?? null}
+            listed={items.map((item) => item.name.toLowerCase())}
+            onAdd={addPackingItems.bind(null, spaceKey, tripId)}
+          />
+        </div>
 
         {allItems.length === 0 ? (
           <div className="card space-y-3 p-6">
@@ -171,14 +173,16 @@ export default async function PackingPage({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <SegmentedLinks
-                label="Packing view"
-                current={view}
-                options={VIEWS.map((option) => ({
-                  ...option,
-                  href: href({ view: option.value }),
-                }))}
-              />
+              <div data-tour="packing-views">
+                <SegmentedLinks
+                  label="Packing view"
+                  current={view}
+                  options={VIEWS.map((option) => ({
+                    ...option,
+                    href: href({ view: option.value }),
+                  }))}
+                />
+              </div>
               <SelectToggle />
             </div>
 
@@ -198,17 +202,19 @@ export default async function PackingPage({
                 />
               )}
               {packed > 0 && (
-                <LayerChip
-                  on={hidePacked}
-                  href={href({ hidePacked: !hidePacked })}
-                >
-                  {hidePacked ? (
-                    <EyeOff className="size-4" aria-hidden />
-                  ) : (
-                    <Eye className="size-4" aria-hidden />
-                  )}
-                  {hidePacked ? "Packed hidden" : "Hide packed"}
-                </LayerChip>
+                <span data-tour="packing-hide-packed" className="inline-flex">
+                  <LayerChip
+                    on={hidePacked}
+                    href={href({ hidePacked: !hidePacked })}
+                  >
+                    {hidePacked ? (
+                      <EyeOff className="size-4" aria-hidden />
+                    ) : (
+                      <Eye className="size-4" aria-hidden />
+                    )}
+                    {hidePacked ? "Packed hidden" : "Hide packed"}
+                  </LayerChip>
+                </span>
               )}
             </div>
 

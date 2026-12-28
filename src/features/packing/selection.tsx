@@ -405,6 +405,7 @@ export function SelectToggle() {
     <button
       type="button"
       aria-pressed={selecting}
+      data-tour="packing-select"
       className={`chip cursor-pointer ${selecting ? "chip-on" : ""}`}
       onClick={selecting ? stop : start}
     >
@@ -497,6 +498,7 @@ export function RepackButton({
   return (
     <button
       type="button"
+      data-tour="packing-repack"
       className="btn btn-quiet"
       onClick={() => {
         const before = items.filter((item) => ids.includes(item.id));
