@@ -1,3 +1,4 @@
+import type { Figure } from "@/features/spaces/avatar";
 import { lookFor, stylingFor } from "./croquis/croquis";
 import { CroquisFigure } from "./croquis/croquis-figure";
 import { SLOT_VALUES, SLOTS, type Slot } from "./garments";
@@ -13,6 +14,7 @@ export function OutfitFigure({
   pieces,
   label,
   styling,
+  figure,
   withoutLayers = false,
 }: {
   pieces: WornPiece[];
@@ -20,6 +22,8 @@ export function OutfitFigure({
   label: string;
   /** The outfit's styling note; hair and lips are read from it. */
   styling?: string | null;
+  /** What the wearer looks like. Left out, the usual figure is drawn. */
+  figure?: Figure;
   /** Draws the look with the coat off. The list still names it. */
   withoutLayers?: boolean;
 }) {
@@ -34,7 +38,9 @@ export function OutfitFigure({
         looks={looks}
         label={label}
         className="h-full w-auto shrink-0"
-        {...stylingFor(styling ?? "")}
+        skin={figure?.skin}
+        build={figure?.build}
+        {...stylingFor(styling ?? "", figure?.hair)}
       />
       {pieces.length === 0 ? (
         <p className="m-auto max-w-40 text-center text-sm text-muted-foreground">

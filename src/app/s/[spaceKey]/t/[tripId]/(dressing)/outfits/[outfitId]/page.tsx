@@ -1,12 +1,16 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Sheet } from "@/components/sheet";
 import { addPieces, setPieceWorn } from "@/features/outfits/actions";
 import { Dresser } from "@/features/outfits/dresser";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { whenLabel } from "@/features/outfits/when";
 import { listPackingItems } from "@/features/packing/queries";
+import { setAvatar } from "@/features/spaces/actions";
+import { figureOf } from "@/features/spaces/avatar";
+import { FigurePicker } from "@/features/spaces/figure-picker";
 import { listPeople } from "@/features/spaces/queries";
 import { routes } from "@/lib/routes";
 
@@ -45,15 +49,35 @@ export default async function OutfitPage({
         <ChevronLeft className="size-4" /> All outfits
       </Link>
       <h1 className="font-display text-3xl leading-tight">{outfit.name}</h1>
-      <p className="mt-0.5 mb-3 text-sm text-muted-foreground">
-        {[wearer?.name, whenLabel(outfit)].filter(Boolean).join(" · ") ||
-          "For anyone"}
-      </p>
+      <div className="mt-0.5 mb-3 flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {[wearer?.name, whenLabel(outfit)].filter(Boolean).join(" · ") ||
+            "For anyone"}
+        </p>
+        {wearer && (
+          <Sheet
+            title={`${wearer.name}’s figure`}
+            triggerClassName="plan-link cursor-pointer"
+            trigger={
+              <>
+                <UserRound className="size-4" /> Figure
+              </>
+            }
+          >
+            <FigurePicker
+              name={wearer.name}
+              avatar={wearer.avatar}
+              onChange={setAvatar.bind(null, spaceKey, wearer.id)}
+            />
+          </Sheet>
+        )}
+      </div>
       <Dresser
         closet={closet}
         worn={worn}
         name={outfit.name}
         styling={outfit.styling}
+        figure={wearer && figureOf(wearer.avatar)}
         onWear={setPieceWorn.bind(null, spaceKey, outfit.id)}
         onAdd={addPieces.bind(null, spaceKey, outfit.id)}
       />

@@ -33,7 +33,7 @@ export default async function TripLayout({
   ]);
 
   return (
-    <div className="flex flex-1 flex-col pb-28 sm:pb-10 sm:pl-[6.5rem] lg:pl-72">
+    <div className="flex min-w-0 flex-1 flex-col pb-28 sm:pb-10 sm:pl-[6.5rem] lg:pl-72">
       <TripNav
         spaceKey={spaceKey}
         tripId={trip.id}

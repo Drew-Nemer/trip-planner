@@ -84,7 +84,17 @@ export function origins(activities: Activity[]): Map<string, Located> {
         plan.start_time && since
           ? toMinutes(plan.start_time) - toMinutes(since) <= LONG_GAP
           : false;
-      const origin = before && soonAfter ? before : wokeUpAt;
+      // On arrival day the stay only counts once they have checked in.
+      const checkedInto = stays
+        .filter(
+          (stay) =>
+            stay.day === day &&
+            stay.start_time !== null &&
+            plan.start_time !== null &&
+            stay.start_time <= plan.start_time,
+        )
+        .find(isLocated);
+      const origin = before && soonAfter ? before : (checkedInto ?? wokeUpAt);
       if (!origin || origin.id === plan.id) return;
       if (pointKey(origin) === pointKey(plan)) return;
       found.set(plan.id, origin);
