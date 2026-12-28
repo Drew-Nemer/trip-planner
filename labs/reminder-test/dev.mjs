@@ -16,6 +16,8 @@ const TYPES = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ics": "text/calendar; charset=utf-8",
   ".webmanifest": "application/manifest+json",
 };
 

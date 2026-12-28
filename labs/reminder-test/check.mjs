@@ -246,13 +246,13 @@ try {
     "a notification with a wait is answered at once and sent when it is due",
     async () => {
       const asked = Date.now();
+      const due = asked + 2000;
       const response = await ask({
         subscription: subscriptionAt("/push/later"),
         round: "locked",
         id: "locked-1",
-        waitSeconds: 2,
+        due,
       });
-      const answer = await response.json();
       assert.equal(response.status, 202);
       assert.ok(
         Date.now() - asked < 500,
@@ -263,7 +263,7 @@ try {
       const sent = received.get("/push/later");
       assert.ok(sent, "it is sent once the wait is over");
       const message = JSON.parse(decrypt(sent.body));
-      assert.equal(message.notification.data.due, Date.parse(answer.due));
+      assert.equal(message.notification.data.due, due);
       assert.equal(
         message.notification.title,
         "App notification: phone locked",

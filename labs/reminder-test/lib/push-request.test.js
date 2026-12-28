@@ -13,32 +13,35 @@ const subscription = {
     auth: "tBHItJI5svbpez7KI4CCXg",
   },
 };
+const now = Date.parse("2026-12-28T21:40:00Z");
 const request = {
   subscription,
   round: "locked",
   id: "locked-abc123",
-  waitSeconds: 180,
+  due: now + 180_000,
   timeZone: "America/New_York",
 };
+const read = (body, options) => readPushRequest(body, { now, ...options });
 
 describe("readPushRequest", () => {
   it("accepts a request from an iPhone", () => {
-    const read = readPushRequest(request);
-    expect(read.ok).toBe(true);
-    expect(read.value).toEqual({ ...request });
+    expect(read(request)).toEqual({
+      ok: true,
+      value: { ...request, due: new Date(request.due), waitMs: 180_000 },
+    });
   });
 
-  it("sends at once when no wait is given", () => {
-    const { waitSeconds: _, ...noWait } = request;
-    expect(readPushRequest(noWait).value.waitSeconds).toBe(0);
+  it("sends at once when no time is given", () => {
+    const { due: _, ...atOnce } = request;
+    expect(read(atOnce).value.waitMs).toBe(0);
   });
 
   it("drops anything extra a subscription carries", () => {
-    const read = readPushRequest({
+    const { value } = read({
       ...request,
       subscription: { ...subscription, expirationTime: null, extra: "x" },
     });
-    expect(read.value.subscription).toEqual(subscription);
+    expect(value.subscription).toEqual(subscription);
   });
 
   it.each([
@@ -49,11 +52,8 @@ describe("readPushRequest", () => {
     ["this server's own network", "http://localhost:3000/x"],
     ["not an address", "web.push.apple.com"],
   ])("refuses to send to %s", (_name, endpoint) => {
-    const read = readPushRequest({
-      ...request,
-      subscription: { ...subscription, endpoint },
-    });
-    expect(read.ok).toBe(false);
+    const body = { ...request, subscription: { ...subscription, endpoint } };
+    expect(read(body).ok).toBe(false);
   });
 
   it("allows a named extra host for checks on a laptop", () => {
@@ -61,13 +61,9 @@ describe("readPushRequest", () => {
       ...subscription,
       endpoint: "https://localhost:4444/push/1",
     };
-    expect(readPushRequest({ ...request, subscription: local }).ok).toBe(false);
-    expect(
-      readPushRequest(
-        { ...request, subscription: local },
-        { alsoAllowed: ["localhost:4444"] },
-      ).ok,
-    ).toBe(true);
+    const body = { ...request, subscription: local };
+    expect(read(body).ok).toBe(false);
+    expect(read(body, { alsoAllowed: ["localhost:4444"] }).ok).toBe(true);
   });
 
   it.each([
@@ -86,13 +82,13 @@ describe("readPushRequest", () => {
     ["an unknown round", { ...request, round: "toString" }],
     ["an id with odd characters", { ...request, id: "x/../y" }],
     [
-      "a wait that is too long",
-      { ...request, waitSeconds: LONGEST_WAIT_SECONDS + 1 },
+      "a time too far ahead",
+      { ...request, due: now + LONGEST_WAIT_SECONDS * 1000 + 1 },
     ],
-    ["a negative wait", { ...request, waitSeconds: -1 }],
-    ["a wait that is not a whole number", { ...request, waitSeconds: 1.5 }],
+    ["a time already past", { ...request, due: now - 1 }],
+    ["a time that is not a number", { ...request, due: "soon" }],
   ])("refuses %s", (_name, body) => {
-    expect(readPushRequest(body).ok).toBe(false);
+    expect(read(body).ok).toBe(false);
   });
 });
 
@@ -115,7 +111,7 @@ describe("pushMessage", () => {
   });
 
   it("says when it was due, so a late one is obvious", () => {
-    expect(message.notification.body).toContain("Due at 4:43:00 PM.");
+    expect(message.notification.body).toContain("Due at 4:43 PM.");
   });
 
   it("is also handed to the background script, which logs its arrival", () => {

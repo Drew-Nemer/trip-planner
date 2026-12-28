@@ -1,5 +1,6 @@
 import { waitUntil } from "@vercel/functions";
 import { sendNotification } from "web-push";
+import { deviceKind } from "../lib/device.js";
 import { pushMessage, readPushRequest } from "../lib/push-request.js";
 import { vapidKeys } from "../lib/vapid.js";
 
@@ -34,13 +35,13 @@ function siteOrigin(request) {
   return `${scheme.replace(":", "")}://${host}`;
 }
 
-const sleep = (seconds) =>
-  new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Sends one notification and says how the push service answered. */
-async function send({ subscription, id, round, due, timeZone }, origin, keys) {
+async function send(job, { origin, keys, device }) {
+  const { subscription, id, round, due, timeZone } = job;
   const started = Date.now();
-  const outcome = { id, round, due: due.toISOString() };
+  const outcome = { id, round, device, due: due.toISOString() };
   try {
     const response = await sendNotification(
       subscription,
@@ -89,19 +90,17 @@ export default {
         { status: 429 },
       );
 
-    const { waitSeconds, ...job } = read.value;
-    const origin = siteOrigin(request);
-    const due = new Date(Date.now() + waitSeconds * 1000);
-    if (waitSeconds === 0) {
-      const outcome = await send({ ...job, due }, origin, keys);
+    const { waitMs, ...job } = read.value;
+    const context = {
+      origin: siteOrigin(request),
+      keys,
+      device: deviceKind(request.headers.get("user-agent")),
+    };
+    if (waitMs === 0) {
+      const outcome = await send(job, context);
       return Response.json(outcome, { status: outcome.accepted ? 200 : 502 });
     }
-    waitUntil(
-      sleep(waitSeconds).then(() => send({ ...job, due }, origin, keys)),
-    );
-    return Response.json(
-      { id: job.id, due: due.toISOString() },
-      { status: 202 },
-    );
+    waitUntil(sleep(waitMs).then(() => send(job, context)));
+    return Response.json({ id: job.id }, { status: 202 });
   },
 };

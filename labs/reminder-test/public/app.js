@@ -1,55 +1,82 @@
-// The reminder test's one page. Each round sends the same reminder two ways
-// at once, a notification from this app and an alert in the phone's own
-// Calendar, and asks what showed up. Answers stay on the phone until copied.
+// The reminder test, one screen at a time. It turns on this app's
+// notifications, adds one test calendar, then sets the same reminder both ways
+// for a locked phone and for airplane mode, and asks what showed up. Answers
+// stay on the phone until they are copied.
+//
+// `state` holds only what the tester has done. `screenNow` works out which
+// screen that leads to, so closing the app or going back never loses the place.
 
-const STORE = "reminder-test-v1";
+const STORE = "reminder-test-v2";
 const ARRIVALS = "arrivals";
-/** How far ahead a round's reminders are due: time to add the alert and lock. */
-const ROUND_SECONDS = 180;
-const HOME = "/test/";
+const CALENDAR = "Trip reminder test";
+const OLD_CALENDAR = "Reminder test calendar";
+const MINUTE = 60_000;
+/** The least time to put the phone into the round's state before it is due. */
+const LEAD = 50_000;
+/** With no calendar in play a round is simply due this long after it starts. */
+const PUSH_ONLY_WAIT = 3 * MINUTE;
+/** After the due time, how long to wait before asking what showed up. */
+const SETTLE = 8000;
 
-const ON_TIME = ["On time", "Late", "Never"];
+const ON_TIME = ["On time", "Late", "It never came"];
 
-/** The rounds, in the order worth doing them. */
+/** The rounds, in the order they are done. The questions are asked in order. */
 const ROUNDS = [
   {
     key: "locked",
     name: "Phone locked",
-    needed: true,
-    intro: "The everyday case: phone locked and put down.",
-    step: "Lock your phone and put it down until the time above.",
-    appAnswers: ON_TIME,
-    calendarAnswers: ON_TIME,
+    title: "Next: your phone locked",
+    intro: "This is the everyday case.",
+    now: "Lock your phone now",
+    how: "Press the side button and put the phone down.",
+    asks: [
+      { of: "app", options: ON_TIME },
+      { of: "calendar", options: ON_TIME },
+    ],
   },
   {
     key: "airplane",
     name: "Airplane mode",
-    needed: true,
-    intro: "Stands in for no signal on the mountain.",
-    step: "Turn on airplane mode, check Wi-Fi is off too, and lock your phone.",
-    after:
-      "A minute after the time above, turn airplane mode off and watch for the app notification.",
-    appAnswers: ["On time", "Only once back online", "Never"],
-    calendarAnswers: ON_TIME,
+    title: "Next: airplane mode",
+    intro:
+      "This stands in for no signal on the mountain. Don't turn it on yet: tap the button first.",
+    now: "Turn on airplane mode, then lock your phone",
+    how: "Swipe down from the top right corner and tap the airplane. Check that Wi-Fi goes off too.",
+    asks: [
+      {
+        of: "calendar",
+        options: ON_TIME,
+        first: "Leave airplane mode on for this question.",
+      },
+      {
+        of: "app",
+        options: [
+          "During airplane mode",
+          "After I turned it off",
+          "It never came",
+        ],
+        first: "Now turn airplane mode off, and wait a few seconds.",
+      },
+    ],
   },
   {
     key: "dnd",
     name: "Do Not Disturb",
-    needed: false,
-    intro: "Turn on Do Not Disturb before you start this one.",
-    step: "Lock your phone.",
-    after: "Turn Do Not Disturb off when you have looked.",
-    appAnswers: ["Lit up the screen", "Only in the list", "Never"],
-    calendarAnswers: ["Lit up the screen", "Only in the list", "Never"],
-  },
-  {
-    key: "silent",
-    name: "Silent mode",
-    needed: false,
-    intro: "Switch your phone to silent before you start this one.",
-    step: "Lock your phone.",
-    appAnswers: ["Made a sound", "Showed silently", "Never"],
-    calendarAnswers: ["Made a sound", "Showed silently", "Never"],
+    optional: true,
+    title: "Last one: Do Not Disturb",
+    intro: "Don't turn it on yet: tap the button first.",
+    now: "Turn on Do Not Disturb, then lock your phone",
+    how: "Swipe down from the top right corner, then tap Focus and Do Not Disturb.",
+    asks: [
+      {
+        of: "app",
+        options: ["It lit up the screen", "Only in the list", "It never came"],
+      },
+      {
+        of: "calendar",
+        options: ["It lit up the screen", "Only in the list", "It never came"],
+      },
+    ],
   },
 ];
 
@@ -58,6 +85,7 @@ const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const isApplePhone =
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isMac = !isApplePhone && /Mac/.test(navigator.userAgent);
 const onHomeScreen =
   navigator.standalone === true ||
   matchMedia("(display-mode: standalone)").matches;
@@ -66,31 +94,56 @@ const canNotify =
   "PushManager" in window &&
   "Notification" in window;
 
-const state = load();
-/** What the server says about itself; filled in when the page opens. */
-let setup = { publicKey: null, feedMinutes: [5, 30, 90] };
-/** The button whose work is under way, so it can say so. */
-let busy = null;
-/** Why notifications could not be turned on, in words for the tester. */
-let turnOnProblem = null;
-let copied = null;
-let lastPhases = "";
+const EMPTY = {
+  cleared: false,
+  /** The first notification; `accepted` is false when it was skipped. */
+  hello: null,
+  feed: null,
+  /** What the tester found in the calendar's settings, if no alert came. */
+  setting: null,
+  rounds: {},
+  /** Whether to do the optional round. */
+  extra: null,
+  copied: false,
+};
+
+let { state, past } = load();
+let setup = { publicKey: null, roundMinutes: [4, 8, 12], lastMinutes: 60 };
+let setupProblem = false;
+/** The button's work is under way. */
+let busy = false;
+/** Why the last tap did not work, in words for the tester. */
+let problem = null;
+/** Which screen is up, as `keyOf` names it. */
+let shown = null;
 
 function load() {
-  const empty = { hello: null, rounds: {}, feed: null, notes: "" };
+  const fresh = { state: structuredClone(EMPTY), past: [] };
   try {
-    return { ...empty, ...JSON.parse(localStorage.getItem(STORE) ?? "{}") };
+    const kept = JSON.parse(localStorage.getItem(STORE) ?? "null");
+    return kept
+      ? { state: { ...fresh.state, ...kept.state }, past: kept.past ?? [] }
+      : fresh;
   } catch {
-    return empty;
+    return fresh;
   }
 }
 
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify(state));
+    localStorage.setItem(STORE, JSON.stringify({ state, past }));
   } catch {
     // Private browsing: the answers last until the page closes.
   }
+}
+
+/** Adds the changes to the state, keeping the old one so "Go back" works. */
+function move(changes) {
+  past = [...past, state].slice(-30);
+  state = { ...state, ...changes };
+  problem = null;
+  save();
+  render();
 }
 
 // --- small helpers ---------------------------------------------------------
@@ -104,16 +157,11 @@ const esc = (text) =>
       ],
   );
 
-function clock(time, seconds = true) {
-  return new Date(time).toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
-    ...(seconds && { second: "2-digit" }),
-  });
-}
+const clock = (time) =>
+  new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 function countdown(ms) {
-  const seconds = Math.max(0, Math.round(ms / 1000));
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
@@ -126,26 +174,77 @@ function span(ms) {
 
 const newId = (prefix) => `${prefix}-${Date.now().toString(36)}`;
 
-function post(path, body) {
-  return fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
 /** A key written in web-safe base64, as the bytes the browser wants. */
 function keyBytes(text) {
   const base64 = text.replace(/-/g, "+").replace(/_/g, "/");
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 }
 
-function notificationsOn() {
-  return (
-    canNotify &&
-    Notification.permission === "granted" &&
-    state.hello?.accepted === true
-  );
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// --- which reminders are in play -------------------------------------------
+
+const pushOn = () => state.hello?.accepted === true;
+const calendarOn = () =>
+  Boolean(state.feed?.added && state.feed.added !== "no");
+
+/** The next calendar alert that no round has used and there is time to get ready for. */
+function nextSlot() {
+  const used = Object.values(state.rounds).map((round) => round.due);
+  return setup.roundMinutes
+    .map((minutes, index) => ({
+      number: index + 1,
+      due: state.feed.from + minutes * MINUTE,
+    }))
+    .find((slot) => !used.includes(slot.due) && slot.due - Date.now() >= LEAD);
+}
+
+const applies = (ask, round) =>
+  ask.of === "app" ? round.push : round.calendar;
+
+/** Tells one screen from the next, including the time a round is offered at. */
+function keyOf({ name, def, ask }) {
+  const due = name === "ready" && calendarOn() ? nextSlot()?.due : null;
+  return [name, def?.key, ask?.of, due].join();
+}
+
+/** Which screen the tester is on, and what that screen is about. */
+function screenNow() {
+  if (!isApplePhone) return { name: "computer" };
+  if (!onHomeScreen) return { name: "install" };
+  if (!state.cleared) return { name: "clear" };
+  if (!state.hello) return { name: "notify" };
+  if (pushOn() && !state.hello.seen) return { name: "saw-first" };
+  if (!state.feed) return { name: "subscribe" };
+  if (!state.feed.added)
+    return { name: state.feed.byHand ? "by-hand" : "did-it-add" };
+  if (!pushOn() && !calendarOn()) return { name: "results" };
+
+  for (const def of ROUNDS) {
+    if (def.optional && state.extra !== "yes") continue;
+    const round = state.rounds[def.key];
+    if (!round) {
+      if (calendarOn() && !nextSlot()) return { name: "new-times", def };
+      return { name: "ready", def };
+    }
+    if (Date.now() < round.due + SETTLE) return { name: "wait", def, round };
+    const ask = def.asks.find(
+      (each) => applies(each, round) && !round.answers[each.of],
+    );
+    if (ask) return { name: "ask", def, round, ask };
+    if (round.answers.calendar === "It never came" && !state.setting)
+      return { name: "setting" };
+  }
+  if (state.extra === null && (!calendarOn() || nextSlot()))
+    return { name: "offer" };
+  return { name: state.copied ? "copied" : "results" };
 }
 
 // --- notifications ---------------------------------------------------------
@@ -168,119 +267,109 @@ async function subscription() {
   return current.toJSON();
 }
 
-/** Asks for permission, subscribes, and sends a first notification at once. */
+/** Asks the server to send this phone a notification, now or at `due`. */
+async function sendPush(round, id, due) {
+  try {
+    const response = await fetch("/api/push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subscription: await subscription(),
+        round,
+        id,
+        due,
+        timeZone,
+      }),
+    });
+    const answer = await response.json().catch(() => ({}));
+    return {
+      ok: response.ok,
+      status: answer.status ?? response.status,
+      reason: answer.reason ?? answer.error ?? null,
+    };
+  } catch (error) {
+    return { ok: false, status: null, reason: error.message };
+  }
+}
+
+/** Runs a button's work with the button showing that it is busy. */
+async function whileBusy(work) {
+  busy = true;
+  problem = null;
+  render();
+  try {
+    return await work();
+  } finally {
+    busy = false;
+  }
+}
+
 async function turnOn() {
-  turnOnProblem = null;
   // Ask before anything else: Safari only shows the question right after a tap.
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
-    turnOnProblem =
-      "Notifications are blocked for this app. Open Settings, Notifications, Reminder test, allow them, then come back and tap again.";
+    problem =
+      "Notifications are blocked for this app. Open Settings, then Notifications, then Reminder test, and allow them. Then come back and tap the button again.";
     return render();
   }
-  busy = "hello";
-  render();
-  const hello = { id: newId("hello"), sentAt: Date.now(), arrivedAt: null };
-  try {
-    const response = await post("/api/push", {
-      subscription: await subscription(),
-      round: "hello",
-      id: hello.id,
-      waitSeconds: 0,
-      timeZone,
-    });
-    const answer = await response.json().catch(() => ({}));
-    hello.accepted = answer.accepted === true;
-    hello.status = answer.status ?? response.status;
-    hello.reason = answer.reason ?? answer.error ?? null;
-  } catch (error) {
-    hello.accepted = false;
-    hello.status = null;
-    hello.reason = error.message;
+  const id = newId("hello");
+  const sentAt = Date.now();
+  const sent = await whileBusy(() => sendPush("hello", id));
+  if (!sent.ok) {
+    problem = `That didn't work (${sent.status ?? "no answer"}). ${sent.reason ?? ""} Try once more. If it fails again, carry on without notifications and tell me.`;
+    return render();
   }
-  state.hello = hello;
-  busy = null;
-  save();
-  render();
+  move({
+    hello: {
+      id,
+      sentAt,
+      accepted: true,
+      status: sent.status,
+      seen: null,
+      arrivedAt: null,
+    },
+  });
+}
+
+// --- the test calendar -----------------------------------------------------
+
+function feedPath(from) {
+  const query = new URLSearchParams({ from, tz: timeZone });
+  return `${location.host}/reminders.ics?${query}`;
+}
+
+/** Hands the calendar to the phone, then asks whether it worked. */
+function subscribe() {
+  // Whole minutes, so an alert is due at the time the page says.
+  const from = Math.floor(Date.now() / MINUTE) * MINUTE;
+  move({ feed: { from, added: null, byHand: false }, setting: null });
+  location.href = `webcal://${feedPath(from)}`;
 }
 
 // --- rounds ----------------------------------------------------------------
 
-async function startRound(key) {
-  const round = {
-    id: newId(key),
-    due: Date.now() + ROUND_SECONDS * 1000,
-    push: false,
-    pushProblem: null,
-    arrivedAt: null,
-    app: null,
-    calendar: null,
-  };
-  if (notificationsOn()) {
-    busy = key;
-    render();
-    try {
-      const response = await post("/api/push", {
-        subscription: await subscription(),
-        round: key,
-        id: round.id,
-        waitSeconds: ROUND_SECONDS,
-        timeZone,
-      });
-      const answer = await response.json().catch(() => ({}));
-      if (response.ok) {
-        // The server's clock decides, so both reminders share one moment.
-        round.due = Date.parse(answer.due);
-        round.push = true;
-      } else {
-        round.pushProblem =
-          answer.error ?? `The server answered ${response.status}.`;
-      }
-    } catch {
-      round.pushProblem = "Couldn't reach the server.";
-    }
-    busy = null;
-  }
-  state.rounds[key] = round;
-  save();
-  render();
-}
-
-function alertAddress(key, round, inPlace) {
-  const query = new URLSearchParams({
-    at: round.due,
-    round: key,
-    tz: timeZone,
+async function startRound(def) {
+  const slot = calendarOn() ? nextSlot() : null;
+  if (calendarOn() && !slot) return render();
+  const due = slot?.due ?? Date.now() + PUSH_ONLY_WAIT;
+  const id = newId(def.key);
+  const sent = pushOn()
+    ? await whileBusy(() => sendPush(def.key, id, due))
+    : null;
+  move({
+    rounds: {
+      ...state.rounds,
+      [def.key]: {
+        id,
+        due,
+        calendar: slot?.number ?? null,
+        push: sent?.ok === true,
+        pushProblem: sent && !sent.ok ? (sent.reason ?? "no answer") : null,
+        arrivedAt: null,
+        answers: {},
+      },
+    },
   });
-  // The first address is outside this app's own pages, so iPhone opens it in
-  // a Safari sheet that knows calendar files. The second stays inside.
-  return `${inPlace ? HOME : "/"}alert.ics?${query}`;
-}
-
-function phaseOf(round) {
-  if (!round) return "idle";
-  return Date.now() < round.due ? "waiting" : "asking";
-}
-
-function roundDone(round) {
-  return Boolean(round?.calendar && (round.app || !round.push));
-}
-
-// --- the subscribed calendar ----------------------------------------------
-
-function feedAddress() {
-  const query = new URLSearchParams({ from: state.feed.from, tz: timeZone });
-  return `webcal://${location.host}/calendar.ics?${query}`;
-}
-
-function subscribeFeed() {
-  state.feed = {
-    from: Date.now(),
-    answers: setup.feedMinutes.map(() => ({ came: null, copy: "" })),
-  };
-  save();
-  render();
-  location.href = feedAddress();
 }
 
 // --- when did each notification reach this phone? -------------------------
@@ -293,87 +382,60 @@ async function arrivedAt(id) {
 }
 
 async function noteArrivals() {
-  // Stop looking after half an hour: by then it is not coming.
-  const recently = Date.now() - 30 * 60_000;
   const waiting = [state.hello, ...Object.values(state.rounds)].filter(
-    (sent) =>
-      sent &&
-      sent.arrivedAt === null &&
-      (sent.push ?? true) &&
-      (sent.due ?? sent.sentAt) > recently,
+    (sent) => sent?.id && sent.arrivedAt === null,
   );
-  let found = false;
   for (const sent of waiting) {
     const time = await arrivedAt(sent.id).catch(() => null);
     if (time) {
       sent.arrivedAt = time;
-      found = true;
+      save();
     }
-  }
-  if (found) {
-    save();
-    render();
   }
 }
 
 // --- results ---------------------------------------------------------------
 
 function resultsText() {
+  const { hello, feed, rounds, setting } = state;
   const lines = [
     `Reminder test results, ${new Date().toLocaleString()} (${timeZone})`,
     `Phone: ${navigator.userAgent}`,
-    `Opened from Home Screen: ${onHomeScreen ? "yes" : "no"}. Notifications: ${
-      canNotify ? Notification.permission : "not available here"
-    }. Shows them without a script: ${"pushManager" in window ? "yes" : "no"}.`,
+    `Notifications: ${canNotify ? Notification.permission : "not available"}. Shows them without a script: ${"pushManager" in window ? "yes" : "no"}.`,
   ];
-  const { hello } = state;
-  if (!hello) lines.push("First notification: not tried.");
-  else if (!hello.accepted)
+  if (!hello?.accepted) lines.push("First notification: skipped.");
+  else {
+    const logged = hello.arrivedAt
+      ? `logged ${span(hello.arrivedAt - hello.sentAt)} after sending`
+      : "arrival not logged";
     lines.push(
-      `First notification: refused (${hello.status ?? "no answer"}) ${hello.reason ?? ""}`,
+      `First notification: accepted (${hello.status}), ${logged}, seen: ${hello.seen ?? "no answer"}.`,
     );
-  else
+  }
+  if (feed)
     lines.push(
-      `First notification: accepted (${hello.status}), ${
-        hello.arrivedAt
-          ? `logged ${span(hello.arrivedAt - hello.sentAt)} after sending`
-          : "arrival not logged"
-      }.`,
+      `Test calendar: added = ${feed.added ?? "no answer"}, times from ${clock(feed.from)}.`,
     );
   for (const { key, name } of ROUNDS) {
-    const round = state.rounds[key];
+    const round = rounds[key];
     if (!round) {
       lines.push(`${name}: not run.`);
       continue;
     }
-    const app = !round.push
-      ? `not sent${round.pushProblem ? ` (${round.pushProblem})` : ""}`
-      : `${round.app ?? "no answer"}${
-          round.arrivedAt
-            ? `, logged ${span(round.arrivedAt - round.due)} ${
-                round.arrivedAt < round.due ? "before" : "after"
-              } due`
-            : ", arrival not logged"
-        }`;
+    const logged = round.arrivedAt
+      ? `logged ${span(round.arrivedAt - round.due)} ${round.arrivedAt < round.due ? "before" : "after"} due`
+      : "arrival not logged";
+    const app = round.push
+      ? `${round.answers.app ?? "no answer"}, ${logged}`
+      : `not sent${round.pushProblem ? ` (${round.pushProblem})` : ""}`;
+    const calendar = round.calendar
+      ? (round.answers.calendar ?? "no answer")
+      : "not in play";
     lines.push(
-      `${name} (due ${clock(round.due)}): app notification = ${app}; calendar alert = ${
-        round.calendar ?? "no answer"
-      }${round.inPlace ? " (added the second way)" : ""}.`,
+      `${name} (due ${clock(round.due)}): app notification = ${app}; calendar alert = ${calendar}.`,
     );
   }
-  if (!state.feed) lines.push("Test calendar: not subscribed.");
-  else {
-    lines.push(`Test calendar: subscribed ${clock(state.feed.from, false)}.`);
-    state.feed.answers.forEach((answer, index) => {
-      const due = state.feed.from + setup.feedMinutes[index] * 60_000;
-      lines.push(
-        `  Alert ${index + 1} (due ${clock(due, false)}): ${
-          answer.came ?? "no answer"
-        }${answer.copy ? `, said "copy from ${answer.copy}"` : ""}.`,
-      );
-    });
-  }
-  if (state.notes.trim()) lines.push(`Notes: ${state.notes.trim()}`);
+  if (setting) lines.push(`Calendar's alert setting: ${setting}.`);
   return lines.join("\n");
 }
 
@@ -383,298 +445,303 @@ async function copyResults() {
   fetch("/api/result", { method: "POST", body: text, keepalive: true }).catch(
     () => {},
   );
-  try {
-    await navigator.clipboard.writeText(text);
-    copied = "yes";
-  } catch {
-    copied = "no";
-  }
+  if (await copyText(text)) return move({ copied: true });
+  problem =
+    "Your phone wouldn't copy by itself. Press and hold the text below, choose Select All, then Copy.";
   render();
-  if (copied === "no") document.getElementById("results")?.select();
 }
 
-// --- what is on screen -----------------------------------------------------
+// --- the screens -----------------------------------------------------------
 
 const SHARE_ICON =
   '<svg class="share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
 
-function choices(action, extra, options, picked) {
-  return `<div class="choices">${options
+const STEPS = 5;
+const button = (action, label, value) =>
+  `<button type="button" data-action="${action}"${value === undefined ? "" : ` data-value="${esc(value)}"`}${busy ? " disabled" : ""}>${busy ? "One moment…" : esc(label)}</button>`;
+const link = (action, label, value) =>
+  `<button type="button" class="link" data-action="${action}"${value === undefined ? "" : ` data-value="${esc(value)}"`}>${esc(label)}</button>`;
+/** A question's answers: equal buttons, one tap moves on. */
+const answers = (action, options) =>
+  `<div class="answers">${options
     .map(
       (option) =>
-        `<button type="button" data-action="${action}" ${extra} data-value="${esc(option)}" aria-pressed="${option === picked}">${esc(option)}</button>`,
+        `<button type="button" class="plain" data-action="${action}" data-value="${esc(option)}">${esc(option)}</button>`,
     )
     .join("")}</div>`;
-}
+const list = (items) =>
+  `<ol class="do">${items.map((item) => `<li>${item}</li>`).join("")}</ol>`;
+const next = (html) =>
+  `<div class="next"><h2>What you'll see next</h2><p>${html}</p></div>`;
 
-function installStep() {
-  return `<section class="step">
-    <header>
-      <p class="label">First</p>
-      <h2>Put this page on your Home Screen</h2>
-    </header>
-    <ol class="do">
-      <li>In Safari, tap Share ${SHARE_ICON}. If you don't see it, tap the ••• button first.</li>
-      <li>Tap <strong>Add to Home Screen</strong>. Leave <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</li>
-      <li>Open <strong>Reminder test</strong> from your Home Screen and carry on there.</li>
-    </ol>
-    <p class="small quiet">An iPhone only lets a web page send notifications once it is on the Home Screen, which is where the trip planner will live too.</p>
-  </section>`;
-}
+const removeOnIphone = (name) => [
+  "Open the <strong>Calendar</strong> app and tap the <strong>Calendars</strong> button.",
+  `Tap the ⓘ beside <strong>${name}</strong>.`,
+  "Scroll down, tap <strong>Unsubscribe</strong> (or Delete Calendar), and tap it again to confirm.",
+];
 
-function helloNote() {
-  const { hello } = state;
-  if (busy === "hello") return '<p class="note">Sending the first one…</p>';
-  if (turnOnProblem) return `<p class="note problem">${esc(turnOnProblem)}</p>`;
-  if (!hello) return "";
-  if (!hello.accepted)
-    return `<p class="note problem">The first notification was refused (${esc(
-      hello.status ?? "no answer",
-    )}). ${esc(hello.reason ?? "")} Send me a screenshot of this.</p>`;
-  const arrived = hello.arrivedAt
-    ? `This phone logged it ${span(hello.arrivedAt - hello.sentAt)} after it was sent.`
-    : "You should see it within a few seconds. If no banner shows, swipe down from the top of the screen to look in the list.";
-  return `<p class="note">Notifications are on, and the first one was accepted. ${arrived}</p>`;
-}
+/** Each screen: which step it belongs to, its title, and what it holds. */
+const SCREENS = {
+  computer: () => ({
+    title: "Open this on your iPhone",
+    body: `<p>You have it open on ${isMac ? "a Mac" : "a device that isn't an iPhone"}. The test only works on the iPhone.</p>
+      <img class="scan" src="/open-on-iphone.svg" width="220" height="220" alt="Code that opens trip-reminder-test.vercel.app" />
+      ${next("Point the iPhone's camera at the code and tap the yellow link. This page opens on the phone and takes it from there.")}
+      <details>
+        <summary>Added the first test calendar on this ${isMac ? "Mac" : "computer"}?</summary>
+        <p>In the Calendar app, look in the list on the left. Hold Control, click <strong>${OLD_CALENDAR}</strong>, and choose <strong>Unsubscribe</strong>.</p>
+      </details>`,
+  }),
 
-function notifyStep() {
-  let body;
-  if (!canNotify)
-    body =
-      '<p class="note problem">This browser can\'t take notifications from a web page, so the rounds below will try the calendar alert only.</p>';
-  else if (!setup.publicKey)
-    body =
-      '<p class="note problem">The server isn\'t ready to send notifications yet. The calendar half of each round still works.</p>';
-  else
-    body = `<button type="button" data-action="turn-on" ${busy === "hello" ? "disabled" : ""}>${
-      notificationsOn() ? "Send another first one" : "Turn on notifications"
-    }</button>${helloNote()}`;
-  return `<section class="step">
-    <header>
-      <p class="label">Step 1</p>
-      <h2>Turn on notifications</h2>
-      <p class="small quiet">Tap, then choose Allow. One notification is sent straight away to check the line works.</p>
-    </header>
-    ${body}
-  </section>`;
-}
+  install: () => ({
+    title: "Put this page on your Home Screen",
+    body: `${list([
+      `Tap Share ${SHARE_ICON}. If you don't see it, tap the ••• button first.`,
+      "Tap <strong>Add to Home Screen</strong>. Leave <strong>Open as Web App</strong> on, and tap <strong>Add</strong>.",
+      "Open <strong>Reminder test</strong> from your Home Screen.",
+    ])}
+    ${next("The same page, opened as an app, with the first step. An iPhone only allows notifications from there.")}`,
+  }),
 
-function roundBody(def, round) {
-  const phase = phaseOf(round);
-  if (phase === "idle") {
-    const calendarOnly = notificationsOn()
-      ? ""
-      : '<p class="small quiet">Notifications aren\'t on, so this round tries the calendar alert only.</p>';
-    return `<p class="small quiet">${esc(def.intro)}</p>
-      ${calendarOnly}
-      <button type="button" data-action="start" data-round="${def.key}" ${busy === def.key ? "disabled" : ""}>${
-        busy === def.key ? "Starting…" : "Start this round"
-      }</button>`;
-  }
-  const problem = round.pushProblem
-    ? `<p class="note problem">The app notification couldn't be set up: ${esc(round.pushProblem)} The calendar alert still works.</p>`
-    : "";
-  if (phase === "waiting") {
-    const both = round.push ? "Both are due" : "The calendar alert is due";
-    return `<p>${both} at <span class="due">${clock(round.due)}</span>, in <span class="due" data-until="${round.due}">${countdown(round.due - Date.now())}</span>.</p>
-      ${problem}
-      <ol class="do">
-        <li>
-          <a class="button" href="${esc(alertAddress(def.key, round, false))}" target="_blank" rel="noopener" data-action="added" data-round="${def.key}">Add the calendar alert</a>
-          <p class="small quiet">A calendar sheet opens. Tap Add to Calendar, then Done to come back here.</p>
-          <a class="small quiet" href="${esc(alertAddress(def.key, round, true))}" data-action="added-in-place" data-round="${def.key}">Nothing opened? Try it this way.</a>
-        </li>
-        <li>${esc(def.step)}</li>
-        ${def.after ? `<li>${esc(def.after)}</li>` : ""}
-      </ol>
-      <button type="button" class="link" data-action="reset" data-round="${def.key}">Cancel this round</button>`;
-  }
-  const logged = !round.push
-    ? ""
-    : round.arrivedAt
-      ? `<p class="small quiet">This phone logged it at ${clock(round.arrivedAt)}, ${span(
-          round.arrivedAt - round.due,
-        )} ${round.arrivedAt < round.due ? "before" : "after"} it was due.</p>`
-      : '<p class="small quiet">This phone hasn\'t logged it arriving yet.</p>';
-  const appAsk = round.push
-    ? `<div class="ask">
-        <h3>App notification</h3>
-        ${choices("answer-app", `data-round="${def.key}"`, def.appAnswers, round.app)}
-        ${logged}
-      </div>`
-    : "";
-  return `<p>${round.push ? "Both were" : "The calendar alert was"} due at <span class="due">${clock(round.due)}</span>. What showed up?</p>
-    ${problem}
-    ${def.after ? `<p class="small quiet">${esc(def.after)}</p>` : ""}
-    ${appAsk}
-    <div class="ask">
-      <h3>Calendar alert</h3>
-      ${choices("answer-calendar", `data-round="${def.key}"`, def.calendarAnswers, round.calendar)}
-    </div>
-    <button type="button" class="link" data-action="reset" data-round="${def.key}">Run this round again</button>`;
-}
+  clear: () => ({
+    step: 1,
+    title: "Clear out the first test",
+    body: `<p>You may have added a calendar called <strong>${OLD_CALENDAR}</strong> earlier. Remove it so its alerts don't get mixed up with the new ones.</p>
+      ${list(removeOnIphone(OLD_CALENDAR))}
+      ${button("cleared", "It's gone, or was never there")}`,
+  }),
 
-function roundCard(def, index) {
-  const round = state.rounds[def.key];
-  const tag = roundDone(round)
-    ? '<span class="tag done">Done</span>'
-    : def.needed
-      ? '<span class="tag">Needed</span>'
-      : '<span class="tag optional">Optional</span>';
-  return `<article class="round">
-    <header><h3>Round ${index + 1}: ${esc(def.name)}</h3>${tag}</header>
-    ${roundBody(def, round)}
-  </article>`;
-}
+  notify: () =>
+    canNotify && !setupProblem
+      ? {
+          step: 2,
+          title: "Turn on notifications",
+          body: `<p>This lets the test app send you a reminder.</p>
+            ${button("turn-on", problem ? "Try again" : "Turn on notifications")}
+            ${problem ? link("skip-notify", "Carry on without notifications") : next("Your iPhone asks if Reminder test may send you notifications. Tap <strong>Allow</strong>.")}`,
+        }
+      : {
+          step: 2,
+          title: "Notifications aren't available",
+          body: `<p>${canNotify ? "The server didn't answer. Check your signal, then close this app and open it again." : "This phone doesn't offer them to web apps. They need iOS 16.4 or later."} Or carry on: the calendar half still works.</p>
+            ${button("skip-notify", "Carry on without them")}`,
+        },
 
-function roundsStep() {
-  return `<section class="step">
-    <header>
-      <p class="label">Step 2</p>
-      <h2>Run the rounds</h2>
-      <p class="small quiet">Each round sets the same reminder two ways, due three minutes later: a notification from this app, and an alert in your iPhone's Calendar. Then you say what showed up.</p>
-    </header>
-    ${ROUNDS.map(roundCard).join("")}
-  </section>`;
-}
+  "saw-first": () => ({
+    step: 2,
+    title: "Did a notification just appear?",
+    body: `<p>It is called <strong>App notification: first try</strong>. If you missed it, swipe down from the top of the screen to look in the list.</p>
+      ${answers("saw-first", ["Yes, I saw it", "No, nothing"])}`,
+  }),
 
-function feedRows() {
-  return state.feed.answers
-    .map((answer, index) => {
-      const due = state.feed.from + setup.feedMinutes[index] * 60_000;
-      return `<div class="feed-row">
-        <h3>Alert ${index + 1}, due ${clock(due, false)}</h3>
-        ${choices("answer-feed", `data-index="${index}"`, ["Came", "Never came"], answer.came)}
-        <label class="small quiet" for="copy-${index}">Its title ended "copy from…"</label>
-        <input type="text" id="copy-${index}" data-field="copy" data-index="${index}" value="${esc(answer.copy)}" placeholder="for example 4:40 PM" autocomplete="off" />
-      </div>`;
-    })
-    .join("");
-}
+  subscribe: () => ({
+    step: 3,
+    title: "Add the test calendar",
+    body: `<p>This is how trip reminders would reach her: she adds the trip's calendar once, and the iPhone's own Calendar does the reminding.</p>
+      ${button("subscribe", "Add the test calendar")}
+      ${next(`The Calendar app opens and asks about <strong>${CALENDAR}</strong>. Say yes to it (Subscribe, Add or ✓). If it shows a switch for removing alerts, leave alerts <strong>on</strong>. Then come back to this app.`)}`,
+  }),
 
-function feedStep() {
-  const body = !state.feed
-    ? `<button type="button" data-action="subscribe">Subscribe to the test calendar</button>
-       <p class="small quiet">Calendar asks whether to subscribe. Say yes, then come back here.</p>`
-    : `<p class="note">Subscribed at ${clock(state.feed.from, false)}. Three alerts are due over the next hour and a half. You can close this app and get on with your day.</p>
-       <p class="small quiet">Each alert's title ends with "copy from" and a time. That is when your phone last fetched the calendar, which shows how quickly a changed plan would reach her.</p>
-       ${feedRows()}
-       <p class="small quiet">If none come: in the Calendar app tap Calendars, then the ⓘ beside "Reminder test calendar", and send me a screenshot of that screen. When you are done, the same screen lets you remove the calendar.</p>
-       <a class="small quiet" href="${esc(feedAddress())}">Open the subscribe question again</a>
-       <button type="button" class="link" data-action="reset-feed">Start the calendar part over</button>`;
-  return `<section class="step">
-    <header>
-      <p class="label">Step 3</p>
-      <h2>Subscribe to a test calendar</h2>
-      <p class="small quiet">This is how alerts would really reach her: she subscribes to the trip's calendar once, and the app keeps it up to date.</p>
-    </header>
-    ${body}
-  </section>`;
-}
+  "did-it-add": () => ({
+    step: 3,
+    title: "Did Calendar add it?",
+    body: `<p>Calendar should have opened and asked about <strong>${CALENDAR}</strong>.</p>
+      ${answers("added", ["Yes, it's added"])}
+      <div class="answers"><button type="button" class="plain" data-action="by-hand">No, nothing opened or it failed</button></div>`,
+  }),
 
-function resultsStep() {
-  const said =
-    copied === "yes"
-      ? '<p class="note">Copied. Paste it into our thread.</p>'
-      : copied === "no"
-        ? '<p class="note problem">Couldn\'t copy by itself. The text below is selected: copy it and paste it into our thread.</p>'
-        : "";
-  return `<section class="step">
-    <header>
-      <p class="label">Last</p>
-      <h2>Send me the results</h2>
-    </header>
-    <label class="small quiet" for="notes">Anything odd along the way? (optional)</label>
-    <input type="text" id="notes" data-field="notes" value="${esc(state.notes)}" autocomplete="off" />
-    <button type="button" data-action="copy">Copy results</button>
-    ${said}
-    <textarea id="results" readonly aria-label="Results">${esc(resultsText())}</textarea>
-  </section>`;
-}
+  "by-hand": () => ({
+    step: 3,
+    title: "Add it by hand instead",
+    body: `${button("copy-address", state.feed.addressCopied ? "Copied. Copy it again" : "Copy the calendar's address")}
+      ${list([
+        "Open the <strong>Calendar</strong> app and tap the <strong>Calendars</strong> button.",
+        "Tap <strong>Add Calendar</strong>, then <strong>Add Subscription Calendar</strong>.",
+        "Paste the address, tap <strong>Find</strong> or Subscribe, then <strong>✓</strong> or Add.",
+      ])}
+      <h2>Did that work?</h2>
+      ${answers("added", ["Yes, added by hand", "No"])}`,
+  }),
+
+  ready: ({ def }) => {
+    const slot = calendarOn() ? nextSlot() : null;
+    const what =
+      slot && pushOn()
+        ? "two reminders: one from this app and one from Calendar"
+        : slot
+          ? "a reminder from Calendar"
+          : "a reminder from this app";
+    return {
+      step: 4,
+      title: def.title,
+      body: `<p>${esc(def.intro)}</p>
+        <p>${slot ? `At <strong>${clock(slot.due)}</strong>` : "In three minutes"} your phone should get ${what}.</p>
+        ${button("start", "I'm ready")}
+        ${next("A countdown, and the one thing to do with your phone.")}`,
+    };
+  },
+
+  "new-times": ({ def }) => ({
+    step: 4,
+    title: "The test times have run out",
+    body: `<p>That's fine. Add the calendar once more to get new times, and we'll pick up at "${esc(def.name)}".</p>
+      ${button("subscribe", "Add it with new times")}
+      ${next(`Calendar asks about <strong>${CALENDAR}</strong> again. Say yes. You will have two with that name: remove both at the end.`)}`,
+  }),
+
+  wait: ({ def, round }) => {
+    const names = [
+      round.push &&
+        `<strong>App notification: ${esc(def.name.toLowerCase())}</strong>`,
+      round.calendar && `<strong>Calendar alert ${round.calendar}</strong>`,
+    ].filter(Boolean);
+    return {
+      step: 4,
+      title: def.now,
+      body: `<p>${esc(def.how)}</p>
+        <p class="countdown" data-until="${round.due}">${countdown(round.due - Date.now())}</p>
+        ${round.pushProblem ? `<p class="note problem">The app's half couldn't be set up (${esc(round.pushProblem)}), so this round tries Calendar only.</p>` : ""}
+        ${next(`At <strong>${clock(round.due)}</strong>, look at your phone without unlocking it for ${names.join(" and ")}. Then open this app again.`)}`,
+    };
+  },
+
+  ask: ({ def, round, ask }) => {
+    const app = ask.of === "app";
+    return {
+      step: 4,
+      title: app
+        ? "Did the app's notification come?"
+        : "Did the Calendar alert come?",
+      body: `${ask.first ? `<p><strong>${esc(ask.first)}</strong></p>` : ""}
+        <p>It is called <strong>${app ? `App notification: ${esc(def.name.toLowerCase())}` : `Calendar alert ${round.calendar}`}</strong> and was due at ${clock(round.due)}. Not on the screen? Swipe down from the top to see the list.</p>
+        ${answers("answer", ask.options)}`,
+    };
+  },
+
+  setting: () => ({
+    step: 4,
+    title: "Let's find out why",
+    body: `<p>The iPhone may be set to drop this calendar's alerts.</p>
+      ${list([
+        "Open the <strong>Calendar</strong> app and tap the <strong>Calendars</strong> button.",
+        `Tap the ⓘ beside <strong>${CALENDAR}</strong>.`,
+        "Look for a switch about alerts, such as <strong>Event Alerts</strong>. If alerts are off, turn them on. Take a screenshot for me either way.",
+      ])}
+      ${answers("setting", ["Alerts were off, I turned them on", "Alerts were already on", "There is no such switch"])}`,
+  }),
+
+  offer: () => ({
+    step: 4,
+    title: "One more, if you have 4 minutes",
+    body: `<p>The two that matter are done. This one checks whether Do Not Disturb hides the reminders.</p>
+      ${button("extra", "Try Do Not Disturb", "yes")}
+      ${link("extra", "Skip to the end", "no")}`,
+  }),
+
+  results: () => ({
+    step: 5,
+    title: "Send me the results",
+    body: `<p>That's everything I need.</p>
+      ${button("copy", "Copy results")}
+      ${problem ? `<textarea readonly aria-label="Results">${esc(resultsText())}</textarea>` : next("This page says Copied. Then paste into our chat.")}`,
+  }),
+
+  copied: () => {
+    const last = state.feed?.from + setup.lastMinutes * MINUTE;
+    const still = calendarOn() && last > Date.now();
+    return {
+      step: 5,
+      title: "Copied. Now paste it in our chat",
+      body: `${still ? `<p>One last alert comes at <strong>${clock(last)}</strong>. Its title ends in a time. If you can, send me that time too: it shows how quickly a changed plan reaches the phone.</p>` : ""}
+        ${calendarOn() ? `<h2>When you're done with it, remove the test calendar</h2>${list(removeOnIphone(CALENDAR))}` : ""}
+        ${link("copy", "Copy again")}
+        ${link("start-over", "Start the whole test over")}`,
+    };
+  },
+};
 
 function render() {
-  lastPhases = phases();
-  const intro = `<header class="top">
-    <p class="label">Trip planner</p>
-    <h1>Reminder test</h1>
-    <p class="quiet">Two ways the app could remind her, tried side by side on your iPhone. About ten minutes, plus one calendar you leave running.</p>
-    ${
-      isApplePhone
-        ? ""
-        : '<p class="small quiet">This test is meant for an iPhone. It runs here too, for a look, but the answers that matter come from the phone.</p>'
-    }
-  </header>`;
-  // On an iPhone the page must be opened from the Home Screen before the
-  // rest means anything.
-  root.innerHTML =
-    isApplePhone && !onHomeScreen
-      ? intro + installStep()
-      : intro + notifyStep() + roundsStep() + feedStep() + resultsStep();
+  const now = screenNow();
+  const { step, title, body } = SCREENS[now.name](now);
+  const key = keyOf(now);
+  const moved = key !== shown;
+  shown = key;
+  const progress = step
+    ? `<p class="label">Step ${step} of ${STEPS}</p>
+       <div class="bar" aria-hidden="true"><span style="width:${(step / STEPS) * 100}%"></span></div>`
+    : '<p class="label">Trip planner reminder test</p>';
+  root.innerHTML = `<div class="screen">
+    ${progress}
+    <h1 tabindex="-1">${title}</h1>
+    ${problem ? `<p class="note problem" role="alert">${esc(problem)}</p>` : ""}
+    ${body}
+    ${step && past.length ? `<footer>${link("back", "Go back one step")}</footer>` : ""}
+  </div>`;
+  if (moved) {
+    window.scrollTo(0, 0);
+    root.querySelector("h1").focus({ preventScroll: true });
+  }
 }
 
-// --- taps and typing -------------------------------------------------------
+// --- taps ------------------------------------------------------------------
 
 const ACTIONS = {
+  cleared: () => move({ cleared: true }),
   "turn-on": () => turnOn(),
-  start: ({ round }) => startRound(round),
-  reset: ({ round }) => {
-    delete state.rounds[round];
+  "skip-notify": () => move({ hello: { accepted: false } }),
+  "saw-first": (seen) => move({ hello: { ...state.hello, seen } }),
+  subscribe: () => subscribe(),
+  added: (value) =>
+    move({ feed: { ...state.feed, added: value === "No" ? "no" : value } }),
+  "by-hand": () => move({ feed: { ...state.feed, byHand: true } }),
+  "copy-address": async () => {
+    const address = `https://${feedPath(state.feed.from)}`;
+    if (await copyText(address)) {
+      state.feed.addressCopied = true;
+      problem = null;
+      save();
+    } else problem = `Your phone wouldn't copy. The address is ${address}`;
+    render();
   },
-  added: ({ round }) => {
-    state.rounds[round].inPlace = false;
+  start: () => startRound(screenNow().def),
+  answer: (value) => {
+    const { def, round, ask } = screenNow();
+    const given = { ...round.answers, [ask.of]: value };
+    move({
+      rounds: { ...state.rounds, [def.key]: { ...round, answers: given } },
+    });
   },
-  "added-in-place": ({ round }) => {
-    state.rounds[round].inPlace = true;
-  },
-  "answer-app": ({ round, value }) => {
-    state.rounds[round].app = value;
-  },
-  "answer-calendar": ({ round, value }) => {
-    state.rounds[round].calendar = value;
-  },
-  "answer-feed": ({ index, value }) => {
-    state.feed.answers[Number(index)].came = value;
-  },
-  subscribe: () => subscribeFeed(),
-  "reset-feed": () => {
-    state.feed = null;
-  },
+  setting: (setting) => move({ setting }),
+  extra: (extra) => move({ extra }),
   copy: () => copyResults(),
+  back: () => {
+    state = past.at(-1);
+    past = past.slice(0, -1);
+    problem = null;
+    save();
+    render();
+  },
+  "start-over": () => {
+    state = structuredClone(EMPTY);
+    past = [];
+    save();
+    render();
+  },
 };
 
 root.addEventListener("click", (event) => {
   const target = event.target.closest("[data-action]");
-  if (!target || target.disabled) return;
-  const action = target.dataset.action;
-  const waits = ACTIONS[action](target.dataset);
-  // The two "added" links must be left alone to open their address.
-  if (waits instanceof Promise || action.startsWith("added")) return save();
-  copied = null;
-  save();
-  render();
+  if (!target || busy) return;
+  ACTIONS[target.dataset.action](target.dataset.value);
 });
 
-root.addEventListener("input", (event) => {
-  const { field, index } = event.target.dataset;
-  if (field === "notes") state.notes = event.target.value;
-  if (field === "copy")
-    state.feed.answers[Number(index)].copy = event.target.value;
-  save();
-  const results = document.getElementById("results");
-  if (results) results.value = resultsText();
-});
-
-// --- keeping the clock ----------------------------------------------------
-
-function phases() {
-  return ROUNDS.map(({ key }) => phaseOf(state.rounds[key])).join();
-}
+// --- keeping time ----------------------------------------------------------
 
 function tick() {
   for (const element of document.querySelectorAll("[data-until]"))
     element.textContent = countdown(Number(element.dataset.until) - Date.now());
-  // A round whose time has come switches to its questions.
-  if (phases() !== lastPhases) render();
+  // A screen can end by itself: the countdown runs out, or a time slips past.
+  if (!busy && keyOf(screenNow()) !== shown) render();
   noteArrivals();
 }
 
@@ -684,8 +751,9 @@ async function start() {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   try {
     setup = { ...setup, ...(await (await fetch("/api/setup")).json()) };
+    setupProblem = !setup.publicKey;
   } catch {
-    // Offline or the server is down: the page says notifications aren't ready.
+    setupProblem = true;
   }
   render();
   setInterval(tick, 1000);

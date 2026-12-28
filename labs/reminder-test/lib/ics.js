@@ -1,6 +1,6 @@
-// Calendar files for the reminder test: one alert to add by hand, and a
-// small calendar to subscribe to. Both carry an alarm, which is what makes
-// the iPhone's own Calendar show an alert with no signal.
+// The reminder test's calendar: a small one to subscribe to, whose events
+// carry an alarm. The alarm is what makes the iPhone's own Calendar show an
+// alert with no signal.
 
 /** The rounds of the test: the state the phone is in when the reminder is due. */
 export const ROUNDS = {
@@ -8,13 +8,15 @@ export const ROUNDS = {
   locked: "phone locked",
   airplane: "airplane mode",
   dnd: "Do Not Disturb",
-  silent: "silent mode",
 };
 
-/** Minutes after subscribing at which the test calendar's alerts are due. */
-export const FEED_MINUTES = [5, 30, 90];
-/** After this long the test calendar is empty, so a forgotten one goes quiet. */
-export const FEED_HOURS = 6;
+/** Minutes after subscribing at which the rounds' calendar alerts are due. */
+export const ROUND_MINUTES = [4, 8, 12];
+/** When one last alert is due, to see how old the phone's copy is by then. */
+export const LAST_MINUTES = 60;
+
+/** What the phone calls the test calendar. The page's instructions name it. */
+export const CALENDAR_NAME = "Trip reminder test";
 
 const MINUTE = 60_000;
 
@@ -46,12 +48,8 @@ function fold(line) {
 }
 
 /** A clock time as the phone's owner reads it, or universal time if the zone is unknown. */
-export function clock(date, timeZone, seconds = false) {
-  const options = {
-    hour: "numeric",
-    minute: "2-digit",
-    ...(seconds && { second: "2-digit" }),
-  };
+export function clock(date, timeZone) {
+  const options = { hour: "numeric", minute: "2-digit" };
   try {
     return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(
       date,
@@ -84,7 +82,7 @@ function alertEvent({ uid, start, title, note, now }) {
   ];
 }
 
-function calendar(name, events, extra = []) {
+function calendar(name, events, extra) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -101,39 +99,31 @@ function calendar(name, events, extra = []) {
     .concat("\r\n");
 }
 
-/** A calendar file with one alert, to add to the phone's calendar by hand. */
-export function alertFile({ at, round, timeZone, now }) {
-  const title = `Calendar alert: ${ROUNDS[round]}`;
-  return calendar("Reminder test", [
-    alertEvent({
-      uid: `alert-${round}-${at.getTime()}`,
-      start: at,
-      title,
-      note: `Due at ${clock(at, timeZone, true)}. Part of the trip planner's reminder test. Safe to delete.`,
-      now,
-    }),
-  ]);
-}
-
 /**
- * The calendar to subscribe to. Every alert's title says when this copy was
- * made, so the alert itself shows how old the phone's copy of the calendar
- * was when it went off.
+ * The calendar to subscribe to: one alert for each round, then a last one.
+ * The last one's title says when this copy was made, so the alert itself
+ * shows how old the phone's copy of the calendar was when it went off.
  */
 export function feedFile({ from, timeZone, now }) {
-  const tooOld = now.getTime() - from.getTime() > FEED_HOURS * 60 * MINUTE;
-  const events = tooOld
-    ? []
-    : FEED_MINUTES.map((minutes, index) =>
-        alertEvent({
-          uid: `feed-${from.getTime()}-${index + 1}`,
-          start: new Date(from.getTime() + minutes * MINUTE),
-          title: `Feed alert ${index + 1} of ${FEED_MINUTES.length}, copy from ${clock(now, timeZone)}`,
-          note: "Part of the trip planner's reminder test. Remove this calendar when the test is done.",
-          now,
-        }),
-      );
-  return calendar("Reminder test calendar", events, [
+  const alert = (key, minutes, title) =>
+    alertEvent({
+      uid: `feed-${from.getTime()}-${key}`,
+      start: new Date(from.getTime() + minutes * MINUTE),
+      title,
+      note: "Part of the trip planner's reminder test. Remove this calendar when the test is done.",
+      now,
+    });
+  const events = [
+    ...ROUND_MINUTES.map((minutes, index) =>
+      alert(index + 1, minutes, `Calendar alert ${index + 1}`),
+    ),
+    alert(
+      "last",
+      LAST_MINUTES,
+      `Last calendar alert, copy from ${clock(now, timeZone)}`,
+    ),
+  ];
+  return calendar(CALENDAR_NAME, events, [
     // Ask for a fresh copy often, to see how often the phone really fetches one.
     "REFRESH-INTERVAL;VALUE=DURATION:PT5M",
     "X-PUBLISHED-TTL:PT5M",

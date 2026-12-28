@@ -1,3 +1,4 @@
+import { deviceKind } from "../lib/device.js";
 import { feedFile } from "../lib/ics.js";
 
 /**
@@ -14,6 +15,7 @@ export default {
     console.log(
       JSON.stringify({
         event: "feed",
+        device: deviceKind(request.headers.get("user-agent")),
         from: from.toISOString(),
         at: now.toISOString(),
       }),

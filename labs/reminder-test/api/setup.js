@@ -1,5 +1,4 @@
-import { FEED_MINUTES } from "../lib/ics.js";
-import { LONGEST_WAIT_SECONDS } from "../lib/push-request.js";
+import { LAST_MINUTES, ROUND_MINUTES } from "../lib/ics.js";
 import { vapidKeys } from "../lib/vapid.js";
 
 /**
@@ -11,8 +10,8 @@ export default {
     return Response.json(
       {
         publicKey: vapidKeys()?.publicKey ?? null,
-        feedMinutes: FEED_MINUTES,
-        longestWaitSeconds: LONGEST_WAIT_SECONDS,
+        roundMinutes: ROUND_MINUTES,
+        lastMinutes: LAST_MINUTES,
       },
       { headers: { "Cache-Control": "no-store" } },
     );

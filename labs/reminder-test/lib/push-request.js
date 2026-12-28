@@ -3,7 +3,7 @@
 import { clock, ROUNDS } from "./ics.js";
 
 /** The longest wait before sending. The function holding it lives 5 minutes. */
-export const LONGEST_WAIT_SECONDS = 240;
+export const LONGEST_WAIT_SECONDS = 270;
 
 /**
  * Only real browser push services may be sent to. Without this the server
@@ -43,14 +43,19 @@ function isPushService(endpoint, alsoAllowed) {
 
 /**
  * Checks a request to send one notification. Returns what to send, or the
- * reason it was refused. `alsoAllowed` names extra hosts, for local checks.
+ * reason it was refused. `due` is when to send, in milliseconds; without it
+ * the notification goes at once. `alsoAllowed` names extra hosts, for local
+ * checks.
  */
-export function readPushRequest(body, { alsoAllowed = [] } = {}) {
+export function readPushRequest(
+  body,
+  { alsoAllowed = [], now = Date.now() } = {},
+) {
   const refuse = (error) => ({ ok: false, error });
   if (typeof body !== "object" || body === null)
     return refuse("Not a request.");
   const { subscription, round, id, timeZone } = body;
-  const waitSeconds = body.waitSeconds ?? 0;
+  const due = body.due ?? now;
 
   if (
     typeof subscription?.endpoint !== "string" ||
@@ -66,11 +71,13 @@ export function readPushRequest(body, { alsoAllowed = [] } = {}) {
   if (!Object.hasOwn(ROUNDS, round)) return refuse("Unknown round.");
   if (typeof id !== "string" || !ID.test(id)) return refuse("Bad id.");
   if (
-    !Number.isInteger(waitSeconds) ||
-    waitSeconds < 0 ||
-    waitSeconds > LONGEST_WAIT_SECONDS
+    !Number.isInteger(due) ||
+    due < now ||
+    due - now > LONGEST_WAIT_SECONDS * 1000
   )
-    return refuse(`The wait must be 0 to ${LONGEST_WAIT_SECONDS} seconds.`);
+    return refuse(
+      `It must be due in the next ${LONGEST_WAIT_SECONDS} seconds.`,
+    );
 
   return {
     ok: true,
@@ -84,7 +91,8 @@ export function readPushRequest(body, { alsoAllowed = [] } = {}) {
       },
       round,
       id,
-      waitSeconds,
+      due: new Date(due),
+      waitMs: due - now,
       timeZone: typeof timeZone === "string" ? timeZone.slice(0, 64) : "UTC",
     },
   };
@@ -100,7 +108,7 @@ export function pushMessage({ id, round, due, timeZone, origin }) {
     web_push: 8030,
     notification: {
       title: `App notification: ${ROUNDS[round]}`,
-      body: `Due at ${clock(due, timeZone, true)}. If your clock says later, it came late.`,
+      body: `Due at ${clock(due, timeZone)}. If your clock says later, it came late.`,
       navigate: `${origin}/test/`,
       tag: id,
       data: { id, due: due.getTime() },

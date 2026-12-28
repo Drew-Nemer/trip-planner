@@ -7,27 +7,45 @@ project, once reminders have joined the app.
 
 ## What it answers
 
-The same reminder is set two ways, due three minutes later, and the person
+The same reminder is set two ways, due at the same minute, and the person
 holding the phone says what showed up:
 
 - a notification sent by this page (Web Push to a Home Screen web app), and
-- an alert carried by a calendar event, added from a one-off `.ics` file.
+- an alert carried by a calendar the phone subscribes to, the way the trip
+  planner's own calendar would reach it.
 
-Four rounds: phone locked, airplane mode, Do Not Disturb, silent mode. A fifth
-part subscribes Calendar to a small feed with three alerts (5, 30 and 90
-minutes out), to see whether alerts survive a subscription and how often the
-phone asks for a fresh copy.
+Two rounds that matter, phone locked and airplane mode, then Do Not Disturb if
+there is time. If a calendar alert never comes, the page asks about the
+calendar's alert setting. One last alert, an hour out, shows how fresh the
+phone's copy of the calendar was.
 
-"Copy results" puts the answers on the clipboard and into the function log.
+The page shows one step at a time, with one button and what to expect next, and
+keeps its place when closed. On anything but an iPhone it only shows a code to
+scan. "Copy results" puts the answers on the clipboard and into the function
+log.
+
+## Found so far
+
+A link to a single `.ics` file does nothing from a web app on the Home Screen:
+no Calendar, no message. The first version of this test had one, and
+[others report the same](https://developer.apple.com/forums/thread/744029). So
+the app should only ever offer the `webcal://` subscription, which does reach
+Calendar, and never "add this one event" as a file.
 
 ## How it is put together
 
-- `public/` is a plain page: no framework, no build step.
+- `public/` is a plain page: no framework, no build step. `app.js` works out
+  which screen to show from what has been answered so far.
 - `api/push.js` sends one notification. For a round it answers at once and
-  holds the send until the due time (up to four minutes), so anything late is
-  the delivery and not a timer. There is no database and nothing is stored.
-- `api/alert.js` and `api/feed.js` write the calendar files (`lib/ics.js`).
-- `api/setup.js` hands the page the public key. `api/result.js` logs results.
+  holds the send until the due time (up to four and a half minutes), so
+  anything late is the delivery and not a timer. There is no database and
+  nothing is stored.
+- `api/feed.js` writes the test calendar (`lib/ics.js`), served as
+  `/reminders.ics`.
+- `public/calendar.ics` answers at the first version's address with a calendar
+  that has no alerts, so a copy left on a phone goes quiet.
+- `api/setup.js` hands the page the public key and the times. `api/result.js`
+  logs results.
 
 It runs as its own Vercel project with this folder as the root directory.
 
@@ -40,7 +58,8 @@ know who is sending):
 - `VAPID_PRIVATE_KEY` (secret: only in the host's settings, never in the repo)
 
 Make a pair with `node -e "import('web-push').then(w => console.log(w.generateVAPIDKeys()))"`.
-Without them the page still runs and tries the calendar alerts only.
+Without them the page still runs, and the test can carry on with the calendar
+alerts only.
 
 ## Run it here
 
