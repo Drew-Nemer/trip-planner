@@ -21,6 +21,8 @@ const bar = (key: string, from: string | null, until?: string): BarRow => ({
   until: until ? at(until) : null,
   dressed: false,
   maybe: false,
+  overAt: null,
+  done: false,
 });
 const line = (key: string, when: string): SceneRow => ({
   key,
@@ -35,7 +37,6 @@ const open = (key: string, from: string, until: string | null): OpenRow => ({
   known: true,
   waiting: false,
   first: false,
-  roomFor: null,
 });
 const keys = (rows: SceneRow[]) => rows.map((row) => row.key);
 

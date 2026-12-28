@@ -1,4 +1,3 @@
-import { Lock } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { addReturnToStay, deleteActivity } from "@/features/itinerary/actions";
@@ -6,6 +5,7 @@ import { BackToStay } from "@/features/itinerary/back-to-stay";
 import { type ItineraryDay, stayPhrase } from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
 import { isMoment, isReturn } from "@/features/itinerary/kinds";
+import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
 import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
@@ -14,7 +14,7 @@ import { TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Trip } from "@/lib/database.types";
-import { formatMonthDay, formatWeekday } from "@/lib/dates";
+import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DaySky } from "./day-sky";
 import { PlanBar } from "./plan-bar";
@@ -36,6 +36,8 @@ export type SceneFacts = {
   wornFor: (plan: Activity) => string[];
   /** Pieces of those outfits still to pack; 0 until packing has begun. */
   toPackFor: (plan: Activity) => number;
+  /** Today where the traveller is, when that is known. */
+  today: string | null;
 };
 
 /** Rows with what each one shows. A row of open sky is drawn by the day. */
@@ -129,6 +131,9 @@ export function buildRows(
   const checkingOut = !narrowed || show === "stays" ? plan.checkingOut : [];
   const glue = glueFor(happening, timings);
 
+  // Packing up is worth offering from the evening before.
+  const leavingSoon =
+    facts.today !== null && daysBetween(facts.today, plan.day) <= 1;
   const addCheckOut = (stay: Activity) =>
     add(
       {
@@ -142,12 +147,14 @@ export function buildRows(
         // With no time yet, adding it is the thing to do.
         view={stay.end_time ? "plan" : "edit"}
         aside={
-          <Link
-            href={routes.packing(spaceKey, trip.id)}
-            className="press relative ml-auto shrink-0 rounded-[0.625rem] border border-white/85 bg-white/86 px-2.5 text-[0.8125rem] leading-7.5 font-bold text-[#302c7c] after:absolute after:-inset-1.5"
-          >
-            Pack up
-          </Link>
+          leavingSoon && (
+            <Link
+              href={routes.packing(spaceKey, trip.id)}
+              className="press relative ml-auto shrink-0 rounded-[0.625rem] border border-white/85 bg-white/86 px-2.5 text-[0.8125rem] leading-7.5 font-bold text-[#302c7c] after:absolute after:-inset-1.5"
+            >
+              Pack up
+            </Link>
+          )
         }
       >
         Check out of {inSentence(stay)}
@@ -197,6 +204,8 @@ export function buildRows(
               : 24 * 60,
         dressed: withLooks && worn.length > 0,
         maybe,
+        overAt: overAt(activity, plan.activities),
+        done: activity.status === "done",
       },
       <PlanBar
         plan={activity}
@@ -271,7 +280,6 @@ function addBetween(
       known: true,
       waiting: true,
       first: false,
-      roomFor: null,
     });
   } else if (free && opens) {
     const until = toMinutes(opens);
@@ -283,7 +291,6 @@ function addBetween(
       known: free.known,
       waiting: false,
       first: false,
-      roomFor: free.roomFor,
     });
   }
   if (readyAt) {
@@ -313,13 +320,6 @@ function addBetween(
       >
         {/* With no time to leave by, where it is from says more. */}
         {leaveAt ? `Leave, ${way}` : `${way} from ${timing.from}`}
-        {timing.locked && (
-          <Lock
-            className="ml-1.5 inline size-3 align-baseline"
-            strokeWidth={2.6}
-            aria-label="locked in by you"
-          />
-        )}
         <span className="sr-only"> to {plan.title}</span>
       </SkyLine>,
     );
@@ -336,7 +336,7 @@ export function DayScene({
   facts,
   sun,
   first,
-  hasPlans,
+  saysHow,
   weather,
   above,
   below,
@@ -348,8 +348,8 @@ export function DayScene({
   sun: SunTimes;
   /** The day the page starts with, which opens under the title strip. */
   first: boolean;
-  /** False while the whole trip is still empty. */
-  hasPlans: boolean;
+  /** Says how to add a plan: on the first day of a trip with none. */
+  saysHow: boolean;
   /** "24° and snow". */
   weather: string | null;
   /** Under the day's name, such as the stops of the trip or a new town. */
@@ -361,10 +361,14 @@ export function DayScene({
   const { spaceKey, show } = facts;
   const { day, staying } = plan;
   const withStays = show === "all" || show === "stays";
-  const backAlready = plan.activities.some(
-    (a) => a.status !== "idea" && a.status !== "skipped" && isReturn(a),
+  const happening = plan.activities.filter(
+    (a) => a.status !== "idea" && a.status !== "skipped",
   );
   const lastStay = staying.at(-1);
+  // Only a day that takes them somewhere needs a way back.
+  const needsWayBack =
+    happening.some((a) => a.location && a.category !== "lodging") &&
+    !happening.some(isReturn);
   return (
     <DaySky
       day={day}
@@ -379,20 +383,26 @@ export function DayScene({
           : [],
       )}
       first={first}
-      hasPlans={hasPlans}
+      saysHow={saysHow}
       above={above}
-      wayBack={
-        withStays && lastStay && !backAlready ? (
-          <BackToStay
-            stay={stayPhrase(lastStay.title)}
-            onAdd={addReturnToStay.bind(null, spaceKey, lastStay.id, day)}
-            onUndo={deleteActivity.bind(null, spaceKey)}
-          />
-        ) : null
-      }
       nowOnServer={nowOnServer}
     >
-      {withStays && <Tonight stays={staying} day={day} />}
+      {withStays && (
+        <Tonight
+          stays={staying}
+          day={day}
+          wayBack={
+            lastStay &&
+            needsWayBack && (
+              <BackToStay
+                stay={stayPhrase(lastStay.title)}
+                onAdd={addReturnToStay.bind(null, spaceKey, lastStay.id, day)}
+                onUndo={deleteActivity.bind(null, spaceKey)}
+              />
+            )
+          }
+        />
+      )}
       {below}
     </DaySky>
   );

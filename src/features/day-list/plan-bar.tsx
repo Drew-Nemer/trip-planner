@@ -1,12 +1,13 @@
-import { Check, Plus } from "lucide-react";
+import { Check } from "lucide-react";
 import Image from "next/image";
-import { wantsOutfit } from "@/features/itinerary/kinds";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
 import type { Activity } from "@/lib/database.types";
-import { Journey } from "./journey";
 import { SKY_BAR, SKY_SOFT, SKY_WRONG, shortClock } from "./row-style";
 import { MOST_STANDING, Stands } from "./stands";
+
+/** What was still to do is not worth saying once a plan is over. */
+const GONE = "group-data-over/row:hidden";
 
 /** The part of an address worth a glance: "Doc Ponds", not its whole street. */
 export const placeName = (location: string) => location.split(",")[0].trim();
@@ -14,12 +15,22 @@ export const placeName = (location: string) => location.split(",")[0].trim();
 /** What a plan says under its name: where it is and until when. */
 function detailOf(plan: Activity): string {
   const place = plan.location && placeName(plan.location);
+  // A journey is somewhere to leave from, and an hour to be there.
+  const goes = plan.category === "travel";
   const named =
     place && !plan.title.toLowerCase().includes(place.toLowerCase());
-  return [named && place, plan.end_time && `until ${shortClock(plan.end_time)}`]
+  const until =
+    plan.end_time &&
+    `${goes ? "arrives" : "until"} ${shortClock(plan.end_time)}`;
+  // A maybe has no time beside it, so its start is said here.
+  const when =
+    plan.status === "idea" && plan.start_time
+      ? [shortClock(plan.start_time), until].filter(Boolean).join(" ")
+      : until;
+  const said = [named && `${goes ? "from " : ""}${place}`, when]
     .filter(Boolean)
-    .join(", ")
-    .replace(/^until/, "Until");
+    .join(", ");
+  return said && said[0].toUpperCase() + said.slice(1);
 }
 
 /**
@@ -48,20 +59,15 @@ export function PlanBar({
   const maybe = plan.status === "idea";
   const skipped = plan.status === "skipped";
   const dressed = withLooks && worn.length > 0;
-  const missing = withLooks && !dressed && wantsOutfit(plan) && !skipped;
-  const asJourney =
-    plan.category === "travel" && plan.start_time && plan.end_time;
   const booked = plan.status === "booked";
   const tall = dressed || booked || Boolean(plan.entry);
-  const detail = asJourney ? "" : detailOf(plan);
+  const detail = detailOf(plan);
   // Room at the end of the bar for whoever stands there.
   const room = dressed
     ? Math.min(worn.length, MOST_STANDING) > 1
       ? "pr-26"
       : "pr-16"
-    : missing
-      ? "pr-22"
-      : "pr-3";
+    : "pr-3";
 
   return (
     <div className={`relative ${skipped ? "opacity-70" : ""}`}>
@@ -86,23 +92,18 @@ export function PlanBar({
               {plan.title}
             </span>
             {booked && <Settled>Booked</Settled>}
-            {plan.status === "done" && <Settled>Done</Settled>}
           </span>
-          {asJourney ? (
-            <Journey plan={plan} />
-          ) : (
-            detail && (
-              <span
-                className={`as-typed block text-[0.845rem] leading-[1.125rem] font-semibold break-words ${SKY_SOFT}`}
-              >
-                {detail}
-              </span>
-            )
+          {detail && (
+            <span
+              className={`as-typed block text-[0.845rem] leading-[1.125rem] font-semibold break-words ${SKY_SOFT}`}
+            >
+              {detail}
+            </span>
           )}
           {plan.entry && <Entry entry={plan.entry} ready={plan.entry_ready} />}
           {problem && (
             <span
-              className={`as-typed mt-0.5 block text-[0.845rem] leading-[1.125rem] font-bold ${SKY_WRONG}`}
+              className={`as-typed mt-0.5 block text-[0.845rem] leading-[1.125rem] font-bold ${SKY_WRONG} ${GONE}`}
             >
               {problem}
             </span>
@@ -119,22 +120,9 @@ export function PlanBar({
           <Stands outfits={worn} />
         </OpenPlan>
       )}
-      {missing && (
-        <OpenPlan
-          id={plan.id}
-          view="outfits"
-          label={`Choose a look for ${plan.title}`}
-          className="press absolute top-1/2 right-2.5 flex min-h-11 -translate-y-1/2 cursor-pointer items-center active:-translate-y-1/2"
-        >
-          <span className="flex h-8 items-center gap-0.5 rounded-[0.625rem] border-[1.5px] border-dashed border-[#302c7c]/55 px-2 text-[0.8125rem] font-bold text-[#302c7c]">
-            <Plus className="size-3.5" strokeWidth={2.6} aria-hidden />
-            Look
-          </span>
-        </OpenPlan>
-      )}
       {dressed && toPack > 0 && (
         <span
-          className={`pointer-events-none absolute -top-2 rounded-lg bg-[#c22e18] px-1.75 text-xs leading-5 font-extrabold text-white ${worn.length > 1 ? "right-26" : "right-15"}`}
+          className={`pointer-events-none absolute -top-2 rounded-lg bg-[#c22e18] ${GONE} px-1.75 text-xs leading-5 font-extrabold text-white ${worn.length > 1 ? "right-26" : "right-15"}`}
         >
           {toPack} to pack
         </span>
@@ -156,7 +144,7 @@ function Settled({ children }: { children: string }) {
 function Entry({ entry, ready }: { entry: string; ready: boolean }) {
   return (
     <span
-      className={`as-typed mt-0.5 flex items-start gap-1 text-[0.845rem] leading-[1.125rem] font-bold ${ready ? "text-[#094d48]" : SKY_WRONG}`}
+      className={`as-typed mt-0.5 flex items-start gap-1 text-[0.845rem] leading-[1.125rem] font-bold ${ready ? "text-[#094d48]" : `${SKY_WRONG} ${GONE}`}`}
     >
       {ready && (
         <Check

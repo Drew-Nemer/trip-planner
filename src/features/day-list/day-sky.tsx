@@ -3,8 +3,9 @@
 import { Plus } from "lucide-react";
 import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
-import { useNow } from "@/components/use-now";
+import { type Now, useNow } from "@/components/use-now";
 import { type ShownDraft, useAdding } from "@/features/add-plan/adding";
+import { stampOf } from "@/features/itinerary/over";
 import {
   firstLight,
   inkOn,
@@ -39,6 +40,9 @@ import { Stands } from "./stands";
 
 const INK = "#111114";
 
+/** How far down the words of open sky reach, in pixels. */
+const WORDS = 62;
+
 /** Which part of a row's sky its time label is on: the top of it. */
 const LABEL = 0.5;
 
@@ -59,9 +63,8 @@ export function DaySky({
   nodes,
   worn,
   first,
-  hasPlans,
+  saysHow,
   above,
-  wayBack,
   nowOnServer,
   children,
 }: {
@@ -76,10 +79,8 @@ export function DaySky({
   /** The outfits worn for each plan, by its row's key. */
   worn: Record<string, string[]>;
   first: boolean;
-  hasPlans: boolean;
+  saysHow: boolean;
   above?: ReactNode;
-  /** Adds the trip back to where they sleep. */
-  wayBack?: ReactNode;
   nowOnServer: Stamp | null;
   /** What stands on the land at the end of the day. */
   children?: ReactNode;
@@ -107,27 +108,20 @@ export function DaySky({
     <section
       aria-label={name}
       data-day={day}
-      className="relative isolate [--land:#4c54a3] md:[--land:#545fa9]"
+      className="relative isolate overflow-x-clip [--land:#4c54a3] md:[--land:#545fa9]"
     >
       {!first && (
         // Out of last night's snow and into this morning's first light.
         <div aria-hidden className="h-16" style={dawn(sun, sky.opens)} />
       )}
       <header
-        className={first ? "pt-[calc(var(--frame-top)+0.5rem)]" : "pt-1 pb-3"}
+        className={`pb-3 ${first ? "pt-[calc(var(--frame-top)+0.75rem)]" : "pt-1"}`}
         style={{
           background: skyBetween(sun, sky.opens, opensAt),
           color: inkColor(inkOn(sun, sky.opens, opensAt)),
         }}
       >
-        {/* The first day's name is up in the strip from the start. */}
-        <h2
-          className={
-            first
-              ? "sr-only"
-              : "relative z-2 mx-auto w-full max-w-2xl px-4 font-display text-3xl leading-9 italic"
-          }
-        >
+        <h2 className="relative z-2 mx-auto w-full max-w-2xl px-4 font-display text-3xl leading-9 italic">
           {weekday}
           <span className="as-typed ml-2 font-sans text-sm font-bold not-italic">
             {date}
@@ -153,18 +147,18 @@ export function DaySky({
             row={row}
             before={sky.rows[index - 1]}
             sun={sun}
-            over={isOver(row, past)}
+            over={isOver(row, past, now)}
             order={index}
             withSun={row.key === sunIn}
           >
             {row.type === "now" ? (
-              <Now row={row} sun={sun} wearing={wearing} />
+              <NowLine row={row} sun={sun} wearing={wearing} />
             ) : row.type === "open" ? (
               <Open
                 row={row}
                 over={row.until !== null && row.until <= past}
                 fromNow={sky.rows[index - 1]?.type === "now"}
-                hasPlans={hasPlans}
+                saysHow={saysHow}
                 onAdd={() =>
                   adding.start({ day, at: row.at, until: row.until })
                 }
@@ -177,9 +171,7 @@ export function DaySky({
           </Row>
         ))}
       </ol>
-      <Dusk sun={sun} from={lastAt} to={sky.ends}>
-        {wayBack}
-      </Dusk>
+      <Dusk sun={sun} from={lastAt} to={sky.ends} />
       <div
         className="relative min-h-48.5 md:min-h-[calc(max(16.5rem,20.3vw)-4.375rem)]"
         style={{
@@ -212,9 +204,10 @@ const CLOUDS = [
   "-top-4 -right-2 w-21 opacity-60 md:right-[7%]",
 ];
 
-function isOver(row: LaidRow, past: number): boolean {
-  if (row.type !== "bar" || row.at === null) return past === Infinity;
-  return (row.until ?? row.at + 60) <= past;
+function isOver(row: LaidRow, past: number, now: Now | null): boolean {
+  if (row.type !== "bar") return past === Number.POSITIVE_INFINITY;
+  if (row.done) return true;
+  return now !== null && row.overAt !== null && row.overAt <= stampOf(now);
 }
 
 /** What she wears by now: for the last plan with a look, up to the line. */
@@ -264,8 +257,13 @@ function Row({
   const { from, to } = row;
   const span = to - from;
   // The words of open sky are at the top of it; a line's fill the row.
-  const reach = row.type === "open" ? Math.min(1, 62 / openHeight(row)) : 1;
-  const ink = inkOn(sun, from, from + span * reach);
+  const reach = row.type === "open" ? Math.min(1, WORDS / openHeight(row)) : 1;
+  const readable = inkOn(sun, from, from + span * reach);
+  // Free time that starts just before sunset keeps the last light behind its
+  // words, and the sun goes down below them.
+  const held =
+    row.type === "open" && readable === "frost" && openHeight(row) > 2 * WORDS;
+  const ink = held ? inkOn(sun, from, from) : readable;
   const labelInk = inkOn(sun, from, from + span * LABEL);
   const middle = from + span / 2;
   const light = from >= sun.rise - 20 && to <= sun.set - 30;
@@ -288,7 +286,9 @@ function Row({
           : ""
       }`}
       style={{
-        background: skyBetween(sun, from, to),
+        background: held
+          ? `${skyBetween(sun, from, to)} 0 ${WORDS}px / 100% calc(100% - ${WORDS}px) no-repeat ${skyAt(sun, from)}`
+          : skyBetween(sun, from, to),
         // Closes the hairline a fraction of a pixel can leave between rows.
         boxShadow: `0 1px 0 ${skyAt(sun, to)}`,
         color: inkColor(ink),
@@ -346,7 +346,7 @@ function Open({
   row,
   over,
   fromNow,
-  hasPlans,
+  saysHow,
   onAdd,
 }: {
   row: LaidRow & OpenRow;
@@ -354,7 +354,7 @@ function Open({
   over: boolean;
   /** It starts at the line that marks now. */
   fromNow: boolean;
-  hasPlans: boolean;
+  saysHow: boolean;
   onAdd: () => void;
 }) {
   const height = openHeight(row);
@@ -366,7 +366,8 @@ function Open({
       />
     );
   }
-  const minutes = row.until === null ? null : row.until - row.at;
+  // The day has no hour it begins at, so a first stretch has no length.
+  const minutes = row.until === null || row.first ? null : row.until - row.at;
   const words =
     row.until !== null
       ? `${row.waiting ? "Wait" : "Free"} until ${short(row.until)}`
@@ -388,12 +389,7 @@ function Open({
             {formatDrive(minutes)}
           </p>
         )}
-        {row.roomFor && (
-          <p className="text-sm leading-5 font-semibold break-words">
-            Room for {row.roomFor}
-          </p>
-        )}
-        {!hasPlans && (
+        {saysHow && (
           <p className="max-w-64 text-sm leading-5 font-semibold">
             The train up, dinner, the ski day. Tap the plus and type it.
           </p>
@@ -401,6 +397,7 @@ function Open({
       </div>
       <button
         type="button"
+        data-tour="plan-add"
         aria-label={`Add a plan ${row.until === null && row.first ? "on this day" : `at ${say(row.at)}`}`}
         onClick={onAdd}
         className="press grid h-11 w-12 shrink-0 cursor-pointer place-items-center rounded-[0.9375rem] border border-white/90 bg-white/80 text-[#111114]"
@@ -412,7 +409,7 @@ function Open({
 }
 
 /** The present: her, in what she has on, standing on the line of now. */
-function Now({
+function NowLine({
   row,
   sun,
   wearing,
@@ -487,33 +484,17 @@ function DraftBar({ draft }: { draft: ShownDraft }) {
   );
 }
 
-/** From the day's last row into the dark, with the way back to bed. */
-function Dusk({
-  sun,
-  from,
-  to,
-  children,
-}: {
-  sun: SunTimes;
-  from: number;
-  to: number;
-  children: ReactNode;
-}) {
+/** From the day's last row into the dark. */
+function Dusk({ sun, from, to }: { sun: SunTimes; from: number; to: number }) {
   const height = Math.round(Math.min(110, 20 + (to - from) * 0.3));
   return (
     <div
-      className="relative"
+      aria-hidden
       style={{
         background: skyBetween(sun, from, to),
         boxShadow: `0 1px 0 ${skyAt(sun, to)}`,
-        minHeight: height,
+        height,
       }}
-    >
-      {children && (
-        <div className={ROW_COLUMNS}>
-          <div className="col-start-2 pt-1.5 pb-3">{children}</div>
-        </div>
-      )}
-    </div>
+    />
   );
 }

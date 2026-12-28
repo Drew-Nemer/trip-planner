@@ -1,5 +1,6 @@
 import { firstLight, nightfall } from "@/features/sky/colors";
 import type { SunTimes } from "@/features/sky/sun";
+import type { Stamp } from "@/lib/clock";
 
 /**
  * One day laid out under its own sky, as plain numbers: which rows there are
@@ -19,6 +20,9 @@ export type BarRow = Base & {
   /** Someone stands on it in what is worn for it. */
   dressed: boolean;
   maybe: boolean;
+  /** When it is behind her, or null for never. See `overAt`. */
+  overAt: Stamp | null;
+  done: boolean;
 };
 /** A moment, straight on the sky: get up, leave, check in. */
 export type LineRow = Base & { type: "line" };
@@ -35,8 +39,6 @@ export type OpenRow = {
   waiting: boolean;
   /** Before the day's first plan, or a day with nothing in it. */
   first: boolean;
-  /** A plan that day with no time yet, which would fit here. */
-  roomFor: string | null;
 };
 /** A plan being typed, shown where it would go. */
 export type DraftRow = Base & { type: "draft"; until: number | null };
@@ -94,7 +96,6 @@ export function withEnds(
     known: true,
     waiting: false,
     first: false,
-    roomFor: null,
     ...row,
   });
   if (first === null) {
