@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, type LucideIcon } from "lucide-react";
-import { type ReactNode, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { Sheet } from "@/components/sheet";
 import {
   ContextMenu,
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { MENU_MARKED_ROW, MENU_PANEL, MENU_ROW } from "./menu-style";
+import { useWide } from "./use-wide";
 
 /**
  * One line of a menu. A menu is written once as a list of these and is then
@@ -58,21 +59,6 @@ export type MenuEntry =
       onChange: (value: string) => void;
     }
   | { kind: "divider" };
-
-const WIDE = "(min-width: 640px)";
-
-/** Whether there is room for a drop-down, which a phone does not have. */
-function useWide(): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const media = window.matchMedia(WIDE);
-      media.addEventListener("change", changed);
-      return () => media.removeEventListener("change", changed);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => false,
-  );
-}
 
 /** A divider has no words, so it is known by where it falls in the list. */
 function keyOf(entry: MenuEntry, position: number): string {

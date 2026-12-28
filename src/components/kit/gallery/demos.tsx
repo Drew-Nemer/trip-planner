@@ -12,6 +12,7 @@ import {
   Ellipsis,
   Hourglass,
   House,
+  List,
   ListFilter,
   type LucideIcon,
   Pencil,
@@ -19,6 +20,7 @@ import {
   Search,
   Share,
   Trash2,
+  Users,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
 import {
@@ -43,6 +45,8 @@ import { Banner } from "../banner";
 import { ConfirmDialog } from "../confirm-dialog";
 import { Fold, FoldGroup } from "../fold";
 import { IconButton } from "../icon-button";
+import { SlidingSegments } from "../motion";
+import { MotionGallery } from "../motion/motion-gallery";
 import { Overlay } from "../overlay";
 import { PersonAvatar } from "../person-avatar";
 import { Photo } from "../photo";
@@ -55,6 +59,13 @@ import { SwatchPicker } from "../swatch-picker";
 import { SWATCHES, tintFor } from "../swatches";
 import { toast } from "../toast";
 import { type MenuEntry, RowMenu, ToolMenu } from "../tool-menu";
+import {
+  PanelChecks,
+  PanelChoices,
+  PanelRow,
+  type View,
+  ViewPanel,
+} from "../view-panel";
 
 /** A small flat drawing that stands in for a photo, so the page asks no other site for one. */
 function picture(sky: string, hill: string): string {
@@ -141,8 +152,75 @@ function Line({
 }
 const LINE = "flex min-h-12 items-center gap-3 py-1.5";
 
+const PACKING_VIEWS: View[] = [
+  {
+    value: "list",
+    label: "By kind",
+    icon: List,
+    picture: <List aria-hidden className="size-7" />,
+  },
+  {
+    value: "bags",
+    label: "By bag",
+    icon: Suitcase,
+    picture: <Suitcase aria-hidden className="size-7" />,
+  },
+  {
+    value: "people",
+    label: "By person",
+    icon: Users,
+    picture: <Users aria-hidden className="size-7" />,
+  },
+];
+
+/** Packing's View button, with everything that changes what the list shows. */
+function PackingView({ align }: { align?: "start" | "end" }) {
+  const [view, setView] = useState("bags");
+  const [order, setOrder] = useState("due");
+  const [packed, setPacked] = useState(true);
+  const [notes, setNotes] = useState(false);
+  const [whose, setWhose] = useState("all");
+  return (
+    <ViewPanel
+      align={align}
+      views={PACKING_VIEWS}
+      value={view}
+      onChange={setView}
+      changed={Number(!packed) + Number(notes) + Number(whose !== "all")}
+    >
+      <PanelRow label="Order">
+        <SlidingSegments
+          label="Order"
+          value={order}
+          onChange={setOrder}
+          options={[
+            { value: "due", label: "To pack first" },
+            { value: "name", label: "A to Z" },
+          ]}
+        />
+      </PanelRow>
+      <PanelChecks
+        label="Show"
+        options={[
+          { label: "Packed", checked: packed, onChange: setPacked },
+          { label: "Notes", checked: notes, onChange: setNotes },
+        ]}
+      />
+      <PanelChoices
+        label="Whose"
+        value={whose}
+        onChange={setWhose}
+        options={[
+          { value: "all", label: "Everyone" },
+          { value: "maya", label: "Maya" },
+          { value: "jo", label: "Jo" },
+        ]}
+      />
+    </ViewPanel>
+  );
+}
+
 function ControlsDemo() {
-  const [view, setView] = useState("list");
   return (
     <States>
       <Shown label="Button: one black one per screen, the rest plain">
@@ -182,24 +260,8 @@ function ControlsDemo() {
           </button>
         </div>
       </Shown>
-      <Shown label="View switch: the same things another way">
-        <div className="seg">
-          {[
-            ["list", "List"],
-            ["bags", "Bags"],
-            ["people", "People"],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              onClick={() => setView(value)}
-              className={cn("seg-item", view === value && "seg-on")}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <Shown label="View: one button, with a picture of each layout inside">
+        <PackingView align="start" />
       </Shown>
     </States>
   );
@@ -474,22 +536,15 @@ function SkeletonDemo() {
       <Shown label="The page keeps its shape when the rows arrive">
         <div className="max-w-md">
           <div className="toolbar mb-1">
-            <div className="seg">
-              {[
-                [false, "Loading"],
-                [true, "Loaded"],
-              ].map(([value, label]) => (
-                <button
-                  key={String(label)}
-                  type="button"
-                  aria-pressed={loaded === value}
-                  onClick={() => setLoaded(Boolean(value))}
-                  className={cn("seg-item", loaded === value && "seg-on")}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SlidingSegments
+              label="Show the list"
+              value={loaded ? "loaded" : "loading"}
+              onChange={(next) => setLoaded(next === "loaded")}
+              options={[
+                { value: "loading", label: "Loading" },
+                { value: "loaded", label: "Loaded" },
+              ]}
+            />
           </div>
           {loaded ? (
             <ul className="divide-y divide-border">
@@ -608,73 +663,36 @@ function StatusDemo() {
 }
 
 function TitleLineDemo() {
-  const [view, setView] = useState("list");
-  const [whose, setWhose] = useState("all");
-  const [hidePacked, setHidePacked] = useState(false);
-  const on =
-    whose !== "all" && hidePacked
-      ? "2 filters"
-      : whose !== "all"
-        ? whose
-        : hidePacked
-          ? "Not packed"
-          : undefined;
   return (
     <div className="grid gap-4">
-      <Shown label="One line: the page, its view switch, its tools">
+      <Shown label="One line: the page, one fact, its view, everything rare">
         <div className="toolbar max-w-2xl">
           <Suitcase
             aria-hidden
             className="icon-ink size-5 shrink-0 [--tint:var(--area,var(--muted-foreground))] max-[359px]:hidden"
           />
           <p className="font-display text-2xl">Packing</p>
-          <div className="seg ml-2">
-            {[
-              ["list", "List"],
-              ["bags", "Bags"],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={view === value}
-                onClick={() => setView(value)}
-                className={cn("seg-item", view === value && "seg-on")}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <span className="tag max-sm:hidden">In 4 days</span>
           <span className="flex-1" />
+          <PackingView />
           <ToolMenu
-            label="Filter"
-            icon={ListFilter}
-            on={on}
+            label="More"
+            icon={Ellipsis}
+            iconOnly
             entries={[
               {
-                kind: "choice",
-                label: "Whose things",
-                value: whose,
-                onChange: setWhose,
-                options: [
-                  { value: "all", label: "Everyone" },
-                  { value: "Maya", label: "Maya" },
-                  { value: "Jo", label: "Jo" },
-                ],
+                kind: "action",
+                label: "Print the list",
+                icon: Printer,
+                onSelect: () => toast("This would open the printer"),
               },
-              { kind: "divider" },
               {
-                kind: "check",
-                label: "Hide packed",
-                checked: hidePacked,
-                onChange: setHidePacked,
+                kind: "action",
+                label: "Copy from another trip",
+                icon: Copy,
+                onSelect: () => toast("This would list your other trips"),
               },
             ]}
-          />
-          <IconButton
-            icon={Search}
-            label="Search"
-            shortcut="/"
-            className="max-[359px]:hidden"
           />
         </div>
       </Shown>
@@ -1221,11 +1239,13 @@ export const DEMOS: Record<string, ComponentType> = {
     </Waiting>
   ),
   photo: PhotoDemo,
-  motion: () => (
+  board: () => (
     <Waiting>
-      The eight effects Drew approved, and the swipe and drag gestures, are
-      being built by the motion thread straight into the kit’s folder. They show
-      here as soon as that branch is pushed.
+      The board view of a trip is being built by the thread “Prototype board
+      game trip view”, with picture cards for the stops and a marker that looks
+      like a person. It shows here once it is in. No round counters: Drew ruled
+      those out.
     </Waiting>
   ),
+  motion: MotionGallery,
 };

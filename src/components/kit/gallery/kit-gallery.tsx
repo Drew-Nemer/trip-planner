@@ -22,7 +22,12 @@ const AREAS: {
   icon: LucideIcon;
   color: string;
 }[] = [
-  { key: "overview", label: "Overview", icon: House, color: "" },
+  {
+    key: "overview",
+    label: "Overview",
+    icon: House,
+    color: "[--area:#3f5964]",
+  },
   {
     key: "plan",
     label: "Plan",
@@ -59,32 +64,30 @@ function jumpTo(id: string) {
 /** Every element of the kit, live, in each of its states. */
 export function KitGallery() {
   const [area, setArea] = useState("overview");
-  const color = AREAS.find((each) => each.key === area)?.color;
+  const shown = AREAS.find((each) => each.key === area) ?? AREAS[0];
 
   return (
     <div
       data-area={area}
-      className={cn("mx-auto w-full max-w-6xl px-5 pb-32", color)}
+      className={cn("mx-auto w-full max-w-6xl px-5 pb-32", shown.color)}
     >
       <header className="toolbar sticky top-0 z-30 -mx-5 bg-background/90 px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 backdrop-blur">
         <h1 className="font-display text-2xl sm:text-3xl">UI kit</h1>
-        <fieldset className="seg ml-2 sm:ml-4">
-          <legend className="sr-only">Show the pieces as they look in</legend>
-          {AREAS.map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={area === key}
-              aria-label={label}
-              onClick={() => setArea(key)}
-              className={cn("seg-item", area === key && "seg-on")}
-            >
-              <Icon aria-hidden className="size-4" />
-              <span className="hidden md:inline">{label}</span>
-            </button>
-          ))}
-        </fieldset>
         <span className="flex-1" />
+        <ToolMenu
+          label="Colors of"
+          icon={shown.icon}
+          on={shown.label}
+          entries={[
+            {
+              kind: "choice",
+              label: "Show the pieces as they look in",
+              value: area,
+              onChange: setArea,
+              options: AREAS.map(({ key, label }) => ({ value: key, label })),
+            },
+          ]}
+        />
         <ToolMenu
           label="Jump to"
           icon={List}

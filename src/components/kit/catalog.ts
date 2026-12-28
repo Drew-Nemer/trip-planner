@@ -50,16 +50,29 @@ export const KIT: KitEntry[] = [
   {
     id: "controls",
     asked: "Buttons",
-    name: "Button, tool, tag and view switch",
+    name: "Button, tool, tag and ViewPanel",
     verdict: "had",
     owner: "Explore design directions for trip planner",
     purpose:
       "Four kinds of control with four looks, so a thing that does something never looks like a thing that only says something.",
     usedIn: ["Everywhere"],
     instead:
-      "One black button per screen for the main action; every other action is a plain tool. A tag is never tappable. A filter is one tool that opens a menu. A view switch is only for the same things arranged another way.",
-    files: ["src/app/globals.css"],
+      "One black button per screen for the main action; every other action is a plain tool. A tag is never tappable. A filter is one tool that opens a menu. A layout is changed with one View button that opens small pictures, never with a row of toggles on the page.",
+    files: ["src/app/globals.css", "src/components/kit/view-panel.tsx"],
     note: "These are classes in the theme, which the design thread owns. The kit's pieces are built from them.",
+  },
+  {
+    id: "board",
+    asked: "Board view",
+    name: "The trip as a board",
+    verdict: "waiting",
+    owner: "Prototype board game trip view",
+    purpose:
+      "The whole trip as a path you travel, with a picture card for each stop and a marker that is a person.",
+    usedIn: ["Plan and Overview: one of the choices in the View button"],
+    instead:
+      "Comparing days or changing many plans is quicker in the list or the calendar.",
+    files: [],
   },
   {
     id: "accordion",
@@ -225,12 +238,12 @@ export const KIT: KitEntry[] = [
     verdict: "improved",
     owner: "Build trip planner navigation and packing",
     purpose:
-      "The one line at the top of every page: the page's name, its view switch, and its tools at the right end.",
+      "The one line at the top of every page: the page's name, one fact such as the countdown, the View button, and “more”.",
     usedIn: ["Every page"],
     instead:
       "No second row of tools under it, and at most three tools on a phone. An action that belongs to one row lives on that row. Choices used less often go in “more”.",
     files: [
-      "src/components/kit/icon-button.tsx",
+      "src/components/kit/view-panel.tsx",
       "src/components/kit/tool-menu.tsx",
     ],
     note: "TitleBar is the navigation thread's, built after Drew's yes to the blueprint. The kit supplies the tools that go in it.",
@@ -451,20 +464,23 @@ export const KIT: KitEntry[] = [
   {
     id: "motion",
     asked: "Moving effects",
-    name: "The motion pieces",
-    verdict: "waiting",
-    owner: "Build motion effects for the app",
+    name: "SlidingSegments, RollingNumber, ExpandRow, Dock, SwipeRow, DragArea, SendButton",
+    verdict: "new",
     purpose:
-      "The app's own moving pieces: floating dock, draggable card, expanding row, sliding highlight, rolling number, 3D card and pin, tracing trail, paper plane send, and the swipe and drag gestures.",
+      "Movement that answers a touch: a switch that slides, a count that rolls, a row that opens where it stands, a dock, swipe, drag and hold, and a paper plane that sends.",
     usedIn: [
-      "Dressing: the dock of pieces and drag and drop",
-      "Packing: swipe a row to pack it, drag a thing onto a bag",
-      "View switches: the sliding highlight",
-      "Counts that change: the rolling number",
+      "Outfits and the View panel: the sliding highlight",
+      "Packing: swipe a row to pack it, drag a thing onto a bag, the count that rolls",
+      "Plan: a row that opens in place",
+      "Dressing: the dock of pieces, and drag and drop",
+      "Pets: sending the sitter's list",
     ],
     instead:
-      "Movement only ever answers something the person did, lasts under half a second, and never loops. Every gesture has a visible control beside it that does the same by tap.",
-    files: [],
-    note: "Being built in src/components/kit/motion/ and shown here as soon as that branch is pushed.",
+      "Nothing moves by itself, nothing loops, and with Reduce Motion on things change in place. Every gesture has a visible control that does the same by tap.",
+    files: [
+      "src/components/kit/motion/index.ts",
+      "src/components/kit/motion/motion.module.css",
+    ],
+    note: "Built by the thread “Build motion effects for the app”, now looked after here.",
   },
 ];
