@@ -1,6 +1,13 @@
-import { BedDouble, ClipboardPaste, ListPlus, Shirt } from "lucide-react";
+import {
+  BedDouble,
+  CalendarDays,
+  ClipboardPaste,
+  ListPlus,
+  Shirt,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { Fragment } from "react";
+import { Empty } from "@/components/empty";
 import { LayerChip } from "@/components/layer-chip";
 import { QuickAdd } from "@/components/quick-add";
 import { Sheet } from "@/components/sheet";
@@ -160,6 +167,14 @@ export default async function ItineraryPage({
           <p className="card whitespace-pre-line p-4 text-muted-foreground">
             {trip.notes}
           </p>
+        )}
+        {activities.length === 0 && (
+          <div className="card">
+            <Empty icon={CalendarDays} title="No plans yet">
+              The train up, check-in, dinners, the ski day. Type one under a
+              day, or paste a confirmation.
+            </Empty>
+          </div>
         )}
         {days.map(({ day, activities, staying, checkingOut }) => {
           const plans = activities.filter((a) => a.status !== "idea");
