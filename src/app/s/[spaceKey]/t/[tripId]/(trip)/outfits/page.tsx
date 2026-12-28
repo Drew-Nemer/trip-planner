@@ -115,13 +115,13 @@ export default async function OutfitsPage({
           )}
         </div>
         {outfits.length > 0 && (
-          <span data-tour="outfits-add" className="shrink-0">
+          <div className="shrink-0" data-tour="outfits-add">
             <NewOutfit
               people={people}
               defaultPersonId={only?.id ?? null}
               onAdd={add}
             />
-          </span>
+          </div>
         )}
       </div>
 

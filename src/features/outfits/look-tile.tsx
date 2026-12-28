@@ -53,7 +53,7 @@ export function LookTile({
           figure={wearer ? figureOf(wearer.avatar) : undefined}
         />
       </Link>
-      <div className="absolute top-0.5 right-0.5">
+      <div className="absolute top-0.5 right-0.5" data-tour="outfit-more">
         <Sheet
           title={outfit.name}
           triggerLabel={`Pieces and details of ${outfit.name}`}
@@ -97,7 +97,7 @@ export function EmptyLook({
   children: ReactNode;
 }) {
   return (
-    <li className="w-28 shrink-0">
+    <li className="w-28 shrink-0" data-tour="outfit-undressed">
       <Sheet
         title={who ? `${who}, for ${plan.title}` : `For ${plan.title}`}
         triggerLabel={
