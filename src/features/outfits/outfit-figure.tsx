@@ -1,16 +1,23 @@
 import type { ReactNode } from "react";
 import type { Figure } from "@/features/spaces/avatar";
-import { lookFor, stylingFor } from "./croquis/croquis";
+import { stylingFor } from "./croquis/croquis";
 import { CroquisFigure } from "./croquis/croquis-figure";
+import { lookWith } from "./croquis/details";
 import type { Slot } from "./garments";
 
-export type WornPiece = { id: string; name: string; slot: Slot };
+export type WornPiece = {
+  id: string;
+  name: string;
+  slot: Slot;
+  /** What someone changed about how it is drawn. */
+  look?: unknown;
+};
 
 /** The first piece drawn without a color because its name does not say one. */
 export function uncoloredPiece(pieces: WornPiece[]): string | null {
   return (
     pieces
-      .flatMap((piece) => lookFor(piece.name, piece.slot) ?? [])
+      .flatMap((piece) => lookWith(piece.name, piece.slot, piece.look) ?? [])
       .find((look) => !look.colorKnown)?.name ?? null
   );
 }
@@ -43,7 +50,7 @@ export function OutfitFigure({
 }) {
   const looks = pieces
     .filter((piece) => !(withoutLayers && piece.slot === "layer"))
-    .flatMap((piece) => lookFor(piece.name, piece.slot) ?? []);
+    .flatMap((piece) => lookWith(piece.name, piece.slot, piece.look) ?? []);
 
   return (
     <div className="relative aspect-[240/560] h-full">

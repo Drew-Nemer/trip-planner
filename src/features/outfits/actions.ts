@@ -16,7 +16,7 @@ import {
   parseForm,
   text,
 } from "@/lib/forms";
-import { SLOT_VALUES, type Slot, slotByName } from "./garments";
+import { SLOT_VALUES, type Slot, slotByName, slotTyped } from "./garments";
 import { TIME_OF_DAY_VALUES } from "./when";
 
 /** Names a new outfit. Started from a plan, it is set to be worn for that plan. */
@@ -138,13 +138,14 @@ export async function addPieces(
       pieceIds.push(existing.id);
       continue;
     }
+    const goes = under && slotTyped(piece.name, under);
     const created = unwrapRow(
       await client
         .from("packing_items")
         .insert({
           ...piece,
-          category: categoryUnder(guessCategory(piece.name), under),
-          slot: slotByName(piece.name) ? null : under,
+          category: categoryUnder(guessCategory(piece.name), goes),
+          slot: slotByName(piece.name) ? null : goes,
           person_id: outfit.person_id,
           trip_id: outfit.trip_id,
           space_id: outfit.space_id,
