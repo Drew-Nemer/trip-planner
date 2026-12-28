@@ -204,7 +204,7 @@ export function OutfitCard({
         </p>
       )}
 
-      <div className="mt-3">
+      <div data-tour="outfit-pieces" className="mt-3">
         <QuickAdd
           onAdd={addPieces.bind(null, spaceKey, outfit.id)}
           label={`Add pieces to ${outfit.name}`}
