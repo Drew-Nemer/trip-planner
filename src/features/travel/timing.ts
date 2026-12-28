@@ -1,0 +1,146 @@
+import { byTime, stayName } from "@/features/itinerary/days";
+import type { Activity } from "@/lib/database.types";
+
+/** What the app can say about getting to a plan. Clock times are "HH:MM". */
+export type PlanTiming = {
+  /** The drive, without traffic. */
+  travelMinutes: number;
+  /** Where the drive starts: the plan before, or where you are staying. */
+  from: string;
+  /** When to set off to arrive a few minutes early. */
+  leaveBy: string | null;
+  /** When to start getting ready, for a plan with an outfit picked. */
+  getReadyBy: string | null;
+};
+
+/** Arriving this many minutes early is built into "leave by". */
+const ARRIVE_EARLY = 5;
+/** With this long between two plans, people go back to where they are staying. */
+const LONG_GAP = 180;
+/** A longer drive than this within a day is more likely a wrong pin than a plan. */
+const LONGEST_DRIVE = 240;
+
+type Point = { lat: number; lon: number };
+type Located = Activity & Point;
+
+const isLocated = (activity: Activity): activity is Located =>
+  activity.lat !== null && activity.lon !== null;
+
+const isHappening = (activity: Activity) =>
+  activity.status !== "idea" && activity.status !== "skipped";
+
+/** A point as the key drives are kept under: about ten metres of precision. */
+export function pointKey(point: Point): string {
+  return `${point.lat.toFixed(4)},${point.lon.toFixed(4)}`;
+}
+
+export function legKey(origin: string, destination: string): string {
+  return `${origin}>${destination}`;
+}
+
+function toMinutes(clock: string): number {
+  const [hours, minutes] = clock.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+function toClock(minutes: number): string | null {
+  if (minutes < 0) return null;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/**
+ * Where each plan is reached from: the plan before it that day, or the place
+ * the travellers woke up when it is the first outing or follows a long gap.
+ * Only plans that have been found on the map have an origin.
+ */
+export function origins(activities: Activity[]): Map<string, Located> {
+  const stays = activities.filter(
+    (activity) => activity.category === "lodging" && activity.end_day,
+  );
+  const found = new Map<string, Located>();
+  for (const day of new Set(activities.map((activity) => activity.day))) {
+    const plans = activities.filter((a) => a.day === day).sort(byTime);
+    const wokeUpAt = stays
+      .filter((stay) => stay.day < day && day <= (stay.end_day as string))
+      .find(isLocated);
+    plans.forEach((plan, index) => {
+      if (!isLocated(plan)) return;
+      const before = plans
+        .slice(0, index)
+        .filter(isHappening)
+        .findLast(isLocated);
+      const since = before?.end_time ?? before?.start_time;
+      const longGap =
+        plan.start_time && since
+          ? toMinutes(plan.start_time) - toMinutes(since) > LONG_GAP
+          : false;
+      const origin = longGap && wokeUpAt ? wokeUpAt : (before ?? wokeUpAt);
+      if (!origin || origin.id === plan.id) return;
+      if (pointKey(origin) === pointKey(plan)) return;
+      found.set(plan.id, origin);
+    });
+  }
+  return found;
+}
+
+/** Every drive the plans call for, as origin and destination keys. */
+export function drivesNeeded(
+  activities: Activity[],
+): { origin: string; destination: string }[] {
+  const byId = new Map(activities.map((activity) => [activity.id, activity]));
+  const drives = new Map<string, { origin: string; destination: string }>();
+  for (const [planId, from] of origins(activities)) {
+    const origin = pointKey(from);
+    const destination = pointKey(byId.get(planId) as Located);
+    drives.set(legKey(origin, destination), { origin, destination });
+  }
+  return [...drives.values()];
+}
+
+/**
+ * Works back from each plan's start: the drive there, when to leave, and,
+ * for a plan someone has picked an outfit for, when to start getting ready.
+ * Plans with no known drive are left out, so nothing is shown rather than a
+ * guess.
+ */
+export function planTimings(
+  activities: Activity[],
+  /** Minutes by `legKey`. */
+  drives: Map<string, number>,
+  getReadyMinutes: number,
+  /** Ids of the plans with an outfit. */
+  dressedFor: Set<string>,
+): Map<string, PlanTiming> {
+  const timings = new Map<string, PlanTiming>();
+  for (const [planId, origin] of origins(activities)) {
+    const plan = activities.find((activity) => activity.id === planId);
+    if (!plan || !isLocated(plan)) continue;
+    const travelMinutes = drives.get(legKey(pointKey(origin), pointKey(plan)));
+    if (travelMinutes === undefined || travelMinutes > LONGEST_DRIVE) continue;
+    // Rounded down to five minutes: "leave by 6:35" reads better than 6:37.
+    const leave = plan.start_time
+      ? Math.floor(
+          (toMinutes(plan.start_time) - travelMinutes - ARRIVE_EARLY) / 5,
+        ) * 5
+      : null;
+    timings.set(planId, {
+      travelMinutes,
+      from:
+        origin.category === "lodging" ? stayName(origin.title) : origin.title,
+      leaveBy: leave === null ? null : toClock(leave),
+      getReadyBy:
+        leave !== null && getReadyMinutes > 0 && dressedFor.has(planId)
+          ? toClock(leave - getReadyMinutes)
+          : null,
+    });
+  }
+  return timings;
+}
+
+/** "18 min" or "1 hr 5 min". */
+export function formatDrive(minutes: number): string {
+  if (minutes < 60) return `${Math.max(minutes, 1)} min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} hr${rest ? ` ${rest} min` : ""}`;
+}

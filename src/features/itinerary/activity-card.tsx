@@ -1,8 +1,16 @@
-import { ExternalLink, Hash, MapPin, Navigation, Phone } from "lucide-react";
+import {
+  Car,
+  ExternalLink,
+  Hash,
+  MapPin,
+  Navigation,
+  Phone,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
+import { formatDrive, type PlanTiming } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import { deleteActivity, saveActivity, setActivityStatus } from "./actions";
@@ -26,6 +34,7 @@ export function ActivityCard({
   findOnMap,
   comingFrom,
   temperature,
+  timing,
   children,
 }: {
   activity: Activity;
@@ -37,6 +46,8 @@ export function ActivityCard({
   comingFrom?: string | null;
   /** The forecast temperature when this starts, in whole degrees. */
   temperature?: number;
+  /** The drive here and when to leave, once known. */
+  timing?: PlanTiming;
   /** More links for the row under the plan, such as its outfits. */
   children?: ReactNode;
 }) {
@@ -93,6 +104,22 @@ export function ActivityCard({
                   <span>Any time</span>
                 )}
               </span>
+              {timing && !skipped && (
+                <span className="mt-1 flex items-start gap-1.5 text-sm text-pine-deep">
+                  <Car className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>
+                    {[
+                      `${formatDrive(timing.travelMinutes)} from ${timing.from}`,
+                      timing.leaveBy &&
+                        `leave by ${formatTime(timing.leaveBy)}`,
+                      timing.getReadyBy &&
+                        `get ready from ${formatTime(timing.getReadyBy)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+              )}
               {activity.notes && (
                 <span className="mt-1 line-clamp-2 block text-sm text-muted">
                   {activity.notes}

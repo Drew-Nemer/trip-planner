@@ -16,6 +16,7 @@ import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
+import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
 import { DayWeather } from "@/features/weather/day-weather";
 import { getRouteForecast } from "@/features/weather/forecast";
@@ -31,13 +32,15 @@ export default async function ItineraryPage({
   params: Promise<{ spaceKey: string; tripId: string }>;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trip, stops, activities, outfitLinks, people] = await Promise.all([
-    getTrip(spaceKey, tripId),
-    listStops(spaceKey, tripId),
-    listActivities(spaceKey, tripId),
-    getOutfitLinks(spaceKey, tripId),
-    listPeople(spaceKey),
-  ]);
+  const [trip, stops, activities, outfitLinks, people, timings] =
+    await Promise.all([
+      getTrip(spaceKey, tripId),
+      listStops(spaceKey, tripId),
+      listActivities(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      listPeople(spaceKey),
+      getPlanTimings(spaceKey, tripId),
+    ]);
   const days = buildItinerary(trip, activities);
   const legs = layOutRoute(
     stops,
@@ -125,6 +128,7 @@ export default async function ItineraryPage({
                     tripId={tripId}
                     findOnMap={mapQuery(activity, town)}
                     comingFrom={previous && mapQuery(previous, town)}
+                    timing={timings.get(activity.id)}
                     temperature={
                       forecast?.hours[
                         `${activity.day}T${activity.start_time?.slice(0, 2)}`
@@ -145,6 +149,7 @@ export default async function ItineraryPage({
                       spaceKey={spaceKey}
                       tripId={tripId}
                       findOnMap={mapQuery(activity, town)}
+                      timing={timings.get(activity.id)}
                     >
                       {outfitsFor(activity)}
                     </ActivityCard>
@@ -190,6 +195,30 @@ export default async function ItineraryPage({
                 Open-Meteo
               </a>
               .
+            </>
+          )}
+          {timings.size > 0 && (
+            <>
+              {" "}
+              Drive times are estimates without traffic, from{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                © OpenStreetMap contributors
+              </a>{" "}
+              (
+              <a
+                href="https://www.openstreetmap.org/fixthemap"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                fix the map
+              </a>
+              ). Tap Directions for live traffic.
             </>
           )}
         </p>

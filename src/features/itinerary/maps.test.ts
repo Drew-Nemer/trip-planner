@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { directionsLink, mapLink, mapQuery } from "./maps";
+import { directionsLink, mapLink, mapQuery, placeQuery } from "./maps";
 
 const plan = (
   title: string,
@@ -45,5 +45,28 @@ describe("map links", () => {
     expect(directionsLink("A St", "B Ave")).toBe(
       "https://www.google.com/maps/dir/?api=1&origin=A+St&destination=B+Ave",
     );
+  });
+});
+
+describe("placeQuery", () => {
+  it("looks up an address, a stay, or a title that names where", () => {
+    expect(placeQuery(plan("Dinner", "food", "25 Main St"), "Stowe, VT")).toBe(
+      "25 Main St, Stowe, VT",
+    );
+    expect(
+      placeQuery(plan("Check in at Field Guide Lodge", "lodging"), "Stowe, VT"),
+    ).toBe("Field Guide Lodge, Stowe, VT");
+    expect(placeQuery(plan("Dinner at Hen of the Wood?"), "Stowe, VT")).toBe(
+      "Hen of the Wood, Stowe, VT",
+    );
+    expect(placeQuery(plan("Skiing @ the Mountain", "activity"), "Stowe")).toBe(
+      "Mountain, Stowe",
+    );
+  });
+
+  it("does not guess a place for a plan that names none", () => {
+    expect(placeQuery(plan("Dinner"), "Stowe, VT")).toBeNull();
+    expect(placeQuery(plan("Movie night", "activity"), "Stowe, VT")).toBeNull();
+    expect(placeQuery(plan("Dinner at Hen of the Wood"))).toBeNull();
   });
 });

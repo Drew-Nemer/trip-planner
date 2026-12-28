@@ -53,3 +53,20 @@ export function mapQuery(
   if (!town || !PLACED.has(activity.category)) return null;
   return `${venue(activity.title)}, ${town}`;
 }
+
+/**
+ * What to look a plan up as when its position has to be right, as it does
+ * for a drive time. Stricter than `mapQuery`: an address, a stay, or a title
+ * that names where ("Dinner at Hen of the Wood"). A bare "Dinner" or "Movie
+ * night" has no place yet, and a guessed pin would give a wrong leave-by time.
+ */
+export function placeQuery(
+  activity: Pick<Activity, "title" | "location" | "category">,
+  town?: string,
+): string | null {
+  if (activity.location) return mapQuery(activity, town);
+  if (!town) return null;
+  if (activity.category === "lodging") return mapQuery(activity, town);
+  const named = /\s(?:at|@)\s+(?:the\s+)?(\S.*?)\??$/i.exec(activity.title);
+  return named ? `${named[1]}, ${town}` : null;
+}

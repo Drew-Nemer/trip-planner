@@ -1,10 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
+import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { ActivityStatus } from "@/lib/database.types";
-import { db, unwrap } from "@/lib/db";
+import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -74,17 +76,21 @@ export async function saveActivity(
         .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id }),
     );
   }
+  after(() => locateTrip(spaceKey, tripId));
   refresh();
   return ok;
 }
 
 export async function deleteActivity(spaceKey: string, activityId: string) {
-  unwrap(
+  const [deleted] = unwrap(
     await db(spaceKey)
       .from("activities")
       .delete()
-      .eq("id", id.parse(activityId)),
+      .eq("id", id.parse(activityId))
+      .select("trip_id"),
   );
+  // The plan after it is now reached from somewhere else.
+  if (deleted) after(() => locateTrip(spaceKey, deleted.trip_id));
   refresh();
 }
 
@@ -108,6 +114,7 @@ export async function quickAddActivity(
         space_id: trip.space_id,
       }),
   );
+  after(() => locateTrip(spaceKey, trip.id));
   refresh();
 }
 
@@ -116,11 +123,15 @@ export async function setActivityStatus(
   activityId: string,
   status: ActivityStatus,
 ) {
-  unwrap(
+  const saved = unwrapRow(
     await db(spaceKey)
       .from("activities")
       .update({ status: z.enum(ACTIVITY_STATUS_VALUES).parse(status) })
-      .eq("id", id.parse(activityId)),
+      .eq("id", id.parse(activityId))
+      .select("trip_id")
+      .single(),
   );
+  // Picking a maybe changes which plan the next one is reached from.
+  after(() => locateTrip(spaceKey, saved.trip_id));
   refresh();
 }

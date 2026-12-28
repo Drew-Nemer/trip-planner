@@ -1,7 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
+import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { type ActionResult, day, id, ok, parseForm, text } from "@/lib/forms";
@@ -40,6 +42,8 @@ export async function addStop(
       .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id }),
   );
   await stretchTrip(spaceKey, trip.id, parsed.data.arrive_on);
+  // Plans are looked up by name in their stop's town, so a new stop moves them.
+  after(() => locateTrip(spaceKey, trip.id));
   refresh();
   return ok;
 }
@@ -60,6 +64,7 @@ export async function updateStop(
       .single(),
   );
   await stretchTrip(spaceKey, saved.trip_id, parsed.data.arrive_on);
+  after(() => locateTrip(spaceKey, saved.trip_id));
   refresh();
   return ok;
 }

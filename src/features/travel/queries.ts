@@ -1,0 +1,36 @@
+import "server-only";
+import { cache } from "react";
+import { listActivities } from "@/features/itinerary/queries";
+import { getOutfitLinks } from "@/features/outfits/queries";
+import { getTrip } from "@/features/trips/queries";
+import { db, unwrap } from "@/lib/db";
+import { legKey, type PlanTiming, planTimings } from "./timing";
+
+/**
+ * Travel time and "leave by" for each of a trip's plans, keyed by the plan's
+ * id. A plan is only in the map once its drive is known.
+ */
+export const getPlanTimings = cache(
+  async (
+    spaceKey: string,
+    tripId: string,
+  ): Promise<Map<string, PlanTiming>> => {
+    const [trip, activities, outfitLinks, legs] = await Promise.all([
+      getTrip(spaceKey, tripId),
+      listActivities(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      db(spaceKey)
+        .from("travel_legs")
+        .select("origin, destination, minutes")
+        .then(unwrap),
+    ]);
+    return planTimings(
+      activities,
+      new Map(
+        legs.map((leg) => [legKey(leg.origin, leg.destination), leg.minutes]),
+      ),
+      trip.get_ready_minutes,
+      new Set(outfitLinks.activities.map((link) => link.activity_id)),
+    );
+  },
+);

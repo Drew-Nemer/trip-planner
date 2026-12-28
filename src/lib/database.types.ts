@@ -44,6 +44,8 @@ export type Trip = {
   start_date: string;
   end_date: string;
   notes: string | null;
+  /** How long getting ready takes before going out, for "get ready from" times. */
+  get_ready_minutes: number;
   created_at: string;
 };
 
@@ -74,6 +76,21 @@ export type Activity = {
   confirmation: string | null;
   cost: number | null;
   notes: string | null;
+  /** Where it is on the map, once looked up. */
+  lat: number | null;
+  lon: number | null;
+  /** The search that `lat` and `lon` answer, kept even when nothing was found. */
+  located_as: string | null;
+  created_at: string;
+};
+
+/** The drive between two points, each written "lat,lon". */
+export type TravelLeg = {
+  space_id: string;
+  origin: string;
+  destination: string;
+  minutes: number;
+  meters: number;
   created_at: string;
 };
 
@@ -172,7 +189,7 @@ export type Database = {
     Tables: {
       spaces: Table<Space, Generated>;
       people: Table<Person, Generated>;
-      trips: Table<Trip, Generated | "notes">;
+      trips: Table<Trip, Generated | "notes" | "get_ready_minutes">;
       stops: Table<Stop, Generated>;
       activities: Table<
         Activity,
@@ -188,7 +205,11 @@ export type Database = {
         | "confirmation"
         | "cost"
         | "notes"
+        | "lat"
+        | "lon"
+        | "located_as"
       >;
+      travel_legs: Table<TravelLeg, "created_at">;
       packing_items: Table<
         PackingItem,
         | Generated

@@ -11,7 +11,8 @@ export type ItineraryDay = {
   checkingOut: Activity[];
 };
 
-function byTime(a: Activity, b: Activity): number {
+/** Timed plans first, in time order; the rest in the order they were added. */
+export function byTime(a: Activity, b: Activity): number {
   if (a.start_time && b.start_time) {
     return a.start_time.localeCompare(b.start_time);
   }
