@@ -86,6 +86,16 @@ export function readPushRequest(body, { alsoAllowed = [] } = {}) {
 }
 
 /**
+ * What the test says. It reads like a real reminder: the title alone tells
+ * what to do and when, with the time first in case the phone cuts it short.
+ * The page shows the same words, so both must change together.
+ */
+export const EXAMPLE = {
+  title: "Leave by 6:15 PM for dinner at Harrison's",
+  body: "This one is only a test. Tap it to finish.",
+};
+
+/**
  * The notification, written in the standard "declarative" form: the phone
  * can show it by itself, even if the page's background script has been
  * cleared. `mutable` also hands it to that script, which notes when it came.
@@ -95,8 +105,7 @@ export function pushMessage({ id, origin }) {
   return JSON.stringify({
     web_push: 8030,
     notification: {
-      title: "Reminders are working",
-      body: "This is what one looks like. Tap it to finish the test.",
+      ...EXAMPLE,
       navigate: `${origin}/test/?tapped=${id}`,
       tag: id,
       data: { id },

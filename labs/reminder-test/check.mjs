@@ -153,6 +153,7 @@ https.globalAgent.options.ca = readFileSync(certificate);
 
 const { default: push } = await import("./api/push.js");
 const { default: setup } = await import("./api/setup.js");
+const { EXAMPLE } = await import("./lib/push-request.js");
 const ask = (body) =>
   push.fetch(
     new Request("https://reminders.example/api/push", {
@@ -195,14 +196,14 @@ try {
       assert.equal(headers.urgency, "high");
       const message = JSON.parse(decrypt(body));
       assert.equal(message.web_push, 8030);
-      assert.equal(message.notification.title, "Reminders are working");
+      assert.equal(message.notification.title, EXAMPLE.title);
       assert.equal(
         message.notification.navigate,
         "https://reminders.example/test/?tapped=test-1",
       );
       assert.equal(message.notification.data.id, "test-1");
       assert.ok(
-        !body.toString("latin1").includes("Reminders are"),
+        !body.toString("latin1").includes("Leave by"),
         "the text is not sent in the clear",
       );
     },

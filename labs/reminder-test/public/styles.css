@@ -203,6 +203,43 @@ button.link {
   gap: 0.625rem;
 }
 
+/* A notification as it looks on a locked iPhone. */
+.picture {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.75rem;
+  border-radius: 1.25rem;
+  background: #dfe5ea;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.picture img {
+  border-radius: 0.5625rem;
+}
+
+.picture strong,
+.picture span span {
+  display: block;
+}
+
+.next .picture {
+  margin-top: 0.5rem;
+}
+
+button.choice {
+  padding: 0.375rem;
+  border: 1px solid rgb(17 17 20 / 0.26);
+  border-radius: 1.625rem;
+  background: var(--surface);
+}
+
 .note {
   padding: 0.625rem 0.75rem;
   border-radius: 0.625rem;

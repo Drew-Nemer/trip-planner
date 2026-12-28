@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  EXAMPLE,
   LONGEST_WAIT_SECONDS,
   pushMessage,
   readPushRequest,
@@ -86,7 +88,20 @@ describe("pushMessage", () => {
 
   it("is written in the standard form a phone can show by itself", () => {
     expect(message.web_push).toBe(8030);
-    expect(message.notification.title).toBe("Reminders are working");
+    expect(message.notification).toMatchObject(EXAMPLE);
+  });
+
+  it("says what to do and when in the title alone", () => {
+    expect(EXAMPLE.title).toMatch(/^Leave by \d+:\d\d [AP]M for /);
+  });
+
+  it("says the same words the page tells people to look for", () => {
+    const page = readFileSync(
+      new URL("../public/app.js", import.meta.url),
+      "utf8",
+    );
+    expect(page).toContain(EXAMPLE.title);
+    expect(page).toContain(EXAMPLE.body);
   });
 
   it("opens the page with its id when tapped, so the page knows it was seen", () => {

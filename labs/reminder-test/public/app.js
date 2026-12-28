@@ -6,6 +6,11 @@ const STORE = "reminder-test-v3";
 const NOTES = "arrivals";
 /** Time to lock the phone before the test arrives. */
 const WAIT_SECONDS = 20;
+/** What the test says, word for word as the server sends it. */
+const EXAMPLE = {
+  title: "Leave by 6:15 PM for dinner at Harrison's",
+  body: "This one is only a test. Tap it to finish.",
+};
 /** After the due time, how long to wait for a tap before asking. */
 const SETTLE = 8000;
 
@@ -25,7 +30,8 @@ const canNotify =
 /**
  * `on` is whether the person turned reminders on. `test` is the last test
  * sent: when it was due, when it arrived, whether the page was in view then,
- * whether it was tapped, and, only if it wasn't, what the person said.
+ * whether it was tapped, and what only the person can say: whether it showed
+ * up (`saw`, asked if it wasn't tapped) and whether its words did (`words`).
  */
 let state = { on: false, test: null };
 let publicKey = null;
@@ -126,7 +132,15 @@ async function sendTest() {
     throw new Error(answer.error ?? `the server said ${response.status}`);
   }
   const due = Date.now() + WAIT_SECONDS * 1000;
-  return { id, due, arrivedAt: null, inView: false, tapped: false, saw: null };
+  return {
+    id,
+    due,
+    arrivedAt: null,
+    inView: false,
+    tapped: false,
+    saw: null,
+    words: null,
+  };
 }
 
 /** Turns reminders on if they aren't, and sends a test either way. */
@@ -180,11 +194,11 @@ async function checkNotes() {
     });
 }
 
-/** Tells the server's log how the test went, once, with nothing personal. */
-function report() {
+/** Tells the server's log how the test went, once a screen, nothing personal. */
+function report(screen) {
   const { test } = state;
-  if (!test || test.reported) return;
-  test.reported = true;
+  if (!test || test.reported === screen) return;
+  test.reported = screen;
   fetch("/api/result", { method: "POST", body: details(), keepalive: true });
 }
 
@@ -197,7 +211,7 @@ function details() {
   ];
   if (test)
     lines.push(
-      `Test due ${clock(test.due)}: ${test.arrivedAt ? `arrived ${((test.arrivedAt - test.due) / 1000).toFixed(1)} s after that, app ${test.inView ? "open" : "closed or phone locked"}` : "arrival not noted"}, tapped: ${test.tapped}, seen: ${test.saw ?? "not asked"}.`,
+      `Test due ${clock(test.due)}: ${test.arrivedAt ? `arrived ${((test.arrivedAt - test.due) / 1000).toFixed(1)} s after that, app ${test.inView ? "open" : "closed or phone locked"}` : "arrival not noted"}, tapped: ${test.tapped}, seen: ${test.saw ?? "not asked"}, words: ${test.words ?? "not answered"}.`,
     );
   return lines.join("\n");
 }
@@ -213,7 +227,12 @@ function screenNow() {
   if (!on || !connected) return "off";
   if (!test) return "off";
   if (test.arrivedAt && test.inView) return "open";
-  if (test.tapped || test.saw === "yes") return "works";
+  if (test.tapped || test.saw === "yes") {
+    // Tests from before the wording changed never asked about the words.
+    if (test.words === undefined) return "again";
+    if (test.words === null) return "words";
+    return test.words === "no" ? "covered" : "works";
+  }
   if (Date.now() < test.due + SETTLE) return "wait";
   if (test.saw === null) return "ask";
   return test.arrivedAt ? "hidden" : "missing";
@@ -232,6 +251,12 @@ const list = (items) =>
   `<ol class="do">${items.map((item) => `<li>${item}</li>`).join("")}</ol>`;
 const next = (html) =>
   `<div class="next"><h2>What you'll see next</h2><p>${html}</p></div>`;
+
+/** A notification as it looks on a locked iPhone, near enough to recognize. */
+const picture = (title, text) =>
+  `<span class="picture"><img src="/icon-180.png" width="38" height="38" alt="" /><span><strong>${esc(title)}</strong><span>${esc(text)}</span></span></span>`;
+const choice = (action, title, text) =>
+  `<button type="button" class="choice" data-action="${action}">${picture(title, text)}</button>`;
 
 const OLD_CALENDARS = `<details>
     <summary>Added a test calendar earlier?</summary>
@@ -291,7 +316,41 @@ const SCREENS = {
     status: "On, test on its way",
     title: "Lock your phone now",
     body: `<p class="countdown" data-until="${test.due}">${countdown(test.due - Date.now())}</p>
-      ${next("Your locked screen lights up with <strong>Reminders are working</strong>. Tap it, and it brings you back here.")}`,
+      <div class="next"><h2>What you'll see next</h2>
+        <p>Your locked screen lights up with this. Read it, then tap it.</p>
+        ${picture(EXAMPLE.title, EXAMPLE.body)}
+      </div>`,
+  }),
+
+  again: () => ({
+    status: "On",
+    title: "One more, worded like a real reminder",
+    body: `<p>The last one arrived, but its words didn't say much. This one reads like the real thing.</p>
+      ${button("turn-on", "Send the test")}
+      ${next("A countdown starts. Lock your phone, and the test arrives about 20 seconds later.")}`,
+  }),
+
+  words: () => ({
+    status: "On, one question left",
+    title: "What did your locked screen say?",
+    body: `<div class="answers">
+        ${choice("words-shown", EXAMPLE.title, EXAMPLE.body)}
+        ${choice("words-hidden", "Reminder test", "Notification")}
+      </div>
+      <p>If the words only appeared when you looked at the phone, pick the first one.</p>`,
+  }),
+
+  covered: () => ({
+    status: "On, but your iPhone hides the words",
+    title: "Let the words show",
+    body: `${list([
+      "Open <strong>Settings</strong>, then <strong>Notifications</strong>, then <strong>Reminder test</strong>.",
+      "Tap <strong>Show Previews</strong> and choose <strong>Always</strong>.",
+      "Come back here and send another test.",
+    ])}
+    <p>This changes only this app. Anyone who can see your phone can then read its reminders.</p>
+    ${button("turn-on", "Send another test")}
+    ${link("words-fine", "Leave them hidden, that's fine for me")}`,
   }),
 
   ask: () => ({
@@ -360,7 +419,8 @@ function render() {
     window.scrollTo(0, 0);
     root.querySelector("h1").focus({ preventScroll: true });
   }
-  if (["works", "hidden", "missing"].includes(name)) report();
+  if (["words", "works", "covered", "hidden", "missing"].includes(name))
+    report(name);
 }
 
 // --- taps ------------------------------------------------------------------
@@ -371,6 +431,10 @@ const ACTIONS = {
   "turn-off": turnOff,
   saw: () => answer("yes"),
   missed: () => answer("no"),
+  "words-shown": () => update({ test: { ...state.test, words: "yes" } }),
+  "words-hidden": () => update({ test: { ...state.test, words: "no" } }),
+  "words-fine": () =>
+    update({ test: { ...state.test, words: "hidden, fine" } }),
   "was-locked": () =>
     update({ test: { ...state.test, inView: false, saw: "yes" } }),
   copy: async () => {

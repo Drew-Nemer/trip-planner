@@ -10,7 +10,9 @@ project, once reminders have joined the app.
 Does a reminder from a Home Screen web app show up on a locked iPhone, and can
 the app tell by itself whether it did? One button turns reminders on and sends
 a test 20 seconds later. The person locks the phone and taps the notification
-when it lights up. That tap is the proof, so there is nothing to fill in.
+when it lights up. That tap is the proof that it arrived. The page then asks
+one thing it cannot see for itself: whether the words showed on the locked
+screen, or only the app's name.
 
 It is also a sketch of how the trip planner would do it: one button, a test
 straight away, and a status line that always says "On and working" or "Off,
@@ -22,6 +24,13 @@ if it never arrived.
 
 ## Found so far
 
+- On 2026-12-28 a test reached a locked iPhone on iOS 27.2 half a second after
+  it was due. The phone noted the arrival and the tap.
+- "Reminders are working" was no description of anything. The title alone has
+  to say what to do and when, so the test now reads like a real reminder.
+- An iPhone with Face ID hides a notification's words until it recognizes its
+  owner, unless Show Previews is set to Always. All it shows then is the app's
+  name and "Notification". A web page cannot see that setting, so it has to ask.
 - A link to a single `.ics` file does nothing from a web app on the Home
   Screen: no Calendar, no message. The first version of this test had one, and
   [others report the same](https://developer.apple.com/forums/thread/744029).
