@@ -40,15 +40,18 @@ function when(plan: ReadPlan): string | null {
 export function PasteConfirmation({
   around,
   onAdd,
+  found,
 }: {
   /** The trip's first and last day. */
   around: Around;
   onAdd: (plans: ReadPlan[]) => Promise<unknown>;
+  /** Plans already read elsewhere, to open straight on the list to check. */
+  found?: Reading;
 }) {
   const [text, setText] = useState("");
   // Undefined until something has been read; null when nothing was found.
-  const [reading, setReading] = useState<Reading | null>();
-  const [plans, setPlans] = useState<ReadPlan[]>([]);
+  const [reading, setReading] = useState<Reading | null | undefined>(found);
+  const [plans, setPlans] = useState<ReadPlan[]>(found?.plans ?? []);
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
   const root = useRef<HTMLDivElement>(null);
