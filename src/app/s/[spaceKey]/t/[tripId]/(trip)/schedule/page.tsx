@@ -4,8 +4,10 @@ import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { QuickAdd } from "@/components/quick-add";
 import { quickAddActivity } from "@/features/itinerary/actions";
+import { AddPlan } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
@@ -20,7 +22,7 @@ import {
   VIEWS,
   type View,
 } from "@/features/schedule/layout";
-import { CalendarToolbar } from "@/features/schedule/toolbar";
+import { CalendarToolbar, PlanViewSwitch } from "@/features/schedule/toolbar";
 import { listPeople } from "@/features/spaces/queries";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
@@ -169,19 +171,47 @@ export default async function SchedulePage({
   // A day view names its day; wider views say what they span.
   const first = shown[0];
   const last = shown[shown.length - 1];
+  const beside = (step: 1 | -1) => {
+    const day = allDays[allDays.indexOf(first) + step];
+    return day ? { day, href: link({ from: day }) } : undefined;
+  };
+  const oneDay =
+    view === "day"
+      ? { day: first, earlier: beside(-1), later: beside(1) }
+      : undefined;
 
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
       <div data-wide className="space-y-4">
+        <TitleBar
+          spaceKey={spaceKey}
+          tripId={tripId}
+          title="Plan"
+          days={oneDay}
+          tools={
+            <PlanViewSwitch
+              current={view}
+              listHref={`${routes.trip(spaceKey, tripId)}${showOutfits ? "" : "?outfits=off"}`}
+              viewHref={(value) => link({ view: value })}
+              outfits={{
+                on: showOutfits,
+                href: link({ outfits: !showOutfits }),
+              }}
+            />
+          }
+          add={
+            <AddPlan
+              spaceKey={spaceKey}
+              tripId={tripId}
+              day={shown.length === 1 ? first : undefined}
+            />
+          }
+        />
         <CalendarToolbar
-          view={view}
-          listHref={routes.trip(spaceKey, tripId)}
-          viewHref={(value) => link({ view: value })}
-          outfits={{ on: showOutfits, href: link({ outfits: !showOutfits }) }}
-          earlier={earlier}
-          later={later}
+          earlier={oneDay ? null : earlier}
+          later={oneDay ? null : later}
         >
-          {/* Beside the switches where there is room; a phone has the arrows. */}
+          {/* Where there is room; a phone has the arrows, or the strip's days. */}
           <div className="hidden min-w-0 flex-1 sm:block">
             <DayStrip
               days={allDays.map((day) => ({

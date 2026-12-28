@@ -2,6 +2,7 @@ import { PawPrint } from "lucide-react";
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
 import { Empty } from "@/components/empty";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { setPetsOn, setTripPetsOn } from "@/features/pets/actions";
 import {
   nameList,
@@ -25,11 +26,21 @@ export const metadata: Metadata = { title: "Pets" };
  * The pets on one trip: who looks after each, what to leave out or pack for
  * it, and the words to send a sitter. None of it is part of the packing list.
  */
-export default async function PetsPage({
-  params,
-}: {
+type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
-}) {
+};
+
+export default async function PetsPage(props: Props) {
+  const { spaceKey, tripId } = await props.params;
+  return (
+    <>
+      <TitleBar spaceKey={spaceKey} tripId={tripId} title="Pets" />
+      <Pets {...props} />
+    </>
+  );
+}
+
+async function Pets({ params }: Props) {
   const { spaceKey, tripId } = await params;
   const [trip, space, pets] = await Promise.all([
     getTrip(spaceKey, tripId),
@@ -42,7 +53,6 @@ export default async function PetsPage({
   if (standing === "household-off") {
     return (
       <div className="space-y-4">
-        <h2 className="font-display text-2xl">Pets</h2>
         <p className="text-muted-foreground">
           Pets are switched off for your household, so nothing about them shows
           on your trips. Your pets, their lists and notes are kept.
@@ -87,7 +97,11 @@ export default async function PetsPage({
         name="Pets on this trip"
         label="On this trip"
         onChange={setTripPetsOn.bind(null, spaceKey, trip.id)}
-        title={<h2 className="font-display text-2xl">Pets</h2>}
+        title={
+          <p className="min-w-0 text-sm text-muted-foreground">
+            {standing === "on" && whoIsWhere(pets)}
+          </p>
+        }
         whenOff={
           <p className="text-muted-foreground">
             Nothing to arrange for {nameList(pets.map(({ pet }) => pet.name))}{" "}
@@ -97,12 +111,7 @@ export default async function PetsPage({
         whenOn={
           <div className="space-y-6">
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 text-sm text-muted-foreground">
-                  {whoIsWhere(pets)}
-                </p>
-                {message && <SendToSitter message={message} />}
-              </div>
+              {message && <SendToSitter message={message} />}
               {total > 0 && (
                 <div>
                   <p className="mb-1.5 text-sm font-medium">

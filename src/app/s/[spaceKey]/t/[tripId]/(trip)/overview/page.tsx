@@ -1,14 +1,15 @@
 import { CalendarDays, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS, AREA_TINTS, DressForm } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
-import { quickAddActivity } from "@/features/itinerary/actions";
+import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
+import { BeforeYouGoCard } from "@/features/itinerary/before-you-go-card";
 import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
 import { mapLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
+import { TitleBar } from "@/features/navigation/title-bar";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { addPlace } from "@/features/overview/actions";
 import { AreaRow } from "@/features/overview/area-row";
@@ -31,11 +32,11 @@ import { listTodos } from "@/features/todos/queries";
 import { TodoRow } from "@/features/todos/todo-row";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
-import { stampIn } from "@/lib/clock";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
+import { visitorNow } from "@/lib/visitor-clock";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata: Metadata = { title: "Trip" };
 
 /** How many open to-dos the overview lists before pointing at the full page. */
 const TODOS_SHOWN = 5;
@@ -47,11 +48,23 @@ const count = (n: number, one: string, many = `${one}s`) =>
  * A trip's home: where it stands at each level, from the big picture down to
  * what is still to pack and sort out. During the trip its top is today.
  */
-export default async function OverviewPage({
-  params,
-}: {
-  params: Promise<{ spaceKey: string; tripId: string }>;
-}) {
+type Props = { params: Promise<{ spaceKey: string; tripId: string }> };
+
+export default async function OverviewPage({ params }: Props) {
+  const { spaceKey, tripId } = await params;
+  return (
+    <>
+      <TitleBar
+        spaceKey={spaceKey}
+        tripId={tripId}
+        add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
+      />
+      <Overview params={params} />
+    </>
+  );
+}
+
+async function Overview({ params }: Props) {
   const { spaceKey, tripId } = await params;
   const [
     trip,
@@ -72,14 +85,14 @@ export default async function OverviewPage({
     listPeople(spaceKey),
     getPlanTimings(spaceKey, tripId),
   ]);
-  // Where the visitor's connection is, by the host's reckoning. Their device
-  // has the last word once the page wakes up.
-  const now = stampIn((await headers()).get("x-vercel-ip-timezone"));
+  const now = await visitorNow();
+  const today = now?.slice(0, 10) ?? null;
+  const phase = today && tripStage(trip.start_date, trip.end_date, today).phase;
   // A trip that is over has nothing left to get ready.
-  const over =
-    now !== null &&
-    tripStage(trip.start_date, trip.end_date, now.slice(0, 10)).phase ===
-      "after";
+  const over = phase === "after";
+  // Before they go, and only then: on the trip itself, a list of what is
+  // still missing would read as a backlog.
+  const beforeTheTrip = phase === "before";
 
   const plans = activities
     .filter((a) => a.status !== "idea" && a.status !== "skipped")
@@ -179,13 +192,20 @@ export default async function OverviewPage({
           staying={staying}
           planHref={routes.trip(spaceKey, tripId)}
           packingHref={routes.packing(spaceKey, tripId)}
-          onAddPlan={quickAddActivity.bind(null, spaceKey, tripId)}
+          adding={await addingTo(spaceKey, tripId)}
           onAddPlace={
             stops.length === 0 && !over
               ? addPlace.bind(null, spaceKey, tripId)
               : undefined
           }
         />
+        {beforeTheTrip && (
+          <BeforeYouGoCard
+            trip={trip}
+            activities={activities}
+            planHref={routes.trip(spaceKey, tripId)}
+          />
+        )}
         <nav aria-label="Areas of the trip">
           <ul className="card divide-y divide-border overflow-hidden">
             <AreaRow

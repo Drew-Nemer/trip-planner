@@ -218,7 +218,7 @@ export function PackingSelection({
         {/* Room under the list, so the bar never sits on the last row. */}
         {selecting && <div aria-hidden className="h-24" />}
         {!selecting && floating && <div aria-hidden className="h-16" />}
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:pl-[6.5rem] lg:pl-72">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2 px-4 md:bottom-6">
           <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
             {saving && !notice && (
               <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">

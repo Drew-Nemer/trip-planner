@@ -1,117 +1,73 @@
 "use client";
 
-import {
-  CalendarDays,
-  CircleHelp,
-  House,
-  LayoutGrid,
-  ListChecks,
-  type LucideIcon,
-  PawPrint,
-  Settings2,
-  Users,
-} from "lucide-react";
+import { CalendarDays, House, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AREA_ICONS, DressForm } from "@/components/icons";
-import { HelpButton } from "@/features/guide/help-button";
+import { AREA_ICONS } from "@/components/icons";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import type { TripLink } from "./queries";
-import { TripSwitcher } from "./trip-menus";
-import { openTripSettings } from "./trip-settings";
+import { type MenuProps, TripMenu } from "./trip-menus";
 
-type Destination = {
+type Area = {
   href: string;
   label: string;
-  /** For the slim rail on a tablet, when the label is long. */
-  short?: string;
   icon: LucideIcon;
+  /** Gives the area its own deep color where it is the current one. */
+  color: string;
   current: boolean;
 };
 
 /**
  * How you move around a trip. Its four areas are the four levels of a trip:
  * the big picture, what you will do, what you will wear and what you bring.
- * On a phone they are a floating bar within thumb reach, on a tablet a slim
- * rail, and on a computer a side menu that also switches trips.
+ * On a phone they are one floating bar within thumb reach. From tablet width
+ * up they join the title in one bar at the top: this draws its surface and
+ * its left end, and each page's `TitleBar` lies over its right end. There is
+ * no side menu; the trip's name opens everything else.
  */
 export function TripNav({
-  spaceKey,
-  tripId,
   tripName,
-  trips,
-  hasPets,
-  dressHref,
-}: {
-  spaceKey: string;
-  tripId: string;
-  tripName: string;
-  trips: TripLink[];
-  /** Whether the household has any pets to arrange care for. */
-  hasPets: boolean;
-  /** Straight to the figure: the first outfit, or where one is named. */
-  dressHref: string;
-}) {
+  ...menu
+}: MenuProps & { tripName: string }) {
+  const { spaceKey, tripId } = menu;
   const pathname = usePathname();
   const at = (href: string) => pathname === href;
   const within = (href: string) => at(href) || pathname.startsWith(`${href}/`);
+  // The whole trip as a path belongs to Trip, and one day of it to Plan.
+  const board = `${routes.trip(spaceKey, tripId)}/board`;
 
-  const areas: Destination[] = [
+  const areas: Area[] = [
     {
       href: routes.overview(spaceKey, tripId),
-      label: "Overview",
+      label: "Trip",
       icon: House,
-      current: at(routes.overview(spaceKey, tripId)),
+      color: "area-trip",
+      current: at(routes.overview(spaceKey, tripId)) || at(board),
     },
     {
       href: routes.trip(spaceKey, tripId),
       label: "Plan",
       icon: CalendarDays,
+      color: "area-plan",
       // The calendar is another view of the plan.
       current:
         at(routes.trip(spaceKey, tripId)) ||
-        within(`${routes.trip(spaceKey, tripId)}/schedule`),
+        within(routes.schedule(spaceKey, tripId)) ||
+        pathname.startsWith(`${board}/`),
     },
     {
       href: routes.outfits(spaceKey, tripId),
       label: "Outfits",
       icon: AREA_ICONS.outfits,
+      color: "area-outfits",
       current: within(routes.outfits(spaceKey, tripId)),
     },
     {
       href: routes.packing(spaceKey, tripId),
       label: "Packing",
       icon: AREA_ICONS.packing,
+      color: "area-packing",
       current: within(routes.packing(spaceKey, tripId)),
-    },
-  ];
-  const todos: Destination = {
-    href: routes.todos(spaceKey, tripId),
-    label: "To-dos",
-    icon: ListChecks,
-    current: at(routes.todos(spaceKey, tripId)),
-  };
-  const pets: Destination = {
-    href: routes.pets(spaceKey, tripId),
-    label: "Pets",
-    icon: PawPrint,
-    current: at(routes.pets(spaceKey, tripId)),
-  };
-  const household: Destination[] = [
-    {
-      href: routes.profile(spaceKey, { tripId }),
-      label: "Profile",
-      short: "Profile",
-      icon: Users,
-      current: false,
-    },
-    {
-      href: routes.space(spaceKey),
-      label: "All trips",
-      short: "Trips",
-      icon: LayoutGrid,
-      current: false,
     },
   ];
 
@@ -119,22 +75,20 @@ export function TripNav({
     <>
       <nav
         aria-label="Trip areas"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden"
       >
         <ul
           data-tour="nav-areas"
-          className="glass pointer-events-auto mx-auto flex max-w-md gap-1 rounded-full p-1.5"
+          className="glass pointer-events-auto mx-auto flex max-w-md rounded-[1.375rem] p-1"
         >
-          {areas.map(({ href, label, icon: Icon, current }) => (
+          {areas.map(({ href, label, icon: Icon, color, current }) => (
             <li key={href} className="min-w-0 flex-1">
               <Link
                 href={href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "label-tiny flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full transition-colors",
-                  current
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground",
+                  "area-link min-h-12.5 flex-col justify-center gap-0.5 rounded-[1.0625rem] text-xs leading-4",
+                  color,
                 )}
               >
                 <Icon className="size-5" aria-hidden />
@@ -145,94 +99,34 @@ export function TripNav({
         </ul>
       </nav>
 
-      <aside className="glass fixed top-3 bottom-3 left-3 z-20 hidden w-20 flex-col gap-2 overflow-y-auto rounded-[1.75rem] p-2 sm:flex lg:w-64 lg:p-3">
-        <TripSwitcher
-          spaceKey={spaceKey}
-          tripId={tripId}
-          tripName={tripName}
-          trips={trips}
-        />
-        <nav aria-label="Trip areas" className="flex flex-1 flex-col gap-1">
-          {/* One box round the four areas, for the tour to point at. */}
-          <div
-            data-tour="nav-areas"
-            data-tour-side="right"
-            className="flex flex-col gap-1"
-          >
-            {areas.map((area) => (
-              <SideLink key={area.href} {...area} />
+      <div className="glass fixed inset-x-3 top-[calc(0.75rem+var(--safe-top))] z-20 hidden h-15 items-center gap-2 rounded-[1.375rem] pl-2 md:flex lg:gap-4">
+        <TripMenu tripName={tripName} {...menu} />
+        <nav aria-label="Trip areas">
+          <ul data-tour="nav-areas" className="flex gap-0.5">
+            {areas.map(({ href, label, icon: Icon, color, current }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  title={label}
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    "area-link h-11 gap-1.5 rounded-[0.875rem] px-2 text-sm min-[820px]:px-2.5 lg:px-3.5",
+                    color,
+                  )}
+                >
+                  <Icon className="size-4.5" aria-hidden />
+                  {/* A page about one day needs the room for its days. Pages
+                      you came from stay in the document, hidden, and must not
+                      count. */}
+                  <span className="group-has-[[data-days]:not([style*=none]_*)]/trip:max-xl:sr-only">
+                    {label}
+                  </span>
+                </Link>
+              </li>
             ))}
-          </div>
-          <SideLink
-            href={dressHref}
-            label="Dress the figure"
-            short="Dress"
-            icon={DressForm}
-            current={pathname.startsWith(
-              `${routes.outfits(spaceKey, tripId)}/`,
-            )}
-          />
-          <span aria-hidden className="mx-3 my-1.5 h-px shrink-0 bg-border" />
-          <SideLink {...todos} />
-          {hasPets && <SideLink {...pets} />}
+          </ul>
         </nav>
-        <nav aria-label="Household" className="flex flex-col gap-1">
-          {household.map((link) => (
-            <SideLink key={link.href} {...link} />
-          ))}
-          <button
-            type="button"
-            onClick={openTripSettings}
-            className={SIDE_BUTTON}
-          >
-            <Settings2 className="size-5 shrink-0" aria-hidden />
-            <span className="lg:hidden" aria-hidden>
-              Settings
-            </span>
-            <span className="sr-only lg:not-sr-only">Trip settings</span>
-          </button>
-          <HelpButton
-            data-tour="help"
-            data-tour-side="right"
-            className={SIDE_BUTTON}
-          >
-            <CircleHelp className="size-5 shrink-0" aria-hidden />
-            Help
-          </HelpButton>
-        </nav>
-      </aside>
+      </div>
     </>
-  );
-}
-
-/** A row of the side menu that opens something in place, not a link. */
-const SIDE_BUTTON =
-  "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-center text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm";
-
-/** A row of the side menu, which is an icon over a word on the slim rail. */
-function SideLink({ href, label, short, icon: Icon, current }: Destination) {
-  return (
-    <Link
-      href={href}
-      aria-current={current ? "page" : undefined}
-      className={cn(
-        "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-center text-[11px] font-semibold transition-colors lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm",
-        current
-          ? "bg-primary text-primary-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-foreground",
-      )}
-    >
-      <Icon className="size-5 shrink-0" aria-hidden />
-      {short ? (
-        <>
-          <span className="lg:hidden" aria-hidden>
-            {short}
-          </span>
-          <span className="sr-only lg:not-sr-only">{label}</span>
-        </>
-      ) : (
-        label
-      )}
-    </Link>
   );
 }
