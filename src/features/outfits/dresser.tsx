@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
+import type { Figure } from "@/features/spaces/avatar";
 import type { PackingItem } from "@/lib/database.types";
 import {
   GARMENT_SUGGESTIONS,
@@ -24,12 +25,15 @@ export function Dresser({
   worn,
   name,
   styling,
+  figure,
   onWear,
   onAdd,
 }: {
   /** The outfit's name and styling note, for the sketch. */
   name: string;
   styling: string | null;
+  /** What the wearer looks like. */
+  figure?: Figure;
   /** Everything the wearer is packing, plus what is shared. */
   closet: PackingItem[];
   /** The ids of the pieces in this outfit. */
@@ -64,6 +68,7 @@ export function Dresser({
           pieces={wearing}
           label={`${name} outfit`}
           styling={styling}
+          figure={figure}
           withoutLayers={coatOff}
         />
         {hasLayer && (

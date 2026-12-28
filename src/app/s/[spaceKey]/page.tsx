@@ -6,7 +6,10 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { RememberSpace } from "@/components/resume-link";
 import { Sheet } from "@/components/sheet";
-import { addPerson, removePerson } from "@/features/spaces/actions";
+import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
+import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
+import { figureOf } from "@/features/spaces/avatar";
+import { FigurePicker } from "@/features/spaces/figure-picker";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { ShareLink } from "@/features/spaces/share-link";
 import { createTrip } from "@/features/trips/actions";
@@ -114,8 +117,30 @@ export default async function SpacePage({
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
           {people.map((person) => (
-            <li key={person.id} className="chip pr-1">
-              {person.name}
+            <li key={person.id} className="chip py-0.5 pr-1 pl-1">
+              <Sheet
+                title={`${person.name}’s figure`}
+                triggerLabel={`${person.name}’s figure`}
+                triggerClassName="flex min-h-9 cursor-pointer items-center gap-1.5"
+                trigger={
+                  <>
+                    <CroquisFigure
+                      looks={[]}
+                      label=""
+                      crop="face"
+                      className="size-8 rounded-full bg-card"
+                      {...figureOf(person.avatar)}
+                    />
+                    {person.name}
+                  </>
+                }
+              >
+                <FigurePicker
+                  name={person.name}
+                  avatar={person.avatar}
+                  onChange={setAvatar.bind(null, spaceKey, person.id)}
+                />
+              </Sheet>
               <ConfirmButton
                 action={removePerson.bind(null, spaceKey, person.id)}
                 confirmLabel={`Remove ${person.name}?`}
