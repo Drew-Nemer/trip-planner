@@ -306,6 +306,7 @@ function DockDemo({ say }: { say: Say }) {
             <DragPiece
               id={top}
               type="top"
+              hangs
               aria-pressed={worn === top}
               className="press w-full cursor-pointer text-center"
               onActivate={() => wear(top)}
