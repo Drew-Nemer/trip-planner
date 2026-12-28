@@ -6,6 +6,8 @@
  * Pure functions: no React, no DOM, nothing to install.
  */
 
+import { FRAMES, frameOut } from "./frames";
+
 export const VIEW_BOX = "0 0 240 560";
 /** The head alone, for a person's avatar. */
 export const FACE_VIEW_BOX = "82 -8 76 76";
@@ -149,7 +151,7 @@ export type Hair = {
   color: string;
 };
 
-export type Build = "slim" | "regular" | "curvy" | "full";
+export type Build = "slim" | "regular" | "curvy" | "full" | keyof typeof FRAMES;
 
 /** What a person looks like. Kept with the person, used on every outfit. */
 export type Avatar = { skin?: string; build?: Build; hair?: Hair };
@@ -181,7 +183,15 @@ export const HAIR_TONES = [
   "#ece0c4",
   "#b9b6b2",
 ];
-export const BUILDS_OFFERED: Build[] = ["slim", "regular", "curvy", "full"];
+export const BUILDS_OFFERED: Build[] = [
+  "slim",
+  "regular",
+  "curvy",
+  "full",
+  "straight",
+  "broad",
+  "sturdy",
+];
 
 export const SKIN_TONES = [
   "#f6e3d4",
@@ -193,6 +203,13 @@ export const SKIN_TONES = [
 ];
 
 const INK_PAPER = "#f7f1e6";
+
+/** Whether skin is too deep for dark ink to show on it. */
+function isDeep(skin: string): boolean {
+  const channel = (start: number) =>
+    Number.parseInt(skin.slice(start, start + 2), 16);
+  return 0.299 * channel(1) + 0.587 * channel(3) + 0.114 * channel(5) < 95;
+}
 
 // ---------------------------------------------------------------------------
 // Reading a piece's name
@@ -2107,13 +2124,17 @@ function hairShapes(hair: Hair): { back: Shape[]; front: Shape[] } {
   }
 }
 
-function face(lips?: string): Shape[] {
+function face(skin: string, lips?: string): Shape[] {
+  // Dark ink would vanish on deep skin, so its lines are a lighter brown.
+  const lines: Partial<Shape> = isDeep(skin)
+    ? { line: "none", stroke: "#b98a6c", strokeWidth: 0.9 }
+    : {};
   return [
     ...both([
       [CX + 4.5, 42.5],
       [CX + 8.5, 41],
       [CX + 12, 42.8],
-    ]).map((points) => seam(points)),
+    ]).map((points) => seam(points, lines)),
     {
       d: path([
         [CX - 4, 57.2],
@@ -2135,7 +2156,7 @@ function face(lips?: string): Shape[] {
 const TALL_BOOTS = new Set(["knee", "snow", "chunky", "ankle"]);
 
 // How much wider than the drawn figure each build is, as [height, times].
-const BUILDS: Record<Exclude<Build, "regular">, Pt[]> = {
+const BUILDS: Record<Exclude<Build, "regular" | keyof typeof FRAMES>, Pt[]> = {
   slim: [
     [70, 1],
     [92, 0.97],
@@ -2170,9 +2191,17 @@ const BUILDS: Record<Exclude<Build, "regular">, Pt[]> = {
   ],
 };
 
+/** How far from the centre line a build puts a point drawn at a distance. */
+function outOn(build: Exclude<Build, "regular">) {
+  return (from: number, y: number) =>
+    build in FRAMES
+      ? frameOut(FRAMES[build as keyof typeof FRAMES], from, y)
+      : from * at(BUILDS[build as keyof typeof BUILDS], y);
+}
+
 /** Moves a path's points out from the centre line, by how high they are. */
-function widen(d: string, times: readonly Pt[]): string {
-  const out = (x: number, y: number) => CX + (x - CX) * at(times, y);
+function widen(d: string, move: (from: number, y: number) => number): string {
+  const out = (x: number, y: number) => CX + move(x - CX, y);
   // A circle is placed by its left edge: move its centre, so it stays round.
   const circled = /^M([-\d.]+) ([-\d.]+)a([\d.]+)(.*)$/.exec(d);
   if (circled) {
@@ -2215,7 +2244,7 @@ export function drawFigure(
   const shapes = [
     ...hairParts.back,
     ...body(skin),
-    ...face(lips),
+    ...face(skin, lips),
     ...of("tights").flatMap((look) =>
       [...both(tube(LEG_YS.map((y) => legRib(y, 0.4)))), ...both(FOOT)].map(
         (points) => paint(points, look, { opacity: 0.72 }),
@@ -2277,6 +2306,6 @@ export function drawFigure(
   if (build === "regular") return shapes;
   return shapes.map((shape) => ({
     ...shape,
-    d: widen(shape.d, BUILDS[build]),
+    d: widen(shape.d, outOn(build)),
   }));
 }
