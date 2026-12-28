@@ -14,7 +14,7 @@ import {
 } from "@/features/overview/plan-view";
 import { dayReadiness } from "@/features/overview/readiness";
 import { TripStanding } from "@/features/overview/trip-standing";
-import { progress } from "@/features/packing/group";
+import { progress, whatIsLeft } from "@/features/packing/group";
 import { listPackingItems } from "@/features/packing/queries";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
@@ -186,7 +186,11 @@ export default async function OverviewPage({
                     ? "All packed"
                     : `${packing.packed} of ${packing.total} packed`
               }
-              detail={packing.total === 0 ? "List what to bring" : undefined}
+              detail={
+                packing.total === 0
+                  ? "List what to bring"
+                  : (whatIsLeft(packingItems) ?? undefined)
+              }
               progress={
                 packing.total > 0 ? packing.packed / packing.total : undefined
               }
