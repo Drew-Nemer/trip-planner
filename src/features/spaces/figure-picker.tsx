@@ -6,6 +6,7 @@ import {
   BUILDS_OFFERED,
   HAIR_STYLES,
   HAIR_TONES,
+  hairName,
   lookFor,
   SKIN_TONES,
 } from "@/features/outfits/croquis/croquis";
@@ -130,7 +131,7 @@ export function FigurePicker({
               }`}
               onClick={() => choose({ hair: { ...figure.hair, style } })}
             >
-              {capitalized(style)}
+              {hairName(style)}
             </button>
           ))}
         </Choices>

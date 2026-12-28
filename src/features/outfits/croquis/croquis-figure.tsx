@@ -141,6 +141,8 @@ export function CroquisFigure({
       role="img"
       aria-label={label}
       className={className}
+      // A top knot or a pom-pom stands a little above the figure's own box.
+      overflow={crop === "figure" ? "visible" : undefined}
     >
       <defs>
         {/* A slight wobble turns the exact curves into a hand-drawn line. */}
@@ -148,9 +150,9 @@ export function CroquisFigure({
           id={`${id}-wobble`}
           filterUnits="userSpaceOnUse"
           x="0"
-          y="-10"
+          y="-20"
           width="240"
-          height="570"
+          height="580"
         >
           <feTurbulence
             type="fractalNoise"

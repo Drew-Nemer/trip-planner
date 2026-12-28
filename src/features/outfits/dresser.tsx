@@ -931,7 +931,7 @@ function StylingNote({
       aria-label={note ? `Styling note: ${note}. Edit` : "Add a styling note"}
       className={
         note
-          ? "as-typed mt-1.5 line-clamp-4 cursor-pointer text-left font-display text-[17px] leading-tight italic"
+          ? "as-typed mt-1.5 line-clamp-1 cursor-pointer lg:line-clamp-4 text-left font-display text-[17px] leading-tight italic"
           : "label-tiny mt-2 cursor-pointer text-left text-muted-foreground underline decoration-dotted underline-offset-4"
       }
       onClick={() => setEditing(true)}
