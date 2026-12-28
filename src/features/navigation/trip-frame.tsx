@@ -1,0 +1,121 @@
+import type { ReactNode } from "react";
+import { ConfirmButton } from "@/components/confirm-button";
+import { Sheet } from "@/components/sheet";
+import { forLeg, legOf } from "@/features/packing/leg";
+import { listTicks } from "@/features/packing/queries";
+import { listStops } from "@/features/stops/queries";
+import { layOutRoute } from "@/features/stops/route";
+import { StopsStrip } from "@/features/stops/stops-strip";
+import { setTripTravelMode } from "@/features/travel/actions";
+import { TripModeSelect } from "@/features/travel/trip-mode-select";
+import { deleteTrip, updateTrip } from "@/features/trips/actions";
+import { getTrip } from "@/features/trips/queries";
+import { TripForm } from "@/features/trips/trip-form";
+import { eachDay } from "@/lib/dates";
+import { tripMenu } from "./queries";
+import { TripNav } from "./trip-nav";
+import { TRIP_SETTINGS_ID } from "./trip-settings";
+
+/**
+ * The frame around a trip: the navigation, which sits at the bottom of a
+ * phone and in one bar at the top of anything wider, and the trip's settings.
+ * It stays while the pages inside it change. A page sits in a `TripPage` and
+ * puts its own `TitleBar` in place.
+ */
+export async function TripFrame({
+  spaceKey,
+  tripId,
+  children,
+}: {
+  spaceKey: string;
+  tripId: string;
+  children: ReactNode;
+}) {
+  const [trip, stops, ticks, menu] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listTicks(spaceKey, tripId),
+    tripMenu(spaceKey, tripId),
+  ]);
+
+  const toPack = forLeg(ticks, legOf(trip)).filter(({ packed }) => !packed);
+
+  return (
+    <div className="group/trip flex min-w-0 flex-1 flex-col">
+      <TripNav trip={trip} toPack={toPack.length} {...menu} />
+      {/* Opened from the menus; the trip is renamed here and nowhere else. */}
+      <Sheet
+        title="Trip settings"
+        triggerId={TRIP_SETTINGS_ID}
+        triggerLabel="Trip settings"
+        triggerClassName="hidden"
+        trigger={null}
+      >
+        {/* Set once for a trip, and saved on the pick, so they stand apart
+            from the form and its Save button. */}
+        <div className="mb-5 space-y-4 border-b border-border pb-5">
+          <div>
+            <h3 className="field-label">Stops</h3>
+            <StopsStrip
+              trip={trip}
+              stops={stops}
+              legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
+              spaceKey={spaceKey}
+            />
+          </div>
+          <div>
+            <h3 className="field-label">Getting around</h3>
+            <TripModeSelect
+              mode={trip.travel_mode}
+              onChange={setTripTravelMode.bind(null, spaceKey, trip.id)}
+            />
+          </div>
+        </div>
+        <TripForm
+          action={updateTrip.bind(null, spaceKey, trip.id)}
+          trip={trip}
+          submitLabel="Save"
+          footer={
+            <ConfirmButton
+              action={deleteTrip.bind(null, spaceKey, trip.id)}
+              confirmLabel="Delete everything in it"
+              pendingLabel="Deleting…"
+              careful
+            >
+              Delete trip
+            </ConfirmButton>
+          }
+        />
+      </Sheet>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Where a page's own content goes. It fills a reading-width column unless its
+ * outermost element is marked `data-wide`, which lets it spread into columns,
+ * and into more of them on a large screen.
+ */
+export function TripPage({
+  edge = false,
+  children,
+}: {
+  /**
+   * For a page that is a scene and runs to the edges of the screen, under
+   * the bars. It keeps its own words between `--frame-top` and
+   * `--frame-bottom`, where the bars end.
+   */
+  edge?: boolean;
+  children: ReactNode;
+}) {
+  return edge ? (
+    <main data-edge className="group/page flex min-w-0 flex-1 flex-col">
+      {children}
+    </main>
+  ) : (
+    <main className="group/page mx-auto w-full max-w-5xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))] pb-[calc(var(--frame-bottom)+4.25rem)] md:pt-[calc(5.75rem+var(--safe-top))] md:pb-10 lg:px-6 2xl:max-w-7xl [&>*:not([data-wide])]:max-w-2xl">
+      {children}
+    </main>
+  );
+}

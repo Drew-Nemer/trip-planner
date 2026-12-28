@@ -29,8 +29,10 @@ export function QuickAdd({
   placeholder,
   label,
   aside,
+  leads = false,
   suggestions,
   suggest,
+  preview,
   id,
 }: {
   onAdd: (text: string) => Promise<unknown>;
@@ -39,6 +41,11 @@ export function QuickAdd({
   label: string;
   /** An extra control shown beside the input, such as who an item is for. */
   aside?: ReactNode;
+  /**
+   * For a box at the top of a panel: with a mouse, the cursor is in it as the
+   * panel opens. A phone's keyboard would cover the rest, so it waits there.
+   */
+  leads?: boolean;
   /** Offered as autocomplete while typing. */
   suggestions?: string[];
   /**
@@ -46,12 +53,14 @@ export function QuickAdd({
    * on one adds everything typed so far with that guess in place.
    */
   suggest?: (typed: string) => string[];
+  /** Shown under the box for the piece being typed, such as its picture. */
+  preview?: (typed: string) => ReactNode;
   /** For the input, so a button elsewhere can put the cursor in it. */
   id?: string;
 }) {
   const [value, setValue] = useState("");
   const [pending, startTransition] = useTransition();
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement | null>(null);
   const listId = useId();
 
   function add(text: string) {
@@ -73,7 +82,12 @@ export function QuickAdd({
       }}
     >
       <input
-        ref={input}
+        ref={(element) => {
+          input.current = element;
+          if (leads && matchMedia("(pointer: fine)").matches) {
+            element?.setAttribute("autofocus", "");
+          }
+        }}
         id={id}
         value={value}
         onChange={(event) => setValue(event.target.value)}
@@ -102,13 +116,14 @@ export function QuickAdd({
       </button>
     </form>
   );
-  if (!suggest) return form;
+  if (!suggest && !preview) return form;
 
   const { before, typed } = lastPiece(value);
-  const guesses = suggest(typed);
+  const guesses = suggest?.(typed) ?? [];
   return (
     <div>
       {form}
+      {typed.trim() && preview?.(typed.trim())}
       {guesses.length > 0 && (
         <ul
           aria-label="Suggestions"

@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { HAIR_STYLES } from "../croquis/croquis";
+import { hairSaid, withHair } from "./hair-note";
+import { shortName, shortNames } from "./names";
+
+describe("short names on hangers", () => {
+  it.each([
+    ["Camel double-breasted wool coat", "Wool coat"],
+    ["White puffer jacket", "Puffer"],
+    ["Cream cable knit sweater", "Sweater"],
+    ["Black turtleneck", "Turtleneck"],
+    ["Plaid pleated mini skirt", "Mini skirt"],
+    ["Brown cowboy boots", "Cowboy"],
+    ["Black crossbody bag", "Crossbody"],
+    ["Coat", "Coat"],
+    ["Black", "Black"],
+  ])("%s is %s", (name, short) => {
+    expect(shortName(name)).toBe(short);
+  });
+
+  it("tells two of the same kind apart by their whole names", () => {
+    const names = shortNames([
+      { id: "a", name: "Cream sweater" },
+      { id: "b", name: "Grey sweater" },
+      { id: "c", name: "Silk blouse" },
+    ]);
+    expect([...names.values()]).toEqual([
+      "Cream sweater",
+      "Grey sweater",
+      "Silk blouse",
+    ]);
+  });
+});
+
+describe("hair in the styling note", () => {
+  it("reads back every style it writes", () => {
+    for (const style of HAIR_STYLES) {
+      expect(hairSaid(withHair("Red lip", style))).toBe(style);
+    }
+  });
+  it("changes only the hair", () => {
+    expect(withHair("Sleek low bun, red lip", "braids")).toBe(
+      "Braids, red lip",
+    );
+    expect(withHair("Red lip, blonde bob wig", "ponytail")).toBe(
+      "Red lip, blonde ponytail",
+    );
+    expect(withHair("Top knot, red lip", null)).toBe("Red lip");
+    expect(withHair("Top knot", null)).toBe("");
+  });
+});

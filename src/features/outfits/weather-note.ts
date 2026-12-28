@@ -34,16 +34,12 @@ export type WeatherNote = {
   nudge: string | null;
 };
 
-/**
- * The weather an outfit will be worn in, and whether it is dressed for it.
- * Says nothing when the day is beyond the forecast or not known yet.
- */
-export function weatherNote(
-  forecast: Pick<Forecast, "days" | "hours" | "fahrenheit">,
-  outfit: Pick<Outfit, "day" | "time_of_day">,
-  wornFor: { title: string; day: string; start_time: string | null }[],
-  slots: ReadonlySet<Slot>,
-): WeatherNote | null {
+type Known = Pick<Forecast, "days" | "hours" | "fahrenheit">;
+type Worn = Pick<Outfit, "day" | "time_of_day">;
+type WornFor = { title: string; day: string; start_time: string | null }[];
+
+/** Each time an outfit is worn that the forecast reaches. */
+function momentsOf(forecast: Known, outfit: Worn, wornFor: WornFor) {
   const occasions: Occasion[] =
     wornFor.length > 0
       ? wornFor.map((plan) => ({
@@ -61,7 +57,7 @@ export function weatherNote(
           ]
         : [];
 
-  const moments = occasions.flatMap((occasion) => {
+  return occasions.flatMap((occasion) => {
     const weather: DayWeather | undefined = forecast.days[occasion.day];
     if (!weather) return [];
     const at =
@@ -72,6 +68,38 @@ export function weatherNote(
           ];
     return [{ ...occasion, weather, at }];
   });
+}
+
+const inCelsius = (degrees: number, fahrenheit: boolean) =>
+  fahrenheit ? ((degrees - 32) * 5) / 9 : degrees;
+
+/** What it will be like out the first time an outfit is worn. */
+export function airFor(
+  forecast: Known,
+  outfit: Worn,
+  wornFor: WornFor,
+): { degrees: number; feels: "cold" | "mild" | "hot" } | null {
+  const [first] = momentsOf(forecast, outfit, wornFor);
+  if (!first || forecast.fahrenheit === undefined) return null;
+  const degrees = first.at ?? first.weather.high;
+  const celsius = inCelsius(degrees, forecast.fahrenheit);
+  return {
+    degrees,
+    feels: celsius < COLD_C ? "cold" : celsius > HOT_C ? "hot" : "mild",
+  };
+}
+
+/**
+ * The weather an outfit will be worn in, and whether it is dressed for it.
+ * Says nothing when the day is beyond the forecast or not known yet.
+ */
+export function weatherNote(
+  forecast: Known,
+  outfit: Worn,
+  wornFor: WornFor,
+  slots: ReadonlySet<Slot>,
+): WeatherNote | null {
+  const moments = momentsOf(forecast, outfit, wornFor);
   if (moments.length === 0) return null;
 
   // The coldest moment is the one to dress for.
@@ -107,8 +135,7 @@ function nudgeFor(
 ): string | null {
   // An empty outfit lacks everything; and without the unit, numbers mean nothing.
   if (fahrenheit === undefined || slots.size === 0) return null;
-  const celsius = (degrees: number) =>
-    fahrenheit ? ((degrees - 32) * 5) / 9 : degrees;
+  const celsius = (degrees: number) => inCelsius(degrees, fahrenheit);
   const covered = slots.has("layer");
   if (celsius(low) < COLD_C && !covered) {
     return "Nothing warm goes over this yet.";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hintsFor, slotByName, slotFor } from "./garments";
+import { slotByName, slotFor } from "./garments";
 import { parseInspo } from "./inspo";
 import { inWearingOrder, whenLabel } from "./when";
 
@@ -16,6 +16,27 @@ describe("slotFor", () => {
     ["Crossbody bag", "bag"],
     ["Gold hoops", "accessory"],
     ["Tights", "under"],
+    // Worn from the shoulders down, or in two halves that go together
+    ["Swimsuit", "dress"],
+    ["Bathing suit", "dress"],
+    ["Bikini", "dress"],
+    ["Pajamas", "dress"],
+    ["Pyjama set", "dress"],
+    ["Nightgown", "dress"],
+    ["Matching set", "dress"],
+    ["Snowsuit", "dress"],
+    // One half of them
+    ["Bikini top", "top"],
+    ["Rash guard", "top"],
+    ["Pajama top", "top"],
+    ["Bikini bottoms", "bottom"],
+    ["Swim trunks", "bottom"],
+    ["Pajama pants", "bottom"],
+    ["Suit jacket", "layer"],
+    ["Suit pants", "bottom"],
+    ["Fluffy robe", "layer"],
+    ["Dressing gown", "layer"],
+    ["Boxers", "under"],
   ])("puts %s in the %s slot", (name, slot) => {
     expect(slotFor(piece(name))).toBe(slot);
   });
@@ -33,6 +54,10 @@ describe("slotFor", () => {
   it("knows when a name does not say where it is worn", () => {
     expect(slotByName("Docs")).toBeNull();
     expect(slotByName("Ankle boots")).toBe("shoes");
+    for (const hat of ["Fedora", "Ear muffs", "Silk headscarf", "Navy hijab"])
+      expect(slotByName(hat)).toBe("accessory");
+    for (const hose of ["Pantyhose", "Nude panty hose", "Black nylons"])
+      expect(slotByName(hose)).toBe("under");
   });
 });
 
@@ -60,20 +85,6 @@ describe("when an outfit is worn", () => {
       "sat",
       "any",
     ]);
-  });
-});
-
-describe("hintsFor", () => {
-  it("says nothing about an empty outfit", () => {
-    expect(hintsFor(new Set())).toEqual([]);
-  });
-
-  it("notices a missing half and missing shoes, but a dress is complete", () => {
-    expect(hintsFor(new Set(["top"] as const))).toEqual([
-      "No bottom yet",
-      "No shoes yet",
-    ]);
-    expect(hintsFor(new Set(["dress", "shoes"] as const))).toEqual([]);
   });
 });
 

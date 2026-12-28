@@ -1,0 +1,27 @@
+/* `--room` is how high the column may be and `--count` how many tiles it has:
+   they draw together, and shrink a little, before the last one is cut off. */
+.tiles {
+  --step: clamp(50px, calc(var(--room) / var(--count)), var(--most, 72px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--step) * 0.22);
+  max-height: calc(var(--room) + 14px);
+  overflow-y: auto;
+  padding: 14px 12px 10px 14px;
+  scrollbar-width: none;
+}
+.tiles::-webkit-scrollbar {
+  display: none;
+}
+.tiles .tile {
+  --size: calc(var(--step) * 0.78);
+}
+.tile > :first-child svg {
+  width: calc(var(--size) - 10px);
+  height: calc(var(--size) - 10px);
+}
+/* The words lie over the tile's lower edge, so several in a row stay clear. */
+.tiles [data-side="below"] {
+  top: calc(100% - 9px);
+}

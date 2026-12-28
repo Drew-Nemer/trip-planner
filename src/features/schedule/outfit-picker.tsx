@@ -1,15 +1,15 @@
 import { Shirt } from "lucide-react";
 import Link from "next/link";
-import { PersonQuickAdd } from "@/components/person-quick-add";
 import { ToggleChip } from "@/components/toggle-chip";
-import { addOutfit, setOutfitWorn } from "@/features/outfits/actions";
+import { setOutfitWorn } from "@/features/outfits/actions";
+import { NewLook } from "@/features/outfits/wardrobe/new-look";
 import { groupByPerson } from "@/features/spaces/by-person";
 import type { Activity, Outfit, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 
 /**
  * Chooses what is worn for one plan: tap any of the trip's outfits on or
- * off, or name a new one on the spot. Opened for one person, it offers that
+ * off, or start a new one on the spot. Opened for one person, it offers that
  * person's outfits and the ones that belong to nobody in particular.
  */
 export function OutfitPicker({
@@ -38,16 +38,26 @@ export function OutfitPicker({
   const groups = groupByPerson(offered, people, "Anyone");
   const wearing = offered.filter((outfit) => worn.has(outfit.id));
 
+  const newLook = (
+    <NewLook
+      spaceKey={spaceKey}
+      tripId={activity.trip_id}
+      people={people}
+      personId={wearer?.id ?? null}
+      askWho={!wearer}
+      offerName={false}
+      start={{ value: activity.id, label: activity.title, is: activity.id }}
+    />
+  );
+
   return (
     <div className="space-y-4">
-      {groups.length === 0 ? (
+      {wearing.length === 0 && newLook}
+      {groups.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          {wearer ? `${wearer.name} has no outfits yet.` : "No outfits yet."}{" "}
-          Name one below and it is set for this plan.
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Tap one or more. A few options to decide between later is fine.
+          {wearing.length === 0
+            ? "Or tap one you already have."
+            : "Tap one to wear it, or tap it again to take it off."}
         </p>
       )}
       {groups.map((group) => (
@@ -88,14 +98,7 @@ export function OutfitPicker({
           ))}
         </ul>
       )}
-      <PersonQuickAdd
-        people={people}
-        defaultPersonId={wearer?.id ?? null}
-        unowned="Anyone"
-        onAdd={addOutfit.bind(null, spaceKey, activity.trip_id, activity.id)}
-        label={`Name a new outfit for ${activity.title}`}
-        placeholder="Name a new outfit"
-      />
+      {wearing.length > 0 && newLook}
     </div>
   );
 }

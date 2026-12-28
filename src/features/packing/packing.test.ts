@@ -3,17 +3,16 @@ import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { guessBagKind, parsePockets } from "./bags";
 import { guessCategory } from "./categories";
 import { detailsFor, detailsOf, detailTags } from "./details";
+import { OUT, PACKED, readDrop, SHELF } from "./drop";
 import {
   filterByShow,
-  inBag,
   layOutPacking,
   toPackingShow,
   toPackingSort,
-  toPackingView,
   whatIsLeft,
 } from "./group";
 import { parseQuickAdd } from "./quick-add";
-import { STARTERS } from "./starters";
+import { readyLists, STARTERS, typedAs } from "./starters";
 import { pull, readSwipe, SWIPE_TO_TICK } from "./swipe";
 import { fileItem, PACKING_KINDS, suggestPacking } from "./words";
 
@@ -116,12 +115,6 @@ describe("layOutPacking", () => {
       "Charger",
       "Umbrella",
     ]);
-  });
-
-  it("counts a whole bag, even when the list is narrowed to what is left", () => {
-    expect(inBag(items, carryOn.id)).toEqual({ total: 4, left: 2 });
-    expect(inBag(filterByShow(items, "left"), carryOn.id).total).toBe(2);
-    expect(inBag(items, duffel.id)).toEqual({ total: 0, left: 0 });
   });
 
   it("shows everything, what is left, what is packed, or what has no bag", () => {
@@ -267,12 +260,6 @@ describe("layOutPacking", () => {
     expect(whatIsLeft(left)).toBe("Passport, Vitamins, Charger and 2 more");
     expect(whatIsLeft(left.slice(0, 2))).toBe("Charger, Socks");
     expect(whatIsLeft([thing("Coat", { packed: true })])).toBeNull();
-  });
-
-  it("falls back to the list for an unknown view", () => {
-    expect(toPackingView("bags")).toBe("bags");
-    expect(toPackingView("nonsense")).toBe("list");
-    expect(toPackingView(undefined)).toBe("list");
   });
 });
 
@@ -470,5 +457,71 @@ describe("swiping a row", () => {
     expect(pull(SWIPE_TO_TICK)).toBe(SWIPE_TO_TICK);
     expect(pull(SWIPE_TO_TICK + 30)).toBe(SWIPE_TO_TICK + 10);
     expect(pull(2000)).toBe(128);
+  });
+});
+
+describe("readyLists", () => {
+  const all = (days: number) => {
+    const { groups, kits } = readyLists(days);
+    return [...kits, ...groups];
+  };
+
+  it("offers more of the daily things for a longer trip", () => {
+    const socks = (days: number) =>
+      readyLists(days)
+        .kits.find((kit) => kit.key === "basics")
+        ?.offers.find((offer) => offer.name === "Socks")?.quantity ?? 0;
+    expect(socks(5)).toBeGreaterThan(socks(2));
+  });
+
+  it("says every thing the way the add box reads it back", () => {
+    for (const list of all(5)) {
+      expect(parseQuickAdd(typedAs(list.offers))).toEqual(
+        list.offers.map(({ name, quantity }) => ({ name, quantity })),
+      );
+    }
+  });
+
+  it("names each thing once per list, and never offers only extras", () => {
+    for (const list of all(3)) {
+      const names = list.offers.map((offer) => offer.name.toLowerCase());
+      expect(new Set(names).size).toBe(names.length);
+      expect(list.offers.some((offer) => !offer.extra)).toBe(true);
+    }
+  });
+});
+
+describe("readDrop", () => {
+  const loose = { bag_id: null, packed: false };
+  const planned = { bag_id: "duffel", packed: false };
+  const packed = { bag_id: "duffel", packed: true };
+
+  it("packs a thing in the bag it is let go over", () => {
+    const into = { does: "bag", bagId: "tote" };
+    expect(readDrop(loose, "tote")).toEqual(into);
+    expect(readDrop(packed, "tote")).toEqual(into);
+  });
+
+  it("ticks a thing carried to the bag it was planned for", () => {
+    expect(readDrop(planned, "duffel")).toEqual({ does: "tick" });
+    expect(readDrop(loose, PACKED)).toEqual({ does: "tick" });
+  });
+
+  it("does nothing when a thing is put back down where it was", () => {
+    const nothing = { does: "nothing" };
+    expect(readDrop(packed, "duffel")).toEqual(nothing);
+    expect(readDrop(loose, OUT)).toEqual(nothing);
+  });
+
+  it("unticks a thing carried out to the shelf, and keeps its bag", () => {
+    expect(readDrop(packed, SHELF)).toEqual({ does: "untick" });
+    expect(readDrop(planned, SHELF)).toEqual({ does: "nothing" });
+  });
+
+  it("takes a thing out of its bag, or unticks one that had none", () => {
+    expect(readDrop(planned, OUT)).toEqual({ does: "out" });
+    expect(readDrop({ bag_id: null, packed: true }, OUT)).toEqual({
+      does: "out",
+    });
   });
 });

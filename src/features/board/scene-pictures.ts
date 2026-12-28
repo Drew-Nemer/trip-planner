@@ -1,0 +1,50 @@
+import { SCENES } from "@/components/kit/day";
+import {
+  type PlanSubject,
+  pickPicture,
+  planPictures,
+} from "@/features/pictures/subjects";
+
+/** The small picture on a plan's card, by what the plan is about. */
+const CARDS: Partial<Record<PlanSubject, string>> = {
+  travel: SCENES.drive,
+  plane: SCENES.plane,
+  train: SCENES.train,
+  bus: SCENES.bus,
+  taxi: SCENES.taxi,
+  ferry: SCENES.boat,
+  walk: SCENES.walk,
+  gondola: SCENES.gondola,
+  stay: SCENES.stay,
+  hotel: SCENES.inn,
+  meal: SCENES.lunch,
+  breakfast: SCENES.breakfast,
+  coffee: SCENES.coffee,
+  dinner: SCENES.dinner,
+  drinks: SCENES.drinks,
+  outing: SCENES.walk,
+  snow: SCENES.ski,
+  spa: SCENES.spa,
+  museum: SCENES.museum,
+  show: SCENES.show,
+  shopping: SCENES.shopping,
+  outdoors: SCENES.outdoors,
+  water: SCENES.beach,
+  fire: SCENES.fire,
+  rest: SCENES.rest,
+  wake: SCENES.bed,
+  sleep: SCENES.bed,
+  ready: SCENES.ready,
+  suitcase: SCENES.packing,
+  photo: SCENES.photo,
+};
+
+/**
+ * The drawn picture for a plan's card. Left out for a plan that says nothing
+ * about what it is: its icon stands in.
+ */
+export const sceneOf = (plan: Parameters<typeof planPictures>[0]) =>
+  pickPicture(planPictures(plan), CARDS) ?? undefined;
+
+/** For the morning a stay ends. */
+export const CHECK_OUT = SCENES.key;

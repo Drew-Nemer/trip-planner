@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import type { TravelMode } from "@/lib/database.types";
@@ -21,18 +22,16 @@ export function TripModeSelect({
   const Icon = TRAVEL_MODES[mode].icon;
   return (
     <label
-      className={`chip relative cursor-pointer ${pending ? "opacity-60" : ""}`}
+      className={`chip relative min-h-11 min-w-11 cursor-pointer justify-center ${pending ? "opacity-60" : ""}`}
       title="How you usually get around on this trip"
-      data-tour="plan-travel-mode"
     >
       <Icon className="size-4 text-pine" aria-hidden />
       <span className="sr-only">Usually getting around by</span>
       {/* Says what the chip sets: "Usually by car", "Usually on foot". */}
-      {/* Short on a phone, so the tools fit on the title's line. */}
-      <span aria-hidden className="inline-block first-letter:uppercase">
-        <span className="max-sm:hidden">Usually </span>
-        {mode === "drive" ? "by car" : TRAVEL_MODES[mode].by}
+      <span aria-hidden>
+        Usually {mode === "drive" ? "by car" : TRAVEL_MODES[mode].by}
       </span>
+      <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
       <select
         className="absolute inset-0 size-full cursor-pointer opacity-0"
         value={mode}

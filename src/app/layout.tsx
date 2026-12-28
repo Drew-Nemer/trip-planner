@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { Toaster } from "@/components/kit/toast";
 import { SaveFailedNotice } from "@/components/save-failed";
 import { APP_NAME, APP_TAGLINE } from "@/lib/app";
 import "./globals.css";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="flex min-h-full flex-col font-sans">
         {children}
         <SaveFailedNotice />
+        <Toaster />
       </body>
     </html>
   );

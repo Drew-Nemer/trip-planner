@@ -39,6 +39,8 @@ export type Space = {
   name: string;
   /** Keys, the alarm, who to call: what a pet sitter needs to know. */
   sitter_notes: string | null;
+  /** Off hides pets on every trip. The pets and their lists are kept. */
+  pets_on: boolean;
   /** Where trips start from: an address or a town, as typed. */
   home: string | null;
   home_lat: number | null;
@@ -53,6 +55,8 @@ export type SpaceAccount = {
   space_id: string;
   user_id: string;
   email: string;
+  /** Which person of the household the account is, once they have said. */
+  person_id: string | null;
   created_at: string;
 };
 
@@ -63,11 +67,17 @@ export type Avatar = {
   hair?: { style?: string; color?: string };
 };
 
+export type PersonSex = "female" | "male" | "other";
+
 export type Person = {
   id: string;
   space_id: string;
   name: string;
   avatar: Avatar | null;
+  /** Optional, and kept instead of an age so it never goes out of date. */
+  birth_year: number | null;
+  /** Optional. */
+  sex: PersonSex | null;
   created_at: string;
 };
 
@@ -82,6 +92,10 @@ export type Trip = {
   get_ready_minutes: number;
   /** The usual way of getting around on this trip. */
   travel_mode: TravelMode;
+  /** Set while the household is packing to go home, null for the way out. */
+  repacking_since: string | null;
+  /** Off leaves pets out of this one trip. */
+  pets_on: boolean;
   created_at: string;
 };
 
@@ -172,9 +186,20 @@ export type PackingItem = {
   size: string | null;
   /** Set only when the name alone does not say where it is worn. */
   slot: GarmentSlot | null;
+  /**
+   * What someone changed about how it is drawn, such as its neckline or
+   * colour. Null when its name says it all. `croquis/details.ts` reads it.
+   */
+  look: Record<string, string> | null;
   quantity: number;
+  /** Ticked for the way out. Going home has its own tick, below. */
   packed: boolean;
   packed_at: string | null;
+  /** How it was accounted for on the way home. Null is "not yet". */
+  home: "packed" | "used_up" | "left" | "worn" | null;
+  home_at: string | null;
+  /** Got on the trip: only on the list for going home. */
+  home_only: boolean;
   created_at: string;
 };
 
@@ -222,19 +247,40 @@ export type TimeOfDay =
   | "evening"
   | "travel";
 
-export type Outfit = {
+export type OutfitRow = {
   id: string;
   space_id: string;
   trip_id: string;
-  name: string;
+  /** What someone called it, if they did. Screens show `Outfit.name`. */
+  name: string | null;
   person_id: string | null;
   /** When it is worn, for a look that goes with a day more than with one plan. */
   day: string | null;
   time_of_day: TimeOfDay | null;
+  /** Its place among that day's plans, in minutes after midnight. Never shown. */
+  day_place: number | null;
+  /** How many choices it has, 1 to 3: A, B and C. */
+  choice_count: number;
+  /** The choice picked for the day, or null while A counts. */
+  chosen_choice: number | null;
+  /** Closed by hand. Ask `isLocked`, which also counts a packed look. */
+  locked: boolean;
   styling: string | null;
   inspo: string | null;
   notes: string | null;
   created_at: string;
+};
+
+/**
+ * An outfit as the app shows it. `name` always says something: the name it
+ * was given or, without one, the plan it is for or its main pieces.
+ */
+export type Outfit = OutfitRow & {
+  name: string;
+  /** The name someone gave it. */
+  own_name: string | null;
+  /** Its main pieces, "Black turtleneck, Wide-leg jeans". */
+  look: string | null;
 };
 
 export type OutfitItem = {
@@ -243,6 +289,8 @@ export type OutfitItem = {
   space_id: string;
   /** Drawing choices a person corrected for this piece, or null. */
   cut: Record<string, string> | null;
+  /** The choices it is worn in, 1 for A. Null means all of them. */
+  choices: number[] | null;
 };
 
 export type OutfitActivity = {
@@ -320,16 +368,25 @@ export type Database = {
         Space,
         | Generated
         | "sitter_notes"
+        | "pets_on"
         | "home"
         | "home_lat"
         | "home_lon"
         | "home_located_as"
       >;
-      space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
-      people: Table<Person, Generated | "avatar">;
+      space_accounts: Table<
+        SpaceAccount,
+        "user_id" | "email" | "person_id" | "created_at"
+      >;
+      people: Table<Person, Generated | "avatar" | "birth_year" | "sex">;
       trips: Table<
         Trip,
-        Generated | "notes" | "get_ready_minutes" | "travel_mode"
+        | Generated
+        | "notes"
+        | "get_ready_minutes"
+        | "travel_mode"
+        | "repacking_since"
+        | "pets_on"
       >;
       stops: Table<Stop, Generated>;
       activities: Table<
@@ -367,9 +424,13 @@ export type Database = {
         | "details"
         | "size"
         | "slot"
+        | "look"
         | "quantity"
         | "packed"
         | "packed_at"
+        | "home"
+        | "home_at"
+        | "home_only"
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
       trip_bags: Table<TripBag, "created_at">;
@@ -378,16 +439,21 @@ export type Database = {
         Generated | "person_id" | "due_date" | "done" | "done_at" | "notes"
       >;
       outfits: Table<
-        Outfit,
+        OutfitRow,
         | Generated
+        | "name"
         | "person_id"
         | "day"
         | "time_of_day"
+        | "day_place"
+        | "choice_count"
+        | "chosen_choice"
+        | "locked"
         | "styling"
         | "inspo"
         | "notes"
       >;
-      outfit_items: Table<OutfitItem, "cut">;
+      outfit_items: Table<OutfitItem, "cut" | "choices">;
       outfit_activities: Table<OutfitActivity, never>;
       pets: Table<
         Pet,
@@ -398,7 +464,19 @@ export type Database = {
       trip_pet_checks: Table<TripPetCheck, "checked_at">;
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      save_outfit_choices: {
+        Args: {
+          for_outfit: string;
+          count_before: number;
+          new_count: number;
+          new_chosen: number | null;
+          pieces: { packing_item_id: string; choices: number[] | null }[];
+          gone: string[];
+        };
+        Returns: boolean;
+      };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };

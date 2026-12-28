@@ -4,9 +4,10 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { SLOT_VALUES } from "@/features/outfits/garments";
 import { EACH_PERSON } from "@/features/spaces/by-person";
-import { listPeople } from "@/features/spaces/queries";
+import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import type { Bag } from "@/lib/database.types";
+import { addDays } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -26,6 +27,7 @@ import {
 } from "./bags";
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
+import { gotOnTrip, LEGS, type Leg, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
 
 /**
@@ -112,15 +114,11 @@ async function placeIn(
   return { bag_id: bag.id, bag: bag.name, pocket: known ?? pocket };
 }
 
-const packedNow = (packed: boolean) => ({
-  packed,
-  packed_at: packed ? new Date().toISOString() : null,
-});
-
 /**
  * Files what was typed. Something already on that person's list is not
  * listed twice: a bigger number tops it up, and typing it into a bag moves
- * it there.
+ * it there. A T-shirt bought on the trip is not the one that came along, so
+ * what is got there is only compared with other things got there.
  */
 async function add(
   spaceKey: string,
@@ -128,6 +126,7 @@ async function add(
   who: string | null,
   input: string,
   where: Placement | null,
+  onTrip = false,
 ) {
   const typed = parseQuickAdd(input.slice(0, 2000));
   if (typed.length === 0) return;
@@ -141,7 +140,8 @@ async function add(
     await client
       .from("packing_items")
       .select("id, name, quantity, person_id")
-      .eq("trip_id", trip.id),
+      .eq("trip_id", trip.id)
+      .eq("home_only", onTrip),
   );
   const keyOf = (name: string, personId: string | null) =>
     `${personId ?? ""}|${name.trim().toLowerCase()}`;
@@ -159,6 +159,7 @@ async function add(
         fresh.push({
           ...item,
           ...where,
+          ...(onTrip ? gotOnTrip() : {}),
           category: guessCategory(item.name),
           person_id,
           trip_id: trip.id,
@@ -223,6 +224,22 @@ export async function addToBag(
     input,
     await placeIn(spaceKey, trip, { bagId }),
   );
+}
+
+/**
+ * Adds something got on the trip, such as a souvenir. It goes only on the list
+ * for going home, and into a bag when one is open.
+ */
+export async function addFromTrip(
+  spaceKey: string,
+  tripId: string,
+  who: string | null,
+  bagId: string | null,
+  input: string,
+) {
+  const trip = await getTrip(spaceKey, tripId);
+  const where = bagId ? await placeIn(spaceKey, trip, { bagId }) : null;
+  await add(spaceKey, tripId, who, input, where, true);
 }
 
 /** What the bag and pocket pickers send for "a new one, named beside". */
@@ -306,16 +323,30 @@ export async function updatePackingItem(
   return ok;
 }
 
+const leg = z.enum(LEGS);
+
+/** Ticks, or unticks, one thing for the way out. */
 export async function setPacked(
   spaceKey: string,
   itemId: string,
   packed: boolean,
 ) {
+  await setPackedMany(spaceKey, [itemId], packed);
+}
+
+/**
+ * Starts packing to go home, or goes back to the way out. It only says which
+ * set of ticks the household is on: neither set is cleared either way.
+ */
+export async function packFor(spaceKey: string, tripId: string, to: Leg) {
   unwrap(
     await db(spaceKey)
-      .from("packing_items")
-      .update({ packed, packed_at: packed ? new Date().toISOString() : null })
-      .eq("id", id.parse(itemId)),
+      .from("trips")
+      .update({
+        repacking_since:
+          leg.parse(to) === "home" ? new Date().toISOString() : null,
+      })
+      .eq("id", id.parse(tripId)),
   );
   refresh();
 }
@@ -330,13 +361,14 @@ export async function moveItems(
   ids: string[],
   to: Destination,
   alsoPacked: boolean,
+  on: Leg = "out",
 ) {
   const trip = await getTrip(spaceKey, tripId);
   const where = await placeIn(spaceKey, trip, to);
   unwrap(
     await db(spaceKey)
       .from("packing_items")
-      .update({ ...where, ...(alsoPacked ? packedNow(true) : {}) })
+      .update({ ...where, ...(alsoPacked ? tickFor(leg.parse(on), true) : {}) })
       .in("id", itemIds.parse(ids)),
   );
   refresh();
@@ -347,11 +379,12 @@ export async function setPackedMany(
   spaceKey: string,
   ids: string[],
   packed: boolean,
+  on: Leg = "out",
 ) {
   unwrap(
     await db(spaceKey)
       .from("packing_items")
-      .update(packedNow(packed))
+      .update(tickFor(leg.parse(on), packed))
       .in("id", itemIds.parse(ids)),
   );
   refresh();
@@ -380,8 +413,10 @@ export async function restoreItems(
     pocket: string | null;
     packed: boolean;
   }[],
+  on: Leg = "out",
 ) {
   const client = db(spaceKey);
+  const ticked = leg.parse(on);
   // Things that shared a place go back in one write.
   const places = new Map<string, z.infer<typeof snapshot>>();
   for (const row of snapshot.parse(before)) {
@@ -397,7 +432,7 @@ export async function restoreItems(
             bag_id: rows[0].bag_id,
             bag: rows[0].bag,
             pocket: rows[0].pocket,
-            ...packedNow(rows[0].packed),
+            ...tickFor(ticked, rows[0].packed),
           })
           .in(
             "id",
@@ -405,17 +440,6 @@ export async function restoreItems(
           ),
       ),
     ),
-  );
-  refresh();
-}
-
-/** Unchecks the whole list, ready to pack again for the trip home. */
-export async function unpackAll(spaceKey: string, tripId: string) {
-  unwrap(
-    await db(spaceKey)
-      .from("packing_items")
-      .update({ packed: false, packed_at: null })
-      .eq("trip_id", id.parse(tripId)),
   );
   refresh();
 }
@@ -439,6 +463,37 @@ const bagForm = z.object({
   pockets: z.string().max(600).default(""),
 });
 
+async function insertBag(
+  spaceKey: string,
+  spaceId: string,
+  bag: z.infer<typeof bagForm>,
+) {
+  return unwrapRow(
+    await db(spaceKey)
+      .from("bags")
+      .insert({
+        ...bag,
+        pockets: parsePockets(bag.pockets),
+        space_id: spaceId,
+      })
+      .select("id")
+      .single(),
+  );
+}
+
+/** Saves a new bag to the household, ready for any trip. */
+export async function saveBag(
+  spaceKey: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(bagForm, formData);
+  if ("failure" in parsed) return parsed.failure;
+  const space = await getSpace(spaceKey);
+  await insertBag(spaceKey, space.id, parsed.data);
+  refresh();
+  return ok;
+}
+
 /** Saves a new bag to the household and brings it on this trip. */
 export async function createBag(
   spaceKey: string,
@@ -448,20 +503,9 @@ export async function createBag(
   const parsed = parseForm(bagForm, formData);
   if ("failure" in parsed) return parsed.failure;
   const trip = await getTrip(spaceKey, tripId);
-  const client = db(spaceKey);
-  const bag = unwrapRow(
-    await client
-      .from("bags")
-      .insert({
-        ...parsed.data,
-        pockets: parsePockets(parsed.data.pockets),
-        space_id: trip.space_id,
-      })
-      .select("id")
-      .single(),
-  );
+  const bag = await insertBag(spaceKey, trip.space_id, parsed.data);
   unwrap(
-    await client
+    await db(spaceKey)
       .from("trip_bags")
       .insert({ trip_id: trip.id, bag_id: bag.id, space_id: trip.space_id }),
   );
@@ -550,15 +594,33 @@ export async function leaveBagBehind(
   refresh();
 }
 
-/** Deletes a saved bag for good. What was in it, on any trip, is kept. */
+/**
+ * Deletes a bag for good. On trips still to come its things go back to "not
+ * in a bag"; trips that are over keep the bag's name as words, so an old
+ * list still reads the way it was packed.
+ */
 export async function deleteBag(spaceKey: string, bagId: string) {
   const client = db(spaceKey);
-  unwrap(
-    await client
-      .from("packing_items")
-      .update(NO_BAG)
-      .eq("bag_id", id.parse(bagId)),
+  id.parse(bagId);
+  // The server keeps world time: a day's grace, so a trip ending tonight at
+  // home is not taken for one that is over.
+  const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
+  const current = unwrap(
+    await client.from("trips").select("id").gte("end_date", yesterday),
   );
+  if (current.length > 0) {
+    unwrap(
+      await client
+        .from("packing_items")
+        .update(NO_BAG)
+        .eq("bag_id", bagId)
+        .in(
+          "trip_id",
+          current.map((trip) => trip.id),
+        ),
+    );
+  }
+  // The link on the remaining items empties itself when the bag goes.
   unwrap(await client.from("bags").delete().eq("id", bagId));
   refresh();
 }

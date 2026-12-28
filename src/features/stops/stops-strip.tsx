@@ -27,7 +27,7 @@ export function StopsStrip({
           <li key={stop.id}>
             <Sheet
               title="Edit stop"
-              triggerClassName="chip cursor-pointer hover:border-pine/40"
+              triggerClassName="chip min-h-11 cursor-pointer hover:border-pine/40"
               trigger={
                 <>
                   <MapPin className="size-4 text-pine" />
@@ -60,7 +60,7 @@ export function StopsStrip({
       <li>
         <Sheet
           title={stops.length === 0 ? "Where to?" : "Add a stop"}
-          triggerClassName="chip cursor-pointer border-dashed text-muted-foreground hover:border-pine/40"
+          triggerClassName="chip min-h-11 cursor-pointer border-dashed text-muted-foreground hover:border-pine/40"
           trigger={
             <>
               <Plus className="size-4" />
