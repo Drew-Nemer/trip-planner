@@ -103,7 +103,7 @@ export function KitGallery() {
       <p className="mt-3 max-w-prose text-[15px] text-muted-foreground">
         Every element the app is built from, working, in each of its states.
         Make the window narrow to see how each one behaves on a phone. The
-        switch beside the title shows how the pieces take on the color of the
+        button at the top right shows how the pieces take on the color of the
         area they are in.
       </p>
 

@@ -1316,11 +1316,6 @@ export const DEMOS: Record<string, ComponentType> = {
     <Waiting>Still to come. The app’s own mark has not been drawn yet.</Waiting>
   ),
   photo: PhotoDemo,
-  board: () => (
-    <Waiting>
-      Still to come: the trip as a path you travel, with a picture card for each
-      stop and a marker that is a person.
-    </Waiting>
-  ),
+  board: () => <Waiting>Still to come. It is being built now.</Waiting>,
   motion: MotionGallery,
 };
