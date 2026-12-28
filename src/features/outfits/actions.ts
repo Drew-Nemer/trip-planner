@@ -19,7 +19,10 @@ import {
 import { SLOT_VALUES, type Slot, slotByName, slotTyped } from "./garments";
 import { TIME_OF_DAY_VALUES } from "./when";
 
-/** Names a new outfit. Started from a plan, it is set to be worn for that plan. */
+/**
+ * Adds an outfit. Started from a plan, it is set to be worn for that plan. A
+ * name is optional: without one it is called by its plan or its pieces.
+ */
 export async function addOutfit(
   spaceKey: string,
   tripId: string,
@@ -28,14 +31,13 @@ export async function addOutfit(
   input: string,
 ) {
   const name = input.trim().slice(0, 80);
-  if (!name) return;
   const trip = await getTrip(spaceKey, tripId);
   const client = db(spaceKey);
   const created = unwrapRow(
     await client
       .from("outfits")
       .insert({
-        name: name[0].toUpperCase() + name.slice(1),
+        name: name ? name[0].toUpperCase() + name.slice(1) : null,
         person_id: personId ? id.parse(personId) : null,
         trip_id: trip.id,
         space_id: trip.space_id,
@@ -273,7 +275,7 @@ export async function removePiece(
 }
 
 const outfit = z.object({
-  name: text(80),
+  name: blankable(text(80)),
   person_id: blankable(id),
   day: blankable(day),
   time_of_day: blankable(z.enum(TIME_OF_DAY_VALUES)),

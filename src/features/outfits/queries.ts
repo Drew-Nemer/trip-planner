@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Activity, Outfit, PackingItem } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
+import { nameOutfits } from "./name";
 
 export type OutfitLinks = {
   outfits: Outfit[];
@@ -15,15 +16,15 @@ export type OutfitLinks = {
 export const getOutfitLinks = cache(
   async (spaceKey: string, tripId: string): Promise<OutfitLinks> => {
     const client = db(spaceKey);
-    const outfits = unwrap(
+    const rows = unwrap(
       await client
         .from("outfits")
         .select("*")
         .eq("trip_id", tripId)
         .order("created_at"),
     );
-    if (outfits.length === 0) return { outfits, items: [], activities: [] };
-    const ids = outfits.map((outfit) => outfit.id);
+    if (rows.length === 0) return { outfits: [], items: [], activities: [] };
+    const ids = rows.map((outfit) => outfit.id);
     const [items, activities] = await Promise.all([
       client
         .from("outfit_items")
@@ -36,7 +37,38 @@ export const getOutfitLinks = cache(
         .in("outfit_id", ids)
         .then(unwrap),
     ]);
-    return { outfits, items, activities };
+    const links = { items, activities };
+    const nameless = new Set(
+      rows.filter((outfit) => !outfit.name).map((outfit) => outfit.id),
+    );
+    if (nameless.size === 0) {
+      return { outfits: nameOutfits(rows, links, [], []), ...links };
+    }
+    // Only an outfit without a name needs its plans and pieces to be called
+    // something, so only those are looked up.
+    const [plans, pieces] = await Promise.all([
+      client
+        .from("activities")
+        .select("id, title, day, start_time")
+        .in(
+          "id",
+          activities
+            .filter((link) => nameless.has(link.outfit_id))
+            .map((link) => link.activity_id),
+        )
+        .then(unwrap),
+      client
+        .from("packing_items")
+        .select("id, name, category, slot")
+        .in(
+          "id",
+          items
+            .filter((link) => nameless.has(link.outfit_id))
+            .map((link) => link.packing_item_id),
+        )
+        .then(unwrap),
+    ]);
+    return { outfits: nameOutfits(rows, links, plans, pieces), ...links };
   },
 );
 
