@@ -290,6 +290,13 @@ export function isTimeIn(
   );
 }
 
+/** True for "Get ready for dinner", "Shower", "Hair and make-up". */
+export function isGettingReady(
+  activity: Pick<Activity, "title" | "category">,
+): boolean {
+  return planKind(activity).label === "Get ready";
+}
+
 const RETURN = /^(?:back|return(?:ing)?|head(?:ing)? back|go(?:ing)? back)\b/i;
 
 /**

@@ -45,7 +45,7 @@ export function JourneyStrip({
   return (
     // Sized by its own width, not the screen's: on a narrow plan the line
     // drops under the two times, so the journey time is never squeezed.
-    <span className="@container mt-2 -mr-7 block rounded-2xl border border-line bg-card">
+    <span className="@container mt-2 block rounded-2xl border border-line bg-card">
       <span className="grid px-3.5 pt-3 pb-3 grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1">
         <span className="col-start-1 row-start-1 font-semibold whitespace-nowrap tabular-nums text-foreground">
           <span className="sr-only">Leaves </span>

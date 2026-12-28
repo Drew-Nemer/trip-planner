@@ -3,25 +3,18 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
-import {
-  addPieces,
-  setPieceWorn,
-  setStyling,
-  swapPieces,
-} from "@/features/outfits/actions";
+import { shownChoice, wornInEach } from "@/features/outfits/choices";
 import { slotFor } from "@/features/outfits/garments";
-import { setPieceLook } from "@/features/outfits/look-actions";
 import { OutfitWeather } from "@/features/outfits/outfit-weather";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { AddItem } from "@/features/outfits/room/add-item";
 import { Dressing } from "@/features/outfits/room/dressing";
+import { dressingFor } from "@/features/outfits/room/dressing-for";
 import { DressingRoom } from "@/features/outfits/room/dressing-room";
 import { RoomMenu } from "@/features/outfits/room/room-menu";
 import { inWearingOrder, wornLine } from "@/features/outfits/when";
-import { setPackedMany } from "@/features/packing/actions";
 import { listPackingItems } from "@/features/packing/queries";
 import { setAvatar } from "@/features/spaces/actions";
-import { figureOf } from "@/features/spaces/avatar";
 import { FigurePicker } from "@/features/spaces/figure-picker";
 import { listPeople } from "@/features/spaces/queries";
 import type { Outfit } from "@/lib/database.types";
@@ -45,14 +38,15 @@ export default async function OutfitPage({
   if (!outfit) notFound();
 
   const wearer = people.find((person) => person.id === outfit.person_id);
-  // An outfit for nobody in particular can draw on everything.
-  const closet = packingItems.filter(
-    (item) =>
-      !wearer || item.person_id === wearer.id || item.person_id === null,
-  );
-  const worn = links.items
-    .filter((link) => link.outfit_id === outfit.id)
-    .map((link) => link.packing_item_id);
+  const dressing = dressingFor({
+    spaceKey,
+    outfit,
+    links,
+    packingItems,
+    people,
+  });
+  // The weather is about what she would go out in: the choice that counts.
+  const goesOut = wornInEach(dressing.look)[shownChoice(outfit) - 1];
   const planIds = new Set(
     links.activities
       .filter((link) => link.outfit_id === outfit.id)
@@ -76,16 +70,7 @@ export default async function OutfitPage({
     <Dressing
       // A look next door is another room, not this one with new clothes.
       key={outfit.id}
-      closet={closet}
-      worn={worn}
-      styling={outfit.styling}
-      figure={wearer && figureOf(wearer.avatar)}
-      onWear={setPieceWorn.bind(null, spaceKey, outfit.id)}
-      onSwap={swapPieces.bind(null, spaceKey, outfit.id)}
-      onAdd={addPieces.bind(null, spaceKey, outfit.id)}
-      onPack={setPackedMany.bind(null, spaceKey)}
-      onStyling={setStyling.bind(null, spaceKey, outfit.id)}
-      onLook={setPieceLook.bind(null, spaceKey)}
+      {...dressing}
     >
       <DressingRoom
         name={outfit.name}
@@ -99,7 +84,9 @@ export default async function OutfitPage({
               activities={activities}
               slots={
                 new Set(
-                  closet.filter((item) => worn.includes(item.id)).map(slotFor),
+                  packingItems
+                    .filter((item) => goesOut.includes(item.id))
+                    .map(slotFor),
                 )
               }
             />

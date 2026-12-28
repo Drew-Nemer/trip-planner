@@ -9,7 +9,8 @@ import { announceSaved, SAVE_FAILED_MESSAGE } from "./save-failed";
 /**
  * A form wired to a server action. While the action runs the fields lock and
  * the submit button shows it is working. On success the form clears and, if
- * it sits inside a sheet, the sheet closes. On a validation failure the
+ * it sits inside a sheet, the sheet closes, unless `onSaved` says what comes
+ * next instead. On a validation failure the
  * message appears and what the person typed is kept. The same goes for a
  * save that never reached the server, such as on a dropped signal.
  */
@@ -19,6 +20,7 @@ export function ActionForm({
   className,
   children,
   footer,
+  onSaved,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   submitLabel: string;
@@ -26,6 +28,7 @@ export function ActionForm({
   children: ReactNode;
   /** Extra controls shown beside the submit button, such as Delete. */
   footer?: ReactNode;
+  onSaved?: () => void;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +52,8 @@ export function ActionForm({
         announceSaved();
         setError(null);
         form.reset();
-        form.closest("dialog")?.close();
+        if (onSaved) onSaved();
+        else form.closest("dialog")?.close();
       } else {
         setError(result.error);
       }

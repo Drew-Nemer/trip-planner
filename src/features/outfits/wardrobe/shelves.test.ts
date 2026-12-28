@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import type { Activity, Person } from "@/lib/database.types";
+import type { OutfitView } from "../queries";
+import { partShelves, standsBetween, stepOver } from "./one-day";
+import { countLooks, mainPlan, shelvesFor } from "./shelves";
+
+const DAYS = ["2027-01-01", "2027-01-02", "2027-01-03"];
+
+const plan = (id: string, over: Partial<Activity>): Activity =>
+  ({
+    id,
+    title: id,
+    day: DAYS[1],
+    start_time: null,
+    category: "activity",
+    status: "planned",
+    ...over,
+  }) as Activity;
+
+const look = (id: string, over: Partial<OutfitView>): OutfitView =>
+  ({
+    id,
+    name: id,
+    own_name: id,
+    person_id: "maya",
+    day: null,
+    day_place: null,
+    time_of_day: null,
+    pieces: [],
+    looks: [[]],
+    plans: [],
+    ...over,
+  }) as unknown as OutfitView;
+
+const maya = { id: "maya", name: "Maya" } as Person;
+const alex = { id: "alex", name: "Alex" } as Person;
+const ski = plan("Ski", { start_time: "09:30" });
+const dinner = plan("Dinner", { start_time: "19:30", category: "food" });
+
+const shelves = (
+  outfits: OutfitView[],
+  activities: Activity[] = [],
+  person: Person | null = maya,
+) =>
+  shelvesFor({ days: DAYS, outfits, activities, person, people: [maya, alex] });
+
+const names = (all: ReturnType<typeof shelves>) =>
+  all.map(({ stands }) => stands.map(({ name }) => name));
+
+describe("shelvesFor", () => {
+  it("has a shelf for every day, empty or not", () => {
+    expect(names(shelves([]))).toEqual([[], [], []]);
+  });
+
+  it("puts a look on the day of its plan, in the order of the day", () => {
+    const all = shelves([
+      look("Black dress", { plans: [dinner] }),
+      look("After ski", { day: DAYS[1], day_place: 900 }),
+      look("Red jacket", { plans: [ski] }),
+    ]);
+    expect(names(all)[1]).toEqual(["Red jacket", "After ski", "Black dress"]);
+  });
+
+  it("stands a look on each day it is worn", () => {
+    const again = { ...ski, id: "Ski again", day: DAYS[2] };
+    const all = shelves([look("Red jacket", { plans: [ski, again] })]);
+    expect(names(all)).toEqual([[], ["Red jacket"], ["Red jacket"]]);
+    expect(countLooks(all)).toBe("1 look");
+  });
+
+  it("calls a look without a name by that day's plan", () => {
+    const again = plan("More skiing", { day: DAYS[2] });
+    const all = shelves([look("Ski", { own_name: null, plans: [ski, again] })]);
+    expect(names(all)).toEqual([[], ["Ski"], ["More skiing"]]);
+  });
+
+  it("keeps looks with no day on a shelf of their own, last", () => {
+    const all = shelves([look("Spare", {})]);
+    expect(all.at(-1)).toMatchObject({
+      day: null,
+      stands: [{ name: "Spare" }],
+    });
+  });
+
+  it("leaves out the other person's looks, and keeps anyone's", () => {
+    const all = shelves([
+      look("Alex’s", { person_id: "alex", day: DAYS[0] }),
+      look("Anyone’s", { person_id: null, day: DAYS[0] }),
+    ]);
+    expect(names(all)[0]).toEqual(["Anyone’s"]);
+  });
+
+  it("shows a plan with nothing chosen between the looks around it", () => {
+    const all = shelves([look("Red jacket", { plans: [ski] })], [ski, dinner]);
+    expect(all[1].stands).toMatchObject([
+      { name: "Red jacket" },
+      { name: "Dinner", outfit: null },
+    ]);
+    expect(countLooks(all)).toBe("1 look, 1 to choose");
+    expect(countLooks(all, true)).toBe("1 to choose");
+  });
+});
+
+describe("mainPlan", () => {
+  it("is the thing to do, over the meal and the drive", () => {
+    const drive = plan("Drive", { category: "travel", start_time: "08:00" });
+    expect(mainPlan([dinner, drive, ski])).toBe(ski);
+    expect(mainPlan([dinner, drive])).toBe(dinner);
+    expect(mainPlan([])).toBeNull();
+  });
+});
+
+describe("one day", () => {
+  const { stands } = shelves(
+    [
+      look("Red jacket", { plans: [ski] }),
+      look("After ski", { day: DAYS[1], day_place: 900 }),
+    ],
+    [ski, dinner],
+  )[1];
+
+  it("spreads the day over morning, afternoon and evening", () => {
+    const up = plan("Wake up", { start_time: "07:15" });
+    expect(partShelves(stands, [up])).toMatchObject([
+      { label: "Morning", line: "Get up 7:15 AM", stands: [stands[0]] },
+      { label: "Afternoon", line: null, stands: [stands[1]] },
+      { label: "Evening", line: null, stands: [stands[2]] },
+    ]);
+  });
+
+  it("says what a look without a plan stands between", () => {
+    expect(standsBetween(stands[1], stands)).toBe(
+      "After Red jacket, before Dinner",
+    );
+    expect(standsBetween(stands[0], stands)).toBe("Before After ski");
+    expect(standsBetween(stands[0], [stands[0]])).toBeNull();
+  });
+
+  it("moves a look past its neighbour, and no further than the day", () => {
+    const earlier = stepOver(stands[1], stands, "earlier");
+    expect(earlier?.past).toBe("Red jacket");
+    expect(earlier?.place).toBeLessThan(stands[0].place);
+    const later = stepOver(stands[1], stands, "later");
+    expect(later?.place).toBeGreaterThan(stands[2].place);
+    expect(stepOver(stands[0], stands, "earlier")).toBeNull();
+  });
+
+  it("still moves past two that stand at the same time", () => {
+    const same = [stands[0], { ...stands[0], name: "Twin" }, stands[2]];
+    const step = stepOver(stands[2], same, "earlier");
+    expect(step?.place).toBeLessThan(stands[0].place);
+  });
+});

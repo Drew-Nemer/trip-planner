@@ -1,26 +1,20 @@
 "use client";
 
 import { Undo2 } from "lucide-react";
-import {
-  type CSSProperties,
-  type ReactNode,
-  useSyncExternalStore,
-} from "react";
-import { iconFor, SLOT_ICONS } from "@/components/icons";
-import { frost, PieceTile } from "@/components/kit/day";
+import { type ReactNode, useSyncExternalStore } from "react";
+import { frost } from "@/components/kit/day";
 import { DragArea, DropTarget } from "@/components/kit/motion";
-import { hairName, stylingFor } from "../croquis/croquis";
-import { CroquisFigure } from "../croquis/croquis-figure";
-import { PiecePicture } from "../croquis/piece-picture";
 import { FigureZones } from "../figure-zones";
 import { SLOT_VALUES, SLOTS } from "../garments";
 import { OutfitFigure } from "../outfit-figure";
-import { Hand, WornPieces, wornKind } from "../worn-pieces";
+import { Hand, WornPieces } from "../worn-pieces";
+import { ChoiceStack, KeepBoth } from "./choice-stack";
 import { Closet, PieceBar } from "./closet";
-import { ClosetRail } from "./closet-rail";
 import { useRoom } from "./dressing";
+import { DressingRail } from "./dressing-rail";
 import { ROOM, VIEWS } from "./pictures";
 import styles from "./room.module.css";
+import { WornTiles } from "./worn-tiles";
 
 const picture = (src: string) => ({ backgroundImage: `url("${src}")` });
 
@@ -50,7 +44,10 @@ export function DressingRoom({
 
   return (
     <DragArea onDrop={room.drop} className={styles.room}>
-      <div className={styles.stage}>
+      <div
+        className={styles.stage}
+        data-choices={room.looks.length > 1 ? "" : undefined}
+      >
         <Scenery view={view} />
         <DropTarget id="stage" className={`${styles.target} after:hidden!`}>
           <div {...room.standProps} className={styles.figure}>
@@ -73,7 +70,11 @@ export function DressingRoom({
             </OutfitFigure>
           </div>
         </DropTarget>
-        <Worn />
+        <WornTiles on="curtain" className={styles.worn} />
+        <div className={styles.besideHer}>
+          <ChoiceStack />
+          {weather}
+        </div>
         {wide !== true && (
           <div className={styles.actions}>
             {room.undo && (
@@ -87,20 +88,14 @@ export function DressingRoom({
                 <Undo2 className="size-[19px]" aria-hidden /> Undo
               </button>
             )}
+            <KeepBoth />
           </div>
         )}
-        {weather}
         {wide !== false && <PieceBar />}
       </div>
       {children}
       {wide !== true && (
-        <DropTarget
-          id="tray"
-          accepts={wearing.map((piece) => wornKind(piece.id))}
-          className={`${styles.railPlace} rounded-[22px]`}
-        >
-          <ClosetRail />
-        </DropTarget>
+        <DressingRail rod="brass" className={styles.railPlace} />
       )}
       {wide !== false && <Closet />}
       <ol aria-label="Wearing" className="sr-only">
@@ -162,75 +157,5 @@ function Scenery({ view }: { view: keyof typeof VIEWS }) {
       <div className={layer(styles.podium)} style={picture(ROOM.podium)} />
       <div className={layer(styles.shadow)} />
     </div>
-  );
-}
-
-/** From head to toe, the way she looks in the mirror. */
-const DOWN = [
-  "beauty",
-  "accessory",
-  "layer",
-  "dress",
-  "top",
-  "bottom",
-  "under",
-  "bag",
-  "shoes",
-  "extra",
-] as const;
-
-/** Her hair and everything she has on, as small pictures on the curtain. */
-function Worn() {
-  const room = useRoom();
-  const styling = stylingFor(room.note, room.figure?.hair);
-  const hair = hairName(styling.hair?.style ?? "long");
-  const pieces = DOWN.flatMap((slot) =>
-    room.wearing.filter((piece) => piece.slot === slot),
-  );
-
-  return (
-    <section
-      aria-label="What she wears"
-      className={styles.worn}
-      style={{ "--worn": pieces.length + 1 } as CSSProperties}
-    >
-      <PieceTile
-        on="curtain"
-        name={`Hair: ${hair}`}
-        chosen={room.atHair}
-        onClick={room.openHair}
-      >
-        <CroquisFigure
-          looks={[]}
-          crop="face"
-          label=""
-          className="size-[46px]"
-          skin={room.figure?.skin}
-          build={room.figure?.build}
-          {...styling}
-        />
-      </PieceTile>
-      {pieces.map((piece) => {
-        const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
-        return (
-          <PieceTile
-            key={piece.id}
-            on="curtain"
-            name={piece.name}
-            packed={room.packed.includes(piece.id)}
-            chosen={piece.id === room.chosen?.id}
-            onClick={() => room.pick(piece.id)}
-          >
-            <PiecePicture
-              name={piece.name}
-              slot={piece.slot}
-              changes={piece.look}
-              size={46}
-              fallback={<Icon className="size-6" />}
-            />
-          </PieceTile>
-        );
-      })}
-    </section>
   );
 }

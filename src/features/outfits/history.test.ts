@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
+import { type Choices, keepBoth, removeChoice, swapIn } from "./choices";
 import { renamedPiece, slotFor } from "./garments";
-import { lastStep, remember, type Step, undoLabel } from "./history";
+import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
 
 const piece = (id: string, name: string, look: PackingItem["look"] = null) =>
   ({
@@ -17,14 +18,23 @@ const other = piece("other", "Cream sweater");
 const coat = piece("coat", "Camel coat");
 const closet = [top, other, coat];
 
+/** A look with one choice. */
+const wearing = (...ids: string[]): Choices => ({
+  count: 1,
+  chosen: null,
+  pieces: ids.map((id) => ({ packing_item_id: id, choices: null })),
+});
+/** What one choice, A unless said, wore before something changed. */
+const wore = (ids: string[], choice = 1): Step => ({ worn: ids, choice });
+
 /** Undoes everything there is to undo, and says what each step did. */
 function undoAll(steps: Step[], worn: string[]) {
   const labels: string[] = [];
   let now = worn;
   let left = steps;
   for (;;) {
-    const last = lastStep(left, closet, now);
-    if (!last || "piece" in last.reversal) break;
+    const last = lastStep(left, closet, wearing(...now));
+    if (!last || !("off" in last.reversal)) break;
     const { off, on } = last.reversal;
     labels.push(undoLabel(last.reversal));
     now = [
@@ -39,9 +49,9 @@ function undoAll(steps: Step[], worn: string[]) {
 describe("undo on the dressing screen", () => {
   it("goes back a step at a time: on, swapped, off", () => {
     const steps = [
-      { worn: ["top"] }, // then the coat went on
-      { worn: ["top", "coat"] }, // then the top was swapped
-      { worn: ["other", "coat"] }, // then the coat came off
+      wore(["top"]), // then the coat went on
+      wore(["top", "coat"]), // then the top was swapped
+      wore(["other", "coat"]), // then the coat came off
     ].reduce(remember, [] as Step[]);
     expect(undoAll(steps, ["other"])).toEqual({
       labels: [
@@ -54,16 +64,17 @@ describe("undo on the dressing screen", () => {
   });
 
   it("passes over a step that no longer changes anything", () => {
-    const steps = [{ worn: ["coat"] }, { worn: ["top"] }];
-    expect(lastStep(steps, closet, ["top"])?.reversal).toEqual({
+    const steps = [wore(["coat"]), wore(["top"])];
+    expect(lastStep(steps, closet, wearing("top"))?.reversal).toEqual({
       off: [top],
       on: [coat],
+      choice: 1,
     });
-    expect(lastStep([{ worn: ["top"] }], closet, ["top"])).toBeNull();
+    expect(lastStep([wore(["top"])], closet, wearing("top"))).toBeNull();
   });
 
   it("leaves out a piece that has been deleted since", () => {
-    expect(lastStep([{ worn: ["gone"] }], closet, [])).toBeNull();
+    expect(lastStep([wore(["gone"])], closet, wearing())).toBeNull();
   });
 
   it("brings the look and the name back together, as one step", () => {
@@ -73,12 +84,110 @@ describe("undo on the dressing screen", () => {
     const changed = piece("top", "Burgundy cable knit turtleneck", {
       neck: "crew",
     });
-    const last = lastStep(steps, [changed, coat], ["top"]);
+    const last = lastStep(steps, [changed, coat], wearing("top"));
     expect(last?.reversal).toEqual({ piece: top });
     expect(last && undoLabel(last.reversal)).toBe(
       "Undo, back to Black turtleneck",
     );
-    expect(lastStep(steps, closet, ["top"])).toBeNull();
+    expect(lastStep(steps, closet, wearing("top"))).toBeNull();
+  });
+});
+
+describe("undo with choices", () => {
+  const one = wearing("top", "coat");
+  const two = keepBoth(one, 1, ["other"], ["top"]);
+
+  it("goes back in the choice where it happened", () => {
+    const now = swapIn(two, 2, ["coat"], []);
+    expect(lastStep([wore(["top", "coat"], 2)], closet, now)?.reversal).toEqual(
+      { off: [], on: [coat], choice: 2 },
+    );
+  });
+
+  it("goes back to before “Keep both”, and brings a choice back", () => {
+    const kept = lastStep([{ look: one, shown: 1 }], closet, two);
+    expect(kept?.reversal).toMatchObject({ look: one, shown: 1 });
+    expect(kept && undoLabel(kept.reversal)).toBe(
+      "Undo, back to before “Keep both”",
+    );
+    const removed = lastStep(
+      [{ look: two, shown: 2 }],
+      closet,
+      removeChoice(two, 2),
+    );
+    expect(removed && undoLabel(removed.reversal)).toBe(
+      "Undo, the choice comes back",
+    );
+  });
+
+  it("passes over choices that are as they were", () => {
+    expect(lastStep([{ look: two, shown: 1 }], closet, two)).toBeNull();
+  });
+});
+
+describe("keeping both after a swap", () => {
+  const cardigan = piece("cardigan", "Grey cardigan");
+  const blazer = piece("blazer", "Black blazer");
+  const dress = piece("dress", "Black slip dress");
+  const skirt = piece("skirt", "Plaid skirt");
+  const all = [...closet, cardigan, blazer, dress, skirt];
+  const swap = (steps: Step[], now: Choices, shown = 1) =>
+    lastSwap(steps, all, now, shown);
+
+  it("is offered after a swap, not after putting on or taking off", () => {
+    expect(swap([wore(["top", "coat"])], wearing("top", "blazer"))).toEqual({
+      off: ["coat"],
+      on: ["blazer"],
+    });
+    expect(swap([wore(["top"])], wearing("top", "coat"))).toBeNull();
+    expect(swap([wore(["top", "coat"])], wearing("top"))).toBeNull();
+    expect(swap([], wearing("top"))).toBeNull();
+  });
+
+  it("goes back past the coats she only tried on", () => {
+    const steps = [wore(["top", "coat"]), wore(["top", "blazer"])];
+    expect(swap(steps, wearing("top", "cardigan"))).toEqual({
+      off: ["coat"],
+      on: ["cardigan"],
+    });
+  });
+
+  it("takes a dress for a top and a skirt as one swap", () => {
+    const steps = [wore(["dress"]), wore([]), wore(["top"])];
+    expect(swap(steps, wearing("top", "skirt"))).toEqual({
+      off: ["dress"],
+      on: ["top", "skirt"],
+    });
+  });
+
+  it("leaves an earlier change to another part alone", () => {
+    const steps = [wore(["other", "coat"]), wore(["top", "coat"])];
+    expect(swap(steps, wearing("top", "cardigan"))).toEqual({
+      off: ["coat"],
+      on: ["cardigan"],
+    });
+  });
+
+  it("is not offered for a look that is a choice already", () => {
+    const two = keepBoth(wearing("top", "cardigan"), 1, ["coat"], ["cardigan"]);
+    // On B she goes back to the coat, which is A.
+    const now = swapIn(two, 2, ["cardigan"], ["coat"]);
+    expect(swap([wore(["top", "cardigan"], 2)], now, 2)).toBeNull();
+    // A swap in one choice says nothing about another.
+    expect(swap([wore(["top", "cardigan"], 2)], two, 1)).toBeNull();
+  });
+
+  it("stops at three", () => {
+    const two = keepBoth(wearing("top", "cardigan"), 1, ["coat"], ["cardigan"]);
+    const blazerOn = swapIn(two, 2, ["cardigan"], ["blazer"]);
+    const steps = [wore(["top", "cardigan"], 2)];
+    expect(swap(steps, blazerOn, 2)).toEqual({
+      off: ["cardigan"],
+      on: ["blazer"],
+    });
+    const three = keepBoth(blazerOn, 2, ["cardigan"], ["blazer"]);
+    const other = swapIn(three, 3, ["top"], ["other"]);
+    expect(swap([wore(["top", "blazer"], 3)], other, 3)).toBeNull();
   });
 });
 

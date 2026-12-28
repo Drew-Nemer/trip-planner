@@ -3,13 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
-import { ExpandGroup } from "@/components/kit/motion";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { AddPlan } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
-import { planKind } from "@/features/itinerary/kinds";
 import { PlanDay } from "@/features/itinerary/plan-day";
-import { PlanNotices } from "@/features/itinerary/plan-notice";
 import { listActivities } from "@/features/itinerary/queries";
 import {
   readShow,
@@ -19,12 +16,11 @@ import {
   shows,
 } from "@/features/itinerary/show";
 import { TitleBar } from "@/features/navigation/title-bar";
-import { PlanOutfits } from "@/features/outfits/plan-outfits";
 import { getOutfitLinks } from "@/features/outfits/queries";
+import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { PlanViewSwitch } from "@/features/schedule/toolbar";
-import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
-import { layOutRoute, legOn } from "@/features/stops/route";
+import { layOutRoute } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
 import { setTripTravelMode } from "@/features/travel/actions";
 import { getPlanTimings } from "@/features/travel/queries";
@@ -116,15 +112,13 @@ async function Itinerary({ params, searchParams }: Props) {
   const show = readShow(search.show);
   const planHref = (to: { show: Show }) =>
     planLink(spaceKey, tripId, { ...to, outfits: showOutfits });
-  const [trip, stops, activities, outfitLinks, people, timings] =
-    await Promise.all([
-      getTrip(spaceKey, tripId),
-      listStops(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      getOutfitLinks(spaceKey, tripId),
-      listPeople(spaceKey),
-      getPlanTimings(spaceKey, tripId),
-    ]);
+  const [trip, stops, activities, outfitLinks, timings] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+    getPlanTimings(spaceKey, tripId),
+  ]);
   const days = buildItinerary(trip, activities);
   const legs = layOutRoute(
     stops,
@@ -133,37 +127,21 @@ async function Itinerary({ params, searchParams }: Props) {
   const forecast = await getRouteForecast(
     legs.map(({ stop, from, to }) => ({ place: stop.place, from, to })),
   );
-  const outfitsFor = (activity: Activity) => {
-    if (!showOutfits) return null;
+  const wornFor = (activity: Activity) => {
+    if (!showOutfits) return [];
     const worn = new Set(
       outfitLinks.activities
         .filter((link) => link.activity_id === activity.id)
         .map((link) => link.outfit_id),
     );
-    // Waking up, getting ready, sleeping and packing are not dressed for, so
-    // they don't offer an outfit. One already picked still shows.
-    if (worn.size === 0 && planKind(activity).outfit === "never") return null;
-    return {
-      worn: outfitLinks.outfits.filter((outfit) => worn.has(outfit.id)),
-      picker: (
-        <PlanOutfits
-          activity={activity}
-          outfits={outfitLinks.outfits}
-          worn={worn}
-          people={people}
-          spaceKey={spaceKey}
-        />
-      ),
-    };
+    return outfitLinks.outfits.filter((outfit) => worn.has(outfit.id));
   };
 
-  // Where a plan can be moved: any day shown on the page.
-  const moveTo = days.map(({ day }) => day);
   const narrowed = show !== "all";
   const anyShown = activities.some((activity) => shows(show, activity));
 
   return (
-    <PlanNotices>
+    <PlanPanels spaceKey={spaceKey} tripId={tripId}>
       <div className="space-y-10">
         <div className="space-y-3">
           {activities.length > 0 && (
@@ -230,40 +208,36 @@ async function Itinerary({ params, searchParams }: Props) {
             </Empty>
           </div>
         )}
-        <ExpandGroup>
-          {days.map((plan) => {
-            const arriving =
-              legs.length > 1
-                ? legs.find((leg) => leg.from === plan.day)
-                : undefined;
-            return (
-              <PlanDay
-                key={plan.day}
-                spaceKey={spaceKey}
-                trip={trip}
-                plan={plan}
-                show={show}
-                town={legOn(legs, plan.day)?.stop.place}
-                forecast={forecast}
-                timings={timings}
-                moveTo={moveTo}
-                outfitsFor={outfitsFor}
-                above={
-                  arriving && (
-                    <h2 className="mb-5 flex items-baseline gap-2 border-b border-line pb-2">
-                      <span className="eyebrow text-pine-deep">
-                        {arriving.stop.place}
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        {formatDays(arriving.from, arriving.to)}
-                      </span>
-                    </h2>
-                  )
-                }
-              />
-            );
-          })}
-        </ExpandGroup>
+        {days.map((plan) => {
+          const arriving =
+            legs.length > 1
+              ? legs.find((leg) => leg.from === plan.day)
+              : undefined;
+          return (
+            <PlanDay
+              key={plan.day}
+              spaceKey={spaceKey}
+              trip={trip}
+              plan={plan}
+              show={show}
+              forecast={forecast}
+              timings={timings}
+              wornFor={wornFor}
+              above={
+                arriving && (
+                  <h2 className="mb-5 flex items-baseline gap-2 border-b border-line pb-2">
+                    <span className="eyebrow text-pine-deep">
+                      {arriving.stop.place}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {formatDays(arriving.from, arriving.to)}
+                    </span>
+                  </h2>
+                )
+              }
+            />
+          );
+        })}
         <footer className="space-y-3">
           <div data-tour="plan-calendar">
             <CalendarLink path={routes.calendar(spaceKey, tripId)} />
@@ -313,6 +287,6 @@ async function Itinerary({ params, searchParams }: Props) {
           </p>
         </footer>
       </div>
-    </PlanNotices>
+    </PlanPanels>
   );
 }

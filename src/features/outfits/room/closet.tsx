@@ -19,8 +19,9 @@ import { LookPicture, PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot, slotFor } from "../garments";
 import { ONE_AT_A_TIME } from "../use-dressing";
 import { arrange, STANDS } from "./arrange";
-import { Chosen, NoteButton } from "./closet-rail";
+import { KeepBoth } from "./choice-stack";
 import { useParts, useRoom } from "./dressing";
+import { Chosen, NoteButton, SMALL } from "./dressing-rail";
 import { hairSaid } from "./hair-note";
 import { MenuChoice } from "./menu-choice";
 import { NONE } from "./names";
@@ -291,7 +292,7 @@ export function PieceBar() {
             <Chosen />
             <button
               type="button"
-              className="press inline-flex h-10 shrink-0 cursor-pointer items-center rounded-xl px-3 text-[15px] font-bold hover:bg-white/60"
+              className={SMALL}
               onClick={() => swap([chosen.id], null)}
             >
               {ONE_AT_A_TIME.has(chosen.slot) ? NONE[chosen.slot] : "Take off"}
@@ -310,6 +311,7 @@ export function PieceBar() {
           <Undo2 className="size-[18px]" aria-hidden /> Undo
         </button>
       )}
+      <KeepBoth className="h-9 rounded-xl" />
     </div>
   );
 }
