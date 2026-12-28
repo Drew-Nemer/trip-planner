@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildItinerary } from "@/features/itinerary/days";
 import type { Activity, Person } from "@/lib/database.types";
 import {
+  hoursOf,
   isOver,
   type Look,
   leftToPack,
+  nextStop,
   stopNow,
   stopsOf,
   wearingAt,
@@ -165,5 +167,26 @@ describe("the time", () => {
     expect(stopNow(stops, at("2027-01-02", 12))?.id).toBe("home");
     expect(stopNow(stops, at("2027-01-02", 23))?.id).toBe("home");
     expect(stopNow(stops, at("2026-12-28", 9))).toBeNull();
+  });
+
+  it("says from when to when, but not for a stay", () => {
+    const show = {
+      ...named("lunch"),
+      plan: plan("show", { end_time: "14:30:00" }),
+    };
+    expect(hoursOf(show)).toBe("1:00 to 2:30");
+    expect(hoursOf(named("lunch"))).toBe("1:00");
+    expect(hoursOf(named("lodge"))).toBe("3:00");
+    expect(hoursOf(named("out-lodge"))).toBe("11:00");
+    expect(hoursOf({ ...named("lunch"), time: null })).toBeUndefined();
+  });
+
+  it("knows which stop to leave for next", () => {
+    expect(nextStop(stops, at("2026-12-31", 20))?.id).toBe("lunch");
+    expect(nextStop(stops, at("2027-01-01", 13.5))?.id).toBe("lodge");
+    expect(nextStop(stops, at("2027-01-01", 20))?.id).toBe("coffee");
+    expect(nextStop(stops, at("2027-01-02", 14))).toBeNull();
+    expect(nextStop(stops, at("2026-12-28", 9))).toBeNull();
+    expect(nextStop(stops, null)).toBeNull();
   });
 });

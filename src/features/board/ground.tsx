@@ -1,7 +1,14 @@
 import type { Scene } from "@/features/pictures/scenery";
 import { type Board, crestLine } from "./land";
 
-type TreeKind = "fir" | "leafy" | "palm" | "cactus" | "tuft" | "lamp";
+type TreeKind =
+  | "fir"
+  | "leafy"
+  | "capped"
+  | "palm"
+  | "cactus"
+  | "tuft"
+  | "lamp";
 
 /**
  * The colors a landscape's own foreground fades through, so the hills below
@@ -22,7 +29,7 @@ const GROUNDS: Record<
     near: "#ffffff",
     far: "#e4ebf4",
     shade: "#9db3c4",
-    trees: ["fir", "lamp", "fir"],
+    trees: ["capped", "lamp", "capped"],
   },
   "snowy-forest": {
     near: "#ffffff",
@@ -61,6 +68,30 @@ const GROUNDS: Record<
     far: "#e5ecda",
     shade: "#9fb391",
     trees: ["leafy"],
+  },
+  brownstones: {
+    near: "#f3ede3",
+    far: "#eee7dc",
+    shade: "#b9ab98",
+    trees: ["leafy", "lamp", "leafy"],
+  },
+  "old-town": {
+    near: "#f6efe2",
+    far: "#f0e7d8",
+    shade: "#bfae93",
+    trees: ["leafy", "lamp", "leafy"],
+  },
+  downtown: {
+    near: "#f3f2ee",
+    far: "#eae9e5",
+    shade: "#b3aea6",
+    trees: ["leafy", "lamp", "leafy"],
+  },
+  "harbor-city": {
+    near: "#f5efe4",
+    far: "#ede6d8",
+    shade: "#bcae97",
+    trees: ["leafy", "lamp", "leafy"],
   },
 };
 
@@ -142,6 +173,13 @@ function TreeShapes() {
         <rect x="-2" y="-18" width="4" height="18" fill="#8a6750" />
         <circle cx="0" cy="-33" r="17" fill="#7fa98b" />
         <path d="M0-50a17 17 0 0 1 0 34q9-17 0-34z" fill="#66937a" />
+      </g>
+      <g id="tree-capped">
+        <use href="#tree-leafy" />
+        <path
+          d="M-16-39A17 17 0 0 1 16-39Q11-43 7-40Q2-45-4-40Q-10-44-16-39Z"
+          fill="#ffffff"
+        />
       </g>
       <g id="tree-palm">
         <ellipse cx="9" cy="0" rx="20" ry="4" fill="#a98b5f" opacity="0.24" />
