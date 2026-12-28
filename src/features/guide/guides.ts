@@ -476,12 +476,12 @@ export const HOW_TOS: Guide[] = [
     group: "anywhere",
     steps: [
       {
-        title: "Open People and invite",
+        title: "Open Profile",
         body: "It’s in the ··· menu on a phone and the side menu on a computer.",
       },
       {
         title: "Tap Copy invite link",
-        body: "Anyone with the link can see and change your trips, so send it only to people you trust.",
+        body: "It’s under Settings. Anyone with the link can see and change your trips, so send it only to people you trust.",
       },
     ],
   },
