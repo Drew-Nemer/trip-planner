@@ -8,6 +8,7 @@ import {
   AddLook,
   closeHref,
   ShelvesBeside,
+  StepInDay,
   stageHref,
   Wardrobe,
   WardrobeView,
@@ -48,6 +49,7 @@ export default async function OutfitsPage({ params, searchParams }: Props) {
         wardrobe={<ShelvesBeside {...wardrobe} />}
         closeHref={closeHref(wardrobe)}
         tools={<WardrobeView {...wardrobe} />}
+        place={<StepInDay {...wardrobe} />}
       />
     );
   }

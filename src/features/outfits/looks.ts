@@ -19,10 +19,18 @@ export function packingState(outfit: Pick<OutfitView, "pieces">): {
     : { left, text: `${left} to pack`, tone: "text-hot" };
 }
 
-/** A look that is ready: every piece in every choice is in a bag. */
-export function isLocked(outfit: Pick<OutfitView, "pieces">): boolean {
-  return outfit.pieces.length > 0 && packingState(outfit).left === 0;
-}
+/**
+ * Whether a look is held as it is: she closed the lock, or every piece of
+ * every choice is packed. Nothing goes on or comes off until it is opened.
+ */
+export const isLocked = ({
+  locked,
+  pieces,
+}: {
+  locked: boolean;
+  pieces: readonly { packed: boolean }[];
+}): boolean =>
+  locked || (pieces.length > 0 && pieces.every((piece) => piece.packed));
 
 /**
  * Where an outfit falls in the trip, as text that sorts. The plans it is

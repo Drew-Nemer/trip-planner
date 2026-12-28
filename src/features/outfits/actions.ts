@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { guessCategory } from "@/features/packing/categories";
 import { parseQuickAdd } from "@/features/packing/quick-add";
@@ -16,6 +17,7 @@ import {
   parseForm,
   text,
 } from "@/lib/forms";
+import { routes } from "@/lib/routes";
 import {
   type Choices,
   keepBoth,
@@ -223,15 +225,6 @@ export async function setPieceWorn(
   );
 }
 
-/** Takes a piece out of an outfit. It stays on the packing list. */
-export async function removePiece(
-  spaceKey: string,
-  outfitId: string,
-  packingItemId: string,
-) {
-  await swapPieces(spaceKey, outfitId, [packingItemId], []);
-}
-
 /**
  * Takes some pieces off an outfit and puts others on, as one step: what a
  * swipe through the rack does, and what Undo does. With a choice named, the
@@ -330,22 +323,6 @@ export async function restoreChoices(
   refresh();
 }
 
-/** Picks the choice to wear on the day. None goes back to "not decided". */
-export async function pickChoice(
-  spaceKey: string,
-  outfitId: string,
-  choice: number | null,
-) {
-  const picked = choiceNumber.nullable().parse(choice);
-  unwrap(
-    await db(spaceKey)
-      .from("outfits")
-      .update({ chosen_choice: picked })
-      .eq("id", id.parse(outfitId)),
-  );
-  refresh();
-}
-
 /**
  * Gives an outfit a place in a day, for one that has no plan with a time. It
  * leaves its plans alone.
@@ -421,6 +398,31 @@ export async function updateOutfit(
 export async function deleteOutfit(spaceKey: string, outfitId: string) {
   unwrap(
     await db(spaceKey).from("outfits").delete().eq("id", id.parse(outfitId)),
+  );
+  refresh();
+}
+
+/** Deletes the look that is open, and goes back to the others. */
+export async function deleteOpenOutfit(
+  spaceKey: string,
+  tripId: string,
+  outfitId: string,
+) {
+  await deleteOutfit(spaceKey, outfitId);
+  redirect(routes.outfits(spaceKey, id.parse(tripId)));
+}
+
+/** Closes or opens the lock on a look. A packed look is locked without it. */
+export async function setLocked(
+  spaceKey: string,
+  outfitId: string,
+  locked: boolean,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .update({ locked: z.boolean().parse(locked) })
+      .eq("id", id.parse(outfitId)),
   );
   refresh();
 }

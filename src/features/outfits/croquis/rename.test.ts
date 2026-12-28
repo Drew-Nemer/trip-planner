@@ -32,6 +32,17 @@ function after(
 
 describe("a piece's name follows its look", () => {
   it.each<[string, CroquisSlot, [string, string][], string]>([
+    // Swimwear, sleepwear and sets
+    ["Red bikini", "dress", [["neck", "halter"]], "Red halter bikini"],
+    ["Red bikini", "dress", [["kind", "swimsuit"]], "Red swimsuit"],
+    [
+      "Pink silk pajamas",
+      "dress",
+      [["material", "satin"]],
+      "Pink silk pajamas",
+    ],
+    ["Pink pajamas", "dress", [["color", hex("Navy")]], "Navy pajamas"],
+    ["Black dress", "dress", [["kind", "set"]], "Black set"],
     // Colour
     [
       "Black turtleneck",
@@ -183,6 +194,12 @@ describe("a piece's name follows its look", () => {
       ["Plaid pleated mini skirt", "bottom"],
       ["Red bandage dress", "dress"],
       ["Navy halter jumpsuit", "dress"],
+      ["Pink silk pajamas", "dress"],
+      ["Grey knit set", "dress"],
+      ["Navy swimsuit", "dress"],
+      ["Red halter bikini", "dress"],
+      ["Black bikini top", "top"],
+      ["Black high-waist bikini bottoms", "bottom"],
       ["Camel double-breasted wool coat", "layer"],
       ["White puffer vest", "layer"],
       ["Docs", "shoes"],

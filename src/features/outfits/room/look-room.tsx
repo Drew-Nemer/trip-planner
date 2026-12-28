@@ -4,49 +4,62 @@ import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
-import { shownChoice, wornInEach } from "@/features/outfits/choices";
-import { slotFor } from "@/features/outfits/garments";
-import { OutfitWeather } from "@/features/outfits/outfit-weather";
-import { getOutfitLinks } from "@/features/outfits/queries";
-import { AddItem } from "@/features/outfits/room/add-item";
-import { Dressing } from "@/features/outfits/room/dressing";
-import { dressingFor } from "@/features/outfits/room/dressing-for";
-import { DressingRoom } from "@/features/outfits/room/dressing-room";
-import { inWearingOrder, wornLine } from "@/features/outfits/when";
 import { listPackingItems } from "@/features/packing/queries";
+import { setAvatar } from "@/features/spaces/actions";
+import { FigurePicker } from "@/features/spaces/figure-picker";
 import { listPeople } from "@/features/spaces/queries";
-import type { Outfit } from "@/lib/database.types";
+import { getTrip } from "@/features/trips/queries";
+import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
+import { shownChoice, wornInEach } from "../choices";
+import { slotFor } from "../garments";
+import { OutfitWeather } from "../outfit-weather";
+import { buildOutfitViews, getOutfitLinks } from "../queries";
+import { wornLine } from "../when";
+import { AboutLook } from "./about-look";
+import { AddItem } from "./add-item";
+import { Dressing } from "./dressing";
+import { dressingFor } from "./dressing-for";
+import { DressingRoom } from "./dressing-room";
+import { LookMenu } from "./look-menu";
 
 /**
- * One look on the stage: she stands on the podium in it, with the closet to
- * dress her from. It reads what it needs and brings its own strip.
+ * One look, worn and ready to be changed: the strip on top, her on the
+ * podium, what she has on, her closet, the choices and the lock. It fills the
+ * page it is placed on and reads what it needs, so there is no other screen
+ * to see a look on her or to change it.
  */
 export async function LookRoom({
   spaceKey,
   tripId,
   outfitId,
   wardrobe,
-  closeHref,
+  closeHref = `${routes.outfits(spaceKey, tripId)}#outfit-${outfitId}`,
   tools,
+  place,
 }: {
   spaceKey: string;
   tripId: string;
   outfitId: string;
-  /** All looks, to stand beside her where there is room. */
-  wardrobe: ReactNode;
-  /** Back to the shelves, for a screen without room for them. */
-  closeHref: string;
-  /** The View button. */
-  tools: ReactNode;
+  /** The trip's looks, beside her where there is room. */
+  wardrobe?: ReactNode;
+  /** Back to every look, where the wardrobe does not fit beside her. */
+  closeHref?: string;
+  /** How to look at the wardrobe, where it stands beside her. */
+  tools?: ReactNode;
+  /** Moves it within its day, in the panel with its name and plans. */
+  place?: ReactNode;
 }) {
-  const [links, packingItems, people, activities] = await Promise.all([
+  const [trip, links, packingItems, people, activities] = await Promise.all([
+    getTrip(spaceKey, tripId),
     getOutfitLinks(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
     listPeople(spaceKey),
     listActivities(spaceKey, tripId),
   ]);
-  const outfit = links.outfits.find((candidate) => candidate.id === outfitId);
+  const outfit = buildOutfitViews(links, packingItems, activities).find(
+    (candidate) => candidate.id === outfitId,
+  );
   if (!outfit) notFound();
 
   const wearer = people.find((person) => person.id === outfit.person_id);
@@ -59,24 +72,6 @@ export async function LookRoom({
   });
   // The weather is about what she would go out in: the choice that counts.
   const goesOut = wornInEach(dressing.look)[shownChoice(outfit) - 1];
-  const planIds = new Set(
-    links.activities
-      .filter((link) => link.outfit_id === outfit.id)
-      .map((link) => link.activity_id),
-  );
-
-  // The looks of the same person, in the order they are worn.
-  const looks = inWearingOrder(
-    links.outfits.filter(({ person_id }) => person_id === outfit.person_id),
-  );
-  const at = looks.findIndex(({ id }) => id === outfit.id);
-  const beside = (look: Outfit | undefined, which: string) =>
-    look && {
-      name: look.name,
-      label: `The look ${which}, ${look.name}`,
-      href: routes.outfit(spaceKey, tripId, look.id),
-    };
-  const wornFor = activities.filter((activity) => planIds.has(activity.id));
 
   return (
     <Dressing
@@ -86,14 +81,14 @@ export async function LookRoom({
     >
       <DressingRoom
         name={outfit.name}
-        wardrobe={wardrobe}
+        wardrobe={wardrobe && <Suspense>{wardrobe}</Suspense>}
         weather={
           <Suspense>
             <OutfitWeather
               spaceKey={spaceKey}
               tripId={tripId}
               outfit={outfit}
-              wornFor={wornFor}
+              wornFor={outfit.plans}
               activities={activities}
               slots={
                 new Set(
@@ -111,26 +106,48 @@ export async function LookRoom({
             spaceKey={spaceKey}
             tripId={tripId}
             title={outfit.name}
-            line={wornLine(outfit, wornFor) ?? wearer?.name ?? "For anyone"}
-            one={{
-              name: outfit.name,
-              before: beside(looks[at - 1], "before"),
-              after: beside(looks[at + 1], "after"),
-            }}
+            line={
+              wornLine(outfit, outfit.plans) ?? wearer?.name ?? "For anyone"
+            }
+            one={{ name: outfit.name }}
             tools={
               <>
-                {tools}
+                {tools && <div className="contents max-xl:hidden">{tools}</div>}
+                <LookMenu
+                  about={
+                    <AboutLook
+                      place={place}
+                      spaceKey={spaceKey}
+                      outfit={outfit}
+                      people={people}
+                      activities={activities}
+                      days={eachDay(trip.start_date, trip.end_date)}
+                    />
+                  }
+                  person={wearer?.name}
+                >
+                  {wearer && (
+                    <FigurePicker
+                      name={wearer.name}
+                      avatar={wearer.avatar}
+                      onChange={setAvatar.bind(null, spaceKey, wearer.id)}
+                    />
+                  )}
+                </LookMenu>
+              </>
+            }
+            add={
+              <>
+                <AddItem />
                 <Link
                   href={closeHref}
-                  replace
                   aria-label="Close, back to all looks"
-                  className="strip-tool order-last min-[80rem]:hidden"
+                  className="strip-tool px-2.5 xl:hidden"
                 >
                   <X className="size-5" aria-hidden />
                 </Link>
               </>
             }
-            add={<AddItem />}
           />
         </div>
       </DressingRoom>

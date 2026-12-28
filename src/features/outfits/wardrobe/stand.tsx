@@ -27,16 +27,17 @@ const worn = (pieces: PackingItem[]) =>
     look: piece.look,
   }));
 
-/** What a screen reader hears: "Dress Ski, 9:30 AM, all packed". */
+/** What a screen reader hears: "Ski, 9:30 AM, all packed". */
 function lookLabel(stand: Stand, outfit: OutfitView): string {
   const { left, text } = packingState(outfit);
   const choices = outfit.looks.length;
   return [
-    `Dress ${stand.name}`,
+    stand.name,
     timeOfStand(stand),
     choices > 1 &&
       `${choices} choices, ${CHOICE_LETTERS[shownChoice(outfit) - 1]} counts`,
     outfit.pieces.length > 0 && left === 0 ? "all packed" : text.toLowerCase(),
+    outfit.locked && "locked",
   ]
     .filter(Boolean)
     .join(", ");
@@ -124,10 +125,19 @@ function State({ outfit }: { outfit: OutfitView }) {
   );
 }
 
+/** Its name on the shelf's edge. The look above it is what gets tapped. */
+const Plate = ({ name, empty }: { name: string; empty: boolean }) => (
+  <span className={styles.name} aria-hidden>
+    <NamePlate empty={empty} className={styles.plate}>
+      {name}
+    </NamePlate>
+  </span>
+);
+
 /**
- * One look on its shelf. The figure opens the dressing room. The plate with
- * its name opens everything else about it. A look with choices shows them
- * all, the one that counts in front.
+ * One look on its shelf. A tap puts it on her, on the stage, where all of it
+ * is seen and changed. A look with choices shows them all, the one that
+ * counts in front.
  */
 export function LookStand({
   stand,
@@ -138,7 +148,6 @@ export function LookStand({
   day,
   isDressing = false,
   told,
-  details,
 }: {
   stand: Stand;
   outfit: OutfitView;
@@ -153,8 +162,6 @@ export function LookStand({
   isDressing?: boolean;
   /** Words beside the figure, where there is room for them. */
   told?: ReactNode;
-  /** What the name plate opens. */
-  details: ReactNode;
 }) {
   const front = shownChoice(outfit) - 1;
   const several = outfit.looks.length > 1;
@@ -229,20 +236,7 @@ export function LookStand({
         )}
       </Link>
       {told && <p className={styles.told}>{told}</p>}
-      <span data-tour="outfit-more">
-        <Sheet
-          title={outfit.name}
-          triggerLabel={`Pieces and details of ${stand.name}`}
-          triggerClassName={styles.name}
-          trigger={
-            <NamePlate empty={bare} className={styles.plate}>
-              {stand.name}
-            </NamePlate>
-          }
-        >
-          {details}
-        </Sheet>
-      </span>
+      <Plate name={stand.name} empty={bare} />
     </li>
   );
 }
@@ -283,11 +277,7 @@ export function EmptyStand({
         {children}
       </Sheet>
       {told && <p className={styles.told}>{told}</p>}
-      <span className={`${styles.name} pointer-events-none`} aria-hidden>
-        <NamePlate empty className={styles.plate}>
-          {stand.name}
-        </NamePlate>
-      </span>
+      <Plate name={stand.name} empty />
     </li>
   );
 }

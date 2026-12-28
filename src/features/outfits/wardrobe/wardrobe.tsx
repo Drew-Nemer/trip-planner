@@ -11,7 +11,7 @@ import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import { OutfitPicker } from "@/features/schedule/outfit-picker";
 import { ViewButton } from "@/features/schedule/view-button";
-import type { Activity, PackingItem, Person } from "@/lib/database.types";
+import type { Activity, Person } from "@/lib/database.types";
 import {
   formatMonthDay,
   formatShortDay,
@@ -19,8 +19,6 @@ import {
   formatWeekday,
 } from "@/lib/dates";
 import { routes } from "@/lib/routes";
-import { shownChoice } from "../choices";
-import { LookDetails } from "../look-details";
 import { DAY_PARTS, type DayPart, placeAtEnd } from "../place";
 import { Bay, Bays } from "./bay";
 import { fitOf } from "./fit";
@@ -33,7 +31,6 @@ import {
   stepOver,
   timeOfStand,
 } from "./one-day";
-import { PickChoice } from "./pick-choice";
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
 import { ShowDressing } from "./show-dressing";
@@ -69,6 +66,29 @@ export function stageHref({
 }: WardrobeProps): string | null {
   const look = next.get(person?.id ?? null);
   return look ? routes.outfit(spaceKey, trip.id, look.id) : null;
+}
+
+/**
+ * One step earlier or later in its day, for the look on the stage. Only one
+ * without a plan can move: the others are worn when their plan is.
+ */
+export function StepInDay({ spaceKey, shelves, dressing }: WardrobeProps) {
+  const shelf = shelves.find(({ stands }) =>
+    stands.some(({ outfit }) => outfit?.id === dressing),
+  );
+  const stand = shelf?.stands.find(({ outfit }) => outfit?.id === dressing);
+  if (!shelf || !stand?.outfit?.day || stand.plan) return null;
+  return (
+    <MoveLook
+      spaceKey={spaceKey}
+      outfitId={stand.outfit.id}
+      name={stand.name}
+      day={stand.outfit.day}
+      place={stand.place}
+      earlier={stepOver(stand, shelf.stands, "earlier")}
+      later={stepOver(stand, shelf.stands, "later")}
+    />
+  );
 }
 
 /** Back from the stage to the shelf the look stands on. */
@@ -322,7 +342,6 @@ function EveryDay(props: WardrobeProps) {
               key={`${stand.outfit?.id}${stand.plan?.id}`}
               {...props}
               stand={stand}
-              all={shelf.stands}
             />
           ))}
         </Bay>
@@ -359,7 +378,6 @@ function OneDay(props: WardrobeProps & { day: string }) {
               key={`${stand.outfit?.id}${stand.plan?.id}`}
               {...props}
               stand={stand}
-              all={stands}
               told={<Told stand={stand} all={stands} />}
             />
           ))}
@@ -430,37 +448,18 @@ function AddHere({
   );
 }
 
-/** The pieces only some choices have: "Camel wool coat, Black dress". */
-const whatDiffers = (
-  look: PackingItem[],
-  _at: number,
-  looks: PackingItem[][],
-) =>
-  look
-    .filter(({ id }) =>
-      looks.some((other) => !other.some((piece) => piece.id === id)),
-    )
-    .map(({ name }) => name)
-    .join(", ");
-
 /** A look, or the plan that still needs one, on whichever shelf it stands. */
 function OnShelf({
   spaceKey,
   people,
   person,
-  days,
-  activities,
-  packingItems,
   outfits,
   day,
   dressing,
   stand,
-  all,
   told,
 }: WardrobeProps & {
   stand: Stand;
-  /** Everything worn that day, in order. */
-  all: Stand[];
   told?: ReactNode;
 }) {
   const { outfit, plan } = stand;
@@ -493,37 +492,6 @@ function OnShelf({
       day={day}
       isDressing={outfit.id === dressing}
       told={told}
-      details={
-        <div className="space-y-5">
-          {outfit.looks.length > 1 && (
-            <PickChoice
-              spaceKey={spaceKey}
-              outfitId={outfit.id}
-              chosen={shownChoice(outfit)}
-              choices={outfit.looks.map(whatDiffers)}
-            />
-          )}
-          {!plan && outfit.day && (
-            <MoveLook
-              spaceKey={spaceKey}
-              outfitId={outfit.id}
-              name={stand.name}
-              day={outfit.day}
-              place={stand.place}
-              earlier={stepOver(stand, all, "earlier")}
-              later={stepOver(stand, all, "later")}
-            />
-          )}
-          <LookDetails
-            outfit={outfit}
-            people={people}
-            activities={activities}
-            packingItems={packingItems}
-            days={days}
-            spaceKey={spaceKey}
-          />
-        </div>
-      }
     />
   );
 }

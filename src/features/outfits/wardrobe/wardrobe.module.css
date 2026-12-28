@@ -307,8 +307,10 @@
   );
 }
 .look {
+  /* Its name, on the shelf's edge, and the room above that. */
+  --under: calc(var(--edge) + 22px);
   position: absolute;
-  inset: 6px 0 calc(var(--edge) + 22px);
+  inset: 6px 0 0;
   display: block;
   width: 100%;
   border-radius: 16px;
@@ -316,8 +318,7 @@
   text-align: left;
   cursor: pointer;
 }
-.look:focus-visible,
-.name:focus-visible {
+.look:focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: -3px;
 }
@@ -380,7 +381,7 @@
 }
 .subject {
   position: absolute;
-  bottom: -14px;
+  bottom: calc(var(--under) - 14px);
   left: 50%;
   width: auto;
   max-width: 100%;
@@ -423,7 +424,7 @@
 .letters {
   position: absolute;
   right: 1px;
-  bottom: 2px;
+  bottom: calc(var(--under) + 2px);
   display: grid;
   gap: 4px;
 }
@@ -435,17 +436,15 @@
   grid-auto-flow: column;
 }
 
-/* The plate hangs on the edge; around it there is room for a thumb. */
+/* The plate hangs on the edge, and a tap on it is a tap on the look. */
 .name {
   position: absolute;
   z-index: 1;
   inset: auto 0 0;
   display: grid;
   place-items: center;
-  padding-top: 22px;
-  height: calc(var(--edge) + 22px);
-  border-radius: 16px;
-  cursor: pointer;
+  height: var(--edge);
+  pointer-events: none;
 }
 .name > * {
   min-width: 0;
