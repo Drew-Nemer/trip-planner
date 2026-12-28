@@ -1,25 +1,41 @@
 "use client";
 
-import { Ellipsis, NotebookPen, UserRound } from "lucide-react";
+import { ChevronDown, NotebookPen, UserRound } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { Hanger } from "@/components/icons";
 import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
 import { Sheet } from "@/components/sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { MenuChoice } from "./menu-choice";
 
 const FIGURE_ID = "dress-figure";
 const ABOUT_ID = "about-look";
 
-/** What is not about clothes: the look's own details, and how she is drawn. */
+/**
+ * The strip's View button while one look is open: back to all of them, and
+ * what is not about clothes, the look's own details and how she is drawn.
+ */
 export function LookMenu({
+  everyHref,
+  views,
+  others,
   about,
   person,
   children,
 }: {
+  /** Every look on its shelf. */
+  everyHref: string;
+  /** Other ways to look at them: lines for this menu. */
+  views?: ReactNode;
+  /** The other people's looks: lines after "One look". */
+  others?: ReactNode;
   /** The panel with the look's name, plans and notes. */
   about: ReactNode;
   /** Whose look it is; nobody's has no figure of its own to change. */
@@ -31,12 +47,23 @@ export function LookMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="strip-tool px-3"
-          aria-label="More about this look"
+          className="strip-tool px-2.5"
+          aria-label="View: one look"
         >
-          <Ellipsis className="size-5" aria-hidden />
+          <Hanger className="size-5" aria-hidden />
+          <span className="max-lg:hidden">One look</span>
+          <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={10} className={MENU_PANEL}>
+          <DropdownMenuItem className={MENU_ROW} asChild>
+            <Link href={everyHref}>Every day</Link>
+          </DropdownMenuItem>
+          {views}
+          <MenuChoice on onSelect={() => {}}>
+            One look
+          </MenuChoice>
+          {others}
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             className={MENU_ROW}
             onSelect={() => document.getElementById(ABOUT_ID)?.click()}

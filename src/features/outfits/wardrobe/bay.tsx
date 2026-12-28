@@ -1,12 +1,52 @@
 import Image, { type StaticImageData } from "next/image";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { type Fit, shelvesAcross } from "./fit";
+import { Row } from "./row";
 import styles from "./wardrobe.module.css";
 
-/** The bays of a wardrobe, one under the other, or side by side if wide. */
-export function Bays({ children }: { children: ReactNode }) {
+/** Three widths a wardrobe comes in, in pixels: the style sheet has them too. */
+const WIDTHS = { m: 900, l: 1400, xl: 1960 };
+
+/** From this many, a column beside the stage has two bays next to each other. */
+export const MANY_DAYS = 4;
+
+/**
+ * The bays of a wardrobe, one under the other, or side by side if wide. Where
+ * there is room they share out the whole height of the screen.
+ */
+export function Bays({
+  count,
+  fit,
+  children,
+}: {
+  count: number;
+  fit: Fit;
+  children: ReactNode;
+}) {
+  const sizes = Object.entries(WIDTHS).flatMap(([size, width]) => {
+    const across = shelvesAcross(count, fit.looks, width);
+    return [
+      [`--across-${size}`, across],
+      [`--rows-${size}`, Math.ceil(count / across)],
+    ];
+  });
   return (
     <div className={styles.wardrobe}>
-      <div className={styles.bays}>{children}</div>
+      <div
+        className={styles.bays}
+        data-long={fit.isLong ? "" : undefined}
+        data-days={count >= MANY_DAYS ? "many" : undefined}
+        style={
+          {
+            "--count": count,
+            "--looks": fit.looks,
+            "--rows-two": Math.ceil(count / 2),
+            ...Object.fromEntries(sizes),
+          } as CSSProperties
+        }
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -17,7 +57,6 @@ export function Bay({
   name,
   line,
   object,
-  many = false,
   add,
   children,
 }: {
@@ -27,8 +66,6 @@ export function Bay({
   line?: ReactNode;
   /** The picture at the side, of what the day is about. */
   object: StaticImageData | null;
-  /** More stand here than fit beside each other. */
-  many?: boolean;
   /** The button that puts another look here. */
   add?: ReactNode;
   /** `LookStand`s and `EmptyStand`s. */
@@ -41,9 +78,7 @@ export function Bay({
         {line && <p className={styles.dayLine}>{line}</p>}
       </header>
       {object && <Image src={object} alt="" className={styles.object} />}
-      <ul className={styles.row} data-many={many ? "" : undefined}>
-        {children}
-      </ul>
+      <Row>{children}</Row>
       {add && <div className={styles.add}>{add}</div>}
     </section>
   );

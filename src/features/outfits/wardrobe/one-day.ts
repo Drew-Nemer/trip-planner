@@ -1,13 +1,7 @@
 import { planKind } from "@/features/itinerary/kinds";
 import type { Activity } from "@/lib/database.types";
 import { formatTime } from "@/lib/dates";
-import {
-  DAY_PARTS,
-  type DayPart,
-  minutesOf,
-  partOf,
-  placeBetween,
-} from "../place";
+import { DAY_PARTS, type DayPart, partOf, placeBetween } from "../place";
 import type { Stand } from "./shelves";
 
 /** One day fills the wardrobe: a shelf each for morning, afternoon, evening. */
@@ -83,7 +77,3 @@ export function timeOfStand({ plan }: Stand): string | null {
 export function canWearFor(plan: Activity): boolean {
   return plan.status !== "skipped" && planKind(plan).outfit !== "never";
 }
-
-/** Minutes after midnight that a plan starts, for sorting looks beside it. */
-export const startOf = (plan: Activity) =>
-  plan.start_time ? minutesOf(plan.start_time) : null;

@@ -1,17 +1,39 @@
+/* `--lock` is how high the open padlock is. The closed one is drawn to the
+   same scale, so its body stays where it is when the shackle goes in. */
 .lock {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 15px;
+  position: relative;
+  display: block;
+  /* The body of the padlock, and never too small for a finger. */
+  width: max(48px, calc(var(--lock) * 202 / 383));
+  height: max(48px, var(--lock));
   cursor: pointer;
 }
-.lock[aria-pressed="true"] {
-  background: var(--foreground);
-  color: white;
-  box-shadow: 0 0 0 2px white;
+.lock::before {
+  content: "";
+  position: absolute;
+  bottom: calc(var(--lock) * -0.07);
+  left: calc(50% - var(--lock) * 0.42);
+  width: calc(var(--lock) * 0.84);
+  height: calc(var(--lock) * 0.2);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(40 8 24 / 0.55),
+    rgb(40 8 24 / 0)
+  );
+}
+.lock img {
+  position: absolute;
+  right: calc(50% - var(--lock) * 101 / 383);
+  bottom: 0;
+  height: calc(var(--lock) * 331 / 383);
+  max-width: none;
+}
+.lock img[data-open] {
+  height: var(--lock);
 }
 .rattle {
+  transform-origin: 50% 20%;
   animation: rattle 380ms ease-in-out;
 }
 @keyframes rattle {
@@ -27,22 +49,20 @@
 .why {
   position: absolute;
   z-index: 2;
-  top: 50%;
-  right: calc(100% + 9px);
+  right: 50%;
+  bottom: calc(100% + 8px);
   width: max-content;
   padding: 7px 11px;
   border-radius: 13px;
   font-size: 13.5px;
   line-height: 1.3;
   font-weight: 700;
-  transform: translateY(-50%);
+  transform: translateX(50%);
 }
-/* On a computer the bar with the piece's name is beside it, so it says it above. */
-@media (min-width: 64rem) {
-  .why {
-    top: auto;
-    right: 50%;
-    bottom: calc(100% + 10px);
-    transform: translateX(50%);
-  }
+.unlock {
+  align-items: center;
+  height: 52px;
+  max-width: calc(100% - 20px);
+  padding: 0 4px;
+  border-radius: 18px;
 }

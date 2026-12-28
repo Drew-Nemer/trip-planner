@@ -1,6 +1,7 @@
 import type { StaticImageData } from "next/image";
 import armchair from "./objects/armchair.webp";
 import bag from "./objects/bag.webp";
+import bed from "./objects/bed.webp";
 import bus from "./objects/bus.webp";
 import camera from "./objects/camera.webp";
 import car from "./objects/car.webp";
@@ -96,6 +97,7 @@ export const OBJECTS = {
   suitcase,
   photo: camera,
   place: pin,
+  hotel: bed,
 } satisfies Set;
 
 /**

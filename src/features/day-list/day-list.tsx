@@ -1,0 +1,271 @@
+import { CalendarDays, MapPin } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Empty } from "@/components/empty";
+import { leftToPack, looksOf } from "@/features/board/stops";
+import { CalendarLink } from "@/features/calendar/calendar-link";
+import { buildItinerary } from "@/features/itinerary/days";
+import { goersByLooks } from "@/features/itinerary/goers";
+import { listActivities } from "@/features/itinerary/queries";
+import { SHOWS, type Show } from "@/features/itinerary/show";
+import { tripMenu } from "@/features/navigation/queries";
+import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
+import { listPackingItems } from "@/features/packing/queries";
+import { type SunTimes, sunTimes } from "@/features/sky/sun";
+import { listStops } from "@/features/stops/queries";
+import { layOutRoute, legOn } from "@/features/stops/route";
+import { getPlanTimings } from "@/features/travel/queries";
+import { getTrip } from "@/features/trips/queries";
+import { conditionFor } from "@/features/weather/conditions";
+import {
+  type DayWeather,
+  getRouteForecast,
+  getSkyPlace,
+} from "@/features/weather/forecast";
+import type { Activity } from "@/lib/database.types";
+import { daysBetween, formatDays } from "@/lib/dates";
+import { routes } from "@/lib/routes";
+import { visitorNow } from "@/lib/visitor-clock";
+import { buildRows, DayScene, type SceneFacts } from "./day-scene";
+import { DayStrip } from "./day-strip";
+import { townIn } from "./town";
+
+/** A plan says what is still to pack for it from this many days before. */
+const PACK_WITHIN = 2;
+
+/** "24° and snow". */
+const inWords = (weather: DayWeather | undefined) =>
+  weather
+    ? `${weather.high}° and ${conditionFor(weather.code).label.toLowerCase()}`
+    : null;
+
+/**
+ * The whole trip as a list of days, each under its own sky, one after the
+ * other from the first morning to the last night.
+ */
+export async function DayList({
+  spaceKey,
+  tripId,
+  show,
+  withLooks,
+  openOn,
+  tools,
+  add,
+}: {
+  spaceKey: string;
+  tripId: string;
+  show: Show;
+  withLooks: boolean;
+  /** The day asked for in the address, if any. */
+  openOn: string | undefined;
+  /** The strip's own: how to look at the trip, and its add button. */
+  tools: ReactNode;
+  add: ReactNode;
+}) {
+  const [trip, stops, activities, links, items, timings, now, menu] =
+    await Promise.all([
+      getTrip(spaceKey, tripId),
+      listStops(spaceKey, tripId),
+      listActivities(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      getPlanTimings(spaceKey, tripId),
+      visitorNow(),
+      tripMenu(spaceKey, tripId),
+    ]);
+  const itinerary = buildItinerary(trip, activities);
+  const legs = layOutRoute(
+    stops,
+    itinerary.map(({ day }) => day),
+  );
+  // With no stops named, the first address that says its town will do.
+  const somewhere =
+    activities.map((plan) => townIn(plan.location)).find(Boolean) ?? null;
+  const placeOn = (day: string) => legOn(legs, day)?.stop.place ?? somewhere;
+  const places = [
+    ...new Set(itinerary.flatMap(({ day }) => placeOn(day) ?? [])),
+  ];
+  const [forecast, ...found] = await Promise.all([
+    getRouteForecast(
+      legs.length > 0
+        ? legs.map(({ stop, from, to }) => ({ place: stop.place, from, to }))
+        : somewhere
+          ? [{ place: somewhere, from: trip.start_date, to: trip.end_date }]
+          : [],
+    ),
+    ...places.map(getSkyPlace),
+  ]);
+  const sunOn = (day: string): SunTimes => {
+    const place = placeOn(day);
+    return sunTimes(place ? found[places.indexOf(place)] : null, day);
+  };
+
+  const outfits = buildOutfitViews(links, items, activities);
+  const looks = looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id));
+  const today = now?.slice(0, 10) ?? null;
+  const pickedFor = (plan: Activity) =>
+    links.activities
+      .filter((link) => link.activity_id === plan.id)
+      .map((link) => link.outfit_id);
+  // An outfit with no clothes in it yet stands there only on its own.
+  const wornFor = (plan: Activity) => {
+    const picked = pickedFor(plan);
+    const dressed = picked.filter((id) => looks[id]?.pieces.length > 0);
+    return dressed.length > 0 ? dressed : picked.slice(0, 1);
+  };
+  // Only what is near: the same red on every day of a long trip says nothing,
+  // and Packing has the whole of it.
+  const toPackFor = (plan: Activity) => {
+    const away = today ? daysBetween(today, plan.day) : null;
+    if (away === null || away < 0 || away > PACK_WITHIN) return 0;
+    return pickedFor(plan).reduce(
+      (count, id) => count + leftToPack(looks[id], away),
+      0,
+    );
+  };
+  const facts: SceneFacts = {
+    spaceKey,
+    trip,
+    show,
+    timings,
+    withLooks,
+    wornFor,
+    toPackFor,
+    goersOf: goersByLooks(outfits),
+    today,
+  };
+
+  const narrowed = show !== "all";
+  const drawn = itinerary
+    .map((plan, index) => {
+      const sun = sunOn(plan.day);
+      const built = buildRows(plan, facts, sun, {
+        first: index === 0,
+        last: index === itinerary.length - 1,
+      });
+      return { plan, sun, built };
+    })
+    // While one kind is showing, a day with none of it steps aside.
+    .filter(({ built }) => !narrowed || built.rows.length > 0);
+
+  // With nothing of a kind to show, the strip still says which days these are.
+  const days = (
+    drawn.length > 0 ? drawn.map(({ plan }) => plan) : itinerary
+  ).map(({ day }) => ({ day, high: forecast?.days[day]?.high ?? null }));
+  const strip = (
+    <DayStrip
+      menu={menu}
+      zoom={{ spaceKey, trip, look: "calendar", days: 1 }}
+      days={days}
+      openOn={openOn}
+      nowOnServer={now}
+      tools={tools}
+      add={add}
+    />
+  );
+  if (drawn.length === 0) {
+    return (
+      <>
+        {strip}
+        <div className="grid flex-1 place-items-center bg-linear-to-b from-[#bcd8e8] to-[#f6e2d0] px-5 pt-(--frame-top) pb-(--frame-bottom)">
+          <Empty
+            icon={CalendarDays}
+            title={`No ${SHOWS[show].none} yet`}
+            action={
+              <Link href={routes.trip(spaceKey, tripId)} className="plan-link">
+                Show all plans
+              </Link>
+            }
+          />
+        </div>
+      </>
+    );
+  }
+  return (
+    <div className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+3.5rem)] md:bg-[#545fa9]">
+      {strip}
+      {drawn.map(({ plan, sun, built }, index) => {
+        const arriving =
+          legs.length > 1
+            ? legs.find((leg) => leg.from === plan.day)
+            : undefined;
+        return (
+          <DayScene
+            key={plan.day}
+            plan={plan}
+            built={built}
+            facts={facts}
+            sun={sun}
+            first={index === 0}
+            saysHow={activities.length === 0 && index === 0}
+            weather={inWords(forecast?.days[plan.day])}
+            nowOnServer={now}
+            above={
+              arriving && (
+                <p className="as-typed flex items-center gap-1.5 px-1.5 text-sm font-bold">
+                  <MapPin className="size-4" strokeWidth={2.4} aria-hidden />
+                  {arriving.stop.place},{" "}
+                  {formatDays(arriving.from, arriving.to)}
+                </p>
+              )
+            }
+            below={
+              index === drawn.length - 1 && (
+                <TripEnd
+                  calendar={routes.calendar(spaceKey, tripId)}
+                  weather={forecast !== null}
+                  roads={timings.size > 0}
+                />
+              )
+            }
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** On the last night's snow: the trip in her own calendar, and the credits. */
+function TripEnd({
+  calendar,
+  weather,
+  roads,
+}: {
+  calendar: string;
+  weather: boolean;
+  roads: boolean;
+}) {
+  return (
+    <footer className="mx-auto max-w-2xl px-4 pt-6">
+      <div data-tour="plan-calendar">
+        <CalendarLink path={calendar} />
+      </div>
+      {(weather || roads) && (
+        <p className="pt-3 text-center text-xs font-medium text-white">
+          {weather && (
+            <Credit href="https://open-meteo.com/">Weather: Open-Meteo</Credit>
+          )}
+          {weather && roads && " · "}
+          {roads && (
+            <Credit href="https://www.openstreetmap.org/copyright">
+              Drive times: © OpenStreetMap contributors
+            </Credit>
+          )}
+        </p>
+      )}
+    </footer>
+  );
+}
+
+function Credit({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="underline decoration-white/50 underline-offset-2"
+    >
+      {children}
+    </a>
+  );
+}

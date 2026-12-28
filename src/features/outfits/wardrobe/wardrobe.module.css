@@ -1,3 +1,20 @@
+/* Lengths worked out for all the bays at once, and used inside them. */
+@property --bay-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --bay-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 228px;
+}
+@property --figure {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 179px;
+}
+
 /* The wardrobe: a bay for each day, drawn with gradients over two small wood
    pictures, so it can be any width and hold any number of days. The numbers
    are the drawing's. */
@@ -27,29 +44,146 @@
 .wardrobe {
   container-type: inline-size;
 }
+/* One bay takes the drawing's 228 by itself. Beside each other, or next to
+   the dressing room, they share out the screen, and the figures grow until
+   the shelf is full or as high as it can be. */
 .bays {
-  display: grid;
-  gap: 0 18px;
+  --shelf: 32px;
+  --edge: 26px;
+  /* The width a figure gets, of its height, and what is between two. */
+  --place: 0.58;
+  --between: 14px;
+  /* The day's own room, left of the looks. */
+  --side: 126px;
+  --head: 0px;
+  --gap: 18px;
+  --across: 1;
+  --rows: var(--count);
+  --bay-width: calc(
+    (100cqw - (var(--across) - 1) * var(--gap)) /
+    var(--across)
+  );
+  --bay-height: calc(202px + var(--edge));
+  --figure: 179px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--gap);
+}
+/* Names on two lines hang on a higher edge. */
+.bays[data-long] {
+  --edge: 43px;
+}
+/* Beside the stage three looks stand next to each other. */
+.beside .bays {
+  --outside: calc(var(--frame-top) + 31px);
+  --place: 0.47;
+  --between: 4px;
 }
 @container (width >= 47rem) {
   .bays {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --outside: calc(var(--frame-top) + var(--frame-bottom) + 2.75rem);
+    --across: var(--across-m);
+    --rows: var(--rows-m);
   }
 }
 @container (width >= 74rem) {
   .bays {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --across: var(--across-l);
+    --rows: var(--rows-l);
+  }
+}
+@container (width >= 105rem) {
+  .bays {
+    --across: var(--across-xl);
+    --rows: var(--rows-xl);
+  }
+}
+@container (width >= 47rem) {
+  .bays {
+    --bay-height: clamp(
+      calc(202px + var(--edge)),
+      calc((100dvh - var(--outside)) / var(--rows)),
+      640px
+    );
+  }
+}
+.beside .bays {
+  --bay-height: max(
+    calc(188px + var(--edge)),
+    min(calc((100dvh - var(--outside)) / var(--rows)), 400px)
+  );
+}
+@container (width >= 47rem) {
+  .bays {
+    --figure: clamp(
+      179px,
+      min(
+        calc(var(--bay-height) - var(--edge) - 23px),
+        calc(((var(--bay-width) - 150px) / var(--looks) - 18px) / 0.58)
+      ),
+      460px
+    );
+  }
+}
+.beside .bays {
+  --figure: clamp(
+    165px,
+    min(
+      calc(var(--bay-height) - var(--edge) - var(--head) - 17px),
+      calc(
+        ((var(--bay-width) - var(--side) - 30px) / min(var(--looks), 3) - 4px) /
+        0.47
+      )
+    ),
+    300px
+  );
+}
+/* With many days there are two bays next to each other, each with its day
+   above the looks. */
+@container (width >= 31rem) {
+  .beside .bays[data-days="many"] {
+    --across: 2;
+    --rows: var(--rows-two);
+    --gap: 0px;
+    --side: 9px;
+    --head: 40px;
+    --bay-height: clamp(
+      calc(222px + var(--edge) + var(--head)),
+      calc((100dvh - var(--outside)) / var(--rows)),
+      400px
+    );
+  }
+  .beside [data-days="many"] .day {
+    z-index: 2;
+    top: 9px;
+    left: 17px;
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+  /* Room for the ring around the first look. */
+  .beside [data-days="many"] .row {
+    padding-left: 11px;
+    scroll-padding-left: 11px;
+  }
+  .beside [data-days="many"] .object {
+    display: none;
+  }
+  .beside [data-days="many"] .rod {
+    top: 47px;
+  }
+  .beside [data-days="many"] .hanger {
+    top: 41px;
   }
 }
 
 .bay {
   --post: 9px;
-  --shelf: 32px;
-  --edge: 26px;
-  --inner: calc(100% - 2 * var(--post));
-  --back: calc(100% - var(--shelf) - var(--edge));
   position: relative;
-  height: 228px;
+  /* A bay left over in the last row takes the whole width. */
+  flex: 1 1 calc(var(--bay-width) - 1px);
+  min-width: 0;
+  height: var(--bay-height);
   scroll-margin-top: calc(var(--frame-top) + 1rem);
   /* The front edge of the shelf. */
   background:
@@ -101,19 +235,9 @@
   /* No shadow on the bay above. */
   clip-path: inset(0 -40px -40px);
 }
-/* Only the top row has the plank that closes the wardrobe. */
+/* The plank on top closes the wardrobe; lower rows hide it. */
 .bay:first-child {
   clip-path: inset(-10px -40px -40px);
-}
-@container (width >= 47rem) {
-  .bay:nth-child(-n + 2) {
-    clip-path: inset(-10px -40px -40px);
-  }
-}
-@container (width >= 74rem) {
-  .bay:nth-child(-n + 3) {
-    clip-path: inset(-10px -40px -40px);
-  }
 }
 .bay::before {
   content: "";
@@ -164,40 +288,64 @@
 
 /* ---- What stands on the shelf ------------------------------------------- */
 
-/* More than fit slide sideways, past the day's name. */
+/* More than fit slide sideways, between the day's name and the post. */
 .row {
   position: absolute;
-  inset: 0 0 0 126px;
+  z-index: 1;
+  inset: 0 var(--post) 0 var(--side);
   display: flex;
-  gap: 18px;
+  gap: var(--between);
   overflow: auto hidden;
-  padding-inline: 6px 10px;
+  padding-inline: 6px;
   scroll-snap-type: x proximity;
   scroll-padding-left: 6px;
   scrollbar-width: none;
-  /* What slides away goes behind the day's name softly. */
-  mask-image: linear-gradient(90deg, transparent, #000 10px);
-}
-/* With more to see, the next one looks round the post. */
-.row[data-many] {
-  gap: 4px;
+  /* What slides away goes behind the day's name and the post softly. */
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 10px calc(100% - 6px),
+    transparent
+  );
 }
 .stand {
   --figures: 1;
-  --step: 26px;
+  --wide: calc(var(--figure) * 0.42857);
+  --step: calc(var(--figure) * 0.145);
+  /* Where the figure begins, in the middle of its place. */
+  --begin: calc(50% - var(--wide) / 2);
+  /* Its name goes on two lines at most, and is never cut off. */
+  --plate: calc(var(--letters, 1) * 7.6px + 22px);
   position: relative;
-  flex: none;
-  width: 104px;
+  /* With room to spare its place is wider, so its name fits on one line. */
+  flex: 1 0 max(calc(var(--figure) * var(--place)), var(--plate));
+  max-width: max(calc(var(--figure) * 0.7), var(--plate));
   height: 100%;
+  /* They share out the shelf, and close up when it is full. */
+  margin-inline: auto;
   scroll-snap-align: start;
+  scroll-margin-top: calc(var(--frame-top) + 1rem);
+  transition: opacity 160ms;
+}
+/* Only partly in view, on a shelf that slides. */
+.stand[data-cut] {
+  opacity: 0;
 }
 /* Choices stand behind each other, with room for their letters beside them. */
 .stand[data-choices] {
-  width: calc(122px + (var(--figures) - 1) * var(--step));
+  --begin: calc(var(--figure) * 0.067);
+  flex-grow: 0;
+  max-width: none;
+  flex-basis: max(
+    calc(var(--figure) * 0.58 + 18px + (var(--figures) - 1) * var(--step)),
+    var(--plate)
+  );
 }
 .look {
+  /* Its name, on the shelf's edge, and the room above that. */
+  --under: calc(var(--edge) + 22px);
   position: absolute;
-  inset: 6px 0 48px;
+  inset: 6px 0 0;
   display: block;
   width: 100%;
   border-radius: 16px;
@@ -205,16 +353,20 @@
   text-align: left;
   cursor: pointer;
 }
-.look:focus-visible,
-.name:focus-visible {
+.look:focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: -3px;
 }
+/* On a high shelf she still stands on the wood, not under the ceiling. */
+.figure,
+.shadow {
+  --floor: calc(var(--bay-height) - var(--edge) - 11px);
+}
 .figure {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  height: 179px;
+  top: calc(var(--floor) - var(--figure));
+  left: var(--begin);
+  height: var(--figure);
   filter: drop-shadow(3px 3px 3px rgb(70 22 42 / 0.35));
   transition: transform 180ms var(--spring);
 }
@@ -223,9 +375,9 @@
 }
 .shadow {
   position: absolute;
-  top: 170px;
-  left: 18px;
-  width: 74px;
+  top: calc(var(--floor) - 21px);
+  left: calc(var(--begin) + var(--wide) * 0.02);
+  width: calc(var(--wide) * 0.96);
   height: 16px;
   border-radius: 50%;
   background: radial-gradient(
@@ -234,36 +386,174 @@
     rgb(70 40 26 / 0)
   );
 }
-.dashed {
-  color: #761c46;
-  filter: none;
-}
-.plus {
+
+/* Nothing to wear yet: a hanger on the rail, and what it is for under it. */
+.rod {
   position: absolute;
-  top: 70px;
-  left: 34px;
+  top: 13px;
+  left: 50%;
+  width: min(100%, 110px);
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(#f0cf8a, #b98a3e 55%, #8d6528);
+  box-shadow: 0 3px 4px rgb(70 22 42 / 0.28);
+  transform: translateX(-50%);
+}
+.hanger {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: clamp(56px, calc(var(--figure) * 0.32), 92px);
+  transform: translateX(-50%);
+  filter: drop-shadow(2px 3px 2px rgb(70 22 42 / 0.3));
+  transform-origin: 50% 0;
+  transition: rotate 220ms var(--spring);
+}
+.look:hover .hanger {
+  rotate: 4deg;
+}
+.subject {
+  position: absolute;
+  bottom: calc(var(--under) - 14px);
+  left: 50%;
+  width: auto;
+  max-width: 100%;
+  height: clamp(66px, calc(var(--figure) * 0.34), 130px);
+  object-fit: contain;
+  object-position: bottom;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* What is still to pack, by her shoulder. */
+.missing {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--bay-height) - var(--edge) - 17px - var(--figure));
+  left: calc(var(--begin) + var(--wide) * 0.63);
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
+  border: 2.5px solid var(--hot);
   border-radius: 12px;
-  background: var(--foreground);
-  color: #fff;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(70 22 42 / 0.28);
 }
-/* The plate hangs on the edge; around it there is room for a thumb. */
+/* The last one keeps clear of the post. */
+.stand:last-child .missing {
+  left: min(calc(var(--begin) + var(--wide) * 0.63), calc(100% - 38px));
+}
+.howMany {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 4px;
+  border-radius: 9px;
+  background: var(--hot);
+  color: #fff;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 800;
+  text-align: center;
+}
+.letters {
+  position: absolute;
+  right: 1px;
+  bottom: calc(var(--under) + 2px);
+  display: grid;
+  gap: 4px;
+}
+.stand[data-told] .letters {
+  top: 31px;
+  right: auto;
+  bottom: auto;
+  left: calc(100% + 4px);
+  grid-auto-flow: column;
+}
+
+/* The plate hangs on the edge, and a tap on it is a tap on the look. */
 .name {
   position: absolute;
   z-index: 1;
   inset: auto 0 0;
   display: grid;
-  place-items: end center;
-  padding-bottom: 2px;
-  height: 48px;
-  border-radius: 16px;
-  cursor: pointer;
+  place-items: center;
+  height: var(--edge);
+  pointer-events: none;
 }
 .name > * {
   min-width: 0;
+}
+.name .plate {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: visible;
+}
+.words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+.lock {
+  flex: none;
+  width: auto;
+  height: 20px;
+  margin: -2px 0 -1px -3px;
+}
+/* The way to the looks that did not fit. */
+.slide {
+  position: absolute;
+  z-index: 2;
+  top: calc((100% - var(--edge)) / 2 - 22px);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.slide::after {
+  content: "";
+  position: absolute;
+  inset: -8px -10px;
+}
+.slide[data-side="right"] {
+  right: 5px;
+}
+.slide[data-side="left"] {
+  left: var(--side);
+}
+/* A part of one day has words beside each look, and the plus in the corner. */
+.bay:has(.add) {
+  --side: 142px;
+}
+@container (width >= 47rem) {
+  .bays:has(.add) {
+    --place: 0.45;
+    --figure: clamp(
+      179px,
+      min(
+        calc(var(--bay-height) - var(--edge) - 23px),
+        calc((var(--bay-width) - 142px - 106px - 21px) / 0.45)
+      ),
+      460px
+    );
+  }
+}
+.bay:has(.add) .slide {
+  top: auto;
+  bottom: calc(var(--edge) + 22px);
+}
+.bay:has(.add) .slide[data-side="right"] {
+  right: 70px;
 }
 
 /* ---- Beside a look when one day fills the wardrobe ---------------------- */
@@ -273,16 +563,37 @@
   z-index: 1;
   top: 68px;
   left: calc(100% + 4px);
-  width: 108px;
+  width: 100px;
   font-size: 14.5px;
   line-height: 19px;
   text-wrap: balance;
 }
 .stand[data-told] {
-  margin-right: 100px;
+  flex-grow: 0;
+  flex-basis: calc(var(--figure) * var(--place));
+  margin-right: 106px;
+}
+/* A long name goes on under the words, instead of pushing them away. */
+.stand[data-told] .name {
+  grid-template-columns: 100%;
+  justify-items: safe center;
+}
+.stand[data-told] .plate {
+  width: max-content;
+  max-width: calc(100% + 102px);
 }
 .stand[data-choices][data-told] {
-  width: calc(104px + (var(--figures) - 1) * var(--step));
+  --step: calc(var(--figure) * 0.08);
+  flex-basis: calc(var(--figure) * 0.58 + (var(--figures) - 1) * var(--step));
+  margin-right: 86px;
+}
+.stand[data-choices] .told {
+  width: 80px;
+}
+@container (width >= 47rem) {
+  .stand[data-choices][data-told] {
+    --step: calc(var(--figure) * 0.145);
+  }
 }
 .stand[data-choices] .told {
   top: 72px;
@@ -316,7 +627,7 @@
 .stand[data-dressing]::before {
   content: "";
   position: absolute;
-  inset: 5px -4px 3px;
+  inset: calc(5px + var(--head)) -4px 3px;
   border: 3px solid var(--foreground);
   border-radius: 20px;
   background: rgb(255 250 246 / 0.36);
@@ -328,5 +639,11 @@
   }
   .look:hover .figure {
     transform: none;
+  }
+  .hanger {
+    transition: none;
+  }
+  .look:hover .hanger {
+    rotate: none;
   }
 }

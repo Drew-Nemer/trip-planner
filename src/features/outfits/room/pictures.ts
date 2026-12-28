@@ -5,6 +5,8 @@ import closetTop from "./pictures/closet-top.webp";
 import curtainLeft from "./pictures/curtain-left.webp";
 import curtainRight from "./pictures/curtain-right.webp";
 import floor from "./pictures/floor.webp";
+import lockClosed from "./pictures/lock-closed.webp";
+import lockOpen from "./pictures/lock-open.webp";
 import podium from "./pictures/podium.webp";
 import mountains from "./pictures/view-mountains.webp";
 import wall from "./pictures/wall.png";
@@ -24,6 +26,9 @@ export const ROOM = {
   closet: [closetHigh.src, closetMiddle.src, closetLow.src],
   closetTop: closetTop.src,
 } as const;
+
+/** The brass padlock: a look that is ready, and one that can be changed. */
+export const LOCK = { closed: lockClosed.src, open: lockOpen.src } as const;
 
 /** What can be seen through the window. */
 export const VIEWS = { mountains: mountains.src } as const;

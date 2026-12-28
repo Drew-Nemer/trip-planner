@@ -168,6 +168,7 @@ export function ZoomButtons({
     <span
       role="group"
       aria-label="Zoom"
+      data-tour="plan-zoom"
       className={cn("inline-flex shrink-0 items-center", className)}
     >
       <ZoomStep {...zoom} to={further} label="Show more days">
