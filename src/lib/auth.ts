@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "./database.types";
 import { env } from "./db";
+import { sessionCookies } from "./session-cookies";
 
 /**
  * A database client that carries the signed-in person's session, which lives
@@ -33,6 +34,7 @@ export async function accountClient(spaceKey?: string) {
           }
         },
       },
+      cookieOptions: sessionCookies,
       global: { headers: spaceKey ? { "x-space-key": spaceKey } : {} },
     },
   );
