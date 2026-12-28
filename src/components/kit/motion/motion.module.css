@@ -1,0 +1,1020 @@
+/*
+ * Movement for the pieces in this folder. Our own code, written from how each
+ * effect should behave (design/ui-elements.md, "Movement"), not from anyone
+ * else's source.
+ *
+ * Ground rules: one curve (--spring), nothing longer than 400ms, only
+ * position, size and opacity change, nothing loops, nothing moves by itself.
+ *
+ * Everything sits in the `components` layer, so a Tailwind class on the same
+ * element still wins. The app's stylesheet already shortens every animation
+ * and transition when the phone asks for less motion; the block at the end of
+ * this file covers what that rule cannot reach.
+ */
+@layer components {
+  /* ── The dock: a row that swells under the pointer ───────────────────── */
+
+  .dock {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    /* Room above for the piece under the pointer to grow into. */
+    padding: 18px 4px 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    list-style: none;
+  }
+  .dock::-webkit-scrollbar {
+    display: none;
+  }
+  .dock[data-orientation="vertical"] {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 4px 18px 4px 4px;
+    overflow: visible;
+  }
+  .dockItem {
+    flex: none;
+    /* Grows from the edge it stands on, so the row never jumps. */
+    transform-origin: 50% 100%;
+    transition: transform 150ms var(--spring);
+  }
+  .dock[data-orientation="vertical"] .dockItem {
+    transform-origin: 0 50%;
+  }
+  /* A phone has no pointer, so nothing swells there: a piece just presses. */
+  @media (hover: hover) and (pointer: fine) {
+    .dockItem:hover,
+    .dockItem:has(:focus-visible) {
+      z-index: 1;
+      transform: translateY(-4px) scale(1.18);
+    }
+    .dockItem:hover + .dockItem,
+    .dockItem:has(+ .dockItem:hover),
+    .dockItem:has(:focus-visible) + .dockItem,
+    .dockItem:has(+ .dockItem:has(:focus-visible)) {
+      transform: scale(1.08);
+    }
+    .dock[data-orientation="vertical"] .dockItem:hover,
+    .dock[data-orientation="vertical"] .dockItem:has(:focus-visible) {
+      transform: translateX(4px) scale(1.18);
+    }
+    /* A piece in the hand needs the row to hold still. */
+    .dragArea[data-carrying] .dockItem {
+      transform: none;
+    }
+  }
+
+  /* ── A piece you pull out of the dock and drop on a target ───────────── */
+
+  .piece {
+    display: block;
+    position: relative;
+    /* Sideways still scrolls the row; a pull upward is ours. */
+    touch-action: pan-x;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+  }
+  .piece[data-axis="y"] {
+    touch-action: pan-y;
+  }
+  .piece[data-axis="none"] {
+    touch-action: none;
+  }
+  .piece img,
+  .piece svg {
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+  /* Its place while it is in the hand: the outline of where it was. */
+  .piece[data-empty] > * {
+    visibility: hidden;
+  }
+  .piece[data-empty]::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border: 1.5px dashed rgb(17 17 20 / 0.35);
+    border-radius: 6px;
+  }
+  /* The copy that follows the finger. It lives on the page itself, so no
+     scrolling row can cut it off. */
+  .inHand {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    pointer-events: none;
+    translate: var(--x, 0) var(--y, 0);
+    rotate: -7deg;
+    scale: 1.06;
+    filter: drop-shadow(0 16px 14px rgb(17 17 20 / 0.32));
+    transition:
+      rotate 150ms var(--spring),
+      scale 150ms var(--spring);
+    will-change: translate;
+  }
+  @starting-style {
+    .inHand {
+      rotate: 0deg;
+      scale: 1;
+    }
+  }
+  /* Let go over nothing: it goes back where it came from. */
+  .inHand[data-returning] {
+    rotate: 0deg;
+    scale: 1;
+    filter: none;
+    transition:
+      translate 220ms var(--spring),
+      rotate 220ms var(--spring),
+      scale 220ms var(--spring);
+  }
+  /* Where a piece can go, while one is in the hand. */
+  .target {
+    position: relative;
+  }
+  .target[data-armed]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1.5px dashed rgb(17 17 20 / 0.35);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .target[data-over]::after {
+    border: 2px solid var(--foreground);
+  }
+  /* Arriving: the same settle the theme's `animate-land` uses. */
+  @keyframes land {
+    0% {
+      transform: translateY(-14px) scale(1.06);
+      opacity: 0;
+    }
+    60% {
+      transform: translateY(2px) scale(0.98);
+      opacity: 1;
+    }
+  }
+
+  /* ── Rows you pick up and move, within a day or to another ───────────── */
+
+  .moveList {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 48px;
+    margin: 0 0 var(--move-room, 0px);
+    padding: 0;
+    list-style: none;
+    transition: margin-bottom 200ms ease-out;
+  }
+  .moveCell {
+    position: relative;
+  }
+  .moveRow {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    transition: transform 200ms var(--spring);
+  }
+  /* In the hand: lifted, tilted a little (a row is wide), following exactly. */
+  .moveCell[data-lifted] {
+    z-index: 40;
+  }
+  .moveCell[data-lifted] .moveRow {
+    rotate: -2deg;
+    scale: 1.02;
+    filter: drop-shadow(0 14px 12px rgb(17 17 20 / 0.28));
+    transition:
+      rotate 150ms var(--spring),
+      scale 150ms var(--spring);
+    cursor: grabbing;
+  }
+  /* Let go: it settles into the open place. */
+  .moveCell[data-settling] {
+    z-index: 40;
+  }
+  .moveCell[data-settling] .moveRow {
+    transition:
+      translate 200ms var(--spring),
+      rotate 200ms var(--spring),
+      scale 200ms var(--spring);
+  }
+  /* Its old place, while it hovers over another day. */
+  .moveCell[data-away]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1.5px dashed rgb(17 17 20 / 0.18);
+    border-radius: 14px;
+  }
+  /* Picked up with the keyboard or a tap: marked, not moving. */
+  .moveCell[data-carried] .moveRow {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+    border-radius: 14px;
+  }
+  /* The dashed place it will land in if you let go now. */
+  .moveGap {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: var(--gap-h, 0px);
+    transform: translateY(var(--gap-y, 0px));
+    border: 1.5px dashed rgb(17 17 20 / 0.35);
+    border-radius: 14px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .moveList[data-target] .moveGap {
+    opacity: 1;
+    transition: transform 200ms var(--spring);
+  }
+  .moveGrip {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    min-height: 44px;
+    border-radius: 10px;
+    color: var(--muted-foreground);
+    cursor: grab;
+    /* The grip never scrolls the page, so a row lifts at once on a phone. */
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .moveGrip:hover {
+    color: var(--foreground);
+  }
+  .moveBody {
+    flex: 1;
+    min-width: 0;
+    -webkit-touch-callout: none;
+  }
+  .moveSteps {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+  }
+  .moveStep {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    min-height: 44px;
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: transform 120ms var(--spring);
+  }
+  .moveStep:hover {
+    background: var(--secondary);
+  }
+  .moveStep:active {
+    transform: scale(0.94);
+  }
+  .moveStep:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  /* While a row is in the hand nothing else should be selected by accident. */
+  .moveBoard[data-moving] {
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: grabbing;
+  }
+
+  /* ── A row that opens where it stands ────────────────────────────────── */
+
+  .expandSummary {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .expandChevron {
+    flex: none;
+    color: var(--muted-foreground);
+    transition: transform 200ms var(--spring);
+  }
+  .expand[data-open] .expandChevron {
+    transform: rotate(180deg);
+  }
+  /* 0fr to 1fr: the rows below slide down, and no height is ever measured. */
+  .expandPanel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .expand[data-open] > .expandPanel {
+    grid-template-rows: 1fr;
+  }
+  .expandInner {
+    min-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 160ms ease-out,
+      visibility 0s linear 250ms;
+  }
+  .expand[data-open] > .expandPanel > .expandInner {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 200ms ease-out 60ms,
+      visibility 0s;
+  }
+
+  /* ── The view switch: one thumb that travels ─────────────────────────── */
+
+  .seg {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    padding: 2px;
+    border-radius: 9999px;
+    background: var(--secondary);
+    isolation: isolate;
+  }
+  /* The thumb overshoots a hair when it arrives; the track's own edge keeps
+     that inside. */
+  .segTrack {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .segThumb {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 0;
+    width: var(--w, 0px);
+    transform: translateX(var(--x, 0px));
+    opacity: 0;
+  }
+  .seg[data-ready] .segThumb {
+    opacity: 1;
+    transition:
+      transform 200ms var(--spring),
+      width 200ms var(--spring);
+  }
+  .segFace {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: var(--surface);
+    box-shadow:
+      0 1px 2px rgb(17 17 20 / 0.12),
+      0 0 0 0.5px rgb(17 17 20 / 0.06);
+  }
+  /* It stretches toward where it is going, then closes up behind. */
+  .segFace[data-from="left"] {
+    transform-origin: 0 50%;
+    animation: seg-stretch 200ms ease-out;
+  }
+  .segFace[data-from="right"] {
+    transform-origin: 100% 50%;
+    animation: seg-stretch 200ms ease-out;
+  }
+  @keyframes seg-stretch {
+    40% {
+      transform: scaleX(1.14);
+    }
+  }
+  .segItem {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    min-width: 40px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    color: var(--muted-foreground);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 150ms ease-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .segItem:hover,
+  .segItem[data-on] {
+    color: var(--foreground);
+  }
+  .segItem[data-on] {
+    font-weight: 600;
+  }
+  /* Before the thumb has been measured, the current item wears its look. */
+  .seg:not([data-ready]) .segItem[data-on] {
+    background: var(--surface);
+    box-shadow:
+      0 1px 2px rgb(17 17 20 / 0.12),
+      0 0 0 0.5px rgb(17 17 20 / 0.06);
+  }
+  /* Bold is wider than medium. The label keeps room for its bold self, so
+     nothing shifts when the choice changes. */
+  .segLabel {
+    display: inline-grid;
+    justify-items: center;
+  }
+  .segLabel > span,
+  .segLabel::after {
+    grid-area: 1 / 1;
+  }
+  .segLabel::after {
+    content: attr(data-label);
+    font-weight: 600;
+    visibility: hidden;
+  }
+  /* Five choices fit across the narrowest iPhone; wider screens get room. */
+  @media (min-width: 400px) {
+    .segItem {
+      padding: 0 11px;
+    }
+  }
+  @media (min-width: 640px) {
+    .segItem {
+      min-height: 36px;
+      padding: 0 13px;
+    }
+  }
+  /* What the switch changes cross-fades. */
+  .fade {
+    animation: fade 180ms ease-out;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* ── A number that rolls when it changes ─────────────────────────────── */
+
+  .roll {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .rollCell {
+    position: relative;
+    display: inline-block;
+    /* Clips the digit on its way in and out without moving the baseline. */
+    clip-path: inset(-0.06em 0);
+  }
+  .rollIn,
+  .rollOut {
+    display: inline-block;
+  }
+  .rollOut {
+    position: absolute;
+    inset: 0;
+    text-align: center;
+  }
+  .rollIn[data-dir="up"] {
+    animation: roll-in-up 280ms var(--spring) both;
+  }
+  .rollOut[data-dir="up"] {
+    animation: roll-out-up 200ms ease-in both;
+  }
+  .rollIn[data-dir="down"] {
+    animation: roll-in-down 280ms var(--spring) both;
+  }
+  .rollOut[data-dir="down"] {
+    animation: roll-out-down 200ms ease-in both;
+  }
+  @keyframes roll-in-up {
+    from {
+      transform: translateY(85%);
+      opacity: 0;
+    }
+  }
+  @keyframes roll-out-up {
+    to {
+      transform: translateY(-85%);
+      opacity: 0;
+    }
+  }
+  @keyframes roll-in-down {
+    from {
+      transform: translateY(-85%);
+      opacity: 0;
+    }
+  }
+  @keyframes roll-out-down {
+    to {
+      transform: translateY(85%);
+      opacity: 0;
+    }
+  }
+
+  /* ── Depth: a card that leans, a pin that stands on a board ──────────── */
+
+  .depth {
+    perspective: 900px;
+  }
+  .depthInner {
+    position: relative;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 300ms var(--spring);
+  }
+  /* While the pointer is on it the card follows closely, with no lag. */
+  .depth[data-tracking] .depthInner {
+    transition: transform 60ms linear;
+  }
+  .depthLayer {
+    transform: translateZ(0);
+    transition: transform 300ms var(--spring);
+  }
+  .depth[data-raised] .depthLayer,
+  .depth:focus-within .depthLayer {
+    transform: translateZ(var(--depth, 0px));
+  }
+  .depthShade {
+    position: absolute;
+    inset: 6% 4% -3%;
+    z-index: -1;
+    border-radius: inherit;
+    background: rgb(17 17 20 / 0.5);
+    filter: blur(16px);
+    opacity: 0.18;
+    transform: translateZ(-1px);
+    transition: opacity 300ms ease-out;
+    pointer-events: none;
+  }
+  .depth[data-raised] .depthShade,
+  .depth:focus-within .depthShade {
+    opacity: 0.4;
+  }
+
+  .board {
+    position: relative;
+    perspective: 1100px;
+    perspective-origin: 50% 0%;
+  }
+  .boardPlane {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    transform-origin: 50% 100%;
+    transform: rotateX(var(--tilt, 50deg));
+    transform-style: preserve-3d;
+  }
+  .pinSpot {
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+  }
+  /* Flat on the board: the pin's shadow, and one ring when it is chosen. */
+  .pinShadow {
+    position: absolute;
+    top: -7px;
+    left: -16px;
+    width: 32px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(rgb(17 17 20 / 0.34), transparent 70%);
+    transition:
+      transform 300ms var(--spring),
+      opacity 300ms ease-out;
+  }
+  .pinSpot[data-up] .pinShadow {
+    transform: scale(0.7);
+    opacity: 0.6;
+  }
+  .pinRing {
+    position: absolute;
+    top: -22px;
+    left: -22px;
+    width: 44px;
+    height: 44px;
+    border: 2px solid var(--foreground);
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pinSpot[data-chosen] .pinRing {
+    animation: pin-ring 400ms ease-out;
+  }
+  @keyframes pin-ring {
+    from {
+      transform: scale(0.4);
+      opacity: 0.5;
+    }
+    to {
+      transform: scale(1.7);
+      opacity: 0;
+    }
+  }
+  /* Upright on the board, standing on its point. */
+  .pinStand {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform-origin: 50% 100%;
+    transform: translateX(-50%) rotateX(calc(-1 * var(--tilt, 50deg)));
+  }
+  .pinHead {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--pin, var(--foreground));
+    box-shadow: 0 0 0 3px var(--surface);
+    cursor: pointer;
+    transform: translateY(6px);
+    transition: transform 300ms var(--spring);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pinStem {
+    width: 2px;
+    height: 16px;
+    background: var(--foreground);
+    transform-origin: 50% 100%;
+    transform: scaleY(0.6);
+    transition: transform 300ms var(--spring);
+  }
+  .pinLabel {
+    margin-bottom: 6px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    color: var(--background);
+    background: var(--foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(12px);
+    transition:
+      transform 300ms var(--spring),
+      opacity 160ms ease-out;
+    pointer-events: none;
+  }
+  .pinSpot[data-up] .pinHead,
+  .pinSpot:has(:focus-visible) .pinHead {
+    transform: translateY(-6px);
+  }
+  .pinSpot[data-up] .pinStem,
+  .pinSpot:has(:focus-visible) .pinStem {
+    transform: scaleY(1.35);
+  }
+  .pinSpot[data-up] .pinLabel,
+  .pinSpot:has(:focus-visible) .pinLabel {
+    opacity: 1;
+    transform: translateY(-6px);
+  }
+  .pinSpot[data-chosen] .pinHead {
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 5px var(--foreground);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pinSpot:hover .pinHead {
+      transform: translateY(-6px);
+    }
+    .pinSpot:hover .pinStem {
+      transform: scaleY(1.35);
+    }
+    .pinSpot:hover .pinLabel {
+      opacity: 1;
+      transform: translateY(-6px);
+    }
+    .pinSpot:hover .pinShadow {
+      transform: scale(0.7);
+      opacity: 0.6;
+    }
+  }
+
+  /* ── The trail: a line that draws itself down the day ────────────────── */
+
+  .trail {
+    position: relative;
+    margin: 0;
+    padding: 0 0 0 30px;
+    list-style: none;
+  }
+  /* A window over the line that slides down as far as you have scrolled.
+     The line inside slides the other way, so it stands still and is only
+     uncovered. Two transforms, nothing repainted. */
+  .trailWindow {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 7px;
+    width: 3px;
+    overflow: hidden;
+    border-radius: 2px;
+    transform: translateY(calc((var(--drawn, 1) - 1) * 100%));
+    pointer-events: none;
+  }
+  /* Teal from the morning up to now, plain after. A fact, not an effect. */
+  .trailLine {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      var(--brand) 0,
+      var(--brand) var(--now, 0px),
+      rgb(17 17 20 / 0.3) var(--now, 0px)
+    );
+    transform: translateY(calc((1 - var(--drawn, 1)) * 100%));
+  }
+  .trailStop {
+    position: relative;
+  }
+  .trailDot {
+    position: absolute;
+    top: 2px;
+    left: -30px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border: 2px solid rgb(17 17 20 / 0.4);
+    border-radius: 50%;
+    color: var(--brand-foreground);
+    background: var(--background);
+  }
+  .trailStop[data-state="past"] .trailDot,
+  .trailStop[data-state="now"] .trailDot {
+    border-color: var(--brand);
+    background: var(--brand);
+  }
+  .trailStop[data-state="now"] .trailDot {
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 4px var(--foreground);
+  }
+
+  /* The same idea on the snowy road: the part already travelled. */
+  .roadSoFar {
+    transform-box: fill-box;
+    transform-origin: 0 50%;
+  }
+  .roadSoFar[data-draw] {
+    animation: road-draw 400ms ease-out;
+  }
+  @keyframes road-draw {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  /* ── Send: the paper plane leaves, a check arrives ───────────────────── */
+
+  .sendIcon {
+    position: relative;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+  }
+  .sendIcon > * {
+    grid-area: 1 / 1;
+  }
+  .sendPlane[data-state="flying"] {
+    animation: plane-off 380ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
+  }
+  .sendPlane[data-state="sent"] {
+    opacity: 0;
+  }
+  .sendPlane[data-state="back"] {
+    animation: land 280ms var(--spring);
+  }
+  /* A small pull back, then away up and to the right. */
+  @keyframes plane-off {
+    22% {
+      transform: translate(-3px, 3px) rotate(-10deg);
+      opacity: 1;
+    }
+    100% {
+      transform: translate(72px, -48px) rotate(14deg) scale(0.6);
+      opacity: 0;
+    }
+  }
+  .sendCheck {
+    opacity: 0;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .sendCheck[data-state="sent"] {
+    opacity: 1;
+    animation: check-draw 240ms ease-out both;
+  }
+  @keyframes check-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  /* The button keeps the width of its longest word. */
+  .sendWords {
+    display: inline-grid;
+    justify-items: start;
+  }
+  .sendWords > * {
+    grid-area: 1 / 1;
+  }
+  .sendWords > [aria-hidden="true"] {
+    visibility: hidden;
+  }
+}
+
+@layer components {
+  /* ── A row you swipe sideways to finish ──────────────────────────────── */
+
+  .swipe {
+    position: relative;
+    overflow: hidden;
+    /* Up and down still scrolls the page; sideways is the row's. */
+    touch-action: pan-y;
+  }
+  .swipeFace {
+    position: relative;
+    background: var(--background);
+    transform: translateX(var(--dx, 0px));
+    transition: transform 220ms var(--spring);
+  }
+  /* Under the finger it follows exactly, with nothing easing it. */
+  .swipeFace[data-sliding] {
+    transition: none;
+  }
+  .swipeUnder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    color: var(--foreground);
+    background: var(--secondary);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .swipeUnder[data-side="left"] {
+    justify-content: flex-end;
+  }
+  .swipeWord {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 0.6;
+    transform: scale(0.94);
+    transition:
+      transform 150ms var(--spring),
+      opacity 150ms ease-out;
+  }
+  /* Far enough: letting go now does it. The colour and the word both say so. */
+  .swipeUnder[data-armed] {
+    color: var(--background);
+    background: var(--foreground);
+  }
+  .swipeUnder[data-armed][data-tone="done"] {
+    color: var(--brand-foreground);
+    background: var(--brand);
+  }
+  .swipeUnder[data-armed] .swipeWord {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* ── Press and hold ──────────────────────────────────────────────────── */
+
+  .hold {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    transition: transform 160ms var(--spring);
+  }
+  /* It sinks slowly while the hold builds, and springs back when let go. */
+  .hold[data-holding] {
+    transform: scale(0.97);
+    transition: transform 350ms ease-out;
+  }
+
+  /* ── The marker you move along the board ─────────────────────────────── */
+
+  .markerSpot {
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+    transition:
+      left 380ms var(--spring),
+      top 380ms var(--spring);
+  }
+  .markerStand {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    transform-origin: 50% 100%;
+    transform: translateX(-50%) rotateX(calc(-1 * var(--tilt, 50deg)));
+  }
+  .marker {
+    display: block;
+    width: 44px;
+    height: 52px;
+    cursor: grab;
+  }
+  .markerBody {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 2px 2px rgb(17 17 20 / 0.3));
+  }
+  /* One hop as it sets off for the next stop. */
+  .markerBody[data-hop] {
+    animation: marker-hop 380ms ease-out;
+  }
+  @keyframes marker-hop {
+    45% {
+      transform: translateY(-16px);
+    }
+  }
+  /* A pin a carried marker can land on, and the one it is over. */
+  .pinSpot[data-armed] .pinHead {
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 4.5px rgb(17 17 20 / 0.35);
+  }
+  .pinSpot[data-over] .pinHead {
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 5px var(--foreground);
+    transform: translateY(-6px);
+  }
+}
+
+/* Outside the layer, so these win over every rule above without a fight.
+   Tidying up after a row has moved happens in one step, nothing sliding. */
+.moveBoard[data-snap] .moveRow,
+.moveBoard[data-snap] .moveList,
+.moveBoard[data-snap] .moveGap {
+  transition: none;
+}
+
+/* Less motion: things change in place. The app's stylesheet already ends
+   every animation and transition at once; these are the parts that follow a
+   finger, a pointer or the scroll, which that rule does not reach. */
+@media (prefers-reduced-motion: reduce) {
+  .dockItem,
+  .dockItem:hover,
+  .dockItem:has(:focus-visible),
+  .dockItem:hover + .dockItem,
+  .dockItem:has(+ .dockItem:hover) {
+    transform: none;
+  }
+  .inHand,
+  .inHand[data-returning],
+  .moveCell[data-lifted] .moveRow {
+    rotate: 0deg;
+    scale: 1;
+  }
+  .depthInner {
+    transform: none;
+  }
+  .depthLayer {
+    transform: none;
+  }
+  .pinHead,
+  .pinStem,
+  .pinShadow {
+    transform: none;
+  }
+  .pinLabel {
+    transform: translateY(-6px);
+  }
+  .trailWindow,
+  .trailLine {
+    transform: none;
+  }
+  .hold[data-holding] {
+    transform: none;
+  }
+}
