@@ -41,6 +41,12 @@ export type Space = {
   sitter_notes: string | null;
   /** Off hides pets on every trip. The pets and their lists are kept. */
   pets_on: boolean;
+  /** Where trips start from: an address or a town, as typed. */
+  home: string | null;
+  home_lat: number | null;
+  home_lon: number | null;
+  /** The address the point was looked up for; no point means not found. */
+  home_located_as: string | null;
   created_at: string;
 };
 
@@ -49,6 +55,8 @@ export type SpaceAccount = {
   space_id: string;
   user_id: string;
   email: string;
+  /** Which person of the household the account is, once they have said. */
+  person_id: string | null;
   created_at: string;
 };
 
@@ -84,6 +92,8 @@ export type Trip = {
   get_ready_minutes: number;
   /** The usual way of getting around on this trip. */
   travel_mode: TravelMode;
+  /** Set while the household is packing to go home, null for the way out. */
+  repacking_since: string | null;
   /** Off leaves pets out of this one trip. */
   pets_on: boolean;
   created_at: string;
@@ -182,8 +192,12 @@ export type PackingItem = {
    */
   look: Record<string, string> | null;
   quantity: number;
+  /** Ticked for the way out. Going home has its own tick, below. */
   packed: boolean;
   packed_at: string | null;
+  /** How it was accounted for on the way home. Null is "not yet". */
+  home: "packed" | "used_up" | "left" | "worn" | null;
+  home_at: string | null;
   created_at: string;
 };
 
@@ -346,12 +360,29 @@ type Generated = "id" | "created_at";
 export type Database = {
   public: {
     Tables: {
-      spaces: Table<Space, Generated | "sitter_notes" | "pets_on">;
-      space_accounts: Table<SpaceAccount, "user_id" | "email" | "created_at">;
+      spaces: Table<
+        Space,
+        | Generated
+        | "sitter_notes"
+        | "pets_on"
+        | "home"
+        | "home_lat"
+        | "home_lon"
+        | "home_located_as"
+      >;
+      space_accounts: Table<
+        SpaceAccount,
+        "user_id" | "email" | "person_id" | "created_at"
+      >;
       people: Table<Person, Generated | "avatar" | "birth_year" | "sex">;
       trips: Table<
         Trip,
-        Generated | "notes" | "get_ready_minutes" | "travel_mode" | "pets_on"
+        | Generated
+        | "notes"
+        | "get_ready_minutes"
+        | "travel_mode"
+        | "repacking_since"
+        | "pets_on"
       >;
       stops: Table<Stop, Generated>;
       activities: Table<
@@ -393,6 +424,8 @@ export type Database = {
         | "quantity"
         | "packed"
         | "packed_at"
+        | "home"
+        | "home_at"
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
       trip_bags: Table<TripBag, "created_at">;

@@ -10,7 +10,6 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { DressForm } from "@/components/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,17 +56,15 @@ function TripRows({ spaceKey, tripId, trips }: Props) {
   );
 }
 
-export type MenuProps = Props & {
-  hasPets: boolean;
-  /** Straight to the figure: the first outfit, or where one is named. */
-  dressHref: string;
-};
+export type MenuProps = Props & { hasPets: boolean };
 
 /**
  * Everything that is not one of the four areas: the rest of this trip, its
- * settings, help, and the other trips. The trip's name opens it.
+ * settings, help, and the other trips. The trip's name opens it. Dressing is
+ * not in it: it is no place of its own, and opens from the figure or a look
+ * wherever one is shown.
  */
-function MenuRows({ hasPets, dressHref, ...props }: MenuProps) {
+function MenuRows({ hasPets, ...props }: MenuProps) {
   const { spaceKey, tripId } = props;
   return (
     <DropdownMenuContent
@@ -75,11 +72,6 @@ function MenuRows({ hasPets, dressHref, ...props }: MenuProps) {
       sideOffset={10}
       className="w-64 rounded-2xl p-1.5"
     >
-      <DropdownMenuItem asChild className={ROW}>
-        <Link href={dressHref}>
-          <DressForm /> Dress the figure
-        </Link>
-      </DropdownMenuItem>
       <DropdownMenuItem asChild className={ROW}>
         <Link href={routes.todos(spaceKey, tripId)}>
           <ListChecks /> To-dos
@@ -123,7 +115,7 @@ export function TripMenu({
         data-tour="help"
         className="flex h-11 min-w-0 cursor-pointer items-center gap-1 rounded-[0.875rem] pr-2 pl-3 text-[15px] font-bold hover:bg-accent"
       >
-        <span className="as-typed max-w-24 truncate min-[820px]:max-w-28 lg:max-w-44 xl:max-w-64">
+        <span className="as-typed max-w-24 truncate min-[820px]:max-w-28 lg:max-w-44 xl:max-w-64 group-has-[[data-days]:not([style*=none]_*)]/trip:xl:max-w-44">
           {tripName}
         </span>
         <ChevronDown

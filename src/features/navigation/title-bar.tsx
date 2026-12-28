@@ -1,12 +1,10 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { getOutfitLinks } from "@/features/outfits/queries";
 import { petsInUse } from "@/features/pets/queries";
 import { listStops } from "@/features/stops/queries";
 import { getTrip } from "@/features/trips/queries";
 import { formatDays, formatMonthDay, formatWeekday } from "@/lib/dates";
-import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { Countdown } from "./countdown";
 import { listTripLinks } from "./queries";
@@ -62,23 +60,22 @@ export async function TitleBar({
   /** An `AddButton` that names what it adds here. */
   add?: ReactNode;
 }) {
-  const [trip, stops, trips, hasPets, looks] = await Promise.all([
+  const [trip, stops, trips, hasPets] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
     petsInUse(spaceKey),
-    getOutfitLinks(spaceKey, tripId),
   ]);
   const onTrip = title === "Trip";
   const dates = formatDays(trip.start_date, trip.end_date);
   const places = stops.map((stop) => stop.place).join(", ");
-  // The figure needs an outfit to dress. Without one, the way in is naming one.
-  const firstOutfit = looks.outfits[0];
   const day = days && {
     before: days.earlier && besideDay("The day before", days.earlier),
     after: days.later && besideDay("The day after", days.later),
   };
   const turn = one ?? day;
+  const isLong = one !== undefined && one.name.length > LONG_NAME;
+  const arrows = isLong ? "always" : one && isTooWide(one) ? "narrow" : "small";
   // The one part that needs the clock, so the rest can be ready before a tap.
   const countdown = (
     <Suspense fallback={null}>
@@ -95,12 +92,14 @@ export async function TitleBar({
       data-days={turn ? "" : undefined}
       className={`${TITLE_BAR} ${turn ? "max-md:pl-2" : ""}`}
     >
-      {turn?.before && <Neighbour side="before" to={turn.before} />}
+      {turn?.before && (
+        <Neighbour side="before" to={turn.before} arrows={arrows} />
+      )}
       <div className={`relative min-w-0 ${turn ? "" : "max-md:flex-1"}`}>
         <h1
           className={
             turn
-              ? "as-typed truncate font-display text-2xl leading-7 italic"
+              ? `as-typed truncate font-display text-2xl leading-7 italic ${isLong ? "md:max-w-40 2xl:max-w-80" : ""}`
               : `truncate font-display text-2xl leading-7 ${
                   onTrip ? "as-typed italic" : ""
                 } ${AREAS.includes(title) ? "md:sr-only" : ""}`
@@ -145,18 +144,15 @@ export async function TitleBar({
           tripId={trip.id}
           trips={trips}
           hasPets={hasPets}
-          dressHref={
-            firstOutfit
-              ? routes.outfit(spaceKey, tripId, firstOutfit.id)
-              : routes.outfits(spaceKey, tripId)
-          }
         />
       </div>
-      {turn?.after && <Neighbour side="after" to={turn.after} />}
+      {turn?.after && (
+        <Neighbour side="after" to={turn.after} arrows={arrows} />
+      )}
       {/* Pages outside the four areas say their name here, and on a tablet
-          the name needs the room. */}
+          the name needs the room. So does the name of a look or a bag. */}
       <span
-        className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${turn || AREAS.includes(title) ? "max-md:hidden" : "max-lg:hidden"}`}
+        className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong ? "max-2xl:hidden" : turn || AREAS.includes(title) ? "max-md:hidden" : "max-lg:hidden"}`}
       >
         {countdown}
       </span>
@@ -190,8 +186,40 @@ function besideDay(which: string, to: { day: string; href: string }): Beside {
   return { name: name.slice(0, 3), label: `${which}, ${name}`, href: to.href };
 }
 
-/** The day or bag next door, by a short name, or an arrow on a small phone. */
-function Neighbour({ side, to }: { side: "before" | "after"; to: Beside }) {
+/** About how wide a letter is in the title and in the names beside it. */
+const TITLE_LETTER = 12.5;
+const BESIDE_LETTER = 7.5;
+/** What the View and add buttons leave for the names on a phone. */
+const ROOM = 175;
+/** Longer than this, a name needs its neighbours' room on a computer too. */
+const LONG_NAME = 14;
+
+/** Whether the names beside a long one would leave it cut off on a phone. */
+function isTooWide({ name, before, after }: OneOf) {
+  const beside = (before?.name.length ?? 0) + (after?.name.length ?? 0);
+  return name.length * TITLE_LETTER + beside * BESIDE_LETTER > ROOM;
+}
+
+/** Where the way next door is an arrow, and where it is a name. */
+const ARROWS = {
+  small: { name: "max-[389px]:hidden", arrow: "min-[390px]:hidden" },
+  narrow: { name: "max-lg:hidden", arrow: "lg:hidden" },
+  always: { name: "hidden", arrow: "" },
+};
+
+/**
+ * The day or bag next door, by a short name. On a small phone, or beside a
+ * long name that needs the room, it is an arrow.
+ */
+function Neighbour({
+  side,
+  to,
+  arrows,
+}: {
+  side: "before" | "after";
+  to: Beside;
+  arrows: keyof typeof ARROWS;
+}) {
   const Arrow = side === "before" ? ChevronLeft : ChevronRight;
   return (
     <Link
@@ -201,8 +229,10 @@ function Neighbour({ side, to }: { side: "before" | "after"; to: Beside }) {
       aria-label={to.label}
       className="grid min-h-11 shrink-0 place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground md:px-1.5"
     >
-      <span className="max-w-20 truncate max-[389px]:hidden">{to.name}</span>
-      <Arrow className="size-5 min-[390px]:hidden" aria-hidden />
+      <span className={`max-w-20 truncate ${ARROWS[arrows].name}`}>
+        {to.name}
+      </span>
+      <Arrow className={`size-5 ${ARROWS[arrows].arrow}`} aria-hidden />
     </Link>
   );
 }

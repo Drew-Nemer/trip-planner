@@ -11,7 +11,6 @@ import {
   Dumbbell,
   Globe,
   HeartPulse,
-  ListPlus,
   type LucideIcon,
   Luggage,
   Mountain,
@@ -28,14 +27,10 @@ import {
 } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
-import { Sheet } from "@/components/sheet";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { type Offer, type ReadyList, readyLists, typedAs } from "./starters";
 
 type AddFor = (personId: string | null, input: string) => Promise<unknown>;
-
-const CHIP =
-  "label-tiny press cursor-pointer rounded-full border border-border px-3 py-2 text-muted-foreground hover:text-foreground";
 
 /** A picture per list, so the panel can be scanned instead of read. */
 const PICTURES: Record<string, LucideIcon> = {
@@ -174,18 +169,25 @@ function ReadyListPanel({
   );
 }
 
-/** Every ready-made list in one panel: pick one, tick things, step back. */
-function AllLists({
-  groups,
-  kits,
-  ...rest
+/**
+ * Every ready-made list: pick one, tap things, step back. It stays in the
+ * panel it is in, so there is never a panel on top of a panel.
+ */
+export function ReadyLists({
+  days,
+  personId,
+  listed: names,
+  onAdd,
 }: {
-  groups: ReadyList[];
-  kits: ReadyList[];
+  /** How long the trip is, which decides how many socks. */
+  days: number;
   personId: string | null;
-  listed: Set<string>;
+  /** Names already on the list, lower case. */
+  listed: string[];
   onAdd: AddFor;
 }) {
+  const { groups, kits } = useMemo(() => readyLists(days), [days]);
+  const listed = new Set(names);
   const [open, setOpen] = useState<ReadyList | null>(null);
   if (open) {
     return (
@@ -199,7 +201,13 @@ function AllLists({
           <span className="sr-only">Back to all lists from</span>
           {open.label}
         </button>
-        <ReadyListPanel key={open.key} list={open} {...rest} />
+        <ReadyListPanel
+          key={open.key}
+          list={open}
+          personId={personId}
+          listed={listed}
+          onAdd={onAdd}
+        />
       </div>
     );
   }
@@ -211,10 +219,10 @@ function AllLists({
       ].map(({ title, lists }) => (
         <section key={title} aria-label={title}>
           <h3 className="eyebrow pb-1">{title}</h3>
-          <ul className="grid grid-cols-2 gap-x-5 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-5 sm:grid-cols-3 lg:grid-cols-2">
             {lists.map((list) => {
               const on = list.offers.filter((offer) =>
-                rest.listed.has(offer.name.toLowerCase()),
+                listed.has(offer.name.toLowerCase()),
               ).length;
               const Picture = PICTURES[list.key] ?? Backpack;
               return (
@@ -246,77 +254,5 @@ function AllLists({
         </section>
       ))}
     </div>
-  );
-}
-
-type ListsProps = {
-  /** How long the trip is, which decides how many socks. */
-  days: number;
-  personId: string | null;
-  /** Names already on the list, lower case. */
-  listed: string[];
-  onAdd: AddFor;
-};
-
-/** Every ready-made list behind one icon, for the end of the add box. */
-export function ListsButton({ days, personId, listed, onAdd }: ListsProps) {
-  const lists = useMemo(() => readyLists(days), [days]);
-  return (
-    <Sheet
-      title="Ready-made lists"
-      triggerLabel="Ready-made lists"
-      triggerClassName="grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:text-foreground"
-      trigger={<ListPlus className="size-5" aria-hidden />}
-    >
-      <AllLists
-        {...lists}
-        personId={personId}
-        listed={new Set(listed)}
-        onAdd={onAdd}
-      />
-    </Sheet>
-  );
-}
-
-/**
- * The row under the add box. The first button holds every ready-made list;
- * the ones most often needed sit beside it, one tap away.
- */
-export function ReadyLists({ days, personId, listed, onAdd }: ListsProps) {
-  const { groups, kits } = useMemo(() => readyLists(days), [days]);
-  const rest = { personId, listed: new Set(listed), onAdd };
-  const close = [...kits.filter((kit) => kit.key === "basics"), ...groups];
-  return (
-    <ul
-      aria-label="Ready-made lists"
-      // The right edge fades out, which is what says the row slides.
-      className="-mx-1 flex items-center gap-1.5 overflow-x-auto pr-8 pl-1 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none]"
-    >
-      <li className="shrink-0">
-        <Sheet
-          title="Ready-made lists"
-          triggerClassName={`${CHIP} inline-flex items-center gap-1.5 text-foreground`}
-          trigger={
-            <>
-              <ListPlus className="size-3.5" aria-hidden />
-              Lists
-            </>
-          }
-        >
-          <AllLists groups={groups} kits={kits} {...rest} />
-        </Sheet>
-      </li>
-      {close.map((list) => (
-        <li key={list.key} className="shrink-0">
-          <Sheet
-            title={list.label}
-            trigger={list.label}
-            triggerClassName={CHIP}
-          >
-            <ReadyListPanel list={list} {...rest} />
-          </Sheet>
-        </li>
-      ))}
-    </ul>
   );
 }

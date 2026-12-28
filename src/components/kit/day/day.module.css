@@ -188,10 +188,13 @@ button.stop:active {
   -webkit-line-clamp: 2;
   overflow: hidden;
   margin: 0 4px;
-  font-size: var(--name);
+  /* A long word gets smaller letters before it gets a hyphen. */
+  font-size: max(11px, min(var(--name), (var(--w) - 16px) / var(--longest, 1)));
   line-height: 1.25;
   font-weight: 800;
   overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 10 5 3;
 }
 .scene + .name {
   margin-top: 5px;
@@ -402,6 +405,7 @@ button.stop:active {
   display: none;
 }
 .thing {
+  container-type: inline-size;
   display: block;
   flex: none;
   width: 64px;
@@ -431,8 +435,12 @@ button.stop:active {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  margin-top: 5px;
+  /* The name may use the gap beside its picture. */
+  margin: 5px -2.5px 0;
+  font-size: max(11px, min(1em, (100cqw + 5px) / var(--longest, 1)));
   overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 10 5 3;
 }
 /* Said aloud everywhere; written only where there is room. */
 .forLook {

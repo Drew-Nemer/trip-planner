@@ -2,7 +2,9 @@
 
 import { BedDouble, Sunrise } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useTransition } from "react";
+import { saved } from "@/components/save-failed";
 import type { Now } from "@/components/use-now";
 import { formatDrive } from "@/features/travel/timing";
 import { formatTime } from "@/lib/dates";
@@ -46,6 +48,55 @@ function Row({
 }
 
 /**
+ * The last day's way into packing again. The first tap starts the ticks for
+ * the way home and opens the list; after that it says how far it has got.
+ */
+function HeadingHome({
+  packingHref,
+  packedForHome,
+  onRepack,
+}: {
+  packingHref: string;
+  packedForHome: string | null;
+  onRepack: () => Promise<unknown>;
+}) {
+  const router = useRouter();
+  const [starting, startTransition] = useTransition();
+  const row =
+    "flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent";
+  const inside = (
+    <>
+      <Sunrise className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span>
+        <span className="mr-2 text-muted-foreground">Heading home</span>
+        {packedForHome ?? "Repack for the way back"}
+      </span>
+    </>
+  );
+  if (packedForHome !== null) {
+    return (
+      <Link href={packingHref} className={row}>
+        {inside}
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={starting}
+      className={`${row} cursor-pointer disabled:opacity-60`}
+      onClick={() =>
+        startTransition(async () => {
+          if (await saved(onRepack)) router.push(packingHref);
+        })
+      }
+    >
+      {inside}
+    </button>
+  );
+}
+
+/**
  * Today on the trip: what is on, what is next and when to leave for it, and
  * the rest of the day. It follows the clock and never asks what happened.
  */
@@ -57,6 +108,8 @@ export function TodayTimeline({
   lastDay,
   planHref,
   packingHref,
+  packedForHome,
+  onRepack,
 }: {
   /** Today's plans. */
   plans: PlanView[];
@@ -68,6 +121,10 @@ export function TodayTimeline({
   lastDay: boolean;
   planHref: string;
   packingHref: string;
+  /** How far packing to go home has got, or null before it is started. */
+  packedForHome: string | null;
+  /** Starts the ticks for the way home. */
+  onRepack: () => Promise<unknown>;
 }) {
   const split = splitDay(plans, now.minutes);
   const ahead = split.now.length + (split.next ? 1 : 0) + split.later.length;
@@ -195,19 +252,11 @@ export function TodayTimeline({
         )}
         {lastDay ? (
           <li>
-            <Link
-              href={packingHref}
-              className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent"
-            >
-              <Sunrise
-                className="size-4 shrink-0 text-muted-foreground"
-                aria-hidden
-              />
-              <span>
-                <span className="mr-2 text-muted-foreground">Heading home</span>
-                Repack for the way back
-              </span>
-            </Link>
+            <HeadingHome
+              packingHref={packingHref}
+              packedForHome={packedForHome}
+              onRepack={onRepack}
+            />
           </li>
         ) : (
           <li className="flex items-center gap-3 px-4 py-2.5">

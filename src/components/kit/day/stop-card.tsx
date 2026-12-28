@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type CSSProperties, useState } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
+import { fitName } from "./fit";
 import { stopLabel } from "./labels";
 import { Tick, ToPack } from "./marks";
 
@@ -63,13 +64,16 @@ export function StopCard({
   style?: CSSProperties;
 }) {
   const left = done ? 0 : toPack;
+  const shown = maybe ? `${name}?` : name;
   const inside = (
     <>
       <span className={styles.scene}>
         <Scene sources={[photo, scene]} icon={icon} tint={tint} />
       </span>
       {time && <span className={styles.time}>{time}</span>}
-      <span className={styles.name}>{maybe ? `${name}?` : name}</span>
+      <span className={styles.name} style={fitName(shown)}>
+        {shown}
+      </span>
       {done && <Tick />}
       {left > 0 && <ToPack count={left} />}
     </>

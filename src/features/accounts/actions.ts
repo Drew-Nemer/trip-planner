@@ -3,9 +3,17 @@
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { type AccountClient, accountClient, signedInEmail } from "@/lib/auth";
+import { holdMe } from "@/features/spaces/me";
+import { getSpace, listPeople } from "@/features/spaces/queries";
+import {
+  type AccountClient,
+  accountClient,
+  signedInEmail,
+  signedInPerson,
+} from "@/lib/auth";
 import { db, unwrap } from "@/lib/db";
 import { id } from "@/lib/forms";
+import { tellAccount } from "./agree-on-me";
 import { saveSpace } from "./save";
 import { PENDING_SPACE, pendingSave, SIGN_IN_PATH } from "./sign-in";
 
@@ -53,6 +61,30 @@ export async function saveSpaceToAccount(spaceKey: string, backTo?: unknown) {
     maxAge: 10 * 60,
   });
   await goToGoogle(client);
+}
+
+/**
+ * "This is me": keeps who uses this device in a household, and on their
+ * Google account too when they are signed in, so their next device knows.
+ * Null when it is nobody in particular.
+ */
+export async function setMe(spaceKey: string, personId: string | null) {
+  const [space, people] = await Promise.all([
+    getSpace(spaceKey),
+    listPeople(spaceKey),
+  ]);
+  if (personId !== null && !people.some((person) => person.id === personId)) {
+    throw new Error("Nobody here goes by that id");
+  }
+  await holdMe(space.id, personId);
+  try {
+    const client = await accountClient(spaceKey);
+    const account = await signedInPerson(client);
+    if (account) await tellAccount(client, account.id, space.id, personId);
+  } catch (fault) {
+    console.error(fault);
+  }
+  refresh();
 }
 
 /** Takes an account off a space. The private link keeps working for all. */
