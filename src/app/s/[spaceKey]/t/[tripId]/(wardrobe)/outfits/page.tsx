@@ -8,6 +8,9 @@ import { readWardrobe } from "@/features/outfits/wardrobe/read";
 import {
   AddLook,
   closeHref,
+  looksInOrder,
+  OneDayLine,
+  OthersLines,
   ShelvesBeside,
   StepInDay,
   stageHref,
@@ -57,7 +60,9 @@ async function Outfits({ params, searchParams }: Props) {
         outfitId={dressing}
         wardrobe={<ShelvesBeside {...wardrobe} />}
         closeHref={closeHref(wardrobe)}
-        tools={<WardrobeView {...wardrobe} />}
+        looks={looksInOrder(wardrobe)}
+        views={<OneDayLine {...wardrobe} />}
+        others={<OthersLines {...wardrobe} />}
         place={<StepInDay {...wardrobe} />}
       />
     );

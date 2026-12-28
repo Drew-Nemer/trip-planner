@@ -12,7 +12,7 @@ import {
 } from "./guides";
 import { onHelpAsked } from "./help-button";
 import { HelpPanel } from "./help-panel";
-import { areaHref, placeOf } from "./place";
+import { areaHref, placeOf, stepHref } from "./place";
 import { hasSeen, markSeen } from "./seen";
 import { bringIntoView, findTarget, isOffScreen } from "./target";
 
@@ -88,16 +88,21 @@ export function Guide() {
       setShown({ step, target });
     };
 
-    const home =
+    const at =
       step.area && spaceKey && tripId
-        ? areaHref(step.area, spaceKey, tripId)
+        ? ([step.area, spaceKey, tripId] as const)
         : null;
-    if (home && home !== pathname) {
-      router.push(home);
+    if (at && areaHref(...at) !== pathname) {
+      router.push(stepHref(...at));
       // This runs again when the address changes. If it never does, say with
       // no signal, the step is still shown, just without its pointer.
       const stuck = setTimeout(() => show(null), PATIENCE_MS);
       return () => clearTimeout(stuck);
+    }
+
+    // One look is open: the shelves are the same page, so this goes on below.
+    if (at && new URLSearchParams(window.location.search).has("look")) {
+      router.push(stepHref(...at));
     }
 
     const marker = step.target;

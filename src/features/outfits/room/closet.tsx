@@ -23,7 +23,9 @@ import { arrange, STANDS } from "./arrange";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
 import { Chosen, NoteButton, SMALL } from "./dressing-rail";
+import { type FirstPieces, ForThePlan } from "./first-pieces";
 import { hairSaid } from "./hair-note";
+import { Unlock } from "./look-lock";
 import { MenuChoice } from "./menu-choice";
 import { NONE } from "./names";
 import { ROOM } from "./pictures";
@@ -58,95 +60,118 @@ export function Closet() {
     room.setPicked(piece.id);
   };
 
-  const rows: ReactNode[] = room.atHair
-    ? hairRows(room)
-    : arrange(shown).map((row, at) => (
-        <Row key={at === 2 ? "shelf" : `rod-${at + 1}`} stands={at === 2}>
-          {row.map((piece) => {
-            const choice = letteredChoice(room.looks, room.shown, piece.id);
-            return (
-              <Garment
-                key={piece.id}
-                piece={piece}
-                letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
-                movable={!onlyWorn && !room.locked}
-                onUse={() => use(piece)}
-              />
-            );
-          })}
-        </Row>
-      ));
+  /** On two rods and a shelf. The first pieces for a plan have a rod to themselves. */
+  const rowsOf = (forPlan?: FirstPieces) => {
+    if (room.atHair) return hairRows(room);
+    const rows = forPlan
+      ? [
+          forPlan.first,
+          forPlan.rest.filter(({ slot }) => !STANDS.has(slot)),
+          forPlan.rest.filter(({ slot }) => STANDS.has(slot)),
+        ]
+      : arrange(shown);
+    return rows.map((row, at) => (
+      <Row key={at === 2 ? "shelf" : `rod-${at + 1}`} stands={at === 2}>
+        {row.map((piece) => {
+          const choice = letteredChoice(room.looks, room.shown, piece.id);
+          return (
+            <Garment
+              key={piece.id}
+              piece={piece}
+              letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
+              movable={!onlyWorn && !room.locked}
+              onUse={() => use(piece)}
+            />
+          );
+        })}
+      </Row>
+    ));
+  };
 
-  return (
-    <section
-      aria-label="Closet"
-      className={styles.closet}
-      // Still there to look at, but not to take from.
-      data-locked={room.locked ? "" : undefined}
-      data-rail
-    >
-      {ROOM.closet.map((bay, at) => (
-        <div
-          key={bay}
-          className={styles.bay}
-          style={{ backgroundImage: `url("${bay}")` }}
-        >
-          {rows[at]}
-        </div>
-      ))}
-      <div
-        aria-hidden
-        className={styles.cap}
-        style={{ backgroundImage: `url("${ROOM.closetTop}")` }}
-      />
-      <div className={`${frost("button")} ${styles.closetHead}`}>
-        <Pick label={onlyWorn ? "What’s on" : room.atHair ? "Hair" : "Closet"}>
-          <MenuChoice
-            on={!onlyWorn && !room.atHair}
-            onSelect={() => room.open(room.slot)}
+  const hung = (forPlan?: FirstPieces) => {
+    const rows = rowsOf(forPlan);
+    return (
+      <section
+        aria-label="Closet"
+        className={styles.closet}
+        // Still there to look at, but not to take from.
+        data-locked={room.locked ? "" : undefined}
+        data-rail
+      >
+        {ROOM.closet.map((bay, at) => (
+          <div
+            key={bay}
+            className={styles.bay}
+            style={{ backgroundImage: `url("${bay}")` }}
           >
-            Closet
-          </MenuChoice>
-          <MenuChoice on={onlyWorn} onSelect={room.showWorn}>
-            Only what’s on
-          </MenuChoice>
-          <MenuChoice on={room.atHair} onSelect={room.openHair}>
-            Hair
-          </MenuChoice>
-        </Pick>
-        {room.atHair ? (
-          <NoteButton />
-        ) : (
-          <Pick label={kind ? SLOTS[kind] : "All kinds"}>
-            <MenuChoice on={!kind} onSelect={() => setKind(null)}>
-              All kinds
-            </MenuChoice>
-            {parts
-              .filter(({ count }) => count > 0)
-              .map(({ slot, count }) => (
-                <MenuChoice
-                  key={slot}
-                  icon={SLOT_ICONS[slot]}
-                  count={count}
-                  on={kind === slot}
-                  onSelect={() => setKind(slot)}
-                >
-                  {SLOTS[slot]}
-                </MenuChoice>
-              ))}
-          </Pick>
+            {rows[at]}
+          </div>
+        ))}
+        <div
+          aria-hidden
+          className={styles.cap}
+          style={{ backgroundImage: `url("${ROOM.closetTop}")` }}
+        />
+        <div className={`${frost("button")} ${styles.closetHead}`}>
+          {forPlan ? (
+            <span className="min-w-0 flex-1">{forPlan.heading}</span>
+          ) : (
+            <Pick
+              label={onlyWorn ? "What’s on" : room.atHair ? "Hair" : "Closet"}
+            >
+              <MenuChoice
+                on={!onlyWorn && !room.atHair}
+                onSelect={() => room.open(room.slot)}
+              >
+                Closet
+              </MenuChoice>
+              <MenuChoice on={onlyWorn} onSelect={room.showWorn}>
+                Only what’s on
+              </MenuChoice>
+              <MenuChoice on={room.atHair} onSelect={room.openHair}>
+                Hair
+              </MenuChoice>
+            </Pick>
+          )}
+          {room.atHair ? (
+            <NoteButton />
+          ) : (
+            <Pick label={kind ? SLOTS[kind] : "All kinds"}>
+              <MenuChoice on={!kind} onSelect={() => setKind(null)}>
+                All kinds
+              </MenuChoice>
+              {parts
+                .filter(({ count }) => count > 0)
+                .map(({ slot, count }) => (
+                  <MenuChoice
+                    key={slot}
+                    icon={SLOT_ICONS[slot]}
+                    count={count}
+                    on={kind === slot}
+                    onSelect={() => setKind(slot)}
+                  >
+                    {SLOTS[slot]}
+                  </MenuChoice>
+                ))}
+            </Pick>
+          )}
+        </div>
+        {!room.atHair && shown.length === 0 && (
+          <p className="absolute inset-x-10 top-[33%] text-center font-semibold">
+            {inside.length === 0 && room.closet.length > 0
+              ? onlyWorn
+                ? "She has nothing on yet."
+                : "Everything is on her."
+              : "Nothing here yet. “Add an item” puts something on her."}
+          </p>
         )}
-      </div>
-      {!room.atHair && shown.length === 0 && (
-        <p className="absolute inset-x-10 top-[33%] text-center font-semibold">
-          {inside.length === 0 && room.closet.length > 0
-            ? onlyWorn
-              ? "She has nothing on yet."
-              : "Everything is on her."
-            : "Nothing here yet. “Add an item” puts something on her."}
-        </p>
-      )}
-    </section>
+      </section>
+    );
+  };
+  return room.occasion && !kind && inside.length > 0 ? (
+    <ForThePlan occasion={room.occasion}>{hung}</ForThePlan>
+  ) : (
+    hung()
   );
 }
 
@@ -203,6 +228,7 @@ function Garment({
       title={piece.name}
       onActivate={onUse}
       className={styles.garment}
+      data-stand={stands ? "" : undefined}
       style={
         {
           "--w": stands ? 68 : width,
@@ -295,10 +321,14 @@ function hairRows(room: ReturnType<typeof useRoom>): ReactNode[] {
   );
 }
 
-/** Under her on a computer: the piece she tapped, and what can be done. */
+/**
+ * Under her on a computer: the piece she tapped, and what can be done. On a
+ * look that is locked, that is unlocking it.
+ */
 export function PieceBar() {
   const { chosen, atHair, note, figure, undo, swap, locked } = useRoom();
   const hair = stylingFor(note, figure?.hair).hair;
+  if (locked) return <Unlock className={styles.bar} />;
   if (!chosen && !atHair && !undo) return null;
   return (
     <div className={`${frost("tile")} ${styles.bar}`}>
@@ -310,17 +340,13 @@ export function PieceBar() {
         chosen && (
           <>
             <Chosen />
-            {!locked && (
-              <button
-                type="button"
-                className={SMALL}
-                onClick={() => swap([chosen.id], null)}
-              >
-                {ONE_AT_A_TIME.has(chosen.slot)
-                  ? NONE[chosen.slot]
-                  : "Take off"}
-              </button>
-            )}
+            <button
+              type="button"
+              className={SMALL}
+              onClick={() => swap([chosen.id], null)}
+            >
+              {ONE_AT_A_TIME.has(chosen.slot) ? NONE[chosen.slot] : "Take off"}
+            </button>
           </>
         )
       )}

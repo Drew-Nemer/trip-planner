@@ -24,7 +24,7 @@ export function AboutLook({
   people: Person[];
   activities: Activity[];
   days: string[];
-  /** Moves it earlier or later in its day. */
+  /** Moves a look without a plan earlier or later in its day. */
   place?: ReactNode;
 }) {
   const inspo = parseInspo(outfit.inspo);
@@ -46,7 +46,7 @@ export function AboutLook({
           ))}
         </ul>
       )}
-      {place && <div className="mb-5">{place}</div>}
+      {place}
       <OutfitForm
         action={updateOutfit.bind(null, spaceKey, outfit.id)}
         outfit={outfit}

@@ -35,6 +35,7 @@ import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
 import { BackToShelf, ShowDressing } from "./show-dressing";
 import { EmptyStand, LookStand } from "./stand";
+import { ViewLines } from "./view-lines";
 import styles from "./wardrobe.module.css";
 import {
   EveryDayPicture,
@@ -140,20 +141,18 @@ export function wardrobeTitle(props: WardrobeProps): {
   };
 }
 
+/** The first day with something on its shelf, for "One day". */
+const firstBusy = ({ shelves, days }: WardrobeProps) =>
+  shelves.find((shelf) => shelf.day && shelf.stands.length > 0)?.day ?? days[0];
+
 /** One look on the stage, every day at once, or one day from start to end. */
 export function WardrobeView(props: WardrobeProps) {
-  const { spaceKey, trip, day, days, people, person, next, shelves } = props;
-  const { dressing } = props;
-  const busiest =
-    shelves.find((shelf) => shelf.day && shelf.stands.length > 0)?.day ??
-    days[0];
-  const stage = dressing
-    ? routes.outfit(spaceKey, trip.id, dressing)
-    : stageHref(props);
+  const { day, person } = props;
+  const stage = stageHref(props);
   return (
     <ViewButton
       tour="outfits-view"
-      current={dressing ? "look" : day ? "day" : "all"}
+      current={day ? "day" : "all"}
       choices={[
         ...(stage
           ? [
@@ -171,44 +170,62 @@ export function WardrobeView(props: WardrobeProps) {
           label: "Every day",
           picture: <EveryDayPicture />,
           href: hrefFor(props, { person, day: null }),
-          push: dressing !== null,
+          push: false,
         },
         {
           value: "day",
           label: "One day",
           picture: <OneDayPicture />,
-          href: hrefFor(props, { person, day: day ?? busiest }),
+          href: hrefFor(props, { person, day: day ?? firstBusy(props) }),
           push: true,
         },
       ]}
-    >
-      {dressing && people.length > 1 && (
-        <nav
-          aria-label="Whose looks"
-          className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4"
-        >
-          {people.map((one) => {
-            const look = next.get(one.id);
-            return (
-              <Link
-                key={one.id}
-                href={
-                  look
-                    ? routes.outfit(spaceKey, trip.id, look.id)
-                    : hrefFor(props, { person: one, day: null })
-                }
-                aria-current={one.id === person?.id ? "true" : undefined}
-                className="as-typed inline-flex h-11 items-center rounded-full border border-line px-4 text-[15px] font-semibold aria-[current]:border-primary aria-[current]:bg-primary aria-[current]:text-primary-foreground"
-              >
-                {one.name}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-    </ViewButton>
+    />
   );
 }
+
+/** The same from the stage, as a line in its menu: the day this look is for. */
+export function OneDayLine(props: WardrobeProps) {
+  const { person, shelves, dressing } = props;
+  const worn = shelves.find(
+    ({ day, stands }) =>
+      day && stands.some(({ outfit }) => outfit?.id === dressing),
+  );
+  const day = worn?.day ?? firstBusy(props);
+  return (
+    <ViewLines
+      lines={[{ label: "One day", href: hrefFor(props, { person, day }) }]}
+    />
+  );
+}
+
+/** The other people's looks, one line each, for the menu on the stage. */
+export function OthersLines(props: WardrobeProps) {
+  const { spaceKey, trip, people, person, next } = props;
+  const others = people.filter(({ id }) => id !== person?.id);
+  return (
+    <ViewLines
+      lines={others.map((one) => {
+        const look = next.get(one.id);
+        return {
+          label: `${one.name}’s looks`,
+          href: look
+            ? routes.outfit(spaceKey, trip.id, look.id)
+            : hrefFor(props, { person: one, day: null }),
+        };
+      })}
+    />
+  );
+}
+
+/** Every look on the shelves once, by id, in the order of the trip. */
+export const looksInOrder = ({ shelves }: WardrobeProps): string[] => [
+  ...new Set(
+    shelves.flatMap(({ stands }) =>
+      stands.flatMap(({ outfit }) => (outfit ? [outfit.id] : [])),
+    ),
+  ),
+];
 
 /** A look for a day and no plan, after everything else worn that day. */
 const atEndOf = (shelf: Shelf): LookFor["is"] => ({
