@@ -70,23 +70,24 @@ export function WornTiles({
       {pieces.map((piece) => {
         const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
         return (
-          <PieceTile
-            key={piece.id}
-            on={on}
-            name={piece.name}
-            packed={room.packed.includes(piece.id)}
-            chosen={piece.id === room.chosen?.id}
-            onClick={() => room.pick(piece.id)}
-            className={styles.tile}
-          >
-            <PiecePicture
+          <div key={piece.id} data-tile={piece.id}>
+            <PieceTile
+              on={on}
               name={piece.name}
-              slot={piece.slot}
-              changes={piece.look}
-              size={46}
-              fallback={<Icon className="size-6" />}
-            />
-          </PieceTile>
+              packed={room.packed.includes(piece.id)}
+              chosen={piece.id === room.chosen?.id}
+              onClick={() => room.pick(piece.id)}
+              className={styles.tile}
+            >
+              <PiecePicture
+                name={piece.name}
+                slot={piece.slot}
+                changes={piece.look}
+                size={46}
+                fallback={<Icon className="size-6" />}
+              />
+            </PieceTile>
+          </div>
         );
       })}
     </section>

@@ -53,6 +53,12 @@ export function inTripOrder(outfits: OutfitView[]): OutfitView[] {
 
 const shortDay = (day: string) => formatShortDay(day).split(",")[0];
 
+/** The day a look is worn first, "Sat", or its name when it has no day. */
+export const shortWhen = (outfit: OutfitView): string => {
+  const day = outfit.plans[0]?.day ?? outfit.day;
+  return day ? shortDay(day) : outfit.name;
+};
+
 /** What an outfit is for: "Sat · Skiing", and how many plans more. */
 export function wornFor(
   outfit: OutfitView,
