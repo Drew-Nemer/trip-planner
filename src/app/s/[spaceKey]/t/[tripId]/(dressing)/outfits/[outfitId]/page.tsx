@@ -57,7 +57,7 @@ export default async function OutfitPage({
   );
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-1 pb-10 md:max-w-4xl">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-1 pb-10 lg:max-w-5xl">
       <div className="flex items-center justify-between gap-3">
         <Link
           href={`${routes.outfits(spaceKey, tripId)}#outfit-${outfit.id}`}

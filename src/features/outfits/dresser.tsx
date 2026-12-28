@@ -70,7 +70,7 @@ const SPOTS: {
   {
     key: "layer",
     side: "left",
-    top: 44,
+    top: 42,
     reach: 30,
     slots: ["layer"],
     label: "Layers",
@@ -86,7 +86,7 @@ const SPOTS: {
   {
     key: "shoes",
     side: "left",
-    top: 90,
+    top: 86,
     reach: 40,
     slots: ["shoes"],
     label: "Shoes",
@@ -152,12 +152,17 @@ export function Dresser({
   const [, startTransition] = useTransition();
 
   const bySlot = Map.groupBy(closet, slotFor);
-  const [slot, setSlot] = useState<Slot>(
-    () =>
+  const [slot, setSlot] = useState<Slot>(() => {
+    const wornSlots = new Set(
+      closet.filter((piece) => worn.includes(piece.id)).map(slotFor),
+    );
+    return (
+      (["dress", "top"] as const).find((value) => wornSlots.has(value)) ??
       (["top", "dress"] as const).find((value) => bySlot.has(value)) ??
       SLOT_VALUES.find((value) => bySlot.has(value)) ??
-      "top",
-  );
+      "top"
+    );
+  });
   const pieces = bySlot.get(slot) ?? [];
   const wearing = closet
     .filter((piece) => on.includes(piece.id))
@@ -265,8 +270,8 @@ export function Dresser({
   const showAdd = adding || pieces.length === 0;
 
   return (
-    <div className="md:grid md:grid-cols-[390px_minmax(0,1fr)] md:items-start md:gap-4">
-      <div className="stage relative -mx-5 h-[min(404px,56dvh)] min-h-80 overflow-hidden md:sticky md:top-3 md:mx-0 md:rounded-[26px]">
+    <div className="lg:grid lg:grid-cols-[500px_minmax(0,1fr)] lg:items-start lg:gap-5">
+      <div className="stage relative -mx-5 h-[min(404px,56dvh)] min-h-80 overflow-hidden sm:mx-0 sm:rounded-[26px] lg:sticky lg:top-3 lg:h-[min(580px,72dvh)]">
         <div className="absolute top-3 left-4 z-[1] w-[124px]">
           <h1 className="font-display text-[27px] leading-[1.05]">{name}</h1>
           <p className="mt-1 text-sm font-semibold">{subtitle}</p>
@@ -345,8 +350,8 @@ export function Dresser({
                     <button
                       type="button"
                       aria-label={`Mark ${spot.label.toLowerCase()} as packed`}
-                      className="press label-tiny absolute w-[68px] cursor-pointer py-1.5 text-center text-hot"
-                      style={{ top: `calc(${spot.top}% + 19px)`, [edge]: -68 }}
+                      className="press label-tiny absolute w-[68px] cursor-pointer py-1 text-center text-hot"
+                      style={{ top: `calc(${spot.top}% + 25px)`, [edge]: -68 }}
                       onClick={() => pack(toPack, true)}
                     >
                       To pack
@@ -422,61 +427,62 @@ export function Dresser({
 
       <section
         aria-label="Things to wear"
-        className="tray relative z-[2] -mx-2.5 -mt-3 px-3 pt-1.5 pb-3 md:mx-0 md:mt-0"
+        className="tray relative z-[2] -mx-2.5 mt-2 px-3 pt-1.5 pb-3 sm:mx-0 lg:mt-0"
       >
-        <div className="flex h-10 items-center gap-2">
-          <div
-            role="tablist"
-            aria-label="Part of the outfit"
-            className="-ml-1 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5 pl-1"
-          >
-            {tabs.map((value) => {
-              const Icon = SLOT_ICONS[value];
-              const isOpen = value === slot;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  id={`part-${value}`}
-                  aria-selected={isOpen}
-                  aria-label={SLOTS[value]}
-                  className={
-                    isOpen
-                      ? "press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-foreground pr-3.5 pl-2.5 text-sm font-bold text-background"
-                      : `press grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent ${
-                          bySlot.has(value) ? "" : "opacity-45"
-                        }`
-                  }
-                  onClick={() => open(value)}
-                >
-                  <Icon className="size-[18px]" aria-hidden />
-                  {isOpen && SLOTS[value]}
-                </button>
-              );
-            })}
-          </div>
-          <p
-            aria-live="polite"
-            className="label-tiny shrink-0 text-muted-foreground"
-          >
-            <span className="sr-only">
-              {wornHere.length > 0
-                ? `${wornHere.map((piece) => piece.name).join(", ")} on. `
-                : `No ${label} on. `}
-            </span>
-            {wornHere.length} of {pieces.length}
-          </p>
+        <div
+          role="tablist"
+          aria-label="Part of the outfit"
+          className="-mx-1 flex h-10 items-center gap-0.5 overflow-x-auto px-1 [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] [scrollbar-width:none]"
+        >
+          {tabs.map((value) => {
+            const Icon = SLOT_ICONS[value];
+            const isOpen = value === slot;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                id={`part-${value}`}
+                aria-selected={isOpen}
+                aria-label={SLOTS[value]}
+                className={
+                  isOpen
+                    ? "press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-foreground pr-3.5 pl-2.5 text-sm font-bold text-background"
+                    : `press grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent ${
+                        bySlot.has(value) ? "" : "opacity-45"
+                      }`
+                }
+                onClick={() => open(value)}
+              >
+                <Icon className="size-[18px]" aria-hidden />
+                {isOpen && SLOTS[value]}
+              </button>
+            );
+          })}
         </div>
+
+        <p
+          aria-live="polite"
+          className="mt-0.5 mb-1.5 flex items-baseline justify-between gap-3"
+        >
+          <span className="min-w-0 truncate font-display text-[17px] leading-tight">
+            {wornHere.length > 0
+              ? wornHere.map((piece) => piece.name).join(", ")
+              : `No ${label} on`}
+          </span>
+          <span className="label-tiny shrink-0 text-muted-foreground">
+            {wornHere.length} of {pieces.length}
+          </span>
+        </p>
 
         <div className="relative mt-1">
           <div
             aria-hidden
-            className="absolute inset-x-0 top-0 h-0.5 bg-foreground md:hidden"
+            className="absolute inset-x-0 top-0 h-0.5 bg-foreground lg:hidden"
           />
-          <ul className="flex touch-pan-x gap-2.5 overflow-x-auto pb-1 md:flex-wrap md:gap-y-3 md:overflow-visible">
+          <ul className="flex touch-pan-x gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:gap-y-3 lg:overflow-visible">
             {pieces.length > 0 && (
-              <li className="w-[66px] shrink-0">
+              <li className="w-[76px] shrink-0">
                 <button
                   type="button"
                   aria-label={`No ${label}`}
@@ -508,7 +514,7 @@ export function Dresser({
               const isOn = on.includes(piece.id);
               const Icon = iconFor(piece.name, SLOT_ICONS[slot]);
               return (
-                <li key={piece.id} className="w-[66px] shrink-0">
+                <li key={piece.id} className="w-[76px] shrink-0">
                   <button
                     type="button"
                     aria-label={piece.name}
@@ -536,7 +542,7 @@ export function Dresser({
                       )}
                     </span>
                     <span
-                      className={`label-tiny mt-1 block truncate ${isOn ? "" : "text-muted-foreground"}`}
+                      className={`as-typed mt-1 line-clamp-2 text-[11px] leading-[13px] font-semibold text-balance ${isOn ? "" : "text-muted-foreground"}`}
                     >
                       {piece.name}
                     </span>
@@ -545,7 +551,7 @@ export function Dresser({
               );
             })}
             {pieces.length > 0 && (
-              <li className="w-[66px] shrink-0">
+              <li className="w-[76px] shrink-0">
                 <button
                   type="button"
                   aria-label="Add another"
@@ -586,7 +592,7 @@ export function Dresser({
       </section>
 
       {uncolored && (
-        <p className="mt-3 text-sm text-muted-foreground md:col-start-2">
+        <p className="mt-3 text-sm text-muted-foreground lg:col-start-2">
           Add a color to a name, like “black {uncolored.toLowerCase()}”, to see
           it colored in.
         </p>
