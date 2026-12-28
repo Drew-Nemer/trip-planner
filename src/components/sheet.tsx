@@ -1,8 +1,9 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { DragPiece } from "@/components/kit/motion";
+import { hasClosed, useModal } from "./use-modal";
 
 /**
  * A button that opens its children in a panel: a bottom sheet on phones, a
@@ -81,10 +82,7 @@ export function SheetPanel({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
+  const dialog = useModal();
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
@@ -92,8 +90,7 @@ export function SheetPanel({
       ref={dialog}
       className="sheet text-left"
       onClose={(event) => {
-        // React also reports the closing of a panel opened from this one.
-        if (event.target === event.currentTarget) onClose();
+        if (hasClosed(event)) onClose();
       }}
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
