@@ -61,6 +61,50 @@ describe("weatherNote", () => {
     ).toBe("The layer may be too warm for this.");
   });
 
+  it("points out a day that swings with no layer to take off", () => {
+    const spring = {
+      ...forecast,
+      days: { "2027-04-10": { code: 1, high: 75, low: 54, wet: 0 } },
+    };
+    const walk = { title: "Walk", day: "2027-04-10", start_time: null };
+    expect(weatherNote(spring, none, [walk], wearing("top"))?.nudge).toBe(
+      "A 21° swing while this is on, and no layer to take off.",
+    );
+  });
+
+  it("never calls the layer too warm on a day that swings", () => {
+    const spring = {
+      ...forecast,
+      days: { "2027-04-10": { code: 1, high: 82, low: 60, wet: 0 } },
+    };
+    const walk = { title: "Walk", day: "2027-04-10", start_time: null };
+    expect(
+      weatherNote(spring, none, [walk], wearing("top", "layer"))?.nudge,
+    ).toBeNull();
+  });
+
+  it("leaves a swing alone when even the cool end is warm", () => {
+    const beach = { title: "Beach", day: "2027-07-04", start_time: null };
+    expect(
+      weatherNote(forecast, none, [beach], wearing("top"))?.nudge,
+    ).toBeNull();
+    expect(
+      weatherNote(forecast, none, [beach], wearing("top", "layer"))?.nudge,
+    ).toBe("The layer may be too warm for this.");
+  });
+
+  it("sees no swing in a single hour", () => {
+    const spring = {
+      ...forecast,
+      days: { "2027-04-10": { code: 1, high: 75, low: 54, wet: 0 } },
+      hours: { "2027-04-10T13": 72 },
+    };
+    const lunch = { title: "Lunch", day: "2027-04-10", start_time: "13:00" };
+    expect(
+      weatherNote(spring, none, [lunch], wearing("top"))?.nudge,
+    ).toBeNull();
+  });
+
   it("reads Celsius as Celsius", () => {
     const metric = { ...forecast, fahrenheit: false };
     // 22°C is mild: no coat needed.
