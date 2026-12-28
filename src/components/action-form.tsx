@@ -3,7 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/forms";
-import { SAVE_FAILED_MESSAGE } from "./save-failed";
+import { announceSaved, SAVE_FAILED_MESSAGE } from "./save-failed";
 
 /**
  * A form wired to a server action. While the action runs the fields lock and
@@ -45,6 +45,7 @@ export function ActionForm({
         return;
       }
       if (result.ok) {
+        announceSaved();
         setError(null);
         form.reset();
         form.closest("dialog")?.close();
