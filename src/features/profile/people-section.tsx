@@ -1,11 +1,13 @@
-import { Pencil, Plus, Users } from "lucide-react";
+import { Check, Pencil, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ActionButton } from "@/components/action-button";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Empty } from "@/components/empty";
 import { Field } from "@/components/field";
 import { Sheet } from "@/components/sheet";
+import { setMe } from "@/features/accounts/actions";
 import { lookFor } from "@/features/outfits/croquis/croquis";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
@@ -61,23 +63,26 @@ function AddPerson({
 /**
  * Everyone in the household, as a row of faces, and the one who is picked:
  * their figure, their name and whatever optional details they have given.
- * The link opens the whole household, so the app cannot know who is holding
- * the phone; everyone is one tap apart instead.
+ * It opens on whoever this device was said to belong to, and everyone else is
+ * one tap away, because the link opens the whole household.
  */
 export function PeopleSection({
   spaceKey,
   people,
+  me,
   who,
   tripId,
 }: {
   spaceKey: string;
   people: Person[];
+  /** Who uses this device, when somebody has said. */
+  me: Person | null;
   /** The person picked in the address, if any. */
   who?: string;
   /** The trip this page was opened from, kept while switching people. */
   tripId?: string;
 }) {
-  const person = people.find((p) => p.id === who) ?? people[0];
+  const person = people.find((p) => p.id === who) ?? me ?? people[0];
 
   return (
     <section id="people" className="mt-8 scroll-mt-6">
@@ -148,10 +153,56 @@ export function PeopleSection({
             </li>
           </ul>
 
-          <PersonBlock key={person.id} spaceKey={spaceKey} person={person} />
+          <PersonBlock key={person.id} spaceKey={spaceKey} person={person}>
+            {/* With one person there is nobody to tell apart. */}
+            {people.length > 1 && (
+              <WhoseDevice
+                spaceKey={spaceKey}
+                person={person}
+                isMe={person.id === me?.id}
+              />
+            )}
+          </PersonBlock>
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * Whether this is the person who uses this device. Saying so on someone else
+ * is how it is changed, so there is nothing to switch off.
+ */
+function WhoseDevice({
+  spaceKey,
+  person,
+  isMe,
+}: {
+  spaceKey: string;
+  person: Person;
+  isMe: boolean;
+}) {
+  return (
+    <div className="mt-3" aria-live="polite">
+      {isMe ? (
+        <p className="flex items-center gap-1.5 text-[15px] font-semibold">
+          <Check className="size-4 shrink-0" aria-hidden />
+          This is you on this device
+        </p>
+      ) : (
+        <>
+          <ActionButton
+            action={setMe.bind(null, spaceKey, person.id)}
+            className="chip min-h-11 cursor-pointer"
+          >
+            This is me
+          </ActionButton>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
+            Opens the profile here first on this device. It isn’t a sign-in.
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -159,9 +210,11 @@ export function PeopleSection({
 function PersonBlock({
   spaceKey,
   person,
+  children,
 }: {
   spaceKey: string;
   person: Person;
+  children: ReactNode;
 }) {
   const facts = detailFacts(person);
   return (
@@ -193,6 +246,7 @@ function PersonBlock({
         <p className="mt-1 text-[15px] text-muted-foreground">
           {facts.length > 0 ? facts.join(" · ") : "No details yet"}
         </p>
+        {children}
         <p className="mt-3 text-[13px] text-muted-foreground">
           Tap the figure to change skin, build and hair.
         </p>

@@ -10,7 +10,7 @@ export function KeepBox({
   wanted,
   children,
 }: {
-  /** Whether the page asks for it: a day on its own, or nothing planned. */
+  /** Whether the page asks for it: nothing is planned yet. */
   wanted: boolean;
   children: ReactNode;
 }) {

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
-import { getOutfitLinks } from "@/features/outfits/queries";
 import { petsInUse } from "@/features/pets/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
@@ -12,7 +11,6 @@ import { deleteTrip, updateTrip } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
 import { eachDay } from "@/lib/dates";
-import { routes } from "@/lib/routes";
 import { listTripLinks } from "./queries";
 import { TripNav } from "./trip-nav";
 import { TRIP_SETTINGS_ID } from "./trip-settings";
@@ -40,18 +38,12 @@ export async function TripFrame({
   edge?: boolean;
   children: ReactNode;
 }) {
-  const [trip, stops, trips, hasPets, looks] = await Promise.all([
+  const [trip, stops, trips, hasPets] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTripLinks(spaceKey),
     petsInUse(spaceKey),
-    getOutfitLinks(spaceKey, tripId),
   ]);
-  // The figure needs an outfit to dress. Without one, the way in is naming one.
-  const firstOutfit = looks.outfits[0];
-  const dressHref = firstOutfit
-    ? routes.outfit(spaceKey, tripId, firstOutfit.id)
-    : routes.outfits(spaceKey, tripId);
 
   return (
     <div
@@ -64,7 +56,6 @@ export async function TripFrame({
         tripName={trip.name}
         trips={trips}
         hasPets={hasPets}
-        dressHref={dressHref}
       />
       {/* Opened from the menus; the trip is renamed here and nowhere else. */}
       <Sheet
