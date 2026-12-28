@@ -6,7 +6,7 @@ import { type CSSProperties, useState } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
 import { stopLabel } from "./labels";
-import { Tick } from "./tick";
+import { Tick, ToPack } from "./marks";
 
 /**
  * One stop of the day as a picture card standing on the path: a small scene,
@@ -71,7 +71,7 @@ export function StopCard({
       {time && <span className={styles.time}>{time}</span>}
       <span className={styles.name}>{maybe ? `${name}?` : name}</span>
       {done && <Tick />}
-      {left > 0 && <span className={styles.left}>{left} to pack</span>}
+      {left > 0 && <ToPack count={left} />}
     </>
   );
   const shared = {

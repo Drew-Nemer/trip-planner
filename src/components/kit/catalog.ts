@@ -476,7 +476,7 @@ export const KIT: KitEntry[] = [
     instead:
       "Where many plans are compared or edited, use the list or the calendar. The card is for seeing the day.",
     files: ["src/components/kit/day/stop-card.tsx"],
-    note: "Your own photo wins over the drawn scene. There are six scenes so far; other kinds of plan show their icon.",
+    note: "Your own photo wins over the drawn scene. There are fourteen scenes; a plan with none shows its icon.",
   },
   {
     id: "piece-tile",
@@ -492,7 +492,7 @@ export const KIT: KitEntry[] = [
       "src/components/kit/day/piece-tile.tsx",
       "src/components/kit/day/hanger-rail.tsx",
     ],
-    note: "The first hanger takes the piece off.",
+    note: "The tile shows the garment’s own drawing. The first hanger takes the piece off.",
   },
   {
     id: "bag",
@@ -505,6 +505,34 @@ export const KIT: KitEntry[] = [
     instead:
       "On the packing page itself the progress line says it. Never both on one screen.",
     files: ["src/components/kit/day/bag-count.tsx"],
+  },
+  {
+    id: "pack-shelf",
+    asked: "Shelf of what is left to pack",
+    name: "PackShelf, ShelfThing and PackCount",
+    verdict: "new",
+    purpose:
+      "The things still waiting to go into the bag, under one count with a mark for each thing. A tap packs it, or it is dragged into the bag.",
+    usedIn: ["Packing"],
+    instead:
+      "Anything packed lies in the bag, not here. For reading, sorting or editing many things, use the list.",
+    files: [
+      "src/components/kit/day/pack-shelf.tsx",
+      "src/components/kit/day/pack-count.tsx",
+    ],
+    note: "Past 24 things the marks become one plain line. The count is the only one on the screen.",
+  },
+  {
+    id: "look-card",
+    asked: "Small card for a look",
+    name: "LookCard and LookRow",
+    verdict: "new",
+    purpose:
+      "The looks a bag holds, each with a tick when it is all packed or how many pieces are missing. A tap shows only that look’s things.",
+    usedIn: ["Packing: in the lid of the open bag"],
+    instead:
+      "A stop of the day is the larger picture card, with its time. A look opened to change it is the figure itself.",
+    files: ["src/components/kit/day/look-card.tsx"],
   },
   {
     id: "motion",

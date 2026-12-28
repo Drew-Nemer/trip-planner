@@ -5,42 +5,56 @@ import { RollingNumber } from "../motion";
 import styles from "./day.module.css";
 import { frost } from "./frost";
 import { bagLabel } from "./labels";
-import { SUITCASE } from "./pictures";
+import { BAGS } from "./pictures";
 
 /**
- * The suitcase standing on the scene, with how much is in it. The count rolls
+ * A bag standing on the scene, with how much is in it. The count rolls
  * when something goes in, and turns teal when everything has.
  *
- * Put it in a `DropTarget` to drop pieces on it: the suitcase rises while one
+ * Put it in a `DropTarget` to drop pieces on it: the bag rises while one
  * is above it. A tap on the bag opens the packing list, so nothing depends on
  * dragging.
  */
 export function BagCount({
   packed,
   total,
+  bag = "suitcase",
+  name,
   href,
   onClick,
   className,
 }: {
   packed: number;
   total: number;
+  /** Which bag is drawn. */
+  bag?: keyof typeof BAGS;
+  /** The bag's own name, where more than one stands there: "Tote". */
+  name?: string;
   href?: string;
   onClick?: () => void;
   className?: string;
 }) {
+  const picture = BAGS[bag];
   const full = total > 0 && packed >= total;
   const inside = (
     <>
-      {/* biome-ignore lint/performance/noImgElement: one small drawing that ships with the app */}
-      <img src={SUITCASE} alt="" width={162} height={126} draggable={false} />
+      {/* biome-ignore lint/performance/noImgElement: small drawings that ship with the app */}
+      <img
+        src={picture.src}
+        alt=""
+        width={picture.width}
+        height={picture.height}
+        draggable={false}
+      />
       <span
         className={cn(frost("words"), styles.count)}
         data-full={full ? "" : undefined}
         aria-hidden
       >
         {full && <Check className="size-3.5" strokeWidth={3.5} />}
+        {name}
         {total > 0 ? (
-          <span>
+          <span className={cn(name && !full && "text-muted-foreground")}>
             <RollingNumber value={packed} /> of {total}
           </span>
         ) : (
@@ -51,7 +65,7 @@ export function BagCount({
   );
   const shared = {
     className: cn(styles.bag, className),
-    "aria-label": bagLabel(packed, total),
+    "aria-label": bagLabel(packed, total, name),
   };
   if (href) {
     return (
