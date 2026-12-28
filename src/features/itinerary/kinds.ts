@@ -239,3 +239,16 @@ export function wantsOutfit(
 ): boolean {
   return planKind(activity).outfit === "wanted";
 }
+
+/**
+ * True for time spent wherever the travellers already are: waking up,
+ * getting ready, sleeping, packing. It is not a place, so no journey starts
+ * "from Wake up".
+ */
+export function isTimeIn(
+  activity: Pick<Activity, "title" | "category">,
+): boolean {
+  return (
+    activity.category !== "lodging" && planKind(activity).outfit === "never"
+  );
+}

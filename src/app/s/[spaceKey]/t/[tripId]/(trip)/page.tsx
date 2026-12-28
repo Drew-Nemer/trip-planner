@@ -1,10 +1,12 @@
-import { BedDouble, Plus, Shirt } from "lucide-react";
+import { BedDouble, ClipboardPaste, Plus, Shirt } from "lucide-react";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import { LayerChip } from "@/components/layer-chip";
 import { QuickAdd } from "@/components/quick-add";
 import { Sheet } from "@/components/sheet";
 import { CalendarLink } from "@/features/calendar/calendar-link";
+import { addReadPlans } from "@/features/confirmations/actions";
+import { PasteConfirmation } from "@/features/confirmations/paste-confirmation";
 import { quickAddActivity, saveActivity } from "@/features/itinerary/actions";
 import { ActivityCard } from "@/features/itinerary/activity-card";
 import { ActivityForm } from "@/features/itinerary/activity-form";
@@ -98,8 +100,9 @@ export default async function ItineraryPage({
 
   return (
     <div className="space-y-10">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
+      {/* On a phone the tools drop under the stops, so no chip is squeezed. */}
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1 basis-56">
           <StopsStrip
             trip={trip}
             stops={stops}
@@ -107,7 +110,25 @@ export default async function ItineraryPage({
             spaceKey={spaceKey}
           />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <span data-tour="plan-paste">
+            <Sheet
+              title="Paste a confirmation"
+              triggerLabel="Paste a confirmation"
+              triggerClassName="chip cursor-pointer hover:border-pine/40"
+              trigger={
+                <>
+                  <ClipboardPaste className="size-4 text-pine" aria-hidden />
+                  <span className="max-sm:sr-only">Paste</span>
+                </>
+              }
+            >
+              <PasteConfirmation
+                around={{ from: trip.start_date, to: trip.end_date }}
+                onAdd={addReadPlans.bind(null, spaceKey, tripId)}
+              />
+            </Sheet>
+          </span>
           <TripModeSelect
             mode={trip.travel_mode}
             onChange={setTripTravelMode.bind(null, spaceKey, tripId)}

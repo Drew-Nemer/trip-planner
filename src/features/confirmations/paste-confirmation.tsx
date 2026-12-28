@@ -1,0 +1,238 @@
+"use client";
+
+import { ClipboardPaste, X } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { saved } from "@/components/save-failed";
+import { planKind } from "@/features/itinerary/kinds";
+import { formatShortDay, formatTime } from "@/lib/dates";
+import {
+  type Around,
+  type Reading,
+  type ReadPlan,
+  readConfirmation,
+} from "./read";
+
+function when(plan: ReadPlan): string | null {
+  if (plan.category === "lodging") {
+    return (
+      [
+        plan.start_time && `Check-in ${formatTime(plan.start_time)}`,
+        plan.end_day &&
+          `check-out ${formatShortDay(plan.end_day)}${
+            plan.end_time ? `, ${formatTime(plan.end_time)}` : ""
+          }`,
+      ]
+        .filter(Boolean)
+        .join(" · ") || null
+    );
+  }
+  if (!plan.start_time) return null;
+  return plan.end_time
+    ? `${formatTime(plan.start_time)} – ${formatTime(plan.end_time)}`
+    : formatTime(plan.start_time);
+}
+
+/**
+ * Paste a booking confirmation and get its plans. The reading happens on
+ * the phone, by pattern and not by AI, and nothing is saved until the
+ * traveller has seen what was found and tapped Add.
+ */
+export function PasteConfirmation({
+  around,
+  onAdd,
+}: {
+  /** The trip's first and last day. */
+  around: Around;
+  onAdd: (plans: ReadPlan[]) => Promise<unknown>;
+}) {
+  const [text, setText] = useState("");
+  // Undefined until something has been read; null when nothing was found.
+  const [reading, setReading] = useState<Reading | null>();
+  const [plans, setPlans] = useState<ReadPlan[]>([]);
+  const [pending, startTransition] = useTransition();
+  const root = useRef<HTMLDivElement>(null);
+
+  function read(pasted: string) {
+    const found = readConfirmation(pasted, around);
+    setReading(found);
+    setPlans(found?.plans ?? []);
+  }
+
+  function startOver() {
+    setText("");
+    setReading(undefined);
+    setPlans([]);
+  }
+
+  if (reading && plans.length > 0) {
+    const ready = plans.every((plan) => plan.day);
+    return (
+      <div ref={root} className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Read from {reading.source}. Have a look before adding. Anything can be
+          changed afterwards by tapping the plan.
+        </p>
+        <ul className="divide-y divide-line border-y border-line">
+          {plans.map((plan, index) => {
+            const { icon: Icon, tint, label } = planKind(plan);
+            const outside =
+              plan.day !== null &&
+              (plan.day < around.from || plan.day > around.to);
+            const change = (next: Partial<ReadPlan>) =>
+              setPlans(
+                plans.map((other, at) =>
+                  at === index ? { ...other, ...next } : other,
+                ),
+              );
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two plans can read the same; the list only changes by removal
+              <li key={index} className="flex items-start gap-3 py-3">
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-xl ${tint}`}
+                >
+                  <Icon className="size-5" aria-label={label} />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <input
+                    aria-label="What"
+                    className="input as-typed font-medium"
+                    maxLength={120}
+                    value={plan.title}
+                    onChange={(event) => change({ title: event.target.value })}
+                  />
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <input
+                      type="date"
+                      aria-label="Day"
+                      className="input w-auto"
+                      value={plan.day ?? ""}
+                      onChange={(event) =>
+                        change({ day: event.target.value || null })
+                      }
+                    />
+                    {when(plan) && (
+                      <span className="text-sm">{when(plan)}</span>
+                    )}
+                  </div>
+                  {!plan.day && (
+                    <p className="text-sm text-clay">
+                      No date found. Pick the day.
+                    </p>
+                  )}
+                  {outside && (
+                    <p className="text-sm text-clay">
+                      This day is outside the trip, so it won’t show on the
+                      plan.
+                    </p>
+                  )}
+                  <dl className="as-typed space-y-0.5 text-sm text-muted-foreground">
+                    {plan.location && <dd>{plan.location}</dd>}
+                    {plan.confirmation && (
+                      <dd>
+                        Confirmation{" "}
+                        <span className="font-mono">{plan.confirmation}</span>
+                      </dd>
+                    )}
+                    {plan.entry && (
+                      <dd>
+                        To get in: {plan.entry}
+                        {plan.entry_ready ? " (in hand)" : ""}
+                      </dd>
+                    )}
+                    {plan.phone && <dd>{plan.phone}</dd>}
+                    {plan.notes && <dd>{plan.notes}</dd>}
+                  </dl>
+                </div>
+                {plans.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={`Leave out ${plan.title}`}
+                    className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
+                    onClick={() =>
+                      setPlans(plans.filter((_, at) => at !== index))
+                    }
+                  >
+                    <X className="size-5" />
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" className="btn btn-quiet" onClick={startOver}>
+            Start over
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={pending || !ready}
+            onClick={() =>
+              startTransition(async () => {
+                const dialog = root.current?.closest("dialog");
+                if (await saved(() => onAdd(plans))) dialog?.close();
+              })
+            }
+          >
+            {pending
+              ? "Adding…"
+              : plans.length === 1
+                ? "Add to the plan"
+                : `Add ${plans.length} plans`}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        read(text);
+      }}
+    >
+      <p className="text-sm text-muted-foreground">
+        Copy the confirmation email or page for a train, flight, hotel, lift
+        ticket or table, and paste all of it here.
+      </p>
+      <textarea
+        aria-label="The confirmation"
+        className="input as-typed"
+        rows={7}
+        value={text}
+        placeholder="Paste here"
+        onChange={(event) => {
+          setText(event.target.value);
+          setReading(undefined);
+        }}
+        onPaste={(event) => {
+          // Pasting is the whole gesture: read it straight away.
+          const pasted = event.clipboardData.getData("text");
+          if (pasted.trim().length > 20 && !text.trim()) {
+            event.preventDefault();
+            setText(pasted);
+            read(pasted);
+          }
+        }}
+      />
+      {reading === null && (
+        <p role="alert" className="text-sm text-clay">
+          Nothing in that looks like a booking: no date, time or confirmation
+          number. Try pasting the whole email, or add the plan with the + beside
+          its day.
+        </p>
+      )}
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={!text.trim()}
+        >
+          <ClipboardPaste className="size-4" aria-hidden /> Read it
+        </button>
+      </div>
+    </form>
+  );
+}

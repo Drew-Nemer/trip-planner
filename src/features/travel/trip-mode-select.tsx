@@ -23,6 +23,7 @@ export function TripModeSelect({
     <label
       className={`chip relative cursor-pointer ${pending ? "opacity-60" : ""}`}
       title="How you usually get around on this trip"
+      data-tour="plan-travel-mode"
     >
       <Icon className="size-4 text-pine" aria-hidden />
       <span className="sr-only">Usually getting around by</span>
