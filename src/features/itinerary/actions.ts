@@ -20,7 +20,7 @@ import {
   time,
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
-import { byTime, stayName } from "./days";
+import { byTime, stayName, stayPhrase } from "./days";
 import { parseQuickActivity } from "./quick-add";
 
 /** People paste links without the scheme; store them as working https links. */
@@ -185,12 +185,14 @@ export async function addReturnToStay(
     await client
       .from("activities")
       .insert({
-        title: `Back to ${name}`.slice(0, 120),
+        title: `Back to ${stayPhrase(stay.title)}`.slice(0, 120),
         category: "travel",
         status: "planned",
         day: on,
-        // Found on the map by its address, or else by its name.
-        location: stay.location ?? name,
+        // Found on the map by its address, or else by its name, if it has
+        // one of its own.
+        location:
+          stay.location ?? (stayPhrase(stay.title) === name ? name : null),
         travel_mode: last?.travel_mode ?? null,
         trip_id: stay.trip_id,
         space_id: stay.space_id,

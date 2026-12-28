@@ -68,6 +68,7 @@ export function ActivityCard({
   timing,
   tripMode = "drive",
   moveTo,
+  tripEnd,
   children,
 }: {
   activity: Activity;
@@ -85,6 +86,8 @@ export function ActivityCard({
   tripMode?: TravelMode;
   /** The days this plan can be moved to. Without them it stays put. */
   moveTo?: string[];
+  /** The trip's last day, so moving a stay past it can be said. */
+  tripEnd?: string;
   /** More links for the row under the plan, such as its outfits. */
   children?: ReactNode;
 }) {
@@ -229,6 +232,8 @@ export function ActivityCard({
             title={activity.title}
             day={activity.day}
             days={moveTo}
+            endDay={activity.category === "lodging" ? activity.end_day : null}
+            tripEnd={tripEnd}
             onMove={moveActivity.bind(null, spaceKey, activity.id)}
           />
         )}

@@ -44,9 +44,10 @@ export type PlanKind = {
   tint: string;
   outfit: OutfitRule;
   /**
-   * A point in the day rather than a stretch of it: getting up, lights out,
-   * checking in or out. Drawn as one line at its time, never as a block.
-   * Ask `isMoment` about one plan, since an end time makes it a stretch.
+   * A kind that is a point in the day unless it was given a length: getting
+   * up, lights out, getting ready, packing, checking in or out. Drawn as one
+   * line at its time, never as a made-up hour. Ask `isMoment` about one
+   * plan, since an end time makes it a stretch.
    */
   moment: boolean;
 };
@@ -153,6 +154,7 @@ const FINER: Finer[] = [
     label: "Get ready",
     icon: Sparkles,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["downtime", "other", "activity"],
@@ -160,6 +162,7 @@ const FINER: Finer[] = [
     label: "Pack",
     icon: Luggage,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["food"],
@@ -254,10 +257,11 @@ export function planKind(
 }
 
 /**
- * True for a plan that is one point in the day, to draw as a single line:
- * getting up, lights out, a check-in or a check-out. Anything of those kinds
- * that was given an end time ("Nap 2 to 3") lasts, and is a stretch like any
- * other. A stay's end time is its check-out, so a stay is always two moments.
+ * True for a plan to draw as a single line at its time: getting up, lights
+ * out, getting ready, packing, a check-in or a check-out. The same rule as
+ * the calendar's. Anything of those kinds that was given an end time
+ * ("Get ready 6 to 7") lasts, and is a stretch like any other. A stay's end
+ * time is its check-out, so a stay is always two moments.
  */
 export function isMoment(
   activity: Pick<Activity, "title" | "category" | "end_time">,
