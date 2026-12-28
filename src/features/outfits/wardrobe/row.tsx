@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { frost } from "@/components/kit/day";
+import { rememberStand } from "./show-dressing";
 import styles from "./wardrobe.module.css";
 
 /** How much of a look has to be in view for it to count as in view. */
@@ -68,7 +69,12 @@ export function Row({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <ul ref={row} className={styles.row} onScroll={look}>
+      <ul
+        ref={row}
+        className={styles.row}
+        onScroll={look}
+        onClickCapture={(event) => rememberStand(event.target)}
+      >
         {children}
       </ul>
       {more.left && (

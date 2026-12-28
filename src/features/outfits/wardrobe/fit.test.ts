@@ -21,7 +21,7 @@ describe("how many shelves go side by side", () => {
 
 describe("a name on two lines", () => {
   it("is broken where the lines come out most alike", () => {
-    expect(letters("Ski")).toBe(3);
+    expect(letters("Ski day")).toBe(7);
     expect(letters("The nice dinner")).toBe(8);
     expect(letters("Broadway show at the Majestic")).toBe(15);
     expect(letters("Rijsttafelrestaurant")).toBe(20);

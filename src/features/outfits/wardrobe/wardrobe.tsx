@@ -33,7 +33,7 @@ import {
 } from "./one-day";
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
-import { ShowDressing } from "./show-dressing";
+import { BackToShelf, ShowDressing } from "./show-dressing";
 import { EmptyStand, LookStand } from "./stand";
 import styles from "./wardrobe.module.css";
 import {
@@ -288,6 +288,7 @@ export function Wardrobe(props: WardrobeProps) {
         </div>
       )}
       {day ? <OneDay {...props} day={day} /> : <EveryDay {...props} />}
+      <BackToShelf />
     </div>
   );
 }

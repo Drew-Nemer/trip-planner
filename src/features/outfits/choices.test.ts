@@ -127,7 +127,13 @@ describe("putting the choices in another order", () => {
       skirt: [1],
       dress: [2, 3],
     });
-    expect(after.chosen).toBe(1);
+  });
+
+  it("lets the new A count, whatever was picked before", () => {
+    const after = makeFirst(look(2, { coat: [1], cardigan: [2] }, 1), 2);
+    expect(shownChoice({ choice_count: 2, chosen_choice: after.chosen })).toBe(
+      1,
+    );
   });
 });
 

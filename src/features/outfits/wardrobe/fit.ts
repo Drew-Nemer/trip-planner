@@ -34,12 +34,17 @@ export function shelvesAcross(
   return best;
 }
 
+/** A name this short is never broken, so it always fits a lower edge. */
+const ONE_LINE = 9;
+
 /**
- * The letters in the longer line of a name that is written on two, broken
- * where the lines come out most alike. "The nice dinner" needs eight.
+ * The letters a name needs beside each other. A longer one is written on two
+ * lines, broken where they come out most alike: "The nice dinner" needs eight.
  */
 export function letters(name: string): number {
-  const words = name.trim().split(/\s+/);
+  const all = name.trim();
+  if (all.length <= ONE_LINE) return all.length;
+  const words = all.split(/\s+/);
   const breaks = words.map((_, at) =>
     Math.max(
       words.slice(0, at).join(" ").length,
@@ -48,9 +53,6 @@ export function letters(name: string): number {
   );
   return Math.min(...breaks);
 }
-
-/** On one line of a small plate there is room for this many letters. */
-const ONE_LINE = 11;
 
 export type Fit = {
   /** The most looks on any one shelf. */

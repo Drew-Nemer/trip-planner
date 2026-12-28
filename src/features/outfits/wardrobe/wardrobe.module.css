@@ -154,11 +154,17 @@
     );
   }
   .beside [data-days="many"] .day {
+    z-index: 2;
     top: 9px;
     left: 17px;
     display: flex;
     align-items: baseline;
     gap: 9px;
+  }
+  /* Room for the ring around the first look. */
+  .beside [data-days="many"] .row {
+    padding-left: 11px;
+    scroll-padding-left: 11px;
   }
   .beside [data-days="many"] .object {
     display: none;
@@ -529,6 +535,19 @@
 .bay:has(.add) {
   --side: 142px;
 }
+@container (width >= 47rem) {
+  .bays:has(.add) {
+    --place: 0.45;
+    --figure: clamp(
+      179px,
+      min(
+        calc(var(--bay-height) - var(--edge) - 23px),
+        calc((var(--bay-width) - 142px - 106px - 21px) / 0.45)
+      ),
+      460px
+    );
+  }
+}
 .bay:has(.add) .slide {
   top: auto;
   bottom: calc(var(--edge) + 22px);
@@ -551,7 +570,17 @@
 }
 .stand[data-told] {
   flex-grow: 0;
+  flex-basis: calc(var(--figure) * var(--place));
   margin-right: 106px;
+}
+/* A long name goes on under the words, instead of pushing them away. */
+.stand[data-told] .name {
+  grid-template-columns: 100%;
+  justify-items: safe center;
+}
+.stand[data-told] .plate {
+  width: max-content;
+  max-width: calc(100% + 102px);
 }
 .stand[data-choices][data-told] {
   --step: calc(var(--figure) * 0.08);
@@ -598,7 +627,7 @@
 .stand[data-dressing]::before {
   content: "";
   position: absolute;
-  inset: 5px -4px 3px;
+  inset: calc(5px + var(--head)) -4px 3px;
   border: 3px solid var(--foreground);
   border-radius: 20px;
   background: rgb(255 250 246 / 0.36);

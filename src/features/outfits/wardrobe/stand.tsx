@@ -169,9 +169,10 @@ export function LookStand({
   ];
   return (
     <li
-      id={`outfit-${outfit.id}`}
       className={styles.stand}
       style={sizes(stand, outfit.looks.length, locked)}
+      data-look={`outfit-${outfit.id}`}
+      data-plan={stand.plan?.id}
       data-choices={several ? "" : undefined}
       data-told={told ? "" : undefined}
       data-dressing={isDressing ? "" : undefined}
