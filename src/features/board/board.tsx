@@ -306,13 +306,11 @@ export function Board({
           >
             <Link
               href={dayHrefs[day]}
-              className="flex min-h-11 items-baseline gap-1.5 font-display text-[1.75rem] leading-11 text-foreground sm:text-4xl"
+              aria-label={`${formatWeekday(day)}, ${formatMonthDay(day)}`}
+              className="flex min-h-11 items-center gap-0.5 font-display text-2xl leading-11 sm:text-4xl"
             >
               {formatWeekday(day)}
-              <span className="font-sans text-sm font-semibold">
-                {formatMonthDay(day)}
-              </span>
-              <ChevronRight className="size-4 self-center" aria-hidden />
+              <ChevronRight className="size-4 sm:size-5" aria-hidden />
             </Link>
           </h2>
           {places.map(({ id, x, y }) => {

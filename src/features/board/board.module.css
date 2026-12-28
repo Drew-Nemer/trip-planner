@@ -35,6 +35,11 @@
   }
 }
 
+/* A card that is only a maybe still covers the path behind its words. */
+.board {
+  --card-paper-maybe: rgb(253 250 244 / 0.95);
+}
+
 /* She has a layer of her own: her outline is a filter, which would otherwise
    be worked out again for every step she takes. */
 .figure {

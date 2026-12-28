@@ -1,3 +1,5 @@
+import { formatWeekday } from "@/lib/dates";
+
 /**
  * The lie of the land: where the path runs, where each stop's card stands,
  * where she waits beside it, and where there is room for a tree. Everything
@@ -24,8 +26,8 @@ export type Day = {
   day: string;
   /** Where this day's hill begins. The first day has the landscape instead. */
   top: number;
-  /** The top left corner of the day's name. */
-  heading: Point;
+  /** The top left corner of the day's name, clear of the path and of her. */
+  heading: Point & { width: number };
   cards: Card[];
 };
 
@@ -48,6 +50,8 @@ export type Sizes = {
   path: number;
   /** How tall she is. */
   figure: number;
+  /** How wide one letter of a day's name is, about. */
+  letter: number;
   /** From one row to the next. */
   rowGap: number;
   /** The same, with a day's name in between. */
@@ -82,6 +86,7 @@ export function sizesFor(width: number): Sizes {
       side: 0,
       path: 15,
       figure: 124,
+      letter: 11,
       rowGap: 30,
       dayGap: 70,
       lift: Math.round((width / 390) * 44),
@@ -98,6 +103,7 @@ export function sizesFor(width: number): Sizes {
     side: (width - land) / 2,
     path: 20,
     figure: 164,
+    letter: 18,
     rowGap: 46,
     dayGap: 98,
     lift: Math.round(pictureHeight(width) * (50 / 800)),
@@ -184,7 +190,8 @@ export function layOut(
 
   type Placed = Omit<Card, "stand"> & { along: 1 | -1; last: boolean };
   const placed: Placed[] = [];
-  const laid: (Omit<Day, "cards"> & { cards: Placed[] })[] = [];
+  const laid: { day: string; top: number; heading: Point; cards: Placed[] }[] =
+    [];
   const points: Point[] = [];
 
   // The first row stands just below the horizon, its day's name on the hills.
@@ -196,12 +203,6 @@ export function layOut(
     const rows = rowsOf(stops, perRow);
     const cards: Placed[] = [];
     const firstRowTop = y - cardHeight / 2;
-    // The path comes in on the side a row starts from, so the name of the
-    // day keeps clear of it.
-    const heading = {
-      x: index > 0 && along === 1 ? bend.left + (phone ? 28 : 44) : edge + 4,
-      y: firstRowTop - (phone ? 52 : 74),
-    };
     for (const [place, ids] of rows.entries()) {
       const start = along === 1 ? edge : width - edge;
       const inset = row === 0 ? 0 : phone ? 16 : 30;
@@ -235,36 +236,44 @@ export function layOut(
     laid.push({
       day,
       top: index === 0 ? 0 : firstRowTop - (phone ? 62 : 88),
-      heading,
+      heading: { x: edge + 4, y: firstRowTop - (phone ? 48 : 68) },
       cards,
     });
   }
 
-  // Through the lower half of every card, and out to the side between rows.
+  // Through the lower half of every card, and round a bend between rows.
   const through = cardHeight * 0.06;
+  const bendFrom = (card: Placed, drop: number, next?: Point) => {
+    const x = card.along === 1 ? bend.right : bend.left;
+    // Half a circle where there is room for one, flatter where there is not.
+    const deep = Math.min(
+      drop / 2,
+      Math.max(20, Math.abs(x - card.x)),
+      Math.max(20, Math.abs(x - (next ?? card).x)),
+    );
+    return [-0.85, 0, 0.85].map((turn) => ({
+      x: x - card.along * deep * (1 - Math.cos(turn)),
+      y: card.y + through + (drop / 2) * (1 + Math.sin(turn)),
+    }));
+  };
   const first = placed[0] ?? { x: width / 2, y };
   points.push({ x: -40, y: first.y + cardHeight * 0.3 });
   for (const [index, card] of placed.entries()) {
     points.push({ x: card.x, y: card.y + through });
     const next = placed[index + 1];
-    if (next && card.last) {
-      const x = card.along === 1 ? bend.right : bend.left;
-      const drop = next.y - card.y;
-      points.push(
-        { x, y: card.y + through + drop * 0.34 },
-        { x, y: card.y + through + drop * 0.7 },
-      );
-    }
+    if (next && card.last)
+      points.push(...bendFrom(card, next.y - card.y, next));
   }
-  const end = placed[placed.length - 1] ?? { x: width / 2, y, along: 1 };
-  const out = end.along === 1 ? bend.right : bend.left;
-  points.push(
-    { x: out, y: end.y + cardHeight * 0.75 },
-    { x: width / 2, y: end.y + cardHeight * 1.45 },
-    { x: width - out, y: end.y + cardHeight * 2.3 },
-  );
+  // After the last card it goes round once more, and off the board.
+  const end = placed[placed.length - 1];
+  const height = Math.round(y + cardHeight * 1.9);
+  if (end) {
+    points.push(...bendFrom(end, cardHeight * 1.15), {
+      x: end.along === 1 ? -40 : width + 40,
+      y: height - cardHeight * 0.1,
+    });
+  }
   const path = smooth(points);
-  const height = Math.round(y + cardHeight * 1.6);
 
   const nearest = (x: number, wantedY: number) =>
     path.reduce((best, point) =>
@@ -293,12 +302,48 @@ export function layOut(
     }),
   );
 
+  // A day's name goes as far left as it can without the path or her on it.
+  const nameAt = (day: string, { x, y: top }: Point): Day["heading"] => {
+    const wide = formatWeekday(day).length * sizes.letter + 18;
+    const foot = top + (phone ? 36 : 44);
+    // What reaches into the line the name is on, and how far to each side:
+    // her, what is written under her feet, and the path.
+    const inTheWay = [
+      ...[...stands.values()].flatMap((stand) => [
+        ...(stand.y > top && stand.y - figure < foot
+          ? [{ x: stand.x, half: figure * 0.16 }]
+          : []),
+        ...(stand.y + 36 > top && stand.y < foot
+          ? [{ x: stand.x, half: 40 }]
+          : []),
+      ]),
+      ...path
+        .filter((point) => point.y > top && point.y < foot)
+        .map((point) => ({ x: point.x, half: sizes.path + 8 })),
+    ];
+    const covered = (from: number) =>
+      Math.max(
+        0,
+        ...inTheWay.map(
+          (other) =>
+            Math.min(from + wide, other.x + other.half) -
+            Math.max(from, other.x - other.half),
+        ),
+      );
+    let best = x;
+    for (let at = x; at < width - x - wide; at += 4) {
+      if (covered(at) < covered(best) - 1) best = at;
+    }
+    return { x: best, y: top, width: wide };
+  };
+
   const board: Board = {
     width,
     height,
     sizes,
     days: laid.map((day) => ({
       ...day,
+      heading: nameAt(day.day, day.heading),
       cards: day.cards.map(({ id, x, y: cardY }) => ({
         id,
         x,
@@ -347,7 +392,7 @@ function plant({ width, height, sizes, days, path }: Omit<Board, "trees">) {
       days.some(
         ({ heading }) =>
           x > heading.x - half - 6 &&
-          x < heading.x + 210 &&
+          x < heading.x + heading.width + half &&
           y > heading.y - 6 &&
           y - tall < heading.y + 46,
       ) ||
