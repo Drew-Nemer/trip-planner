@@ -3,7 +3,9 @@ import type { ReadPlan } from "@/features/confirmations/read";
 
 vi.mock("server-only", () => ({}));
 
-const { bookingQuery, plansToOffer, textsOf } = await import("./search");
+const { bookingQuery, plansToOffer, readAll, textsOf } = await import(
+  "./search"
+);
 
 const b64 = (text: string) => Buffer.from(text).toString("base64url");
 const around = { from: "2027-01-01", to: "2027-01-04" };
@@ -148,5 +150,157 @@ describe("plansToOffer", () => {
       "Lunch",
       "Dinner",
     ]);
+  });
+});
+
+describe("readAll", () => {
+  // Made-up emails, in the shapes confirmations come in.
+  const letter = (
+    from: string,
+    subject: string,
+    plain: string,
+    html?: string,
+  ) => ({
+    mimeType: "multipart/alternative",
+    headers: [
+      { name: "From", value: from },
+      { name: "Subject", value: subject },
+    ],
+    parts: [
+      { mimeType: "text/plain", body: { data: b64(plain) } },
+      ...(html ? [{ mimeType: "text/html", body: { data: b64(html) } }] : []),
+    ],
+  });
+  const dinner = (when: string) =>
+    [
+      "Priya, your reservation is confirmed",
+      "The Copper Kettle",
+      `Table for 2 on ${when} at 7:30 PM`,
+      "Confirmation #3310459871",
+      "18 Maple Street, Stowe, VT 05672",
+    ].join("\n");
+  const button =
+    '<p>The Copper Kettle</p><a href="https://tables.example/view?rid=7&amp;c=31">View reservation</a><a href="https://tables.example/cancel/7">Cancel</a>';
+
+  it("brings the booking link along, from the formatted copy of the email", () => {
+    const { plans } = readAll(
+      [
+        letter(
+          "OpenTable <no-reply@opentable.com>",
+          "Your table at The Copper Kettle",
+          dinner("Saturday, January 2, 2027"),
+          button,
+        ),
+      ],
+      around,
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0].day).toBe("2027-01-02");
+    expect(plans[0].url).toBe("https://tables.example/view?rid=7&c=31");
+  });
+
+  it("leaves the link empty when the email has none that says what it is", () => {
+    const { plans } = readAll(
+      [
+        letter(
+          "OpenTable <no-reply@opentable.com>",
+          "Your table at The Copper Kettle",
+          dinner("Saturday, January 2, 2027"),
+          '<a href="https://tables.example/cancel/7">Cancel</a>',
+        ),
+      ],
+      around,
+    );
+    expect(plans[0].url).toBeNull();
+  });
+
+  it("names an email from a booking sender that could not be read", () => {
+    const { plans, unread } = readAll(
+      [
+        letter(
+          "Amtrak <tickets@e.amtrak.com>",
+          "Your eTicket is attached",
+          "Thank you for riding with us. Your ticket is in the attached file.",
+        ),
+      ],
+      around,
+    );
+    expect(plans).toEqual([]);
+    expect(unread).toEqual([
+      { sender: "Amtrak", subject: "Your eTicket is attached" },
+    ]);
+  });
+
+  it("says nothing about other mail that only looked like a booking", () => {
+    const { unread } = readAll(
+      [
+        letter(
+          "Corner Shop <orders@shop.example>",
+          "Order confirmation",
+          "Thanks for your order. It ships soon.",
+        ),
+      ],
+      around,
+    );
+    expect(unread).toEqual([]);
+  });
+
+  it("passes over a booking sender's other mail, such as asking for a review", () => {
+    const { unread } = readAll(
+      [
+        letter(
+          "OpenTable <no-reply@opentable.com>",
+          "How was The Copper Kettle?",
+          "Tell other diners what you thought.",
+        ),
+      ],
+      around,
+    );
+    expect(unread).toEqual([]);
+  });
+
+  it("passes over a booking sender's newsletter, whatever words it uses", () => {
+    const { unread } = readAll(
+      [
+        letter(
+          "Travel Deals <deals@booking.com>",
+          "Booking ideas for your winter",
+          "Cosy cabins from $99. Unsubscribe any time.",
+        ),
+      ],
+      around,
+    );
+    expect(unread).toEqual([]);
+  });
+
+  it("names a receipt with tickets from an airline", () => {
+    const { unread } = readAll(
+      [
+        letter(
+          "Delta Air Lines <DeltaAirLines@t.delta.com>",
+          "Your Flight Receipt",
+          "Your receipt is attached as a PDF.",
+        ),
+      ],
+      around,
+    );
+    expect(unread).toEqual([
+      { sender: "Delta Air Lines", subject: "Your Flight Receipt" },
+    ]);
+  });
+
+  it("does not call a booking unread because it is for other days", () => {
+    const { plans, unread } = readAll(
+      [
+        letter(
+          "OpenTable <no-reply@opentable.com>",
+          "Your table at The Copper Kettle",
+          dinner("Saturday, April 18, 2026"),
+        ),
+      ],
+      around,
+    );
+    expect(plans).toHaveLength(1);
+    expect(unread).toEqual([]);
   });
 });

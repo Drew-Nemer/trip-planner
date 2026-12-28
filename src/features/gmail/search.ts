@@ -1,4 +1,5 @@
 import "server-only";
+import { bookingLink } from "@/features/confirmations/links";
 import {
   type Around,
   type ReadPlan,
@@ -159,6 +160,72 @@ async function ask<Answer>(address: string, pass: string): Promise<Answer> {
   return response.json();
 }
 
+/** An email that looked like a booking and could not be read. */
+export type Unread = { sender: string; subject: string };
+
+/** "OpenTable <no-reply@opentable.com>" as its name and where it is from. */
+function senderOf(email: GmailPart): { name: string; host: string } {
+  const from = header(email, "from");
+  const address = /<([^>]*)>/.exec(from)?.[1] ?? from;
+  const host = address.split("@").pop()?.trim().toLowerCase() ?? "";
+  const name = from.replace(/<[^>]*>/g, "").replace(/^["\s]+|["\s]+$/g, "");
+  return { name: name || host, host };
+}
+
+const isBookingSender = (host: string) =>
+  SENDERS.some((known) => host === known || host.endsWith(`.${known}`));
+
+/**
+ * A subject that says a booking was made, which is narrower than the words
+ * the search uses: "Booking ideas for your winter" is not one.
+ */
+const SAYS_BOOKED =
+  /\b(confirm(ed|ation)|reservation|itinerary|e-?tickets?|receipt|your (booking|tickets?|trip|stay|order))\b/i;
+
+/**
+ * The plans in one email. The link to the booking comes from the formatted
+ * copy of the email, since the plain copy that reads best has lost where
+ * its links lead.
+ */
+function plansIn(email: GmailPart, around: Around): ReadPlan[] {
+  for (const text of textsOf(email)) {
+    const reading = readConfirmation(text, around);
+    if (!reading) continue;
+    const html = firstBody(email, "text/html");
+    const link = html ? bookingLink(html) : null;
+    return reading.plans.map((plan) => ({ ...plan, url: plan.url ?? link }));
+  }
+  return [];
+}
+
+/**
+ * Everything found in a batch of emails: the plans, and the emails that
+ * are plainly a booking (from a booking sender, with a subject that says
+ * so) yet gave no plan with a day, so that nothing she is waiting for goes
+ * missing without a word. Any other mail is passed over in silence.
+ */
+export function readAll(
+  emails: GmailPart[],
+  around: Around,
+): { plans: ReadPlan[]; unread: Unread[] } {
+  const plans: ReadPlan[] = [];
+  const unread: Unread[] = [];
+  for (const email of emails) {
+    const found = plansIn(email, around).filter((plan) => plan.day !== null);
+    plans.push(...found);
+    const sender = senderOf(email);
+    const subject = header(email, "subject");
+    if (
+      found.length === 0 &&
+      isBookingSender(sender.host) &&
+      SAYS_BOOKED.test(subject)
+    ) {
+      unread.push({ sender: sender.name, subject });
+    }
+  }
+  return { plans, unread };
+}
+
 /**
  * Every plan found in her likely booking emails. Each email is read in
  * memory by the same reader a pasted confirmation goes through, and then
@@ -167,7 +234,7 @@ async function ask<Answer>(address: string, pass: string): Promise<Answer> {
 export async function readBookingEmails(
   pass: string,
   around: Around,
-): Promise<{ plans: ReadPlan[]; emails: number }> {
+): Promise<{ plans: ReadPlan[]; unread: Unread[]; emails: number }> {
   const found = await ask<{ messages?: { id: string }[] }>(
     `${GMAIL}?${new URLSearchParams({
       q: bookingQuery(),
@@ -183,12 +250,11 @@ export async function readBookingEmails(
       ),
     ),
   );
-  const plans = emails.flatMap((email) => {
-    for (const text of textsOf(email.payload ?? {})) {
-      const reading = readConfirmation(text, around);
-      if (reading) return reading.plans;
-    }
-    return [];
-  });
-  return { plans, emails: emails.length };
+  return {
+    ...readAll(
+      emails.map((email) => email.payload ?? {}),
+      around,
+    ),
+    emails: emails.length,
+  };
 }

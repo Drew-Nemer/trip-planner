@@ -5,7 +5,11 @@ import { type ReactNode, Suspense } from "react";
 import { PasteConfirmation } from "@/features/confirmations/paste-confirmation";
 import { addGmailFinds } from "@/features/gmail/actions";
 import { GMAIL_CHECK, passFor, readCheck } from "@/features/gmail/google";
-import { plansToOffer, readBookingEmails } from "@/features/gmail/search";
+import {
+  plansToOffer,
+  readBookingEmails,
+  type Unread,
+} from "@/features/gmail/search";
 import { getTrip } from "@/features/trips/queries";
 import { APP_NAME } from "@/lib/app";
 import { db, unwrap } from "@/lib/db";
@@ -64,6 +68,45 @@ function Note({
   );
 }
 
+/** The most unread emails named; the rest are counted. */
+const MOST_NAMED = 5;
+
+/**
+ * Booking emails that could not be read, by sender and subject, so that
+ * none goes missing without a word. Nothing else of them is shown or kept.
+ */
+function CouldNotRead({ unread }: { unread: Unread[] }) {
+  if (unread.length === 0) return null;
+  const one = unread.length === 1;
+  return (
+    <section className="mt-8 border-t border-line pt-5">
+      <h2 className="font-medium">
+        {one
+          ? "One booking email couldn’t be read"
+          : `${unread.length} booking emails couldn’t be read`}
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {one ? "If it is" : "If one is"} for this trip, open it in your mail,
+        copy it, and paste it on the plan.
+      </p>
+      <ul className="mt-3 space-y-1.5 text-sm">
+        {unread.slice(0, MOST_NAMED).map((email, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, shown once
+          <li key={at} className="as-typed break-words">
+            <span className="font-medium">{email.sender}</span>
+            {email.subject && `: ${email.subject}`}
+          </li>
+        ))}
+      </ul>
+      {unread.length > MOST_NAMED && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          and {unread.length - MOST_NAMED} more
+        </p>
+      )}
+    </section>
+  );
+}
+
 async function Finds({ answer }: { answer: Answer }) {
   const { code, state } = await answer;
   const check = readCheck((await cookies()).get(GMAIL_CHECK)?.value);
@@ -115,11 +158,14 @@ async function Finds({ answer }: { answer: Answer }) {
   const { fresh, already } = plansToOffer(found.plans, around, onThePlan);
   if (fresh.length === 0) {
     return (
-      <Note title="No new bookings found" back={back}>
-        {already > 0
-          ? `The ${already === 1 ? "booking" : `${already} bookings`} in your Gmail for these days ${already === 1 ? "is" : "are"} already on the plan.`
-          : `${found.emails} booking ${found.emails === 1 ? "email was" : "emails were"} looked at, and none is for this trip’s days. If you have one, paste it on the plan instead.`}
-      </Note>
+      <>
+        <Note title="No new bookings found" back={back}>
+          {already > 0
+            ? `The ${already === 1 ? "booking" : `${already} bookings`} in your Gmail for these days ${already === 1 ? "is" : "are"} already on the plan.`
+            : `${found.emails} booking ${found.emails === 1 ? "email was" : "emails were"} looked at, and none is for this trip’s days. If you have one, paste it on the plan instead.`}
+        </Note>
+        <CouldNotRead unread={found.unread} />
+      </>
     );
   }
 
@@ -143,6 +189,7 @@ async function Finds({ answer }: { answer: Answer }) {
           Back to the plan without adding
         </Link>
       </p>
+      <CouldNotRead unread={found.unread} />
     </>
   );
 }

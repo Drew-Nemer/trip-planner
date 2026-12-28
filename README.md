@@ -64,8 +64,10 @@ in. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (see `.env.example`)
 and a "Check my Gmail" button appears beside pasting a confirmation. Each
 check asks Google for a one-time, read-only pass, searches only for likely
 booking emails, runs them through the same reader as a pasted confirmation,
-and shows the plans it found to accept or leave out. No email and no pass is
-stored. While the Google app is in "Testing", only the test users listed in
-Google Cloud can use it.
+and shows the plans it found to accept or leave out. A plan keeps the link
+that opens its booking when the email has one that says so. Booking emails
+that could not be read are named by sender and subject, never dropped in
+silence. No email and no pass is stored. While the Google app is in
+"Testing", only the test users listed in Google Cloud can use it.
 
 Checks: `npm run typecheck`, `npx biome check .`, `npm run build`.
