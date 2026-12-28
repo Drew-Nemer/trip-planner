@@ -20,6 +20,19 @@ export function packingState(outfit: Pick<OutfitView, "pieces">): {
 }
 
 /**
+ * Whether a look is held as it is: she closed the lock, or every piece of
+ * every choice is packed. Nothing goes on or comes off until it is opened.
+ */
+export const isLocked = ({
+  locked,
+  pieces,
+}: {
+  locked: boolean;
+  pieces: readonly { packed: boolean }[];
+}): boolean =>
+  locked || (pieces.length > 0 && pieces.every((piece) => piece.packed));
+
+/**
  * Where an outfit falls in the trip, as text that sorts. The plans it is
  * worn for say it best; without any, the day and time of day it was given.
  * Outfits with neither come last.

@@ -58,7 +58,7 @@ export function ChoiceStack() {
         );
         return (
           <ContextMenu key={letter}>
-            <ContextMenuTrigger asChild>
+            <ContextMenuTrigger asChild disabled={room.locked}>
               <ChoiceCard
                 letter={letter}
                 name={names[at]}
@@ -77,7 +77,10 @@ export function ChoiceStack() {
                   );
                 })}
                 chosen={choice === shown}
-                onClick={choice === shown ? openMenu : () => room.show(choice)}
+                onClick={(event) => {
+                  if (choice !== shown) room.show(choice);
+                  else if (!room.refuse()) openMenu(event);
+                }}
                 className="press cursor-pointer select-none"
               >
                 <span className="block h-[88px]">
