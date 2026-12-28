@@ -356,7 +356,8 @@ export function useDressing({
   };
 
   return {
-    // What is worn, and the closet part that is open.
+    // What there is, what is worn, and the closet part that is open.
+    closet,
     on,
     wearing,
     onFigure,

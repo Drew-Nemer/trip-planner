@@ -170,7 +170,7 @@ export function flyToHanger(pieceId: string, from: Spot) {
       const hung = document.querySelector(`[data-hanger="${pieceId}"] svg`);
       const home = hung ?? document.querySelector("[data-closet]");
       const row = home
-        ?.closest("fieldset, [data-closet]")
+        ?.closest("fieldset, [data-rail], [data-closet]")
         ?.getBoundingClientRect();
       const copy = (hung?.cloneNode(true) ?? worn) as SVGSVGElement | undefined;
       if (!home || !row || !copy) return;

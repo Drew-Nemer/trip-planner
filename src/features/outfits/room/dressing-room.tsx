@@ -1,7 +1,11 @@
 "use client";
 
 import { Undo2 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useSyncExternalStore,
+} from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { frost, PieceTile } from "@/components/kit/day";
 import { DragArea, DropTarget } from "@/components/kit/motion";
@@ -12,6 +16,7 @@ import { FigureZones } from "../figure-zones";
 import { SLOT_VALUES, SLOTS } from "../garments";
 import { OutfitFigure } from "../outfit-figure";
 import { Hand, WornPieces, wornKind } from "../worn-pieces";
+import { Closet, PieceBar } from "./closet";
 import { ClosetRail } from "./closet-rail";
 import { useRoom } from "./dressing";
 import { ROOM, VIEWS } from "./pictures";
@@ -41,6 +46,7 @@ export function DressingRoom({
 }) {
   const room = useRoom();
   const { wearing } = room;
+  const wide = useWide();
 
   return (
     <DragArea onDrop={room.drop} className={styles.room}>
@@ -68,29 +74,35 @@ export function DressingRoom({
           </div>
         </DropTarget>
         <Worn />
-        <div className={styles.actions}>
-          {room.undo && (
-            <button
-              type="button"
-              aria-label={room.undo.label}
-              title={room.undo.label}
-              className={`press ${frost("button")} ${styles.action}`}
-              onClick={room.undo.run}
-            >
-              <Undo2 className="size-[19px]" aria-hidden /> Undo
-            </button>
-          )}
-        </div>
+        {wide !== true && (
+          <div className={styles.actions}>
+            {room.undo && (
+              <button
+                type="button"
+                aria-label={room.undo.label}
+                title={room.undo.label}
+                className={`press ${frost("button")} ${styles.action}`}
+                onClick={room.undo.run}
+              >
+                <Undo2 className="size-[19px]" aria-hidden /> Undo
+              </button>
+            )}
+          </div>
+        )}
         {weather}
+        {wide !== false && <PieceBar />}
       </div>
       {children}
-      <DropTarget
-        id="tray"
-        accepts={wearing.map((piece) => wornKind(piece.id))}
-        className={`${styles.railPlace} rounded-[22px]`}
-      >
-        <ClosetRail />
-      </DropTarget>
+      {wide !== true && (
+        <DropTarget
+          id="tray"
+          accepts={wearing.map((piece) => wornKind(piece.id))}
+          className={`${styles.railPlace} rounded-[22px]`}
+        >
+          <ClosetRail />
+        </DropTarget>
+      )}
+      {wide !== false && <Closet />}
       <ol aria-label="Wearing" className="sr-only">
         {SLOT_VALUES.flatMap((slot) => {
           const here = wearing.filter((piece) => piece.slot === slot);
@@ -107,6 +119,26 @@ export function DressingRoom({
     </DragArea>
   );
 }
+
+const WIDE = "(min-width: 64rem)";
+
+function onWide(changed: () => void) {
+  const media = window.matchMedia(WIDE);
+  media.addEventListener("change", changed);
+  return () => media.removeEventListener("change", changed);
+}
+
+/**
+ * Whether the closet stands beside her, as on a computer, or she has the rail
+ * under her. Before the browser has said, both are there and the style sheet
+ * shows the right one; after that only that one is.
+ */
+const useWide = () =>
+  useSyncExternalStore<boolean | null>(
+    onWide,
+    () => window.matchMedia(WIDE).matches,
+    () => null,
+  );
 
 /** The wallpaper, the floor, the window and what is outside, the curtains. */
 function Scenery({ view }: { view: keyof typeof VIEWS }) {

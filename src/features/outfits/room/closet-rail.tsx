@@ -4,12 +4,11 @@ import { Check, ChevronDown, Luggage, PersonStanding } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { HangerItem, HangerRail } from "@/components/kit/day";
-import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
+import { MENU_PANEL } from "@/components/kit/menu-style";
 import { Sheet } from "@/components/sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -21,6 +20,7 @@ import { SLOTS } from "../garments";
 import { ONE_AT_A_TIME } from "../use-dressing";
 import { useParts, useRoom } from "./dressing";
 import { hairSaid } from "./hair-note";
+import { MenuChoice } from "./menu-choice";
 import { NONE, shortNames } from "./names";
 
 const SMALL =
@@ -73,7 +73,9 @@ function PartRail() {
   const takeOff = (ids: string[]) => ids.length > 0 && room.swap(ids, null);
   const putOn = (id: string) => {
     const piece = pieces.find((each) => each.id === id);
-    if (piece) room.putOn(piece);
+    if (!piece) return;
+    room.putOn(piece);
+    room.setPicked(id);
   };
   const shared = {
     rod: "brass" as const,
@@ -237,7 +239,7 @@ function HairRail() {
 }
 
 /** The styling note, for what tapping can't say: "curl the ends, red lip". */
-function NoteButton() {
+export function NoteButton() {
   const { note, writeNote } = useRoom();
   return (
     <Sheet title="Styling note" trigger="Note" triggerClassName={SMALL}>
@@ -263,7 +265,7 @@ function NoteButton() {
 }
 
 /** The piece Change is about: its name, and the sheet that changes it. */
-export function Chosen({ none }: { none: string }) {
+export function Chosen({ none = "" }: { none?: string }) {
   const { chosen: piece, packed, pack, restyle } = useRoom();
   if (!piece) return <span className={NAME}>{none}</span>;
   const isPacked = packed.includes(piece.id);
@@ -317,34 +319,25 @@ function ClosetMenu() {
         <ChevronDown className="size-[15px]" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={MENU_PANEL}>
-        <DropdownMenuItem className={MENU_ROW} onSelect={room.showWorn}>
-          <PersonStanding aria-hidden />
-          <span className="flex-1">Only what’s on</span>
-          {onlyWorn && <Check aria-label="Showing now" />}
-        </DropdownMenuItem>
+        <MenuChoice
+          icon={PersonStanding}
+          on={onlyWorn}
+          onSelect={room.showWorn}
+        >
+          Only what’s on
+        </MenuChoice>
         <DropdownMenuSeparator />
-        {parts.map(({ slot, count }) => {
-          const Icon = SLOT_ICONS[slot];
-          const isOpen =
-            !room.wearingOnly && !room.atHair && room.slot === slot;
-          return (
-            <DropdownMenuItem
-              key={slot}
-              className={MENU_ROW}
-              onSelect={() => room.open(slot)}
-            >
-              <Icon aria-hidden />
-              <span className="flex-1">{SLOTS[slot]}</span>
-              {isOpen ? (
-                <Check aria-label="Showing now" />
-              ) : (
-                <span className="text-muted-foreground tabular-nums">
-                  {count || ""}
-                </span>
-              )}
-            </DropdownMenuItem>
-          );
-        })}
+        {parts.map(({ slot, count }) => (
+          <MenuChoice
+            key={slot}
+            icon={SLOT_ICONS[slot]}
+            count={count}
+            on={!room.wearingOnly && !room.atHair && room.slot === slot}
+            onSelect={() => room.open(slot)}
+          >
+            {SLOTS[slot]}
+          </MenuChoice>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

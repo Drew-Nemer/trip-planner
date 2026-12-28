@@ -130,7 +130,7 @@
 .worn button[data-on="curtain"] {
   --size: calc(var(--step) * 0.78);
 }
-.worn button svg[viewBox] {
+.worn button > :first-child svg {
   width: calc(var(--size) - 10px);
   height: calc(var(--size) - 10px);
 }
@@ -183,4 +183,203 @@
   right: 10px;
   bottom: calc(var(--frame-bottom) + 10px);
   left: 10px;
+}
+
+/* On a computer she stands to the left, and the closet itself is on the right
+   instead of a rail. The curtains hang beside the window rather than at the
+   edges of the screen. */
+.bar,
+.closet {
+  display: none;
+}
+@media (min-width: 64rem) {
+  .room {
+    --closet: clamp(20rem, 26.7cqw, 29rem);
+    --side: calc(var(--closet) + 28px);
+    --floor-gap: 0px;
+    --foot: calc(var(--h) - 41px);
+    --ceiling: calc(var(--frame-top) + 8px);
+  }
+  .stage {
+    --u: min(
+      calc((var(--foot) - var(--ceiling)) / 530),
+      calc((100cqw - var(--side)) / 400)
+    );
+    --mid: calc((100cqw - var(--side)) / 2);
+  }
+  .target {
+    right: var(--side);
+  }
+  .curtain[data-side="left"] {
+    left: calc(var(--mid) - 184 * var(--u));
+    width: calc(50 * var(--u));
+  }
+  .curtain[data-side="right"] {
+    right: auto;
+    left: calc(var(--mid) + 138 * var(--u));
+    width: calc(59 * var(--u));
+  }
+  .worn {
+    --step: clamp(50px, calc(var(--room) / var(--worn)), 85px);
+    right: auto;
+    left: calc(var(--mid) + 167.5 * var(--u));
+    transform: translateX(-50%);
+  }
+  .actions,
+  .railPlace {
+    display: none;
+  }
+  /* On the other curtain, so the bar under her has room. */
+  .weather {
+    top: calc(var(--ceiling) + 14px);
+    bottom: auto;
+    left: calc(var(--mid) - 159 * var(--u) - 22px);
+  }
+  .bar {
+    position: absolute;
+    bottom: 14px;
+    left: var(--mid);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 52px;
+    max-width: calc(330 * var(--u));
+    padding: 0 8px 0 20px;
+    border-radius: 18px;
+    transform: translateX(-50%);
+  }
+  .bar:empty {
+    display: none;
+  }
+
+  /* Its drawing is 342 wide: `--g` is one of the drawing's pixels. */
+  .closet {
+    --g: calc(var(--closet) / 342px * 1px);
+    position: absolute;
+    top: calc(var(--frame-top) + 22px);
+    right: 14px;
+    bottom: 14px;
+    display: grid;
+    grid-template-rows: 296fr 240fr 158fr;
+    width: var(--closet);
+  }
+  .cap {
+    position: absolute;
+    inset: -10px -3px auto;
+    height: 10px;
+    background-size: 100% 100%;
+  }
+  .bay {
+    position: relative;
+    min-height: 0;
+    background-size: 100% 100%;
+  }
+  .closetHead {
+    position: absolute;
+    z-index: 2;
+    top: 10px;
+    right: 14px;
+    left: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 46px;
+    padding: 0 6px 0 16px;
+    border-radius: 16px;
+  }
+  .row {
+    position: absolute;
+    right: calc(12 * var(--g));
+    bottom: 7%;
+    left: calc(12 * var(--g));
+    display: flex;
+    justify-content: space-evenly;
+  }
+  .bay:nth-child(1) .row {
+    top: 24.5%;
+  }
+  .bay:nth-child(2) .row {
+    top: 6%;
+  }
+  .bay:nth-child(3) .row {
+    top: 14%;
+    bottom: 20%;
+  }
+  .row[data-stand] {
+    align-items: flex-end;
+  }
+  .bay:not(:nth-child(3)) .row[data-stand] {
+    bottom: 8.5%;
+  }
+  /* One garment, `--w` by `--h` in the figure's own units. It gives up its
+     width when the rod is full, so the pieces overlap as they do in a closet,
+     and comes to the front when it is pointed at. */
+  .garment {
+    --k: calc(0.62 * var(--g));
+    position: relative;
+    flex: 0 1 calc(var(--w) * var(--k));
+    min-width: 0;
+    height: 100%;
+    cursor: pointer;
+  }
+  .garment:is(:hover, :focus-visible, [data-in-hand]) {
+    z-index: 1;
+  }
+  .cloth {
+    position: absolute;
+    top: calc(17 * var(--g));
+    left: 50%;
+    display: grid;
+    place-items: center;
+    aspect-ratio: var(--w) / var(--h);
+    height: min(calc(var(--h) * var(--k)), calc(100% - 17 * var(--g)));
+    transform: translateX(-50%);
+    transition: transform 180ms var(--spring);
+  }
+  .garment:is(:hover, :focus-visible) .cloth {
+    transform: translateX(-50%) scale(1.05);
+  }
+  .woodHanger {
+    position: absolute;
+    top: calc(-5 * var(--g));
+    left: 50%;
+    width: calc(48 * var(--g));
+    transform: translateX(-50%);
+  }
+  .row[data-stand] .garment {
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .row[data-stand] .cloth {
+    top: auto;
+    bottom: 0;
+    height: calc(68 * var(--g));
+    aspect-ratio: 1;
+  }
+
+  .heads {
+    position: absolute;
+    inset: 4% 14px 9%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-content: end;
+    gap: 2px 6px;
+  }
+  .head {
+    display: grid;
+    justify-items: center;
+    padding: 3px 2px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 700;
+  }
+  .head > svg {
+    width: calc(50 * var(--g));
+  }
+  .head[aria-pressed="true"] {
+    outline: 2.5px solid var(--foreground);
+    background: rgb(255 255 255 / 0.55);
+  }
 }
