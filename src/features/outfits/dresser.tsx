@@ -1,14 +1,18 @@
 "use client";
 
-import { Ban, Check, Plus } from "lucide-react";
+import { Ban, Check, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { iconFor, SLOT_ICONS, Suitcase } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
+import { Sheet } from "@/components/sheet";
 import { TileHook } from "@/components/tile-hook";
 import type { Figure } from "@/features/spaces/avatar";
 import type { PackingItem } from "@/lib/database.types";
+import { type Changes, lookWith, summaryOf } from "./croquis/details";
+import { PieceEditor } from "./croquis/piece-editor";
+import { LookPicture } from "./croquis/piece-picture";
 import { FigureZones } from "./figure-zones";
 import {
   GARMENT_SUGGESTIONS,
@@ -113,6 +117,7 @@ export function Dresser({
   onAdd,
   onPack,
   onStyling,
+  onLook,
 }: {
   /** The outfit's name, who and when it is for, and its styling note. */
   name: string;
@@ -134,6 +139,8 @@ export function Dresser({
   /** Ticks pieces as packed, or unticks them. */
   onPack: (ids: string[], packed: boolean) => Promise<unknown>;
   onStyling: (text: string) => Promise<unknown>;
+  /** Keeps what was changed about a piece; null goes back to its name. */
+  onLook: (id: string, changes: Changes | null) => Promise<unknown>;
 }) {
   const [on, change] = useOptimistic(
     worn,
@@ -148,6 +155,11 @@ export function Dresser({
       packed
         ? [...new Set([...current, ...ids])]
         : current.filter((id) => !ids.includes(id)),
+  );
+  const [looks, setLooks] = useOptimistic(
+    new Map(closet.map((piece) => [piece.id, piece.look])),
+    (current, { id, look }: { id: string; look: Changes | null }) =>
+      new Map(current).set(id, look),
   );
   const [, startTransition] = useTransition();
 
@@ -166,7 +178,12 @@ export function Dresser({
   const pieces = bySlot.get(slot) ?? [];
   const wearing = closet
     .filter((piece) => on.includes(piece.id))
-    .map((piece) => ({ id: piece.id, name: piece.name, slot: slotFor(piece) }));
+    .map((piece) => ({
+      id: piece.id,
+      name: piece.name,
+      slot: slotFor(piece),
+      look: looks.get(piece.id),
+    }));
   const label = SLOTS[slot].toLowerCase();
   const [coatOff, setCoatOff] = useState(false);
   const hasLayer = wearing.some((piece) => piece.slot === "layer");
@@ -227,6 +244,12 @@ export function Dresser({
       await saved(() => onWear(piece.id, true));
     });
   };
+
+  const restyle = (id: string, look: Changes | null) =>
+    startTransition(async () => {
+      setLooks({ id, look });
+      await saved(() => onLook(id, look));
+    });
 
   const pack = (ids: string[], nowPacked: boolean) => {
     setJustPacked(nowPacked ? ids : null);
@@ -461,19 +484,52 @@ export function Dresser({
           })}
         </div>
 
-        <p
-          aria-live="polite"
-          className="mt-0.5 mb-1.5 flex items-baseline justify-between gap-3"
-        >
-          <span className="min-w-0 truncate font-display text-[17px] leading-tight">
-            {wornHere.length > 0
-              ? wornHere.map((piece) => piece.name).join(", ")
-              : `No ${label} on`}
-          </span>
+        <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+          <div aria-live="polite" className="flex min-w-0 flex-wrap gap-x-3">
+            {wornHere.length === 0 && (
+              <span className="font-display text-[17px] leading-tight">
+                No {label} on
+              </span>
+            )}
+            {wornHere.map((piece) =>
+              lookWith(piece.name, slot) ? (
+                <Sheet
+                  key={piece.id}
+                  title={piece.name}
+                  triggerLabel={`Change how ${piece.name} looks`}
+                  triggerClassName="press inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-left"
+                  trigger={
+                    <>
+                      <span className="line-clamp-2 min-w-0 font-display text-[17px] leading-tight">
+                        {piece.name}
+                      </span>
+                      <span className="tag">
+                        <Pencil className="size-3" aria-hidden /> Change
+                      </span>
+                    </>
+                  }
+                >
+                  <PieceEditor
+                    name={piece.name}
+                    slot={slot}
+                    changes={looks.get(piece.id)}
+                    onChange={(look) => restyle(piece.id, look)}
+                  />
+                </Sheet>
+              ) : (
+                <span
+                  key={piece.id}
+                  className="self-center font-display text-[17px] leading-tight"
+                >
+                  {piece.name}
+                </span>
+              ),
+            )}
+          </div>
           <span className="label-tiny shrink-0 text-muted-foreground">
             {wornHere.length} of {pieces.length}
           </span>
-        </p>
+        </div>
 
         <div className="relative mt-1">
           <div
@@ -513,6 +569,7 @@ export function Dresser({
             {pieces.map((piece) => {
               const isOn = on.includes(piece.id);
               const Icon = iconFor(piece.name, SLOT_ICONS[slot]);
+              const look = lookWith(piece.name, slot, looks.get(piece.id));
               return (
                 <li key={piece.id} className="w-[76px] shrink-0">
                   <button
@@ -531,10 +588,14 @@ export function Dresser({
                     <span
                       className={`tile mx-auto grid place-items-center ${isOn ? "tile-on" : ""}`}
                     >
-                      <Icon
-                        className={`size-[26px] ${isOn ? "text-foreground" : "text-muted-foreground"}`}
-                        aria-hidden
-                      />
+                      {look ? (
+                        <LookPicture look={look} size={54} />
+                      ) : (
+                        <Icon
+                          className={`size-[26px] ${isOn ? "text-foreground" : "text-muted-foreground"}`}
+                          aria-hidden
+                        />
+                      )}
                       {isOn && (
                         <span className="animate-land absolute -top-px -right-px grid size-4 place-items-center bg-foreground text-background">
                           <Check className="size-3 stroke-[3]" aria-hidden />
@@ -586,6 +647,17 @@ export function Dresser({
               suggestions={GARMENT_SUGGESTIONS.filter(
                 (name) => slotByName(name) === slot,
               )}
+              preview={(typed) => {
+                const look = lookWith(typed, slotByName(typed) ?? slot);
+                return (
+                  look && (
+                    <p className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
+                      <LookPicture look={look} size={64} />
+                      {summaryOf(look)}
+                    </p>
+                  )
+                );
+              }}
             />
           </div>
         )}
@@ -593,8 +665,8 @@ export function Dresser({
 
       {uncolored && (
         <p className="mt-3 text-sm text-muted-foreground lg:col-start-2">
-          Add a color to a name, like “black {uncolored.toLowerCase()}”, to see
-          it colored in.
+          {uncolored} has no color yet. Put one in its name, or open it here and
+          tap Change.
         </p>
       )}
 

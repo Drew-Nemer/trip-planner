@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { GarmentPicture } from "../garment-picture/garment-picture";
 import { garmentShapeFor } from "../garment-picture/shapes";
-import type { CroquisSlot, Look } from "./croquis";
+import type { CroquisSlot, Look, Shape } from "./croquis";
 import { FigureDefs, Piece } from "./croquis-figure";
 import { lookWith } from "./details";
 import { drawPiece, NECK_VIEW_BOX } from "./piece";
@@ -46,6 +46,29 @@ export function LookPicture({
       {keyed.map(({ shape, key }) => (
         <Piece key={key} shape={shape} id={id} crisp />
       ))}
+    </svg>
+  );
+}
+
+/** A square of the piece's own cloth: its colour, pattern and material. */
+export function Swatch({ look, size = 40 }: { look: Look; size?: number }) {
+  const id = useId();
+  const shape: Shape = {
+    // Drawn over part of the figure's own space, so the pattern is the same
+    // size here as it is on the clothes, seen from closer.
+    d: "M90 120H142V172H90Z",
+    fill: look.color,
+    sketch: !look.colorKnown,
+    print: look.print,
+    material: look.material,
+    line: "none",
+  };
+  return (
+    <svg viewBox="90 120 52 52" width={size} height={size} aria-hidden="true">
+      <defs>
+        <FigureDefs id={id} shapes={[shape]} />
+      </defs>
+      <Piece shape={shape} id={id} crisp />
     </svg>
   );
 }

@@ -161,6 +161,11 @@ export type PackingItem = {
   size: string | null;
   /** Set only when the name alone does not say where it is worn. */
   slot: GarmentSlot | null;
+  /**
+   * What someone changed about how it is drawn, such as its neckline or
+   * colour. Null when its name says it all. `croquis/details.ts` reads it.
+   */
+  look: Record<string, string> | null;
   quantity: number;
   packed: boolean;
   packed_at: string | null;
@@ -322,6 +327,7 @@ export type Database = {
         | "pocket"
         | "size"
         | "slot"
+        | "look"
         | "quantity"
         | "packed"
         | "packed_at"
