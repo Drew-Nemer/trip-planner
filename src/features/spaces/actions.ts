@@ -1,6 +1,5 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,7 +8,7 @@ import {
   BUILDS_OFFERED,
   HAIR_STYLES,
 } from "@/features/outfits/croquis/croquis";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { db, unwrap } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -19,6 +18,7 @@ import {
   text,
 } from "@/lib/forms";
 import { routes } from "@/lib/routes";
+import { openSpace } from "./create";
 import { getSpace } from "./queries";
 
 const newSpace = z.object({
@@ -33,21 +33,11 @@ export async function createSpace(formData: FormData): Promise<ActionResult> {
     (name): name is string => name !== null,
   );
 
-  // The key is the only thing that opens this space, so it is long and random.
-  const spaceKey = randomBytes(24).toString("base64url");
-  const client = db(spaceKey);
-  const space = unwrapRow(
-    await client
-      .from("spaces")
-      .insert({ access_key: spaceKey, name: `${names.join(" & ")}’s trips` })
-      .select("id")
-      .single(),
+  const spaceKey = await openSpace(
+    { name: `${names.join(" & ")}’s trips` },
+    names,
   );
-  unwrap(
-    await client
-      .from("people")
-      .insert(names.map((name) => ({ space_id: space.id, name }))),
-  );
+  if (!spaceKey) throw new Error("A new space was refused");
   // Someone signed in gets their new space saved to their account.
   await saveSpaceIfSignedIn(spaceKey);
   redirect(routes.space(spaceKey));
