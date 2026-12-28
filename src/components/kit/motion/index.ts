@@ -7,11 +7,21 @@ export { Dock, DockItem } from "./dock";
 export {
   DragArea,
   DragPiece,
+  DropSpot,
   DropTarget,
+  useCarried,
   useDragPiece,
   useDropTarget,
 } from "./drag";
 export { ExpandGroup, ExpandRow } from "./expand-row";
+export {
+  flyHome,
+  flyIntoBag,
+  flyOn,
+  flyOutOfBag,
+  slideAcross,
+  useFlying,
+} from "./flights";
 export {
   PressAndHold,
   type SwipeAction,
@@ -23,6 +33,7 @@ export { moveRow, type Place } from "./logic";
 export { MoveBoard, type MoveDay, MoveList, MoveRow } from "./move";
 export { RollingNumber } from "./rolling-number";
 export { SendButton } from "./send-button";
+export { SlideTile, type TileSlide } from "./slide-tile";
 export { FadeSwap, type Segment, SlidingSegments } from "./sliding-segments";
 export { Trail, TrailStop } from "./trail";
 export { useReducedMotion } from "./use-reduced-motion";

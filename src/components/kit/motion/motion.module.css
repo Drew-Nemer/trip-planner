@@ -103,19 +103,19 @@
   /* The copy that follows the finger. It lives on the page itself, so no
      scrolling row can cut it off. */
   .inHand {
-    position: fixed;
-    top: 0;
-    left: 0;
     z-index: 60;
     pointer-events: none;
-    translate: var(--x, 0) var(--y, 0);
+    /* The third length keeps it on a layer of its own, which moves smoothly
+       and, unlike `will-change`, is drawn again sharp when it has grown. */
+    translate: var(--x, 0) var(--y, 0) 0;
     rotate: -7deg;
-    scale: 1.06;
+    /* It grows about the finger, to its real size over the place it fits. */
+    scale: calc(var(--grow, 1) * 1.06);
+    transform-origin: var(--held, 50% 50%);
     filter: var(--hand-shadow, drop-shadow(0 16px 14px rgb(17 17 20 / 0.32)));
     transition:
       rotate 150ms var(--spring),
-      scale 150ms var(--spring);
-    will-change: translate;
+      scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @starting-style {
     .inHand {
@@ -123,22 +123,37 @@
       scale: 1;
     }
   }
-  /* Clothes hang straight from the hook, after one small swing. */
+  /* Clothes hang from the top and trail behind the hand as it moves. */
   .inHand[data-hangs] {
     rotate: 0deg;
-    transform-origin: 50% 0;
-    animation: swing 400ms ease-out;
   }
-  @keyframes swing {
-    25% {
-      transform: rotate(7deg);
-    }
-    60% {
-      transform: rotate(-4deg);
-    }
-    85% {
-      transform: rotate(1.5deg);
-    }
+  .hanging {
+    width: 100%;
+    height: 100%;
+    rotate: var(--swing, 0deg);
+    transform-origin: 50% 0;
+  }
+  /* Let go over its place: it glides onto it, or into the bag. */
+  .inHand[data-landing] {
+    rotate: 0deg;
+    scale: var(--grow, 1);
+    transition:
+      translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      rotate 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      scale 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .inHand[data-landing="in"] {
+    opacity: 0;
+    transition:
+      translate 200ms cubic-bezier(0.4, 0, 0.6, 1),
+      scale 200ms cubic-bezier(0.4, 0, 0.6, 1),
+      opacity 60ms linear 140ms;
+  }
+  .inHand[data-landing="done"] {
+    transition: none;
+  }
+  :is(.inHand[data-landing], .inHand[data-returning]) > .hanging {
+    transition: rotate 180ms ease-out;
   }
   /* Let go over nothing: it goes back where it came from. */
   .inHand[data-returning] {
@@ -164,6 +179,29 @@
   }
   .target[data-over]::after {
     border: 2px solid var(--foreground);
+  }
+  /* A bag needs no outline: it rises when something is above it. */
+  .target[data-takes="in"]::after {
+    content: none;
+  }
+  /* The place on her where it belongs: its shape in light, with a warm edge
+     so that it also shows on snow. */
+  .spot {
+    position: absolute;
+    opacity: 0.6;
+    pointer-events: none;
+    transition: opacity 150ms ease-out;
+    animation: fade 180ms ease-out;
+  }
+  .spot > * {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: brightness(0) invert(1) drop-shadow(0 0 3px #fff)
+      drop-shadow(0 0 7px rgb(255 190 80));
+  }
+  .target[data-over] .spot {
+    opacity: 0.85;
   }
   /* Arriving: the same settle the theme's `animate-land` uses. */
   @keyframes land {
@@ -839,6 +877,96 @@
     transform: scale(1);
   }
 
+  /* ── A tile that slides to pack what is on it ────────────────────────── */
+
+  .slideTile {
+    position: relative;
+    display: block;
+    flex: none;
+    width: fit-content;
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .slideFace {
+    transform: translateX(var(--dx, 0px));
+    transition: transform 220ms var(--spring);
+  }
+  .slideFace[data-sliding] {
+    transition: transform 50ms linear;
+  }
+  /* Far enough: it clicks open, out of the way of what letting go will do. */
+  .slideFace[data-open] {
+    transition: transform 130ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .slideFace[data-open="right"] {
+    transform: translateX(calc(100% + 5px));
+  }
+  .slideFace[data-open="left"] {
+    transform: translateX(calc(-100% - 5px));
+  }
+  .slideFace img,
+  .slideFace svg {
+    -webkit-user-drag: none;
+  }
+  .slidePlace {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    display: grid;
+    /* As wide as its words where the tile is smaller than they are. */
+    min-width: 100%;
+    height: 100%;
+    padding: 0 5px;
+    transform: translateX(-50%);
+    place-content: center;
+    place-items: center;
+    gap: 1px;
+    border-radius: 30%;
+    color: var(--foreground);
+    background: rgb(255 255 255 / 0.8);
+    font-size: 11px;
+    line-height: 13px;
+    font-weight: 800;
+    white-space: nowrap;
+    transition:
+      color 120ms ease-out,
+      background-color 120ms ease-out;
+  }
+  .slidePlace svg {
+    width: 20px;
+    height: 20px;
+  }
+  .slidePlace[data-armed] {
+    color: var(--background);
+    background: var(--foreground);
+  }
+  .slidePlace[data-armed][data-tone="done"] {
+    color: var(--brand-foreground);
+    background: var(--brand);
+  }
+  /* The first time it slides a little by itself, to show that it can. */
+  .slideTile[data-nudge] .slideFace {
+    animation: nudge 400ms ease-in-out 600ms;
+  }
+  .slideTile[data-nudge] .slidePlace {
+    opacity: 0;
+    animation: nudge-place 400ms ease-in-out 600ms;
+  }
+  @keyframes nudge {
+    45%,
+    60% {
+      transform: translateX(22px);
+    }
+  }
+  @keyframes nudge-place {
+    10%,
+    90% {
+      opacity: 1;
+    }
+  }
+
   /* ── Press and hold ──────────────────────────────────────────────────── */
 
   .hold {
@@ -869,10 +997,7 @@
   .inHand[data-returning],
   .inHand:has(> .moveRow) {
     rotate: 0deg;
-    scale: 1;
-  }
-  .inHand[data-hangs] {
-    animation: none;
+    scale: var(--grow, 1);
   }
   .depthInner {
     transform: none;

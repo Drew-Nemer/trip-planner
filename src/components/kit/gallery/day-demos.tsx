@@ -134,15 +134,15 @@ const COATS: {
   shape: GarmentShape;
   color: string;
 }[] = [
-  { id: "coat", name: "Coat", shape: "coat", color: "#b98a52" },
-  { id: "blazer", name: "Blazer", shape: "blazer", color: "#2b2b30" },
-  { id: "puffer", name: "Puffer", shape: "puffer", color: "#b3262e" },
-  { id: "cardigan", name: "Cardigan", shape: "cardigan", color: "#9a9a9e" },
-  { id: "jacket", name: "Jacket", shape: "jacket", color: "#4f78ad" },
+  { id: "day-coat", name: "Coat", shape: "coat", color: "#b98a52" },
+  { id: "day-blazer", name: "Blazer", shape: "blazer", color: "#2b2b30" },
+  { id: "day-puffer", name: "Puffer", shape: "puffer", color: "#b3262e" },
+  { id: "day-cardigan", name: "Cardigan", shape: "cardigan", color: "#9a9a9e" },
+  { id: "day-jacket", name: "Jacket", shape: "jacket", color: "#4f78ad" },
 ];
 
 export function PieceDemo() {
-  const [coat, setCoat] = useState<string | null>("coat");
+  const [coat, setCoat] = useState<string | null>("day-coat");
   const [changing, setChanging] = useState(true);
   const [packed, setPacked] = useState(false);
   const on = COATS.find((one) => one.id === coat);

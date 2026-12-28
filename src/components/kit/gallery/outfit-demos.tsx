@@ -2,19 +2,35 @@
 
 // The pieces drawn for Outfits: names on a shelf, and worn pieces on a curtain.
 
+import { Luggage, Undo2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Hair } from "@/components/icons";
+import { Hanger } from "@/components/icons";
 import { GarmentPicture } from "@/features/outfits/garment-picture/garment-picture";
 import type { GarmentShape } from "@/features/outfits/garment-picture/shapes";
 import {
+  BagCount,
   ChoiceCard,
   HangerItem,
   HangerRail,
   Missing,
   NamePlate,
+  Padlock,
   PieceTile,
 } from "../day";
-import { DragArea, DragPiece, DropTarget } from "../motion";
+import {
+  DragArea,
+  DragPiece,
+  DropSpot,
+  DropTarget,
+  flyHome,
+  flyIntoBag,
+  flyOn,
+  flyOutOfBag,
+  SlideTile,
+  slideAcross,
+  useCarried,
+  useFlying,
+} from "../motion";
 import curtain from "./curtain.jpg";
 import quilt from "./quilt.jpg";
 import shelf from "./shelf.jpg";
@@ -113,19 +129,83 @@ const EXTRAS: {
   { id: "beanie", name: "Beanie", shape: "beanie", color: "#4f78ad" },
 ];
 
+/** Where a coat lies on the panel that stands in for her, in percent. */
+const PLACE = { left: 6, top: 11, width: 88, height: 78 };
+
+/** The place on her where the coat in the hand belongs. */
+function CoatSpot() {
+  const carried = useCarried();
+  const coat = COATS.find((one) => one.id === carried?.id);
+  if (!coat || carried?.type !== "hanger") return null;
+  return (
+    <DropSpot at={PLACE}>
+      <GarmentPicture shape={coat.shape} color={coat.color} size={112} />
+    </DropSpot>
+  );
+}
+
 /**
  * What the dressing room is made of: two choices of the look, the piece that
- * is on, worn pieces on the curtain, and the rail under them. A coat can be
- * pulled off the rail and dropped above it, or dropped back.
+ * is on, worn pieces on the curtain, the bag, the lock, and the rail under
+ * them. A coat can be pulled off the rail and dropped above it, or dropped
+ * back. The tiles slide right to pack and left to take out.
  */
 export function DressingRoom() {
   const [coat, setCoat] = useState<string | null>("camel");
   const [extras, setExtras] = useState<string[]>(["necklace"]);
-  const [packed, setPacked] = useState(false);
+  const [packed, setPacked] = useState<string[]>([]);
+  const [closed, setClosed] = useState(false);
+  const [tugs, setTugs] = useState(0);
+  const flying = useFlying();
   const on = COATS.find((one) => one.id === coat);
+  const refuse = () => setTugs((times) => times + 1);
+
+  function wear(next: string | null) {
+    if (closed) return refuse();
+    if (next === coat) return;
+    if (coat) flyHome(coat);
+    if (next) flyOn(next);
+    setCoat(next);
+  }
+  function choose(next: string) {
+    if (next === coat) return;
+    slideAcross({
+      off: coat ? [coat] : [],
+      on: [next],
+      toward: next === "cardigan" ? 1 : -1,
+    });
+    setCoat(next);
+  }
+  function pack(id: string, into: boolean) {
+    if (into === packed.includes(id)) return;
+    if (into) flyIntoBag(id);
+    else flyOutOfBag(id);
+    setPacked(into ? [...packed, id] : packed.filter((one) => one !== id));
+  }
+  const slides = (id: string, takeOff?: () => void) => {
+    const isIn = packed.includes(id);
+    return {
+      right: isIn
+        ? undefined
+        : {
+            label: "Pack",
+            icon: Luggage,
+            tone: "done" as const,
+            onSlide: () => pack(id, true),
+          },
+      left: isIn
+        ? { label: "Take out", icon: Undo2, onSlide: () => pack(id, false) }
+        : takeOff && { label: "Take off", icon: Hanger, onSlide: takeOff },
+    };
+  };
+
   return (
     <DragArea
-      onDrop={(piece, target) => setCoat(target === "figure" ? piece : null)}
+      onDrop={(piece, target) => {
+        if (target === "figure") wear(piece);
+        else if (target === "rail") wear(null);
+        else pack(piece, true);
+      }}
     >
       <div className="grid max-w-3xl grid-cols-1 overflow-hidden rounded-2xl">
         <div
@@ -136,14 +216,14 @@ export function DressingRoom() {
           }}
         >
           <div className="grid gap-6">
-            {COATS.filter((one) => one.letter).map((one, place) => (
+            {COATS.filter((one) => one.letter).map((one) => (
               <ChoiceCard
                 key={one.id}
                 letter={one.letter ?? ""}
                 name={one.name}
-                toPack={place}
+                toPack={packed.includes(one.id) ? 0 : 1}
                 missing={
-                  place > 0 && (
+                  !packed.includes(one.id) && (
                     <GarmentPicture
                       shape={one.shape}
                       color={one.color}
@@ -152,7 +232,7 @@ export function DressingRoom() {
                   )
                 }
                 chosen={coat === one.id}
-                onClick={() => setCoat(one.id)}
+                onClick={() => choose(one.id)}
               >
                 <GarmentPicture
                   shape={one.shape}
@@ -166,41 +246,98 @@ export function DressingRoom() {
           <DropTarget
             id="figure"
             accepts={["hanger"]}
-            className="grid h-44 w-32 place-items-center rounded-3xl bg-white/85 sm:w-44"
+            near={24}
+            className="relative grid h-36 w-32 place-items-center rounded-3xl bg-white/85 sm:w-44"
           >
-            {on ? (
-              <DragPiece
-                id={on.id}
-                type="worn"
-                axis="none"
-                hangs
-                aria-label={`Take off the ${on.whole}`}
-                onActivate={() => setCoat(null)}
-              >
-                <GarmentPicture shape={on.shape} color={on.color} size={112} />
-              </DragPiece>
-            ) : (
-              <span className="text-muted-foreground text-sm">No coat</span>
-            )}
+            <div className="relative size-32">
+              {on && (
+                <div
+                  data-worn={on.id}
+                  className="absolute"
+                  style={{
+                    left: `${PLACE.left}%`,
+                    top: `${PLACE.top}%`,
+                    width: `${PLACE.width}%`,
+                    height: `${PLACE.height}%`,
+                    opacity: flying.has(on.id) ? 0 : 1,
+                  }}
+                >
+                  <DragPiece
+                    id={on.id}
+                    type="worn"
+                    axis="none"
+                    hangs
+                    onTug={closed ? refuse : undefined}
+                    aria-label={`Take off the ${on.whole}`}
+                    onActivate={() => wear(null)}
+                    className="size-full [&_svg]:size-full"
+                  >
+                    <GarmentPicture
+                      shape={on.shape}
+                      color={on.color}
+                      size={112}
+                    />
+                  </DragPiece>
+                </div>
+              )}
+              <CoatSpot />
+            </div>
           </DropTarget>
           <div className="grid gap-9 pb-5">
-            <PieceTile on="curtain" name="Hair in a bun">
-              <Hair className="size-7" />
-            </PieceTile>
-            <PieceTile
-              on="curtain"
-              name="Pearl necklace"
-              packed={packed}
-              onClick={() => setPacked(!packed)}
-            >
-              <GarmentPicture shape="jewellery" color="#c9a13b" size={42} />
-            </PieceTile>
+            {on && (
+              <SlideTile {...slides(on.id, () => wear(null))}>
+                <span data-tile={on.id}>
+                  <PieceTile
+                    on="curtain"
+                    name={on.whole}
+                    packed={packed.includes(on.id)}
+                    onClick={() => {}}
+                  >
+                    <GarmentPicture
+                      shape={on.shape}
+                      color={on.color}
+                      size={42}
+                    />
+                  </PieceTile>
+                </span>
+              </SlideTile>
+            )}
+            <SlideTile {...slides("necklace")}>
+              <span data-tile="necklace">
+                <PieceTile
+                  on="curtain"
+                  name="Pearl necklace"
+                  packed={packed.includes("necklace")}
+                  onClick={() => {}}
+                >
+                  <GarmentPicture shape="jewellery" color="#c9a13b" size={42} />
+                </PieceTile>
+              </span>
+            </SlideTile>
           </div>
         </div>
         <div
           className="grid grid-cols-1 gap-3 bg-cover p-2.5 sm:p-5"
           style={{ backgroundImage: `url(${quilt.src})` }}
         >
+          <div className="mx-auto flex w-full max-w-lg items-end justify-around py-2">
+            <DropTarget id="bag" takes="in" near={16}>
+              <BagCount
+                bag="tote"
+                packed={packed.length}
+                total={COATS.length + 1}
+              />
+            </DropTarget>
+            <button
+              type="button"
+              aria-pressed={closed}
+              aria-label="Lock this look"
+              className="press grid size-20 cursor-pointer place-items-center"
+              onClick={() => setClosed(!closed)}
+            >
+              <Padlock closed={closed} tugs={tugs} />
+            </button>
+          </div>
           <DropTarget
             id="rail"
             accepts={["worn"]}
@@ -211,21 +348,11 @@ export function DressingRoom() {
               noneLabel="No coat"
               rod="brass"
               value={coat}
-              onChange={setCoat}
+              onChange={wear}
               head={
-                <>
-                  <span className="font-extrabold text-base">
-                    {on?.name ?? "No coat"}
-                  </span>
-                  <button
-                    type="button"
-                    className="flex h-11 items-center font-bold text-sm"
-                  >
-                    <span className="rounded-[11px] bg-white/90 px-3 py-1.5">
-                      Change
-                    </span>
-                  </button>
-                </>
+                <span className="font-extrabold text-base">
+                  {on?.name ?? "No coat"}
+                </span>
               }
             >
               {COATS.map((one) => (
@@ -235,7 +362,11 @@ export function DressingRoom() {
                   name={one.name}
                   label={one.whole}
                   letter={one.letter}
-                  drag={{ id: one.id, type: "hanger" }}
+                  drag={{
+                    id: one.id,
+                    type: one.id === coat ? "worn" : "hanger",
+                    onTug: closed ? refuse : undefined,
+                  }}
                 >
                   <GarmentPicture
                     shape={one.shape}

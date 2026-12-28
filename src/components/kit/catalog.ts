@@ -481,10 +481,10 @@ export const KIT: KitEntry[] = [
   {
     id: "piece-tile",
     asked: "Tile for a piece of clothing",
-    name: "PieceTile, HangerRail and ChoiceCard",
+    name: "PieceTile, HangerRail, ChoiceCard and Padlock",
     verdict: "new",
     purpose:
-      "The pieces of the outfit beside the figure, each marked while it is still to pack, a rail of hangers with what could be worn instead, and the choices A, B and C of one look.",
+      "The pieces of the outfit beside the figure, each marked while it is still to pack, a rail of hangers with what could be worn instead, the choices A, B and C of one look, and the padlock that keeps a finished look as it is.",
     usedIn: ["The day screen", "An opened plan", "The dressing room"],
     instead:
       "Things that are not worn go in the packing list as rows. More than about ten choices need search or groups before a rail.",
@@ -492,6 +492,7 @@ export const KIT: KitEntry[] = [
       "src/components/kit/day/piece-tile.tsx",
       "src/components/kit/day/hanger-rail.tsx",
       "src/components/kit/day/choice-card.tsx",
+      "src/components/kit/day/padlock.tsx",
     ],
     note: "The tile shows the garment’s own drawing. The first hanger takes the piece off. Pull a piece up off the rail to carry it; accessories can be worn together.",
   },
@@ -550,21 +551,24 @@ export const KIT: KitEntry[] = [
   {
     id: "motion",
     asked: "Moving effects",
-    name: "MoveBoard, Trail, LeanCard, SlidingSegments, RollingNumber, ExpandRow, Dock, SwipeRow, DragArea and SendButton",
+    name: "MoveBoard, Trail, LeanCard, SlidingSegments, RollingNumber, ExpandRow, Dock, SwipeRow, SlideTile, DragArea, DropSpot, the flights and SendButton",
     verdict: "new",
     purpose:
-      "Movement that answers a touch: plans you drag to another day, a line that draws itself down the day, a card that leans, a count that rolls, a row that opens where it stands, a dock, swipe and hold, and a paper plane that sends.",
+      "Movement that answers a touch: plans you drag to another day, a line that draws itself down the day, a card that leans, a count that rolls, a row that opens where it stands, a dock, swipe and hold, clothes that fly between the rail, her and the bag, and a paper plane that sends.",
     usedIn: [
       "Outfits and the View panel: the sliding highlight",
       "Packing: swipe a row to pack it, drag a thing onto a bag, the count that rolls",
       "Plan: a row that opens in place, moving a plan to another day, the line down the day",
-      "Dressing: the dock of pieces, and drag and drop",
+      "Dressing: drag and drop, the light where a piece goes, and the flight to her, to its hanger or into the bag",
       "Pets: sending the sitter's list",
     ],
     instead:
       "Nothing moves by itself, nothing loops, and with Reduce Motion on things change in place. Every gesture has a visible control that does the same by tap.",
     files: [
       "src/components/kit/motion/index.ts",
+      "src/components/kit/motion/drag.tsx",
+      "src/components/kit/motion/slide-tile.tsx",
+      "src/components/kit/motion/flights.ts",
       "src/components/kit/motion/motion.module.css",
     ],
   },
