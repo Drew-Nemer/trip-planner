@@ -678,7 +678,11 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           leg: /wetsuit/.test(text) ? "skinny" : "straight",
           length: "full",
         };
-      if (/jumpsuit|overall|dungaree|catsuit|onesie|romper|playsuit/.test(text))
+      if (
+        /jumpsuit|overall|dungaree|\bbibs?\b|catsuit|onesie|romper|playsuit/.test(
+          text,
+        )
+      )
         return {
           draw: "jumpsuit",
           neck: neckFor(text, "scoop"),

@@ -140,10 +140,40 @@ const moved = (shapes: readonly Shape[], dx: number, dy: number): Shape[] =>
   });
 
 /** Something drawn in a 100 by 100 box, put in the middle of its picture. */
-function centered(shapes: Shape[]): PieceDrawing {
-  const [, top, , height] = box(shapes, 0).split(" ").map(Number);
-  return { shapes, viewBox: `2 ${top + height / 2 - 49} 98 98` };
+function centered(shapes: Shape[], size = 98): PieceDrawing {
+  const [left, top, width, height] = box(shapes, 0).split(" ").map(Number);
+  // What is drawn to the left or the right of the box stays there.
+  const from = size === 98 ? 2 : left + width / 2 - size / 2;
+  return {
+    shapes,
+    viewBox: `${from} ${top + height / 2 - size / 2} ${size} ${size}`,
+  };
 }
+
+/** Where the legs of trousers meet, and the middle between them. */
+const CROTCH_Y = 256;
+const MIDDLE_X = 120;
+
+/**
+ * Trousers laid out with the legs a little apart. On her they touch, which
+ * makes a small picture of a wide pair look like a long skirt.
+ */
+const legsApart = (shapes: readonly Shape[]): Shape[] =>
+  shapes.map((shape) => ({
+    ...shape,
+    d: shape.d.replace(
+      /([-\d.]+) ([-\d.]+)/g,
+      (point, x: string, y: string) => {
+        const below = Number(y) - CROTCH_Y;
+        const side = Math.sign(Number(x) - MIDDLE_X);
+        if (below <= 0 || side === 0) return point;
+        return `${Math.round((Number(x) + side * below * 0.055) * 10) / 10} ${y}`;
+      },
+    ),
+  }));
+
+const hasLegs = (look: Look) =>
+  look.draw === "pants" || look.draw === "jumpsuit";
 
 /**
  * One piece for a small picture. The same drawing as on the figure, except
@@ -152,11 +182,23 @@ function centered(shapes: Shape[]): PieceDrawing {
  * bikini are laid next to each other.
  */
 export function drawPicture(look: Look): PieceDrawing {
-  if (look.draw === "shoes") return centered(shoeSide(look));
+  if (look.draw === "shoes") {
+    // A pair, the other one just behind.
+    const shoe = shoeSide(look);
+    return centered([...moved(shoe, 17, -13), ...shoe], 114);
+  }
   const still = stillOf(look);
   if (still) return centered(painted(still, look));
+  if (hasLegs(look)) {
+    const shapes = legsApart(drawPiece(look).shapes);
+    return { shapes, viewBox: box(shapes, 4) };
+  }
   if (look.draw === "set") {
-    const [below, top] = halvesOf(look).map((half) => drawPiece(half).shapes);
+    const [below, top] = halvesOf(look).map((half) =>
+      hasLegs(half)
+        ? legsApart(drawPiece(half).shapes)
+        : drawPiece(half).shapes,
+    );
     const shapes = [...moved(below, 92, -66), ...top];
     return { shapes, viewBox: box(shapes, 4) };
   }

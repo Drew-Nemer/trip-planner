@@ -93,6 +93,8 @@ const KEYWORDS: [Slot, string[]][] = [
       "catsuit",
       "overall",
       "dungaree",
+      "bibs",
+      "(?:snow|ski) bib",
       "snow ?suit",
       "ski suit",
       "wetsuit",

@@ -25,6 +25,7 @@ describe("slotFor", () => {
     ["Nightgown", "dress"],
     ["Matching set", "dress"],
     ["Snowsuit", "dress"],
+    ["White snow bibs", "dress"],
     // One half of them
     ["Bikini top", "top"],
     ["Rash guard", "top"],

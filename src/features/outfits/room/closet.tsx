@@ -15,7 +15,7 @@ import { CHOICE_LETTERS } from "../choices";
 import { HAIR_STYLES, hairName, stylingFor } from "../croquis/croquis";
 import { CroquisFigure } from "../croquis/croquis-figure";
 import { lookWith } from "../croquis/details";
-import { drawPiece } from "../croquis/piece";
+import { drawPicture } from "../croquis/piece";
 import { LookPicture, PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot, slotFor } from "../garments";
 import { ONE_AT_A_TIME } from "../use-dressing";
@@ -217,7 +217,7 @@ function Garment({
   const stands = STANDS.has(piece.slot);
   const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
   const [, , width, height] = look
-    ? drawPiece(look).viewBox.split(" ").map(Number)
+    ? drawPicture(look).viewBox.split(" ").map(Number)
     : [0, 0, 60, 60];
   return (
     <DragPiece
