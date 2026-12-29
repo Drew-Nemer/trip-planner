@@ -1,193 +1,653 @@
 "use client";
 
-import { ArrowLeft, Check, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ActionButton } from "@/components/action-button";
-import { saveActivity, setActivityStatus } from "@/features/itinerary/actions";
-import { ActivityForm } from "@/features/itinerary/activity-form";
-import { stayName } from "@/features/itinerary/days";
-import { planKind } from "@/features/itinerary/kinds";
-import { OutfitPicker } from "@/features/schedule/outfit-picker";
+import {
+  CalendarArrowUp,
+  Check,
+  Pencil,
+  Plus,
+  RedoDot,
+  Scan,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react";
+import Image from "next/image";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import { useNow } from "@/components/use-now";
+import {
+  type RemovedPlan,
+  removePlan,
+  restorePlan,
+} from "@/features/itinerary/actions";
+import {
+  cameBackAs,
+  type PlanChange,
+  settle,
+} from "@/features/itinerary/change-plan";
+import { isTimeIn, wantsOutfit } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
+import { isPlanOver, stampOf } from "@/features/itinerary/over";
+import { usePlanRun } from "@/features/itinerary/plan-notice";
+import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import { usePhoto } from "@/features/photos/photo-buttons";
+import { LooseTimes } from "@/features/shelf/loose-times";
+import { figureOf } from "@/features/spaces/avatar";
+import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { formatShortDay, formatTime } from "@/lib/dates";
-import { MoveDays } from "./move-days";
-import { PlanLooks } from "./plan-looks";
-import { PlanPicture } from "./plan-picture";
-import { PlanTools } from "./plan-tools";
-import { TimeTrack } from "./time-track";
-import { trackFor } from "./track";
+import { formatWeekday } from "@/lib/dates";
+import { routes } from "@/lib/routes";
+import { Clothes } from "./clothes";
+import {
+  BookingPart,
+  EditSide,
+  GettingPart,
+  NamePart,
+  NotePart,
+  OwnPicture,
+  PartHead,
+  PicturePart,
+  PlacePart,
+  PlanName,
+  WhoPart,
+} from "./edit-side";
+import { LooksPart } from "./looks-part";
+import { WideButton } from "./parts";
+import { PeopleIn } from "./people-in";
+import { hasMap, PlanMap } from "./plan-map";
+import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
+import { PlanTicket, ticketWords } from "./plan-ticket";
+import { PlanScene } from "./scene";
+import { type Slide, Slides } from "./slides";
+import { saidTimes, TimesLine } from "./times-line";
+import { howFar, planObject, trackFor } from "./track";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
+import { EditsProvider, usePlanEdits } from "./use-plan-edits";
+import { WhenView } from "./when-view";
+
+/** Something that happens somewhere, so a missing place is worth a line. */
+const HAPPENS_SOMEWHERE = /^(food|activity|photo|lodging)$/;
+
+/** What the panel asks before it closes. */
+export type LeavePlan = () => Promise<boolean>;
 
 /**
- * "Sat, Jan 2 · 7 PM to 9 PM · Harrison's", with whichever parts are known.
- * The place is named once, and its whole address is under Map.
- */
-function whenAndWhere(plan: Activity): string {
-  const place = plan.location?.split(",")[0].trim();
-  const stay = plan.category === "lodging" && plan.end_day;
-  const times = [plan.start_time, plan.end_time]
-    .filter((time): time is string => Boolean(time))
-    .map(formatTime);
-  return [
-    stay
-      ? `${formatShortDay(plan.day)} to ${formatShortDay(stay)}`
-      : formatShortDay(plan.day),
-    !stay && times.join(" to "),
-    place && !plan.title.toLowerCase().includes(place.toLowerCase()) && place,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-const STATUS: Partial<Record<Activity["status"], string>> = {
-  idea: "Maybe",
-  done: "Done",
-  skipped: "Skipped",
-};
-
-/**
- * One plan, opened: its picture, its times, what is worn for it, and four
- * buttons that unfold the rest. The form, moving it and choosing an outfit
- * take the whole panel, with a way back, so nothing opens over anything.
+ * One plan, opened. Its front is for looking: swipe between its picture and
+ * the map, and see the times, what is worn, the booking. Its other side is
+ * for changing, one thing at a time, and nothing there needs saving.
  */
 export function OpenedPlan({
   plan,
+  activities,
   trip,
   startsOn,
+  leaving,
   onClose,
 }: {
   plan: OpenablePlan;
+  /** Every plan of the trip. */
+  activities: Activity[];
   trip: TripFacts;
   startsOn: PanelView;
+  /** Filled in with what has to happen before the panel closes. */
+  leaving: RefObject<LeavePlan | null>;
   onClose: () => void;
 }) {
-  const { activity } = plan;
-  const [view, setView] = useState(startsOn);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const { shown, edits, flush, finish, act, forget } = usePlanEdits(
+    plan.activity,
+    activities,
+    trip,
+  );
+  // The views gone through, so that Done goes back one step.
+  const [path, setPath] = useState<PanelView[]>([startsOn]);
+  const view = path[path.length - 1];
+  const card = useRef<HTMLDivElement>(null);
+  const photo = usePhoto(trip.spaceKey, shown.id, plan.photo);
+  const current = { ...plan, activity: shown };
+
   // Whoever reads the page aloud, or uses it by keyboard, starts at the name.
   // biome-ignore lint/correctness/useExhaustiveDependencies: again for each view
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [view]);
+  useEffect(() => {
+    const field = card.current?.contains(document.activeElement);
+    const typing = field && document.activeElement?.matches("input, textarea");
+    if (!typing) {
+      card.current
+        ?.querySelector<HTMLElement>("#opened-plan")
+        ?.focus({ preventScroll: true });
+    }
+    card.current?.closest("dialog")?.scrollTo({ top: 0 });
+  }, [view]);
 
-  const isStay = activity.category === "lodging";
-  const name = isStay ? stayName(activity.title) : activity.title;
+  const open = (next: PanelView) => {
+    forget();
+    setPath((before) => [...before, next]);
+  };
+  const back = async () => {
+    if (!(await flush())) return;
+    if (path.length === 1) return onClose();
+    forget();
+    if (path[path.length - 2] === "plan") finish();
+    setPath((before) => before.slice(0, -1));
+  };
+  useImperativeHandle(
+    leaving,
+    () => async () => {
+      if (!(await flush())) return false;
+      finish();
+      return true;
+    },
+    [flush, finish],
+  );
 
-  if (view !== "plan") {
-    const back = () => (startsOn === view ? onClose() : setView("plan"));
-    return (
-      <div className="p-4">
-        <header className="mb-4 flex items-center gap-1">
-          <button
-            type="button"
-            aria-label={startsOn === view ? "Close" : `Back to ${name}`}
-            className="-ml-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-line/50"
-            onClick={back}
-          >
-            {startsOn === view ? (
-              <X className="size-5" aria-hidden />
-            ) : (
-              <ArrowLeft className="size-5" aria-hidden />
-            )}
-          </button>
-          <h2
-            ref={heading}
-            id="opened-plan"
-            tabIndex={-1}
-            className="font-display text-2xl leading-tight outline-none"
-          >
-            {view === "edit" && (isStay ? "Edit stay" : "Edit plan")}
-            {view === "move" && "Move to another day"}
-            {view === "outfits" && "What to wear"}
-          </h2>
-        </header>
-        {view === "edit" && (
-          <ActivityForm
-            action={saveActivity.bind(
-              null,
-              trip.spaceKey,
-              trip.tripId,
-              activity.id,
-            )}
-            onSaved={back}
-            activity={activity}
-            tripMode={trip.tripMode}
-          />
-        )}
-        {view === "move" && (
-          <MoveDays plan={activity} trip={trip} onDone={onClose} />
-        )}
-        {view === "outfits" && (
-          <OutfitPicker
-            activity={activity}
-            outfits={trip.looks.map((look) => look.outfit)}
-            worn={new Set(plan.worn)}
-            people={trip.people}
-            spaceKey={trip.spaceKey}
-          />
-        )}
+  let side: ReactNode;
+  if (view === "plan") {
+    side = (
+      <Front
+        plan={current}
+        activities={activities}
+        trip={trip}
+        photo={photo.shown}
+        act={act}
+        onView={open}
+        onClose={onClose}
+      />
+    );
+  } else if (view === "edit" || view === "add") {
+    side = (
+      <EditSide
+        plan={current}
+        activity={shown}
+        trip={trip}
+        photo={photo}
+        adding={view === "add"}
+        onView={open}
+        onDone={back}
+      />
+    );
+  } else if (view === "reschedule") {
+    side = (
+      <Reschedule
+        plan={shown}
+        trip={trip}
+        onPick={edits.change}
+        onDone={back}
+      />
+    );
+  } else {
+    side = (
+      <div className="relative px-4 pt-4 pb-4.5">
+        <PartHead title={shown.title} onDone={back} />
+        <div className="mt-3">
+          {view === "when" && (
+            <WhenView
+              plan={shown}
+              days={trip.days}
+              trip={trip}
+              onChange={edits.change}
+              leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
+              onLeaves={() => open("getting")}
+              loose={
+                <LooseTimes
+                  plan={shown}
+                  spaceKey={trip.spaceKey}
+                  day={shown.day}
+                  onDone={back}
+                />
+              }
+            />
+          )}
+          {view === "name" && <NamePart activity={shown} />}
+          {view === "note" && <NotePart activity={shown} />}
+          {view === "place" && <PlacePart plan={current} activity={shown} />}
+          {view === "getting" && (
+            <GettingPart plan={current} activity={shown} trip={trip} />
+          )}
+          {view === "booking" && <BookingPart activity={shown} trip={trip} />}
+          {view === "who" && <WhoPart activity={shown} trip={trip} />}
+          {view === "picture" && <PicturePart activity={shown} photo={photo} />}
+          {view === "outfits" && (
+            <LooksPart activity={shown} worn={plan.worn} trip={trip} />
+          )}
+        </div>
       </div>
     );
   }
 
+  return (
+    <EditsProvider value={edits}>
+      <div
+        ref={card}
+        // Turns over between its two sides, and stays still within one.
+        key={view === "plan" ? "front" : "back"}
+        className={path.length > 1 || view !== startsOn ? "plan-turn" : ""}
+      >
+        {side}
+        {edits.problem && (
+          <p
+            role="alert"
+            className="px-4 pb-4 text-[15px] font-bold text-[#b3270f]"
+          >
+            {edits.problem}
+          </p>
+        )}
+      </div>
+    </EditsProvider>
+  );
+}
+
+function Front({
+  plan,
+  activities,
+  trip,
+  photo,
+  act,
+  onView,
+  onClose,
+}: {
+  plan: OpenablePlan;
+  activities: Activity[];
+  trip: TripFacts;
+  photo: string | null;
+  act: (words: string, change: PlanChange) => void;
+  onView: (view: PanelView) => void;
+  onClose: () => void;
+}) {
+  const { activity, timing, readyAt } = plan;
+  const run = usePlanRun();
+  const now = useNow(trip.nowOnServer);
+  const maybe = activity.status === "idea";
+  const skipped = activity.status === "skipped";
+  // Whether its time has passed, also for one they didn't go to.
+  const past = isPlanOver(
+    skipped ? { ...activity, status: "planned" } : activity,
+    activities,
+    now,
+  );
+  const over = past && !skipped;
+  const settled = past || skipped;
+
   const worn = trip.looks.filter((look) => plan.worn.includes(look.outfit.id));
-  const dressedFor = planKind(activity).outfit !== "never" || worn.length > 0;
-  const status = STATUS[activity.status];
+  const mine = worn.find((look) => look.outfit.person_id === trip.me);
+  const [picked, setPicked] = useState<string | null>(null);
+  const front =
+    worn.find((look) => look.outfit.id === picked) ??
+    mine ??
+    worn.find((look) => look.pieces.length > 0) ??
+    worn[0];
+  const wearer = trip.people.find(
+    (person) => person.id === front?.outfit.person_id,
+  );
+  // Nobody is asked to dress for a train or a check-in.
+  const asks = worn.length > 0 || (!settled && wantsOutfit(activity));
+
+  const slides: Slide[] = [
+    ...(photo
+      ? [
+          {
+            key: "photo" as const,
+            label: "Your photo",
+            content: () => <OwnPicture src={photo} />,
+          },
+        ]
+      : []),
+    {
+      key: "picture",
+      label: "Picture",
+      content: () => (
+        <>
+          <PlanScene plan={activity} scene={trip.scene} withRoom={asks} />
+          {asks && (
+            <PeopleIn
+              plan={activity}
+              looks={worn}
+              front={front?.outfit.id ?? null}
+              people={trip.people}
+              onFront={setPicked}
+              over={settled}
+            />
+          )}
+        </>
+      ),
+    },
+    ...(hasMap(plan)
+      ? [
+          {
+            key: "map" as const,
+            label: "Map",
+            content: (seen: boolean) => (
+              <PlanMap
+                plan={plan}
+                seen={seen}
+                over={settled}
+                today={now?.today ?? null}
+                tripMode={trip.tripMode}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  // Once it has begun, getting there is behind them too.
+  const begun =
+    now !== null &&
+    activity.start_time !== null &&
+    stampOf(now) >= stampAt(activity.day, activity.start_time);
+  const stops = trackFor(activity, timing, readyAt, settled || begun);
+  const along = skipped || maybe ? null : howFar(activity, stops, now);
+  const words = ticketWords(activity, settled, now && stampOf(now));
+  const movable = trip.days.length > 1;
+  const canReschedule = trip.days.some((day) => !now || day >= now.today);
+
+  const remove = () => {
+    onClose();
+    let removed: RemovedPlan | undefined;
+    run(
+      `Deleted ${activity.title}`,
+      async () => {
+        removed = await removePlan(trip.spaceKey, activity.id);
+      },
+      async () => {
+        if (removed) await restorePlan(trip.spaceKey, removed);
+      },
+    );
+  };
+  const choices: MenuChoice[] = [
+    { label: "Edit", icon: Pencil, onChoose: () => onView("edit") },
+    { label: "Add", icon: Plus, onChoose: () => onView("add") },
+    ...(!settled && movable
+      ? [
+          {
+            label: "Move",
+            icon: CalendarArrowUp,
+            onChoose: () => onView("when"),
+          },
+        ]
+      : []),
+    ...(!settled && !maybe
+      ? [
+          {
+            label: "Make it a maybe",
+            icon: Scan,
+            onChoose: () => act("Now a maybe", { status: "idea" }),
+          },
+        ]
+      : []),
+    { label: "Delete", icon: Trash2, onChoose: remove },
+  ];
+
+  const times = (
+    <TimesLine
+      stops={stops}
+      along={along}
+      walker={
+        front && front.pieces.length > 0 ? (
+          <span className="block h-[46px]">
+            <OutfitFigure
+              pieces={front.pieces}
+              label=""
+              styling={front.outfit.styling}
+              figure={wearer && figureOf(wearer.avatar)}
+            />
+          </span>
+        ) : (
+          <Image
+            src={planObject(activity)}
+            alt=""
+            unoptimized
+            className="h-10 w-auto max-w-none object-contain"
+          />
+        )
+      }
+    />
+  );
+  const day = formatWeekday(activity.day);
+
   return (
     <>
-      <PlanPicture plan={activity} onClose={onClose} />
-      <div className="space-y-3.5 px-4 pt-3 pb-4">
-        <header>
-          <div className="flex items-start justify-between gap-3">
-            <h2
-              ref={heading}
-              id="opened-plan"
-              tabIndex={-1}
-              className={`as-typed min-w-0 font-display text-3xl leading-[1.1] break-words outline-none ${
-                activity.status === "skipped" ? "line-through" : ""
-              }`}
-            >
-              {name}
-            </h2>
-            {activity.status === "booked" && (
-              <Tag tone="[--tint:var(--success)]">
-                <Check className="size-3" aria-hidden /> Booked
-              </Tag>
-            )}
-            {status && <Tag>{status}</Tag>}
-          </div>
-          <p className="as-typed mt-1 text-sm break-words text-muted-foreground">
-            {whenAndWhere(activity)}
-          </p>
-        </header>
-        <TimeTrack stops={trackFor(activity, plan.timing, plan.readyAt)} />
-        {dressedFor && (
-          <PlanLooks
-            planName={activity.title}
-            looks={worn}
-            trip={trip}
-            onChoose={() => setView("outfits")}
+      <Slides slides={slides} pale={skipped}>
+        {maybe && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-1.5 rounded-t-[22px] rounded-b-lg border-2 border-dashed border-white/90"
           />
         )}
-        {activity.notes && (
-          <p className="as-typed text-sm whitespace-pre-line break-words text-muted-foreground">
-            {activity.notes}
-          </p>
-        )}
-        {activity.status === "idea" && (
-          <ActionButton
-            action={() =>
-              setActivityStatus(trip.spaceKey, activity.id, "planned")
-            }
-            className="btn btn-primary min-h-11 w-full"
+        {settled && (
+          <span
+            role="img"
+            aria-label={skipped ? "Skipped" : "Done"}
+            className={`absolute top-3.5 left-3 grid size-[42px] place-items-center rounded-[14px] text-white shadow-[0_0_0_2.5px_#fff,0_8px_16px_-6px_rgb(20_40_50/0.5)] ${
+              skipped ? "bg-[#6a6a76]" : "bg-[#0f766e]"
+            }`}
           >
-            Pick this
-          </ActionButton>
+            {skipped ? (
+              <RedoDot className="size-[22px]" strokeWidth={2.3} aria-hidden />
+            ) : (
+              <Check className="size-6" strokeWidth={3} aria-hidden />
+            )}
+          </span>
         )}
-        <PlanTools plan={plan} trip={trip} onView={setView} onClose={onClose} />
+        <span className="absolute top-3.5 right-3 z-10 flex gap-2">
+          <PlanMenu choices={choices} />
+          <button
+            type="button"
+            aria-label="Close"
+            className={`${CORNER} ${CORNER_GLASS}`}
+            onClick={onClose}
+          >
+            <X className="size-5" strokeWidth={2.4} aria-hidden />
+          </button>
+        </span>
+      </Slides>
+      <div className="px-4 pt-3.5 pb-4.5">
+        <h2 id="opened-plan" tabIndex={-1} className="flex outline-none">
+          {settled ? (
+            <PlanName title={activity.title} pale={skipped} />
+          ) : (
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 cursor-pointer text-left"
+              onClick={() => onView("name")}
+            >
+              <PlanName title={activity.title} />
+            </button>
+          )}
+        </h2>
+        {stops.length > 0 ? (
+          settled ? (
+            <div className="mt-2.5">
+              <span className="sr-only">
+                {day}, {saidTimes(stops)}
+              </span>
+              {times}
+            </div>
+          ) : (
+            <button
+              type="button"
+              aria-label={`${day}, ${saidTimes(stops)}. Change the time`}
+              className="mt-2.5 block w-full cursor-pointer text-left"
+              onClick={() => onView("when")}
+            >
+              {times}
+            </button>
+          )
+        ) : (
+          <QuietLine onOpen={settled ? undefined : () => onView("when")}>
+            {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
+          </QuietLine>
+        )}
+        {!settled && front && (
+          <Clothes
+            pieces={front.pieces}
+            spaceKey={trip.spaceKey}
+            look={routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id)}
+          />
+        )}
+        {words && (
+          <PlanTicket
+            words={words}
+            toGet={Boolean(activity.entry) && !activity.entry_ready && !settled}
+            onOpen={() => onView("booking")}
+            onHave={() => act(`Got ${activity.entry}`, { entry_ready: true })}
+          />
+        )}
+        {!activity.location &&
+          !settled &&
+          HAPPENS_SOMEWHERE.test(activity.category) && (
+            <QuietLine onOpen={() => onView("place")}>No place yet</QuietLine>
+          )}
+        {activity.notes && (
+          <button
+            type="button"
+            className="as-typed mt-3 block w-full cursor-pointer text-left text-[15px] leading-[21px] font-medium break-words whitespace-pre-line"
+            onClick={() => onView("note")}
+          >
+            {activity.notes}
+          </button>
+        )}
+        {/* Nobody reschedules having woken up. */}
+        {(settled || maybe) && !isTimeIn(activity) && (
+          <div className="mt-3 flex gap-2.5">
+            {maybe && !settled && (
+              <WideButton
+                icon={Check}
+                onClick={() =>
+                  act("It’s in the plan", { status: cameBackAs(activity) })
+                }
+              >
+                Pick this
+              </WideButton>
+            )}
+            {skipped && (
+              <WideButton
+                icon={Undo2}
+                onClick={() =>
+                  act(past ? "Back as it was" : "Back in the plan", {
+                    status: cameBackAs(activity),
+                  })
+                }
+              >
+                {past ? "I did go" : "Put it back"}
+              </WideButton>
+            )}
+            {over && (
+              <WideButton
+                icon={RedoDot}
+                onClick={() => act("Skipped", { status: "skipped" })}
+              >
+                Skipped it
+              </WideButton>
+            )}
+            {settled && canReschedule && (
+              <WideButton
+                icon={CalendarArrowUp}
+                onClick={() => onView("reschedule")}
+              >
+                Reschedule
+              </WideButton>
+            )}
+          </div>
+        )}
       </div>
     </>
   );
 }
 
-function Tag({ tone = "", children }: { tone?: string; children: ReactNode }) {
-  return <span className={`tag mt-1.5 shrink-0 ${tone}`}>{children}</span>;
+function QuietLine({
+  onOpen,
+  children,
+}: {
+  onOpen?: () => void;
+  children: ReactNode;
+}) {
+  const look =
+    "mt-1.5 flex min-h-11 items-center text-[15px] font-semibold text-muted-foreground";
+  return onOpen ? (
+    <button
+      type="button"
+      className={`${look} cursor-pointer underline decoration-dotted underline-offset-4`}
+      onClick={onOpen}
+    >
+      {children}
+    </button>
+  ) : (
+    <p className={look}>{children}</p>
+  );
+}
+
+/**
+ * A new day and time for a plan that is behind them or was skipped. Nothing
+ * moves until Done, because the first tap is rarely the whole answer.
+ */
+function Reschedule({
+  plan,
+  trip,
+  onPick,
+  onDone,
+}: {
+  plan: Activity;
+  trip: TripFacts;
+  onPick: (change: PlanChange) => Promise<boolean>;
+  onDone: () => void;
+}) {
+  const today = useNow(trip.nowOnServer)?.today ?? plan.day;
+  const days = trip.days.filter((day) => day >= today);
+  const [draft, setDraft] = useState<Activity>(() => ({
+    ...plan,
+    status:
+      plan.status === "skipped" || plan.status === "done"
+        ? cameBackAs(plan)
+        : plan.status,
+    ...(days[0] && plan.day < days[0]
+      ? pushed(plan, { day: days[0] }, trip)
+      : {}),
+  }));
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <div className="relative px-4 pt-4 pb-4.5">
+      <PartHead
+        title={plan.title}
+        onDone={async () => {
+          const { day, end_day, start_time, end_time, status } = draft;
+          const went = await onPick({
+            day,
+            end_day,
+            start_time,
+            end_time,
+            status,
+          });
+          if (went) onDone();
+        }}
+      />
+      <div className="mt-3">
+        <WhenView
+          plan={draft}
+          days={days}
+          trip={trip}
+          onChange={async (change) => {
+            const settled = settle(draft, change, trip);
+            setProblem(settled.ok ? null : settled.error);
+            if (settled.ok) setDraft((now) => ({ ...now, ...settled.set }));
+            return settled.ok;
+          }}
+        />
+        {problem && (
+          <p role="alert" className="mt-2 text-[15px] font-bold text-[#b3270f]">
+            {problem}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function pushed(plan: Activity, change: PlanChange, trip: TripFacts) {
+  const settled = settle(plan, change, trip);
+  return settled.ok ? settled.set : {};
 }

@@ -1,11 +1,12 @@
 import type { ItineraryDay } from "@/features/itinerary/days";
 import { stayName } from "@/features/itinerary/days";
 import { isTimeIn } from "@/features/itinerary/kinds";
+import { isPlanOver } from "@/features/itinerary/over";
+import type { Where } from "@/features/now/where";
 import { slotFor } from "@/features/outfits/garments";
 import type { WornPiece } from "@/features/outfits/outfit-figure";
 import type { OutfitView } from "@/features/outfits/queries";
 import type { Activity, Person } from "@/lib/database.types";
-import { daysBetween } from "@/lib/dates";
 
 /** One card on the path: a plan, or the end of a stay. */
 export type Stop = {
@@ -59,7 +60,7 @@ export function whoWalks(
 /**
  * The stops of each day in time order. What happens wherever she already is,
  * such as waking up and getting ready, is not a place on a path: those are on
- * the day's own page and in the plan. A plan that was called off is left out.
+ * the day's own page and in the plan. A plan that was skipped keeps its place.
  */
 export function stopsOf(
   days: ItineraryDay[],
@@ -76,7 +77,7 @@ export function stopsOf(
   }
   return days.map(({ day, activities, checkingOut }) => {
     const stops: Stop[] = activities
-      .filter((plan) => plan.status !== "skipped" && !isTimeIn(plan))
+      .filter((plan) => !isTimeIn(plan))
       .map((plan) => ({
         id: plan.id,
         day,
@@ -138,47 +139,25 @@ export function looksOf(
   );
 }
 
-/**
- * What she has on at a stop: the outfit chosen for it, or the one she put on
- * last, or before the first of all the one she will put on first.
- */
-export function wearingAt(stops: Stop[], id: string): string | null {
-  const place = stops.findIndex((stop) => stop.id === id);
-  const before = stops.slice(0, place + 1).findLast((stop) => stop.outfit);
-  return (
-    (before ?? stops.slice(place + 1).find((stop) => stop.outfit))?.outfit ??
-    null
-  );
-}
+/** Packing starts to matter this many days before leaving. */
+const PACK_WITHIN = 7;
 
 /**
- * How many pieces to show as still to pack. Nothing while an outfit has not
- * been started on and the day is far off: a board full of red a week ahead
- * helps nobody.
+ * How many pieces to show as still to pack. Nothing until the last week
+ * before leaving: a board full of red a month ahead helps nobody.
  */
 export function leftToPack(
-  look: Look | undefined,
+  look: Pick<Look, "pieces" | "packed"> | undefined,
+  /** Days until leaving, or until the day the look is for. */
   daysAway: number | null,
 ): number {
-  if (!look) return 0;
-  const left = look.pieces.length - look.packed;
-  const soon = daysAway !== null && daysAway <= 2;
-  return look.packed > 0 || soon ? left : 0;
+  if (!look || daysAway === null || daysAway > PACK_WITHIN) return 0;
+  return look.pieces.length - look.packed;
 }
 
 /** "7:30", the way a card has room for. */
 export function clock(time: string): string {
   return `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3, 5)}`;
-}
-
-/**
- * From when to when, as a card says it. A stay ends on another day, where it
- * has a card of its own.
- */
-export function hoursOf({ time, checkOut, plan }: Stop): string | undefined {
-  if (!time) return undefined;
-  const end = checkOut || plan.category === "lodging" ? null : plan.end_time;
-  return end && end !== time ? `${clock(time)} to ${clock(end)}` : clock(time);
 }
 
 /** The clock of whoever is looking. */
@@ -187,48 +166,55 @@ export type Now = { today: string; minutes: number };
 export const minutesOf = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
-/** Whether a stop is behind her, by the clock of whoever is looking. */
-export function isOver(stop: Stop, now: Now | null): boolean {
-  if (stop.plan.status === "done" && !stop.checkOut) return true;
+/** Whether a stop is behind her. A stay is reached at check-in and left at check-out. */
+export function isOver(
+  { plan, day, time }: Stop,
+  /** The trip's plans, or at least the ones of the same day. */
+  plans: Activity[],
+  now: Now | null,
+): boolean {
+  if (plan.category !== "lodging") return isPlanOver(plan, plans, now);
   if (!now) return false;
-  if (stop.day !== now.today) return stop.day < now.today;
-  if (!stop.time) return false;
-  // A stay's end is another day's stop. A plan with no end is given an hour.
-  const lasts = stop.checkOut || stop.plan.category === "lodging";
-  const end =
-    !lasts && stop.plan.end_time
-      ? minutesOf(stop.plan.end_time)
-      : minutesOf(stop.time) + (lasts ? 0 : 60);
-  // One that runs past midnight is not over before then.
-  if (end < minutesOf(stop.time)) return false;
-  return end <= now.minutes;
+  if (day !== now.today) return day < now.today;
+  return time !== null && minutesOf(time) <= now.minutes;
 }
 
 /**
- * The stop she is at or on her way to, while the trip is on: the first one
- * today that is not over, or the last one of the day.
+ * The stop she is at, or else today's next one, by the one rule for where
+ * someone is in their day. With nothing left to go to she stays at the last.
  */
-export function stopNow(stops: Stop[], now: Now | null): Stop | null {
-  if (!now) return null;
-  const today = stops.filter((stop) => stop.day === now.today);
+export function stopNow(
+  stops: Stop[],
+  where: Where | null,
+  now: Now | null,
+): Stop | null {
+  if (!where || !now) return null;
+  const { step, on, next } = where;
+  // On her way to dinner she has left lunch. On a train she is on the train.
+  const isRiding = on.some(({ plan }) => plan.category === "travel");
+  const at = LEAVING.has(step) && !isRiding ? undefined : on[0]?.plan.id;
+  const today = stops.filter(
+    ({ day, plan }) => day === now.today && plan.status !== "skipped",
+  );
   return (
-    today.find((stop) => stop.time && !isOver(stop, now)) ??
-    today[today.length - 1] ??
+    stopFor(stops, at) ??
+    stopFor(today, next?.plan.id, next?.isCheckOut) ??
+    today.at(-1) ??
     null
   );
 }
 
-/**
- * The stop to leave for next: the first with a time that has not begun, today
- * or, in the evening, tomorrow. Further ahead nobody watches the clock.
- */
-export function nextStop(stops: Stop[], now: Now | null): Stop | null {
-  if (!now) return null;
+const LEAVING = new Set<Where["step"]>(["get-ready", "leave", "on-the-way"]);
+
+/** A plan's stop: where it begins, or for a stay's last morning, its end. */
+export function stopFor(
+  stops: Stop[],
+  planId: string | undefined,
+  isCheckOut = false,
+): Stop | null {
   return (
-    stops.find(({ day, time, plan }) => {
-      if (!time || plan.status === "idea") return false;
-      const ahead = daysBetween(now.today, day);
-      return ahead === 1 || (ahead === 0 && minutesOf(time) > now.minutes);
-    }) ?? null
+    stops.find(
+      ({ plan, checkOut }) => plan.id === planId && checkOut === isCheckOut,
+    ) ?? null
   );
 }

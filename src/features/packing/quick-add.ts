@@ -39,7 +39,11 @@ function parseOne(raw: string): QuickItem | null {
     quantity = Number(trailing[2]);
     name = trailing[1];
   }
-  name = name.trim().slice(0, 120);
+  // "2 pairs of socks" are socks, twice.
+  name = name
+    .trim()
+    .replace(/^(?:a\s+)?pairs?\s+of\s+/i, "")
+    .slice(0, 120);
   if (!name) return null;
   return {
     name: name[0].toUpperCase() + name.slice(1),

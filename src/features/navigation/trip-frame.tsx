@@ -1,6 +1,9 @@
 import { type ReactNode, Suspense } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
+import { PackingTone } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
+import { AddHost } from "@/features/add-plan/add-host";
+import { AddPanelFor } from "@/features/add-plan/add-panel-for";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
@@ -43,54 +46,65 @@ export async function TripFrame({
   const toPack = forLeg(ticks, legOf(trip)).filter(({ packed }) => !packed);
 
   return (
-    <div className="group/trip flex min-w-0 flex-1 flex-col">
-      <RememberTrip tripId={tripId} name={trip.name} />
-      <TripNav trip={trip} toPack={toPack.length} {...menu} />
-      <Suspense fallback={null}>
-        <RememberPage spaceKey={spaceKey} tripId={tripId} />
-      </Suspense>
-      {/* Opened from the menus; the trip is renamed here and nowhere else. */}
-      <Sheet
-        title="Trip settings"
-        triggerId={TRIP_SETTINGS_ID}
-        triggerLabel="Trip settings"
-        triggerClassName="hidden"
-        trigger={null}
-      >
-        {/* Set once for a trip, and saved on the pick, so they stand apart
+    <PackingTone trip={trip}>
+      <div className="group/trip flex min-w-0 flex-1 flex-col">
+        <RememberTrip tripId={tripId} name={trip.name} />
+        <TripNav trip={trip} toPack={toPack.length} {...menu} />
+        <Suspense fallback={null}>
+          <RememberPage spaceKey={spaceKey} tripId={tripId} />
+        </Suspense>
+        {/* Opened from the menus; the trip is renamed here and nowhere else. */}
+        <Sheet
+          title="Trip settings"
+          triggerId={TRIP_SETTINGS_ID}
+          triggerLabel="Trip settings"
+          triggerClassName="hidden"
+          trigger={null}
+        >
+          {/* Set once for a trip, and saved on the pick, so they stand apart
             from the form and its Save button. */}
-        <div className="mb-4 -mt-2 border-b border-border">
-          <StopsStrip
-            trip={trip}
-            stops={stops}
-            legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
-            spaceKey={spaceKey}
-          />
-          <div className="border-t border-border">
-            <TripModeSelect
-              mode={trip.travel_mode}
-              onChange={setTripTravelMode.bind(null, spaceKey, trip.id)}
+          <div className="mb-4 -mt-2 border-b border-border">
+            <StopsStrip
+              trip={trip}
+              stops={stops}
+              legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
+              spaceKey={spaceKey}
             />
+            <div className="border-t border-border">
+              <TripModeSelect
+                mode={trip.travel_mode}
+                onChange={setTripTravelMode.bind(null, spaceKey, trip.id)}
+              />
+            </div>
           </div>
-        </div>
-        <TripForm
-          action={updateTrip.bind(null, spaceKey, trip.id)}
-          trip={trip}
-          submitLabel="Save"
-          footer={
-            <ConfirmButton
-              action={deleteTrip.bind(null, spaceKey, trip.id)}
-              confirmLabel="Delete everything in it"
-              pendingLabel="Deleting…"
-              careful
-            >
-              Delete trip
-            </ConfirmButton>
+          <TripForm
+            action={updateTrip.bind(null, spaceKey, trip.id)}
+            trip={trip}
+            submitLabel="Save"
+            footer={
+              <ConfirmButton
+                action={deleteTrip.bind(null, spaceKey, trip.id)}
+                confirmLabel="Delete everything in it"
+                pendingLabel="Deleting…"
+                careful
+              >
+                Delete trip
+              </ConfirmButton>
+            }
+          />
+        </Sheet>
+        <AddHost
+          tripId={tripId}
+          panel={
+            <Suspense fallback={null}>
+              <AddPanelFor spaceKey={spaceKey} tripId={tripId} />
+            </Suspense>
           }
-        />
-      </Sheet>
-      {children}
-    </div>
+        >
+          {children}
+        </AddHost>
+      </div>
+    </PackingTone>
   );
 }
 

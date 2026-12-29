@@ -44,21 +44,23 @@ export const MARKERS = [
   "overview-days",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
-  /** "+ Plan" at the top of Trip. Bookings and stops are added in its panel. */
+  /** The + on Trip. Bookings are pasted in its panel. */
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
   /** "Way back" at the end of a day with somewhere to stay. */
   "plan-back",
-  /** Path and Calendar at the top of Trip. The one you are in opens View. */
+  /** The view button at the top of Trip: Path, Calendar and Bookings. */
   "plan-view",
   /** The two magnifiers beside them, or at the bottom of a phone. */
   "plan-zoom",
   /** The strip of little pictures under the path: the trip in order. */
   "path-strip",
+  /** "Ideas" at the foot of the day list: things to do without a day yet. */
+  "ideas",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
-  /** "+ Look" at the top of Outfits. */
+  /** The + on Outfits. */
   "outfits-add",
   /** The View button there: every day, or one. */
   "outfits-view",
@@ -66,11 +68,11 @@ export const MARKERS = [
   "outfit-figure",
   /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
-  /** "+ Item" at the top of Packing. */
+  /** The + on Packing. */
   "packing-add",
   /** The View button at the top of Packing. */
   "packing-views",
-  /** "+ To-do" at the top of To-dos. */
+  /** The + on To-dos. */
   "todo-add",
 ] as const;
 export type Marker = (typeof MARKERS)[number];
@@ -100,9 +102,11 @@ export const WELCOME = {
   body: "Five pointers, about 30 seconds. Stop whenever you like.",
   accept: "Show me",
   decline: "Not now",
+  /** Said for a moment after no, so it still teaches where Help is. */
+  declined: "The tour stays in the menu at the top",
 };
 
-/** The walk-through itself: the three places, the first thing to do in each, then Help. */
+/** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
 export const TOUR: Guide = {
   id: "tour",
   title: "Take the tour",
@@ -113,13 +117,13 @@ export const TOUR: Guide = {
       target: "nav-areas",
       area: "trip",
       title: "Three places, one tap apart",
-      body: "Trip is your days, Outfits is what you’ll wear and Packing is what you’ll bring. Start with whichever is on your mind.",
+      body: "The house is your trip, the hanger what you’ll wear and the suitcase what you’ll bring. Tap one, or slide along them.",
     },
     {
       target: "plan-paste",
       area: "trip",
       title: "Say it, and it’s planned",
-      body: "Tap here, pick the day and type “Dinner 7pm”. Not sure yet? End with a question mark and it waits as a maybe.",
+      body: "Tap here and type “Fri dinner 7pm”. Not sure yet? End with a question mark and it waits as a maybe.",
     },
     {
       target: "outfits-add",
@@ -135,23 +139,9 @@ export const TOUR: Guide = {
     },
     {
       target: "help",
+      area: "trip",
       title: "Help is in this menu",
       body: "Tap here, then Help and how-tos, for every how-to and this tour again. To-dos and settings are in there too.",
-    },
-  ],
-};
-
-/** Shown once after "Not now", so saying no still teaches where Help is. */
-export const HELP_IS_HERE: Guide = {
-  id: "help-is-here",
-  title: "Where Help is",
-  summary: "",
-  group: "anywhere",
-  steps: [
-    {
-      target: "help",
-      title: "No problem",
-      body: "The tour and the how-tos are in this menu whenever you want them.",
     },
   ],
 };
@@ -167,19 +157,19 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "trip",
-        title: "Tap here, then pick the day",
-        body: "Type it the way you’d say it: “Dinner 7pm”. The time and the kind of plan are read from your words.",
+        title: "Tap here and type it",
+        body: "“Fri dinner 7pm” gives the day, the time and the kind of plan. The buttons under it show what was read. Tap one to change it.",
       },
       {
         target: "plan-add",
         area: "plan",
         title: "Or tap the plus in free time",
-        body: "You see it when Calendar is zoomed all the way in to one day. The day is picked for you.",
+        body: "You see it when Calendar is zoomed all the way in to one day. The day and time are picked for you.",
       },
       {
         area: "plan",
         title: "Know more already?",
-        body: "In the same panel, tap Fill in every detail. Where it is, a booking number, a website, notes. All optional.",
+        body: "Tap the plan in its day. Where it is, a booking number, a website, notes. All optional.",
       },
     ],
   },
@@ -192,13 +182,13 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "trip",
-        title: "Tap here, then Paste a confirmation",
-        body: "Copy the whole email or page for a train, flight, hotel, lift ticket or table, and paste it in.",
+        title: "Copy it, then tap here and Paste",
+        body: "Copy the whole email or page for a train, flight, hotel, lift ticket or table. It goes in the same line you type in.",
       },
       {
         area: "trip",
         title: "Check the name and the day",
-        body: "It reads the booking for you. Fix anything it got wrong, then tap Add to the plan.",
+        body: "It reads the booking for you. Fix anything it got wrong, then tap Add.",
       },
     ],
   },
@@ -222,6 +212,30 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "ideas",
+    title: "Keep ideas until you know when",
+    summary: "A place for “we should do that”",
+    group: "trip",
+    steps: [
+      {
+        target: "ideas",
+        area: "plan",
+        title: "Tap Ideas",
+        body: "Type anything you’d like to do, like ice skating. It waits there without a day.",
+      },
+      {
+        area: "plan",
+        title: "Tap an idea to see where it fits",
+        body: "The first places are free time in your days. Tap one, or pick a day yourself. You can also drag the idea onto a day.",
+      },
+      {
+        area: "plan",
+        title: "Changed your mind?",
+        body: "Drag the plan down to where Ideas was, and it goes back. Every move can be undone.",
+      },
+    ],
+  },
+  {
     id: "stay",
     title: "Add where you’re staying",
     summary: "With check-in and check-out times",
@@ -231,7 +245,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-add",
         area: "plan",
         title: "Tap the plus on arrival day",
-        body: "Then tap Fill in every detail, and choose Stay as the kind.",
+        body: "Type the name of the place. If the picture beside it isn’t a house, tap it and choose Stay.",
       },
       {
         area: "plan",
@@ -250,12 +264,17 @@ export const HOW_TOS: Guide[] = [
         target: "plan-move",
         area: "plan",
         title: "Tap any plan",
-        body: "You see when to get ready and leave, and what you’re wearing. Map, Booking, Note and More are at the bottom.",
+        body: "You see when to get ready and leave, what you’re wearing and the booking. Swipe the picture for the map.",
       },
       {
         area: "plan",
         title: "Tap a piece once it’s packed",
-        body: "A red edge means it isn’t in a bag yet. Tapping it again takes the tick away.",
+        body: "A red edge means it isn’t in a bag yet. Tapping it again takes it back out.",
+      },
+      {
+        area: "plan",
+        title: "Change anything with the three dots",
+        body: "Edit shows what is known, one thing per row. Add is for what isn’t. Everything saves itself, and you can undo it.",
       },
     ],
   },
@@ -268,8 +287,22 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-move",
         area: "plan",
-        title: "Tap the plan, then More, then Move",
-        body: "Pick the day. It moves at once and keeps its time. The notice that says so can put it back.",
+        title: "Tap the plan, then its times",
+        body: "Pick the day, turn the wheel for the time, and tap Done. Move, behind the three dots, does the same. You can undo it.",
+      },
+    ],
+  },
+  {
+    id: "skip-plan",
+    title: "Skip a plan, or do it later",
+    summary: "For when the day went another way",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-move",
+        area: "plan",
+        title: "Tap a plan that is over",
+        body: "Skipped it keeps it in its place, faded. Reschedule gives it a new day and time. You can undo both.",
       },
     ],
   },
@@ -288,7 +321,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "One plan is different?",
-        body: "Tap it, then More, then Edit, then “Getting there and getting in”. There you can also fix how long it takes and when to leave.",
+        body: "Tap it, then the three dots, then Add, then Getting there. There you can also say how long it takes and when to leave.",
       },
     ],
   },
@@ -314,22 +347,22 @@ export const HOW_TOS: Guide[] = [
     steps: [
       {
         area: "plan",
-        title: "Tap a plan, then Choose an outfit",
-        body: "Pick one, or a few to decide between later. You can name a new outfit right there.",
+        title: "Tap “+ Look” on a plan",
+        body: "The stage opens with clothes that suit it, and One you have offers the looks already there. Tap whoever stands on a plan to change it.",
       },
     ],
   },
   {
     id: "calendar-view",
-    title: "See the trip in two ways",
-    summary: "As a path or a calendar, near or far",
+    title: "See the trip in three ways",
+    summary: "As a path, a calendar or tickets, near or far",
     group: "trip",
     steps: [
       {
         target: "plan-view",
         area: "trip",
-        title: "Path or Calendar",
-        body: "Tap the other one to switch. Path is a road with a building for each plan, and Calendar lines them up by the hour.",
+        title: "Tap here and pick a picture",
+        body: "Path strings your plans along a trail, Calendar lines them up by the hour, and Bookings has your tickets.",
       },
       {
         target: "plan-zoom",
@@ -345,21 +378,41 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "one-day",
+    title: "Go from day to day",
+    summary: "One day on the screen, with what you’ll wear",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-zoom",
+        area: "path",
+        title: "Come closer with the plus",
+        body: "Each day fills the screen. Swipe sideways for the next one, or tap its name at the top.",
+      },
+      {
+        area: "path",
+        title: "Tap what you want to see",
+        body: "A picture opens its plan, the suitcase opens Packing, and tapping you opens your outfit.",
+      },
+    ],
+  },
+  {
     id: "walk-path",
     title: "Walk through the trip",
     summary: "What’s next, and what you’ll wear there",
     group: "trip",
     steps: [
       {
+        target: "plan-zoom",
+        area: "path",
+        title: "Step back with the minus",
+        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+      },
+      {
         target: "path-strip",
         area: "path",
         title: "Slide the little pictures",
         body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
-      },
-      {
-        area: "path",
-        title: "Tap the picture in the middle",
-        body: "The plan you’re standing at opens. To walk to another one, tap its building on the road.",
       },
       {
         area: "path",
@@ -377,8 +430,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "plan",
-        title: "Tap the one with the arrow",
-        body: "Then pick a kind, like Food. The button changes to remind you, and All there brings every plan back.",
+        title: "Tap here",
+        body: "Then pick a kind under the pictures, like Food. The button changes to remind you, and All brings every plan back.",
       },
       {
         area: "plan",
@@ -396,8 +449,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "trip",
-        title: "Tap the one with the arrow",
-        body: "Path or Calendar, whichever you’re in. Overview is at the bottom of what opens.",
+        title: "Tap here",
+        body: "Overview is at the bottom of what opens.",
       },
       {
         target: "overview-days",
@@ -414,10 +467,9 @@ export const HOW_TOS: Guide[] = [
     group: "trip",
     steps: [
       {
-        target: "plan-paste",
-        area: "trip",
-        title: "Tap here, then Add a stop",
-        body: "Say where it is and the day you get there. To change or remove a stop later, look in Trip settings.",
+        target: "help",
+        title: "Open this menu, then Trip settings",
+        body: "Tap Add a stop, then say where it is and the day you get there. You change or remove one in the same place.",
       },
     ],
   },
@@ -459,7 +511,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfits-add",
         area: "outfits",
         title: "Start a look",
-        body: "Tap here and pick a plan, or a day with no plan. A name is optional: it goes by its plan until you give it one.",
+        body: "Tap here, pick the day and the plan it’s for, or no plan, and tap Dress it. A name is optional: it goes by its plan until you give it one.",
       },
       {
         target: "outfit-figure",
@@ -559,17 +611,17 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Beside the box, “Each of us” gives everyone their own.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Tap the face beside the box to say whose: “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
-        title: "Or type right into an open bag",
-        body: "Open one and type in Add or find a thing. On a phone, tap Add first. It’s ready for the next one at once, and finds what you already have in any bag.",
+        title: "Check where it goes",
+        body: "The bag beside the box is a guess: a toothbrush goes in your toiletry bag. Tap it to choose another one.",
       },
       {
         area: "packing",
-        title: "Or start from a ready-made list",
-        body: "They’re under the box. Pick one, like Snow day, and tap what you’re taking, or Add all. The amounts fit how long the trip is.",
+        title: "Or tap what this trip asks for",
+        body: "Under the box are ideas for your weather and plans. Lists opens ready-made ones, like Snow day. Tap Done when you have it all.",
       },
     ],
   },
@@ -679,6 +731,29 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "check-out",
+    title: "Leave nothing behind",
+    summary: "The evening before, and the last look round",
+    group: "packing",
+    steps: [
+      {
+        area: "plan",
+        title: "The evening before, tap Pack up",
+        body: "It’s beside “Check out” in your list of days. Tap The rest is packed, and what you need in the morning stays out.",
+      },
+      {
+        area: "plan",
+        title: "Before you go, tap each room",
+        body: "Its light goes out once you’ve looked. Tap a room’s name to see each thing in it, or tap Everything’s in to be done at once.",
+      },
+      {
+        area: "plan",
+        title: "Take the souvenirs, too",
+        body: "Tap Souvenir and say who it’s for. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
+      },
+    ],
+  },
+  {
     id: "todos",
     title: "Keep a to-do list",
     summary: "What to sort out before you go",
@@ -694,7 +769,7 @@ export const HOW_TOS: Guide[] = [
         target: "todo-add",
         area: "todos",
         title: "Add one in a few words",
-        body: "Like “Book the dog sitter”. Tap it on the list to say who does it and by when.",
+        body: "Like “Book the dog sitter Friday”. The day is when it’s due. Tap it on the list to say who does it.",
       },
     ],
   },

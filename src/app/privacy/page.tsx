@@ -26,6 +26,12 @@ export default function PrivacyPage() {
           the names and figures of the people coming along. It is stored in a
           database run by Supabase, and the app itself runs on Vercel.
         </p>
+        <p>
+          On the days you open the app, and just before a trip is deleted, a
+          copy of everything except pictures is kept for 30 days, so a trip can
+          come back. Anyone with your private link can open and download these
+          copies.
+        </p>
         <p>There are no ads and no tracking, and nothing is sold.</p>
       </ReadingSection>
 
@@ -73,17 +79,19 @@ export default function PrivacyPage() {
 
       <ReadingSection title="What stays on your phone">
         <p>
-          A copy of your trips, so they open with no signal, and a few small
-          notes, such as which trips you opened last. Clearing this website’s
-          data in your browser removes them. Your trips are not deleted by that.
+          A copy of your trips, so they open with no signal, the packing ticks
+          you make until the app has them, and a few small notes, such as which
+          trips you opened last. Clearing this website’s data in your browser
+          removes them. Your trips are not deleted by that.
         </p>
       </ReadingSection>
 
       <ReadingSection title="Having it removed">
         <p>
-          Deleting a trip deletes it and everything in it for everyone who
-          shares it. To have a whole household or an account removed, ask the
-          person who gave you {APP_NAME}.
+          Deleting a trip deletes it for everyone who shares it. It stays in the
+          copies for up to 30 days, and longer if nobody opens the app. To have
+          copies, a whole household or an account removed, ask the person who
+          gave you {APP_NAME}.
         </p>
       </ReadingSection>
 

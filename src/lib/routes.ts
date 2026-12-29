@@ -7,6 +7,9 @@ export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
   newTrip: (spaceKey: string) => `/s/${spaceKey}/new`,
+  /** The trips, right after one of them was deleted: they offer Undo. */
+  deleted: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}?deleted=${tripId}`,
   /** The first-time steps, one question each. */
   welcome: (spaceKey: string, step: WelcomeStep = "you") =>
     `/s/${spaceKey}/welcome${step === "you" ? "" : `?step=${step}`}`,
@@ -20,6 +23,10 @@ export const routes = {
     const options = query.size > 0 ? `?${query}` : "";
     return `/s/${spaceKey}/profile${options}`;
   },
+  /** The kept copies of the household, to bring a deleted trip back from. */
+  copies: (spaceKey: string) => `/s/${spaceKey}/copies`,
+  /** Everything in the household as one file. Never kept offline. */
+  copyFile: (spaceKey: string) => `/s/${spaceKey}/copies/file`,
   manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
   /**
    * What an invite opens: the trip, and "Which one is you?". It can say who
@@ -53,6 +60,9 @@ export const routes = {
   /** A trip's home: the big picture, and today while the trip is on. */
   overview: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/overview`,
+  /** Everything booked for the trip, and what still isn't. */
+  bookings: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/bookings`,
   packing: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/packing`,
   /**

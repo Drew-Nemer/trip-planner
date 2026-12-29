@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { ActionButton } from "@/components/action-button";
 import { frost } from "@/components/kit/day";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
 import { getOutfitLinks } from "@/features/outfits/queries";
-import { addBasics } from "@/features/packing/actions";
 import { bagOwner, sortBags } from "@/features/packing/bags";
 import { progress } from "@/features/packing/group";
 import { forLeg, legOf, mayBeAtHome } from "@/features/packing/leg";
 import { inTripOrder } from "@/features/packing/looks";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { AddItem } from "@/features/packing/room/add-item";
-import { ColdWeather } from "@/features/packing/room/cold-weather";
+import { Adding, AddMore, StartBasics } from "@/features/packing/room/adding";
 import { pileLabel, pileOf } from "@/features/packing/room/piles";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
@@ -26,6 +23,7 @@ import {
 import { ViewMenu } from "@/features/packing/room/view-menu";
 import { RoomView } from "@/features/packing/room/view-state";
 import { PackingSelection } from "@/features/packing/selection";
+import { readTripFacts } from "@/features/packing/suggest/read";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
@@ -81,9 +79,9 @@ export default async function PackingPage({ params, searchParams }: Props) {
 
   const stops = stopsOf(bags, people);
   const at = stops.findIndex((stop) => stop.id === state.bag);
+  // Without a short name the strip shows an arrow, as it does for the days.
   const beside = (which: string, stop: (typeof stops)[number] | undefined) =>
     stop && {
-      name: stop.name,
       label: `${which}, ${stop.name}`,
       href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, pile: null })}`,
     };
@@ -91,6 +89,9 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const starterFor =
     people.find((person) => person.id === state.who)?.id ??
     (state.who === "all" && people.length > 1 ? EACH_PERSON : null);
+
+  // Not awaited: nobody waits for the weather to see their bag.
+  const facts = readTripFacts(spaceKey, tripId);
 
   return (
     <RoomView state={state}>
@@ -109,88 +110,83 @@ export default async function PackingPage({ params, searchParams }: Props) {
         bags={bags}
         more={saved.filter((one) => !onTrip.includes(one))}
       >
-        <TitleBar
-          spaceKey={spaceKey}
-          tripId={tripId}
-          title="Packing"
-          one={
-            pile && bag
-              ? {
-                  name: pile,
-                  before: {
-                    label: `Back to all of ${bag.name}`,
-                    href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null })}`,
-                  },
-                }
-              : {
-                  name: stops[at].name,
-                  before: beside("The bag before", stops[at - 1]),
-                  after: beside("The next bag", stops[at + 1]),
-                }
-          }
-          line={
-            pile
-              ? `${onPile.packed} of ${onPile.total} in`
-              : leg === "home"
-                ? "To go home"
-                : bag
-                  ? owner
-                    ? `${owner}'s bag`
-                    : "Shared bag"
-                  : "The whole trip"
-          }
-          tools={
-            <ViewMenu people={people} links={links} starts={trip.start_date} />
-          }
-          add={
-            <AddItem
-              people={people}
-              days={length}
-              starts={trip.start_date}
-              got={listed
-                .filter((item) => item.home_only)
-                .map((item) => item.name)}
-            />
-          }
-        />
-        <PackingRoom
-          people={people}
-          links={links}
-          days={days}
-          leftBehind={listed
-            .filter((item) => mayBeAtHome(item, trip))
-            .map((item) => item.id)}
-          offer={
-            leg === "out" && (
-              <Suspense>
-                <ColdWeather
-                  spaceKey={spaceKey}
-                  tripId={tripId}
-                  people={people}
-                />
-              </Suspense>
-            )
-          }
-          empty={
-            <div
-              className={`${frost("open")} mx-auto max-w-md space-y-3 rounded-[22px] p-5`}
-            >
-              <p>
-                Nothing on the list yet. Add things one by one, or start from
-                what most people bring.
-              </p>
-              <ActionButton
-                action={addBasics.bind(null, spaceKey, tripId, starterFor)}
+        <Adding people={people}>
+          <TitleBar
+            spaceKey={spaceKey}
+            tripId={tripId}
+            title="Packing"
+            one={
+              pile && bag
+                ? {
+                    name: pile,
+                    before: {
+                      label: `Back to all of ${bag.name}`,
+                      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null })}`,
+                    },
+                  }
+                : {
+                    name: stops[at].name,
+                    before: beside("The bag before", stops[at - 1]),
+                    after: beside("The next bag", stops[at + 1]),
+                  }
+            }
+            line={
+              pile
+                ? `${onPile.packed} of ${onPile.total} in`
+                : leg === "home"
+                  ? "To go home"
+                  : bag
+                    ? owner
+                      ? `${owner}'s bag`
+                      : "Shared bag"
+                    : "The whole trip"
+            }
+            tools={
+              <ViewMenu
+                people={people}
+                links={links}
+                starts={trip.start_date}
+              />
+            }
+            add={<AddItem />}
+          />
+          <PackingRoom
+            people={people}
+            links={links}
+            days={days}
+            leftBehind={listed
+              .filter((item) => mayBeAtHome(item, trip))
+              .map((item) => item.id)}
+            more={
+              <AddMore
+                people={people}
+                facts={facts}
+                days={length}
+                starts={trip.start_date}
+                got={listed
+                  .filter((item) => item.home_only)
+                  .map((item) => item.name)}
+              />
+            }
+            empty={
+              <div
+                className={`${frost("open")} mx-auto max-w-md space-y-3 rounded-[22px] p-5`}
               >
-                {starterFor === EACH_PERSON
-                  ? "Start each of you with the basics"
-                  : "Start with the basics"}
-              </ActionButton>
-            </div>
-          }
-        >
-          <PetsPackingLink spaceKey={spaceKey} tripId={tripId} />
-        </PackingRoom>
+                <p>
+                  Nothing on the list yet. Add things one by one with the + at
+                  the top, or start from what most people bring.
+                </p>
+                <StartBasics who={starterFor}>
+                  {starterFor === EACH_PERSON
+                    ? "Start each of you with the basics"
+                    : "Start with the basics"}
+                </StartBasics>
+              </div>
+            }
+          >
+            <PetsPackingLink spaceKey={spaceKey} tripId={tripId} />
+          </PackingRoom>
+        </Adding>
       </PackingSelection>
     </RoomView>
   );

@@ -153,6 +153,9 @@ export type Activity = {
   arrives_at: string | null;
   /** What a skipped plan was before. */
   skipped_from: Exclude<ActivityStatus, "skipped"> | null;
+  /** The last day the booking can be cancelled for free, and the hour if known. */
+  cancel_day: string | null;
+  cancel_time: string | null;
   created_at: string;
 };
 
@@ -462,6 +465,15 @@ export type Reminder = {
   created_at: string;
 };
 
+/** A copy of the household, kept in case something has to come back. */
+export type SpaceSnapshot = {
+  id: string;
+  space_id: string;
+  taken_at: string;
+  reason: string;
+  data: unknown;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -518,6 +530,8 @@ export type Database = {
         | "place_at"
         | "arrives_at"
         | "skipped_from"
+        | "cancel_day"
+        | "cancel_time"
       >;
       travel_legs: Table<TravelLeg, "created_at">;
       quiet_checks: Table<QuietCheck, "created_at">;
@@ -574,6 +588,10 @@ export type Database = {
       pet_items: Table<PetItem, Generated>;
       trip_pets: Table<TripPet, never>;
       trip_pet_checks: Table<TripPetCheck, "checked_at">;
+      space_snapshots: Table<
+        SpaceSnapshot,
+        "id" | "taken_at" | "reason" | "data"
+      >;
       plan_photos: Table<
         PlanPhoto,
         "kind" | "source" | "changed_at" | "left_at"
@@ -595,6 +613,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      export_space: { Args: Record<never, never>; Returns: unknown };
+      take_snapshot: { Args: { reason?: string }; Returns: string | null };
+      add_from_copy: { Args: { tables: object }; Returns: unknown };
+      restore_space: { Args: { data: object }; Returns: unknown };
       save_outfit_choices: {
         Args: {
           for_outfit: string;

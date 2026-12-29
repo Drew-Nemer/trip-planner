@@ -1,7 +1,9 @@
 import { CircleHelp, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { RememberSpace } from "@/components/resume-link";
+import { UndoDelete } from "@/features/copies/undo-delete";
 import {
   Ground,
   SCENE_BUTTON,
@@ -47,6 +49,9 @@ export default async function SpacePage({
   return (
     <main className="relative flex min-h-dvh flex-1 flex-col">
       <RememberSpace spaceKey={spaceKey} />
+      <Suspense fallback={null}>
+        <UndoDelete spaceKey={spaceKey} />
+      </Suspense>
       <ReopenApp
         spaceKey={spaceKey}
         trips={[...coming, ...past].map(({ id, start_date, end_date }) => ({
@@ -72,10 +77,10 @@ export default async function SpacePage({
           <Link
             href={routes.newTrip(spaceKey)}
             aria-label="New trip"
+            title="New trip"
             className="strip-tool strip-add"
           >
-            <Plus className="size-4.5" strokeWidth={2.6} aria-hidden />
-            Trip
+            <Plus className="size-5.5" strokeWidth={2.4} aria-hidden />
           </Link>
         )}
       </header>

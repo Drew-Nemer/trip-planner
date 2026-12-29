@@ -13,6 +13,11 @@ export const LOOKS = {
 
 export type Look = keyof typeof LOOKS;
 
+/** What the switch in the title strip offers: both looks, and the bookings. */
+export const VIEWS = { ...LOOKS, bookings: { label: "Bookings" } } as const;
+
+export type View = keyof typeof VIEWS;
+
 /** How many days there are across the screen. */
 export type Days = number | "all";
 
@@ -22,7 +27,7 @@ export type Days = number | "all";
  * what a trip opens on all follow.
  */
 export const LEVELS: Record<Look, Days[]> = {
-  path: ["all"],
+  path: [1, "all"],
   calendar: [1, 3, 7, "all"],
 };
 
@@ -47,6 +52,8 @@ export type Kept = Partial<TripPlace> & {
   who?: string;
   /** The bag that was open, or "all" for all of them. */
   bag?: string;
+  /** Trip was left on its bookings, not on one of the looks. */
+  bookings?: true;
 };
 
 /** Just enough of a trip to know how far it stretches. */
@@ -88,9 +95,7 @@ export function tripHref(
 ): string {
   const list = look === "calendar" && nearestLevel(look, days) === 1;
   const query = new URLSearchParams();
-  if (!list && !(look === "path" && days === "all")) {
-    query.set("days", String(days));
-  }
+  if (!list) query.set("days", String(days));
   if (day) query.set("day", day);
   if (show) query.set("show", show);
   if (outfits) query.set("outfits", outfits);
@@ -212,7 +217,11 @@ export function isTripView(
   spaceKey: string,
   tripId: string,
 ): boolean {
-  return [routes.trip, routes.schedule, routes.board, routes.overview].some(
-    (page) => page(spaceKey, tripId) === pathname,
-  );
+  return [
+    routes.trip,
+    routes.schedule,
+    routes.board,
+    routes.bookings,
+    routes.overview,
+  ].some((page) => page(spaceKey, tripId) === pathname);
 }

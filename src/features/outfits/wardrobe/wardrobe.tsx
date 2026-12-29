@@ -9,7 +9,6 @@ import { AddButton } from "@/features/navigation/add-button";
 import type { DayTurn, OneOf } from "@/features/navigation/title-bar";
 import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
-import { OutfitPicker } from "@/features/schedule/outfit-picker";
 import { ViewButton } from "@/features/schedule/view-button";
 import type { Activity, Person } from "@/lib/database.types";
 import {
@@ -209,7 +208,7 @@ const atEndOf = (shelf: Shelf): LookFor["is"] => ({
   ),
 });
 
-/** "+ Look": for a plan that has none, for another one, or just for a day. */
+/** The page's plus: for a plan that has none, for another one, or just for a day. */
 export function AddLook(props: WardrobeProps) {
   const { spaceKey, trip, people, person, day, activities, shelves } = props;
   const offered = day ? looksOn(shelves, day) : shelves;
@@ -246,7 +245,7 @@ export function AddLook(props: WardrobeProps) {
   if (!start) return null;
   return (
     <span data-tour="outfits-add" className="inline-flex">
-      <AddButton adds="Look" title="New look">
+      <AddButton title="New look">
         <NewLook
           key={person?.id}
           spaceKey={spaceKey}
@@ -272,8 +271,8 @@ export function Wardrobe(props: WardrobeProps) {
       {outfits.length === 0 && isEmpty && (
         <div className={`${frost("open")} mb-5 rounded-3xl`}>
           <Empty icon={AREA_ICONS.outfits} title="No looks yet">
-            One for the drive, one for dinner, one for the slopes. Tap + Look,
-            and what you put on it joins the packing list.
+            One for the drive, one for dinner, one for the slopes. Tap the + at
+            the top, and what you put on it joins the packing list.
           </Empty>
         </div>
       )}
@@ -443,9 +442,7 @@ function AddHere({
 /** A look, or the plan that still needs one, on whichever shelf it stands. */
 function OnShelf({
   spaceKey,
-  people,
   person,
-  outfits,
   day,
   dressing,
   stand,
@@ -459,19 +456,11 @@ function OnShelf({
     return (
       <EmptyStand
         stand={stand}
+        plan={plan as Activity}
         object={objectFor(plan)}
-        who={person?.name ?? null}
+        wearer={person}
         told={told}
-      >
-        <OutfitPicker
-          activity={plan as Activity}
-          outfits={outfits}
-          worn={new Set()}
-          people={people}
-          wearer={person}
-          spaceKey={spaceKey}
-        />
-      </EmptyStand>
+      />
     );
   }
   return (

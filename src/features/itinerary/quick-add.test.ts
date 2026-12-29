@@ -93,7 +93,7 @@ describe("parseQuickActivity", () => {
     expect(times("Skiing 9am to 3")).toEqual(["Skiing", "09:00", "15:00"]);
     expect(times("Dinner 7:30-9:30")).toEqual(["Dinner", "19:30", "21:30"]);
     expect(times("Hike 9:30 - 11")).toEqual(["Hike", "09:30", "11:00"]);
-    expect(times("Party 10pm-1am")).toEqual(["Party", "22:00", null]);
+    expect(times("Party 10pm-1am")).toEqual(["Party", "22:00", "01:00"]);
     expect(times("Drive Route 9-3")).toEqual(["Drive Route 9-3", null, null]);
   });
 });

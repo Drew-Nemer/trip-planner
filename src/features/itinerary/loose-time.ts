@@ -64,6 +64,8 @@ const BY_A_MEAL =
 
 export type ByAMeal = {
   title: string;
+  /** What was said: "after lunch". */
+  says: string;
   side: "before" | "after";
   /** Finds the plan it is said of, by its name. */
   meal: RegExp;
@@ -84,6 +86,7 @@ export function readByAMeal(line: string): ByAMeal | null {
   const [starts, ends] = part ? [part.at, part.until] : [9 * 60, 10 * 60];
   return {
     title,
+    says: `${side} ${meal}`,
     side,
     meal: MEALS.find(([key]) => key === (part?.key ?? "morning"))?.[1] ?? /$^/,
     otherwise: side === "after" ? ends : starts - 30,
@@ -110,13 +113,8 @@ function partFrom(word: string): LooseTime {
   return said === "night" ? "evening" : (said as LooseTime);
 }
 
-/**
- * Reads the part of the day out of a typed line. "Museum in the afternoon"
- * is the Museum in the afternoon, and "Lunch at the deli" is at lunch with its
- * name left alone. "Night market" and "Afternoon tea" are names, not times.
- * For a line that holds no clock time: an hour always says more.
- */
-export function readLooseTime(line: string): {
+/** Lifts "in the afternoon" or a last word "afternoon" out of a line. */
+export function readPhrase(line: string): {
   title: string;
   part: LooseTime | null;
 } {
@@ -127,6 +125,21 @@ export function readLooseTime(line: string): {
     const rest = title.replace(match[0], " ").replace(/\s+/g, " ").trim();
     if (rest) return { title: rest, part: partFrom(match[1]) };
   }
-  const meal = MEALS.find(([, pattern]) => pattern.test(title));
-  return { title, part: meal?.[0] ?? null };
+  return { title, part: null };
+}
+
+/**
+ * Reads the part of the day out of a typed line. "Museum in the afternoon"
+ * is the Museum in the afternoon, and "Lunch at the deli" is at lunch with its
+ * name left alone. "Night market" and "Afternoon tea" are names, not times.
+ * For a line that holds no clock time: an hour always says more.
+ */
+export function readLooseTime(line: string): {
+  title: string;
+  part: LooseTime | null;
+} {
+  const said = readPhrase(line);
+  if (said.part) return said;
+  const meal = MEALS.find(([, pattern]) => pattern.test(said.title));
+  return { title: said.title, part: meal?.[0] ?? null };
 }
