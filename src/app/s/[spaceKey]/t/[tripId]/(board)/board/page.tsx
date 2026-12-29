@@ -9,13 +9,15 @@ import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { outfitsHref, packingHref } from "@/features/navigation/trip-views";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
+import { sortBags } from "@/features/packing/bags";
 import { forLeg, legOf } from "@/features/packing/leg";
-import { listPackingItems } from "@/features/packing/queries";
+import { listBags, listPackingItems } from "@/features/packing/queries";
 import { pathDays } from "@/features/path/path-days";
 import { walkersOf } from "@/features/path/walkers";
 import { sceneryFor } from "@/features/pictures/scenery";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { figureOf } from "@/features/spaces/avatar";
+import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
@@ -53,6 +55,8 @@ async function Scenes({ params }: Props) {
     menu,
     now,
     loaded,
+    me,
+    bags,
   ] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
@@ -64,15 +68,20 @@ async function Scenes({ params }: Props) {
     tripMenu(spaceKey, tripId),
     visitorNow(),
     loadNeeding(spaceKey, tripId),
+    getMe(spaceKey),
+    listBags(spaceKey, tripId),
   ]);
   const outfits = buildOutfitViews(links, items, activities);
   const itinerary = buildItinerary(trip, activities);
-  // Everyone who has something to wear on this trip.
-  const first = whoWalks(people, outfits);
-  const going = people.filter(
-    ({ id }) =>
-      id === first?.id || outfits.some((outfit) => outfit.person_id === id),
-  );
+  // Whoever uses this device, then everyone else with something to wear.
+  const first = whoWalks(people, outfits, me?.id);
+  const going = [
+    ...people.filter(({ id }) => id === first?.id),
+    ...people.filter(
+      ({ id }) =>
+        id !== first?.id && outfits.some((outfit) => outfit.person_id === id),
+    ),
+  ];
   const everyone = going.length > 0 ? going : [null];
   const seen = everyone.map((person) => stopsOf(itinerary, outfits, person));
 
@@ -151,6 +160,13 @@ async function Scenes({ params }: Props) {
           now,
           loaded,
         })}
+        wardrobe={{
+          outfits: links.outfits,
+          links: { items: links.items },
+          packingItems: items,
+          bags: sortBags(bags.onTrip, people),
+          people: people.map(({ id, avatar }) => ({ id, avatar })),
+        }}
         late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} />}
         days={{ travellers: everyone.map(traveller), timings }}
         path={{

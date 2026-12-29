@@ -686,7 +686,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "outfits",
         title: "Tap the plus on a shelf",
-        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap the hanger at the top, then “Name, plans and notes”.",
+        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap its name at the top.",
       },
     ],
   },
@@ -700,12 +700,12 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Tap the face beside the box to say whose: “Each of us” gives everyone their own.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. By the box you say whose: “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
         title: "Check where it goes",
-        body: "The bag beside the box is a guess: a toothbrush goes in your toiletry bag. Tap it to choose another one.",
+        body: "The bag named by the box is a guess: a toothbrush goes in your toiletry bag. Tap it to choose another one.",
       },
       {
         area: "packing",

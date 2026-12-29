@@ -2,13 +2,10 @@
 
 import { useState } from "react";
 import { addTodo, deleteTodo } from "@/features/todos/actions";
-import { addDays, eachDay, formatShortDay } from "@/lib/dates";
-import { readDay } from "./day-in-line";
+import { readTodo } from "@/features/todos/read-todo";
+import { formatShortDay } from "@/lib/dates";
 import { DueChip } from "./other-chips";
 import type { Way } from "./way";
-
-/** How far ahead "Friday" or "Jan 20" is looked for in the words. */
-const AHEAD = 90;
 
 /** One thing to do. "Call the hotel Friday" says by when by itself. */
 export function useTodoWay({
@@ -26,14 +23,10 @@ export function useTodoWay({
 }): Way {
   // Undefined until it is picked by hand, which wins over the words.
   const [picked, setPicked] = useState<string | null>();
-  const read = readDay(text, {
-    days: eachDay(today, addDays(today, AHEAD)),
-    near: today,
-    today,
-  });
-  const due = picked === undefined ? read.day : picked;
+  const read = readTodo(text, today);
+  const due = picked === undefined ? read.due : picked;
   // Words that turn out not to be the day stay in the name.
-  const title = (due === read.day && read.rest.trim()) || text.trim();
+  const title = due === read.due ? read.title : text.trim();
   return {
     label: "A to-do",
     example: "Call the hotel Friday",

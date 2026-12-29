@@ -6,6 +6,7 @@ import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
 import { bagOwner, sortBags } from "@/features/packing/bags";
 import { listBags, listPackingItems } from "@/features/packing/queries";
+import type { ViewChoice } from "@/features/schedule/view-button";
 import { setAvatar } from "@/features/spaces/actions";
 import { FigurePicker } from "@/features/spaces/figure-picker";
 import { listPeople } from "@/features/spaces/queries";
@@ -42,7 +43,6 @@ export async function LookRoom({
   tripId,
   outfitId,
   wardrobe,
-  closeHref = `${routes.outfits(spaceKey, tripId)}#outfit-${outfitId}`,
   views,
   place,
   others,
@@ -56,11 +56,9 @@ export async function LookRoom({
    * on it, it gets the width for two on a very wide screen.
    */
   wardrobe?: ReactNode;
-  /** Every look on its shelf: "Every day" in the View menu. */
-  closeHref?: string;
-  /** More lines for the View menu, after "Every day". */
-  views?: ReactNode;
-  /** The other people's looks: lines for the same menu, after "One look". */
+  /** The ways to look at her looks, for the View button. */
+  views: ViewChoice[];
+  /** The other people's looks: lines for the same panel. */
   others?: ReactNode;
   /** The looks one can step through, by id, in the order of the trip. */
   looks: string[];
@@ -84,6 +82,13 @@ export async function LookRoom({
   const worn = outfit.plans.map((plan) => plan.day);
   // Whose it is matters once there are more people to dress.
   const whose = people.length > 1 ? wearer?.name : undefined;
+  const when = wornLine(outfit, outfit.plans);
+  const isAnyones = !wearer && people.length > 1;
+  const whoseLook = {
+    spaceKey,
+    outfitId: outfit.id,
+    people: people.map(({ id, name, avatar }) => ({ id, name, avatar })),
+  };
   const at = looks.indexOf(outfit.id);
   const nextTo = (id: string | undefined, which: string) => {
     const look = id && all.find((candidate) => candidate.id === id);
@@ -161,16 +166,8 @@ export async function LookRoom({
               </Suspense>
             }
             instead={
-              !wearer && people.length > 1 ? (
-                <WhoseLook
-                  spaceKey={spaceKey}
-                  outfitId={outfit.id}
-                  people={people.map(({ id, name, avatar }) => ({
-                    id,
-                    name,
-                    avatar,
-                  }))}
-                />
+              isAnyones ? (
+                <WhoseLook {...whoseLook} />
               ) : (
                 <OneYouHave
                   spaceKey={spaceKey}
@@ -205,9 +202,11 @@ export async function LookRoom({
                 tripId={tripId}
                 title={outfit.name}
                 whose={whose}
+                // A look without a name is called after its day: once is enough.
                 line={
-                  wornLine(outfit, outfit.plans) ??
-                  (wearer ? undefined : "For anyone")
+                  when === outfit.name
+                    ? undefined
+                    : (when ?? (wearer ? undefined : "For anyone"))
                 }
                 one={{
                   name: outfit.name,
@@ -217,7 +216,6 @@ export async function LookRoom({
                 }}
                 tools={
                   <LookMenu
-                    everyHref={closeHref}
                     views={views}
                     others={others}
                     about={
@@ -228,6 +226,9 @@ export async function LookRoom({
                         activities={activities}
                         days={eachDay(trip.start_date, trip.end_date)}
                         place={place}
+                        whose={
+                          isAnyones && <WhoseLook {...whoseLook} inPanel />
+                        }
                       />
                     }
                     person={wearer?.name}

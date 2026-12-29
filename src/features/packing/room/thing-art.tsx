@@ -13,6 +13,7 @@ import {
 import { slotByName, slotFor } from "@/features/outfits/garments";
 import type { PackingItem } from "@/lib/database.types";
 import { PACKING_CATEGORIES } from "../categories";
+import { ObjectPicture } from "./object-picture";
 import { type ObjectDrawing, objectNamed, objectOf } from "./objects";
 
 /** A thing's picture, and how big it lies in an open bag on a phone. */
@@ -71,20 +72,10 @@ function sizeOf(look: Look): { w: number; h: number } {
   );
 }
 
-const drawObject = ({ image, w, h }: ObjectDrawing): ThingArt => ({
-  picture: (
-    // biome-ignore lint/performance/noImgElement: small drawings that ship with the app
-    <img
-      src={image.src}
-      alt=""
-      width={image.width}
-      height={image.height}
-      draggable={false}
-      className="size-full object-contain"
-    />
-  ),
-  w,
-  h,
+const drawObject = (drawing: ObjectDrawing): ThingArt => ({
+  picture: <ObjectPicture drawing={drawing} className="size-full" />,
+  w: drawing.w,
+  h: drawing.h,
   isSmall: true,
 });
 

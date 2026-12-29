@@ -104,6 +104,13 @@ describe("a piece's name follows its look", () => {
     ],
     ["Leopard print bodysuit", "top", [["print", "none"]], "Bodysuit"],
     [
+      "Navy striped sweater",
+      "top",
+      [["print", "fairisle"]],
+      "Navy Fair Isle sweater",
+    ],
+    ["Navy Fair Isle sweater", "top", [["print", "none"]], "Navy sweater"],
+    [
       "Grey wool scarf",
       "accessory",
       [["material", "satin"]],

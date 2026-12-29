@@ -1,3 +1,4 @@
+import { byTime, type Timed } from "@/features/itinerary/days";
 import type {
   Activity,
   Outfit,
@@ -8,7 +9,7 @@ import { isWornIn, type Mark, shownChoice } from "./choices";
 import { type Slot, slotFor } from "./garments";
 import { whenLabel } from "./when";
 
-type Plan = Pick<Activity, "id" | "title" | "day" | "start_time">;
+type Plan = Pick<Activity, "id" | "title" | "day"> & Timed;
 type Piece = Pick<PackingItem, "id" | "name" | "category" | "slot">;
 
 /** What someone would say first when asked what they are wearing. */
@@ -24,8 +25,7 @@ function mainPieces(pieces: Piece[]): string | null {
 }
 
 const inOrder = (a: Plan, b: Plan) =>
-  a.day.localeCompare(b.day) ||
-  (a.start_time ?? "").localeCompare(b.start_time ?? "");
+  a.day.localeCompare(b.day) || byTime(a, b);
 
 /**
  * Gives every outfit something to be called. A name someone typed always

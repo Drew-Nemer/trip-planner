@@ -63,6 +63,7 @@ export function AboutLook({
   activities,
   days,
   place,
+  whose,
 }: {
   spaceKey: string;
   outfit: OutfitView;
@@ -72,6 +73,8 @@ export function AboutLook({
   days: string[];
   /** Moves a look without a plan earlier or later in its day. */
   place?: ReactNode;
+  /** Says whose it is, while it is nobody's. */
+  whose?: ReactNode;
 }) {
   const isWorn = outfit.pieces.length > 0;
   const beside = isWorn ? looksBeside(outfit, all) : undefined;
@@ -101,6 +104,7 @@ export function AboutLook({
           : null
       }
       place={place}
+      whose={whose}
       days={days.map((day) => {
         const plans = activities.filter(
           (plan) => plan.day === day && canWearFor(plan),

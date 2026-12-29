@@ -18,10 +18,14 @@ import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
 import { NO_NAME } from "@/features/spaces/names";
 import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
-import { listPeople } from "@/features/spaces/queries";
-import { keepUsual, sayName, startFirstTrip } from "@/features/welcome/actions";
+import { getSpace, listPeople } from "@/features/spaces/queries";
+import {
+  keepName,
+  keepUsual,
+  sayName,
+  startTrip,
+} from "@/features/welcome/actions";
 import { AlongStep } from "@/features/welcome/along-step";
-import { StepFrame } from "@/features/welcome/step-frame";
 import { YouStep } from "@/features/welcome/you-step";
 import type { Person } from "@/lib/database.types";
 import { routes, WELCOME_STEPS } from "@/lib/routes";
@@ -42,7 +46,8 @@ export default async function WelcomePage({
 }) {
   const { spaceKey } = await params;
   const { step } = await searchParams;
-  const [people, held] = await Promise.all([
+  const [space, people, held] = await Promise.all([
+    getSpace(spaceKey),
     listPeople(spaceKey),
     getMe(spaceKey),
   ]);
@@ -52,7 +57,7 @@ export default async function WelcomePage({
 
   return (
     <>
-      <RememberSpace spaceKey={spaceKey} />
+      <RememberSpace spaceKey={spaceKey} name={space.name} />
       {step === "along" ? (
         <Along spaceKey={spaceKey} me={me} />
       ) : step === "trip" ? (
@@ -67,23 +72,24 @@ export default async function WelcomePage({
             />
           }
           figure={figureOf(me.avatar)}
-          onStart={startFirstTrip.bind(null, spaceKey)}
+          onStart={startTrip.bind(null, spaceKey)}
         />
       ) : (
-        <StepFrame
-          at={1}
-          of={WELCOME_STEPS.length}
-          title="This is you"
-          about="Your outfits go on this figure. Change it any time in Profile."
-          skip={routes.welcome(spaceKey, "along")}
-        >
+        <ScenePage scene="countryside">
+          <SceneTop
+            at={1}
+            of={WELCOME_STEPS.length}
+            end={<Skip href={routes.welcome(spaceKey, "along")} />}
+          />
+          <SceneTitle>This is you</SceneTitle>
           <YouStep
             name={me.name === NO_NAME ? null : me.name}
             avatar={me.avatar}
             onName={sayName.bind(null, spaceKey, me.id)}
+            onTyped={keepName.bind(null, spaceKey, me.id)}
             onFigure={setAvatar.bind(null, spaceKey, me.id)}
           />
-        </StepFrame>
+        </ScenePage>
       )}
     </>
   );

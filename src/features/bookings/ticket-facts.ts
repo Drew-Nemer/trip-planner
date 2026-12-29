@@ -13,7 +13,10 @@ import { hasBegun } from "./bookings";
 
 /** The name on the ticket: a stay goes by its own, without the "Check in at". */
 export function bookingName(plan: Pick<Activity, "title" | "category">) {
-  return plan.category === "lodging" ? stayName(plan.title) : plan.title;
+  if (plan.category !== "lodging") return plan.title;
+  const name = stayName(plan.title);
+  // "Check in at the lodge" leaves "lodge", which now starts the line.
+  return name === plan.title ? name : name[0].toUpperCase() + name.slice(1);
 }
 
 const weekday = (day: string) => formatWeekday(day).slice(0, 3);

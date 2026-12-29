@@ -52,7 +52,7 @@ export default async function ProfilePage({
 
   return (
     <>
-      <RememberSpace spaceKey={spaceKey} />
+      <RememberSpace spaceKey={spaceKey} name={space.name} />
       <ProfileLayout
         strip={
           <ProfileStrip

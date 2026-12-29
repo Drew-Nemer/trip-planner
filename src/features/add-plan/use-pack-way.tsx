@@ -1,14 +1,20 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { removeItems } from "@/features/packing/actions";
+import type { Asked } from "@/features/packing/suggest/suggest";
 import { EACH_PERSON } from "@/features/spaces/by-person";
-import { addThings, takeThingsOut } from "./actions";
+import type { Bag, Person } from "@/lib/database.types";
+import { addThings, type Packed, takeThingsOut } from "./actions";
 import { BagChip, type Named, WhoChip } from "./other-chips";
+import type * as Places from "./pack-places";
 import type { Way } from "./way";
 
 /** The pictures of clothes are a lot of drawing, fetched when wanted. */
 const Suggestions = dynamic(() => import("./pack-suggestions"));
+/** So are the names of things, which say what goes in which bag. */
+const readPlaces = () => import("./pack-places");
 
 /** Shared with the packing page's own box. */
 const LAST_PERSON = "last-person";
@@ -27,6 +33,21 @@ function usualPerson(people: Named[]): string | null {
   }
 }
 
+export type PackBag = Pick<Bag, "id" | "name" | "kind" | "person_id"> & {
+  /** The bag it lies in. */
+  inside: string | null;
+};
+
+/** What there is to say about packing for this trip. */
+export type PackingTo = {
+  people: Pick<Person, "id" | "name" | "sex">[];
+  bags: PackBag[];
+  /** Everything on the packing list, and what is not coming after all. */
+  listed: Asked["items"];
+  /** From `readTripFacts`, not awaited. */
+  facts: Promise<Asked["facts"] | null>;
+};
+
 export type PackWay = Way & {
   open: (on: { who?: string; bag?: string }) => void;
 };
@@ -35,25 +56,54 @@ export type PackWay = Way & {
 export function usePackWay({
   spaceKey,
   tripId,
+  days,
   text,
   people,
   bags,
   listed,
+  facts,
   onSuggested,
-}: {
+}: PackingTo & {
   spaceKey: string;
   tripId: string;
+  days: string[];
   text: string;
-  people: Named[];
-  bags: Named[];
-  /** The names on the list already. */
-  listed: string[];
   /** Adds the line with this in place of its last piece. */
   onSuggested: (line: string) => void;
 }): PackWay {
   const [who, setWho] = useState<string | null>(null);
-  const [bag, setBag] = useState<string | null>(null);
-  const inBag = bags.find(({ id }) => id === bag);
+  /** The bag it was opened on, and the one picked by hand: null for none. */
+  const [at, setAt] = useState<string>();
+  const [pick, setPick] = useState<string | null>();
+  // One toothpaste does for everyone, whoever is being packed for.
+  const forAll = useRef(false);
+
+  const [isUsed, setUsed] = useState(false);
+  const [places, setPlaces] = useState<typeof Places | null>(null);
+  useEffect(() => {
+    // Without them the bag that is open is said, and saving asks again.
+    if (isUsed) readPlaces().then(setPlaces, () => {});
+  }, [isUsed]);
+
+  const find = (id: string | null | undefined) =>
+    bags.find((bag) => bag.id === id) ?? null;
+  const where = {
+    bags,
+    who,
+    open: find(at),
+    picked: pick === undefined ? undefined : find(pick),
+  };
+  // The last thing on the line is the one being typed.
+  const last = places?.placesFor(text, where).last;
+  const into = last === undefined ? (where.picked ?? where.open) : last;
+
+  async function put(whose: string | null, line: string) {
+    const { placesFor } = await readPlaces();
+    const { parts, to } = placesFor(line, { ...where, who: whose });
+    if (parts.length === 0) return null;
+    return { parts, did: await addThings(spaceKey, tripId, whose, to) };
+  }
+
   return {
     label: "Things to pack",
     example: "Black boots, 3 sweaters",
@@ -74,31 +124,73 @@ export function usePackWay({
             }
           }}
         />
-        <BagChip bags={bags} bag={inBag?.id ?? null} onPick={setBag} />
+        <BagChip bags={bags} bag={into?.id ?? null} onPick={setPick} />
       </>
     ),
-    below: <Suggestions text={text} listed={listed} onPick={onSuggested} />,
+    below: (
+      <Suggestions
+        text={text}
+        tripId={tripId}
+        days={days}
+        who={who}
+        people={people}
+        bags={bags}
+        into={where.picked === undefined ? where.open : where.picked}
+        listed={listed}
+        facts={facts}
+        onPick={(line, { shared }) => {
+          forAll.current = shared;
+          onSuggested(line);
+        }}
+        onList={async (whose, line) =>
+          (await put(whose, line))?.did.added ?? []
+        }
+        onTakeOut={(ids) => removeItems(spaceKey, ids)}
+      />
+    ),
     save: async () => {
-      const added = await addThings(
-        spaceKey,
-        tripId,
-        who,
-        inBag?.id ?? null,
-        text,
-      );
-      const what = text.trim().replace(/\s*[,;]\s*$/, "");
-      const said = what[0].toUpperCase() + what.slice(1);
-      if (added.length === 0) return { words: `${said}: on your list already` };
+      const whose = forAll.current ? null : who;
+      forAll.current = false;
+      const made = await put(whose, text);
+      if (!made) return { words: "Nothing to pack on that line" };
+      const { parts, did } = made;
       return {
-        words: `${said} ${inBag ? `in ${inBag.name}` : "on the packing list"}`,
-        undo: () => takeThingsOut(spaceKey, added),
+        words: sayPacked(text, parts, did),
+        undo: isNothing(did) ? undefined : () => takeThingsOut(spaceKey, did),
       };
     },
     // Whose they are and the bag stay for the next line.
     clear: () => () => {},
     open: (on) => {
       setWho(on.who ?? usualPerson(people));
-      setBag(on.bag ?? null);
+      setAt(on.bag);
+      setPick(undefined);
+      setUsed(true);
     },
   };
+}
+
+const isNothing = ({ added, before }: Packed) =>
+  added.length === 0 && before.places.length === 0;
+
+const listing = new Intl.ListFormat("en", { type: "conjunction" });
+
+function sayPacked(
+  text: string,
+  parts: { bag: PackBag | null }[],
+  { added, moved, back }: Packed,
+): string {
+  const what = text.trim().replace(/\s*[,;]\s*$/, "");
+  const said = what[0].toUpperCase() + what.slice(1);
+  const names = parts.flatMap(({ bag }) => bag?.name ?? []);
+  const isAllInBags = names.length === parts.length;
+  if (added.length > 0) {
+    return `${said} ${isAllInBags ? `in ${listing.format(names)}` : "on the packing list"}`;
+  }
+  if (moved.length > 0) {
+    return `${listing.format(moved)} moved to ${listing.format(names)}`;
+  }
+  return back.length > 0
+    ? `${listing.format(back)} ${back.length > 1 ? "are" : "is"} coming after all`
+    : `${said}: on your list already`;
 }

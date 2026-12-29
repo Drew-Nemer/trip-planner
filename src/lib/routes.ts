@@ -32,12 +32,23 @@ export const routes = {
   copyFile: (spaceKey: string) => `/s/${spaceKey}/copies/file`,
   manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
   /**
-   * What an invite opens: the trip, and "Which one is you?". `keep` is the
-   * offer after it, to save the trips to a Google account. It lies outside
-   * the trip, so that the trip's bars are not around the question.
+   * What an invite opens: the trip, and "Which one is you?". It can say who
+   * sent it and who it is for, by their ids. It lies outside the trip, so
+   * that the trip's bars are not around the question.
    */
-  join: (spaceKey: string, tripId: string, step?: "keep") =>
-    `/s/${spaceKey}/join/${tripId}${step ? `?step=${step}` : ""}`,
+  join: (
+    spaceKey: string,
+    tripId: string,
+    { by, to }: { by?: string; to?: string } = {},
+  ) => {
+    const query = new URLSearchParams();
+    if (by) query.set("by", by);
+    if (to) query.set("to", to);
+    return `/s/${spaceKey}/join/${tripId}${query.size > 0 ? `?${query}` : ""}`;
+  },
+  /** Who is coming on a trip, where people are added and sent the link. */
+  coming: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/coming/${tripId}`,
   /** The day-by-day plan. */
   trip: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}`,
   /** The plan as a calendar: hours down, plans beside what is worn for them. */
@@ -105,6 +116,14 @@ export function spaceKeyIn(text: string): string | null {
 export function pageIn(text: string): string | null {
   const spaceKey = spaceKeyIn(text);
   if (!spaceKey) return null;
-  const tripId = /\/join\/([0-9a-f-]{36})/i.exec(text)?.[1];
-  return tripId ? routes.join(spaceKey, tripId) : routes.space(spaceKey);
+  const [, tripId, query] =
+    /\/join\/([0-9a-f-]{36})(?:\?(\S*))?/i.exec(text) ?? [];
+  if (!tripId) return routes.space(spaceKey);
+  const said = new URLSearchParams(query);
+  const person = (name: string) =>
+    /^[0-9a-f-]{36}$/i.exec(said.get(name) ?? "")?.[0];
+  return routes.join(spaceKey, tripId, {
+    by: person("by"),
+    to: person("to"),
+  });
 }

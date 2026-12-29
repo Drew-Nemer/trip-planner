@@ -1,4 +1,3 @@
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
@@ -118,11 +117,7 @@ export function SettingsSection({
       {hasCopies && (
         <li>
           <Link href={routes.copies(spaceKey)} className={SETTING_LINE}>
-            <span className="flex-1 font-bold">Deleted trips and copies</span>
-            <ChevronRight
-              className="size-4 text-muted-foreground"
-              aria-hidden
-            />
+            <SettingLine title="Deleted trips and copies" />
           </Link>
         </li>
       )}

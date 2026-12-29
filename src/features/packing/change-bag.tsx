@@ -40,7 +40,8 @@ import {
   readKind,
   standing,
 } from "./bags";
-import { placeOf, usePacking } from "./selection";
+import { placeOf } from "./leg";
+import { usePacking } from "./selection";
 
 /** A choice with a picture and a word side by side. */
 const CHOICE = `${BAG_TILE} flex h-14 max-w-full flex-auto items-center justify-center gap-2 bg-white/70 px-2`;

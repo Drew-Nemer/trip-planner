@@ -7,6 +7,7 @@ import {
   startTransition,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -30,7 +31,7 @@ import {
   useStartAdding,
 } from "./adding";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
-import type { Dressable, Named } from "./other-chips";
+import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
 import lookPicture from "./pictures/add-look.webp";
 import planPicture from "./pictures/add-plan.webp";
@@ -38,7 +39,7 @@ import todoPicture from "./pictures/add-to-do.webp";
 import packPicture from "./pictures/add-to-pack.webp";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
-import { usePackWay } from "./use-pack-way";
+import { type PackingTo, usePackWay } from "./use-pack-way";
 import { usePlanWay } from "./use-plan-way";
 import { useTodoWay } from "./use-todo-way";
 import type { Saved, Way } from "./way";
@@ -64,15 +65,11 @@ const NOT_A_BOOKING =
   "Nothing in that looks like a booking. Paste the whole email, or type it in a few words.";
 
 /** Everything about the trip that the panel offers to choose from. */
-export type AddingTo = {
+export type AddingTo = PackingTo & {
   spaceKey: string;
   tripId: string;
   days: string[];
   plans: Dressable[];
-  people: Named[];
-  bags: Named[];
-  /** The names on the packing list. */
-  listed: string[];
   nowOnServer: Stamp | null;
   /** Another way to bring bookings in, where it is set up. */
   mail: ReactNode;
@@ -103,7 +100,7 @@ export function AddPanel(to: AddingTo) {
   const [holdToPaste, setHoldToPaste] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [isSaving, startSaving] = useTransition();
-  const line = useRef<HTMLInputElement>(null);
+  const line = useRef<HTMLTextAreaElement>(null);
 
   const around = useMemo(
     () => ({ days, near, today: days.includes(today) ? today : null }),
@@ -164,6 +161,12 @@ export function AddPanel(to: AddingTo) {
   useEffect(() => {
     if (isOpen) line.current?.focus();
   }, [isOpen]);
+  // Here as well: a phone only lets a page paste in answer to a tap.
+  const pasteAsked = useEffectEvent(pasteFromClipboard);
+  const pastes = asked?.paste ?? false;
+  useEffect(() => {
+    if (pastes) void pasteAsked();
+  }, [pastes]);
 
   const { day, at, until, name, detail, picture } = plan.shown ?? {};
   const shown = useMemo(
@@ -329,30 +332,49 @@ export function AddPanel(to: AddingTo) {
               }}
             >
               {way.picture}
-              <input
-                ref={line}
-                value={text}
-                aria-label={way.label}
-                placeholder={holdToPaste ? "Hold here and paste" : way.example}
-                autoComplete="off"
-                enterKeyHint="done"
-                maxLength={2000}
-                className={`as-typed ${text.length >= LONG_LINE ? styles.long : ""}`}
-                onChange={(event) => {
-                  const { value } = event.target;
-                  setText(value);
-                  if (value === "") plan.forget();
-                  setNote(null);
-                }}
-                onPaste={(event) => {
-                  const raw = event.clipboardData.getData("text");
-                  if (raw.trim().length <= LONG_PASTE && !/\n./.test(raw)) {
-                    return;
+              {/* Grows with what is typed: the same words behind it, unseen,
+                  give it its height. */}
+              <div
+                data-words={text}
+                className={`as-typed ${styles.words} ${text.length >= LONG_LINE ? styles.long : ""}`}
+              >
+                <textarea
+                  ref={line}
+                  rows={1}
+                  value={text}
+                  aria-label={way.label}
+                  placeholder={
+                    holdToPaste ? "Hold here and paste" : way.example
                   }
-                  event.preventDefault();
-                  void paste(raw);
-                }}
-              />
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  maxLength={2000}
+                  onKeyDown={(event) => {
+                    // The Enter that ends a word in Japanese is not a Done.
+                    if (event.key !== "Enter" || event.nativeEvent.isComposing)
+                      return;
+                    event.preventDefault();
+                    if (!event.repeat) add();
+                  }}
+                  onChange={(event) => {
+                    // It is one line still, only a long one.
+                    const value = event.target.value
+                      .replace(/\s*\n\s*$/, "")
+                      .replace(/\s*\n\s*/g, ", ");
+                    setText(value);
+                    if (value === "") plan.forget();
+                    setNote(null);
+                  }}
+                  onPaste={(event) => {
+                    const raw = event.clipboardData.getData("text");
+                    if (raw.trim().length <= LONG_PASTE && !/\n./.test(raw)) {
+                      return;
+                    }
+                    event.preventDefault();
+                    void paste(raw);
+                  }}
+                />
+              </div>
               {canAdd ? (
                 <button
                   type="submit"

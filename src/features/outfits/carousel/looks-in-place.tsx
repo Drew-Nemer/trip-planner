@@ -1,19 +1,12 @@
 import "server-only";
-import { Empty } from "@/components/empty";
-import { AREA_ICONS } from "@/components/icons";
-import { frost } from "@/components/kit/day";
-import { AddAnything } from "@/features/add-plan/add-anything";
 import { tripMenu } from "@/features/navigation/queries";
-import { TitleBar } from "@/features/navigation/title-bar";
 import { sceneryFor } from "@/features/pictures/scenery";
-import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { figureOf } from "@/features/spaces/avatar";
 import { listStops } from "@/features/stops/queries";
 import { visitorNow } from "@/lib/visitor-clock";
-import { minutesOf } from "../place";
+import { minutesOf, placeAtEnd } from "../place";
 import { EVERYONE } from "../wardrobe/hrefs";
 import type { WardrobeProps } from "../wardrobe/read";
-import { WardrobeView } from "../wardrobe/wardrobe";
 import { whoseLook } from "../whose-look";
 import { Carousel } from "./carousel";
 import { daysOf } from "./days-of";
@@ -36,27 +29,32 @@ export async function LooksInPlace({
   const shown = everyone ? people : [person];
   const slides = slidesFor({ days, outfits, activities, people, shown });
 
-  if (!slides.some(({ dressed }) => dressed.length > 0)) {
+  if (slides.length === 0) {
+    // The outline of her where the trip goes: a tap dresses the first look.
     const [scene] = sceneryFor({ places: [trip.name], plans: activities });
     return (
-      <>
-        <TitleBar
-          spaceKey={spaceKey}
-          tripId={trip.id}
-          title="Outfits"
-          tools={<WardrobeView {...wardrobe} />}
-          add={<AddAnything page="outfits" who={person?.id} />}
-        />
-        <div className="relative grid min-h-dvh place-items-center px-4">
-          <SceneryPicture scene={scene} />
-          <div className={`${frost("open")} relative rounded-3xl`}>
-            <Empty icon={AREA_ICONS.outfits} title="No looks yet">
-              Tap + for the first one. Here it stands in the place it is for,
-              and a swipe goes on to the next.
-            </Empty>
-          </div>
-        </div>
-      </>
+      <Carousel
+        slides={[
+          {
+            key: "first",
+            title: "No looks yet",
+            day: trip.start_date,
+            when: "Tap her for the first one",
+            dressed: [],
+            started: null,
+            ...behind(null, { scene, light: "day" }),
+            toDress: {
+              day: trip.start_date,
+              place: placeAtEnd("morning", []),
+              wearer: person?.id ?? null,
+            },
+          },
+        ]}
+        opensOn={0}
+        faces={[]}
+        who={person?.id ?? null}
+        menu={menu}
+      />
     );
   }
 
