@@ -208,7 +208,7 @@ const partsOf = (stands: Stand[]) =>
     ),
   }));
 
-/** "+ Look": for a plan that has none, for another one, or just for a day. */
+/** The page's plus: for a plan that has none, for another one, or just for a day. */
 export function AddLook({
   person,
   day,
@@ -247,7 +247,7 @@ export function AddLook({
   if (days.length === 0) return null;
   return (
     <span data-tour="outfits-add" className="inline-flex">
-      <AddButton adds="Look" title="New look">
+      <AddButton title="New look">
         <NewLook days={days} wearer={person?.id ?? null} />
       </AddButton>
     </span>
@@ -264,8 +264,8 @@ export function Wardrobe(props: WardrobeProps) {
       {outfits.length === 0 && isEmpty && (
         <div className={`${frost("open")} mb-5 rounded-3xl`}>
           <Empty icon={AREA_ICONS.outfits} title="No looks yet">
-            One for the drive, one for dinner, one for the slopes. Add the first
-            at the top, and what you put on it joins the packing list.
+            One for the drive, one for dinner, one for the slopes. Tap the + at
+            the top, and what you put on it joins the packing list.
           </Empty>
         </div>
       )}
