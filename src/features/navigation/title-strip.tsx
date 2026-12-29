@@ -21,7 +21,16 @@ export type Beside = {
   | { onPick: () => void; href?: undefined }
 );
 
-export type Turn = { before?: Beside; after?: Beside };
+export type Turn = {
+  before?: Beside;
+  after?: Beside;
+  /**
+   * For a page that is swiped and has arrows of its own. The names stand
+   * beside the title only where all of them fit, which a phone is too small
+   * for, and an arrow never takes their place.
+   */
+  onlyNames?: boolean;
+};
 
 /** The day next door, named short and read out in full. */
 export function besideDay(which: "before" | "after", day: string) {
@@ -53,7 +62,7 @@ export function TitleStrip({
   named = false,
   below,
   beside,
-  turn,
+  turn: sides,
   scrolls = false,
   onlyPhone = scrolls,
   tools,
@@ -91,10 +100,17 @@ export function TitleStrip({
   /** An `AddButton` that names what it adds here. */
   add?: ReactNode;
 }) {
-  const isLong = turn !== undefined && letters > LONG_NAME;
-  const isCut = [turn?.before, turn?.after].some(
+  const isCut = [sides?.before, sides?.after].some(
     (next) => next?.name && next.name.length > BESIDE_LETTERS,
   );
+  // On a page that turns by itself the title may be anything someone typed.
+  // One without room for its neighbours is smaller, on two lines or with the
+  // time under it, so that it still reads.
+  const isAlone = sides?.onlyNames && (isCut || letters > LONG_NAME);
+  const turn = isAlone ? undefined : sides;
+  const isLong = turn !== undefined && letters > LONG_NAME;
+  // Nothing stands beside the title on a phone.
+  const hasRoom = !turn || turn.onlyNames;
   const arrows =
     isLong || isCut
       ? "always"
@@ -106,7 +122,7 @@ export function TitleStrip({
     <header
       data-wide
       data-days={turn && !scrolls ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.before ? "max-md:pl-2" : ""} ${scrolls ? "max-md:gap-1" : ""}`}
+      className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${scrolls ? "max-md:gap-1" : ""}`}
     >
       {turn?.before && (
         <Neighbour
@@ -114,9 +130,10 @@ export function TitleStrip({
           to={turn.before}
           arrows={arrows}
           gives={scrolls}
+          className={turn.onlyNames ? "max-md:hidden" : undefined}
         />
       )}
-      <div className={`relative min-w-0 ${turn ? "" : "max-md:flex-1"}`}>
+      <div className={`relative min-w-0 ${hasRoom ? "max-md:flex-1" : ""}`}>
         <h1
           className={cn(
             "font-display text-2xl leading-7",
@@ -125,17 +142,21 @@ export function TitleStrip({
             isLong && "md:max-w-40 2xl:max-w-80",
             // A long name of a trip takes two lines on a phone, in the type
             // that still reads at that size, rather than lose its end.
-            !turn && letters > LONG_NAME
-              ? "max-md:line-clamp-2 max-md:font-sans max-md:text-[15px] max-md:leading-4.5 max-md:font-bold max-md:not-italic md:truncate"
-              : "truncate",
+            isAlone
+              ? "line-clamp-2 font-sans text-[15px] leading-4.5 font-bold not-italic md:max-w-24 md:max-xl:line-clamp-1 lg:max-w-40 xl:max-w-60 2xl:max-w-96"
+              : !turn && letters > LONG_NAME
+                ? "max-md:line-clamp-2 max-md:font-sans max-md:text-[15px] max-md:leading-4.5 max-md:font-bold max-md:not-italic md:truncate"
+                : "truncate",
           )}
         >
           {title}
         </h1>
-        <p className="flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground md:hidden">
+        <p
+          className={`flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground ${isAlone ? "xl:hidden" : "md:hidden"}`}
+        >
           {below}
           {/* Says the title opens: the menu's button lies over all of it. */}
-          <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+          <ChevronDown className="size-3.5 shrink-0 md:hidden" aria-hidden />
         </p>
         <TitleMenu {...menu} />
       </div>
@@ -145,6 +166,7 @@ export function TitleStrip({
           to={turn.after}
           arrows={arrows}
           gives={scrolls}
+          className={turn.onlyNames ? "max-md:hidden" : undefined}
         />
       )}
       {/* Pages outside the areas say their name here, and on a tablet the
@@ -152,7 +174,7 @@ export function TitleStrip({
           buttons in the same bar. */}
       {beside && (
         <span
-          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong || (turn && zoom) ? "max-2xl:hidden" : zoom ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
+          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isLong || (turn && zoom) ? "max-2xl:hidden" : zoom || isAlone ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
         >
           {beside}
         </span>
@@ -213,12 +235,14 @@ function Neighbour({
   to,
   arrows,
   gives,
+  className,
 }: {
   side: "before" | "after";
   to: Beside;
   arrows: keyof typeof ARROWS;
   /** It gives way where the room is short; see `scrolls`. */
   gives: boolean;
+  className?: string;
 }) {
   const Arrow = side === "before" ? ChevronLeft : ChevronRight;
   const shared = {
@@ -226,6 +250,7 @@ function Neighbour({
     className: cn(
       "grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground md:px-1.5",
       gives && "max-w-7 min-w-7 px-0 max-[359px]:hidden md:hidden",
+      className,
     ),
   };
   const inside = (

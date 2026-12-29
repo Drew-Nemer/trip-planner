@@ -74,7 +74,9 @@ export function ViewButton({
           )
         }
       >
-        <ul className="grid grid-cols-3 gap-3">
+        <ul
+          className={`grid gap-3 ${choices.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}
+        >
           {choices.map(({ value, label, picture, href, push }) => (
             <li key={value}>
               <Link
