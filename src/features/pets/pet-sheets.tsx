@@ -49,27 +49,32 @@ export function EditPet({
   );
 }
 
+/** A new pet, with its usual things listed unless that is unticked. */
+export function NewPetForm({ spaceKey }: { spaceKey: string }) {
+  return <PetForm action={addPet.bind(null, spaceKey)} />;
+}
+
 /** The button that adds a pet to the household. */
 export function AddPet({
   spaceKey,
   triggerClassName,
-  children = "Add a pet",
+  trigger = (
+    <>
+      <Plus className="size-4" aria-hidden /> Add a pet
+    </>
+  ),
 }: {
   spaceKey: string;
   triggerClassName: string;
-  children?: ReactNode;
+  trigger?: ReactNode;
 }) {
   return (
     <Sheet
       title="Add a pet"
       triggerClassName={triggerClassName}
-      trigger={
-        <>
-          <Plus className="size-4" aria-hidden /> {children}
-        </>
-      }
+      trigger={trigger}
     >
-      <PetForm action={addPet.bind(null, spaceKey)} />
+      <NewPetForm spaceKey={spaceKey} />
     </Sheet>
   );
 }

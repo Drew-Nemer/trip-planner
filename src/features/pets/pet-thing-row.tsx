@@ -1,12 +1,13 @@
+import { Pencil } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
-import { CheckToggle } from "@/components/check-toggle";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { Sheet } from "@/components/sheet";
 import { removePetThing, renamePetThing, setPetThingReady } from "./actions";
 import type { PetThing } from "./care";
+import { ReadyToggle } from "./ready-toggle";
 
-/** One thing on a pet's list: tick it for this trip, or tap it to change it. */
+/** One thing on a pet's list: a tap makes it ready, the pencil changes it. */
 export function PetThingRow({
   thing,
   petName,
@@ -20,21 +21,16 @@ export function PetThingRow({
 }) {
   return (
     <li className="flex items-center">
-      <CheckToggle
-        checked={thing.ready}
+      <ReadyToggle
+        name={thing.name}
+        ready={thing.ready}
         onChange={setPetThingReady.bind(null, spaceKey, tripId, thing.id)}
-        label={`${thing.name} ready`}
       />
       <Sheet
         title={`${petName}’s list`}
-        triggerClassName="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center py-2 pr-3 text-left"
-        trigger={
-          <span
-            className={`truncate ${thing.ready ? "text-muted-foreground line-through" : ""}`}
-          >
-            {thing.name}
-          </span>
-        }
+        triggerLabel={`Edit ${thing.name}`}
+        triggerClassName="press -mr-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-accent"
+        trigger={<Pencil className="size-4" aria-hidden />}
       >
         <ActionForm
           action={renamePetThing.bind(null, spaceKey, thing.id)}

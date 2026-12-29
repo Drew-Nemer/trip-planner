@@ -24,9 +24,12 @@ export default function Loading() {
     <Suspense fallback={<AnyPage />}>
       <ArrivingAt
         trips={
-          <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))]">
-            <header className="glass -mx-2.5 mb-5 flex min-h-14 items-center rounded-[1.25rem] px-4">
-              <h1 className="font-display text-2xl leading-7">Your trips</h1>
+          <main className="relative flex min-h-dvh flex-1 flex-col">
+            <header className="glass fixed inset-x-2.5 top-[calc(0.625rem+var(--safe-top))] z-20 flex min-h-14 items-center rounded-[1.25rem] py-1 pl-5 lg:inset-x-3 lg:top-[calc(0.75rem+var(--safe-top))] lg:min-h-15 lg:pl-7">
+              <h1 className="font-display text-2xl leading-7 italic">
+                <span className="max-[359px]:hidden">Your trips</span>
+                <span className="min-[360px]:hidden">Trips</span>
+              </h1>
             </header>
             <TripListShape />
           </main>
