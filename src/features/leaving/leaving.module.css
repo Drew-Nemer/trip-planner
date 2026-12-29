@@ -733,6 +733,33 @@ button.tile {
   align-items: center;
   gap: 0.75rem;
 }
+/* How far they are, for whoever likes to say so. */
+.steps {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.625rem 0 -0.25rem;
+  border-top: 1px solid rgb(17 17 20 / 0.12);
+  padding-top: 0.5rem;
+  font-weight: 700;
+}
+.steps button {
+  min-height: 2.75rem;
+  cursor: pointer;
+  padding: 0 0.75rem;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.steps .say {
+  margin-left: auto;
+  border: 1.5px solid #111114;
+  border-radius: 0.9375rem;
+  padding: 0 1rem;
+  font-size: 1rem;
+  text-decoration: none;
+}
 .facts .title {
   font-size: 1.875rem;
   line-height: 2.125rem;
