@@ -1,12 +1,17 @@
 import { type ComponentType, type ReactNode, Suspense } from "react";
 import { ArrivingAt } from "@/features/support/arriving-at";
-import { FrameShape, TripListShape } from "@/features/support/loading-shapes";
-import { OutlineMark } from "@/features/support/underway";
+import {
+  AnyPageShape,
+  FrameShape,
+  TripListShape,
+} from "@/features/support/loading-shapes";
 import CopiesLoading from "./copies/loading";
 import NewTripLoading from "./new/loading";
 import ProfileLoading from "./profile/loading";
 import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
+import CalendarLayout from "./t/[tripId]/(calendar)/layout";
+import CalendarLoading from "./t/[tripId]/(calendar)/loading";
 import DaysLayout from "./t/[tripId]/(days)/layout";
 import DaysLoading from "./t/[tripId]/(days)/loading";
 import LeavingLayout from "./t/[tripId]/(leaving)/layout";
@@ -24,14 +29,6 @@ import PagesLoading from "./t/[tripId]/(trip)/loading";
 import WardrobeLayout from "./t/[tripId]/(wardrobe)/layout";
 import WardrobeLoading from "./t/[tripId]/(wardrobe)/loading";
 
-/** Until the address is known: a bar, which every page has. */
-const AnyPage = () => (
-  <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))]">
-    <OutlineMark />
-    <div className="glass -mx-2.5 h-14 rounded-[1.25rem]" />
-  </main>
-);
-
 /** A trip's page while it loads, with the bars around it. */
 const inFrame = (
   Layout: ComponentType<{ children: ReactNode }>,
@@ -47,7 +44,7 @@ const inFrame = (
 
 export default function Loading() {
   return (
-    <Suspense fallback={<AnyPage />}>
+    <Suspense fallback={<AnyPageShape />}>
       <ArrivingAt
         trips={
           <main className="relative flex min-h-dvh flex-1 flex-col">
@@ -77,6 +74,7 @@ export default function Loading() {
           outfits: inFrame(WardrobeLayout, WardrobeLoading),
           packing: inFrame(PackingLayout, PackingLoading),
           pets: inFrame(PetsLayout, PetsLoading),
+          schedule: inFrame(CalendarLayout, CalendarLoading),
           todos: inFrame(TodosLayout, TodosLoading),
         }}
         pages={inFrame(PagesLayout, PagesLoading)}

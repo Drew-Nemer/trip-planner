@@ -172,9 +172,14 @@ describe("gapsFrom", () => {
   it("makes one line of each run of nights", () => {
     const week = { start_date: "2027-01-01", end_date: "2027-01-06" };
     const one = plan({ ...inn, day: "2027-01-02", end_day: "2027-01-03" });
-    expect(findGaps(week, [one]).map(({ nights }) => nights)).toEqual([
+    const gaps = findGaps(week, [one]);
+    expect(gaps.map(({ nights }) => nights)).toEqual([
       "Friday night",
       "3 nights, Sun to Wed",
+    ]);
+    expect(gaps.map(({ day, until }) => [day, until])).toEqual([
+      ["2027-01-01", "2027-01-02"],
+      ["2027-01-03", "2027-01-06"],
     ]);
   });
 

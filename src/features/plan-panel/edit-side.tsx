@@ -31,10 +31,10 @@ import type { PlanChange } from "@/features/itinerary/change-plan";
 import { goersIn } from "@/features/itinerary/goers";
 import { planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
-import { mapLink } from "@/features/itinerary/maps";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { PastePhoto } from "@/features/photos/paste-photo";
 import type { OwnPhoto } from "@/features/photos/photo-buttons";
+import type { KnownPlace } from "@/features/places/known";
 import {
   modeOf,
   TRAVEL_MODE_VALUES,
@@ -68,7 +68,9 @@ type Part = {
 
 /** A train, a flight, a ferry: it has a place at each end. */
 export const hasTwoPlaces = (activity: Activity) => {
-  const mode = activity.category === "travel" ? modeOf(activity) : null;
+  // On the way back to the hotel there is only the hotel to say.
+  if (activity.category !== "travel" || activity.goes_to) return false;
+  const mode = modeOf(activity);
   return mode !== null && !TRAVEL_MODES[mode].ownPace;
 };
 
@@ -131,10 +133,13 @@ export function EditSide({
   trip,
   onView,
   onDone,
+  places,
   photo,
   adding,
 }: Part & {
   onDone: () => void;
+  /** The places it can point to, from `knownPlaces`. */
+  places: KnownPlace[];
   photo: OwnPhoto;
   /** Opened to add something. */
   adding: boolean;
@@ -160,7 +165,12 @@ export function EditSide({
         .filter(Boolean)
         .join(" to ")
     : activity.location;
-  const [name, ...address] = (activity.location ?? "").split(/,\s*/);
+  const at = places.find(
+    ({ kind }) => activity.goes_to !== null && kind === activity.goes_to,
+  );
+  const [name, ...address] = at
+    ? [at.name, at.detail]
+    : (activity.location ?? "").split(/,\s*/);
 
   const looks = trip.looks
     .filter(({ outfit }) => plan.worn.includes(outfit.id))
@@ -265,7 +275,11 @@ export function EditSide({
             <EditRow
               icon={MapPin}
               title={hasTwoPlaces(activity) ? place : name}
-              detail={hasTwoPlaces(activity) ? null : address.join(", ")}
+              detail={
+                hasTwoPlaces(activity)
+                  ? null
+                  : address.filter(Boolean).join(", ")
+              }
               aside={
                 activity.location && <CopyAddress address={activity.location} />
               }
@@ -436,48 +450,6 @@ export function NotePart({ activity }: Pick<Part, "activity">) {
       placeholder="Window table, ask for the chef’s pasta"
       onSave={(notes) => change({ notes })}
     />
-  );
-}
-
-export function PlacePart({ plan, activity }: Pick<Part, "plan" | "activity">) {
-  const { change } = useEdits();
-  const two = hasTwoPlaces(activity);
-  const { findOnMap } = plan;
-  const lost =
-    activity.location !== null &&
-    activity.located_as !== null &&
-    activity.lat === null;
-  return (
-    <div className="space-y-4">
-      <SavedText
-        label={two ? "Leaves from" : "Address or place"}
-        value={activity.location}
-        maxLength={300}
-        leads={!activity.location}
-        placeholder={two ? "South Station" : "Name, or street and town"}
-        onSave={(location) => change({ location })}
-      />
-      {two && (
-        <SavedText
-          label="Arrives at"
-          value={activity.arrives_at}
-          maxLength={300}
-          placeholder="Moynihan Train Hall"
-          onSave={(arrives_at) => change({ arrives_at })}
-        />
-      )}
-      {lost && (
-        <p className="text-sm font-semibold text-muted-foreground">
-          Not found on the map, so there is no travel time. The street and the
-          town usually help.
-        </p>
-      )}
-      {findOnMap && (
-        <OutLink href={mapLink(findOnMap)} icon={ExternalLink}>
-          Open in Maps
-        </OutLink>
-      )}
-    </div>
   );
 }
 
@@ -809,7 +781,7 @@ export function PicturePart({
 const ACTION =
   "press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[14px] bg-[#302c7c]/8 px-3.5 text-[15px] font-bold text-[#302c7c] hover:bg-[#302c7c]/14";
 
-function OutLink({
+export function OutLink({
   href,
   icon: Icon,
   children,

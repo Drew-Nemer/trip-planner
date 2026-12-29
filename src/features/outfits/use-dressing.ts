@@ -36,9 +36,9 @@ import {
 } from "./garments";
 import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
 import { bagForLook, goesInto, type InBag, whereIs } from "./look-bag";
-import { isLocked } from "./looks";
+import { allPacked, isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
-import { apart } from "./sets";
+import { typedPieces } from "./sets";
 import { takesPlaceOf } from "./together";
 import type { InHand } from "./worn-pieces";
 
@@ -155,11 +155,14 @@ export function useDressing({
   /**
    * A look that is packed can be opened too, and one she is still dressing is
    * open whatever is packed of it. That only counts for now: it is not saved,
-   * and packing the last piece closes the lock again.
+   * and packing the last piece closes the lock again. Null until she does
+   * either.
    */
-  const [opened, setOpened] = useState(false);
-  const isPacked = isLocked({ locked: false, pieces: inLook });
-  const locked = lockedByHand || (isPacked && !opened);
+  const [opened, setOpened] = useState<boolean | null>(null);
+  const locked =
+    opened === null
+      ? isLocked({ locked: lockedByHand, pieces: inLook })
+      : lockedByHand || (allPacked(inLook) && !opened);
   /** How often a change was tried while it is locked, for the lock to say so. */
   const [refused, setRefused] = useState(0);
   const refuse = () => {
@@ -327,18 +330,20 @@ export function useDressing({
   /** What was typed goes on, in place of what was on there. */
   const addTyped = async (text: string) => {
     if (refuse()) return;
-    // A suit typed once goes on as its jacket and trousers.
-    const pieces = apart(text.trim()).map((name) => ({
+    const pieces = typedPieces(text, closet).map((name) => ({
       name,
       slot: slotTyped(name, slot),
     }));
+    if (pieces.length === 0) return;
     const goes = pieces[0].slot;
+    const typed = new Set(pieces.map(({ name }) => name.toLowerCase()));
     const off = wearing
-      .filter((worn) => pieces.some((piece) => takesPlaceOf(piece, worn)))
+      .filter(
+        (worn) =>
+          !typed.has(worn.name.toLowerCase()) &&
+          pieces.some((piece) => takesPlaceOf(piece, worn)),
+      )
       .map((worn) => worn.id);
-    const already = closet.find(
-      (piece) => piece.name.toLowerCase() === text.trim().toLowerCase(),
-    );
     const before: Step = { worn: on, choice: shown };
     step(before);
     setOpened(true);
@@ -347,8 +352,7 @@ export function useDressing({
       steps.map((each) => (each === before ? { ...before, made } : each)),
     );
     // On first and off second, so a failure leaves one too many, never none.
-    const replaced = off.filter((id) => id !== already?.id);
-    if (replaced.length > 0) await onSwap(replaced, [], shown);
+    if (off.length > 0) await onSwap(off, [], shown);
     if (goes !== slot) open(goes);
   };
 

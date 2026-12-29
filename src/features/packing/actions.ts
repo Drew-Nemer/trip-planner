@@ -4,9 +4,15 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { SLOT_VALUES } from "@/features/outfits/garments";
 import { EACH_PERSON } from "@/features/spaces/by-person";
+import { getMe } from "@/features/spaces/me";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
-import type { Bag, OutfitItem, PackingItem } from "@/lib/database.types";
+import type {
+  Bag,
+  OutfitItem,
+  PackingItem,
+  TripBag,
+} from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
@@ -32,7 +38,7 @@ import {
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
 import { withWhom } from "./gift";
-import { gotOnTrip, LEGS, type Leg, tickFor } from "./leg";
+import { gotOnTrip, LEGS, type Leg, notComing, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
 import { basicsFor } from "./starters";
 import { nameKey } from "./words";
@@ -150,9 +156,12 @@ async function add(
   const listed = unwrap(
     await client
       .from("packing_items")
-      .select("id, name, quantity, person_id, details")
+      .select("id, name, quantity, person_id, details, packed, home")
       .eq("trip_id", trip.id)
       .eq("home_only", onTrip),
+  );
+  const gone = new Set(
+    notComing(listed, onTrip ? "home" : "out").map((row) => row.id),
   );
   // A mug for Mom and a mug for Dad are two things.
   const keyOf = (name: string, personId: string | null, whom?: string | null) =>
@@ -160,12 +169,12 @@ async function add(
   const have = new Map(
     listed.map((row) => [
       keyOf(row.name, row.person_id, detailsOf(row).for),
-      { id: row.id, quantity: row.quantity },
+      { id: row.id, quantity: row.quantity, gone: gone.has(row.id) },
     ]),
   );
 
   const fresh = [];
-  const changes: { id: string; quantity?: number }[] = [];
+  const changes: { id: string; quantity?: number; gone: boolean }[] = [];
   for (const person_id of owners) {
     for (const { for: whom, ...item } of typed) {
       const key = keyOf(item.name, person_id, whom);
@@ -182,10 +191,15 @@ async function add(
           space_id: trip.space_id,
         });
         // "Socks, socks" on one line is still one item.
-        have.set(key, { id: "", quantity: item.quantity });
-      } else if (match.id && (where || item.quantity > match.quantity)) {
+        have.set(key, { id: "", quantity: item.quantity, gone: false });
+      } else if (
+        match.id &&
+        (where || match.gone || item.quantity > match.quantity)
+      ) {
         changes.push({
           id: match.id,
+          // Adding what was not coming says that it is.
+          gone: match.gone,
           quantity: item.quantity > match.quantity ? item.quantity : undefined,
         });
       }
@@ -203,6 +217,7 @@ async function add(
           .update({
             ...where,
             ...(change.quantity ? { quantity: change.quantity } : {}),
+            ...(change.gone ? { home: null } : {}),
           })
           .eq("id", change.id),
       ),
@@ -403,6 +418,41 @@ export async function moveItems(
   refresh();
 }
 
+const dropped = z
+  .array(z.object({ id, home: z.enum(["left", "used_up"]) }))
+  .min(1)
+  .max(500);
+export type Dropped = z.infer<typeof dropped>;
+
+/**
+ * Puts things that were not coming back on the list, still to pack, or with
+ * `back` off, takes them off it again as they were.
+ */
+export async function setComing(
+  spaceKey: string,
+  things: Dropped,
+  back: boolean,
+) {
+  const client = db(spaceKey);
+  const rows = dropped.parse(things);
+  await Promise.all(
+    dropped.element.shape.home.options.map(async (home) => {
+      const ids = rows.filter((row) => row.home === home).map(({ id }) => id);
+      if (ids.length === 0) return;
+      unwrap(
+        await client
+          .from("packing_items")
+          .update({
+            home: back ? null : home,
+            home_at: new Date().toISOString(),
+          })
+          .in("id", ids),
+      );
+    }),
+  );
+  refresh();
+}
+
 const snapshot = z
   .array(
     z.object({
@@ -533,116 +583,117 @@ export async function saveBag(
   return ok;
 }
 
-/** Saves a new bag to the household and brings it on this trip. */
-export async function createBag(
-  spaceKey: string,
-  tripId: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(bagForm, formData);
-  if ("failure" in parsed) return parsed.failure;
-  const trip = await getTrip(spaceKey, tripId);
-  const bag = await insertBag(spaceKey, trip.space_id, parsed.data);
-  unwrap(
-    await db(spaceKey)
-      .from("trip_bags")
-      .insert({ trip_id: trip.id, bag_id: bag.id, space_id: trip.space_id }),
-  );
-  refresh();
-  return ok;
-}
+const bagChanges = z
+  .object({
+    name: text(40),
+    kind: z.enum(BAG_KIND_VALUES),
+    color: z.enum(BAG_COLOR_VALUES).nullable(),
+    person_id: id.nullable(),
+    pockets: z.array(z.string()),
+  })
+  .partial();
+export type BagChanges = z.input<typeof bagChanges>;
 
 /**
  * Changes a bag itself, on every trip it is on. Things in it follow a new
  * name, and things in a pocket that is taken away sit loose in the bag.
+ * It only writes what is given, so two people can change one bag at once.
  */
-export async function updateBag(
+export async function changeBag(
   spaceKey: string,
   bagId: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(bagForm, formData);
-  if ("failure" in parsed) return parsed.failure;
-  if (!parsed.changes) return ok;
-  const { pockets: _, ...changes } = parsed.changes;
-  const pockets = parsePockets(parsed.data.pockets);
+  changes: BagChanges,
+) {
+  const { pockets: typed, ...rest } = bagChanges.parse(changes);
+  const pockets = typed && parsePockets(typed.join(","));
   const client = db(spaceKey);
-  const kept = unwrap(
+  // It throws when somebody has deleted the bag meanwhile.
+  unwrapRow(
     await client
       .from("bags")
-      .update(parsed.changed("pockets") ? { ...changes, pockets } : changes)
+      .update(pockets ? { ...rest, pockets } : rest)
       .eq("id", id.parse(bagId))
-      .select("id"),
+      .select("id")
+      .single(),
   );
-  if (kept.length === 0) return deletedMeanwhile("bag");
-  const inside = parsed.changed("pockets")
-    ? unwrap(
-        await client
-          .from("packing_items")
-          .select("id, pocket")
-          .eq("bag_id", bagId),
-      )
-    : [];
-  const loose = inside
-    .filter((row) => row.pocket && !pockets.includes(row.pocket))
-    .map((row) => row.id);
-  if (parsed.changed("name")) {
+  if (rest.name) {
     unwrap(
       await client
         .from("packing_items")
-        .update({ bag: parsed.data.name })
+        .update({ bag: rest.name })
         .eq("bag_id", bagId),
     );
   }
-  if (loose.length > 0) {
-    unwrap(
+  if (pockets) {
+    const inside = unwrap(
       await client
         .from("packing_items")
-        .update({ pocket: null })
-        .in("id", loose),
+        .select("id, pocket")
+        .eq("bag_id", bagId),
     );
+    const loose = inside
+      .filter((row) => row.pocket && !pockets.includes(row.pocket))
+      .map((row) => row.id);
+    if (loose.length > 0) {
+      unwrap(
+        await client
+          .from("packing_items")
+          .update({ pocket: null })
+          .in("id", loose),
+      );
+    }
   }
   refresh();
-  return ok;
 }
 
 /**
- * Makes a bag with one tap, named after its kind, and brings it on this trip:
- * on its own, or in a bag that is coming. Gives back its id, for Undo.
+ * Makes a bag with one tap, named after its kind. With a trip it comes along:
+ * on its own, or in a bag that is coming. It belongs to whoever holds this
+ * device, unless an owner is given.
  */
 export async function makeBag(
   spaceKey: string,
-  tripId: string,
+  tripId: string | null,
   kind: BagKind,
   {
     inside = null,
-    owner = null,
+    owner,
   }: { inside?: string | null; owner?: string | null } = {},
-): Promise<string> {
-  const trip = await getTrip(spaceKey, tripId);
+): Promise<Pick<Bag, "id" | "name">> {
   const client = db(spaceKey);
-  const saved = unwrap(await client.from("bags").select("name, kind, color"));
+  const [space, trip, me, people, saved] = await Promise.all([
+    getSpace(spaceKey),
+    tripId ? getTrip(spaceKey, tripId) : null,
+    getMe(spaceKey),
+    listPeople(spaceKey),
+    client.from("bags").select("name, kind, color").then(unwrap),
+  ]);
+  const holder = me ?? (people.length === 1 ? people[0] : null);
   const bag = unwrapRow(
     await client
       .from("bags")
       .insert({
         ...newBag(z.enum(BAG_KIND_VALUES).parse(kind), saved),
-        person_id: id.nullable().parse(owner),
-        space_id: trip.space_id,
+        person_id: id
+          .nullable()
+          .parse(owner === undefined ? (holder?.id ?? null) : owner),
+        space_id: space.id,
       })
-      .select("id")
+      .select("id, name")
       .single(),
   );
-  unwrap(
-    await client.from("trip_bags").insert({
-      trip_id: trip.id,
-      bag_id: bag.id,
-      space_id: trip.space_id,
-      inside: await bagAround(spaceKey, trip.id, inside),
-    }),
-  );
+  if (trip) {
+    unwrap(
+      await client.from("trip_bags").insert({
+        trip_id: trip.id,
+        bag_id: bag.id,
+        space_id: trip.space_id,
+        inside: await bagAround(spaceKey, trip.id, inside),
+      }),
+    );
+  }
   refresh();
-  return bag.id;
+  return bag;
 }
 
 /** The bag small ones can go in: a big one that is coming on this trip. */
@@ -761,20 +812,45 @@ async function emptyBag(spaceKey: string, bagId: string, tripIds: string[]) {
   }
 }
 
+/** A deleted bag, with the trips it was on and what was in it. */
+type DeletedBag = {
+  bag: Bag;
+  on: TripBag[];
+  /** Bags that lay in it. */
+  held: Pick<TripBag, "trip_id" | "bag_id">[];
+  inside: Pick<PackingItem, "id" | "bag" | "pocket">[];
+};
+
 /**
- * Deletes a bag for good. On trips still to come its things go in the bag
- * around it or back to "not in a bag"; trips that are over keep the bag's
- * name as words, so an old list still reads the way it was packed.
+ * Deletes a bag, and gives back what it takes to undo that. On trips still to
+ * come its things go in the bag around it or back to "not in a bag"; trips
+ * that are over keep the bag's name as words, so an old list still reads the
+ * way it was packed.
  */
-export async function deleteBag(spaceKey: string, bagId: string) {
+export async function deleteBag(
+  spaceKey: string,
+  bagId: string,
+): Promise<DeletedBag> {
   const client = db(spaceKey);
   id.parse(bagId);
   // The server keeps world time: a day's grace, so a trip ending tonight at
   // home is not taken for one that is over.
   const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
-  const current = unwrap(
-    await client.from("trips").select("id").gte("end_date", yesterday),
-  );
+  const [bag, on, held, inside, current] = await Promise.all([
+    client.from("bags").select("*").eq("id", bagId).single().then(unwrapRow),
+    client.from("trip_bags").select("*").eq("bag_id", bagId).then(unwrap),
+    client
+      .from("trip_bags")
+      .select("trip_id, bag_id")
+      .eq("inside", bagId)
+      .then(unwrap),
+    client
+      .from("packing_items")
+      .select("id, bag, pocket")
+      .eq("bag_id", bagId)
+      .then(unwrap),
+    client.from("trips").select("id").gte("end_date", yesterday).then(unwrap),
+  ]);
   if (current.length > 0) {
     await emptyBag(
       spaceKey,
@@ -784,5 +860,39 @@ export async function deleteBag(spaceKey: string, bagId: string) {
   }
   // The link on the remaining items empties itself when the bag goes.
   unwrap(await client.from("bags").delete().eq("id", bagId));
+  refresh();
+  return { bag, on, held, inside };
+}
+
+/** Undo of deleting a bag: the same bag, on its trips, with its things. */
+export async function bringBagBack(
+  spaceKey: string,
+  { bag, on, held, inside }: DeletedBag,
+) {
+  const client = db(spaceKey);
+  // The database checks every value, and only takes this household's own.
+  unwrap(await client.from("bags").insert(bag));
+  if (on.length > 0) unwrap(await client.from("trip_bags").insert(on));
+  for (const { trip_id, bag_id } of held) {
+    unwrap(
+      await client
+        .from("trip_bags")
+        .update({ inside: bag.id })
+        .eq("trip_id", trip_id)
+        .eq("bag_id", bag_id),
+    );
+  }
+  const pockets = new Map<string | null, string[]>();
+  for (const item of inside) {
+    pockets.set(item.pocket, [...(pockets.get(item.pocket) ?? []), item.id]);
+  }
+  for (const [pocket, ids] of pockets) {
+    unwrap(
+      await client
+        .from("packing_items")
+        .update({ bag_id: bag.id, bag: bag.name, pocket })
+        .in("id", ids),
+    );
+  }
   refresh();
 }

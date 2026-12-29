@@ -114,8 +114,10 @@ export function SaveFailedNotice() {
 
   useEffect(() => {
     if (!failure) return;
-    if (!notice.current?.matches(":popover-open")) {
-      notice.current?.showPopover?.();
+    const strip = notice.current;
+    // Gone already when the panel it stood on closed in the same moment.
+    if (strip?.isConnected && !strip.matches(":popover-open")) {
+      strip.showPopover?.();
     }
     const hide = setTimeout(() => setFailure(null), 6000);
     return () => clearTimeout(hide);

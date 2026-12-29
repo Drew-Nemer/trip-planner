@@ -30,7 +30,7 @@ export const BAG_KINDS = {
   },
   duffel: { label: "Duffel", icon: ShoppingBag, pockets: [] },
   tote: { label: "Tote", icon: ShoppingBag, pockets: [] },
-  handbag: { label: "Handbag", icon: Handbag, pockets: [] },
+  handbag: { label: "Purse", icon: Handbag, pockets: [] },
   toiletry: { label: "Toiletry bag", icon: Sparkles, pockets: [] },
   garment: { label: "Garment bag", icon: Hanger, pockets: [] },
   zip_bag: { label: "Zip bag", icon: SquareDashed, pockets: [] },
@@ -49,6 +49,18 @@ export const BAG_KIND_VALUES = Object.keys(BAG_KINDS) as [
   BagKind,
   ...BagKind[],
 ];
+
+/** The ones to carry, in the order "Add a bag" shows them. */
+export const TO_CARRY = [
+  "suitcase",
+  "carry_on",
+  "duffel",
+  "backpack",
+  "tote",
+  "handbag",
+  "toiletry",
+  "garment",
+] as const satisfies BagKind[];
 
 /** The small bags that go inside a big one, in the order they are offered. */
 export const ORGANIZERS = [
@@ -167,7 +179,10 @@ const NEW_COLORS: Partial<Record<BagKind, (BagColor | null)[]>> = {
   toiletry: ["olive", "rose", "blue", "plum", "teal", "brown", "grey"],
   pouch: ["brown", "teal", "rose", "olive", "blue", "plum", "grey"],
   jewelry: ["plum", "blue", "rose", "teal", "black"],
+  zip_bag: [null],
 };
+/** The first of its kind is as it is drawn, the next ones are not. */
+const NEW_COLOR = [null, "blue", "rose", "teal", "olive", "plum"] as const;
 
 /**
  * A new bag made with one tap: named after its kind, "Packing cube 2" when
@@ -181,7 +196,7 @@ export function newBag(
   const names = new Set(saved.map((bag) => bag.name.toLowerCase()));
   let name: string = label;
   for (let at = 2; names.has(name.toLowerCase()); at++) name = `${label} ${at}`;
-  const colors = NEW_COLORS[kind] ?? [null];
+  const colors = NEW_COLORS[kind] ?? NEW_COLOR;
   const used = new Set(
     saved
       .filter((bag) => readKind(bag.kind) === kind)

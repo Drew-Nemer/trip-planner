@@ -6,21 +6,20 @@ import {
   Copy,
   ExternalLink,
   Layers2,
-  Pencil,
   Plus,
   Trash2,
   X,
 } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import { useRouter } from "next/navigation";
+import { type ReactNode, useOptimistic, useState, useTransition } from "react";
 import {
-  type ReactNode,
-  useEffect,
-  useOptimistic,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+  type Kept,
+  PanelName,
+  type SaveWords,
+  useKept,
+  useSavedWords,
+} from "@/components/kit/panel-words";
 import {
   PANEL_TITLE,
   type PanelAct,
@@ -33,9 +32,10 @@ import {
   bringBackLook,
   copyLook,
   joinLook,
+  nameLook,
+  noteLook,
   takeApart,
   takeLook,
-  writeLook,
 } from "../about-actions";
 import { placeOutfit, setOutfitWorn } from "../actions";
 import { CHOICE_LETTERS } from "../choices";
@@ -117,7 +117,7 @@ export function AboutPanel({
 
   /** Off its last plan it stays on that day, or it would be hard to find. */
   const wear = (plan: WornTo, on: boolean, isUndo = false) => {
-    const stays = !on && plans.length === 1;
+    const stays = !on && plans.length === 1 && plans[0].id === plan.id;
     startTransition(async () => {
       show({ plan, on });
       const isSaved = await saved(async () => {
@@ -218,6 +218,19 @@ export function AboutPanel({
       });
     });
 
+  /** With what the other person wrote in it meanwhile. */
+  const keepNote = async (note: string, was: string) => {
+    let now = note.trim();
+    if (
+      !(await saved(async () => {
+        now = await noteLook(spaceKey, look.id, note, was);
+      }))
+    )
+      return false;
+    if (now !== note.trim()) toast("Both of your notes are kept");
+    return { now };
+  };
+
   const acts: PanelAct[] = [
     ...(canCopy ? [{ label: "Copy", icon: Copy, onChoose: copy }] : []),
     ...(beside
@@ -258,14 +271,13 @@ export function AboutPanel({
               {plans.length > 0 ? "Another plan" : "Worn to"}
             </h2>
           ) : (
-            <Name
+            <PanelName
               key={look.name}
+              label="Name of the look"
               name={look.name}
               ownName={look.ownName}
               kept={typed}
-              onSave={(name) =>
-                saved(() => writeLook(spaceKey, look.id, { name }))
-              }
+              onSave={(name) => saved(() => nameLook(spaceKey, look.id, name))}
             />
           )
         }
@@ -334,13 +346,7 @@ export function AboutPanel({
             {plans.length === 0 && place && (
               <div className="mt-2 [&_legend]:pl-1.5">{place}</div>
             )}
-            <Note
-              note={look.note}
-              kept={typed}
-              onSave={(notes) =>
-                saved(() => writeLook(spaceKey, look.id, { notes }))
-              }
-            />
+            <Note note={look.note} kept={typed} onSave={keepNote} />
           </>
         )}
       </SmallPanel>
@@ -464,122 +470,6 @@ function PickPlan({
   );
 }
 
-type Save = () => Promise<boolean>;
-type Kept = { add: (save: Save) => () => void; keep: Save };
-
-/**
- * What is being typed in the panel, so that it is saved before the panel
- * closes and when another app comes to the front.
- */
-function useKept(isOpen: boolean): Kept {
-  const fields = useRef(new Set<Save>());
-  const [kept] = useState<Kept>(() => ({
-    add: (save) => {
-      fields.current.add(save);
-      return () => fields.current.delete(save);
-    },
-    keep: async () => {
-      const all = await Promise.all([...fields.current].map((save) => save()));
-      return all.every(Boolean);
-    },
-  }));
-  useEffect(() => {
-    if (!isOpen) return;
-    const leaving = () => {
-      if (document.visibilityState === "hidden") void kept.keep();
-    };
-    document.addEventListener("visibilitychange", leaving);
-    return () => document.removeEventListener("visibilitychange", leaving);
-  }, [isOpen, kept]);
-  return kept;
-}
-
-/** Words that save themselves on leaving the field, and stay if that fails. */
-function useSavedWords(
-  value: string,
-  onSave: (value: string) => Promise<boolean>,
-  kept: Kept,
-) {
-  const [words, setWords] = useState(value);
-  const now = useRef({ words: value, saved: value, onSave });
-  useEffect(() => {
-    now.current.onSave = onSave;
-  });
-  const [save] = useState<Save>(() => async () => {
-    const { words: next, saved: was } = now.current;
-    if (next.trim() === was.trim()) return true;
-    // Said first, so that Enter and then leaving the field don't save twice.
-    now.current.saved = next;
-    const worked = await now.current.onSave(next);
-    if (!worked) now.current.saved = was;
-    return worked;
-  });
-  useEffect(() => kept.add(save), [kept, save]);
-  return {
-    words,
-    save,
-    type: (next: string) => {
-      now.current.words = next;
-      setWords(next);
-    },
-  };
-}
-
-/** The look's name. A tap on it makes it a field to type in. */
-function Name({
-  name,
-  ownName,
-  kept,
-  onSave,
-}: {
-  name: string;
-  ownName: string | null;
-  kept: Kept;
-  onSave: (name: string) => Promise<boolean>;
-}) {
-  const [isTyping, setTyping] = useState(false);
-  const field = useSavedWords(ownName ?? "", onSave, kept);
-  if (isTyping) {
-    return (
-      <input
-        ref={(input) => input?.focus()}
-        aria-label="Name of the look"
-        className={`${PANEL_TITLE} as-typed w-full rounded-lg bg-white/80 px-1.5 py-1 -ml-1.5`}
-        value={field.words}
-        placeholder={name}
-        maxLength={80}
-        enterKeyHint="done"
-        onChange={(event) => field.type(event.target.value)}
-        onBlur={async () => {
-          if (await field.save()) setTyping(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        }}
-      />
-    );
-  }
-  return (
-    <h2 className="min-h-10">
-      <button
-        type="button"
-        aria-label={`${field.words.trim() || name}, change the name`}
-        className="flex min-h-10 max-w-full cursor-text items-center gap-2.5 text-left"
-        onClick={() => setTyping(true)}
-      >
-        <span className={`${PANEL_TITLE} as-typed line-clamp-2 break-words`}>
-          {field.words.trim() || name}
-        </span>
-        <Pencil
-          className="size-4 shrink-0 text-muted-foreground"
-          strokeWidth={1.9}
-          aria-hidden
-        />
-      </button>
-    </h2>
-  );
-}
-
 /** One box for whatever else there is to say, with the links in it to tap. */
 function Note({
   note,
@@ -588,7 +478,7 @@ function Note({
 }: {
   note: string;
   kept: Kept;
-  onSave: (note: string) => Promise<boolean>;
+  onSave: SaveWords;
 }) {
   const field = useSavedWords(note, onSave, kept);
   const links = linksIn(field.words);
