@@ -194,7 +194,7 @@ export function OpenedBooking({
           <button
             type="button"
             aria-label="Show the rest"
-            className={`mx-auto mt-1 mb-[env(safe-area-inset-bottom)] grid size-11 cursor-pointer place-items-center text-muted-foreground transition-opacity motion-reduce:transition-none sm:hidden ${passed ? "opacity-0" : ""}`}
+            className={`mx-auto mt-1 mb-[calc(1rem+env(safe-area-inset-bottom))] grid size-11 cursor-pointer place-items-center text-muted-foreground transition-opacity motion-reduce:transition-none sm:hidden ${passed ? "opacity-0" : ""}`}
             onClick={() =>
               more.current?.scrollIntoView({ block: "end", behavior: "smooth" })
             }
