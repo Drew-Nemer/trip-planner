@@ -48,7 +48,7 @@ export function HouseholdName({
         onClose={() => setOpen(false)}
       >
         <p className="mt-1 px-1.5 pb-1 text-sm text-muted-foreground">
-          Shown on your profile and your start page.
+          Shown at the top of your profile.
         </p>
       </SmallPanel>
     </>
