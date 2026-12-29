@@ -14,6 +14,7 @@ import { type Area, type Guide, helpList, TOUR } from "./guides";
 export function HelpPanel({
   area,
   tripOpen,
+  without,
   onPick,
   onClose,
 }: {
@@ -21,6 +22,8 @@ export function HelpPanel({
   area: Area | null;
   /** Without a trip open there is nothing to tour and little to point at. */
   tripOpen: boolean;
+  /** How-tos for something this copy of the app doesn't have. */
+  without: string[];
   onPick: (guide: Guide) => void;
   onClose: () => void;
 }) {
@@ -69,7 +72,7 @@ export function HelpPanel({
           </p>
         )}
 
-        {helpList(area, tripOpen).map((section) => (
+        {helpList(area, tripOpen, without).map((section) => (
           <section key={section.label} className="mt-5">
             <h3 className="text-sm font-bold text-muted-foreground">
               {section.label}

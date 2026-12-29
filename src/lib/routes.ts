@@ -58,6 +58,11 @@ export const routes = {
   /** The whole trip as a path through its landscape, one card for each plan. */
   board: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/board`,
+  /** The same trip on a real map: where everything is, and the way between. */
+  map: (spaceKey: string, tripId: string) => `/s/${spaceKey}/t/${tripId}/map`,
+  /** Where the map asks for the shapes of its roads. Never kept offline. */
+  roads: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/roads`,
   /** One day of it, with her dressed for a plan. */
   boardDay: (spaceKey: string, tripId: string, day: string) =>
     `/s/${spaceKey}/t/${tripId}/board/${day}`,
