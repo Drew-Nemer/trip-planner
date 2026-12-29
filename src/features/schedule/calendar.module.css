@@ -6,7 +6,7 @@
   --banner: 178px;
   --names: 36px;
   --between: 4px;
-  --least: 70px;
+  --least: 107px;
   --figure: 62px;
   position: relative;
   display: flex;
@@ -202,7 +202,7 @@
 .names {
   display: flex;
   height: var(--names);
-  background: rgb(255 250 243 / 0.9);
+  background: #fdf8f0;
 }
 .corner {
   position: sticky;
@@ -212,7 +212,7 @@
   flex-shrink: 0;
 }
 .scroller[data-slides] .corner {
-  background: #fdf8f0;
+  background: inherit;
 }
 .dayName {
   display: flex;
@@ -248,11 +248,11 @@
 }
 .nightPlace {
   position: absolute;
-  bottom: 0;
+  bottom: -62px;
   left: calc(var(--gutter) + var(--col) * var(--from) - 90px);
   width: calc(var(--col) * var(--count) + 90px);
-  height: min(100%, 420px);
-  background: var(--night) left bottom / 1280px auto repeat-x;
+  height: var(--tall);
+  background: var(--night) left bottom / var(--wide) auto repeat-x;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 90px);
   mask-image: linear-gradient(to right, transparent, #000 90px);
 }
@@ -290,14 +290,18 @@
 .hours span[data-dark] {
   color: #fff;
 }
-.nowTime {
+.nowAt {
   position: sticky;
   z-index: 5;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.nowTime {
+  position: absolute;
   left: 2px;
-  display: block;
   width: calc(var(--gutter) - 4px);
   height: 20px;
-  margin-bottom: -20px;
   border-radius: 7px;
   background: var(--brand);
   color: #fff;
@@ -439,7 +443,6 @@
   font-weight: 700;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  overflow-wrap: break-word;
 }
 .time {
   display: block;
@@ -459,7 +462,13 @@
   background: rgb(255 255 255 / 0.94);
   box-shadow: 0 0 0 2.5px var(--brand);
 }
+/* Its picture fades, and its name stays readable, also before the night. */
 .plan[data-over] .bar {
+  background: rgb(255 255 255 / 0.62);
+  box-shadow: none;
+  color: #4a4a55;
+}
+.plan[data-over] .mark {
   opacity: 0.55;
 }
 .plan[data-over] .stands {
@@ -579,11 +588,16 @@
   height: 18px;
   object-fit: contain;
 }
-.moment[data-dark] {
-  color: #fff;
+/* In the evening the sky is too dark, or a skyline stands behind it. */
+.moment[data-evening] button {
+  border-radius: 0 0 9px 9px;
+  background: rgb(255 255 255 / 0.78);
 }
 .moment[data-over] {
-  opacity: 0.6;
+  color: #4a4a55;
+}
+.moment[data-over] img {
+  opacity: 0.55;
 }
 
 .stand {
