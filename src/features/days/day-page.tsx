@@ -86,6 +86,7 @@ export function DayPage({
   looks,
   who,
   bagOnWide,
+  late,
 }: {
   day: TripDay;
   index: number;
@@ -100,6 +101,8 @@ export function DayPage({
   looks: Record<string, Look>;
   who: Traveller;
   bagOnWide: boolean;
+  /** What to do when they are behind, on the day it is today. */
+  late: ReactNode;
 }) {
   const openPlan = useOpenPlan();
   const startAdding = useStartAdding();
@@ -188,6 +191,7 @@ export function DayPage({
             </>
           )}
         </div>
+        {late && <div className="mt-2">{late}</div>}
       </div>
 
       {earlier.map((stop, i) => (

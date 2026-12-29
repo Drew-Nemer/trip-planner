@@ -12,9 +12,7 @@ import { SupportLinks } from "@/features/support/support-links";
 import type { Space } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { renameSpace } from "./actions";
-
-const LINE =
-  "-mx-2 flex min-h-13 w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-xl px-2 text-left text-[15px] hover:bg-accent";
+import { SETTING_LINE, SettingLine } from "./setting-line";
 
 /** One line that says what a setting is now, and opens it. */
 function Setting({
@@ -33,19 +31,8 @@ function Setting({
       <AnchorSheet
         id={id}
         title={title}
-        triggerClassName={LINE}
-        trigger={
-          <>
-            <span className="shrink-0 font-bold">{title}</span>
-            <span className="as-typed min-w-0 flex-1 truncate text-right text-muted-foreground">
-              {value}
-            </span>
-            <ChevronRight
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden
-            />
-          </>
-        }
+        triggerClassName={SETTING_LINE}
+        trigger={<SettingLine title={title} value={value} />}
       >
         {children}
       </AnchorSheet>
@@ -130,7 +117,7 @@ export function SettingsSection({
 
       {hasCopies && (
         <li>
-          <Link href={routes.copies(spaceKey)} className={LINE}>
+          <Link href={routes.copies(spaceKey)} className={SETTING_LINE}>
             <span className="flex-1 font-bold">Deleted trips and copies</span>
             <ChevronRight
               className="size-4 text-muted-foreground"

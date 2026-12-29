@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { OutlineMark } from "@/features/support/underway";
 import { TITLE_BAR } from "./title-bar-style";
 
 const TITLES: Record<string, string> = {
@@ -25,9 +26,10 @@ export function TitleBarLoading() {
   const title = TITLES[area];
   return (
     <header data-wide className={`${TITLE_BAR} md:hidden`}>
+      <OutlineMark />
       <div className="min-w-0 flex-1">
         {title ? (
-          <h1 className="font-display text-2xl leading-7">{title}</h1>
+          <h1 className="font-display text-2xl leading-7 italic">{title}</h1>
         ) : (
           <span className="my-1 block h-5 w-40 animate-pulse rounded bg-line" />
         )}

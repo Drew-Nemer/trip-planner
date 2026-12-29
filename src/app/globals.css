@@ -860,6 +860,14 @@ dialog.sheet {
   backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
   animation: plan-panel-in 180ms ease-out;
 }
+/* The button that saves stays in reach at the foot of the panel, and is never
+   half cut off, however long the form is. */
+dialog.sheet > div > form:last-child > fieldset > [data-foot] {
+  @apply sticky bottom-0 z-10 -mx-5 -mb-5 px-5 pt-3 pb-5 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
 dialog.sheet::backdrop {
   background: rgb(214 226 233 / 0.55);
   -webkit-backdrop-filter: blur(3px);

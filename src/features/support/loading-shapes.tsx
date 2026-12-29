@@ -4,8 +4,10 @@ import { usePathname } from "next/navigation";
 import { frost } from "@/components/kit/day/frost";
 import { TicketPaper } from "@/features/bookings/ticket-paper";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import { TODO_COLUMN } from "@/features/todos/column";
 import trips from "@/features/trips/trip-pictures.module.css";
 import { useSeenTrip } from "./seen-trip";
+import { OutlineMark } from "./underway";
 
 const BLOCK = "rounded bg-line";
 /** Where the scenery goes, for a trip this device has not seen yet. */
@@ -41,7 +43,7 @@ function CardsShape() {
 }
 
 /** The to-dos on their way: the trip's scenery, and the panel they stand on. */
-function TodosShape() {
+export function TodosShape() {
   const seen = useSeenTrip(usePathname().split("/")[4]);
   return (
     <>
@@ -53,7 +55,9 @@ function TodosShape() {
           />
         )}
       </div>
-      <div className={`${frost("open")} h-39 max-w-2xl rounded-3xl`} />
+      <div className={TODO_COLUMN}>
+        <div className={`${frost("open")} h-39 rounded-3xl`} />
+      </div>
     </>
   );
 }
@@ -61,7 +65,6 @@ function TodosShape() {
 /** The outline of whichever of the trip's reading pages is on its way. */
 export function TripPageShape() {
   const area = usePathname().split("/")[5];
-  if (area === "todos") return <TodosShape />;
   return (
     <div className="animate-pulse">
       {area === "schedule" ? <CalendarShape /> : <CardsShape />}
@@ -73,6 +76,7 @@ export function TripPageShape() {
 export function TripListShape() {
   return (
     <div className={trips.trips} aria-hidden>
+      <OutlineMark />
       {COLUMNS.map((column) => (
         <div key={column} className={trips.trip}>
           <div className={`absolute inset-0 ${SKY}`} />

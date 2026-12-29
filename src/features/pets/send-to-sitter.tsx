@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { SendButton } from "@/components/kit/motion";
 import { Sheet } from "@/components/sheet";
+import { STRIP_WORDS } from "./strip-words";
 
 /**
  * Hands the sitter what they need as plain words, through the phone's own
@@ -19,9 +20,13 @@ export function SendToSitter({ message }: { message: string }) {
   return (
     <Sheet
       title="For the sitter"
-      triggerLabel="Send to sitter"
-      triggerClassName="strip-tool strip-add w-11 justify-center px-0 lg:px-0"
-      trigger={<Send className="size-5" aria-hidden />}
+      triggerClassName={STRIP_WORDS}
+      trigger={
+        <>
+          <Send className="size-4" aria-hidden />
+          Send to sitter
+        </>
+      }
     >
       <p className="text-sm text-muted-foreground">
         Only these words are sent. Your invite link stays out of it, so the

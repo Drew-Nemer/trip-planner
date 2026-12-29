@@ -37,7 +37,7 @@ import { hourOf, lightOutside } from "./light";
 import { OpenedRoom } from "./opened-room";
 import { isClear, PLACES, type Place } from "./places";
 import { Shelf } from "./shelf";
-import type { Said } from "./steps";
+import { isDeparture, type Said } from "./steps";
 import { namesOf } from "./things";
 import { countdown, onTheDay, theDayBefore, whereAndWhen } from "./words";
 
@@ -225,7 +225,14 @@ export function Checkout(props: CheckoutProps) {
   const snow = props.scene.startsWith("snowy");
   const night = light === "night" && !outside;
 
-  const left = now?.today === day ? countdown(leaving, now.minutes) : null;
+  const left =
+    now?.today === day
+      ? countdown(
+          leaving,
+          now.minutes,
+          props.ride !== null && isDeparture(leaving, props.ride),
+        )
+      : null;
   const strip =
     evening && now
       ? theDayBefore(leaving, word, now.today)

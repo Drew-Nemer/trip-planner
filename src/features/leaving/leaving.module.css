@@ -518,6 +518,10 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  /* What goes on under "Add" fades out instead of being cut. */
+  padding-right: 1.5rem;
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 1.5rem);
+  mask-image: linear-gradient(to left, transparent, #000 1.5rem);
 }
 .tiles li {
   min-width: 4.75rem;

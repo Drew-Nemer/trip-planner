@@ -24,6 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
+import { ConfirmButton } from "@/components/confirm-button";
 import {
   Hanger,
   PACKING_ICONS,
@@ -34,6 +35,7 @@ import {
   Pouch,
   Suitcase,
 } from "@/components/icons";
+import { RemoveButton } from "@/components/remove-button";
 import {
   Popover,
   PopoverContent,
@@ -44,7 +46,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CoachMark, StepActions } from "@/features/guide/coach-mark";
 import { cn } from "@/lib/utils";
 import { Banner } from "../banner";
-import { ConfirmDialog } from "../confirm-dialog";
 import { Fold, FoldGroup } from "../fold";
 import { IconButton } from "../icon-button";
 import { SlidingSegments } from "../motion";
@@ -59,7 +60,7 @@ import { type Standing, Status, StatusDot } from "../status-dot";
 import { Stepper } from "../stepper";
 import { SwatchPicker } from "../swatch-picker";
 import { SWATCHES, tintFor } from "../swatches";
-import { toast } from "../toast";
+import { toast, toastUndo } from "../toast";
 import { type MenuEntry, RowMenu, ToolMenu } from "../tool-menu";
 import {
   PanelChecks,
@@ -863,43 +864,32 @@ function RowMenuDemo() {
 function DialogDemo() {
   return (
     <States>
-      <Shown label="Asks, works, then closes">
-        <ConfirmDialog
-          trigger={
-            <button type="button" className="btn btn-danger press">
-              Delete Carry-on
-            </button>
-          }
-          title="Delete Carry-on?"
-          confirmLabel="Delete Carry-on"
-          pendingLabel="Deleting…"
-          onConfirm={async () => {
-            await wait(900);
-            toast("Carry-on deleted");
-          }}
+      <Shown label="It can come back: gone at once, with Undo">
+        <RemoveButton
+          remove={() => wait(300)}
+          restore={() => wait(300)}
+          gone="Carry-on deleted"
         >
-          The 12 things in it stay on your list and go back to “Not in a bag
-          yet”.
-        </ConfirmDialog>
+          Delete Carry-on
+        </RemoveButton>
       </Shown>
-      <Shown label="When it cannot be saved, it stays open and says so">
-        <ConfirmDialog
-          trigger={
-            <button type="button" className="btn btn-danger press">
-              Delete the trip
-            </button>
-          }
-          title="Delete Lake weekend?"
-          confirmLabel="Delete the trip"
-          pendingLabel="Deleting…"
-          onConfirm={async () => {
-            await wait(900);
-            throw new Error("The gallery pretends this save failed");
-          }}
+      <Shown label="It cannot come back: a second tap">
+        <ConfirmButton
+          action={() => wait(900)}
+          confirmLabel="Tap again to remove"
         >
-          Its 9 plans, 6 looks and packing list go with it. This cannot be
-          undone.
-        </ConfirmDialog>
+          Remove Alex
+        </ConfirmButton>
+      </Shown>
+      <Shown label="A lot goes with it: the second tap is somewhere else">
+        <ConfirmButton
+          action={() => wait(900)}
+          confirmLabel="Delete everything in it"
+          pendingLabel="Deleting…"
+          careful
+        >
+          Delete trip
+        </ConfirmButton>
       </Shown>
     </States>
   );
@@ -1107,6 +1097,20 @@ function ToastDemo() {
           }
         >
           With Undo
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet press"
+          onClick={() =>
+            toastUndo({
+              kind: "gallery",
+              words: (count) =>
+                count === 1 ? "One packed" : `${count} packed`,
+              undo: () => {},
+            })
+          }
+        >
+          Tap me quickly
         </button>
         <button
           type="button"
