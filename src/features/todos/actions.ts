@@ -9,6 +9,7 @@ import {
   type ActionResult,
   blankable,
   day,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -55,12 +56,15 @@ export async function updateTodo(
 ): Promise<ActionResult> {
   const parsed = parseForm(todo, formData);
   if ("failure" in parsed) return parsed.failure;
-  unwrap(
+  if (!parsed.changes) return ok;
+  const kept = unwrap(
     await db(spaceKey)
       .from("todos")
-      .update(parsed.data)
-      .eq("id", id.parse(todoId)),
+      .update(parsed.changes)
+      .eq("id", id.parse(todoId))
+      .select("id"),
   );
+  if (kept.length === 0) return deletedMeanwhile("to-do");
   refresh();
   return ok;
 }
