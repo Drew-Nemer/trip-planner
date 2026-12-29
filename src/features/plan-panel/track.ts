@@ -5,7 +5,7 @@ import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
-import { daysBetween, formatWeekday } from "@/lib/dates";
+import { addDays, daysBetween, formatWeekday } from "@/lib/dates";
 
 export type TrackStop = {
   /** "HH:MM". */
@@ -35,6 +35,24 @@ function startWord(plan: Activity): string {
   return /^(breakfast|lunch|dinner)$/.test(subject)
     ? subject[0].toUpperCase() + subject.slice(1)
     : planKind(plan).label;
+}
+
+/** An end before the start is the morning after: "Sun 12:30". */
+export const nextDay = ({
+  day,
+  start_time: start,
+  end_time: end,
+}: Pick<Activity, "day" | "start_time" | "end_time">): string | undefined =>
+  start && end && end < start ? shortDay(addDays(day, 1)) : undefined;
+
+/** "Flight to Seattle" with only Seattle's airport typed gets in there. */
+function endsAtItsPlace({ title, location, arrives_at }: Activity): boolean {
+  const [, to] = /\bto\s+(\p{Lu}.*)$/u.exec(title) ?? [];
+  return Boolean(
+    to &&
+      !arrives_at &&
+      location?.split(",")[0].toLowerCase().includes(to.toLowerCase()),
+  );
 }
 
 const shortDay = (day: string) => formatWeekday(day).slice(0, 3);
@@ -80,15 +98,18 @@ export function trackFor(
     const mode = modeOf(plan);
     // A train's place is where it leaves from; a drive's is where it ends.
     const ownPace = mode !== null && TRAVEL_MODES[mode].ownPace;
-    const from = ownPace ? "Leave" : (shortPlace(plan.location) ?? "Departs");
-    const to = shortPlace(ownPace ? plan.location : plan.arrives_at);
+    const intoIt = ownPace || endsAtItsPlace(plan);
+    const from = ownPace
+      ? "Leave"
+      : ((intoIt ? null : shortPlace(plan.location)) ?? "Departs");
+    const to = shortPlace(intoIt ? plan.location : plan.arrives_at);
     if (!end) return [...before, { at: start, label: from }];
     return [
       // Getting ready and leaving for the train, and its two ends, are more
       // than a phone's width holds. When to leave is the one to know.
       ...before.slice(-1),
       { at: start, label: from, gap: formatDrive(minutesBetween(start, end)) },
-      { at: end, label: to ?? "Arrives" },
+      { at: end, day: nextDay(plan), label: to ?? "Arrives" },
     ];
   }
   if (isMoment(plan)) return [{ at: start, label: planKind(plan).label }];
@@ -96,7 +117,7 @@ export function trackFor(
     return [...before, { at: start, label: startWord(plan) }];
   return [
     { at: start, label: startWord(plan) },
-    ...(end ? [{ at: end, label: "Ends" }] : []),
+    ...(end ? [{ at: end, day: nextDay(plan), label: "Ends" }] : []),
   ];
 }
 
