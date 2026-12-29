@@ -1,6 +1,6 @@
 import type { WornPiece } from "@/features/outfits/outfit-figure";
 import type { Scene } from "@/features/pictures/scenery";
-import type { Reaching } from "@/features/travel/getting-there";
+import type { Reaching } from "@/features/travel/spare";
 import type { PlanTiming } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type {
