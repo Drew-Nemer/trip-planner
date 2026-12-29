@@ -1,10 +1,4 @@
 import type { StaticImageData } from "next/image";
-import type { BagKind } from "@/features/packing/bags";
-import backpack from "./pictures/bag-backpack.webp";
-import carryOn from "./pictures/bag-carryon.webp";
-import duffel from "./pictures/bag-duffel.webp";
-import handbag from "./pictures/bag-handbag.webp";
-import suitcase from "./pictures/bag-suitcase.webp";
 import bathroomOff from "./pictures/bathroom-off.webp";
 import bathroomOn from "./pictures/bathroom-on.webp";
 import bedOff from "./pictures/bed-off.webp";
@@ -33,18 +27,3 @@ export const ROOMS: Record<
   safe: { on: safeOn, off: safeOff },
   fridge: { on: fridgeOn, off: fridgeOff },
 };
-
-/** A closed bag, and how tall it stands beside the others. */
-type Standing = { image: StaticImageData; tall: number };
-
-const BAGS: Partial<Record<BagKind, Standing>> = {
-  carry_on: { image: carryOn, tall: 1.25 },
-  backpack: { image: backpack, tall: 0.9 },
-  duffel: { image: duffel, tall: 0.72 },
-  tote: { image: handbag, tall: 0.8 },
-  handbag: { image: handbag, tall: 0.62 },
-  toiletry: { image: duffel, tall: 0.46 },
-};
-
-export const standingBag = (kind: string): Standing =>
-  BAGS[kind.replace("-", "_") as BagKind] ?? { image: suitcase, tall: 0.94 };
