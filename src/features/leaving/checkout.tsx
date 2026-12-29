@@ -464,9 +464,11 @@ export function Checkout(props: CheckoutProps) {
           <button
             type="button"
             className={styles.main}
-            onClick={() =>
-              lightsOut(evening ? tonight : everythingIn(check, leaving))
-            }
+            onClick={() => {
+              // After another look round, with nothing put back on.
+              if (check.done) return setOutside(true);
+              lightsOut(evening ? tonight : everythingIn(check, leaving));
+            }}
           >
             {evening ? "The rest is packed" : "Everything’s in"}
           </button>
