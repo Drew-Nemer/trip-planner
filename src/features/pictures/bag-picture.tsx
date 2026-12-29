@@ -12,6 +12,7 @@ import backpack from "./bags/backpack.webp";
 import carryOn from "./bags/carry-on.webp";
 import carton from "./bags/carton.webp";
 import cube from "./bags/cube.webp";
+import cubeEmpty from "./bags/cube-empty.webp";
 import duffel from "./bags/duffel.webp";
 import garment from "./bags/garment.webp";
 import handbag from "./bags/handbag.webp";
@@ -22,9 +23,10 @@ import suitcase from "./bags/suitcase.webp";
 import toiletry from "./bags/toiletry.webp";
 import tote from "./bags/tote.webp";
 import zipBag from "./bags/zip-bag.webp";
+import zipBagEmpty from "./bags/zip-bag-empty.webp";
 
 /** A carton is a carton, and a zip bag is clear. */
-const ONE_COLOR = new Set([carton, zipBag]);
+const ONE_COLOR = new Set([carton, zipBag, zipBagEmpty]);
 /** Every other file is a row: plain first, then the colors in order. */
 const COLORS_IN_ROW = 1 + BAG_COLOR_VALUES.length;
 
@@ -44,14 +46,17 @@ const ROWS: Record<BagKind, StaticImageData> = {
   jewelry,
   other: carton,
 };
+/** The ones that show what is in them, with nothing in them. */
+const EMPTY: Partial<typeof ROWS> = { zip_bag: zipBagEmpty, cube: cubeEmpty };
 
 /**
  * Where a bag's drawing is: one file for each kind, holding every color side
  * by side. Everything that shows a bag reads this, so a bag looks the same
  * while packing, on the profile and at the door.
  */
-export function bagDrawing(bag: Pick<Bag, "kind" | "color">) {
-  const picture = ROWS[readKind(bag.kind)];
+export function bagDrawing(bag: Pick<Bag, "kind" | "color">, isEmpty = false) {
+  const kind = readKind(bag.kind);
+  const picture = (isEmpty && EMPTY[kind]) || ROWS[kind];
   const cells = ONE_COLOR.has(picture) ? 1 : COLORS_IN_ROW;
   // An unknown color is found nowhere, which lands on plain.
   const cell =

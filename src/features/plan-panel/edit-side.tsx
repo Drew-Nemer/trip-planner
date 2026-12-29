@@ -51,6 +51,7 @@ import {
   formatTime,
   formatWeekday,
 } from "@/lib/dates";
+import { lookName } from "./look-name";
 import { DoneButton, EditRow, Pen, Pick, WideButton } from "./parts";
 import { SavedText } from "./saved-text";
 import { PlanScene } from "./scene";
@@ -174,7 +175,7 @@ export function EditSide({
 
   const looks = trip.looks
     .filter(({ outfit }) => plan.worn.includes(outfit.id))
-    .map(({ outfit }) => outfit.name);
+    .map(({ outfit }) => lookName(outfit, activity));
 
   const readyFor = timing?.leaveBy ?? activity.start_time?.slice(0, 5);
   const toAdd: { label: string; icon: LucideIcon; to: () => void }[] = [

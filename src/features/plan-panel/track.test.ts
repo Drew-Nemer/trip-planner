@@ -80,7 +80,7 @@ describe("trackFor", () => {
     expect(words(party)[1]).toBe("Sun 00:30 Ends");
   });
 
-  it("puts the airport of a flight to Seattle under its arrival", () => {
+  it("puts the airport of a flight under its arrival, and no length", () => {
     const flight = plan({
       title: "Flight to Seattle",
       category: "travel",
@@ -90,7 +90,7 @@ describe("trackFor", () => {
       location: "Seattle-Tacoma International Airport, WA",
     });
     expect(words(flight)).toEqual([
-      "08:10 Departs (3 hr 25 min)",
+      "08:10 Departs",
       "11:35 Seattle-Tacoma International Airport",
     ]);
   });

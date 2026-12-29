@@ -122,6 +122,71 @@ Stowe, VT 05672
 We hold tables for 15 minutes.`;
 
 describe("readConfirmation", () => {
+  it("knows a station that is named after its town", () => {
+    const hall = "New York, NY - Moynihan Train Hall at Penn Station";
+    const plans = (between: string, back: string) =>
+      read(`Amtrak
+Reservation Number - 4F7C2A
+
+Train 291
+${between}
+Departs 8:15 AM, Friday, January 1, 2027, arrives 11:32 AM
+
+Train 290
+${back}
+Departs 4:20 PM, Sunday, January 3, 2027, arrives 7:45 PM`)?.plans.map(
+        ({ title, location, day, start_time }) =>
+          [title, location, day, start_time].join(" | "),
+      );
+    const both = [
+      "Train to Saratoga Springs | Moynihan Train Hall at Penn Station, New York, NY | 2027-01-01 | 08:15",
+      "Train to New York | Saratoga Springs, NY | 2027-01-03 | 16:20",
+    ];
+    for (const to of [" to ", " - "]) {
+      const there = `${hall}${to}Saratoga Springs, NY`;
+      const back = `Saratoga Springs, NY${to}${hall}`;
+      expect(plans(there, back)).toEqual(both);
+      expect(plans(there.toUpperCase(), back.toUpperCase())).toEqual(both);
+    }
+  });
+
+  it("turns the route around for the way back of a round trip", () => {
+    const plans = read(`Amtrak round trip
+New York, NY to Saratoga Springs, NY
+Train 291, Fri Jan 1, 8:15 AM
+Train 290, Sun Jan 3, 4:20 PM`)?.plans;
+    expect(plans?.map(({ title }) => title)).toEqual([
+      "Train to Saratoga Springs",
+      "Train to New York",
+    ]);
+  });
+
+  it("finds the airports with the hours beside them", () => {
+    for (const times of [
+      "JFK 7:10 AM - BTV 8:32 AM",
+      "JFK 7:10 AM\nBTV 8:32 AM",
+      "7:10 AM JFK → 8:32 AM BTV",
+    ]) {
+      expect(
+        read(`Confirmation GHT4KZ\nDelta 1482\nFri, Jan 1, 2027\n${times}`)
+          ?.plans,
+        times,
+      ).toMatchObject([
+        {
+          title: "Flight to BTV",
+          location: "JFK airport",
+          start_time: "07:10",
+          end_time: "08:32",
+          confirmation: "GHT4KZ",
+        },
+      ]);
+    }
+    // With no airports at all, the airline at least.
+    expect(read("Delta 1482 on Fri, Jan 1, 2027")?.plans[0].title).toBe(
+      "Delta flight 1482",
+    );
+  });
+
   it("reads both trains of an Amtrak round trip", () => {
     const reading = read(AMTRAK);
     expect(reading?.source).toBe("Amtrak");
@@ -791,5 +856,38 @@ Rooms: 1`;
       read(`${STAY}\nFree cancellation up to 48 hours before arrival`)?.plans ??
       [];
     expect(stay).toMatchObject({ cancel_day: null, cancel_time: null });
+  });
+});
+
+describe("an airline that is not listed", () => {
+  const LETTER = `Your booking is confirmed
+Booking reference: QK7PLM
+Flight EX 214
+Friday, January 1, 2027
+Depart JFK 9:10 AM
+Arrive BTV 10:25 AM`;
+
+  const plans = (text: string) => read(text)?.plans ?? [];
+
+  it("is still a flight", () => {
+    expect(plans(LETTER)).toMatchObject([
+      {
+        category: "travel",
+        day: "2027-01-01",
+        start_time: "09:10",
+        end_time: "10:25",
+        confirmation: "QK7PLM",
+      },
+    ]);
+    expect(plans(LETTER)[0].notes).toContain("EX 214");
+    expect(plans(LETTER.replace("EX 214", "No 214"))[0].category).toBe(
+      "travel",
+    );
+  });
+
+  it("is not read from a day or an hour", () => {
+    const found = plans(`Balloon flight on 2 January 2027 at 7:30 AM
+Confirmation: BF-20418`);
+    expect(found[0].title).not.toMatch(/flight 2$/i);
   });
 });

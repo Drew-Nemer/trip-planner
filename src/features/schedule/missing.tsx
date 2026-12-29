@@ -2,8 +2,7 @@
 
 import { BedDouble } from "lucide-react";
 import { type CSSProperties, type ReactNode, useRef } from "react";
-import { Sheet } from "@/components/sheet";
-import { ActivityForm } from "@/features/itinerary/activity-form";
+import { useStartAdding } from "@/features/add-plan/adding";
 import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { ToLook } from "@/features/outfits/to-look";
 import { addDays, daysBetween, formatWeekday } from "@/lib/dates";
@@ -65,7 +64,7 @@ export function MissingLook({
   );
 }
 
-/** A night without a bed: a tap opens the form for the place to stay. */
+/** A night without a bed: a tap opens the add panel for those nights. */
 export function MissingStay({
   day,
   facts,
@@ -77,33 +76,24 @@ export function MissingStay({
   className: string;
   children?: ReactNode;
 }) {
+  const start = useStartAdding();
   // One place for every night in a row that has none.
   const later = facts.days.filter((one) => one.day >= day.day);
   const covered = later.findIndex(({ isStayMissing }) => !isStayMissing);
   const last = later.at(covered === -1 ? -1 : covered - 1) ?? day;
   return (
-    <Sheet
-      title="Add a place to stay"
-      triggerLabel={`No place to stay on ${formatWeekday(day.day)}. Add one.`}
-      triggerClassName={className}
-      trigger={
-        <span data-open={`stay ${day.day}`}>
-          <BedDouble aria-hidden />
-          {children}
-        </span>
-      }
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={`No place to stay on ${formatWeekday(day.day)}. Add one.`}
+      className={className}
+      onClick={() => start({ day: day.day, stayUntil: addDays(last.day, 1) })}
     >
-      <ActivityForm
-        action={facts.addStay}
-        day={day.day}
-        start={{
-          category: "lodging",
-          status: "booked",
-          end_day: addDays(last.day, 1),
-        }}
-        tripMode={facts.trip.travel_mode}
-      />
-    </Sheet>
+      <span data-open={`stay ${day.day}`}>
+        <BedDouble aria-hidden />
+        {children}
+      </span>
+    </button>
   );
 }
 

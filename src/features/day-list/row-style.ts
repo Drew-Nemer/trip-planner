@@ -3,9 +3,15 @@
  * is past and `data-dark` when night is behind it, and what is in it follows.
  */
 
+/**
+ * As wide as the list, in the middle of the page, and out of the way of a
+ * panel beside it: `--aside` is set where that panel is styled.
+ */
+export const LIST_WIDTH =
+  "relative left-[var(--aside,0px)] mx-auto w-full max-w-155 transition-[left] duration-200 motion-reduce:transition-none";
+
 /** The time on the left, then the rest. */
-export const ROW_COLUMNS =
-  "relative z-2 mx-auto grid w-full max-w-155 grid-cols-[3.125rem_minmax(0,1fr)] gap-x-2 pr-2.5 pl-1.5";
+export const ROW_COLUMNS = `${LIST_WIDTH} z-2 grid grid-cols-[3.125rem_minmax(0,1fr)] gap-x-2 pr-2.5 pl-1.5`;
 
 /** Frosted white: clearer once it is over, a little less so at night. */
 export const SKY_GLASS =
@@ -30,9 +36,9 @@ export const MOST_STANDING = 2;
  * What whoever stands on a bar takes of its width: 44 pixels for one, 66 for
  * two, who stand close. On the line above it their heads need it as well.
  */
-export const STANDING_ROOM = ["pr-3", "pr-14", "pr-19.5"];
+export const STANDING_ROOM = ["pr-3", "pr-12.5", "pr-19"];
 /** The same in half a row, where a phone has them above the words. */
-export const HALF_STANDING_ROOM = ["md:pr-3", "md:pr-14", "md:pr-19.5"];
+export const HALF_STANDING_ROOM = ["md:pr-3", "md:pr-12.5", "md:pr-19"];
 
 /** "7:15", with the half of the day left to the sky and to screen readers. */
 export function shortClock(clock: string): string {

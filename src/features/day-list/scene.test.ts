@@ -25,9 +25,15 @@ const bar = (key: string, from: string | null, until?: string): BarRow => ({
   standing: 0,
   maybe: false,
   part: null,
+  partUntil: null,
   moves: true,
   overAt: null,
   done: false,
+});
+/** A plan with no hour, for a part of the day that ends then. */
+const loose = (key: string, until: string): BarRow => ({
+  ...bar(key, null),
+  partUntil: at(until),
 });
 const line = (key: string, when: string): LineRow => ({
   key,
@@ -80,6 +86,49 @@ describe("the ends of a day", () => {
     expect(
       keys(withEnds(rows, sun, { last: at("15:00"), leaving: true })),
     ).toEqual(["ski"]);
+  });
+});
+
+describe("a plan with no hour, only a part of the day", () => {
+  const lesson = loose("lesson", "11:30");
+
+  it("has the free time after it, not above it", () => {
+    const rows = withEnds([lesson, bar("dinner", "18:30", "22:00")], sun, {
+      last: at("22:00"),
+    });
+    expect(keys(rows)).toEqual(["lesson", "morning", "dinner"]);
+    expect(rows[1]).toMatchObject({
+      at: at("11:30"),
+      until: at("18:30"),
+      known: false,
+      first: false,
+    });
+  });
+
+  it("leaves no free time when it runs into the first plan", () => {
+    const rows = [loose("museum", "17:30"), bar("dinner", "17:00", "22:00")];
+    expect(keys(withEnds(rows, sun, { last: at("22:00") }))).toEqual([
+      "museum",
+      "dinner",
+    ]);
+  });
+
+  it("puts off the rest of the day", () => {
+    const rows = [bar("lunch", "10:00", "12:00"), loose("museum", "17:30")];
+    expect(withEnds(rows, sun, { last: at("12:00") }).at(-1)).toMatchObject({
+      key: "rest",
+      at: at("17:30"),
+      known: false,
+    });
+    expect(withEnds([lesson], sun).at(-1)).toMatchObject({
+      key: "rest",
+      at: at("11:30"),
+    });
+    const late = [bar("lunch", "10:00", "12:00"), loose("jazz", "28:00")];
+    expect(keys(withEnds(late, sun, { last: at("12:00") }))).toEqual([
+      "lunch",
+      "jazz",
+    ]);
   });
 });
 

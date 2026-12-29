@@ -2,7 +2,7 @@
 
 import { ChevronDown, Lightbulb } from "lucide-react";
 import Image from "next/image";
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect } from "react";
 import { DragPiece, useCarried, useDropTarget } from "@/components/kit/motion";
 import { QuickAdd } from "@/components/quick-add";
 import { cn } from "@/lib/utils";
@@ -11,37 +11,51 @@ import { IDEA, type Idea, PLAN, SHELF } from "./ideas";
 /** How much of the page's foot the open tray takes. */
 const ROOM = "11.5rem";
 
+/** Until the view menu has closed and given the focus back to its button. */
+const MENU_CLOSES_MS = 300;
+
 /**
- * Things they want to do that have no day yet. Closed it is one small button
- * above the bar. Open it is a tray to type in, with a row of ideas to tap or
- * to pull up onto a day. While a plan is in the hand it is where to put it
- * back.
+ * Things they want to do that have no day yet: a line to type in, over a row
+ * of ideas to tap or to pull up onto a day. It is nowhere until the view menu
+ * brings it up, but a plan in the hand can always be put back here.
  */
 export function IdeaTray({
   ideas,
+  isOpen,
+  onClose,
   handle,
   onAdd,
   onAsk,
 }: {
   ideas: Idea[];
+  isOpen: boolean;
+  onClose: () => void;
+  /** Its name, which closes it. */
   handle: RefObject<HTMLButtonElement | null>;
   onAdd: (input: string) => Promise<unknown>;
   /** Asks where an idea goes. */
   onAsk: (id: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const carried = useCarried();
   const shelf = useDropTarget(SHELF, [PLAN]);
 
   // The days and the notices keep clear of it.
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     const page = document.documentElement.style;
     page.setProperty("--tray", ROOM);
     return () => {
       page.removeProperty("--tray");
     };
-  }, [open]);
+  }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setTimeout(
+      () => handle.current?.focus({ preventScroll: true }),
+      MENU_CLOSES_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [isOpen, handle]);
 
   return (
     <section
@@ -62,49 +76,34 @@ export function IdeaTray({
       >
         Back to ideas
       </span>
-      <div
-        className={cn(
-          open
-            ? "pointer-events-auto rounded-[1.375rem] border border-white/85 bg-white/92 pt-2 pb-2.5 text-[#111114] shadow-[0_18px_40px_-18px_rgb(34_30_90/0.7)] backdrop-blur-md"
-            : "w-fit",
-          shelf.armed && "invisible",
-        )}
-      >
-        <div className={open ? "flex items-center gap-2 px-3" : ""}>
-          <button
-            ref={handle}
-            type="button"
-            aria-expanded={open}
-            data-tour="ideas"
-            onClick={() => setOpen(!open)}
-            className={cn(
-              "press pointer-events-auto flex min-h-11 cursor-pointer items-center gap-2 text-[0.95rem] font-extrabold text-[#111114]",
-              open
-                ? "shrink-0"
-                : "rounded-[1.125rem] border border-white/90 bg-white/90 px-3.5 shadow-[0_10px_24px_-12px_rgb(34_30_90/0.7)]",
-            )}
-          >
-            <Lightbulb
-              className="size-5 text-[#302c7c]"
-              strokeWidth={2.2}
-              aria-hidden
-            />
-            Ideas
-            {ideas.length > 0 && (
-              <span className="min-w-6 rounded-lg bg-[#302c7c] px-1.5 text-center text-[0.8125rem] leading-6 text-white tabular-nums">
-                {ideas.length}
-              </span>
-            )}
-            <ChevronDown
-              className={cn(
-                "size-4.5 transition-transform",
-                !open && "rotate-180",
-              )}
-              strokeWidth={2.4}
-              aria-hidden
-            />
-          </button>
-          {open && (
+      {isOpen && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes it from any control inside
+        <div
+          onKeyDown={(event) => {
+            // With an idea in the hand, Escape only lets go of that.
+            if (event.key === "Escape" && !carried) onClose();
+          }}
+          className={cn(
+            "pointer-events-auto rounded-[1.375rem] border border-white/85 bg-white/92 pt-2 pb-2.5 text-[#111114] shadow-[0_18px_40px_-18px_rgb(34_30_90/0.7)] backdrop-blur-md",
+            shelf.armed && "invisible",
+          )}
+        >
+          <div className="flex items-center gap-2 px-3">
+            <button
+              ref={handle}
+              type="button"
+              aria-expanded
+              onClick={onClose}
+              className="press flex min-h-11 shrink-0 cursor-pointer items-center gap-2 text-[0.95rem] font-extrabold"
+            >
+              <Lightbulb
+                className="size-5 text-[#302c7c]"
+                strokeWidth={2.2}
+                aria-hidden
+              />
+              Ideas
+              <ChevronDown className="size-4.5" strokeWidth={2.4} aria-hidden />
+            </button>
             <div className="min-w-0 flex-1">
               <QuickAdd
                 onAdd={onAdd}
@@ -113,10 +112,8 @@ export function IdeaTray({
                 leads
               />
             </div>
-          )}
-        </div>
-        {open &&
-          (ideas.length === 0 ? (
+          </div>
+          {ideas.length === 0 ? (
             <p className="as-typed px-3.5 pt-3 pb-2 text-sm leading-5 font-semibold text-[#4a4a55]">
               Write down what you want to do. Drag it onto a day once you know
               when, or tap it to see where it fits.
@@ -151,8 +148,9 @@ export function IdeaTray({
                 </li>
               ))}
             </ul>
-          ))}
-      </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

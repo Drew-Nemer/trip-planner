@@ -156,7 +156,7 @@ export function AddPanel(to: AddingTo) {
   });
 
   const dialog = useModal(isOpen);
-  useAboveKeyboard(dialog);
+  useAboveKeyboard(dialog, isOpen);
   // In the same moment as the tap, or a phone won't bring its keyboard up.
   useEffect(() => {
     if (isOpen) line.current?.focus();
@@ -282,6 +282,7 @@ export function AddPanel(to: AddingTo) {
       ref={dialog}
       aria-label="Add"
       className={styles.panel}
+      data-beside-list
       onClose={(event) => {
         if (!hasClosed(event)) return;
         close();
