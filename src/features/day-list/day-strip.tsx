@@ -66,6 +66,8 @@ export function DayStrip({
   );
   const { day, high } = days[at];
   const tripId = zoom.trip.id;
+  // The day in the title is the one a plus adds to, also before any scrolling.
+  useEffect(() => keepPlace(tripId, { day }), [tripId, day]);
 
   const height = useOpenOn(openOn, today, (isOpenedDay) =>
     setRead(isOpenedDay ? undefined : dayAtLine(days)),
@@ -79,9 +81,7 @@ export function DayStrip({
       if (window.scrollY === height.current) return;
       height.current = window.scrollY;
       const passed = dayAtLine(days);
-      if (!passed) return;
-      setRead(passed);
-      keepPlace(tripId, { day: passed });
+      if (passed) setRead(passed);
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(look);
@@ -91,7 +91,7 @@ export function DayStrip({
       window.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [days, tripId, height]);
+  }, [days, height]);
 
   const next = (which: "before" | "after") => {
     const beside = days[which === "before" ? at - 1 : at + 1]?.day;

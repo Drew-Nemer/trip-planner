@@ -326,12 +326,10 @@ export function changedWords(
   },
 ): string {
   const at = now.start_time?.slice(0, 5) ?? null;
-  const moved =
-    now.day !== was.day || at !== (was.start_time?.slice(0, 5) ?? null);
+  const before = was.start_time?.slice(0, 5) ?? null;
+  const moved = now.day !== was.day || at !== before;
   const said = [
-    moved
-      ? `Moved to ${formatWeekday(now.day)}${at ? `, ${formatTime(at)}` : ""}`
-      : `Changed ${now.title}`,
+    moved ? movedWords(was.day, before, now.day, at) : `Changed ${now.title}`,
     // Only the app's copy moved. Whoever took the booking doesn't know.
     moved &&
       (was.skipped_from ?? was.status) === "booked" &&
@@ -341,4 +339,18 @@ export function changedWords(
       `${more.ended.join(" and ")} now ends ${formatWeekday(now.day)}`,
   ].filter(Boolean);
   return said.join(". ");
+}
+
+/** Only what is new: a plan that gets its first time has not moved. */
+function movedWords(
+  wasOn: string,
+  wasAt: string | null,
+  day: string,
+  at: string | null,
+): string {
+  if (day !== wasOn) {
+    return `Moved to ${formatWeekday(day)}${at ? `, ${formatTime(at)}` : ""}`;
+  }
+  if (!at) return "No set time now";
+  return `${wasAt ? "Moved to" : "Now at"} ${formatTime(at)}`;
 }

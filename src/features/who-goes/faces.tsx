@@ -1,5 +1,5 @@
 import type { GoersOf } from "@/features/itinerary/goers";
-import { Face } from "@/features/spaces/who-picker";
+import { Face } from "@/features/spaces/face";
 import type { Activity, Person } from "@/lib/database.types";
 import { afterTap, goesTo, saidGoers } from "./who-goes";
 

@@ -4,7 +4,7 @@ import { ChevronDown, Plus, Search, Users, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ShelfThing } from "@/components/kit/day";
 import { EACH_PERSON } from "@/features/spaces/by-person";
-import { Face } from "@/features/spaces/who-picker";
+import { Face } from "@/features/spaces/face";
 import { readPastedList } from "@/lib/pasted-list";
 import { cn } from "@/lib/utils";
 import { guessCategory } from "../categories";

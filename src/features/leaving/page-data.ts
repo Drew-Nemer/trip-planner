@@ -12,7 +12,7 @@ import { sortBags } from "@/features/packing/bags";
 import { detailsOf } from "@/features/packing/details";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { planBuilding } from "@/features/pictures/buildings";
-import { sceneryFor } from "@/features/pictures/scenery";
+import { landOn, landsOf } from "@/features/pictures/lands";
 import { sunTimes } from "@/features/sky/sun";
 import { figureOf } from "@/features/spaces/avatar";
 import { listPeople } from "@/features/spaces/queries";
@@ -138,10 +138,8 @@ export async function getCheckout(
     whoFor: [...new Set([...giftsFor, ...USUALLY_FOR])].slice(0, MOST_NAMES),
     ride,
     word: ride && rideWord(ride),
-    scene: sceneryFor({
-      places: town && legs.length > 1 ? [town] : [trip.name, town ?? ""],
-      plans: plans.filter(({ category }) => category !== "travel"),
-    })[0],
+    scene: landOn(landsOf({ trip, stops, plans }), stay?.day ?? leaving.day)
+      .scene,
     sun: sunTimes(town ? await getSkyPlace(town) : null, leaving.day),
     building:
       (leaving.kind !== "start" && stay && planBuilding(stay)) || "house",

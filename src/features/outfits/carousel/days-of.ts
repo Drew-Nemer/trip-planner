@@ -1,6 +1,6 @@
 import "server-only";
 import { townIn } from "@/features/day-list/town";
-import { sceneryFor } from "@/features/pictures/scenery";
+import { landOn, landsOf } from "@/features/pictures/lands";
 import { sunTimes } from "@/features/sky/sun";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getSkyPlace } from "@/features/weather/forecast";
@@ -22,20 +22,11 @@ export async function daysOf(
     somewhere ? getSkyPlace(somewhere) : null,
     ...legs.map(({ stop }) => getSkyPlace(stop.place)),
   ]);
-  const whole = sceneryFor({
-    places: [trip.name, ...stops.map(({ place }) => place)],
-    plans: activities,
-  });
-  const lands = legs.map(({ stop, from, to }) => {
-    const plans = activities.filter(({ day }) => from <= day && day <= to);
-    const own = sceneryFor({ places: [stop.place], plans });
-    // A stop that says nothing about its land is like the rest of the trip.
-    return own[0] === "countryside" ? whole : own;
-  });
+  const lands = landsOf({ trip, stops, plans: activities });
   return (day: string | null) => {
+    const land = landOn(lands, day);
     const leg = day && legOn(legs, day);
-    if (!leg) return { scenes: whole, sun: sunTimes(sky, day ?? days[0]) };
-    const at = legs.indexOf(leg);
-    return { scenes: lands[at], sun: sunTimes(found[at], day) };
+    if (!leg) return { land, sun: sunTimes(sky, day ?? days[0]) };
+    return { land, sun: sunTimes(found[legs.indexOf(leg)], day) };
   };
 }

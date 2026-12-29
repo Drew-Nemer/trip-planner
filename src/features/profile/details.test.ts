@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detailFacts, pastTrips } from "./details";
+import { detailFacts, pastTrips, readBirthYear } from "./details";
 
 describe("detailFacts", () => {
   it("says nothing about a person who has given no details", () => {
@@ -19,6 +19,19 @@ describe("detailFacts", () => {
   it("reads a person saved before the details existed", () => {
     // An older row comes back without the two columns at all.
     expect(detailFacts({} as { birth_year: null; sex: null })).toEqual([]);
+  });
+});
+
+describe("readBirthYear", () => {
+  it("reads a year, and nothing typed as nothing known", () => {
+    expect(readBirthYear(" 1992 ", 2026)).toBe(1992);
+    expect(readBirthYear(" ", 2026)).toBeNull();
+  });
+
+  it("refuses a slip of the thumb", () => {
+    for (const typed of ["192", "2027", "19.5", "abcd"]) {
+      expect(readBirthYear(typed, 2026)).toBeUndefined();
+    }
   });
 });
 

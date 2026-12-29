@@ -186,3 +186,45 @@ export function readDay(text: string, around: Around): DayRead {
     ? { ...found, rest: again.rest, part: found.part ?? again.part }
     : found;
 }
+
+const ANY_NAME =
+  "(?:sun|mon|tues?|wed(?:nes|s)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?\\b\\.?";
+const ANY_DATE = `(?:${MONTH.replace("(", "(?:")}\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2})`;
+const ANY_DAY = `(?:${ANY_NAME}[\\s,]+${ANY_DATE}|${ANY_NAME}|${ANY_DATE})`;
+/** "Fri to Sun", "Jan 15-17", "from Tuesday until Thursday". */
+const FROM_TO = new RegExp(
+  `(?:\\bfrom\\s+)?\\b(${ANY_DAY})\\s*(?:-|–|—|\\bto\\b|\\buntil\\b|\\btill?\\b|\\bthrough\\b|\\bthru\\b)\\s*(${ANY_DAY}|\\d{1,2}(?:st|nd|rd|th)?)(?![\\w:/]|\\s*[ap]\\.?m\\b)`,
+  "i",
+);
+/** Longer than this is a slip, and no stay. */
+const LONGEST = 60;
+
+/**
+ * Check-in and check-out in one line: "Fri to Sun" is two nights. `rest` still
+ * has the first of the two days in it, for `readDay`.
+ */
+export function readFromTo(
+  text: string,
+  around: Around,
+): { rest: string; nights: number } | null {
+  const match = text.match(FROM_TO);
+  const from = match && readDay(match[1], around).day;
+  if (!match || !from) return null;
+  // The end may be after the last day of the trip, so it is counted off.
+  const after = Array.from({ length: LONGEST }, (_, index) =>
+    addDays(from, index + 1),
+  );
+  const isEnd = /^\d+(?:st|nd|rd|th)?$/i.test(match[2])
+    ? (day: string) =>
+        day.slice(0, 7) === from.slice(0, 7) &&
+        Number(day.slice(8)) === Number.parseInt(match[2], 10)
+    : null;
+  const end = isEnd
+    ? after.find(isEnd)
+    : readDay(match[2], { days: after, near: after[0], today: null }).day;
+  if (!end) return null;
+  return {
+    rest: text.replace(match[0], match[1]),
+    nights: after.indexOf(end) + 1,
+  };
+}

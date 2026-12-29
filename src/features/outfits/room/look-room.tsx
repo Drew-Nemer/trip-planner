@@ -90,6 +90,7 @@ export async function LookRoom({
     people: people.map(({ id, name, avatar }) => ({ id, name, avatar })),
   };
   const at = looks.indexOf(outfit.id);
+  const shelves = views.find(({ value }) => value === "all");
   const nextTo = (id: string | undefined, which: string) => {
     const look = id && all.find((candidate) => candidate.id === id);
     return look
@@ -211,6 +212,10 @@ export async function LookRoom({
                 one={{
                   name: outfit.name,
                   onName: <OpenAbout name={outfit.name} />,
+                  back: shelves && {
+                    label: "Back to all looks",
+                    href: shelves.href,
+                  },
                   before: nextTo(looks[at - 1], "before"),
                   after: nextTo(at < 0 ? undefined : looks[at + 1], "after"),
                 }}

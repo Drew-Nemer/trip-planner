@@ -2,6 +2,7 @@
 
 import {
   type CSSProperties,
+  memo,
   type ReactNode,
   useCallback,
   useEffect,
@@ -28,8 +29,10 @@ import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import type { Leg } from "@/features/packing/leg";
+import type { Land } from "@/features/pictures/lands";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
-import type { Scene } from "@/features/pictures/scenery";
+import { SceneryChoice } from "@/features/scenery/scenery-choice";
+import type { PickScenery } from "@/features/scenery/use-lands";
 import type { Figure } from "@/features/spaces/avatar";
 import type { PlanTiming } from "@/features/travel/timing";
 import { weatherSoon } from "@/features/weather/soon";
@@ -110,6 +113,9 @@ const useSideBySide = () =>
 /** A phone on its side is too low for her and the closet's rail together. */
 const TOO_LOW = "(max-height: 499px)";
 
+/** Drawing clothes is slow work, not to be done again at each turn. */
+const StillFigure = memo(OutfitFigure);
+
 /** What a promise brings, or null for as long as it takes. */
 function useArrived<Value>(promise: Promise<Value | null>): Value | null {
   const [value, setValue] = useState<Value | null>(null);
@@ -140,6 +146,7 @@ export function Days({
   trip,
   travellers,
   places,
+  onScenery,
   looks: looksOnPage,
   timings,
   nowOnServer,
@@ -154,8 +161,9 @@ export function Days({
   trip: Trip;
   /** At least one. */
   travellers: Traveller[];
-  /** The scenery of each part of the trip, in order, and until which day. */
-  places: { name: string | null; scene: Scene; to: string }[];
+  /** Each part of the trip and its scenery, in order. */
+  places: Land[];
+  onScenery: PickScenery;
   looks: Record<string, Look>;
   timings: ReadonlyMap<string, PlanTiming>;
   nowOnServer: Stamp | null;
@@ -290,16 +298,25 @@ export function Days({
   const move = useCallback(
     (at: number, column: number) => {
       const box = world.current;
-      if (!box) return;
-      const shown = box.clientWidth / column;
+      const her = figures.current;
+      if (!box || !her) return;
+      // Everything is measured before anything moves: measuring in between
+      // would lay the page out again for each picture.
+      const width = box.clientWidth;
+      const tall = her.offsetHeight;
+      const pictures = [
+        ...box.querySelectorAll<HTMLElement>("[data-place]"),
+      ].map((picture) => ({ picture, wide: picture.offsetWidth }));
+
+      const shown = width / column;
       const middle = at + (shown - 1) / 2;
-      for (const picture of box.querySelectorAll<HTMLElement>("[data-place]")) {
+      for (const { picture, wide } of pictures) {
         const place = Number(picture.dataset.place);
         const first = placeOf.indexOf(place);
         const last = placeOf.lastIndexOf(place);
         // Slower than the path, and never past the picture's own edge.
         const turns = Math.max(1, last - first + 1 - shown + 1);
-        const room = Math.max(0, picture.offsetWidth - box.clientWidth);
+        const room = Math.max(0, wide - width);
         const step = Math.min(column / 3, room / turns);
         const gone = Math.max(0, Math.min(turns, at - first + 0.5));
         picture.style.transform = `translate3d(${(-step * gone).toFixed(1)}px, 0, 0)`;
@@ -307,8 +324,6 @@ export function Days({
         const seen = place === 0 ? 1 : (middle - first + 0.75) * 2;
         picture.style.opacity = Math.max(0, Math.min(1, seen)).toFixed(2);
       }
-      const her = figures.current;
-      if (!her) return;
       const walks = !calm && shown < 1.5;
       const { path, stands } = land;
       const leaves = Math.max(0, Math.min(count - 1, Math.floor(at)));
@@ -322,14 +337,18 @@ export function Days({
           figure.style.opacity = "";
           continue;
         }
+        // Only the one of the day she leaves and of the next one are seen.
+        if (day !== leaves && day !== leaves + 1) {
+          figure.style.opacity = "0";
+          continue;
+        }
         const from = stands[leaves];
         const point = path[indexAt(path, from.at + (next.at - from.at) * part)];
         const x = ((point.x - home.x) / DAY) * column;
-        const y = ((point.y - home.y) / TALL) * her.offsetHeight;
+        const y = ((point.y - home.y) / TALL) * tall;
         figure.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sizeAt(point).toFixed(3)})`;
         // One look before the half way point and the next one after it.
-        const shows =
-          day === leaves ? part < 0.5 : day === leaves + 1 && part >= 0.5;
+        const shows = day === leaves ? part < 0.5 : part >= 0.5;
         figure.style.opacity = shows ? "1" : "0";
       }
     },
@@ -341,18 +360,22 @@ export function Days({
   const { day } = days[at];
 
   // Until then it stands on the first day, which nobody asked for.
-  const knowsToday = now !== null;
+  // It is known one step after the clock, once the right day is on screen.
+  const [knowsToday, setKnowsToday] = useState(nowOnServer !== null);
+  useEffect(() => {
+    if (now) setKnowsToday(true);
+  }, [now]);
   // The day in the address follows, for a page opened again, and the other
   // pages of the trip open on the same day.
   useEffect(() => {
-    if (!pager.still || !knowsToday) return;
+    if (pager.restsOn !== at || !knowsToday) return;
     const place = { look: "path", days: 1, day } as const;
     keepPlace(trip.id, place);
     const url = tripHref(spaceKey, trip.id, place);
     if (`${location.pathname}${location.search}` !== url) {
       window.history.replaceState(null, "", url);
     }
-  }, [pager.still, knowsToday, day, spaceKey, trip.id]);
+  }, [pager.restsOn, at, knowsToday, day, spaceKey, trip.id]);
 
   const isDressing = inPlace !== null;
   const isAway = inPlace !== null && !inPlace.leaving;
@@ -392,7 +415,7 @@ export function Days({
         ref={world}
         className={cn(styles.world, light === "evening" && DARK_SCENE)}
         data-dressing={inPlace ? "" : undefined}
-        style={{ "--count": count, "--opens-on": opensOn } as CSSProperties}
+        style={{ "--count": count } as CSSProperties}
       >
         {places.map(({ scene, name, to }, place) => (
           // biome-ignore lint/performance/noImgElement: a drawing that ships with the app, at the one size it is needed
@@ -430,7 +453,13 @@ export function Days({
         >
           <div
             className={styles.track}
-            data-asleep={pager.awake ? undefined : ""}
+            // Before the page wakes up it cannot scroll, so the day to open on is
+            // moved into view instead.
+            style={
+              pager.awake
+                ? undefined
+                : { transform: `translateX(calc(var(--col) * ${-opensOn}))` }
+            }
           >
             {days.map((each, index) => (
               <DayPage
@@ -451,6 +480,7 @@ export function Days({
                 }
                 now={now}
                 leaving={trip.start_date}
+                hasSnow={places[placeOf[index]].scene.startsWith("snowy")}
                 fact={[
                   placeName(index),
                   factOf(each, clock) ?? formatMonthDay(each.day),
@@ -494,7 +524,7 @@ export function Days({
                     }
                   >
                     <div>
-                      <OutfitFigure
+                      <StillFigure
                         pieces={
                           look?.pieces.length ? look.pieces : BASE_CLOTHES
                         }
@@ -535,7 +565,7 @@ export function Days({
                     className={cn(frost("tile"), "press", styles.other)}
                   >
                     <span aria-hidden>
-                      <OutfitFigure
+                      <StillFigure
                         pieces={
                           look?.pieces.length ? look.pieces : BASE_CLOTHES
                         }
@@ -632,7 +662,13 @@ export function Days({
               tripId={trip.id}
               look="path"
               days={1}
-            />
+            >
+              <SceneryChoice
+                lands={places}
+                at={() => placeOf[at]}
+                onPick={onScenery}
+              />
+            </TripTools>
           }
           zoom={{ spaceKey, trip, look: "path", days: 1, onPick: onZoom }}
           add={<AddAnything page="trip" day={day} />}

@@ -124,17 +124,11 @@ export function shapeOf(
       : first || right.length > 0
         ? { spot: line(RIGHT, ["near"])[0], onPhone: first }
         : { spot: { x: 334, foot: 568, size: "near" }, onPhone: false },
-    she: !first
-      ? right.length
-        ? 206
-        : 214
-      : right.length || heading
-        ? 160
-        : 200,
+    // At the start of a day the front place on the right is for its first card,
+    // or for the plus that makes one.
+    she: first ? 160 : right.length ? 206 : 214,
     bag: first
-      ? heading || right.length
-        ? { x: 52, foot: 572 }
-        : { x: 338, foot: 556 }
+      ? { x: 52, foot: 572 }
       : { x: 338, foot: right.length ? 568 : 556 },
     bagWide: first
       ? { x: 60, foot: 560 }

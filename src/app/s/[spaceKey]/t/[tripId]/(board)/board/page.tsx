@@ -14,13 +14,12 @@ import { forLeg, legOf } from "@/features/packing/leg";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { pathDays } from "@/features/path/path-days";
 import { walkersOf } from "@/features/path/walkers";
-import { sceneryFor } from "@/features/pictures/scenery";
+import { landsOf } from "@/features/pictures/lands";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
-import { layOutRoute } from "@/features/stops/route";
 import { RememberTrip } from "@/features/support/seen-trip";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
@@ -85,26 +84,8 @@ async function Scenes({ params }: Props) {
   const everyone = going.length > 0 ? going : [null];
   const seen = everyone.map((person) => stopsOf(itinerary, outfits, person));
 
-  const legs = layOutRoute(
-    places,
-    itinerary.map(({ day }) => day),
-  );
-  const parts = legs.length
-    ? legs.map(({ stop, from, to }) => ({ name: stop.place, from, to }))
-    : [{ name: null, from: trip.start_date, to: trip.end_date }];
-  const land = parts.map(({ name, from, to }) => ({
-    name,
-    from,
-    to,
-    scene: sceneryFor({
-      places: name && legs.length > 1 ? [name] : [trip.name, name ?? ""],
-      plans: activities.filter(
-        ({ day, category }) =>
-          from <= day && day <= to && category !== "travel",
-      ),
-    })[0],
-  }));
-  const paths = seen.map((days) => pathDays(days, parts));
+  const lands = landsOf({ trip, stops: places, plans: activities });
+  const paths = seen.map((days) => pathDays(days, lands));
   const [days] = paths;
 
   const goes = ownDays({ people, looks: outfits, plans: activities });
@@ -143,7 +124,7 @@ async function Scenes({ params }: Props) {
 
   return (
     <>
-      <RememberTrip tripId={tripId} name={trip.name} scene={land[0].scene} />
+      <RememberTrip tripId={tripId} name={trip.name} scene={lands[0].scene} />
       <TripScenes
         spaceKey={spaceKey}
         trip={trip}
@@ -171,7 +152,7 @@ async function Scenes({ params }: Props) {
         days={{ travellers: everyone.map(traveller), timings }}
         path={{
           days,
-          places: land,
+          places: lands,
           walkers: walkersOf(
             going.map(({ id, name, avatar }) => ({
               id,

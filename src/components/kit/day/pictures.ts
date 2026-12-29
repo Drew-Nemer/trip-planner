@@ -14,6 +14,7 @@ import fire from "./pictures/fire.jpg";
 import gondola from "./pictures/gondola.jpg";
 import hotel from "./pictures/hotel.jpg";
 import inn from "./pictures/inn.jpg";
+import innGreen from "./pictures/inn-green.jpg";
 import key from "./pictures/key.jpg";
 import lunch from "./pictures/lunch.jpg";
 import museum from "./pictures/museum.jpg";
@@ -23,6 +24,7 @@ import packing from "./pictures/packing.jpg";
 import park from "./pictures/park.jpg";
 import patisserie from "./pictures/patisserie.jpg";
 import photo from "./pictures/photo.jpg";
+import photoGreen from "./pictures/photo-green.jpg";
 import plane from "./pictures/plane.jpg";
 import purse from "./pictures/purse.png";
 import ready from "./pictures/ready.jpg";
@@ -30,9 +32,12 @@ import rest from "./pictures/rest.jpg";
 import restaurant from "./pictures/restaurant.jpg";
 import shopping from "./pictures/shopping.jpg";
 import show from "./pictures/show.jpg";
+import skate from "./pictures/skate.jpg";
+import skateGreen from "./pictures/skate-green.jpg";
 import ski from "./pictures/ski.jpg";
 import spa from "./pictures/spa.jpg";
 import stay from "./pictures/stay.jpg";
+import stayGreen from "./pictures/stay-green.jpg";
 import suitcase from "./pictures/suitcase.png";
 import taxi from "./pictures/taxi.jpg";
 import tote from "./pictures/tote.png";
@@ -60,6 +65,7 @@ export const SCENES = {
   gondola: gondola.src,
   hotel: hotel.src,
   inn: inn.src,
+  innGreen: innGreen.src,
   key: key.src,
   lunch: lunch.src,
   museum: museum.src,
@@ -69,15 +75,19 @@ export const SCENES = {
   park: park.src,
   patisserie: patisserie.src,
   photo: photo.src,
+  photoGreen: photoGreen.src,
   plane: plane.src,
   ready: ready.src,
   rest: rest.src,
   restaurant: restaurant.src,
   shopping: shopping.src,
   show: show.src,
+  skate: skate.src,
+  skateGreen: skateGreen.src,
   ski: ski.src,
   spa: spa.src,
   stay: stay.src,
+  stayGreen: stayGreen.src,
   taxi: taxi.src,
   train: train.src,
   walk: walk.src,

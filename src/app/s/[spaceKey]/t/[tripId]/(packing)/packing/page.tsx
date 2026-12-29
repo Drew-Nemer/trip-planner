@@ -96,6 +96,15 @@ export default async function PackingPage({ params, searchParams }: Props) {
       href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, pile: null })}`,
     };
   const onName = bag && <BagName key={bag.id} bag={bag} people={people} />;
+  const upTo = (name: string, to: Partial<typeof state>) => ({
+    label: `Back to ${name}`,
+    href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null, ...to })}`,
+  });
+  // The way back from a spread out pile or a small bag; from a bag it is all.
+  const up =
+    pile && bag
+      ? upTo(`all of ${bag.name}`, {})
+      : around && upTo(around.name, { bag: around.id });
   // On the everyone view the basics are personal: a wallet and an ID each.
   const starterFor =
     people.find((person) => person.id === state.who)?.id ??
@@ -129,25 +138,16 @@ export default async function PackingPage({ params, searchParams }: Props) {
             title="Packing"
             one={
               pile && bag
-                ? {
-                    name: pile,
-                    before: {
-                      label: `Back to all of ${bag.name}`,
-                      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null })}`,
-                    },
-                  }
+                ? { name: pile, before: up, back: up }
                 : around && bag
-                  ? {
-                      name: bag.name,
-                      onName,
-                      before: {
-                        label: `Back to ${around.name}`,
-                        href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: around.id, pile: null })}`,
-                      },
-                    }
+                  ? { name: bag.name, onName, before: up, back: up }
                   : {
                       name: stops[at].name,
                       onName,
+                      back:
+                        at > 0
+                          ? upTo("all bags", { bag: stops[0].id })
+                          : undefined,
                       before: beside("The bag before", stops[at - 1]),
                       after: beside("The next bag", stops[at + 1]),
                     }

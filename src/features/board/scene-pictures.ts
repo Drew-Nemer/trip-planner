@@ -29,6 +29,7 @@ const CARDS: Partial<Record<PlanSubject, string>> = {
   drinks: SCENES.drinks,
   cocktails: SCENES.cocktail,
   outing: SCENES.walk,
+  skate: SCENES.skate,
   snow: SCENES.ski,
   spa: SCENES.spa,
   museum: SCENES.museum,
@@ -48,12 +49,25 @@ const CARDS: Partial<Record<PlanSubject, string>> = {
   photo: SCENES.photo,
 };
 
+/** The ones with snow in them, for a trip that has none. */
+const ON_GREEN: typeof CARDS = {
+  ...CARDS,
+  stay: SCENES.stayGreen,
+  inn: SCENES.innGreen,
+  cabin: SCENES.innGreen,
+  skate: SCENES.skateGreen,
+  photo: SCENES.photoGreen,
+};
+
 /**
  * The drawn picture for a plan's card. Left out for a plan that says nothing
  * about what it is: its icon stands in.
  */
-export const sceneOf = (plan: Parameters<typeof planPictures>[0]) =>
-  pickPicture(planPictures(plan), CARDS) ?? undefined;
+export const sceneOf = (
+  plan: Parameters<typeof planPictures>[0],
+  hasSnow: boolean,
+) => pickPicture(planPictures(plan), hasSnow ? CARDS : ON_GREEN) ?? undefined;
 
-/** For the morning a stay ends. */
-export const CHECK_OUT = SCENES.key;
+/** For the day a stay begins, and the morning it ends. */
+export const CHECK_IN = SCENES.key;
+export const CHECK_OUT = SCENES.packing;

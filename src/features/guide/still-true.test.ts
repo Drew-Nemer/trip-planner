@@ -59,7 +59,7 @@ const NAMES = [
   "Everything’s in",
   "Souvenir",
   "Directions",
-  "All trips and new trip",
+  "All trips",
   "Invite someone",
   "Send the link",
   "Copy the invite",
