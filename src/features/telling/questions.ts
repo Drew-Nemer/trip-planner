@@ -21,6 +21,9 @@ export type Ask =
 
 const IS = "(?:'s|s| is| are| was| were)";
 const WE = "(?:i|we|you)";
+/** "Where should we eat?" names nothing that is on the trip. */
+const HAVE_TO =
+  "(?: (?:have|need) to)?(?! (?:do|does|did|i|we|you|should|would|could|will|have to|need to|(?:get|wake|be) up|eat|sleep)\\b)";
 const YET = "(?: (?:yet|already|again|now))*";
 const DAY =
   "((?:on |for |this |next )*(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b.*)";
@@ -129,7 +132,7 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
   ],
   [
     asks(
-      `(?!when ${WE}\\b)(?:when|what time|what day)(?:${IS}| do(?:es)?| did| can)?(?: ${WE})? (.+?)(?: (?:start|starts|begin|begins|at|on|again|open))?`,
+      `(?!when ${WE}\\b)(?:when|what time|what day)(?:${IS}| do(?:es)?| did| can)?(?: ${WE})?${HAVE_TO} (.+?)(?: (?:start|starts|begin|begins|at|on|again|open))?`,
     ),
     (what) => ({ ask: "when", what: what ?? "" }),
   ],
@@ -139,7 +142,7 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
   ],
   [
     asks(
-      `where(?:${IS}| do(?:es)?| did)?(?: ${WE})? (?:put |have )?(.+?)(?: at)?|what${IS} the address (?:of|for) (.+?)`,
+      `where(?:${IS}| do(?:es)?| did)?(?: ${WE})?${HAVE_TO} (?:put |have )?(.+?)(?: at)?|what${IS} the address (?:of|for) (.+?)`,
     ),
     (one, other) => ({ ask: "where", what: one ?? other ?? "" }),
   ],
