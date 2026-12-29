@@ -275,6 +275,8 @@ async function readIndex(cache, household) {
 
 /** Only the newest round counts. It takes over from the one before it. */
 let round = 0;
+/** What a round that was cut short was for. The next page to open goes on. */
+let cutShort = null;
 
 /**
  * Saves the page that is `open`, the `pages` of its trip and that trip's days,
@@ -291,6 +293,8 @@ async function keep({ open, pages = [], when = "settled" }) {
   const household = HOUSEHOLD.exec(open)?.[0];
   if (!household) return;
   const mine = ++round;
+  const much = (when === "opened" && cutShort) || when;
+  if (much === "settled" || much === "leaving") cutShort = much;
   const cache = await caches.open(PAGES);
   const files = noFiles();
   const tried = new Set();
@@ -319,7 +323,7 @@ async function keep({ open, pages = [], when = "settled" }) {
       if (!trip) return 4;
       return (trip === index.trip ? 2 : 5) + (path.includes("?") ? 1 : 0);
     };
-    /** Whether its copy will do: not too old, or too old for one behind. */
+    /** Whether its copy will do. After a change it still does for a while. */
     const isGood = (path, oldMs, behindMs) => {
       const kept = index.pages[path];
       if (!kept) return false;
@@ -330,18 +334,18 @@ async function keep({ open, pages = [], when = "settled" }) {
     };
     const isDue = (path) => {
       if (path === open) return !isGood(path, OLD_MS, 0);
-      if (when === "saved") return false;
+      if (much === "saved") return false;
       const isView = path.includes("?");
       if (rank(path) > 4) {
         // The bags and looks of another trip follow once it is opened.
-        const isWanted = when === "settled" && (index.pages[path] || !isView);
+        const isWanted = much === "settled" && (index.pages[path] || !isView);
         return isWanted && !isGood(path, OLD_OTHER_MS, VIEWS_MS);
       }
       const oldMs = isView ? OLD_VIEW_MS : OLD_MS;
-      if (when === "opened") return !isGood(path, oldMs, oldMs);
+      if (much === "opened") return !isGood(path, oldMs, oldMs);
       // What is in each bag changes most, and is wanted most.
       const isPlain = !isView || path.includes("/packing?");
-      const viewsMs = when === "leaving" ? LAST_CHANCE_MS : VIEWS_MS;
+      const viewsMs = much === "leaving" ? LAST_CHANCE_MS : VIEWS_MS;
       return !isGood(path, oldMs, isPlain ? 0 : viewsMs);
     };
     const next = () => {
@@ -376,7 +380,7 @@ async function keep({ open, pages = [], when = "settled" }) {
       }
     };
     await Promise.all(Array.from({ length: LANES }, lane));
-    if (when === "saved") return;
+    if (much === "saved") return;
     for (const file of files.later) {
       if (mine !== round) return;
       await keepFile(file, files);
@@ -384,7 +388,9 @@ async function keep({ open, pages = [], when = "settled" }) {
     const isWhole = Object.keys(index.pages).every(
       (path) => tried.has(path) || !index.pages[path],
     );
-    if (mine === round && isWhole) await tidy(cache, household, files.used);
+    if (mine !== round) return;
+    cutShort = null;
+    if (isWhole) await tidy(cache, household, files.used);
   } catch {
     // No connection, or no room. What was kept so far stays.
   }
@@ -437,6 +443,7 @@ async function keepOpened(cache, url, response) {
 async function forget(household) {
   // Ends the round that is saving, so that nothing comes back behind this.
   round += 1;
+  cutShort = null;
   forgotten += 1;
   fetching.abort();
   if (!household) {
