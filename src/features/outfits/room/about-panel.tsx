@@ -259,7 +259,7 @@ export function AboutPanel({
           setOpen(true);
         }}
       >
-        Name, plans and notes
+        About {look.name}
       </button>
       <SmallPanel
         label={isPicking ? "Another plan" : `About ${look.name}`}
