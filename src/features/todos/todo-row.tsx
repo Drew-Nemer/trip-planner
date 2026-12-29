@@ -1,12 +1,12 @@
 import { ActionForm } from "@/components/action-form";
-import { CheckToggle } from "@/components/check-toggle";
-import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
+import { RemoveButton } from "@/components/remove-button";
 import { Sheet } from "@/components/sheet";
 import { Face, WhoPicker } from "@/features/spaces/who-picker";
 import type { Person, Todo } from "@/lib/database.types";
 import { formatShortDay } from "@/lib/dates";
-import { deleteTodo, setTodoDone, updateTodo } from "./actions";
+import { deleteTodo, restoreTodo, setTodoDone, updateTodo } from "./actions";
+import { TodoTick } from "./todo-tick";
 
 export function TodoRow({
   todo,
@@ -21,10 +21,10 @@ export function TodoRow({
 
   return (
     <li className="flex items-center">
-      <CheckToggle
-        checked={todo.done}
-        onChange={setTodoDone.bind(null, spaceKey, todo.id)}
-        label={`${todo.title} done`}
+      <TodoTick
+        title={todo.title}
+        isDone={todo.done}
+        setDone={setTodoDone.bind(null, spaceKey, todo.id)}
       />
       <Sheet
         title="Edit to-do"
@@ -57,12 +57,13 @@ export function TodoRow({
           submitLabel="Save"
           className="space-y-4"
           footer={
-            <ConfirmButton
-              action={deleteTodo.bind(null, spaceKey, todo.id)}
-              confirmLabel="Tap again to delete"
+            <RemoveButton
+              remove={deleteTodo.bind(null, spaceKey, todo.id)}
+              restore={restoreTodo.bind(null, spaceKey)}
+              gone="To-do deleted"
             >
               Delete
-            </ConfirmButton>
+            </RemoveButton>
           }
         >
           <Field label="To do">

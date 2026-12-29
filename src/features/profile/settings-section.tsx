@@ -133,7 +133,7 @@ export function SettingsSection({
       </li>
 
       <Setting id="about" title="Feedback and privacy">
-        <SupportLinks />
+        <SupportLinks spaceKey={spaceKey} />
       </Setting>
     </ul>
   );

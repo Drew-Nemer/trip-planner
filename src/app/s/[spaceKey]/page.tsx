@@ -60,7 +60,7 @@ export default async function SpacePage({
           <CircleHelp className="size-5" aria-hidden />
         </HelpButton>
         <ProfileLink spaceKey={spaceKey} people={people} />
-        <AddButton adds="Trip" title="New trip">
+        <AddButton title="New trip">
           <TripForm
             action={createTrip.bind(null, spaceKey)}
             submitLabel="Create trip"
@@ -79,7 +79,7 @@ export default async function SpacePage({
               Where to first?
             </h2>
             <p className="mt-2 max-w-xs font-semibold">
-              Tap + Trip. A name and rough dates are enough to start.
+              Tap + at the top. A name and rough dates are enough to start.
             </p>
           </div>
         </>

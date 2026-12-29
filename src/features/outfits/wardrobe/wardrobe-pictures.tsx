@@ -3,7 +3,12 @@ const HANGER = "M-4 3 0 0l4 3z";
 
 export function EveryDayPicture() {
   return (
-    <svg viewBox="0 0 56 42" fill="none" aria-hidden="true">
+    <svg
+      viewBox="0 0 56 42"
+      fill="none"
+      className="size-full"
+      aria-hidden="true"
+    >
       <g stroke="currentColor" strokeWidth="2">
         <rect x="7" y="3" width="42" height="36" rx="3" />
         <path d="M7 15h42M7 27h42" />
@@ -20,7 +25,12 @@ export function EveryDayPicture() {
 
 export function OneDayPicture() {
   return (
-    <svg viewBox="0 0 56 42" fill="none" aria-hidden="true">
+    <svg
+      viewBox="0 0 56 42"
+      fill="none"
+      className="size-full"
+      aria-hidden="true"
+    >
       <rect
         x="7"
         y="3"
@@ -42,7 +52,12 @@ export function OneDayPicture() {
 /** One figure, large, between two curtains. */
 export function OneLookPicture() {
   return (
-    <svg viewBox="0 0 56 42" fill="none" aria-hidden="true">
+    <svg
+      viewBox="0 0 56 42"
+      fill="none"
+      className="size-full"
+      aria-hidden="true"
+    >
       <path
         d="M10 3v36M46 3v36"
         stroke="currentColor"
@@ -61,7 +76,12 @@ export function OneLookPicture() {
 /** One picture in the middle, and the edges of the ones beside it. */
 export function CarouselPicture() {
   return (
-    <svg viewBox="0 0 56 42" fill="none" aria-hidden="true">
+    <svg
+      viewBox="0 0 56 42"
+      fill="none"
+      className="size-full"
+      aria-hidden="true"
+    >
       <g
         stroke="currentColor"
         strokeWidth="3.4"
