@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import {
+  type CSSProperties,
   type ReactNode,
   useEffect,
   useId,
@@ -111,7 +112,7 @@ export function PetsStage({
             >
               <PetPicture
                 kind={pet.kind}
-                className="relative h-24 px-1 lg:h-44 lg:px-3"
+                className="relative h-24 px-1 lg:h-(--tall) lg:px-3"
               />
             </span>
             <NamePlate
@@ -135,12 +136,18 @@ export function PetsStage({
         <ul
           ref={line}
           aria-label="Pets on this trip"
-          className="mx-auto flex shrink-0 items-end gap-3 lg:gap-5"
+          className="mx-auto flex shrink-0 items-end gap-3 [--tall:clamp(6rem,calc((100vw-42rem)/var(--many)),11rem)] lg:gap-5"
+          // On a computer they share the room beside the panel.
+          style={
+            {
+              "--many": shown.length + (along.length > 0 ? 2 : 1),
+            } as CSSProperties
+          }
         >
-          <li className="w-26 shrink-0 lg:w-44">{house}</li>
+          <li className="w-26 shrink-0 lg:w-(--tall)">{house}</li>
           {standing("sitter")}
           {along.length > 0 && (
-            <li className="w-28 shrink-0 pb-6.5 lg:w-48">
+            <li className="w-28 shrink-0 pb-6.5 lg:w-[calc(var(--tall)*1.08)]">
               <span className={cn(SHADOW, "block before:-bottom-0.5")}>
                 <Image src={car} alt="" unoptimized className="relative" />
               </span>

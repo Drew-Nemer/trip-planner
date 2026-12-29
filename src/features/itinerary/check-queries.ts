@@ -54,6 +54,9 @@ export const getTripTimes = cache(async (spaceKey: string, tripId: string) => {
   return {
     trip,
     activities,
+    people,
+    /** Who goes to a plan, or null for everyone. */
+    goers,
     known: {
       timings,
       drives,

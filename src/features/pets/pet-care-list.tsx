@@ -34,7 +34,9 @@ export function PetCareList({
         {things.length > 0 && (
           <span
             className={
-              left > 0 ? "text-destructive" : "font-medium text-pine-deep"
+              left > 0
+                ? "text-(--to-pack-words,var(--destructive))"
+                : "font-medium text-pine-deep"
             }
           >
             {left > 0 ? `${left} to go` : "All ready"}

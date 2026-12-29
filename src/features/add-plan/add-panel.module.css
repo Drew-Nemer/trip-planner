@@ -74,6 +74,9 @@
   font-size: 1.1875rem;
   font-weight: 700;
 }
+.line input.long {
+  font-size: 1.0625rem;
+}
 /* The picture has room of its own around it. */
 .line button + input {
   margin-left: -0.5rem;

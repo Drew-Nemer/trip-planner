@@ -25,22 +25,24 @@ export async function keepCopy(
   return false;
 }
 
-/** The households this server has already seen today. */
-let day = "";
-const seen = new Set<string>();
+/** How long a household is left alone after a copy that failed. */
+const PAUSE_MS = 10 * 60_000;
+
+/** When this server asks for each household's next copy. */
+const nextCopy = new Map<string, number>();
 
 /**
- * One copy a day, the first time a household is opened. The database is the
- * one that knows whether there is one; this only spares it being asked again
- * on every page.
+ * Whether it is time for a copy, as far as this server knows. The database
+ * has the last word; this spares asking it again on every page.
  */
+export const isCopyDue = (spaceKey: string) =>
+  Date.now() >= (nextCopy.get(spaceKey) ?? 0);
+
+/** One copy a day. One that failed is tried again a little later. */
 export async function keepDailyCopy(spaceKey: string) {
-  const today = new Date().toISOString().slice(0, 10);
-  if (day !== today) {
-    day = today;
-    seen.clear();
+  // Noted first, so that pages opened together ask only once.
+  nextCopy.set(spaceKey, Date.now() + PAUSE_MS);
+  if (await keepCopy(spaceKey, "daily")) {
+    nextCopy.set(spaceKey, new Date().setUTCHours(24, 0, 0, 0));
   }
-  if (seen.has(spaceKey)) return;
-  seen.add(spaceKey);
-  await keepCopy(spaceKey, "daily");
 }

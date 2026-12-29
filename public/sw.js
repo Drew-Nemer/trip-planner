@@ -75,7 +75,41 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "keep") {
     event.waitUntil(keep(event.data.urls, event.data.changed === true));
   }
+  if (event.data?.type === "wait") hold(event.data.waiting === true);
 });
+
+/**
+ * Somebody waits for a page. On a weak signal every page fetched meanwhile to
+ * be kept would make that wait longer, so those stop until it is there. A
+ * page that never says it is there is not waited for longer than this.
+ */
+const HOLD_MS = 60 * 1000;
+let heldUntil = 0;
+let fetching = new AbortController();
+
+function hold(waiting) {
+  heldUntil = waiting ? Date.now() + HOLD_MS : 0;
+  if (waiting) fetching.abort();
+}
+
+/** Fetches something to keep, once nobody waits, and again if cut short. */
+async function fetchToKeep(path, headers) {
+  for (;;) {
+    while (Date.now() < heldUntil) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    if (fetching.signal.aborted) fetching = new AbortController();
+    const { signal } = fetching;
+    try {
+      const response = await fetch(path, { headers, priority: "low", signal });
+      // A page is sent in pieces, so wait for the last one too.
+      await response.clone().blob();
+      return response;
+    } catch (fault) {
+      if (!signal.aborted) throw fault;
+    }
+  }
+}
 
 /** Built files never change under the same name, so the copy is as good. */
 async function asset(request) {
@@ -229,7 +263,7 @@ async function keep(urls, changed) {
       const html = await keepIfGood(
         pages,
         path,
-        await fetch(path, { headers: { Accept: "text/html" } }),
+        await fetchToKeep(path, { Accept: "text/html" }),
       );
       if (html === null) continue;
       keptAt.set(path, Date.now());
@@ -237,7 +271,7 @@ async function keep(urls, changed) {
         /["'(](\/_next\/static\/[^"'()\\\s<>]+)/g,
       )) {
         if (await assets.match(file)) continue;
-        const built = await fetch(file);
+        const built = await fetchToKeep(file);
         if (built.ok) await assets.put(file, built);
       }
       for (const [address] of html.matchAll(

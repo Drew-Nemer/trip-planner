@@ -1,6 +1,7 @@
 import { type ComponentType, type ReactNode, Suspense } from "react";
 import { ArrivingAt } from "@/features/support/arriving-at";
 import { FrameShape, TripListShape } from "@/features/support/loading-shapes";
+import { OutlineMark } from "@/features/support/underway";
 import CopiesLoading from "./copies/loading";
 import NewTripLoading from "./new/loading";
 import ProfileLoading from "./profile/loading";
@@ -8,10 +9,14 @@ import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
 import DaysLayout from "./t/[tripId]/(days)/layout";
 import DaysLoading from "./t/[tripId]/(days)/loading";
+import LeavingLayout from "./t/[tripId]/(leaving)/layout";
+import LeavingLoading from "./t/[tripId]/(leaving)/loading";
 import PackingLayout from "./t/[tripId]/(packing)/layout";
 import PackingLoading from "./t/[tripId]/(packing)/loading";
 import PetsLayout from "./t/[tripId]/(pets)/layout";
 import PetsLoading from "./t/[tripId]/(pets)/loading";
+import BookingsLoading from "./t/[tripId]/(tickets)/bookings/loading";
+import TicketsLayout from "./t/[tripId]/(tickets)/layout";
 import TodosLayout from "./t/[tripId]/(todos)/layout";
 import TodosLoading from "./t/[tripId]/(todos)/loading";
 import PagesLayout from "./t/[tripId]/(trip)/layout";
@@ -22,6 +27,7 @@ import WardrobeLoading from "./t/[tripId]/(wardrobe)/loading";
 /** Until the address is known: a bar, which every page has. */
 const AnyPage = () => (
   <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))]">
+    <OutlineMark />
     <div className="glass -mx-2.5 h-14 rounded-[1.25rem]" />
   </main>
 );
@@ -62,6 +68,12 @@ export default function Loading() {
         days={inFrame(DaysLayout, DaysLoading)}
         areas={{
           board: inFrame(BoardLayout, BoardLoading),
+          bookings: inFrame(TicketsLayout, BookingsLoading),
+          leaving: (
+            <LeavingLayout>
+              <LeavingLoading />
+            </LeavingLayout>
+          ),
           outfits: inFrame(WardrobeLayout, WardrobeLoading),
           packing: inFrame(PackingLayout, PackingLoading),
           pets: inFrame(PetsLayout, PetsLoading),
