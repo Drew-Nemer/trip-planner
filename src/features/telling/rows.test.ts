@@ -50,6 +50,7 @@ describe("what stays in the line", () => {
       leftToSay([
         { said: "Blah blah", why: null },
         { said: "I packed the boots", why: "In the bag already.", isSo: true },
+        { said: "How far is it?", why: "No answer.", isQuestion: true },
         { said: "Whatever", why: null },
       ]),
     ).toBe("Blah blah. Whatever");

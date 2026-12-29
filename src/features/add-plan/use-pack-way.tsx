@@ -11,8 +11,13 @@ import { BagChip, type Named, WhoChip } from "./other-chips";
 import type * as Places from "./pack-places";
 import type { Saved, Way } from "./way";
 
-/** The pictures of clothes are a lot of drawing, fetched when wanted. */
-const Suggestions = dynamic(() => import("./pack-suggestions"));
+/**
+ * The pictures of clothes are a lot of drawing, fetched when wanted. With
+ * nothing in their place the whole panel would wait, and drop the keyboard.
+ */
+const Suggestions = dynamic(() => import("./pack-suggestions"), {
+  loading: () => null,
+});
 /** So are the names of things, which say what goes in which bag. */
 const readPlaces = () => import("./pack-places");
 

@@ -49,10 +49,10 @@ export const withStep = (row: Row, step: Step): Row => ({
 
 /**
  * What stays in the line once the rest is saved: what was not understood, to
- * say it another way. What is so already has been dealt with.
+ * say it another way. What is so already, or was asked, has been dealt with.
  */
 export const leftToSay = (rest: Told["rest"]) =>
   rest
-    .filter(({ isSo }) => !isSo)
+    .filter(({ isSo, isQuestion }) => !isSo && !isQuestion)
     .map(({ said }) => said)
     .join(". ");

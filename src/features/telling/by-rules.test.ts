@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FRI, MON, SAT, SUN } from "@/features/itinerary/test-plans";
-import { isInOwnWords, isTelling, readTold } from "./by-rules";
+import { isAsking, isInOwnWords, isTelling, readTold } from "./by-rules";
 
 const around = { days: [FRI, SAT, SUN, MON], near: FRI, today: null };
 /** Each thing as "do: words", which reads quicker than objects. */
@@ -425,6 +425,31 @@ describe("a line that is typed as before", () => {
     "Cancel-proof tights",
   ])("%s, to pack", (line) => {
     expect(isTelling(line, "pack", around)).toBe(false);
+  });
+  it.each([
+    "What's the weather Saturday?",
+    "How far is the airport?",
+    "What did I forget?",
+    "Who is going surfing",
+    "who’s driving at 9",
+    "Is it going to rain?",
+    "Should I bring an umbrella?",
+    "Can you tell me the weather?",
+  ])("%s, asked, and no plan", (line) => {
+    expect(isTelling(line, "plan", around)).toBe(true);
+    expect(isTelling(line, "pack", around)).toBe(true);
+    expect(isAsking(line, around)).toBe(true);
+  });
+  it.each([
+    "Hike?",
+    "Dinner at Rosa's?",
+    "Which Wich lunch",
+    "How to Train Your Dragon 7pm",
+    "Will is picking us up at 5",
+    "Do my nails Saturday",
+    "Can we go skating Sunday?",
+  ])("%s, a plan all the same", (line) => {
+    expect(isTelling(line, "plan", around)).toBe(false);
   });
   it("is told once there is more in it", () => {
     expect(isTelling("dinner at 7 and I packed my boots", "plan", around)).toBe(

@@ -278,11 +278,14 @@ export function AddPanel(to: AddingTo) {
         );
         // More was said in the meantime, so Next is for all of it.
         if (line.current && line.current.value !== text) return;
-        if (heard.heard.length > 0) return setHearing(heard);
+        // The line stays in sight until the list is fetched.
+        if (heard.heard.length > 0) {
+          return startTransition(() => setHearing(heard));
+        }
         const why = new Set(heard.rest.flatMap((one) => one.why ?? []));
         const said = [...why].join("\n") || NOTHING_HEARD;
         const isAnswer =
-          why.size > 0 && heard.rest.every((one) => one.isQuestion && one.isSo);
+          why.size > 0 && heard.rest.every((one) => one.isQuestion);
         if (!isAnswer) return setNote(said);
         // It leaves the line, or the next one is typed on the end of it.
         setNote({ asked: typedLine, answer: said });
@@ -356,7 +359,10 @@ export function AddPanel(to: AddingTo) {
   function take(read: Pasted, hint?: string): boolean {
     if (!read.booking && !read.several) return false;
     setAdds("plan");
-    if (read.several) setSeveral({ ...read, note: read.note ?? hint ?? null });
+    if (read.several) {
+      const several = { ...read, note: read.note ?? hint ?? null };
+      startTransition(() => setSeveral(several));
+    }
     if (read.booking) {
       setText(plan.fill(read.booking));
       setNote(read.note ?? (hint ? { hint } : null));
