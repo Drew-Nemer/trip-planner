@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { goersIn } from "@/features/itinerary/goers";
-import { afterTap, goesTo, saidGoers } from "./who-goes";
+import { afterTap, goesTo, saidGoers, wornAt } from "./who-goes";
 
 const sam = { id: "sam", name: "Sam" };
 const alex = { id: "alex", name: "Alex" };
@@ -35,6 +35,21 @@ describe("goesTo", () => {
   });
 });
 
+describe("wornAt", () => {
+  it("leaves out the look of whoever stays away", () => {
+    const isWorn = wornAt(both);
+    const ski = plan("Ski", ["sam"]);
+    expect(isWorn(ski, { person_id: "sam" })).toBe(true);
+    expect(isWorn(ski, { person_id: "alex" })).toBe(false);
+    expect(isWorn(plan("Ski"), { person_id: "alex" })).toBe(true);
+  });
+  it("keeps a look that is nobody's, or whose owner was deleted", () => {
+    const isWorn = wornAt(both);
+    const ski = plan("Ski", ["sam"]);
+    expect(isWorn(ski, { person_id: null })).toBe(true);
+    expect(isWorn(ski, { person_id: "gone" })).toBe(true);
+  });
+});
 describe("afterTap", () => {
   const goersOf = goersIn(both, []);
   const tap = (one: ReturnType<typeof plan>, id: string, of = goersOf) =>

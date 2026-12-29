@@ -4,7 +4,8 @@ import { ToLook } from "@/features/outfits/to-look";
 import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
-import type { Activity } from "@/lib/database.types";
+import { Goers } from "@/features/who-goes/faces";
+import type { Activity, Person } from "@/lib/database.types";
 import { detailOf } from "./detail";
 import {
   HALF_STANDING_ROOM,
@@ -27,6 +28,7 @@ const GONE = "group-data-over/row:hidden";
  */
 export function PlanBar({
   plan,
+  people,
   worn,
   withLooks,
   toPack = 0,
@@ -34,6 +36,8 @@ export function PlanBar({
   half,
 }: {
   plan: Activity;
+  /** Everyone on the trip. */
+  people: Person[];
   /** Ids of the outfits picked for it. */
   worn: string[];
   /** False while looks are hidden. */
@@ -96,6 +100,9 @@ export function PlanBar({
             <span
               className={`as-typed block truncate text-[0.845rem] leading-[1.125rem] font-bold ${SKY_SOFT}`}
             >
+              <span aria-hidden>
+                <Goers plan={plan} people={people} className="mr-1.5" />
+              </span>
               {half.who}
             </span>
           )}
@@ -111,23 +118,20 @@ export function PlanBar({
             )}
             {skipped && <span className="sr-only">, skipped</span>}
           </span>
-          {(where || when) && (
-            <span
-              className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT} ${half ? "max-md:flex-col" : ""}`}
-            >
-              {where && <span className="min-w-0 truncate">{where}</span>}
-              {when && (
-                <span
-                  className={`shrink-0 whitespace-pre ${half ? "max-md:first-letter:uppercase" : ""}`}
-                >
-                  {where && (
-                    <span className={half ? "max-md:sr-only" : ""}>, </span>
-                  )}
-                  {when}
-                </span>
-              )}
-            </span>
-          )}
+          <span
+            className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT} ${half ? "flex-col" : ""}`}
+          >
+            {!half && <Goers plan={plan} people={people} className="mr-1.5" />}
+            {where && <span className="min-w-0 truncate">{where}</span>}
+            {when && (
+              <span
+                className={`shrink-0 whitespace-pre ${half ? "first-letter:uppercase" : ""}`}
+              >
+                {where && <span className={half ? "sr-only" : ""}>, </span>}
+                {when}
+              </span>
+            )}
+          </span>
           {/* A ticket in hand needs nothing more, so only a missing one shows. */}
           {toGet && (
             <span
