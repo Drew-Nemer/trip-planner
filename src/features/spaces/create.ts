@@ -1,7 +1,8 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
-import { db, unwrap } from "@/lib/db";
+import { db, unwrap, unwrapRow } from "@/lib/db";
 import { holdMe } from "./me";
+import { getSpace } from "./queries";
 
 /** What Postgres answers when a row with that id is already there. */
 const TAKEN = "23505";
@@ -29,4 +30,20 @@ export async function openSpace(
   unwrap(await client.from("people").insert(rows));
   await holdMe(id, rows[0]?.id ?? null);
   return spaceKey;
+}
+
+/** Adds someone to a household and returns their id. */
+export async function insertPerson(
+  spaceKey: string,
+  name: string,
+): Promise<string> {
+  const space = await getSpace(spaceKey);
+  const added = unwrapRow(
+    await db(spaceKey)
+      .from("people")
+      .insert({ space_id: space.id, name })
+      .select("id")
+      .single(),
+  );
+  return added.id;
 }

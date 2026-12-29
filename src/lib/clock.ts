@@ -29,3 +29,21 @@ export function stampIn(
     return null;
   }
 }
+
+/** The stamp for a day and a time as they are saved: "19:30:00". */
+export function stampAt(day: string, time: string): Stamp {
+  return `${day}T${time.slice(0, 5)}`;
+}
+
+// A stamp has no zone, so the sums are done as if on a clock that never
+// changes for summer time.
+const toMs = (stamp: Stamp) => Date.parse(`${stamp}:00Z`);
+
+export function addMinutes(stamp: Stamp, minutes: number): Stamp {
+  return new Date(toMs(stamp) + minutes * 60_000).toISOString().slice(0, 16);
+}
+
+/** How many minutes until then: below zero once it has passed. */
+export function minutesTo(now: Stamp, then: Stamp): number {
+  return Math.round((toMs(then) - toMs(now)) / 60_000);
+}

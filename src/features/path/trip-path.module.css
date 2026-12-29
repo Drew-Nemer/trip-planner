@@ -32,6 +32,11 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 0;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.sky[data-on] {
+  opacity: 1;
 }
 .ground {
   position: absolute;
@@ -63,9 +68,6 @@
   width: auto;
   max-width: none;
   height: 100%;
-}
-.thing[data-maybe] img {
-  opacity: 0.45;
 }
 /* Pale, but not see-through: there are trees behind it. */
 .thing[data-over] img {
@@ -134,7 +136,7 @@
   left: 0;
   width: max-content;
   max-width: var(--wide);
-  padding: 2px 6px 4px;
+  padding: 3px 8px 5px;
   transform: translateX(-50%);
   border-radius: 8px;
   background: #fdfaf4;
@@ -190,9 +192,6 @@
   text-wrap: balance;
 }
 @media (width < 48rem) {
-  .plate {
-    padding-inline: 3px;
-  }
   .when,
   .leave,
   .name {
@@ -239,6 +238,9 @@
   line-height: 1;
   font-weight: 700;
   white-space: nowrap;
+}
+.sign [data-today] {
+  color: var(--brand);
 }
 .sign[data-kind="place"] {
   padding: 5px 11px 8px;

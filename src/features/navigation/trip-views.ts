@@ -38,6 +38,17 @@ export type TripPlace = {
   outfits?: "off";
 };
 
+/**
+ * What someone was last looking at anywhere in a trip. Trip, Outfits and
+ * Packing share it, so each opens on the same day and the same person.
+ */
+export type Kept = Partial<TripPlace> & {
+  /** Whose clothes or bag it was: a person's id. */
+  who?: string;
+  /** The bag that was open, or "all" for all of them. */
+  bag?: string;
+};
+
 /** Just enough of a trip to know how far it stretches. */
 export type TripSpan = { id: string; start_date: string; end_date: string };
 
@@ -90,6 +101,49 @@ export function tripHref(
       : routes.schedule;
   const text = query.toString();
   return `${page(spaceKey, tripId)}${text && `?${text}`}`;
+}
+
+/**
+ * Outfits, open on the same person's and at the shelf of the same day. A wide
+ * screen puts what they wear that day on the stage.
+ */
+export function outfitsHref(
+  spaceKey: string,
+  tripId: string,
+  { who, day }: Kept,
+): string {
+  const query = new URLSearchParams();
+  if (who) query.set("who", who);
+  if (day) query.set("at", day);
+  const text = query.toString();
+  return `${routes.outfits(spaceKey, tripId)}${text && `?${text}`}`;
+}
+
+/**
+ * Packing, as it was left. After looking at someone's clothes it opens their
+ * own bag instead: `for` lets the page find which one that is.
+ */
+export function packingHref(
+  spaceKey: string,
+  tripId: string,
+  { who, bag }: Kept,
+): string {
+  const query = bag
+    ? `?${new URLSearchParams({ bag })}`
+    : who
+      ? `?${new URLSearchParams({ for: who })}`
+      : "";
+  return `${routes.packing(spaceKey, tripId)}${query}`;
+}
+
+/** What is kept after a change. Another person's bag is another bag. */
+export function keeping(before: Kept, change: Kept): Kept {
+  const isSomeoneElse = change.who !== undefined && change.who !== before.who;
+  return {
+    ...before,
+    ...(isSomeoneElse && { bag: undefined }),
+    ...change,
+  };
 }
 
 const size = (days: Days) => (days === "all" ? Infinity : days);

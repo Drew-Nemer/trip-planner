@@ -15,19 +15,14 @@ import {
   HAIR_STYLES,
   HAIR_TONES,
   hairName,
-  lookFor,
   SKIN_TONES,
 } from "@/features/outfits/croquis/croquis";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import type { Person } from "@/lib/database.types";
 import { type Figure, figureOf } from "./avatar";
+import { PLAIN_CLOTHES } from "./plain-clothes";
 import { SkinSlider } from "./skin-slider";
 
-/** Plain clothes, so the figure's shape and hair are what you look at. */
-const BASICS = [
-  lookFor("white tee", "top"),
-  lookFor("blue jeans", "bottom"),
-].filter((look) => look !== null);
 const HAIR_TONE_NAMES = [
   "Black",
   "Brown",
@@ -137,7 +132,7 @@ export function FigurePicker({
   return (
     <div className="flex gap-4">
       <CroquisFigure
-        looks={BASICS}
+        looks={PLAIN_CLOTHES}
         label={`${name}’s figure`}
         className="stage sticky top-4 h-72 w-auto shrink-0 self-start rounded-2xl"
         {...figure}

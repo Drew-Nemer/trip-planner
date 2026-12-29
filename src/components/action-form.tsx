@@ -20,6 +20,7 @@ export function ActionForm({
   className,
   children,
   footer,
+  docked = false,
   onSaved,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
@@ -28,6 +29,11 @@ export function ActionForm({
   children: ReactNode;
   /** Extra controls shown beside the submit button, such as Delete. */
   footer?: ReactNode;
+  /**
+   * For a form that is the whole page: one wide button that stays in reach
+   * at the bottom of the screen, however long the form is.
+   */
+  docked?: boolean;
   onSaved?: () => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -70,9 +76,18 @@ export function ActionForm({
             {error}
           </p>
         )}
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <div>{footer}</div>
-          <button type="submit" className="btn btn-primary">
+        <div
+          className={
+            docked
+              ? "sticky bottom-0 z-10 bg-linear-to-t from-background from-75% to-transparent pt-6 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+              : "flex items-center justify-between gap-3 pt-1"
+          }
+        >
+          {!docked && <div>{footer}</div>}
+          <button
+            type="submit"
+            className={cn("btn btn-primary", docked && "w-full")}
+          >
             {pending ? "Saving…" : submitLabel}
           </button>
         </div>
