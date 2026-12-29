@@ -2,7 +2,6 @@
 
 import { ImageUp } from "lucide-react";
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import { unstable_rethrow } from "next/navigation";
 import {
   type ReactNode,
@@ -35,21 +34,12 @@ import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
-import {
-  ADDS,
-  type Adds,
-  type Asked,
-  HostContext,
-  useStartAdding,
-} from "./adding";
+import { type Adds, type Asked, HostContext, useStartAdding } from "./adding";
+import { AddsRow } from "./adds-row";
 import { fromClipboard } from "./clipboard";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
-import lookPicture from "./pictures/add-look.webp";
-import planPicture from "./pictures/add-plan.webp";
-import todoPicture from "./pictures/add-to-do.webp";
-import packPicture from "./pictures/add-to-pack.webp";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
 import { type PackingTo, usePackWay } from "./use-pack-way";
@@ -68,12 +58,6 @@ const CheckList = dynamic(() =>
   import("@/features/telling/check-list").then((module) => module.CheckList),
 );
 
-const PICTURES: Record<Adds, { name: string; picture: typeof planPicture }> = {
-  plan: { name: "Plan", picture: planPicture },
-  look: { name: "Look", picture: lookPicture },
-  pack: { name: "To pack", picture: packPicture },
-  todo: { name: "To-do", picture: todoPicture },
-};
 /** How long something can be taken back. */
 const UNDO_MS = 10_000;
 /** From this many letters on, the line needs a smaller size to show them. */
@@ -602,25 +586,15 @@ export function AddPanel(to: AddingTo) {
             )}
             {note && <NoteLine note={note} />}
             {!isTold && way.below}
-            <fieldset className={styles.adds}>
-              <legend className="sr-only">What to add</legend>
-              {ADDS.map((one) => (
-                <button
-                  key={one}
-                  type="button"
-                  aria-pressed={one === adds}
-                  className="press"
-                  onClick={() => {
-                    setAdds(one);
-                    setNote(null);
-                    line.current?.focus();
-                  }}
-                >
-                  <Image src={PICTURES[one].picture} alt="" unoptimized />
-                  {PICTURES[one].name}
-                </button>
-              ))}
-            </fieldset>
+            <AddsRow
+              legend="What to add"
+              adds={adds}
+              onPick={(one) => {
+                setAdds(one);
+                setNote(null);
+                line.current?.focus();
+              }}
+            />
             {adds === "plan" && !text && to.mail}
           </>
         )}

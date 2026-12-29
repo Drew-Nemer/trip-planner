@@ -241,7 +241,12 @@ export function DaySky({
       >
         {/* The peaks rise behind the day's last rows. */}
         <Stars className="inset-x-0 -top-17.5 z-1 h-28 w-full" />
-        <NightLand night={night} className="inset-x-0 -top-17.5 z-1" />
+        <NightLand
+          night={night}
+          // Words and a plus stand high up on an empty day, not on towers.
+          low={!sky.rows.some(({ type }) => type === "bar" || type === "draft")}
+          className="inset-x-0 -top-17.5 z-1"
+        />
         <div className="relative z-2 space-y-2 pt-17.5 pb-6">{children}</div>
       </div>
     </section>

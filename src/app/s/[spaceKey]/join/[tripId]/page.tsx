@@ -68,7 +68,10 @@ export default async function JoinPage({
             "You’re invited along"
           )}
         </p>
-        <SceneTitle size="large" className="as-typed mt-0">
+        <SceneTitle
+          size={titleSize(trip.name)}
+          className="as-typed mt-0 line-clamp-3"
+        >
           {trip.name}
         </SceneTitle>
         <p className="mt-1">{formatDays(trip.start_date, trip.end_date)}</p>
@@ -86,4 +89,10 @@ export default async function JoinPage({
       />
     </ScenePage>
   );
+}
+
+/** A long name gets smaller, so three lines hold it above the scenery. */
+function titleSize(name: string) {
+  if (name.length > 54) return "small";
+  return name.length > 34 ? undefined : "large";
 }

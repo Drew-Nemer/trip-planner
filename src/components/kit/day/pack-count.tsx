@@ -28,7 +28,10 @@ export function PackCount({
   const left = Math.max(0, total - packed);
   const waits = left === 0 && bagless > 0;
   return (
-    <div className={cn(styles.packCount, className)}>
+    <div
+      className={cn(styles.packCount, className)}
+      data-home={where ? "" : undefined}
+    >
       <span className="sr-only">
         {countLabel(packed, total, where)}
         {waits && `, ${bagless} without a bag`}

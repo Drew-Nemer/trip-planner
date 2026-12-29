@@ -573,6 +573,12 @@ button.stop:active {
     row-gap: 10px;
     font-size: 16px;
   }
+  /* "5 of 5 to go home" is too long to stand beside the heading. */
+  .shelf .packCount[data-home] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "left" "in" "marks";
+    row-gap: 6px;
+  }
   .shelf .packLeft {
     font-family: var(--display-family);
     font-size: 30px;

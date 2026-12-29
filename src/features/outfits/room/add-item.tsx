@@ -6,6 +6,8 @@ import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { PieceTile } from "@/components/kit/day";
 import { QuickAdd } from "@/components/quick-add";
 import { AddAnything } from "@/features/add-plan/add-anything";
+import { useStartAdding } from "@/features/add-plan/adding";
+import { AddsRow } from "@/features/add-plan/adds-row";
 import { AddButton } from "@/features/navigation/add-button";
 import { lastThing } from "@/features/packing/last-thing";
 import { PiecePicture } from "../croquis/piece-picture";
@@ -42,10 +44,12 @@ export function AddFirst({ slot }: { slot: Slot }) {
 
 /**
  * The plus in the strip: type a piece and it is drawn, packed for and on.
- * What she types also finds what is in her closet already.
+ * What she types also finds what is in her closet already. What every other
+ * plus adds is under it.
  */
 export function AddItem() {
   const { addTyped, locked, slot } = useRoom();
+  const startAdding = useStartAdding();
   const panel = useRef<HTMLDivElement>(null);
   // A locked look takes no pieces, so it adds what any page can.
   if (locked) return <AddAnything page="outfits" />;
@@ -80,6 +84,15 @@ export function AddItem() {
             </>
           )}
         />
+        <div className="mt-4">
+          <AddsRow
+            legend="Or add something else"
+            onPick={(adds) => {
+              close();
+              startAdding({ adds });
+            }}
+          />
+        </div>
       </div>
     </AddButton>
   );
