@@ -3,33 +3,33 @@
 import { ClipboardPaste, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
+import { freeUntil } from "@/features/itinerary/cancel-by";
 import { planKind } from "@/features/itinerary/kinds";
 import { formatShortDay, formatTime } from "@/lib/dates";
-import {
-  type Around,
-  type Reading,
-  type ReadPlan,
-  readConfirmation,
-} from "./read";
+import { saysCancelled } from "./cancelled";
+import type { Around } from "./dates";
+import { type Reading, type ReadPlan, readConfirmation } from "./read";
 
-function when(plan: ReadPlan): string | null {
+/** What follows the start: "to 11:35 AM", or when she checks out. */
+function until(plan: ReadPlan): string | null {
   if (plan.category === "lodging") {
-    return (
-      [
-        plan.start_time && `Check-in ${formatTime(plan.start_time)}`,
-        plan.end_day &&
-          `check-out ${formatShortDay(plan.end_day)}${
-            plan.end_time ? `, ${formatTime(plan.end_time)}` : ""
-          }`,
-      ]
-        .filter(Boolean)
-        .join(" · ") || null
-    );
+    if (!plan.end_day) return null;
+    const time = plan.end_time ? `, ${formatTime(plan.end_time)}` : "";
+    return `Check-out ${formatShortDay(plan.end_day)}${time}`;
   }
-  if (!plan.start_time) return null;
-  return plan.end_time
-    ? `${formatTime(plan.start_time)} – ${formatTime(plan.end_time)}`
-    : formatTime(plan.start_time);
+  return plan.end_time && `to ${formatTime(plan.end_time)}`;
+}
+
+type Found = ReadPlan & { was?: string };
+
+/** The button says what happens: new plans are added, moved ones changed. */
+function saveLabel(plans: Found[]): string {
+  const moved = plans.filter(({ was }) => was).length;
+  if (moved === 0) {
+    return plans.length === 1 ? "Add to the plan" : `Add ${plans.length} plans`;
+  }
+  if (moved < plans.length) return `Save all ${plans.length}`;
+  return moved === 1 ? "Change the time" : `Change ${moved} times`;
 }
 
 /**
@@ -40,29 +40,71 @@ function when(plan: ReadPlan): string | null {
 export function PasteConfirmation({
   around,
   onAdd,
+  found,
 }: {
   /** The trip's first and last day. */
   around: Around;
   onAdd: (plans: ReadPlan[]) => Promise<unknown>;
+  /**
+   * Plans already read elsewhere, to open straight on the list to check. One
+   * that is on the plan at another time comes with the time it `was`.
+   */
+  found?: Reading & { plans: Found[] };
 }) {
   const [text, setText] = useState("");
   // Undefined until something has been read; null when nothing was found.
-  const [reading, setReading] = useState<Reading | null>();
-  const [plans, setPlans] = useState<ReadPlan[]>([]);
+  const [reading, setReading] = useState<Reading | null | undefined>(found);
+  const [plans, setPlans] = useState<Found[]>(found?.plans ?? []);
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
+  // The text says the booking is off, and she has not chosen to go on.
+  const [cancelled, setCancelled] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   function read(pasted: string) {
     const found = readConfirmation(pasted, around);
     setReading(found);
     setPlans(found?.plans ?? []);
+    setCancelled(saysCancelled(pasted));
   }
 
   function startOver() {
     setText("");
     setReading(undefined);
     setPlans([]);
+    setCancelled(false);
+  }
+
+  if (cancelled) {
+    return (
+      <div className="space-y-4">
+        <div role="alert" className="as-typed space-y-1">
+          <p className="font-medium">This booking looks cancelled</p>
+          <p className="text-sm text-muted-foreground">
+            What you pasted says so, and nothing was added. If it is on your
+            plan already, open it there and tap Delete.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {plans.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => setCancelled(false)}
+            >
+              Look at it anyway
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary ml-auto"
+            onClick={startOver}
+          >
+            Paste another
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (reading && plans.length > 0) {
@@ -94,27 +136,46 @@ export function PasteConfirmation({
                   <Icon className="size-5" aria-label={label} />
                 </span>
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <input
-                    aria-label="What"
-                    className="input as-typed font-medium"
-                    maxLength={120}
-                    value={plan.title}
-                    onChange={(event) => change({ title: event.target.value })}
-                  />
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <input
-                      type="date"
-                      aria-label="Day"
-                      className="input w-auto"
-                      value={plan.day ?? ""}
-                      onChange={(event) =>
-                        change({ day: event.target.value || null })
-                      }
-                    />
-                    {when(plan) && (
-                      <span className="text-sm">{when(plan)}</span>
-                    )}
-                  </div>
+                  {plan.was ? (
+                    <Moved plan={plan} was={plan.was} />
+                  ) : (
+                    <>
+                      <input
+                        aria-label="What"
+                        className="input as-typed font-medium"
+                        maxLength={120}
+                        value={plan.title}
+                        onChange={(event) =>
+                          change({ title: event.target.value })
+                        }
+                      />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <input
+                          type="date"
+                          aria-label="Day"
+                          className="input w-auto"
+                          value={plan.day ?? ""}
+                          onChange={(event) =>
+                            change({ day: event.target.value || null })
+                          }
+                        />
+                        <input
+                          type="time"
+                          aria-label={
+                            plan.category === "lodging" ? "Check-in" : "Starts"
+                          }
+                          className="input w-auto"
+                          value={plan.start_time?.slice(0, 5) ?? ""}
+                          onChange={(event) =>
+                            change({ start_time: event.target.value || null })
+                          }
+                        />
+                        {until(plan) && (
+                          <span className="text-sm">{until(plan)}</span>
+                        )}
+                      </div>
+                    </>
+                  )}
                   {!plan.day && (
                     <p className="as-typed text-sm text-clay">
                       No date found. Pick the day.
@@ -138,6 +199,14 @@ export function PasteConfirmation({
                       <dd>
                         To get in: {plan.entry}
                         {plan.entry_ready ? " (in hand)" : ""}
+                      </dd>
+                    )}
+                    {plan.cancel_day && (
+                      <dd>
+                        {freeUntil({
+                          day: plan.cancel_day,
+                          time: plan.cancel_time,
+                        })}
                       </dd>
                     )}
                     {plan.phone && <dd>{plan.phone}</dd>}
@@ -180,15 +249,12 @@ export function PasteConfirmation({
                 const dialog = root.current?.closest("dialog");
                 const worked = await saved(() => onAdd(plans));
                 setFailed(!worked);
-                if (worked) dialog?.close();
+                if (!worked) return;
+                dialog?.close();
               })
             }
           >
-            {pending
-              ? "Adding…"
-              : plans.length === 1
-                ? "Add to the plan"
-                : `Add ${plans.length} plans`}
+            {pending ? "Saving…" : saveLabel(plans)}
           </button>
         </div>
       </div>
@@ -244,5 +310,23 @@ export function PasteConfirmation({
         </button>
       </div>
     </form>
+  );
+}
+
+/** A booking that is on the plan already, whose time is another one now. */
+function Moved({ plan, was }: { plan: ReadPlan; was: string }) {
+  return (
+    <div className="pt-0.5">
+      <p className="as-typed font-medium break-words">{plan.title}</p>
+      <p>
+        {plan.day && `${formatShortDay(plan.day)}, `}
+        <span className="font-semibold">
+          {plan.start_time && formatTime(plan.start_time)}
+        </span>{" "}
+        <span className="text-sm whitespace-nowrap text-muted-foreground">
+          was {formatTime(was)}
+        </span>
+      </p>
+    </div>
   );
 }

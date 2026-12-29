@@ -9,9 +9,12 @@ export function CheckToggle({
   checked,
   onChange,
   label,
+  kept = false,
 }: {
   checked: boolean;
   onChange: (next: boolean) => Promise<unknown>;
+  /** `onChange` keeps it on this phone, so there is no save to wait for. */
+  kept?: boolean;
   /** What is being ticked off, for screen readers. */
   label: string;
 }) {
@@ -28,14 +31,15 @@ export function CheckToggle({
         onChange={() =>
           startTransition(async () => {
             setShown(!shown);
-            await saved(() => onChange(!shown));
+            if (kept) await onChange(!shown);
+            else await saved(() => onChange(!shown));
           })
         }
       />
       <span
-        className={`grid size-6 place-items-center rounded-full border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pine ${
+        className={`grid size-6 place-items-center rounded-full border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${
           shown
-            ? "border-pine bg-pine text-white"
+            ? "border-brand bg-brand text-brand-foreground"
             : "border-muted-foreground/50 bg-white"
         }`}
       >

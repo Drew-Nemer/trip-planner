@@ -1,0 +1,66 @@
+/**
+ * What is on its way right now. Reading the page again in the middle of it
+ * would throw away what has already come in, and on a weak signal the page
+ * would then never open.
+ */
+const underway = { taps: 0, saves: 0, readings: 0, copies: 0 };
+
+const isAny = () => Object.values(underway).some((count) => count > 0);
+
+/**
+ * Counts something as on its way. Gives back what ends it. The worker, which
+ * saves the other pages for no signal, stops meanwhile and gives the line back.
+ * A copy counts from when it is shown until it has been brought up to date.
+ */
+export function begin(what: keyof typeof underway) {
+  const count = (by: 1 | -1) => {
+    const before = isAny();
+    underway[what] += by;
+    if (isAny() !== before) tellWorker({ type: "wait", waiting: !before });
+  };
+  count(1);
+  let ended = false;
+  return () => {
+    if (!ended) count(-1);
+    ended = true;
+  };
+}
+
+/** What the worker in `public/sw.js` listens to. */
+type ForWorker =
+  /** Somebody waits, so saving pages waits too. */
+  | { type: "wait"; waiting: boolean }
+  /** The next page is wanted from its copy, not from the app. */
+  | { type: "slow" }
+  /** Save what is out of date, the open page first. */
+  | { type: "keep"; open: string; pages: string[]; only: boolean }
+  /** Throw away what is kept of one household. */
+  | { type: "forget"; household: string };
+
+/** Without a `worker` it goes to the one that answers for this page, if any. */
+export function tellWorker(
+  message: ForWorker,
+  worker = navigator.serviceWorker?.controller,
+) {
+  worker?.postMessage(message);
+}
+
+/**
+ * Stands in every outline of a page that is still loading, so that others
+ * can tell the outline from the page.
+ */
+export const OutlineMark = () => <span data-outline hidden />;
+
+/**
+ * Whether an outline is on screen instead of its page. A page that was left
+ * stays in the document, out of sight, and so do parts that just came in.
+ */
+export const isOutline = () =>
+  [...document.querySelectorAll("[data-outline]")].some(
+    (mark) =>
+      !mark.parentElement?.closest('[hidden], [style*="display: none"]'),
+  );
+
+/** Whether a page, a save or a new reading of the page is on its way. */
+export const isUnderway = () =>
+  underway.taps + underway.saves + underway.readings > 0 || isOutline();

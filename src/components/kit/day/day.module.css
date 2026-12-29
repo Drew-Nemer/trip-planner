@@ -1,0 +1,910 @@
+/* The pieces that stand on the scenery. The sizes and colors are the day
+   screen's drawing. The ones that are this screen's own have a variable, so
+   the theme can take them over. */
+
+/* ---- The frosted surface ------------------------------------------------ */
+
+/* Only variables: `.glass` in the theme draws it, and swaps in plain white
+   where see-through is missing or unwanted. */
+.frost {
+  --glass: rgb(255 255 255 / calc(var(--frost) + var(--frost-lift, 0)));
+  --glass-border: rgb(255 255 255 / 0.85);
+  --glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 14px 30px -18px rgb(34 58 74 / 0.55);
+}
+.strip {
+  --frost: 0.62;
+}
+.bar {
+  --frost: 0.66;
+}
+.rail {
+  --frost: 0.6;
+}
+.tile {
+  --frost: 0.72;
+}
+.button {
+  --frost: 0.86;
+}
+.open {
+  --frost: 0.9;
+  --glass-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.9), 0 26px 44px -16px rgb(34 58 74 / 0.7);
+}
+.words {
+  --frost: 0.9;
+  --glass-shadow: 0 4px 10px -6px rgb(34 58 74 / 0.5);
+}
+.darkScene {
+  --frost-lift: 0.14;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .frost {
+    --frost-lift: 1;
+    --glass-border: rgb(17 17 20 / 0.22);
+  }
+}
+
+/* ---- Shared by the card and the tile ------------------------------------ */
+
+.tick {
+  --tick: 20px;
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--tick);
+  height: var(--tick);
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--card-rim, #f6f2ea);
+}
+.tick svg {
+  width: 62%;
+  height: 62%;
+}
+
+/* How loud "to pack" is. Red, unless something around it says that the trip is
+   still far off: then a gray ring, a gray tag with dark words, and no edge on
+   a card. The words and the number stay the same. */
+.tone {
+  display: contents;
+}
+.calm {
+  --to-pack: color-mix(in srgb, var(--foreground) 46%, #fff);
+  --to-pack-tag: color-mix(in srgb, var(--foreground) 12%, #fff);
+  --to-pack-ink: var(--foreground);
+  --to-pack-words: var(--muted-foreground);
+  --to-pack-edge: transparent;
+}
+
+/* How much is still to pack, on the corner of a card. */
+.tag {
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  right: -6px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--to-pack-tag, var(--hot));
+  color: var(--to-pack-ink, #fff);
+  font-size: 11.5px;
+  line-height: 21px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ---- A stop as a picture card ------------------------------------------- */
+
+.stop {
+  --w: 82px;
+  --time: 11.5px;
+  --name: 13px;
+  --edge: 4px;
+  position: relative;
+  display: block;
+  width: var(--w);
+  padding: 4px 4px 6px;
+  border-radius: calc(var(--w) * 0.14);
+  background: var(--card-paper, #fdfaf4);
+  box-shadow:
+    0 var(--edge) 0 var(--card-edge, #d9ccb6),
+    0 14px 18px -8px rgb(34 58 74 / 0.45);
+  color: var(--foreground);
+  text-align: left;
+  text-decoration: none;
+  transition: transform 160ms var(--spring);
+}
+.stop[data-size="far"] {
+  --w: 74px;
+  --time: 11px;
+  --name: 11.5px;
+}
+.stop[data-size="near"] {
+  --w: 92px;
+  --time: 12.5px;
+  --name: 14px;
+  --edge: 5px;
+}
+@media (min-width: 64rem) {
+  .stop {
+    --w: 122px;
+    --time: 13.5px;
+    --name: 15px;
+    --edge: 5px;
+  }
+  .stop[data-size="far"] {
+    --w: 104px;
+    --time: 13px;
+    --name: 14px;
+  }
+  .stop[data-size="near"] {
+    --w: 138px;
+    --time: 14px;
+    --name: 16px;
+  }
+}
+a.stop:hover,
+button.stop:hover {
+  transform: translateY(-2px);
+}
+a.stop:active,
+button.stop:active {
+  transform: translateY(2px);
+}
+.stop[data-maybe] {
+  background: var(--card-paper-maybe, rgb(253 250 244 / 0.82));
+  outline: 1.5px dashed var(--card-dash, #a58f70);
+  outline-offset: -1px;
+}
+.stop[data-to-pack]:not([data-maybe]) {
+  outline: 2px solid var(--to-pack-edge, var(--hot));
+  outline-offset: 0;
+}
+.stop[data-open] {
+  outline: 2.5px solid var(--foreground);
+  outline-offset: 0;
+}
+.scene {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 10 / 7;
+  border-radius: calc(var(--w) * 0.098);
+}
+.scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scene svg {
+  width: 40%;
+  height: auto;
+}
+.stop[data-maybe] .scene {
+  opacity: 0.8;
+}
+.time {
+  display: block;
+  margin: 5px 4px 0;
+  font-size: var(--time);
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0 4px;
+  /* A long word gets smaller letters before it gets a hyphen. */
+  font-size: max(11px, min(var(--name), (var(--w) - 16px) / var(--longest, 1)));
+  line-height: 1.25;
+  font-weight: 800;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 10 5 3;
+}
+.scene + .name {
+  margin-top: 5px;
+}
+
+/* ---- The name on a shelf's edge ----------------------------------------- */
+
+.plate {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 3px 10px 4px;
+  border-radius: 9px;
+  background: var(--card-paper, #fdfaf4);
+  box-shadow:
+    0 2px 0 var(--card-edge, #d9ccb6),
+    0 6px 10px -5px rgb(74 48 28 / 0.6);
+  color: var(--foreground);
+  font-size: 13.5px;
+  line-height: 17px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.plate[data-empty] {
+  box-shadow: 0 2px 0 var(--card-edge, #d9ccb6);
+}
+
+/* ---- One piece of clothing ---------------------------------------------- */
+
+.piece {
+  --size: 54px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: calc(var(--size) * 0.3);
+}
+.piece[data-on="curtain"] {
+  --size: 56px;
+}
+@media (min-width: 64rem) {
+  .piece,
+  .piece[data-on="curtain"] {
+    --size: 66px;
+  }
+}
+.piece[data-to-pack] {
+  outline: 2.5px solid var(--to-pack, var(--hot));
+}
+.piece[data-chosen] {
+  outline: 2.5px solid var(--foreground);
+}
+.drawing {
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: calc(var(--size) * 0.24);
+}
+.piece[data-on="curtain"] .drawing {
+  inset: 5px 7px;
+}
+.drawing > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+/* The words take no room, so a tile that gets packed moves nothing. */
+.toPack {
+  position: absolute;
+  z-index: 1;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--to-pack-tag, var(--hot));
+  color: var(--to-pack-ink, #fff);
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.toPack[data-side="below"] {
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.toPack[data-side="before"] {
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+}
+/* In the hand only the piece itself travels, not the words about it. */
+[data-in-hand] .toPack {
+  display: none;
+}
+
+/* ---- The bag ------------------------------------------------------------ */
+
+.bag {
+  display: inline-grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 104px;
+  color: var(--foreground);
+  text-decoration: none;
+}
+.bag img {
+  width: 89px;
+  height: auto;
+  transition: transform 200ms var(--spring);
+}
+/* `DropTarget` around it says when a piece is above. */
+[data-over] > .bag img {
+  transform: translateY(-4px) scale(1.08);
+}
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.count[data-full] {
+  color: var(--brand);
+}
+
+/* ---- The padlock on a look ---------------------------------------------- */
+
+/* As big as the open one, whose shackle stands out to the side. The bodies of
+   both lie in the same place, so only the shackle moves. */
+.padlock {
+  position: relative;
+  display: inline-block;
+  height: 64px;
+  aspect-ratio: 296 / 383;
+}
+.padlock > span {
+  position: absolute;
+  inset: 0;
+  transform-origin: 66% 96%;
+}
+.padlock img {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: block;
+  max-width: none;
+}
+.padlock [data-part="open"] {
+  width: 100%;
+  height: 100%;
+}
+.padlock :is([data-part="shackle"], [data-part="body"]) {
+  width: calc(100% * 202 / 296);
+  height: calc(100% * 331 / 383);
+}
+.padlock [data-part="shackle"] {
+  clip-path: inset(0 0 54% 0);
+}
+.padlock [data-part="body"] {
+  clip-path: inset(43% 0 0 0);
+}
+.padlock [data-does="shuts"] {
+  animation: knock 260ms ease-out 90ms;
+}
+.padlock [data-does="shuts"] [data-part="shackle"] {
+  animation: shut 110ms cubic-bezier(0.6, 0, 1, 0.8) both;
+}
+.padlock [data-does="opens"] {
+  animation: spring-open 260ms var(--spring);
+}
+.padlock [data-does="rattles"] {
+  animation: rattle 380ms ease-in-out;
+}
+/* One ring that spreads from the lock and is gone. */
+.padlock [data-does="rattles"]::before {
+  content: "";
+  position: absolute;
+  top: 58%;
+  left: 66%;
+  width: 78%;
+  aspect-ratio: 1;
+  border: 2.5px solid var(--foreground);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 380ms ease-out;
+}
+@keyframes shut {
+  from {
+    transform: translateY(-15%);
+  }
+}
+@keyframes knock {
+  30% {
+    transform: scale(1.07, 0.92);
+  }
+  65% {
+    transform: scale(0.98, 1.03);
+  }
+}
+@keyframes spring-open {
+  from {
+    transform: scale(1.04, 0.9);
+  }
+}
+@keyframes rattle {
+  20%,
+  60% {
+    transform: rotate(-12deg);
+  }
+  40%,
+  80% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes ring {
+  from {
+    transform: translate(-50%, -50%) scale(0.7);
+    opacity: 0.7;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.7);
+    opacity: 0;
+  }
+}
+
+/* ---- What is left to pack ----------------------------------------------- */
+
+/* The words, one mark for each thing, and how many are in. */
+.packCount {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "left marks in";
+  align-items: center;
+  column-gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.packLeft {
+  grid-area: left;
+}
+.packIn {
+  grid-area: in;
+  color: var(--brand);
+}
+.marks {
+  display: flex;
+  grid-area: marks;
+  gap: 3px;
+  height: 6px;
+}
+.marks > span {
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(17 17 20 / 0.16);
+  transition: background-color 200ms;
+}
+.marks > [data-in] {
+  background: var(--brand);
+}
+/* Too many things for a mark each: one line that fills. */
+.marks[data-line] {
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(17 17 20 / 0.16);
+}
+.marks[data-line] > span {
+  flex: none;
+  transition: width 300ms;
+}
+
+/* A tray above the bottom bar on a phone, a panel beside the bag on a
+   computer. */
+.shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 9px;
+  border-radius: 22px;
+}
+.things {
+  display: flex;
+  /* Names take one line or two; the pictures still stand in one row. */
+  align-items: flex-start;
+  gap: 6px;
+  /* The row runs to the shelf's edge, so a sixth thing peeks out. */
+  margin: -4px -12px 0;
+  padding: 4px 12px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 12px;
+  scrollbar-width: none;
+}
+.things::-webkit-scrollbar {
+  display: none;
+}
+.thing {
+  container-type: inline-size;
+  display: block;
+  flex: none;
+  width: 64px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+.things:has(> :nth-child(6)) .thing {
+  width: 61px;
+}
+.thingPicture {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  height: 62px;
+  border-radius: 15px;
+  background: rgb(255 255 255 / 0.82);
+  box-shadow: 0 6px 12px -8px rgb(74 48 28 / 0.6);
+}
+.thingPicture > * {
+  max-width: 48px;
+  max-height: 50px;
+}
+.thingName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  /* The name may use the gap beside its picture. */
+  margin: 5px -2.5px 0;
+  font-size: max(11px, min(1em, (100cqw + 5px) / var(--longest, 1)));
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 10 5 3;
+}
+/* Said aloud everywhere; written only where there is room. */
+.forLook {
+  display: none;
+  color: var(--to-pack-words, var(--hot));
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 800;
+}
+@media (min-width: 64rem) {
+  .shelf {
+    gap: 14px;
+    width: 352px;
+    padding: 18px 18px 14px;
+    border-radius: 26px;
+  }
+  .shelf .packCount {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "left in" "marks marks";
+    align-items: baseline;
+    row-gap: 10px;
+    font-size: 16px;
+  }
+  .shelf .packLeft {
+    font-family: var(--display-family);
+    font-size: 30px;
+    line-height: 34px;
+    font-weight: var(--display-weight);
+    font-variation-settings: "opsz" var(--display-opsz);
+    letter-spacing: var(--display-tracking);
+  }
+  .things {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 12px;
+    min-height: 0;
+    margin: -4px -18px -14px;
+    padding: 4px 18px 14px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .thing,
+  .things:has(> :nth-child(6)) .thing {
+    width: auto;
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .thingPicture {
+    height: 88px;
+    border-radius: 18px;
+  }
+  .thingPicture > * {
+    max-width: 66px;
+    max-height: 68px;
+  }
+  .thingName {
+    margin-top: 6px;
+  }
+  .forLook {
+    display: block;
+  }
+}
+
+/* ---- The looks a bag holds ---------------------------------------------- */
+
+.looks {
+  display: flex;
+  gap: 10px;
+  /* Room for the marks that stand out from the corners. */
+  padding: 10px 8px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.looks::-webkit-scrollbar {
+  display: none;
+}
+.looks > :first-child {
+  margin-inline-start: auto;
+}
+.looks > :last-child {
+  margin-inline-end: auto;
+}
+.look {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 92px;
+  padding: 4px 4px 6px;
+  border-radius: 11px;
+  background: var(--card-paper, #fdfaf4);
+  box-shadow:
+    0 3px 0 var(--card-edge, #d9ccb6),
+    0 8px 12px -6px rgb(74 48 28 / 0.6);
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+.look[data-chosen] {
+  outline: 2.5px solid var(--foreground);
+}
+.lookPicture {
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  overflow: hidden;
+  height: 52px;
+  border-radius: 8px;
+  background: var(--look-back, #dfe9ee);
+}
+.lookName {
+  display: block;
+  overflow: hidden;
+  margin-top: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 64rem) {
+  .looks {
+    gap: 28px;
+  }
+  .look {
+    width: 138px;
+    font-size: 13px;
+  }
+  .lookPicture {
+    height: 77px;
+  }
+}
+
+/* ---- The rail of hangers ------------------------------------------------ */
+
+.hangers {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.hangerHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--head, 46px);
+  padding: 0 8px 0 14px;
+}
+.rod {
+  position: relative;
+  min-width: 0;
+}
+/* The rod stays put while the hangers slide along it. */
+.rod::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 9px 0 auto;
+  height: 4px;
+  background: linear-gradient(
+    to bottom,
+    var(--rod-top, #8a6a4c),
+    var(--rod-under, #5f4431)
+  );
+}
+.hangers[data-rod="brass"] .rod::before {
+  inset: 2px 0 auto;
+  height: 5px;
+  background: linear-gradient(to bottom, #f0d9a4, #d3a451 45%, #8f6526);
+}
+/* Five fit across a phone. With more, the sixth peeks out. */
+.hangers[data-rod="brass"] .hangerRow {
+  gap: 8px;
+  padding: 3px 12px 10px;
+}
+.hangers[data-rod="brass"] .hangerRow:has(> :nth-child(6)) {
+  gap: 6px;
+}
+.hangers[data-rod="brass"] :is(.hanger, .garment) {
+  width: 62px;
+}
+.hangerRow {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 14px;
+  padding: 7px 14px 10px;
+  scrollbar-width: none;
+}
+.hangerRow::-webkit-scrollbar {
+  display: none;
+}
+/* In the middle when they all fit, from the left edge when they do not. */
+.hangerRow > :first-child {
+  margin-inline-start: auto;
+}
+.hangerRow > :last-child {
+  margin-inline-end: auto;
+}
+.hanger {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  width: 66px;
+  cursor: pointer;
+  text-align: center;
+}
+.hook {
+  display: block;
+  width: 12px;
+  height: 15px;
+  color: var(--hook, #4b3a2d);
+}
+.garment {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 64px;
+  height: 64px;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 0.75);
+  transition: box-shadow 140ms;
+}
+.garment > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+.hangerName {
+  overflow: hidden;
+  max-width: 76px;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Off the rail and in the hand: the piece alone, without its tile. */
+.lifted {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.lifted > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+.garment[data-empty] {
+  outline: 1.5px dashed rgb(17 17 20 / 0.35);
+  outline-offset: -3px;
+}
+.garment[data-empty] > * {
+  visibility: hidden;
+}
+/* Which choice of a look this belongs to. */
+.letter {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: -5px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(17 17 20 / 0.16);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+.letter[data-on] {
+  background: var(--foreground);
+  color: #fff;
+}
+.hanger input:checked ~ .garment {
+  box-shadow: 0 0 0 2.5px var(--foreground);
+}
+.hanger input:checked ~ .hangerName {
+  font-weight: 800;
+}
+.hanger input:focus-visible ~ .garment {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+}
+
+/* ---- The choices of one look -------------------------------------------- */
+
+.choice {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 116px;
+  border-radius: 17px;
+  color: var(--foreground);
+}
+.choice[data-chosen] {
+  outline: 2.5px solid var(--foreground);
+}
+.choicePicture {
+  position: absolute;
+  inset: 7px 0 auto;
+  display: grid;
+  justify-items: center;
+  height: 88px;
+  /* A little to the right, clear of the letter. */
+  padding-left: 13px;
+  overflow: hidden;
+}
+.choicePicture > * {
+  max-width: 100%;
+  max-height: 88px;
+}
+/* What is missing, down the card's right edge. */
+.missing {
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  right: -10px;
+  display: grid;
+}
+.missing > svg {
+  box-sizing: content-box;
+  padding: 3px;
+  border: 2.5px solid var(--to-pack, var(--hot));
+  border-radius: 50%;
+  background: #fff;
+}
+.missing > svg + svg {
+  margin-top: -6px;
+}
+.missing > svg:nth-child(n + 4) {
+  display: none;
+}
+.choiceName {
+  position: absolute;
+  inset: auto 3px 4px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choice .letter {
+  top: 5px;
+  left: 5px;
+}
+.choice .tag {
+  top: -10px;
+  right: -27px;
+}

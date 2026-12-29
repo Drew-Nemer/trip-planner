@@ -1,0 +1,107 @@
+import type { PackingCategory, PackingItem } from "@/lib/database.types";
+import { type BagKind, type BagOnTrip, isOrganizer, readKind } from "../bags";
+import { guessCategory } from "../categories";
+import type { QuickItem } from "../quick-add";
+import { typedAs } from "../starters";
+import { kindOf } from "../words";
+
+const WASHING: readonly PackingCategory[] = ["toiletries", "beauty", "health"];
+
+/** What is suggested for a small bag, by what it is made for; see `suggest`. */
+export const MADE_FOR: Partial<Record<BagKind, readonly string[]>> = {
+  toiletry: WASHING,
+  zip_bag: WASHING,
+  shoe_bag: ["shoes"],
+  jewelry: ["jewelry"],
+  cube: ["clothing"],
+  pouch: ["electronics", "documents"],
+};
+
+/** What a small bag is made for, the best one for it first. */
+const HOLDS: [BagKind, (name: string, category: PackingCategory) => boolean][] =
+  [
+    ["toiletry", (_, category) => WASHING.includes(category)],
+    ["zip_bag", (_, category) => WASHING.includes(category)],
+    ["shoe_bag", (_, category) => category === "shoes"],
+    [
+      "jewelry",
+      (name, category) =>
+        category === "accessories" &&
+        kindOf(name, "accessories")?.key === "jewelry",
+    ],
+  ];
+
+type Place = Pick<BagOnTrip, "id" | "kind" | "person_id" | "inside">;
+
+/**
+ * The bag a thing most likely goes in, so that a toothbrush finds its way by
+ * itself: a small bag made for that kind of thing, else the bag that is open,
+ * else none. One in the open bag comes first, then someone's own before a
+ * shared one, and another person's is never meant.
+ */
+export function guessBag<Some extends Place>(
+  name: string,
+  open: Some | null,
+  bags: Some[],
+  who: string | null,
+) {
+  // In a small bag, what is typed is for that bag, whatever it is.
+  if (open && isOrganizer(open)) return open;
+  const category = guessCategory(name);
+  const owner = who ?? open?.person_id ?? null;
+  const [best] = bags
+    .flatMap((bag) => {
+      const kind = readKind(bag.kind);
+      const at = HOLDS.findIndex(
+        ([one, holds]) => one === kind && holds(name, category),
+      );
+      const isTheirs = bag.person_id === null || bag.person_id === owner;
+      // One that lies in another suitcase than the open one stays out of it.
+      const isElsewhere = open && bag.inside && bag.inside !== open.id;
+      return at >= 0 && isTheirs && !isElsewhere ? { bag, at } : [];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.bag.inside === open?.id) - Number(a.bag.inside === open?.id) ||
+        a.at - b.at ||
+        Number(b.bag.person_id !== null) - Number(a.bag.person_id !== null),
+    );
+  return best?.bag ?? open;
+}
+
+/** The things of one line by the bag each goes in, ready to be saved. */
+export function byPlace<Some extends { id: string }>(
+  things: QuickItem[],
+  placeFor: (name: string) => Some | null,
+): { bag: Some | null; things: QuickItem[] }[] {
+  const parts = new Map<Some | null, QuickItem[]>();
+  for (const one of things) {
+    const bag = placeFor(one.name);
+    parts.set(bag, [...(parts.get(bag) ?? []), one]);
+  }
+  return [...parts].map(([bag, some]) => ({ bag, things: some }));
+}
+/** What `addThings` is told to put where. */
+export const toSave = (parts: ReturnType<typeof byPlace>) =>
+  parts.map(({ bag, things }) => ({
+    bagId: bag?.id ?? null,
+    things: typedAs(things),
+  }));
+
+/**
+ * Where a thing in no bag goes when it is ticked: in the one bag it can be in,
+ * so it is found there again. With more to choose from it stays where it is.
+ */
+export function onlyBagFor<Some extends Place>(
+  { name, person_id }: Pick<PackingItem, "name" | "person_id">,
+  bags: Some[],
+): Some | null {
+  const [bag, ...others] = bags.filter(
+    (one) =>
+      !isOrganizer(one) &&
+      (!one.person_id || !person_id || one.person_id === person_id),
+  );
+  return bag && others.length === 0
+    ? guessBag(name, bag, bags, person_id)
+    : null;
+}

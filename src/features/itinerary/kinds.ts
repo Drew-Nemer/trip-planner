@@ -8,6 +8,7 @@ import {
   Croissant,
   Drama,
   Footprints,
+  House,
   Landmark,
   type LucideIcon,
   Luggage,
@@ -42,6 +43,13 @@ export type PlanKind = {
   /** Background and text colour classes for the icon. */
   tint: string;
   outfit: OutfitRule;
+  /**
+   * A kind that is a point in the day unless it was given a length: getting
+   * up, lights out, getting ready, packing, checking in or out. Drawn as one
+   * line at its time, never as a made-up hour. Ask `isMoment` about one
+   * plan, since an end time makes it a stretch.
+   */
+  moment: boolean;
 };
 
 type Finer = {
@@ -51,6 +59,7 @@ type Finer = {
   label: string;
   icon: LucideIcon;
   outfit?: OutfitRule;
+  moment?: true;
 };
 
 const BY_CATEGORY: Record<ActivityCategory, OutfitRule> = {
@@ -72,7 +81,7 @@ const word = (words: string) => new RegExp(`(^|[^a-z])(${words})`, "i");
 const FINER: Finer[] = [
   {
     within: ["travel"],
-    words: word("flight|fly|flying|plane|airport|land|takeoff|boarding"),
+    words: word("flight|fly|flying|plane|land|takeoff|boarding"),
     label: "Flight",
     icon: Plane,
   },
@@ -114,11 +123,27 @@ const FINER: Finer[] = [
     icon: Car,
   },
   {
+    // After the ways of getting there: "Taxi to the airport" is a ride.
+    within: ["travel"],
+    words: word("airport"),
+    label: "Flight",
+    icon: Plane,
+  },
+  {
+    // The trip back to where they are staying. A named way of getting
+    // there ("Shuttle back to the lodge") has already matched above.
+    within: ["travel", "downtime", "other"],
+    words: word("back to|return to|head(ing)? back|go(ing)? back|back home"),
+    label: "Way back",
+    icon: House,
+  },
+  {
     within: ["downtime", "other", "activity"],
     words: word("wake|alarm|get up|rise and shine"),
     label: "Wake up",
     icon: AlarmClock,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["downtime", "other", "activity"],
@@ -126,6 +151,7 @@ const FINER: Finer[] = [
     label: "Sleep",
     icon: Moon,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["downtime", "other", "activity"],
@@ -135,6 +161,7 @@ const FINER: Finer[] = [
     label: "Get ready",
     icon: Sparkles,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["downtime", "other", "activity"],
@@ -142,6 +169,7 @@ const FINER: Finer[] = [
     label: "Pack",
     icon: Luggage,
     outfit: "never",
+    moment: true,
   },
   {
     within: ["food"],
@@ -181,7 +209,9 @@ const FINER: Finer[] = [
   },
   {
     within: ["activity"],
-    words: word("show|concert|theat|opera|ballet|movie|cinema|comedy"),
+    words: word(
+      "show|concert|live music|theat|opera|ballet|movie|cinema|comedy",
+    ),
     label: "Show",
     icon: Drama,
   },
@@ -230,7 +260,23 @@ export function planKind(
     icon: finer?.icon ?? family.icon,
     tint: family.tint,
     outfit: finer?.outfit ?? BY_CATEGORY[activity.category],
+    // A stay's two times are a check-in and a check-out, days apart.
+    moment: finer?.moment ?? activity.category === "lodging",
   };
+}
+
+/**
+ * True for a plan to draw as a single line at its time: getting up, lights
+ * out, getting ready, packing, a check-in or a check-out. The same rule as
+ * the calendar's. Anything of those kinds that was given an end time
+ * ("Get ready 6 to 7") lasts, and is a stretch like any other. A stay's end
+ * time is its check-out, so a stay is always two moments.
+ */
+export function isMoment(
+  activity: Pick<Activity, "title" | "category" | "end_time">,
+): boolean {
+  if (!planKind(activity).moment) return false;
+  return activity.category === "lodging" || !activity.end_time;
 }
 
 /** True for a plan that can be counted as missing an outfit. */
@@ -251,4 +297,47 @@ export function isTimeIn(
   return (
     activity.category !== "lodging" && planKind(activity).outfit === "never"
   );
+}
+
+/** True for "Get ready for dinner", "Shower", "Hair and make-up". */
+export function isGettingReady(
+  activity: Pick<Activity, "title" | "category">,
+): boolean {
+  return planKind(activity).label === "Get ready";
+}
+
+const RETURN = /^(?:back|return(?:ing)?|head(?:ing)? back|go(?:ing)? back)\b/i;
+
+/**
+ * True for the trip back to where the travellers are staying: "Back to the
+ * lodge". It starts wherever the day's last plan was, never from the stay.
+ */
+export function isReturn(
+  activity: Pick<Activity, "title" | "category"> &
+    Partial<Pick<Activity, "goes_to">>,
+): boolean {
+  // "Taxi home" is one too, once it says that home is where it goes.
+  if (activity.goes_to && activity.category === "travel") return true;
+  return activity.category !== "lodging" && RETURN.test(activity.title.trim());
+}
+
+/**
+ * True for a way back that is only that: it goes to where they are staying,
+ * or home, with nothing booked for it. It is a line in the day, not a plan
+ * to look at.
+ */
+export function isWayBack(
+  activity: Pick<Activity, "category" | "goes_to" | "status">,
+): boolean {
+  return (
+    activity.category === "travel" &&
+    activity.goes_to !== null &&
+    activity.status !== "booked" &&
+    activity.status !== "idea"
+  );
+}
+
+/** Where a trip back ends: "Back to the Fieldstone Lodge" is "Fieldstone Lodge". */
+export function returnsTo(title: string): string {
+  return title.replace(/^.*?\bto\s+(?:the\s+|our\s+)?/i, "") || title;
 }

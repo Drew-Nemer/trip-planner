@@ -1,0 +1,713 @@
+/*
+ * The Packing screen as the design thread drew it. Everything in and on the
+ * open bag is measured in `--u`: one pixel of the drawing, however large the
+ * bag is on this screen. The tall drawing is for phones and tablets held
+ * upright, the wide one for a computer.
+ */
+
+/* ---- The room behind ----------------------------------------------------- */
+
+.room {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #f3e7d2;
+}
+.room img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: bottom;
+}
+
+/* ---- One open bag -------------------------------------------------------- */
+
+/* As high as the screen, and never so low that the bag has no room. */
+.scene {
+  position: relative;
+  width: 100%;
+  height: max(100dvh, 34rem);
+  /* What stands at the foot stands on a phone's keyboard while it is up. */
+  --foot: max(var(--frame-bottom), var(--keyboard, 0px));
+  --shelf: 8.75rem;
+}
+/* Room for the field and what to add under it, always the same, so the bag
+   does not move while someone types. A keyboard leaves room for one row. */
+.scene[data-foot="typing"],
+.bed[data-foot="typing"] {
+  --shelf: 15rem;
+}
+.scene[data-foot="typing"][data-sorts] {
+  --shelf: 21.5rem;
+}
+html[data-keyboard] :is(.scene, .bed)[data-foot="typing"] {
+  --shelf: 12.25rem;
+}
+.stage {
+  position: absolute;
+  inset: calc(var(--frame-top) + 0.5rem) 0
+    calc(var(--foot) + 0.75rem + var(--shelf));
+  container-type: size;
+}
+.case {
+  --u: min(100cqw / 390, 100cqh / 500);
+  position: absolute;
+  bottom: calc(-14 * var(--u));
+  left: calc(50% - 195 * var(--u));
+  width: calc(390 * var(--u));
+  height: calc(520 * var(--u));
+}
+.case picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.lid {
+  position: absolute;
+  top: calc(52 * var(--u));
+  right: calc(31 * var(--u));
+  left: calc(31 * var(--u));
+}
+/* What is to pack stays inside the card, so the lid's edge never cuts it. */
+.lid button > :nth-child(3) {
+  top: 1px;
+  right: 1px;
+}
+/* When a look is first worn, on the picture of it. */
+.lookDay {
+  position: absolute;
+  z-index: 1;
+  /* At the foot of the picture, clear of what is still to pack. */
+  top: 39px;
+  left: 5px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: #fffdf8;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 700;
+}
+/* The open half: where things lie, and where they are dropped. */
+.inside {
+  position: absolute;
+  top: calc(208 * var(--u));
+  left: calc(34 * var(--u));
+  width: calc(322 * var(--u));
+  height: calc(258 * var(--u));
+  border-radius: calc(16 * var(--u));
+}
+.lying {
+  position: absolute;
+  z-index: calc(var(--row) + 1);
+  top: calc((var(--floor-y, 217) + var(--y)) * var(--u));
+  left: calc((var(--floor-x, 44) + var(--x)) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+.lying > button {
+  --along: calc((var(--x) + var(--w) / 2) / var(--floor-w, 302));
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+/* Things without a drawing yet are an icon on a card. */
+.lying,
+.looseThing {
+  --thing-card: #fffdf8;
+}
+/* What a thing is called shows while it is pressed, pointed at or in reach of
+   the keyboard, and it comes to the front to say it. */
+.lying:hover,
+.lying[data-pressed],
+.lying:has(:focus-visible) {
+  z-index: 20;
+}
+.nameTag {
+  position: absolute;
+  bottom: calc(100% + 0.125rem);
+  left: 50%;
+  width: max-content;
+  max-width: 9rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.5rem;
+  opacity: 0;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 700;
+  text-align: center;
+  /* Over the middle of the thing, and never past either side of the bag. */
+  translate: calc(-100% * var(--along, 0.5)) 0;
+  pointer-events: none;
+}
+.lying[data-pressed] .nameTag,
+button:focus-visible > .nameTag,
+div > .nameTag {
+  opacity: 1;
+}
+@media (hover: hover) {
+  button:hover > .nameTag {
+    opacity: 1;
+  }
+}
+.drawn {
+  display: block;
+  width: 100%;
+  height: 100%;
+  rotate: calc(var(--turn) * 1deg);
+  filter: drop-shadow(0 3px 3px rgb(74 48 28 / 0.42));
+}
+.more {
+  position: absolute;
+  right: calc(44 * var(--u));
+  bottom: calc(62 * var(--u));
+}
+
+/* A pile: its top things, one behind the other, and a plate with its name. */
+.pile {
+  cursor: pointer;
+}
+.fanned {
+  position: absolute;
+  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+.plate {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  padding: calc(2 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: #fffdf8;
+  box-shadow: 0 1px 3px rgb(74 48 28 / 0.35);
+  color: var(--foreground);
+  font-size: calc(11 * var(--u));
+  line-height: calc(16 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.plate > span {
+  color: var(--muted-foreground);
+}
+/* A small bag in front of the clothes, with the same plate. */
+.organizer {
+  --high: calc(var(--h) * var(--u));
+  --across: calc(var(--w) * var(--u) * 0.94);
+}
+.organizer button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.organizer .plate {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.closed {
+  position: relative;
+  display: block;
+  filter: drop-shadow(0 3px 3px rgb(74 48 28 / 0.36));
+  transition: transform 200ms var(--spring);
+}
+.organizer [data-over] .closed,
+.organizer[data-aimed] .closed {
+  transform: scale(1.06);
+}
+.organizer[data-aimed] button {
+  border-radius: calc(14 * var(--u));
+  outline: 3px solid #fffdf8;
+  box-shadow: 0 0 1.25rem 0.5rem rgb(255 253 248 / 0.75);
+}
+/* The label sewn into someone's clothes, in a bag that several people share. */
+.ownerLabel {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  min-width: 16px;
+  height: 14px;
+  padding-inline: 3px;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgb(74 48 28 / 0.4);
+  color: #fff;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 800;
+  text-align: center;
+  translate: -50% 0;
+}
+.fanned > .ownerLabel {
+  bottom: 22%;
+}
+.shelf {
+  position: absolute;
+  right: 0.625rem;
+  bottom: calc(var(--foot) + 0.625rem);
+  left: 0.625rem;
+  min-height: 8.25rem;
+}
+/* What is still to pack makes way for what is being added. */
+@media (width < 64rem) {
+  .scene[data-foot="typing"] .shelf {
+    height: calc(var(--shelf) - 0.625rem);
+  }
+  .scene[data-foot="typing"] .shelf > section > :not(:first-child) {
+    display: none;
+  }
+}
+/* Small bags to put in the open one. A phone's keyboard leaves no room for
+   them, and a word on the line above opens them instead. */
+.sortRow {
+  padding-top: 0.5rem;
+}
+.sortLink,
+html[data-keyboard] .sortRow {
+  display: none;
+}
+html[data-keyboard] .sortLink {
+  display: contents;
+}
+.sortPicture {
+  filter: drop-shadow(0.1875rem 0.125rem 0.125rem rgb(96 72 44 / 0.3));
+}
+/* The way to add is the first thing on the shelf, in the ink of the one main
+   action. */
+.addTile > :first-child {
+  background: var(--foreground);
+  color: var(--background);
+}
+/* Shows once how a thing goes into the bag. */
+.ghost {
+  position: fixed;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 8px 8px rgb(74 48 28 / 0.4));
+  animation: slide-in 1.3s cubic-bezier(0.3, 0, 0.3, 1) 0.9s 2 both;
+}
+@keyframes slide-in {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  18% {
+    opacity: 1;
+    translate: 0 -4px;
+  }
+  75% {
+    opacity: 0.9;
+    translate: var(--to-x) var(--to-y);
+  }
+  100% {
+    opacity: 0;
+    translate: var(--to-x) var(--to-y);
+  }
+}
+/* Between this bag's things and the ones that are in no bag. */
+.divide {
+  display: grid;
+  flex: none;
+  align-content: center;
+  width: 3.25rem;
+  height: 62px;
+  border-inline-start: 1.5px solid rgb(17 17 20 / 0.14);
+  padding-inline-start: 0.625rem;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 700;
+}
+.others {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .scene {
+    height: max(100dvh, 38rem);
+  }
+  .stage {
+    inset: calc(var(--frame-top) + 0.5rem) 22.8rem 0 12.2rem;
+  }
+  .case {
+    --u: min(100cqw / 712, 100cqh / 650);
+    bottom: calc(-32 * var(--u));
+    left: calc(50% - 370 * var(--u));
+    width: calc(760 * var(--u));
+    height: calc(720 * var(--u));
+  }
+  .lookDay {
+    top: 5px;
+  }
+  .lid {
+    top: calc(94 * var(--u));
+    right: calc(67 * var(--u));
+    left: calc(47 * var(--u));
+  }
+  .inside {
+    top: calc(318 * var(--u));
+    left: calc(46 * var(--u));
+    width: calc(648 * var(--u));
+    height: calc(302 * var(--u));
+    border-radius: calc(22 * var(--u));
+  }
+  .lying {
+    top: calc((var(--floor-y, 332) + var(--wide-y)) * var(--u));
+    left: calc((var(--floor-x, 60) + var(--wide-x)) * var(--u));
+    width: calc(var(--wide-w) * var(--u));
+    height: calc(var(--wide-h) * var(--u));
+  }
+  .lying > button {
+    --along: calc((var(--wide-x) + var(--wide-w) / 2) / var(--floor-w, 620));
+  }
+  .fanned {
+    top: calc(var(--wide-y) * var(--u));
+    left: calc(var(--wide-x) * var(--u));
+    width: calc(var(--wide-w) * var(--u));
+    height: calc(var(--wide-h) * var(--u));
+  }
+  .organizer {
+    --high: calc(var(--wide-h) * var(--u));
+    --across: calc(var(--wide-w) * var(--u) * 0.94);
+  }
+  .plate {
+    font-size: 14px;
+    letter-spacing: 0;
+    line-height: 20px;
+    padding: 1px 8px;
+    border-radius: 6px;
+  }
+  .more {
+    right: calc(80 * var(--u));
+    bottom: calc(112 * var(--u));
+  }
+  .shelf {
+    top: max(21.25rem, 42.5dvh);
+    right: 0.75rem;
+    bottom: auto;
+    left: auto;
+    display: grid;
+    max-height: calc(100% - max(21.25rem, 42.5dvh) - 0.75rem);
+  }
+  /* More than fits scrolls inside the panel, under the count. */
+  .shelf > section {
+    min-height: 0;
+  }
+  .shelf > section > :last-child {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .divide {
+    grid-column: 1 / -1;
+    width: auto;
+    height: auto;
+    border-inline-start: 0;
+    border-top: 1.5px solid rgb(17 17 20 / 0.12);
+    padding: 0.75rem 0 0;
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .others {
+    position: absolute;
+    bottom: 3.5rem;
+    left: 0.75rem;
+    width: 11.25rem;
+    justify-items: center;
+    display: grid;
+    gap: 0.75rem;
+  }
+}
+
+/* ---- A small bag, open ---------------------------------------------------- */
+
+/* The same drawing on every screen, over the bag it lies in. */
+.case.small {
+  --u: min(100cqw / 390, 100cqh / 440);
+  top: calc(50cqh - 220 * var(--u));
+  bottom: auto;
+  left: calc(50% - 195 * var(--u));
+  width: calc(390 * var(--u));
+  height: calc(440 * var(--u));
+  pointer-events: none;
+}
+.small > * {
+  pointer-events: auto;
+}
+.small > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.small > .front {
+  z-index: 15;
+}
+.small > .body {
+  position: absolute;
+  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  touch-action: none;
+}
+.small > .inside {
+  touch-action: none;
+  top: calc(var(--floor-y) * var(--u));
+  left: calc(var(--floor-x) * var(--u));
+  width: calc(var(--floor-w) * var(--u));
+  height: calc(var(--floor-h) * var(--u));
+}
+.beside {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.behind {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  filter: blur(9px);
+}
+/* On a computer: which small bag a thing on the shelf goes in. */
+.goesIn {
+  display: none;
+}
+@media (min-width: 64rem) {
+  /* In the corner of the picture, clear of the thing's name. */
+  :has(> .goesIn) {
+    position: relative;
+  }
+  .goesIn {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    display: block;
+  }
+}
+
+/* ---- The same bag, small, in the View menu ------------------------------- */
+
+.mini {
+  --u: 0.19px;
+  position: relative;
+  display: block;
+  width: calc(390 * var(--u));
+  height: calc(520 * var(--u));
+}
+.mini img {
+  max-width: none;
+}
+.mini > img {
+  width: 100%;
+  height: 100%;
+}
+.mini .lying {
+  --high: calc(var(--h) * var(--u));
+  --across: calc(var(--w) * var(--u) * 0.94);
+  top: calc((217 + var(--y)) * var(--u));
+  left: calc((44 + var(--x)) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+.mini .fanned {
+  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+
+/* ---- All the bags, and what is in none ----------------------------------- */
+
+.bed {
+  padding: calc(var(--frame-top) + 3.5rem) 1.25rem
+    calc(var(--frame-bottom) + 6.5rem);
+}
+/* With no bag to stand there, what lies on the bed starts below its edge. */
+.bed:not(:has(> .standing)) {
+  padding-top: max(var(--frame-top) + 3.5rem, 24dvh);
+}
+/* The bags stand on the edge of the bed, three by three on a phone. */
+.standing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+  align-items: end;
+  gap: 1rem 0.375rem;
+}
+.standing > * {
+  min-width: 0;
+}
+.standing > * {
+  display: grid;
+  justify-items: center;
+}
+.standingBag {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  cursor: pointer;
+}
+.standingBag > :first-child {
+  /* Its shadow falls to the right, as the light from the window does. */
+  filter: drop-shadow(0.375rem 0.25rem 0.25rem rgb(96 72 44 / 0.34));
+  transition: transform 200ms var(--spring);
+}
+/* `DropTarget` around it says when a thing is above, and `data-aimed` that
+   what is being typed goes in here. */
+:is([data-over] > .standingBag, .standingBag[data-aimed]) > :first-child {
+  transform: translateY(-4px) scale(1.08);
+}
+.standingBag[data-aimed] {
+  border-radius: 1rem;
+  outline: 3px solid #fffdf8;
+  outline-offset: 4px;
+  box-shadow: 0 0 1.5rem 0.75rem rgb(255 253 248 / 0.7);
+}
+.standingName {
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  font-weight: 800;
+}
+.standingCount {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 0.9375rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quilt {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 1.5rem 0.5rem;
+}
+.loose {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.loose > button {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  width: 100%;
+}
+.looseThing {
+  display: grid;
+  position: relative;
+  place-items: end center;
+  height: 4.25rem;
+}
+.looseThing > .drawn {
+  width: calc(var(--w) * 1px);
+  height: calc(var(--h) * 1px);
+}
+.looseName {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 1px 7px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.foot {
+  position: fixed;
+  z-index: 10;
+  right: 0.625rem;
+  bottom: calc(max(var(--frame-bottom), var(--keyboard, 0px)) + 0.625rem);
+  left: 0.625rem;
+}
+.bed[data-foot="typing"] {
+  padding-bottom: calc(var(--frame-bottom) + var(--shelf) + 1.5rem);
+}
+.bed[data-foot="typing"] .foot > section {
+  justify-content: flex-start;
+  height: calc(var(--shelf) - 0.625rem);
+}
+.foot > section {
+  justify-content: center;
+  min-height: 3.625rem;
+  padding-inline: 1.0625rem;
+}
+@media (min-width: 64rem) {
+  .bed {
+    max-width: 60rem;
+    margin-inline: auto;
+    /* On the quilt: the edge of the bed is at 42% of the window. */
+    padding: calc(42dvh - 4.5rem) 2rem 8rem;
+  }
+  .bed:not(:has(> .standing)) {
+    padding-top: 42dvh;
+  }
+  .standing {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.5rem 3rem;
+  }
+  .foot {
+    right: 0.75rem;
+    left: auto;
+    bottom: 0.75rem;
+  }
+  .bed[data-foot="typing"] .foot > section {
+    width: 24rem;
+    height: auto;
+    min-height: calc(var(--shelf) - 0.625rem);
+  }
+}
+
+/* ---- As a list ------------------------------------------------------------ */
+
+.list {
+  padding: calc(var(--frame-top) + 0.625rem) 0.625rem
+    calc(var(--frame-bottom) + 5.5rem);
+}
+.sheet {
+  padding: 0.25rem 1.0625rem 0.5rem;
+  border-radius: 22px;
+}
+@media (min-width: 48rem) {
+  .list {
+    padding-inline: 1.5rem;
+  }
+  .sheet {
+    max-width: 44rem;
+    margin-inline: auto;
+    padding-inline: 1.5rem;
+  }
+}
+@media (min-width: 64rem) {
+  .list {
+    padding: calc(var(--frame-top) + 1rem) 25rem 2rem 3rem;
+  }
+}

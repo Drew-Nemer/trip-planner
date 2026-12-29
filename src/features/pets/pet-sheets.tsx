@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
 import type { Pet } from "@/lib/database.types";
-import { addPet, removePet, updatePet } from "./actions";
+import { removePet, updatePet } from "./actions";
+import { NewPetForm } from "./new-pet-form";
 import { PetForm } from "./pet-form";
 
 /** The panel for one pet: its name, kind and care notes, and removing it. */
@@ -53,23 +54,23 @@ export function EditPet({
 export function AddPet({
   spaceKey,
   triggerClassName,
-  children = "Add a pet",
+  trigger = (
+    <>
+      <Plus className="size-4" aria-hidden /> Add a pet
+    </>
+  ),
 }: {
   spaceKey: string;
   triggerClassName: string;
-  children?: ReactNode;
+  trigger?: ReactNode;
 }) {
   return (
     <Sheet
       title="Add a pet"
       triggerClassName={triggerClassName}
-      trigger={
-        <>
-          <Plus className="size-4" aria-hidden /> {children}
-        </>
-      }
+      trigger={trigger}
     >
-      <PetForm action={addPet.bind(null, spaceKey)} />
+      <NewPetForm spaceKey={spaceKey} />
     </Sheet>
   );
 }

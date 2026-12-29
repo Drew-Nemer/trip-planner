@@ -1,0 +1,22 @@
+/** Words for what someone does somewhere, or for how long, not for where. */
+const DOING =
+  /\b(?:ski|skiing|snowboard|snowboarding|snowshoeing|sledding|surf|surfing|snorkeling|diving|sailing|kayaking|fishing|hike|hikes|hiking|camping|climbing|shopping|museums?|galleries|theater|beach|spa|wine tasting|sightseeing|road trip|trip|weekend|week|getaway|vacation|holidays?|honeymoon|wedding|birthday|anniversary|conference|with (?:friends|family))\b/i;
+
+/**
+ * Where the trip goes, out of one typed line: "Stowe, skiing" is Stowe. The
+ * whole line stays the trip's name; only this part is looked up on the map.
+ */
+export function placeIn(typed: string): string {
+  const parts = typed
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const [first = "", ...more] = parts;
+  // "Weekend in New York". A name with "in" inside it has nothing to do there.
+  const [, doing, where] = /^(.+?) (?:in|at|near|to) (.+)$/i.exec(first) ?? [];
+  return [
+    doing && DOING.test(doing) ? where : first,
+    // Only what comes after the place can be left out: Miami Beach is a place.
+    ...more.filter((part) => !DOING.test(part)),
+  ].join(", ");
+}

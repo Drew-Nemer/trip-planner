@@ -1,4 +1,6 @@
+import { fileItem } from "@/features/packing/words";
 import type { GarmentSlot, PackingItem } from "@/lib/database.types";
+import { brandSlot } from "./croquis/brands";
 
 export type Slot = GarmentSlot;
 
@@ -18,11 +20,37 @@ export const SLOTS: Record<Slot, string> = {
 
 export const SLOT_VALUES = Object.keys(SLOTS) as Slot[];
 
+// "Bikini" and "pajamas" are the whole thing, unless only half is named.
+const NOT_HALF =
+  "(?!s? (?:tops?|shirts?|tee|bottoms?|briefs?|pants|trousers|shorts))";
+
 // Checked in order: a "sweater dress" is a dress, a "puffer vest" a layer.
+// Each word is a pattern, so it can say what must not follow it: "dress"
+// is not the start of "dress shirt".
 const KEYWORDS: [Slot, string[]][] = [
+  // Bags that go in the suitcase, not over her shoulder.
+  [
+    "extra",
+    ["(?:toiletry|toiletries|wash|laundry|garment|shoe|dry|zip-?lock) bag"],
+  ],
   [
     "bag",
-    ["purse", "clutch", "handbag", "tote", "crossbody", "backpack", "bag"],
+    [
+      "purse",
+      "clutch",
+      "handbag",
+      "tote",
+      "crossbody",
+      "backpack",
+      "(?<!(?:make-?up|cosmetics?) )bag",
+      "briefcase",
+      "satchel",
+      "wristlet",
+      "duffel",
+      "duffle",
+      "weekender",
+      "fanny pack",
+    ],
   ],
   [
     "shoes",
@@ -38,29 +66,114 @@ const KEYWORDS: [Slot, string[]][] = [
       "pump",
       "mule",
       "clog",
+      "stiletto",
+      "wedge",
+      "platform",
+      "slide",
+      "croc",
+      "bootie",
+      "espadrille",
+      "moccasin",
+      "mary jane",
+      "high-top",
+      "high top",
+      "flip flop",
+      "flip-flop",
+      "trainers",
+      "oxfords",
+      "brogue",
+      "derbys",
+      "derbies",
+      "slingback",
+      "cleat",
+      "(?:ice |roller )?skate",
+      "slip[- ]?on",
+      "galoshes",
     ],
   ],
-  ["dress", ["dress", "gown", "jumpsuit", "romper", "set"]],
+  [
+    "dress",
+    [
+      // "Sundress" and "minidress" too, but not "headdress" or "address".
+      "(?:sun|mini|midi|maxi|shirt|slip|sweater|jumper|tea|party)?dress(?! (?:shirt|pants|trousers|socks))",
+      "(?<!dressing )(?:ball|night)?gown",
+      "nightie",
+      "nightdress",
+      "nightshirt",
+      "cover[- ]?up",
+      "[ck]aftan",
+      "jumpsuit",
+      "romper",
+      "playsuit",
+      "onesie",
+      "catsuit",
+      "overall",
+      "dungaree",
+      "bib",
+      "snow ?suit",
+      "ski suit",
+      "wetsuit",
+      "swim ?suit",
+      "swimwear",
+      "(?:bathing|swimming) (?:suit|costume)",
+      "one-piece(?! shapewear)",
+      "monokini",
+      `(?:bikini|tankini)${NOT_HALF}`,
+      `(?:pajama|pyjama|pj|jammie)${NOT_HALF}`,
+      "sleepwear",
+      "loungewear",
+      "tracksuit",
+      "sweatsuit",
+      "pantsuit",
+      "suit(?! (?:jacket|coat|vest|shirt|pants|trousers|skirt))",
+      "tux(?:edo)?(?! (?:jacket|shirt|pants|trousers|vest))",
+      "(?<!(?:lingerie|bra|underwear) )set",
+    ],
+  ],
   [
     "under",
     [
-      "bra",
+      "(?<!sports? )bra",
       "bralette",
       "underwear",
       "undies",
+      "lingerie(?: sets?)?",
+      "(?<!swim )brief",
+      "boxer",
+      "knickers",
       "panties",
       "thong",
       "shapewear",
-      "slip",
+      "slip(?!.* (?:skirt|shorts?))",
+      "slip shorts?",
       "tights",
       "stocking",
+      "pantyhose",
+      "panty hose",
+      "hosiery",
+      "nylons",
       "sock",
       "thermal",
       "base layer",
       "long johns",
       "camisole",
       "cami",
-      "bodysuit",
+      "undershirt",
+      "panty",
+      "waist trainer",
+      "control top",
+      "(?:knee|thigh)[- ]high",
+      "garter",
+      "suspender belt",
+      "hold[- ]?up",
+      "fishnets",
+      "petticoat",
+      "chemise",
+      // The lingerie, not the cloth: a "teddy coat" is a layer.
+      "teddy(?!.* (?:coat|jacket|bear|fleece|vest|hoodie|sweatshirt|pullover))",
+      "bodystocking",
+      "pasties",
+      "boob tape",
     ],
   ],
   [
@@ -73,12 +186,28 @@ const KEYWORDS: [Slot, string[]][] = [
       "blazer",
       "cardigan",
       "vest",
-      "fleece",
+      "fleece(?!.*(?:leggings|pants|joggers|tights|socks|warmer|gaiter))",
       "hoodie",
       "shacket",
       "poncho",
       "shawl",
-      "wrap",
+      "robe",
+      "bathrobe",
+      "dressing gown",
+      "raincoat",
+      "waistcoat",
+      "(?:pea|over|top|sport|tail)coat",
+      "tuxedo (?:jacket|vest)",
+      "trench",
+      "bomber",
+      "anorak",
+      "windbreaker",
+      "kimono",
+      "duster",
+      "cape",
+      "bolero",
+      "gilet",
+      "wrap(?! (?:skirt|top|blouse))",
     ],
   ],
   [
@@ -91,8 +220,27 @@ const KEYWORDS: [Slot, string[]][] = [
       "leggings",
       "trousers",
       "sweatpants",
+      "sweats",
+      "bottoms",
+      "(?:swim )?trunks",
+      "swim brief",
+      "board ?shorts",
+      "sarong",
       "joggers",
       "slacks",
+      "skort",
+      "culotte",
+      "chino",
+      "capri",
+      "khakis",
+      "cords",
+      "jorts",
+      "hot ?pants",
+      "cut[- ]?offs?",
+      "breeches",
+      "kilt",
+      "tutu",
+      "salopettes",
     ],
   ],
   [
@@ -111,6 +259,26 @@ const KEYWORDS: [Slot, string[]][] = [
       "crewneck",
       "henley",
       "tunic",
+      "rash ?guard",
+      "bodysuit",
+      "corset",
+      "bustier",
+      "bandeau",
+      "halter",
+      "pullover",
+      "jumper",
+      "flannel",
+      "button[- ]down",
+      "button[- ]up",
+      "(?:long|short)[- ]sleeve",
+      "jersey",
+      "sports? bra",
+      "leotard",
+      "(?:quarter|half|full|1/4|1/2)[- ]?zip",
+      "zip[- ]up",
+      "(?:v|cowl|scoop|boat|mock|roll)[- ]?neck",
+      "camp collar",
+      "oxford",
     ],
   ],
   [
@@ -129,6 +297,44 @@ const KEYWORDS: [Slot, string[]][] = [
       "watch",
       "belt",
       "scarf",
+      "scarves",
+      "beret",
+      "ear ?muff",
+      "ear ?ring",
+      "helmet",
+      "goggles",
+      "visor",
+      "toque",
+      "headwrap",
+      "turban",
+      "tiara",
+      "fascinator",
+      "crown",
+      "scrunchie",
+      "barrette",
+      "(?:claw|hair|jaw)[- ]clip",
+      "hair (?:bow|ribbon|scarf|band)",
+      "bow(?! (?:blouse|top|dress|shirt))",
+      "neck ?tie",
+      "bow ?tie",
+      "cravat",
+      "ascot",
+      "neckerchief",
+      "pocket square",
+      "(?:leg|arm|hand|wrist) ?warmer",
+      "body chain",
+      "aviator",
+      "spectacles",
+      "head ?scarf",
+      "head ?scarves",
+      "hijab",
+      "kerchief",
+      "fedora",
+      "ushanka",
+      "snapback",
+      "bandana",
+      "glasses",
+      "brooch",
       "hat",
       "beanie",
       "cap",
@@ -139,6 +345,13 @@ const KEYWORDS: [Slot, string[]][] = [
       "jewellery",
       "headband",
       "tie",
+      "cuff ?link",
+      "suspenders",
+      "braces",
+      "readers",
+      "(?:ear|neck) warmer",
+      "gaiter",
+      "balaclava",
     ],
   ],
 ];
@@ -154,6 +367,24 @@ export function slotByName(name: string): Slot | null {
 }
 
 /**
+ * Where a piece typed under one part of an outfit goes: where its name says,
+ * or where its brand is known for ("Levi's" are jeans), or with its own kind of
+ * thing ("Red lipstick" is beauty), or where it was typed.
+ */
+export function slotTyped(name: string, under: Slot): Slot {
+  const said = slotByName(name) ?? brandSlot(name);
+  if (said) return said;
+  // A lipstick is no top, whatever was looked at when it was typed.
+  const { category } = fileItem(name);
+  return category === "clothing" || category === "other"
+    ? under
+    : slotFor({ name, category });
+}
+
+// A brand only decides for things that are worn: "Travel docs" are papers.
+const WORN = new Set(["clothing", "shoes", "accessories", "other"]);
+
+/**
  * Where a piece belongs in an outfit: where someone said it goes, or else
  * worked out from its name and category.
  */
@@ -164,6 +395,8 @@ export function slotFor(
   if (item.category === "beauty") return "beauty";
   const byName = slotByName(item.name);
   if (byName) return byName;
+  const byBrand = WORN.has(item.category) && brandSlot(item.name);
+  if (byBrand) return byBrand;
   if (item.category === "shoes") return "shoes";
   if (item.category === "accessories") return "accessory";
   if (item.category === "clothing") return "top";
@@ -175,62 +408,188 @@ export const GARMENT_SUGGESTIONS = [
   "White tee",
   "Black tee",
   "Button-down shirt",
+  "White oxford shirt",
+  "Banker stripe shirt",
+  "Polo shirt",
   "Silk blouse",
+  "Bow blouse",
   "Tank top",
+  "Camisole",
   "Bodysuit",
+  "Tube top",
+  "Corset top",
+  "Bustier",
+  "Halter top",
+  "One-shoulder top",
+  "Cowl neck top",
+  "Henley",
   "Turtleneck",
   "Knit sweater",
   "Cashmere sweater",
+  "Cable knit sweater",
+  "Sweater vest",
+  "Quarter-zip",
+  "Sweatshirt",
   "Cardigan",
   "Hoodie",
+  "Zip-up hoodie",
   "Blazer",
+  "Waistcoat",
   "Denim jacket",
   "Leather jacket",
+  "Bomber jacket",
   "Puffer jacket",
+  "Puffer vest",
+  "Fur coat",
+  "Fur vest",
+  "Ski jacket",
   "Wool coat",
   "Trench coat",
+  "Raincoat",
   "Blue jeans",
   "Black jeans",
   "Wide-leg pants",
   "Trousers",
+  "Chinos",
+  "Leather pants",
   "Leggings",
+  "Yoga pants",
+  "Fleece-lined leggings",
+  "Ski pants",
   "Mini skirt",
   "Midi skirt",
+  "Pencil skirt",
+  "Pleated skirt",
+  "Maxi skirt",
   "Shorts",
+  "Denim shorts",
+  "Bermuda shorts",
+  "Bike shorts",
   "Slip dress",
+  "Bodycon dress",
   "Sweater dress",
   "Maxi dress",
   "Little black dress",
   "Jumpsuit",
+  "Suit",
+  "Three-piece suit",
+  "Tuxedo",
+  "Skirt set",
+  "Trouser set",
+  "Lounge set",
+  "Pajama set",
+  "Swimsuit",
+  "Bikini",
+  "Swim trunks",
+  "Rash guard",
+  "Wetsuit",
+  "Cover-up",
+  "Pajamas",
+  "Nightgown",
+  "Robe",
+  "Bra",
+  "Bralette",
+  "Sports bra",
+  "Underwear",
+  "Shapewear",
+  "Slip",
   "Tights",
+  "Black sheer tights",
+  "Fishnet tights",
+  "Thigh-high stockings",
+  "Knee socks",
+  "Ankle socks",
   "Wool socks",
+  "Thermal leggings",
+  "Leg warmers",
   "Sneakers",
   "Ankle boots",
   "Knee-high boots",
+  "Cowboy boots",
   "Snow boots",
+  "Ski boots",
+  "Rain boots",
   "Heels",
+  "Kitten heels",
+  "Block heels",
+  "Slingbacks",
+  "Platforms",
+  "Wedges",
+  "Ballet flats",
+  "Mary Janes",
   "Loafers",
+  "Oxfords",
   "Sandals",
+  "Flip-flops",
+  "Slippers",
   "Crossbody bag",
   "Tote bag",
   "Clutch",
   "Gold hoops",
+  "Pearl earrings",
   "Necklace",
+  "Choker",
+  "Bracelet",
+  "Anklet",
+  "Ring",
+  "Watch",
+  "Brooch",
   "Belt",
+  "Necktie",
+  "Bow tie",
+  "Suspenders",
+  "Pocket square",
   "Scarf",
+  "Silk neck scarf",
+  "Neck gaiter",
+  "Balaclava",
   "Beanie",
+  "Fur hat",
+  "Earmuffs",
+  "Baseball cap",
+  "Sun hat",
+  "Beret",
+  "Headband",
+  "Hair bow",
+  "Claw clip",
+  "Tiara",
+  "Ski helmet",
+  "Ski goggles",
+  "Swim goggles",
+  "Swim cap",
   "Gloves",
+  "Leather gloves",
+  "Opera gloves",
+  "Mittens",
   "Sunglasses",
+  "Aviator sunglasses",
+  "Cat-eye sunglasses",
+  "Reading glasses",
 ];
 
-/** Gentle observations about what an outfit might still want. Never required. */
-export function hintsFor(slots: Set<Slot>): string[] {
-  if (slots.size === 0) return [];
-  const hints: string[] = [];
-  if (!slots.has("dress")) {
-    if (slots.has("top") && !slots.has("bottom")) hints.push("No bottom yet");
-    if (slots.has("bottom") && !slots.has("top")) hints.push("No top yet");
-  }
-  if (!slots.has("shoes")) hints.push("No shoes yet");
-  return hints;
+/** Common pieces for the few letters typed so far, first the ones named so. */
+export function guessGarments(typed: string, limit = 5): string[] {
+  const letters = typed.trim().toLowerCase();
+  if (letters.length < 2) return [];
+  const names = GARMENT_SUGGESTIONS.map((name) => ` ${name.toLowerCase()}`);
+  const guesses = GARMENT_SUGGESTIONS.filter(
+    (_, at) => names[at] !== ` ${letters}` && names[at].includes(` ${letters}`),
+  );
+  const isFirst = (name: string) => name.toLowerCase().startsWith(letters);
+  return [
+    ...guesses.filter(isFirst),
+    ...guesses.filter((name) => !isFirst(name)),
+  ].slice(0, limit);
+}
+
+/**
+ * A piece under a new name. It stays on the part of the body it was on: a
+ * name that would read as something else has its old part written down.
+ */
+export function renamedPiece<
+  T extends Pick<PackingItem, "name" | "category"> & { slot?: Slot | null },
+>(item: T, name: string): T {
+  const part = slotFor(item);
+  const next = { ...item, name };
+  return slotFor(next) === part ? next : { ...next, slot: part };
 }

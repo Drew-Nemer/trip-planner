@@ -1,0 +1,298 @@
+import { describe, expect, it } from "vitest";
+import { planTimings } from "@/features/travel/timing";
+import type { Activity } from "@/lib/database.types";
+import { firstOf, type Where, whereInDay } from "./where";
+
+function plan(id: string, fields: Partial<Activity> = {}): Activity {
+  return {
+    id,
+    space_id: "space",
+    trip_id: "trip",
+    title: id,
+    category: "activity",
+    status: "planned",
+    day: "2027-01-02",
+    start_time: null,
+    end_time: null,
+    end_day: null,
+    location: null,
+    url: null,
+    phone: null,
+    confirmation: null,
+    cost: null,
+    notes: null,
+    lat: null,
+    lon: null,
+    located_as: null,
+    travel_mode: null,
+    travel_minutes: null,
+    leave_at: null,
+    spare_minutes: null,
+    entry: null,
+    entry_ready: false,
+    goers: null,
+    on_shelf: false,
+    place_at: null,
+    arrives_at: null,
+    goes_to: null,
+    skipped_from: null,
+    cancel_day: null,
+    cancel_time: null,
+    created_at: "2026-12-28T00:00:00Z",
+    ...fields,
+  };
+}
+
+const trip = { start_date: "2027-01-01", end_date: "2027-01-03" };
+
+const lodge = plan("Lodge", {
+  category: "lodging",
+  day: "2027-01-01",
+  start_time: "16:00:00",
+  end_day: "2027-01-03",
+  end_time: "11:00:00",
+});
+const train = plan("Train north", {
+  category: "travel",
+  travel_mode: "train",
+  day: "2027-01-01",
+  start_time: "08:15:00",
+  end_time: "13:40:00",
+});
+const ski = plan("Skiing", { start_time: "10:00:00", end_time: "14:00:00" });
+const market = plan("Winter market");
+// Twenty minutes away: leave by 18:30. Dressed for: get ready from 17:30.
+const dinner = plan("Dinner", {
+  category: "food",
+  start_time: "19:00:00",
+  end_time: "21:00:00",
+  travel_minutes: 20,
+});
+const brunch = plan("Brunch", {
+  category: "food",
+  day: "2027-01-03",
+  start_time: "10:00:00",
+  travel_minutes: 10,
+});
+const all = [lodge, train, ski, market, dinner, brunch];
+const outfits = new Map([["Dinner", new Set(["black dress"])]]);
+
+function ask(now: string, plans = all, dressed = outfits): Where {
+  const timings = planTimings(plans, new Map(), 60, dressed);
+  return whereInDay({ trip, plans, timings, now });
+}
+
+/** The answer in a few words: "there: Skiing, then Dinner". */
+function told(now: string, plans = all): string {
+  const { step, on, next } = ask(now, plans);
+  const at = on.map((one) => one.plan.title).join(" + ");
+  const what = next?.isCheckOut
+    ? `out of ${next.plan.title}`
+    : next?.plan.title;
+  return `${step}${at && `: ${at}`}${what ? `, then ${what}` : ""}`;
+}
+
+describe("a day of the trip, by the clock alone", () => {
+  it.each([
+    ["08:00", "free, then Skiing"],
+    ["10:00", "there: Skiing, then Dinner"],
+    ["13:59", "there: Skiing, then Dinner"],
+    ["14:00", "free, then Dinner"],
+    ["17:29", "free, then Dinner"],
+    ["17:30", "get-ready, then Dinner"],
+    ["18:19", "get-ready, then Dinner"],
+    ["18:20", "leave, then Dinner"],
+    ["18:34", "leave, then Dinner"],
+    ["18:35", "on-the-way, then Dinner"],
+    ["19:00", "there: Dinner"],
+    ["21:00", "evening-before, then Brunch"],
+  ])("at %s it is %s", (time, answer) => {
+    expect(told(`2027-01-02T${time}`)).toBe(answer);
+  });
+
+  it("gives the times that lead up to what is next", () => {
+    const { next, later, anytime } = ask("2027-01-02T09:00");
+    expect(next).toMatchObject({ at: "2027-01-02T10:00", leaveAt: null });
+    expect(later).toHaveLength(1);
+    expect(later[0]).toMatchObject({
+      at: "2027-01-02T19:00",
+      readyAt: "2027-01-02T17:30",
+      leaveAt: "2027-01-02T18:30",
+      timing: { travelMinutes: 20 },
+    });
+    expect(anytime.map(({ title }) => title)).toEqual(["Winter market"]);
+  });
+});
+
+describe("before and after the trip", () => {
+  it("counts down until six on the evening before", () => {
+    expect(told("2026-12-20T20:00")).toBe("before");
+    expect(told("2026-12-31T17:59")).toBe("before");
+    expect(told("2026-12-31T18:00")).toBe("evening-before, then Train north");
+  });
+
+  it("has an evening before when nothing is planned for tomorrow", () => {
+    expect(told("2026-12-31T19:00", [])).toBe("evening-before");
+  });
+
+  it("is over once the last day is", () => {
+    expect(told("2027-01-03T20:00")).toBe("done");
+    expect(told("2027-01-04T08:00")).toBe("after");
+  });
+
+  it("begins with a plan that is before the first day", () => {
+    const early = { ...train, day: "2026-12-31" };
+    expect(told("2026-12-31T07:00", [early])).toBe("free, then Train north");
+  });
+});
+
+describe("travelling", () => {
+  it("is on the way while the train is going, whatever is next", () => {
+    expect(told("2027-01-01T09:00")).toBe(
+      "on-the-way: Train north, then Lodge",
+    );
+    const lunch = plan("Lunch", {
+      category: "food",
+      day: "2027-01-01",
+      start_time: "13:50:00",
+      travel_minutes: 15,
+    });
+    expect(told("2027-01-01T13:35", [train, lunch])).toBe(
+      "on-the-way: Train north, then Lunch",
+    );
+    expect(told("2027-01-01T13:40", [train, lunch])).toBe(
+      "on-the-way, then Lunch",
+    );
+  });
+
+  it("sets off on a drive when the drive starts", () => {
+    const drive = plan("Drive to the coast", {
+      category: "travel",
+      travel_mode: "drive",
+      start_time: "10:00:00",
+      travel_minutes: 180,
+    });
+    expect(told("2027-01-02T09:49", [drive])).toMatch(/^free/);
+    expect(told("2027-01-02T09:50", [drive])).toMatch(/^leave/);
+    const { step, on } = ask("2027-01-02T12:30", [drive]);
+    expect(step).toBe("on-the-way");
+    expect(on[0]).toMatchObject({ until: "2027-01-02T13:00", isGuess: true });
+  });
+});
+
+describe("plans that say little", () => {
+  const lunch = plan("Lunch", { category: "food", start_time: "12:00:00" });
+
+  it("takes a plan without an end to last two hours", () => {
+    expect(ask("2027-01-02T13:59", [lunch]).on).toEqual([
+      { plan: lunch, until: "2027-01-02T14:00", isGuess: true },
+    ]);
+    expect(told("2027-01-02T14:00", [lunch])).toBe("done");
+  });
+
+  it("or until the next one starts", () => {
+    const museum = plan("Museum", { start_time: "13:00:00" });
+    expect(told("2027-01-02T12:30", [lunch, museum])).toBe(
+      "there: Lunch, then Museum",
+    );
+    expect(told("2027-01-02T13:00", [lunch, museum])).toBe("there: Museum");
+  });
+
+  it("shows two things at once, the later one first", () => {
+    const photos = plan("Photos", {
+      category: "photo",
+      start_time: "13:00:00",
+      end_time: "13:20:00",
+    });
+    expect(told("2027-01-02T13:10", [ski, photos])).toBe(
+      "there: Photos + Skiing",
+    );
+  });
+
+  it("stays free all day when something is planned without a time", () => {
+    expect(told("2027-01-02T15:00", [market])).toBe("free");
+  });
+
+  it("stays at a party after midnight", () => {
+    const party = plan("Party", {
+      start_time: "22:00:00",
+      end_time: "01:30:00",
+    });
+    expect(told("2027-01-03T01:29", [party])).toBe("there: Party");
+    expect(told("2027-01-03T01:30", [party])).toBe("done");
+  });
+});
+
+describe("what is not somewhere to be", () => {
+  it("leaves out maybes, skipped plans and plans marked done", () => {
+    const plans = [
+      plan("Spa", { status: "idea", start_time: "10:00:00" }),
+      plan("Sledding", { status: "skipped", start_time: "11:00:00" }),
+      plan("Coffee", { status: "done", start_time: "09:00:00" }),
+      plan("Maybe a walk", { status: "idea" }),
+    ];
+    expect(told("2027-01-02T09:30", plans)).toBe("done");
+    expect(ask("2027-01-02T09:30", plans).anytime).toEqual([]);
+  });
+
+  it("takes her own Get ready as when to start, not as a place", () => {
+    const getReady = plan("Get ready", { start_time: "17:00:00" });
+    const plans = [getReady, dinner];
+    expect(told("2027-01-02T16:59", plans)).toBe("free, then Dinner");
+    expect(told("2027-01-02T17:00", plans)).toBe("get-ready, then Dinner");
+  });
+
+  it("is about tomorrow when only going to bed is left", () => {
+    const bed = plan("Lights out", { start_time: "23:00:00" });
+    expect(told("2027-01-02T21:30", [bed, brunch])).toBe(
+      "evening-before, then Brunch",
+    );
+    expect(told("2027-01-02T15:00", [bed, brunch])).toBe(
+      "free, then Lights out",
+    );
+  });
+});
+
+describe("checking out", () => {
+  it("is something to be in time for", () => {
+    expect(told("2027-01-03T08:00", [lodge])).toBe("free, then out of Lodge");
+    expect(told("2027-01-03T11:00", [lodge])).toBe("done");
+  });
+
+  it("is not asked of someone who is on the early train", () => {
+    const home = { ...train, day: "2027-01-03" };
+    expect(told("2027-01-03T09:00", [lodge, home])).toBe(
+      "on-the-way: Train north",
+    );
+  });
+
+  it("still counts when they come back first", () => {
+    const back = plan("Back to the lodge", {
+      category: "travel",
+      day: "2027-01-03",
+      start_time: "10:15:00",
+    });
+    const shuttle = plan("Shuttle", {
+      category: "travel",
+      travel_mode: "shuttle",
+      day: "2027-01-03",
+      start_time: "09:00:00",
+      end_time: "09:10:00",
+    });
+    expect(told("2027-01-03T10:30", [lodge, shuttle, back])).toBe(
+      "free, then out of Lodge",
+    );
+  });
+});
+
+describe("the first thing on a day", () => {
+  it("is known while dinner is still to come", () => {
+    const timings = planTimings(all, new Map(), 60, outfits);
+    const wake = plan("Wake up", { day: "2027-01-03", start_time: "08:00:00" });
+    expect(firstOf("2027-01-03", [wake, ...all], timings)).toMatchObject({
+      plan: { title: "Brunch" },
+      leaveAt: "2027-01-03T09:40",
+    });
+    expect(firstOf("2027-01-05", all, timings)).toBeNull();
+  });
+});

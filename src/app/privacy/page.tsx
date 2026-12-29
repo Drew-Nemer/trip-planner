@@ -1,0 +1,107 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { gmailClient } from "@/features/gmail/google";
+import {
+  Out,
+  ReadingPage,
+  ReadingSection,
+} from "@/features/support/reading-page";
+import { APP_NAME } from "@/lib/app";
+
+export const metadata: Metadata = { title: "Privacy" };
+
+/**
+ * Says what the code does, not what a lawyer would like it to say. Whoever
+ * changes what is stored, shown or sent somewhere changes this page too.
+ */
+export default function PrivacyPage() {
+  return (
+    <ReadingPage
+      title="Privacy"
+      lead="What is kept, who can see it, and how to have it removed."
+    >
+      <ReadingSection title="What is kept">
+        <p>
+          What you type: trips, plans, outfits, packing lists, to-dos, pets, and
+          the names and figures of the people coming along. It is stored in a
+          database run by Supabase, and the app itself runs on Vercel.
+        </p>
+        <p>
+          On the days you open the app, and just before a trip is deleted, a
+          copy of everything except pictures is kept for 30 days, so a trip can
+          come back. Anyone with your private link can open and download these
+          copies.
+        </p>
+        <p>There are no ads and no tracking, and nothing is sold.</p>
+      </ReadingSection>
+
+      <ReadingSection title="Who can see it">
+        <p>
+          Anyone who has your private link can see and change everything in your
+          household. Treat the link like a house key, and send it only to people
+          who are coming along.
+        </p>
+      </ReadingSection>
+
+      <ReadingSection title="If you sign in with Google">
+        <p>
+          Google gives the app your name, your email address and the address of
+          your profile picture, and they are kept with your account. The app
+          uses your first name. Your email address is shown to everyone in a
+          household you save to your account. The picture is not used.
+        </p>
+        <p>Signing in is optional. The private link works without it.</p>
+      </ReadingSection>
+
+      {gmailClient() && (
+        <ReadingSection title="If you check your Gmail for bookings">
+          <p>
+            The app reads your mail only when you tap the button, and it can’t
+            send, change or delete anything. It searches the past year for
+            booking emails and opens at most 25. No email is kept. Only the
+            plans you choose to add are saved.
+          </p>
+        </ReadingSection>
+      )}
+
+      <ReadingSection title="What is sent to other services">
+        <p>
+          To look up the weather and travel times, the names and positions of
+          the places in your plan go to{" "}
+          <Out href="https://open-meteo.com/en/terms">Open-Meteo</Out> and{" "}
+          <Out href="https://osmfoundation.org/wiki/Privacy_Policy">
+            OpenStreetMap
+          </Out>
+          . Your name, your link and your email address never do. Google Maps
+          opens only when you tap a map or directions.
+        </p>
+      </ReadingSection>
+
+      <ReadingSection title="What stays on your phone">
+        <p>
+          A copy of your trips, so they open with no signal, the packing ticks
+          you make until the app has them, what you were typing and hadn’t saved
+          yet, and a few small notes, such as which trips you opened last.
+          Signing out clears them from this phone, and so does clearing this
+          website’s data in your browser. Your trips are not deleted by that.
+        </p>
+      </ReadingSection>
+
+      <ReadingSection title="Having it removed">
+        <p>
+          Deleting a trip deletes it for everyone who shares it. It stays in the
+          copies for up to 30 days, and longer if nobody opens the app. To have
+          copies, a whole household or an account removed, ask the person who
+          gave you {APP_NAME}.
+        </p>
+      </ReadingSection>
+
+      <p className="text-sm text-muted-foreground">
+        Last changed December 28, 2026.{" "}
+        <Link href="/about" className="underline underline-offset-4">
+          About {APP_NAME}
+        </Link>
+      </p>
+    </ReadingPage>
+  );
+}

@@ -1,0 +1,119 @@
+# Checks every pull request, and every push to the branches that go live,
+# the same way a release is checked by hand: lint, types, tests, build.
+# A second job builds the database from nothing and tests its access rules.
+# A third sets up a first trip in real browsers, the way a newcomer would.
+# Needs no secrets: no job talks to the hosted database.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, claude/weather-calendar]
+
+# A newer push to the same branch replaces a run that is still going.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Lint and formatting
+        run: npx biome ci .
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  database:
+    name: Database builds from nothing, access rules hold
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        # The same major version as the hosted database.
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Every migration in order, then every SQL test
+        run: supabase/tests/run.sh
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+  newcomer:
+    name: Someone new sets up a trip, in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # PostgREST signs in as a role that has no password.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: Browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: The walk
+        run: npm run test:e2e
+        env:
+          DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # Readable on the check itself, for whoever can't open the recording.
+      - name: Say what was on the screen when it failed
+        if: failure()
+        run: |
+          for page in test-results/*/error-context.md; do
+            screen=$(sed -n '/^```yaml/,/^```$/p' "$page" | head -c 20000)
+            screen=${screen//'%'/'%25'}
+            echo "::notice title=On the screen::${screen//$'\n'/'%0A'}"
+          done
+      - name: Keep the pictures and recordings of a failed walk
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: failed-walk
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

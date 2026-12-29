@@ -3,15 +3,18 @@
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
+import { readLine } from "@/features/add-plan/line";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
-import type { ActivityStatus } from "@/lib/database.types";
+import type { Activity, ActivityStatus } from "@/lib/database.types";
+import { addDays, daysBetween, eachDay } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
   day,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -19,17 +22,11 @@ import {
   time,
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
-import { parseQuickActivity } from "./quick-add";
-
-/** People paste links without the scheme; store them as working https links. */
-const link = z
-  .string()
-  .trim()
-  .max(500)
-  .transform((value) =>
-    /^https?:\/\//i.test(value) ? value : `https://${value}`,
-  )
-  .pipe(z.url());
+import { insertPlan } from "./insert-plan";
+import { looseTimeStart } from "./loose-time";
+import { link } from "./plan-fields";
+import { timeInName } from "./quick-add";
+import { DAY_MINUTES, toClock, toMinutes } from "./slots";
 
 const activity = z
   .object({
@@ -50,6 +47,7 @@ const activity = z
     travel_mode: blankable(z.enum(TRAVEL_MODE_VALUES)),
     travel_minutes: blankable(z.coerce.number().int().min(0).max(1440)),
     leave_at: blankable(time),
+    spare_minutes: blankable(z.coerce.number().int().min(0).max(720)),
     // Getting in: the ticket, pass or booking, and whether it is in hand.
     entry: blankable(text(120)),
     entry_ready: z.preprocess((value) => value === "on", z.boolean()),
@@ -75,18 +73,36 @@ export async function saveActivity(
   };
   const client = db(spaceKey);
   if (activityId) {
-    unwrap(
+    const { changes } = parsed;
+    if (!changes) return ok;
+    const kept = unwrap(
       await client
         .from("activities")
-        .update(plan)
-        .eq("id", id.parse(activityId)),
+        .update({
+          ...changes,
+          ...("entry" in changes && !plan.entry && { entry_ready: false }),
+          // An address of its own takes the place of "where they stay".
+          ...("location" in changes && { goes_to: null }),
+        })
+        .eq("id", id.parse(activityId))
+        .select("id"),
     );
+    if (kept.length === 0) return deletedMeanwhile("plan");
   } else {
     const trip = await getTrip(spaceKey, tripId);
+    // "Museum 2pm" with the time boxes left empty is a plan at 2 PM. A name
+    // changed later is taken as typed.
+    const typed =
+      plan.start_time === null && plan.end_time === null
+        ? timeInName(plan.title)
+        : null;
     unwrap(
-      await client
-        .from("activities")
-        .insert({ ...plan, trip_id: trip.id, space_id: trip.space_id }),
+      await client.from("activities").insert({
+        ...plan,
+        ...typed,
+        trip_id: trip.id,
+        space_id: trip.space_id,
+      }),
     );
   }
   after(() => locateTrip(spaceKey, tripId));
@@ -107,57 +123,198 @@ export async function deleteActivity(spaceKey: string, activityId: string) {
   refresh();
 }
 
-/** Adds a plan from one typed line, working out its time and category. */
+/** Everything a deleted plan needs to come back as it was. */
+export type RemovedPlan = {
+  plan: Omit<Activity, "space_id">;
+  /** The outfits that were picked for it. */
+  outfits: string[];
+};
+
+const removedPlan: z.ZodType<RemovedPlan> = z.object({
+  plan: z.object({
+    id,
+    trip_id: id,
+    title: z.string().min(1),
+    category: z.enum(ACTIVITY_CATEGORY_VALUES),
+    status: z.enum(ACTIVITY_STATUS_VALUES),
+    day,
+    start_time: time.nullable(),
+    end_time: time.nullable(),
+    end_day: day.nullable(),
+    location: z.string().nullable(),
+    url: z
+      .string()
+      .regex(/^https?:\/\//i)
+      .nullable(),
+    phone: z.string().nullable(),
+    confirmation: z.string().nullable(),
+    cost: z.number().nullable(),
+    notes: z.string().nullable(),
+    lat: z.number().nullable(),
+    lon: z.number().nullable(),
+    located_as: z.string().nullable(),
+    travel_mode: z.enum(TRAVEL_MODE_VALUES).nullable(),
+    travel_minutes: z.number().nullable(),
+    leave_at: time.nullable(),
+    // Left out by a page that was open before there was such a thing.
+    spare_minutes: z.number().int().min(0).max(720).nullable().default(null),
+    entry: z.string().nullable(),
+    entry_ready: z.boolean(),
+    goers: z.array(id).min(1).max(20).nullable(),
+    on_shelf: z.boolean(),
+    place_at: z.number().int().min(0).max(1439).nullable(),
+    arrives_at: z.string().nullable(),
+    goes_to: z.enum(["stay", "home"]).nullable().default(null),
+    skipped_from: z.enum(["idea", "planned", "booked", "done"]).nullable(),
+    cancel_day: day.nullable(),
+    cancel_time: time.nullable(),
+    created_at: z.string(),
+  }),
+  outfits: z.array(id),
+});
+
+/** Deletes a plan, and returns what `restorePlan` needs to put it back. */
+export async function removePlan(
+  spaceKey: string,
+  activityId: string,
+): Promise<RemovedPlan> {
+  const client = db(spaceKey);
+  const links = unwrap(
+    await client
+      .from("outfit_activities")
+      .select("outfit_id")
+      .eq("activity_id", id.parse(activityId)),
+  );
+  const { space_id: _, ...plan } = unwrapRow(
+    await client
+      .from("activities")
+      .delete()
+      .eq("id", activityId)
+      .select("*")
+      .single(),
+  );
+  // The plan after it is now reached from somewhere else.
+  after(() => locateTrip(spaceKey, plan.trip_id));
+  refresh();
+  return { plan, outfits: links.map((link) => link.outfit_id) };
+}
+
+/** Puts a deleted plan back under the id it had, with its outfits. */
+export async function restorePlan(spaceKey: string, removed: RemovedPlan) {
+  const { plan, outfits } = removedPlan.parse(removed);
+  const client = db(spaceKey);
+  const trip = await getTrip(spaceKey, plan.trip_id);
+  unwrap(
+    await client
+      .from("activities")
+      .insert({ ...plan, trip_id: trip.id, space_id: trip.space_id }),
+  );
+  if (outfits.length > 0) {
+    // An outfit may have been deleted in the meantime.
+    const still = unwrap(
+      await client.from("outfits").select("id").in("id", outfits),
+    );
+    unwrap(
+      await client.from("outfit_activities").insert(
+        still.map((outfit) => ({
+          outfit_id: outfit.id,
+          activity_id: plan.id,
+          space_id: trip.space_id,
+        })),
+      ),
+    );
+  }
+  after(() => locateTrip(spaceKey, trip.id));
+  refresh();
+}
+
+/**
+ * Moves a plan to another day, keeping its time. A stay keeps its number of
+ * nights, so its check-out day moves with it.
+ */
+export async function moveActivity(
+  spaceKey: string,
+  activityId: string,
+  toDay: string,
+) {
+  const to = day.parse(toDay);
+  const client = db(spaceKey);
+  const plan = unwrapRow(
+    await client
+      .from("activities")
+      .select("trip_id, day, end_day")
+      .eq("id", id.parse(activityId))
+      .single(),
+  );
+  if (plan.day === to) return;
+  unwrap(
+    await client
+      .from("activities")
+      .update({
+        day: to,
+        end_day: plan.end_day
+          ? addDays(to, daysBetween(plan.day, plan.end_day))
+          : null,
+      })
+      .eq("id", activityId),
+  );
+  // It is now reached from a different plan, and so is the one after it.
+  after(() => locateTrip(spaceKey, plan.trip_id));
+  refresh();
+}
+
+/**
+ * Adds a plan from one typed line, working out its time and category. `at`
+ * is the time it starts when the line does not say one.
+ */
 export async function quickAddActivity(
   spaceKey: string,
   tripId: string,
   dayText: string,
   input: string,
+  at: string | null = null,
 ) {
-  const parsed = parseQuickActivity(input.slice(0, 300));
-  if (!parsed) return;
   const trip = await getTrip(spaceKey, tripId);
   const on = day.parse(dayText);
-  const client = db(spaceKey);
-  const checkingOut = /\bcheck(ing)?[\s-]*out\b/i.test(parsed.title);
-  // "Check out 11am" on the day a stay ends is that stay's check-out time,
-  // not a second plan beside the line the stay already puts on that day.
-  if (checkingOut && parsed.start_time) {
-    const ending = unwrap(
-      await client
-        .from("activities")
-        .select("id")
-        .eq("trip_id", trip.id)
-        .eq("category", "lodging")
-        .eq("end_day", on),
-    );
-    if (ending.length === 1) {
-      unwrap(
-        await client
-          .from("activities")
-          .update({ end_time: parsed.start_time })
-          .eq("id", ending[0].id),
-      );
-      refresh();
-      return;
-    }
-  }
-  // "Check in at the lodge" is a stay, and a stay with no check-out day
-  // covers no nights. Assume the rest of the trip; it is easy to shorten.
-  const staysUntil =
-    parsed.category === "lodging" && !checkingOut && on < trip.end_date
-      ? trip.end_date
-      : null;
-  unwrap(
-    await client.from("activities").insert({
-      ...parsed,
-      day: on,
-      end_day: staysUntil,
-      trip_id: trip.id,
-      space_id: trip.space_id,
-    }),
-  );
-  after(() => locateTrip(spaceKey, trip.id));
+  const read = readLine(input.slice(0, 300), {
+    days: eachDay(trip.start_date, trip.end_date),
+    near: on,
+    today: null,
+  });
+  if (!read) return;
+  const given = time.nullable().parse(at);
+  // It is being added at a time, which only clear words go before: "after
+  // lunch", "in the afternoon".
+  const said = read.meal || (read.part && !read.byName);
+  const start_time = read.start_time ?? (said ? null : given);
+  // "Hike 3 hours" added at 8 ends at 11.
+  const long = start_time && !read.start_time ? read.long : null;
+  const nights = read.category === "lodging" ? read.nights : null;
+  const starts = read.day ?? on;
+  const added = await insertPlan(spaceKey, trip, {
+    title: nights?.title ?? long?.title ?? read.title,
+    category: read.category,
+    status: read.status,
+    travel_mode: read.travel_mode,
+    goes_to: read.goes_to,
+    day: starts,
+    start_time,
+    end_time:
+      long && start_time
+        ? toClock((toMinutes(start_time) + long.minutes) % DAY_MINUTES)
+        : read.end_time,
+    // "Check in at the lodge" is a stay, and a stay with no check-out day
+    // covers no nights. Assume the rest of the trip, unless the line says
+    // "3 nights"; it is easy to shorten.
+    end_day: nights
+      ? addDays(starts, nights.nights)
+      : read.category === "lodging"
+        ? trip.end_date
+        : null,
+    place_at: start_time || !read.part ? null : looseTimeStart(read.part),
+    beside: start_time ? null : read.meal,
+  });
+  if (added.did === "added") after(() => locateTrip(spaceKey, trip.id));
   refresh();
 }
 

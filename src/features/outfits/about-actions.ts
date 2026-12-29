@@ -1,0 +1,247 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { z } from "zod";
+import type {
+  OutfitActivity,
+  OutfitItem,
+  OutfitRow,
+} from "@/lib/database.types";
+import { db, unwrap, unwrapRow } from "@/lib/db";
+import { id } from "@/lib/forms";
+import { type Choices, joinChoices, MAX_CHOICES } from "./choices";
+import { changeChoices } from "./save-choices";
+import { saveNote } from "./save-note";
+
+// What the panel about a look does. Its clothes are changed on the stage.
+
+/** A look with everything that hangs on it, enough to put it back. */
+type WholeLook = {
+  outfit: OutfitRow;
+  items: OutfitItem[];
+  plans: OutfitActivity[];
+};
+
+type Client = ReturnType<typeof db>;
+
+async function readWhole(client: Client, outfitId: string): Promise<WholeLook> {
+  const [outfit, items, plans] = await Promise.all([
+    client
+      .from("outfits")
+      .select("*")
+      .eq("id", outfitId)
+      .single()
+      .then(unwrapRow),
+    client
+      .from("outfit_items")
+      .select("*")
+      .eq("outfit_id", outfitId)
+      .then(unwrap),
+    client
+      .from("outfit_activities")
+      .select("*")
+      .eq("outfit_id", outfitId)
+      .then(unwrap),
+  ]);
+  return { outfit, items, plans };
+}
+
+/** The database checks every value, and only takes this household's own. */
+async function insertWhole(client: Client, look: WholeLook) {
+  unwrap(await client.from("outfits").insert(look.outfit));
+  await Promise.all([
+    look.items.length > 0 &&
+      client.from("outfit_items").insert(look.items).then(unwrap),
+    look.plans.length > 0 &&
+      client.from("outfit_activities").insert(look.plans).then(unwrap),
+  ]);
+}
+
+/** Whose look it is. Null when it is nobody's in particular. */
+export async function giveLook(
+  spaceKey: string,
+  outfitId: string,
+  personId: string | null,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .update({ person_id: id.nullable().parse(personId) })
+      .eq("id", id.parse(outfitId)),
+  );
+  refresh();
+}
+
+/** A blank name is taken away, and the look is called by its plan again. */
+export async function nameLook(
+  spaceKey: string,
+  outfitId: string,
+  input: string,
+): Promise<string> {
+  const name = z.string().max(80).parse(input).trim();
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .update({ name: name || null })
+      .eq("id", id.parse(outfitId)),
+  );
+  refresh();
+  return name;
+}
+
+/** Gives back the note as it is now: with the other person's words, if any. */
+export async function noteLook(
+  spaceKey: string,
+  outfitId: string,
+  input: string,
+  was: string,
+): Promise<string> {
+  const [note, before] = [input, was].map((text) =>
+    z.string().max(4000).parse(text),
+  );
+  const saved = await saveNote(
+    db(spaceKey),
+    id.parse(outfitId),
+    note.slice(0, 2000),
+    before,
+  );
+  refresh();
+  return saved;
+}
+
+/** "Dinner look 2" for a copy of "Dinner look". One without a name has none. */
+const nameOfCopy = (name: string | null) => {
+  const [, plain, number] = name?.match(/^(.*?)(?: (\d+))?$/) ?? [];
+  return plain ? `${plain.slice(0, 76)} ${Number(number ?? 1) + 1}` : null;
+};
+
+/** The same look once more, for the same plans, to be made different. */
+export async function copyLook(
+  spaceKey: string,
+  outfitId: string,
+): Promise<string> {
+  const client = db(spaceKey);
+  const look = await readWhole(client, id.parse(outfitId));
+  const copy = crypto.randomUUID();
+  const { created_at: _, ...outfit } = look.outfit;
+  unwrap(
+    await client.from("outfits").insert({
+      ...outfit,
+      id: copy,
+      name: nameOfCopy(outfit.name),
+      locked: false,
+    }),
+  );
+  const onIt = <Row extends { outfit_id: string }>(rows: Row[]) =>
+    rows.map((row) => ({ ...row, outfit_id: copy }));
+  await Promise.all([
+    look.items.length > 0 &&
+      client.from("outfit_items").insert(onIt(look.items)).then(unwrap),
+    look.plans.length > 0 &&
+      client.from("outfit_activities").insert(onIt(look.plans)).then(unwrap),
+  ]);
+  return copy;
+}
+
+/**
+ * Deletes a look and gives it back, for Undo. Its pieces stay on the packing
+ * list. The page is not drawn again here: the look may be the one on it, and
+ * whoever deletes it goes to another page.
+ */
+export async function takeLook(
+  spaceKey: string,
+  outfitId: string,
+): Promise<WholeLook> {
+  const client = db(spaceKey);
+  const look = await readWhole(client, id.parse(outfitId));
+  unwrap(await client.from("outfits").delete().eq("id", look.outfit.id));
+  return look;
+}
+
+/** Undo of deleting: the same look, with its pieces and its plans. */
+export async function bringBackLook(spaceKey: string, look: WholeLook) {
+  await insertWhole(db(spaceKey), look);
+}
+
+/** Everything that joining two looks changed. */
+type Joined = {
+  into: { id: string; choices: Choices; notes: string | null };
+  /** The plans it was not worn for before. */
+  plans: string[];
+  gone: WholeLook;
+};
+
+/**
+ * "Make it choice B": this look becomes the next choice of another one, which
+ * is then worn for the plans of both. Gives back what takes it apart again.
+ */
+export async function joinLook(
+  spaceKey: string,
+  outfitId: string,
+  intoId: string,
+): Promise<Joined> {
+  const client = db(spaceKey);
+  const [gone, into] = await Promise.all([
+    readWhole(client, id.parse(outfitId)),
+    readWhole(client, id.parse(intoId)),
+  ]);
+  const other = {
+    count: gone.outfit.choice_count,
+    chosen: null,
+    pieces: gone.items,
+  };
+  const before = await changeChoices(client, into.outfit.id, (look) => {
+    // Someone may have added a choice since. The other look is not lost then.
+    if (look.count + other.count > MAX_CHOICES) throw new Error("No room left");
+    return joinChoices(look, other);
+  });
+  const worn = new Set(into.plans.map((plan) => plan.activity_id));
+  const plans = gone.plans.filter((plan) => !worn.has(plan.activity_id));
+  if (plans.length > 0) {
+    unwrap(
+      await client
+        .from("outfit_activities")
+        .insert(plans.map((plan) => ({ ...plan, outfit_id: into.outfit.id }))),
+    );
+  }
+  if (gone.outfit.notes) {
+    const notes = [into.outfit.notes, gone.outfit.notes]
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, 2000);
+    unwrap(
+      await client.from("outfits").update({ notes }).eq("id", into.outfit.id),
+    );
+  }
+  unwrap(await client.from("outfits").delete().eq("id", gone.outfit.id));
+  return {
+    into: { id: into.outfit.id, choices: before, notes: into.outfit.notes },
+    plans: plans.map((plan) => plan.activity_id),
+    gone,
+  };
+}
+
+/** Undo of joining: two looks again. */
+export async function takeApart(
+  spaceKey: string,
+  { into, plans, gone }: Joined,
+) {
+  const client = db(spaceKey);
+  await changeChoices(client, id.parse(into.id), () => into.choices);
+  unwrap(
+    await client
+      .from("outfits")
+      .update({ notes: into.notes })
+      .eq("id", into.id),
+  );
+  if (plans.length > 0) {
+    unwrap(
+      await client
+        .from("outfit_activities")
+        .delete()
+        .eq("outfit_id", into.id)
+        .in("activity_id", plans),
+    );
+  }
+  await insertWhole(client, gone);
+}

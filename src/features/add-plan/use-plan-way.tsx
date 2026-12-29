@@ -1,0 +1,236 @@
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
+import { addReadPlans } from "@/features/confirmations/actions";
+import type { ReadPlan } from "@/features/confirmations/read";
+import { looseTimeStart, readByAMeal } from "@/features/itinerary/loose-time";
+import { planObject } from "@/features/plan-panel/track";
+import { addPlan, takeBack } from "./actions";
+import type { ShownDraft, Start } from "./adding";
+import { bookedDraft, bookingFrom, clockOf, picksFrom } from "./booking";
+import type { Around } from "./day-in-line";
+import {
+  type Draft,
+  draftName,
+  type Gap,
+  lengthWords,
+  type Picks,
+  readDraft,
+  staying,
+  type When,
+} from "./draft";
+import { BookedChip, KindRow, PlanChips } from "./plan-chips";
+import type { Way } from "./way";
+import { addedWords, whenWords } from "./words";
+
+export type PlanWay = Way & {
+  /** How the plan looks in its day while it is typed. */
+  shown: ShownDraft | null;
+  /** Opens on a day or a stretch of free time; see `Asked`. */
+  open: (
+    on: Pick<Start, "gap" | "day" | "stayUntil">,
+    isEmpty: boolean,
+  ) => void;
+  /** Takes a booking that was read, and returns its name for the line. */
+  fill: (booking: ReadPlan) => string;
+  /** The line was emptied, so what was picked for those words goes too. */
+  forget: () => void;
+};
+
+/** Where a plan with no hour stands in its day, in minutes. */
+function standsAt(when: When | null): number | null {
+  if (when === null) return null;
+  if ("at" in when) return when.at;
+  if ("part" in when) return looseTimeStart(when.part);
+  return readByAMeal(`Plan ${when.by.says}`)?.otherwise ?? null;
+}
+
+/** Only what is still meant for the next plan: the day that was picked. */
+const forNext = ({ day }: Picks): Picks => (day === undefined ? {} : { day });
+
+export function usePlanWay({
+  spaceKey,
+  tripId,
+  text,
+  around,
+}: {
+  spaceKey: string;
+  tripId: string;
+  text: string;
+  around: Around;
+}): PlanWay {
+  const [picks, setPicks] = useState<Picks>({});
+  const [from, setFrom] = useState<Gap | null>(null);
+  /** The last day of the nights without a bed it was started from. */
+  const [stayUntil, setStayUntil] = useState<string | null>(null);
+  const [booking, setBooking] = useState<ReadPlan | null>(null);
+  const [isChoosing, setChoosing] = useState(false);
+  const { days } = around;
+
+  const draft: Draft = booking
+    ? bookedDraft(booking, text, picks)
+    : readDraft(
+        text,
+        stayUntil ? staying(stayUntil, picks) : picks,
+        around,
+        from,
+      );
+  const { day, when, length } = draft;
+  const hasWords = draft.title !== "";
+  const at = standsAt(when);
+
+  const save = async () => {
+    if (booking) {
+      const { added } = await addReadPlans(spaceKey, tripId, [
+        bookingFrom(booking, draft),
+      ]);
+      return added.length > 0
+        ? {
+            words: addedWords(draft),
+            undo: () =>
+              takeBack(spaceKey, tripId, { did: "added", ids: added }),
+          }
+        : { words: `${draft.title} was on your plan already` };
+    }
+    const added = await addPlan(spaceKey, tripId, {
+      title: draft.title,
+      category: draft.category,
+      status: draft.status,
+      travel_mode: draft.travelMode,
+      goes_to: draft.goesTo,
+      day,
+      ...clockOf(draft),
+      end_day: draft.until,
+      place_at: when && "part" in when ? looseTimeStart(when.part) : null,
+      beside: when && "by" in when ? when.by.says : null,
+    });
+    return {
+      words: addedWords(draft),
+      undo: () => takeBack(spaceKey, tripId, added),
+    };
+  };
+
+  const notes = [
+    draft.outside && `${draft.outside} isn’t on this trip.`,
+    booking && !booking.day && "No date found in it, so check the day.",
+    day &&
+      !days.includes(day) &&
+      "That day is outside the trip, so it won’t show on the plan.",
+    !booking &&
+      draft.until &&
+      draft.until > days[days.length - 1] &&
+      "That is longer than the trip.",
+  ].filter(Boolean);
+
+  return {
+    label: "A plan",
+    example: stayUntil ? "Harbor Hotel 3pm" : "Fri dinner 7pm",
+    button: "Add",
+    picture: hasWords && (
+      <button
+        type="button"
+        aria-label="Change the kind of plan"
+        aria-expanded={isChoosing}
+        onClick={() => setChoosing(!isChoosing)}
+        className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-2xl hover:bg-accent"
+      >
+        <Image
+          src={planObject({ ...draft, travel_mode: draft.travelMode })}
+          alt=""
+          unoptimized
+          className="size-10 object-contain"
+        />
+      </button>
+    ),
+    chips: (
+      <>
+        <PlanChips
+          draft={draft}
+          days={days}
+          isBooked={booking !== null}
+          onPick={(next) => setPicks({ ...picks, ...next })}
+        />
+        {booking && <BookedChip />}
+      </>
+    ),
+    below: (
+      <>
+        {booking?.confirmation && (
+          <p className="as-typed px-1 text-sm text-muted-foreground">
+            Confirmation {booking.confirmation}
+          </p>
+        )}
+        {notes.length > 0 && (
+          <p aria-live="polite" className="as-typed px-1 text-sm text-clay">
+            {notes.join(" ")}
+          </p>
+        )}
+        {isChoosing && hasWords && (
+          <KindRow
+            kind={draft.kind}
+            onPick={(kind) => {
+              // Another kind has its own usual length.
+              setPicks({ ...picks, kind });
+              setChoosing(false);
+            }}
+          />
+        )}
+      </>
+    ),
+    save,
+    clear: () => {
+      const before = { picks, from, stayUntil, booking };
+      setPicks(forNext(picks));
+      setFrom(null);
+      setStayUntil(null);
+      setBooking(null);
+      setChoosing(false);
+      return () => {
+        setPicks(before.picks);
+        setFrom(before.from);
+        setStayUntil(before.stayUntil);
+        setBooking(before.booking);
+      };
+    },
+    shown:
+      day && (hasWords || from)
+        ? {
+            day,
+            at,
+            until: when && "at" in when && length ? when.at + length : null,
+            name: draftName(draft),
+            detail: [whenWords(when), length && lengthWords(length)]
+              .filter(Boolean)
+              .join(", "),
+            picture: planObject({ ...draft, travel_mode: draft.travelMode }),
+          }
+        : null,
+    open: ({ gap, day: on, stayUntil: until = null }, isEmpty) => {
+      setFrom(gap ?? null);
+      // Words typed before for something else are not a stay.
+      setStayUntil(isEmpty || until === stayUntil ? until : null);
+      setChoosing(false);
+      if (on === null) {
+        setPicks({ ...(isEmpty ? {} : picks), day: null });
+      } else if (isEmpty) {
+        setPicks({});
+      } else if (gap || on) {
+        // Where she tapped now wins over what was picked for it before.
+        const { day: _day, when: _when, ...rest } = picks;
+        setPicks(rest);
+      }
+    },
+    fill: (read) => {
+      setBooking(read);
+      setPicks(picksFrom(read, around.near));
+      setChoosing(false);
+      return read.title;
+    },
+    forget: () => {
+      setPicks(forNext(picks));
+      setBooking(null);
+      setChoosing(false);
+    },
+  };
+}
