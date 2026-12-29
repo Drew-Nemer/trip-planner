@@ -3,6 +3,7 @@ import {
   boxAt,
   dropBox,
   edgePush,
+  landsOn,
   leanToward,
   moveRow,
   placeForSlot,
@@ -62,6 +63,47 @@ describe("finding what a piece is over", () => {
 
   it("prefers the box under the point over a nearer middle", () => {
     expect(dropBox(boxes, 99, 10, 200)?.id).toBe("figure");
+  });
+});
+
+describe("where a piece lands", () => {
+  const bag = { left: 40, top: 400, right: 350, bottom: 570 };
+  const boxes = [
+    { id: "bag", box: bag, draws: true },
+    { id: "other", box: { left: 40, top: 100, right: 350, bottom: 200 } },
+  ];
+  const from = { x: 60, y: 690 };
+  const by = (x: number, y: number) =>
+    landsOn(boxes, from, { x: from.x + x, y: from.y + y })?.id;
+
+  it("goes into the bag above after a short slide up", () => {
+    expect(by(4, -40)).toBe("bag");
+    expect(by(-20, -60)).toBe("bag");
+  });
+
+  it("stays when the slide is too short, or goes another way", () => {
+    expect(by(0, -30)).toBeUndefined();
+    expect(by(60, -20)).toBeUndefined();
+    expect(by(0, 60)).toBeUndefined();
+  });
+
+  it("slides toward a bag that stands to the side", () => {
+    const beside = { x: 1000, y: 450 };
+    expect(landsOn(boxes, beside, { x: 950, y: 460 })?.id).toBe("bag");
+    expect(landsOn(boxes, beside, { x: 1050, y: 450 })).toBeNull();
+  });
+
+  it("still lands on what is under it, wherever it came from", () => {
+    expect(by(40, -540)).toBe("other");
+  });
+
+  it("only draws a piece to a place that asks for it", () => {
+    const plain = boxes.map(({ id, box }) => ({ id, box }));
+    expect(landsOn(plain, from, { x: 60, y: 640 })).toBeNull();
+  });
+
+  it("does not draw a piece to the place it was picked up from", () => {
+    expect(landsOn(boxes, { x: 100, y: 560 }, { x: 100, y: 610 })).toBeNull();
   });
 });
 

@@ -19,10 +19,10 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import {
   type Box,
-  dropBox,
   edgePush,
   HOLD_MS,
   HOLD_SLOP,
+  landsOn,
   type PullAxis,
   pullDecision,
 } from "./logic";
@@ -37,7 +37,12 @@ type Carried = {
   width: number;
   height: number;
 };
-type Target = { element: HTMLElement; accepts?: string[] };
+type Target = {
+  element: HTMLElement;
+  accepts?: string[];
+  /** A short slide toward it counts as letting go on it. */
+  draws?: boolean;
+};
 type Point = { x: number; y: number };
 
 type Area = {
@@ -145,7 +150,7 @@ export function DragArea({
     home: Point;
     press: Point;
     at: Point;
-    boxes: { id: string; box: Box }[];
+    boxes: { id: string; box: Box; draws?: boolean }[];
     over: string | null;
     frame: number;
     returning: boolean;
@@ -161,9 +166,9 @@ export function DragArea({
     if (!now) return;
     now.boxes = [...targets.current]
       .filter(([, target]) => fits(target, now.piece))
-      .map(([id, { element }]) => {
+      .map(([id, { element, draws }]) => {
         const { left, top, right, bottom } = element.getBoundingClientRect();
-        return { id, box: { left, top, right, bottom } };
+        return { id, draws, box: { left, top, right, bottom } };
       })
       // A row inside a day wins over the day around it.
       .sort((a, b) => sizeOf(a.box) - sizeOf(b.box));
@@ -235,7 +240,7 @@ export function DragArea({
           now.frame = 0;
           if (hand.current !== now || now.returning) return;
           place();
-          const id = dropBox(now.boxes, now.at.x, now.at.y, reach)?.id ?? null;
+          const id = landsOn(now.boxes, now.press, now.at, reach)?.id ?? null;
           if (id !== now.over) {
             now.over = id;
             setOver(id);
@@ -249,7 +254,7 @@ export function DragArea({
       release(x, y) {
         const now = hand.current;
         if (!now || now.returning) return;
-        const target = dropBox(now.boxes, x, y, reach);
+        const target = landsOn(now.boxes, now.press, { x, y }, reach);
         if (!target) return abandon();
         end();
         dropped.current(now.piece.id, target.id);
@@ -571,7 +576,7 @@ export function useCarried(): {
  * element, `armed` while a fitting piece is in the hand, and `over` while
  * that piece is on it. `DropTarget` is the ready-made version.
  */
-export function useDropTarget(id: string, accepts?: string[]) {
+export function useDropTarget(id: string, accepts?: string[], draws = false) {
   const area = use(AreaContext);
   const element = useRef<HTMLElement | null>(null);
   const ref = useCallback((node: HTMLElement | null) => {
@@ -584,8 +589,9 @@ export function useDropTarget(id: string, accepts?: string[]) {
     return add(id, {
       element: element.current,
       accepts: kinds === undefined ? undefined : kinds.split("|"),
+      draws,
     });
-  }, [add, id, kinds]);
+  }, [add, id, kinds, draws]);
 
   const piece = area?.carrying;
   const armed = Boolean(
@@ -603,16 +609,22 @@ export function useDropTarget(id: string, accepts?: string[]) {
 export function DropTarget({
   id,
   accepts,
+  draws,
   children,
   className,
 }: {
   id: string;
   /** The kinds of piece it takes. Leave out to take any. */
   accepts?: string[];
+  /**
+   * Draws a piece in: a short slide toward it is enough, without carrying the
+   * piece all the way. For the one place that is the obvious way to go.
+   */
+  draws?: boolean;
   children: ReactNode;
   className?: string;
 }) {
-  const { ref, armed, over } = useDropTarget(id, accepts);
+  const { ref, armed, over } = useDropTarget(id, accepts, draws);
   return (
     <div
       ref={ref}

@@ -9,6 +9,7 @@ import { AllBags } from "./all-bags";
 import { BagList } from "./bag-list";
 import { EditItem } from "./edit-item";
 import { OpenBag } from "./open-bag";
+import { useTyping } from "./use-typing";
 import { useRoom } from "./view-state";
 
 /** The bag that is open, or all of them, in the way someone chose to look. */
@@ -35,6 +36,7 @@ export function PackingRoom({
   const [editing, setEditing] = useState<string | null>(null);
   const bag = bags.find((one) => one.id === state.bag) ?? null;
   const item = items.find((one) => one.id === editing);
+  const typing = useTyping(bag, people);
   const asList = state.view !== "open" || selecting;
 
   return (
@@ -44,6 +46,7 @@ export function PackingRoom({
           bag={bag}
           people={people}
           links={links}
+          typing={typing}
           leftBehind={new Set(leftBehind)}
           onEdit={setEditing}
           empty={empty}
@@ -56,6 +59,7 @@ export function PackingRoom({
           bag={bag}
           people={people}
           links={links}
+          typing={typing}
           onEdit={setEditing}
         />
       ) : (
