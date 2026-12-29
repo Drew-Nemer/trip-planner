@@ -16,6 +16,9 @@ const NOTHING = {
   part: null,
   newName: null,
   bag: null,
+  wornFor: null,
+  insteadOf: null,
+  wearer: null,
   isBooked: false,
 };
 
@@ -115,6 +118,37 @@ describe("what a model reads", () => {
         "Red dress, Goes in Carry-on",
         "Wool hat, Stays at home",
         "Call the vet, To do",
+      ]
+    `);
+  });
+
+  it("takes what is worn, and how a piece looks", async () => {
+    expect(
+      await rowsFor(
+        "red dress and gold heels to dinner saturday, make the dress velvet, sam wears a blue suit to the spa",
+        item("red dress and gold heels to dinner saturday", {
+          do: "wear",
+          what: "red dress, gold heels",
+          wornFor: "Dinner",
+          day: "2027-03-06",
+        }),
+        item("make the dress velvet", {
+          do: "restyle",
+          what: "red dress",
+          newName: "velvet",
+        }),
+        item("sam wears a blue suit to the spa", {
+          do: "wear",
+          what: "blue suit",
+          wornFor: "Spa",
+          wearer: "Sam",
+        }),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "Red dress and Gold heels, Ann’s new look for Dinner, Sat, Mar 6",
+        "Red velvet dress, was Red dress, Looks like this from now on",
+        "Blue suit jacket and Blue suit trousers, Sam’s new look for Spa, Sat, Mar 6",
       ]
     `);
   });

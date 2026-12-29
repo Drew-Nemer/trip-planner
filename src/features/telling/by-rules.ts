@@ -11,13 +11,21 @@ import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { Meaning, Meant } from "./meant";
 import { asLine, plainTimes, withoutFillers } from "./spoken";
+import {
+  IT_LOOKS,
+  isGarment,
+  isPiece,
+  plansInClothes,
+  saysWhatFor,
+  WORN,
+} from "./worn-words";
 
 /** Between sentences, and where "then" starts the next thing. */
 const SENTENCES =
   /(?<!\b(?:st|mt|dr|mr|mrs|ms|rd|ave|vs|no))(?:[.!]+|(?<=\?))(?=\s|$)|[;\n]+|,?\s+(?:and\s+)?then,?\s+/i;
 /** Between things in one sentence, which may still be one thing. */
 const PARTS =
-  /(\s*,\s*(?:(?:and|but|plus|also)\s+)*|\s+(?:and|but|plus)\s+(?:also\s+)?)/i;
+  /(\s*,\s*(?:(?:and|but|plus|also)\s+)*|\s+(?:and|but|plus)\s+(?:also\s+)?|(?<!\b(?:i|we|be|am|are|is|not|\w+'\w+|on|of|to))\s+(?=wearing\b))/i;
 
 const I = "(?:(?:i|we)(?:'ve|'m|'re|'ll| have| am| are| had| will)?\\s+)?";
 const JUST = "(?:(?:already|also|just|both|finally|still|now)\\s+)*";
@@ -45,6 +53,8 @@ const isIn = (things: string, bag?: string): Meaning => ({
 
 /** Tried in this order, so "don't forget" is packing and not forgetting. */
 const ASKINGS: Asking[] = [
+  ...WORN,
+
   // To pack.
   [
     on(
@@ -243,6 +253,7 @@ const ASKINGS: Asking[] = [
     on("(?:booked|confirmed|reserved) (.+?)(?: (?:for|at|on) (.+))?"),
     (what, to) => [{ do: "book", what, ...(to && { to }) }],
   ],
+  IT_LOOKS,
 ];
 
 const CHATTER =
@@ -276,7 +287,7 @@ function asked(words: string): Meaning[] | null {
     if (!found) continue;
     const may = means(...found.slice(1).map((one) => one?.trim()));
     const [first] = may;
-    if (LISTS.has(first.do) && saysHour(text)) continue;
+    if (!first || (LISTS.has(first.do) && saysHour(text))) continue;
     return may;
   }
   return null;
@@ -291,6 +302,32 @@ const saysHour = (text: string) =>
 type Clause = { said: string; may: Meaning[] | null };
 
 const isList = ({ may }: Clause) => may !== null && LISTS.has(may[0].do);
+/** What goes on or comes off, which the next words may add to. */
+const wornIn = ({ may }: Clause) => (may?.[0].do === "wear" ? may[0] : null);
+
+/** Where clothes are what it is about, and not what is worn to it. */
+const SHOPS = /\b(?:shop|buy|get|pick|rent|return|fit|try|look|wash|clean)/i;
+
+/** "And the red one on Saturday", "and boots to the skating". */
+function wornElsewhere(part: string) {
+  const worn = wornIn({ said: part, may: asked(`wearing ${part}`) });
+  const things = worn?.plan && worn.things;
+  return things && (isGarment(things) || /\bones?\b/i.test(things))
+    ? worn
+    : null;
+}
+
+/** "Make the dress green and long": the second word is about it too. */
+function changedOn(
+  { may }: Clause,
+  part: string,
+  around: Around,
+): Meaning[] | null {
+  const [last] = may ?? [];
+  if (last?.do !== "restyle" || part.split(/\s+/).length > 3) return null;
+  if (isKnownPlan(part) || saysWhen(signsIn(part, around))) return null;
+  return isGarment(part) ? null : [{ ...last, as: `${last.as} ${part}` }];
+}
 
 /** What one part of a sentence says of when it is. */
 function signsIn(part: string, around: Around) {
@@ -319,12 +356,17 @@ function belongs(
   around: Around,
 ): boolean {
   const now = signsIn(part, around);
+  if (wornIn(before)) {
+    if (wornElsewhere(part)) return false;
+    return !now.hour && !now.day && (isGarment(part) || !isKnownPlan(part));
+  }
   if (isList(before)) return !now.hour && !now.startsWithDay;
   if (before.may && before.may[0].do !== "todo") return false;
   const was = signsIn(before.said, around);
   if (GOES_ON.test(part)) return !(now.hour && was.hour) || /^arr/i.test(part);
   if (now.hour && was.hour) return false;
   if (now.startsWithDay) return false;
+  if (isPiece(part) && SHOPS.test(before.said)) return true;
   const isAnd = !joint.includes(",");
   const endsAtPlace = /\b(?:at|in|near|from|to) (?:the )?\S+( \S+){0,3}$/i.test(
     before.said,
@@ -343,6 +385,9 @@ function belongs(
   }
   return isAnd || endsAtPlace;
 }
+
+/** Says that something else follows, and nothing of its own. */
+const CORRECTS = /^(?:no|nope|wait|sorry|oops|i mean|scratch that)$/i;
 
 /** Keeps the commas of an address out of the way while a line is parted. */
 const HELD = "\u0001";
@@ -364,12 +409,52 @@ function clausesOf(sentence: string, around: Around): Clause[] {
       continue;
     }
     const part = withoutFillers(piece.replaceAll(HELD, ","));
-    if (!part) continue;
+    if (!part || CORRECTS.test(part)) continue;
     const last = clauses.at(-1);
     const may = asked(part);
+    const dressed = may ? null : plansInClothes(part);
+    if (dressed) {
+      const [plan, clothes] = dressed;
+      clauses.push(
+        { said: plan, may: asked(plan) },
+        { said: clothes, may: asked(`wearing ${clothes}`) },
+      );
+      continue;
+    }
+    const [first] = may ?? [];
+    // "For dinner, I'm wearing the black dress", which is no dinner to add.
+    if (last && !last.may && saysWhatFor(last.said)) {
+      const words = first?.do === "wear" ? part : isGarment(part) && part;
+      const whole = words && asked(`${last.said}, ${words}`);
+      if (whole) {
+        last.said += joint + part;
+        last.may = whole;
+        continue;
+      }
+    }
     if (last && !may && STARTS.test(part) && !signsIn(last.said, around).hour) {
       last.said += ` at ${part.replace(STARTS, "")}`;
+    } else if (
+      last &&
+      !last.may &&
+      !may &&
+      joint.includes(",") &&
+      isPiece(part) &&
+      !SHOPS.test(last.said) &&
+      (isKnownPlan(last.said) || saysWhen(signsIn(last.said, around)))
+    ) {
+      // "Dinner at 7, red dress."
+      clauses.push({ said: part, may: asked(`wearing ${part}`) });
     } else if (last && !may && belongs(last, joint, part, around)) {
+      const worn = wornIn(last);
+      if (worn) {
+        // "To dinner, and gold heels": they are worn, and no part of dinner.
+        const key = worn.things || !worn.off ? "things" : "off";
+        const words = [worn[key], part].filter(Boolean).join(", ");
+        last.said += joint + part;
+        last.may = [{ ...worn, [key]: words }];
+        continue;
+      }
       const [list] = last.may ?? [];
       // "In the carry-on, and a hat": the hat is not in the bag's name.
       if (list?.do === "pack" && list.bag) {
@@ -382,6 +467,19 @@ function clausesOf(sentence: string, around: Around): Clause[] {
       last.said += joint + part;
       // With the whole of it, "pack my boots" is "pack my boots and hat".
       last.may = last.may && (asked(last.said) ?? last.may);
+    } else if (last && !may && changedOn(last, part, around)) {
+      last.may = changedOn(last, part, around);
+      last.said += joint + part;
+    } else if (last && !may && wornIn(last) && wornElsewhere(part)) {
+      const [before, now] = [wornIn(last), wornElsewhere(part)];
+      if (before?.plan || !before?.things || !now) {
+        clauses.push({ said: part, may: now && [now] });
+      } else {
+        // "The black dress and gold heels to dinner" is all for dinner.
+        const things = `${before.things}, ${now.things}`;
+        last.said += joint + part;
+        last.may = [{ ...before, things, plan: now.plan }];
+      }
     } else {
       clauses.push({ said: part, may });
     }
@@ -410,6 +508,15 @@ export function readTold(text: string, around: Around): Meant[] {
     for (const { said, may } of clausesOf(sentence, around)) {
       if (may) {
         told.push({ said, may });
+        continue;
+      }
+      // "And the scarf", or "Sam the suit to dinner", after what is worn.
+      const goesOn =
+        told.at(-1)?.may[0]?.do === "wear" &&
+        (isPiece(said) || wornElsewhere(said));
+      const worn = goesOn ? asked(`wearing ${said}`) : null;
+      if (worn) {
+        told.push({ said, may: worn });
         continue;
       }
       const from = { ...around, near };
@@ -455,19 +562,29 @@ export function readTold(text: string, around: Around): Meant[] {
   return told;
 }
 
+/** "Black dress and heels to dinner", typed as a look, is what is worn. */
+export const inFullFor = (into: "plan" | "pack" | "look", text: string) =>
+  into === "look" && !asked(text.trim()) && wornElsewhere(text.trim())
+    ? `Wearing ${text.trim()}`
+    : text;
+
 /**
  * Whether a line tells more than the one plan it is typed as, or something
  * other than what it is typed into. Everything else stays one Enter.
  */
 export function isTelling(
   text: string,
-  into: "plan" | "pack",
+  into: "plan" | "pack" | "look",
   around: Around,
 ): boolean {
   if (!/\s/.test(text.trim())) return false;
-  const told = readTold(text, around);
+  const told = readTold(inFullFor(into, text), around);
   const [first] = told;
   if (!first) return false;
+  // A look is given a name there, unless it is said what is worn.
+  if (into === "look") {
+    return first.may.some((one) => /^(?:wear|restyle|change)$/.test(one.do));
+  }
   // "Black boots, 3 sweaters" is what the line for things is for.
   if (into === "pack") {
     return first.may.length > 0 && first.may[0].do !== "plan";

@@ -23,7 +23,11 @@ import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
 import { mapLinkIn } from "@/features/places/map-link";
 import { type Hearing, hear } from "@/features/telling/actions";
-import { isInOwnWords, isTelling } from "@/features/telling/by-rules";
+import {
+  inFullFor,
+  isInOwnWords,
+  isTelling,
+} from "@/features/telling/by-rules";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { takeBack } from "./actions";
@@ -161,7 +165,7 @@ export function AddPanel(to: AddingTo) {
   const way = ways[adds];
   /** More than one plan, or something to change or tick: a list comes first. */
   const isTold = useMemo(
-    () => (adds === "plan" || adds === "pack") && isTelling(text, adds, around),
+    () => adds !== "todo" && isTelling(text, adds, around),
     [adds, text, around],
   );
   const canAdd = way.needsNoWords || text.trim() !== "";
@@ -256,10 +260,11 @@ export function AddPanel(to: AddingTo) {
 
   /** Holds what was told against the trip, and shows it to be looked over. */
   function listen() {
+    const words = adds === "todo" ? text : inFullFor(adds, text);
     startListening(async () => {
       try {
         const heard = await withSignal(() =>
-          hear(spaceKey, tripId, text, {
+          hear(spaceKey, tripId, words, {
             near,
             now: { today, minutes: now?.minutes ?? 0 },
             who: pack.who,

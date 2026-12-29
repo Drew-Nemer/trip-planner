@@ -26,7 +26,7 @@ import {
   swapIn,
   wornInEach,
 } from "./choices";
-import type { Restyled } from "./croquis/piece-editor";
+import type { Restyled } from "./croquis/restyle";
 import { renamedPiece, SLOT_VALUES, type Slot, slotFor } from "./garments";
 import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
 import { bagForLook, goesInto, type InBag, whereIs } from "./look-bag";

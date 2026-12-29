@@ -3,6 +3,7 @@
 import { z } from "zod";
 import type { PackBag } from "@/features/add-plan/use-pack-way";
 import { listActivities } from "@/features/itinerary/queries";
+import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { sortBags } from "@/features/packing/bags";
 import { forLeg, type Leg, legOf, notComing } from "@/features/packing/leg";
 import { listBags, listPackingItems } from "@/features/packing/queries";
@@ -43,15 +44,17 @@ export async function hear(
   from: z.input<typeof where>,
 ): Promise<Hearing> {
   const { near, now, who } = where.parse(from);
-  const [trip, plans, items, people, bags, space, me] = await Promise.all([
-    getTrip(spaceKey, id.parse(tripId)),
-    listActivities(spaceKey, tripId),
-    listPackingItems(spaceKey, tripId),
-    listPeople(spaceKey),
-    listBags(spaceKey, tripId),
-    getSpace(spaceKey),
-    getMe(spaceKey),
-  ]);
+  const [trip, plans, items, links, people, bags, space, me] =
+    await Promise.all([
+      getTrip(spaceKey, id.parse(tripId)),
+      listActivities(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      listPeople(spaceKey),
+      listBags(spaceKey, tripId),
+      getSpace(spaceKey),
+      getMe(spaceKey),
+    ]);
   const leg = legOf(trip);
   const days = eachDay(trip.start_date, trip.end_date);
   const around = {
@@ -66,6 +69,7 @@ export async function hear(
     plans,
     things: forLeg(items, leg),
     gone: notComing(items, leg),
+    looks: buildOutfitViews(links, items, plans),
     people,
     bags: sortBags(bags.onTrip, people).map(
       ({ id, name, kind, person_id, inside }): PackBag => ({
