@@ -517,6 +517,20 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "swipe-looks",
+    title: "Swipe through your looks",
+    summary: "One at a time, in the place you’ll wear it",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfits-view",
+        area: "outfits",
+        title: "Choose Carousel here",
+        body: "Swipe for the next look, or tap one in the row at the bottom. Tap her to change what she wears.",
+      },
+    ],
+  },
+  {
     id: "look-without-plan",
     title: "Add a look with no plan",
     summary: "Anywhere between getting up and bed",
