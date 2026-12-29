@@ -5,6 +5,7 @@ import { AnchorSheet } from "@/components/anchor-sheet";
 import { Field } from "@/components/field";
 import { SavedAccounts } from "@/features/accounts/saved-accounts";
 import { ShareLink } from "@/features/spaces/share-link";
+import { SupportLinks } from "@/features/support/support-links";
 import type { Space } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { renameSpace } from "./actions";
@@ -48,8 +49,8 @@ function Setting({
 
 /**
  * What belongs to the household as a whole, a line for each: its name, the
- * link that opens it and the Google accounts it is saved to, and the trips
- * that are over. Nothing here needs signing in.
+ * link that opens it and the Google accounts it is saved to, the trips that
+ * are over, and a word with whoever made this. Nothing here needs signing in.
  */
 export function SettingsSection({
   spaceKey,
@@ -104,6 +105,10 @@ export function SettingsSection({
 
       <Setting id="trips" title="Past trips">
         {pastTrips}
+      </Setting>
+
+      <Setting id="about" title="Feedback and privacy">
+        <SupportLinks />
       </Setting>
     </ul>
   );

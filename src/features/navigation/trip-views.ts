@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "@/lib/dates";
+import { addDays, daysBetween, isDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 /**
@@ -41,10 +41,9 @@ export type TripPlace = {
 /** Just enough of a trip to know how far it stretches. */
 export type TripSpan = { id: string; start_date: string; end_date: string };
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
+/** A day from an address, or nothing when there is no such day. */
 export function readDay(value: string | null | undefined): string | undefined {
-  return value && DAY.test(value) ? value : undefined;
+  return value && isDay(value) ? value : undefined;
 }
 
 /** What links said before both looks counted their days. */
