@@ -41,7 +41,7 @@ export function PastTrips({
     );
   }
   return (
-    <ul className="-mt-2 divide-y divide-border">
+    <ul className="-mt-1 divide-y divide-border">
       {past.map((trip) => (
         <li key={trip.id}>
           <OpenTrip

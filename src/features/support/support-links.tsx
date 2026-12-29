@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { SendButton } from "@/components/kit/motion";
+import { toast } from "@/components/kit/toast-store";
 import { Sheet } from "@/components/sheet";
+import { useKeptLine } from "@/components/use-kept";
 import { feedbackText } from "./feedback";
 
 const ROW =
@@ -43,11 +45,10 @@ export function SupportLinks() {
 }
 
 function Feedback() {
-  const [words, setWords] = useState("");
-  // Words that were sent or copied are safe: a new field with the same words
-  // in it closes without asking whether they may be lost.
-  const [handedOver, setHandedOver] = useState(0);
-  const keepWords = () => setHandedOver((times) => times + 1);
+  const [words, setWords] = useKeptLine("feedback");
+  // Copied words are safe, so the panel closes on them without a word. Any
+  // others count as not sent yet, also the ones this phone had kept.
+  const [copied, setCopied] = useState("");
   // Known only in the browser: a phone can share, most computers cannot.
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare(typeof navigator.share === "function"), []);
@@ -58,7 +59,8 @@ function Feedback() {
       <label className="block">
         <span className="field-label">What went wrong, and on which page?</span>
         <textarea
-          key={handedOver}
+          key={copied}
+          data-before={copied}
           className="input min-h-28 py-3"
           value={words}
           onChange={(event) => setWords(event.target.value)}
@@ -71,13 +73,19 @@ function Feedback() {
       </p>
       {words.trim() !== "" && (
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <CopyButton text={text} label="Copy" onCopied={keepWords} />
+          <CopyButton
+            text={text}
+            label="Copy"
+            onCopied={() => setCopied(words)}
+          />
           {canShare && (
             <SendButton
               onSend={() =>
                 navigator.share({ text }).then(
                   () => {
-                    keepWords();
+                    setWords("");
+                    setCopied("");
+                    toast("Sent");
                     return true;
                   },
                   () => false,

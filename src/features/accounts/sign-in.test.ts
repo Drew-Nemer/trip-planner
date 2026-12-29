@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   landingIn,
+  ownSpaces,
   pendingSave,
+  readOwnSpaces,
   readPendingSave,
   signInFailedAt,
 } from "./sign-in";
@@ -112,5 +114,26 @@ describe("the address to show that signing in did not finish", () => {
     expect(signInFailedAt(`${HOME}/profile#sharing`)).toBe(
       `${HOME}/profile?sign-in=failed#sharing`,
     );
+  });
+});
+
+describe("this device's own households, kept while signing in", () => {
+  it("come back as they were", () => {
+    expect(readOwnSpaces(ownSpaces([KEY, OTHER]))).toEqual([KEY, OTHER]);
+  });
+
+  it("are left out when they are not keys", () => {
+    expect(readOwnSpaces(ownSpaces([KEY, "no key", 7, null]))).toEqual([KEY]);
+    expect(readOwnSpaces(ownSpaces("all of them"))).toEqual([]);
+  });
+
+  it("are never more than a cookie can hold", () => {
+    expect(readOwnSpaces(ownSpaces(Array(200).fill(KEY)))).toHaveLength(5);
+  });
+
+  it("are nobody's when the cookie was changed or is gone", () => {
+    expect(readOwnSpaces(undefined)).toEqual([]);
+    expect(readOwnSpaces("{")).toEqual([]);
+    expect(readOwnSpaces('{"key":1}')).toEqual([]);
   });
 });

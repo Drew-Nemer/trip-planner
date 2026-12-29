@@ -28,6 +28,10 @@ export const text = (max: number) => z.string().trim().min(1).max(max);
 export const day = z.iso.date();
 export const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/);
 export const id = z.uuid();
+export const point = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+});
 
 /**
  * Validates a submitted form against a schema. Returns the parsed values, or

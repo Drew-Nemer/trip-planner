@@ -13,8 +13,7 @@ import { type Kept, PanelName, useKept } from "@/components/kit/panel-words";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
-import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
-import { figureOf } from "@/features/spaces/avatar";
+import { Whose } from "@/features/spaces/whose";
 import type { Bag, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import {
@@ -33,8 +32,8 @@ import {
   BAG_COLORS,
   BAG_KIND_VALUES,
   type BagOnTrip,
+  goesInBag,
   insideOf,
-  isOrganizer,
   MAX_POCKETS,
   parsePockets,
   readKind,
@@ -144,7 +143,7 @@ export function TripBagPanel({
       isOpen={isOpen}
       onClose={onClose}
     >
-      {isOrganizer(bag) && <GoesIn bag={bag} />}
+      {goesInBag(bag) && <GoesIn bag={bag} />}
       <button
         type="button"
         className={WIDE}
@@ -285,28 +284,17 @@ function BagPanel({
       {!page && (
         <>
           <div className="grid h-42 place-items-center">
-            <Standing bag={bag} carryOn={148} />
+            <Standing bag={{ kind, color: bag.color }} carryOn={148} />
           </div>
           <Colors bag={bag} onPick={(color) => change({ color })} />
           {people.length > 1 && (
-            <fieldset className="mt-3 flex flex-wrap gap-1.5">
-              <legend className="sr-only">Whose</legend>
-              {people.map((person) => (
-                <Owner
-                  key={person.id}
-                  faces={[person]}
-                  name={person.name}
-                  chosen={bag.person_id === person.id}
-                  onPick={() => change({ person_id: person.id })}
-                />
-              ))}
-              <Owner
-                faces={people.slice(0, 2)}
-                name={people.length === 2 ? "Both" : "Everyone"}
-                chosen={bag.person_id === null}
-                onPick={() => change({ person_id: null })}
-              />
-            </fieldset>
+            <Whose
+              people={people}
+              value={bag.person_id}
+              label="Whose"
+              nobody={people.length === 2 ? "Both" : "Everyone"}
+              onPick={(person_id) => change({ person_id })}
+            />
           )}
           {children}
         </>
@@ -344,47 +332,12 @@ function Colors({
   );
 }
 
-function Owner({
-  faces,
-  name,
-  chosen,
-  onPick,
-}: {
-  faces: Person[];
-  name: string;
-  chosen: boolean;
-  onPick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={chosen}
-      className={CHOICE}
-      onClick={onPick}
-    >
-      <span className="flex shrink-0 -space-x-3">
-        {faces.map((person) => (
-          <CroquisFigure
-            key={person.id}
-            looks={[]}
-            label=""
-            crop="face"
-            className="stage size-9 rounded-xl"
-            {...figureOf(person.avatar)}
-          />
-        ))}
-      </span>
-      <span className="as-typed min-w-0 truncate font-bold">{name}</span>
-    </button>
-  );
-}
-
 /** Which bag a small one lies in, or by itself. A tap does it, with Undo. */
 function GoesIn({ bag }: { bag: BagOnTrip }) {
   const { spaceKey, tripId, bags } = usePacking();
   const [inside, show] = useOptimistic(bag.inside);
   const [, startTransition] = useTransition();
-  const big = standing(bags).filter((one) => !isOrganizer(one));
+  const big = standing(bags).filter((one) => !goesInBag(one));
   if (big.length === 0) return null;
 
   const put = (into: string | null, words?: string) =>

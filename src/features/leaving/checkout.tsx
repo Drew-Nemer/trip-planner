@@ -3,11 +3,11 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
-import { dismissToast, toast } from "@/components/kit/toast";
+import { dismissToast } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { useNow } from "@/components/use-now";
 import { stampOf } from "@/features/itinerary/over";
-import { deletePackingItem } from "@/features/packing/actions";
+import { findThings } from "@/features/packing/typing";
 import type { BuildingName } from "@/features/pictures/building-files";
 import type { Scene } from "@/features/pictures/scenery";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
@@ -35,7 +35,7 @@ import styles from "./leaving.module.css";
 import type { Leaving } from "./leavings";
 import { hourOf, lightOutside } from "./light";
 import { OpenedRoom } from "./opened-room";
-import { isClear, PLACES, type Place } from "./places";
+import { isClear, PLACES, type Place, placeOf } from "./places";
 import { Shelf } from "./shelf";
 import { isDeparture, type Said } from "./steps";
 import { namesOf } from "./things";
@@ -194,32 +194,30 @@ export function Checkout(props: CheckoutProps) {
     lightsOut({ answers });
   }
 
-  async function add(thing: NewThing): Promise<boolean> {
-    let fresh: string[] = [];
-    const worked = await saved(async () => {
-      fresh = await addWhileLeaving(
-        spaceKey,
-        tripId,
-        { day, kind },
-        {
-          ...thing,
-          spot: thing.as === "spot" ? (opened ?? undefined) : undefined,
-        },
-      );
-    });
-    if (worked && fresh.length > 0) {
-      toast("Added.", {
-        action: {
-          label: "Undo",
-          onClick: () =>
-            saved(() =>
-              Promise.all(fresh.map((id) => deletePackingItem(spaceKey, id))),
-            ),
-        },
-      });
-    }
-    return worked;
-  }
+  const add = (thing: NewThing) =>
+    addWhileLeaving(
+      spaceKey,
+      tripId,
+      { day, kind },
+      {
+        ...thing,
+        spot: thing.as === "spot" ? (opened ?? undefined) : undefined,
+      },
+    );
+
+  /** What is on the list and could be meant, but isn't where it's added. */
+  const find = (typed: string) =>
+    findThings(
+      everyThing
+        .filter(
+          ({ item, answer, last }) =>
+            answer === "out" &&
+            !item.home_only &&
+            (opened ? placeOf(item) !== opened : !last),
+        )
+        .map(({ item }) => item),
+      typed,
+    ).map(({ name }) => name);
 
   const minutes = now?.minutes ?? hourOf(by ?? "12:00");
   const light = lightOutside(props.sun, minutes);
@@ -364,6 +362,8 @@ export function Checkout(props: CheckoutProps) {
         <div className={styles.foot}>{at ? roomFoot(at) : houseFoot()}</div>
         {adding && (
           <AddThing
+            spaceKey={spaceKey}
+            tripId={tripId}
             title={
               at
                 ? `Found: ${PLACES[at.place].label.toLowerCase()}`
@@ -374,7 +374,10 @@ export function Checkout(props: CheckoutProps) {
             kinds={kinds}
             whoFor={props.whoFor}
             bags={props.bags}
+            things={everyThing}
+            find={find}
             onAdd={add}
+            onAnswer={answer}
             onClose={() => setAdding(false)}
           />
         )}

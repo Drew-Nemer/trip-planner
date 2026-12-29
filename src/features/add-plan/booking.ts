@@ -40,6 +40,7 @@ export function bookedDraft(
     travelMode: null,
     // It has an address of its own, or none that is known.
     goesTo: null,
+    place: null,
     outside: null,
   };
 }

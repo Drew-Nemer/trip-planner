@@ -29,7 +29,7 @@ import { PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot } from "../garments";
 import { ONE_AT_A_TIME } from "../together";
 import { comesOff } from "../worn-pieces";
-import { openAddItem } from "./add-item";
+import { AddFirst, openAddItem } from "./add-item";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
 import { ForThePlan } from "./first-pieces";
@@ -173,10 +173,9 @@ function PartRail({ rod, head, empty }: RailLooks) {
           );
         })}
         {pieces.length === 0 && (
-          <p className="grid h-[86px] flex-1 place-items-center px-4 text-center text-sm font-semibold">
-            {empty ??
-              "Nothing here yet. The + at the top adds something and puts it on her."}
-          </p>
+          <div className="grid h-[86px] flex-1 place-items-center px-4 text-center text-sm font-semibold">
+            {empty ?? <AddFirst slot={slot} />}
+          </div>
         )}
       </>
     ),

@@ -96,6 +96,8 @@ export type Trip = {
   repacking_since: string | null;
   /** Off leaves pets out of this one trip. */
   pets_on: boolean;
+  /** The scenery picked by hand, for a trip without stops. See `landsOf`. */
+  scenery: string | null;
   created_at: string;
 };
 
@@ -106,6 +108,8 @@ export type Stop = {
   trip_id: string;
   place: string;
   arrive_on: string;
+  /** The scenery picked by hand. Empty, the app picks. See `landsOf`. */
+  scenery: string | null;
   created_at: string;
 };
 
@@ -512,8 +516,9 @@ export type Database = {
         | "travel_mode"
         | "repacking_since"
         | "pets_on"
+        | "scenery"
       >;
-      stops: Table<Stop, Generated>;
+      stops: Table<Stop, Generated | "scenery">;
       activities: Table<
         Activity,
         | Generated

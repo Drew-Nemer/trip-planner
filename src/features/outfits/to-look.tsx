@@ -74,6 +74,7 @@ export function ToLook({
       <Link
         href={routes.outfit(spaceKey, tripId, there)}
         replace={replace}
+        data-look-for={plan.id}
         aria-label={label}
         className={className}
         style={style}
@@ -94,6 +95,7 @@ export function ToLook({
   return (
     <button
       type="button"
+      data-look-for={plan.id}
       aria-haspopup={canPick ? "dialog" : undefined}
       aria-label={label}
       aria-busy={pending}

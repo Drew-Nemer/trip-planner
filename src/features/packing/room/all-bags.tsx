@@ -6,7 +6,7 @@ import { DragPiece, DropTarget } from "@/components/kit/motion";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { AddBag } from "../add-bag";
-import { bagOwner, isOrganizer, standing, withInside } from "../bags";
+import { bagOwner, goesInBag, standing, withInside } from "../bags";
 import { LEFT } from "../drop";
 import { filterByWho, inNoBag, progress } from "../group";
 import { usePacking } from "../selection";
@@ -73,7 +73,7 @@ export function AllBags({
                 key={bag.id}
                 id={bag.id}
                 // Another small bag only goes in a big one.
-                accepts={isOrganizer(bag) ? [LEFT] : undefined}
+                accepts={goesInBag(bag) ? [LEFT] : undefined}
                 className="rounded-2xl"
               >
                 <StandingBag
@@ -87,7 +87,7 @@ export function AllBags({
                   packed={inside.packed}
                   total={inside.total}
                   aimed={isAimed(typing, bag)}
-                  movable={isOrganizer(bag)}
+                  movable={goesInBag(bag)}
                   onClick={() => go({ bag: bag.id }, { push: true })}
                 />
               </DropTarget>
@@ -96,20 +96,22 @@ export function AllBags({
         </div>
       )}
 
-      <div className="mt-8 mb-4 flex min-h-11 items-center justify-between gap-3">
-        <h2 className="min-w-0 font-display text-3xl leading-9">
-          {bags.length === 0
-            ? "No bags yet"
-            : loose.length > 0
-              ? `${loose.length} in no bag`
-              : all.length > 0
-                ? "Everything has a bag"
-                : "Nothing to pack yet"}
-        </h2>
-        <AddBag people={people} />
-      </div>
-
-      {all.length === 0 && !typing.open && empty}
+      {all.length === 0 && !typing.open ? (
+        empty
+      ) : (
+        <div className="mt-8 mb-4 flex min-h-11 items-center justify-between gap-3">
+          <h2 className="min-w-0 font-display text-3xl leading-9">
+            {bags.length === 0
+              ? "No bags yet"
+              : loose.length > 0
+                ? `${loose.length} in no bag`
+                : all.length > 0
+                  ? "Everything has a bag"
+                  : "Nothing to pack yet"}
+          </h2>
+          <AddBag people={people} />
+        </div>
+      )}
       <ul className={styles.quilt}>
         {loose.map((item) => (
           <li key={item.id}>

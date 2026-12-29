@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Starts everything the browser walk needs: a database with every migration,
-# the API in front of it, and the built app on port $PORT. Playwright runs
-# this and stops it again. Run `npm run build` first.
+# the API in front of it, and the built app on port $PORT, with https on
+# $HTTPS_PORT. Playwright runs this and stops it again. Run `npm run build`
+# first.
 #
 #   DATABASE_URL  an empty scratch database that asks for no password, like
 #                 postgres://postgres@localhost:5432/postgres. Never the hosted
@@ -11,6 +12,7 @@ set -euo pipefail
 
 : "${DATABASE_URL:?Set DATABASE_URL to an empty scratch database}"
 : "${PORT:?Set PORT}"
+: "${HTTPS_PORT:?Set HTTPS_PORT}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/.."
 api_port=54331
@@ -39,6 +41,12 @@ exec >> "$log" 2>&1
 trap 'kill $(jobs -p) 2> /dev/null' EXIT
 ${POSTGREST:-docker run --rm --network host --env PGRST_DB_URI --env PGRST_DB_SCHEMAS --env PGRST_DB_ANON_ROLE --env PGRST_SERVER_PORT postgrest/postgrest:v13.0.4} &
 node "$here/gateway.mjs" $gateway_port $api_port &
+
+# A certificate for this machine alone, made anew each time.
+cert="$(mktemp -d)"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+  -addext subjectAltName=DNS:localhost -keyout "$cert/key" -out "$cert/cert"
+node "$here/https.mjs" "$HTTPS_PORT" "$PORT" "$cert/key" "$cert/cert" &
 
 # The walk checks the app itself, so what the app talks to has to be up first.
 until (echo > "/dev/tcp/127.0.0.1/$api_port") 2> /dev/null; do sleep 0.2; done

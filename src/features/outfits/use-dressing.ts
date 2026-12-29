@@ -15,7 +15,7 @@ import {
   flyOutOfBag,
   slideAcross,
 } from "@/components/kit/motion";
-import { saved } from "@/components/save-failed";
+import { saved, withSignal } from "@/components/save-failed";
 import type { Bag, PackingItem } from "@/lib/database.types";
 import {
   type Choices,
@@ -27,19 +27,14 @@ import {
   wornInEach,
 } from "./choices";
 import type { Restyled } from "./croquis/piece-editor";
-import {
-  renamedPiece,
-  SLOT_VALUES,
-  type Slot,
-  slotFor,
-  slotTyped,
-} from "./garments";
+import { renamedPiece, SLOT_VALUES, type Slot, slotFor } from "./garments";
 import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
 import { bagForLook, goesInto, type InBag, whereIs } from "./look-bag";
 import { allPacked, isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
 import { typedPieces } from "./sets";
 import { takenOffBy, takesPlaceOf } from "./together";
+import { newPiece, packedAs, sameName } from "./typed";
 import type { InHand } from "./worn-pieces";
 
 /** What there is to dress with, and how each change is kept. */
@@ -56,10 +51,16 @@ export type Wardrobe = {
   /** These come off one choice and those go on it, together. */
   onSwap: (off: string[], on: string[], choice: number) => Promise<unknown>;
   /**
-   * Adds typed pieces to one choice; the slot is where they were typed. Says
-   * which of them are new on the packing list.
+   * Adds typed pieces to one choice, in place of what is `off`; the slot is
+   * where they were typed. `made` are those she wears already, with the ids
+   * they got here. Says which are new on the packing list.
    */
-  onAdd: (text: string, typedUnder: Slot, choice: number) => Promise<string[]>;
+  onAdd: (
+    text: string,
+    typedUnder: Slot,
+    choice: number,
+    and: { off: string[]; made: { name: string; id: string }[] },
+  ) => Promise<string[]>;
   /** Takes pieces that were typed by mistake off the packing list again. */
   onForget: (ids: string[]) => Promise<unknown>;
   /** After a swap: the choice gets back what came off, the swap is the next. */
@@ -134,11 +135,14 @@ export function useDressing({
   const shown = Math.min(choice, look.count);
   const looks = wornInEach(look);
   const on = looks[shown - 1];
-  const [closet, alter] = useOptimistic(
+  const [closet, changeCloset] = useOptimistic(
     kept,
-    (current, change: (piece: PackingItem) => PackingItem) =>
-      current.map(change),
+    (current, next: (now: PackingItem[]) => PackingItem[]) => next(current),
   );
+  const alter = (change: (piece: PackingItem) => PackingItem) =>
+    changeCloset((now) => now.map(change));
+  /** New pieces that are still being saved, and whether that worked. */
+  const arriving = useRef(new Map<string, Promise<boolean>>());
   const packed = closet.flatMap((piece) => (piece.packed ? [piece.id] : []));
   const [, startTransition] = useTransition();
 
@@ -327,29 +331,81 @@ export function useDressing({
     }
   };
 
-  /** What was typed goes on, in place of what was on there. */
+  /**
+   * What was typed goes on at once, in place of what was on there: on a slow
+   * line the save takes many seconds. If it fails the piece is gone again, and
+   * so does this, for the box to give the words back.
+   */
   const addTyped = async (text: string) => {
     if (refuse()) return;
-    const pieces = typedPieces(text, closet).map((name) => ({
-      name,
-      slot: slotTyped(name, slot),
-    }));
-    if (pieces.length === 0) return;
-    const goes = pieces[0].slot;
-    const typed = new Set(pieces.map(({ name }) => name.toLowerCase()));
-    const off = takenOffBy(pieces, wearing)
-      .filter((worn) => !typed.has(worn.name.toLowerCase()))
-      .map((worn) => worn.id);
-    const before: Step = { worn: on, choice: shown };
+    const names = typedPieces(text, closet).filter(
+      (name, at, all) => all.findIndex((each) => sameName(each, name)) === at,
+    );
+    if (names.length === 0) return;
+    const pieces = names.map(
+      (name) =>
+        packedAs(name, closet, wearerId) ?? newPiece(name, slot, wearerId),
+    );
+    const made = pieces.filter((piece) => !closet.includes(piece));
+    const ids = idsOf(pieces);
+    const off = takenOffBy(
+      pieces.map((piece) => ({ ...piece, slot: slotFor(piece) })),
+      wearing,
+    )
+      .map((worn) => worn.id)
+      .filter((id) => !ids.includes(id));
+    const before: Step = { worn: on, choice: shown, made: idsOf(made) };
     step(before);
     setOpened(true);
-    const made = await onAdd(text, slot, shown);
-    setSteps((steps) =>
-      steps.map((each) => (each === before ? { ...before, made } : each)),
-    );
-    // On first and off second, so a failure leaves one too many, never none.
-    if (off.length > 0) await onSwap(off, [], shown);
+    const goes = slotFor(pieces[0]);
     if (goes !== slot) open(goes);
+
+    const saving = new Promise<void>((done, failed) => {
+      startTransition(async () => {
+        changeCloset((now) => [
+          ...now,
+          ...made.filter(({ id }) => !now.some((piece) => piece.id === id)),
+        ]);
+        change((now) => swapIn(now, shown, off, ids));
+        try {
+          const added = await withSignal(() =>
+            onAdd(text, slot, shown, {
+              off,
+              made: made.map(({ name, id }) => ({ name, id })),
+            }),
+          );
+          setSteps((steps) =>
+            steps.map((each) =>
+              each === before ? { ...before, made: added } : each,
+            ),
+          );
+          done();
+        } catch (error) {
+          failed(error);
+        }
+      });
+    });
+    const arrived = saving.then(
+      () => true,
+      () => false,
+    );
+    for (const { id } of made) arriving.current.set(id, arrived);
+    await saving;
+  };
+
+  /** A tick is sent by itself, so for a piece still being saved it waits. */
+  const tick = (ids: string[], nowPacked: boolean) => {
+    const late = ids.filter((id) => arriving.current.has(id));
+    const there = ids.filter((id) => !late.includes(id));
+    if (there.length > 0) onPack(there, nowPacked);
+    for (const id of late) {
+      startTransition(async () => {
+        alter((piece) =>
+          piece.id === id ? { ...piece, packed: nowPacked } : piece,
+        );
+        if (await arriving.current.get(id)) onPack([id], nowPacked);
+      });
+    }
   };
 
   const keep = (id: string, { name, look }: Restyled) =>
@@ -494,7 +550,7 @@ export function useDressing({
     if (!flown) fly(changed, nowPacked);
     step({ bagged: changed.map(whereIs) });
     if (nowPacked) setOpened(false);
-    if (ticks.length > 0) onPack(idsOf(ticks), nowPacked);
+    if (ticks.length > 0) tick(idsOf(ticks), nowPacked);
     if (bag && moves.length > 0 && (here || isConnected())) {
       putInto(moves.map((piece) => ({ id: piece.id, ...meantFor(bag) })));
     }
@@ -539,7 +595,7 @@ export function useDressing({
       const some = ticks.filter((was) => was.packed === into);
       if (some.length === 0) continue;
       fly(some, into);
-      onPack(idsOf(some), into);
+      tick(idsOf(some), into);
     }
     // Another bag was chosen: the first one stands there again.
     if (ticks.length === 0) setBagId(null);

@@ -28,7 +28,7 @@ import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
-import { day, id, text, time } from "@/lib/forms";
+import { day, id, point, text, time } from "@/lib/forms";
 
 const typed = z.object({
   title: text(120),
@@ -36,6 +36,9 @@ const typed = z.object({
   status: z.enum(ACTIVITY_STATUS_VALUES),
   travel_mode: z.enum(TRAVEL_MODE_VALUES).nullable(),
   goes_to: z.enum(["stay", "home"]).nullable(),
+  location: text(300).nullable(),
+  /** Where the map has it, when it was picked from the map. */
+  point: point.nullable(),
   /** Null for an idea that has no day yet. */
   day: day.nullable(),
   start_time: time.nullable(),

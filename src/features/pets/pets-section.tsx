@@ -2,8 +2,8 @@ import { Rail, RailItem } from "@/components/kit/rail";
 import { StandingTile, TILE_BUTTON } from "@/components/standing-tile";
 import { getSpace } from "@/features/spaces/queries";
 import { setPetsOn } from "./actions";
+import { AddPet, EditPet } from "./pet-panel";
 import { PetPicture } from "./pet-picture";
-import { AddPet, EditPet } from "./pet-sheets";
 import { PetsOnOff } from "./pets-switch";
 import { listPets } from "./queries";
 
@@ -25,6 +25,7 @@ export async function PetsSection({ spaceKey }: { spaceKey: string }) {
           <EditPet
             pet={pet}
             spaceKey={spaceKey}
+            opensWhenNew
             triggerClassName={TILE_BUTTON}
             trigger={
               <StandingTile

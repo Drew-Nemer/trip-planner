@@ -32,7 +32,8 @@ export function BagPicture({
   isEmpty,
   className,
 }: {
-  bag: Pick<Bag, "kind" | "color">;
+  /** One that lies in another bag is drawn the way it lies there. */
+  bag: Pick<Bag, "kind" | "color"> & { inside?: string | null };
   /** In pixels, or any CSS length. Its width follows from its own shape. */
   height: number | string;
   /** Nothing is in it, which a bag that can be seen through shows. */
@@ -49,6 +50,8 @@ export function BagPicture({
     >
       {/* biome-ignore lint/performance/noImgElement: a small drawing that ships with the app */}
       <img
+        // A new one, so another drawing never shows in this one's measures.
+        key={picture.src}
         src={picture.src}
         alt=""
         draggable={false}

@@ -1,6 +1,5 @@
 import { Plus } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
-import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Letter, NamePlate } from "@/components/kit/day";
 import { figureOf } from "@/features/spaces/avatar";
@@ -14,6 +13,8 @@ import { placeAtEnd } from "../place";
 import type { OutfitView } from "../queries";
 import lockClosed from "../room/pictures/lock-closed.webp";
 import { ToLook } from "../to-look";
+import { carryId, kindOf } from "./carry";
+import { HangerBox, LookLink } from "./carry-looks";
 import { letters } from "./fit";
 import { standId } from "./hrefs";
 import { StartLook } from "./new-look";
@@ -57,33 +58,56 @@ const sizes = (stand: Stand, figures = 1, locked = false) =>
     "--figures": figures,
   }) as CSSProperties;
 
+const HangerDrawing = () => (
+  <svg
+    viewBox="0 0 60 36"
+    className="block w-full"
+    fill="none"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path
+      d="M30 19V14C30 11 35 11 35 6.5A5 5 0 0 0 25 6"
+      stroke="#b98a3e"
+      strokeWidth="2.6"
+    />
+    <path
+      d="M30 19C22 20 14 27 5 31.5Q3 33.5 6 33.5H54Q57 33.5 55 31.5C46 27 38 20 30 19Z"
+      stroke="#7c4a2e"
+      strokeWidth="3.4"
+    />
+  </svg>
+);
+
+const Rod = () => <span className={styles.rod} />;
+
+/** What a look is for, under its empty hanger. */
+const Subject = ({ object }: { object: StaticImageData | null }) =>
+  object && <Image src={object} alt="" className={styles.subject} />;
+
 /**
- * Nothing to wear yet: an empty hanger on a short rail, and under it what the
- * look is for.
+ * Nothing to wear yet: an empty hanger on a short rail. For someone who has
+ * no looks at all, a plus on it says that a tap starts one.
  */
-const Hanger = ({ object }: { object: StaticImageData | null }) => (
+const Hanger = ({
+  object,
+  plus = false,
+}: {
+  object: StaticImageData | null;
+  plus?: boolean;
+}) => (
   <>
-    <span className={styles.rod} />
-    <svg
-      viewBox="0 0 60 36"
-      className={styles.hanger}
-      fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path
-        d="M30 19V14C30 11 35 11 35 6.5A5 5 0 0 0 25 6"
-        stroke="#b98a3e"
-        strokeWidth="2.6"
-      />
-      <path
-        d="M30 19C22 20 14 27 5 31.5Q3 33.5 6 33.5H54Q57 33.5 55 31.5C46 27 38 20 30 19Z"
-        stroke="#7c4a2e"
-        strokeWidth="3.4"
-      />
-    </svg>
-    {object && <Image src={object} alt="" className={styles.subject} />}
+    <Rod />
+    <span className={styles.hanger}>
+      <HangerDrawing />
+      {plus && (
+        <span className={styles.plus}>
+          <Plus className="size-5" strokeWidth={2.4} aria-hidden />
+        </span>
+      )}
+    </span>
+    <Subject object={object} />
   </>
 );
 
@@ -142,11 +166,16 @@ export function LookStand({
   // Started, with nothing on yet: the same hanger as a plan without a look.
   const bare = isBare(stand);
   const locked = isLocked(outfit);
-  // The one that counts first, then the others in order behind it.
-  const order = [
-    front,
-    ...outfit.looks.keys().filter((choice) => choice !== front),
-  ];
+  const figure = (choice: number) => (
+    <OutfitFigure
+      pieces={worn(outfit.looks[choice])}
+      label={`${stand.name} outfit`}
+      styling={outfit.styling}
+      figure={wearer ? figureOf(wearer.avatar) : undefined}
+    />
+  );
+  // The other choices stand in order behind the one that counts.
+  const others = [...outfit.looks.keys()].filter((choice) => choice !== front);
   return (
     <li
       className={styles.stand}
@@ -157,40 +186,42 @@ export function LookStand({
       data-told={told ? "" : undefined}
       data-dressing={isDressing ? "" : undefined}
     >
-      <Link
+      <LookLink
+        id={carryId(stand)}
+        kind={kindOf(stand) ?? ""}
+        hangs={bare}
+        front={bare ? <HangerDrawing /> : figure(front)}
+        behind={
+          bare ? (
+            <Rod />
+          ) : (
+            <>
+              <span className={styles.shadow} />
+              {others
+                .map((choice, at) => (
+                  <span
+                    key={choice}
+                    className={styles.figure}
+                    style={{
+                      translate: `calc(${at + 1} * var(--step)) 0`,
+                      scale: 1 - (at + 1) * 0.04,
+                      transformOrigin: "50% 100%",
+                    }}
+                  >
+                    {figure(choice)}
+                  </span>
+                ))
+                .reverse()}
+            </>
+          )
+        }
         href={`${routes.outfit(spaceKey, outfit.trip_id, outfit.id)}${day ? `&day=${day}` : ""}`}
         aria-current={isDressing ? "page" : undefined}
         data-tour="outfit-figure"
         aria-label={lookLabel(stand, outfit)}
         className={styles.look}
       >
-        {bare ? (
-          <Hanger object={object} />
-        ) : (
-          <>
-            <span className={styles.shadow} />
-            {order
-              .map((choice, behind) => (
-                <span
-                  key={choice}
-                  className={styles.figure}
-                  style={{
-                    translate: `calc(${behind} * var(--step)) 0`,
-                    scale: 1 - behind * 0.04,
-                    transformOrigin: "50% 100%",
-                  }}
-                >
-                  <OutfitFigure
-                    pieces={worn(outfit.looks[choice])}
-                    label={`${stand.name} outfit`}
-                    styling={outfit.styling}
-                    figure={wearer ? figureOf(wearer.avatar) : undefined}
-                  />
-                </span>
-              ))
-              .reverse()}
-          </>
-        )}
+        {bare && <Subject object={object} />}
         {!locked && (
           <ToPack
             pieces={worn(outfit.pieces.filter(({ packed }) => !packed))}
@@ -213,7 +244,7 @@ export function LookStand({
             )}
           </span>
         )}
-      </Link>
+      </LookLink>
       {told && <p className={styles.told}>{told}</p>}
       <Plate name={stand.name} empty={bare} locked={locked} />
     </li>
@@ -226,6 +257,7 @@ export function EmptyStand({
   plan,
   object,
   wearer,
+  isFirst = false,
   told,
 }: {
   stand: Stand;
@@ -234,13 +266,15 @@ export function EmptyStand({
   object: StaticImageData | null;
   /** Whose shelf it is. */
   wearer: Person | null;
+  /** They have no looks yet, so this may be the first hanger they see. */
+  isFirst?: boolean;
   told?: ReactNode;
 }) {
   return (
-    <li
+    <HangerBox
       className={styles.stand}
       data-tour="outfit-undressed"
-      data-look={standId({ plan: plan.id })}
+      stand={standId({ plan: plan.id })}
       data-plan={plan.id}
       data-told={told ? "" : undefined}
       style={sizes(stand)}
@@ -256,11 +290,11 @@ export function EmptyStand({
         }
         className={styles.look}
       >
-        <Hanger object={object} />
+        <Hanger object={object} plus={isFirst} />
       </ToLook>
       {told && <p className={styles.told}>{told}</p>}
       <Plate name={stand.name} empty />
-    </li>
+    </HangerBox>
   );
 }
 
