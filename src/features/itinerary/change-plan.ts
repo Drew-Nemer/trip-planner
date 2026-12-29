@@ -34,6 +34,9 @@ export type PlanFields = Pick<
 /** One change, as a person makes it: only what they touched. */
 export type PlanChange = Partial<Omit<PlanFields, "skipped_from">>;
 
+/** Said when the other person deleted the plan that is still open here. */
+export const PLAN_GONE = "Someone deleted this plan, so it can’t be changed.";
+
 /** What plans were before a change, for putting them back. */
 export type PlanBefore = { id: string; was: Partial<PlanFields> }[];
 

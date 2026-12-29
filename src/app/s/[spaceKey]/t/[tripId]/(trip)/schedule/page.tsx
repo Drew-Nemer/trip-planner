@@ -2,8 +2,8 @@ import { CalendarDays, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import { Empty } from "@/components/empty";
 import { QuickAdd } from "@/components/quick-add";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { quickAddActivity } from "@/features/itinerary/actions";
-import { AddPlan } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
@@ -207,9 +207,8 @@ export default async function SchedulePage({
           }
           zoom={{ look: "calendar", days: span }}
           add={
-            <AddPlan
-              spaceKey={spaceKey}
-              tripId={tripId}
+            <AddAnything
+              page="trip"
               day={shown.length === 1 ? first : undefined}
             />
           }

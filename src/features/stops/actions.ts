@@ -6,67 +6,129 @@ import { z } from "zod";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap, unwrapRow } from "@/lib/db";
-import { type ActionResult, day, id, ok, parseForm, text } from "@/lib/forms";
+import { day, id, parseForm, text } from "@/lib/forms";
 
 const stop = z.object({ place: text(120), arrive_on: day });
+
+type Dates = { start_date: string; end_date: string };
+
+/** What a stop changed, for taking it back. */
+export type StopSaved =
+  | {
+      ok: true;
+      /** The trip's days, when the stop made the trip longer. */
+      longer: { was: Dates; is: Dates } | null;
+      /** The stop, and what it was before. Null when it is new. */
+      stop: { id: string; was: { place: string; arrive_on: string } | null };
+    }
+  | { ok: false; error: string };
 
 /**
  * Stretches the trip to take in a stop's arrival day, so adding "Paris, from
  * the 12th" to a trip that ended on the 10th just makes the trip longer.
  */
 async function stretchTrip(spaceKey: string, tripId: string, arriveOn: string) {
-  const trip = await getTrip(spaceKey, tripId);
-  if (arriveOn >= trip.start_date && arriveOn <= trip.end_date) return;
-  unwrap(
-    await db(spaceKey)
-      .from("trips")
-      .update({
-        start_date: arriveOn < trip.start_date ? arriveOn : trip.start_date,
-        end_date: arriveOn > trip.end_date ? arriveOn : trip.end_date,
-      })
-      .eq("id", trip.id),
-  );
+  const { id, start_date, end_date } = await getTrip(spaceKey, tripId);
+  if (arriveOn >= start_date && arriveOn <= end_date) return null;
+  const is = {
+    start_date: arriveOn < start_date ? arriveOn : start_date,
+    end_date: arriveOn > end_date ? arriveOn : end_date,
+  };
+  unwrap(await db(spaceKey).from("trips").update(is).eq("id", id));
+  return { was: { start_date, end_date }, is };
 }
 
 export async function addStop(
   spaceKey: string,
   tripId: string,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<StopSaved> {
   const parsed = parseForm(stop, formData);
   if ("failure" in parsed) return parsed.failure;
   const trip = await getTrip(spaceKey, tripId);
-  unwrap(
+  const added = unwrapRow(
     await db(spaceKey)
       .from("stops")
-      .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id }),
+      .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id })
+      .select("id")
+      .single(),
   );
-  await stretchTrip(spaceKey, trip.id, parsed.data.arrive_on);
+  const longer = await stretchTrip(spaceKey, trip.id, parsed.data.arrive_on);
   // Plans are looked up by name in their stop's town, so a new stop moves them.
   after(() => locateTrip(spaceKey, trip.id));
   refresh();
-  return ok;
+  return { ok: true, longer, stop: { id: added.id, was: null } };
 }
 
 export async function updateStop(
   spaceKey: string,
   stopId: string,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<StopSaved> {
   const parsed = parseForm(stop, formData);
   if ("failure" in parsed) return parsed.failure;
-  const saved = unwrapRow(
-    await db(spaceKey)
+  const client = db(spaceKey);
+  const [was] = unwrap(
+    await client
       .from("stops")
-      .update(parsed.data)
-      .eq("id", id.parse(stopId))
-      .select("trip_id")
-      .single(),
+      .select("trip_id, place, arrive_on")
+      .eq("id", id.parse(stopId)),
   );
-  await stretchTrip(spaceKey, saved.trip_id, parsed.data.arrive_on);
-  after(() => locateTrip(spaceKey, saved.trip_id));
+  if (!was) {
+    return {
+      ok: false,
+      error: "Someone removed this stop, so it can’t be changed.",
+    };
+  }
+  unwrap(await client.from("stops").update(parsed.data).eq("id", stopId));
+  const longer = await stretchTrip(
+    spaceKey,
+    was.trip_id,
+    parsed.data.arrive_on,
+  );
+  after(() => locateTrip(spaceKey, was.trip_id));
   refresh();
-  return ok;
+  const { place, arrive_on } = was;
+  return {
+    ok: true,
+    longer,
+    stop: { id: stopId, was: { place, arrive_on } },
+  };
+}
+
+const saved = z.object({
+  longer: z.object({
+    was: z.object({ start_date: day, end_date: day }),
+    is: z.object({ start_date: day, end_date: day }),
+  }),
+  stop: z.object({ id, was: stop.nullable() }),
+});
+
+/** Takes back a stop that made the trip longer, and the days it added. */
+export async function undoStop(
+  spaceKey: string,
+  tripId: string,
+  change: z.input<typeof saved>,
+) {
+  const { longer, stop: changed } = saved.parse(change);
+  const client = db(spaceKey);
+  const stops = client.from("stops");
+  unwrap(
+    changed.was
+      ? await stops.update(changed.was).eq("id", changed.id)
+      : await stops.delete().eq("id", changed.id),
+  );
+  // Only the days this stop set: someone may have changed them since.
+  unwrap(
+    await client
+      .from("trips")
+      .update(longer.was)
+      .eq("id", id.parse(tripId))
+      .eq("start_date", longer.is.start_date)
+      .eq("end_date", longer.is.end_date),
+  );
+  after(() => locateTrip(spaceKey, tripId));
+  refresh();
 }
 
 export async function deleteStop(spaceKey: string, stopId: string) {

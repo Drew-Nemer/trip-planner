@@ -88,7 +88,7 @@ export default async function PetsPage({
             <SendToSitter message={message} />
           ) : (
             (on || pets.length === 0) && (
-              <AddButton adds="Pet" title="Add a pet">
+              <AddButton title="Add a pet">
                 <NewPetForm spaceKey={spaceKey} />
               </AddButton>
             )

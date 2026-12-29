@@ -12,6 +12,7 @@ import {
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { fetchPicture, savePhoto, showPhoto } from "./actions";
+import type { PhotoKind } from "./kinds";
 import { shrink } from "./shrink";
 
 /** A plan's own photo, and what can be done with it. */
@@ -37,6 +38,12 @@ async function copyOf(photo: string): Promise<Blob | null> {
   }
 }
 
+/** What each kind is called when something was done with it. */
+const NAMES: Record<PhotoKind, string> = {
+  photo: "Photo",
+  ticket: "Ticket picture",
+};
+
 /**
  * What can be done with a plan's own photo. Each of the three happens at
  * once and says so, with Undo: adding, changing and taking off.
@@ -45,6 +52,7 @@ export function usePhoto(
   spaceKey: string,
   planId: string,
   photo: string | null,
+  kind: PhotoKind = "photo",
 ): OwnPhoto {
   // Shown straight from the phone until the kept one arrives.
   const [onItsWay, setOnItsWay] = useState<string | null>(null);
@@ -68,16 +76,17 @@ export function usePhoto(
     form.set("photo", picture, "photo");
     let kept = false;
     await saved(async () => {
-      const result = await savePhoto(spaceKey, planId, form);
+      const result = await savePhoto(spaceKey, planId, form, kind);
       kept = result.ok;
       if (!result.ok) setProblem(result.error);
     });
     return kept;
   };
-  const show = (on: boolean) => saved(() => showPhoto(spaceKey, planId, on));
+  const show = (on: boolean) =>
+    saved(() => showPhoto(spaceKey, planId, on, kind));
   /** Says what was done. The plan may be closed by the time Undo is pressed. */
-  const say = (text: string, undo: (() => Promise<unknown>) | null) =>
-    toast(text, {
+  const say = (what: string, undo: (() => Promise<unknown>) | null) =>
+    toast(`${NAMES[kind]} ${what}`, {
       action: undo
         ? {
             label: "Undo",
@@ -100,8 +109,8 @@ export function usePhoto(
     setOnItsWay(URL.createObjectURL(small));
     const before = photo && (await copyOf(photo));
     if (await keep(small)) {
-      if (!photo) say("Photo added", () => show(false));
-      else say("Photo changed", before ? () => keep(before) : null);
+      if (!photo) say("added", () => show(false));
+      else say("changed", before ? () => keep(before) : null);
     }
   };
 
@@ -120,7 +129,7 @@ export function usePhoto(
       }),
     takeOff: () =>
       start(async () => {
-        if (await show(false)) say("Photo removed", () => show(true));
+        if (await show(false)) say("removed", () => show(true));
       }),
   };
 }

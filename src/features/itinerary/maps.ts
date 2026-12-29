@@ -19,17 +19,17 @@ const MAPS_MODE: Record<TravelMode, string | null> = {
 };
 
 /**
- * Directions the way they are going. Without `from` they start wherever the
- * device is.
+ * Directions the way they are going, or the map's own pick where nobody said.
+ * Without `from` they start wherever the device is.
  */
 export function directionsLink(
   from: string | null,
   to: string,
-  mode: TravelMode,
+  mode?: TravelMode,
 ): string {
   const params = new URLSearchParams({ api: "1", destination: to });
   if (from) params.set("origin", from);
-  const travelmode = MAPS_MODE[mode];
+  const travelmode = mode && MAPS_MODE[mode];
   if (travelmode) params.set("travelmode", travelmode);
   return `https://www.google.com/maps/dir/?${params}`;
 }
