@@ -1,14 +1,14 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
-import { SheetPanel } from "./sheet";
+import { PANEL_TITLE, SmallPanel } from "./kit/small-panel";
 
 /**
  * A button that opens a panel, and a panel with an address: a link that ends
  * in `#id` arrives with it open, such as the way back from signing in at
  * Google. Closing it takes the ending off again, so a refresh stays closed.
  */
-export function AnchorSheet({
+export function AnchorPanel({
   id,
   title,
   trigger,
@@ -50,11 +50,14 @@ export function AnchorSheet({
       >
         {trigger}
       </button>
-      {open && (
-        <SheetPanel title={title} onClose={close}>
-          {children}
-        </SheetPanel>
-      )}
+      <SmallPanel
+        label={title}
+        title={<h2 className={PANEL_TITLE}>{title}</h2>}
+        isOpen={open}
+        onClose={close}
+      >
+        <div className="mt-2 px-1.5 pb-1.5">{children}</div>
+      </SmallPanel>
     </>
   );
 }
