@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ArrivingAt } from "@/features/support/arriving-at";
 import { FrameShape, TripListShape } from "@/features/support/loading-shapes";
+import { OutlineMark } from "@/features/support/underway";
 import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
 import DaysLayout from "./t/[tripId]/(days)/layout";
@@ -15,6 +16,7 @@ import WardrobeLoading from "./t/[tripId]/(wardrobe)/loading";
 /** Until the address is known: a bar, which every page has. */
 const AnyPage = () => (
   <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))]">
+    <OutlineMark />
     <div className="glass -mx-2.5 h-14 rounded-[1.25rem]" />
   </main>
 );

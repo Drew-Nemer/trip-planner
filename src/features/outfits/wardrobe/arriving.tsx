@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { TitleBarLoading } from "@/features/navigation/title-bar-loading";
+import { OutlineMark } from "@/features/support/underway";
 import carousel from "../carousel/carousel.module.css";
 import { EmptyRoom } from "../room/scenery";
 import { Bay, Bays } from "./bay";
@@ -45,6 +46,13 @@ export const EmptyOutfits = () => (
   </>
 );
 
+const EmptyStage = () => (
+  <>
+    <OutlineMark />
+    <EmptyRoom />
+  </>
+);
+
 /**
  * Holds the place of the shelves or the stage while they are read. Going from
  * one to the other shows the empty one at once, so a tap on a look answers
@@ -68,7 +76,7 @@ function At({ children }: { children: ReactNode }) {
         ? "shelves"
         : "start";
   const empty = {
-    stage: <EmptyRoom />,
+    stage: <EmptyStage />,
     carousel: <EmptyCarousel />,
     shelves: <EmptyShelves />,
     start: <EmptyOutfits />,

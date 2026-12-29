@@ -6,6 +6,7 @@ import house from "@/features/pictures/buildings/house.webp";
 import viewpoint from "@/features/pictures/buildings/viewpoint.webp";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { useSeenTrip } from "./seen-trip";
+import { OutlineMark } from "./underway";
 
 const BLOCK = "rounded bg-line";
 const ROWS = ["first", "second"];
@@ -53,6 +54,7 @@ export function TripPageShape() {
 export function TripListShape() {
   return (
     <div className="animate-pulse">
+      <OutlineMark />
       <div className="card p-5">
         <div className="flex justify-between gap-3">
           <div className={`h-9 w-3/5 ${BLOCK}`} />

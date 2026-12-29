@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { frost } from "@/components/kit/day";
 import { cn } from "@/lib/utils";
 import { keptAs, savedHref, useSavedAt } from "./saved-copy";
+import { begin } from "./underway";
 
 /** A page that opens sooner than this needs no answer of its own. */
 const AT_ONCE_MS = 150;
@@ -50,9 +51,11 @@ export function TapAnswer() {
 
   useEffect(() => {
     if (!waiting) return;
+    const end = begin("taps");
     const moving = setTimeout(() => setWait("moving"), AT_ONCE_MS);
     const slow = setTimeout(() => setWait("slow"), SLOW_MS);
     return () => {
+      end();
       clearTimeout(moving);
       clearTimeout(slow);
     };
