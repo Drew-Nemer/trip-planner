@@ -33,6 +33,7 @@ const dinner: PlanFields = {
   notes: null,
   travel_mode: null,
   travel_minutes: null,
+  spare_minutes: null,
   leave_at: null,
   goers: null,
   place_at: null,

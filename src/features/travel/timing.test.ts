@@ -35,6 +35,7 @@ function plan(fields: Partial<Activity>): Activity {
     travel_mode: null,
     travel_minutes: null,
     leave_at: null,
+    spare_minutes: null,
     entry: null,
     entry_ready: false,
     goers: null,
@@ -106,7 +107,7 @@ describe("origins", () => {
   it("skips maybes, skipped plans and plans not found on the map", () => {
     const drinks = plan({ start_time: "17:30", ...LODGE });
     const maybe = plan({ start_time: "18:00", status: "idea", ...LUNCH });
-    const lost = plan({ start_time: "18:30" });
+    const lost = plan({ start_time: "18:25" });
     const found = origins([drinks, maybe, lost, dinner]);
     expect(found.get(dinner.id)?.id).toBe(drinks.id);
     expect(found.has(lost.id)).toBe(false);
@@ -157,14 +158,17 @@ describe("origins on arrival day", () => {
 describe("planTimings", () => {
   const drives = new Map([[key(LODGE, DINNER), 22]]);
 
-  it("works back from the start: arrive five minutes early, on a round time", () => {
+  it("works back from the start: the drive and ten minutes to spare, on a round time", () => {
     const timing = planTimings([lodge, dinner], drives, 45, new Map()).get(
       dinner.id,
     );
     expect(timing).toEqual({
       travelMinutes: 22,
+      guess: false,
+      spareMinutes: 10,
+      departs: null,
       from: "Field Guide Lodge",
-      leaveBy: "18:30",
+      leaveBy: "18:25",
       getReadyBy: null,
       changing: false,
       mode: "drive",
@@ -179,7 +183,7 @@ describe("planTimings", () => {
       45,
       new Map([[dinner.id, new Set(["dinner look"])]]),
     ).get(dinner.id);
-    expect(timing).toMatchObject({ getReadyBy: "17:45", changing: false });
+    expect(timing).toMatchObject({ getReadyBy: "17:40", changing: false });
   });
 
   it("allows a quick change when the outfit differs from the one already on", () => {
@@ -197,12 +201,12 @@ describe("planTimings", () => {
       ]),
     );
     expect(timings.get(lunch.id)).toMatchObject({
-      getReadyBy: "11:00",
+      getReadyBy: "10:55",
       changing: false,
     });
     expect(timings.get(dinner.id)).toMatchObject({
-      leaveBy: "18:30",
-      getReadyBy: "18:15",
+      leaveBy: "18:25",
+      getReadyBy: "18:10",
       changing: true,
     });
   });
@@ -239,10 +243,10 @@ describe("planTimings", () => {
       start_time: "17:30",
     });
     expect(readyBy(own)).toBeNull();
-    expect(readyBy({ ...own, status: "skipped" })).toBe("17:45");
+    expect(readyBy({ ...own, status: "skipped" })).toBe("17:40");
     // One before something else that day was for that, not for dinner.
     const drinks = plan({ title: "Drinks", start_time: "18:00" });
-    expect(readyBy(own, drinks)).toBe("17:45");
+    expect(readyBy(own, drinks)).toBe("17:40");
   });
 
   it("gives the drive alone for a plan with no time", () => {
@@ -315,12 +319,12 @@ describe("planTimings by other ways of travelling", () => {
   it("works back for a taxi as for a car", () => {
     expect(timing({ travel_mode: "ride" })).toMatchObject({
       travelMinutes: 22,
-      leaveBy: "18:30",
+      leaveBy: "18:25",
       mode: "ride",
     });
   });
 
-  it("guesses nothing for a train, a plane or a walk", () => {
+  it("guesses nothing for a train, a plane or a walk too long to be one", () => {
     expect(timing({ travel_mode: "train" })).toBeUndefined();
     expect(timing({ travel_mode: "plane" })).toBeUndefined();
     expect(timing({ travel_mode: "walk" })).toBeUndefined();
@@ -329,14 +333,17 @@ describe("planTimings by other ways of travelling", () => {
   it("follows the trip's usual way unless the plan says otherwise", () => {
     expect(timing({}, "shuttle")?.mode).toBe("shuttle");
     expect(timing({}, "train")).toBeUndefined();
-    expect(timing({ travel_mode: "drive" }, "train")?.leaveBy).toBe("18:30");
+    expect(timing({ travel_mode: "drive" }, "train")?.leaveBy).toBe("18:25");
   });
 
   it("uses a locked journey time in place of the estimate, for any way", () => {
     expect(timing({ travel_mode: "shuttle", travel_minutes: 30 })).toEqual({
       travelMinutes: 30,
+      guess: false,
+      spareMinutes: 10,
+      departs: null,
       from: "Field Guide Lodge",
-      leaveBy: "18:25",
+      leaveBy: "18:20",
       getReadyBy: null,
       changing: false,
       mode: "shuttle",
@@ -358,7 +365,7 @@ describe("planTimings by other ways of travelling", () => {
   });
 
   it("ignores a leave time that is after the plan starts", () => {
-    expect(timing({ leave_at: "19:30" })?.leaveBy).toBe("18:30");
+    expect(timing({ leave_at: "19:30" })?.leaveBy).toBe("18:25");
   });
 
   it("counts getting ready back from a locked leave time", () => {
@@ -454,7 +461,7 @@ describe("the way back to the stay", () => {
       45,
       new Map(),
     ).get(timed.id);
-    expect(timing).toMatchObject({ from: "Ski at Stowe", leaveBy: "16:00" });
+    expect(timing).toMatchObject({ from: "Ski at Stowe", leaveBy: "16:05" });
   });
 
   it("names the stay, not the trip back, as where the next plan starts", () => {
@@ -518,7 +525,7 @@ describe("leaving home", () => {
     expect(timing).toMatchObject({
       from: "home",
       travelMinutes: 250,
-      leaveBy: "10:45",
+      leaveBy: "10:40",
     });
     expect(drivesNeeded([lodge], "drive", HOME)).toEqual([
       { origin: pointKey(HOME), destination: pointKey(LODGE) },

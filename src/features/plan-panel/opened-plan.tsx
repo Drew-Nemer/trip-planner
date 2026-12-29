@@ -329,6 +329,7 @@ function Front({
                 seen={seen}
                 over={settled}
                 today={now?.today ?? null}
+                tripMode={trip.tripMode}
               />
             ),
           },

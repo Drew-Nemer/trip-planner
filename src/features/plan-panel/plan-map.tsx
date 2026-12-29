@@ -5,8 +5,9 @@ import Image from "next/image";
 import { useCallback, useState } from "react";
 import { stayName } from "@/features/itinerary/days";
 import { directionsLink, mapLink } from "@/features/itinerary/maps";
+import { reachedBy } from "@/features/travel/spare";
 import { formatDrive } from "@/features/travel/timing";
-import type { Activity } from "@/lib/database.types";
+import type { Activity, TravelMode } from "@/lib/database.types";
 import { layMap, type Point } from "./tiles";
 import { planObject } from "./track";
 import type { OpenablePlan } from "./types";
@@ -37,6 +38,7 @@ export function PlanMap({
   seen,
   over,
   today,
+  tripMode,
 }: {
   plan: OpenablePlan;
   /** False until it has been swiped to. */
@@ -45,6 +47,8 @@ export function PlanMap({
   over: boolean;
   /** The day that is on now, when they set off from wherever they are. */
   today: string | null;
+  /** How they usually get around. */
+  tripMode: TravelMode;
 }) {
   const [box, setBox] = useState<{ width: number; height: number } | null>(
     null,
@@ -77,6 +81,7 @@ export function PlanMap({
     : directionsLink(
         activity.day === today ? null : (from?.findOnMap ?? null),
         to,
+        reachedBy(activity, tripMode),
       );
   const minutes = timing ? `, ${formatDrive(timing.travelMinutes)}` : "";
   return (

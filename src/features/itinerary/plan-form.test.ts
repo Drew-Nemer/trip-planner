@@ -25,6 +25,7 @@ const plan: Activity = {
   travel_mode: "shuttle",
   travel_minutes: 20,
   leave_at: "18:30:00",
+  spare_minutes: 20,
   entry: "Voucher",
   entry_ready: true,
   goers: null,

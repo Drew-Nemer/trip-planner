@@ -24,6 +24,7 @@ export type PlanFields = Pick<
   | "notes"
   | "travel_mode"
   | "travel_minutes"
+  | "spare_minutes"
   | "leave_at"
   | "goers"
   | "place_at"
@@ -125,13 +126,10 @@ export function settle(
   }
   if (set.start_time) set.place_at ??= null;
 
-  if (
-    set.travel_mode !== undefined &&
-    set.travel_mode !== plan.travel_mode &&
-    set.travel_minutes === undefined
-  ) {
-    // How long it takes was typed for the way they went before.
-    set.travel_minutes = null;
+  if (set.travel_mode !== undefined && set.travel_mode !== plan.travel_mode) {
+    // Both were typed for the way they went before.
+    set.travel_minutes ??= null;
+    if (plan.spare_minutes) set.spare_minutes ??= null;
   }
 
   const booked = () => (set.status ?? plan.status) === "booked";

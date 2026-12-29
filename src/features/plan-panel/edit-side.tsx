@@ -36,7 +36,8 @@ import {
   TRAVEL_MODE_VALUES,
   TRAVEL_MODES,
 } from "@/features/travel/modes";
-import { formatDrive } from "@/features/travel/timing";
+import { spareAt } from "@/features/travel/spare";
+import { formatDrive, journeyWords } from "@/features/travel/timing";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import {
   addDays,
@@ -134,6 +135,7 @@ export function EditSide({
   // Only what was typed about the way there. An estimate is under the times.
   const wayKnown =
     activity.travel_minutes !== null ||
+    activity.spare_minutes !== null ||
     activity.leave_at !== null ||
     (activity.travel_mode !== null && !goes);
   const place = hasTwoPlaces(activity)
@@ -162,12 +164,11 @@ export function EditSide({
       to: () => onView("booking"),
     },
     !place && { label: "Place", icon: MapPin, to: () => onView("place") },
-    !wayKnown &&
-      !hasTwoPlaces(activity) && {
-        label: goes ? "How" : "Getting there",
-        icon: Route,
-        to: () => onView("getting"),
-      },
+    !wayKnown && {
+      label: goes ? "How" : "Getting there",
+      icon: Route,
+      to: () => onView("getting"),
+    },
     !readyAt &&
       readyFor &&
       planKind(activity).outfit !== "never" && {
@@ -458,17 +459,26 @@ const TO_A_PLAN: TravelMode[] = [
   "ferry",
 ];
 
-/** How they get there, how long that takes and when to set off. */
+const asMinutes = (typed: string | null) =>
+  typed ? Number.parseInt(typed, 10) || 0 : null;
+
+/**
+ * How they get there, how long that takes, what to leave to spare and when
+ * to set off. For a train the times are about getting to the station.
+ */
 export function GettingPart({
   plan,
   activity,
   trip,
 }: Pick<Part, "plan" | "activity" | "trip">) {
   const { change } = useEdits();
+  const { timing, reaching } = plan;
   const goes = activity.category === "travel";
   const mode = goes
     ? modeOf(activity)
-    : (activity.travel_mode ?? plan.timing?.mode ?? trip.tripMode);
+    : (activity.travel_mode ?? timing?.mode ?? trip.tripMode);
+  const departs = reaching?.departs ?? null;
+  const at = spareAt(departs);
   return (
     <div className="space-y-4">
       {/* biome-ignore lint/a11y/useSemanticElements: these are buttons, not fields */}
@@ -484,21 +494,31 @@ export function GettingPart({
           </Pick>
         ))}
       </div>
-      {!goes && (
+      {reaching && (
         <div className="grid grid-cols-2 gap-3">
           <SavedText
-            label="It takes"
+            // Another way to go starts these afresh.
+            key={`takes ${activity.travel_mode}`}
+            label={departs ? "Getting there takes" : "It takes"}
             hint="minutes"
             value={activity.travel_minutes?.toString() ?? null}
             maxLength={4}
             inputMode="numeric"
-            placeholder={plan.timing?.travelMinutes.toString() ?? "30"}
-            onSave={(typed) =>
-              change({
-                travel_minutes: typed ? Number.parseInt(typed, 10) || 0 : null,
-              })
-            }
+            placeholder={timing?.travelMinutes.toString() ?? "30"}
+            onSave={(typed) => change({ travel_minutes: asMinutes(typed) })}
           />
+          {reaching.usualSpare !== null && (
+            <SavedText
+              key={`spare ${activity.travel_mode}`}
+              label={at[0].toUpperCase() + at.slice(1)}
+              hint="minutes"
+              value={activity.spare_minutes?.toString() ?? null}
+              maxLength={3}
+              inputMode="numeric"
+              placeholder={reaching.usualSpare.toString()}
+              onSave={(typed) => change({ spare_minutes: asMinutes(typed) })}
+            />
+          )}
           <SavedText
             label="Leave at"
             type="time"
@@ -507,6 +527,15 @@ export function GettingPart({
             onSave={(leave_at) => change({ leave_at })}
           />
         </div>
+      )}
+      {timing && (
+        <p className="as-typed text-[15px] font-semibold text-muted-foreground first-letter:uppercase">
+          {journeyWords(timing, timing.from)}
+          {reaching?.snow &&
+            activity.spare_minutes === null &&
+            !activity.leave_at &&
+            ", more than usual because of snow or ice"}
+        </p>
       )}
     </div>
   );

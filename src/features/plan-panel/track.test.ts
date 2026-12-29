@@ -21,6 +21,9 @@ const plan = (fields: Partial<Activity>) =>
 
 const timing: PlanTiming = {
   travelMinutes: 18,
+  guess: false,
+  spareMinutes: 10,
+  departs: null,
   from: "the lodge",
   leaveBy: "19:35",
   getReadyBy: "18:50",

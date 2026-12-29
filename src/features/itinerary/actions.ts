@@ -43,6 +43,7 @@ const activity = z
     travel_mode: blankable(z.enum(TRAVEL_MODE_VALUES)),
     travel_minutes: blankable(z.coerce.number().int().min(0).max(1440)),
     leave_at: blankable(time),
+    spare_minutes: blankable(z.coerce.number().int().min(0).max(720)),
     // Getting in: the ticket, pass or booking, and whether it is in hand.
     entry: blankable(text(120)),
     entry_ready: z.preprocess((value) => value === "on", z.boolean()),
@@ -166,6 +167,8 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     travel_mode: z.enum(TRAVEL_MODE_VALUES).nullable(),
     travel_minutes: z.number().nullable(),
     leave_at: time.nullable(),
+    // Left out by a page that was open before there was such a thing.
+    spare_minutes: z.number().int().min(0).max(720).nullable().default(null),
     entry: z.string().nullable(),
     entry_ready: z.boolean(),
     goers: z.array(id).min(1).max(20).nullable(),

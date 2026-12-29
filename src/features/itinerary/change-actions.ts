@@ -37,6 +37,7 @@ const MOVES = [
   "location",
   "travel_mode",
   "travel_minutes",
+  "spare_minutes",
   "leave_at",
 ] as const;
 
