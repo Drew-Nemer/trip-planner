@@ -190,7 +190,7 @@ export function layOutPacking(
       ? [
           block(
             "no-bag",
-            "Not in a bag yet",
+            "No bag yet",
             [{ key: "loose", label: null, items: loose }],
             null,
           ),

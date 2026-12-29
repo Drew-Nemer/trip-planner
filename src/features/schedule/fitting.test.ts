@@ -1,52 +1,116 @@
 import { describe, expect, it } from "vitest";
-import { fitName, wordWidth } from "./fitting";
+import { fitHalf, fitName, fitPlan, linesOf, wordWidth } from "./fitting";
+
+const sizes = {
+  mark: 29,
+  beside: 31,
+  name: 12.5,
+  time: 15,
+  room: 28,
+  figure: 62,
+  halfName: 12.5,
+  halfRoom: 22,
+  halfFigure: 54,
+};
+
+describe("linesOf", () => {
+  it("starts a new line where a word does not fit", () => {
+    expect(linesOf("Lunch", { width: 100, size: 12.5 })).toBe(1);
+    expect(linesOf("Lunch by the lake", { width: 70, size: 12.5 })).toBe(2);
+  });
+
+  it("leaves room for the faces in front of the first word", () => {
+    const line = { width: 92, size: 12.5 };
+    expect(linesOf("Lunch out", line)).toBe(1);
+    expect(linesOf("Lunch out", { ...line, lead: 40 })).toBe(2);
+  });
+
+  it("goes on on the next line with a word that fits on none", () => {
+    expect(linesOf("Kunsthistorisches", { width: 50, size: 12.5 })).toBe(3);
+  });
+});
 
 describe("fitName", () => {
-  const phone = { width: 104, beside: 31, size: 12.5 };
-
-  it("keeps the picture beside a name that fits", () => {
-    expect(fitName("Lunch by the lake", phone)).toMatchObject({
-      withMark: true,
-      size: 12.5,
-      isCut: false,
-    });
-  });
-
-  it("leaves the picture out before it makes the letters smaller", () => {
-    expect(
-      fitName("Coffee, and a pastry", { ...phone, width: 61 }),
-    ).toMatchObject({
-      withMark: false,
-      size: 12.5,
-      isCut: false,
-    });
-  });
-
   it("writes a long word smaller, so that it is not broken", () => {
-    const { withMark, size, isCut } = fitName("Baseball game", {
+    const { size, isWhole } = fitName("Baseball game", {
       width: 50,
-      beside: 0,
+      height: 60,
       size: 12.5,
     });
-    expect({ withMark, isCut }).toEqual({ withMark: true, isCut: false });
+    expect(isWhole).toBe(true);
     expect(size).toBeLessThan(12.5);
     expect(wordWidth("Baseball") * size).toBeLessThanOrEqual(50);
   });
 
-  it("leaves room for the faces in front of the first word", () => {
-    const alone = { width: 92, beside: 0, size: 12.5 };
-    expect(fitName("Lunch out", alone).isShort).toBe(true);
-    expect(fitName("Lunch out", { ...alone, lead: 40 }).isShort).toBe(false);
-  });
-
-  it("says whether it fits on one line", () => {
-    expect(fitName("Lunch", phone).isShort).toBe(true);
-    expect(fitName("Lunch by the lake", phone).isShort).toBe(false);
-  });
-
-  it("ends a first word that never fits in dots, no smaller than can be read", () => {
+  it("breaks a word that never fits, no smaller than can be read", () => {
     expect(
-      fitName("Kunsthistorisches Museum", { ...phone, width: 40 }),
-    ).toMatchObject({ withMark: false, size: 10.5, isCut: true });
+      fitName("Kunsthistorisches Museum", {
+        width: 40,
+        height: 90,
+        size: 12.5,
+      }),
+    ).toMatchObject({ size: 11, isBroken: true });
+  });
+});
+
+describe("fitPlan", () => {
+  const day = { width: 103, figures: 0, isShaded: false, sizes };
+
+  it("has the picture beside the name while it is low", () => {
+    expect(fitPlan("Lunch by the lake", { ...day, height: 40 })).toMatchObject({
+      mark: "beside",
+      isTimed: false,
+      name: { size: 12.5, isWhole: true },
+    });
+  });
+
+  it("leaves the picture out before the name", () => {
+    expect(
+      fitPlan("Museum of natural history", { ...day, height: 40 }),
+    ).toMatchObject({ mark: null, name: { isWhole: true } });
+  });
+
+  it("has the picture above, and the time once there is room for it", () => {
+    expect(fitPlan("Lunch", { ...day, height: 60 })).toMatchObject({
+      mark: "above",
+      isTimed: false,
+    });
+    expect(fitPlan("Lunch", { ...day, height: 80 }).isTimed).toBe(true);
+  });
+
+  it("makes room for whoever stands there, until the words end above", () => {
+    const dressed = { ...day, figures: 1 };
+    expect(fitPlan("Lunch", { ...dressed, height: 80 }).room).toBe(28);
+    expect(fitPlan("Lunch", { ...dressed, figures: 2, height: 80 }).room).toBe(
+      43,
+    );
+    expect(fitPlan("Lunch", { ...dressed, height: 170 }).room).toBe(0);
+  });
+});
+
+describe("fitHalf", () => {
+  const half = { width: 49, figures: 1, isShaded: false, sizes };
+
+  it("writes the name whole before anyone stands there", () => {
+    expect(fitHalf("Bagels, breakfast", { ...half, height: 40 })).toMatchObject(
+      { hasFigure: false, mark: null, room: 0 },
+    );
+    expect(fitHalf("Vintage shops", { ...half, height: 120 })).toMatchObject({
+      hasFigure: true,
+      name: { isWhole: true },
+    });
+  });
+
+  it("shows the picture where there is no room for a figure", () => {
+    expect(fitHalf("Kayaks", { ...half, height: 62 })).toMatchObject({
+      hasFigure: false,
+      mark: "above",
+    });
+  });
+
+  it("always has the outline of a look that is missing", () => {
+    expect(
+      fitHalf("Hair", { ...half, height: 32, isMissing: true }),
+    ).toMatchObject({ hasFigure: true, room: 22 });
   });
 });

@@ -188,8 +188,13 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
       } else if (back.length > 0) {
         say(`${back[0].name} is coming after all`, undo);
       } else if (here) {
+        const now = readings
+          .map(({ changes }) => changes.get(here.id)?.quantity)
+          .find(Boolean);
         say(
-          `${here.name} is ${here.bag ? `in ${here.bag}` : "on the list"} already`,
+          now
+            ? `${here.name}, now ×${now}`
+            : `${here.name} is ${here.bag ? `in ${here.bag}` : "on the list"} already`,
         );
       }
       setAdded(fresh.map(({ name }) => name).join(", "));

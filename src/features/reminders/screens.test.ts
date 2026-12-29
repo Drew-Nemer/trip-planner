@@ -17,6 +17,7 @@ const phone: Phone = {
   canNotify: true,
   permission: "granted",
   on: true,
+  kinds: ["leave", "evening"],
   connected: true,
   test,
 };

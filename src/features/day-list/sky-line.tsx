@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import type { PanelView } from "@/features/plan-panel/types";
-import { SKY_PILL } from "./row-style";
+import { SKY_PILL, SKY_TO_GET } from "./row-style";
 
 /**
  * A moment, straight on the sky with no box: a small picture and a few
@@ -89,13 +89,13 @@ export function LineTag({
   tone,
   children,
 }: {
-  /** Teal is settled, red is still to do. */
+  /** Teal is settled. Still to do turns red in the last week. */
   tone: "settled" | "to-do";
   children: ReactNode;
 }) {
   return (
     <span
-      className={`as-typed max-w-36 shrink-0 truncate rounded-[0.4375rem] bg-white/86 px-1.75 text-xs leading-5 font-extrabold ${tone === "settled" ? "text-[#094d48]" : "text-[#a3190f]"}`}
+      className={`as-typed max-w-36 shrink-0 truncate rounded-[0.4375rem] bg-white/86 px-1.75 text-xs leading-5 font-extrabold ${tone === "settled" ? "text-[#094d48]" : SKY_TO_GET}`}
     >
       {children}
     </span>

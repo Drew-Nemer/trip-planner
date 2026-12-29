@@ -1,4 +1,5 @@
--- Rules for reminders (migration 20261228235500_reminders).
+-- Rules for reminders (migrations 20261228235500_reminders and
+-- 20261229161000_better_reminders).
 -- Proves that a household sees only its own phones and reminders, that the
 -- public key alone reads no one's, that a code works once and not for long,
 -- that a plan that moved is never announced at its old time, and that one
@@ -112,6 +113,36 @@ update public.push_devices set kinds = '{evening}' where endpoint = 'https://pus
 select pg_temp.check('a kind that is off is not due', (select count(*) = 0 from private.reminders_due()));
 update public.push_devices set kinds = default, gone_at = now() where endpoint = 'https://push.example/a';
 select pg_temp.check('nothing is due for a phone that is gone', (select count(*) = 0 from private.reminders_due()));
+
+-- Whose phone it is, and the trips to write again.
+insert into public.people (id, space_id, name) values
+  ('00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-00000000000a', 'Sam'),
+  ('00000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-00000000000b', 'Alex');
+select pg_temp.be('anon', :keyA);
+select pg_temp.check('a phone cannot be given to someone of another household', pg_temp.refused($$update public.push_devices set person_id = '00000000-0000-0000-0000-0000000000b4'$$));
+update public.push_devices set gone_at = null, person_id = '00000000-0000-0000-0000-0000000000a4';
+insert into public.reminders (space_id, trip_id, activity_id, kind, send_at, useless_after, title, path) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2', 'ready', now() - interval '1 minute', now() + interval '10 minutes', 'Get ready', '/t/a/outfits?look=x');
+reset role;
+select pg_temp.check('time to get ready is off until it is asked for', (select count(*) = 0 from private.reminders_due() where kind = 'ready'));
+update public.push_devices set kinds = '{leave,ready}' where endpoint = 'https://push.example/a';
+select pg_temp.check('and due once it is', (select count(*) = 1 from private.reminders_due() where kind = 'ready'));
+update public.trips set start_date = current_date, end_date = current_date + 3 where id = '00000000-0000-0000-0000-0000000000a1';
+update public.trips set start_date = current_date + 30, end_date = current_date + 33 where id = '00000000-0000-0000-0000-0000000000b1';
+select pg_temp.check('only a trip under way is written again', (select array_agg(trip) = array['00000000-0000-0000-0000-0000000000a1']::uuid[] from private.trips_to_rewrite()));
+insert into private.reminder_batches (code, rewrite) values
+  ('10000000-0000-4000-8000-000000000004', false),
+  ('10000000-0000-4000-8000-000000000005', true);
+select pg_temp.be('anon', null);
+select pg_temp.check('which trips those are cannot be asked', pg_temp.refused('select * from private.trips_to_rewrite()'));
+insert into pg_temp.given select 4, public.claim_reminders('10000000-0000-4000-8000-000000000004');
+insert into pg_temp.given select 5, public.claim_reminders('10000000-0000-4000-8000-000000000005');
+select pg_temp.check('a phone says whose it is', (select work #>> '{reminders,0,devices,0,person}' = '00000000-0000-0000-0000-0000000000a4' from pg_temp.given where batch = 4));
+select pg_temp.check('a call for reminders names no trips', (select work -> 'rewrite' = '[]'::jsonb from pg_temp.given where batch = 4));
+select pg_temp.check('the other call does', (select work -> 'rewrite' = jsonb_build_array(jsonb_build_object('household', 'key-a-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'trip', '00000000-0000-0000-0000-0000000000a1')) from pg_temp.given where batch = 5));
+reset role;
+delete from public.people where id = '00000000-0000-0000-0000-0000000000a4';
+select pg_temp.check('a phone outlives the person it was for', (select count(*) = 1 and bool_and(person_id is null) from public.push_devices where endpoint = 'https://push.example/a'));
 
 -- Plans change.
 select pg_temp.be('anon', :keyA);

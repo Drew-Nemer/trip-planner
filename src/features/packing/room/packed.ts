@@ -1,5 +1,6 @@
 import type { PackingItem } from "@/lib/database.types";
 import type { Leg } from "../leg";
+import { nameKey } from "../words";
 import { hangUp, type Inside, layOut, type Spot } from "./lay";
 import { type Cell, type Floor, fan, layPiles, type Pile } from "./piles";
 import { artFor } from "./thing-art";
@@ -43,11 +44,37 @@ export function packedOf(items: PackingItem[], leg: Leg) {
     );
 }
 
-const sizesOf = (items: PackingItem[]) =>
-  items.map((item) => {
+const sizesOf = (items: PackingItem[]) => {
+  const alike = lookAlikes(items);
+  return items.map((item) => {
     const { w, h, isSmall } = artFor(item);
-    return { id: item.id, w, h, isSmall };
+    const label = alike.has(item.id) ? labelWidth(item.name) : undefined;
+    return { id: item.id, w, h, isSmall, label };
   });
+};
+
+/**
+ * Small things that are drawn the same but are not the same, such as two
+ * medicines. Only their names tell which is which, so those stay in sight.
+ */
+export function lookAlikes(items: PackingItem[]): Set<string> {
+  const drawn = Map.groupBy(items, (item) => artFor(item).alike);
+  return new Set(
+    [...drawn].flatMap(([picture, some]) =>
+      picture && new Set(some.map(({ name }) => nameKey(name))).size > 1
+        ? some.map(({ id }) => id)
+        : [],
+    ),
+  );
+}
+
+/** About how wide a name is on its label, on one line or two. */
+function labelWidth(name: string): number {
+  const longest = Math.max(...name.split(/[\s-]+/).map((word) => word.length));
+  const line =
+    name.length > 12 ? Math.max(longest, name.length / 2) : name.length;
+  return Math.min(line, 13) * 6 + 12;
+}
 
 const shifted = (spots: Spot[], { x = 0, y = 0 }: Inside) =>
   spots.map((spot) => ({ ...spot, x: spot.x + x, y: spot.y + y }));
