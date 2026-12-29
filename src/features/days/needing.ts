@@ -11,6 +11,7 @@ import { layOutRoute, legOn } from "@/features/stops/route";
 import { listTodos } from "@/features/todos/queries";
 import type { PlanTiming } from "@/features/travel/timing";
 import { getRouteForecast } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, PackingItem, Stop, Trip } from "@/lib/database.types";
 import { addDays, eachDay } from "@/lib/dates";
@@ -74,7 +75,7 @@ export function needingOf({
     todos: todos.filter(({ done, due_date }) => !done && due_date !== null),
     checks: block?.pressing.length ?? 0,
     hasPlace: places.length > 0,
-    forecast: comingHours(trip, places, today),
+    forecast: comingHours(trip, places, activities, today),
   };
 }
 
@@ -82,12 +83,13 @@ export function needingOf({
 async function comingHours(
   { start_date, end_date }: Trip,
   places: Stop[],
+  activities: Activity[],
   today: string | null,
 ) {
   if (today === null || today < start_date || today > end_date) return null;
   const leg = legOn(layOutRoute(places, eachDay(start_date, end_date)), today);
   if (!leg) return null;
-  const { place } = leg.stop;
+  const place = townFor(leg.stop.place, activities);
   const known = await getRouteForecast([{ place, from: leg.from, to: leg.to }]);
   if (!known) return null;
   const until = addDays(today, 2);

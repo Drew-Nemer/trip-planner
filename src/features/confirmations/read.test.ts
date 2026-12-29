@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findDates, findTimes } from "./dates";
-import { findConfirmation, plainText, readConfirmation } from "./read";
+import { findConfirmation } from "./details";
+import { plainText, readConfirmation } from "./read";
 
 // Every confirmation here is made up: invented people, codes and numbers,
 // laid out the way these companies' emails usually are.

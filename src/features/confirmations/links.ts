@@ -24,6 +24,9 @@ const OPENS_THE_BOOKING =
 const GETS_YOU_IN =
   /\b(online )?check[\s-]?in\b|\b(get|view|see|show|print|download)\b.*\b(e-?tickets?|tickets?|boarding pass(es)?|voucher)\b/i;
 
+/** "Modify" beside "Cancel", with nothing more: it opens the booking too. */
+const CHANGES_IT = /^(?:manage|modify|change|edit|view details)$/i;
+
 const ONLY_CANCELS = /\bcancel/i;
 const ALSO_OPENS = /\b(view|see|manage|modify|change|edit)\b/i;
 
@@ -46,6 +49,7 @@ function wordsOf(inside: string): string {
  * has no link that plainly says so.
  */
 export function bookingLink(html: string): string | null {
+  let changesIt: string | null = null;
   let getsYouIn: string | null = null;
   for (const [, tag, inside] of html.matchAll(
     /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi,
@@ -56,7 +60,8 @@ export function bookingLink(html: string): string | null {
     if (words.length > MOST_WORDS || ABOUT_THE_EMAIL.test(words)) continue;
     if (ONLY_CANCELS.test(words) && !ALSO_OPENS.test(words)) continue;
     if (OPENS_THE_BOOKING.test(words)) return address;
+    if (!changesIt && CHANGES_IT.test(words)) changesIt = address;
     if (!getsYouIn && GETS_YOU_IN.test(words)) getsYouIn = address;
   }
-  return getsYouIn;
+  return changesIt ?? getsYouIn;
 }
