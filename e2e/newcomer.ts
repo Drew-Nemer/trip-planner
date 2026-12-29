@@ -56,7 +56,7 @@ export class Newcomer {
     await this.tap("Start planning");
     await this.tap("Skip");
     await expect(
-      this.page.getByText("What usually comes along?"),
+      this.page.getByRole("heading", { name: "What usually comes along?" }),
     ).toBeVisible();
     await this.tap("Skip");
     await this.nameTrip(place);

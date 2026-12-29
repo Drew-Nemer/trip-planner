@@ -9,8 +9,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // A busy machine may be slow. What counts here is taps, not seconds.
+  timeout: 120_000,
+  expect: { timeout: 20_000 },
   use: {
-    actionTimeout: 10_000,
+    actionTimeout: 30_000,
     baseURL: `http://localhost:${PORT}`,
     locale: "en-US",
     timezoneId: "America/New_York",
