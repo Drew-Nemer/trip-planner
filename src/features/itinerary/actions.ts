@@ -3,12 +3,12 @@
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
-import { placeByAMeal } from "@/features/shelf/place";
+import { readLine } from "@/features/add-plan/line";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity, ActivityStatus } from "@/lib/database.types";
-import { addDays, daysBetween } from "@/lib/dates";
+import { addDays, daysBetween, eachDay } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -22,9 +22,10 @@ import {
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { byTime, stayName, stayPhrase } from "./days";
-import { looseTimeStart, readByAMeal, readLooseTime } from "./loose-time";
+import { insertPlan } from "./insert-plan";
+import { looseTimeStart } from "./loose-time";
 import { link } from "./plan-fields";
-import { parseQuickActivity, timeInName } from "./quick-add";
+import { timeInName } from "./quick-add";
 
 const activity = z
   .object({
@@ -337,43 +338,6 @@ export async function addReturnToStay(
 }
 
 /**
- * Reads when a plan is from words that hold no hour: "Museum in the
- * afternoon", "Skating after lunch". It gets a place in the day and no time.
- */
-async function looseTimeOf(
-  spaceKey: string,
-  tripId: string,
-  on: string,
-  title: string,
-  /** It is being added at a time, which only a clear word goes before. */
-  hasTime: boolean,
-): Promise<Partial<Pick<Activity, "title" | "place_at" | "start_time">>> {
-  const loose = { start_time: null };
-  const beside = readByAMeal(title);
-  if (beside) {
-    const plans = unwrap(
-      await db(spaceKey)
-        .from("activities")
-        .select("*")
-        .eq("trip_id", tripId)
-        .eq("day", on)
-        .eq("on_shelf", false),
-    )
-      .filter((plan) => plan.status !== "idea" && plan.status !== "skipped")
-      .sort(byTime);
-    return {
-      ...loose,
-      title: beside.title,
-      place_at: placeByAMeal(plans, beside),
-    };
-  }
-  const { title: rest, part } = readLooseTime(title);
-  // "Lunch at the deli" says when it is only as long as nothing else does.
-  if (!part || (hasTime && rest === title)) return {};
-  return { ...loose, title: rest, place_at: looseTimeStart(part) };
-}
-
-/**
  * Adds a plan from one typed line, working out its time and category. `at`
  * is the time it starts when the line does not say one.
  */
@@ -384,57 +348,34 @@ export async function quickAddActivity(
   input: string,
   at: string | null = null,
 ) {
-  const read = parseQuickActivity(input.slice(0, 300));
-  if (!read) return;
   const trip = await getTrip(spaceKey, tripId);
   const on = day.parse(dayText);
-  const parsed = {
-    ...read,
-    start_time: read.start_time ?? time.nullable().parse(at),
-    ...(read.start_time
-      ? null
-      : await looseTimeOf(spaceKey, trip.id, on, read.title, at !== null)),
-  };
-  const client = db(spaceKey);
-  const checkingOut = /\bcheck(ing)?[\s-]*out\b/i.test(parsed.title);
-  // "Check out 11am" on the day a stay ends is that stay's check-out time,
-  // not a second plan beside the line the stay already puts on that day.
-  if (checkingOut && parsed.start_time) {
-    const ending = unwrap(
-      await client
-        .from("activities")
-        .select("id")
-        .eq("trip_id", trip.id)
-        .eq("category", "lodging")
-        .eq("end_day", on),
-    );
-    if (ending.length === 1) {
-      unwrap(
-        await client
-          .from("activities")
-          .update({ end_time: parsed.start_time })
-          .eq("id", ending[0].id),
-      );
-      refresh();
-      return;
-    }
-  }
-  // "Check in at the lodge" is a stay, and a stay with no check-out day
-  // covers no nights. Assume the rest of the trip; it is easy to shorten.
-  const staysUntil =
-    parsed.category === "lodging" && !checkingOut && on < trip.end_date
-      ? trip.end_date
-      : null;
-  unwrap(
-    await client.from("activities").insert({
-      ...parsed,
-      day: on,
-      end_day: staysUntil,
-      trip_id: trip.id,
-      space_id: trip.space_id,
-    }),
-  );
-  after(() => locateTrip(spaceKey, trip.id));
+  const read = readLine(input.slice(0, 300), {
+    days: eachDay(trip.start_date, trip.end_date),
+    near: on,
+    today: null,
+  });
+  if (!read) return;
+  const given = time.nullable().parse(at);
+  // It is being added at a time, which only clear words go before: "after
+  // lunch", "in the afternoon".
+  const said = read.meal || (read.part && !read.byName);
+  const start_time = read.start_time ?? (said ? null : given);
+  const added = await insertPlan(spaceKey, trip, {
+    title: read.title,
+    category: read.category,
+    status: read.status,
+    travel_mode: read.travel_mode,
+    day: read.day ?? on,
+    start_time,
+    end_time: read.end_time,
+    // "Check in at the lodge" is a stay, and a stay with no check-out day
+    // covers no nights. Assume the rest of the trip; it is easy to shorten.
+    end_day: read.category === "lodging" ? trip.end_date : null,
+    place_at: start_time || !read.part ? null : looseTimeStart(read.part),
+    beside: start_time ? null : read.meal,
+  });
+  if (added.did === "added") after(() => locateTrip(spaceKey, trip.id));
   refresh();
 }
 

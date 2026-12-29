@@ -2,10 +2,10 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
 import { BagCount, frost, SCENES, StopCard } from "@/components/kit/day";
-import { Sheet } from "@/components/sheet";
+import { useStartAdding } from "@/features/add-plan/adding";
 import { CHECK_OUT, sceneOf } from "@/features/board/scene-pictures";
 import {
   clock,
@@ -15,7 +15,6 @@ import {
   type Now,
   type Stop,
 } from "@/features/board/stops";
-import { AddPlanPanel } from "@/features/itinerary/add-plan-panel";
 import { stayName } from "@/features/itinerary/days";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Activity } from "@/lib/database.types";
@@ -86,7 +85,6 @@ export function DayPage({
   looks,
   who,
   bagOnWide,
-  adding,
 }: {
   day: TripDay;
   index: number;
@@ -101,9 +99,9 @@ export function DayPage({
   looks: Record<string, Look>;
   who: Traveller;
   bagOnWide: boolean;
-  adding: Omit<ComponentProps<typeof AddPlanPanel>, "openOn">;
 }) {
   const openPlan = useOpenPlan();
+  const startAdding = useStartAdding();
   const { bag, links } = who;
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
@@ -285,19 +283,15 @@ export function DayPage({
       )}
       {!heading && after.length === 0 && (
         <div className={styles.place} data-size="near" style={at(82, 600)}>
-          <Sheet
-            title="Add a plan"
-            triggerLabel={`Add a plan on ${name}`}
-            triggerClassName={styles.empty}
-            trigger={
-              <>
-                <Plus className="size-6" aria-hidden />
-                <span>Add a plan</span>
-              </>
-            }
+          <button
+            type="button"
+            aria-label={`Add a plan on ${name}`}
+            className={styles.empty}
+            onClick={() => startAdding({ adds: "plan", day: day.day })}
           >
-            <AddPlanPanel {...adding} openOn={day.day} />
-          </Sheet>
+            <Plus className="size-6" aria-hidden />
+            <span>Add a plan</span>
+          </button>
         </div>
       )}
 

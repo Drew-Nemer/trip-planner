@@ -3,8 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import type { ComponentProps, CSSProperties } from "react";
 import { useNow } from "@/components/use-now";
-import { AddPlanPanel } from "@/features/itinerary/add-plan-panel";
-import { AddButton } from "@/features/navigation/add-button";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { Countdown } from "@/features/navigation/countdown";
 import { TitleStrip } from "@/features/navigation/title-strip";
 import { keptIn } from "@/features/navigation/trip-place";
@@ -21,7 +20,7 @@ import { TripPath } from "@/features/path/trip-path";
 import { formatDays } from "@/lib/dates";
 import { Days } from "./days";
 
-type Shared = "trip" | "adding" | "looks" | "nowOnServer";
+type Shared = "trip" | "looks" | "nowOnServer";
 
 /**
  * The trip as a path, from close by or as a whole. Both are drawn from what
@@ -40,7 +39,7 @@ export function TripScenes({
   spaceKey: string;
   menu: ComponentProps<typeof TitleStrip>["menu"];
 } & Pick<ComponentProps<typeof Days>, Shared>) {
-  const { trip, adding, nowOnServer } = shared;
+  const { trip, nowOnServer } = shared;
   const search = useSearchParams();
   const today = useNow(nowOnServer)?.today ?? null;
   const home = homePlace(trip, today, "path");
@@ -65,7 +64,6 @@ export function TripScenes({
       />
     );
   }
-  const openOn = adding.days.find((one) => one === today) ?? adding.days[0];
   const countdown = (
     <Countdown
       start={trip.start_date}
@@ -101,11 +99,7 @@ export function TripScenes({
           />
         }
         zoom={{ spaceKey, trip, look: "path", days: "all", onPick: show }}
-        add={
-          <AddButton title="Add a plan">
-            <AddPlanPanel {...adding} openOn={openOn} />
-          </AddButton>
-        }
+        add={<AddAnything page="trip" />}
       />
       <TripPath
         {...shared}

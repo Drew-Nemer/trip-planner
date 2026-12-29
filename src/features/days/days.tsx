@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type ComponentProps,
   type CSSProperties,
   useCallback,
   useEffect,
@@ -12,10 +11,9 @@ import {
 import { DARK_SCENE, frost } from "@/components/kit/day";
 import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
 import { useNow } from "@/components/use-now";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { BASE_CLOTHES, type Look } from "@/features/board/stops";
-import { AddPlanPanel } from "@/features/itinerary/add-plan-panel";
 import { stampOf } from "@/features/itinerary/over";
-import { AddButton } from "@/features/navigation/add-button";
 import { Countdown } from "@/features/navigation/countdown";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
@@ -102,7 +100,6 @@ export function Days({
   timings,
   nowOnServer,
   asked,
-  adding,
   menu,
   onZoom,
 }: {
@@ -117,7 +114,6 @@ export function Days({
   nowOnServer: Stamp | null;
   /** The day to open on, if it is one of the trip's. */
   asked: string | undefined;
-  adding: Omit<ComponentProps<typeof AddPlanPanel>, "openOn">;
   menu: MenuProps;
   onZoom: (days: DaysShown) => void;
 }) {
@@ -350,7 +346,6 @@ export function Days({
                 looks={looks}
                 who={who}
                 bagOnWide={index === opensOn}
-                adding={adding}
               />
             ))}
             <div
@@ -478,11 +473,7 @@ export function Days({
           />
         }
         zoom={{ spaceKey, trip, look: "path", days: 1, onPick: onZoom }}
-        add={
-          <AddButton title="Add a plan">
-            <AddPlanPanel {...adding} openOn={day} />
-          </AddButton>
-        }
+        add={<AddAnything page="trip" day={day} />}
       />
     </div>
   );

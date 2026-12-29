@@ -1,0 +1,55 @@
+import { CheckGmail } from "@/features/gmail/check-gmail";
+import { buildItinerary } from "@/features/itinerary/days";
+import { listActivities } from "@/features/itinerary/queries";
+import { getOutfitLinks } from "@/features/outfits/queries";
+import { canWearFor } from "@/features/outfits/wardrobe/one-day";
+import { listBags, listPackingItems } from "@/features/packing/queries";
+import { listPeople } from "@/features/spaces/queries";
+import { getTrip } from "@/features/trips/queries";
+import { eachDay } from "@/lib/dates";
+import { visitorNow } from "@/lib/visitor-clock";
+import { AddPanel } from "./add-panel";
+import type { Dressable } from "./other-chips";
+
+/** The add panel for one trip, with all there is to choose from. */
+export async function AddPanelFor({
+  spaceKey,
+  tripId,
+}: {
+  spaceKey: string;
+  tripId: string;
+}) {
+  const [trip, plans, links, people, bags, items, now] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+    listPeople(spaceKey),
+    listBags(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    visitorNow(),
+  ]);
+  const dressed = new Set(links.activities.map((link) => link.activity_id));
+  return (
+    <AddPanel
+      spaceKey={spaceKey}
+      tripId={tripId}
+      days={eachDay(trip.start_date, trip.end_date)}
+      plans={buildItinerary(trip, plans).flatMap((day) =>
+        day.activities.filter(canWearFor).map(
+          (plan): Dressable => ({
+            id: plan.id,
+            title: plan.title,
+            day: plan.day,
+            start_time: plan.start_time,
+            dressed: dressed.has(plan.id),
+          }),
+        ),
+      )}
+      people={people.map(({ id, name }) => ({ id, name }))}
+      bags={bags.onTrip.map(({ id, name }) => ({ id, name }))}
+      listed={items.map(({ name }) => name)}
+      nowOnServer={now}
+      mail={<CheckGmail spaceKey={spaceKey} tripId={tripId} />}
+    />
+  );
+}

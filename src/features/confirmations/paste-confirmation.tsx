@@ -3,34 +3,21 @@
 import { ClipboardPaste, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
+import { freeUntil } from "@/features/itinerary/cancel-by";
 import { planKind } from "@/features/itinerary/kinds";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import { saysCancelled } from "./cancelled";
-import {
-  type Around,
-  type Reading,
-  type ReadPlan,
-  readConfirmation,
-} from "./read";
+import type { Around } from "./dates";
+import { type Reading, type ReadPlan, readConfirmation } from "./read";
 
-function when(plan: ReadPlan): string | null {
+/** What follows the start: "to 11:35 AM", or when she checks out. */
+function until(plan: ReadPlan): string | null {
   if (plan.category === "lodging") {
-    return (
-      [
-        plan.start_time && `Check-in ${formatTime(plan.start_time)}`,
-        plan.end_day &&
-          `check-out ${formatShortDay(plan.end_day)}${
-            plan.end_time ? `, ${formatTime(plan.end_time)}` : ""
-          }`,
-      ]
-        .filter(Boolean)
-        .join(" · ") || null
-    );
+    if (!plan.end_day) return null;
+    const time = plan.end_time ? `, ${formatTime(plan.end_time)}` : "";
+    return `Check-out ${formatShortDay(plan.end_day)}${time}`;
   }
-  if (!plan.start_time) return null;
-  return plan.end_time
-    ? `${formatTime(plan.start_time)} – ${formatTime(plan.end_time)}`
-    : formatTime(plan.start_time);
+  return plan.end_time && `to ${formatTime(plan.end_time)}`;
 }
 
 /**
@@ -42,12 +29,18 @@ export function PasteConfirmation({
   around,
   onAdd,
   found,
+  onLeave,
 }: {
   /** The trip's first and last day. */
   around: Around;
   onAdd: (plans: ReadPlan[]) => Promise<unknown>;
   /** Plans already read elsewhere, to open straight on the list to check. */
   found?: Reading;
+  /**
+   * Back to where the pasting was done, once they are added or given up.
+   * Without it, adding closes the dialog this is in.
+   */
+  onLeave?: () => void;
 }) {
   const [text, setText] = useState("");
   // Undefined until something has been read; null when nothing was found.
@@ -67,6 +60,7 @@ export function PasteConfirmation({
   }
 
   function startOver() {
+    if (onLeave) return onLeave();
     setText("");
     setReading(undefined);
     setPlans([]);
@@ -151,8 +145,19 @@ export function PasteConfirmation({
                         change({ day: event.target.value || null })
                       }
                     />
-                    {when(plan) && (
-                      <span className="text-sm">{when(plan)}</span>
+                    <input
+                      type="time"
+                      aria-label={
+                        plan.category === "lodging" ? "Check-in" : "Starts"
+                      }
+                      className="input w-auto"
+                      value={plan.start_time?.slice(0, 5) ?? ""}
+                      onChange={(event) =>
+                        change({ start_time: event.target.value || null })
+                      }
+                    />
+                    {until(plan) && (
+                      <span className="text-sm">{until(plan)}</span>
                     )}
                   </div>
                   {!plan.day && (
@@ -178,6 +183,14 @@ export function PasteConfirmation({
                       <dd>
                         To get in: {plan.entry}
                         {plan.entry_ready ? " (in hand)" : ""}
+                      </dd>
+                    )}
+                    {plan.cancel_day && (
+                      <dd>
+                        {freeUntil({
+                          day: plan.cancel_day,
+                          time: plan.cancel_time,
+                        })}
                       </dd>
                     )}
                     {plan.phone && <dd>{plan.phone}</dd>}
@@ -220,7 +233,9 @@ export function PasteConfirmation({
                 const dialog = root.current?.closest("dialog");
                 const worked = await saved(() => onAdd(plans));
                 setFailed(!worked);
-                if (worked) dialog?.close();
+                if (!worked) return;
+                if (onLeave) onLeave();
+                else dialog?.close();
               })
             }
           >
