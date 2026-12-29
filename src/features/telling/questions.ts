@@ -1,0 +1,140 @@
+/**
+ * Hears what is asked of the trip: "what's left to pack?", "when do we leave
+ * for dinner?". Only questions the trip itself has the answer to. What to
+ * wear, or where to eat, is for people to say.
+ */
+
+export type Ask =
+  /** What still has to go into the bags. */
+  | { ask: "left" }
+  /** Whether these are packed, and where. */
+  | { ask: "packed"; things: string }
+  | { ask: "when"; what: string }
+  | { ask: "where"; what: string }
+  | { ask: "booked"; what: string }
+  /** When to set off, for this or for whatever is next. */
+  | { ask: "leave"; what?: string }
+  | { ask: "worn"; what?: string }
+  /** Everything on a day, "Saturday" or "tomorrow night". */
+  | { ask: "day"; day: string }
+  | { ask: "next" };
+
+const IS = "(?:'s|s| is| are| was| were)";
+const WE = "(?:i|we|you)";
+const YET = "(?: (?:yet|already|again|now))*";
+const DAY =
+  "((?:on |for |this |next )*(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b.*)";
+const GOING_ON =
+  "(?:the plans?|our plans?|my plans?|on|doing|planned|happening|going on|up|there|anything|something|have|got)";
+
+const asks = (words: string) => new RegExp(`^(?:${words})${YET}$`, "i");
+
+/** The first that fits says what is asked. */
+const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
+  // Packing.
+  [
+    asks(
+      `(?:what|how much|how many|which|is|is there|are there|do|have|anything|did)\\b.*\\b(?:left|still|else|missing|not|haven't|need|everything|all)\\b.*\\bpack(?:ed|ing)?`,
+    ),
+    () => ({ ask: "left" }),
+  ],
+  [
+    asks(
+      `(?:am i|are we) (?:all |fully )?(?:packed|(?:done|finished|through)(?: with)? packing)|(?:did|have) ${WE} (?:forget|forgotten|forgot) anything|(?:did|have) ${WE} (?:already )?pack(?:ed)? (?:everything|it all)|what (?:am i|are we) (?:missing|forgetting)`,
+    ),
+    () => ({ ask: "left" }),
+  ],
+  [
+    asks(
+      `(?:did|have) ${WE} (?:already )?(?:pack(?:ed)?|bring|brought) (.+?)(?: in (?:the|my) .+?)?`,
+    ),
+    (things) => ({ ask: "packed", things: things ?? "" }),
+  ],
+  [
+    asks(
+      `(?:is|are) (.+?) (?:already )?(?:packed|in (?:the|my|a) (?:\\w+ )?(?:bag|suitcase|carry-?on|backpack|duffel)|on (?:the|my) (?:packing )?list)`,
+    ),
+    (things) => ({ ask: "packed", things: things ?? "" }),
+  ],
+  [
+    asks("(?:which|what) bag (?:is|are|did i put) (.+?)(?: in)?"),
+    (things) => ({ ask: "packed", things: things ?? "" }),
+  ],
+
+  // When to go.
+  [
+    asks(
+      `(?:when|what time|how early|how soon)\\b.*?\\b(?:leave|leaving|head out|heading out|set off|get going|get ready)(?: (?:the \\w+ )?(?:for|to) (.+?))?`,
+    ),
+    (what) => ({ ask: "leave", ...(what && { what }) }),
+  ],
+
+  // What is worn.
+  [
+    asks(
+      `what (?:am i|are we|do i|should i|will i|should we)(?: \\w+)? wear(?:ing)?(?: (?:to|for|on|at))?(?: (.+?))?`,
+    ),
+    (what) => ({ ask: "worn", ...(what && { what }) }),
+  ],
+  [
+    asks(
+      `(?:what${IS}|do i have|is there) (?:my|the|an?) (?:look|outfit) (?:for|on|to) (.+?)`,
+    ),
+    (what) => ({ ask: "worn", what }),
+  ],
+
+  // A day, and what comes next.
+  [
+    asks(
+      `what${IS} (?:up )?(?:next|coming up|after this)(?: on (?:the|our|my) (?:plan|list|trip))?|what (?:do we do|are we doing) (?:next|after this|now)|what${IS} (?:the|our|my) next (?:plan|thing|stop)`,
+    ),
+    () => ({ ask: "next" }),
+  ],
+  [
+    asks(
+      `(?:what(?! time| day)|do|is|are)\\b(?!.* (?:weather|wear|buy|bring|pack|rain|snow)\\b).*?\\b${GOING_ON}\\b.*? ${DAY}`,
+    ),
+    (day) => ({ ask: "day", day: day ?? "" }),
+  ],
+  [
+    asks(`what${IS} ${DAY}(?: look(?:ing)? like)?`),
+    (day) => ({ ask: "day", day: day ?? "" }),
+  ],
+
+  // One plan.
+  [
+    asks(
+      `(?:is|are) (.+?) (?:booked|reserved|confirmed)|(?:did|have) ${WE} (?:already )?(?:book(?:ed)?|reserved?|confirm(?:ed)?) (.+?)`,
+    ),
+    (one, other) => ({ ask: "booked", what: one ?? other ?? "" }),
+  ],
+  [
+    asks(
+      `(?:when|what time|what day)(?:${IS}| do(?:es)?| did| can)?(?: ${WE})? (.+?)(?: (?:start|starts|begin|begins|at|on|again|open))?`,
+    ),
+    (what) => ({ ask: "when", what: what ?? "" }),
+  ],
+  [
+    asks(
+      `where(?:${IS}| do(?:es)?| did)?(?: ${WE})? (?:put |have )?(.+?)(?: at)?|what${IS} the address (?:of|for) (.+?)`,
+    ),
+    (one, other) => ({ ask: "where", what: one ?? other ?? "" }),
+  ],
+];
+
+/** What is asked, or null when the trip can't answer it. */
+export function askOf(question: string): Ask | null {
+  const words = question
+    .replace(/[’‘]/g, "'")
+    .replace(/[\s?.!]+$/, "")
+    .trim();
+  if (
+    /^check (?:on )?(?:my|our|the) (?:things|packing|bags?|list)$/i.test(words)
+  )
+    return { ask: "left" };
+  for (const [pattern, ask] of WAYS) {
+    const found = words.match(pattern);
+    if (found) return ask(...found.slice(1));
+  }
+  return null;
+}

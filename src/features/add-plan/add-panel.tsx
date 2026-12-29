@@ -25,6 +25,7 @@ import { mapLinkIn } from "@/features/places/map-link";
 import { type Hearing, hear } from "@/features/telling/actions";
 import {
   inFullFor,
+  isAsking,
   isInOwnWords,
   isTelling,
 } from "@/features/telling/by-rules";
@@ -126,7 +127,8 @@ export function AddPanel(to: AddingTo) {
    */
   const [left, setLeft] = useState<Lines | null>(null);
   const [near, setNear] = useState(days[0]);
-  const [note, setNote] = useState<string | null>(null);
+  /** What went wrong, or the answer to what was asked. */
+  const [note, setNote] = useState<string | { answer: string } | null>(null);
   const [several, setSeveral] = useState<Pasted | null>(null);
   const [hearing, setHearing] = useState<Hearing | null>(null);
   const [holdToPaste, setHoldToPaste] = useState(false);
@@ -167,6 +169,10 @@ export function AddPanel(to: AddingTo) {
   const isTold = useMemo(
     () => adds !== "todo" && isTelling(text, adds, around),
     [adds, text, around],
+  );
+  const isAsked = useMemo(
+    () => isTold && isAsking(text, around),
+    [isTold, text, around],
   );
   const canAdd = way.needsNoWords || text.trim() !== "";
 
@@ -274,7 +280,10 @@ export function AddPanel(to: AddingTo) {
         if (line.current && line.current.value !== text) return;
         if (heard.heard.length > 0) return setHearing(heard);
         const why = new Set(heard.rest.flatMap((one) => one.why ?? []));
-        setNote([...why].join(" ") || NOTHING_HEARD);
+        const said = [...why].join("\n") || NOTHING_HEARD;
+        const isAnswer =
+          why.size > 0 && heard.rest.every((one) => one.isQuestion && one.isSo);
+        setNote(isAnswer ? { answer: said } : said);
       } catch (error) {
         unstable_rethrow(error);
         setNote(whyNotSaved(error));
@@ -507,7 +516,7 @@ export function AddPanel(to: AddingTo) {
                   // Nothing is left in the line to stop a second tap here.
                   disabled={isTold ? isListening : way.needsNoWords && isSaving}
                 >
-                  {isTold ? "Next" : way.button}
+                  {isAsked ? "Ask" : isTold ? "Next" : way.button}
                 </button>
               ) : (
                 adds === "plan" && (
@@ -525,14 +534,23 @@ export function AddPanel(to: AddingTo) {
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {isListening
                   ? "Reading…"
-                  : "You look it over before anything is saved."}
+                  : isAsked
+                    ? "Answered from what is on this trip."
+                    : "You look it over before anything is saved."}
               </p>
             ) : (
               <div className="flex flex-wrap gap-1.5">{way.chips}</div>
             )}
             {note && (
-              <p aria-live="polite" className="as-typed px-1 text-sm text-clay">
-                {note}
+              <p
+                aria-live="polite"
+                className={
+                  typeof note === "string"
+                    ? "as-typed px-1 text-sm text-clay"
+                    : "as-typed px-1 text-base font-semibold whitespace-pre-line"
+                }
+              >
+                {typeof note === "string" ? note : note.answer}
               </p>
             )}
             {!isTold && way.below}
