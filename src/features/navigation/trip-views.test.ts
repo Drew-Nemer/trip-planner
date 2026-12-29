@@ -8,6 +8,7 @@ import {
   nearestLevel,
   outfitsHref,
   packingHref,
+  phoneLevels,
   readDay,
   readDays,
   type TripPlace,
@@ -68,6 +69,21 @@ describe("zoomed", () => {
   it("still has a day list for a trip of one day", () => {
     const day = { ...TRIP, end_date: TRIP.start_date };
     expect(zoomed("calendar", "all", day, "in")).toBe(1);
+  });
+});
+
+describe("the calendar on a phone", () => {
+  it("skips five days, which would look the same as three", () => {
+    const levels = phoneLevels(10);
+    expect(zoomed("calendar", 3, TRIP, "out", levels)).toBe("all");
+    expect(zoomed("calendar", "all", TRIP, "in", levels)).toBe(3);
+    expect(nearestLevel("calendar", 5, levels)).toBe("all");
+  });
+
+  it("goes from a trip of a few days straight to one day", () => {
+    const trip = { ...TRIP, end_date: "2027-01-04" };
+    expect(zoomed("calendar", "all", trip, "in", phoneLevels(4))).toBe(1);
+    expect(zoomed("calendar", 1, trip, "out", phoneLevels(4))).toBe("all");
   });
 });
 

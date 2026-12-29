@@ -6,6 +6,7 @@
 // holds, musts first, is the one that is told.
 
 import type { AmountRule } from "../amounts";
+import type { BagKind } from "../bags";
 import type { Clue, Clues } from "./clues";
 
 /** 1: can't go without. 2: most people bring it. 3: nice to have. */
@@ -33,6 +34,8 @@ export type Thing = {
   shared?: true;
   /** Mostly packed by women, or by men. A hint, never a rule. */
   often?: "women" | "men";
+  /** It is a bag itself, and not needed when one of these is coming. */
+  bag?: BagKind;
   /** The reason to bring it, or null for none. Left out: every trip. */
   when?: (trip: Clues) => Clue | null;
 };
@@ -531,12 +534,14 @@ const THINGS_BY_REASON: Thing[] = [
   {
     level: 1,
     name: "Zip bag for liquids",
+    bag: "zip_bag",
     also: ["liquids bag", "zip bag", "travel bottles"],
     when: (trip) => trip.carryOnOnly,
   },
   {
     level: 2,
     name: "Zip bag for liquids",
+    bag: "zip_bag",
     also: ["liquids bag", "zip bag", "travel bottles"],
     when: (trip) => trip.way("plane"),
   },

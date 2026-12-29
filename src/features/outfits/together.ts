@@ -80,3 +80,30 @@ export function takesPlaceOf(on: Worn, off: Worn): boolean {
     );
   return true;
 }
+
+/**
+ * A suit, or a top and jeans: clothes for her whole, so nothing of a dress
+ * should show under them. A jacket and leggings can still go with a dress.
+ */
+function dressesHer(pieces: readonly Worn[]): boolean {
+  const has = (slot: Slot) => pieces.some((piece) => piece.slot === slot);
+  const legs = pieces.filter(({ slot }) => slot === "bottom");
+  if (has("dress") || legs.length === 0) return false;
+  return (
+    has("top") ||
+    (has("layer") && legs.some(({ name }) => !/legging/i.test(name)))
+  );
+}
+
+/** What comes off when these pieces go on her together. */
+export function takenOffBy<T extends Worn>(
+  pieces: readonly Worn[],
+  wearing: readonly T[],
+): T[] {
+  const whole = dressesHer(pieces);
+  return wearing.filter(
+    (worn) =>
+      (whole && worn.slot === "dress") ||
+      pieces.some((piece) => takesPlaceOf(piece, worn)),
+  );
+}
