@@ -1,3 +1,5 @@
+import { copyLabel } from "@/features/copies/copy-name";
+
 /** A household this device has opened. Its key is what opens it. */
 export type Known = {
   key: string;
@@ -6,11 +8,15 @@ export type Known = {
   invited: boolean;
 };
 
-/** Their own before the ones they were invited to, the newest of each first. */
-const sorted = (known: Known[]) => [
-  ...known.filter(({ invited }) => !invited),
-  ...known.filter(({ invited }) => invited),
-];
+const rank = ({ invited, name }: Known) =>
+  invited ? 2 : copyLabel(name) ? 1 : 0;
+
+/**
+ * Their own, then a copy of it they opened, then the ones they were invited
+ * to, the newest of each first.
+ */
+const sorted = (known: Known[]) =>
+  [...known].sort((one, other) => rank(one) - rank(other));
 
 /**
  * Puts the household just opened with the ones before it. Whether it is

@@ -33,6 +33,17 @@ describe("the households a device has opened", () => {
     expect(remember([], opened)).toEqual([{ ...opened, invited: false }]);
   });
 
+  it("puts an opened copy behind the trips it was made of", () => {
+    const copy = {
+      key: "copy",
+      name: "Ann’s trips (copy from Dec 28)",
+      invited: false,
+    };
+    expect(remember([ann, ben], copy)).toEqual([ann, copy, ben]);
+    expect(ownOf(remember([ann, ben], copy))).toEqual(ann);
+    expect(ownOf(remember([ben], copy))).toEqual(copy);
+  });
+
   it("lets go of one whose link stopped working", () => {
     expect(forget([ann, ben], "ann")).toEqual([ben]);
   });

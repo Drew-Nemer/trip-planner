@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
+import { copyLabel } from "@/features/copies/copy-name";
 import { readStored, store } from "@/features/navigation/storage";
 import {
   forget,
   type Known,
+  ownOf,
   readKnown,
   remember,
 } from "@/features/spaces/known";
@@ -58,7 +60,8 @@ const keep = (known: Known[]) =>
 
 /**
  * Remembers the open space, so the start page can lead back to it. It joins
- * the ones opened before and never takes their place.
+ * the ones opened before and never takes their place. An opened copy is not
+ * where their trips are, so the app goes on leading to those.
  */
 export function RememberSpace({
   spaceKey,
@@ -71,8 +74,10 @@ export function RememberSpace({
   invited?: boolean;
 }) {
   useEffect(() => {
-    keep(remember(stored(), { key: spaceKey, name, invited }));
-    store("localStorage", LAST, spaceKey);
+    const known = remember(stored(), { key: spaceKey, name, invited });
+    keep(known);
+    const isBesideTheirs = copyLabel(name) && ownOf(known)?.key !== spaceKey;
+    if (!isBesideTheirs) store("localStorage", LAST, spaceKey);
   }, [spaceKey, name, invited]);
   return null;
 }

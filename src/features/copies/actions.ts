@@ -15,6 +15,7 @@ import {
   rowsOfTrip,
   withNewIds,
 } from "./copy";
+import { nameOfCopy } from "./copy-name";
 import { listCopies } from "./queries";
 
 /** What Postgres answers when a row with that id is already there. */
@@ -88,10 +89,10 @@ export async function bringTripBack(
 }
 
 /** Opens a copy as a household of its own, beside the one it was made of. */
-async function openBeside(copy: HouseholdCopy, from: string): Promise<never> {
+async function openBeside(copy: HouseholdCopy, day: string): Promise<never> {
   // The key is the only thing that opens this space, so it is long and random.
   const spaceKey = randomBytes(24).toString("base64url");
-  const name = `${String(copy.space.name ?? "Trips").slice(0, 55)} (${from})`;
+  const name = nameOfCopy(String(copy.space.name ?? "Trips"), day);
   unwrap(
     await db(spaceKey).rpc("restore_space", {
       data: {
@@ -105,9 +106,7 @@ async function openBeside(copy: HouseholdCopy, from: string): Promise<never> {
   redirect(routes.space(spaceKey));
 }
 
-/** "copy from Dec 28", in the words the page used for that copy. */
-const label = (day: string) => `copy from ${day.slice(0, 12)}`;
-
+/** `day` is "Dec 28", in the words the page used for that copy. */
 export async function openKeptCopy(
   spaceKey: string,
   copyId: string,
@@ -115,7 +114,7 @@ export async function openKeptCopy(
 ): Promise<ActionResult> {
   const copy = await keptCopy(spaceKey, copyId);
   if (!copy) return { ok: false, error: "That copy is gone." };
-  return openBeside(copy, label(day));
+  return openBeside(copy, day);
 }
 
 /** The same with a downloaded file. Nothing in it is trusted. */
@@ -129,5 +128,5 @@ export async function openCopyFile(
   } catch {
     return { ok: false, error: "That file isn’t a copy of your trips." };
   }
-  return openBeside(copy, label(day));
+  return openBeside(copy, day);
 }

@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { RememberSpace } from "@/components/resume-link";
+import { copyLabel } from "@/features/copies/copy-name";
+import { CopyTitle } from "@/features/copies/copy-title";
 import { UndoDelete } from "@/features/copies/undo-delete";
 import {
   Ground,
@@ -45,6 +47,7 @@ export default async function SpacePage({
     today ?? new Date().toISOString().slice(0, 10),
   );
   const isEmpty = coming.length + past.length === 0;
+  const copy = copyLabel(space.name);
 
   return (
     <main className="relative flex min-h-dvh flex-1 flex-col">
@@ -61,11 +64,15 @@ export default async function SpacePage({
         }))}
       />
       <header className="glass fixed inset-x-2.5 top-[calc(0.625rem+var(--safe-top))] z-20 flex min-h-14 items-center gap-1.5 rounded-[1.25rem] py-1 pr-2 pl-5 lg:inset-x-3 lg:top-[calc(0.75rem+var(--safe-top))] lg:min-h-15 lg:pl-7">
-        <h1 className="min-w-0 flex-1 font-display text-2xl leading-7 italic">
-          {/* The smallest phones have no room for both words. */}
-          <span className="max-[359px]:hidden">Your trips</span>
-          <span className="min-[360px]:hidden">Trips</span>
-        </h1>
+        {copy ? (
+          <CopyTitle spaceKey={spaceKey} label={copy} />
+        ) : (
+          <h1 className="min-w-0 flex-1 font-display text-2xl leading-7 italic">
+            {/* The smallest phones have no room for both words. */}
+            <span className="max-[359px]:hidden">Your trips</span>
+            <span className="min-[360px]:hidden">Trips</span>
+          </h1>
+        )}
         <HelpButton
           aria-label="Help and how-tos"
           className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-2xl hover:bg-secondary"
