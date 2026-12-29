@@ -88,7 +88,7 @@ export function PlanTicket({
             {words.title}
           </b>
           {toGet ? (
-            <span className="block text-[13.5px] leading-[18px] font-bold text-[#b3270f]">
+            <span className="block text-[13.5px] leading-[18px] font-bold text-[var(--to-pack-ink,#b3270f)]">
               Still to get
             </span>
           ) : (

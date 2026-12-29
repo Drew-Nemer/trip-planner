@@ -63,7 +63,7 @@ export function Tonight({
             drawing={placeToSleep(stay)}
             className="size-8.5 shrink-0"
           />
-          <span className="as-typed min-w-0 truncate text-base leading-5 font-extrabold">
+          <span className="as-typed line-clamp-2 min-w-0 text-base leading-5 font-extrabold">
             {capitalised(stayPhrase(stay.title))}
           </span>
           {nights > 1 && (
@@ -88,7 +88,7 @@ function Row({ first, children }: { first: boolean; children: ReactNode }) {
     <div className={`${ROW_COLUMNS} items-center`}>
       {/* On the snow white alone is hard to read, so it has night behind. */}
       <span
-        className={`justify-self-end rounded-lg bg-[#24255c]/72 px-1 text-[0.78rem] leading-5 font-extrabold text-white ${first ? "" : "sr-only"}`}
+        className={`-mr-1 justify-self-end rounded-lg bg-[#24255c]/72 px-1 text-[0.78rem] leading-5 font-extrabold text-white ${first ? "" : "sr-only"}`}
       >
         Tonight
       </span>

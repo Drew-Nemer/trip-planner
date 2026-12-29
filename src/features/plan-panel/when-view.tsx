@@ -13,6 +13,10 @@ import type { TripFacts } from "./types";
 
 /** Where the wheel starts for a plan that has no time yet. */
 function usualStart(plan: Activity): string {
+  // In "the afternoon", or between two others: where it stands in its day.
+  if (plan.place_at !== null) {
+    return toClock(Math.floor(plan.place_at / 30) * 30);
+  }
   if (plan.category === "lodging") return "15:00";
   if (plan.category !== "food") return "10:00";
   if (/breakfast|brunch|coffee|bakery/i.test(plan.title)) return "09:00";
