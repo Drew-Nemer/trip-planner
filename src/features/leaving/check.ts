@@ -1,4 +1,3 @@
-import { forLeg } from "@/features/packing/leg";
 import type { LeavingTick, PackingItem } from "@/lib/database.types";
 import type { Leaving } from "./leavings";
 import { goesLast, PLACE_KEYS, type Place, placeOf } from "./places";
@@ -119,7 +118,9 @@ export function checkLeaving({
     ticks.filter((tick) => tick.leave_on === day).map((tick) => tick.place),
   );
   const listed =
-    kind === "start" ? forLeg(items, "out") : cameAlong(items, tripStart);
+    kind === "start"
+      ? items.filter((item) => !item.home_only)
+      : cameAlong(items, tripStart);
   const all = listed.map((item) => ({
     item,
     answer: answerOf(item, leaving, ticks),

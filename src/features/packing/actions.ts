@@ -32,7 +32,7 @@ import {
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
 import { withWhom } from "./gift";
-import { gotOnTrip, LEGS, type Leg, tickFor } from "./leg";
+import { gotOnTrip, LEGS, type Leg, notComing, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
 import { basicsFor } from "./starters";
 import { nameKey } from "./words";
@@ -150,9 +150,12 @@ async function add(
   const listed = unwrap(
     await client
       .from("packing_items")
-      .select("id, name, quantity, person_id, details")
+      .select("id, name, quantity, person_id, details, packed, home")
       .eq("trip_id", trip.id)
       .eq("home_only", onTrip),
+  );
+  const gone = new Set(
+    notComing(listed, onTrip ? "home" : "out").map((row) => row.id),
   );
   // A mug for Mom and a mug for Dad are two things.
   const keyOf = (name: string, personId: string | null, whom?: string | null) =>
@@ -160,12 +163,12 @@ async function add(
   const have = new Map(
     listed.map((row) => [
       keyOf(row.name, row.person_id, detailsOf(row).for),
-      { id: row.id, quantity: row.quantity },
+      { id: row.id, quantity: row.quantity, gone: gone.has(row.id) },
     ]),
   );
 
   const fresh = [];
-  const changes: { id: string; quantity?: number }[] = [];
+  const changes: { id: string; quantity?: number; gone: boolean }[] = [];
   for (const person_id of owners) {
     for (const { for: whom, ...item } of typed) {
       const key = keyOf(item.name, person_id, whom);
@@ -182,10 +185,15 @@ async function add(
           space_id: trip.space_id,
         });
         // "Socks, socks" on one line is still one item.
-        have.set(key, { id: "", quantity: item.quantity });
-      } else if (match.id && (where || item.quantity > match.quantity)) {
+        have.set(key, { id: "", quantity: item.quantity, gone: false });
+      } else if (
+        match.id &&
+        (where || match.gone || item.quantity > match.quantity)
+      ) {
         changes.push({
           id: match.id,
+          // Adding what was not coming says that it is.
+          gone: match.gone,
           quantity: item.quantity > match.quantity ? item.quantity : undefined,
         });
       }
@@ -203,6 +211,7 @@ async function add(
           .update({
             ...where,
             ...(change.quantity ? { quantity: change.quantity } : {}),
+            ...(change.gone ? { home: null } : {}),
           })
           .eq("id", change.id),
       ),
@@ -399,6 +408,41 @@ export async function moveItems(
       .from("packing_items")
       .update({ ...where, ...(alsoPacked ? tickFor(leg.parse(on), true) : {}) })
       .in("id", itemIds.parse(ids)),
+  );
+  refresh();
+}
+
+const dropped = z
+  .array(z.object({ id, home: z.enum(["left", "used_up"]) }))
+  .min(1)
+  .max(500);
+export type Dropped = z.infer<typeof dropped>;
+
+/**
+ * Puts things that were not coming back on the list, still to pack, or with
+ * `back` off, takes them off it again as they were.
+ */
+export async function setComing(
+  spaceKey: string,
+  things: Dropped,
+  back: boolean,
+) {
+  const client = db(spaceKey);
+  const rows = dropped.parse(things);
+  await Promise.all(
+    dropped.element.shape.home.options.map(async (home) => {
+      const ids = rows.filter((row) => row.home === home).map(({ id }) => id);
+      if (ids.length === 0) return;
+      unwrap(
+        await client
+          .from("packing_items")
+          .update({
+            home: back ? null : home,
+            home_at: new Date().toISOString(),
+          })
+          .in("id", ids),
+      );
+    }),
   );
   refresh();
 }

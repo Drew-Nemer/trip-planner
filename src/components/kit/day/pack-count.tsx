@@ -13,22 +13,34 @@ const MOST_MARKS = 24;
 export function PackCount({
   packed,
   total,
+  bagless = 0,
   where,
   className,
 }: {
   packed: number;
   total: number;
+  /** Things beside it that are in no bag, so it never says all is packed. */
+  bagless?: number;
   /** Which trip the ticks are for, when it is the way home: "to go home". */
   where?: string;
   className?: string;
 }) {
   const left = Math.max(0, total - packed);
+  const waits = left === 0 && bagless > 0;
   return (
     <div className={cn(styles.packCount, className)}>
-      <span className="sr-only">{countLabel(packed, total, where)}</span>
+      <span className="sr-only">
+        {countLabel(packed, total, where)}
+        {waits && `, ${bagless} without a bag`}
+      </span>
       <span className={styles.packLeft} aria-hidden>
-        {total <= 0 && "Nothing to pack yet"}
-        {total > 0 && left === 0 && "All packed"}
+        {waits && (
+          <>
+            <RollingNumber value={bagless} /> without a bag
+          </>
+        )}
+        {!waits && total <= 0 && "Nothing to pack yet"}
+        {!waits && total > 0 && left === 0 && "All packed"}
         {left > 0 && (
           <>
             <RollingNumber value={left} /> to pack

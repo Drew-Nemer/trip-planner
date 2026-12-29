@@ -43,6 +43,8 @@ export type Typed = {
   moved: PackingItem[];
   /** In that bag already. */
   here: PackingItem[];
+  /** Was not coming, and now is again. */
+  back: PackingItem[];
 };
 
 /**
@@ -54,12 +56,15 @@ export function readTyped(
   typed: QuickItem[],
   {
     items,
+    gone = [],
     owners,
     bag,
     leg,
     tripId,
   }: {
     items: PackingItem[];
+    /** What is not coming, which typing brings back. */
+    gone?: PackingItem[];
     owners: (string | null)[];
     bag: Pick<Bag, "id" | "name"> | null;
     leg: Leg;
@@ -71,6 +76,7 @@ export function readTyped(
     fresh: [],
     moved: [],
     here: [],
+    back: [],
   };
   const where = bag
     ? { bag_id: bag.id, bag: bag.name, pocket: null }
@@ -78,7 +84,7 @@ export function readTyped(
   // What is typed on the way home was got on the trip, and is only compared
   // with other things got there.
   const onTrip = leg === "home";
-  const known = items.filter((item) => item.home_only === onTrip);
+  const known = [...items, ...gone].filter((item) => item.home_only === onTrip);
   // "Maple syrup for Dad", got on the trip, is a gift for Dad.
   const things = onTrip
     ? withWhom(typed)
@@ -118,7 +124,14 @@ export function readTyped(
         continue;
       }
       const more = Math.max(quantity, same.quantity);
-      if (bag && same.bag_id !== bag.id) {
+      if (gone.includes(same)) {
+        result.back.push(same);
+        result.changes.set(same.id, {
+          ...same,
+          ...(bag && where),
+          quantity: more,
+        });
+      } else if (bag && same.bag_id !== bag.id) {
         result.moved.push(same);
         result.changes.set(same.id, { ...where, quantity: more });
       } else {
