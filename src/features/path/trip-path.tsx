@@ -25,6 +25,7 @@ import {
   stopNow,
 } from "@/features/board/stops";
 import { stampOf } from "@/features/itinerary/over";
+import type { Said } from "@/features/leaving/steps";
 import { keepPlace } from "@/features/navigation/trip-place";
 import { readDay } from "@/features/navigation/trip-views";
 import { type DayFacts, whereInDay } from "@/features/now/where";
@@ -234,6 +235,7 @@ export function TripPath({
   trip,
   plans,
   timings,
+  said,
   outfits,
 }: {
   /** The page to dress someone on, for a trip without plans. */
@@ -242,6 +244,8 @@ export function TripPath({
   trip: DayFacts["trip"] & { id: string };
   plans: DayFacts["plans"];
   timings: DayFacts["timings"];
+  /** What was said on the way, such as "checked in". */
+  said: Said[];
   days: PathDay[];
   places: Place[];
   walkers: Walker[];
@@ -437,8 +441,8 @@ export function TripPath({
   }, [hillAt, route, size]);
 
   const where = useMemo(
-    () => now && whereInDay({ trip, plans, timings, now: stampOf(now) }),
-    [now, trip, plans, timings],
+    () => now && whereInDay({ trip, plans, timings, said, now: stampOf(now) }),
+    [now, trip, plans, timings, said],
   );
   const current = stopNow(stops, where, now);
   /** The plan to leave for next, by when, and in the evening tomorrow's. */
