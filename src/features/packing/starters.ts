@@ -172,6 +172,21 @@ export function readyLists(days: number): {
   };
 }
 
+/**
+ * The ready-made list that is being named, by the start of any word of it:
+ * "toilet" and "makeup" are lists, "the" is not.
+ */
+export function listNamed(typed: string, days: number): ReadyList | null {
+  const query = typed.trim().toLowerCase();
+  if (query.length < 3 || query === "the" || query === "and") return null;
+  const { groups, kits } = readyLists(days);
+  return (
+    [...groups, ...kits].find(({ label }) =>
+      ` ${label.toLowerCase()}`.includes(` ${query}`),
+    ) ?? null
+  );
+}
+
 /** What the add box would be typed as: "5 Socks, Phone charger". */
 export function typedAs(offers: Pick<Offer, "name" | "quantity">[]): string {
   return offers

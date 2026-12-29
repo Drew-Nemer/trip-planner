@@ -22,7 +22,7 @@ import {
   whatIsLeft,
 } from "./group";
 import { parseQuickAdd } from "./quick-add";
-import { readyLists, STARTERS, typedAs } from "./starters";
+import { listNamed, readyLists, STARTERS, typedAs } from "./starters";
 import { fileItem, PACKING_KINDS, suggestPacking } from "./words";
 
 describe("parseQuickAdd", () => {
@@ -456,6 +456,21 @@ describe("starter sets", () => {
     ]) {
       expect(all).toContain(name);
     }
+  });
+});
+
+describe("listNamed", () => {
+  it("finds the list whose name is being typed", () => {
+    const named = (typed: string) => listNamed(typed, 4)?.label;
+    expect(named("toiletries")).toBe("Toiletries");
+    expect(named("Toil")).toBe("Toiletries");
+    expect(named("makeup")).toBe("Hair and makeup");
+    expect(named("road trip")).toBe("Road trip");
+  });
+
+  it("leaves things to pack alone", () => {
+    for (const typed of ["to", "the", "and", "toiletry bag", "beach towel"])
+      expect(listNamed(typed, 4), typed).toBeNull();
   });
 });
 
