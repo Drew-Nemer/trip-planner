@@ -79,7 +79,10 @@ export function IdeaTray({
       {isOpen && (
         // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes it from any control inside
         <div
-          onKeyDown={(event) => event.key === "Escape" && onClose()}
+          onKeyDown={(event) => {
+            // With an idea in the hand, Escape only lets go of that.
+            if (event.key === "Escape" && !carried) onClose();
+          }}
           className={cn(
             "pointer-events-auto rounded-[1.375rem] border border-white/85 bg-white/92 pt-2 pb-2.5 text-[#111114] shadow-[0_18px_40px_-18px_rgb(34_30_90/0.7)] backdrop-blur-md",
             shelf.armed && "invisible",

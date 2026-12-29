@@ -45,6 +45,7 @@ export function LooksPart({
         <ToLook
           plan={activity}
           worn={[]}
+          isNew
           replace
           label="A new look"
           className={`${TILE} border-[1.5px] border-dashed border-[#302c7c]/60 text-[#302c7c]`}

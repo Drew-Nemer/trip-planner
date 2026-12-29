@@ -12,6 +12,7 @@ import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { HangerItem, HangerRail } from "@/components/kit/day";
 import { MENU_PANEL } from "@/components/kit/menu-style";
 import { DropTarget } from "@/components/kit/motion";
+import { glide } from "@/components/kit/motion/flights";
 import { Sheet } from "@/components/sheet";
 import {
   DropdownMenu,
@@ -57,7 +58,7 @@ function useInView(value: string | undefined) {
     if (at >= 0 && at + hanger.offsetWidth <= row.clientWidth) return;
     row.scrollTo({
       left: hanger.offsetLeft - (row.clientWidth - hanger.offsetWidth) / 2,
-      behavior: "smooth",
+      behavior: glide(),
     });
   }, [value]);
   return rail;
@@ -70,6 +71,8 @@ type RailLooks = {
    * closet's menu, where a page has its own.
    */
   head?: ReactNode;
+  /** What to say of a part with nothing in it, where a page has no +. */
+  empty?: ReactNode;
 };
 
 /**
@@ -111,7 +114,7 @@ export function DressingRail({
  * One part of the closet: the coats, the shoes. What she had on when it was
  * opened hangs first, and nothing changes places while she tries things.
  */
-function PartRail({ rod, head }: RailLooks) {
+function PartRail({ rod, head, empty }: RailLooks) {
   const room = useRoom();
   const { slot, chosen, wornHere } = room;
   const [first] = useState(() => wornHere.map((piece) => piece.id));
@@ -171,8 +174,8 @@ function PartRail({ rod, head }: RailLooks) {
         })}
         {pieces.length === 0 && (
           <p className="grid h-[86px] flex-1 place-items-center px-4 text-center text-sm font-semibold">
-            Nothing here yet. The + at the top adds something and puts it on
-            her.
+            {empty ??
+              "Nothing here yet. The + at the top adds something and puts it on her."}
           </p>
         )}
       </>

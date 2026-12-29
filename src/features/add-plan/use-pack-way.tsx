@@ -13,14 +13,17 @@ const Suggestions = dynamic(() => import("./pack-suggestions"));
 /** Shared with the packing page's own box. */
 const LAST_PERSON = "last-person";
 
-function lastPerson(people: Named[]): string | null {
+/** Whoever was picked last, "Shared" too, and until then the only one there is. */
+function usualPerson(people: Named[]): string | null {
+  const alone = people.length === 1 ? people[0].id : null;
   try {
     const kept = localStorage.getItem(LAST_PERSON);
+    if (kept === "") return null;
     return kept === EACH_PERSON || people.some(({ id }) => id === kept)
       ? kept
-      : null;
+      : alone;
   } catch {
-    return null;
+    return alone;
   }
 }
 
@@ -94,7 +97,7 @@ export function usePackWay({
     // Whose they are and the bag stay for the next line.
     clear: () => () => {},
     open: (on) => {
-      setWho(on.who ?? lastPerson(people));
+      setWho(on.who ?? usualPerson(people));
       setBag(on.bag ?? null);
     },
   };

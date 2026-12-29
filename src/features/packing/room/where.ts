@@ -1,4 +1,4 @@
-import type { PackingCategory } from "@/lib/database.types";
+import type { PackingCategory, PackingItem } from "@/lib/database.types";
 import { type BagKind, type BagOnTrip, isOrganizer, readKind } from "../bags";
 import { guessCategory } from "../categories";
 import { kindOf } from "../words";
@@ -19,15 +19,20 @@ const HOLDS: [BagKind, (name: string, category: PackingCategory) => boolean][] =
     ],
   ];
 
+type Place = Pick<BagOnTrip, "id" | "kind" | "person_id" | "inside">;
+
 /**
  * The bag a thing most likely goes in, so that a toothbrush finds its way by
  * itself: a small bag made for that kind of thing, else the bag that is open,
  * else none. One in the open bag comes first, then someone's own before a
  * shared one, and another person's is never meant.
  */
-export function guessBag<
-  Some extends Pick<BagOnTrip, "id" | "kind" | "person_id" | "inside">,
->(name: string, open: Some | null, bags: Some[], who: string | null) {
+export function guessBag<Some extends Place>(
+  name: string,
+  open: Some | null,
+  bags: Some[],
+  who: string | null,
+) {
   // In a small bag, what is typed is for that bag, whatever it is.
   if (open && isOrganizer(open)) return open;
   const category = guessCategory(name);
@@ -50,4 +55,22 @@ export function guessBag<
         Number(b.bag.person_id !== null) - Number(a.bag.person_id !== null),
     );
   return best?.bag ?? open;
+}
+
+/**
+ * Where a thing in no bag goes when it is ticked: in the one bag it can be in,
+ * so it is found there again. With more to choose from it stays where it is.
+ */
+export function onlyBagFor<Some extends Place>(
+  { name, person_id }: Pick<PackingItem, "name" | "person_id">,
+  bags: Some[],
+): Some | null {
+  const [bag, ...others] = bags.filter(
+    (one) =>
+      !isOrganizer(one) &&
+      (!one.person_id || !person_id || one.person_id === person_id),
+  );
+  return bag && others.length === 0
+    ? guessBag(name, bag, bags, person_id)
+    : null;
 }

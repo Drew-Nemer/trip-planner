@@ -10,6 +10,17 @@
   width: min(100% - 20px, 26rem);
   margin-inline: auto;
 }
+.pile[data-away] {
+  opacity: 0;
+  translate: 0 2rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pile {
+    transition:
+      translate 200ms ease-out,
+      opacity 160ms ease-out;
+  }
+}
 .cards {
   position: relative;
   margin: 0;

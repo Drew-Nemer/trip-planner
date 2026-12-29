@@ -13,6 +13,7 @@ import {
 import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
 import { hasClosed, useModal } from "@/components/use-modal";
+import { LooksHere } from "@/features/outfits/pick-look/looks-here";
 import { type LeavePlan, OpenedPlan } from "./opened-plan";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
 import { whereTyped } from "./use-plan-edits";
@@ -20,30 +21,6 @@ import { whereTyped } from "./use-plan-edits";
 type Open = (planId: string, view?: PanelView, night?: string) => void;
 
 const OpenContext = createContext<Open | null>(null);
-const LooksContext = createContext<Pick<TripFacts, "looks" | "people">>({
-  looks: [],
-  people: [],
-});
-
-/** Every outfit of the trip with its pieces, and who the people are. */
-export const useLooks = () => useContext(LooksContext);
-
-/** What the page's plans need, and the opened one just as much. */
-function Around({
-  open,
-  wardrobe,
-  children,
-}: {
-  open: Open;
-  wardrobe: Pick<TripFacts, "looks" | "people">;
-  children: ReactNode;
-}) {
-  return (
-    <OpenContext value={open}>
-      <LooksContext value={wardrobe}>{children}</LooksContext>
-    </OpenContext>
-  );
-}
 
 /** For opening a plan from code, where the thing tapped does more than that. */
 export function useOpenPlan(): Open {
@@ -149,50 +126,49 @@ export function PanelHost({
   }, [leave, dialog]);
   const closed = useBackCloses(Boolean(plan), close);
 
-  const { looks, people } = trip;
-  const wardrobe = useMemo(() => ({ looks, people }), [looks, people]);
-
   return (
-    <Around open={open} wardrobe={wardrobe}>
-      {children}
-      {opened && plan && (
-        // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
-        <dialog
-          ref={dialog}
-          aria-labelledby="opened-plan"
-          className="plan-panel"
-          data-beside-list
-          onCancel={(event) => {
-            // Escape, or Back on Android.
-            if (event.target !== event.currentTarget) return;
-            event.preventDefault();
-            close();
-          }}
-          onClose={(event) => {
-            if (!hasClosed(event)) return;
-            closed();
-            setOpened(null);
-          }}
-          onClick={async (event) => {
-            // A click on the dialog element itself is a click on the backdrop.
-            if (event.target !== dialog.current) return;
-            const other = planUnder(event.clientX, event.clientY);
-            if (!other) close();
-            else if (await leave()) open(other);
-          }}
-        >
-          <OpenedPlan
-            key={opened.id}
-            plan={plan}
-            activities={activities}
-            trip={trip}
-            startsOn={opened.view}
-            night={opened.night}
-            leaving={leaving}
-            onClose={close}
-          />
-        </dialog>
-      )}
-    </Around>
+    <OpenContext value={open}>
+      <LooksHere looks={trip.looks} people={trip.people} plans={activities}>
+        {children}
+        {opened && plan && (
+          // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
+          <dialog
+            ref={dialog}
+            aria-labelledby="opened-plan"
+            className="plan-panel"
+            data-beside-list
+            onCancel={(event) => {
+              // Escape, or Back on Android.
+              if (event.target !== event.currentTarget) return;
+              event.preventDefault();
+              close();
+            }}
+            onClose={(event) => {
+              if (!hasClosed(event)) return;
+              closed();
+              setOpened(null);
+            }}
+            onClick={async (event) => {
+              // A click on the dialog element itself is a click on the backdrop.
+              if (event.target !== dialog.current) return;
+              const other = planUnder(event.clientX, event.clientY);
+              if (!other) close();
+              else if (await leave()) open(other);
+            }}
+          >
+            <OpenedPlan
+              key={opened.id}
+              plan={plan}
+              activities={activities}
+              trip={trip}
+              startsOn={opened.view}
+              night={opened.night}
+              leaving={leaving}
+              onClose={close}
+            />
+          </dialog>
+        )}
+      </LooksHere>
+    </OpenContext>
   );
 }

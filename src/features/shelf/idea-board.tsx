@@ -119,7 +119,13 @@ export function IdeaBoard({
         <IdeaTray
           ideas={waiting}
           isOpen={isOpen}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            // Back to the button whose menu brought it up.
+            document
+              .querySelector<HTMLElement>('[data-tour="plan-view"] button')
+              ?.focus({ preventScroll: true });
+          }}
           handle={tray}
           onAdd={onAdd}
           onAsk={setAsking}

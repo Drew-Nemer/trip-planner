@@ -179,6 +179,7 @@ export async function PlanPanels({
         id: item.id,
         name: item.name,
         slot: slotFor(item),
+        look: item.look,
         packed: item.packed,
         packed_at: item.packed_at,
       })),

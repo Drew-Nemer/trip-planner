@@ -74,6 +74,7 @@ import { PlanTicket, ticketWords } from "./plan-ticket";
 import { ProblemLine } from "./problem-line";
 import { PlanScene } from "./scene";
 import { type Slide, Slides } from "./slides";
+import { inFront, standing } from "./standing";
 import { saidTimes, TimesLine } from "./times-line";
 import { howFar, planObject, trackFor } from "./track";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
@@ -220,6 +221,8 @@ export function OpenedPlan({
               plan={shown}
               days={trip.days}
               trip={trip}
+              // The day's "Check out, add the time" opens straight here.
+              startsOnEnd={startsOn === "when" && !shown.end_time}
               onChange={edits.change}
               leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
               onLeaves={() => open("getting")}
@@ -316,16 +319,13 @@ function Front({
   const settled = past || skipped;
 
   const isWorn = wornAt(trip.people);
-  const worn = trip.looks.filter(
-    ({ outfit }) => plan.worn.includes(outfit.id) && isWorn(activity, outfit),
+  const worn = standing(
+    trip.looks.filter(
+      ({ outfit }) => plan.worn.includes(outfit.id) && isWorn(activity, outfit),
+    ),
   );
-  const mine = worn.find((look) => look.outfit.person_id === trip.me);
   const [picked, setPicked] = useState<string | null>(null);
-  const front =
-    worn.find((look) => look.outfit.id === picked) ??
-    mine ??
-    worn.find((look) => look.pieces.length > 0) ??
-    worn[0];
+  const front = inFront(worn, picked, trip.me);
   const wearer = trip.people.find(
     (person) => person.id === front?.outfit.person_id,
   );

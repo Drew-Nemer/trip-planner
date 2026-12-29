@@ -44,15 +44,18 @@ const at = (x: number, y: number) =>
 export const showsTonight = (day: TripDay, over: boolean, now: Now | null) =>
   day.tonight !== null && !over && !(now && day.day < now.today);
 
-/** What she has on: the heading plan's look, or the one nearest to it. */
+/** Which outfit she has on: the heading plan's, or the one nearest to it. */
+const outfitOn = ({ heading, before, after }: Moment) =>
+  heading?.outfit ??
+  before.findLast((stop) => stop.outfit)?.outfit ??
+  after.find((stop) => stop.outfit)?.outfit;
+
+/** What she has on. */
 export function wornOn(
-  { heading, before, after }: Moment,
+  moment: Moment,
   looks: Record<string, Look>,
 ): Look | undefined {
-  const worn =
-    heading?.outfit ??
-    before.findLast((stop) => stop.outfit)?.outfit ??
-    after.find((stop) => stop.outfit)?.outfit;
+  const worn = outfitOn(moment);
   return worn ? looks[worn] : undefined;
 }
 
@@ -88,6 +91,9 @@ export function DayPage({
   bag,
   bagOnWide,
   late,
+  isHere,
+  isAway,
+  onDress,
 }: {
   day: TripDay;
   index: number;
@@ -106,6 +112,12 @@ export function DayPage({
   bagOnWide: boolean;
   /** What to do when they are behind, on the day it is today. */
   late: ReactNode;
+  /** It is the day on screen. */
+  isHere: boolean;
+  /** She is being dressed, and everything around her has made way. */
+  isAway: boolean;
+  /** Dresses her here. False when that can't be: then her link is followed. */
+  onDress: (outfitId: string) => boolean;
 }) {
   const openPlan = useOpenPlan();
   const startAdding = useStartAdding();
@@ -138,9 +150,11 @@ export function DayPage({
     <section
       className={styles.day}
       data-tight={shape.tight ? "" : undefined}
+      data-away={isAway ? "" : undefined}
       aria-label={`${name}, ${formatMonthDay(day.day)}`}
     >
       <div
+        data-stretch
         className={styles.path}
         style={{ "--drawn": PATH_HEIGHT / TALL } as CSSProperties}
       >
@@ -294,8 +308,19 @@ export function DayPage({
               ? `Change ${look.name}`
               : `Choose what ${who.name ?? "to wear"}${who.name ? " wears" : ""}`
           }
+          data-touch-her={isHere ? "here" : undefined}
           className={styles.touch}
           style={at(spare.x, spare.y)}
+          onClick={(event) => {
+            const worn = look && outfitOn(moment);
+            // With a key held down it opens in a tab of its own.
+            if (!worn || event.metaKey || event.ctrlKey || event.shiftKey)
+              return;
+            if (!onDress(worn)) return;
+            event.preventDefault();
+            // Nobody has to wait for another page: `TapAnswer` need not know.
+            event.nativeEvent.stopImmediatePropagation();
+          }}
         />
       ) : (
         <button

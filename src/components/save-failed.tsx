@@ -10,9 +10,26 @@ const SAVE_FAILED = "save-failed";
 /** Fired on the window after every save that worked. */
 export const SAVED = "trip-saved";
 
+const LAST_SAVE = "last-save";
+
 export function announceSaved() {
+  try {
+    sessionStorage.setItem(LAST_SAVE, String(Date.now()));
+  } catch {
+    // Refused in some private windows.
+  }
   window.dispatchEvent(new Event(SAVED));
 }
+
+/** When something was last saved here. A copy from before that lacks it. */
+export function lastSave(): number {
+  try {
+    return Number(sessionStorage.getItem(LAST_SAVE));
+  } catch {
+    return 0;
+  }
+}
+
 export const SAVE_FAILED_MESSAGE =
   "That didn’t save. Check your connection and try again.";
 
@@ -92,7 +109,8 @@ export async function saved(save: () => Promise<unknown>): Promise<boolean> {
 /**
  * The notice itself. Shown once, near the bottom, for a few seconds. An open
  * panel covers the page and mutes everything behind it, so the notice joins
- * the panel and is lifted over it.
+ * the panel and is lifted over it. It stands above a page's tray, like the
+ * other notices.
  */
 export function SaveFailedNotice() {
   const [failure, setFailure] = useState<{ why: string } | null>(null);
@@ -129,7 +147,7 @@ export function SaveFailedNotice() {
       ref={notice}
       role="alert"
       popover="manual"
-      className="fixed inset-x-4 top-auto bottom-[calc(var(--frame-bottom)+0.75rem)] z-50 m-0 mx-auto w-auto max-w-md rounded-2xl border-0 bg-ink px-4 py-3 text-center text-sm font-medium text-white shadow-lg"
+      className="fixed inset-x-4 top-auto bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-50 m-0 mx-auto w-auto max-w-md rounded-2xl border-0 bg-ink px-4 py-3 text-center text-sm font-medium text-white shadow-lg"
     >
       {failure.why}
     </p>,
