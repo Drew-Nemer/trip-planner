@@ -24,7 +24,7 @@ export async function addingTo(spaceKey: string, tripId: string) {
   };
 }
 
-/** "+ Plan" for the title strip, the same wherever plans are shown. */
+/** The plus in the title strip, the same wherever plans are shown. */
 export async function AddPlan({
   spaceKey,
   tripId,
@@ -44,7 +44,7 @@ export async function AddPlan({
   const openOn = [day, today].find((one) => one && days.includes(one));
   return (
     <span data-tour="plan-paste" className="inline-flex">
-      <AddButton adds="Plan" title="Add a plan">
+      <AddButton title="Add a plan">
         <AddPlanPanel {...adding} openOn={openOn ?? days[0]} />
       </AddButton>
     </span>

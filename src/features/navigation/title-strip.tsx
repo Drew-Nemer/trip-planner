@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatWeekday } from "@/lib/dates";
@@ -32,6 +32,9 @@ export type Turn = {
   onlyNames?: boolean;
 };
 
+/** What a page is narrowed to, "Food only", and the address of all of it. */
+export type OnlyShown = { label: string; all: string };
+
 /** The day next door, named short and read out in full. */
 export function besideDay(which: "before" | "after", day: string) {
   const name = formatWeekday(day);
@@ -63,6 +66,7 @@ export function TitleStrip({
   below,
   beside,
   isBesideShort = false,
+  only,
   turn: sides,
   scrolls = false,
   onlyPhone = scrolls,
@@ -83,6 +87,8 @@ export function TitleStrip({
   beside?: ReactNode;
   /** It is one word, such as a name, so it fits where a sentence would not. */
   isBesideShort?: boolean;
+  /** Takes the place of the small line and fact, with an X to show it all. */
+  only?: OnlyShown;
   /** What lies on either side of the title, if it is one of several. */
   turn?: Turn;
   /**
@@ -97,10 +103,12 @@ export function TitleStrip({
   tools?: ReactNode;
   /**
    * For a look at the trip that can come closer by. The two buttons are in
-   * the strip where it is wide, and float in reach of a thumb on a phone.
+   * the strip where it is wide, and float in reach of a thumb on a phone,
+   * plus above minus. A page with something of its own along the bottom sets
+   * `--zoom-lift` to its height.
    */
   zoom?: Zoom;
-  /** An `AddButton` that names what it adds here. */
+  /** The page's `AddButton`. */
   add?: ReactNode;
 }) {
   const isCut = [sides?.before, sides?.after].some(
@@ -121,11 +129,13 @@ export function TitleStrip({
           (turn && isTooWide(letters, turn, zoom ? ROOM_BY_SWITCH : ROOM))
         ? "narrow"
         : "small";
+  // On a phone every bit counts once the way next door is an arrow.
+  const isTight = arrows !== "small";
   const strip = (
     <header
       data-wide
       data-days={turn && !scrolls ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${scrolls ? "max-md:gap-1" : ""}`}
+      className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
     >
       {turn?.before && (
         <Neighbour
@@ -141,6 +151,7 @@ export function TitleStrip({
           className={cn(
             "font-display text-2xl leading-7",
             named && "as-typed italic",
+            named && onlyPhone && "max-[359px]:text-lg",
             onlyPhone && "md:sr-only",
             isLong && "md:max-w-40 2xl:max-w-80",
             isAlone
@@ -158,9 +169,11 @@ export function TitleStrip({
         <p
           className={`flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground ${isAlone ? "xl:hidden" : "md:hidden"}`}
         >
-          {below}
+          {only ? <ShowAll {...only} /> : below}
           {/* Says the title opens: the menu's button lies over all of it. */}
-          <ChevronDown className="size-3.5 shrink-0 md:hidden" aria-hidden />
+          {!only && (
+            <ChevronDown className="size-3.5 shrink-0 md:hidden" aria-hidden />
+          )}
         </p>
         <TitleMenu {...menu} />
       </div>
@@ -180,7 +193,7 @@ export function TitleStrip({
         <span
           className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom || isAlone ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
         >
-          {beside}
+          {only ? <ShowAll {...only} /> : beside}
         </span>
       )}
       {(tools || zoom || add) && (
@@ -197,11 +210,30 @@ export function TitleStrip({
       {strip}
       <ZoomButtons
         {...zoom}
-        className="glass fixed right-2.5 m-0 bottom-[calc(var(--frame-bottom)+0.625rem)] z-20 rounded-2xl md:hidden"
+        className="glass fixed right-2.5 m-0 bottom-[calc(var(--frame-bottom)+0.625rem+var(--zoom-lift,0rem))] z-20 flex-col-reverse rounded-2xl md:hidden"
       />
     </>
   ) : (
     strip
+  );
+}
+
+/**
+ * "Food only" with an X, which shows everything again. It lies on top of the
+ * menu's button, so a tap on it is never a tap on the title.
+ */
+function ShowAll({ label, all }: OnlyShown) {
+  return (
+    <Link
+      href={all}
+      replace
+      scroll={false}
+      aria-label={`${label}. Show all.`}
+      className="relative z-10 flex items-center gap-1 font-bold whitespace-nowrap text-foreground before:absolute before:-inset-x-2 before:-top-1 before:-bottom-3"
+    >
+      {label}
+      <X className="size-3.5" strokeWidth={3} aria-hidden />
+    </Link>
   );
 }
 
@@ -253,7 +285,8 @@ function Neighbour({
     "aria-label": to.label,
     className: cn(
       "grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground md:px-1.5",
-      gives && "max-w-7 min-w-7 px-0 max-[359px]:hidden md:hidden",
+      arrows !== "small" && "max-md:w-7 max-md:min-w-7 max-md:px-0",
+      gives && "max-[359px]:hidden md:hidden",
       className,
     ),
   };
