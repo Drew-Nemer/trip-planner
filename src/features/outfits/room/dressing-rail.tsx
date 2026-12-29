@@ -120,6 +120,7 @@ function PartRail({ rod, head }: RailLooks) {
   const names = shortNames(pieces);
   const rail = useInView(chosen?.id);
   const wornIds = wornHere.map((piece) => piece.id);
+  const onTug = room.locked ? room.refuse : undefined;
 
   const takeOff = (ids: string[]) => ids.length > 0 && room.swap(ids, null);
   const putOn = (id: string) => {
@@ -153,9 +154,7 @@ function PartRail({ rod, head }: RailLooks) {
               letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
               // What is on is picked up from the figure, not from its hanger.
               drag={
-                wornIds.includes(piece.id) || room.locked
-                  ? undefined
-                  : { id: piece.id }
+                wornIds.includes(piece.id) ? undefined : { id: piece.id, onTug }
               }
             >
               <PiecePicture

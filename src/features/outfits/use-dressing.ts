@@ -8,6 +8,13 @@ import {
   useState,
   useTransition,
 } from "react";
+import {
+  flyHome,
+  flyIntoBag,
+  flyOn,
+  flyOutOfBag,
+  slideAcross,
+} from "@/components/kit/motion";
 import { saved } from "@/components/save-failed";
 import type { PackingItem } from "@/lib/database.types";
 import {
@@ -32,7 +39,7 @@ import { isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
 import { apart } from "./sets";
 import { takesPlaceOf } from "./together";
-import { flyToHanger, type InHand, spotOf } from "./worn-pieces";
+import type { InHand } from "./worn-pieces";
 
 /** What there is to dress with, and how each change is kept. */
 export type Wardrobe = {
@@ -66,11 +73,13 @@ export type Wardrobe = {
  * A screen lays it out and brings these along for the rest to work:
  *
  * - a `DragArea` with `onDrop={drop}`, `DropTarget`s called "stage" (the
- *   figure) and "tray" (which accepts `wornKind` of what is on), and `Hand`
- *   last inside it, with `onChange={setInHand}`;
+ *   figure), "tray" (which accepts `wornKind` of what is on) and "bag", and
+ *   `Hand` last inside it, with `onChange={setInHand}`;
  * - `standProps` on the box round the figure, to tell a flick from a pull;
  * - `data-hanger={id}` round each closet picture, as `HangerItem` has, and
- *   `data-closet` on what opens the closet, for pieces to fly home to.
+ *   `data-closet` on what opens the closet, for pieces to fly home to;
+ * - `data-tile={id}` on a piece's tile and `data-bag` on the bag, for what is
+ *   packed to fly in.
  */
 export function useDressing({
   closet: kept,
@@ -91,7 +100,7 @@ export function useDressing({
     (current, next: (now: Choices) => Choices) => next(current),
   );
   /** The choice on the figure, 1 for A. Everything here happens to that one. */
-  const [choice, show] = useState(() =>
+  const [choice, turnToChoice] = useState(() =>
     shownChoice({ chosen_choice: look.chosen, choice_count: look.count }),
   );
   const shown = Math.min(choice, look.count);
@@ -208,27 +217,20 @@ export function useDressing({
     turnTo(next);
   };
 
-  const wear = (
-    off: string[],
-    pieces: string[],
-    from?: DOMRect,
-    where = shown,
-  ) => {
-    for (const piece of wearing.filter(({ id }) => off.includes(id))) {
-      const spot = from ?? spotOf(piece.id);
-      if (spot) flyToHanger(piece.id, spot);
-    }
+  const wear = (off: string[], pieces: string[], where = shown) => {
+    for (const id of off) if (on.includes(id)) flyHome(id);
+    for (const id of pieces) flyOn(id);
     startTransition(async () => {
       change((now) => swapIn(now, where, off, pieces));
       await saved(() => onSwap(off, pieces, where));
     });
   };
 
-  const swap = (off: string[], piece: string | null, from?: DOMRect) => {
+  const swap = (off: string[], piece: string | null) => {
     if (refuse()) return;
     step({ worn: on, choice: shown });
     if (piece && picked && off.includes(picked)) setPicked(piece);
-    wear(off, piece ? [piece] : [], from);
+    wear(off, piece ? [piece] : []);
   };
 
   /** Flips the rack for one part of the outfit, one piece along. */
@@ -270,13 +272,16 @@ export function useDressing({
   const drop = (id: string, target: string) => {
     const piece = closet.find((each) => each.id === id);
     if (!piece) return;
+    if (target === "bag") {
+      pack([id], true);
+      return;
+    }
     if (!lifted) {
       if (target === "stage") putOn(piece);
       return;
     }
     const part = slotFor(piece);
     const { dx, dy, ms } = hand.current;
-    const spot = spotOf(id);
     const meant =
       target !== "stage"
         ? "off"
@@ -285,11 +290,10 @@ export function useDressing({
       flipRack(part, meant === "next" ? 1 : -1);
     } else if (meant === "off") {
       turnTo(part);
-      swap(
-        [id],
-        null,
-        spot && new DOMRect(spot.x + dx, spot.y + dy, spot.width, spot.height),
-      );
+      swap([id], null);
+    } else {
+      // Back onto her, from where it was let go.
+      flyOn(id);
     }
   };
 
@@ -340,17 +344,16 @@ export function useDressing({
       const { id, name, look } = reversal.piece;
       keep(id, { name, look });
     } else if ("look" in reversal) {
-      show(reversal.shown);
+      turnToChoice(reversal.shown);
       rearrange(
         () => reversal.look,
         () => onRestore(reversal.look),
       );
     } else {
-      show(reversal.choice);
+      turnToChoice(reversal.choice);
       wear(
         reversal.off.map((piece) => piece.id),
         reversal.on.map((piece) => piece.id),
-        undefined,
         reversal.choice,
       );
     }
@@ -372,6 +375,21 @@ export function useDressing({
     keepLock(!locked);
   };
 
+  /** What sets the next choice apart slides across; the rest stays put. */
+  const across = (next: string[], toward: 1 | -1) =>
+    slideAcross({
+      off: on.filter((id) => !next.includes(id)),
+      on: next.filter((id) => !on.includes(id)),
+      toward,
+    });
+
+  /** Puts another choice on her. B comes from the right, A from the left. */
+  const show = (next: number) => {
+    if (next === shown) return;
+    across(looks[next - 1], next > shown ? 1 : -1);
+    turnToChoice(next);
+  };
+
   /** Adds, moves or takes away a choice. */
   const rearrange = (
     next: (now: Choices) => Choices,
@@ -387,7 +405,7 @@ export function useDressing({
     if (!swapped || refuse()) return;
     const { off, on } = swapped;
     step({ look, shown });
-    show(look.count + 1);
+    turnToChoice(look.count + 1);
     rearrange(
       (now) => keepBoth(now, shown, off, on),
       () => onKeepBoth(shown, off, on),
@@ -398,7 +416,7 @@ export function useDressing({
   const makeA = (which: number) => {
     if (refuse()) return;
     step({ look, shown });
-    show(which === shown ? 1 : which > shown ? shown + 1 : shown);
+    turnToChoice(which === shown ? 1 : which > shown ? shown + 1 : shown);
     rearrange(
       (now) => makeFirst(now, which),
       () => onMakeFirst(which),
@@ -408,7 +426,8 @@ export function useDressing({
   const removeLook = (which: number) => {
     if (refuse()) return;
     step({ look, shown });
-    show(which === shown ? 1 : which < shown ? shown - 1 : shown);
+    if (which === shown) across(looks[which === 1 ? 1 : 0], -1);
+    turnToChoice(which === shown ? 1 : which < shown ? shown - 1 : shown);
     rearrange(
       (now) => removeChoice(now, which),
       () => onRemoveChoice(which),
@@ -416,6 +435,8 @@ export function useDressing({
   };
 
   const pack = (ids: string[], nowPacked: boolean) => {
+    if (nowPacked) flyIntoBag(ids.filter((id) => !packed.includes(id)));
+    else for (const id of ids) flyOutOfBag(id);
     setJustPacked(nowPacked ? ids : null);
     startTransition(async () => {
       markPacked({ ids, packed: nowPacked });
@@ -463,9 +484,9 @@ export function useDressing({
   const onFigure = wearing
     .filter((piece) => piece.id !== lifted)
     .map((piece) => ({ ...piece, faded: fading.includes(piece.id) }));
-  /** What can be picked up off the figure. */
+  /** What can be taken hold of on the figure. On a locked look it holds fast. */
   const liftable = wearing.filter(
-    (piece) => !locked && !(coatOff && piece.slot === "layer"),
+    (piece) => !(coatOff && piece.slot === "layer"),
   );
   /** A tap on a garment the figure wears. */
   const tapWorn = (piece: { id: string; slot: Slot }) => {
