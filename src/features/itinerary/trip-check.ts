@@ -117,7 +117,7 @@ function noStay(plans: Activity[], nights: string[]): TripFinding[] {
           : `No stay yet for ${bare.length} nights: ${listDays(bare)}.`,
       short:
         bare.length === 1
-          ? `No stay on ${formatShortDay(bare[0])}`
+          ? "No stay for 1 night"
           : `No stay for ${bare.length} nights`,
       detail: bare.length === 1 ? undefined : listDays(bare),
       // Which nights, by the first and how many, so that it asks again when

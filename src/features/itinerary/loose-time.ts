@@ -116,8 +116,11 @@ const PHRASE = new RegExp(
   `[\\s,(]*\\b(?:(?:some ?time |early |late )?(?:in|during) the|this|at|around|by)\\s+(?:early |late )?${PART}\\b\\)?`,
   "i",
 );
-/** "Museum, afternoon" and "Museum afternoon": the last word on its own. */
-const LAST_WORD = new RegExp(`(?<=\\S)[\\s,(]+${PART}\\)?\\s*$`, "i");
+/** "Museum afternoon": the last word on its own, but not that of "1 night". */
+const LAST_WORD = new RegExp(
+  `(?<=\\S)(?<!\\b(?:1|one))[\\s,(]+${PART}\\)?\\s*$`,
+  "i",
+);
 /** A meal says when it is, and stays in the name. */
 const MEALS: [LooseTime, RegExp][] = [
   ["morning", /\b(breakfast|brunch)\b/i],

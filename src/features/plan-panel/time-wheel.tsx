@@ -113,6 +113,8 @@ function Column({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [middle, setMiddle] = useState(at);
   const rested = useRef(at);
+  /** Turned since it last came to rest. */
+  const turned = useRef(false);
   const rest = useRef(onRest);
   useEffect(() => {
     rest.current = onRest;
@@ -130,10 +132,20 @@ function Column({
     setMiddle(at);
     put(at);
   }, [at, put]);
+  // A panel that opens right on the wheel is shown a moment after the wheel is
+  // made, and what isn't shown yet can't be put in place.
+  useEffect(() => {
+    if (!box.current) return;
+    const shown = new ResizeObserver(() => put(rested.current));
+    shown.observe(box.current);
+    return () => shown.disconnect();
+  }, [put]);
 
   const settle = useCallback(async () => {
     clearTimeout(timer.current);
-    if (!box.current) return true;
+    // Nobody turned it, so where it stands says nothing about the time.
+    if (!box.current || !turned.current) return true;
+    turned.current = false;
     const index = Math.round(box.current.scrollTop / ROW);
     const was = rested.current;
     if (index === was) return true;
@@ -170,6 +182,7 @@ function Column({
       onScroll={(event) => {
         const index = Math.round(event.currentTarget.scrollTop / ROW);
         if (rows[index] !== undefined) setMiddle(index);
+        turned.current = true;
         clearTimeout(timer.current);
         timer.current = setTimeout(settle, STILL_MS);
       }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import {
   type MouseEvent,
@@ -20,7 +20,6 @@ import { ActivityForm } from "./activity-form";
 import type { BeforeYouGo } from "./before-you-go";
 import { setCheckQuiet, setPlanTimes } from "./check-actions";
 import { findingHref, type TripFinding } from "./finding";
-import type { OpenDay } from "./fits";
 import type { TripFix } from "./fixes";
 
 const HEADING = "px-4 pt-3 text-sm font-medium text-muted-foreground";
@@ -62,9 +61,8 @@ const leavePanel = (event: MouseEvent<HTMLElement>) =>
  */
 export function BeforeYouGoList({
   block,
-  openTimes,
   ...settling
-}: { block: BeforeYouGo; openTimes: OpenDay[] } & Settling) {
+}: { block: BeforeYouGo } & Settling) {
   const { spaceKey, tripId, planHref } = settling;
   const { line, pressing, notes, fine } = block;
   // A row that left at once would bring the next one up under the finger,
@@ -108,35 +106,6 @@ export function BeforeYouGoList({
             />
           ))}
         </ul>
-      )}
-      {openTimes.length > 0 && (
-        <section className="pb-1">
-          <h3 className={HEADING}>Free time</h3>
-          <ul>
-            {openTimes.map(({ day, words }) => (
-              <li key={day}>
-                <Link
-                  href={`${planHref}?day=${day}`}
-                  onClick={leavePanel}
-                  className={`${LINE} py-1.5 text-sm`}
-                >
-                  <CalendarClock
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden
-                  />
-                  <span className="min-w-0 flex-1 text-pretty">
-                    <span className="font-medium">{formatShortDay(day)}</span>{" "}
-                    {words}
-                  </span>
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
       {notes.length > 0 && (
         <section className="pb-1">
