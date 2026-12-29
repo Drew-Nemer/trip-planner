@@ -124,6 +124,17 @@ Check-in Jan 1 3:00 PM, check-out Jan 3 10:00 AM, confirmation 338122`;
     ]);
   });
 
+  it("keeps a stay whose name it can't find", () => {
+    const stay = `Booking confirmation
+Booking number: 99887766
+Check-in: Friday, January 1, 2027 (4:00 PM)
+Check-out: Sunday, January 3, 2027 (11:00 AM)`;
+    const nameless = "Place to stay 2027-01-01 16:00 2027-01-03 99887766";
+    expect(read(FLIGHT, stay)).toEqual([...FLIGHTS, nameless]);
+    // The flight doesn't take the number of the stay above it.
+    expect(read(stay, FLIGHT)).toEqual([nameless, ...FLIGHTS]);
+  });
+
   it("gives each its own last day to cancel", () => {
     const until = "Cancel free of charge until December 29, 2026.";
     const found = readBookings([FLIGHT, HOTEL, until].join("\n\n"), trip);

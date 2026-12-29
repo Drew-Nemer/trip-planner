@@ -77,6 +77,12 @@ describe("places the trip knows", () => {
           choice: { goes_to: null, location: "Snow Peak, 9 Hill Rd" },
           says: "Snow Peak, 9 Hill Rd",
         },
+        // Its picture stands in the list.
+        plan: {
+          title: "Skiing",
+          category: "activity",
+          location: "Snow Peak, 9 Hill Rd",
+        },
       },
     ]);
   });

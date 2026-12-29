@@ -26,6 +26,7 @@ import type { SunTimes } from "@/features/sky/sun";
 import type { TravelMode } from "@/lib/database.types";
 import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { type Building, openRoad } from "./doorstep";
 import { drawRoute } from "./draw-route";
 import {
   clockAt,
@@ -35,6 +36,7 @@ import {
   type Route,
   whereAt,
 } from "./journey";
+import { alongLine } from "./line";
 import type { MapTraveller } from "./load-map";
 import { buildingAt, rideOf, SIZES, stampAt } from "./look-of-pins";
 import { MapCredit } from "./map-credit";
@@ -45,6 +47,7 @@ import {
   numbersOf,
   type Pin,
   placesOf,
+  standLeft,
   withWords,
 } from "./pins";
 import {
@@ -59,6 +62,7 @@ import {
   within,
   worldAt,
 } from "./project";
+import { ruler, type WidthOf } from "./ruler";
 import type { Halt } from "./track";
 import styles from "./trip-map.module.css";
 import { useBackground } from "./use-background";
@@ -77,14 +81,23 @@ const TOO_FAR = { day: 2, trip: 3.5 };
 const SMALLER = 0.8;
 /** A way that is shorter than this from close by, in pixels, is none. */
 const NEXT_DOOR = 60;
-/** For how much of a way they come away from, and up to, a building. */
-const DOORSTEP = 0.12;
+/** What stands lower than this above the bars is partly under them. */
+const UNDER = 24;
 /** Pins are sorted anew at most this often while the map flies. */
 const SORT_EVERY = 120;
 
 type Seen = { box: Box; edges: Edges };
 /** What there is to draw of them: at which halt, and in what. */
-type Seat = { here: number; by: TravelMode | null; isWest: boolean };
+type Seat = {
+  here: number;
+  by: TravelMode | null;
+  isWest: boolean;
+  day: string | undefined;
+};
+
+/** Whether something at a pin is on that day. Without a day, all of it is. */
+const isOn = ({ halts }: Pin, day: string | null) =>
+  day === null || halts.some((halt) => halt.day === day);
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -226,6 +239,7 @@ export function MapStage({
     here: opensAt,
     by: null,
     isWest: false,
+    day: halts[opensAt]?.day,
   });
   /** How close the map is, in steps, to know which pins share one. */
   const [step, setStep] = useState(10);
@@ -233,6 +247,25 @@ export function MapStage({
   /** Somebody moved the map away from what it showed by itself. */
   const [isAway, setIsAway] = useState(false);
   const isFollowing = useRef(true);
+  /** Where the map went by itself, for the names to keep inside of it. */
+  const [aim, setAim] = useState<Camera | null>(null);
+  /** The trip plays: only the day it is at stands out. */
+  const [isTouring, setIsTouring] = useState(false);
+  const litDay = isTrip && isTouring ? (seat.day ?? null) : null;
+  /** The map has moved since whose it is could be read. */
+  const [isCreditFolded, setIsCreditFolded] = useState(false);
+
+  /** Known once the page has its letters. */
+  const [widthOf, setWidthOf] = useState<WidthOf | null>(null);
+  useEffect(() => {
+    let isGone = false;
+    document.fonts.ready.then(() => {
+      if (!isGone) setWidthOf(() => ruler(sizes.letters));
+    });
+    return () => {
+      isGone = true;
+    };
+  }, [sizes]);
 
   const places = useMemo(() => placesOf(halts, ideas), [halts, ideas]);
   const numbers = useMemo(() => numbersOf(halts), [halts]);
@@ -250,7 +283,7 @@ export function MapStage({
           ) ?? pin.halts[0];
         const building = buildingAt(pin.isBase ? main : pin.halts[0], plans);
         const words = wordsOf(pin, { numbers, isTrip, townOn });
-        const size = plateSize(words, sizes.name);
+        const size = plateSize(words, sizes.name, widthOf ?? undefined);
         return {
           pin,
           words,
@@ -266,7 +299,7 @@ export function MapStage({
           },
         };
       }),
-    [pins, numbers, isTrip, townOn, plans, sizes],
+    [pins, numbers, isTrip, townOn, plans, sizes, widthOf],
   );
   const pinAt = useCallback(
     (index: number): Pin | undefined => {
@@ -281,15 +314,52 @@ export function MapStage({
     [pins, halts],
   );
   const hereKey = pinAt(seat.here)?.key ?? null;
+  const onLeft = useMemo(
+    () =>
+      standLeft(
+        pins,
+        drawn.map(({ shape }) => shape),
+        step,
+        sizes.man,
+      ),
+    [pins, drawn, step, sizes],
+  );
+  /** Spots along the way they can see, close enough to each other. */
+  const wayside = useMemo(
+    () =>
+      route.stretches.flatMap((between, index) =>
+        litDay && route.halts[index + 1].day !== litDay
+          ? []
+          : between.flatMap((line) =>
+              line.length === 0
+                ? []
+                : Array.from({ length: 25 }, (_, at) =>
+                    alongLine(line, at / 24),
+                  ),
+            ),
+      ),
+    [route, litDay],
+  );
   const named = useMemo(
     () =>
       withWords(
         pins,
         drawn.map(({ shape }) => shape),
-        step,
+        // At rest every pixel counts, and the step is only near enough.
+        aim && Math.abs(aim.zoom - step) <= 0.1 ? aim.zoom : step,
         hereKey,
+        {
+          says: (pin) => isOn(pin, litDay),
+          sight:
+            aim && seen ? { middle: aim.x, wide: seen.box.width } : undefined,
+          stands: {
+            tall: sizes.man,
+            isLeft: hereKey !== null && onLeft.has(hereKey),
+          },
+          way: wayside,
+        },
       ),
-    [pins, drawn, step, hereKey],
+    [pins, drawn, step, hereKey, litDay, aim, seen, sizes, onLeft, wayside],
   );
 
   const sunOn = useCallback((day: string) => suns[day], [suns]);
@@ -319,8 +389,17 @@ export function MapStage({
     onHand: () => {
       isFollowing.current = false;
       setIsAway(true);
+      setIsTouring(false);
+      setIsCreditFolded(true);
     },
   });
+  const goSee = useCallback(
+    (to: Camera, ms: number) => {
+      setAim(to);
+      flyTo(to, ms);
+    },
+    [flyTo],
+  );
   const show = useBackground(world, camera, seen !== null);
 
   /** Beside the building they are at, on the screen. */
@@ -330,10 +409,29 @@ export function MapStage({
       const one = drawn.find((each) => each.pin === pin);
       if (!pin || !one) return null;
       const { x, y } = toScreen(looksAt, box, pin.spot);
-      return { x: x + one.shape.wide / 2 + sizes.man * 0.16, y: y + 2 };
+      const beside = one.shape.wide / 2 + sizes.man * 0.16;
+      return { x: onLeft.has(pin.key) ? x - beside : x + beside, y: y + 2 };
     },
-    [pinAt, drawn, sizes],
+    [pinAt, drawn, onLeft, sizes],
   );
+
+  /** Where the open road begins and ends after a halt, at one height. */
+  const roadAfter = useMemo(() => {
+    const known = new Map<string, ReturnType<typeof openRoad>>();
+    return (index: number, zoom: number) => {
+      const key = `${index} ${zoom.toFixed(2)}`;
+      const before = known.get(key);
+      if (before !== undefined) return before;
+      const [from, to] = [index, index + 1].map((at): Building | null => {
+        const one = drawn.find(({ pin }) => pin === pinAt(at));
+        return one ? { spot: one.pin.spot, ...one.shape } : null;
+      });
+      const road =
+        from && to ? openRoad(route, index, [from, to], sizes.man, zoom) : null;
+      known.set(key, road);
+      return road;
+    };
+  }, [route, drawn, pinAt, sizes]);
 
   const draw = useCallback(() => {
     const looksAt = camera.current;
@@ -371,11 +469,14 @@ export function MapStage({
     ctx.setTransform(dots, 0, 0, dots, 0, 0);
     ctx.clearRect(0, 0, box.width, box.height);
     const at = whereAt(route, moment);
+    const day = halts[Math.ceil(moment)]?.day;
+    const lit = litDay && (day ?? null);
     drawRoute(ctx, {
       route,
       camera: looksAt,
       box,
       here: { moment, stretch: at?.stretch ?? 0, part: at?.part ?? 0 },
+      litDay: lit,
       withGrid: !world.current?.hasAttribute("data-seen"),
     });
     show(looksAt);
@@ -387,13 +488,16 @@ export function MapStage({
       node.style.zIndex = String(Math.max(1, Math.round(y) + front));
       node.style.visibility = "visible";
     };
-    for (const { pin } of drawn) {
-      put(
-        pin.key,
-        toScreen(looksAt, box, pin.spot),
-        // The one they are at lies on top, and what stands south is in front.
-        pin.key === hereKey ? 4000 : 1000,
-      );
+    for (const { pin, shape } of drawn) {
+      const spot = toScreen(looksAt, box, pin.spot);
+      // The one they are at lies on top, and what stands south is in front.
+      put(pin.key, spot, pin.key === hereKey ? 4000 : 1000);
+      // Beside the day that plays, nothing of another one lies under the bars.
+      const isUnder =
+        spot.y > box.height - seen.edges.bottom - UNDER ||
+        spot.y - shape.tall < seen.edges.top;
+      const node = nodes.current.get(pin.key);
+      if (node && isUnder && !isOn(pin, lit)) node.style.visibility = "hidden";
     }
 
     if (phone) put("phone", toScreen(looksAt, box, onWorld(phone)), 4500);
@@ -405,20 +509,36 @@ export function MapStage({
       const [before, after] = [index, index + 1].map((stop) =>
         standsAt(Math.min(stop, halts.length - 1), looksAt, box),
       );
-      const isOff = at.by !== null;
-      const leaves = isOff ? Math.max(0, 1 - part / DOORSTEP) : 1;
-      const comes = isOff ? Math.max(0, 1 - (1 - part) / DOORSTEP) : 0;
-      const [beside, weight] = leaves > 0 ? [before, leaves] : [after, comes];
-      const feet = beside
-        ? { x: mix(on.x, beside.x, weight), y: mix(on.y, beside.y, weight) }
-        : on;
-      put("her", feet, 5000);
+      const road = at.by === null ? null : roadAfter(index, looksAt.zoom);
+      const isOnRoad = road && part >= road.from && part <= road.to;
+      /** From one spot to another, for a stretch of the way. */
+      const between = (from: Spot | null, to: Spot | null, t: number): Spot =>
+        from && to
+          ? { x: mix(from.x, to.x, t), y: mix(from.y, to.y, t) }
+          : (from ?? to ?? on);
+      const spotAt = (one: number) => {
+        const there = whereAt(route, index + one);
+        return there && toScreen(looksAt, box, there);
+      };
+      if (at.by === null) put("her", before ?? on, 5000);
+      else if (isOnRoad) put("her", on, 5000);
+      else {
+        // Out of the door, up to the next, or just around the corner. On these
+        // steps the buildings stand in front of them.
+        const feet = !road
+          ? between(before, after, part)
+          : part < road.from
+            ? between(before, spotAt(road.from), part / road.from)
+            : between(spotAt(road.to), after, (part - road.to) / (1 - road.to));
+        put("her", feet, 0);
+      }
       // On the last steps to a door they are out of the car.
-      const by = at.by && weight === 0 ? at.by : null;
-      const next = { here: Math.round(moment), by, isWest: at.isWest };
+      const by = isOnRoad ? at.by : null;
+      const next = { here: Math.round(moment), by, isWest: at.isWest, day };
       setSeat((was) =>
         was.here === next.here &&
         was.by === next.by &&
+        was.day === next.day &&
         (by === null || was.isWest === next.isWest)
           ? was
           : next,
@@ -441,8 +561,10 @@ export function MapStage({
     halts,
     drawn,
     hereKey,
+    litDay,
     phone,
     standsAt,
+    roadAfter,
     sunOn,
     camera,
     show,
@@ -467,9 +589,10 @@ export function MapStage({
     if (isSameLook && !isFollowing.current) return;
     isFollowing.current = true;
     setIsAway(false);
+    setIsTouring(false);
     const isJump = !last || last.box !== seen.box || calm;
-    flyTo(frame, isJump ? 0 : 900);
-  }, [frame, seen, view, calm, flyTo]);
+    goSee(frame, isJump ? 0 : 900);
+  }, [frame, seen, view, calm, goSee]);
 
   const farOf = useCallback(
     (index: number) =>
@@ -549,10 +672,11 @@ export function MapStage({
         calm ? "instant" : "smooth",
       );
       const to = isFollowing.current && watch(index);
-      if (to) flyTo(to, calm ? 0 : Math.min(1000, ms * 0.8));
+      if (to) goSee(to, calm ? 0 : Math.min(1000, ms * 0.8));
     },
     onDone: () => {
-      if (isFollowing.current && frame) flyTo(frame, calm ? 0 : 1000);
+      setIsTouring(false);
+      if (isFollowing.current && frame) goSee(frame, calm ? 0 : 1000);
     },
   });
   const playing = useRef(false);
@@ -565,9 +689,11 @@ export function MapStage({
     const from = moment > halts.length - 1.02 ? 0 : moment;
     isFollowing.current = true;
     setIsAway(false);
+    setIsTouring(true);
+    setIsCreditFolded(true);
     if (from !== moment) strip.current?.slideTo(0, "instant");
     const to = watch(Math.floor(from));
-    if (to) flyTo(to, calm ? 0 : 700);
+    if (to) goSee(to, calm ? 0 : 700);
     // From here on, what the strip says does not move them.
     playing.current = true;
     play(from);
@@ -629,7 +755,8 @@ export function MapStage({
       pause();
       isFollowing.current = false;
       setIsAway(true);
-      if (to) flyTo(to, calm ? 0 : 800);
+      setIsTouring(false);
+      if (to) goSee(to, calm ? 0 : 800);
       return;
     }
     const own = pin.halts.flatMap(({ index }) => index ?? []);
@@ -685,7 +812,7 @@ export function MapStage({
             photoOf={photoOf}
             tall={shape.tall}
             widest={widest}
-            hasWords={named.has(pin.key)}
+            side={named.get(pin.key)}
             isHere={pin.key === hereKey && seat.by === null}
             isMaybe={pin.isMaybe}
             isOver={
@@ -749,7 +876,7 @@ export function MapStage({
       <div className={styles.dock}>
         <div className={styles.chips}>
           <div className="flex items-center gap-2">
-            {chips}
+            {!isPlaying && chips}
             {isAway && (
               <button
                 type="button"
@@ -760,14 +887,18 @@ export function MapStage({
                 onClick={() => {
                   isFollowing.current = true;
                   setIsAway(false);
-                  if (frame) flyTo(frame, calm ? 0 : 700);
+                  setIsTouring(false);
+                  if (frame) goSee(frame, calm ? 0 : 700);
                 }}
               >
                 <Scan className="size-5" aria-hidden />
               </button>
             )}
           </div>
-          <MapCredit />
+          <MapCredit
+            isFolded={isCreditFolded}
+            onOpen={() => setIsCreditFolded(false)}
+          />
         </div>
         {canGo ? (
           <div

@@ -431,15 +431,15 @@ export const HOW_TOS: Guide[] = [
   },
   {
     id: "calendar-view",
-    title: "See the trip in three ways",
-    summary: "As a path, a calendar or tickets, near or far",
+    title: "See the trip in four ways",
+    summary: "As a path, a calendar, a map or tickets",
     group: "trip",
     steps: [
       {
         target: "plan-view",
         area: "trip",
         title: "Tap here and pick a picture",
-        body: "Path strings your plans along a trail, Calendar lines them up by the hour, and Bookings has your tickets.",
+        body: "Path strings your plans along a trail, Calendar lines them up by the hour, Map shows where they are, and Bookings has your tickets.",
       },
       {
         target: "plan-zoom",
@@ -500,6 +500,30 @@ export const HOW_TOS: Guide[] = [
         area: "path",
         title: "Tap someone to dress them",
         body: "What they’re wearing at that stop opens, ready to change. Nothing chosen yet? Pick a look. You can also drag them along the road.",
+      },
+    ],
+  },
+  {
+    id: "map",
+    title: "See where everything is",
+    summary: "Your plans on a map, and the way between",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "trip",
+        title: "Tap here, then Map",
+        body: "Every plan with a place gets a pin. Tap a pin to open its plan. The minus shows the whole trip, the plus one day.",
+      },
+      {
+        area: "map",
+        title: "Press Play, or slide the strip",
+        body: "You see the day go by from place to place, in what you’ll wear there. Tap a picture in the strip to go to that stop.",
+      },
+      {
+        area: "map",
+        title: "Is a plan missing?",
+        body: "A note over the strip counts the ones without a place. Tap it and say where each one is, and it gets a pin.",
       },
     ],
   },
