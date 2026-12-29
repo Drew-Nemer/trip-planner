@@ -20,7 +20,9 @@ import { useGoOn } from "@/components/use-kept";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
+import { mapLinkIn } from "@/features/places/map-link";
 import type { Stamp } from "@/lib/clock";
+import type { Activity } from "@/lib/database.types";
 import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
 import {
@@ -70,6 +72,9 @@ export type AddingTo = PackingTo & {
   tripId: string;
   days: string[];
   plans: Dressable[];
+  /** The plans with an address, and where they sleep. */
+  placed: Activity[];
+  home: string | null;
   nowOnServer: Stamp | null;
   /** Another way to bring bookings in, where it is set up. */
   mail: ReactNode;
@@ -106,7 +111,7 @@ export function AddPanel(to: AddingTo) {
     () => ({ days, near, today: days.includes(today) ? today : null }),
     [days, near, today],
   );
-  const plan = usePlanWay({ spaceKey, tripId, text, around });
+  const plan = usePlanWay({ ...to, text, around, onName: setText });
   const pack = usePackWay({
     ...to,
     text,
@@ -158,9 +163,10 @@ export function AddPanel(to: AddingTo) {
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog, isOpen);
   // In the same moment as the tap, or a phone won't bring its keyboard up.
+  const isPlacing = plan.where !== null;
   useEffect(() => {
-    if (isOpen) line.current?.focus();
-  }, [isOpen]);
+    if (isOpen && !isPlacing) line.current?.focus();
+  }, [isOpen, isPlacing]);
   // Here as well: a phone only lets a page paste in answer to a tap.
   const pasteAsked = useEffectEvent(pasteFromClipboard);
   const pastes = asked?.paste ?? false;
@@ -256,6 +262,9 @@ export function AddPanel(to: AddingTo) {
       setAdds("plan");
       setText(plan.fill(read.booking));
       setNote(read.note);
+    } else if (mapLinkIn(raw)) {
+      setAdds("plan");
+      return plan.askWhere(raw.trim().replace(/\s*\n\s*/g, ", "));
     } else if (adds !== "plan" || raw.trim().length <= LONG_PASTE) {
       // A list from her notes: every line is one more thing.
       setText(raw.trim().replace(/\s*\n+\s*/g, ", "));
@@ -323,6 +332,8 @@ export function AddPanel(to: AddingTo) {
             }}
             onLeave={() => setSeveral(null)}
           />
+        ) : adds === "plan" && plan.where ? (
+          plan.where
         ) : (
           <>
             <form
@@ -368,9 +379,9 @@ export function AddPanel(to: AddingTo) {
                   }}
                   onPaste={(event) => {
                     const raw = event.clipboardData.getData("text");
-                    if (raw.trim().length <= LONG_PASTE && !/\n./.test(raw)) {
-                      return;
-                    }
+                    const isShort =
+                      raw.trim().length <= LONG_PASTE && !/\n./.test(raw);
+                    if (isShort && !mapLinkIn(raw)) return;
                     event.preventDefault();
                     void paste(raw);
                   }}

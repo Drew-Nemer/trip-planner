@@ -297,6 +297,7 @@ export async function quickAddActivity(
     status: read.status,
     travel_mode: read.travel_mode,
     goes_to: read.goes_to,
+    location: read.address,
     day: starts,
     start_time,
     end_time:

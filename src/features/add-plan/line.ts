@@ -13,6 +13,7 @@ import {
 import { DAY_MINUTES, toClock, toMinutes } from "@/features/itinerary/slots";
 import { readPlace } from "@/features/places/known";
 import type { Activity, ActivityCategory } from "@/lib/database.types";
+import { readAddress } from "./address-in-line";
 import { type Around, readDay } from "./day-in-line";
 import { readArrival, readLength, readNights } from "./length-in-line";
 
@@ -33,7 +34,10 @@ export type ReadLine = QuickActivity & {
   nights: { nights: number; title: string } | null;
   /** Where they are staying, or home, for a line that names no other place. */
   goes_to: Activity["goes_to"];
+  /** "294 Mountain Rd, Stowe", which is not part of its name. */
+  address: string | null;
 };
+type WithoutAddress = Omit<ReadLine, "address">;
 
 const lift = (title: string) => title[0].toUpperCase() + title.slice(1);
 
@@ -63,7 +67,7 @@ function atTheirs({
 }
 
 /** "The Marlowe, 3 nights" is a stay, though its name does not say so. */
-function forNights(line: Omit<ReadLine, "nights">): ReadLine {
+function forNights(line: Omit<WithoutAddress, "nights">): WithoutAddress {
   const nights = readNights(line.title);
   const isStay =
     nights !== null &&
@@ -101,6 +105,16 @@ function readTimed(text: string, said?: string): QuickActivity | null {
  * museum with no set hour, and "Skating after lunch" stands beside the lunch.
  */
 export function readLine(text: string, around: Around): ReadLine | null {
+  const found = readAddress(text);
+  // "Fri 294 Mountain Rd" has no other name than its address.
+  const hasName =
+    found !== null && parseQuickActivity(readDay(found.rest, around).rest);
+  const read = readWords(hasName ? found.rest : text, around);
+  const address = found?.address ?? null;
+  return read && { ...read, address, goes_to: address ? null : read.goes_to };
+}
+
+function readWords(text: string, around: Around): WithoutAddress | null {
   const { rest, day, part: dayPart, outside } = readDay(text, around);
   // "Hike at 6 in the morning": the words say which 6 it is.
   const phrase = readPhrase(rest);
