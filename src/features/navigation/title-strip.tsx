@@ -30,6 +30,12 @@ export type Turn = {
    * for, and an arrow never takes their place.
    */
   onlyNames?: boolean;
+  /**
+   * What a tap on the name itself does, for a page about one thing with a
+   * panel of its own: a button that fills its parent. On a phone the line
+   * under the name goes on opening the menu.
+   */
+  onName?: ReactNode;
 };
 
 /** What a page is narrowed to, "Food only", and the address of all of it. */
@@ -188,6 +194,11 @@ export function TitleStrip({
           )}
         </p>
         <TitleMenu {...menu} />
+        {turn?.onName && (
+          <div className="absolute -inset-x-1.5 -top-1.5 h-8.5 md:-top-2 md:h-11">
+            {turn.onName}
+          </div>
+        )}
       </div>
       {turn?.after && (
         <Neighbour

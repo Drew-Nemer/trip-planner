@@ -23,7 +23,7 @@ import { AddItem } from "./add-item";
 import { Dressing } from "./dressing";
 import { dressingFor } from "./dressing-for";
 import { DressingRoom } from "./dressing-room";
-import { LookMenu } from "./look-menu";
+import { LookMenu, OpenAbout } from "./look-menu";
 import { occasionOf } from "./occasion";
 import { OneYouHave } from "./one-you-have";
 import { Room } from "./scenery";
@@ -203,6 +203,7 @@ export async function LookRoom({
                 }
                 one={{
                   name: outfit.name,
+                  onName: <OpenAbout name={outfit.name} />,
                   before: nextTo(looks[at - 1], "before"),
                   after: nextTo(at < 0 ? undefined : looks[at + 1], "after"),
                 }}
