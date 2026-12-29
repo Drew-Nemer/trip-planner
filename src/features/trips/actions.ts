@@ -11,19 +11,21 @@ import {
   blankable,
   day,
   id,
-  ok,
   parseForm,
   text,
 } from "@/lib/forms";
 import { routes } from "@/lib/routes";
+import { countLeftOut } from "./left-out";
+import { getTrip } from "./queries";
 
 const trip = z
   .object({
     name: text(80),
     start_date: day,
     end_date: day,
-    notes: blankable(text(2000)),
-    // Only on the edit form; a new trip starts with the usual 45 minutes.
+    // Only on the edit form; a new trip starts with no notes and the usual 45
+    // minutes.
+    notes: blankable(text(2000)).optional(),
     get_ready_minutes: z.coerce.number().int().min(0).max(240).optional(),
   })
   .refine((value) => value.end_date >= value.start_date, {
@@ -69,21 +71,39 @@ export async function createTrip(
   redirect(routes.trip(spaceKey, created.id));
 }
 
+/** Also says how many plans the new days leave outside the trip. */
 export async function updateTrip(
   spaceKey: string,
   tripId: string,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<ActionResult | { ok: true; leftOut: number }> {
   const parsed = parseForm(trip, formData);
   if ("failure" in parsed) return parsed.failure;
+  const before = await getTrip(spaceKey, tripId);
+  const client = db(spaceKey);
+  unwrap(await client.from("trips").update(parsed.data).eq("id", before.id));
+  const plans = unwrap(
+    await client.from("activities").select("day").eq("trip_id", before.id),
+  );
+  refresh();
+  return { ok: true, leftOut: countLeftOut(plans, before, parsed.data) };
+}
+
+const dates = z.object({ start_date: day, end_date: day });
+
+/** Undo: gives a trip its earlier days back. */
+export async function restoreTripDates(
+  spaceKey: string,
+  tripId: string,
+  earlier: z.infer<typeof dates>,
+) {
   unwrap(
     await db(spaceKey)
       .from("trips")
-      .update(parsed.data)
+      .update(dates.parse(earlier))
       .eq("id", id.parse(tripId)),
   );
   refresh();
-  return ok;
 }
 
 export async function deleteTrip(spaceKey: string, tripId: string) {

@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
 import type { Trip } from "@/lib/database.types";
 import type { ActionResult } from "@/lib/forms";
+import { TripDates } from "./trip-dates";
 
 export function TripForm({
   action,
@@ -42,26 +43,7 @@ export function TripForm({
           />
         </Field>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="From">
-          <input
-            type="date"
-            name="start_date"
-            className="input"
-            required
-            defaultValue={trip?.start_date}
-          />
-        </Field>
-        <Field label="To">
-          <input
-            type="date"
-            name="end_date"
-            className="input"
-            required
-            defaultValue={trip?.end_date}
-          />
-        </Field>
-      </div>
+      <TripDates trip={trip} />
       {trip && (
         <Field
           label="Getting ready takes"
@@ -79,15 +61,18 @@ export function TripForm({
           />
         </Field>
       )}
-      <Field label="Notes" hint="optional">
-        <textarea
-          name="notes"
-          className="input"
-          rows={3}
-          maxLength={2000}
-          defaultValue={trip?.notes ?? ""}
-        />
-      </Field>
+      {/* Nothing to note about a trip that has just been thought of. */}
+      {trip && (
+        <Field label="Notes" hint="optional">
+          <textarea
+            name="notes"
+            className="input"
+            rows={3}
+            maxLength={2000}
+            defaultValue={trip.notes ?? ""}
+          />
+        </Field>
+      )}
     </ActionForm>
   );
 }

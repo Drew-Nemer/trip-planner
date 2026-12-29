@@ -11,9 +11,9 @@ import { StopsStrip } from "@/features/stops/stops-strip";
 import { RememberTrip } from "@/features/support/seen-trip";
 import { setTripTravelMode } from "@/features/travel/actions";
 import { TripModeSelect } from "@/features/travel/trip-mode-select";
-import { deleteTrip, updateTrip } from "@/features/trips/actions";
+import { deleteTrip } from "@/features/trips/actions";
+import { EditTrip } from "@/features/trips/edit-trip";
 import { getTrip } from "@/features/trips/queries";
-import { TripForm } from "@/features/trips/trip-form";
 import { eachDay } from "@/lib/dates";
 import { tripMenu } from "./queries";
 import { RememberPage } from "./reopen-app";
@@ -76,10 +76,9 @@ export async function TripFrame({
               />
             </div>
           </div>
-          <TripForm
-            action={updateTrip.bind(null, spaceKey, trip.id)}
+          <EditTrip
+            spaceKey={spaceKey}
             trip={trip}
-            submitLabel="Save"
             footer={
               <ConfirmButton
                 action={deleteTrip.bind(null, spaceKey, trip.id)}

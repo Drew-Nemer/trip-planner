@@ -70,7 +70,7 @@ async function Todos({ params }: Props) {
   );
 
   return (
-    <div className={`${frost("open")} rounded-3xl px-2 py-1`}>
+    <div className={`${frost("open")} mx-auto rounded-3xl px-2 py-1`}>
       {todos.length === 0 && (
         <Empty icon={ListChecks} title="No to-dos yet">
           Things to sort out before you leave: bookings, errands, who waters the
