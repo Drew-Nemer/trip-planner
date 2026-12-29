@@ -551,7 +551,6 @@ export function Days({
           )
         }
         letters={formatWeekday(day).length}
-        named
         below={
           <span className="as-typed min-w-0 truncate">
             {shortFactOf(day, now?.today)}

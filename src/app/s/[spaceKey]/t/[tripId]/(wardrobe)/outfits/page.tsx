@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { DayKeeper } from "@/features/navigation/day-keeper";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
@@ -9,7 +10,6 @@ import { Arriving } from "@/features/outfits/wardrobe/arriving";
 import { OpenOnWide } from "@/features/outfits/wardrobe/open-on-wide";
 import { readWardrobe } from "@/features/outfits/wardrobe/read";
 import {
-  AddLook,
   closeHref,
   looksInOrder,
   OthersLines,
@@ -106,7 +106,9 @@ async function Outfits({ params, searchParams }: Props) {
         title="Outfits"
         {...wardrobeTitle(wardrobe)}
         tools={<WardrobeView {...wardrobe} />}
-        add={<AddLook {...wardrobe} />}
+        add={
+          <AddAnything page="outfits" day={day ?? undefined} who={person?.id} />
+        }
       />
       {next && (
         <div className="max-[80rem]:hidden">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps } from "react";
 import { useNow } from "@/components/use-now";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { Countdown } from "@/features/navigation/countdown";
@@ -80,14 +80,11 @@ export function TripScenes({
       nowOnServer={nowOnServer}
     />
   );
-  // The zoom buttons float above the strip of time.
-  const lift = { "--zoom-lift": "5.25rem" } as CSSProperties;
   return (
-    <div className="contents" style={lift}>
+    <>
       <TitleStrip
         menu={menu}
         title={trip.name}
-        named
         onlyPhone
         below={
           <>
@@ -129,6 +126,6 @@ export function TripScenes({
           outfits={days.travellers[0].links.outfits}
         />
       )}
-    </div>
+    </>
   );
 }
