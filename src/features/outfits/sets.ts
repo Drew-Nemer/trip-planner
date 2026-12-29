@@ -2,6 +2,8 @@
 // a top and pants. Typed once, it becomes its pieces, so each can be worn,
 // packed and changed on its own.
 
+import { parseQuickAdd } from "@/features/packing/quick-add";
+
 // "Suit jacket" is one piece already, and a "suit bag" isn't worn.
 const NOT_ITS_PART =
   "(?! (?:jacket|coat|vest|waistcoat|shirt|pants|trousers|skirt|shoes|tie|bag|carrier|cover|case|hanger))";
@@ -62,4 +64,18 @@ export function apart(name: string): string[] {
     const called = name.replace(words, piece).replace(/\s+/g, " ").trim();
     return called[0].toUpperCase() + called.slice(1);
   });
+}
+
+/**
+ * Every piece in what was typed: "navy suit, white tee, boots" is four. What
+ * is called that in her closet already stays as it is there.
+ */
+export function typedPieces(
+  text: string,
+  closet: { name: string }[],
+): string[] {
+  const has = new Set(closet.map(({ name }) => name.toLowerCase()));
+  return parseQuickAdd(text).flatMap(({ name }) =>
+    has.has(name.toLowerCase()) ? [name] : apart(name),
+  );
 }

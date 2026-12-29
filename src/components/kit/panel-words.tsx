@@ -34,35 +34,55 @@ export function useKept(isOpen: boolean): Kept {
   return kept;
 }
 
-/** Words that save themselves on leaving the field, and stay if that fails. */
-export function useSavedWords(
-  value: string,
-  onSave: (value: string) => Promise<boolean>,
-  kept: Kept,
-) {
+/**
+ * Saves the words. False when that did not work. `now` is what stands there
+ * after it, for a field that keeps another person's words as well.
+ */
+export type SaveWords = (
+  words: string,
+  /** The words as they were when the typing began. */
+  was: string,
+) => Promise<boolean | { now: string }>;
+
+/**
+ * Words that save themselves on leaving the field, and stay if that fails.
+ * What the other person saves meanwhile shows here too, unless something is
+ * being typed.
+ */
+export function useSavedWords(value: string, onSave: SaveWords, kept: Kept) {
   const [words, setWords] = useState(value);
-  const now = useRef({ words: value, saved: value, onSave });
+  const saveNow = useRef(onSave);
   useEffect(() => {
-    now.current.onSave = onSave;
+    saveNow.current = onSave;
   });
-  const [save] = useState<Save>(() => async () => {
-    const { words: next, saved: was } = now.current;
-    if (next.trim() === was.trim()) return true;
-    // Said first, so that Enter and then leaving the field don't save twice.
-    now.current.saved = next;
-    const worked = await now.current.onSave(next);
-    if (!worked) now.current.saved = was;
-    return worked;
-  });
-  useEffect(() => kept.add(save), [kept, save]);
-  return {
-    words,
-    save,
-    type: (next: string) => {
-      now.current.words = next;
+  const [field] = useState(() => {
+    let typed = value;
+    let known = value;
+    const type = (next: string) => {
+      typed = next;
       setWords(next);
-    },
-  };
+    };
+    /** What is saved by now. It never goes over what is being typed. */
+    const arrive = (next: string) => {
+      if (typed.trim() !== known.trim()) return;
+      known = next;
+      type(next);
+    };
+    const save: Save = async () => {
+      const [next, was] = [typed, known];
+      if (next.trim() === was.trim()) return true;
+      // Said first, so that Enter and then leaving the field don't save twice.
+      known = next;
+      const result = await saveNow.current(next, was);
+      if (!result) known = was;
+      else if (result !== true) arrive(result.now);
+      return Boolean(result);
+    };
+    return { type, arrive, save };
+  });
+  useEffect(() => kept.add(field.save), [kept, field]);
+  useEffect(() => field.arrive(value), [field, value]);
+  return { words, ...field };
 }
 
 /** The name of what a panel is about. A tap on it makes it a field to type in. */
@@ -81,7 +101,7 @@ export function PanelName({
   /** The name someone gave it, when it can also have one of its own. */
   ownName: string | null;
   kept: Kept;
-  onSave: (name: string) => Promise<boolean>;
+  onSave: SaveWords;
   /** The longest it can be. */
   max?: number;
 }) {

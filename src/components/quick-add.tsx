@@ -62,7 +62,7 @@ export function QuickAdd({
    */
   suggest?: (typed: string) => string[];
   /** Shown under the box for the piece being typed, such as its picture. */
-  preview?: (typed: string) => ReactNode;
+  preview?: (typed: string, line: string) => ReactNode;
   /** Shown there instead while nothing is being typed. */
   empty?: ReactNode;
   /** For the input, so a button elsewhere can put the cursor in it. */
@@ -153,7 +153,7 @@ export function QuickAdd({
   return (
     <div>
       {form}
-      {typed.trim() ? preview?.(typed.trim()) : empty}
+      {typed.trim() ? preview?.(typed.trim(), value) : empty}
       {guesses.length > 0 && (
         <ul
           aria-label="Suggestions"
