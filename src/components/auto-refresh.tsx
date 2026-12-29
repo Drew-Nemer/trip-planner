@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { sendOutboxes } from "@/features/offline/outboxes";
 import { copyHeld, endCopy } from "@/features/offline/shown-copy";
@@ -38,6 +38,8 @@ export function AutoRefresh({
   stamp: string | null;
 }) {
   const router = useRouter();
+  const path = usePathname();
+  const look = useRef<() => void>(undefined);
   const screen = useRef({ stamp, at: 0 });
   useEffect(() => {
     screen.current = { stamp, at: readAt(copyHeld(), Date.now()) };
@@ -58,6 +60,8 @@ export function AutoRefresh({
     let askedAt = 0;
     /** Something was sent from here that the page doesn't show yet. */
     let owed = false;
+    /** Another page came on screen, and that may be one from memory. */
+    let moved = false;
 
     // Not on a copy that was asked for because the latest would not load. Nor
     // while a page, a save or the last reading is on its way: that would
@@ -80,10 +84,11 @@ export function AutoRefresh({
       clearTimeout(again);
       if (asking) return;
       if (!idle()) {
-        if (isLate()) again = setTimeout(ask, AGAIN_MS);
+        if (moved || isLate()) again = setTimeout(ask, AGAIN_MS);
         return;
       }
       asking = true;
+      moved = false;
       askedAt = Date.now();
       try {
         // A reading that gets no answer makes the browser reload the page,
@@ -126,6 +131,10 @@ export function AutoRefresh({
       owed = true;
       void ask();
     };
+    look.current = () => {
+      moved = true;
+      void ask();
+    };
     back();
     const timer = setInterval(beat, BEAT_MS);
     document.addEventListener("visibilitychange", back);
@@ -139,6 +148,11 @@ export function AutoRefresh({
       window.removeEventListener(TICKS_SENT, sent);
     };
   }, [router, spaceKey]);
+
+  // A page seen in the last minute opens from memory, so it asks right away
+  // whether the other phone changed something since.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for each page
+  useEffect(() => look.current?.(), [path]);
 
   return null;
 }
