@@ -6,6 +6,7 @@ import { PieceTile } from "@/components/kit/day";
 import { QuickAdd } from "@/components/quick-add";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { AddButton } from "@/features/navigation/add-button";
+import { lastThing } from "@/features/packing/last-thing";
 import { lookWith, summaryOf } from "../croquis/details";
 import { LookPicture, PiecePicture } from "../croquis/piece-picture";
 import { finds } from "../find";
@@ -46,6 +47,7 @@ export function AddItem() {
           label="Add an item, or find one in her closet"
           placeholder="Black turtleneck"
           suggestions={GARMENT_SUGGESTIONS}
+          last={lastThing}
           empty={<InCloset onPick={close} />}
           preview={(typed) => {
             const goes = slotTyped(typed, slot);

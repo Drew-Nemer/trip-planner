@@ -10,13 +10,13 @@ import {
 import { flushSync } from "react-dom";
 import { closeOnBack } from "@/components/back-closes";
 import { flyIntoBag } from "@/components/kit/motion";
-import { lastPiece } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
 import { useGoOn, useKeptLine } from "@/components/use-kept";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { addThings, removeItems, restoreItems, setComing } from "../actions";
 import type { BagOnTrip } from "../bags";
+import { lastThing } from "../last-thing";
 import { droppedOf } from "../leg";
 import { parseQuickAdd, type QuickItem } from "../quick-add";
 import { placeOf, usePacking } from "../selection";
@@ -93,10 +93,12 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
 
   const place = bag?.id ?? "";
   const person = people.find((one) => one.id === state.who);
-  const owner = bag?.person_id ?? person?.id ?? null;
+  // Someone who is alone packs their own things, and nobody asks whose.
+  const alone = people.length === 1 ? people[0] : undefined;
+  const owner = bag?.person_id ?? person?.id ?? alone?.id ?? null;
   const who = picked?.at === place ? picked.who : (owner ?? "");
 
-  const { before, typed } = lastPiece(value);
+  const { before, typed } = lastThing(value);
   const words = typed.trim();
   const finding = open && words.length >= ENOUGH ? words : null;
   const listed = new Set(items.map((item) => nameKey(item.name)));

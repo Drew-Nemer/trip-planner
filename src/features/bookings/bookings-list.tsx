@@ -12,11 +12,9 @@ import { Sheet } from "@/components/sheet";
 import { type Now, useNow } from "@/components/use-now";
 import { PasteConfirmation } from "@/features/confirmations/paste-confirmation";
 import type { ReadPlan } from "@/features/confirmations/read";
-import { ActivityForm } from "@/features/itinerary/activity-form";
 import type { Stamp } from "@/lib/clock";
-import type { TravelMode, Trip } from "@/lib/database.types";
+import type { Trip } from "@/lib/database.types";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
-import type { ActionResult } from "@/lib/forms";
 import { BookingHost } from "./booking-host";
 import { BookingTicket, NextTicket, type Ticket } from "./booking-ticket";
 import {
@@ -32,9 +30,7 @@ import { NothingBooked } from "./nothing-booked";
 
 /** What adding a booking from here needs. */
 export type AddingBookings = {
-  tripMode: TravelMode;
   onPaste: (plans: ReadPlan[]) => Promise<unknown>;
-  onSave: (formData: FormData) => Promise<ActionResult>;
   /** Looking through the mail, or nothing while that is not set up. */
   mail: ReactNode;
 };
@@ -237,7 +233,7 @@ function Days({
 }
 
 function EntryRow({ entry, facts }: { entry: Entry; facts: Facts }) {
-  const { spaceKey, trip, adding, now, tickets } = facts;
+  const { spaceKey, trip, now, tickets } = facts;
   if (entry.type === "booking") {
     const ticket = tickets.get(entry.plan.id);
     if (!ticket) return null;
@@ -258,19 +254,7 @@ function EntryRow({ entry, facts }: { entry: Entry; facts: Facts }) {
       />
     );
   }
-  return (
-    <NoStayRow
-      gap={gap}
-      add={
-        <ActivityForm
-          action={adding.onSave}
-          day={gap.day}
-          start={{ category: "lodging", status: "booked" }}
-          tripMode={adding.tripMode}
-        />
-      }
-    />
-  );
+  return <NoStayRow gap={gap} />;
 }
 
 /** The day, said once beside everything that is on it. */

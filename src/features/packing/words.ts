@@ -1002,6 +1002,27 @@ function bestKind(
 }
 
 /**
+ * Whether a name ends in something the list knows, which is what says what a
+ * thing is: "phone charger" is one, and "black" or "charger case" is not.
+ */
+export function isKnownThing(name: string): boolean {
+  const text = plain(name);
+  return MATCHERS.some(({ pattern }) =>
+    [...text.matchAll(pattern)].some(
+      ({ index, 0: found }) => index + found.length === text.length,
+    ),
+  );
+}
+
+/** Whether the whole name is one the list knows, with nothing added to it. */
+export function isKnownName(name: string): boolean {
+  const text = plain(name);
+  return MATCHERS.some(({ pattern }) =>
+    [...text.matchAll(pattern)].some(({ 0: found }) => found === text),
+  );
+}
+
+/**
  * Files a thing from its name, so nobody has to pick a category. The words
  * that fit most of the name win: "prescription glasses" are glasses, not
  * medication, and "hair dryer" is a hair tool before "hair" is anything else.

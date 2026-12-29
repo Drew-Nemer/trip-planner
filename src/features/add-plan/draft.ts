@@ -35,6 +35,8 @@ export type Picks = {
   length?: number | null;
   /** The day a stay ends. */
   until?: string | null;
+  /** Said by where it was started from, not by a button. */
+  status?: ActivityStatus;
 };
 
 /** The plan as it stands while it is being typed. */
@@ -201,7 +203,7 @@ export function readDraft(
     title,
     kind,
     category,
-    status: day === null ? "idea" : (read?.status ?? "planned"),
+    status: day === null ? "idea" : (picks.status ?? read?.status ?? "planned"),
     day,
     when,
     length,
