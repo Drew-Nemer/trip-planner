@@ -9,6 +9,12 @@ export function shownPart(id: string): HTMLElement | undefined {
   );
 }
 
+/** Whether the page is scrolled as far down as it goes. */
+export function isAtEnd(): boolean {
+  const { scrollHeight } = document.documentElement;
+  return window.scrollY + window.innerHeight >= scrollHeight - 2;
+}
+
 /** Whether a part is on a page that is showing. */
 export function isShown(part: Element): boolean {
   return part.getClientRects().length > 0;
