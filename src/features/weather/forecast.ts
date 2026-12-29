@@ -2,6 +2,12 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import type { SkyPlace } from "@/features/sky/sun";
 import { addDays } from "@/lib/dates";
+import {
+  type DailyRecords,
+  sameTimeBefore,
+  type Usual,
+  usualOf,
+} from "./usual";
 
 export type DayWeather = {
   code: number;
@@ -92,6 +98,7 @@ type Place = {
   country_code?: string;
   admin1?: string;
   timezone?: string;
+  population?: number;
 };
 
 async function getJson<T>(url: URL): Promise<T> {
@@ -100,12 +107,25 @@ async function getJson<T>(url: URL): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+/** "Lisbon, Portugal" is the place "Lisbon" in "portugal". */
+function readPlace(destination: string): { name: string; within: string } {
+  const [name, ...rest] = destination.split(",").map((part) => part.trim());
+  return { name, within: rest.join(" ").toLowerCase() };
+}
+
+function isWithin(place: Place, within: string): boolean {
+  const state = US_STATES[within.toUpperCase()]?.toLowerCase();
+  return [place.admin1, place.country, place.country_code].some((value) => {
+    const text = value?.toLowerCase();
+    return text !== undefined && (text === within || text === state);
+  });
+}
+
 /** Finds a typed destination such as "Stowe, VT" or "Lisbon, Portugal". */
 async function findPlace(destination: string): Promise<Place | null> {
   "use cache";
   cacheLife("max");
-  const [name, ...rest] = destination.split(",").map((part) => part.trim());
-  const qualifier = rest.join(" ").toLowerCase();
+  const { name, within } = readPlace(destination);
   const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
   url.search = new URLSearchParams({
     name,
@@ -114,18 +134,29 @@ async function findPlace(destination: string): Promise<Place | null> {
     format: "json",
   }).toString();
   const { results = [] } = await getJson<{ results?: Place[] }>(url);
-  if (!qualifier) return results[0] ?? null;
-  const state = US_STATES[qualifier.toUpperCase()]?.toLowerCase();
-  return (
-    results.find((place) =>
-      [place.admin1, place.country, place.country_code].some((value) => {
-        const text = value?.toLowerCase();
-        return text !== undefined && (text === qualifier || text === state);
-      }),
-    ) ??
-    results[0] ??
-    null
-  );
+  if (!within) return results[0] ?? null;
+  return results.find((place) => isWithin(place, within)) ?? results[0] ?? null;
+}
+
+/** A town this big is the one that is meant when only its name is typed. */
+const WELL_KNOWN = 100_000;
+
+/**
+ * The country of a typed destination, as two letters, or null when that would
+ * be a guess: "Stowe" alone could be the one in England.
+ */
+export async function countryOf(destination: string): Promise<string | null> {
+  try {
+    const place = await findPlace(destination.trim());
+    if (!place?.country_code) return null;
+    const { within } = readPlace(destination);
+    const isSure = within
+      ? isWithin(place, within)
+      : (place.population ?? 0) >= WELL_KNOWN;
+    return isSure ? place.country_code : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -272,4 +303,47 @@ export async function getRouteForecast(
     hours: Object.assign({}, ...parts.map((part) => part.hours)),
     falling: Object.assign({}, ...parts.map((part) => part.falling)),
   };
+}
+
+async function fetchUsual(
+  destination: string,
+  start: string,
+  end: string,
+): Promise<Usual | null> {
+  "use cache";
+  // These days are over, so what they were like doesn't change.
+  cacheLife("max");
+  const place = await findPlace(destination);
+  if (!place) return null;
+  const fahrenheit = place.country_code === "US";
+  const url = new URL("https://archive-api.open-meteo.com/v1/archive");
+  url.search = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+    daily: "temperature_2m_max,temperature_2m_min,rain_sum,snowfall_sum",
+    temperature_unit: fahrenheit ? "fahrenheit" : "celsius",
+    timezone: "auto",
+    start_date: start,
+    end_date: end,
+  }).toString();
+  const { daily } = await getJson<{ daily: DailyRecords }>(url);
+  return usualOf(daily, fahrenheit);
+}
+
+/**
+ * What a stay is usually like, from the same time in the newest year on
+ * record: for a trip too far ahead to forecast.
+ */
+export async function getUsualWeather(
+  destination: string,
+  start: string,
+  end: string,
+): Promise<Usual | null> {
+  const today = new Date().toISOString().slice(0, 10);
+  const { from, to } = sameTimeBefore({ from: start, to: end }, today);
+  try {
+    return await fetchUsual(destination.trim(), from, to);
+  } catch {
+    return null;
+  }
 }

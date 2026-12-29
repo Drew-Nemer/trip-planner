@@ -29,6 +29,7 @@ import { useMemo, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { type Offer, type ReadyList, readyLists, typedAs } from "./starters";
+import { nameKey } from "./words";
 
 type AddFor = (personId: string | null, input: string) => Promise<unknown>;
 
@@ -104,7 +105,7 @@ function ReadyListPanel({
   list: ReadyList;
   /** Whose things are being added, as the add box has it. */
   personId: string | null;
-  /** Names already on the list, lower case. */
+  /** Names already on the list, as `nameKey` has them. */
   listed: Set<string>;
   onAdd: AddFor;
 }) {
@@ -112,7 +113,7 @@ function ReadyListPanel({
   const [extras, setExtras] = useState(false);
   const [, startTransition] = useTransition();
   const have = (offer: Offer) =>
-    listed.has(offer.name.toLowerCase()) || added.includes(offer.name);
+    listed.has(nameKey(offer.name)) || added.includes(offer.name);
   const shown = list.offers.filter((offer) => extras || !offer.extra);
   const hidden = list.offers.length - shown.length;
   const missing = shown.filter((offer) => !have(offer));
@@ -200,14 +201,14 @@ export function ReadyLists({
   /** How long the trip is, which decides how many socks. */
   days: number;
   personId: string | null;
-  /** Names already on the list, lower case. */
+  /** Names already on the list. */
   listed: string[];
   /** The list to start on, by its key. */
   opensOn?: string;
   onAdd: AddFor;
 }) {
   const { groups, kits } = useMemo(() => readyLists(days), [days]);
-  const listed = new Set(names);
+  const listed = new Set(names.map(nameKey));
   const [open, setOpen] = useState<ReadyList | null>(
     () => [...kits, ...groups].find((list) => list.key === opensOn) ?? null,
   );
@@ -244,7 +245,7 @@ export function ReadyLists({
           <ul className="grid grid-cols-2 gap-x-5 sm:grid-cols-3 lg:grid-cols-2">
             {lists.map((list) => {
               const on = list.offers.filter((offer) =>
-                listed.has(offer.name.toLowerCase()),
+                listed.has(nameKey(offer.name)),
               ).length;
               const Picture = PICTURES[list.key] ?? Backpack;
               return (

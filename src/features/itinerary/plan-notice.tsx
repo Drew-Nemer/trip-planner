@@ -140,7 +140,7 @@ export function PlanNotices({ children }: { children: ReactNode }) {
           </div>,
           panel,
         )}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--frame-bottom)+0.75rem)] z-30 flex flex-col items-center gap-2 px-4 md:bottom-6">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-30 flex flex-col items-center gap-2 px-4 md:bottom-[calc(var(--tray,0rem)+1.5rem)]">
         {!panel?.isConnected && strip}
       </div>
     </RunContext>

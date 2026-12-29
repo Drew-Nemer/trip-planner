@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { signpost } from "@/features/support/objects";
 import { ScenePage } from "@/features/support/scene-page";
 import { TripsLink } from "@/features/support/trips-link";
@@ -10,21 +9,11 @@ export const metadata: Metadata = { title: "Not found" };
 export default function NotFound() {
   return (
     <ScenePage
-      object={signpost}
-      title="Nothing at this address"
-      actions={
-        <>
-          <TripsLink />
-          <Link href="/" className="btn btn-quiet">
-            Go to the start page
-          </Link>
-        </>
-      }
+      objects={[{ picture: signpost, width: 250 }]}
+      title="This page isn’t here"
+      actions={<TripsLink />}
     >
-      <p>
-        The link may be missing a few characters. Your trips are where you left
-        them.
-      </p>
+      Nothing you saved is lost.
     </ScenePage>
   );
 }

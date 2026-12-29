@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Plus } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { shortClock, toClock, toMinutes } from "@/features/day-list/row-style";
 import type { PlanChange } from "@/features/itinerary/change-plan";
 import { modeOf } from "@/features/travel/modes";
@@ -31,6 +31,7 @@ export function WhenView({
   onChange,
   leaves,
   onLeaves,
+  loose,
 }: {
   plan: Activity;
   /** The days to pick from. */
@@ -40,6 +41,8 @@ export function WhenView({
   /** "7:10", when there is a time to set off by. */
   leaves?: string | null;
   onLeaves?: () => void;
+  /** What to pick from while it has no time: "Morning", "Evening". */
+  loose?: ReactNode;
 }) {
   const [end, setEnd] = useState<End>("start");
   const isStay = plan.category === "lodging";
@@ -136,6 +139,7 @@ export function WhenView({
           <Plus className="size-5" strokeWidth={2.6} aria-hidden /> Set a time
         </button>
       )}
+      {!start && loose && <div className="mt-3">{loose}</div>}
       {value && (
         <button
           type="button"

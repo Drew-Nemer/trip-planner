@@ -528,6 +528,55 @@ export const EXTRAS = defined({
     match: /\bbows?\b|hair ribbon/,
     draw: (look) => bow(look, CX, 9, 16, 21),
   },
+  fascinator: {
+    label: "Fascinator",
+    noun: "fascinator",
+    place: "hair",
+    turn: "last",
+    match: /fascinator/,
+    draw: (look) => [
+      // Two feathers, and the little disc they are pinned to.
+      ...own(
+        look,
+        [
+          ...corner(CX + 10, 11),
+          [CX + 17, -6],
+          [CX + 30, -11],
+          ...corner(CX + 38, -6),
+          [CX + 27, 0],
+          ...corner(CX + 15, 13),
+        ],
+        [
+          ...corner(CX + 13, 12),
+          [CX + 26, 3],
+          [CX + 38, 6],
+          ...corner(CX + 43, 14),
+          [CX + 31, 12],
+          ...corner(CX + 16, 17),
+        ],
+      ),
+      ...seams(
+        [
+          [CX + 12, 11],
+          [CX + 21, -2],
+          [CX + 36, -6],
+        ],
+        [
+          [CX + 14, 14],
+          [CX + 27, 8],
+          [CX + 41, 13],
+        ],
+      ),
+      ...own(look, [
+        [CX + 2, 12],
+        [CX + 9, 6.5],
+        [CX + 19, 10],
+        [CX + 23, 18],
+        [CX + 17, 22],
+        [CX + 6, 18.5],
+      ]),
+    ],
+  },
   "hair-clip": {
     label: "Clip",
     noun: "hair clip",
@@ -1345,7 +1394,7 @@ export const EXTRAS = defined({
     noun: "leg warmers",
     place: "shins",
     turn: "shins",
-    match: /leg ?warmers?/,
+    match: /leg ?warmers?|(leg|snow|ankle|hiking|boot|shoe) gaiters?|^gaiters$/,
     draw: (look) => [
       ...pair(
         look,
@@ -1389,6 +1438,7 @@ const FIRST: AccessoryStyle[] = [
   "watch",
   "headband",
   "tiara",
+  "leg-warmers",
 ];
 const IN_ORDER = [
   ...FIRST,

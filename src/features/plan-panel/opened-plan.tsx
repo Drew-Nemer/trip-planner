@@ -36,6 +36,7 @@ import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { usePhoto } from "@/features/photos/photo-buttons";
+import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
@@ -190,6 +191,14 @@ export function OpenedPlan({
               onChange={edits.change}
               leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
               onLeaves={() => open("getting")}
+              loose={
+                <LooseTimes
+                  plan={shown}
+                  spaceKey={trip.spaceKey}
+                  day={shown.day}
+                  onDone={back}
+                />
+              }
             />
           )}
           {view === "name" && <NamePart activity={shown} />}

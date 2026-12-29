@@ -63,21 +63,24 @@ export function TapAnswer() {
     <>
       <div
         aria-hidden
-        className="tap-answer fixed inset-x-0 top-[env(safe-area-inset-top)] z-50 h-1 overflow-hidden bg-white/60"
+        className="tap-answer fixed inset-x-0 top-[env(safe-area-inset-top)] z-50 h-[3px] overflow-hidden bg-white/60"
       />
       <output className="sr-only">Loading</output>
       {wait === "slow" && (
         <div
           className={cn(
             frost("words"),
-            "fixed inset-x-4 bottom-[calc(var(--frame-bottom)+0.75rem)] z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-2xl py-2 pr-2 pl-4 text-sm font-medium",
+            "fixed inset-x-2.5 bottom-[calc(var(--frame-bottom)+0.625rem)] z-50 mx-auto flex min-h-14 max-w-md items-center justify-between gap-3 rounded-[1.25rem] py-1.5 pr-2 pl-4 text-[15px] font-semibold",
           )}
         >
-          The connection is slow
+          Slow line
           {saved && (
             // A full load on purpose: only that asks for the saved copy.
-            <a href={savedHref(going.to)} className="btn btn-primary shrink-0">
-              Open the saved copy
+            <a
+              href={savedHref(going.to)}
+              className="strip-add inline-flex min-h-11 shrink-0 items-center rounded-[0.8125rem] px-4"
+            >
+              Show the saved copy
             </a>
           )}
         </div>
