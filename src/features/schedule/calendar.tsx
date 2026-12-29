@@ -273,7 +273,9 @@ export function Calendar({
           <>
             <span className="md:hidden">{trip.name}</span>
             <span className="max-md:hidden">
-              {datesInFull(inTitle[0].day, inTitle[inTitle.length - 1].day)}
+              {isSliding
+                ? datesInFull(inTitle[0].day, inTitle[inTitle.length - 1].day)
+                : datesInFull(trip.start_date, trip.end_date)}
             </span>
           </>
         }

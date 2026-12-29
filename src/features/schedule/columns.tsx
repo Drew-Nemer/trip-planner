@@ -326,7 +326,7 @@ export function Columns({
               const count = to - from + 1;
               const tall = hour * NIGHT_HOURS + FOOT;
               const wide = (tall * night.desk.width) / night.desk.height;
-              const room = count * column + size.gutter;
+              const fits = Math.ceil((count * column + 90) / wide);
               return (
                 <div
                   key={`${from} ${name}`}
@@ -338,11 +338,15 @@ export function Columns({
                       "--count": count,
                       "--night": `url(${night.desk.src})`,
                       "--tall": `${tall}px`,
-                      // Rather a little larger than a sliver of a second one.
-                      "--wide": `${room < wide * 1.3 ? Math.max(room, wide) : wide}px`,
+                      "--wide": `${wide}px`,
                     } as CSSProperties
                   }
-                />
+                >
+                  {Array.from({ length: fits }, (_, tile) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: they are all the same picture
+                    <span key={tile} />
+                  ))}
+                </div>
               );
             })}
           {isNowShown && (

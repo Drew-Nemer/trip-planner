@@ -251,10 +251,21 @@
   bottom: -62px;
   left: calc(var(--gutter) + var(--col) * var(--from) - 90px);
   width: calc(var(--col) * var(--count) + 90px);
+  display: flex;
   height: var(--tall);
-  background: var(--night) left bottom / var(--wide) auto repeat-x;
+  overflow: clip;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 90px);
   mask-image: linear-gradient(to right, transparent, #000 90px);
+}
+/* Every second one is turned around, so that no edge shows where they meet. */
+.nightPlace span {
+  width: var(--wide);
+  flex-shrink: 0;
+  margin-right: -1px;
+  background: var(--night) center / 100% 100%;
+}
+.nightPlace span:nth-child(even) {
+  scale: -1 1;
 }
 .nightPlace[data-first] {
   left: 0;
