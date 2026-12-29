@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { DARK_SCENE, frost } from "@/components/kit/day";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
 import { Keep } from "@/features/navigation/trip-place";
@@ -166,7 +167,6 @@ export function Carousel({
       <TitleStrip
         menu={menu}
         title={slide.title}
-        named
         below={<span className="min-w-0 truncate">{slide.when}</span>}
         beside={slide.when}
         turn={{
@@ -201,6 +201,13 @@ export function Carousel({
               })}
             />
           </>
+        }
+        add={
+          <AddAnything
+            page="outfits"
+            day={slide.day}
+            who={who === EVERYONE ? undefined : (who ?? undefined)}
+          />
         }
       />
       <section

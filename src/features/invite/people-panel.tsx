@@ -9,7 +9,6 @@ import { listPeople } from "@/features/spaces/queries";
 import type { Person, Trip } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { addToTrip } from "./actions";
-import { OpenPeople } from "./open-people";
 import { SendLink } from "./send-link";
 
 function Face({ person, className }: { person: Person; className: string }) {
@@ -26,7 +25,7 @@ function Face({ person, className }: { person: Person; className: string }) {
 
 /**
  * Who is coming: the one place to add somebody and to send them the link.
- * It sits in the trip's frame, for the menu and the overview to open.
+ * It sits in the trip's frame, for the menu to open.
  */
 export async function PeoplePanel({
   spaceKey,
@@ -75,38 +74,6 @@ export async function PeoplePanel({
         </p>
       </div>
     </Sheet>
-  );
-}
-
-/** As many faces, or names, as fit on one line of a phone. */
-const FEW = 3;
-
-/** Who is coming, on the overview: their faces, and the way to add more. */
-export function PeopleRow({ people }: { people: Person[] }) {
-  return (
-    <li>
-      <OpenPeople>
-        <span className="min-w-0 flex-1 text-left">
-          <span className="block font-semibold whitespace-nowrap">
-            Who’s coming
-          </span>
-          <span className="as-typed mt-0.5 block truncate text-sm text-muted-foreground">
-            {people.length > FEW
-              ? `${people.length} people`
-              : people.map(({ name }) => name).join(", ")}
-          </span>
-        </span>
-        <span className="flex shrink-0 -space-x-2">
-          {people.slice(0, FEW).map((person) => (
-            <Face
-              key={person.id}
-              person={person}
-              className="size-9 ring-2 ring-card"
-            />
-          ))}
-        </span>
-      </OpenPeople>
-    </li>
   );
 }
 

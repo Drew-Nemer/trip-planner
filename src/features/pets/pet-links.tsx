@@ -1,37 +1,10 @@
 import { ChevronRight, PawPrint } from "lucide-react";
 import Link from "next/link";
-import { AreaRow } from "@/features/overview/area-row";
 import { routes } from "@/lib/routes";
 import { petProgress, whoIsWhere } from "./care";
 import { getShownPetCare } from "./queries";
 
 type Props = { spaceKey: string; tripId: string };
-
-/**
- * The pets' row in the overview's list of areas. Nothing without pets, or
- * while they are switched off.
- */
-export async function PetsAreaRow({ spaceKey, tripId }: Props) {
-  const pets = await getShownPetCare(spaceKey, tripId);
-  if (pets.length === 0) return null;
-  const { ready, total, done } = petProgress(pets);
-  return (
-    <AreaRow
-      href={routes.pets(spaceKey, tripId)}
-      icon={PawPrint}
-      title="Pets"
-      figure={
-        total === 0
-          ? "No list yet"
-          : done
-            ? "All ready"
-            : `${ready} of ${total} ready`
-      }
-      detail={whoIsWhere(pets)}
-      progress={total > 0 ? ready / total : undefined}
-    />
-  );
-}
 
 /**
  * The way from the packing page to the pets' things. They are a list of
