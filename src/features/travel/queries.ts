@@ -8,6 +8,20 @@ import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
 import { legKey, type PlanTiming, planTimings } from "./timing";
 
+/** Minutes on the road between the points looked up so far, by `legKey`. */
+export const getDrives = cache(
+  async (spaceKey: string): Promise<Map<string, number>> => {
+    const legs = unwrap(
+      await db(spaceKey)
+        .from("travel_legs")
+        .select("origin, destination, minutes"),
+    );
+    return new Map(
+      legs.map((leg) => [legKey(leg.origin, leg.destination), leg.minutes]),
+    );
+  },
+);
+
 /**
  * Travel time and "leave by" for each of a trip's plans, keyed by the plan's
  * id. A plan is only in the map once its drive is known.
@@ -17,21 +31,16 @@ export const getPlanTimings = cache(
     spaceKey: string,
     tripId: string,
   ): Promise<Map<string, PlanTiming>> => {
-    const [trip, activities, outfitLinks, legs, space] = await Promise.all([
+    const [trip, activities, outfitLinks, drives, space] = await Promise.all([
       getTrip(spaceKey, tripId),
       listActivities(spaceKey, tripId),
       getOutfitLinks(spaceKey, tripId),
-      db(spaceKey)
-        .from("travel_legs")
-        .select("origin, destination, minutes")
-        .then(unwrap),
+      getDrives(spaceKey),
       getSpace(spaceKey),
     ]);
     return planTimings(
       activities,
-      new Map(
-        legs.map((leg) => [legKey(leg.origin, leg.destination), leg.minutes]),
-      ),
+      drives,
       trip.get_ready_minutes,
       new Map(
         [

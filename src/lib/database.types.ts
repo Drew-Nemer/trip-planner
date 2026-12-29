@@ -364,6 +364,15 @@ export type TripPetCheck = {
   checked_at: string;
 };
 
+/** A problem with the plan that somebody has looked at and is happy with. */
+export type QuietCheck = {
+  trip_id: string;
+  space_id: string;
+  /** The finding's `key`. */
+  key: string;
+  created_at: string;
+};
+
 /** One picture kept with a plan. Lists read when it changed, never the picture. */
 export type PlanPhoto = {
   activity_id: string;
@@ -450,6 +459,7 @@ export type Database = {
         | "cancel_time"
       >;
       travel_legs: Table<TravelLeg, "created_at">;
+      quiet_checks: Table<QuietCheck, "created_at">;
       packing_items: Table<
         PackingItem,
         | Generated

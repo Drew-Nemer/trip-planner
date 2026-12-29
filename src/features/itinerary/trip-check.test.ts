@@ -234,6 +234,21 @@ describe("checkTrip", () => {
     expect(found.map((finding) => finding.text)).toEqual([
       "Lift ticket for Ski day is not in hand yet.",
     ]);
+    expect(found[0].fix).toMatchObject({
+      do: "ready",
+      words: "Got it",
+      done: "Lift ticket in hand",
+    });
+  });
+
+  it("speaks of several tickets as several", () => {
+    const [found] = checkTrip(trip, [
+      lodge(),
+      ...everyDay(),
+      plan({ title: "Flight", entry: "Passports", start_time: "09:00" }),
+    ]);
+    expect(found.text).toBe("Passports for Flight are not in hand yet.");
+    expect(found.fix?.words).toBe("Got them");
   });
 
   it("asks about an evening meal or a tour that is not marked booked", () => {
