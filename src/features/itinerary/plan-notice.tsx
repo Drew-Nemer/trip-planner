@@ -72,7 +72,7 @@ export function PlanNotices({ children }: { children: ReactNode }) {
   return (
     <RunContext value={run}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--frame-bottom)+0.75rem)] z-30 flex flex-col items-center gap-2 px-4 md:bottom-6">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-30 flex flex-col items-center gap-2 px-4 md:bottom-[calc(var(--tray,0rem)+1.5rem)]">
         {notice && (
           <output className="as-typed pointer-events-auto flex max-w-md items-center gap-3 rounded-[1.75rem] bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
             {/* Shown whole: a longer notice wraps instead of being cut. */}

@@ -12,11 +12,14 @@ import type { Scene } from "./scenery";
 export function SceneryPicture({
   scene,
   light = "day",
+  ahead = false,
   className = "absolute inset-0 size-full",
   onLoad,
 }: {
   scene: Scene;
   light?: Light;
+  /** Not in view yet: fetched after what is. */
+  ahead?: boolean;
   className?: string;
   /** The picture has arrived, for a page that fades it in. */
   onLoad?: () => void;
@@ -30,7 +33,7 @@ export function SceneryPicture({
         alt=""
         aria-hidden
         draggable={false}
-        fetchPriority="high"
+        fetchPriority={ahead ? "low" : "high"}
         onLoad={onLoad}
         className={`pointer-events-none object-cover object-top select-none ${className}`}
       />

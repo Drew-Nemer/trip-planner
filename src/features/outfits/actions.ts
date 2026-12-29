@@ -129,7 +129,7 @@ export async function setOutfitWorn(
  * list first, so an outfit can never hold something that is not being packed.
  * `typedUnder` is the part of the outfit the line was typed under, used for a
  * new piece whose name does not say where it is worn. With a choice named,
- * only that one gets them.
+ * only that one gets them. Returns the pieces that are new, for Undo.
  */
 export async function addPieces(
   spaceKey: string,
@@ -137,10 +137,10 @@ export async function addPieces(
   input: string,
   typedUnder?: string,
   choice: number | null = null,
-) {
+): Promise<string[]> {
   const under = typedUnder ? z.enum(SLOT_VALUES).parse(typedUnder) : null;
   const typed = parseQuickAdd(input.slice(0, 500));
-  if (typed.length === 0) return;
+  if (typed.length === 0) return [];
   const client = db(spaceKey);
   const outfit = unwrapRow(
     await client
@@ -175,6 +175,7 @@ export async function addPieces(
   );
 
   const wearing: string[] = [];
+  const made: string[] = [];
   for (const piece of pieces) {
     const existing = packedAs(piece.name);
     if (existing) {
@@ -197,12 +198,45 @@ export async function addPieces(
         .single(),
     );
     wearing.push(created.id);
+    made.push(created.id);
   }
 
   const where = choiceNumber.nullable().parse(choice);
   await changeChoices(client, outfit.id, (now) =>
     swapIn(now, where, [], wearing),
   );
+  refresh();
+  return made;
+}
+
+/**
+ * Undo for typing a new piece: it goes off the packing list again. One that
+ * has been packed since, or is in another look too, stays.
+ */
+export async function forgetPieces(
+  spaceKey: string,
+  outfitId: string,
+  ids: string[],
+) {
+  const made = pieceIds.parse(ids);
+  const client = db(spaceKey);
+  const elsewhere = unwrap(
+    await client
+      .from("outfit_items")
+      .select("packing_item_id")
+      .in("packing_item_id", made)
+      .neq("outfit_id", id.parse(outfitId)),
+  ).map((link) => link.packing_item_id);
+  const unused = made.filter((each) => !elsewhere.includes(each));
+  if (unused.length > 0) {
+    unwrap(
+      await client
+        .from("packing_items")
+        .delete()
+        .in("id", unused)
+        .eq("packed", false),
+    );
+  }
   refresh();
 }
 
