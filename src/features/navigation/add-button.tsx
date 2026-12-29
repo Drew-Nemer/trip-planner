@@ -1,8 +1,8 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { type ComponentProps, type ReactNode, useState } from "react";
-import { SheetPanel } from "@/components/sheet";
+import type { ComponentProps, ReactNode } from "react";
+import { SheetPanel, usePanel } from "@/components/sheet";
 
 /**
  * The plus at the end of every page's strip, for a panel that opens
@@ -40,12 +40,12 @@ export function AddButton({
   id?: string;
   children: ReactNode;
 }) {
-  const [isOpen, setOpen] = useState(false);
+  const { isThere, open, panel } = usePanel();
   return (
     <>
-      <PlusButton id={id} label={title} onClick={() => setOpen(true)} />
-      {isOpen && (
-        <SheetPanel title={title} onClose={() => setOpen(false)}>
+      <PlusButton id={id} label={title} onClick={open} />
+      {isThere && (
+        <SheetPanel title={title} {...panel}>
           {children}
         </SheetPanel>
       )}
