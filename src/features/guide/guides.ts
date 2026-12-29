@@ -457,6 +457,20 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "scenery",
+    title: "Change the scenery",
+    summary: "Mountains, a beach, a city",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "path",
+        title: "Tap here, then a postcard",
+        body: "It’s under the pictures, and you see it behind the menu at once. Match my plans lets the app choose again.",
+      },
+    ],
+  },
+  {
     id: "one-kind",
     title: "See only one kind of plan",
     summary: "Just the food, or just the travel",
@@ -631,6 +645,25 @@ export const HOW_TOS: Guide[] = [
         area: "outfits",
         title: "Tap the look",
         body: "Tap or drag clothes on and off. Tap its name at the top for its plans and notes. Delete is behind the three dots there.",
+      },
+    ],
+  },
+  {
+    id: "move-look",
+    title: "Move a look to another day",
+    summary: "Drag it there, and you can undo it",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Drag the look to where it goes",
+        body: "With a finger, hold it a moment first. Drop it on another day, or on a plan’s hanger to wear it there.",
+      },
+      {
+        area: "outfits",
+        title: "Or do it without dragging",
+        body: "Tap the look, then its name at the top. Under Worn to, pick another day, a plan, or a time of day.",
       },
     ],
   },
@@ -843,7 +876,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Take the souvenirs, too",
-        body: "Tap Souvenir and say who it’s for. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
+        body: "Tap Souvenir and type it in, like “Mug for Mom”. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
       },
     ],
   },
