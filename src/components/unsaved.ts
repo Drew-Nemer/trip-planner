@@ -25,7 +25,10 @@ export function watchTyping(panel: HTMLElement) {
   let touched = false;
 
   const note = (field: Field) => {
-    if (!first.has(field)) first.set(field, saidBy(field));
+    if (first.has(field)) return;
+    // Words put back after a page load are as unsaved as before it.
+    if (field.dataset.before !== undefined) touched = true;
+    first.set(field, field.dataset.before ?? saidBy(field));
   };
   for (const field of panel.querySelectorAll<Field>(FIELDS)) note(field);
 

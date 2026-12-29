@@ -9,16 +9,15 @@
  */
 
 /**
- * The screens a step can be on. The first four are all Trip: the path or
- * whichever look is open, the calendar at one day (which is the day list), the
- * calendar with days side by side, and Overview. "path" is for a step that
- * only makes sense on the path itself.
+ * The screens a step can be on. The first three are all Trip: the path or
+ * whichever look is open, the calendar at one day (which is the day list), and
+ * the calendar with days side by side. "path" is for a step that only makes
+ * sense on the path itself.
  */
 export const AREAS = [
   "trip",
   "plan",
   "calendar",
-  "overview",
   "outfits",
   "packing",
   "todos",
@@ -41,10 +40,6 @@ export const MARKERS = [
   "nav-areas",
   /** What opens the menu Help is in: the title on a phone, else the trip's name. */
   "help",
-  /** "Day by day" on Overview. */
-  "overview-days",
-  /** "Before you go" on Overview, while there is something to open. */
-  "before-you-go",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
   /** The + on Trip. Bookings are pasted in its panel. */
@@ -494,26 +489,14 @@ export const HOW_TOS: Guide[] = [
   {
     id: "day-check",
     title: "Check nothing is missing",
-    summary: "Day by day, and before you go",
+    summary: "Until the day you leave",
     group: "trip",
     steps: [
       {
-        target: "plan-view",
+        target: "help",
         area: "trip",
-        title: "Tap here",
-        body: "Overview is at the bottom of what opens.",
-      },
-      {
-        target: "overview-days",
-        area: "overview",
-        title: "One line for each day",
-        body: "The calendar counts its plans, the shirt counts the plans that have an outfit, and the tag says what still needs packing. Tap a day to open it.",
-      },
-      {
-        target: "before-you-go",
-        area: "overview",
-        title: "See what’s missing",
-        body: "A night with no bed, two plans at once, no ticket number. Open this line and tap what to change, or tap It’s fine.",
+        title: "Tap here, then Things to check",
+        body: "A night with no bed, two plans at once, no ticket number. Tap what to change, or tap It’s fine.",
       },
     ],
   },
@@ -918,7 +901,6 @@ function groupOf(area: Area): Guide["group"] {
   switch (area) {
     case "plan":
     case "calendar":
-    case "overview":
     case "path":
     case "bookings":
       return "trip";

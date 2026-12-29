@@ -18,6 +18,7 @@ import {
   type RefObject,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -65,12 +66,13 @@ import { PeopleIn } from "./people-in";
 import { hasMap, PlanMap } from "./plan-map";
 import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
 import { PlanTicket, ticketWords } from "./plan-ticket";
+import { ProblemLine } from "./problem-line";
 import { PlanScene } from "./scene";
 import { type Slide, Slides } from "./slides";
 import { saidTimes, TimesLine } from "./times-line";
 import { howFar, planObject, trackFor } from "./track";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
-import { EditsProvider, usePlanEdits } from "./use-plan-edits";
+import { EditsProvider, typedIn, usePlanEdits } from "./use-plan-edits";
 import { WhenView } from "./when-view";
 
 /** Something that happens somewhere, so a missing place is worth a line. */
@@ -89,6 +91,7 @@ export function OpenedPlan({
   activities,
   trip,
   startsOn,
+  night,
   leaving,
   onClose,
 }: {
@@ -97,6 +100,8 @@ export function OpenedPlan({
   activities: Activity[];
   trip: TripFacts;
   startsOn: PanelView;
+  /** The night a stay was opened for. */
+  night: string | null;
   /** Filled in with what has to happen before the panel closes. */
   leaving: RefObject<LeavePlan | null>;
   onClose: () => void;
@@ -109,6 +114,10 @@ export function OpenedPlan({
   // The views gone through, so that Done goes back one step.
   const [path, setPath] = useState<PanelView[]>([startsOn]);
   const view = path[path.length - 1];
+  const editsHere = useMemo(
+    () => ({ ...edits, here: typedIn(plan.activity.id, view) }),
+    [edits, plan.activity.id, view],
+  );
   const card = useRef<HTMLDivElement>(null);
   const photo = usePhoto(trip.spaceKey, shown.id, plan.photo);
   const current = { ...plan, activity: shown };
@@ -157,6 +166,7 @@ export function OpenedPlan({
         activities={activities}
         trip={trip}
         photo={photo.shown}
+        night={night}
         act={act}
         onView={open}
         onClose={onClose}
@@ -224,7 +234,7 @@ export function OpenedPlan({
   }
 
   return (
-    <EditsProvider value={edits}>
+    <EditsProvider value={editsHere}>
       <div
         ref={card}
         // Turns over between its two sides, and stays still within one.
@@ -250,6 +260,7 @@ function Front({
   activities,
   trip,
   photo,
+  night,
   act,
   onView,
   onClose,
@@ -258,6 +269,7 @@ function Front({
   activities: Activity[];
   trip: TripFacts;
   photo: string | null;
+  night: string | null;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
   onClose: () => void;
@@ -330,6 +342,7 @@ function Front({
                 seen={seen}
                 over={settled}
                 today={now?.today ?? null}
+                night={night}
                 tripMode={trip.tripMode}
               />
             ),
@@ -485,6 +498,15 @@ function Front({
           <QuietLine onOpen={settled ? undefined : () => onView("when")}>
             {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
           </QuietLine>
+        )}
+        {!settled && plan.problem && (
+          <ProblemLine
+            key={plan.problem.key}
+            planId={activity.id}
+            problem={plan.problem}
+            trip={trip}
+            onView={onView}
+          />
         )}
         {!settled && front && (
           <Clothes

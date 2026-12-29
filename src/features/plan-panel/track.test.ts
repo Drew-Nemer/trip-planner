@@ -15,6 +15,7 @@ const plan = (fields: Partial<Activity>) =>
     end_day: null,
     location: null,
     arrives_at: null,
+    goes_to: null,
     travel_mode: null,
     ...fields,
   }) as Activity;

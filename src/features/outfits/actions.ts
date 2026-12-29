@@ -1,25 +1,13 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { guessCategory } from "@/features/packing/categories";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { getTrip } from "@/features/trips/queries";
-import { readChanged } from "@/lib/changed-fields";
 import type { PackingCategory } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
-import {
-  type ActionResult,
-  blankable,
-  day,
-  deletedMeanwhile,
-  id,
-  ok,
-  parseForm,
-  text,
-} from "@/lib/forms";
-import { routes } from "@/lib/routes";
+import { day, id } from "@/lib/forms";
 import {
   type Choices,
   keepBoth,
@@ -32,7 +20,6 @@ import { SLOT_VALUES, type Slot, slotByName, slotTyped } from "./garments";
 import { partOf } from "./place";
 import { changeChoices } from "./save-choices";
 import { apart } from "./sets";
-import { TIME_OF_DAY_VALUES } from "./when";
 
 /**
  * The choice a change is for, as the screen sends it. None means all of them,
@@ -396,75 +383,11 @@ function inDay(onDay: string, place: number) {
   return { day: day.parse(onDay), day_place: at, time_of_day: partOf(at) };
 }
 
-const outfit = z.object({
-  name: blankable(text(80)),
-  person_id: blankable(id),
-  day: blankable(day),
-  time_of_day: blankable(z.enum(TIME_OF_DAY_VALUES)),
-  styling: blankable(text(500)),
-  inspo: blankable(text(2000)),
-  notes: blankable(text(2000)),
-});
-
-export async function updateOutfit(
-  spaceKey: string,
-  outfitId: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(outfit, formData);
-  if ("failure" in parsed) return parsed.failure;
-  const planIds = z.array(id).parse(formData.getAll("plans"));
-  const client = db(spaceKey);
-  const outfits = client.from("outfits");
-  const which = id.parse(outfitId);
-  const [saved] = unwrap(
-    parsed.changes
-      ? await outfits
-          .update(parsed.changes)
-          .eq("id", which)
-          .select("id, space_id")
-      : await outfits.select("id, space_id").eq("id", which),
-  );
-  if (!saved) return deletedMeanwhile("outfit");
-  if (!readChanged(formData)("plans")) {
-    refresh();
-    return ok;
-  }
-
-  // Replace the outfit's plans with the ones ticked in the form.
-  unwrap(
-    await client.from("outfit_activities").delete().eq("outfit_id", saved.id),
-  );
-  if (planIds.length > 0) {
-    unwrap(
-      await client.from("outfit_activities").insert(
-        planIds.map((activity_id) => ({
-          outfit_id: saved.id,
-          activity_id,
-          space_id: saved.space_id,
-        })),
-      ),
-    );
-  }
-  refresh();
-  return ok;
-}
-
 export async function deleteOutfit(spaceKey: string, outfitId: string) {
   unwrap(
     await db(spaceKey).from("outfits").delete().eq("id", id.parse(outfitId)),
   );
   refresh();
-}
-
-/** Deletes the look that is open, and goes back to the others. */
-export async function deleteOpenOutfit(
-  spaceKey: string,
-  tripId: string,
-  outfitId: string,
-) {
-  await deleteOutfit(spaceKey, outfitId);
-  redirect(routes.outfits(spaceKey, id.parse(tripId)));
 }
 
 /** Closes or opens the lock on a look. A packed look is locked without it. */

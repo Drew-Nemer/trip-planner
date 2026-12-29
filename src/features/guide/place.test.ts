@@ -10,7 +10,6 @@ describe("placeOf", () => {
       "trip",
       "plan",
       "calendar",
-      "overview",
       "outfits",
       "packing",
       "todos",
@@ -50,7 +49,6 @@ describe("isIn", () => {
     for (const look of ["trip", "plan", "calendar", "bookings"] as const) {
       expect(isIn("trip", look)).toBe(true);
     }
-    expect(isIn("trip", "overview")).toBe(false);
     expect(isIn("trip", "packing")).toBe(false);
     expect(isIn("trip", null)).toBe(false);
   });
