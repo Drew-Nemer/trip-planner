@@ -128,13 +128,11 @@ export async function TitleBar({
             {line}
           </span>
         ) : (
-          // Where both don't fit whole, the countdown stays and what stands
-          // before it wraps out of sight.
-          <span className="flex h-4 min-w-0 flex-row-reverse flex-wrap justify-end gap-x-1 overflow-hidden">
-            {countdown}
-            <span className="as-typed">{small} ·</span>
-          </span>
+          countdown
         )
+      }
+      belowFirst={
+        !line && !whose && <span className="as-typed">{small} ·</span>
       }
       beside={
         whose ? <b className="font-bold text-foreground">{whose}</b> : countdown

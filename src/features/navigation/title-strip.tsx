@@ -63,6 +63,7 @@ export function TitleStrip({
   title,
   letters = typeof title === "string" ? title.length : 0,
   below,
+  belowFirst,
   beside,
   isBesideShort = false,
   only,
@@ -80,6 +81,8 @@ export function TitleStrip({
   letters?: number;
   /** The small line under the title on a phone. */
   below: ReactNode;
+  /** Stands before it where both fit whole, and is left out where not. */
+  belowFirst?: ReactNode;
   /** The small fact after the title from tablet width up. */
   beside?: ReactNode;
   /** It is one word, such as a name, so it fits where a sentence would not. */
@@ -126,6 +129,10 @@ export function TitleStrip({
         : "small";
   // On a phone every bit counts once the way next door is an arrow.
   const isTight = arrows !== "small";
+  // Says the title opens: the menu's button lies over all of it.
+  const opens = (
+    <ChevronDown className="size-3.5 shrink-0 md:hidden" aria-hidden />
+  );
   const strip = (
     <header
       data-wide
@@ -159,10 +166,20 @@ export function TitleStrip({
         <p
           className={`flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground ${isAlone ? "xl:hidden" : "md:hidden"}`}
         >
-          {only ? <ShowAll {...only} /> : below}
-          {/* Says the title opens: the menu's button lies over all of it. */}
-          {!only && (
-            <ChevronDown className="size-3.5 shrink-0 md:hidden" aria-hidden />
+          {only ? (
+            <ShowAll {...only} />
+          ) : belowFirst ? (
+            // From the right, so what doesn't fit wraps out of sight.
+            <span className="flex h-4 min-w-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1 overflow-hidden">
+              {opens}
+              {below}
+              {belowFirst}
+            </span>
+          ) : (
+            <>
+              {below}
+              {opens}
+            </>
           )}
         </p>
         <TitleMenu {...menu} />
@@ -198,7 +215,8 @@ export function TitleStrip({
   return zoom ? (
     <>
       {strip}
-      <ZoomButtons {...zoom} className="glass zoom-bar md:hidden" />
+      {/* Some pages space out all that stands in them, which moves it. */}
+      <ZoomButtons {...zoom} className="glass zoom-bar m-0! md:hidden" />
     </>
   ) : (
     strip
