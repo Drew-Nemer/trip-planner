@@ -1,0 +1,99 @@
+"use client";
+
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/components/ui/popover";
+import type { Person } from "@/lib/database.types";
+import { cn } from "@/lib/utils";
+import { BAG_TILE, Standing } from "./add-bag";
+import { bagOwner } from "./bags";
+import { useTap } from "./room/use-tap";
+import { nameOf, usePacking } from "./selection";
+
+/**
+ * "Which bag?", beside a thing that was ticked and could be in several. One
+ * tap answers it. A tap anywhere else leaves the thing as it was.
+ */
+export function WhichBag({ people }: { people: Person[] }) {
+  const { asking, answer } = usePacking();
+  const tap = useTap();
+  if (!asking) return null;
+  const { among, beside } = asking;
+  const isMixed = among.some((bag) => bag.person_id !== among[0].person_id);
+  const goBack = () => {
+    const { on } = beside;
+    if (!(on instanceof HTMLElement) || !on.isConnected) return;
+    on.focus({ preventScroll: true });
+  };
+  const say = (bagId: string | null) => {
+    // From there the keyboard goes on to the next thing.
+    goBack();
+    tap(() => answer(bagId));
+  };
+
+  return (
+    <Popover open onOpenChange={() => answer()}>
+      <PopoverAnchor virtualRef={{ current: beside }} />
+      <PopoverContent
+        aria-label={`Which bag for ${nameOf(asking.items)}?`}
+        sideOffset={8}
+        collisionPadding={10}
+        // Tapping things in does not put a phone's keyboard away.
+        data-adding
+        className="max-h-(--radix-popover-content-available-height) w-74 max-w-[calc(100vw-1.25rem)] overflow-y-auto rounded-[22px] p-3"
+        onOpenAutoFocus={(event) => {
+          if (document.documentElement.hasAttribute("data-keyboard")) {
+            event.preventDefault();
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (document.activeElement === document.body) goBack();
+        }}
+        onInteractOutside={(event) => {
+          // A second tap on the thing puts the question away by itself.
+          const { target } = event;
+          if (target instanceof Node && beside.on?.contains(target)) {
+            event.preventDefault();
+          }
+        }}
+      >
+        <p className="pl-1 text-[15px] font-bold" aria-hidden>
+          Which bag?
+        </p>
+        <ul className="mt-1.5 grid grid-cols-3 gap-1.5">
+          {among.map((bag) => (
+            <li key={bag.id} className="min-w-0">
+              <button
+                type="button"
+                className={cn(BAG_TILE, "size-full px-1 pt-1.5 pb-1.5")}
+                onClick={() => say(bag.id)}
+              >
+                <span className="mb-1.5 grid h-16 place-items-end justify-items-center">
+                  <Standing bag={bag} carryOn={58} />
+                </span>
+                <span className="as-typed line-clamp-2 text-sm leading-[1.15] font-semibold text-balance break-words">
+                  {bag.name}
+                </span>
+                {isMixed && (
+                  <span className="as-typed block truncate text-xs leading-4 text-muted-foreground">
+                    {bagOwner(bag, people) ?? "Shared"}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          className="press mt-1.5 h-11 w-full cursor-pointer rounded-[18px] text-[15px] font-semibold text-muted-foreground hover:bg-accent hover:text-foreground"
+          onClick={() => say(null)}
+        >
+          No bag yet
+        </button>
+      </PopoverContent>
+    </Popover>
+  );
+}

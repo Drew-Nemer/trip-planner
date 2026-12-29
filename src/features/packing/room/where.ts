@@ -49,6 +49,15 @@ const HOLDS: [BagKind, (name: string, category: PackingCategory) => boolean][] =
 
 type Place = Pick<BagOnTrip, "id" | "kind" | "person_id" | "inside">;
 
+/** How well a small bag suits a thing, 0 being the best, and -1 not at all. */
+function suits(bag: Pick<BagOnTrip, "kind">, name: string): number {
+  const kind = readKind(bag.kind);
+  const category = guessCategory(name);
+  return HOLDS.findIndex(
+    ([one, holds]) => one === kind && holds(name, category),
+  );
+}
+
 /**
  * The bag a thing most likely goes in, so that a toothbrush finds its way by
  * itself: a small bag made for that kind of thing, else the bag that is open,
@@ -63,14 +72,10 @@ export function guessBag<Some extends Place>(
 ) {
   // In a small bag, what is typed is for that bag, whatever it is.
   if (open && goesInBag(open)) return open;
-  const category = guessCategory(name);
   const owner = who ?? open?.person_id ?? null;
   const [best] = bags
     .flatMap((bag) => {
-      const kind = readKind(bag.kind);
-      const at = HOLDS.findIndex(
-        ([one, holds]) => one === kind && holds(name, category),
-      );
+      const at = suits(bag, name);
       const isTheirs = bag.person_id === null || bag.person_id === owner;
       // One that lies in another suitcase than the open one stays out of it.
       const isElsewhere = open && bag.inside && bag.inside !== open.id;
@@ -160,20 +165,38 @@ export const toSave = (parts: ReturnType<typeof byPlace>) =>
     things: typedAs(things),
   }));
 
+/** Another person's bag is only used when someone says so. */
+const mayUse = (bag: Place, { person_id }: Named) =>
+  !bag.person_id || !person_id || bag.person_id === person_id;
+
 /**
- * Where a thing in no bag goes when it is ticked: in the one bag it can be in,
- * so it is found there again. With more to choose from it stays where it is.
+ * Where a thing in no bag goes when it is ticked, if that is clear: the one bag
+ * it can be in, or the small one made for it. Otherwise she is asked.
  */
-export function onlyBagFor<Some extends Place>(
-  { name, person_id }: Pick<PackingItem, "name" | "person_id">,
+export function sureBagFor<Some extends Place>(
+  item: Named,
   bags: Some[],
 ): Some | null {
   const [bag, ...others] = bags.filter(
-    (one) =>
-      !goesInBag(one) &&
-      (!one.person_id || !person_id || one.person_id === person_id),
+    (one) => !goesInBag(one) && mayUse(one, item),
   );
-  return bag && others.length === 0
-    ? guessBag(name, bag, bags, person_id)
-    : null;
+  const only = bag && others.length === 0 ? bag : null;
+  return guessBag(item.name, only, bags, item.person_id);
+}
+
+/**
+ * The bags to choose from for these: the big ones that belong to them or to
+ * everyone, and the small ones made for them. Without any, every bag there is.
+ */
+export function bagsToAsk<Some extends Place>(
+  items: Named[],
+  bags: Some[],
+): Some[] {
+  const some = bags.filter((bag) =>
+    items.some(
+      (item) =>
+        mayUse(bag, item) && (!goesInBag(bag) || suits(bag, item.name) >= 0),
+    ),
+  );
+  return some.length > 0 ? some : bags;
 }
