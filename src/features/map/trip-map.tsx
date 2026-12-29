@@ -22,6 +22,7 @@ import {
   tripHref,
 } from "@/features/navigation/trip-views";
 import { type DayFacts, whereInDay } from "@/features/now/where";
+import { useIsTakenOver } from "@/features/offline/asked-day";
 import { PhotoInstead } from "@/features/photos/own-photos";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { SunTimes } from "@/features/sky/sun";
@@ -98,6 +99,7 @@ export function TripMap({
   roads,
   suns,
   timings,
+  asks,
   nowOnServer,
 }: {
   spaceKey: string;
@@ -110,6 +112,8 @@ export function TripMap({
   roads: Record<string, string>;
   suns: Record<string, SunTimes>;
   timings: DayFacts["timings"];
+  /** What the address said when this was drawn, as text. */
+  asks: { days?: string; day?: string };
   nowOnServer: ClockStamp | null;
 }) {
   const now = useNow(nowOnServer);
@@ -118,10 +122,13 @@ export function TripMap({
   const who = travellers.find(({ id }) => id === kept) ?? travellers[0];
   const { days, plans } = who;
 
-  const search = useSearchParams();
+  const address = useSearchParams();
+  // One saved copy stands in for every day, so the first drawing goes by what
+  // it was drawn for, and the address has the last word.
+  const search = useIsTakenOver() ? Object.fromEntries(address) : asks;
   const home = homePlace(trip, today, "map");
-  const shown = nearestLevel("map", readDays(search.get("days")) ?? home.days);
-  const asked = readDay(search.get("day")) ?? home.day;
+  const shown = nearestLevel("map", readDays(search.days) ?? home.days);
+  const asked = readDay(search.day) ?? home.day;
   const isTrip = shown === "all";
   const at = Math.max(
     0,

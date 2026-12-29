@@ -9,19 +9,23 @@ import { visitorNow } from "@/lib/visitor-clock";
 
 export const metadata: Metadata = { title: "Map" };
 
-type Props = { params: Promise<{ spaceKey: string; tripId: string }> };
+type Props = {
+  params: Promise<{ spaceKey: string; tripId: string }>;
+  searchParams: Promise<{ days?: string; day?: string }>;
+};
 
-export default async function MapPage({ params }: Props) {
+export default async function MapPage({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
-      <OnMap params={params} />
+      <OnMap params={params} searchParams={searchParams} />
     </PlanPanels>
   );
 }
 
-async function OnMap({ params }: Props) {
+async function OnMap({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
+  const { days, day } = await searchParams;
   const [trip, { travellers, looks }, timings, menu, now] = await Promise.all([
     getTrip(spaceKey, tripId),
     loadTravellers(spaceKey, tripId),
@@ -43,6 +47,7 @@ async function OnMap({ params }: Props) {
       roads={roads}
       suns={suns}
       timings={timings}
+      asks={{ days, day }}
       nowOnServer={now}
     />
   );
