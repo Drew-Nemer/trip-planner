@@ -251,23 +251,18 @@ export async function addUsualThings(
   );
 }
 
-const thing = z.object({ name: text(120) });
-
 export async function renamePetThing(
   spaceKey: string,
   itemId: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(thing, formData);
-  if ("failure" in parsed) return parsed.failure;
+  name: string,
+) {
   unwrap(
     await db(spaceKey)
       .from("pet_items")
-      .update(parsed.data)
+      .update({ name: text(120).parse(name) })
       .eq("id", id.parse(itemId)),
   );
   refresh();
-  return ok;
 }
 
 const removedThing = z.object({
