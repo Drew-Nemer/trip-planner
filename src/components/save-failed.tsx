@@ -109,7 +109,8 @@ export async function saved(save: () => Promise<unknown>): Promise<boolean> {
 /**
  * The notice itself. Shown once, near the bottom, for a few seconds. An open
  * panel covers the page and mutes everything behind it, so the notice joins
- * the panel and is lifted over it.
+ * the panel and is lifted over it. It stands above a page's tray, like the
+ * other notices.
  */
 export function SaveFailedNotice() {
   const [failure, setFailure] = useState<{ why: string } | null>(null);
@@ -130,8 +131,10 @@ export function SaveFailedNotice() {
 
   useEffect(() => {
     if (!failure) return;
-    if (!notice.current?.matches(":popover-open")) {
-      notice.current?.showPopover?.();
+    const strip = notice.current;
+    // Gone already when the panel it stood on closed in the same moment.
+    if (strip?.isConnected && !strip.matches(":popover-open")) {
+      strip.showPopover?.();
     }
     const hide = setTimeout(() => setFailure(null), 6000);
     return () => clearTimeout(hide);
@@ -144,7 +147,7 @@ export function SaveFailedNotice() {
       ref={notice}
       role="alert"
       popover="manual"
-      className="fixed inset-x-4 top-auto bottom-[calc(var(--frame-bottom)+0.75rem)] z-50 m-0 mx-auto w-auto max-w-md rounded-2xl border-0 bg-ink px-4 py-3 text-center text-sm font-medium text-white shadow-lg"
+      className="fixed inset-x-4 top-auto bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-50 m-0 mx-auto w-auto max-w-md rounded-2xl border-0 bg-ink px-4 py-3 text-center text-sm font-medium text-white shadow-lg"
     >
       {failure.why}
     </p>,

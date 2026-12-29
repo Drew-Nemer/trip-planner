@@ -362,6 +362,11 @@ export const HOW_TOS: Guide[] = [
         title: "Going back in between?",
         body: "Tap the plan you come from. It says how far back it is, and Add puts the way back right after it.",
       },
+      {
+        area: "plan",
+        title: "Something happens there?",
+        body: "Open that plan, then its place. The hotel, home and places you’ve used are one tap each. A new one can be a name, an address or a pasted map link.",
+      },
     ],
   },
   {
@@ -373,7 +378,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Tap “+ Look” on a plan",
-        body: "The stage opens with clothes that suit it, and One you have offers the looks already there. Tap whoever stands on a plan to change it.",
+        body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. Tap whoever stands on a plan to change it.",
       },
     ],
   },
@@ -606,7 +611,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfit-undressed",
         area: "outfits",
         title: "Look for an empty hanger",
-        body: "Each one is a plan with nothing to wear yet. Tap it to start a look, or to pick one you already have.",
+        body: "Each one is a plan with nothing to wear yet. Tap it to pick a look you already have, or to start a new one.",
       },
     ],
   },
@@ -681,7 +686,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "outfits",
         title: "Tap the plus on a shelf",
-        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap the hanger at the top, then “Name, plans and notes”.",
+        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap its name at the top.",
       },
     ],
   },

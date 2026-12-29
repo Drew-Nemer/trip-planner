@@ -2,7 +2,7 @@
 
 import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
-import { useLooks } from "@/features/plan-panel/panel-host";
+import { useLooks } from "@/features/outfits/pick-look/looks-here";
 import { figureOf } from "@/features/spaces/avatar";
 import { MOST_STANDING } from "./row-style";
 

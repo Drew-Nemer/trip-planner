@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { filterByShow, progress, whatIsLeft } from "./group";
-import { forLeg, gotOnTrip, legOf, mayBeAtHome, tickFor } from "./leg";
+import {
+  droppedOf,
+  forLeg,
+  gotOnTrip,
+  legOf,
+  mayBeAtHome,
+  notComing,
+  tickFor,
+} from "./leg";
 
 type Item = Parameters<typeof progress>[0][number];
 
@@ -81,9 +89,42 @@ describe("packing for the way out and the way home", () => {
     expect(whatIsLeft(forLeg(items, "out"))).toBeNull();
   });
 
-  it("counts a thing as dealt with however it was, not only packed", () => {
-    const [soap] = forLeg([thing("Soap", { home: "used_up" })], "home");
-    expect(soap.packed).toBe(true);
+  it("counts what is worn on the way home as dealt with", () => {
+    const [coat] = forLeg([thing("Coat", { home: "worn" })], "home");
+    expect(coat.packed).toBe(true);
+  });
+});
+
+describe("things that are not coming", () => {
+  const names = (items: Item[]) => items.map(({ name }) => name);
+  const soap = thing("Soap", { packed: true, home: "used_up" });
+  const book = thing("Book", { packed: true, home: "left" });
+  const dryer = thing("Hair dryer", { home: "left" });
+  const coat = thing("Coat", { packed: true });
+  const all = [soap, book, dryer, coat];
+
+  it("leaves what stays home off the list for the way there", () => {
+    const out = forLeg(all, "out");
+    expect(names(out)).toEqual(["Soap", "Book", "Coat"]);
+    expect(progress(out).done).toBe(true);
+    expect(names(notComing(all, "out"))).toEqual(["Hair dryer"]);
+  });
+
+  it("asks for nothing on the way back that is used up or left behind", () => {
+    const home = forLeg(all, "home");
+    expect(names(home)).toEqual(["Coat"]);
+    expect(progress(home)).toMatchObject({ packed: 0, total: 1 });
+    const gone = notComing(all, "home");
+    expect(names(gone)).toEqual(["Soap", "Book", "Hair dryer"]);
+    expect(gone.some(({ packed }) => packed)).toBe(false);
+  });
+
+  it("knows what each was, for Undo of bringing it back", () => {
+    expect(droppedOf(all)).toEqual([
+      { id: "Soap", home: "used_up" },
+      { id: "Book", home: "left" },
+      { id: "Hair dryer", home: "left" },
+    ]);
   });
 });
 

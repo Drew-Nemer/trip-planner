@@ -18,7 +18,8 @@
   position: relative;
   container-type: inline-size;
   height: var(--h);
-  overflow: hidden;
+  /* Unlike "hidden", nothing can scroll it sideways and cut the bag off. */
+  overflow: clip;
   background-color: #e8cec7;
   transition: --rail 380ms cubic-bezier(0.3, 0.9, 0.4, 1);
 }
@@ -43,7 +44,7 @@
   --bag-left: max(7px, calc(var(--mid) - 113 * var(--u) - 46 * var(--bag)));
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 @media (max-width: 63.99rem) {
   .stage[data-choices] {

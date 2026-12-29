@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, NotebookPen, UserRound } from "lucide-react";
+import { ChevronDown, UserRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Hanger } from "@/components/icons";
@@ -18,8 +18,6 @@ import { MenuChoice } from "./menu-choice";
 
 const FIGURE_ID = "dress-figure";
 
-const openAbout = () => document.getElementById(ABOUT_ID)?.click();
-
 /** Lies over the look's name in the strip: a tap on it opens its panel. */
 export function OpenAbout({ name }: { name: string }) {
   return (
@@ -27,14 +25,14 @@ export function OpenAbout({ name }: { name: string }) {
       type="button"
       aria-label={`About ${name}`}
       className="size-full cursor-pointer rounded-xl hover:bg-foreground/5 active:bg-foreground/5"
-      onClick={openAbout}
+      onClick={() => document.getElementById(ABOUT_ID)?.click()}
     />
   );
 }
 
 /**
  * The strip's View button while one look is open: back to all of them, and
- * what is not about clothes, the look's own details and how she is drawn.
+ * how she is drawn. The look's own details open from its name.
  */
 export function LookMenu({
   everyHref,
@@ -77,17 +75,16 @@ export function LookMenu({
             One look
           </MenuChoice>
           {others}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className={MENU_ROW} onSelect={openAbout}>
-            <NotebookPen aria-hidden /> Name, plans and notes
-          </DropdownMenuItem>
           {person && (
-            <DropdownMenuItem
-              className={MENU_ROW}
-              onSelect={() => document.getElementById(FIGURE_ID)?.click()}
-            >
-              <UserRound aria-hidden /> {person}’s figure
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className={MENU_ROW}
+                onSelect={() => document.getElementById(FIGURE_ID)?.click()}
+              >
+                <UserRound aria-hidden /> {person}’s figure
+              </DropdownMenuItem>
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
