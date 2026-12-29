@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
     return [
       {
         // Always the newest worker, so a fix to it reaches every phone.
-        source: "/:worker(sw.js|reminders-sw.js)",
+        source: "/:worker(sw.js|offline-sw.js|reminders-sw.js)",
         headers: [
           { key: "Cache-Control", value: "no-cache" },
           // Read by `checkConnection`, which asks for this file anyway.
