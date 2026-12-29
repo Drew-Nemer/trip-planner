@@ -105,7 +105,6 @@ export default async function BookingsPage({
         spaceKey={spaceKey}
         tripId={tripId}
         title="Bookings"
-        named
         only={
           only ? { label: `${labelOf(only)} only`, all: everything } : undefined
         }

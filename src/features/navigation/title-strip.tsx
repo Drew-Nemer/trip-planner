@@ -62,7 +62,6 @@ export function TitleStrip({
   menu,
   title,
   letters = typeof title === "string" ? title.length : 0,
-  named = false,
   below,
   beside,
   isBesideShort = false,
@@ -79,8 +78,6 @@ export function TitleStrip({
   title: ReactNode;
   /** How long it is, for a title that is not plain text. */
   letters?: number;
-  /** A name someone chose, or a day: set in the title typeface's italic. */
-  named?: boolean;
   /** The small line under the title on a phone. */
   below: ReactNode;
   /** The small fact after the title from tablet width up. */
@@ -103,9 +100,8 @@ export function TitleStrip({
   tools?: ReactNode;
   /**
    * For a look at the trip that can come closer by. The two buttons are in
-   * the strip where it is wide, and float in reach of a thumb on a phone,
-   * plus above minus. A page with something of its own along the bottom sets
-   * `--zoom-lift` to its height.
+   * the strip where it is wide, and on a phone at the right of the bottom
+   * menu, on its line, in reach of a thumb.
    */
   zoom?: Zoom;
   /** The page's `AddButton`. */
@@ -115,8 +111,7 @@ export function TitleStrip({
     (next) => next?.name && next.name.length > BESIDE_LETTERS,
   );
   // On a page that turns by itself the title may be anything someone typed.
-  // One without room for its neighbours is smaller, on two lines or with the
-  // time under it, so that it still reads.
+  // One without room for its neighbours stands there without their names.
   const isAlone = sides?.onlyNames && (isCut || letters > LONG_NAME);
   const turn = isAlone ? undefined : sides;
   const isLong = turn !== undefined && letters > LONG_NAME;
@@ -149,19 +144,14 @@ export function TitleStrip({
       <div className={`relative min-w-0 ${hasRoom ? "max-md:flex-1" : ""}`}>
         <h1
           className={cn(
-            "font-display text-2xl leading-7",
-            named && "as-typed italic",
-            named && onlyPhone && "max-[359px]:text-lg",
+            // One line, whatever someone typed: a taller strip covers the
+            // page. A long name is smaller, so that more of it shows.
+            "as-typed truncate font-display text-2xl leading-7 italic",
+            letters > LONG_NAME && "max-md:text-xl",
+            onlyPhone && "max-[359px]:text-lg",
             onlyPhone && "md:sr-only",
             isLong && "md:max-w-40 2xl:max-w-80",
-            isAlone
-              ? "line-clamp-2 font-sans text-[15px] leading-4.5 font-bold not-italic md:max-w-24 md:max-xl:line-clamp-1 lg:max-w-40 xl:max-w-60 2xl:max-w-96"
-              : "truncate",
-            // A trip's long name is set smaller on a phone, so more of it
-            // fits. It stays one line: a taller strip covers the page.
-            !sides &&
-              letters > LONG_NAME &&
-              "max-md:font-sans max-md:text-base max-md:font-bold max-md:not-italic",
+            isAlone && "md:max-w-24 lg:max-w-40 xl:max-w-60 2xl:max-w-96",
           )}
         >
           {title}
@@ -208,10 +198,7 @@ export function TitleStrip({
   return zoom ? (
     <>
       {strip}
-      <ZoomButtons
-        {...zoom}
-        className="glass fixed right-2.5 m-0 bottom-[calc(var(--frame-bottom)+0.625rem+var(--zoom-lift,0rem))] z-20 flex-col-reverse rounded-2xl md:hidden"
-      />
+      <ZoomButtons {...zoom} className="glass zoom-bar md:hidden" />
     </>
   ) : (
     strip

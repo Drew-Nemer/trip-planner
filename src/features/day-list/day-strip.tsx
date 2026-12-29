@@ -98,7 +98,6 @@ export function DayStrip({
       menu={menu}
       title={<DayName day={day} />}
       letters={formatWeekday(day).length}
-      named
       scrolls
       turn={{
         before: next("before") || undefined,

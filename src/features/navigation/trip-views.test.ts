@@ -22,7 +22,9 @@ const href = (place: TripPlace) => tripHref("key", "trip", place);
 
 describe("tripHref", () => {
   it("puts the path at the board and the calendar at the schedule", () => {
-    expect(href({ look: "path", days: "all" })).toBe("/s/key/t/trip/board");
+    expect(href({ look: "path", days: "all" })).toBe(
+      "/s/key/t/trip/board?days=all",
+    );
     expect(href({ look: "calendar", days: 3, day: DAY })).toBe(
       "/s/key/t/trip/schedule?days=3&day=2027-01-02",
     );
@@ -135,8 +137,8 @@ describe("isTripView", () => {
   const at = (path: string) =>
     isTripView(`/s/key/t/trip${path}`, "key", "trip");
 
-  it("knows both looks and the overview", () => {
-    for (const path of ["", "/schedule", "/board", "/overview"]) {
+  it("knows every look", () => {
+    for (const path of ["", "/schedule", "/board", "/bookings"]) {
       expect(at(path)).toBe(true);
     }
   });

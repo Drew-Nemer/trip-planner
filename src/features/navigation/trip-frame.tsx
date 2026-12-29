@@ -5,8 +5,10 @@ import { Sheet } from "@/components/sheet";
 import { AddHost } from "@/features/add-plan/add-host";
 import { AddPanelFor } from "@/features/add-plan/add-panel-for";
 import { PeoplePanel } from "@/features/invite/people-panel";
+import { ChecksPanel } from "@/features/itinerary/checks-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
+import { getMe } from "@/features/spaces/me";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
@@ -20,6 +22,7 @@ import { eachDay } from "@/lib/dates";
 import { tripMenu } from "./queries";
 import { RememberPage } from "./reopen-app";
 import { TripNav } from "./trip-nav";
+import { StartWith } from "./trip-place";
 import { TRIP_SETTINGS_ID } from "./trip-settings";
 
 /**
@@ -53,6 +56,9 @@ export async function TripFrame({
         <TripNav trip={trip} toPack={toPack.length} {...menu} />
         <Suspense fallback={null}>
           <RememberPage spaceKey={spaceKey} tripId={tripId} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <StartWithMe spaceKey={spaceKey} tripId={tripId} />
         </Suspense>
         {/* Opened from the menus; the trip is renamed here and nowhere else. */}
         <Sheet
@@ -94,6 +100,9 @@ export async function TripFrame({
           />
         </Sheet>
         <PeoplePanel spaceKey={spaceKey} trip={trip} />
+        <Suspense fallback={null}>
+          <ChecksPanel spaceKey={spaceKey} trip={trip} />
+        </Suspense>
         <AddHost
           tripId={tripId}
           panel={
@@ -107,6 +116,18 @@ export async function TripFrame({
       </div>
     </PackingTone>
   );
+}
+
+/** Whoever this device belongs to sees their own things first. */
+async function StartWithMe({
+  spaceKey,
+  tripId,
+}: {
+  spaceKey: string;
+  tripId: string;
+}) {
+  const me = await getMe(spaceKey);
+  return me && <StartWith tripId={tripId} who={me.id} />;
 }
 
 /**

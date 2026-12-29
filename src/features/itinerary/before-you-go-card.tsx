@@ -1,14 +1,14 @@
 "use client";
 
-import {
-  CalendarClock,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  ListChecks,
-} from "lucide-react";
+import { CalendarClock, Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  type MouseEvent,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
@@ -23,8 +23,6 @@ import { findingHref, type TripFinding } from "./finding";
 import type { OpenDay } from "./fits";
 import type { TripFix } from "./fixes";
 
-const SUMMARY =
-  "flex cursor-pointer list-none items-center gap-3 transition-colors hover:bg-accent focus-visible:-outline-offset-4 [&::-webkit-details-marker]:hidden";
 const HEADING = "px-4 pt-3 text-sm font-medium text-muted-foreground";
 const LINE =
   "flex min-h-11 items-center gap-3 px-4 transition-colors hover:bg-accent focus-visible:-outline-offset-4 active:bg-accent";
@@ -53,20 +51,22 @@ type Settled = {
   undo: () => Promise<boolean>;
 };
 
+/** A link out of the list closes the panel it stands in. */
+const leavePanel = (event: MouseEvent<HTMLElement>) =>
+  event.currentTarget.closest("dialog")?.close();
+
 /**
- * One calm line that says whether anything on the trip still needs a look.
- * Tapping it opens the list. Each thing opens its plan, offers the one change
- * that would settle it, and can be told it is fine, which is the end of it.
- * It is folded to begin with, and gives no score.
+ * Everything on the trip that still needs a look. Each thing opens its plan,
+ * offers the one change that would settle it, and can be told it is fine,
+ * which is the end of it. It gives no score.
  */
-export function BeforeYouGoCard({
+export function BeforeYouGoList({
   block,
   openTimes,
   ...settling
 }: { block: BeforeYouGo; openTimes: OpenDay[] } & Settling) {
   const { spaceKey, tripId, planHref } = settling;
   const { line, pressing, notes, fine } = block;
-  const clear = pressing.length === 0;
   // A row that left at once would bring the next one up under the finger,
   // and a second quick tap would settle that one too.
   const [settled, setSettled] = useState<Settled[]>([]);
@@ -78,55 +78,16 @@ export function BeforeYouGoCard({
   }
   const saidFine = fine.filter(({ key }) => !isSettled(key));
 
-  const icon = (
-    <span
-      className={`grid size-10 shrink-0 place-items-center rounded-full ${clear ? "bg-brand-soft text-brand" : "bg-secondary"}`}
-    >
-      {clear ? (
-        <Check className="size-5" aria-hidden />
-      ) : (
-        <ListChecks className="size-5" aria-hidden />
-      )}
-    </span>
-  );
-  const free = openTimes.length > 0 && (
-    <span className="block text-sm font-normal text-muted-foreground">
-      {openTimes.length === 1
-        ? `Free time on ${formatShortDay(openTimes[0].day)}`
-        : `Free time on ${openTimes.length} days`}
-    </span>
-  );
-
-  // Nothing to open: the line stands on its own.
-  if (rows.length === 0 && !free && notes.length === 0 && fine.length === 0) {
-    return (
-      <p className="card flex min-h-16 items-center gap-3 px-4 py-3 font-semibold">
-        {icon}
-        {line}
-      </p>
-    );
-  }
-
   return (
-    <details
-      className="card group overflow-hidden"
-      onToggle={(event) => {
-        if (!event.currentTarget.open) setSettled([]);
-      }}
-    >
-      <summary className={`${SUMMARY} min-h-16 px-4 py-3`}>
-        {icon}
-        <span className="min-w-0 flex-1 text-balance font-semibold">
+    <div className="-mx-4 divide-y divide-border">
+      {rows.length === 0 && (
+        <p className="flex min-h-14 items-center gap-3 px-4 pb-3 font-semibold">
+          <Check className="size-5 text-brand" aria-hidden />
           {line}
-          {free}
-        </span>
-        <ChevronDown
-          className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
-          aria-hidden
-        />
-      </summary>
+        </p>
+      )}
       {rows.length > 0 && (
-        <ul className="divide-y divide-border border-t border-border">
+        <ul className="divide-y divide-border">
           {rows.map((finding, at) => (
             <ToSettle
               key={finding.key}
@@ -149,13 +110,14 @@ export function BeforeYouGoCard({
         </ul>
       )}
       {openTimes.length > 0 && (
-        <section className="border-t border-border pb-1">
+        <section className="pb-1">
           <h3 className={HEADING}>Free time</h3>
           <ul>
             {openTimes.map(({ day, words }) => (
               <li key={day}>
                 <Link
                   href={`${planHref}#day-${day}`}
+                  onClick={leavePanel}
                   className={`${LINE} py-1.5 text-sm`}
                 >
                   <CalendarClock
@@ -177,13 +139,14 @@ export function BeforeYouGoCard({
         </section>
       )}
       {notes.length > 0 && (
-        <section className="border-t border-border pb-1">
+        <section className="pb-1">
           <h3 className={HEADING}>Good to know, and fine to leave</h3>
           <ul>
             {notes.map((finding) => (
               <li key={finding.key}>
                 <Link
                   href={findingHref(planHref, finding)}
+                  onClick={leavePanel}
                   className={`${LINE} py-1.5 text-sm text-muted-foreground`}
                 >
                   <span className="min-w-0 flex-1 text-pretty">
@@ -197,7 +160,7 @@ export function BeforeYouGoCard({
         </section>
       )}
       {saidFine.length > 0 && (
-        <section className="border-t border-border pb-1">
+        <section className="pb-1">
           <h3 className={HEADING}>You said these are fine</h3>
           <ul>
             {saidFine.map((finding) => (
@@ -211,7 +174,7 @@ export function BeforeYouGoCard({
           </ul>
         </section>
       )}
-    </details>
+    </div>
   );
 }
 
@@ -308,6 +271,7 @@ function ToSettle({
     <li className={pending ? "opacity-60" : undefined}>
       <Link
         href={findingHref(planHref, finding)}
+        onClick={leavePanel}
         className={`${LINE} pt-3 pb-1`}
       >
         <span className="min-w-0 flex-1 text-pretty">{finding.text}</span>

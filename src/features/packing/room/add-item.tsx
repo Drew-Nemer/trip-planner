@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ChevronRight, Gift } from "lucide-react";
 import { useState } from "react";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { AddButton } from "@/features/navigation/add-button";
 import type { Person } from "@/lib/database.types";
 import { addPackingItems, addToBag } from "../actions";
@@ -20,7 +21,9 @@ type Adding = {
 };
 
 /**
- * The one button that adds. While a bag is open, what is added is meant for
+ * The one button that adds. Before the trip it opens the panel every page has.
+ * Once the trip has begun, things may also have been got there, which that
+ * panel does not know about. While a bag is open, what is added is meant for
  * that bag and waits on its shelf; otherwise it lands on the quilt.
  */
 export function AddItem({
@@ -35,7 +38,18 @@ export function AddItem({
 }) {
   const { bags, leg } = usePacking();
   const { state } = useRoom();
+  const begun = useBegun(starts);
   const bag = bags.find((one) => one.id === state.bag);
+  if (leg === "out" && !begun) {
+    const person = adding.people.find((one) => one.id === state.who);
+    return (
+      <AddAnything
+        page="packing"
+        who={person?.id ?? bag?.person_id ?? undefined}
+        bag={bag?.id}
+      />
+    );
+  }
   // On a computer the button says all of this, so a long name stays out of it.
   const where =
     bag && bag.name.length > LONG_NAME ? "this bag" : (bag?.name ?? "");
@@ -47,23 +61,15 @@ export function AddItem({
           // got on the trip.
           <FromTrip people={adding.people} got={got} />
         ) : (
-          <WayThere {...adding} starts={starts} got={got} />
+          <WayThere {...adding} got={got} />
         )}
       </AddButton>
     </span>
   );
 }
 
-/**
- * Adding for the way there, with a way into what was got on the trip from the
- * day it starts.
- */
-function WayThere({
-  starts,
-  got,
-  ...adding
-}: Adding & { starts: string; got: string[] }) {
-  const begun = useBegun(starts);
+/** Adding for the way there, with a way into what was got on the trip. */
+function WayThere({ got, ...adding }: Adding & { got: string[] }) {
   const [fromTrip, setFromTrip] = useState(false);
   if (fromTrip) {
     return (
@@ -83,28 +89,26 @@ function WayThere({
   }
   return (
     <>
-      {begun && (
-        <button
-          type="button"
-          className="-mt-2 mb-3 flex min-h-11 w-full cursor-pointer items-center gap-2.5 text-left font-semibold hover:bg-foreground/5"
-          onClick={() => setFromTrip(true)}
-        >
-          <Gift className="size-[18px] shrink-0 text-brand" aria-hidden />
-          <span className="min-w-0 flex-1">
-            Got something on the trip?
-            {got.length > 0 && (
-              <span className="font-normal text-muted-foreground">
-                {" "}
-                {got.length} so far
-              </span>
-            )}
-          </span>
-          <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden
-          />
-        </button>
-      )}
+      <button
+        type="button"
+        className="-mt-2 mb-3 flex min-h-11 w-full cursor-pointer items-center gap-2.5 text-left font-semibold hover:bg-foreground/5"
+        onClick={() => setFromTrip(true)}
+      >
+        <Gift className="size-[18px] shrink-0 text-brand" aria-hidden />
+        <span className="min-w-0 flex-1">
+          Got something on the trip?
+          {got.length > 0 && (
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              {got.length} so far
+            </span>
+          )}
+        </span>
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden
+        />
+      </button>
       <AddThings {...adding} />
     </>
   );

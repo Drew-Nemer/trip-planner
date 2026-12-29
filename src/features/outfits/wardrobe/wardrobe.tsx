@@ -5,33 +5,21 @@ import { Empty } from "@/components/empty";
 import { AREA_ICONS } from "@/components/icons";
 import { frost } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
-import { AddButton } from "@/features/navigation/add-button";
 import type { DayTurn, OneOf } from "@/features/navigation/title-bar";
 import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import { OutfitPicker } from "@/features/schedule/outfit-picker";
 import { ViewButton } from "@/features/schedule/view-button";
 import type { Activity, Person } from "@/lib/database.types";
-import {
-  formatMonthDay,
-  formatShortDay,
-  formatTime,
-  formatWeekday,
-} from "@/lib/dates";
+import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DAY_PARTS, type DayPart, placeAtEnd } from "../place";
 import { Bay, Bays, MANY_DAYS } from "./bay";
 import { fitOf } from "./fit";
 import { carouselHref, shelvesHref } from "./hrefs";
 import { MoveLook } from "./move-look";
-import { type LookFor, NewLook } from "./new-look";
-import {
-  canWearFor,
-  partShelves,
-  standsBetween,
-  stepOver,
-  timeOfStand,
-} from "./one-day";
+import { NewLook } from "./new-look";
+import { partShelves, standsBetween, stepOver, timeOfStand } from "./one-day";
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
 import { BackToShelf, ShowDressing } from "./show-dressing";
@@ -199,68 +187,6 @@ export const looksInOrder = ({ shelves }: WardrobeProps): string[] => [
     ),
   ),
 ];
-
-/** A look for a day and no plan, after everything else worn that day. */
-const atEndOf = (shelf: Shelf): LookFor["is"] => ({
-  day: shelf.day as string,
-  place: placeAtEnd(
-    "evening",
-    shelf.stands.map(({ place }) => place),
-  ),
-});
-
-/** The page's plus: for a plan that has none, for another one, or just for a day. */
-export function AddLook(props: WardrobeProps) {
-  const { spaceKey, trip, people, person, day, activities, shelves } = props;
-  const offered = day ? looksOn(shelves, day) : shelves;
-  const days = offered.flatMap((shelf) => {
-    const on = shelf.day;
-    if (!on) return [];
-    const plans = activities.filter((plan) => plan.day === on);
-    return [
-      {
-        label: formatShortDay(on),
-        options: [
-          ...plans.filter(canWearFor).map((plan) => ({
-            value: plan.id,
-            label: [plan.title, plan.start_time && formatTime(plan.start_time)]
-              .filter(Boolean)
-              .join(", "),
-            is: plan.id,
-          })),
-          {
-            value: on,
-            label: `${formatWeekday(on)}, no plan`,
-            is: atEndOf(shelf),
-          },
-        ],
-      },
-    ];
-  });
-  // What has nothing yet comes first, since that is what is usually meant.
-  const missing = offered
-    .flatMap(({ stands }) => stands)
-    .find(({ outfit }) => !outfit)?.plan;
-  const all = days.flatMap(({ options }) => options);
-  const start = all.find(({ value }) => value === missing?.id) ?? all.at(-1);
-  if (!start) return null;
-  return (
-    <span data-tour="outfits-add" className="inline-flex">
-      <AddButton title="New look">
-        <NewLook
-          key={person?.id}
-          spaceKey={spaceKey}
-          tripId={trip.id}
-          people={people}
-          personId={person?.id ?? null}
-          askWho
-          days={days}
-          start={start}
-        />
-      </AddButton>
-    </span>
-  );
-}
 
 export function Wardrobe(props: WardrobeProps) {
   const { shelves, outfits, day } = props;

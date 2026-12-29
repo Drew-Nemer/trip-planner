@@ -9,16 +9,15 @@
  */
 
 /**
- * The screens a step can be on. The first four are all Trip: the path or
- * whichever look is open, the calendar at one day (which is the day list), the
- * calendar with days side by side, and Overview. "path" is for a step that
- * only makes sense on the path itself.
+ * The screens a step can be on. The first three are all Trip: the path or
+ * whichever look is open, the calendar at one day (which is the day list), and
+ * the calendar with days side by side. "path" is for a step that only makes
+ * sense on the path itself.
  */
 export const AREAS = [
   "trip",
   "plan",
   "calendar",
-  "overview",
   "outfits",
   "packing",
   "todos",
@@ -40,8 +39,6 @@ export const MARKERS = [
   "nav-areas",
   /** What opens the menu Help is in: the title on a phone, else the trip's name. */
   "help",
-  /** "Day by day" on Overview. */
-  "overview-days",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
   /** The + on Trip. Bookings are pasted in its panel. */
@@ -345,21 +342,41 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "one-day",
+    title: "Go from day to day",
+    summary: "One day on the screen, with what you’ll wear",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-zoom",
+        area: "path",
+        title: "Come closer with the plus",
+        body: "Each day fills the screen. Swipe sideways for the next one, or tap its name at the top.",
+      },
+      {
+        area: "path",
+        title: "Tap what you want to see",
+        body: "A picture opens its plan, the suitcase opens Packing, and tapping you opens your outfit.",
+      },
+    ],
+  },
+  {
     id: "walk-path",
     title: "Walk through the trip",
     summary: "What’s next, and what you’ll wear there",
     group: "trip",
     steps: [
       {
+        target: "plan-zoom",
+        area: "path",
+        title: "Step back with the minus",
+        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+      },
+      {
         target: "path-strip",
         area: "path",
         title: "Slide the little pictures",
         body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
-      },
-      {
-        area: "path",
-        title: "Tap the picture in the middle",
-        body: "The plan you’re standing at opens. To walk to another one, tap its building on the road.",
       },
       {
         area: "path",
@@ -384,26 +401,6 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Outfits have a switch there, too",
         body: "Turn it off to see only the plans. The calendar has the same switch.",
-      },
-    ],
-  },
-  {
-    id: "day-check",
-    title: "Check each day is covered",
-    summary: "Plans, outfits and what’s left to pack",
-    group: "trip",
-    steps: [
-      {
-        target: "plan-view",
-        area: "trip",
-        title: "Tap here",
-        body: "Overview is at the bottom of what opens.",
-      },
-      {
-        target: "overview-days",
-        area: "overview",
-        title: "One line for each day",
-        body: "The calendar counts its plans, the shirt counts the plans that have an outfit, and the tag says what still needs packing. Tap a day to open it.",
       },
     ],
   },
@@ -794,7 +791,6 @@ function groupOf(area: Area): Guide["group"] {
   switch (area) {
     case "plan":
     case "calendar":
-    case "overview":
     case "path":
       return "trip";
     default:
