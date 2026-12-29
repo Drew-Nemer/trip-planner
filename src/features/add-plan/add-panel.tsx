@@ -116,6 +116,7 @@ export function AddPanel(to: AddingTo) {
     ...to,
     text,
     onSuggested: (words) => add(words),
+    onText: setText,
   });
   const ways: Record<Adds, Way> = {
     plan,
