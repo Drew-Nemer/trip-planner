@@ -11,6 +11,7 @@
 
 import { Check, RotateCcw, Undo2 } from "lucide-react";
 import { useState } from "react";
+import { glide } from "@/components/kit/motion/flights";
 import { type CroquisSlot, type Look, lookFor } from "./croquis";
 import {
   type Changes,
@@ -186,7 +187,7 @@ export function PieceEditor({
             onClick={(event) => {
               setTab(key);
               event.currentTarget.scrollIntoView({
-                behavior: "smooth",
+                behavior: glide(),
                 inline: "center",
                 block: "nearest",
               });

@@ -74,6 +74,9 @@ describe("reading a typed name", () => {
       "extra",
     );
     expect(slotTyped("Docs", "shoes")).toBe("shoes");
+    expect(slotTyped("Red lipstick", "top")).toBe("beauty");
+    expect(slotTyped("Umbrella", "top")).toBe("accessory");
+    expect(slotTyped("Water bottle", "top")).toBe("extra");
     expect(slotTyped("Something blue", "accessory")).toBe("accessory");
   });
 
