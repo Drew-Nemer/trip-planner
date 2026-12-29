@@ -65,6 +65,7 @@ import { PeopleIn } from "./people-in";
 import { hasMap, PlanMap } from "./plan-map";
 import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
 import { PlanTicket, ticketWords } from "./plan-ticket";
+import { ProblemLine } from "./problem-line";
 import { PlanScene } from "./scene";
 import { type Slide, Slides } from "./slides";
 import { saidTimes, TimesLine } from "./times-line";
@@ -89,6 +90,7 @@ export function OpenedPlan({
   activities,
   trip,
   startsOn,
+  night,
   leaving,
   onClose,
 }: {
@@ -97,6 +99,8 @@ export function OpenedPlan({
   activities: Activity[];
   trip: TripFacts;
   startsOn: PanelView;
+  /** The night a stay was opened for. */
+  night: string | null;
   /** Filled in with what has to happen before the panel closes. */
   leaving: RefObject<LeavePlan | null>;
   onClose: () => void;
@@ -157,6 +161,7 @@ export function OpenedPlan({
         activities={activities}
         trip={trip}
         photo={photo.shown}
+        night={night}
         act={act}
         onView={open}
         onClose={onClose}
@@ -250,6 +255,7 @@ function Front({
   activities,
   trip,
   photo,
+  night,
   act,
   onView,
   onClose,
@@ -258,6 +264,7 @@ function Front({
   activities: Activity[];
   trip: TripFacts;
   photo: string | null;
+  night: string | null;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
   onClose: () => void;
@@ -330,6 +337,7 @@ function Front({
                 seen={seen}
                 over={settled}
                 today={now?.today ?? null}
+                night={night}
                 tripMode={trip.tripMode}
               />
             ),
@@ -485,6 +493,15 @@ function Front({
           <QuietLine onOpen={settled ? undefined : () => onView("when")}>
             {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
           </QuietLine>
+        )}
+        {!settled && plan.problem && (
+          <ProblemLine
+            key={plan.problem.key}
+            planId={activity.id}
+            problem={plan.problem}
+            trip={trip}
+            onView={onView}
+          />
         )}
         {!settled && front && (
           <Clothes

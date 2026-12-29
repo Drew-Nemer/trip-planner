@@ -5,21 +5,24 @@ import { Sheet } from "@/components/sheet";
 import { AddHost } from "@/features/add-plan/add-host";
 import { AddPanelFor } from "@/features/add-plan/add-panel-for";
 import { PeoplePanel } from "@/features/invite/people-panel";
+import { ChecksPanel } from "@/features/itinerary/checks-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
+import { getMe } from "@/features/spaces/me";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
 import { RememberTrip } from "@/features/support/seen-trip";
 import { setTripTravelMode } from "@/features/travel/actions";
 import { TripModeSelect } from "@/features/travel/trip-mode-select";
-import { deleteTrip, updateTrip } from "@/features/trips/actions";
+import { deleteTrip } from "@/features/trips/actions";
+import { EditTrip } from "@/features/trips/edit-trip";
 import { getTrip } from "@/features/trips/queries";
-import { TripForm } from "@/features/trips/trip-form";
 import { eachDay } from "@/lib/dates";
 import { tripMenu } from "./queries";
 import { RememberPage } from "./reopen-app";
 import { TripNav } from "./trip-nav";
+import { StartWith } from "./trip-place";
 import { TRIP_SETTINGS_ID } from "./trip-settings";
 
 /**
@@ -59,6 +62,9 @@ export async function TripFrame({
         <Suspense fallback={null}>
           <RememberPage spaceKey={spaceKey} tripId={tripId} />
         </Suspense>
+        <Suspense fallback={null}>
+          <StartWithMe spaceKey={spaceKey} tripId={tripId} />
+        </Suspense>
         {/* Opened from the menus; the trip is renamed here and nowhere else. */}
         <Sheet
           title="Trip settings"
@@ -83,10 +89,9 @@ export async function TripFrame({
               />
             </div>
           </div>
-          <TripForm
-            action={updateTrip.bind(null, spaceKey, trip.id)}
+          <EditTrip
+            spaceKey={spaceKey}
             trip={trip}
-            submitLabel="Save"
             footer={
               <ConfirmButton
                 action={deleteTrip.bind(null, spaceKey, trip.id)}
@@ -100,6 +105,9 @@ export async function TripFrame({
           />
         </Sheet>
         <PeoplePanel spaceKey={spaceKey} trip={trip} />
+        <Suspense fallback={null}>
+          <ChecksPanel spaceKey={spaceKey} trip={trip} />
+        </Suspense>
         <AddHost
           tripId={tripId}
           panel={
@@ -113,6 +121,18 @@ export async function TripFrame({
       </div>
     </PackingTone>
   );
+}
+
+/** Whoever this device belongs to sees their own things first. */
+async function StartWithMe({
+  spaceKey,
+  tripId,
+}: {
+  spaceKey: string;
+  tripId: string;
+}) {
+  const me = await getMe(spaceKey);
+  return me && <StartWith tripId={tripId} who={me.id} />;
 }
 
 /**

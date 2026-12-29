@@ -1,0 +1,23 @@
+/* The small sheet: what `dialog.sheet` is, in the size and light of the
+   panels about one thing. Doubled, because that style is a page-wide one. */
+dialog.panel.panel {
+  border-radius: 26px;
+  /* A notice stands above the sheet, never over what was just changed. */
+  --tray: calc(
+    var(--panel-height, 0px) +
+    0.625rem +
+    env(safe-area-inset-bottom) -
+    var(--frame-bottom)
+  );
+}
+dialog.panel.panel::backdrop {
+  background: rgb(14 16 32 / 0.16);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (width >= 40rem) {
+  dialog.panel.panel {
+    max-width: 23.125rem;
+    --tray: 0rem;
+  }
+}

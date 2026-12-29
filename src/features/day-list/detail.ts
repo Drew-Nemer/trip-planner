@@ -31,7 +31,11 @@ function saysWhere(title: string, place: string): boolean {
  * journey when it arrives. A train's place is where it leaves from; a drive's
  * is where it ends. The two are apart so a long place is cut, not the time.
  */
-export function detailOf(plan: Activity): {
+export function detailOf(
+  plan: Activity,
+  /** For a plan whose start is not written beside it. */
+  withStart = plan.status === "idea",
+): {
   where: string | null;
   when: string | null;
 } {
@@ -43,9 +47,8 @@ export function detailOf(plan: Activity): {
   const until =
     plan.end_time &&
     `${goes ? "arrives" : "until"} ${shortClock(plan.end_time)}`;
-  // A maybe has no time beside it, so its start is said here.
   const when =
-    plan.status === "idea" && plan.start_time
+    withStart && plan.start_time
       ? [shortClock(plan.start_time), until].filter(Boolean).join(" ")
       : until;
   // A way back has its address at the end of it.

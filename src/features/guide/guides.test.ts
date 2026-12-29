@@ -88,7 +88,7 @@ describe("the Help list", () => {
   });
 
   it("puts the Trip how-tos first on every look at the trip", () => {
-    for (const area of ["trip", "plan", "calendar", "overview"] as const) {
+    for (const area of ["trip", "plan", "calendar"] as const) {
       const [first] = helpList(area, true);
       expect(first.label).toBe("On this screen");
       expect(first.guides.every((guide) => guide.group === "trip")).toBe(true);

@@ -181,3 +181,31 @@ export function pieceIsFor(name: string, mark: Mark | undefined): string {
   const letters = choiceLetters(mark);
   return letters ? `${name} ${letters}` : name;
 }
+
+/**
+ * "Make it choice B": the choices of another outfit come after the ones here.
+ * A piece both wear is one piece, worn in the choices of both.
+ */
+export function joinChoices(look: Choices, other: Choices): Choices {
+  const count = look.count + other.count;
+  const worn = new Map<string, number[]>();
+  const put = ({ count: own, pieces }: Choices, after: number) => {
+    for (const { packing_item_id, choices } of pieces) {
+      const here = wornIn(choices, own).map((choice) => choice + after);
+      worn.set(packing_item_id, [
+        ...(worn.get(packing_item_id) ?? []),
+        ...here,
+      ]);
+    }
+  };
+  put(look, 0);
+  put(other, look.count);
+  return {
+    count,
+    chosen: look.chosen,
+    pieces: [...worn].map(([packing_item_id, choices]) => ({
+      packing_item_id,
+      choices: tidy(choices, count),
+    })),
+  };
+}

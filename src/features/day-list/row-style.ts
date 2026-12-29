@@ -31,6 +31,8 @@ export const MOST_STANDING = 2;
  * two, who stand close. On the line above it their heads need it as well.
  */
 export const STANDING_ROOM = ["pr-3", "pr-14", "pr-19.5"];
+/** The same in half a row, where a phone has them above the words. */
+export const HALF_STANDING_ROOM = ["md:pr-3", "md:pr-14", "md:pr-19.5"];
 
 /** "7:15", with the half of the day left to the sky and to screen readers. */
 export function shortClock(clock: string): string {
