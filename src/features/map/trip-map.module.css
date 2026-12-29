@@ -232,6 +232,21 @@
   transform: translate(-50%, 45%);
 }
 
+/* Where this phone is, in the color of now. */
+.dot {
+  position: absolute;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #0f766e;
+  box-shadow:
+    0 0 0 6px rgb(15 118 110 / 0.22),
+    0 1px 4px rgb(20 40 55 / 0.4);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 /* What the camera keeps clear: only measured, never seen. */
 .sight {
   position: absolute;

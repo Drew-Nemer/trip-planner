@@ -17,6 +17,7 @@ import { frost } from "@/components/kit/day";
 import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
 import type { Now } from "@/components/use-now";
 import { BASE_CLOTHES, isOver, type Look } from "@/features/board/stops";
+import { useHere } from "@/features/here/use-here";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { type StripHandle, TimeStrip } from "@/features/path/time-strip";
 import { PhotoInstead } from "@/features/photos/own-photos";
@@ -179,6 +180,9 @@ export function MapStage({
   const { plans, wears, figure, name } = who;
   const calm = useReducedMotion();
   const openPlan = useOpenPlan();
+  // Only for who turned it on. The map never goes there by itself: what it
+  // asks the map service for would tell where they are.
+  const phone = useHere(true);
   const router = useRouter();
 
   const stage = useRef<HTMLDivElement>(null);
@@ -392,6 +396,8 @@ export function MapStage({
       );
     }
 
+    if (phone) put("phone", toScreen(looksAt, box, onWorld(phone)), 4500);
+
     if (at) {
       const index = Math.floor(moment);
       const part = moment - index;
@@ -435,6 +441,7 @@ export function MapStage({
     halts,
     drawn,
     hereKey,
+    phone,
     standsAt,
     sunOn,
     camera,
@@ -690,6 +697,11 @@ export function MapStage({
             onPick={() => pick(pin)}
           />
         ))}
+        {phone && (
+          <div ref={keep("phone")} className={styles.at}>
+            <span role="img" aria-label="You are here" className={styles.dot} />
+          </div>
+        )}
         {canGo && (
           <div ref={keep("her")} className={styles.at}>
             <button
