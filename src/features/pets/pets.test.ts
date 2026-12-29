@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Pet, PetItem } from "@/lib/database.types";
+import type { Pet, PetCare, PetItem } from "@/lib/database.types";
 import {
   layOutPetCare,
   nameList,
@@ -57,6 +57,19 @@ describe("layOutPetCare", () => {
     );
     expect(view.list).toBe("travel");
     expect(view.things.map((thing) => thing.name)).toEqual(["Carrier"]);
+  });
+
+  it("brings a pet that usually comes along, unless this trip says otherwise", () => {
+    const bold = { ...miso, usual_care: "along" as const };
+    const careOn = (care: PetCare[]) =>
+      layOutPetCare(
+        [bold],
+        items,
+        care.map((one) => ({ pet_id: "Miso", care: one })),
+        [],
+      )[0].care;
+    expect(careOn([])).toBe("along");
+    expect(careOn(["sitter"])).toBe("sitter");
   });
 
   it("asks for nothing when the pet is not part of this trip", () => {

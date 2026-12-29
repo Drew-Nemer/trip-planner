@@ -23,6 +23,8 @@ import {
   settle,
 } from "@/features/itinerary/change-plan";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
+import type { KnownPlace } from "@/features/places/known";
+import type { Point } from "@/features/travel/distance";
 import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
 import type { PanelView, TripFacts } from "./types";
@@ -42,8 +44,11 @@ type Commit = () => Promise<boolean>;
 export type PlanEdits = {
   /** Why the last change was not made, in words to show. */
   problem: string | null;
-  /** Makes one change at once and saves it. False when it could not be. */
-  change: (change: PlanChange) => Promise<boolean>;
+  /**
+   * Makes one change at once and saves it. False when it could not be. `at`
+   * is where the map has a new address, if that is known.
+   */
+  change: (change: PlanChange, at?: Point) => Promise<boolean>;
   /** Registers a field being typed in. Returns how to take it off again. */
   addDraft: (commit: Commit) => () => void;
 };
@@ -79,11 +84,17 @@ export function usePlanEdits(
   /** Every plan of the trip, to see what a moved one runs into. */
   plans: Activity[],
   trip: TripFacts,
+  /** The places it can point to, from `knownPlaces`. */
+  places: KnownPlace[],
 ) {
   const run = usePlanRun();
   const [shown, show] = useOptimistic(
     activity,
-    (now, set: Partial<PlanFields>) => ({ ...now, ...set }),
+    (now, set: Partial<PlanFields>) => {
+      // The server fills in the address of the stay, or of home.
+      const to = places.find(({ kind }) => kind === set.goes_to);
+      return { ...now, ...set, ...(to && { location: to.detail ?? to.name }) };
+    },
   );
   const [, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
@@ -98,7 +109,7 @@ export function usePlanEdits(
 
   const { spaceKey, start_date, end_date, people } = trip;
   const change = useCallback(
-    (wanted: PlanChange): Promise<boolean> => {
+    (wanted: PlanChange, at?: Point): Promise<boolean> => {
       const settled = settle(now.current, wanted, { start_date, end_date });
       if (!settled.ok) {
         setProblem(settled.error);
@@ -116,7 +127,7 @@ export function usePlanEdits(
           show(settled.set);
           let kept = false;
           await saved(async () => {
-            const result = await changePlan(spaceKey, activity.id, wanted);
+            const result = await changePlan(spaceKey, activity.id, wanted, at);
             if (result.ok) {
               mine.before.push(result.before);
               mine.ended.push(...result.ended);

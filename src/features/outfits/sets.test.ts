@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { slotByName } from "./garments";
-import { apart } from "./sets";
+import { apart, typedPieces } from "./sets";
 
 describe("apart", () => {
   it.each([
@@ -53,5 +53,26 @@ describe("apart", () => {
     "Black dress",
   ])("%s stays one thing", (name) => {
     expect(apart(name)).toEqual([name]);
+  });
+});
+
+describe("typedPieces", () => {
+  it("reads several pieces in one line, and a suit as its own", () => {
+    expect(typedPieces("navy suit, white tee; 2 black tights", [])).toEqual([
+      "Navy suit jacket",
+      "Navy suit trousers",
+      "White tee",
+      "Black tights",
+    ]);
+  });
+
+  it("leaves what is in the closet as it is called there", () => {
+    expect(typedPieces("navy suit", [{ name: "Navy Suit" }])).toEqual([
+      "Navy suit",
+    ]);
+  });
+
+  it("is nothing when nothing was typed", () => {
+    expect(typedPieces(" , ", [])).toEqual([]);
   });
 });

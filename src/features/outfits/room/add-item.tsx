@@ -7,12 +7,12 @@ import { QuickAdd } from "@/components/quick-add";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { AddButton } from "@/features/navigation/add-button";
 import { lastThing } from "@/features/packing/last-thing";
-import { lookWith, summaryOf } from "../croquis/details";
-import { LookPicture, PiecePicture } from "../croquis/piece-picture";
+import { PiecePicture } from "../croquis/piece-picture";
 import { finds } from "../find";
-import { GARMENT_SUGGESTIONS, SLOTS, slotFor, slotTyped } from "../garments";
+import { GARMENT_SUGGESTIONS, slotFor } from "../garments";
 import { useRoom } from "./dressing";
 import { shortNames } from "./names";
+import { TypedPieces } from "./typed-pieces";
 
 const ID = "add-item";
 
@@ -24,7 +24,7 @@ export const openAddItem = () => document.getElementById(ID)?.click();
  * What she types also finds what is in her closet already.
  */
 export function AddItem() {
-  const { addTyped, slot, locked } = useRoom();
+  const { addTyped, locked } = useRoom();
   const panel = useRef<HTMLDivElement>(null);
   // A locked look takes no pieces, so it adds what any page can.
   if (locked) return <AddAnything page="outfits" />;
@@ -49,26 +49,12 @@ export function AddItem() {
           suggestions={GARMENT_SUGGESTIONS}
           last={lastThing}
           empty={<InCloset onPick={close} />}
-          preview={(typed) => {
-            const goes = slotTyped(typed, slot);
-            const look = lookWith(typed, goes);
-            return (
-              <>
-                {look && (
-                  <p className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
-                    <LookPicture look={look} size={64} />
-                    <span>
-                      {summaryOf(look)}
-                      <span className="block">
-                        Goes with {SLOTS[goes].toLowerCase()}
-                      </span>
-                    </span>
-                  </p>
-                )}
-                <InCloset typed={typed} onPick={close} />
-              </>
-            );
-          }}
+          preview={(typed, line) => (
+            <>
+              <TypedPieces typed={line} />
+              <InCloset typed={typed} onPick={close} />
+            </>
+          )}
         />
       </div>
     </AddButton>

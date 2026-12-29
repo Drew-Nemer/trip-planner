@@ -15,6 +15,8 @@ import { bringIntoView, findTarget, isOccupied, isOffScreen } from "./target";
 const OFFER_AFTER_MS = 900;
 /** How long a step waits for its control before it shows without a pointer. */
 const PATIENCE_MS = 4000;
+/** The same for a step that moves nobody: its control is there already, or it isn't. */
+const PATIENCE_IN_PLACE_MS = 400;
 /** How often a step checks that its control is still where it was. */
 const CHECK_EVERY_MS = 150;
 
@@ -118,10 +120,11 @@ export function Guide() {
     // Keep looking for as long as the step is up: the control may arrive
     // late on a slow connection, or be redrawn when the page refreshes.
     const since = Date.now();
+    const patience = step.area ? PATIENCE_MS : PATIENCE_IN_PLACE_MS;
     let pointingAt: HTMLElement | null | undefined;
     const check = () => {
       const found = findTarget(marker);
-      const stillPatient = Date.now() - since < PATIENCE_MS;
+      const stillPatient = Date.now() - since < patience;
       if (!found && pointingAt === undefined && stillPatient) return;
       if (found !== pointingAt) {
         pointingAt = found;
