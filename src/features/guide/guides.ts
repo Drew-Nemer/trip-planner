@@ -178,6 +178,25 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "tell-it",
+    title: "Say several things at once",
+    summary: "Plans, changes, packing and to-dos",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "Tap here and just tell it",
+        body: "Type it, or use your keyboard’s microphone: “Dinner Friday at 7, move the ski lesson to Saturday, pack my wool hat”.",
+      },
+      {
+        area: "trip",
+        title: "Look it over, then save",
+        body: "You get a short list, and nothing is saved yet. Tap an answer where it asks, and leave out what’s wrong. One Undo takes all of it back.",
+      },
+    ],
+  },
+  {
     id: "paste",
     title: "Paste a confirmation",
     summary: "A booking email becomes plans",
@@ -259,7 +278,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Set check-in and check-out",
-        body: "Each day then starts from where you’re staying, and the last one says when to check out.",
+        body: "Each day then starts from where you’re staying, and the last one says when to check out. Don’t know the hour yet? Tap + Time there later.",
       },
     ],
   },
@@ -310,12 +329,29 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Tap Running late? on the day itself",
-        body: "It’s there while you’re at a plan, or nearly due at one, with more still to come. Say how late you are.",
+        body: "It’s there while you’re at a plan, or nearly due at one, with more still to come. On a phone’s path it says Late? Say how late you are.",
       },
       {
         area: "plan",
         title: "See what still works",
         body: "One tap moves the rest of the day, and you can undo it. Anything booked stays put: you see when you’d be there, and can call them.",
+      },
+    ],
+  },
+  {
+    id: "arrivals",
+    title: "Let it mark when you arrive",
+    summary: "Check-in and check-out, too",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        title: "Tap here, then Profile",
+        body: "Further down that page, open Location and turn it on. Your phone asks next: allow it while you use the app.",
+      },
+      {
+        title: "Then it says so by itself",
+        body: "Undo is right there. Far from your next plan, it tells you to leave sooner. It only looks while the app is open, and where you are stays on this phone.",
       },
     ],
   },
@@ -756,7 +792,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Or tap what this trip asks for",
-        body: "Under the box are ideas for your weather and plans. Lists, the first in that row, has ready-made ones, like Snow day. It stays open until you close it.",
+        body: "Under the box are ideas for your weather and plans. A cross says not this trip. Lists, the first in that row, has ready-made ones, like Snow day.",
       },
     ],
   },

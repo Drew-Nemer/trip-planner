@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { countWaiting, followOutboxes } from "@/features/offline/outboxes";
-import { endCopy, useCopyShown } from "@/features/offline/shown-copy";
+import { useCopyShown } from "@/features/offline/shown-copy";
 import { waitingIn } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import {
@@ -95,7 +95,7 @@ export function OfflineCopy() {
   );
   const toSend = ticks + others;
   const late = useLasting(toSend > 0, LATE_MS);
-  const copy = useCopyShown();
+  const copy = useCopyShown(open);
   const isCopy = useLasting(copy !== null, COPY_SHOWN_MS);
   const lacksASave = copy !== null && copy.getTime() < lastSave();
   const outdated = useOutdated();
@@ -106,10 +106,6 @@ export function OfflineCopy() {
     // phone doesn't know that: it only knows it has joined a network.
     void checkConnection();
   }, []);
-
-  // Another page takes the place of the copy, and that one is fresh.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: it ends with the page
-  useEffect(() => endCopy, [open]);
 
   // On a copy the latest comes first. Nothing else gets in its way.
   const isLate = online && copy !== null;
