@@ -11,7 +11,9 @@ export async function listPackingItems(
       .from("packing_items")
       .select("*")
       .eq("trip_id", tripId)
-      .order("created_at"),
+      .order("created_at")
+      // Things added together have one time. They keep one order as well.
+      .order("id"),
   );
 }
 
