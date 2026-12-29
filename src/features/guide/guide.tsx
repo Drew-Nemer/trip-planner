@@ -148,12 +148,12 @@ export function Guide() {
   let note: Note | null = null;
   if (offering) {
     note = {
-      eyebrow: "Welcome",
+      guide: "Welcome",
       title: WELCOME.title,
       body: WELCOME.body,
       target: null,
       actions: (
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-3 flex justify-end gap-2">
           <button
             type="button"
             className="btn btn-quiet"
@@ -179,7 +179,7 @@ export function Guide() {
     const { guide, index } = run;
     const count = guide.steps.length;
     note = {
-      eyebrow: guide.title,
+      guide: guide.title,
       title: shown.step.title,
       body: shown.step.body,
       target: shown.target,
