@@ -893,7 +893,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "help",
         title: "Open your trips page in Safari",
-        body: "In a trip, tap the title at the top, then All trips and new trip. Save that page, so the icon always opens on your trips.",
+        body: "In a trip, tap the title at the top, then All trips. Save that page, so the icon always opens on your trips.",
       },
       {
         title: "Tap Share",
