@@ -143,10 +143,8 @@ export function useTripBack(spaceKey: string, trip: TripSpan): string {
   const { bookings } = useKept(trip.id);
   if (bookings) return routes.bookings(spaceKey, trip.id);
   if (!place) return home;
-  // Without a day each look opens on today, or on the first day once the trip
-  // is over. The last one fits better then.
-  const isOver = today !== null && today > trip.end_date;
-  const day = place.day ?? (isOver ? trip.end_date : undefined);
+  // After a night "today" is let go of, and another day fits the moment.
+  const day = place.day ?? homePlace(trip, today, place.look).day;
   return tripHref(spaceKey, trip.id, { ...place, day });
 }
 
