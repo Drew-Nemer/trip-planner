@@ -68,7 +68,7 @@ import {
   type View,
   ViewPanel,
 } from "../view-panel";
-import { BagDemo, FrostDemo, PieceDemo, StopDemo } from "./day-demos";
+import { BagDemo, FrostDemo, PieceDemo, StopDemo, ToneDemo } from "./day-demos";
 import { PlateDemo } from "./outfit-demos";
 import { LookDemo, ShelfDemo } from "./pack-demos";
 
@@ -1323,6 +1323,7 @@ export const DEMOS: Record<string, ComponentType> = {
   frost: FrostDemo,
   "stop-card": StopDemo,
   "piece-tile": PieceDemo,
+  "packing-tone": ToneDemo,
   "name-plate": PlateDemo,
   bag: BagDemo,
   "pack-shelf": ShelfDemo,

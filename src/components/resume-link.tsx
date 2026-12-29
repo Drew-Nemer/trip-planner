@@ -8,13 +8,18 @@ import { routes } from "@/lib/routes";
 const STORAGE_KEY = "last-space";
 const subscribe = () => () => {};
 
-/** On the landing page, a way back into the space last opened on this device. */
-export function ResumeLink() {
-  const spaceKey = useSyncExternalStore(
+/** The space last opened on this device, or null. */
+export function useLastSpace(): string | null {
+  return useSyncExternalStore(
     subscribe,
     () => localStorage.getItem(STORAGE_KEY),
     () => null,
   );
+}
+
+/** On the landing page, a way back into the space last opened on this device. */
+export function ResumeLink() {
+  const spaceKey = useLastSpace();
   if (!spaceKey) return null;
   return (
     <Link
@@ -31,6 +36,16 @@ export function ResumeLink() {
 export function RememberSpace({ spaceKey }: { spaceKey: string }) {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, spaceKey);
+  }, [spaceKey]);
+  return null;
+}
+
+/** Stops offering a space whose link no longer opens anything. */
+export function ForgetSpace({ spaceKey }: { spaceKey: string }) {
+  useEffect(() => {
+    if (localStorage.getItem(STORAGE_KEY) === spaceKey) {
+      localStorage.removeItem(STORAGE_KEY);
+    }
   }, [spaceKey]);
   return null;
 }

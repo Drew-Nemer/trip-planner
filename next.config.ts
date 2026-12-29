@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
+/** Which release this is. The page that is open compares it with the server's. */
+const version = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: version },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -16,7 +20,11 @@ const nextConfig: NextConfig = {
       {
         // Always the newest worker, so a fix to it reaches every phone.
         source: "/sw.js",
-        headers: [{ key: "Cache-Control", value: "no-cache" }],
+        headers: [
+          { key: "Cache-Control", value: "no-cache" },
+          // Read by `checkConnection`, which asks for this file anyway.
+          { key: "X-App-Version", value: version },
+        ],
       },
       {
         source: "/:path*",

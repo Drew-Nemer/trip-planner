@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { buildItinerary, stayPhrase } from "./days";
+import { buildItinerary, byTime, stayPhrase } from "./days";
 
 const trip = { start_date: "2027-01-01", end_date: "2027-01-03" };
 
@@ -50,6 +50,43 @@ describe("buildItinerary", () => {
     expect(
       days.filter((day) => day.staying.length > 0).map((d) => d.day),
     ).toEqual(["2027-01-02", "2027-01-03"]);
+  });
+});
+
+describe("byTime", () => {
+  const order = (...plans: Partial<Activity>[]) =>
+    plans
+      .map(plan)
+      .sort(byTime)
+      .map(({ title }) => title);
+
+  it("puts a plan without a time where it was placed", () => {
+    expect(
+      order(
+        { title: "Lunch", start_time: "12:30:00" },
+        { title: "Photos", place_at: 690 },
+        { title: "Skiing", start_time: "09:00:00" },
+      ),
+    ).toEqual(["Skiing", "Photos", "Lunch"]);
+  });
+
+  it("leaves one that was never placed at the end of the day", () => {
+    expect(
+      order(
+        { title: "Souvenirs", place_at: null },
+        { title: "Dinner", start_time: "19:30:00" },
+        { title: "Photos", place_at: 1300 },
+      ),
+    ).toEqual(["Dinner", "Photos", "Souvenirs"]);
+  });
+
+  it("lets a real time go first at the same minute", () => {
+    expect(
+      order(
+        { title: "Photos", place_at: 750 },
+        { title: "Lunch", start_time: "12:30:00" },
+      ),
+    ).toEqual(["Lunch", "Photos"]);
   });
 });
 

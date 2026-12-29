@@ -13,8 +13,11 @@ export type RouteDay = {
   stops: {
     id: string;
     rides: boolean;
-    /** The room its name needs, across. */
+    /** The room its name needs, across: on two lines, and on one. */
     wide: number;
+    long: number;
+    /** How far what stands there reaches up from the road. */
+    tall: number;
   }[];
 };
 
@@ -42,6 +45,13 @@ export type Sizes = {
   legGap: number;
   /** What the view behind a place takes up, where the next one begins. */
   view: number;
+  /**
+   * What hangs below the road under a plan: a time and a name on one line,
+   * with the air around it, and what a second line adds. A building needs
+   * `room` to either side of its middle to be clear of one. None is wider
+   * than `most`.
+   */
+  plate: { tall: number; line: number; room: number; most: number };
   /**
    * What the sign of a day needs, across, that of each place (0 for none),
    * and the room for a plan on an empty day.
@@ -158,9 +168,44 @@ export function rowsOf(days: RouteDay[], sizes: Sizes): Row[] {
 
 const STEP = 6;
 
+type Across = { cell: Cell; x: number; wide: number };
+
+/** Where in its row everything goes. */
+function shareOut({ cells }: Row, dir: 1 | -1, reach: number): Across[] {
+  // Whatever room is left goes to the plans, not to the signs.
+  const grows = ({ kind }: Cell) => kind === "stop" || kind === "open";
+  const spare =
+    (reach * 2 - widthOf(cells)) / Math.max(1, cells.filter(grows).length);
+  let across = -reach;
+  return cells.map((cell) => {
+    const wide = cell.least + (grows(cell) ? Math.max(0, spare) : 0);
+    across += wide;
+    return { cell, wide, x: (across - wide / 2) * dir };
+  });
+}
+
+/** Round one corner, straight ahead, and round the next. */
+function turnTo(rise: number, reach: number, swing: number): Point[] {
+  const corner = Math.min(swing, rise / 2);
+  const bend = Array.from({ length: 21 }, (_, i): Point => {
+    const angle = (i / 40) * Math.PI;
+    return {
+      x: reach + swing * Math.sin(angle),
+      y: corner * (1 - Math.cos(angle)),
+    };
+  });
+  const straight: Point[] = [];
+  for (let y = corner + STEP; y < rise - corner; y += STEP) {
+    straight.push({ x: reach + swing, y });
+  }
+  const back = bend.map(({ x, y }) => ({ x, y: rise - y })).reverse();
+  return [...bend, ...straight, ...back];
+}
+
 export function layRoute(days: RouteDay[], sizes: Sizes): Route {
   const rows = rowsOf(days, sizes);
-  const { reach, swing } = sizes;
+  const plans = days.flatMap(({ stops }) => stops);
+  const { reach, swing, plate } = sizes;
   const cells: Placed[] = [];
   const line: Point[] = [];
   const places: Route["places"] = [];
@@ -170,30 +215,32 @@ export function layRoute(days: RouteDay[], sizes: Sizes): Route {
   const sag = (x: number) => -7 * (1 - (x / reach) ** 2);
 
   let y = 0;
+  let behind: Across[] = [];
   for (let x = -reach - 160; x < -reach; x += STEP) line.push({ x, y });
   for (const [index, row] of rows.entries()) {
     const dir = index % 2 ? -1 : 1;
     const before = rows[index - 1];
+    const across = shareOut(row, dir, reach);
+    const arrives = before !== undefined && before.place !== row.place;
     if (before) {
-      const arrives = before.place !== row.place;
-      const rise =
-        (before.leg ? sizes.legGap : sizes.gap) + (arrives ? sizes.view : 0);
-      // Round one corner, straight ahead, and round the next.
-      const corner = Math.min(swing, rise / 2);
-      const turns: Point[] = [];
-      for (let turn = 0; turn <= 0.5; turn += 1 / 40) {
-        const angle = turn * Math.PI;
-        turns.push({
-          x: -dir * (reach + swing * Math.sin(angle)),
-          y: corner * (1 - Math.cos(angle)),
-        });
-      }
-      for (const { x, y: ahead } of turns) line.push({ x, y: y + ahead });
-      for (let ahead = corner + STEP; ahead < rise - corner; ahead += STEP) {
-        line.push({ x: -dir * (reach + swing), y: y + ahead });
-      }
-      for (const { x, y: ahead } of turns.reverse()) {
-        line.push({ x, y: y + rise - ahead });
+      // Names hang down over the row behind them, but never over a roof.
+      const apart = across.flatMap(({ cell, x, wide }) => {
+        if (cell.kind !== "stop") return [];
+        const roofs = behind.flatMap((other) =>
+          other.cell.kind === "stop" &&
+          Math.abs(other.x - x) < plate.room + cell.least / 2
+            ? [plans[other.cell.stop].tall]
+            : [],
+        );
+        const lines =
+          plans[cell.stop].long > Math.min(wide, plate.most) ? plate.line : 0;
+        return roofs.length ? [Math.max(...roofs) + plate.tall + lines] : [];
+      });
+      const rise = arrives
+        ? (before.leg ? sizes.legGap : sizes.gap) + sizes.view
+        : Math.max(before.leg ? sizes.legGap : sizes.gap, ...apart);
+      for (const turn of turnTo(rise, reach, swing)) {
+        line.push({ x: -dir * turn.x, y: y + turn.y });
       }
       if (arrives) {
         const border = y + sizes.gap * 0.86;
@@ -210,21 +257,13 @@ export function layRoute(days: RouteDay[], sizes: Sizes): Route {
     for (let x = -reach; x <= reach; x += STEP) {
       line.push({ x: x * dir, y: y + sag(x) });
     }
-    // Whatever room is left goes to the plans, not to the signs.
-    const grows = ({ kind }: Cell) => kind === "stop" || kind === "open";
-    const spare =
-      (reach * 2 - widthOf(row.cells)) /
-      Math.max(1, row.cells.filter(grows).length);
-    let across = -reach;
-    for (const cell of row.cells) {
-      const wide = cell.least + (grows(cell) ? Math.max(0, spare) : 0);
-      const x = (across + wide / 2) * dir;
+    for (const { cell, x, wide } of across) {
       cells.push({ ...cell, x, y: y + sag(x), place: row.place, dir, wide });
       if (cell.kind === "stop") {
         stops.push({ stop: cell.stop, x, from, to: line.length - 1 });
       }
-      across += wide;
     }
+    behind = across;
   }
 
   // After the last one the road turns once more, and goes on over the hills.

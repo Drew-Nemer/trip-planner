@@ -153,7 +153,7 @@ function reachedFrom<Usable extends Activity>(
  * one, is where it ends, so there is no journey to it. A train is different:
  * its place is the station, which has to be reached first.
  */
-function isTheJourney(activity: Activity): boolean {
+export function isTheJourney(activity: Activity): boolean {
   const mode = modeOf(activity);
   return (
     activity.category === "travel" &&

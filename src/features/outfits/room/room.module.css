@@ -346,6 +346,7 @@
   }
   .worn {
     --most: 85px;
+    --beside: 96px;
     right: auto;
     left: calc(var(--mid) + 167.5 * var(--u));
     transform: translateX(-50%);
@@ -499,6 +500,13 @@
     z-index: 1;
     top: calc(12 * var(--g));
     left: calc(50% - 6px);
+  }
+  /* In the hand: its hanger is what is left on the rod. */
+  .garment[data-empty]::after {
+    content: none;
+  }
+  .garment[data-empty] .woodHanger {
+    visibility: visible;
   }
   .woodHanger {
     position: absolute;

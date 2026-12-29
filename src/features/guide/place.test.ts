@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaHref, isIn, placeOf } from "./place";
+import { areaHref, isIn, placeOf, stepHref } from "./place";
 
 const KEY = "k".repeat(32);
 const TRIP = "8e22aeb9-dcc4-4712-845d-fdb77f4ef3d2";
@@ -58,5 +58,14 @@ describe("isIn", () => {
     expect(isIn("plan", "plan")).toBe(true);
     expect(isIn("plan", "calendar")).toBe(false);
     expect(isIn("calendar", "trip")).toBe(false);
+  });
+});
+
+describe("stepHref", () => {
+  it("opens the shelves for Outfits, and the plain page for the rest", () => {
+    expect(stepHref("outfits", KEY, TRIP)).toBe(
+      `${areaHref("outfits", KEY, TRIP)}?days=all`,
+    );
+    expect(stepHref("packing", KEY, TRIP)).toBe(areaHref("packing", KEY, TRIP));
   });
 });
