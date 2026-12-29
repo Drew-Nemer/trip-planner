@@ -41,7 +41,7 @@ export function SendLink({
   async function send() {
     if (!mayGo()) return false;
     const url = window.location.origin + routes.join(spaceKey, trip.id, from);
-    const text = `Here’s our trip: ${trip.name}. Tap your name and you’re in.`;
+    const text = `Here’s our trip: ${trip.name}. Open it and you’re in.`;
     if (shares) await navigator.share({ title: trip.name, text, url });
     else await navigator.clipboard.writeText(`${text} ${url}`);
     return true;
