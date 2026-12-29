@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Stop } from "@/lib/database.types";
 import { eachDay } from "@/lib/dates";
-import { layOutRoute, legOn } from "./route";
+import { layOutRoute, legOn, longerWords } from "./route";
 
 function stop(place: string, arrive_on: string, created_at = "1"): Stop {
   return { id: place, place, arrive_on, created_at } as Stop;
@@ -59,5 +59,21 @@ describe("legOn", () => {
     expect(legOn(legs, "2027-06-07")?.stop.place).toBe("Rome");
     expect(legOn(legs, "2027-06-08")?.stop.place).toBe("Paris");
     expect(legOn(legs, "2027-07-01")).toBeUndefined();
+  });
+});
+
+describe("longerWords", () => {
+  const was = { start_date: "2027-06-12", end_date: "2027-06-19" };
+
+  it("says the new last day", () => {
+    expect(longerWords({ was, is: { ...was, end_date: "2027-07-04" } })).toBe(
+      "Trip now ends Jul 4",
+    );
+  });
+
+  it("says the new first day", () => {
+    expect(longerWords({ was, is: { ...was, start_date: "2027-06-10" } })).toBe(
+      "Trip now starts Jun 10",
+    );
   });
 });

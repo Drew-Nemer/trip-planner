@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { Pet, PetItem } from "@/lib/database.types";
+import type { Pet, PetCare, PetItem } from "@/lib/database.types";
 import {
   layOutPetCare,
   nameList,
   notYetListed,
   parseThings,
   petProgress,
+  petsStanding,
   sitterMessage,
   whoIsWhere,
 } from "./care";
@@ -56,6 +57,19 @@ describe("layOutPetCare", () => {
     );
     expect(view.list).toBe("travel");
     expect(view.things.map((thing) => thing.name)).toEqual(["Carrier"]);
+  });
+
+  it("brings a pet that usually comes along, unless this trip says otherwise", () => {
+    const bold = { ...miso, usual_care: "along" as const };
+    const careOn = (care: PetCare[]) =>
+      layOutPetCare(
+        [bold],
+        items,
+        care.map((one) => ({ pet_id: "Miso", care: one })),
+        [],
+      )[0].care;
+    expect(careOn([])).toBe("along");
+    expect(careOn(["sitter"])).toBe("sitter");
   });
 
   it("asks for nothing when the pet is not part of this trip", () => {
@@ -151,12 +165,12 @@ describe("sitterMessage", () => {
         "",
         "MISO (cat)",
         "Feeding: Half a cup, twice a day",
-        "Left out for you:",
+        "What Miso needs:",
         "- Food",
         "- Litter",
         "",
         "BUN (rabbit)",
-        "Left out for you:",
+        "What Bun needs:",
         "- Hay",
         "",
         "AROUND THE HOUSE",
@@ -200,5 +214,23 @@ describe("starter lists", () => {
         expect(names.every((name) => name.length <= 120)).toBe(true);
       }
     }
+  });
+});
+
+describe("switching pets off", () => {
+  const on = { pets_on: true };
+  const off = { pets_on: false };
+
+  it("shows pets while the household and the trip both have them on", () => {
+    expect(petsStanding(on, on)).toBe("on");
+  });
+
+  it("leaves them out of one trip", () => {
+    expect(petsStanding(on, off)).toBe("trip-off");
+  });
+
+  it("gives the household's switch as the reason when both are off", () => {
+    expect(petsStanding(off, on)).toBe("household-off");
+    expect(petsStanding(off, off)).toBe("household-off");
   });
 });

@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
 import type { Figure } from "@/features/spaces/avatar";
-import { lookFor, stylingFor } from "./croquis/croquis";
+import { stylingFor } from "./croquis/croquis";
 import { CroquisFigure } from "./croquis/croquis-figure";
+import { lookWith } from "./croquis/details";
 import type { Slot } from "./garments";
 
-export type WornPiece = { id: string; name: string; slot: Slot };
-
-/** The first piece drawn without a color because its name does not say one. */
-export function uncoloredPiece(pieces: WornPiece[]): string | null {
-  return (
-    pieces
-      .flatMap((piece) => lookFor(piece.name, piece.slot) ?? [])
-      .find((look) => !look.colorKnown)?.name ?? null
-  );
-}
+export type WornPiece = {
+  id: string;
+  name: string;
+  slot: Slot;
+  /** What someone changed about how it is drawn. */
+  look?: unknown;
+  /** Drawn faintly, because another piece is held over it. */
+  faded?: boolean;
+};
 
 /**
  * What the outfit looks like with everything on. This is the one place that
@@ -43,12 +43,16 @@ export function OutfitFigure({
 }) {
   const looks = pieces
     .filter((piece) => !(withoutLayers && piece.slot === "layer"))
-    .flatMap((piece) => lookFor(piece.name, piece.slot) ?? []);
+    .flatMap((piece) => {
+      const look = lookWith(piece.name, piece.slot, piece.look);
+      return look ? [{ look, faded: piece.faded }] : [];
+    });
 
   return (
     <div className="relative aspect-[240/560] h-full">
       <CroquisFigure
-        looks={looks}
+        looks={looks.map(({ look }) => look)}
+        faded={looks.flatMap(({ faded }, place) => (faded ? [place] : []))}
         label={label}
         className="h-full w-full"
         skin={figure?.skin}

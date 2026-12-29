@@ -7,143 +7,233 @@ import {
   type Shape,
   VIEW_BOX,
 } from "./croquis";
+import { plainFor } from "./dressed";
+import { materialFill, printFill, SurfaceDefs } from "./surfaces";
 
 const INK = "#2b2420";
-const PAPER = "#fbf9f3";
+/** The line on black cloth, where ink would not be seen. */
+const CHALK = "#a9a099";
 
-/** Whether a colour is dark enough to need a light print on top. */
-function isDark(hex: string): boolean {
+const isBlack = (hex: string) => {
   const value = Number.parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
-}
-
-/** The printed patterns, once in a light tone and once in a dark one. */
-function Prints({ id, tone }: { id: string; tone: "light" | "dark" }) {
-  const color = tone === "light" ? PAPER : INK;
   return (
-    <>
-      <pattern
-        id={`${id}-stripes-${tone}`}
-        width="8"
-        height="8"
-        patternUnits="userSpaceOnUse"
-      >
-        <rect width="8" height="3.1" fill={color} opacity=".78" />
-      </pattern>
-      <pattern
-        id={`${id}-plaid-${tone}`}
-        width="15"
-        height="15"
-        patternUnits="userSpaceOnUse"
-      >
-        <rect width="15" height="4.5" fill={color} opacity=".42" />
-        <rect width="4.5" height="15" fill={color} opacity=".42" />
-        <rect x="9" width="1" height="15" fill={color} opacity=".5" />
-        <rect y="9" width="15" height="1" fill={color} opacity=".5" />
-      </pattern>
-      <pattern
-        id={`${id}-dots-${tone}`}
-        width="9"
-        height="9"
-        patternUnits="userSpaceOnUse"
-      >
-        <circle cx="2.5" cy="2.5" r="1.5" fill={color} opacity=".85" />
-        <circle cx="7" cy="7" r="1.5" fill={color} opacity=".85" />
-      </pattern>
-      <pattern
-        id={`${id}-floral-${tone}`}
-        width="17"
-        height="17"
-        patternUnits="userSpaceOnUse"
-      >
-        <g fill={color} opacity=".85">
-          <circle cx="4" cy="4" r="1.6" />
-          <circle cx="6.6" cy="5.2" r="1.6" />
-          <circle cx="4.6" cy="6.8" r="1.6" />
-          <circle cx="12.5" cy="12" r="1.5" />
-          <circle cx="14.6" cy="13.6" r="1.5" />
-          <circle cx="12.2" cy="14.6" r="1.5" />
-        </g>
-        <circle cx="5.1" cy="5.3" r=".9" fill="#e0822f" />
-        <circle cx="13.1" cy="13.4" r=".9" fill="#e0822f" />
-      </pattern>
-      <pattern
-        id={`${id}-animal-${tone}`}
-        width="16"
-        height="16"
-        patternUnits="userSpaceOnUse"
-      >
-        <g fill="#3a2a1e" opacity=".8">
-          <path d="M2 3q2-2 4 0q-1 3-3 2z" />
-          <path d="M10 6q3-1 3 2q-2 2-4 0z" />
-          <path d="M4 11q2-1 3 1q-1 3-3 2z" />
-          <path d="M12 13q2-2 3 0q0 2-2 2z" />
-        </g>
-      </pattern>
-    </>
+    0.299 * (value >> 16) +
+      0.587 * ((value >> 8) & 255) +
+      0.114 * (value & 255) <
+    52
   );
-}
+};
 
-/** One shape: colour wash, print, soft shading, then the ink line on top. */
-function Piece({ shape, id }: { shape: Shape; id: string }) {
-  const line = shape.line ?? "ink";
-  return (
-    <>
-      {shape.fill && (
-        <>
-          {/* Nudged off the line, the way marker colour sits in a sketch. */}
-          <path
-            d={shape.d}
-            fill={shape.fill}
-            opacity={shape.opacity}
-            transform="translate(1 .7)"
-          />
-          {shape.sketch && <path d={shape.d} fill={`url(#${id}-hatch)`} />}
-          {shape.print && (
-            <path
-              d={shape.d}
-              fill={`url(#${id}-${shape.print}-${isDark(shape.fill) ? "light" : "dark"})`}
-            />
-          )}
-          <path d={shape.d} fill={`url(#${id}-volume)`} />
-        </>
-      )}
-      {shape.stroke && (
-        <path
-          d={shape.d}
-          fill="none"
-          stroke={shape.stroke}
-          strokeWidth={shape.strokeWidth ?? 1.5}
-          strokeLinecap="round"
-        />
-      )}
-      {line !== "none" && (
-        <path
-          d={shape.d}
-          fill="none"
-          stroke={INK}
-          strokeWidth={line === "detail" ? 0.75 : 1.2}
-          opacity={
-            line === "detail" ? (shape.fill ? 0.8 : (shape.opacity ?? 0.7)) : 1
-          }
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      )}
-    </>
-  );
+/** Marks what is drawn on black clothes: their lapels, seams and quilting. */
+export function onBlack(shapes: Shape[]): Shape[] {
+  let cloth: string | undefined;
+  return shapes.map((shape) => {
+    if (shape.fill) cloth = shape.fill;
+    return cloth && isBlack(cloth) ? { ...shape, onBlack: true } : shape;
+  });
 }
 
 /**
- * The fashion-sketch figure wearing the given looks. Plain SVG with no
- * client code, so it renders on the server and can be shown at any size.
+ * The fills every drawing needs: soft shading, pencil hatching for a piece
+ * with no colour yet, and the patterns and materials its shapes use.
+ */
+export function FigureDefs({
+  id,
+  shapes,
+}: {
+  id: string;
+  shapes: readonly Shape[];
+}) {
+  return (
+    <>
+      <linearGradient id={`${id}-volume`}>
+        <stop offset="0" stopColor="#fff" stopOpacity=".3" />
+        <stop offset=".32" stopColor="#fff" stopOpacity="0" />
+        <stop offset=".6" stopColor="#000" stopOpacity="0" />
+        <stop offset="1" stopColor="#000" stopOpacity=".2" />
+      </linearGradient>
+      <pattern
+        id={`${id}-hatch`}
+        width="5"
+        height="5"
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(38)"
+      >
+        <line y2="5" stroke={INK} strokeWidth=".7" opacity=".3" />
+      </pattern>
+      <SurfaceDefs id={id} shapes={shapes} />
+    </>
+  );
+}
+
+/** One path as it is drawn, in React's names for its attributes. */
+type Layer = {
+  d: string;
+  fill: string;
+  opacity?: number | string;
+  transform?: string;
+  stroke?: string;
+  strokeWidth?: number;
+  strokeLinecap?: "round";
+  strokeLinejoin?: "round";
+  vectorEffect?: "non-scaling-stroke";
+};
+
+/**
+ * One shape, back to front: colour wash, print, material, soft shading, then
+ * the ink line on top. `crisp` keeps the line the same weight however small
+ * the drawing is shown, for a picture of one piece.
+ */
+function layersOf(shape: Shape, id: string, crisp = false): Layer[] {
+  const { d } = shape;
+  const line = shape.line ?? "ink";
+  const print = printFill(id, shape);
+  const material = materialFill(id, shape);
+  const vectorEffect = crisp ? "non-scaling-stroke" : undefined;
+  // Sheer cloth lets what is behind it show through.
+  const wash =
+    shape.material === "sheer" ? (shape.opacity ?? 1) * 0.5 : shape.opacity;
+  const layers: (Layer | false | undefined)[] = [
+    // Nudged off the line, the way marker colour sits in a sketch.
+    !!shape.fill && {
+      d,
+      fill: shape.fill,
+      opacity: wash,
+      transform: crisp ? undefined : "translate(1 .7)",
+    },
+    !!shape.fill && shape.sketch && { d, fill: `url(#${id}-hatch)` },
+    print !== undefined && { d, fill: print },
+    material !== undefined && { d, fill: material },
+    !!shape.fill && { d, fill: `url(#${id}-volume)` },
+    // A silver chain would vanish in a small picture without its edge.
+    crisp &&
+      !!shape.stroke && {
+        d,
+        fill: "none",
+        stroke: INK,
+        strokeWidth: (shape.strokeWidth ?? 1.5) + 1,
+        opacity: ".65",
+        strokeLinecap: "round",
+      },
+    !!shape.stroke && {
+      d,
+      fill: "none",
+      stroke: shape.stroke,
+      strokeWidth: shape.strokeWidth ?? 1.5,
+      strokeLinecap: "round",
+    },
+    line !== "none" && {
+      d,
+      fill: "none",
+      stroke: INK,
+      strokeWidth: line === "detail" ? 0.75 : 1.2,
+      opacity:
+        line === "detail" ? (shape.fill ? 0.8 : (shape.opacity ?? 0.7)) : 1,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      vectorEffect,
+    },
+    line !== "none" &&
+      shape.onBlack && {
+        d,
+        fill: "none",
+        stroke: CHALK,
+        strokeWidth: line === "detail" ? 0.6 : 0.4,
+        opacity: 0.8 * (shape.fill ? 1 : (shape.opacity ?? 1)),
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        vectorEffect,
+      },
+  ];
+  return layers.filter((layer) => !!layer);
+}
+
+/** One shape, for a picture that is made of a few of them. */
+export function Piece({
+  shape,
+  id,
+  crisp = false,
+}: {
+  shape: Shape;
+  id: string;
+  crisp?: boolean;
+}) {
+  return layersOf(shape, id, crisp).map((layer, order) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: The order is all that tells the layers of one shape apart.
+    <path key={order} {...layer} />
+  ));
+}
+
+const quoted = (value: string | number) =>
+  String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;");
+
+/** The same path as text: `strokeWidth` is written `stroke-width`. */
+const written = (layer: Layer) =>
+  `<path${Object.entries(layer)
+    .filter(([, value]) => value !== undefined)
+    .map(
+      ([name, value]) =>
+        ` ${name.replace(/[A-Z]/g, (capital) => `-${capital.toLowerCase()}`)}="${quoted(value)}"`,
+    )
+    .join("")}/>`;
+
+/** Stands where the id of the figure on the page goes. */
+const ITS_ID = "@id@";
+
+type Drawing = { shapes: Shape[]; paths: string };
+
+const drawings = new Map<string, Drawing>();
+/** Some trips' worth of looks, at about 20 KB each. */
+const MOST_DRAWINGS = 200;
+
+/**
+ * A figure's shapes, and its paths as text. A figure is some eighty paths that
+ * nothing ever reaches into, and a page has twenty figures: as text they cost
+ * a fraction of what they do as elements. The same look stands on several
+ * pages, and in several places on one, so it is drawn once and kept.
+ */
+function drawingOf(
+  looks: readonly Look[],
+  faded: readonly number[],
+  options: FigureOptions,
+): Drawing {
+  const key = JSON.stringify([looks, faded, options]);
+  const kept = drawings.get(key);
+  if (kept) return kept;
+
+  const shapes = onBlack(drawFigure(looks, options)).map(
+    // Her own dark hair keeps its ink.
+    (shape) =>
+      shape.piece === undefined ? { ...shape, onBlack: undefined } : shape,
+  );
+  const paths = shapes
+    .map((shape) => {
+      const layers = layersOf(shape, ITS_ID).map(written).join("");
+      return shape.piece !== undefined && faded.includes(shape.piece)
+        ? `<g opacity="0.35">${layers}</g>`
+        : layers;
+    })
+    .join("");
+  const [oldest] = drawings.keys();
+  if (drawings.size >= MOST_DRAWINGS) drawings.delete(oldest);
+  drawings.set(key, { shapes, paths });
+  return { shapes, paths };
+}
+
+/**
+ * The fashion-sketch figure wearing the given looks, and plain clothes where
+ * they leave a gap. Plain SVG with no client code, so it renders on the server
+ * and can be shown at any size.
  */
 export function CroquisFigure({
   looks,
   label,
   className,
   crop = "figure",
+  faded = [],
   ...options
 }: {
   looks: readonly Look[];
@@ -152,18 +242,20 @@ export function CroquisFigure({
   className?: string;
   /** "face" shows the head alone, for a person's avatar. */
   crop?: "figure" | "face";
+  /** Places in `looks` drawn faintly: the pieces about to be swapped out. */
+  faded?: readonly number[];
 } & FigureOptions) {
   const id = useId();
-  const shapes = drawFigure(looks, options).map((shape, order) => ({
-    shape,
-    key: `shape-${order}`,
-  }));
+  const plain = crop === "face" ? [] : plainFor(looks);
+  const { shapes, paths } = drawingOf([...looks, ...plain], faded, options);
   return (
     <svg
       viewBox={crop === "face" ? FACE_VIEW_BOX : VIEW_BOX}
       role="img"
       aria-label={label}
       className={className}
+      // A top knot or a pom-pom stands a little above the figure's own box.
+      overflow={crop === "figure" ? "visible" : undefined}
     >
       <defs>
         {/* A slight wobble turns the exact curves into a hand-drawn line. */}
@@ -171,9 +263,9 @@ export function CroquisFigure({
           id={`${id}-wobble`}
           filterUnits="userSpaceOnUse"
           x="0"
-          y="-10"
+          y="-20"
           width="240"
-          height="570"
+          height="580"
         >
           <feTurbulence
             type="fractalNoise"
@@ -190,29 +282,13 @@ export function CroquisFigure({
             yChannelSelector="G"
           />
         </filter>
-        <linearGradient id={`${id}-volume`}>
-          <stop offset="0" stopColor="#fff" stopOpacity=".3" />
-          <stop offset=".32" stopColor="#fff" stopOpacity="0" />
-          <stop offset=".6" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity=".2" />
-        </linearGradient>
-        <pattern
-          id={`${id}-hatch`}
-          width="5"
-          height="5"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(38)"
-        >
-          <line y2="5" stroke={INK} strokeWidth=".7" opacity=".3" />
-        </pattern>
-        <Prints id={id} tone="light" />
-        <Prints id={id} tone="dark" />
+        <FigureDefs id={id} shapes={shapes} />
       </defs>
-      <g filter={`url(#${id}-wobble)`}>
-        {shapes.map(({ shape, key }) => (
-          <Piece key={key} shape={shape} id={id} />
-        ))}
-      </g>
+      <g
+        filter={`url(#${id}-wobble)`}
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: Our own paths, with every value quoted above.
+        dangerouslySetInnerHTML={{ __html: paths.replaceAll(ITS_ID, id) }}
+      />
     </svg>
   );
 }

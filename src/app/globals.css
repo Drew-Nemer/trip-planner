@@ -115,7 +115,7 @@
   --surface: #ffffff;
   --card: #ffffff;
   --card-foreground: #111114;
-  --popover: rgb(255 255 255 / 0.96);
+  --popover: rgb(255 255 255 / 0.985);
   --popover-foreground: #111114;
   --primary: #111114;
   --primary-deep: #000000;
@@ -367,6 +367,9 @@
   body {
     background: transparent;
     color: var(--foreground);
+    /* A pasted link has no spaces to break at, and would push the page wider
+       than the phone. */
+    overflow-wrap: break-word;
   }
   /* One line weight for every icon, lucide's and the ones drawn for the app.
      A stroke-* class on the icon still wins. */
@@ -436,6 +439,26 @@
 }
 @utility icon-ink {
   color: color-mix(in oklab, var(--tint, var(--brand)) 80%, var(--foreground));
+}
+/* A raised piece in the icon's colour, like a tile from a game: light along
+   its top edge, thickness along the bottom. The one spot of colour on a row
+   that is otherwise plain. `piece-outline` is where a piece would go. */
+@utility piece {
+  --piece: color-mix(in oklab, var(--tint, var(--brand)) 88%, black);
+  color: white;
+  background: linear-gradient(
+    color-mix(in oklab, var(--piece) 84%, white),
+    var(--piece)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 2px 0 color-mix(in oklab, var(--piece) 72%, black),
+    0 4px 6px -1px rgb(17 17 20 / 0.22);
+}
+@utility piece-outline {
+  color: color-mix(in oklab, var(--tint, var(--brand)) 80%, var(--foreground));
+  background: var(--background);
+  border: 1.5px dashed currentColor;
 }
 
 /* Small capitals for a short label of one to three words: a tab, a section
@@ -584,8 +607,135 @@
     box-shadow: var(--card-shadow);
   }
 
+  /* A button is a rounded block, never a pill: ink for the one main thing to
+     do, a soft tint for the rest. */
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-5 text-[15px] font-bold transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
+  }
+  /* The tools at the end of the title strip: small to look at, with the full
+     44 px to touch. The area is measured from inside the border. */
+  .strip-tool {
+    @apply relative inline-flex h-10.5 shrink-0 cursor-pointer items-center gap-1 rounded-[0.875rem] border border-foreground/10 bg-glass-strong px-2 text-sm font-semibold whitespace-nowrap lg:px-2.5;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -2px 0;
+    }
+    &:hover {
+      @apply border-foreground/25;
+    }
+  }
+  .strip-add {
+    @apply border-primary bg-primary text-primary-foreground hover:border-primary hover:bg-pine-deep;
+  }
+  /* The areas of a trip, in columns of one width, so that the highlight under
+     the current one can slide to the next by counting columns. It rests in
+     the area's own deep color: the area's shade, halfway to ink. */
+  .area-bar {
+    @apply relative grid auto-cols-fr grid-flow-col;
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      left: 0;
+      width: calc(100% / var(--areas));
+      border-radius: inherit;
+      background: color-mix(
+        in oklab,
+        var(--area-shade, var(--foreground)) 50%,
+        var(--foreground)
+      );
+      transform: translateX(calc(100% * var(--at, 0)));
+      opacity: 0;
+      transition:
+        transform 280ms var(--spring),
+        background-color 200ms ease-out,
+        opacity 150ms ease-out;
+    }
+    &[data-on]::before {
+      opacity: 1;
+    }
+  }
+  .area-link {
+    @apply relative flex w-full items-center justify-center font-semibold text-muted-foreground transition-colors hover:text-foreground;
+    &[data-on] {
+      @apply font-bold text-white;
+    }
+  }
+  /* The areas on a phone: a small box of dark frosted glass that floats over
+     the page, dark enough for its pictures to read over snow. How wide it is
+     and how far from the edge is all in the three `--tab-bar` values. */
+  .tab-bar {
+    position: fixed;
+    bottom: var(--tab-bar-edge);
+    left: calc(50% - var(--tab-bar-width) / 2);
+    width: var(--tab-bar-width);
+    padding: 4px;
+    border-radius: 21px;
+    background: var(--tab-bar);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.18),
+      0 14px 26px -12px rgb(10 10 20 / 0.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+    /* A finger that slides along it takes the highlight with it. */
+    & .area-bar {
+      border-radius: 17px;
+      touch-action: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    & .area-bar::before {
+      background: var(--area-shade);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+      transition-duration: 260ms, 200ms, 150ms;
+    }
+    & .area-bar[data-sliding]::before {
+      transform: translateX(calc(100% * var(--at, 0))) scale(1.12);
+      transition-duration: 0ms, 200ms, 150ms;
+    }
+    & .area-link {
+      height: 46px;
+      color: rgb(255 255 255 / 0.78);
+      -webkit-tap-highlight-color: transparent;
+      &[data-on] {
+        color: #fff;
+      }
+    }
+  }
+  /* Closer by and further away, on the menu's line, in what it leaves at the
+     right. The two take the touch up to the edge of the screen, and the
+     smallest phones have them one above the other over that line. */
+  .zoom-bar {
+    @apply fixed z-20 rounded-2xl;
+    right: 10px;
+    bottom: calc(var(--tab-bar-edge) + 5px);
+    width: min(86px, 50vw - var(--tab-bar-width) / 2 - 16px);
+    & > * {
+      @apply relative size-auto h-11 flex-1;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -5px 0;
+      }
+      &:first-child::after {
+        left: -6px;
+      }
+      &:last-child::after {
+        right: -10px;
+      }
+    }
+    @media (width < 350px) {
+      @apply flex-col-reverse;
+      bottom: calc(var(--frame-bottom) + 10px);
+      width: 44px;
+      & > * {
+        @apply w-full flex-none;
+        &::after {
+          content: none;
+        }
+      }
+    }
   }
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-pine-deep;
@@ -594,47 +744,215 @@
     @apply bg-brand text-brand-foreground hover:brightness-95;
   }
   .btn-quiet {
-    @apply border border-glass-border bg-glass-strong text-foreground hover:bg-card;
+    @apply bg-secondary text-foreground hover:bg-foreground/12;
+  }
+  /* A button that is only an icon: the cross on a panel, the plus after a box
+     to type in. */
+  .btn-icon {
+    @apply grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
   }
   .btn-danger {
     @apply text-destructive hover:bg-destructive/10;
   }
   .field-label {
-    @apply mb-1.5 block text-[13px] font-semibold text-muted-foreground;
+    @apply mb-1.5 block text-sm font-bold text-foreground;
   }
-  /* 16px text keeps iOS from zooming the page when a field is focused. */
+  /* 16px text keeps iOS from zooming the page when a field is focused.
+     A field is a box with corners, so it never reads as a pill button. */
   .input {
-    @apply block min-h-11 w-full rounded-xl border border-input bg-glass-strong px-3.5 text-base text-foreground placeholder:text-muted-foreground/85 focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring;
+    @apply block min-h-12 w-full rounded-lg border border-foreground/15 bg-paper px-4 text-base text-foreground placeholder:text-muted-foreground/85 focus:border-foreground focus:outline-none;
+    /* The line gets thicker inwards, so nothing on the page moves. */
+    &:focus {
+      box-shadow: inset 0 0 0 1px var(--foreground);
+    }
   }
   textarea.input {
-    @apply py-2.5;
+    @apply py-3;
+  }
+  /* A list to choose from, with the app's own arrow instead of the browser's. */
+  select.input {
+    appearance: none;
+    padding-right: 2.5rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2377777f' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.875rem center;
+    background-repeat: no-repeat;
   }
   .chip {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-glass-border bg-glass-strong px-3.5 text-sm text-foreground;
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-md border-2 border-transparent bg-secondary px-3 text-sm font-medium text-foreground;
   }
+  /* The one that is chosen: white with an ink ring, like a chosen picture. Not
+     filled with ink: that is for the one main action. */
   .chip-on {
-    @apply border-primary bg-primary text-primary-foreground;
+    @apply border-foreground bg-paper font-bold;
+  }
+
+  /* The controls. Rules and pictures: design/ui-elements.md, "Controls".
+     One toolbar per screen, right under the title. */
+  .toolbar {
+    @apply flex min-h-11 items-center gap-1;
+  }
+  /* View switch: the same things, arranged another way. One joined track. */
+  .seg {
+    @apply inline-flex shrink-0 items-center rounded-lg bg-secondary p-0.5;
+  }
+  .seg-item {
+    @apply inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-[0.75rem] px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-9 sm:px-3;
+  }
+  .seg-on {
+    @apply font-semibold text-foreground;
+    background: var(--surface);
+    box-shadow:
+      0 1px 2px rgb(17 17 20 / 0.12),
+      0 0 0 0.5px rgb(17 17 20 / 0.06);
+  }
+  /* A tool in the toolbar: filter, sort, more. No outline until it is on. */
+  .tool {
+    @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary sm:min-h-9 sm:min-w-9;
+  }
+  .tool-on {
+    @apply font-semibold;
+    color: color-mix(
+      in oklab,
+      var(--tint, var(--foreground)) 55%,
+      var(--foreground)
+    );
+    background: color-mix(
+      in oklab,
+      var(--tint, var(--foreground)) 12%,
+      var(--surface)
+    );
+  }
+  /* A tag says something about one thing: whose, which bag, what kind. It is
+     not a button, so it has corners, no outline, and no press. */
+  .tag {
+    @apply inline-flex h-[22px] shrink-0 items-center gap-1 px-1.5 text-xs leading-none font-semibold whitespace-nowrap;
+    border-radius: 6px;
+    color: color-mix(
+      in oklab,
+      var(--tint, var(--muted-foreground)) 60%,
+      var(--foreground)
+    );
+    background: color-mix(
+      in oklab,
+      var(--tint, var(--muted-foreground)) 12%,
+      var(--surface)
+    );
   }
   /* The small links under a plan: map, website, outfits. */
   .plan-link {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-glass-strong px-3 text-sm font-medium text-foreground hover:bg-card;
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-md bg-glass-strong px-3 text-sm font-medium text-foreground hover:bg-card;
   }
   .eyebrow {
     @apply text-[11.5px] font-bold tracking-[0.12em] text-muted-foreground uppercase;
   }
 }
 
+/* A panel: a card that floats clear of the edges, over the page it belongs to.
+   At the bottom of a phone, in the middle of a tablet, and under the right end
+   of the bar on a computer, where the page stays in plain sight beside it. */
 dialog.sheet {
-  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl p-0 text-foreground sm:m-auto sm:max-w-lg sm:rounded-3xl;
+  @apply mx-auto mt-auto mb-[calc(0.625rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-lg overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-104;
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
-  padding-bottom: env(safe-area-inset-bottom);
+  animation: plan-panel-in 180ms ease-out;
+}
+/* The button that saves stays in reach at the foot of the panel, and is never
+   half cut off, however long the form is. */
+dialog.sheet > div > form:last-child > fieldset > [data-foot] {
+  @apply sticky bottom-0 z-10 -mx-5 -mb-5 px-5 pt-3 pb-5 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 dialog.sheet::backdrop {
-  background: rgb(14 16 32 / 0.35);
+  background: rgb(214 226 233 / 0.55);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+@media (width >= 64rem) {
+  dialog.sheet::backdrop {
+    background: rgb(14 16 32 / 0.06);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* One plan, opened: a card between the bars on a phone, a panel down the
+   right side of a computer, where the plans beside it stay in view. */
+dialog.plan-panel {
+  @apply mx-auto mt-auto mb-[calc(var(--frame-bottom)+0.625rem)] max-h-[calc(100dvh-var(--frame-bottom)-1.25rem-env(safe-area-inset-top))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-[28px] p-0 text-foreground md:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-[23.75rem];
+  background: #fbfcfd;
+  box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
+  scrollbar-width: none;
+  animation: plan-panel-in 180ms ease-out;
+}
+dialog.plan-panel::backdrop {
+  background: rgb(214 226 233 / 0.55);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  /* The menu under the card stays as it is: its shape is cut out. */
+  mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 182 54' preserveAspectRatio='none'%3E%3Crect width='182' height='54' rx='21'/%3E%3C/svg%3E"),
+    linear-gradient(#000, #000);
+  mask-size:
+    var(--tab-bar-width, 182px) 54px,
+    auto;
+  mask-position:
+    50% calc(100% - var(--tab-bar-edge, 24px)),
+    0 0;
+  mask-repeat: no-repeat;
+  mask-composite: exclude;
+}
+@media (min-width: 48rem) {
+  dialog.plan-panel::backdrop {
+    mask: none;
+  }
+}
+@media (min-width: 64rem) {
+  dialog.plan-panel::backdrop {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* A panel at the right of a computer's screen would lie on the ends of the
+   day list, where people stand in their looks. The list is 38.75rem wide and
+   in the middle: it moves left by as much as the widest panel takes (26rem,
+   its margin and a little air), and never off the screen. */
+@media (min-width: 64rem) {
+  body:has(dialog[data-beside-list][open]) [data-day-list] {
+    --aside: min(0px, max(50vw - 46.625rem, 19.375rem - 50vw));
+  }
+  /* The to-dos, on a card of 42rem. */
+  body:has(dialog[data-beside-list][open]) [data-todo-list] {
+    --aside: min(0px, max(50vw - 48.25rem, 22.25rem - 50vw));
+  }
+}
+@keyframes plan-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+/* The card has two sides: one to look at, one to change it. */
+.plan-turn {
+  animation: plan-turn 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes plan-turn {
+  from {
+    opacity: 0.4;
+    transform: perspective(900px) rotateY(-38deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.plan-panel,
+  .plan-turn {
+    animation: none;
+  }
 }
 
 /* shadcn/ui's floating pieces get the same glass. */
@@ -668,6 +986,16 @@ dialog.sheet::backdrop {
   [data-slot="drawer-content"] {
     background: var(--glass-solid);
   }
+  .tab-bar {
+    background: #111114;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .tab-bar {
+    background: #111114;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass,
@@ -680,6 +1008,61 @@ dialog.sheet::backdrop {
     background: var(--glass-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+}
+
+/* Where the bars at the top begin: under the phone's own status bar, and
+   under the line that says there is no signal while it is showing. */
+:root {
+  --safe-top: env(safe-area-inset-top);
+  /* Where the bars end, for a page that is a scene and runs under them:
+     its own words and tools stay between these two. */
+  --frame-top: calc(4.125rem + var(--safe-top));
+  --tab-bar: rgb(17 17 20 / 0.72);
+  --tab-bar-width: 182px;
+  /* Just above the phone's home line. */
+  --tab-bar-edge: max(14px, env(safe-area-inset-bottom) - 10px);
+  --frame-bottom: calc(54px + var(--tab-bar-edge));
+}
+@media (width >= 48rem) {
+  :root {
+    --frame-top: calc(4.5rem + var(--safe-top));
+    --frame-bottom: 0rem;
+  }
+}
+:root:has([data-offline]):not(:has([data-no-signal])) {
+  --safe-top: calc(env(safe-area-inset-top) + 2.125rem);
+}
+:root:has([data-no-signal]) [data-offline] {
+  display: none;
+}
+
+/* A page's scenery, on a page that was not waiting for anything else. */
+.scene-arrives {
+  animation: scene-arrives 180ms ease-out;
+}
+@keyframes scene-arrives {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The answer to a tap while the next page is on its way: a line in the
+   deep color of the trip's plans, running along the top edge. */
+.tap-answer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #35307f;
+  transform-origin: left;
+  animation: tap-answer 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+@keyframes tap-answer {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.92);
   }
 }
 

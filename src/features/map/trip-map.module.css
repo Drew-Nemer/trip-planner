@@ -1,0 +1,422 @@
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  background: #f3efe7;
+  --trip-ink: #302c7c;
+  user-select: none;
+  -webkit-user-select: none;
+  /* From 0 by day to 1 at night: see the drawing in `map-stage`. */
+  --dark: 0;
+}
+.ground {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  cursor: grab;
+  /* Every finger on it is for the map, not for the page. */
+  touch-action: none;
+  isolation: isolate;
+  outline-offset: -3px;
+}
+.ground:active {
+  cursor: grabbing;
+}
+.world {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 500ms ease-out;
+}
+.world[data-seen] {
+  opacity: 1;
+}
+/* All that is needed of the map's own style sheet. */
+.world canvas {
+  position: absolute;
+  inset: 0;
+}
+.lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Evening falls over the land, and not over the names. */
+.night {
+  position: absolute;
+  inset: 0;
+  background: #2b2c66;
+  mix-blend-mode: multiply;
+  opacity: calc(var(--dark) * 0.62);
+}
+
+.at {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+/* The foot of the picture is on the place, and its name lies below it. */
+.pin {
+  position: absolute;
+  top: calc(var(--tall) * -1);
+  left: 0;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.picture {
+  position: relative;
+  display: block;
+  height: var(--tall);
+  filter: brightness(calc(1 - var(--dark) * 0.3));
+}
+.picture img {
+  position: relative;
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 100%;
+}
+.picture .lights {
+  position: absolute;
+  inset: 0;
+  opacity: var(--dark);
+}
+/* Their own photo of the place, stood up like a print. */
+.picture .print {
+  top: 14%;
+  height: 86%;
+  aspect-ratio: 4 / 3;
+  border: 4px solid #fff;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(20 40 55 / 0.35);
+}
+.shadow {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 104%;
+  height: 0;
+  padding-top: 26%;
+  transform: translate(-48%, 38%);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(50 45 35 / 0.38),
+    rgb(50 45 35 / 0.16) 60%,
+    transparent
+  );
+}
+.pin[data-over] .picture img:not(.lights) {
+  filter: saturate(0.5) contrast(0.6) brightness(1.24);
+}
+
+.plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  margin-top: 1px;
+  padding: 3px 8px 4px;
+  border-radius: 8px;
+  background: #fdfaf4;
+  box-shadow:
+    0 2.5px 0 #d9ccb6,
+    0 7px 10px -5px rgb(60 50 34 / 0.45);
+  text-align: left;
+}
+.plate[data-numbered] {
+  padding-left: 4px;
+}
+/* Next to its building, where below there is no room. */
+.plate[data-side="right"],
+.plate[data-side="left"] {
+  position: absolute;
+  top: calc(var(--tall) / 2);
+  left: calc(100% + 3px);
+  width: max-content;
+  margin: 0;
+  transform: translateY(-50%);
+}
+.plate[data-side="left"] {
+  right: calc(100% + 3px);
+  left: auto;
+}
+/* No room for its name: only its number stays. */
+.plate[data-small] {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.pin[data-here] .plate:not([data-small]) {
+  box-shadow:
+    0 0 0 2px var(--trip-ink),
+    0 9px 12px -5px rgb(60 50 34 / 0.5);
+}
+.pin[data-maybe] .plate {
+  outline: 1.5px dashed #a58f70;
+  outline-offset: -1px;
+  background: rgb(253 250 244 / 0.9);
+  box-shadow: none;
+}
+.pin[data-over] .plate:not([data-small]) {
+  background: rgb(253 250 244 / 0.86);
+  color: var(--muted-foreground);
+}
+.number {
+  display: grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3125rem;
+  border-radius: 6px;
+  background: var(--trip-ink);
+  color: #fff;
+  font-size: 0.78125rem;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.plate[data-small] .number {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.pin[data-over] .number {
+  background: #8f8db8;
+}
+.words {
+  display: grid;
+  max-width: var(--name);
+}
+.words[data-centered] {
+  text-align: center;
+}
+.when,
+.name {
+  font-size: 0.78125rem;
+  line-height: 0.9375rem;
+}
+.when {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* Them, and what they ride in. */
+.her {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  transform: translateX(-50%);
+  cursor: pointer;
+  filter: brightness(calc(1 - var(--dark) * 0.12));
+}
+.her[data-riding] {
+  pointer-events: none;
+}
+.her > * {
+  position: relative;
+  width: auto;
+  max-width: none;
+  height: 100%;
+}
+.her .shadow {
+  position: absolute;
+  width: 74%;
+  height: 0;
+  padding-top: 18%;
+  transform: translate(-50%, 45%);
+}
+
+/* Where this phone is, in the color of now. */
+.dot {
+  position: absolute;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #0f766e;
+  box-shadow:
+    0 0 0 6px rgb(15 118 110 / 0.22),
+    0 1px 4px rgb(20 40 55 / 0.4);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* What the camera keeps clear: only measured, never seen. */
+.sight {
+  position: absolute;
+  inset: calc(var(--safe-top) + 5rem) 0
+    calc(var(--frame-bottom) + 0.625rem + 4.625rem) 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.dock {
+  position: absolute;
+  inset-inline: 0.625rem;
+  bottom: calc(var(--frame-bottom) + 0.625rem);
+  max-width: 48rem;
+  margin-inline: auto;
+}
+.bar {
+  display: flex;
+  border-radius: 1.375rem;
+}
+.bar .strip {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 0 1.375rem 1.375rem 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.play {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.1875rem;
+  width: 4.375rem;
+  flex-shrink: 0;
+  border-radius: 1.375rem 0 0 1.375rem;
+  cursor: pointer;
+}
+.play > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.875rem;
+  background: var(--trip-ink);
+  color: #fff;
+}
+.play > span:last-child {
+  font-size: 0.75rem;
+  line-height: 0.875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stamp {
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: #fff;
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.625rem;
+  padding: 0.625rem 0.75rem 0.625rem 1.125rem;
+  border-radius: 1.375rem;
+}
+
+/* On top of the strip of time: what is missing, and whose map it is. */
+.chips {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 0.5rem);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.chips > * {
+  pointer-events: auto;
+}
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* As large to a finger as every other button. */
+.chip::before {
+  content: "";
+  position: absolute;
+  inset: -0.25rem 0;
+}
+.chip[data-missing] {
+  border: 1.5px dashed #a58f70;
+  background: rgb(253 250 244 / 0.94);
+  color: #5c4a31;
+}
+.info {
+  justify-content: center;
+  width: 2.25rem;
+  margin-left: auto;
+  padding: 0;
+  color: #55534c;
+}
+.info::before {
+  inset: -0.25rem;
+}
+.credit {
+  max-width: 11.75rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.375rem;
+  background: rgb(255 255 255 / 0.82);
+  color: #55534c;
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  text-align: right;
+  text-wrap: balance;
+}
+.credit a:hover {
+  text-decoration: underline;
+}
+
+@media (width >= 48rem) {
+  .sight {
+    bottom: calc(var(--frame-bottom) + 0.625rem + 5.375rem);
+  }
+  .when,
+  .name,
+  .number {
+    font-size: 0.8125rem;
+  }
+  .play {
+    width: 5rem;
+  }
+  .play > span:first-child {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .play > span:last-child {
+    font-size: 0.8125rem;
+  }
+  .note {
+    min-height: 5.375rem;
+  }
+  .credit {
+    max-width: none;
+  }
+}

@@ -32,6 +32,29 @@
  * SOFTWARE.
  */
 
+export type ExtraHairStyle =
+  | "afro"
+  | "pixie"
+  | "lob"
+  | "half-up"
+  | "top-knot"
+  | "space-buns"
+  | "locs"
+  | "side-braid"
+  | "wavy"
+  | "low-bun"
+  | "fringe";
+
+export type CoveringStyle =
+  | "pom-beanie"
+  | "trapper"
+  | "earmuffs"
+  | "beret"
+  | "headscarf"
+  | "hijab"
+  | "wide-brim"
+  | "cap";
+
 export type ExtraHair = {
   label: string;
   back: string[];
@@ -246,7 +269,7 @@ const AFRO_EDGE = cloudEdge(26.5, 31, 30, 0.8);
  * Every style brings its own hairline in `front`, so the figure's built-in
  * cap is not drawn with any of these.
  */
-export const EXTRA_HAIR: Record<string, ExtraHair> = {
+export const EXTRA_HAIR: Record<ExtraHairStyle, ExtraHair> = {
   // Adapted from HumanForge Forge2D (MIT)
   afro: {
     label: "Afro",
@@ -629,7 +652,7 @@ export const EXTRA_HAIR: Record<string, ExtraHair> = {
  * plain cap. Test a name against these before the figure's own "beanie",
  * "hat", "cap" and "scarf" words, which several of these names also contain.
  */
-export const HEAD_COVERINGS: Record<string, HeadCovering> = {
+export const HEAD_COVERINGS: Record<CoveringStyle, HeadCovering> = {
   "pom-beanie": {
     label: "Pom-pom beanie",
     // A pom or bobble only counts when a hat is named with it.

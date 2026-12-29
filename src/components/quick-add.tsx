@@ -1,14 +1,17 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { type ReactNode, useId, useRef, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import { type ReactNode, useRef, useState, useTransition } from "react";
+import { cn } from "@/lib/utils";
 import { saved } from "./save-failed";
+import { useKeptLine } from "./use-kept";
 
 /**
  * The piece being typed: what follows the last comma, without its number,
  * so "3 socks, 2 pan" is completing "pan".
  */
-function lastPiece(value: string) {
+export function lastPiece(value: string) {
   const at =
     Math.max(
       value.lastIndexOf(","),
@@ -29,30 +32,49 @@ export function QuickAdd({
   placeholder,
   label,
   aside,
-  suggestions,
+  leads = false,
+  line = false,
   suggest,
+  preview,
+  empty,
+  last = lastPiece,
   id,
 }: {
   onAdd: (text: string) => Promise<unknown>;
-  placeholder: string;
+  /** An example. A `line` shows its label there instead. */
+  placeholder?: string;
   /** Accessible name for the input. */
   label: string;
   /** An extra control shown beside the input, such as who an item is for. */
   aside?: ReactNode;
-  /** Offered as autocomplete while typing. */
-  suggestions?: string[];
+  /**
+   * For a box at the top of a panel: with a mouse, the cursor is in it as the
+   * panel opens. A phone's keyboard would cover the rest, so it waits there.
+   */
+  leads?: boolean;
+  /** The pale last row of a list, to type the next one without a panel. */
+  line?: boolean;
   /**
    * Guesses for the piece being typed, shown as chips under the box. A tap
-   * on one adds everything typed so far with that guess in place.
+   * on one adds everything typed so far with that guess in place. Not the
+   * browser's own list: Safari keeps Enter for that, and nothing is added.
    */
   suggest?: (typed: string) => string[];
+  /** Shown under the box for the piece being typed, such as its picture. */
+  preview?: (typed: string, line: string) => ReactNode;
+  /** Shown there instead while nothing is being typed. */
+  empty?: ReactNode;
+  /** Finds the piece being typed, where more than a comma parts them. */
+  last?: typeof lastPiece;
   /** For the input, so a button elsewhere can put the cursor in it. */
   id?: string;
 }) {
-  const [value, setValue] = useState("");
+  const pathname = usePathname();
+  // The label may change while someone types, and the words stay.
+  const [part] = useState(`line-${pathname} ${label}`);
+  const [value, setValue] = useKeptLine(part);
   const [pending, startTransition] = useTransition();
-  const input = useRef<HTMLInputElement>(null);
-  const listId = useId();
+  const input = useRef<HTMLInputElement | null>(null);
 
   function add(text: string) {
     setValue("");
@@ -65,47 +87,63 @@ export function QuickAdd({
 
   const form = (
     <form
-      className="flex items-center gap-2"
+      className={
+        line ? "group flex min-h-14 items-center" : "flex items-center gap-2"
+      }
       onSubmit={(event) => {
         event.preventDefault();
         const text = value.trim();
         if (text) add(text);
       }}
+      onReset={() => setValue("")}
     >
+      {line && (
+        <span
+          aria-hidden
+          className="mx-2.5 grid size-6 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/40 border-dashed text-muted-foreground group-focus-within:border-foreground group-focus-within:border-solid group-focus-within:text-foreground"
+        >
+          {!value.trim() && <Plus className="size-3.5" strokeWidth={2.6} />}
+        </span>
+      )}
       <input
-        ref={input}
+        ref={(element) => {
+          input.current = element;
+          if (leads && matchMedia("(pointer: fine)").matches) {
+            element?.setAttribute("autofocus", "");
+          }
+        }}
         id={id}
+        // What stands in a line is never saved yet, also after a page load.
+        data-before=""
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        className="input min-w-0 flex-1"
-        placeholder={placeholder}
+        className={
+          line
+            ? "min-h-11 min-w-0 flex-1 bg-transparent font-semibold outline-none placeholder:font-medium placeholder:text-muted-foreground"
+            : "input min-w-0 flex-1"
+        }
+        placeholder={line ? label : placeholder}
         aria-label={label}
         enterKeyHint="done"
         autoComplete="off"
-        list={suggestions ? listId : undefined}
       />
-      {suggestions && (
-        <datalist id={listId}>
-          {suggestions.map((suggestion) => (
-            <option key={suggestion} value={suggestion} />
-          ))}
-        </datalist>
-      )}
       {aside}
       <button
         type="submit"
         aria-label="Add"
         disabled={pending && !value}
-        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-pine text-white hover:bg-pine-deep disabled:opacity-60"
+        // Nothing to add yet: the line is for typing in, not another plus.
+        hidden={line && !value.trim()}
+        className={cn("btn-icon btn-primary", line ? "size-11" : "size-12")}
       >
         <Plus className="size-5" />
       </button>
     </form>
   );
-  if (!suggest) return form;
+  if (!suggest && !preview && !empty) return form;
 
-  const { before, typed } = lastPiece(value);
-  const guesses = suggest(typed);
+  const { before, typed } = last(value);
+  const guesses = suggest?.(typed) ?? [];
   return (
     <div>
       {form}
@@ -118,7 +156,7 @@ export function QuickAdd({
             <li key={guess} className="shrink-0">
               <button
                 type="button"
-                className="chip press cursor-pointer"
+                className="chip press min-h-11 cursor-pointer"
                 // Keeps the keyboard up: the box never loses the cursor.
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => add(before + guess)}
@@ -130,6 +168,7 @@ export function QuickAdd({
           ))}
         </ul>
       )}
+      {typed.trim() ? preview?.(typed.trim(), value) : empty}
     </div>
   );
 }

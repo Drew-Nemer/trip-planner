@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { Toaster } from "@/components/kit/toast";
 import { SaveFailedNotice } from "@/components/save-failed";
 import { APP_NAME, APP_TAGLINE } from "@/lib/app";
 import "./globals.css";
@@ -21,6 +22,7 @@ export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_TAGLINE,
   appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
   robots: { index: false, follow: false },
 };
 
@@ -38,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="flex min-h-full flex-col font-sans">
         {children}
         <SaveFailedNotice />
+        <Toaster />
       </body>
     </html>
   );

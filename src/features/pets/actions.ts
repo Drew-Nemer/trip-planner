@@ -4,7 +4,15 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { getSpace } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
-import type { PetCare, PetList } from "@/lib/database.types";
+import type {
+  Pet,
+  PetCare,
+  PetItem,
+  PetKind,
+  PetList,
+  TripPet,
+  TripPetCheck,
+} from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -28,8 +36,12 @@ const pet = z.object({
   vet: blankable(text(1000)),
   notes: blankable(text(1000)),
 });
-// A ticked box on the form for a new pet.
-const newPet = pet.extend({ starter: z.literal("on").optional() });
+const newPet = pet.extend({
+  // A ticked box on the form for a new pet.
+  starter: z.literal("on").optional(),
+  // Asked only of someone new, as "What usually comes along?".
+  usual_care: care.optional(),
+});
 
 /** Adds a pet, with the usual things for its kind on both lists unless unticked. */
 export async function addPet(
@@ -39,6 +51,28 @@ export async function addPet(
   const parsed = parseForm(newPet, formData);
   if ("failure" in parsed) return parsed.failure;
   const { starter, ...fields } = parsed.data;
+  await insertPet(spaceKey, fields, starter === "on");
+  refresh();
+  return ok;
+}
+
+/**
+ * A new pet of the kind that was tapped, with the usual things for it on both
+ * lists. It is called what it is until someone types its name. The screen
+ * makes up the id, so that it knows the pet when it appears.
+ */
+export async function makePet(spaceKey: string, petId: string, kind: PetKind) {
+  const of = pet.shape.kind.parse(kind);
+  const name = PET_KINDS[of].label;
+  await insertPet(spaceKey, { id: id.parse(petId), name, kind: of }, true);
+  refresh();
+}
+
+async function insertPet(
+  spaceKey: string,
+  fields: Partial<Pet> & Pick<Pet, "name" | "kind">,
+  withUsual: boolean,
+) {
   const space = await getSpace(spaceKey);
   const client = db(spaceKey);
   const added = unwrapRow(
@@ -48,42 +82,96 @@ export async function addPet(
       .select("id")
       .single(),
   );
-  if (starter) {
-    const usual = PET_KINDS[fields.kind].starter;
-    const rows = (["sitter", "travel"] as const).flatMap((which) =>
-      usual[which].map((name) => ({
-        name,
-        list: which,
-        pet_id: added.id,
-        space_id: space.id,
-      })),
-    );
-    if (rows.length > 0) unwrap(await client.from("pet_items").insert(rows));
-  }
-  refresh();
-  return ok;
+  if (!withUsual) return;
+  const usual = PET_KINDS[fields.kind].starter;
+  const rows = (["sitter", "travel"] as const).flatMap((which) =>
+    usual[which].map((name) => ({
+      name,
+      list: which,
+      pet_id: added.id,
+      space_id: space.id,
+    })),
+  );
+  if (rows.length > 0) unwrap(await client.from("pet_items").insert(rows));
 }
 
-export async function updatePet(
+const petChanges = pet.partial();
+export type PetChanges = Partial<
+  Pick<Pet, "name" | "kind" | "feeding" | "medication" | "vet" | "notes">
+>;
+
+/**
+ * Changes a pet, on every trip. It only writes what is given, so two people
+ * can change one pet at once.
+ */
+export async function changePet(
   spaceKey: string,
   petId: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(pet, formData);
-  if ("failure" in parsed) return parsed.failure;
-  unwrap(
+  changes: PetChanges,
+) {
+  // It throws when somebody has deleted the pet meanwhile.
+  unwrapRow(
     await db(spaceKey)
       .from("pets")
-      .update(parsed.data)
-      .eq("id", id.parse(petId)),
+      .update(petChanges.parse(changes))
+      .eq("id", id.parse(petId))
+      .select("id")
+      .single(),
   );
   refresh();
-  return ok;
 }
 
-/** Takes a pet off the household, with its lists and every trip's ticks. */
-export async function removePet(spaceKey: string, petId: string) {
-  unwrap(await db(spaceKey).from("pets").delete().eq("id", id.parse(petId)));
+export type DeletedPet = {
+  pet: Pet;
+  things: PetItem[];
+  /** What was to happen to it on each trip, and what was ready for it. */
+  on: TripPet[];
+  ready: TripPetCheck[];
+};
+
+/**
+ * Deletes a pet, with its lists and every trip's ticks. Gives back what Undo
+ * needs, or null when it was already gone.
+ */
+export async function deletePet(
+  spaceKey: string,
+  petId: string,
+): Promise<DeletedPet | null> {
+  const client = db(spaceKey);
+  id.parse(petId);
+  const [things, on] = await Promise.all([
+    client.from("pet_items").select("*").eq("pet_id", petId).then(unwrap),
+    client.from("trip_pets").select("*").eq("pet_id", petId).then(unwrap),
+  ]);
+  const ready = unwrap(
+    await client
+      .from("trip_pet_checks")
+      .select("*")
+      .in(
+        "pet_item_id",
+        things.map((thing) => thing.id),
+      ),
+  );
+  const [gone] = unwrap(
+    await client.from("pets").delete().eq("id", petId).select("*"),
+  );
+  refresh();
+  return gone ? { pet: gone, things, on, ready } : null;
+}
+
+/** Undo: the pet is back, with its lists and what was said for each trip. */
+export async function bringPetBack(
+  spaceKey: string,
+  { pet, things, on, ready }: DeletedPet,
+) {
+  const client = db(spaceKey);
+  // The database checks every value, and only takes this household's own.
+  unwrap(await client.from("pets").insert(pet));
+  if (things.length > 0) unwrap(await client.from("pet_items").insert(things));
+  if (on.length > 0) unwrap(await client.from("trip_pets").insert(on));
+  if (ready.length > 0) {
+    unwrap(await client.from("trip_pet_checks").insert(ready));
+  }
   refresh();
 }
 
@@ -163,30 +251,79 @@ export async function addUsualThings(
   );
 }
 
-const thing = z.object({ name: text(120) });
-
 export async function renamePetThing(
   spaceKey: string,
   itemId: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(thing, formData);
-  if ("failure" in parsed) return parsed.failure;
+  name: string,
+) {
   unwrap(
     await db(spaceKey)
       .from("pet_items")
-      .update(parsed.data)
+      .update({ name: text(120).parse(name) })
       .eq("id", id.parse(itemId)),
   );
   refresh();
-  return ok;
 }
 
-/** Takes a thing off the pet's list for good, on every trip. */
-export async function removePetThing(spaceKey: string, itemId: string) {
-  unwrap(
-    await db(spaceKey).from("pet_items").delete().eq("id", id.parse(itemId)),
+const removedThing = z.object({
+  id,
+  pet_id: id,
+  name: text(120),
+  list,
+  created_at: z.string(),
+  /** The trips it was ready for. */
+  readyFor: z.array(id),
+});
+export type RemovedPetThing = z.infer<typeof removedThing>;
+
+/**
+ * Takes a thing off the pet's list, on every trip. Gives back what Undo
+ * needs, or null when it was already gone.
+ */
+export async function removePetThing(
+  spaceKey: string,
+  itemId: string,
+): Promise<RemovedPetThing | null> {
+  const client = db(spaceKey);
+  const ready = unwrap(
+    await client
+      .from("trip_pet_checks")
+      .select("trip_id")
+      .eq("pet_item_id", id.parse(itemId)),
   );
+  const [removed] = unwrap(
+    await client
+      .from("pet_items")
+      .delete()
+      .eq("id", itemId)
+      .select("id, pet_id, name, list, created_at"),
+  );
+  refresh();
+  return removed
+    ? { ...removed, readyFor: ready.map(({ trip_id }) => trip_id) }
+    : null;
+}
+
+/** Undo: the thing is back in its place, ready for the same trips. */
+export async function putBackPetThing(
+  spaceKey: string,
+  removed: RemovedPetThing,
+) {
+  const { readyFor, ...thing } = removedThing.parse(removed);
+  const { id: space_id } = await getSpace(spaceKey);
+  const client = db(spaceKey);
+  unwrap(await client.from("pet_items").insert({ ...thing, space_id }));
+  if (readyFor.length > 0) {
+    unwrap(
+      await client.from("trip_pet_checks").insert(
+        readyFor.map((trip_id) => ({
+          trip_id,
+          pet_item_id: thing.id,
+          space_id,
+        })),
+      ),
+    );
+  }
   refresh();
 }
 
@@ -240,19 +377,49 @@ export async function setPetCare(
   refresh();
 }
 
-const house = z.object({ sitter_notes: blankable(text(2000)) });
+const houseNotes = blankable(text(2000));
 
 /** What a sitter needs to know that is not about one pet. */
-export async function setSitterNotes(
-  spaceKey: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(house, formData);
-  if ("failure" in parsed) return parsed.failure;
+export async function setSitterNotes(spaceKey: string, words: string) {
   const space = await getSpace(spaceKey);
   unwrap(
-    await db(spaceKey).from("spaces").update(parsed.data).eq("id", space.id),
+    await db(spaceKey)
+      .from("spaces")
+      .update({ sitter_notes: houseNotes.parse(words) })
+      .eq("id", space.id),
   );
   refresh();
-  return ok;
+}
+
+const onOff = z.boolean();
+
+/**
+ * Switches pets on or off for the household. Off hides them on every trip
+ * and keeps every pet, list and note.
+ */
+export async function setPetsOn(spaceKey: string, on: boolean) {
+  const space = await getSpace(spaceKey);
+  unwrap(
+    await db(spaceKey)
+      .from("spaces")
+      .update({ pets_on: onOff.parse(on) })
+      .eq("id", space.id),
+  );
+  refresh();
+}
+
+/** Brings pets back on a trip they were left out of, and in the household. */
+export async function bringPetsBack(spaceKey: string, tripId: string) {
+  const [trip, space] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    getSpace(spaceKey),
+  ]);
+  if (!space.pets_on) await setPetsOn(spaceKey, true);
+  unwrap(
+    await db(spaceKey)
+      .from("trips")
+      .update({ pets_on: true })
+      .eq("id", trip.id),
+  );
+  refresh();
 }

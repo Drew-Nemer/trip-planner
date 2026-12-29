@@ -366,6 +366,8 @@ export const PACKING_KINDS: PackingKind[] = [
       "Slippers",
     ],
     words: [
+      "dress shoe",
+      "dress boot",
       "shoe",
       "boot",
       "sneaker",
@@ -722,6 +724,7 @@ export const PACKING_KINDS: PackingKind[] = [
       "cotton swab",
       "q-tip",
       "wipe",
+      "tissue",
       "pimple patch",
     ],
   },
@@ -823,6 +826,7 @@ export const PACKING_KINDS: PackingKind[] = [
       "helmet",
       "backpack",
       "daypack",
+      "rucksack",
       "water bottle",
       "travel mug",
       "hand warmer",
@@ -839,7 +843,16 @@ export const PACKING_KINDS: PackingKind[] = [
       "snowshoe",
       "sled",
       "book",
+      "notebook",
       "journal",
+      "ice scraper",
+      "snow brush",
+      "bag for wet things",
+      "wet bag",
+      "dry bag",
+      "ziplock",
+      "zip lock",
+      "zip bag",
       "snack",
       "sleep mask",
       "eye mask",
@@ -935,8 +948,17 @@ const TIE_ORDER: PackingCategory[] = [
 ];
 
 const literal = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
+
+/**
+ * A name as a key, the same for one and for many: "Toothbrush" is on the list
+ * when "Toothbrushes" is.
+ */
+export const nameKey = (name: string) =>
+  plain(name)
+    .replace(/(ss|sh|ch|x)es$/, "$1")
+    .replace(/([^s])s$/, "$1");
 
 const MATCHERS = PACKING_KINDS.map((kind, index) => {
   const phrases = [
@@ -963,21 +985,56 @@ function bestKind(
   within?: PackingCategory,
 ): PackingKind | undefined {
   const text = plain(name);
-  let best: { kind: PackingKind; length: number; rank: number } | undefined;
-  for (const { kind, rank, pattern } of MATCHERS) {
-    if (within && kind.category !== within) continue;
-    for (const match of text.matchAll(pattern)) {
-      const length = match[1].length;
-      if (
-        !best ||
-        length > best.length ||
-        (length === best.length && rank < best.rank)
-      ) {
-        best = { kind, length, rank };
-      }
-    }
-  }
-  return best?.kind;
+  const found = MATCHERS.flatMap(({ kind, rank, pattern }) =>
+    within && kind.category !== within
+      ? []
+      : [...text.matchAll(pattern)].map((match) => ({
+          kind,
+          rank,
+          length: match[1].length,
+          from: match.index,
+          to: match.index + match[0].length,
+        })),
+  );
+  // What clothes are made of or look like comes before what they are, so a
+  // "blush pink dress" is no makeup.
+  const worn = found.find(({ kind, to }) => isWorn(kind) && to === text.length);
+  return found
+    .filter(
+      ({ kind, to }) =>
+        !worn ||
+        to > worn.from ||
+        // "Dress shoes" and a "sweater dress" are said with two of these.
+        (CLOTHES.has(kind.category) && CLOTHES.has(worn.kind.category)),
+    )
+    .sort((a, b) => b.length - a.length || a.rank - b.rank)
+    .at(0)?.kind;
+}
+const CLOTHES = new Set<PackingCategory>(["clothing", "shoes"]);
+/** Not bags and glasses: a "makeup bag" holds makeup. */
+const WORN_KINDS = new Set(["warm", "jewelry", "extras"]);
+const isWorn = ({ category, key }: PackingKind) =>
+  CLOTHES.has(category) || (category === "accessories" && WORN_KINDS.has(key));
+
+/**
+ * Whether a name ends in something the list knows, which is what says what a
+ * thing is: "phone charger" is one, and "black" or "charger case" is not.
+ */
+export function isKnownThing(name: string): boolean {
+  const text = plain(name);
+  return MATCHERS.some(({ pattern }) =>
+    [...text.matchAll(pattern)].some(
+      ({ index, 0: found }) => index + found.length === text.length,
+    ),
+  );
+}
+
+/** Whether the whole name is one the list knows, with nothing added to it. */
+export function isKnownName(name: string): boolean {
+  const text = plain(name);
+  return MATCHERS.some(({ pattern }) =>
+    [...text.matchAll(pattern)].some(({ 0: found }) => found === text),
+  );
 }
 
 /**
@@ -1021,7 +1078,7 @@ const OFFERS = PACKING_KINDS.flatMap((kind) =>
 );
 
 /** Does any word of the text start with what was typed? */
-const startsAWord = (text: string, typed: string) =>
+export const startsAWord = (text: string, typed: string) =>
   text.split(/[\s-]+/).some((word) => word.startsWith(typed));
 
 /**

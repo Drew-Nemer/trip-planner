@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { GARMENT_SUGGESTIONS, slotTyped } from "../garments";
 import {
+  BUILDS_OFFERED,
   type CroquisSlot,
   drawFigure,
+  type HAIR_STYLES,
   type Look,
   lookFor,
   stylingFor,
@@ -67,6 +70,64 @@ describe("lookFor", () => {
     expect(look("olive jumpsuit", "dress")).toMatchObject({ draw: "jumpsuit" });
   });
 
+  it("draws swimwear as swimwear, not as a T-shirt", () => {
+    expect(look("Swimsuit", "dress")).toMatchObject({
+      draw: "swim",
+      style: "onepiece",
+      neck: "scoop",
+    });
+    expect(look("Strapless bathing suit", "dress")).toMatchObject({
+      draw: "swim",
+      style: "onepiece",
+      neck: "strapless",
+    });
+    expect(look("High-waisted halter bikini", "dress")).toMatchObject({
+      draw: "swim",
+      style: "bikini",
+      neck: "halter",
+      rise: "high",
+    });
+    expect(look("Bikini top", "top")).toMatchObject({ style: "top" });
+    expect(look("Bikini bottoms", "bottom")).toMatchObject({
+      style: "bottoms",
+    });
+    expect(look("Swim trunks", "bottom")).toMatchObject({
+      draw: "pants",
+      length: "mid",
+    });
+    expect(look("Swim shirt", "top")).toMatchObject({ draw: "top" });
+  });
+
+  it("reads pajamas and matching sets as two pieces", () => {
+    expect(look("Silk pajamas", "dress")).toMatchObject({
+      draw: "set",
+      neck: "collar",
+      buttons: true,
+      bottom: "trousers",
+      material: "satin",
+    });
+    expect(look("Plaid pajama short set", "dress")).toMatchObject({
+      draw: "set",
+      sleeve: "short",
+      bottom: "shorts",
+    });
+    expect(look("Skirt set", "dress")).toMatchObject({ bottom: "skirt" });
+    expect(look("Grey tracksuit", "dress")).toMatchObject({
+      draw: "set",
+      leg: "jogger",
+      buttons: false,
+    });
+    expect(look("Snowsuit", "dress")).toMatchObject({ draw: "jumpsuit" });
+    expect(look("Nightgown", "dress")).toMatchObject({
+      draw: "dress",
+      length: "midi",
+    });
+    expect(look("Robe", "layer")).toMatchObject({
+      style: "coat",
+      belted: true,
+    });
+  });
+
   it("tells coats, puffers and blazers apart", () => {
     expect(look("long camel coat", "layer")).toMatchObject({
       style: "coat",
@@ -86,8 +147,22 @@ describe("lookFor", () => {
     });
   });
 
-  it("keeps a piece uncoloured when no colour is named", () => {
-    expect(look("sweater", "top").colorKnown).toBe(false);
+  it("draws a piece in its usual colour when none is named", () => {
+    const color = (name: string, slot: CroquisSlot) => look(name, slot).color;
+    expect(color("boots", "shoes")).toBe(color("brown boots", "shoes"));
+    expect(color("coat", "layer")).toBe(color("camel coat", "layer"));
+    expect(color("sweater", "top")).toBe(color("grey sweater", "top"));
+    expect(color("trousers", "bottom")).toBe(color("black trousers", "bottom"));
+    expect(color("jeans", "bottom")).toBe(color("blue jeans", "bottom"));
+  });
+
+  it("leaves nothing half coloured that can be suggested", () => {
+    // These bring a colour of their own where the drawing needs one.
+    const own = /glasses|goggles|pearl/i;
+    for (const name of GARMENT_SUGGESTIONS) {
+      const read = lookFor(name, slotTyped(name, "top"));
+      if (read && !own.test(name)) expect(read.colorKnown, name).toBe(true);
+    }
   });
 
   it("leaves out what is never drawn", () => {
@@ -174,6 +249,20 @@ describe("stylingFor", () => {
     );
   });
 
+  it("knows the finer styles by name", () => {
+    const style = (note: string) => stylingFor(note).hair?.style;
+    expect(style("space buns, glitter")).toBe("space-buns");
+    expect(style("half-up with a ribbon")).toBe("half-up");
+    expect(style("messy top knot")).toBe("top-knot");
+    expect(style("low bun, pearl earrings")).toBe("low-bun");
+    expect(style("blonde lob wig")).toBe("lob");
+    expect(style("side braid")).toBe("side-braid");
+    expect(style("long wavy hair")).toBe("wavy");
+    expect(style("bob with bangs")).toBe("bob");
+    // A fringed jacket is not a hairstyle.
+    expect(style("suede fringe jacket, red lip")).not.toBe("bob");
+  });
+
   it("reads hair and lips from a styling note", () => {
     expect(stylingFor("sleek bun, red lip")).toEqual({
       hair: { style: "bun", color: "#4a3024" },
@@ -208,6 +297,14 @@ describe("drawFigure", () => {
     ["shirt dress", "dress"],
     ["romper", "dress"],
     ["matching set", "dress"],
+    ["skirt set", "dress"],
+    ["pajamas", "dress"],
+    ["nightgown", "dress"],
+    ["swimsuit", "dress"],
+    ["halter bikini", "dress"],
+    ["sweetheart bikini", "dress"],
+    ["bandeau bikini top", "top"],
+    ["bikini bottoms", "bottom"],
     ["trench coat", "layer"],
     ["cropped denim jacket", "layer"],
     ["long cardigan", "layer"],
@@ -240,6 +337,8 @@ describe("drawFigure", () => {
     ["pearl earrings", "accessory"],
     ["watch", "accessory"],
     ["gloves", "accessory"],
+    ["mittens", "accessory"],
+    ["pearl studs", "accessory"],
     ["headband", "accessory"],
     ["tie", "accessory"],
   ];
@@ -247,7 +346,8 @@ describe("drawFigure", () => {
   it("draws every kind of piece as a clean path", () => {
     for (const [name, slot] of wardrobe) {
       const shapes = drawFigure([look(name, slot)]);
-      expect(shapes.length, name).toBeGreaterThan(14);
+      // One line round her, her face, and the piece on top.
+      expect(shapes.length, name).toBeGreaterThan(12);
       for (const shape of shapes)
         expect(shape.d, name).toMatch(/^M[-\d. CaZ]+$/);
     }
@@ -263,7 +363,7 @@ describe("drawFigure", () => {
     const looks = [look("black dress", "dress"), look("camel coat", "layer")];
     const regular = drawFigure(looks);
     expect(drawFigure(looks, { build: "regular" })).toEqual(regular);
-    for (const build of ["slim", "curvy", "full"] as const) {
+    for (const build of BUILDS_OFFERED.filter((name) => name !== "regular")) {
       const shapes = drawFigure(looks, { build });
       expect(shapes).toHaveLength(regular.length);
       expect(shapes).not.toEqual(regular);
@@ -295,5 +395,48 @@ describe("drawFigure", () => {
       .map((shape) => shape.fill)
       .filter((fill) => fill === dress.color || fill === coat.color);
     expect(fills.indexOf(dress.color)).toBeLessThan(fills.indexOf(coat.color));
+  });
+});
+
+describe("hats and head coverings", () => {
+  const styleOf = (name: string) => {
+    const look = lookFor(name, "accessory");
+    return look?.draw === "accessory" ? look.style : null;
+  };
+
+  it("tells them apart by name", () => {
+    expect(styleOf("Black beanie")).toBe("beanie");
+    expect(styleOf("Cream pom-pom beanie")).toBe("pom-beanie");
+    expect(styleOf("Plaid trapper hat")).toBe("trapper");
+    expect(styleOf("Pink earmuffs")).toBe("earmuffs");
+    expect(styleOf("Red beret")).toBe("beret");
+    expect(styleOf("Silk headscarf")).toBe("headscarf");
+    expect(styleOf("Navy hijab")).toBe("hijab");
+    expect(styleOf("Straw sun hat")).toBe("wide-brim");
+    expect(styleOf("Yankees cap")).toBe("cap");
+    expect(styleOf("Bucket hat")).toBe("bucket-hat");
+    expect(styleOf("Grey wool scarf")).toBe("scarf");
+    expect(styleOf("Pom pom earrings")).toBe("earrings");
+  });
+
+  const hairOf = (name: string, style: (typeof HAIR_STYLES)[number]) => {
+    const hat = lookFor(name, "accessory");
+    if (!hat) throw new Error(`${name} is not drawn`);
+    return drawFigure([hat], { hair: { style, color: "#a8502e" } }).filter(
+      (shape) => shape.fill === "#a8502e",
+    );
+  };
+
+  it("shows no hair under a hijab", () => {
+    expect(hairOf("Navy hijab", "long")).toEqual([]);
+  });
+
+  it("brings hair worn high down under a hat, but not under earmuffs", () => {
+    expect(hairOf("Black beanie", "top-knot")).toEqual(
+      hairOf("Black beanie", "low-bun"),
+    );
+    expect(hairOf("Pink earmuffs", "top-knot")).not.toEqual(
+      hairOf("Pink earmuffs", "low-bun"),
+    );
   });
 });

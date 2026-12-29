@@ -2,40 +2,60 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { guessCategory } from "@/features/packing/categories";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap, unwrapRow } from "@/lib/db";
+import { day, id } from "@/lib/forms";
 import {
-  type ActionResult,
-  blankable,
-  day,
-  id,
-  ok,
-  parseForm,
-  text,
-} from "@/lib/forms";
-import { SLOT_VALUES, slotByName } from "./garments";
-import { TIME_OF_DAY_VALUES } from "./when";
+  type Choices,
+  keepBoth,
+  MAX_CHOICES,
+  makeFirst,
+  removeChoice,
+  swapIn,
+} from "./choices";
+import { SLOT_VALUES } from "./garments";
+import { partOf } from "./place";
+import { changeChoices } from "./save-choices";
+import { apart } from "./sets";
+import { filedAs, packedAs, sameName } from "./typed";
 
-/** Names a new outfit. Started from a plan, it is set to be worn for that plan. */
+/**
+ * The choice a change is for, as the screen sends it. None means all of them,
+ * which for an ordinary outfit is the only one.
+ */
+const choiceNumber = z.number().int().min(1).max(MAX_CHOICES);
+const pieceIds = z.array(id).max(50);
+const newPieces = z.array(z.object({ name: z.string(), id })).max(50);
+type NewPiece = z.infer<typeof newPieces>[number];
+
+/** What a new outfit is for: a plan, a place in a day, or nothing yet. */
+export type OutfitFor = string | { day: string; place: number } | null;
+
+/**
+ * Adds an outfit. Started from a plan, it is set to be worn for that plan. A
+ * name is optional: without one it is called by its plan or its pieces.
+ */
 export async function addOutfit(
   spaceKey: string,
   tripId: string,
-  activityId: string | null,
+  wornFor: OutfitFor,
   personId: string | null,
   input: string,
-) {
+): Promise<string> {
   const name = input.trim().slice(0, 80);
-  if (!name) return;
+  const activityId = typeof wornFor === "string" ? id.parse(wornFor) : null;
   const trip = await getTrip(spaceKey, tripId);
   const client = db(spaceKey);
   const created = unwrapRow(
     await client
       .from("outfits")
       .insert({
-        name: name[0].toUpperCase() + name.slice(1),
+        name: name ? name[0].toUpperCase() + name.slice(1) : null,
         person_id: personId ? id.parse(personId) : null,
+        ...(wornFor && typeof wornFor === "object"
+          ? inDay(wornFor.day, wornFor.place)
+          : {}),
         trip_id: trip.id,
         space_id: trip.space_id,
       })
@@ -46,12 +66,13 @@ export async function addOutfit(
     unwrap(
       await client.from("outfit_activities").insert({
         outfit_id: created.id,
-        activity_id: id.parse(activityId),
+        activity_id: activityId,
         space_id: trip.space_id,
       }),
     );
   }
   refresh();
+  return created.id;
 }
 
 /** Says whether an outfit is worn for a plan. A plan can have any number. */
@@ -97,17 +118,24 @@ export async function setOutfitWorn(
  * wearer's packing list is reused; anything new is added to the packing
  * list first, so an outfit can never hold something that is not being packed.
  * `typedUnder` is the part of the outfit the line was typed under, used for a
- * new piece whose name does not say where it is worn.
+ * new piece whose name does not say where it is worn. With a choice named,
+ * only that one gets them, and `off` comes off it in the same step. `made` has
+ * the ids the page gave to what it shows already. Returns the pieces that are
+ * new, for Undo.
  */
 export async function addPieces(
   spaceKey: string,
   outfitId: string,
   input: string,
   typedUnder?: string,
-) {
+  choice: number | null = null,
+  { off = [], made = [] }: { off?: string[]; made?: NewPiece[] } = {},
+): Promise<string[]> {
   const under = typedUnder ? z.enum(SLOT_VALUES).parse(typedUnder) : null;
+  const taken = pieceIds.parse(off);
+  const shown = newPieces.parse(made);
   const typed = parseQuickAdd(input.slice(0, 500));
-  if (typed.length === 0) return;
+  if (typed.length === 0) return [];
   const client = db(spaceKey);
   const outfit = unwrapRow(
     await client
@@ -123,47 +151,79 @@ export async function addPieces(
       .eq("trip_id", outfit.trip_id),
   );
 
-  const pieceIds: string[] = [];
-  for (const piece of typed) {
-    const wanted = piece.name.toLowerCase();
-    const sameName = packed.filter(
-      (item) => item.name.toLowerCase() === wanted,
-    );
-    // Prefer the wearer's own item, then a shared one.
-    const existing =
-      sameName.find((item) => item.person_id === outfit.person_id) ??
-      sameName.find((item) => item.person_id === null);
+  // A new suit is packed as its jacket and trousers. One that is on the list
+  // as a suit stays one.
+  const pieces = typed.flatMap((piece) =>
+    packedAs(piece.name, packed, outfit.person_id)
+      ? [piece]
+      : apart(piece.name).map((name) => ({ ...piece, name })),
+  );
+
+  const wearing: string[] = [];
+  const added: string[] = [];
+  for (const piece of pieces) {
+    const existing = packedAs(piece.name, packed, outfit.person_id);
     if (existing) {
-      pieceIds.push(existing.id);
+      wearing.push(existing.id);
       continue;
     }
+    const known = shown.find(({ name }) => sameName(name, piece.name));
     const created = unwrapRow(
       await client
         .from("packing_items")
         .insert({
+          ...(known && { id: known.id }),
           ...piece,
-          category: guessCategory(piece.name),
-          slot: slotByName(piece.name) ? null : under,
+          ...filedAs(piece.name, under),
           person_id: outfit.person_id,
           trip_id: outfit.trip_id,
           space_id: outfit.space_id,
         })
-        .select("id")
+        .select("id, name, person_id")
         .single(),
     );
-    pieceIds.push(created.id);
+    wearing.push(created.id);
+    added.push(created.id);
+    // Typed twice in one line, it is still one piece.
+    packed.push(created);
   }
 
-  unwrap(
-    await client.from("outfit_items").upsert(
-      [...new Set(pieceIds)].map((packing_item_id) => ({
-        outfit_id: outfit.id,
-        packing_item_id,
-        space_id: outfit.space_id,
-      })),
-      { ignoreDuplicates: true },
-    ),
+  const where = choiceNumber.nullable().parse(choice);
+  await changeChoices(client, outfit.id, (now) =>
+    swapIn(now, where, taken, wearing),
   );
+  refresh();
+  return added;
+}
+
+/**
+ * Undo for typing a new piece: it goes off the packing list again. One that
+ * has been packed since, or is in another look too, stays.
+ */
+export async function forgetPieces(
+  spaceKey: string,
+  outfitId: string,
+  ids: string[],
+) {
+  const made = pieceIds.parse(ids);
+  const client = db(spaceKey);
+  const elsewhere = unwrap(
+    await client
+      .from("outfit_items")
+      .select("packing_item_id")
+      .in("packing_item_id", made)
+      .neq("outfit_id", id.parse(outfitId)),
+  ).map((link) => link.packing_item_id);
+  const unused = made.filter((each) => !elsewhere.includes(each));
+  if (unused.length > 0) {
+    unwrap(
+      await client
+        .from("packing_items")
+        .delete()
+        .in("id", unused)
+        .eq("packed", false),
+    );
+  }
   refresh();
 }
 
@@ -173,139 +233,216 @@ export async function setPieceWorn(
   outfitId: string,
   packingItemId: string,
   worn: boolean,
+  choice: number | null = null,
 ) {
-  if (!worn) return removePiece(spaceKey, outfitId, packingItemId);
-  const client = db(spaceKey);
-  const outfit = unwrapRow(
-    await client
-      .from("outfits")
-      .select("id, space_id")
-      .eq("id", id.parse(outfitId))
-      .single(),
+  await swapPieces(
+    spaceKey,
+    outfitId,
+    worn ? [] : [packingItemId],
+    worn ? [packingItemId] : [],
+    choice,
   );
-  unwrap(
-    await client.from("outfit_items").upsert(
-      {
-        outfit_id: outfit.id,
-        packing_item_id: id.parse(packingItemId),
-        space_id: outfit.space_id,
-      },
-      { ignoreDuplicates: true },
-    ),
-  );
-  refresh();
 }
 
-/** Takes a piece out of an outfit. It stays on the packing list. */
 /**
- * Takes some pieces off an outfit and puts another on, as one step: what a
- * swipe through the rack does.
+ * Takes some pieces off an outfit and puts others on, as one step: what a
+ * swipe through the rack does, and what Undo does. With a choice named, the
+ * others keep what they wear.
  */
 export async function swapPieces(
   spaceKey: string,
   outfitId: string,
   off: string[],
-  on: string | null,
+  on: string[],
+  choice: number | null = null,
 ) {
+  const taken = pieceIds.parse(off);
+  const added = pieceIds.parse(on);
+  const where = choiceNumber.nullable().parse(choice);
+  await changeChoices(db(spaceKey), id.parse(outfitId), (now) =>
+    swapIn(now, where, taken, added),
+  );
+  refresh();
+}
+
+/**
+ * "Keep both", after a swap has been saved: the choice on screen gets back
+ * what came off, and the look with the swap becomes the next choice. Returns
+ * how it was, for `restoreChoices`.
+ */
+export async function keepBothChoices(
+  spaceKey: string,
+  outfitId: string,
+  choice: number,
+  off: string[],
+  on: string[],
+): Promise<Choices> {
+  const taken = pieceIds.parse(off);
+  const added = pieceIds.parse(on);
+  const where = choiceNumber.parse(choice);
+  const before = await changeChoices(db(spaceKey), id.parse(outfitId), (now) =>
+    keepBoth(now, where, taken, added),
+  );
+  refresh();
+  return before;
+}
+
+/** "Make this A." Returns how it was, for `restoreChoices`. */
+export async function makeChoiceFirst(
+  spaceKey: string,
+  outfitId: string,
+  choice: number,
+): Promise<Choices> {
+  const where = choiceNumber.parse(choice);
+  const before = await changeChoices(db(spaceKey), id.parse(outfitId), (now) =>
+    makeFirst(now, where),
+  );
+  refresh();
+  return before;
+}
+
+/**
+ * Takes a choice away. What only it wore stays on the packing list. Returns
+ * how it was, for `restoreChoices`.
+ */
+export async function removeOutfitChoice(
+  spaceKey: string,
+  outfitId: string,
+  choice: number,
+): Promise<Choices> {
+  const where = choiceNumber.parse(choice);
+  const before = await changeChoices(db(spaceKey), id.parse(outfitId), (now) =>
+    removeChoice(now, where),
+  );
+  refresh();
+  return before;
+}
+
+const choices = z.object({
+  count: choiceNumber,
+  chosen: choiceNumber.nullable(),
+  pieces: z
+    .array(
+      z.object({
+        packing_item_id: id,
+        choices: z.array(choiceNumber).min(1).max(2).nullable(),
+      }),
+    )
+    .max(200),
+});
+
+/** Undo for the steps above: puts an outfit's choices back as they were. */
+export async function restoreChoices(
+  spaceKey: string,
+  outfitId: string,
+  before: Choices,
+) {
+  const back = choices.parse(before);
+  await changeChoices(db(spaceKey), id.parse(outfitId), () => back);
+  refresh();
+}
+
+/**
+ * Gives an outfit a place in a day, for one that has no plan with a time. It
+ * leaves its plans alone.
+ */
+export async function placeOutfit(
+  spaceKey: string,
+  outfitId: string,
+  onDay: string,
+  place: number,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .update(inDay(onDay, place))
+      .eq("id", id.parse(outfitId)),
+  );
+  refresh();
+}
+
+/** What changes when a look is carried to another shelf or hanger. */
+const move = z.object({
+  /** The plans it is worn to from now on, and no longer. */
+  on: z.array(id).max(50),
+  off: z.array(id).max(50),
+  /** Its own day and place, or null to leave them. */
+  own: z
+    .object({ day: day.nullable(), place: z.number().nullable() })
+    .nullable(),
+});
+
+/**
+ * Moves a look to another day, another place in its day, or another plan. It
+ * is taken off the old plan last: if the signal goes halfway, it is worn
+ * twice instead of nowhere.
+ */
+export async function moveLook(
+  spaceKey: string,
+  outfitId: string,
+  to: z.infer<typeof move>,
+) {
+  const look = id.parse(outfitId);
+  const { on, off, own } = move.parse(to);
   const client = db(spaceKey);
   const outfit = unwrapRow(
-    await client
-      .from("outfits")
-      .select("id, space_id")
-      .eq("id", id.parse(outfitId))
-      .single(),
+    await client.from("outfits").select("id, space_id").eq("id", look).single(),
   );
-  const taken = z.array(id).max(50).parse(off);
-  // On first, so a failure halfway leaves one piece too many and never none.
-  if (on !== null) {
+  if (own) {
+    const place =
+      own.day !== null && own.place !== null
+        ? inDay(own.day, own.place)
+        : { day: null, day_place: null, time_of_day: null };
+    unwrap(await client.from("outfits").update(place).eq("id", look));
+  }
+  if (on.length > 0) {
     unwrap(
-      await client.from("outfit_items").upsert(
-        {
-          outfit_id: outfit.id,
-          packing_item_id: id.parse(on),
+      await client.from("outfit_activities").upsert(
+        on.map((activity_id) => ({
+          outfit_id: look,
+          activity_id,
           space_id: outfit.space_id,
-        },
+        })),
         { ignoreDuplicates: true },
       ),
     );
   }
-  if (taken.length > 0) {
+  if (off.length > 0) {
     unwrap(
       await client
-        .from("outfit_items")
+        .from("outfit_activities")
         .delete()
-        .eq("outfit_id", outfit.id)
-        .in("packing_item_id", taken),
+        .eq("outfit_id", look)
+        .in("activity_id", off),
     );
   }
   refresh();
 }
 
-export async function removePiece(
-  spaceKey: string,
-  outfitId: string,
-  packingItemId: string,
-) {
-  unwrap(
-    await db(spaceKey)
-      .from("outfit_items")
-      .delete()
-      .eq("outfit_id", id.parse(outfitId))
-      .eq("packing_item_id", id.parse(packingItemId)),
-  );
-  refresh();
-}
-
-const outfit = z.object({
-  name: text(80),
-  person_id: blankable(id),
-  day: blankable(day),
-  time_of_day: blankable(z.enum(TIME_OF_DAY_VALUES)),
-  styling: blankable(text(500)),
-  inspo: blankable(text(2000)),
-  notes: blankable(text(2000)),
-});
-
-export async function updateOutfit(
-  spaceKey: string,
-  outfitId: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(outfit, formData);
-  if ("failure" in parsed) return parsed.failure;
-  const planIds = z.array(id).parse(formData.getAll("plans"));
-  const client = db(spaceKey);
-  const saved = unwrapRow(
-    await client
-      .from("outfits")
-      .update(parsed.data)
-      .eq("id", id.parse(outfitId))
-      .select("id, space_id")
-      .single(),
-  );
-
-  // Replace the outfit's plans with the ones ticked in the form.
-  unwrap(
-    await client.from("outfit_activities").delete().eq("outfit_id", saved.id),
-  );
-  if (planIds.length > 0) {
-    unwrap(
-      await client.from("outfit_activities").insert(
-        planIds.map((activity_id) => ({
-          outfit_id: saved.id,
-          activity_id,
-          space_id: saved.space_id,
-        })),
-      ),
-    );
-  }
-  refresh();
-  return ok;
+/** A day and a place in it, and the words for that part of the day. */
+function inDay(onDay: string, place: number) {
+  const at = z.number().min(0).lt(2880).parse(place);
+  return { day: day.parse(onDay), day_place: at, time_of_day: partOf(at) };
 }
 
 export async function deleteOutfit(spaceKey: string, outfitId: string) {
   unwrap(
     await db(spaceKey).from("outfits").delete().eq("id", id.parse(outfitId)),
+  );
+  refresh();
+}
+
+/** Closes or opens the lock on a look. A packed look is locked without it. */
+export async function setLocked(
+  spaceKey: string,
+  outfitId: string,
+  locked: boolean,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .update({ locked: z.boolean().parse(locked) })
+      .eq("id", id.parse(outfitId)),
   );
   refresh();
 }

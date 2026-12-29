@@ -1,0 +1,476 @@
+/* The scene is laid out in the units it was drawn in and stretched to the
+   screen here: across, a share of a day's width; down, a share of the way
+   from the sky (under the strip) to her feet (above whatever lies at the
+   bottom). So nothing waits for the page to be measured. */
+.screen {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  container: screen / size;
+}
+
+.world {
+  --shown: 1;
+  --col: calc(100cqw / var(--shown));
+  --size: 1;
+  --below: calc(var(--frame-bottom) + 3.5rem);
+  --sky: calc(var(--frame-top) + 6.2rem);
+  --feet: calc(100cqh - var(--below));
+  --tall: calc(var(--feet) - var(--sky));
+  --she: min(var(--col) * 1.26, var(--feet) - var(--frame-top) - 3.5rem);
+  position: absolute;
+  inset: 0;
+}
+/* Room for the card that says what needs her. What it takes, the plans' cards
+   give: their pictures are a little lower, so no name lies under the next. */
+.world:has(> [data-pile]) {
+  --below: calc(var(--frame-bottom) + 10rem);
+  --sky: calc(var(--frame-top) + 5.6rem);
+  --photo: 10 / 6;
+  --near-photo: 10 / 5;
+  --words: 12px;
+  --middle-lift: -8px;
+  --lift: -30px;
+}
+@container screen (height < 760px) {
+  .world {
+    --size: 0.88;
+  }
+}
+/* A short screen has room for two cards on a side. The back row is gone, so
+   the middle one has its place. */
+@container screen (height < 740px) {
+  .world {
+    --back: none;
+    --more-tall: none;
+    --more-short: block;
+    --middle-lift: -2.25rem;
+    --bag-lift: -1rem;
+  }
+}
+@container screen (height < 830px) {
+  .world:has(> [data-pile]) {
+    --back: none;
+    --more-tall: none;
+    --more-short: block;
+    --middle-lift: -2.25rem;
+    --bag-lift: -1rem;
+  }
+}
+@container screen (height < 700px) {
+  .world {
+    --size: 0.8;
+  }
+  .world:has(> [data-pile]) {
+    --below: calc(var(--frame-bottom) + 8rem);
+  }
+}
+/* A computer shows three days side by side. */
+@media (min-width: 900px) {
+  .world {
+    --shown: min(3, var(--count));
+    --below: 4.5rem;
+    --sky: calc(var(--frame-top) + 6.25rem);
+    --she: min(var(--col) * 1.12, var(--feet) - var(--frame-top) - 6rem);
+  }
+  .world:has(> [data-pile]) {
+    --below: 10.75rem;
+    --sky: calc(var(--frame-top) + 5.75rem);
+    --words: 14px;
+  }
+}
+
+/* ---- The place behind ---------------------------------------------------- */
+
+/* The picture is wider than the screen, so it can move slower than the path.
+   Its foot is on the screen's foot, and the size puts its horizon at 0.355
+   of the way down, where the path begins. */
+.backdrop {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: max(175.7cqh, 100.2cqw);
+  max-width: none;
+  aspect-ratio: 1.6;
+  user-select: none;
+  pointer-events: none;
+  will-change: transform;
+}
+.backdrop + .backdrop {
+  opacity: 0;
+}
+
+/* Haze over a skyline that stands behind the words, so they stay readable. */
+.haze {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--sky) + 3rem);
+  background: linear-gradient(
+    rgb(251 247 240 / 0.86) 45%,
+    rgb(251 247 240 / 0.6) 72%,
+    transparent
+  );
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.haze[data-evening] {
+  background: linear-gradient(
+    rgb(255 236 224 / 0.8) 45%,
+    rgb(255 236 224 / 0.55) 72%,
+    transparent
+  );
+}
+
+/* ---- The days ------------------------------------------------------------ */
+
+.days {
+  position: absolute;
+  inset: 0;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.days::-webkit-scrollbar {
+  display: none;
+}
+.days[data-held] {
+  overflow: hidden;
+}
+.track {
+  position: relative;
+  display: flex;
+  width: calc(var(--col) * var(--count));
+  height: 100%;
+  /* With "Reduce motion" on, everything has a very short transition. Half
+     way through it the first jump would land a day too far. */
+  transition-property: none;
+}
+.day {
+  position: relative;
+  flex: none;
+  width: var(--col);
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.path {
+  position: absolute;
+  left: 0;
+  top: var(--sky);
+  width: 100%;
+  height: calc(var(--tall) * var(--drawn));
+}
+
+/* Stands on the ground at --x across and --y down. */
+.place {
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--x) * 100%);
+  top: calc(var(--sky) + var(--tall) * var(--y));
+  transform: translate(-50%, -100%);
+}
+.place[data-size="far"] {
+  display: var(--back, block);
+  margin-top: var(--lift, 0);
+}
+.place[data-size="middle"] {
+  z-index: 4;
+  margin-top: var(--middle-lift, 0);
+}
+.place[data-size="near"] {
+  z-index: 5;
+}
+.bagPhone {
+  margin-top: var(--bag-lift, 0);
+}
+.card {
+  --w: max(84px, clamp(60px, var(--col) * 0.215, 96px) * var(--size));
+}
+.card[data-size="far"] {
+  --w: max(78px, clamp(54px, var(--col) * 0.19, 86px) * var(--size));
+}
+.card[data-size="near"] {
+  --w: max(80px, clamp(66px, var(--col) * 0.236, 108px) * var(--size));
+}
+.card > :first-child {
+  aspect-ratio: var(--photo, 10 / 7);
+}
+.card[data-size="near"] > :first-child {
+  aspect-ratio: var(--near-photo, var(--photo, 10 / 7));
+}
+.card[data-size="middle"] {
+  --name: var(--words, 13px);
+}
+/* The name: three lines rather than one that is cut off. */
+.day:not([data-tight]) .card > :nth-child(3) {
+  -webkit-line-clamp: 3;
+}
+.more {
+  display: var(--more-tall, block);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.375rem);
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.more::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem;
+}
+.more[data-more="short"] {
+  display: var(--more-short, none);
+}
+
+/* ---- Her ----------------------------------------------------------------- */
+
+.figures {
+  z-index: 2;
+  pointer-events: none;
+}
+.her {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--col) * var(--x));
+  top: calc(var(--tall) * var(--down));
+  pointer-events: none;
+  will-change: transform;
+}
+/* The drawing has some empty space below the soles. */
+.her > div {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: var(--she);
+  transform: translate(-50%, 5.8%);
+}
+.her::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: -42px;
+  width: 96px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(30 50 65 / 0.42), transparent);
+}
+/* The figure itself lets touches through, so a swipe can begin on her. */
+.touch {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--x) * 100%);
+  top: calc(var(--sky) + var(--tall) * var(--y));
+  width: calc(var(--she) * 0.27);
+  height: calc(var(--she) * 0.97);
+  transform: translate(-50%, -100%);
+  border-radius: 2rem;
+  cursor: pointer;
+}
+
+/* Beside her head while nothing is chosen, like "+ Look" in the day list. */
+.toChoose {
+  position: absolute;
+  left: 78%;
+  top: 4%;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  height: 2.125rem;
+  padding: 0 0.625rem 0 0.375rem;
+  border: 1.5px dashed #302c7c;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.82);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* What she has on is for a later plan. */
+.toChoose[data-chosen] {
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  box-shadow: 0 6px 14px -8px rgb(34 58 74 / 0.5);
+}
+
+/* ---- While she is dressed here -------------------------------------------- */
+
+/* The dressing itself is in `dress-in-place.module.css`. Here everything
+   around her makes way: her own figure is the one in front, the plans slide
+   off, and the path leaves room for the rail under her. */
+.world[data-dressing] .day .path {
+  --below: calc(var(--frame-bottom) + 10rem);
+  --feet: calc(100cqh - var(--below));
+  --tall: calc(var(--feet) - var(--sky));
+  transform-origin: top;
+}
+.her[data-dressed] {
+  visibility: hidden;
+}
+.day[data-away] :is(.heading, .place) {
+  translate: -110cqw 0;
+}
+.day[data-away] .bagPhone {
+  translate: none;
+  opacity: 0;
+}
+.others[data-away] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heading,
+  .place,
+  .others {
+    transition:
+      translate 250ms cubic-bezier(0.3, 0.9, 0.4, 1),
+      opacity 200ms ease-out;
+  }
+}
+
+/* ---- Who else is coming --------------------------------------------------- */
+
+.others {
+  position: absolute;
+  z-index: 6;
+  right: 0.625rem;
+  top: calc(var(--frame-top) + 1rem);
+  display: grid;
+  gap: 0.5rem;
+}
+.other {
+  display: grid;
+  justify-items: center;
+  width: 3.5rem;
+  padding: 0.3125rem 0.25rem 0.25rem;
+  border-radius: 1rem;
+  cursor: pointer;
+}
+.other > span:first-child {
+  display: block;
+  width: 100%;
+  height: 3.25rem;
+  overflow: hidden;
+}
+.other > span:first-child > * {
+  height: 7.5rem;
+  margin-inline: auto;
+}
+.other > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+}
+@media (min-width: 900px) {
+  .others {
+    right: 1.25rem;
+  }
+}
+
+/* ---- Words --------------------------------------------------------------- */
+
+.heading {
+  position: absolute;
+  z-index: 4;
+  left: 1.125rem;
+  top: calc(var(--frame-top) + 1rem);
+  max-width: min(15rem, 62%);
+}
+.heading h2 {
+  font-size: 2.125rem;
+  line-height: 2.375rem;
+  letter-spacing: 0;
+}
+.heading[data-long] .onPhone h2 {
+  font-size: 1.625rem;
+  line-height: 1.8125rem;
+}
+@container screen (height < 700px) {
+  .heading .onPhone h2.name {
+    font-size: 1.375rem;
+    line-height: 1.5rem;
+  }
+}
+.lines {
+  margin-top: 0.125rem;
+  font-size: 0.90625rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+.late {
+  margin-top: 0.5rem;
+}
+/* Under the others at the right: at the left it would cover the first card. */
+@media (max-width: 899.9px) {
+  .late {
+    position: absolute;
+    top: 5.25rem;
+    left: calc(100cqw - 1.75rem);
+    margin: 0;
+    translate: -100% 0;
+  }
+  .world:not(:has(.other)) .late {
+    top: 0;
+  }
+  .world:has(.other:nth-child(2)) .late {
+    top: 10.75rem;
+  }
+}
+.onWide,
+.bagWide {
+  display: none;
+}
+@media (min-width: 900px) {
+  .onPhone,
+  .bagPhone {
+    display: none;
+  }
+  .onWide {
+    display: revert;
+  }
+  .bagWide {
+    display: block;
+  }
+  /* No room behind the cards: the Packing tab still counts what is left. */
+  .bagWide[data-back] {
+    display: var(--back, block);
+  }
+  .heading {
+    left: calc(var(--col) * 0.07);
+    top: calc(var(--frame-top) + 1.125rem);
+  }
+}
+
+/* A plan that was called off keeps its place, without its color. */
+.skipped {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+/* A day with nothing on it yet: a place for a card. */
+.empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.25rem;
+  width: calc(clamp(84px, var(--col) * 0.26, 116px) * var(--size));
+  aspect-ratio: 0.86;
+  border: 1.5px dashed #a58f70;
+  border-radius: 0.875rem;
+  background: rgb(253 250 244 / 0.8);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.empty:hover {
+  background: rgb(253 250 244 / 0.95);
+}

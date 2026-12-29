@@ -1,0 +1,260 @@
+/* The bag this look goes into: small on the rug, and seen from close by. */
+
+.thing {
+  position: absolute;
+  display: block;
+  /* The packing page's drawings bring their own size; here the place says. */
+  filter: drop-shadow(0 1px 1px rgb(60 44 30 / 0.35));
+}
+.thing :is(svg, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- On the rug --------------------------------------------------------- */
+
+/* Its drawing is 150 by 124 with the bag from 10 to 102 and its feet at 110.
+   `--k` is how large one of the drawing's pixels is here. */
+.small {
+  position: absolute;
+  width: calc(92 * var(--k));
+  height: calc(104 * var(--k));
+}
+.case {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: calc(9 * var(--k));
+  cursor: pointer;
+}
+.drawn {
+  position: absolute;
+  top: calc(-6 * var(--k));
+  left: calc(-10 * var(--k));
+  width: calc(150 * var(--k));
+  height: calc(124 * var(--k));
+  pointer-events: none;
+  transition: transform 200ms var(--spring);
+}
+/* It rises when a piece is held above it. */
+.small[data-over] .drawn {
+  transform: translateY(-4px) scale(1.07);
+}
+.drawn > * {
+  transition: opacity 180ms ease-out;
+}
+.drawn > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.case:not([data-shut]) .drawn > img:last-child,
+.case[data-shut] .drawn > :not(:last-child) {
+  opacity: 0;
+}
+/* Any other kind, as high as it stands beside a suitcase. */
+.standing {
+  --tall: calc(0.9 * var(--high) * var(--k));
+  --wide: calc(96 * var(--k));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  transition: transform 200ms var(--spring);
+}
+.standing::before {
+  position: absolute;
+  bottom: calc(-3 * var(--k));
+  width: 80%;
+  height: calc(10 * var(--k));
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(60 30 30 / 0.42), transparent);
+  content: "";
+}
+.standing > * {
+  position: relative;
+}
+.small[data-over] .standing {
+  transform: translateY(-4px) scale(1.07);
+}
+.smallInside {
+  position: absolute;
+  inset: 45% 37.5% 24% 11.5%;
+}
+
+/* ---- From close by ------------------------------------------------------ */
+
+.rail {
+  overflow: hidden;
+  height: 166px;
+  border-radius: 22px;
+  animation: opens 260ms cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+@keyframes opens {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.panel {
+  width: 386px;
+  height: 186px;
+  padding: 6px 4px 0;
+  border: 0;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.7);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 12px 0 14px;
+}
+.bagName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* On a narrow phone the name goes first, and "Pack all 3" says the rest. */
+@media (max-width: 24rem) {
+  .rail .count[data-said] {
+    display: none;
+  }
+}
+/* On the smallest phones the name matters more than the space around it. */
+@media (max-width: 22rem) {
+  .head {
+    gap: 5px;
+    padding: 0 10px;
+  }
+}
+.body {
+  display: flex;
+  gap: 8px;
+  height: 116px;
+  padding: 0 10px 8px;
+}
+/* What is missing. With more than two of them the row slides. */
+.beside {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  max-width: 52%;
+  margin: -4px 0 0 -4px;
+  padding: 7px 4px 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.beside::-webkit-scrollbar {
+  display: none;
+}
+/* Three of them stand whole beside the bag, too small there for names. */
+.rail .body {
+  container-type: inline-size;
+}
+.rail .beside[data-many="3"] :is(.waiting, .tile) {
+  --size: calc((52cqi - 24px) / 3);
+  width: var(--size);
+}
+.waiting > button {
+  display: block;
+  width: 100%;
+}
+.rail .beside[data-many="3"] .name {
+  display: none;
+}
+/* A mouse can't slide the row, so there they stand in two, without names. */
+.panel .beside[data-many] {
+  display: grid;
+  grid-template-rows: repeat(2, 46px);
+  grid-auto-flow: column;
+}
+.panel .beside[data-many] :is(.waiting, .tile) {
+  --size: 46px;
+  width: 46px;
+}
+.panel .beside[data-many] .name {
+  display: none;
+}
+.panel .beside[data-many] .letter {
+  top: -4px;
+  left: -3px;
+  scale: 0.85;
+}
+.panel .beside[data-many] .other {
+  top: 26px;
+}
+.waiting {
+  position: relative;
+  flex: none;
+  width: 62px;
+}
+.waiting .tile {
+  --size: 62px;
+}
+.tile [data-side] {
+  display: none;
+}
+.name {
+  display: block;
+  overflow: hidden;
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.letter {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+}
+.other {
+  position: absolute;
+  top: 40px;
+  right: -4px;
+  filter: drop-shadow(0 1px 2px rgb(60 44 30 / 0.4));
+}
+/* Cut from a drawing of 300 by 150, a little inside its edges. */
+.tray {
+  position: relative;
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  max-width: 280px;
+  margin: 0 auto;
+  overflow: hidden;
+  aspect-ratio: 274 / 108;
+  border-radius: 0 0 5% 5% / 0 0 13% 13%;
+}
+.tray > img {
+  position: absolute;
+  top: -9.26%;
+  left: -3.28%;
+  width: 109.5%;
+  max-width: none;
+  height: auto;
+}
+.trayInside {
+  position: absolute;
+  inset: 5% 4% 20.5% 4%;
+}

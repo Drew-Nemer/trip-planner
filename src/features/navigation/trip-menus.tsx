@@ -2,13 +2,19 @@
 
 import {
   Check,
-  ChevronsUpDown,
-  Ellipsis,
+  ChevronDown,
+  CircleHelp,
+  ClipboardCheck,
   ListChecks,
+  Map as MapIcon,
   PawPrint,
+  Plus,
+  Settings2,
+  UserPlus,
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,9 +23,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { APP_NAME } from "@/lib/app";
+import { useToday } from "@/components/use-today";
+import { openHelp } from "@/features/guide/help-button";
 import { routes } from "@/lib/routes";
+import { nearTrips } from "./near-trips";
 import type { TripLink } from "./queries";
+import { OpenTrip } from "./trip-place";
+import {
+  openTripChecks,
+  openTripSettings,
+  thingsToCheck,
+} from "./trip-settings";
 
 type Props = {
   spaceKey: string;
@@ -28,86 +42,148 @@ type Props = {
 };
 
 /** Tall enough for a thumb, which the menu's stock rows are not. */
-const ROW = "min-h-11 cursor-pointer px-3 text-[15px]";
+const ROW =
+  "min-h-11 cursor-pointer gap-3 rounded-lg px-3 text-[15px] font-semibold [&_svg:not([class*=size-])]:size-5";
 
-/** The household's trips, with a tick on the one that is open. */
-function TripRows({ spaceKey, tripId, trips }: Props) {
+/** The nearest trips, with a tick on the open one. */
+function NearTrips({ spaceKey, tripId, trips }: Props) {
+  const today = useToday();
+  // An only trip is the one whose name was just tapped.
+  if (trips.length < 2) return null;
   return (
     <>
-      <DropdownMenuLabel className="eyebrow px-3 pt-2">Trips</DropdownMenuLabel>
-      {trips.map((trip) => (
+      <DropdownMenuLabel className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">
+        Trips
+      </DropdownMenuLabel>
+      {nearTrips(trips, tripId, today).map((trip) => (
         <DropdownMenuItem key={trip.id} asChild className={ROW}>
-          <Link href={routes.overview(spaceKey, trip.id)}>
+          <OpenTrip spaceKey={spaceKey} trip={trip}>
             <span className="min-w-0 flex-1 truncate">{trip.name}</span>
             {trip.id === tripId && <Check aria-label="Open now" />}
-          </Link>
+          </OpenTrip>
         </DropdownMenuItem>
       ))}
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild className={ROW}>
-        <Link href={routes.space(spaceKey)}>All trips and new trip</Link>
-      </DropdownMenuItem>
     </>
   );
 }
 
-/** The top of the side menu on a computer: which trip this is, and the others. */
-export function TripSwitcher({
+/** What to check before the trip, and how many. Counted as the menu opens. */
+function ChecksRow() {
+  const [count] = useState(thingsToCheck);
+  if (count === null) return null;
+  return (
+    <DropdownMenuItem className={ROW} onSelect={openTripChecks}>
+      <ClipboardCheck />
+      <span className="flex-1">Things to check</span>
+      {count > 0 && (
+        <span className="text-muted-foreground tabular-nums">{count}</span>
+      )}
+    </DropdownMenuItem>
+  );
+}
+
+export type MenuProps = Props & { hasPets: boolean };
+
+/**
+ * Everything that is not one of the areas: the rest of this trip, its
+ * settings, help, and the other trips. The trip's name opens it. Dressing is
+ * not in it: it is no place of its own, and opens from the figure or a look
+ * wherever one is shown.
+ */
+function MenuRows({ hasPets, ...props }: MenuProps) {
+  const { spaceKey, tripId } = props;
+  return (
+    <DropdownMenuContent
+      align="start"
+      sideOffset={10}
+      className="w-68 rounded-3xl p-2"
+    >
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.todos(spaceKey, tripId)}>
+          <ListChecks /> To-dos
+        </Link>
+      </DropdownMenuItem>
+      <ChecksRow />
+      {hasPets && (
+        <DropdownMenuItem asChild className={ROW}>
+          <Link href={routes.pets(spaceKey, tripId)}>
+            <PawPrint /> Pets
+          </Link>
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.coming(spaceKey, tripId)}>
+          <UserPlus /> Invite someone
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.profile(spaceKey, { tripId })}>
+          <Users /> Profile
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem className={ROW} onSelect={openTripSettings}>
+        <Settings2 /> Trip settings
+      </DropdownMenuItem>
+      <DropdownMenuItem className={ROW} onSelect={openHelp}>
+        <CircleHelp /> Help and how-tos
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <NearTrips {...props} />
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.space(spaceKey)}>
+          <MapIcon /> All trips
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.newTrip(spaceKey, { tripId })}>
+          <Plus /> New trip
+        </Link>
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  );
+}
+
+const MENU_NAME = "More of this trip, and other trips";
+
+/** From tablet width up: the trip's name, at the left end of the one bar. */
+export function TripMenu({
   tripName,
-  ...props
-}: Props & { tripName: string }) {
+  ...menu
+}: MenuProps & { tripName: string }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="hidden min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl px-3 text-left hover:bg-accent lg:flex">
-        <span className="min-w-0 flex-1">
-          <span className="eyebrow block">{APP_NAME}</span>
-          <span className="block truncate font-semibold">{tripName}</span>
+      <DropdownMenuTrigger
+        aria-label={`${tripName}. ${MENU_NAME}`}
+        data-tour="help"
+        className="flex h-11 min-w-0 cursor-pointer items-center gap-1 rounded-[0.875rem] pr-2 pl-3 text-[15px] font-bold hover:bg-accent"
+      >
+        <span className="as-typed max-w-24 truncate min-[820px]:max-w-28 lg:max-w-44 xl:max-w-64 group-has-[[data-days]:not([style*='display:_none']_*)]/trip:xl:max-w-44 group-has-[[data-days=named]:not([style*='display:_none']_*)]/trip:xl:max-2xl:max-w-32">
+          {tripName}
         </span>
-        <ChevronsUpDown
+        <ChevronDown
           className="size-4 shrink-0 text-muted-foreground"
           aria-hidden
         />
-        <span className="sr-only">Switch trip</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60 rounded-2xl p-1.5">
-        <TripRows {...props} />
-      </DropdownMenuContent>
+      <MenuRows {...menu} />
     </DropdownMenu>
   );
 }
 
-/** On a phone, everything that is not one of the four areas. */
-export function MoreMenu({ hasPets, ...props }: Props & { hasPets: boolean }) {
-  const { spaceKey, tripId } = props;
+/**
+ * On a phone the title of the page opens the same menu. The button lies over
+ * the title and its line, so all of it can be tapped.
+ */
+export function TitleMenu(menu: MenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="More"
-        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent sm:hidden"
-      >
-        <Ellipsis className="size-5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64 rounded-2xl p-1.5">
-        <DropdownMenuItem asChild className={ROW}>
-          <Link href={routes.todos(spaceKey, tripId)}>
-            <ListChecks /> To-dos
-          </Link>
-        </DropdownMenuItem>
-        {hasPets && (
-          <DropdownMenuItem asChild className={ROW}>
-            <Link href={routes.pets(spaceKey, tripId)}>
-              <PawPrint /> Pets
-            </Link>
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem asChild className={ROW}>
-          <Link href={`${routes.space(spaceKey)}#people`}>
-            <Users /> People and invite
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <TripRows {...props} />
-      </DropdownMenuContent>
+        aria-label={MENU_NAME}
+        data-tour="help"
+        className="absolute -inset-x-1.5 -inset-y-1 cursor-pointer rounded-2xl active:bg-foreground/5 md:hidden"
+      />
+      <MenuRows {...menu} />
     </DropdownMenu>
   );
 }

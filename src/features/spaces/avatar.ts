@@ -29,3 +29,26 @@ export function figureOf(avatar: Person["avatar"]): Figure {
     },
   };
 }
+
+/** Hair for people who are added by name alone, one after the other. */
+const NEXT_HAIR: Hair[] = [
+  { style: "short", color: "#221d1c" },
+  { style: "bob", color: "#dcbd7c" },
+  { style: "curly", color: "#a8502e" },
+  { style: "bun", color: "#221d1c" },
+  { style: "wavy", color: "#dcbd7c" },
+  { style: "pixie", color: "#4a3024" },
+];
+
+/**
+ * Hair nobody in the household has yet, for someone new. Nothing is guessed
+ * from a name: it only tells two figures apart until they pick their own.
+ */
+export function freshHair(taken: Hair[]): Hair {
+  const isTaken = ({ style, color }: Hair) =>
+    taken.some((hair) => hair.style === style && hair.color === color);
+  return (
+    NEXT_HAIR.find((hair) => !isTaken(hair)) ??
+    NEXT_HAIR[taken.length % NEXT_HAIR.length]
+  );
+}

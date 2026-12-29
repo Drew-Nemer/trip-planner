@@ -44,21 +44,34 @@ export function ActivityForm({
   action,
   activity,
   day,
+  start,
   tripMode = "drive",
   footer,
+  onSaved,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   activity?: Activity;
   /** The day a new plan starts on. */
   day?: string;
+  /** What is already known about a new plan. */
+  start?: Partial<
+    Pick<
+      Activity,
+      "title" | "category" | "status" | "start_time" | "end_time" | "end_day"
+    >
+  >;
   /** How the travellers usually get around on this trip. */
   tripMode?: TravelMode;
   footer?: ReactNode;
+  /** What comes after saving, in place of closing the sheet it is in. */
+  onSaved?: () => void;
 }) {
+  const known = activity ?? start;
   const hasJourney = Boolean(
     activity &&
       (activity.travel_mode ||
         activity.travel_minutes !== null ||
+        activity.spare_minutes !== null ||
         activity.leave_at ||
         activity.entry),
   );
@@ -76,6 +89,7 @@ export function ActivityForm({
       action={action}
       submitLabel="Save"
       footer={footer}
+      onSaved={onSaved}
       className="group space-y-4"
     >
       <Field label="What">
@@ -84,7 +98,7 @@ export function ActivityForm({
           className="input"
           required
           maxLength={120}
-          defaultValue={activity?.title}
+          defaultValue={known?.title}
           placeholder="Dinner, place to be decided"
         />
       </Field>
@@ -103,7 +117,7 @@ export function ActivityForm({
                   type="radio"
                   name="category"
                   value={value}
-                  defaultChecked={(activity?.category ?? "activity") === value}
+                  defaultChecked={(known?.category ?? "activity") === value}
                   className="sr-only"
                 />
                 <Icon className="size-4" /> {label}
@@ -133,7 +147,7 @@ export function ActivityForm({
             type="time"
             name="start_time"
             className="input"
-            defaultValue={activity?.start_time?.slice(0, 5) ?? ""}
+            defaultValue={known?.start_time?.slice(0, 5) ?? ""}
           />
         </Field>
         <Field
@@ -146,7 +160,7 @@ export function ActivityForm({
             type="time"
             name="end_time"
             className="input"
-            defaultValue={activity?.end_time?.slice(0, 5) ?? ""}
+            defaultValue={known?.end_time?.slice(0, 5) ?? ""}
           />
         </Field>
         <Field
@@ -157,7 +171,7 @@ export function ActivityForm({
             type="date"
             name="end_day"
             className="input"
-            defaultValue={activity?.end_day ?? ""}
+            defaultValue={known?.end_day ?? ""}
           />
         </Field>
       </div>
@@ -177,7 +191,7 @@ export function ActivityForm({
           <select
             name="status"
             className="input"
-            defaultValue={activity?.status ?? "planned"}
+            defaultValue={known?.status ?? "planned"}
           >
             {ACTIVITY_STATUS_VALUES.map((value) => (
               <option key={value} value={value}>
@@ -231,7 +245,19 @@ export function ActivityForm({
                 placeholder="30"
               />
             </Field>
-            <Field label="Leave at">
+            <Field label="Time to spare" hint="minutes">
+              <input
+                type="number"
+                name="spare_minutes"
+                className="input"
+                inputMode="numeric"
+                min={0}
+                max={720}
+                defaultValue={activity?.spare_minutes ?? ""}
+                placeholder="As usual"
+              />
+            </Field>
+            <Field label="Leave at" className="col-span-2">
               <input
                 type="time"
                 name="leave_at"
@@ -241,8 +267,9 @@ export function ActivityForm({
             </Field>
           </div>
           <p className="as-typed text-sm text-muted-foreground">
-            What you fill in here is locked in. Left blank, a car or a taxi gets
-            an estimate, and a shuttle, bus or train waits for you to say.
+            What you fill in here stays as you set it. Left blank, a drive or a
+            walk gets an estimate without live traffic, with time to spare to
+            match. For a shuttle, bus or train, say how long it takes.
           </p>
           <div className="flex items-end gap-3">
             <Field
@@ -265,7 +292,7 @@ export function ActivityForm({
                 defaultChecked={activity?.entry_ready ?? false}
                 className="sr-only"
               />
-              Have it
+              Got it
             </label>
           </div>
         </div>

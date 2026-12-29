@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { HAIR_STYLES } from "../croquis/croquis";
+import { SLOT_VALUES, slotFor } from "../garments";
+import { newPiece } from "../typed";
+import { hairSaid, withHair } from "./hair-note";
+import { FIRST, shortName, shortNames } from "./names";
+
+describe("short names on hangers", () => {
+  it.each([
+    ["Camel double-breasted wool coat", "Wool coat"],
+    ["White puffer jacket", "Puffer"],
+    ["Cream cable knit sweater", "Sweater"],
+    ["Black turtleneck", "Turtleneck"],
+    ["Plaid pleated mini skirt", "Mini skirt"],
+    ["Brown cowboy boots", "Cowboy"],
+    ["Black crossbody bag", "Crossbody"],
+    ["Coat", "Coat"],
+    ["Black", "Black"],
+  ])("%s is %s", (name, short) => {
+    expect(shortName(name)).toBe(short);
+  });
+
+  const side = (...names: string[]) => [
+    ...shortNames(names.map((name, id) => ({ id: `${id}`, name }))).values(),
+  ];
+  it("tells two of the same kind apart by what differs", () => {
+    expect(side("Cream sweater", "Grey sweater", "Silk blouse")).toEqual([
+      "Cream",
+      "Grey",
+      "Silk blouse",
+    ]);
+    expect(side("Black snow boots", "Brown snow boots", "Heels")).toEqual([
+      "Black",
+      "Brown",
+      "Heels",
+    ]);
+  });
+  it("leaves two of the same name their short name", () => {
+    expect(side("Black turtleneck", "Black turtleneck")).toEqual([
+      "Turtleneck",
+      "Turtleneck",
+    ]);
+  });
+});
+
+describe("hair in the styling note", () => {
+  it("reads back every style it writes", () => {
+    for (const style of HAIR_STYLES) {
+      expect(hairSaid(withHair("Red lip", style))).toBe(style);
+    }
+  });
+  it("changes only the hair", () => {
+    expect(withHair("Sleek low bun, red lip", "braids")).toBe(
+      "Braids, red lip",
+    );
+    expect(withHair("Red lip, blonde bob wig", "ponytail")).toBe(
+      "Red lip, blonde ponytail",
+    );
+    expect(withHair("Top knot, red lip", null)).toBe("Red lip");
+    expect(withHair("Top knot", null)).toBe("");
+  });
+});
+
+describe("the first piece of a part", () => {
+  it.each(SLOT_VALUES)("the example for %s goes in that part", (slot) => {
+    expect(slotFor(newPiece(FIRST[slot].like, slot, null))).toBe(slot);
+  });
+});

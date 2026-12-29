@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { routes, spaceKeyIn } from "@/lib/routes";
+import { pageIn } from "@/lib/routes";
 
 /**
  * A way back in for someone who has their invite link but not the page: an
@@ -16,20 +16,17 @@ export function InviteLinkBox() {
 
   return (
     <form
-      className="card p-5"
+      className="text-left"
       onSubmit={(event) => {
         event.preventDefault();
-        const spaceKey = spaceKeyIn(value);
-        if (spaceKey) router.push(routes.space(spaceKey));
+        const page = pageIn(value);
+        if (page) router.push(page);
         else setUnreadable(true);
       }}
     >
-      <label htmlFor="invite-link" className="font-display text-xl">
-        Already have an invite link?
+      <label htmlFor="invite-link" className="sr-only">
+        Paste your link
       </label>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">
-        Paste it here to open your trips.
-      </p>
       <div className="flex items-center gap-2">
         <input
           id="invite-link"
@@ -40,6 +37,8 @@ export function InviteLinkBox() {
           }}
           className="input flex-1"
           placeholder="Paste your link"
+          // biome-ignore lint/a11y/noAutofocus: only where a tap has just asked for this line
+          autoFocus
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -48,13 +47,13 @@ export function InviteLinkBox() {
         <button
           type="submit"
           aria-label="Open my trips"
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-pine text-white hover:bg-pine-deep"
+          className="btn-icon btn-primary size-12"
         >
           <ArrowRight className="size-5" />
         </button>
       </div>
       {unreadable && (
-        <p role="alert" className="mt-2 text-sm text-clay">
+        <p role="alert" className="mt-2 text-sm font-semibold text-clay">
           That doesn’t look like an invite link. Copy the whole link and paste
           it again.
         </p>

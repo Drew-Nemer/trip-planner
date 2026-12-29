@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hintsFor, slotByName, slotFor } from "./garments";
-import { parseInspo } from "./inspo";
+import { slotByName, slotFor } from "./garments";
+import { linksIn } from "./links-in";
 import { inWearingOrder, whenLabel } from "./when";
 
 const piece = (name: string, category = "clothing") =>
@@ -16,6 +16,28 @@ describe("slotFor", () => {
     ["Crossbody bag", "bag"],
     ["Gold hoops", "accessory"],
     ["Tights", "under"],
+    // Worn from the shoulders down, or in two halves that go together
+    ["Swimsuit", "dress"],
+    ["Bathing suit", "dress"],
+    ["Bikini", "dress"],
+    ["Pajamas", "dress"],
+    ["Pyjama set", "dress"],
+    ["Nightgown", "dress"],
+    ["Matching set", "dress"],
+    ["Snowsuit", "dress"],
+    ["White snow bibs", "dress"],
+    // One half of them
+    ["Bikini top", "top"],
+    ["Rash guard", "top"],
+    ["Pajama top", "top"],
+    ["Bikini bottoms", "bottom"],
+    ["Swim trunks", "bottom"],
+    ["Pajama pants", "bottom"],
+    ["Suit jacket", "layer"],
+    ["Suit pants", "bottom"],
+    ["Fluffy robe", "layer"],
+    ["Dressing gown", "layer"],
+    ["Boxers", "under"],
   ])("puts %s in the %s slot", (name, slot) => {
     expect(slotFor(piece(name))).toBe(slot);
   });
@@ -33,6 +55,10 @@ describe("slotFor", () => {
   it("knows when a name does not say where it is worn", () => {
     expect(slotByName("Docs")).toBeNull();
     expect(slotByName("Ankle boots")).toBe("shoes");
+    for (const hat of ["Fedora", "Ear muffs", "Silk headscarf", "Navy hijab"])
+      expect(slotByName(hat)).toBe("accessory");
+    for (const hose of ["Pantyhose", "Nude panty hose", "Black nylons"])
+      expect(slotByName(hose)).toBe("under");
   });
 });
 
@@ -63,24 +89,10 @@ describe("when an outfit is worn", () => {
   });
 });
 
-describe("hintsFor", () => {
-  it("says nothing about an empty outfit", () => {
-    expect(hintsFor(new Set())).toEqual([]);
-  });
-
-  it("notices a missing half and missing shoes, but a dress is complete", () => {
-    expect(hintsFor(new Set(["top"] as const))).toEqual([
-      "No bottom yet",
-      "No shoes yet",
-    ]);
-    expect(hintsFor(new Set(["dress", "shoes"] as const))).toEqual([]);
-  });
-});
-
-describe("parseInspo", () => {
+describe("linksIn", () => {
   it("keeps web links and labels them by site", () => {
     expect(
-      parseInspo("https://www.tiktok.com/@a/video/1\npinterest.com/pin/2 nope"),
+      linksIn("https://www.tiktok.com/@a/video/1\npinterest.com/pin/2 nope"),
     ).toEqual([
       { href: "https://www.tiktok.com/@a/video/1", label: "tiktok.com" },
       { href: "https://pinterest.com/pin/2", label: "pinterest.com" },
@@ -88,7 +100,16 @@ describe("parseInspo", () => {
   });
 
   it("drops anything that is not a web link", () => {
-    expect(parseInspo("javascript:alert(1).x")).toEqual([]);
-    expect(parseInspo(null)).toEqual([]);
+    expect(linksIn("javascript:alert(1).x")).toEqual([]);
+    expect(linksIn(null)).toEqual([]);
+  });
+
+  it("finds a link among the words of a note", () => {
+    expect(
+      linksIn("Hair up.Tape for the dress. Like www.vogue.com/a, or etsy.com."),
+    ).toEqual([
+      { href: "https://www.vogue.com/a", label: "vogue.com" },
+      { href: "https://etsy.com/", label: "etsy.com" },
+    ]);
   });
 });

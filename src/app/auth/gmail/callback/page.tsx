@@ -1,0 +1,239 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import Link from "next/link";
+import { type ReactNode, Suspense } from "react";
+import { frost } from "@/components/kit/day/frost";
+import { TicketPaper } from "@/features/bookings/ticket-paper";
+import { SceneLoading } from "@/features/first-look/scene-loading";
+import { ScenePage, SceneTitle } from "@/features/first-look/scene-page";
+import { addGmailFinds } from "@/features/gmail/actions";
+import { FoundBookings } from "@/features/gmail/found-bookings";
+import { GMAIL_CHECK, passFor, readCheck } from "@/features/gmail/google";
+import {
+  plansToOffer,
+  readBookingEmails,
+  type Unread,
+} from "@/features/gmail/search";
+import type { Scene } from "@/features/pictures/scenery";
+import { sceneOfTrip } from "@/features/pictures/trip-scenery";
+import { ticket } from "@/features/support/objects";
+import {
+  ScenePage as NotePage,
+  SCENE_BUTTON,
+} from "@/features/support/scene-page";
+import { getTrip } from "@/features/trips/queries";
+import { eachDay } from "@/lib/dates";
+import { db, unwrap } from "@/lib/db";
+import { routes } from "@/lib/routes";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "From your Gmail" };
+
+type Answer = Promise<{ code?: string; state?: string }>;
+
+const PANEL = cn(frost("open"), "rounded-[1.625rem] p-3");
+
+/**
+ * Where Google sends her back to after "Check my Gmail". Reads her likely
+ * booking emails once, shows the plans found for her to keep or leave out,
+ * and holds on to nothing else.
+ */
+export default function GmailFindsPage({
+  searchParams,
+}: {
+  searchParams: Answer;
+}) {
+  return (
+    <Suspense fallback={<Looking />}>
+      <Finds answer={searchParams} />
+    </Suspense>
+  );
+}
+
+/** Blank tickets where the found ones will lie. */
+function Looking() {
+  return (
+    <SceneLoading>
+      <SceneTitle size="small">Looking through your booking emails…</SceneTitle>
+      <div
+        aria-hidden
+        className={cn(PANEL, "mt-4 flex animate-pulse flex-col gap-2.5")}
+      >
+        {["first", "second", "third"].map((ticket) => (
+          <TicketPaper
+            key={ticket}
+            className="h-18.5 [--stub:3.25rem] lg:[--stub:3.25rem]"
+            stub={null}
+          >
+            <span className="flex-1" />
+          </TicketPaper>
+        ))}
+      </div>
+    </SceneLoading>
+  );
+}
+
+/** What came of the check when there is nothing to add, and the way back. */
+function Note({
+  title,
+  scene,
+  back,
+  unread = [],
+  children,
+}: {
+  title: string;
+  scene?: Scene;
+  /** The trip. Without one it leads to the start. */
+  back?: string;
+  unread?: Unread[];
+  children: ReactNode;
+}) {
+  return (
+    <NotePage
+      scene={scene}
+      objects={unread.length > 0 ? [] : [{ picture: ticket, width: 210 }]}
+      title={title}
+      actions={
+        <Link href={back ?? "/"} className={SCENE_BUTTON}>
+          {back ? "Back to your trip" : "Back to the start"}
+        </Link>
+      }
+    >
+      {children}
+      <CouldNotRead unread={unread} />
+    </NotePage>
+  );
+}
+
+/** The most unread emails named; the rest are counted. */
+const MOST_NAMED = 5;
+
+/**
+ * Booking emails that could not be read, by sender and subject, so that
+ * none goes missing without a word. Nothing else of them is shown or kept.
+ */
+function CouldNotRead({ unread }: { unread: Unread[] }) {
+  if (unread.length === 0) return null;
+  const one = unread.length === 1;
+  return (
+    <section className={cn(PANEL, "mt-4 px-4 text-left text-sm font-medium")}>
+      <h2 className="text-base font-bold">
+        {one
+          ? "One booking email couldn’t be read"
+          : `${unread.length} booking emails couldn’t be read`}
+      </h2>
+      <ul className="mt-1.5 space-y-1.5">
+        {unread.slice(0, MOST_NAMED).map((email, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, shown once
+          <li key={at} className="as-typed break-words">
+            <span className="font-bold">{email.sender}</span>
+            {email.subject && `: ${email.subject}`}
+          </li>
+        ))}
+      </ul>
+      {unread.length > MOST_NAMED && (
+        <p className="mt-1.5">and {unread.length - MOST_NAMED} more</p>
+      )}
+      <p className="mt-1.5 text-muted-foreground">
+        {one ? "If it’s" : "If one is"} for this trip, copy the email, then tap
+        the plus on your trip and paste it.
+      </p>
+    </section>
+  );
+}
+
+async function Finds({ answer }: { answer: Answer }) {
+  const { code, state } = await answer;
+  const check = readCheck((await cookies()).get(GMAIL_CHECK)?.value);
+  if (!check) {
+    return (
+      <Note title="This check has run out">
+        Open your trip and choose “Check my Gmail” again.
+      </Note>
+    );
+  }
+  const back = routes.trip(check.spaceKey, check.tripId);
+  const [trip, scene] = await Promise.all([
+    getTrip(check.spaceKey, check.tripId),
+    sceneOfTrip(check.spaceKey, check.tripId),
+  ]);
+  if (!code || state !== check.state) {
+    return (
+      <Note title="Gmail wasn’t checked" scene={scene} back={back}>
+        Nothing was read and nothing changed. You can try again, or paste a
+        booking email behind the plus.
+      </Note>
+    );
+  }
+
+  const around = { from: trip.start_date, to: trip.end_date };
+  const found = await (async () => {
+    try {
+      const pass = await passFor(code, check);
+      return pass ? await readBookingEmails(pass, around) : null;
+    } catch (fault) {
+      // The fault only; never an email or the pass.
+      console.error(fault instanceof Error ? fault.message : "Gmail fault");
+      return null;
+    }
+  })();
+  if (!found) {
+    return (
+      <Note title="Gmail couldn’t be read just now" scene={scene} back={back}>
+        Nothing changed. You can try again, or paste a booking email behind the
+        plus.
+      </Note>
+    );
+  }
+
+  const onThePlan = unwrap(
+    await db(check.spaceKey)
+      .from("activities")
+      .select("confirmation, day, category, title, start_time")
+      .eq("trip_id", trip.id)
+      .not("confirmation", "is", null),
+  );
+  const { fresh, already } = plansToOffer(found.plans, around, onThePlan);
+  if (fresh.length === 0) {
+    return (
+      <Note
+        title="No new bookings found"
+        scene={scene}
+        back={back}
+        unread={found.unread}
+      >
+        {already > 0
+          ? `The ${already === 1 ? "booking" : `${already} bookings`} in your Gmail for these days ${already === 1 ? "is" : "are"} already on the plan.`
+          : `${found.emails} booking ${found.emails === 1 ? "email was" : "emails were"} looked at, and none is for this trip’s days.`}
+      </Note>
+    );
+  }
+
+  // The plan takes eight at a time; the rest turn up on the next check.
+  const offered = fresh.slice(0, 8);
+  return (
+    <ScenePage scene={scene}>
+      <SceneTitle size="small">From your Gmail</SceneTitle>
+      {fresh.length > offered.length && (
+        <p className="mt-1 text-center font-semibold text-pretty">
+          The first {offered.length} of {fresh.length}. Check again after these
+          for the rest.
+        </p>
+      )}
+      <section
+        className={cn(
+          PANEL,
+          "mt-4 flex flex-col gap-2.5 [--stick:calc(env(safe-area-inset-bottom)+0.625rem)]",
+        )}
+      >
+        <FoundBookings
+          bookings={offered}
+          days={eachDay(trip.start_date, trip.end_date)}
+          back={back}
+          onAdd={addGmailFinds.bind(null, check.spaceKey, check.tripId)}
+        />
+      </section>
+      <CouldNotRead unread={found.unread} />
+    </ScenePage>
+  );
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityCategory } from "@/lib/database.types";
-import { planKind, wantsOutfit } from "./kinds";
+import { isMoment, isReturn, planKind, returnsTo, wantsOutfit } from "./kinds";
 
 const kind = (title: string, category: ActivityCategory) =>
   planKind({ title, category });
@@ -57,5 +57,74 @@ describe("planKind", () => {
     expect(kind("Unpacking the history of Stowe", "food").outfit).toBe(
       "wanted",
     );
+  });
+});
+
+describe("the way back", () => {
+  it("knows a trip back to the stay by its name", () => {
+    for (const title of [
+      "Back to Field Guide Lodge",
+      "Back to the lodge",
+      "Return to the hotel",
+      "Head back",
+    ]) {
+      expect(isReturn({ title, category: "travel" }), title).toBe(true);
+    }
+    expect(isReturn({ title: "Backcountry tour", category: "activity" })).toBe(
+      false,
+    );
+    expect(isReturn({ title: "Dinner at Back Bay", category: "food" })).toBe(
+      false,
+    );
+  });
+
+  it("shows it as the way back, and a named ride by the ride", () => {
+    expect(kind("Back to Field Guide Lodge", "travel").label).toBe("Way back");
+    expect(kind("Shuttle back to the lodge", "travel").label).toBe("Shuttle");
+    expect(kind("Back to Field Guide Lodge", "travel").outfit).toBe("optional");
+  });
+
+  it("names where it ends", () => {
+    expect(returnsTo("Back to the Field Guide Lodge")).toBe(
+      "Field Guide Lodge",
+    );
+    expect(returnsTo("Back to Trapp Family Lodge")).toBe("Trapp Family Lodge");
+  });
+});
+
+describe("moments", () => {
+  const plan = (
+    title: string,
+    category: ActivityCategory,
+    end_time: string | null = null,
+  ) => ({ title, category, end_time });
+
+  it("counts getting up, lights out, getting ready and packing as a point in the day", () => {
+    expect(isMoment(plan("Wake up", "downtime"))).toBe(true);
+    expect(isMoment(plan("Get up", "other"))).toBe(true);
+    expect(isMoment(plan("Lights out", "downtime"))).toBe(true);
+    expect(isMoment(plan("Get ready", "downtime"))).toBe(true);
+    expect(isMoment(plan("Pack", "downtime"))).toBe(true);
+  });
+
+  it("counts a stay as two moments, check-in and check-out", () => {
+    expect(isMoment(plan("Fieldstone Lodge", "lodging", "11:00"))).toBe(true);
+    expect(kind("Fieldstone Lodge", "lodging").moment).toBe(true);
+  });
+
+  it("lets anything that was given an end time last", () => {
+    expect(isMoment(plan("Nap", "downtime", "15:00"))).toBe(false);
+    expect(isMoment(plan("Get ready", "downtime", "19:00"))).toBe(false);
+  });
+
+  it("leaves things that take time as they are", () => {
+    for (const [title, category] of [
+      ["Dinner at the inn", "food"],
+      ["Afternoon in", "downtime"],
+      ["Train to Waterbury", "travel"],
+      ["Ski day", "activity"],
+    ] as const) {
+      expect(isMoment(plan(title, category)), title).toBe(false);
+    }
   });
 });

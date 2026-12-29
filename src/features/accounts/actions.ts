@@ -3,11 +3,25 @@
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { type AccountClient, accountClient, signedInEmail } from "@/lib/auth";
+import { holdMe } from "@/features/spaces/me";
+import { getSpace, listPeople } from "@/features/spaces/queries";
+import {
+  type AccountClient,
+  accountClient,
+  signedInEmail,
+  signedInPerson,
+} from "@/lib/auth";
 import { db, unwrap } from "@/lib/db";
 import { id } from "@/lib/forms";
+import { tellAccount } from "./agree-on-me";
 import { saveSpace } from "./save";
-import { PENDING_SPACE, SIGN_IN_PATH } from "./sign-in";
+import {
+  OWN_SPACES,
+  ownSpaces,
+  PENDING_SPACE,
+  pendingSave,
+  SIGN_IN_PATH,
+} from "./sign-in";
 
 /** Where Google sends the person back to: this app, at the address in use. */
 async function returnAddress(): Promise<string> {
@@ -27,31 +41,68 @@ async function goToGoogle(client: AccountClient): Promise<never> {
   redirect(data.url);
 }
 
-/** Signs in from the start page, to get back to trips saved earlier. */
-export async function continueWithGoogle() {
+/** For a cookie that is needed only until Google sends the person back. */
+const whileAway = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: SIGN_IN_PATH,
+  maxAge: 10 * 60,
+});
+
+/**
+ * Signs in from the start page, to get back to trips saved earlier. `own`
+ * are the households this device started without an account, for someone who
+ * has none saved yet.
+ */
+export async function continueWithGoogle(own?: unknown) {
+  (await cookies()).set(OWN_SPACES, ownSpaces(own), whileAway());
   await goToGoogle(await accountClient());
 }
 
 /**
  * Saves the open space to the person's Google account, signing them in on
  * the way if need be. The space is remembered in a cookie meanwhile, so its
- * key is never part of an address sent to Google or Supabase.
+ * key is never part of an address sent to Google or Supabase. `backTo` is
+ * the page of the space to land on afterwards, when it is not its own page.
  */
-export async function saveSpaceToAccount(spaceKey: string) {
+export async function saveSpaceToAccount(spaceKey: string, backTo?: unknown) {
   const client = await accountClient(spaceKey);
   if (await signedInEmail(client)) {
     await saveSpace(client, spaceKey);
     refresh();
     return;
   }
-  (await cookies()).set(PENDING_SPACE, spaceKey, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: SIGN_IN_PATH,
-    maxAge: 10 * 60,
-  });
+  (await cookies()).set(
+    PENDING_SPACE,
+    pendingSave(spaceKey, backTo),
+    whileAway(),
+  );
   await goToGoogle(client);
+}
+
+/**
+ * "This is me": keeps who uses this device in a household, and on their
+ * Google account too when they are signed in, so their next device knows.
+ * Null when it is nobody in particular.
+ */
+export async function setMe(spaceKey: string, personId: string | null) {
+  const [space, people] = await Promise.all([
+    getSpace(spaceKey),
+    listPeople(spaceKey),
+  ]);
+  if (personId !== null && !people.some((person) => person.id === personId)) {
+    throw new Error("Nobody here goes by that id");
+  }
+  await holdMe(space.id, personId);
+  try {
+    const client = await accountClient(spaceKey);
+    const account = await signedInPerson(client);
+    if (account) await tellAccount(client, account.id, space.id, personId);
+  } catch (fault) {
+    console.error(fault);
+  }
+  refresh();
 }
 
 /** Takes an account off a space. The private link keeps working for all. */
@@ -65,9 +116,11 @@ export async function removeAccount(spaceKey: string, userId: string) {
   refresh();
 }
 
-/** Signs out on this device only. Saved spaces stay saved. */
+/**
+ * Signs out on this device only. Saved spaces stay saved. The page itself
+ * clears what the device kept, and then opens the start page afresh.
+ */
 export async function signOut() {
   const client = await accountClient();
   await client.auth.signOut({ scope: "local" });
-  redirect("/");
 }

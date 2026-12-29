@@ -19,8 +19,8 @@ export function PersonQuickAdd({
   onAdd,
   label,
   placeholder,
-  suggestions,
   suggest,
+  leads,
   below,
 }: {
   people: Person[];
@@ -33,9 +33,10 @@ export function PersonQuickAdd({
   onAdd: (personId: string | null, input: string) => Promise<unknown>;
   label: string;
   placeholder: string;
-  suggestions?: string[];
   /** Guesses for the piece being typed, shown as chips under the box. */
   suggest?: (typed: string) => string[];
+  /** The box is at the top of a panel; see `QuickAdd`. */
+  leads?: boolean;
   /** Shown under the box, and told whose things are being added. */
   below?: (personId: string | null) => ReactNode;
 }) {
@@ -58,8 +59,8 @@ export function PersonQuickAdd({
       onAdd={(input) => onAdd(personId || null, input)}
       label={label}
       placeholder={placeholder}
-      suggestions={suggestions}
       suggest={suggest}
+      leads={leads}
       aside={
         people.length > 0 && (
           <select
@@ -85,7 +86,7 @@ export function PersonQuickAdd({
   );
   if (!below) return box;
   return (
-    <div className="space-y-2">
+    <div className="space-y-5">
       {box}
       {below(personId || null)}
     </div>

@@ -2,13 +2,17 @@
 
 import { CalendarPlus } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { frost } from "@/components/kit/day";
+import { Sheet } from "@/components/sheet";
+import { cn } from "@/lib/utils";
 
 const noop = () => () => {};
 
 /**
- * Subscribes the phone's or computer's calendar to the trip. The `webcal:`
- * address makes Apple Calendar offer a subscription that stays up to date,
- * instead of a one-off import.
+ * Subscribes the phone's or computer's calendar to the trip, after saying
+ * what is about to happen, since another app opens and asks questions. The
+ * `webcal:` address makes Apple Calendar offer a subscription that stays up
+ * to date, instead of a one-off import.
  */
 export function CalendarLink({ path }: { path: string }) {
   // The site's address is only known in the browser.
@@ -18,11 +22,34 @@ export function CalendarLink({ path }: { path: string }) {
     () => null,
   );
   return (
-    <a
-      href={host ? `webcal://${host}${path}` : path}
-      className="btn btn-quiet w-full justify-center"
+    <Sheet
+      title="In my calendar"
+      triggerClassName={cn(
+        frost("button"),
+        "press flex h-12 w-full items-center justify-center gap-2 rounded-2xl font-semibold",
+      )}
+      trigger={
+        <>
+          <CalendarPlus className="size-5" aria-hidden />
+          <span>Add this trip to my calendar</span>
+        </>
+      }
     >
-      <CalendarPlus className="size-5" /> Add this trip to my calendar
-    </a>
+      <p>
+        Your Calendar app opens and asks. Choose <b>Subscribe</b>, and every
+        plan of this trip shows there, also what you add or change later.
+      </p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        How soon a change shows is up to the Calendar app. Nothing you do there
+        changes the trip.
+      </p>
+      <a
+        href={host ? `webcal://${host}${path}` : path}
+        className="btn btn-primary mt-5 w-full justify-center"
+        onClick={(event) => event.currentTarget.closest("dialog")?.close()}
+      >
+        Open the Calendar app
+      </a>
+    </Sheet>
   );
 }

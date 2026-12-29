@@ -42,9 +42,21 @@ describe("map links", () => {
     expect(mapLink("Harrison's, Stowe & more")).toBe(
       "https://www.google.com/maps/search/?api=1&query=Harrison%27s%2C+Stowe+%26+more",
     );
-    expect(directionsLink("A St", "B Ave")).toBe(
-      "https://www.google.com/maps/dir/?api=1&origin=A+St&destination=B+Ave",
+    expect(directionsLink("A St", "B Ave", "drive")).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=B+Ave&origin=A+St&travelmode=driving",
     );
+  });
+
+  it("ask Google Maps for the way they are going", () => {
+    const mode = (way: Parameters<typeof directionsLink>[2]) =>
+      new URL(directionsLink(null, "B Ave", way)).searchParams.get(
+        "travelmode",
+      );
+    expect(mode("walk")).toBe("walking");
+    expect(mode("train")).toBe("transit");
+    expect(mode("ride")).toBe("driving");
+    expect(mode("plane")).toBeNull();
+    expect(directionsLink(null, "B Ave", "walk")).not.toContain("origin");
   });
 });
 
@@ -80,5 +92,32 @@ describe("placeQuery", () => {
     expect(placeQuery(plan("Lunch at the Lodge at Spruce Peak"), "Stowe")).toBe(
       "Lodge at Spruce Peak, Stowe",
     );
+  });
+
+  it("takes the town from the name when it says one", () => {
+    const museum = plan("Shelburne Museum in Shelburne, VT", "activity");
+    expect(placeQuery(museum)).toBe("Shelburne Museum, Shelburne, VT");
+    expect(placeQuery(museum, "Stowe, VT")).toBe(
+      "Shelburne Museum, Shelburne, VT",
+    );
+    expect(mapQuery(museum, "Stowe, VT")).toBe(
+      "Shelburne Museum, Shelburne, VT",
+    );
+    expect(
+      placeQuery(plan("Dinner at Hen of the Wood in Burlington, VT"), "Stowe"),
+    ).toBe("Hen of the Wood, Burlington, VT");
+    expect(placeQuery(plan("Musée d’Orsay in Paris, France", "activity"))).toBe(
+      "Musée d’Orsay, Paris, France",
+    );
+    expect(
+      placeQuery(plan("Ben & Jerry’s Factory in Waterbury, Vermont")),
+    ).toBe("Ben & Jerry’s Factory, Waterbury, Vermont");
+  });
+
+  it("still does not guess when only the town is named", () => {
+    expect(placeQuery(plan("Dinner in Stowe, VT"))).toBeNull();
+    expect(placeQuery(plan("Ice skating in Stowe, VT", "activity"))).toBeNull();
+    expect(placeQuery(plan("Lunch at the lodge in Stowe, VT"))).toBeNull();
+    expect(placeQuery(plan("Breakfast in bed, slow start"))).toBeNull();
   });
 });
