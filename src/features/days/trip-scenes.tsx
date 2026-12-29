@@ -17,6 +17,9 @@ import {
   tripHref,
 } from "@/features/navigation/trip-views";
 import { TripPath } from "@/features/path/trip-path";
+import { type Land, landOn } from "@/features/pictures/lands";
+import { SceneryChoice } from "@/features/scenery/scenery-choice";
+import { useLands } from "@/features/scenery/use-lands";
 import { formatDays } from "@/lib/dates";
 import { Days } from "./days";
 import { FirstPlan } from "./first-plan";
@@ -39,7 +42,9 @@ export function TripScenes({
   ...shared
 }: {
   days: Pick<ComponentProps<typeof Days>, "travellers" | "timings">;
-  path: Pick<ComponentProps<typeof TripPath>, "days" | "places" | "walkers">;
+  path: Pick<ComponentProps<typeof TripPath>, "days" | "walkers"> & {
+    places: Land[];
+  };
   spaceKey: string;
   menu: ComponentProps<typeof TitleStrip>["menu"];
   late: ComponentProps<typeof Days>["late"];
@@ -52,6 +57,8 @@ export function TripScenes({
   const home = homePlace(trip, today, "path");
   const shown = nearestLevel("path", readDays(search.get("days")) ?? home.days);
   const day = readDay(search.get("day"));
+
+  const [lands, pickScenery] = useLands(spaceKey, trip.id, path.places);
 
   const show = (to: DaysShown) => {
     const place = { look: "path", days: to, day: keptIn(trip.id).day } as const;
@@ -70,7 +77,8 @@ export function TripScenes({
         late={late}
         needing={needing}
         wardrobe={wardrobe}
-        places={path.places}
+        places={lands}
+        onScenery={pickScenery}
         asked={day ?? home.day}
         onZoom={show}
       />
@@ -105,7 +113,15 @@ export function TripScenes({
             tripId={trip.id}
             look="path"
             days="all"
-          />
+          >
+            <SceneryChoice
+              lands={lands}
+              at={() =>
+                lands.indexOf(landOn(lands, keptIn(trip.id).day ?? today))
+              }
+              onPick={pickScenery}
+            />
+          </TripTools>
         }
         zoom={
           empty
@@ -118,12 +134,13 @@ export function TripScenes({
         <FirstPlan
           who={days.travellers[0]}
           looks={shared.looks}
-          scene={path.places[0].scene}
+          scene={lands[0].scene}
         />
       ) : (
         <TripPath
           {...shared}
           {...path}
+          places={lands}
           timings={days.timings}
           plans={days.travellers[0].plans}
           outfits={days.travellers[0].links.outfits}

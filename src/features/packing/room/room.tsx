@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { OutfitLinks } from "@/features/outfits/queries";
 import type { Person } from "@/lib/database.types";
 import { looksWearing } from "../looks";
@@ -49,8 +49,24 @@ export function PackingRoom({
   // On the way home the dinners are over: everything goes back, look or not.
   const needed = leg === "home" ? NO_LOOKS : links;
 
+  // What was tapped to open a bag or a pile is gone with the view it was in.
+  // Someone with a keyboard goes on from here, not from the top of the page.
+  const start = useRef<HTMLParagraphElement>(null);
+  const place = [asList, bag?.id, state.pile].join();
+  const shown = useRef(place);
+  useEffect(() => {
+    if (shown.current === place) return;
+    shown.current = place;
+    if (document.activeElement === document.body) {
+      start.current?.focus({ preventScroll: true });
+    }
+  }, [place]);
+
   return (
     <>
+      <p ref={start} tabIndex={-1} className="sr-only">
+        {bag?.name ?? "All bags"}
+      </p>
       {asList ? (
         <BagList
           bag={bag}

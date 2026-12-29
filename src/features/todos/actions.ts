@@ -2,19 +2,11 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { bothNotes } from "@/features/outfits/both-notes";
 import { getTrip } from "@/features/trips/queries";
 import type { Todo } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
-import {
-  type ActionResult,
-  blankable,
-  day,
-  deletedMeanwhile,
-  id,
-  ok,
-  parseForm,
-  text,
-} from "@/lib/forms";
+import { day, id, text } from "@/lib/forms";
 
 /** Adds one thing to do, and returns its id so it can be taken back. */
 export async function addTodo(
@@ -42,31 +34,64 @@ export async function addTodo(
   return added;
 }
 
-const todo = z.object({
-  title: text(160),
-  person_id: blankable(id),
-  due_date: blankable(day),
-  notes: blankable(text(2000)),
-});
+const todoChanges = z
+  .object({
+    title: text(160),
+    person_id: id.nullable(),
+    due_date: day.nullable(),
+  })
+  .partial();
+export type TodoChanges = z.input<typeof todoChanges>;
 
-export async function updateTodo(
+/** Changes only what is given. */
+export async function changeTodo(
   spaceKey: string,
   todoId: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(todo, formData);
-  if ("failure" in parsed) return parsed.failure;
-  if (!parsed.changes) return ok;
-  const kept = unwrap(
+  changes: TodoChanges,
+) {
+  // It throws when somebody has deleted the to-do meanwhile.
+  unwrapRow(
     await db(spaceKey)
       .from("todos")
-      .update(parsed.changes)
+      .update(todoChanges.parse(changes))
       .eq("id", id.parse(todoId))
-      .select("id"),
+      .select("id")
+      .single(),
   );
-  if (kept.length === 0) return deletedMeanwhile("to-do");
   refresh();
-  return ok;
+}
+
+/** Saves the note, with what someone else wrote in it since it was opened. */
+export async function noteTodo(
+  spaceKey: string,
+  todoId: string,
+  input: string,
+  before: string,
+): Promise<string> {
+  const [mine, was] = [input, before].map((words) =>
+    z.string().max(4000).parse(words).trim(),
+  );
+  const row = () => db(spaceKey).from("todos");
+  for (let tries = 0; tries < 3; tries++) {
+    const { notes } = unwrapRow(
+      await row().select("notes").eq("id", id.parse(todoId)).single(),
+    );
+    const both = bothNotes(was, mine, notes?.trim() ?? "").slice(0, 2000);
+    const change = row()
+      .update({ notes: both || null })
+      .eq("id", todoId);
+    // Only if it is still the note just read.
+    const kept = unwrap(
+      await (notes === null
+        ? change.is("notes", null)
+        : change.eq("notes", notes)
+      ).select("id"),
+    );
+    if (kept.length === 0) continue;
+    refresh();
+    return both;
+  }
+  throw new Error("The note kept changing while it was being saved");
 }
 
 export async function setTodoDone(

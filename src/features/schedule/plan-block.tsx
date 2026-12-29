@@ -7,7 +7,7 @@ import { Stands } from "@/features/day-list/stands";
 import { useLooks } from "@/features/outfits/pick-look/looks-here";
 import { ToLook } from "@/features/outfits/to-look";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
-import { Face } from "@/features/spaces/who-picker";
+import { Face } from "@/features/spaces/face";
 import { Goers } from "@/features/who-goes/faces";
 import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import styles from "./calendar.module.css";

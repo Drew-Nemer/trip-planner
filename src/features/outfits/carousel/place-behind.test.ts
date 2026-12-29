@@ -1,29 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { behind, buildingFor, lightOf, sceneOf } from "./place-behind";
+import { behind, buildingFor, lightOf } from "./place-behind";
 
 const plan = (title: string, location: string | null = null) =>
   ({ title, location, status: "planned", category: "activity" }) as Activity;
-
-describe("sceneOf", () => {
-  it("takes the land the plan itself names", () => {
-    expect(sceneOf(plan("Day at the beach"), ["city", "countryside"])).toBe(
-      "beach",
-    );
-  });
-
-  it("is where the trip is when the plan names no land", () => {
-    const there = ["snowy-mountains", "mountains", "countryside"] as const;
-    expect(sceneOf(plan("Dinner"), [...there])).toBe("snowy-mountains");
-    expect(sceneOf(null, [...there])).toBe("snowy-mountains");
-  });
-
-  it("keeps the snow of the place for a plan that does not speak of it", () => {
-    expect(sceneOf(plan("Walk in the forest"), ["snowy-mountains"])).toBe(
-      "snowy-forest",
-    );
-  });
-});
 
 describe("lightOf", () => {
   it("is evening from sunset until sunrise", () => {

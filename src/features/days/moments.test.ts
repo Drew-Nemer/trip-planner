@@ -75,15 +75,15 @@ describe("momentOf", () => {
   it("is about what comes next, and says what she is at until then", () => {
     const moment = momentOf(day, at("2027-01-02", 12), facts);
     expect(moment.heading?.name).toBe("Dinner");
-    expect(moment.meanwhile).toBe("Ski until 2:00");
+    expect(moment.meanwhile).toBe("Ski until 2 PM");
     expect(names(moment.before)).toEqual(["Coffee", "Ski", "Hot tub"]);
   });
 
   it("names the place, but not when that is only a street", () => {
     const morning = momentOf(day, at("2027-01-02", 10, 15), facts);
-    expect(morning.lines[0]).toBe("Spruce Peak, 11:00");
+    expect(morning.lines[0]).toBe("Spruce Peak, 11 AM");
     const evening = momentOf(day, at("2027-01-02", 15), facts);
-    expect(evening.lines[0]).toBe("7:30");
+    expect(evening.lines[0]).toBe("7:30 PM");
   });
 
   it("does not say the place again when the plan is named after it", () => {
@@ -93,7 +93,7 @@ describe("momentOf", () => {
       plan: { ...coffee, location: "Harrison's Restaurant, Stowe" },
     };
     const moment = momentOf({ ...day, stops: [named] }, null, facts);
-    expect(moment.lines[0]).toBe("9:00");
+    expect(moment.lines[0]).toBe("9 AM");
   });
 
   it("has no heading while there are only ideas", () => {
@@ -114,8 +114,8 @@ describe("the fact under a day's name", () => {
   });
 
   it("says what she is at, or until when she is free", () => {
-    expect(factOf(day, at("2027-01-02", 12))).toBe("Ski until 2:00");
-    expect(factOf(day, at("2027-01-02", 15))).toBe("Today, free until 7:30");
+    expect(factOf(day, at("2027-01-02", 12))).toBe("Ski until 2 PM");
+    expect(factOf(day, at("2027-01-02", 15))).toBe("Today, free until 7:30 PM");
     expect(factOf(day, null)).toBeNull();
   });
 });

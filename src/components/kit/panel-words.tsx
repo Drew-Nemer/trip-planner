@@ -93,6 +93,7 @@ export function PanelName({
   kept,
   onSave,
   max = 80,
+  startsTyping = false,
 }: {
   /** What the field is, read aloud: "Name of the look". */
   label: string;
@@ -104,13 +105,16 @@ export function PanelName({
   onSave: SaveWords;
   /** The longest it can be. */
   max?: number;
+  /** Opens as the field, for when the name is what the panel is for. */
+  startsTyping?: boolean;
 }) {
-  const [isTyping, setTyping] = useState(false);
+  const [isTyping, setTyping] = useState(startsTyping);
   const field = useSavedWords(ownName ?? "", onSave, kept);
   if (isTyping) {
     return (
       <input
         ref={(input) => input?.focus()}
+        data-typed-first={startsTyping || undefined}
         aria-label={label}
         className={`${PANEL_TITLE} as-typed w-full rounded-lg bg-white/80 px-1.5 py-1 -ml-1.5`}
         value={field.words}

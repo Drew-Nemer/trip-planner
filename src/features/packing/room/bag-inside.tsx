@@ -7,11 +7,12 @@ import type { PackingItem } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { IN_BAG } from "../drop";
 import { usePacking } from "../selection";
+import { Hanger } from "./hanger";
 import { HoldToEdit } from "./hold-to-edit";
-import type { Spot } from "./lay";
+import type { Inside, Spot } from "./lay";
 import { OwnerLabel } from "./owner-label";
 import type { OwnerMark } from "./owners";
-import { type Floors, lieIn, pileIn, TALL } from "./packed";
+import { type Floors, hangIn, lieIn, pileIn, TALL } from "./packed";
 import type { Cell, Fanned, Pile } from "./piles";
 import styles from "./room.module.css";
 import { artFor } from "./thing-art";
@@ -39,6 +40,7 @@ export function placed(tall: Box, wide: Box, row = 0) {
 /** Each thing on its own. A tap takes it out, and so does carrying it out. */
 export function Spread({
   things,
+  hangs = false,
   floors,
   there,
   marks,
@@ -47,8 +49,10 @@ export function Spread({
 }: {
   /** From the first packed to the last. */
   things: PackingItem[];
+  /** On a rail, instead of lying down. */
+  hangs?: boolean;
   /** The room they have in each drawing. */
-  floors: Floors;
+  floors: { tall: Inside; wide: Inside };
   /** What was in the bag when it was opened; anything else lands in it. */
   there: ReadonlySet<string>;
   marks: Marks;
@@ -64,13 +68,13 @@ export function Spread({
     ...things.map((item) => item.id),
   ].join();
   // biome-ignore lint/correctness/useExhaustiveDependencies: where things lie only depends on which things there are and their room
-  const { tall, wide } = useMemo(
-    () => ({
-      tall: lieIn(floors.tall, things),
-      wide: lieIn(floors.wide, things),
-    }),
-    [key],
-  );
+  const { tall, wide } = useMemo(() => {
+    const lay = hangs ? hangIn : lieIn;
+    const tall = lay(floors.tall, things);
+    // The same ones in both drawings.
+    const shown = things.filter(({ id }) => !tall.hidden.includes(id));
+    return { tall, wide: lay(floors.wide, shown) };
+  }, [key]);
   const art = new Map(things.map((item) => [item.id, artFor(item)]));
   const wideSpots = new Map(wide.spots.map((spot) => [spot.id, spot]));
   const thing = (spot: Spot) => {
@@ -97,6 +101,7 @@ export function Spread({
               !there.has(item.id) && "animate-land",
             )}
           >
+            {hangs && <Hanger />}
             <span className={styles.drawn}>{art.get(item.id)?.picture}</span>
           </span>
           <OwnerLabel mark={mark} />

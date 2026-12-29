@@ -41,9 +41,10 @@ export const planLine = (plan: Placed): string =>
 /**
  * "Sat 7:30 PM, Harrison’s": the plan a look is for, or else its own day. A
  * look with choices says so instead of the place: "Sat 7:30 PM, 3 choices".
+ * A plan without a place goes by its name, unless the look has that already.
  */
 export function wornLine(
-  outfit: Pick<Outfit, "day" | "time_of_day" | "choice_count">,
+  outfit: Pick<Outfit, "name" | "day" | "time_of_day" | "choice_count">,
   plans: (Placed & Pick<Activity, "title">)[],
 ): string | null {
   const plan = plans[0];
@@ -55,7 +56,10 @@ export function wornLine(
       ? [day, choices].filter(Boolean).join(", ")
       : whenLabel(outfit);
   }
-  return `${whenOf(plan)}, ${choices ?? placeOf(plan) ?? plan.title}`;
+  const title = plan.title === outfit.name ? null : plan.title;
+  return [whenOf(plan), choices ?? placeOf(plan) ?? title]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** Outfits in the order they are worn; ones with no day set come last. */

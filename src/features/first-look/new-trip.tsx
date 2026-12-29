@@ -10,8 +10,10 @@ import {
   useState,
 } from "react";
 import { frost } from "@/components/kit/day/frost";
+import { useCursorHere } from "@/components/use-cursor-here";
 import { useFormSave } from "@/components/use-form-save";
 import { sceneryFor } from "@/features/pictures/scenery";
+import { snowAt } from "@/features/pictures/season";
 import type { Figure } from "@/features/spaces/avatar";
 import type { ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
@@ -42,10 +44,17 @@ export function NewTrip({
 }) {
   const { pending, error, setError, onSubmit } = useFormSave(onStart);
   const where = useRef<HTMLInputElement>(null);
+  useCursorHere(where);
   const [place, setPlace] = useState("");
   const [span, setSpan] = useState<Span>({ from: null, to: null });
   const [picking, setPicking] = useState(false);
-  const [scene] = sceneryFor({ places: [useDeferredValue(place)], plans: [] });
+  const places = [useDeferredValue(place)];
+  const { from, to } = span;
+  const [scene] = sceneryFor({
+    places,
+    plans: [],
+    snow: from ? snowAt(places, { from, to: to ?? from }) : undefined,
+  });
   const { looks, house } = dressedFor(scene);
 
   function start(event: FormEvent<HTMLFormElement>) {
@@ -76,6 +85,7 @@ export function NewTrip({
             required
             maxLength={80}
             autoComplete="off"
+            autoCapitalize="words"
             enterKeyHint="next"
             style={{ "--letters": place.length || 1 } as CSSProperties}
             value={place}

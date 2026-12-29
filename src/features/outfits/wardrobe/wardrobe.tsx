@@ -8,12 +8,14 @@ import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import type { ViewChoice } from "@/features/schedule/view-button";
 import { ViewLine } from "@/features/schedule/view-button";
 import { figureOf } from "@/features/spaces/avatar";
+import { TwoFaces } from "@/features/spaces/face";
 import type { Activity, Person } from "@/lib/database.types";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { FaceOf } from "../carousel/whose";
 import { DAY_PARTS, type DayPart, placeAtEnd } from "../place";
 import { AtFeet, Bay, Bays, MANY_DAYS } from "./bay";
+import { carryDays, carryParts } from "./carry";
 import { fitOf } from "./fit";
 import { carouselHref, shelvesHref, standId } from "./hrefs";
 import { MoveLook } from "./move-look";
@@ -92,19 +94,16 @@ export function wardrobeTitle(props: WardrobeProps): {
   }
   const line = countLooks(shelves);
   if (!person || people.length < 2) return { line };
-  const at = people.indexOf(person);
-  const to = (other: Person | undefined) =>
-    other && {
-      name: other.name,
-      label: `${other.name}’s outfits`,
-      href: hrefFor(props, { person: other, day: null }),
-    };
+  const next = people[(people.indexOf(person) + 1) % people.length];
   return {
     line,
     one: {
       name: person.name,
-      before: to(people[at - 1]),
-      after: to(people[at + 1]),
+      before: {
+        label: `Show ${next.name}’s looks`,
+        href: hrefFor(props, { person: next, day: null }),
+        picture: <TwoFaces front={person} behind={next} />,
+      },
     },
   };
 }
@@ -253,12 +252,17 @@ function ForLook({ shelf, stand }: { shelf: Shelf; stand: Stand }) {
 
 /** A shelf for each day, with the looks worn then. */
 function EveryDay(props: WardrobeProps) {
-  const { shelves, person, outfits } = props;
+  const { spaceKey, shelves, person, outfits } = props;
+  const carried = carryDays(shelves);
   const isEmpty =
     outfits.length === 0 && shelves.every(({ stands }) => stands.length === 0);
   // Looks with neither a plan nor a day have a shelf of their own, last.
   return (
-    <Bays count={shelves.length} fit={fitOf(shelves)}>
+    <Bays
+      count={shelves.length}
+      fit={fitOf(shelves)}
+      carry={{ spaceKey, shelves: carried }}
+    >
       {shelves.map((shelf, at) => (
         <Bay
           key={shelf.day ?? "none"}
@@ -277,6 +281,7 @@ function EveryDay(props: WardrobeProps) {
             )
           }
           line={shelf.day ? formatMonthDay(shelf.day) : "No day yet"}
+          shelf={carried[at]}
           {...pictureOf(shelf)}
         >
           {isEmpty && at === 0 && shelf.day && (
@@ -301,18 +306,24 @@ const PART_OBJECTS = {
 } satisfies Record<DayPart, unknown>;
 
 function OneDay(props: WardrobeProps & { day: string }) {
-  const { day, shelves, activities } = props;
+  const { spaceKey, day, shelves, activities } = props;
   const stands = looksOn(shelves, day).flatMap((shelf) => shelf.stands);
   const plans = activities.filter((plan) => plan.day === day);
   const parts = partShelves(stands, plans);
+  const carried = carryParts(day, parts);
   return (
-    <Bays count={parts.length} fit={fitOf(parts, { told: true })}>
-      {parts.map(({ part, label, line, stands: here }) => (
+    <Bays
+      count={parts.length}
+      fit={fitOf(parts, { told: true })}
+      carry={{ spaceKey, shelves: carried }}
+    >
+      {parts.map(({ part, label, line, stands: here }, at) => (
         <Bay
           key={part}
           name={label}
           line={line}
           object={PART_OBJECTS[part]}
+          shelf={carried[at]}
           add={<AddHere {...props} part={part} stands={here} />}
         >
           {here.map((stand) => (
@@ -374,6 +385,7 @@ function AddHere({
 /** A look, or the plan that still needs one, on whichever shelf it stands. */
 function OnShelf({
   spaceKey,
+  shelves,
   person,
   day,
   dressing,
@@ -391,6 +403,7 @@ function OnShelf({
         plan={plan as Activity}
         object={objectFor(plan)}
         wearer={person}
+        isFirst={shelves.every(({ stands }) => stands.every(isBare))}
         told={told}
       />
     );

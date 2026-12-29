@@ -3,7 +3,7 @@ import { QuickAdd } from "@/components/quick-add";
 import { addPetThings, addUsualThings } from "./actions";
 import { careNotes, notYetListed, type PetOnTrip } from "./care";
 import { PET_KINDS } from "./kinds";
-import { EditPet } from "./pet-sheets";
+import { EditPet } from "./pet-panel";
 import { PetThingRow } from "./pet-thing-row";
 
 /**
@@ -78,7 +78,6 @@ export function PetCareList({
           <EditPet
             pet={pet}
             spaceKey={spaceKey}
-            notesOpen
             triggerClassName="-mx-2 block w-[calc(100%+1rem)] cursor-pointer rounded-xl px-2 py-2.5 text-left hover:bg-accent"
             trigger={
               <>
