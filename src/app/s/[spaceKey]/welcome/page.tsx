@@ -19,7 +19,7 @@ import { getMe } from "@/features/spaces/me";
 import { NO_NAME } from "@/features/spaces/names";
 import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
 import { listPeople } from "@/features/spaces/queries";
-import { keepUsual, sayName, startFirstTrip } from "@/features/welcome/actions";
+import { keepUsual, sayName, startTrip } from "@/features/welcome/actions";
 import { AlongStep } from "@/features/welcome/along-step";
 import { StepFrame } from "@/features/welcome/step-frame";
 import { YouStep } from "@/features/welcome/you-step";
@@ -67,7 +67,7 @@ export default async function WelcomePage({
             />
           }
           figure={figureOf(me.avatar)}
-          onStart={startFirstTrip.bind(null, spaceKey)}
+          onStart={startTrip.bind(null, spaceKey)}
         />
       ) : (
         <StepFrame

@@ -6,6 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
   useDeferredValue,
+  useRef,
   useState,
 } from "react";
 import { frost } from "@/components/kit/day/frost";
@@ -39,7 +40,8 @@ export function NewTrip({
   figure: Figure;
   onStart: (formData: FormData) => Promise<ActionResult>;
 }) {
-  const { pending, error, onSubmit } = useFormSave(onStart);
+  const { pending, error, setError, onSubmit } = useFormSave(onStart);
+  const where = useRef<HTMLInputElement>(null);
   const [place, setPlace] = useState("");
   const [span, setSpan] = useState<Span>({ from: null, to: null });
   const [picking, setPicking] = useState(false);
@@ -47,19 +49,26 @@ export function NewTrip({
   const { looks, house } = dressedFor(scene);
 
   function start(event: FormEvent<HTMLFormElement>) {
-    if (span.from) return onSubmit(event);
-    // The days are all that is missing, so it asks for them.
+    if (place.trim() && span.from) return onSubmit(event);
+    // Asks for whichever is still missing, the place first.
     event.preventDefault();
-    setPicking(true);
+    if (place.trim()) return setPicking(true);
+    setError("Type where you’re going first.");
+    where.current?.focus();
   }
 
   return (
     <ScenePage scene={scene}>
       {top}
-      <form onSubmit={start} className="flex flex-1 flex-col items-center">
+      <form
+        noValidate
+        onSubmit={start}
+        className="flex flex-1 flex-col items-center"
+      >
         <fieldset disabled={pending} className="contents">
           <SceneTitle size="small">{title}</SceneTitle>
           <input
+            ref={where}
             name="place"
             className={styles.place}
             aria-label="Where"
@@ -70,7 +79,10 @@ export function NewTrip({
             enterKeyHint="next"
             style={{ "--letters": place.length || 1 } as CSSProperties}
             value={place}
-            onChange={(event) => setPlace(event.target.value)}
+            onChange={(event) => {
+              setPlace(event.target.value);
+              setError(null);
+            }}
           />
           <DaysButton
             span={span}

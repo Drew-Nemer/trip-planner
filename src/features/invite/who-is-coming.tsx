@@ -139,13 +139,12 @@ export function WhoIsComing({
               <button
                 type="button"
                 className="sr-only"
+                aria-label="Add someone"
                 onClick={() => {
                   done.current = false;
                   setTyped("");
                 }}
-              >
-                Add someone
-              </button>
+              />
             )
           }
           plate={

@@ -1,0 +1,69 @@
+import "server-only";
+import { z } from "zod";
+import { getSpace } from "@/features/spaces/queries";
+import { daysBetween } from "@/lib/dates";
+import { db, unwrap, unwrapRow } from "@/lib/db";
+import {
+  type ActionResult,
+  blankable,
+  day,
+  parseForm,
+  text,
+} from "@/lib/forms";
+
+/** What a trip's own form sends, for a new one and for a change. */
+export const tripForm = z
+  .object({
+    name: text(80),
+    start_date: day,
+    end_date: day,
+    notes: blankable(text(2000)),
+    // Only on the edit form; a new trip starts with the usual 45 minutes.
+    get_ready_minutes: z.coerce.number().int().min(0).max(240).optional(),
+  })
+  .refine((value) => value.end_date >= value.start_date, {
+    path: ["end_date"],
+    message: "The trip can't end before it starts",
+  })
+  // Every day is drawn, so a slip in the year ("2037") would stall the app.
+  .refine((value) => daysBetween(value.start_date, value.end_date) <= 366, {
+    path: ["end_date"],
+    message: "That is more than a year. Is the year right?",
+  });
+
+/** A new trip can name its first stop; more are added from the plan. */
+const firstStop = z.object({ place: blankable(text(120)) });
+
+/** Saves a new trip with its first stop, or says what is wrong with it. */
+export async function insertTrip(
+  spaceKey: string,
+  formData: FormData,
+): Promise<
+  | { trip: { id: string; start_date: string; end_date: string } }
+  | { failure: ActionResult }
+> {
+  const parsed = parseForm(tripForm, formData);
+  if ("failure" in parsed) return parsed;
+  const stop = parseForm(firstStop, formData);
+  if ("failure" in stop) return stop;
+  const space = await getSpace(spaceKey);
+  const client = db(spaceKey);
+  const trip = unwrapRow(
+    await client
+      .from("trips")
+      .insert({ ...parsed.data, space_id: space.id })
+      .select("id, start_date, end_date")
+      .single(),
+  );
+  if (stop.data.place) {
+    unwrap(
+      await client.from("stops").insert({
+        place: stop.data.place,
+        arrive_on: trip.start_date,
+        trip_id: trip.id,
+        space_id: space.id,
+      }),
+    );
+  }
+  return { trip };
+}

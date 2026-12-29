@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { frost } from "@/components/kit/day/frost";
 import { useFormSave } from "@/components/use-form-save";
 import {
@@ -33,7 +33,7 @@ export function WhichOne({
   google: boolean;
   onJoin: (formData: FormData) => Promise<ActionResult>;
 }) {
-  const { pending, error, onSubmit } = useFormSave(onJoin);
+  const { pending, error, setError, onSubmit } = useFormSave(onJoin);
   const [who, setWho] = useState(guest);
   const isNew = who === NEW_GUEST;
   const choice = (id: string, label: string) => (
@@ -44,12 +44,25 @@ export function WhichOne({
       className="sr-only"
       aria-label={label}
       checked={who === id}
-      onChange={() => setWho(id)}
+      onChange={() => {
+        setWho(id);
+        setError(null);
+      }}
     />
   );
 
+  function join(event: FormEvent<HTMLFormElement>) {
+    const field = event.currentTarget.elements.namedItem("name");
+    if (!(field instanceof HTMLInputElement) || field.value.trim()) {
+      return onSubmit(event);
+    }
+    event.preventDefault();
+    setError("Type your first name, or tap yourself above.");
+    field.focus();
+  }
+
   return (
-    <form onSubmit={onSubmit} className="flex flex-1 flex-col">
+    <form noValidate onSubmit={join} className="flex flex-1 flex-col">
       <fieldset disabled={pending} className="contents">
         <legend className="sr-only">Which one is you?</legend>
         <CrowdRow count={people.length + 1} apart={130} stepForward>
