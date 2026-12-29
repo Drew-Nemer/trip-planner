@@ -1,4 +1,10 @@
 import "server-only";
+import {
+  type Booking,
+  clock,
+  sameBooking,
+  wasAt,
+} from "@/features/confirmations/again";
 import { saysCancelled } from "@/features/confirmations/cancelled";
 import type { Around } from "@/features/confirmations/dates";
 import { bookingLink } from "@/features/confirmations/links";
@@ -129,39 +135,26 @@ export function textsOf(email: GmailPart): string[] {
   ].filter((text): text is string => Boolean(text));
 }
 
-/** What tells one booking from another. */
-type Booking = Pick<
-  ReadPlan,
-  "confirmation" | "day" | "category" | "title" | "start_time"
->;
-
-/** The database writes "19:00:00" where an email's plan has "19:00". */
 const sameTime = (a: Booking, b: Booking) =>
-  a.start_time?.slice(0, 5) === b.start_time?.slice(0, 5);
-
-/**
- * One number can cover two flights in a day, so a journey is the same one
- * only when it also goes to the same place or leaves at the same time.
- */
-const sameBooking = (a: Booking, b: Booking) =>
-  a.confirmation !== null &&
-  a.confirmation === b.confirmation &&
-  a.day === b.day &&
-  a.category === b.category &&
-  (a.category !== "travel" || a.title === b.title || sameTime(a, b));
+  clock(a.start_time) === clock(b.start_time);
 
 const samePlace = (a: Booking, b: Booking) =>
   a.title === b.title && a.day === b.day && sameTime(a, b);
 
+/** A plan found, and its time on the plan now when the email moves it. */
+export type Offered = ReadPlan & { was?: string };
+
 /**
- * The plans worth offering out of everything read: on the trip's days, not
- * on the plan already, each booking once, in the order they happen.
+ * The plans worth offering out of everything read: on the trip's days, each
+ * booking once, in the order they happen. What is on the plan already is left
+ * out, unless its time has moved: then it is offered under the name it has
+ * there. The newest email is read first, so its time is the one that counts.
  */
 export function plansToOffer(
   read: ReadPlan[],
   around: Around,
   onThePlan: Booking[],
-): { fresh: ReadPlan[]; already: number } {
+): { fresh: Offered[]; already: number } {
   const onTrip = read.filter(
     (plan) =>
       plan.day !== null && plan.day >= around.from && plan.day <= around.to,
@@ -173,7 +166,15 @@ export function plansToOffer(
       ) === at,
   );
   const fresh = once
-    .filter((plan) => !onThePlan.some((there) => sameBooking(plan, there)))
+    .flatMap((plan): Offered[] => {
+      const there = onThePlan.filter((each) => sameBooking(plan, each));
+      if (there.length === 0) return [plan];
+      const was = there.map((each) => wasAt(each, plan));
+      // Two journeys under one number: the one at this time is this one.
+      return was.includes(null)
+        ? []
+        : [{ ...plan, title: there[0].title, was: was[0] ?? undefined }];
+    })
     .sort((a, b) =>
       `${a.day} ${a.start_time ?? ""}`.localeCompare(
         `${b.day} ${b.start_time ?? ""}`,

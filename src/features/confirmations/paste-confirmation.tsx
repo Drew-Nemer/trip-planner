@@ -20,6 +20,18 @@ function until(plan: ReadPlan): string | null {
   return plan.end_time && `to ${formatTime(plan.end_time)}`;
 }
 
+type Found = ReadPlan & { was?: string };
+
+/** The button says what happens: new plans are added, moved ones changed. */
+function saveLabel(plans: Found[]): string {
+  const moved = plans.filter(({ was }) => was).length;
+  if (moved === 0) {
+    return plans.length === 1 ? "Add to the plan" : `Add ${plans.length} plans`;
+  }
+  if (moved < plans.length) return `Save all ${plans.length}`;
+  return moved === 1 ? "Change the time" : `Change ${moved} times`;
+}
+
 /**
  * Paste a booking confirmation and get its plans. The reading happens on
  * the phone, by pattern and not by AI, and nothing is saved until the
@@ -34,8 +46,11 @@ export function PasteConfirmation({
   /** The trip's first and last day. */
   around: Around;
   onAdd: (plans: ReadPlan[]) => Promise<unknown>;
-  /** Plans already read elsewhere, to open straight on the list to check. */
-  found?: Reading;
+  /**
+   * Plans already read elsewhere, to open straight on the list to check. One
+   * that is on the plan at another time comes with the time it `was`.
+   */
+  found?: Reading & { plans: Found[] };
   /**
    * Back to where the pasting was done, once they are added or given up.
    * Without it, adding closes the dialog this is in.
@@ -45,7 +60,7 @@ export function PasteConfirmation({
   const [text, setText] = useState("");
   // Undefined until something has been read; null when nothing was found.
   const [reading, setReading] = useState<Reading | null | undefined>(found);
-  const [plans, setPlans] = useState<ReadPlan[]>(found?.plans ?? []);
+  const [plans, setPlans] = useState<Found[]>(found?.plans ?? []);
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
   // The text says the booking is off, and she has not chosen to go on.
@@ -128,38 +143,46 @@ export function PasteConfirmation({
                   <Icon className="size-5" aria-label={label} />
                 </span>
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <input
-                    aria-label="What"
-                    className="input as-typed font-medium"
-                    maxLength={120}
-                    value={plan.title}
-                    onChange={(event) => change({ title: event.target.value })}
-                  />
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <input
-                      type="date"
-                      aria-label="Day"
-                      className="input w-auto"
-                      value={plan.day ?? ""}
-                      onChange={(event) =>
-                        change({ day: event.target.value || null })
-                      }
-                    />
-                    <input
-                      type="time"
-                      aria-label={
-                        plan.category === "lodging" ? "Check-in" : "Starts"
-                      }
-                      className="input w-auto"
-                      value={plan.start_time?.slice(0, 5) ?? ""}
-                      onChange={(event) =>
-                        change({ start_time: event.target.value || null })
-                      }
-                    />
-                    {until(plan) && (
-                      <span className="text-sm">{until(plan)}</span>
-                    )}
-                  </div>
+                  {plan.was ? (
+                    <Moved plan={plan} was={plan.was} />
+                  ) : (
+                    <>
+                      <input
+                        aria-label="What"
+                        className="input as-typed font-medium"
+                        maxLength={120}
+                        value={plan.title}
+                        onChange={(event) =>
+                          change({ title: event.target.value })
+                        }
+                      />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <input
+                          type="date"
+                          aria-label="Day"
+                          className="input w-auto"
+                          value={plan.day ?? ""}
+                          onChange={(event) =>
+                            change({ day: event.target.value || null })
+                          }
+                        />
+                        <input
+                          type="time"
+                          aria-label={
+                            plan.category === "lodging" ? "Check-in" : "Starts"
+                          }
+                          className="input w-auto"
+                          value={plan.start_time?.slice(0, 5) ?? ""}
+                          onChange={(event) =>
+                            change({ start_time: event.target.value || null })
+                          }
+                        />
+                        {until(plan) && (
+                          <span className="text-sm">{until(plan)}</span>
+                        )}
+                      </div>
+                    </>
+                  )}
                   {!plan.day && (
                     <p className="as-typed text-sm text-clay">
                       No date found. Pick the day.
@@ -239,11 +262,7 @@ export function PasteConfirmation({
               })
             }
           >
-            {pending
-              ? "Adding…"
-              : plans.length === 1
-                ? "Add to the plan"
-                : `Add ${plans.length} plans`}
+            {pending ? "Saving…" : saveLabel(plans)}
           </button>
         </div>
       </div>
@@ -299,5 +318,23 @@ export function PasteConfirmation({
         </button>
       </div>
     </form>
+  );
+}
+
+/** A booking that is on the plan already, whose time is another one now. */
+function Moved({ plan, was }: { plan: ReadPlan; was: string }) {
+  return (
+    <div className="pt-0.5">
+      <p className="as-typed font-medium break-words">{plan.title}</p>
+      <p>
+        {plan.day && `${formatShortDay(plan.day)}, `}
+        <span className="font-semibold">
+          {plan.start_time && formatTime(plan.start_time)}
+        </span>{" "}
+        <span className="text-sm whitespace-nowrap text-muted-foreground">
+          was {formatTime(was)}
+        </span>
+      </p>
+    </div>
   );
 }
