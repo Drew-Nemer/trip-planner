@@ -31,7 +31,10 @@ export async function LooksInPlace({
 
   if (slides.length === 0) {
     // The outline of her where the trip goes: a tap dresses the first look.
-    const [scene] = sceneryFor({ places: [trip.name], plans: activities });
+    const [scene] = sceneryFor({
+      places: [trip.name, ...stops.map(({ place }) => place)],
+      plans: activities,
+    });
     return (
       <Carousel
         slides={[

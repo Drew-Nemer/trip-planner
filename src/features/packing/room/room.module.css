@@ -11,15 +11,45 @@
   position: fixed;
   z-index: -1;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  background: #f3e7d2;
+  container-type: size;
+  background: #dcc8a6;
 }
-.room img {
+.room picture img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: bottom;
+}
+/* What is outside the window, down to the sill. The drawing of the room covers
+   the screen from its foot up, so the sill is counted from there. */
+.outside {
+  --px: max(100cqw / 390, 100cqh / 844);
+  position: absolute;
+  inset: 0 0 calc(544 * var(--px));
+  overflow: hidden;
+  background: linear-gradient(#cfe0ea, #eef3f7);
+}
+.room[data-low] .outside {
+  bottom: calc(654 * var(--px));
+}
+.outside img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+@media (min-width: 64rem) {
+  .room .outside,
+  .room[data-low] .outside {
+    --px: max(100cqw / 1280, 100cqh / 800);
+    bottom: calc(460 * var(--px));
+  }
+  /* Its land lies lower than this window ends, so the sky gives way. */
+  .outside img {
+    object-position: 50% 30%;
+  }
 }
 
 /* ---- One open bag -------------------------------------------------------- */
@@ -542,6 +572,35 @@ html[data-keyboard] .sortLink {
 .bed:not(:has(> .standing)) {
   padding-top: max(var(--frame-top) + 3.5rem, 24dvh);
 }
+/* A trip without things: two lines under the window, the way on above the
+   menu, and a suitcase waiting between them. */
+:is(.bed, .list):has(> .nothing) {
+  --edge: max(var(--frame-top) + 3.5rem, 24dvh);
+  padding: var(--edge) 1.25rem calc(var(--frame-bottom) + 1.25rem);
+}
+.nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100dvh - var(--edge) - var(--frame-bottom) - 1.25rem);
+  padding-top: 1.25rem;
+}
+.bed > .standing + .nothing {
+  min-height: 0;
+  gap: 2rem;
+}
+.waiting {
+  width: min(12.5rem, 100dvh - 30rem);
+  height: auto;
+  margin-block: auto;
+}
+.ways {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  max-width: 21.375rem;
+  margin-top: auto;
+}
 /* The bags stand on the edge of the bed, three by three on a phone. */
 .standing {
   display: grid;
@@ -667,6 +726,27 @@ html[data-keyboard] .sortLink {
   }
   .bed:not(:has(> .standing)) {
     padding-top: 42dvh;
+  }
+  :is(.bed, .list):has(> .nothing) {
+    --edge: 42dvh;
+    max-width: 60rem;
+    margin-inline: auto;
+  }
+  .nothing:has(> .waiting) {
+    display: grid;
+    grid-template: auto auto / 1fr 1fr;
+    align-content: center;
+    align-items: center;
+    column-gap: 2.5rem;
+  }
+  .nothing > .waiting {
+    grid-area: 1 / 2 / 3 / 3;
+    justify-self: center;
+    width: 15rem;
+  }
+  .nothing > .ways {
+    justify-self: center;
+    margin-top: 1.75rem;
   }
   .standing {
     display: flex;
