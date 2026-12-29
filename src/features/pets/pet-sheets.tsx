@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
 import type { Pet } from "@/lib/database.types";
-import { addPet, removePet, updatePet } from "./actions";
+import { removePet, updatePet } from "./actions";
+import { NewPetForm } from "./new-pet-form";
 import { PetForm } from "./pet-form";
 
 /** The panel for one pet: its name, kind and care notes, and removing it. */
@@ -47,11 +48,6 @@ export function EditPet({
       />
     </Sheet>
   );
-}
-
-/** A new pet, with its usual things listed unless that is unticked. */
-export function NewPetForm({ spaceKey }: { spaceKey: string }) {
-  return <PetForm action={addPet.bind(null, spaceKey)} />;
 }
 
 /** The button that adds a pet to the household. */
