@@ -42,7 +42,7 @@ const momentOf = (now: Stamp) => ({
  */
 export async function readWardrobe(
   { spaceKey, tripId }: { spaceKey: string; tripId: string },
-  search: { look?: string; who?: string; day?: string },
+  search: { look?: string; who?: string; day?: string; at?: string },
 ): Promise<WardrobeProps> {
   const [trip, links, packingItems, activities, people] = await Promise.all([
     getTrip(spaceKey, tripId),
@@ -64,7 +64,12 @@ export async function readWardrobe(
   const shelves = (whose: Person | null) =>
     shelvesFor({ days, outfits, activities, person: whose, people });
   const stamp = await visitorNow();
-  const now = stamp ? momentOf(stamp) : null;
+  const clock = stamp ? momentOf(stamp) : null;
+  // Coming from another day of the trip, "next" is counted from that day on.
+  const now =
+    search.at && days.includes(search.at) && search.at !== clock?.today
+      ? { today: search.at, minutes: 0 }
+      : clock;
   const next = new Map<string | null, OutfitView>();
   for (const one of people.length > 0 ? people : [null]) {
     const look = nextLook(shelves(one), now);

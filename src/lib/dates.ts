@@ -12,6 +12,13 @@ function fromUtc(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Whether a text is a day on the calendar: "2027-02-30" is not. */
+export function isDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = toUtc(text);
+  return !Number.isNaN(date.getTime()) && fromUtc(date) === text;
+}
+
 export function addDays(day: string, count: number): string {
   return fromUtc(new Date(toUtc(day).getTime() + count * DAY_MS));
 }

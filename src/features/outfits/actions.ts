@@ -29,6 +29,7 @@ import {
 import { SLOT_VALUES, type Slot, slotByName, slotTyped } from "./garments";
 import { partOf } from "./place";
 import { changeChoices } from "./save-choices";
+import { apart } from "./sets";
 import { TIME_OF_DAY_VALUES } from "./when";
 
 /**
@@ -155,16 +156,27 @@ export async function addPieces(
       .eq("trip_id", outfit.trip_id),
   );
 
-  const wearing: string[] = [];
-  for (const piece of typed) {
-    const wanted = piece.name.toLowerCase();
+  // The wearer's own item, or else a shared one.
+  const packedAs = (name: string) => {
     const sameName = packed.filter(
-      (item) => item.name.toLowerCase() === wanted,
+      (item) => item.name.toLowerCase() === name.toLowerCase(),
     );
-    // Prefer the wearer's own item, then a shared one.
-    const existing =
+    return (
       sameName.find((item) => item.person_id === outfit.person_id) ??
-      sameName.find((item) => item.person_id === null);
+      sameName.find((item) => item.person_id === null)
+    );
+  };
+  // A new suit is packed as its jacket and trousers. One that is on the list
+  // as a suit stays one.
+  const pieces = typed.flatMap((piece) =>
+    packedAs(piece.name)
+      ? [piece]
+      : apart(piece.name).map((name) => ({ ...piece, name })),
+  );
+
+  const wearing: string[] = [];
+  for (const piece of pieces) {
+    const existing = packedAs(piece.name);
     if (existing) {
       wearing.push(existing.id);
       continue;

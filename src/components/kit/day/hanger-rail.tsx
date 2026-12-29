@@ -129,8 +129,11 @@ export function HangerItem({
   label?: string;
   /** Which choice of the look it belongs to: "A". Black while it is on. */
   letter?: string;
-  /** What `onDrop` gets, and a kind for targets that take only some. */
-  drag?: { id: string; type?: string };
+  /**
+   * What `onDrop` gets, and a kind for targets that take only some. With
+   * `onTug` it is held fast: pulled at, it gives a little and calls that.
+   */
+  drag?: { id: string; type?: string; onTug?: () => void };
   /** The drawing of the piece. */
   children: ReactNode;
 }) {
@@ -142,6 +145,7 @@ export function HangerItem({
     type: drag?.type,
     movable: Boolean(drag),
     hangs: true,
+    onTug: drag?.onTug,
     whole: picture,
     face: <span className={styles.lifted}>{children}</span>,
   });

@@ -30,7 +30,7 @@ export function CareSwitch({
           key={value}
           type="button"
           aria-pressed={value === shown}
-          className={`min-h-9 cursor-pointer rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors ${
+          className={`min-h-9 cursor-pointer rounded-full px-3 text-sm max-[359px]:px-2.5 font-medium whitespace-nowrap transition-colors ${
             value === shown
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground"
