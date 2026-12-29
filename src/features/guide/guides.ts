@@ -524,8 +524,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "trip",
-        title: "One of them isn’t staying behind?",
-        body: "Tap that pet, then Not this trip. The others stay on the list.",
+        title: "Is one of them coming along?",
+        body: "Tap that pet and say so, or pick Not this trip. The sitter’s list is only for the ones who stay.",
       },
     ],
   },
@@ -537,6 +537,7 @@ export const HOW_TOS: Guide[] = [
     steps: [
       {
         target: "help",
+        area: "trip",
         title: "Open this menu, then Trip settings",
         body: "Tap Add a stop, then say where it is and the day you get there. You change or remove one in the same place.",
       },
