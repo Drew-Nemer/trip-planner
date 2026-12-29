@@ -19,7 +19,7 @@ import {
   readDraft,
   type When,
 } from "./draft";
-import { KindRow, PlanChips } from "./plan-chips";
+import { BookedChip, KindRow, PlanChips } from "./plan-chips";
 import type { Way } from "./way";
 import { addedWords, whenWords } from "./words";
 
@@ -131,12 +131,15 @@ export function usePlanWay({
       </button>
     ),
     chips: (
-      <PlanChips
-        draft={draft}
-        days={days}
-        isBooked={booking !== null}
-        onPick={(next) => setPicks({ ...picks, ...next })}
-      />
+      <>
+        <PlanChips
+          draft={draft}
+          days={days}
+          isBooked={booking !== null}
+          onPick={(next) => setPicks({ ...picks, ...next })}
+        />
+        {booking && <BookedChip />}
+      </>
     ),
     below: (
       <>

@@ -108,7 +108,7 @@ function TripPiece({
         <ToPack trip={trip} left={trip.left} today={today}>
           <Link
             href={routes.packing(spaceKey, trip.id)}
-            className="press pointer-events-auto relative mt-3.5 inline-flex min-h-8 items-center rounded-xl bg-destructive px-3.5 text-[15px] font-bold text-white after:absolute after:-inset-1.5"
+            className="press pointer-events-auto relative mt-2.5 inline-flex min-h-8 items-center rounded-xl bg-destructive lg:mt-3.5 px-3.5 text-[15px] font-bold text-white after:absolute after:-inset-1.5"
           >
             {trip.left} to pack
           </Link>
