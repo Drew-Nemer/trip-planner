@@ -51,6 +51,22 @@ describe("withMoves", () => {
     expect(after.plans[0]).toMatchObject({ start: 720, end: 810 });
   });
 
+  it("puts a plan without an hour back above the hours", () => {
+    const spa = planOf("spa", null);
+    const at = slotAt(spa, "2027-06-13", 15 * 60);
+    const moves = [
+      { id: "spa", to: at },
+      { id: "spa", to: spa.slot, was: spa },
+    ];
+    const [back] = withMoves([dayOf(spa.day, [spa])], moves.slice(1));
+    expect(back.plans[0]).toEqual(spa);
+    const both = withMoves(
+      [dayOf(spa.day, [spa]), dayOf("2027-06-13", [])],
+      moves,
+    );
+    expect(both.flatMap(({ plans }) => plans)).toEqual([spa]);
+  });
+
   it("leaves everything alone when the plan is gone", () => {
     expect(withMoves(days, [{ id: "deleted", to }])).toEqual(days);
   });
