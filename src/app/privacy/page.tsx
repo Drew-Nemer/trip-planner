@@ -72,8 +72,11 @@ export default function PrivacyPage() {
           <Out href="https://osmfoundation.org/wiki/Privacy_Policy">
             OpenStreetMap
           </Out>
-          . Your name, your link and your email address never do. Google Maps
-          opens only when you tap a map or directions.
+          . While you type a plan, the name of its place, or what kind of place
+          it needs, and roughly the area you stay in go to{" "}
+          <Out href="https://photon.komoot.io/">Photon</Out>, a map search. Your
+          name, your link and your email address never do. Google Maps opens
+          only when you tap a map or directions.
         </p>
       </ReadingSection>
 
