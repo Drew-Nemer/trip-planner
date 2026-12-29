@@ -4,10 +4,10 @@ import type { CSSProperties } from "react";
 import { SKIN_PATH, SKIN_STEPS, skinAt, skinName, skinStep } from "./skin";
 import styles from "./skin-slider.module.css";
 
-/** Starts and ends under the middle of the 32px handle, as the handle does. */
+/** Starts and ends under the middle of the 36px handle, as the handle does. */
 const TRACK = `linear-gradient(to right, ${SKIN_PATH.map(
   (tone, i) =>
-    `${tone} calc(16px + (100% - 32px) * ${i / (SKIN_PATH.length - 1)})`,
+    `${tone} calc(18px + (100% - 36px) * ${i / (SKIN_PATH.length - 1)})`,
 ).join(", ")})`;
 
 /**
@@ -29,7 +29,7 @@ export function SkinSlider({
   return (
     <div className="relative flex h-11 w-full items-center">
       <div
-        className="absolute inset-x-0 h-5 rounded-full border border-black/15 bg-origin-border"
+        className="absolute inset-x-0 h-5.5 rounded-[9px] border border-black/10 bg-origin-border"
         style={{ backgroundImage: TRACK }}
         aria-hidden
       />

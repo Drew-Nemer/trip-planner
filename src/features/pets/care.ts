@@ -171,7 +171,10 @@ export function sitterMessage({
         : `${pet.name.toUpperCase()} (${PET_KINDS[pet.kind].label.toLowerCase()})`,
       ...careNotes(pet).map(({ label, text }) => `${label}: ${text}`),
       ...(things.length > 0
-        ? ["Left out for you:", ...things.map((thing) => `- ${thing.name}`)]
+        ? [
+            `What ${pet.name} needs:`,
+            ...things.map((thing) => `- ${thing.name}`),
+          ]
         : []),
     ].join("\n"),
   );

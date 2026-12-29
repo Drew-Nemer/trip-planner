@@ -6,6 +6,7 @@ import {
   TOAST_MS,
   TOAST_WITH_ACTION_MS,
   toast,
+  toastUndo,
 } from "./toast-store";
 
 afterEach(() => dismissToast());
@@ -34,6 +35,37 @@ describe("toast", () => {
     stop();
     toast("Passport packed");
     expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("toastUndo", () => {
+  const packed = (undo: () => void) =>
+    toastUndo({
+      kind: "packed",
+      words: (count) => (count === 1 ? "Socks packed" : `${count} packed`),
+      undo,
+    });
+
+  it("adds up quick ones, and takes them all back, the last one first", () => {
+    const back: string[] = [];
+    packed(() => back.push("socks"));
+    expect(currentToast()?.text).toBe("Socks packed");
+    packed(() => back.push("shirt"));
+    expect(currentToast()?.text).toBe("2 packed");
+    currentToast()?.action?.onClick();
+    expect(back).toEqual(["shirt", "socks"]);
+  });
+
+  it("starts again once the notice has gone or says something else", () => {
+    packed(() => {});
+    dismissToast();
+    packed(() => {});
+    expect(currentToast()?.text).toBe("Socks packed");
+    toast("Link copied");
+    packed(() => {});
+    expect(currentToast()?.text).toBe("Socks packed");
+    toastUndo({ kind: "done", words: (count) => `${count} done`, undo() {} });
+    expect(currentToast()?.text).toBe("1 done");
   });
 });
 

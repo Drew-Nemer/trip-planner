@@ -544,6 +544,7 @@ describe("a journey", () => {
     const leaving = {
       day: "2027-01-01",
       by: "06:30",
+      checkOut: null,
       ride: { id: flight.id, title: "", startTime: "09:05", leaveBy: "06:30" },
     };
     const at = (stamp: string, step?: string) =>
