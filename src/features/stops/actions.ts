@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
+import { readScene } from "@/features/pictures/scene-names";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Stop } from "@/lib/database.types";
@@ -158,6 +159,7 @@ export async function restoreStop(spaceKey: string, removed: Stop | null) {
       .from("stops")
       .upsert({
         ...stop.parse(removed),
+        scenery: readScene(removed.scenery),
         id: id.parse(removed.id),
         trip_id: trip.id,
         space_id: trip.space_id,

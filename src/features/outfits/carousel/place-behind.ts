@@ -45,7 +45,7 @@ export function sceneOf(
   const own = sceneryFor({
     places: [],
     plans: [plan],
-    snowy: around.startsWith("snowy-"),
+    snow: around.startsWith("snowy-") ? "lies" : "could",
   });
   if (own[0] === "countryside") return around;
   // The town the trip is in says better which kind of city it is.
