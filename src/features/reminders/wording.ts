@@ -1,6 +1,5 @@
 import { isReturn } from "@/features/itinerary/kinds";
-import { TRAVEL_MODES } from "@/features/travel/modes";
-import { formatDrive, type PlanTiming } from "@/features/travel/timing";
+import { journeyWords, type PlanTiming } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
 import { formatTime } from "@/lib/dates";
 
@@ -57,10 +56,11 @@ export function eveningTitle(plan: Plan, leaveBy: string): string {
   return upTo(`Tomorrow: leave by ${formatTime(leaveBy)}`, plan);
 }
 
-/** "25 min drive from Pine Lodge. Starts at 6:45 PM." */
+/** "25 min drive from Pine Lodge + 10 min to spare. Starts at 6:45 PM." */
 export function journeyText(plan: Plan, timing: PlanTiming): string {
-  const from = timing.from === "where you are" ? "" : ` from ${timing.from}`;
-  const journey = `${formatDrive(timing.travelMinutes)} ${TRAVEL_MODES[timing.mode].by}${from}.`;
+  const from = timing.from === "where you are" ? undefined : timing.from;
+  const words = journeyWords(timing, from);
+  const journey = `${words[0].toUpperCase()}${words.slice(1)}.`;
   if (!plan.start_time || isReturn(plan)) return journey;
   const verb =
     plan.category === "travel"

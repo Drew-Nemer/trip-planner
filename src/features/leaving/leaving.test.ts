@@ -14,7 +14,7 @@ import {
 import { checkLeaving, type LeavingDay } from "./check";
 import { leavingAt, leavingsOf } from "./leavings";
 import { goesLast, placeOf } from "./places";
-import { stepNow, stepsOf } from "./steps";
+import { hasSetOff, stepNow, stepsOf } from "./steps";
 import { walksOutIn } from "./worn";
 
 const plan = (title: string, rest: Partial<Activity>): Activity =>
@@ -539,5 +539,26 @@ describe("a journey", () => {
     expect(at("09:05")).toEqual({ reached: "board", next: "here" });
     expect(at("09:05", "airport").next).toBe("here");
     expect(at("11:30")).toEqual({ reached: "here", next: null });
+  });
+  it("asks nothing until it is time to be out", () => {
+    const leaving = {
+      day: "2027-01-01",
+      by: "06:30",
+      ride: { id: flight.id, title: "", startTime: "09:05", leaveBy: "06:30" },
+    };
+    const at = (stamp: string, step?: string) =>
+      hasSetOff(leaving, flight, step ? said(step) : [], stamp);
+    expect(at("2027-01-01T06:10")).toBe(false);
+    expect(at("2027-01-01T06:30")).toBe(true);
+    // Early, and already there.
+    expect(at("2027-01-01T06:10", "airport")).toBe(true);
+    expect(at("2027-01-02T08:00")).toBe(false);
+    // Only the departure is known, so nobody knows when to be out.
+    const ride = { ...leaving.ride, leaveBy: null };
+    const unknown = { ...leaving, by: "09:05", ride };
+    const early = "2027-01-01T06:10";
+    expect(hasSetOff(unknown, flight, [], early)).toBe(true);
+    // A drive does say when it sets off.
+    expect(hasSetOff(unknown, plan("Drive up", {}), [], early)).toBe(false);
   });
 });

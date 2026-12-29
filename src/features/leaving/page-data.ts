@@ -91,10 +91,10 @@ export async function getCheckout(
     (one) => one.day <= leaving.day && (one.end_day ?? "") > leaving.day,
   );
   const ride = plans.find(({ id }) => id === leaving.ride?.id) ?? null;
+  const nextStay = next && mapQuery(next, placeOn(leaving.day));
   const goingTo =
-    (ride && mapQuery(ride, placeOn(leaving.day))) ??
-    (next && mapQuery(next, placeOn(leaving.day))) ??
-    null;
+    (ride && mapQuery(ride, placeOn(leaving.day))) ?? nextStay ?? null;
+  const after = nextStay ?? ride?.arrives_at ?? null;
 
   const looks = walksOutIn(buildOutfitViews(links, items, plans), leaving);
   const leavers = people.flatMap((person) => {
@@ -122,6 +122,7 @@ export async function getCheckout(
     tripStart: trip.start_date,
     leaving,
     state: { items, ticks, packingHome: trip.repacking_since !== null },
+    said: ticks.filter(({ step }) => step !== null),
     worn: leavers.flatMap(({ pieces }) => pieces.map(({ id }) => id)),
     people: people.map(({ id, name }) => ({ id, name })),
     leavers,
@@ -142,6 +143,7 @@ export async function getCheckout(
     building:
       (leaving.kind !== "start" && stay && planBuilding(stay)) || "house",
     directions: goingTo && directionsTo(goingTo),
+    onward: after && directionsTo(after),
     back: fromPacking
       ? routes.packing(spaceKey, tripId)
       : `${routes.trip(spaceKey, tripId)}?day=${leaving.day}`,

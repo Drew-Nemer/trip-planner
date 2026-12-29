@@ -41,7 +41,7 @@ export function AddItem({
     bag && bag.name.length > LONG_NAME ? "this bag" : (bag?.name ?? "");
   return (
     <span data-tour="packing-add" className="inline-flex">
-      <AddButton adds="Item" title={bag ? `Add to ${where}` : "Add things"}>
+      <AddButton title={bag ? `Add to ${where}` : "Add things"}>
         {leg === "home" ? (
           // What came along is on this list already, so what is added now was
           // got on the trip.

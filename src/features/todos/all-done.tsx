@@ -45,7 +45,8 @@ export function AllDone({
         <button
           type="button"
           onClick={() => setShown(true)}
-          className={`${SCENE_QUIET} md:-ml-4`}
+          // Above the notice that offers to take the last tick back.
+          className={`${SCENE_QUIET} max-md:mb-19 md:-ml-4`}
         >
           Show {count === 1 ? "it" : `the ${words}`}
         </button>

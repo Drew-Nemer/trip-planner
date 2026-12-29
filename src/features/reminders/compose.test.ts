@@ -16,6 +16,9 @@ const plan = (id: string, fields: Partial<Activity>) =>
 
 const leaving = (leaveBy: string | null): PlanTiming => ({
   travelMinutes: 25,
+  guess: false,
+  spareMinutes: 10,
+  departs: null,
   from: "Pine Lodge",
   leaveBy,
   getReadyBy: null,
