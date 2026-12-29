@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { OBJECTS } from "@/features/pictures/set";
+import { suitcase } from "@/features/support/objects";
 import { ScenePage } from "@/features/support/scene-page";
 import { routes } from "@/lib/routes";
 
@@ -17,7 +17,7 @@ export default function NotFound() {
   }>();
   return (
     <ScenePage
-      object={OBJECTS.shopping}
+      object={suitcase}
       title="This look isn’t here any more"
       actions={
         <Link
