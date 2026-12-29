@@ -300,8 +300,8 @@ export function laySky(
 /** How tall open sky is drawn: more of it for more time, up to a point. */
 export function openHeight(row: Pick<OpenRow, "at" | "until">): number {
   const minutes = row.until === null ? 240 : row.until - row.at;
-  if (minutes < WORTH_SAYING) return Math.round(8 + minutes / 3);
-  return Math.round(Math.min(168, 72 + minutes * 0.34));
+  if (minutes < WORTH_SAYING) return Math.round(8 + minutes / 5);
+  return Math.round(Math.min(132, 48 + minutes * 0.25));
 }
 
 /** Whether open sky says how long it is and offers its plus. */
