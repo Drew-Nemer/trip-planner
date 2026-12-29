@@ -27,6 +27,7 @@ function plan(id: string, fields: Partial<Activity> = {}): Activity {
     travel_mode: null,
     travel_minutes: null,
     leave_at: null,
+    spare_minutes: null,
     entry: null,
     entry_ready: false,
     goers: null,
@@ -57,7 +58,7 @@ const train = plan("Train north", {
 });
 const ski = plan("Skiing", { start_time: "10:00:00", end_time: "14:00:00" });
 const market = plan("Winter market");
-// Twenty minutes away: leave by 18:35. Dressed for: get ready from 17:35.
+// Twenty minutes away: leave by 18:30. Dressed for: get ready from 17:30.
 const dinner = plan("Dinner", {
   category: "food",
   start_time: "19:00:00",
@@ -94,12 +95,12 @@ describe("a day of the trip, by the clock alone", () => {
     ["10:00", "there: Skiing, then Dinner"],
     ["13:59", "there: Skiing, then Dinner"],
     ["14:00", "free, then Dinner"],
-    ["17:34", "free, then Dinner"],
-    ["17:35", "get-ready, then Dinner"],
-    ["18:24", "get-ready, then Dinner"],
-    ["18:25", "leave, then Dinner"],
-    ["18:39", "leave, then Dinner"],
-    ["18:40", "on-the-way, then Dinner"],
+    ["17:29", "free, then Dinner"],
+    ["17:30", "get-ready, then Dinner"],
+    ["18:19", "get-ready, then Dinner"],
+    ["18:20", "leave, then Dinner"],
+    ["18:34", "leave, then Dinner"],
+    ["18:35", "on-the-way, then Dinner"],
     ["19:00", "there: Dinner"],
     ["21:00", "evening-before, then Brunch"],
   ])("at %s it is %s", (time, answer) => {
@@ -112,8 +113,8 @@ describe("a day of the trip, by the clock alone", () => {
     expect(later).toHaveLength(1);
     expect(later[0]).toMatchObject({
       at: "2027-01-02T19:00",
-      readyAt: "2027-01-02T17:35",
-      leaveAt: "2027-01-02T18:35",
+      readyAt: "2027-01-02T17:30",
+      leaveAt: "2027-01-02T18:30",
       timing: { travelMinutes: 20 },
     });
     expect(anytime.map(({ title }) => title)).toEqual(["Winter market"]);
@@ -287,7 +288,7 @@ describe("the first thing on a day", () => {
     const wake = plan("Wake up", { day: "2027-01-03", start_time: "08:00:00" });
     expect(firstOf("2027-01-03", [wake, ...all], timings)).toMatchObject({
       plan: { title: "Brunch" },
-      leaveAt: "2027-01-03T09:45",
+      leaveAt: "2027-01-03T09:40",
     });
     expect(firstOf("2027-01-05", all, timings)).toBeNull();
   });
