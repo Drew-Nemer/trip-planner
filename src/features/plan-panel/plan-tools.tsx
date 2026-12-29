@@ -32,10 +32,10 @@ import {
 import { EntryTag } from "@/features/itinerary/entry-tag";
 import { directionsLink, mapLink } from "@/features/itinerary/maps";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
+import { GettingThere } from "@/features/travel/getting-there";
 import { TRAVEL_MODES } from "@/features/travel/modes";
-import { formatDrive } from "@/features/travel/timing";
+import { reachedBy } from "@/features/travel/spare";
 import type { Activity } from "@/lib/database.types";
-import { formatTime } from "@/lib/dates";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
 
 const TOOLS = {
@@ -154,8 +154,8 @@ function OutLink({
 
 /** Where it is and how to get there, or a place to say so. */
 function MapPart({ plan, trip }: { plan: OpenablePlan; trip: TripFacts }) {
-  const { activity, findOnMap, comingFrom, timing } = plan;
-  const mode = timing?.mode ?? activity.travel_mode ?? trip.tripMode;
+  const { activity, findOnMap, comingFrom, timing, reaching } = plan;
+  const mode = reachedBy(activity, trip.tripMode);
   const way = TRAVEL_MODES[mode];
   // Looked up by name and not found, which only an address can fix. It only
   // matters for a plan the app would otherwise have estimated a drive to.
@@ -173,23 +173,23 @@ function MapPart({ plan, trip }: { plan: OpenablePlan; trip: TripFacts }) {
           {activity.location}
         </p>
       )}
-      {timing && (
-        <p className="as-typed flex items-start gap-1.5 text-sm text-muted-foreground">
-          <way.icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span className="inline-block first-letter:uppercase">
-            {formatDrive(timing.travelMinutes)} {way.by} from {timing.from}
-            {timing.leaveBy && `, leave by ${formatTime(timing.leaveBy)}`}
-          </span>
-        </p>
+      {reaching && (
+        <GettingThere
+          spaceKey={trip.spaceKey}
+          activity={activity}
+          tripMode={trip.tripMode}
+          timing={timing}
+          reaching={reaching}
+        />
       )}
       {findOnMap && (
         <div className="flex flex-wrap gap-2">
           <OutLink href={mapLink(findOnMap)} icon={MapPin}>
             Open the map
           </OutLink>
-          {comingFrom && comingFrom !== findOnMap && (
+          {comingFrom !== findOnMap && (
             <OutLink
-              href={directionsLink(comingFrom, findOnMap)}
+              href={directionsLink(comingFrom, findOnMap, mode)}
               icon={Navigation}
             >
               Directions

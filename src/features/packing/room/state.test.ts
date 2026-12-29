@@ -4,6 +4,7 @@ import { ALL_BAGS, bagFor, type RoomState, readRoom, roomQuery } from "./state";
 const BAGS = [{ id: "carry-on" }, { id: "tote" }];
 const PLAIN: RoomState = {
   bag: ALL_BAGS,
+  pile: null,
   view: "open",
   show: "all",
   group: "kind",

@@ -11,7 +11,8 @@
 /**
  * The screens a step can be on. The first four are all Trip: the path or
  * whichever look is open, the calendar at one day (which is the day list), the
- * calendar with days side by side, and Overview.
+ * calendar with days side by side, and Overview. "path" is for a step that
+ * only makes sense on the path itself.
  */
 export const AREAS = [
   "trip",
@@ -21,6 +22,7 @@ export const AREAS = [
   "outfits",
   "packing",
   "todos",
+  "path",
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -42,19 +44,21 @@ export const MARKERS = [
   "overview-days",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
-  /** "+ Plan" at the top of Trip. Bookings and stops are added in its panel. */
+  /** The + on Trip. Bookings and stops are added in its panel. */
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
   /** "Way back" at the end of a day with somewhere to stay. */
   "plan-back",
-  /** Path and Calendar at the top of Trip. The one you are in opens View. */
+  /** The view button at the top of Trip: Path, Calendar and Bookings. */
   "plan-view",
   /** The two magnifiers beside them, or at the bottom of a phone. */
   "plan-zoom",
+  /** The strip of little pictures under the path: the trip in order. */
+  "path-strip",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
-  /** "+ Look" at the top of Outfits. */
+  /** The + on Outfits. */
   "outfits-add",
   /** The View button there: every day, or one. */
   "outfits-view",
@@ -62,11 +66,11 @@ export const MARKERS = [
   "outfit-figure",
   /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
-  /** "+ Item" at the top of Packing. */
+  /** The + on Packing. */
   "packing-add",
   /** The View button at the top of Packing. */
   "packing-views",
-  /** "+ To-do" at the top of To-dos. */
+  /** The + on To-dos. */
   "todo-add",
 ] as const;
 export type Marker = (typeof MARKERS)[number];
@@ -109,7 +113,7 @@ export const TOUR: Guide = {
       target: "nav-areas",
       area: "trip",
       title: "Three places, one tap apart",
-      body: "Trip is your days, Outfits is what you’ll wear and Packing is what you’ll bring. Start with whichever is on your mind.",
+      body: "The house is your trip, the hanger what you’ll wear and the suitcase what you’ll bring. Tap one, or slide along them.",
     },
     {
       target: "plan-paste",
@@ -317,15 +321,15 @@ export const HOW_TOS: Guide[] = [
   },
   {
     id: "calendar-view",
-    title: "See the trip in two ways",
-    summary: "As a path or a calendar, near or far",
+    title: "See the trip in three ways",
+    summary: "As a path, a calendar or tickets, near or far",
     group: "trip",
     steps: [
       {
         target: "plan-view",
         area: "trip",
-        title: "Path or Calendar",
-        body: "Tap the other one to switch. Path strings your plans along a trail, and Calendar lines them up by the hour.",
+        title: "Tap here and pick a picture",
+        body: "Path strings your plans along a trail, Calendar lines them up by the hour, and Bookings has your tickets.",
       },
       {
         target: "plan-zoom",
@@ -341,6 +345,30 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "walk-path",
+    title: "Walk through the trip",
+    summary: "What’s next, and what you’ll wear there",
+    group: "trip",
+    steps: [
+      {
+        target: "path-strip",
+        area: "path",
+        title: "Slide the little pictures",
+        body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
+      },
+      {
+        area: "path",
+        title: "Tap the picture in the middle",
+        body: "The plan you’re standing at opens. To walk to another one, tap its building on the road.",
+      },
+      {
+        area: "path",
+        title: "Tap someone to see their outfit",
+        body: "It opens what they’re wearing at that stop. You can also drag them along the road.",
+      },
+    ],
+  },
+  {
     id: "one-kind",
     title: "See only one kind of plan",
     summary: "Just the food, or just the travel",
@@ -349,8 +377,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "plan",
-        title: "Tap the one with the arrow",
-        body: "Then pick a kind, like Food. The button changes to remind you, and All there brings every plan back.",
+        title: "Tap here",
+        body: "Then pick a kind under the pictures, like Food. The button changes to remind you, and All brings every plan back.",
       },
       {
         area: "plan",
@@ -368,8 +396,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "trip",
-        title: "Tap the one with the arrow",
-        body: "Path or Calendar, whichever you’re in. Overview is at the bottom of what opens.",
+        title: "Tap here",
+        body: "Overview is at the bottom of what opens.",
       },
       {
         target: "overview-days",
@@ -494,6 +522,20 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "swipe-looks",
+    title: "Swipe through your looks",
+    summary: "One at a time, in the place you’ll wear it",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfits-view",
+        area: "outfits",
+        title: "Choose Carousel here",
+        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn.",
+      },
+    ],
+  },
+  {
     id: "look-without-plan",
     title: "Add a look with no plan",
     summary: "Anywhere between getting up and bed",
@@ -527,7 +569,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Or type right into an open bag",
-        body: "Open a bag and use its Add or find a thing box. It stays ready for the next one, and shows a thing you already have, in whichever bag it is.",
+        body: "Open one and type in Add or find a thing. On a phone, tap Add first. It’s ready for the next one at once, and finds what you already have in any bag.",
       },
       {
         area: "packing",
@@ -642,6 +684,29 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "check-out",
+    title: "Leave nothing behind",
+    summary: "The evening before, and the last look round",
+    group: "packing",
+    steps: [
+      {
+        area: "plan",
+        title: "The evening before, tap Pack up",
+        body: "It’s beside “Check out” in your list of days. Tap The rest is packed, and what you need in the morning stays out.",
+      },
+      {
+        area: "plan",
+        title: "Before you go, tap each room",
+        body: "Its light goes out once you’ve looked. Tap a room’s name to see each thing in it, or tap Everything’s in to be done at once.",
+      },
+      {
+        area: "plan",
+        title: "Take the souvenirs, too",
+        body: "Tap Souvenir and say who it’s for. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
+      },
+    ],
+  },
+  {
     id: "todos",
     title: "Keep a to-do list",
     summary: "What to sort out before you go",
@@ -701,17 +766,21 @@ export const HOW_TOS: Guide[] = [
   {
     id: "invite",
     title: "Plan with someone",
-    summary: "Share one private link",
+    summary: "Add them and send one link",
     group: "anywhere",
     steps: [
       {
         target: "help",
-        title: "Open Profile",
+        title: "Tap Invite someone",
         body: "In a trip, it’s in the menu: tap the title at the top of a phone, or the trip’s name on a bigger screen.",
       },
       {
-        title: "Tap Copy invite link",
-        body: "It’s under Settings. Anyone with the link can see and change your trips, so send it only to people you trust.",
+        title: "Add a name, then send the link",
+        body: "Tap Send the link, or Copy the invite on a computer. Whoever opens it taps their own name and is in.",
+      },
+      {
+        title: "Only for people coming along",
+        body: "The link opens all your trips, not just this one, and anyone who has it can change them.",
       },
     ],
   },
@@ -732,6 +801,7 @@ function groupOf(area: Area): Guide["group"] {
     case "plan":
     case "calendar":
     case "overview":
+    case "path":
       return "trip";
     default:
       return area;

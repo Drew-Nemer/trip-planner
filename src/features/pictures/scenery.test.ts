@@ -101,6 +101,12 @@ describe("sceneryFor", () => {
     ).toEqual(["countryside"]);
   });
 
+  it("draws snow where it lies, though the plans do not speak of it", () => {
+    expect(
+      sceneryFor({ places: [], plans: plans("Forest walk"), snowy: true })[0],
+    ).toBe("snowy-forest");
+  });
+
   it("falls back to countryside when nothing gives a clue", () => {
     expect(sceneryFor({ places: [], plans: [] })).toEqual(["countryside"]);
   });

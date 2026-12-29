@@ -14,6 +14,7 @@ import { TripTools } from "@/features/navigation/trip-tools";
 import { readDay } from "@/features/navigation/trip-views";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { OutfitsLayer } from "@/features/schedule/view-button";
+import { IdeasShelf } from "@/features/shelf/ideas-shelf";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Plan" };
@@ -66,36 +67,38 @@ export default async function PlanPage({
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
       <AddInGap adding={await addingTo(spaceKey, tripId)}>
-        <DayList
-          spaceKey={spaceKey}
-          tripId={tripId}
-          show={show}
-          withLooks={outfits}
-          openOn={day}
-          tools={
-            <TripTools
-              spaceKey={spaceKey}
-              tripId={tripId}
-              look="calendar"
-              days={1}
-              kinds={{
-                current: show,
-                choices: SHOW_VALUES.map((value) => ({
-                  value,
-                  label: SHOWS[value].tab,
-                  icon: <ShowIcon show={value} />,
-                  href: planLink({ show: value }),
-                })),
-              }}
-            >
-              <OutfitsLayer
-                on={outfits}
-                href={planLink({ outfits: !outfits })}
-              />
-            </TripTools>
-          }
-          add={<AddPlan spaceKey={spaceKey} tripId={tripId} day={day} />}
-        />
+        <IdeasShelf spaceKey={spaceKey} tripId={tripId}>
+          <DayList
+            spaceKey={spaceKey}
+            tripId={tripId}
+            show={show}
+            withLooks={outfits}
+            openOn={day}
+            tools={
+              <TripTools
+                spaceKey={spaceKey}
+                tripId={tripId}
+                look="calendar"
+                days={1}
+                kinds={{
+                  current: show,
+                  choices: SHOW_VALUES.map((value) => ({
+                    value,
+                    label: SHOWS[value].tab,
+                    icon: <ShowIcon show={value} />,
+                    href: planLink({ show: value }),
+                  })),
+                }}
+              >
+                <OutfitsLayer
+                  on={outfits}
+                  href={planLink({ outfits: !outfits })}
+                />
+              </TripTools>
+            }
+            add={<AddPlan spaceKey={spaceKey} tripId={tripId} day={day} />}
+          />
+        </IdeasShelf>
       </AddInGap>
     </PlanPanels>
   );

@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { getTrip } from "@/features/trips/queries";
+import type { Todo } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import {
   type ActionResult,
@@ -64,7 +65,43 @@ export async function setTodoDone(
   refresh();
 }
 
-export async function deleteTodo(spaceKey: string, todoId: string) {
-  unwrap(await db(spaceKey).from("todos").delete().eq("id", id.parse(todoId)));
+/** Hands back what it deleted, so `restoreTodo` can undo it. */
+export async function deleteTodo(
+  spaceKey: string,
+  todoId: string,
+): Promise<Todo | null> {
+  const [deleted] = unwrap(
+    await db(spaceKey)
+      .from("todos")
+      .delete()
+      .eq("id", id.parse(todoId))
+      .select(),
+  );
+  refresh();
+  return deleted ?? null;
+}
+
+const deletedTodo = z.object({
+  id,
+  trip_id: id,
+  title: text(160),
+  person_id: id.nullable(),
+  due_date: day.nullable(),
+  notes: text(2000).nullable(),
+  done: z.boolean(),
+  done_at: z.string().nullable(),
+  created_at: z.string(),
+});
+
+/** Undo: the to-do comes back as it was, in the same place in the list. */
+export async function restoreTodo(spaceKey: string, deleted: Todo | null) {
+  if (!deleted) return;
+  const { trip_id, ...row } = deletedTodo.parse(deleted);
+  const trip = await getTrip(spaceKey, trip_id);
+  unwrap(
+    await db(spaceKey)
+      .from("todos")
+      .upsert({ ...row, trip_id: trip.id, space_id: trip.space_id }),
+  );
   refresh();
 }

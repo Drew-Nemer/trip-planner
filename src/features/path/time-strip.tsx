@@ -140,6 +140,7 @@ export function TimeStrip({
   return (
     <section
       aria-label="Through the trip"
+      data-tour="path-strip"
       className={cn(frost("bar"), styles.strip, className)}
     >
       <div ref={scroller} className={styles.rail}>

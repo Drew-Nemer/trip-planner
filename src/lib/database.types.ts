@@ -137,6 +137,8 @@ export type Activity = {
   travel_minutes: number | null;
   /** When to set off, as locked in by the traveller. */
   leave_at: string | null;
+  /** Time to spare on top of the journey, or null for what suits the way. */
+  spare_minutes: number | null;
   /** What it takes to get in: a lift ticket, a pass, ID. */
   entry: string | null;
   /** Whether that is in hand. */
@@ -234,6 +236,27 @@ export type TripBag = {
   trip_id: string;
   bag_id: string;
   space_id: string;
+  /** The bag it lies in on this trip, or null when it goes by itself. */
+  inside: string | null;
+  created_at: string;
+};
+
+/**
+ * Something ticked off on a day of leaving a place. Exactly one of `place`,
+ * `item_id` and `plan_id` (with its `step`) is set; see the leaving feature.
+ */
+export type LeavingTick = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  leave_on: string;
+  /** A spot in the room that was looked at. */
+  place: string | null;
+  /** A thing that is back in the bag, on a move in the middle of a trip. */
+  item_id: string | null;
+  plan_id: string | null;
+  /** How far along that plan's journey they are. */
+  step: string | null;
   created_at: string;
 };
 
@@ -439,6 +462,15 @@ export type Reminder = {
   created_at: string;
 };
 
+/** A copy of the household, kept in case something has to come back. */
+export type SpaceSnapshot = {
+  id: string;
+  space_id: string;
+  taken_at: string;
+  reason: string;
+  data: unknown;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -487,6 +519,7 @@ export type Database = {
         | "travel_mode"
         | "travel_minutes"
         | "leave_at"
+        | "spare_minutes"
         | "entry"
         | "entry_ready"
         | "goers"
@@ -517,7 +550,11 @@ export type Database = {
         | "home_only"
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
-      trip_bags: Table<TripBag, "created_at">;
+      trip_bags: Table<TripBag, "created_at" | "inside">;
+      leaving_ticks: Table<
+        LeavingTick,
+        Generated | "place" | "item_id" | "plan_id" | "step"
+      >;
       todos: Table<
         Todo,
         Generated | "person_id" | "due_date" | "done" | "done_at" | "notes"
@@ -546,6 +583,10 @@ export type Database = {
       pet_items: Table<PetItem, Generated>;
       trip_pets: Table<TripPet, never>;
       trip_pet_checks: Table<TripPetCheck, "checked_at">;
+      space_snapshots: Table<
+        SpaceSnapshot,
+        "id" | "taken_at" | "reason" | "data"
+      >;
       plan_photos: Table<
         PlanPhoto,
         "kind" | "source" | "changed_at" | "left_at"
@@ -567,6 +608,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      export_space: { Args: Record<never, never>; Returns: unknown };
+      take_snapshot: { Args: { reason?: string }; Returns: string | null };
+      add_from_copy: { Args: { tables: object }; Returns: unknown };
+      restore_space: { Args: { data: object }; Returns: unknown };
       save_outfit_choices: {
         Args: {
           for_outfit: string;

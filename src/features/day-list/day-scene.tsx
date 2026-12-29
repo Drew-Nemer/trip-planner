@@ -6,14 +6,19 @@ import { type ItineraryDay, stayPhrase } from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
 import type { GoersOf } from "@/features/itinerary/goers";
 import { isMoment, isReturn } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
+import { isFixed } from "@/features/itinerary/slots";
 import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
-import { TRAVEL_MODES } from "@/features/travel/modes";
-import { formatDrive, type PlanTiming } from "@/features/travel/timing";
+import {
+  formatDrive,
+  journeyWords,
+  type PlanTiming,
+} from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Trip } from "@/lib/database.types";
 import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
@@ -156,7 +161,7 @@ export function buildRows(
         aside={
           leavingSoon && (
             <Link
-              href={routes.packing(spaceKey, trip.id)}
+              href={routes.leaving(spaceKey, trip.id, { day: plan.day })}
               className="press relative ml-auto shrink-0 rounded-[0.625rem] border border-white/85 bg-white/86 px-2.5 text-[0.8125rem] leading-7.5 font-bold text-[#302c7c] after:absolute after:-inset-1.5"
             >
               Pack up
@@ -242,7 +247,6 @@ export function buildRows(
       );
     }
     if (timing) {
-      const way = `${formatDrive(timing.travelMinutes)} ${TRAVEL_MODES[timing.mode].by}`;
       line(
         "leave",
         leaveAt,
@@ -255,7 +259,9 @@ export function buildRows(
           opens={activity.id}
         >
           {/* With no time to leave by, where it is from says more. */}
-          {leaveAt ? `Leave, ${way}` : `${way} from ${timing.from}`}
+          {leaveAt
+            ? `Leave, ${journeyWords(timing)}`
+            : journeyWords({ ...timing, spareMinutes: null }, timing.from)}
           {named("to")}
         </SkyLine>,
       );
@@ -286,6 +292,9 @@ export function buildRows(
               : 24 * 60,
         standing: withLooks ? Math.min(worn.length, MOST_STANDING) : 0,
         maybe,
+        part: maybe ? null : partOfDay(activity),
+        moves:
+          activity.status !== "skipped" && !isFixed(activity, trip.travel_mode),
         overAt: overAt(activity, plan.activities),
         done: activity.status === "done",
       },
