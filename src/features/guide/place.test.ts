@@ -54,6 +54,12 @@ describe("isIn", () => {
     expect(isIn("trip", null)).toBe(false);
   });
 
+  it("goes to the path itself for a step about the path", () => {
+    expect(isIn("path", "trip")).toBe(true);
+    expect(isIn("path", "calendar")).toBe(false);
+    expect(areaHref("path", KEY, TRIP)).toBe(areaHref("trip", KEY, TRIP));
+  });
+
   it("goes to the one screen every other step names", () => {
     expect(isIn("plan", "plan")).toBe(true);
     expect(isIn("plan", "calendar")).toBe(false);

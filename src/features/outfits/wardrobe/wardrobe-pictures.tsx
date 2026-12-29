@@ -72,3 +72,25 @@ export function OneLookPicture() {
     </svg>
   );
 }
+
+/** One picture in the middle, and the edges of the ones beside it. */
+export function CarouselPicture() {
+  return (
+    <svg
+      viewBox="0 0 56 42"
+      fill="none"
+      className="size-full"
+      aria-hidden="true"
+    >
+      <g
+        stroke="currentColor"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="18" y="4" width="20" height="34" rx="5" />
+        <path d="M10 9q-4 1-4 5v14q0 4 4 5M46 9q4 1 4 5v14q0 4-4 5" />
+      </g>
+    </svg>
+  );
+}

@@ -238,6 +238,17 @@ export function ItemFields({
             )}
         </div>
       )}
+      {item.home_only && (
+        <Field label="Gift for" hint="optional">
+          <input
+            name="gift_for"
+            className="input as-typed"
+            maxLength={40}
+            defaultValue={details.for ?? ""}
+            placeholder="Mom"
+          />
+        </Field>
+      )}
       {asksFor(category, "when") && (
         <Field label="Taken" hint="optional">
           <select

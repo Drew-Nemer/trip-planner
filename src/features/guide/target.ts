@@ -38,3 +38,13 @@ export function bringIntoView(el: HTMLElement): void {
     box.top >= CLEAR_TOP && box.bottom <= window.innerHeight - CLEAR_BOTTOM;
   if (!sitsWell) el.scrollIntoView({ block: "center" });
 }
+
+/** Whether a panel is open or someone is in a field, so a note would interrupt. */
+export function isOccupied(): boolean {
+  return (
+    document.querySelector("dialog[open]") !== null ||
+    document.activeElement?.matches(
+      "input, textarea, select, [contenteditable]",
+    ) === true
+  );
+}

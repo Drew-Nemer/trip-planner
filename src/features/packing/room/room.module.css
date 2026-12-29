@@ -44,12 +44,12 @@
   container-type: size;
 }
 .case {
-  --u: min(100cqw / 390, 100cqh / 424);
+  --u: min(100cqw / 390, 100cqh / 500);
   position: absolute;
-  bottom: calc(-38 * var(--u) + 0.5rem);
+  bottom: calc(-14 * var(--u));
   left: calc(50% - 195 * var(--u));
   width: calc(390 * var(--u));
-  height: calc(480 * var(--u));
+  height: calc(520 * var(--u));
 }
 .case picture img {
   position: absolute;
@@ -61,29 +61,42 @@
 }
 .lid {
   position: absolute;
-  top: calc(82 * var(--u));
-  right: calc(30 * var(--u));
-  left: calc(30 * var(--u));
+  top: calc(52 * var(--u));
+  right: calc(31 * var(--u));
+  left: calc(31 * var(--u));
+}
+/* When a look is first worn, on the picture of it. */
+.lookDay {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: 5px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: #fffdf8;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 700;
 }
 /* The open half: where things lie, and where they are dropped. */
 .inside {
   position: absolute;
-  top: calc(234 * var(--u));
-  left: calc(35 * var(--u));
-  width: calc(320 * var(--u));
-  height: calc(174 * var(--u));
+  top: calc(208 * var(--u));
+  left: calc(34 * var(--u));
+  width: calc(322 * var(--u));
+  height: calc(258 * var(--u));
   border-radius: calc(16 * var(--u));
 }
 .lying {
   position: absolute;
   z-index: calc(var(--row) + 1);
-  top: calc((240 + var(--y)) * var(--u));
-  left: calc((46 + var(--x)) * var(--u));
+  top: calc((217 + var(--y)) * var(--u));
+  left: calc((44 + var(--x)) * var(--u));
   width: calc(var(--w) * var(--u));
   height: calc(var(--h) * var(--u));
 }
 .lying > button {
-  --along: calc((var(--x) + var(--w) / 2) / 298);
+  --along: calc((var(--x) + var(--w) / 2) / 302);
   position: relative;
   width: 100%;
   height: 100%;
@@ -136,8 +149,59 @@ div > .nameTag {
 }
 .more {
   position: absolute;
-  right: calc(52 * var(--u));
-  bottom: calc(82 * var(--u));
+  right: calc(44 * var(--u));
+  bottom: calc(62 * var(--u));
+}
+
+/* A pile: its top things, one behind the other, and a plate with its name. */
+.pile {
+  cursor: pointer;
+}
+.fanned {
+  position: absolute;
+  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+.plate {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  padding: calc(2 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: #fffdf8;
+  box-shadow: 0 1px 3px rgb(74 48 28 / 0.35);
+  color: var(--foreground);
+  font-size: calc(11 * var(--u));
+  line-height: calc(16 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.plate > span {
+  color: var(--muted-foreground);
+}
+/* The label sewn into someone's clothes, in a bag that several people share. */
+.ownerLabel {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  min-width: 16px;
+  height: 14px;
+  padding-inline: 3px;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgb(74 48 28 / 0.4);
+  color: #fff;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 800;
+  text-align: center;
+  translate: -50% 0;
+}
+.fanned > .ownerLabel {
+  bottom: 22%;
 }
 .shelf {
   position: absolute;
@@ -207,35 +271,48 @@ div > .nameTag {
     inset: calc(var(--frame-top) + 0.5rem) 22.8rem 0 12.2rem;
   }
   .case {
-    --u: min(100cqw / 720, 100cqh / 680);
-    bottom: 0;
-    left: calc(50% - 360 * var(--u));
-    width: calc(720 * var(--u));
-    height: calc(680 * var(--u));
+    --u: min(100cqw / 712, 100cqh / 650);
+    bottom: calc(-32 * var(--u));
+    left: calc(50% - 370 * var(--u));
+    width: calc(760 * var(--u));
+    height: calc(720 * var(--u));
   }
   .lid {
-    top: calc(132 * var(--u));
-    right: calc(72 * var(--u));
-    left: calc(72 * var(--u));
+    top: calc(94 * var(--u));
+    right: calc(67 * var(--u));
+    left: calc(47 * var(--u));
   }
   .inside {
-    top: calc(346 * var(--u));
-    left: calc(62 * var(--u));
-    width: calc(576 * var(--u));
-    height: calc(236 * var(--u));
+    top: calc(318 * var(--u));
+    left: calc(46 * var(--u));
+    width: calc(648 * var(--u));
+    height: calc(302 * var(--u));
     border-radius: calc(22 * var(--u));
   }
   .lying {
-    top: calc((349 + var(--wide-y)) * var(--u));
-    left: calc((72 + var(--wide-x)) * var(--u));
+    top: calc((332 + var(--wide-y)) * var(--u));
+    left: calc((60 + var(--wide-x)) * var(--u));
     width: calc(var(--wide-w) * var(--u));
     height: calc(var(--wide-h) * var(--u));
   }
   .lying > button {
-    --along: calc((var(--wide-x) + var(--wide-w) / 2) / 556);
+    --along: calc((var(--wide-x) + var(--wide-w) / 2) / 620);
+  }
+  .fanned {
+    top: calc(var(--wide-y) * var(--u));
+    left: calc(var(--wide-x) * var(--u));
+    width: calc(var(--wide-w) * var(--u));
+    height: calc(var(--wide-h) * var(--u));
+  }
+  .plate {
+    font-size: 14px;
+    letter-spacing: 0;
+    line-height: 20px;
+    padding: 1px 8px;
+    border-radius: 6px;
   }
   .more {
-    right: calc(92 * var(--u));
+    right: calc(80 * var(--u));
     bottom: calc(112 * var(--u));
   }
   .shelf {
@@ -267,7 +344,9 @@ div > .nameTag {
   .others {
     position: absolute;
     bottom: 3.5rem;
-    left: 2.5rem;
+    left: 0.75rem;
+    width: 11.25rem;
+    justify-items: center;
     display: grid;
     gap: 0.75rem;
   }
@@ -276,11 +355,11 @@ div > .nameTag {
 /* ---- The same bag, small, in the View menu ------------------------------- */
 
 .mini {
-  --u: 0.2425px;
+  --u: 0.19px;
   position: relative;
   display: block;
   width: calc(390 * var(--u));
-  height: calc(480 * var(--u));
+  height: calc(520 * var(--u));
 }
 .mini img {
   max-width: none;
@@ -290,8 +369,14 @@ div > .nameTag {
   height: 100%;
 }
 .mini .lying {
-  top: calc((240 + var(--y)) * var(--u));
-  left: calc((46 + var(--x)) * var(--u));
+  top: calc((217 + var(--y)) * var(--u));
+  left: calc((44 + var(--x)) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+.mini .fanned {
+  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * var(--u));
   width: calc(var(--w) * var(--u));
   height: calc(var(--h) * var(--u));
 }
@@ -302,25 +387,51 @@ div > .nameTag {
   padding: calc(var(--frame-top) + 3.5rem) 1.25rem
     calc(var(--frame-bottom) + 6.5rem);
 }
-/* The bags stand on the edge of the bed, whatever is drawn on them. */
+/* With no bag to stand there, what lies on the bed starts below its edge. */
+.bed:not(:has(> .standing)) {
+  padding-top: max(var(--frame-top) + 3.5rem, 24dvh);
+}
+/* The bags stand on the edge of the bed, two by two on a phone. */
 .standing {
-  display: flex;
-  align-items: flex-end;
-  min-height: 8.75rem;
-  margin-inline: -1.25rem;
-  padding: 0.75rem 1rem 0;
-  gap: 0.5rem;
-  overflow-x: auto;
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  align-items: end;
+  gap: 1rem 0.5rem;
 }
-.standing::-webkit-scrollbar {
-  display: none;
+.standing > * {
+  display: grid;
+  justify-items: center;
 }
-.standing > :first-child {
-  margin-inline-start: auto;
+.standingBag {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  min-width: 6.5rem;
+  cursor: pointer;
 }
-.standing > :last-child {
-  margin-inline-end: auto;
+.standingBag > :first-child {
+  transition: transform 200ms var(--spring);
+}
+/* `DropTarget` around it says when a thing is above. */
+[data-over] > .standingBag > :first-child {
+  transform: translateY(-4px) scale(1.08);
+}
+.standingName {
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  font-weight: 800;
+}
+.standingOwner {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 0.9375rem;
+  font-weight: 600;
 }
 .quilt {
   display: grid;
@@ -378,10 +489,17 @@ div > .nameTag {
   .bed {
     max-width: 60rem;
     margin-inline: auto;
-    padding: calc(var(--frame-top) + 7rem) 2rem 8rem;
+    /* On the quilt: the edge of the bed is at 42% of the window. */
+    padding: calc(42dvh - 4.5rem) 2rem 8rem;
+  }
+  .bed:not(:has(> .standing)) {
+    padding-top: 42dvh;
   }
   .standing {
-    gap: 2.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.5rem 3rem;
   }
   .foot {
     right: 0.75rem;

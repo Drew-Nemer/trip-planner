@@ -16,6 +16,7 @@ import { figureOf } from "@/features/spaces/avatar";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
+import { RememberTrip } from "@/features/support/seen-trip";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
 import { routes } from "@/lib/routes";
@@ -77,46 +78,50 @@ async function WholeTrip({ params }: Props) {
     (days) => pathDays(days, parts),
   );
   const [days] = paths;
+  const land = parts.map(({ name, from, to }) => ({
+    name,
+    from,
+    to,
+    scene: sceneryFor({
+      places: name && legs.length > 1 ? [name] : [trip.name, name ?? ""],
+      plans: activities.filter(
+        ({ day, category }) =>
+          from <= day && day <= to && category !== "travel",
+      ),
+    })[0],
+  }));
   return (
-    <TripPath
-      tripId={tripId}
-      adding={adding}
-      days={days}
-      places={parts.map(({ name, from, to }) => ({
-        name,
-        from,
-        to,
-        scene: sceneryFor({
-          places: name && legs.length > 1 ? [name] : [trip.name, name ?? ""],
-          plans: activities.filter(
-            ({ day, category }) =>
-              from <= day && day <= to && category !== "travel",
-          ),
-        })[0],
-      }))}
-      walkers={walkersOf(
-        going.map(({ id, name, avatar }) => ({
-          id,
-          name,
-          figure: figureOf(avatar),
-        })),
-        days.flatMap(({ stops }) => stops),
-        Object.fromEntries(
-          going.map(({ id }, index) => [
+    <>
+      <RememberTrip tripId={tripId} name={trip.name} scene={land[0].scene} />
+      <TripPath
+        tripId={tripId}
+        adding={adding}
+        days={days}
+        places={land}
+        walkers={walkersOf(
+          going.map(({ id, name, avatar }) => ({
             id,
-            paths[index].flatMap(({ stops }) =>
-              stops.map(({ outfit }) => outfit),
-            ),
-          ]),
-        ),
-      )}
-      looks={looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id))}
-      nowOnServer={now}
-      leaveBy={Object.fromEntries(
-        [...timings].flatMap(([id, { leaveBy }]) =>
-          leaveBy ? [[id, leaveBy]] : [],
-        ),
-      )}
-    />
+            name,
+            figure: figureOf(avatar),
+          })),
+          days.flatMap(({ stops }) => stops),
+          Object.fromEntries(
+            going.map(({ id }, index) => [
+              id,
+              paths[index].flatMap(({ stops }) =>
+                stops.map(({ outfit }) => outfit),
+              ),
+            ]),
+          ),
+        )}
+        looks={looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id))}
+        nowOnServer={now}
+        leaveBy={Object.fromEntries(
+          [...timings].flatMap(([id, { leaveBy }]) =>
+            leaveBy ? [[id, leaveBy]] : [],
+          ),
+        )}
+      />
+    </>
   );
 }

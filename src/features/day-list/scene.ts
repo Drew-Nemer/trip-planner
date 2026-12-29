@@ -20,6 +20,10 @@ export type BarRow = Base & {
   /** How many people stand on it in what they wear for it. */
   standing: number;
   maybe: boolean;
+  /** "Afternoon", for a plan with no time that has a place in the day. */
+  part: string | null;
+  /** Whether it can be picked up: not a booking, which is where it is. */
+  moves: boolean;
   /** When it is behind her, or null for never. See `overAt`. */
   overAt: Stamp | null;
   done: boolean;
@@ -204,6 +208,24 @@ export function withDraft(
     ];
   }
   return [...rows.slice(0, index), row, ...rows.slice(index)];
+}
+
+/**
+ * Shows a plan that was just let go where it is going, while that saves.
+ * Beside another plan it stands right above or below that plan's row.
+ */
+export function withPlaced(
+  rows: SceneRow[],
+  spot:
+    | { at: number | null; until: number | null }
+    | { beside: string; side: "before" | "after" },
+): SceneRow[] {
+  if (!("beside" in spot)) return withDraft(rows, spot);
+  const index = rows.findIndex(({ key }) => key === `plan-${spot.beside}`);
+  if (index < 0) return withDraft(rows, { at: null, until: null });
+  const cut = spot.side === "after" ? index + 1 : index;
+  const row: DraftRow = { key: "draft", type: "draft", at: null, until: null };
+  return [...rows.slice(0, cut), row, ...rows.slice(cut)];
 }
 
 /** Draws the line that marks now, and counts free time from it. */

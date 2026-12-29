@@ -200,13 +200,19 @@ function PartRail({ rod, head }: RailLooks) {
   );
 }
 
-/** Nothing on yet: what suits the plan hangs first, then all the rest. */
+/**
+ * A look dressed from nothing: what suits the plan hangs first, then all the
+ * rest. It stays while piece after piece goes on, so the shoes are as near as
+ * the dress was.
+ */
 function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
   const room = useRoom();
   return (
     <ForThePlan occasion={occasion}>
       {({ first, rest, heading }) => {
-        const pieces = [...first, ...rest];
+        const pieces = [...first, ...rest].filter(
+          (piece) => !room.on.includes(piece.id),
+        );
         const names = shortNames(pieces);
         return (
           <HangerRail
@@ -220,7 +226,7 @@ function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
             head={
               looks.head ?? (
                 <>
-                  {heading}
+                  {room.chosen ? <Chosen /> : heading}
                   <span className="flex-1" />
                   <ClosetMenu />
                 </>

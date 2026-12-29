@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { suitcase } from "@/features/support/objects";
-import { ScenePage } from "@/features/support/scene-page";
+import { SCENE_BUTTON, ScenePage } from "@/features/support/scene-page";
+import { useSeenTrip } from "@/features/support/seen-trip";
 import { routes } from "@/lib/routes";
 
 /**
@@ -15,23 +16,20 @@ export default function NotFound() {
     spaceKey: string;
     tripId: string;
   }>();
+  const seen = useSeenTrip(tripId);
   return (
     <ScenePage
-      object={suitcase}
+      scene={seen?.scene}
+      strip={seen?.name}
+      objects={[{ picture: suitcase, width: 230 }]}
       title="This look isn’t here any more"
       actions={
-        <Link
-          href={routes.outfits(spaceKey, tripId)}
-          className="btn btn-primary"
-        >
+        <Link href={routes.outfits(spaceKey, tripId)} className={SCENE_BUTTON}>
           All looks
         </Link>
       }
     >
-      <p>
-        Someone who shares the trip may have deleted it. What was in it is still
-        on the packing list.
-      </p>
+      What was in it is still on the packing list.
     </ScenePage>
   );
 }
