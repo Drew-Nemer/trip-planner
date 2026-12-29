@@ -40,7 +40,7 @@ import { mapLink } from "@/features/itinerary/maps";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
-import { usePhoto } from "@/features/photos/photo-buttons";
+import { usePhoto } from "@/features/photos/use-photo";
 import { knownPlaces } from "@/features/places/known";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";

@@ -33,7 +33,7 @@ import { planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { PastePhoto } from "@/features/photos/paste-photo";
-import type { OwnPhoto } from "@/features/photos/photo-buttons";
+import type { OwnPhoto } from "@/features/photos/use-photo";
 import type { KnownPlace } from "@/features/places/known";
 import {
   modeOf,
