@@ -1,6 +1,11 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import cafe from "@/features/pictures/buildings/cafe.webp";
+import house from "@/features/pictures/buildings/house.webp";
+import viewpoint from "@/features/pictures/buildings/viewpoint.webp";
+import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import { useSeenTrip } from "./seen-trip";
 
 const BLOCK = "rounded bg-line";
 const ROWS = ["first", "second"];
@@ -85,18 +90,44 @@ export function FrameShape() {
   );
 }
 
-const CARDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
+/** Where the first places usually stand, as shares of the screen. */
+const PLACES = [
+  { of: viewpoint, className: "top-[45%] left-[64%] w-21" },
+  { of: house, className: "top-[51%] left-[17%] w-27" },
+  { of: cafe, className: "top-[63%] left-[53%] w-30" },
+  { of: house, className: "top-[56%] left-[74%] w-30 max-md:hidden" },
+  { of: viewpoint, className: "top-[70%] left-[32%] w-27 max-md:hidden" },
+];
 
-/** The trip as a path on its way: its cards, before the ground is known. */
+/**
+ * The trip as a path on its way: its own scenery, as last seen here, with
+ * the white shapes of the places and of their names.
+ */
 export function PathShape() {
+  const seen = useSeenTrip(usePathname().split("/")[4]);
   return (
-    <div className="grid animate-pulse grid-cols-3 justify-items-center gap-y-14 px-4 pt-[calc(var(--frame-top)+3.5rem)] md:grid-cols-6 md:px-10">
-      {CARDS.map((card, at) => (
-        <div
-          key={card}
-          className="h-24 w-18 rounded-xl bg-white/70 odd:translate-y-5 md:h-30 md:w-24"
-          style={{ opacity: 1 - at * 0.06 }}
+    <div aria-hidden className="absolute inset-0 overflow-hidden">
+      {seen?.scene && (
+        <SceneryPicture
+          scene={seen.scene}
+          className="scene-arrives absolute inset-0 size-full"
         />
+      )}
+      {PLACES.map(({ of, className }) => (
+        <div
+          key={className}
+          // White on snow needs an edge.
+          className={`absolute drop-shadow-[0_2px_5px_rgb(40_60_90/0.2)] ${className}`}
+        >
+          <div
+            className="bg-white/72"
+            style={{
+              aspectRatio: `${of.width} / ${of.height}`,
+              mask: `url(${of.src}) center / contain no-repeat`,
+            }}
+          />
+          <div className="-mx-2 mt-1 h-8.5 rounded-xl bg-white/80" />
+        </div>
       ))}
     </div>
   );
