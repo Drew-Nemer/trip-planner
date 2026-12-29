@@ -46,6 +46,8 @@ export const MARKERS = [
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
+  /** "+ Look" on a plan, or whoever stands on it. */
+  "plan-look",
   /** How far it is to bed, at the end of a day. */
   "plan-back",
   /** The view button at the top of Trip: Path, Calendar and Bookings. */
@@ -96,14 +98,13 @@ export type Guide = {
   steps: Step[];
 };
 
-/** The question asked once, the first time a trip is opened on a device. */
+/** The question asked once on a device, when the trip has its first plan. */
 export const WELCOME = {
-  title: "Want a quick look around?",
-  body: "Five pointers, about 30 seconds. Stop whenever you like.",
+  title: "Want a quick tour?",
   accept: "Show me",
   decline: "Not now",
   /** Said for a moment after no, so it still teaches where Help is. */
-  declined: "The tour stays in the menu at the top",
+  declined: "You’ll find it under Help and how-tos",
 };
 
 /** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
@@ -116,32 +117,32 @@ export const TOUR: Guide = {
     {
       target: "nav-areas",
       area: "trip",
-      title: "Three places, one tap apart",
-      body: "The house is your trip, the hanger what you’ll wear and the suitcase what you’ll bring. Tap one, or slide along them.",
+      title: "Your three places",
+      body: "The house is your trip, the hanger what you’ll wear, the suitcase what you’ll bring.",
     },
     {
       target: "plan-paste",
       area: "trip",
       title: "Say it, and it’s planned",
-      body: "Tap here and type “Fri dinner 7pm”. Not sure yet? End with a question mark and it waits as a maybe.",
+      body: "Type “Fri dinner 7pm” here. Not sure yet? End it with a question mark.",
     },
     {
       target: "outfits-add",
       area: "outfits",
       title: "Add a look",
-      body: "Pick what it’s for and dress the figure. A name is optional. Anything new joins the packing list by itself.",
+      body: "Dress the figure for a plan. What you put on goes on the packing list by itself.",
     },
     {
       target: "packing-add",
       area: "packing",
       title: "Empty your head here",
-      body: "Tap here and type several things at once: “3 socks, charger, toothbrush”. Each one is sorted for you.",
+      body: "Type several things at once, like “3 socks, charger, toothbrush”. They’re sorted for you.",
     },
     {
       target: "help",
       area: "trip",
       title: "Help is in this menu",
-      body: "Tap here, then Help and how-tos, for every how-to and this tour again. To-dos and settings are in there too.",
+      body: "Help and how-tos shows how to do anything, whenever you want. To-dos and settings are here, too.",
     },
   ],
 };
@@ -374,6 +375,7 @@ export const HOW_TOS: Guide[] = [
     group: "trip",
     steps: [
       {
+        target: "plan-look",
         area: "plan",
         title: "Tap “+ Look” on a plan",
         body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. Tap whoever stands on a plan to change it.",
@@ -415,12 +417,17 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "path",
         title: "Come closer with the plus",
-        body: "Each day fills the screen. Swipe sideways for the next one, or tap its name at the top.",
+        body: "Each day is a scene of its own. Swipe sideways for the next one, or tap its name at the top.",
       },
       {
         area: "path",
         title: "Tap what you want to see",
-        body: "A picture opens its plan, the suitcase opens Packing, and tapping you opens your outfit.",
+        body: "A picture opens its plan, and the suitcase opens Packing. Tap yourself to change what you’re wearing.",
+      },
+      {
+        area: "path",
+        title: "See what’s left to do",
+        body: "When something is, a card at the bottom says so. The black button does it, and Later puts it off. On a phone, swiping it right or left does the same.",
       },
     ],
   },
@@ -444,8 +451,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "path",
-        title: "Tap someone to see their outfit",
-        body: "It opens what they’re wearing at that stop. You can also drag them along the road.",
+        title: "Tap someone to dress them",
+        body: "What they’re wearing at that stop opens, ready to change. Nothing chosen yet? Pick a look. You can also drag them along the road.",
       },
     ],
   },
@@ -623,7 +630,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfit-figure",
         area: "outfits",
         title: "Tap the look",
-        body: "Tap or drag clothes on and off. The hanger button at the top has its name, plans and notes, and Delete.",
+        body: "Tap or drag clothes on and off. Tap its name at the top for its plans and notes. Delete is behind the three dots there.",
       },
     ],
   },
@@ -708,7 +715,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Or tap what this trip asks for",
-        body: "Under the box are ideas for your weather and plans. Lists opens ready-made ones, like Snow day. Tap Done when you have it all.",
+        body: "Under the box are ideas for your weather and plans. Lists, at the end of that row, has ready-made ones, like Snow day. It stays open until you close it.",
       },
     ],
   },
@@ -905,12 +912,12 @@ export const HOW_TOS: Guide[] = [
     group: "anywhere",
     steps: [
       {
-        title: "Pages you’ve opened are kept",
-        body: "With no signal you can still read your plan, outfits and packing list on this device.",
+        title: "Your whole trip is saved here",
+        body: "Open it once while you’re connected. After that its days, looks, bags and photos open on this device without a signal.",
       },
       {
-        title: "Changes need a connection",
-        body: "A tick or an edit made with no signal isn’t saved. The app says so, and what you typed stays put.",
+        title: "Packing ticks wait for a signal",
+        body: "Tick as usual: they’re sent once you’re connected. Any other change needs a signal. The app says so, and what you typed stays put.",
       },
     ],
   },
