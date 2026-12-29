@@ -1,4 +1,4 @@
-import { detailsOf } from "@/features/packing/details";
+import { detailsOf, SPOTS } from "@/features/packing/details";
 import { fileItem } from "@/features/packing/words";
 import type { PackingItem } from "@/lib/database.types";
 
@@ -8,19 +8,19 @@ import type { PackingItem } from "@/lib/database.types";
  * list of sixty things. In the order of a walk: what is plugged in, the
  * bathroom, the bed, then what is put away.
  */
-export const PLACES = {
+export const PLACE_KEYS = SPOTS;
+export type Place = (typeof PLACE_KEYS)[number];
+
+export const PLACES: Record<Place, { label: string; look: string }> = {
   plug: { label: "In the wall", look: "Behind the bed and the desk too" },
   bathroom: { label: "Bathroom", look: "Shower, counter, behind the door" },
   bed: { label: "Bed", look: "Under it, in the covers, the nightstand" },
   closet: { label: "Closet", look: "Hangers, drawers, by the door" },
-  safe: { label: "Safe and desk", look: "Passport, wallet, jewelry" },
+  safe: { label: "Desk and safe", look: "Passport, wallet, jewelry" },
   fridge: { label: "Fridge", look: "Leftovers, drinks, medicine" },
-} as const;
+};
 
-export type Place = keyof typeof PLACES;
-export const PLACE_KEYS = Object.keys(PLACES) as [Place, ...Place[]];
-
-type Thing = Pick<PackingItem, "name" | "category">;
+type Thing = Pick<PackingItem, "name" | "category" | "details">;
 
 const COLD = /\binsulin\b|\bice packs?\b|\bbreast milk\b/i;
 const FOOD =
@@ -31,8 +31,14 @@ const HUNG_IN_THE_BATHROOM = /\b(robe|towels?|loofah|shower cap)\b/i;
 const FOR_THE_SUN =
   /\bsun(glasses|screen)?\b|\bafter[- ]sun\b|\baloe\b|\bspf\b/i;
 
-/** Where in a room a thing most likely is, going by what it is. */
-export function placeOf({ name, category }: Thing): Place {
+/**
+ * Where in a room a thing is: where someone said it was, or else where such a
+ * thing most likely is.
+ */
+export function placeOf(thing: Thing): Place {
+  const { name, category } = thing;
+  const { spot } = detailsOf(thing);
+  if (spot) return spot;
   if (COLD.test(name)) return "fridge";
   if (HUNG_IN_THE_BATHROOM.test(name)) return "bathroom";
   const { kind } = fileItem(name);
@@ -83,7 +89,7 @@ const ALSO_LAST =
  * it is what a person uses getting up. Everything else can go in the bag the
  * evening before.
  */
-export function goesLast(item: Thing & Pick<PackingItem, "details">): boolean {
+export function goesLast(item: Thing): boolean {
   if (detailsOf(item).last) return true;
   if (FOR_THE_SUN.test(item.name)) return false;
   const { kind } = fileItem(item.name);

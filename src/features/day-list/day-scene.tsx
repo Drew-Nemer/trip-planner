@@ -155,7 +155,7 @@ export function buildRows(
         aside={
           leavingSoon && (
             <Link
-              href={routes.packing(spaceKey, trip.id)}
+              href={routes.leaving(spaceKey, trip.id, { day: plan.day })}
               className="press relative ml-auto shrink-0 rounded-[0.625rem] border border-white/85 bg-white/86 px-2.5 text-[0.8125rem] leading-7.5 font-bold text-[#302c7c] after:absolute after:-inset-1.5"
             >
               Pack up
