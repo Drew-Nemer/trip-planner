@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { besideOf } from "./beside";
+import { besideOf, makeRoom } from "./beside";
 
 const one = { count: 1, wide: 30, edge: 160 };
 const cafe = { row: 0, from: -30, to: 30 };
@@ -33,5 +33,27 @@ describe("besideOf", () => {
   it("does not mind what stands on other rows", () => {
     const behind = { row: 1, from: 32, to: 90 };
     expect(besideOf(cafe, [cafe, behind], one)[0]).toBe(-45);
+  });
+});
+
+describe("makeRoom", () => {
+  it("lets two in the same gap stand side by side", () => {
+    const [first, second] = makeRoom(
+      [
+        { x: 10, y: 0 },
+        { x: 4, y: 0 },
+      ],
+      30,
+    );
+    expect([first.x, second.x]).toEqual([22, -8]);
+  });
+
+  it("leaves people alone who are far apart, or in another row", () => {
+    const apart = [
+      { x: 0, y: 0 },
+      { x: 5, y: 150 },
+      { x: 60, y: 0 },
+    ];
+    expect(makeRoom(apart, 30)).toEqual(apart);
   });
 });
