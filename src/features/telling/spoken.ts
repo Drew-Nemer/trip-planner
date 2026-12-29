@@ -1,0 +1,117 @@
+/** Makes what was said out loud read like what would have been typed. */
+
+const HOURS =
+  "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve".split("|");
+const HOUR = `(\\d{1,2}|${HOURS.join("|")})`;
+const AT = "(?:at|around|about|by|to|until|till|from|after|before)";
+
+const MINUTES: [RegExp, string][] = [
+  [/^fifteen/i, ":15"],
+  [/^thirty/i, ":30"],
+  [/^forty/i, ":45"],
+];
+
+const digits = (hour: string) => {
+  const at = HOURS.indexOf(hour.toLowerCase());
+  return at < 0 ? hour : String(at + 1);
+};
+
+const SAID_HOUR = new RegExp(
+  `\\b(${AT}) (${HOURS.join("|")})(?: (fifteen|thirty|forty[- ]five))?\\b(?! (?:hours?|minutes?|days?|nights?|people|of)\\b)`,
+  "gi",
+);
+
+/** "At seven thirty" is "at 7:30", but "at Eleven Madison Park" is a name. */
+export const hoursAsDigits = (text: string) =>
+  text.replace(SAID_HOUR, (said, at: string, hour: string, past?: string) => {
+    if (/^[A-Z]/.test(hour)) return said;
+    const minutes = MINUTES.find(([word]) => word.test(past ?? ""));
+    return `${at} ${digits(hour)}${minutes?.[1] ?? ""}`;
+  });
+
+/** "Around seven thirty" is "at 7:30", and "3ish" is "3". */
+export function plainTimes(text: string): string {
+  return (
+    hoursAsDigits(text)
+      .replace(/[’‘]/g, "'")
+      // "7 p.m. Then": the last dot also ends the sentence.
+      .replace(/\b([ap])\.\s?m\.(?=\s+[A-Z]|\s*$)/g, "$1m.")
+      .replace(/\b([ap])\.\s?m\b\.?/gi, "$1m")
+      .replace(
+        new RegExp(`\\bhalf past ${HOUR}\\b`, "gi"),
+        (_, hour) => `${digits(hour)}:30`,
+      )
+      .replace(
+        new RegExp(`\\bquarter past ${HOUR}\\b`, "gi"),
+        (_, hour) => `${digits(hour)}:15`,
+      )
+      .replace(
+        new RegExp(`\\bquarter (?:to|of) ${HOUR}\\b`, "gi"),
+        (_, hour) => `${((Number(digits(hour)) + 10) % 12) + 1}:45`,
+      )
+      .replace(/\b(\d{1,2}(?::\d\d)?) o'?clock\b/gi, "$1")
+      .replace(/\b(\d{1,2}(?::\d\d)?)(\s?[ap]m)?[- ]?ish\b/gi, "$1$2")
+      .replace(
+        /\b(?:at |from )?(?:around|about|like|roughly|maybe)(?: at)? (?=\d{1,2}(?::\d\d)?(?:\s?[ap]m)?(?:\s*$|[\s,.;]+(?!hours?|minutes?|mins?|people|days?|nights?|pairs?|of\b)))/gi,
+        "at ",
+      )
+  );
+}
+
+/** What people say before they say something. */
+const FILLERS =
+  /^(?:(?:okay|ok|so|um+|uh+|hmm+|well|oh|hey|and|also|plus|but|please|yeah|yes|alright|all right|then|after that|finally|let's see|i think|i guess|basically|actually|now|can you|could you)\b(?!['’])[\s,.:]*)+/i;
+
+export const withoutFillers = (text: string) =>
+  text
+    .trim()
+    .replace(FILLERS, "")
+    .replace(/[\s,]+(?:please|thanks|thank you|okay|ok)[\s.!]*$/i, "")
+    .trim();
+
+const SUBJECT =
+  /^(?:(?:we|i|they)(?:'re|'ll|'ve|'m|'d| are| am| will| would| were| was)?(?=\s)(?:\s+(?:also|just|all|both|definitely))*|let's|there's|there is|it's)\s+/i;
+const MAYBE = /^(?:might|maybe|may|probably|possibly|perhaps)\s+/i;
+/** "Go home" and "take off" are plans as they stand. */
+const MEANING_TO =
+  /^(?:going to|gonna|want(?:ing)? to|wanna|(?:like|love|need|have|got) to|planning (?:to|on)|hoping to|supposed to|trying to|thinking (?:of|about))\s+/i;
+/** "Have a massage" is a massage, but "go home" is what it says. */
+const DOING =
+  /^(?:(?:going|go|heading|headed|head)(?: out)? (?:to|for|on)|having|have|getting|get|got|grabbing|grab|doing|do|taking|take|going|go|hitting|hit|eating|eat)\s+(?!(?:at|back|down|home|in|off|out|ready|to|up)\b)/i;
+const ARTICLE = /^(?:[Tt]he|[Aa]n?|[Oo]ur|[Mm]y|[Ss]ome)\s+(?=[a-z])/;
+const SAYS_SO: [RegExp, string][] = [
+  // "Saturday is the ski lesson", "check-in is at 4".
+  [/^(?:is|are|will be|it's)\s+/i, ""],
+  [/\s+(?:is|are|will be|starts|begins)(?=\s+(?:at|from)\s+\d)/i, ""],
+  // "The dinner is at Joe Beef", "the show is on Saturday".
+  [/\s+(?:is|are|will be)(?=\s+(?:at|on)\s)/i, ""],
+  [/^(?:get|getting|gets|got) (?:there|here|in)\b/i, "arrive"],
+  [/^(?:booked|reserved|staying (?:at|in)|stay (?:at|in))\s+/i, ""],
+];
+
+/** A whole sentence about one plan: "the dinner on Sunday is at 7". */
+const isSentence = (text: string) =>
+  /\s(?:is|are|will be)\s+(?:at|on)\s/i.test(text) ||
+  (FILLERS.test(text) && ARTICLE.test(withoutFillers(text)));
+
+/**
+ * "We're going to go skating Saturday" is "skating Saturday". Only what was
+ * spoken is shortened: a line that names something, such as "Go Skate
+ * Boston", stays as it was typed.
+ */
+export function asLine(text: string, isSpoken = false): string {
+  const plainly = plainTimes(text).trim();
+  const said = withoutFillers(plainly);
+  const bare = said.replace(SUBJECT, "");
+  // "Let's Eat" with a capital is what a place is called.
+  const isTyped = bare === said || /^\p{Lu}/u.test(bare);
+  if (isTyped && !isSpoken && !isSentence(plainly)) return hoursAsDigits(text);
+  const sure = bare.replace(MAYBE, "");
+  const plain = SAYS_SO.reduce(
+    (words, [pattern, by]) => words.replace(pattern, by),
+    sure.replace(MEANING_TO, ""),
+  );
+  const line = plain.replace(DOING, "").replace(ARTICLE, "").trim();
+  if (!line) return said;
+  return sure === bare ? line : `maybe ${line}`;
+}
