@@ -30,17 +30,9 @@ import {
 import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
 import { isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
+import { apart } from "./sets";
+import { takesPlaceOf } from "./together";
 import { flyToHanger, type InHand, spotOf } from "./worn-pieces";
-
-/** Parts where putting one piece on takes the other off. */
-export const ONE_AT_A_TIME: ReadonlySet<Slot> = new Set([
-  "layer",
-  "dress",
-  "top",
-  "bottom",
-  "shoes",
-  "bag",
-]);
 
 /** What there is to dress with, and how each change is kept. */
 export type Wardrobe = {
@@ -249,10 +241,10 @@ export function useDressing({
 
   /** What comes off when this piece goes on. */
   const replacedBy = (piece: PackingItem): string[] => {
-    const part = slotFor(piece);
-    if (on.includes(piece.id) || !ONE_AT_A_TIME.has(part)) return [];
-    return (bySlot.get(part) ?? [])
-      .filter((other) => on.includes(other.id))
+    if (on.includes(piece.id)) return [];
+    const next = { ...piece, slot: slotFor(piece) };
+    return wearing
+      .filter((other) => takesPlaceOf(next, other))
       .map((other) => other.id);
   };
 
@@ -304,10 +296,15 @@ export function useDressing({
   /** What was typed goes on, in place of what was on there. */
   const addTyped = async (text: string) => {
     if (refuse()) return;
-    const goes = slotTyped(text, slot);
-    const off = ONE_AT_A_TIME.has(goes)
-      ? wearing.filter((piece) => piece.slot === goes).map((piece) => piece.id)
-      : [];
+    // A suit typed once goes on as its jacket and trousers.
+    const pieces = apart(text.trim()).map((name) => ({
+      name,
+      slot: slotTyped(name, slot),
+    }));
+    const goes = pieces[0].slot;
+    const off = wearing
+      .filter((worn) => pieces.some((piece) => takesPlaceOf(piece, worn)))
+      .map((worn) => worn.id);
     const already = closet.find(
       (piece) => piece.name.toLowerCase() === text.trim().toLowerCase(),
     );

@@ -13,19 +13,22 @@ import {
   type Closure,
   type CroquisSlot,
   type Cut,
+  type Finish,
   type Fit,
-  HEADWEAR,
+  type HoseHeight,
   type Leg,
   type Look,
   lookFor,
   type Material,
   type Neck,
+  type PantLength,
   type Print,
   type ShoeStyle,
   type SkirtLength,
   type SkirtShape,
   type Sleeve,
 } from "./croquis";
+import { alikeOf, EXTRAS } from "./extras";
 
 export type Choice = { value: string; label: string };
 
@@ -62,6 +65,7 @@ const NECKS = list<Neck>(
   ["straps", "Thin straps"],
   ["halter", "Halter"],
   ["offshoulder", "Off the shoulder"],
+  ["oneshoulder", "One shoulder"],
   ["strapless", "Strapless"],
 );
 const SLEEVES = list<Sleeve>(
@@ -89,12 +93,39 @@ const LEGS = list<Leg>(
   ["flare", "Flared"],
   ["jogger", "Jogger"],
 );
-const PANT_LENGTHS = list(
+const PANT_LENGTHS = list<PantLength>(
+  ["micro", "Micro"],
   ["short", "Shorts"],
+  ["mid", "Mid-thigh"],
   ["bermuda", "Bermuda"],
   ["capri", "Capri"],
   ["cropped", "Ankle"],
   ["full", "Full length"],
+);
+const FINISHES = list<Finish>(
+  ["none", "Plain"],
+  ["tailored", "Pleats"],
+  ["cargo", "Cargo pockets"],
+  ["sport", "Side stripe"],
+  ["raw", "Raw hem"],
+);
+const TOP_CLOSURES = list<Closure>(
+  ["none", "None"],
+  ["buttons", "Buttons"],
+  ["placket", "A few buttons"],
+  ["halfzip", "Half zip"],
+  ["zip", "Zip"],
+);
+const HOSE = list<HoseHeight>(
+  ["waist", "To the waist"],
+  ["thigh", "Thigh-high"],
+  ["knee", "Knee-high"],
+);
+const SOCKS = list<HoseHeight>(
+  ["ankle", "Ankle"],
+  ["crew", "Crew"],
+  ["knee", "Knee-high"],
+  ["thigh", "Over the knee"],
 );
 const SKIRT_SHAPES = list<SkirtShape>(
   ["aline", "A-line"],
@@ -124,6 +155,7 @@ const OUTER_STYLES = list(
   ["coat", "Coat"],
   ["puffer", "Puffer"],
   ["cardigan", "Cardigan"],
+  ["waistcoat", "Waistcoat"],
   ["cape", "Cape or poncho"],
 );
 const OUTER_LENGTHS = list(
@@ -148,14 +180,22 @@ const SHOES = list<ShoeStyle>(
   ["mules", "Mules or clogs"],
   ["slippers", "Slippers"],
   ["sandals", "Sandals"],
+  ["flipflops", "Flip-flops"],
+  ["oxfords", "Oxfords"],
   ["strappy", "Strappy heels"],
   ["heels", "Heels"],
+  ["kitten", "Kitten heels"],
+  ["block", "Block heels"],
+  ["slingbacks", "Slingbacks"],
   ["platforms", "Platforms"],
+  ["wedges", "Wedges"],
   ["ankle", "Ankle boots"],
   ["chelsea", "Chelsea boots"],
   ["chunky", "Combat or hiking"],
   ["cowboy", "Cowboy boots"],
   ["snow", "Snow boots"],
+  ["ski", "Ski boots"],
+  ["skates", "Skates"],
   ["rain", "Rain boots"],
   ["knee", "Knee-high boots"],
   ["otk", "Over the knee"],
@@ -172,21 +212,10 @@ const BAGS = list<BagStyle>(
   ["backpack", "Backpack"],
   ["duffel", "Weekender"],
 );
-const HATS = list<Extract<Look, { draw: "accessory" }>["style"]>(
-  ["beanie", "Beanie"],
-  ["pom-beanie", "Pom-pom beanie"],
-  ["trapper", "Trapper"],
-  ["earmuffs", "Earmuffs"],
-  ["beret", "Beret"],
-  ["cap", "Baseball cap"],
-  ["hat", "Small brim"],
-  ["wide-brim", "Wide brim"],
-  ["headscarf", "Headscarf"],
-  ["hijab", "Hijab"],
-);
 const PRINTS = list<Print | "none">(
   ["none", "Plain"],
   ["stripes", "Stripes"],
+  ["pinstripe", "Pinstripe"],
   ["plaid", "Plaid"],
   ["gingham", "Gingham"],
   ["houndstooth", "Houndstooth"],
@@ -206,7 +235,8 @@ const MATERIALS = list<Material | "none">(
   ["cable", "Cable knit"],
   ["ribbed", "Ribbed"],
   ["wool", "Wool"],
-  ["fuzzy", "Fleece or fur"],
+  ["fuzzy", "Fleece"],
+  ["fur", "Fur"],
   ["denim", "Denim"],
   ["leather", "Leather"],
   ["satin", "Satin or silk"],
@@ -217,6 +247,7 @@ const MATERIALS = list<Material | "none">(
   ["corduroy", "Corduroy"],
   ["tweed", "Tweed"],
   ["sheer", "Sheer"],
+  ["net", "Fishnet"],
 );
 
 const flag = (off: string, on: string) => list(["no", off], ["yes", on]);
@@ -287,8 +318,19 @@ export function detailsFor(look: Look): Detail[] {
         d("fit", "Fit", look.fit, FITS),
         d("length", "Length", look.length, TOP_LENGTHS),
         d("boned", "Structure", yes(look.boned), flag("Soft", "Corset")),
-        d("buttons", "Buttons", yes(look.buttons), flag("None", "Buttons")),
+        d("closure", "Fastening", look.closure, TOP_CLOSURES),
         d("hood", "Hood", yes(look.hood), flag("No hood", "Hood")),
+        d("bow", "Bow", yes(look.bow), flag("No bow", "Bow")),
+        ...(look.neck === "collar"
+          ? [
+              d(
+                "contrast",
+                "Collar",
+                yes(look.contrast),
+                flag("The same", "White"),
+              ),
+            ]
+          : []),
         ...surface,
       ];
     case "pants":
@@ -296,6 +338,7 @@ export function detailsFor(look: Look): Detail[] {
         d("kind", "Kind", "pants", BOTTOM_KINDS),
         d("leg", "Leg", look.leg, LEGS),
         d("length", "Length", look.length, PANT_LENGTHS),
+        d("finish", "Details", look.finish, FINISHES),
         ...surface,
       ];
     case "skirt":
@@ -314,6 +357,7 @@ export function detailsFor(look: Look): Detail[] {
         d("sleeve", "Sleeves", look.sleeve, SLEEVES),
         d("fit", "Fit", look.fit, FITS),
         d("boned", "Structure", yes(look.boned), flag("Soft", "Corset")),
+        d("bow", "Bow", yes(look.bow), flag("No bow", "Bow")),
         ...surface,
       ];
     case "jumpsuit":
@@ -357,6 +401,13 @@ export function detailsFor(look: Look): Detail[] {
       ];
     }
     case "outer":
+      // A waistcoat is always a waistcoat's length, and worn done up.
+      if (look.style === "waistcoat")
+        return [
+          d("style", "Kind", look.style, OUTER_STYLES),
+          d("closure", "Fastening", closureOf(look), WAISTCOAT_CLOSURES),
+          ...surface,
+        ];
       return [
         d("style", "Kind", look.style, OUTER_STYLES),
         d("length", "Length", look.length, OUTER_LENGTHS),
@@ -365,16 +416,39 @@ export function detailsFor(look: Look): Detail[] {
         d("closed", "Worn", yes(look.closed), flag("Open", "Done up")),
         d("hood", "Hood", yes(look.hood), flag("No hood", "Hood")),
         d("belted", "Belt", yes(look.belted), flag("No belt", "Belted")),
+        d("trim", "Fur trim", yes(look.trim), flag("None", "Fur trim")),
         ...surface,
       ];
     case "shoes":
       return [d("style", "Kind", look.style, SHOES), ...surface];
     case "bag":
       return [d("style", "Kind", look.style, BAGS), ...surface];
-    case "accessory":
-      return HEADWEAR.has(look.style)
-        ? [d("style", "Kind", look.style, HATS), ...surface]
-        : surface;
+    case "tights":
+      return [d("height", "Length", look.height, HOSE), ...surface];
+    case "socks":
+      return [d("height", "Length", look.height, SOCKS), ...surface];
+    case "accessory": {
+      const alike = alikeOf(look.style);
+      return [
+        ...(alike.length > 1
+          ? [
+              d(
+                "style",
+                "Kind",
+                look.style,
+                alike.map((style) => ({
+                  value: style,
+                  label: EXTRAS[style].label,
+                })),
+              ),
+            ]
+          : []),
+        ...(EXTRAS[look.style].place === "eyes" && !/goggles/.test(look.style)
+          ? [d("clear", "Glass", yes(look.clear), flag("Dark", "Clear"))]
+          : []),
+        ...surface,
+      ];
+    }
     default:
       return surface;
   }
@@ -403,22 +477,35 @@ const SWIM_NECKS = list<Neck>(
   ["square", "Square"],
   ["straps", "Thin straps"],
   ["halter", "Halter"],
+  ["oneshoulder", "One shoulder"],
   ["sweetheart", "Sweetheart"],
   ["strapless", "Strapless"],
+);
+const WAISTCOAT_CLOSURES = list<Closure>(
+  ["buttons", "Buttons"],
+  ["double", "Double-breasted"],
 );
 const RISES = list(["low", "Low"], ["high", "High"]);
 
 function closureOf(look: Extract<Look, { draw: "outer" }>): Closure {
   if (look.closure) return look.closure;
   const lapels = look.style === "blazer" || look.style === "coat";
-  return look.style === "cardigan" || (lapels && look.closed)
+  return look.style === "cardigan" ||
+    look.style === "waistcoat" ||
+    (lapels && look.closed)
     ? "buttons"
     : "none";
 }
 
 // What a piece starts as when its kind is switched.
 const KINDS: Record<string, Cut> = {
-  pants: { draw: "pants", leg: "straight", length: "full", denim: false },
+  pants: {
+    draw: "pants",
+    leg: "straight",
+    length: "full",
+    denim: false,
+    finish: "none",
+  },
   skirt: { draw: "skirt", shape: "aline", length: "knee" },
   dress: {
     draw: "dress",
@@ -457,8 +544,17 @@ const FLAGS = new Set([
   "sleeves",
   "closed",
   "belted",
+  "trim",
+  "bow",
+  "contrast",
+  "clear",
 ]);
-const NO_SLEEVES = new Set<string>(["straps", "halter", "strapless"]);
+const NO_SLEEVES = new Set<string>([
+  "straps",
+  "halter",
+  "oneshoulder",
+  "strapless",
+]);
 
 /** Sets one detail exactly as asked, if this piece has it and offers the choice. */
 function set(look: Look, key: string, value: string): Look {
@@ -520,6 +616,9 @@ export function change(look: Look, key: string, value: string): Look {
       next = set(next, "length", "crop");
   }
   if (key === "style" && value === "cape") next = set(next, "sleeves", "no");
+  // A quarter-zip stands up at the neck; a collar has its own buttons.
+  if (key === "closure" && value === "halfzip")
+    next = set(next, "neck", "turtle");
   return next;
 }
 
@@ -555,7 +654,12 @@ export function readChanges(value: unknown): Changes | null {
     (entry): entry is [string, string] =>
       typeof entry[1] === "string" && entry[1].length <= 24,
   );
-  return entries.length ? Object.fromEntries(entries.slice(0, 24)) : null;
+  if (entries.length === 0) return null;
+  const changes: Changes = Object.fromEntries(entries.slice(0, 24));
+  // Before a top could have a zip it only had buttons, or none.
+  if (changes.buttons && !changes.closure)
+    changes.closure = changes.buttons === "yes" ? "buttons" : "none";
+  return changes;
 }
 
 /**
@@ -610,8 +714,14 @@ export function summaryOf(look: Look): string {
       break;
     case "shoes":
     case "bag":
-    case "accessory":
       parts.push(label("style"));
+      break;
+    case "tights":
+    case "socks":
+      parts.push(label("height"));
+      break;
+    case "accessory":
+      parts.push(EXTRAS[look.style].label);
       break;
   }
   return parts.filter(Boolean).join(" · ");

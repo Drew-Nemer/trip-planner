@@ -26,7 +26,7 @@ import { CroquisFigure } from "../croquis/croquis-figure";
 import { PieceEditor } from "../croquis/piece-editor";
 import { PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot } from "../garments";
-import { ONE_AT_A_TIME } from "../use-dressing";
+import { ONE_AT_A_TIME } from "../together";
 import { wornKind } from "../worn-pieces";
 import { openAddItem } from "./add-item";
 import { letteredChoice } from "./choice-names";

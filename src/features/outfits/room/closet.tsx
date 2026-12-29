@@ -18,7 +18,7 @@ import { lookWith } from "../croquis/details";
 import { drawPicture } from "../croquis/piece";
 import { LookPicture, PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot, slotFor } from "../garments";
-import { ONE_AT_A_TIME } from "../use-dressing";
+import { ONE_AT_A_TIME } from "../together";
 import { arrange, STANDS } from "./arrange";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";

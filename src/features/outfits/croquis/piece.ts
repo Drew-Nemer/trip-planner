@@ -4,7 +4,13 @@
  * It is the same drawing the figure wears, cropped to the piece.
  */
 
-import { drawFigure, halvesOf, type Look, type Shape } from "./croquis";
+import {
+  drawFigure,
+  halvesOf,
+  type Look,
+  type Shape,
+  UNDER_ONLY,
+} from "./croquis";
 import { painted, shoeSide } from "./shoe-side";
 import { stillOf } from "./stills";
 
@@ -16,8 +22,6 @@ export type PieceDrawing = {
 
 /** Shown close up when choosing a neckline. */
 export const NECK_VIEW_BOX = "74 62 92 74";
-
-const UNDER_ONLY = new Set(["bra", "briefs", "shapewear"]);
 
 // A backpack worn on the back shows only its straps, so alone it is drawn whole.
 const BACKPACK: { d: string; line?: Shape["line"] }[] = [
@@ -158,7 +162,7 @@ const MIDDLE_X = 120;
  * Trousers laid out with the legs a little apart. On her they touch, which
  * makes a small picture of a wide pair look like a long skirt.
  */
-const legsApart = (shapes: readonly Shape[]): Shape[] =>
+const legsApart = (shapes: readonly Shape[], by = 0.055): Shape[] =>
   shapes.map((shape) => ({
     ...shape,
     d: shape.d.replace(
@@ -167,13 +171,17 @@ const legsApart = (shapes: readonly Shape[]): Shape[] =>
         const below = Number(y) - CROTCH_Y;
         const side = Math.sign(Number(x) - MIDDLE_X);
         if (below <= 0 || side === 0) return point;
-        return `${Math.round((Number(x) + side * below * 0.055) * 10) / 10} ${y}`;
+        return `${Math.round((Number(x) + side * below * by) * 10) / 10} ${y}`;
       },
     ),
   }));
 
 const hasLegs = (look: Look) =>
   look.draw === "pants" || look.draw === "jumpsuit";
+const SHORTS = new Set(["micro", "short", "mid", "bermuda"]);
+/** The shorter the legs, the further apart, or shorts look like a skirt. */
+const spread = (look: Look) =>
+  hasLegs(look) && "length" in look && SHORTS.has(look.length) ? 0.26 : 0.055;
 
 /**
  * One piece for a small picture. The same drawing as on the figure, except
@@ -188,15 +196,23 @@ export function drawPicture(look: Look): PieceDrawing {
     return centered([...moved(shoe, 17, -13), ...shoe], 114);
   }
   const still = stillOf(look);
-  if (still) return centered(painted(still, look));
+  if (still) {
+    // A net is mostly holes: the leg shows through, not the colour of the net.
+    const net = look.draw === "tights" && look.material === "net";
+    return centered(
+      painted(still, look).map((shape) =>
+        net && shape.fill ? { ...shape, fill: "#ead9cd" } : shape,
+      ),
+    );
+  }
   if (hasLegs(look)) {
-    const shapes = legsApart(drawPiece(look).shapes);
+    const shapes = legsApart(drawPiece(look).shapes, spread(look));
     return { shapes, viewBox: box(shapes, 4) };
   }
   if (look.draw === "set") {
     const [below, top] = halvesOf(look).map((half) =>
       hasLegs(half)
-        ? legsApart(drawPiece(half).shapes)
+        ? legsApart(drawPiece(half).shapes, spread(half))
         : drawPiece(half).shapes,
     );
     const shapes = [...moved(below, 92, -66), ...top];

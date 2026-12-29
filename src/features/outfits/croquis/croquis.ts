@@ -7,7 +7,42 @@
  */
 
 import { brandIn } from "./brands";
+import {
+  type AccessoryStyle,
+  bow,
+  EXTRAS,
+  extraFor,
+  HIDES_HAIR,
+  isClear,
+  ON_THE_CROWN,
+  type Turn,
+  traced,
+} from "./extras";
 import { FRAMES, frameOut } from "./frames";
+import { shaggy } from "./fur";
+import {
+  arm,
+  at,
+  BODY_HALF,
+  both,
+  CX,
+  circle,
+  corner,
+  flip,
+  LEG_HALF,
+  LEG_X,
+  LEG_YS,
+  legRib,
+  lerp,
+  type Pt,
+  paint,
+  path,
+  type Rib,
+  round,
+  seam,
+  sym,
+  tube,
+} from "./geometry";
 import {
   type CoveringStyle,
   EXTRA_HAIR,
@@ -35,6 +70,7 @@ export type CroquisSlot =
 /** A printed or woven pattern. "animal" is leopard. */
 export type Print =
   | "stripes"
+  | "pinstripe"
   | "plaid"
   | "gingham"
   | "houndstooth"
@@ -55,6 +91,7 @@ export type Material =
   | "ribbed"
   | "wool"
   | "fuzzy"
+  | "fur"
   | "denim"
   | "leather"
   | "satin"
@@ -64,6 +101,7 @@ export type Material =
   | "quilted"
   | "corduroy"
   | "tweed"
+  | "net"
   | "sheer";
 
 /** One painted path. Shapes are listed back to front. */
@@ -98,6 +136,7 @@ export type Neck =
   | "straps"
   | "halter"
   | "offshoulder"
+  | "oneshoulder"
   | "strapless";
 export type Sleeve = "none" | "short" | "elbow" | "long";
 export type Fit = "fitted" | "regular" | "relaxed" | "oversized";
@@ -110,8 +149,29 @@ export type SkirtShape =
   | "aline"
   | "pleated"
   | "wrap";
-/** How a front fastens, when it shows. */
-export type Closure = "none" | "buttons" | "double" | "zip";
+/**
+ * How a front fastens, when it shows. A placket is the few buttons of a polo
+ * or henley, a half zip the short zip of a quarter-zip.
+ */
+export type Closure =
+  | "none"
+  | "buttons"
+  | "placket"
+  | "double"
+  | "zip"
+  | "halfzip";
+/** What trousers and shorts have on them. */
+export type Finish = "none" | "tailored" | "cargo" | "sport" | "raw";
+export type PantLength =
+  | "micro"
+  | "short"
+  | "mid"
+  | "bermuda"
+  | "capri"
+  | "cropped"
+  | "full";
+/** How far up the leg hosiery comes. */
+export type HoseHeight = "ankle" | "crew" | "knee" | "thigh" | "waist";
 export type ShoeStyle =
   | "sneakers"
   | "hightops"
@@ -123,13 +183,21 @@ export type ShoeStyle =
   | "sandals"
   | "strappy"
   | "heels"
+  | "kitten"
+  | "block"
+  | "slingbacks"
   | "platforms"
+  | "wedges"
+  | "flipflops"
+  | "oxfords"
   | "ankle"
   | "chelsea"
   | "chunky"
   | "cowboy"
   | "snow"
   | "rain"
+  | "ski"
+  | "skates"
   | "knee"
   | "otk";
 export type BagStyle =
@@ -160,15 +228,22 @@ export type Cut =
       length: "crop" | "waist" | "hip" | "long";
       knit: boolean;
       hood: boolean;
-      buttons: boolean;
+      closure: Closure;
       /** A corset or bustier: stiff seams and a pointed hem. */
       boned?: boolean;
+      /** Tied in a bow at the neck. */
+      bow?: boolean;
+      /** A white collar and cuffs, as on a banker's shirt. */
+      contrast?: boolean;
+      /** Goes on down between the legs: a bodysuit or a leotard. */
+      body?: boolean;
     }
   | {
       draw: "pants";
       leg: Leg;
-      length: "short" | "bermuda" | "capri" | "cropped" | "full";
+      length: PantLength;
       denim: boolean;
+      finish: Finish;
     }
   | {
       draw: "skirt";
@@ -184,6 +259,7 @@ export type Cut =
       length: SkirtLength;
       knit: boolean;
       boned?: boolean;
+      bow?: boolean;
     }
   | {
       draw: "jumpsuit";
@@ -210,7 +286,14 @@ export type Cut =
     }
   | {
       draw: "outer";
-      style: "jacket" | "blazer" | "coat" | "puffer" | "cardigan" | "cape";
+      style:
+        | "jacket"
+        | "blazer"
+        | "coat"
+        | "puffer"
+        | "cardigan"
+        | "waistcoat"
+        | "cape";
       sleeves: boolean;
       length: "crop" | "hip" | "thigh" | "knee" | "long";
       hood: boolean;
@@ -219,33 +302,22 @@ export type Cut =
       closed: boolean;
       /** Left out, the style decides: a cardigan has buttons, a blazer one row. */
       closure?: Closure;
+      /** Fur round the hood, or at the collar and cuffs. */
+      trim?: boolean;
     }
   | { draw: "shoes"; style: ShoeStyle }
   | { draw: "bag"; style: BagStyle }
-  | { draw: "tights" }
-  | { draw: "socks" }
+  | { draw: "tights"; height: HoseHeight }
+  | { draw: "socks"; height: HoseHeight }
   | { draw: "bra"; straps: boolean }
-  | { draw: "briefs"; rise: "low" | "high" }
+  | { draw: "briefs"; rise: "low" | "high" | "boxer" }
+  | { draw: "garter" }
   | { draw: "shapewear"; style: "bodysuit" | "shorts" }
   | {
       draw: "accessory";
-      style:
-        | "beanie"
-        | "hat"
-        | CoveringStyle
-        | "scarf"
-        | "sunglasses"
-        | "belt"
-        | "necklace"
-        | "earrings"
-        | "studs"
-        | "hoops"
-        | "bracelet"
-        | "watch"
-        | "gloves"
-        | "mittens"
-        | "headband"
-        | "tie";
+      style: AccessoryStyle;
+      /** Glasses to see with: the frame, and clear glass in it. */
+      clear?: boolean;
     };
 
 /** How one piece is drawn: its paint plus its cut. */
@@ -404,15 +476,24 @@ const USUAL_COLORS: [RegExp, string][] = [
   [/jean|denim|jorts/, "#55769e"],
   [/leather|moto|biker/, "#2b2522"],
   [/trench/, "#c9b38c"],
-  [/gold|hoop|necklace|pendant|bracelet|bangle|earring|stud|jewel/, "#c9a24d"],
+  [
+    /gold|hoop|necklace|pendant|bracelet|bangle|earring|\bstuds?\b|jewel/,
+    "#c9a24d",
+  ],
   [/sunglasses|shades/, "#27221f"],
   [/zebra|\bcow\b|dalmatian/, "#fbf9f3"],
   [/tiger/, "#e0822f"],
   [/snake|python|croc/, "#d3c2a4"],
   [/camo/, "#6d6f3f"],
-  [/tights|stocking/, "#27221f"],
+  [/tights|stocking|fishnet|thigh[- ]high|hold[- ]?ups/, "#27221f"],
+  [/banker/, "#8fb3da"],
+  [/tuxedo|dinner jacket/, "#27221f"],
+  [/tiara/, "#c5c7ca"],
+  [/crown|anklet|\brings?\b|brooch|cuff ?link|aviator/, "#c9a24d"],
+  [/pearl/, "#f3eee6"],
+  [/\bfur\b|shearling|sherpa|teddy/, "#b98a55"],
   [
-    /\bbras?\b|bralette|underwear|undies|pant(y|ies)|briefs?|thong|shapewear|spanx/,
+    /\bbras?\b|bralette|underwear|undies|pant(y|ies)|briefs?|thong|shapewear|spanx|garter/,
     "#e6c7b2",
   ],
   [/belt/, "#7a5236"],
@@ -422,7 +503,11 @@ const PRINTS: [RegExp, Print][] = [
   [/argyle/, "argyle"],
   [/houndstooth|dogtooth/, "houndstooth"],
   [/gingham|checkerboard|checkered/, "gingham"],
-  [/strip|breton|pinstripe/, "stripes"],
+  [
+    /pin ?strip|banker|bengal|chalk[- ]?strip|ticking|vertical strip|strip.*(button|oxford|dress shirt|blouse|trousers|pants|suit|blazer|waistcoat)/,
+    "pinstripe",
+  ],
+  [/strip|breton|rugby/, "stripes"],
   [/plaid|tartan|flannel|check|buffalo/, "plaid"],
   [/polka|dot|spot/, "dots"],
   [/floral|flower|ditsy|botanical/, "floral"],
@@ -440,19 +525,28 @@ const MATERIALS: [RegExp, Material][] = [
   [/\bribb?(ed)?\b|waffle|pointelle/, "ribbed"],
   [/sequin|sparkl|glitter|beaded|rhinestone|embellished/, "sequin"],
   [/\blace(?![- ]?up)|\blacy\b|crochet|eyelet/, "lace"],
+  [/fishnet|\bnet\b/, "net"],
   [/sheer|mesh|chiffon|tulle|organza|see[- ]through/, "sheer"],
+  // Trimmed or lined with it is not made of it: see `trimFor`.
+  [
+    /\bfur\b(?![- ]?(trim|lined|lining|hood|collar|cuffs?))|furry|\bmink\b|\bfox\b|rabbit|shaggy|mongolian/,
+    "fur",
+  ],
   [/velvet|velour/, "velvet"],
   [/satin|silk|charmeuse/, "satin"],
   [/corduroy|\bcords?\b/, "corduroy"],
   [/tweed|boucl[eé]|herringbone/, "tweed"],
   [/leather|pleather|vinyl|patent|latex|\bmoto\b|biker/, "leather"],
   [
-    /sherpa|teddy|fleece|\bfur\b|furry|fuzzy|shearling|mohair|angora|fluffy|plush/,
+    /sherpa|teddy|fleece(?![- ]lined)|fuzzy|shearling|mohair|angora|fluffy|plush/,
     "fuzzy",
   ],
   [/quilt|padded/, "quilted"],
   [/jean|denim|jorts|chambray/, "denim"],
-  [/sweater|knit|cardigan|pullover|jumper|turtleneck|beanie/, "knit"],
+  [
+    /sweater|knit|cardigan|pullover|jumper|turtleneck|beanie|leg ?warmer/,
+    "knit",
+  ],
   [/cashmere|merino|wool|felt/, "wool"],
 ];
 
@@ -482,10 +576,16 @@ export function paintFor(text: string): Paint {
 
 function neckFor(text: string, fallback: Neck): Neck {
   if (/cowl|drape[- ]?neck/.test(text)) return "cowl";
-  if (/turtle|mock[- ]?neck|roll[- ]?neck|funnel|high[- ]neck/.test(text))
+  if (
+    /turtle|mock[- ]?neck|roll[- ]?neck|funnel|high[- ]neck|(quarter|half|1\/4|1\/2)[- ]?zip/.test(
+      text,
+    )
+  )
     return "turtle";
   if (/off[- ](the[- ])?shoulder|bardot|cold[- ]shoulder/.test(text))
     return "offshoulder";
+  if (/(one|single)[- ]shoulder|asymmetric(al)?( neck| top| dress)/.test(text))
+    return "oneshoulder";
   if (/halter/.test(text)) return "halter";
   if (/sweetheart|corset|bustier|balconette/.test(text)) return "sweetheart";
   if (/v[- ]?neck|wrap|plunge|surplice/.test(text)) return "v";
@@ -495,7 +595,13 @@ function neckFor(text: string, fallback: Neck): Neck {
   if (/boat[- ]?neck|bateau|slash[- ]neck/.test(text)) return "boat";
   if (/scoop|tank|bodysuit|ballet/.test(text)) return "scoop";
   const tee = /\btee\b|t-?shirt|sweatshirt/.test(text);
-  if (!tee && /button|blouse|polo|oxford|flannel|\bshirt/.test(text))
+  if (
+    !tee &&
+    /button|blouse|polo|oxford|flannel|\bshirt|rugby|chambray|guayabera|hawaiian/.test(
+      text,
+    ) &&
+    !/bow|henley|undershirt/.test(text)
+  )
     return "collar";
   if (/crew/.test(text)) return "crew";
   return fallback;
@@ -507,14 +613,15 @@ function sleeveFor(text: string, fallback: Sleeve): Sleeve {
   if (/short[- ]sleeve|cap[- ]sleeve/.test(text)) return "short";
   if (/3\/4|three[- ]quarter|elbow/.test(text)) return "elbow";
   if (
-    /sleeveless|tank|cami|halter|strapless|tube|bandeau|corset|bustier|strappy|spaghetti|slip|vest|shell|muscle/.test(
+    /sleeveless|(one|single)[- ]shoulder|tank|cami|halter|strapless|tube|bandeau|corset|bustier|strappy|spaghetti|slip|vest|shell|muscle/.test(
       text,
     )
   )
     return "none";
-  if (/\btee\b|t-?shirt|polo/.test(text)) return "short";
+  if (/\btee\b|\bt-?shirt|polo|hawaiian|guayabera|camp shirt/.test(text))
+    return "short";
   if (
-    /sweater|turtleneck|sweatshirt|hoodie|crewneck|blouse|shirt|henley|thermal|pullover|jumper|knit|flannel|tunic|bodysuit|base layer/.test(
+    /sweater|turtleneck|sweatshirt|hoodie|crewneck|blouse|shirt|henley|thermal|pullover|jumper|knit|flannel|tunic|bodysuit|base layer|\bzip|button[- ](up|down)|leotard|track|rugby/.test(
       text,
     )
   )
@@ -525,7 +632,7 @@ function sleeveFor(text: string, fallback: Sleeve): Sleeve {
 function fitFor(text: string, fallback: Fit): Fit {
   if (/oversized?|boyfriend|slouchy|baggy|boxy/.test(text)) return "oversized";
   if (
-    /fitted|bodysuit|tank|cami|rib|baby tee|tube|corset|bustier|thermal|base layer|bodycon|bandage|tight|slim/.test(
+    /fitted|bodysuit|leotard|tank|cami|rib|baby tee|tube|corset|bustier|thermal|base layer|bodycon|bandage|tight|slim|yoga|sports? bra|compression/.test(
       text,
     )
   )
@@ -536,10 +643,15 @@ function fitFor(text: string, fallback: Fit): Fit {
 }
 
 function legFor(text: string): Leg {
-  if (/legging|skinny|jegging|yoga|tights|slim/.test(text)) return "skinny";
-  if (/wide|palazzo|culotte|baggy|barrel|balloon|cargo|snow|ski/.test(text))
+  if (/flare|bootcut|boot[- ]cut|\bbell/.test(text)) return "flare";
+  if (/wide|palazzo|culotte|baggy|barrel|balloon|cargo|snow|\bski\b/.test(text))
     return "wide";
-  if (/flare|bootcut|bell/.test(text)) return "flare";
+  if (
+    /legging|skinny|jegging|yoga|tights|slim|bike|biker|cycling|spandex|compression|thermal|base layer|long johns/.test(
+      text,
+    )
+  )
+    return "skinny";
   if (/jogger|sweatpant|track|sweats/.test(text)) return "jogger";
   return "straight";
 }
@@ -559,6 +671,7 @@ const SWIM_NECKS = new Set<Neck>([
   "square",
   "straps",
   "halter",
+  "oneshoulder",
   "sweetheart",
   "strapless",
 ]);
@@ -578,50 +691,121 @@ function swimFor(
 }
 
 const isKnit = (text: string) =>
-  /sweater|knit|cardigan|cashmere|wool|cable|pullover|jumper|turtleneck|rib/.test(
+  /sweater|knit|cardigan|cashmere|wool|cable|pullover|jumper|turtleneck|rib|sweatshirt|crewneck/.test(
     text,
   );
+
+/** How a shirt or sweater opens at the front, when its name says. */
+function topClosure(text: string): Closure {
+  if (/(quarter|half|1\/4|1\/2)[- ]?zip/.test(text)) return "halfzip";
+  if (/\bzip/.test(text)) return "zip";
+  if (/polo|henley|rugby/.test(text)) return "placket";
+  if (
+    /button|blouse|oxford|flannel|dress shirt|tuxedo|banker|chambray|hawaiian|guayabera|camp shirt/.test(
+      text,
+    ) &&
+    !/bow|wrap/.test(text)
+  )
+    return "buttons";
+  return "none";
+}
+const TIED =
+  /bow[- ]?(neck|blouse|top|dress|front|shirt)|pussy ?bow|tie[- ]?neck|neck tie|with (a )?bow/;
+
+function topFor(text: string): Extract<Cut, { draw: "top" }> {
+  const closure = topClosure(text);
+  const sporty = /yoga|sport|running|workout|gym|athletic|compression/.test(
+    text,
+  );
+  const guard = /rash ?guard/.test(text);
+  const vest = /vest(?!.*(undervest))/.test(text);
+  const tied = TIED.test(text);
+  const fit = fitFor(
+    text,
+    guard || /turtleneck/.test(text) || (sporty && closure !== "none")
+      ? "fitted"
+      : "regular",
+  );
+  const boned = /corset|bustier|boned|boning|basque/.test(text);
+  const length = /crop|knotted|bralette|bra top|sports? bra/.test(text)
+    ? "crop"
+    : boned && !/longline/.test(text)
+      ? "crop"
+      : /tunic|longline/.test(text)
+        ? "long"
+        : /untucked/.test(text) || vest || guard || closure === "halfzip"
+          ? "hip"
+          : /tuck/.test(text) || (fit === "fitted" && closure !== "zip")
+            ? "waist"
+            : "hip";
+  const usual: Neck = vest
+    ? "v"
+    : guard || closure === "zip"
+      ? "turtle"
+      : /sports? bra|leotard/.test(text)
+        ? "scoop"
+        : "crew";
+  const long = tied || guard || (closure !== "none" && closure !== "placket");
+  const contrast = /banker|contrast collar|white collar/.test(text);
+  return {
+    draw: "top",
+    neck: neckFor(text, usual),
+    sleeve: /sports? bra/.test(text)
+      ? "none"
+      : sleeveFor(text, long ? "long" : "short"),
+    fit: vest && fit === "fitted" ? "regular" : fit,
+    length,
+    knit: isKnit(text) || vest,
+    hood: /hood/.test(text),
+    closure,
+    ...(boned ? { boned } : {}),
+    ...(tied ? { bow: true } : {}),
+    ...(contrast ? { contrast } : {}),
+    ...(/bodysuit|leotard|body stocking/.test(text)
+      ? { body: true, length: "waist" as const }
+      : {}),
+  };
+}
+
+function finishFor(text: string): Finish {
+  if (/cargo|utility/.test(text)) return "cargo";
+  if (/cut[- ]?offs?|raw|frayed|distressed|ripped/.test(text)) return "raw";
+  if (
+    /track|sweat|jogg|board|trunks|gym|running|athletic|drawstring|lounge|basketball/.test(
+      text,
+    )
+  )
+    return "sport";
+  if (
+    /tailored|pleat|dress pants|slacks|trousers|chino|suit|tuxedo|khakis/.test(
+      text,
+    )
+  )
+    return "tailored";
+  return "none";
+}
+
+function shortsLength(text: string): PantLength {
+  if (/micro|hot ?pants|short shorts|booty|dolphin/.test(text)) return "micro";
+  if (/bermuda|long|jorts|knee/.test(text)) return "bermuda";
+  if (
+    /trunks|board|cargo|running|bike|biker|cycling|athletic|gym|basketball|chino|golf|walk|mid/.test(
+      text,
+    )
+  )
+    return "mid";
+  return "short";
+}
+
+const noFinish = (text: string) =>
+  /jean|denim/.test(text) && !/cargo|cut|raw|ripped|distress|fray/.test(text);
 
 function cutFor(text: string, slot: CroquisSlot): Cut | null {
   switch (slot) {
     case "top": {
       if (/bikini|tankini|swim(?!.*(shirt|tee|guard))/.test(text))
         return swimFor(text, "top");
-      if (/rash ?guard/.test(text))
-        return {
-          draw: "top",
-          neck: neckFor(text, "turtle"),
-          sleeve: sleeveFor(text, "long"),
-          fit: "fitted",
-          length: "hip",
-          knit: false,
-          hood: false,
-          buttons: false,
-        };
-      const fit = fitFor(text, /turtleneck/.test(text) ? "fitted" : "regular");
-      const boned = /corset|bustier|boned|boning|basque/.test(text);
-      const length = /crop|knotted|bralette|bra top/.test(text)
-        ? "crop"
-        : boned && !/longline/.test(text)
-          ? "crop"
-          : /tunic|longline/.test(text)
-            ? "long"
-            : /untucked/.test(text)
-              ? "hip"
-              : /tuck/.test(text) || fit === "fitted"
-                ? "waist"
-                : "hip";
-      return {
-        draw: "top",
-        neck: neckFor(text, "crew"),
-        sleeve: sleeveFor(text, "short"),
-        fit,
-        length,
-        knit: isKnit(text),
-        hood: /hood/.test(text),
-        buttons: /button|blouse|oxford|flannel|polo|henley/.test(text),
-        ...(boned ? { boned } : {}),
-      };
+      return topFor(text);
     }
     case "bottom": {
       if (/bikini|tankini|swim (bottom|brief)/.test(text))
@@ -642,22 +826,28 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
                     : "aline",
           length: skirtLengthFor(text, "knee"),
         };
-      if (/shorts|bermuda|jorts|trunks/.test(text))
+      if (/shorts|bermuda|jorts|trunks|hot ?pants|cut[- ]?offs/.test(text))
         return {
           draw: "pants",
-          leg: /bike|biker|cycling/.test(text) ? "skinny" : "straight",
-          length: /bermuda|long|jorts/.test(text) ? "bermuda" : "short",
-          denim: /jean|denim|jorts/.test(text),
+          leg: /bike|biker|cycling|yoga|spandex|compression/.test(text)
+            ? "skinny"
+            : /wide|flowy|loose|board|basketball/.test(text)
+              ? "wide"
+              : "straight",
+          length: shortsLength(text),
+          denim: /jean|denim|jorts|cut[- ]?offs/.test(text),
+          finish: noFinish(text) ? "none" : finishFor(text),
         };
       return {
         draw: "pants",
         leg: legFor(text),
         length: /capri|culotte/.test(text)
           ? "capri"
-          : /crop|ankle/.test(text)
+          : /crop|ankle|7\/8/.test(text)
             ? "cropped"
             : "full",
         denim: /jean|denim/.test(text),
+        finish: noFinish(text) ? "none" : finishFor(text),
       };
     }
     case "dress": {
@@ -694,13 +884,13 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       const sleepy = /pajama|pyjama|\bpjs?\b|jammies|sleepwear/.test(text);
       if (
         sleepy ||
-        (!night && /\bsets?\b|co-?ord|two[- ]piece|suit|lounge/.test(text))
+        (!night && /\bsets?\b|co-?ord|two[- ]piece|suit|tux|lounge/.test(text))
       ) {
         const shorts = /short(?![- ]sleeve)/.test(text);
         const sporty = /track|sweat|lounge|knit|jogg/.test(text);
         const neck = neckFor(
           text,
-          sleepy || (/suit/.test(text) && !sporty) ? "collar" : "crew",
+          sleepy || (/suit|tux/.test(text) && !sporty) ? "collar" : "crew",
         );
         return {
           draw: "set",
@@ -756,19 +946,22 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
         length: skirtLengthFor(text, knit ? "mini" : "knee"),
         knit,
         ...(boned ? { boned } : {}),
+        ...(TIED.test(text) ? { bow: true } : {}),
       };
     }
     case "layer": {
       const length = (fallback: "crop" | "hip" | "thigh" | "knee" | "long") =>
         /crop|bolero|shrug/.test(text)
           ? "crop"
-          : /maxi|duster|floor/.test(text)
-            ? "long"
-            : /long/.test(text)
-              ? fallback === "knee"
-                ? "long"
-                : "knee"
-              : fallback;
+          : /\bshort\b|waist[- ]length/.test(text)
+            ? "hip"
+            : /maxi|duster|floor/.test(text)
+              ? "long"
+              : /long/.test(text)
+                ? fallback === "knee"
+                  ? "long"
+                  : "knee"
+                : fallback;
       const hood = /hood|parka|anorak|rain/.test(text);
       const closed =
         /closed|buttoned|zipped|done up|fastened/.test(text) &&
@@ -776,18 +969,40 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       const draped = /draped|over (the|her|his|my|their) shoulders/.test(text);
       // A hoodie or sweatshirt is pulled on over the head, not worn open.
       if (
-        /hoodie|sweatshirt|pullover|quarter[- ]zip|half[- ]zip/.test(text) &&
-        !/zip[- ]up|full[- ]zip|open/.test(text)
+        /hoodie|sweatshirt|pullover|(quarter|half|1\/4|1\/2)[- ]?zip/.test(
+          text,
+        ) &&
+        !/(?<!(quarter|half|1\/4|1\/2)[- ]?)\bzip|\bopen\b/.test(text)
       )
         return {
-          draw: "top",
-          neck: "crew",
-          sleeve: "long",
+          ...topFor(text),
+          sleeve: sleeveFor(text, "long"),
           fit: fitFor(text, "relaxed"),
-          length: "hip",
-          knit: false,
+          length: /crop/.test(text) ? "crop" : "hip",
           hood,
-          buttons: false,
+        };
+      // A sweater vest is a sleeveless sweater, pulled on over a shirt.
+      if (/(sweater|knit(ted)?|argyle|cable[- ]?knit|cricket) vest/.test(text))
+        return topFor(text);
+      if (/waistcoat|(suit|dress|tuxedo|tweed|formal) vest/.test(text))
+        return {
+          draw: "outer",
+          style: "waistcoat",
+          sleeves: false,
+          length: "hip",
+          hood: false,
+          belted: false,
+          closed: true,
+        };
+      if (/cardigan|shrug/.test(text))
+        return {
+          draw: "outer",
+          style: "cardigan",
+          sleeves: !draped,
+          length: length("hip"),
+          hood,
+          belted: /wrap|belted|tie[- ]front/.test(text),
+          closed,
         };
       if (/poncho|cape|shawl|wrap|kimono|pashmina|blanket/.test(text))
         return {
@@ -802,24 +1017,28 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       if (/vest|gilet/.test(text))
         return {
           draw: "outer",
-          style: /puffer|down|quilt/.test(text) ? "puffer" : "jacket",
+          style: /puffer|down|quilt|padded/.test(text) ? "puffer" : "jacket",
           sleeves: false,
           length: length("hip"),
           hood,
           belted: false,
           closed,
         };
-      if (/puffer|down|quilt|parka|ski|snow|anorak/.test(text))
+      if (/puffer|\bdown\b|quilt|padded|parka|\bski\b|snow|anorak/.test(text))
         return {
           draw: "outer",
           style: "puffer",
           sleeves: !draped,
-          length: length(/parka/.test(text) ? "thigh" : "hip"),
+          length: length(/parka|coat/.test(text) ? "thigh" : "hip"),
           hood,
           belted: false,
           closed,
         };
-      if (/blazer|sport ?coat|suit jacket/.test(text))
+      if (
+        /blazer|sports? ?coat|suit (jacket|coat)|tuxedo|dinner jacket/.test(
+          text,
+        )
+      )
         return {
           draw: "outer",
           style: "blazer",
@@ -837,16 +1056,6 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           length: length(/pea ?coat|rain/.test(text) ? "thigh" : "knee"),
           hood,
           belted: /trench|wrap|robe|gown|belted/.test(text),
-          closed,
-        };
-      if (/cardigan|shrug/.test(text))
-        return {
-          draw: "outer",
-          style: "cardigan",
-          sleeves: !draped,
-          length: length("hip"),
-          hood: false,
-          belted: false,
           closed,
         };
       return {
@@ -869,8 +1078,10 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       if (boot && /knee|tall|riding|thigh/.test(text)) return shoes("knee");
       if (/cowboy|cowgirl|western/.test(text)) return shoes("cowboy");
       if (/\brain|wellie|wellington|rubber/.test(text)) return shoes("rain");
-      if (/snow|winter|ugg|shearling|moon|duck|apr[eè]s/.test(text))
-        return shoes("snow");
+      if (/\bski\b|snowboard/.test(text)) return shoes("ski");
+      if (/skate/.test(text)) return shoes("skates");
+      if (/snow|winter|ugg|shearling|\bfur\b|moon|duck|apr[eè]s/.test(text))
+        return shoes(boot || /ugg/.test(text) ? "snow" : "slippers");
       if (
         /hiking|combat|doc|lug|work boot|timberland|lace[- ]up boot/.test(text)
       )
@@ -878,18 +1089,28 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       if (/chelsea/.test(text)) return shoes("chelsea");
       if (boot) return shoes("ankle");
       if (/high[- ]top|converse|chucks?\b/.test(text)) return shoes("hightops");
-      if (/sneaker|trainer|tennis|running|kicks|runners/.test(text))
+      if (
+        /sneaker|trainer|tennis|running|kicks|runners|water shoe|cleat|gym shoe|walking shoe|golf/.test(
+          text,
+        )
+      )
         return shoes("sneakers");
-      if (/platform|wedge|espadrille|flatform/.test(text))
-        return shoes("platforms");
+      if (/wedge|espadrille/.test(text)) return shoes("wedges");
+      if (/platform|flatform/.test(text)) return shoes("platforms");
+      if (/slingback|sling[- ]back/.test(text)) return shoes("slingbacks");
+      if (/block/.test(text)) return shoes("block");
+      if (/kitten|low heel/.test(text)) return shoes("kitten");
       if (/strappy|ankle[- ]strap|heeled sandal/.test(text))
         return shoes("strappy");
-      if (/heel|pump|stiletto|slingback/.test(text)) return shoes("heels");
+      if (/heel|pump|stiletto/.test(text)) return shoes("heels");
+      if (/flip[- ]?flop|thong sandal/.test(text)) return shoes("flipflops");
       if (/slipper|moccasin/.test(text)) return shoes("slippers");
       if (/mule|clog/.test(text)) return shoes("mules");
       if (/sandal|flip[- ]?flop|slide|birkenstock/.test(text))
         return shoes("sandals");
-      if (/loafer|oxford|brogue|derby|boat shoe/.test(text))
+      if (/oxford|brogue|derb(y|ies)|wing ?tip|dress shoe|monk/.test(text))
+        return shoes("oxfords");
+      if (/loafer|boat shoe|driving|topsider/.test(text))
         return shoes("loafers");
       if (/mary[- ]?jane|t[- ]strap/.test(text)) return shoes("maryjanes");
       return shoes("flats");
@@ -918,9 +1139,31 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       };
     }
     case "under": {
-      if (/tights|stocking|panty ?hose|hosiery|nylons/.test(text))
-        return { draw: "tights" };
-      if (/sock/.test(text)) return { draw: "socks" };
+      if (/garter|suspender belt/.test(text)) return { draw: "garter" };
+      if (
+        /tights|stocking|panty ?hose|hosiery|nylons|hold[- ]?ups|fishnet|(thigh|knee)[- ]highs?(?!.*sock)/.test(
+          text,
+        )
+      )
+        return {
+          draw: "tights",
+          height: /knee/.test(text)
+            ? "knee"
+            : /stocking|hold[- ]?up|thigh/.test(text)
+              ? "thigh"
+              : "waist",
+        };
+      if (/sock/.test(text))
+        return {
+          draw: "socks",
+          height: /thigh|over[- ]the[- ]knee/.test(text)
+            ? "thigh"
+            : /knee|ski|compression|tall/.test(text)
+              ? "knee"
+              : /ankle|no[- ]show|liner|low|footie/.test(text)
+                ? "ankle"
+                : "crew",
+        };
       if (
         /shapewear|spanx|shaper|slip shorts?|waist trainer|control/.test(text)
       )
@@ -936,53 +1179,61 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           straps: !/strapless|bandeau|stick|adhesive|nipple|pasties/.test(text),
         };
       if (
-        /underwear|undies|pant(y|ies)|briefs?|thong|boxers?|knickers|boy ?shorts?/.test(
+        /underwear|undies|pant(y|ies)|briefs?|thong|boxers?|knickers|boy ?shorts?|trunks/.test(
           text,
         )
       )
         return {
           draw: "briefs",
-          rise: /high|full|boy ?short|boxer/.test(text) ? "high" : "low",
+          rise: /boxer|boy ?short|trunks/.test(text)
+            ? "boxer"
+            : /high|full/.test(text)
+              ? "high"
+              : "low",
         };
-      if (/cami|bodysuit|thermal|base layer/.test(text))
+      if (
+        /(long johns|thermal|base layer).*(legging|pants|bottoms)|long johns/.test(
+          text,
+        )
+      )
+        return {
+          draw: "pants",
+          leg: "skinny",
+          length: "full",
+          denim: false,
+          finish: "none",
+        };
+      if (/cami|bodysuit|thermal|base layer|undershirt|teddy/.test(text))
         return {
           draw: "top",
-          neck: neckFor(text, "scoop"),
-          sleeve: sleeveFor(text, "long"),
+          neck: neckFor(
+            text,
+            /undershirt|thermal|base layer/.test(text) ? "crew" : "scoop",
+          ),
+          sleeve: sleeveFor(text, /undershirt/.test(text) ? "short" : "long"),
           fit: "fitted",
           length: "waist",
           knit: false,
           hood: false,
-          buttons: false,
+          closure: "none",
+        };
+      if (/\bslips?\b|chemise|babydoll|negligee/.test(text))
+        return {
+          draw: "dress",
+          neck: neckFor(text, "straps"),
+          sleeve: "none",
+          fit: "fitted",
+          shape: "pencil",
+          length: skirtLengthFor(text, "mini"),
+          knit: false,
         };
       return null;
     }
     case "accessory": {
-      // The particular hats first: a "bobble hat" is not just a hat.
-      const covering = (Object.keys(HEAD_COVERINGS) as CoveringStyle[]).find(
-        (style) => HEAD_COVERINGS[style].match.test(text),
-      );
-      if (covering) return { draw: "accessory", style: covering };
-      const styles = [
-        [/beanie|toque|knit hat/, "beanie"],
-        [/\bcap\b|baseball/, "cap"],
-        [/hat|fedora|bucket/, "hat"],
-        [/scarf|bandana|neckerchief/, "scarf"],
-        [/sunglasses|shades|glasses/, "sunglasses"],
-        [/belt/, "belt"],
-        [/necklace|pendant|choker|chain|locket|pearls/, "necklace"],
-        [/hoop/, "hoops"],
-        [/\bstuds?\b/, "studs"],
-        [/earring/, "earrings"],
-        [/watch/, "watch"],
-        [/bracelet|bangle|cuff/, "bracelet"],
-        [/mitten/, "mittens"],
-        [/glove/, "gloves"],
-        [/headband|scrunchie|bow|hair clip/, "headband"],
-        [/\btie\b/, "tie"],
-      ] as const;
-      const style = styles.find(([words]) => words.test(text))?.[1];
-      return style ? { draw: "accessory", style } : null;
+      const style = extraFor(text);
+      if (!style) return null;
+      const clear = EXTRAS[style].place === "eyes" && isClear(text);
+      return { draw: "accessory", style, ...(clear ? { clear } : {}) };
     }
     default:
       return null;
@@ -1001,14 +1252,26 @@ export function lookFor(name: string, slot: CroquisSlot): Look | null {
     ...paintFor(text),
     ...cut,
     ...(closure ? { closure } : {}),
+    ...(cut.draw === "outer" && trimmed(text) ? { trim: true } : {}),
   };
   return slot === "under" ? { ...look, under: true } : look;
 }
 
+/** Whether fur edges a coat that is made of something else. */
+const trimmed = (text: string) =>
+  /(fur|shearling|sherpa|fox|mink)[- ]?(trim|lined|lining|hood|collar|cuffs?)/.test(
+    text,
+  );
+
 /** How a jacket or coat fastens, when its name says. */
 function closureFor(text: string): Closure | undefined {
+  if (/open[- ]front|waterfall|buttonless|draped/.test(text)) return "none";
   if (/double[- ]breasted|pea ?coat|trench/.test(text)) return "double";
-  if (/zip|bomber|\bmoto\b|biker|track|windbreaker|anorak/.test(text))
+  if (
+    /zip|bomber|\bmoto\b|biker|track|windbreaker|anorak|fleece|\bski\b|puffer|parka|softshell/.test(
+      text,
+    )
+  )
     return "zip";
   if (/button|snap/.test(text)) return "buttons";
   return undefined;
@@ -1107,216 +1370,134 @@ export function stylingFor(
 // Geometry
 // ---------------------------------------------------------------------------
 
-type Pt = readonly [number, number];
-/** A point on a limb's centre line with the limb's half-width there. */
-type Rib = readonly [number, number, number];
-
-const CX = 120;
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const round = (value: number) => Math.round(value * 10) / 10;
-
-/** Reads a [y, value] table, in a straight line between its rows. */
-function at(table: readonly Pt[], y: number): number {
-  const first = table[0];
-  const last = table[table.length - 1];
-  if (y <= first[0]) return first[1];
-  for (let i = 1; i < table.length; i++) {
-    const [y1, v1] = table[i];
-    const [y0, v0] = table[i - 1];
-    if (y <= y1) return lerp(v0, v1, (y - y0) / (y1 - y0));
-  }
-  return last[1];
-}
-
-/** A smooth path through the points. A point listed twice makes a corner. */
-function path(points: readonly Pt[], closed = true): string {
-  const n = points.length;
-  const get = (i: number) =>
-    closed ? points[(i + n) % n] : points[Math.max(0, Math.min(n - 1, i))];
-  let d = `M${round(points[0][0])} ${round(points[0][1])}`;
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const [p0, p1, p2, p3] = [get(i - 1), get(i), get(i + 1), get(i + 2)];
-    if (p1[0] === p2[0] && p1[1] === p2[1]) continue;
-    d += `C${round(p1[0] + (p2[0] - p0[0]) / 6)} ${round(p1[1] + (p2[1] - p0[1]) / 6)} ${round(p2[0] - (p3[0] - p1[0]) / 6)} ${round(p2[1] - (p3[1] - p1[1]) / 6)} ${round(p2[0])} ${round(p2[1])}`;
-  }
-  return closed ? `${d}Z` : d;
-}
-
-/** Mirrors points given as [distance from the centre line, y] into an outline. */
-function sym(right: readonly Pt[]): Pt[] {
+/** A leg and its foot in one line, from a height down to the toes. */
+function legAndFoot(topY: number, extra: number): Pt[] {
+  const ys = [topY, ...LEG_YS.filter((y) => y > topY + 8)];
+  const side = (out: 1 | -1) =>
+    ys.map((y): Pt => {
+      const [x, , half] = legRib(y, extra);
+      return [x + out * half, y];
+    });
+  const [outerTop, ...outer] = side(1);
+  const [innerTop, ...inner] = side(-1);
+  const e = extra * 0.5;
   return [
-    ...right.map(([dx, y]) => [CX + dx, y] as const),
-    ...[...right]
-      .reverse()
-      .filter(([dx]) => dx !== 0)
-      .map(([dx, y]) => [CX - dx, y] as const),
+    ...corner(...outerTop),
+    ...outer,
+    [138.5 + e, 498],
+    [135 + e, 517 + e],
+    [131.5, 521 + e],
+    [128.5 - e, 516 + e],
+    [127 - e, 498],
+    ...inner.reverse(),
+    ...corner(...innerTop),
   ];
 }
 
-const flip = (points: readonly Pt[]): Pt[] =>
-  points.map(([x, y]) => [2 * CX - x, y] as const);
-const corner = (x: number, y: number): Pt[] => [
-  [x, y],
-  [x, y],
+// The right side of her in one line, as [distance from the centre, y]: neck,
+// shoulder, arm, hand and back up to the armpit, waist, hip, leg and foot.
+const SILHOUETTE: Pt[] = [
+  ...corner(6.6, 56),
+  [6.2, 72],
+  [7.8, 80.5],
+  [14.5, 85.6],
+  [26, 88.6],
+  [37.5, 91.6],
+  [45.2, 97.6],
+  [48.6, 108],
+  [50.6, 124],
+  [52.4, 142],
+  [54.4, 163],
+  [55.8, 184],
+  [56.8, 206],
+  [57.4, 226],
+  [57.6, 246],
+  [58, 261],
+  [60.2, 273],
+  [59.6, 286],
+  [57, 296.5],
+  [54.6, 300],
+  [52.4, 296],
+  [51, 286],
+  [50.4, 273],
+  [50, 262],
+  [48.4, 244],
+  [46.6, 224],
+  [45.4, 204],
+  [43.8, 184],
+  [41, 162],
+  [37.8, 141],
+  [35, 127],
+  ...corner(32.4, 117),
+  [30.6, 131],
+  [25, 152],
+  [20, 176],
+  [27, 200],
+  [33, 224],
+  ...legAndFoot(250, 0)
+    .slice(2, -2)
+    .map(([x, y]): Pt => [x - CX, y]),
+  ...corner(0, 258),
 ];
-
-/** The outline of a limb, with square ends. */
-function tube(ribs: readonly Rib[]): Pt[] {
-  const left: Pt[] = [];
-  const right: Pt[] = [];
-  ribs.forEach(([x, y, half], i) => {
-    const before = ribs[Math.max(0, i - 1)];
-    const after = ribs[Math.min(ribs.length - 1, i + 1)];
-    const dx = after[0] - before[0];
-    const dy = after[1] - before[1];
-    const length = Math.hypot(dx, dy) || 1;
-    left.push([x + (dy / length) * half, y - (dx / length) * half]);
-    right.push([x - (dy / length) * half, y + (dx / length) * half]);
-  });
-  right.reverse();
-  return [
-    left[0],
-    ...left,
-    left[left.length - 1],
-    right[0],
-    ...right,
-    right[right.length - 1],
-  ];
-}
-
-const circle = (cx: number, cy: number, r: number) =>
-  `M${round(cx - r)} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-
-// The figure: about ten heads tall, long in the leg, as fashion sketches are.
-const BODY_HALF: Pt[] = [
-  [119, 31],
-  [130, 31],
-  [152, 25],
-  [176, 20],
-  [200, 27],
-  [224, 33],
-  [252, 32],
-];
-const LEG_X: Pt[] = [
-  [250, 17],
-  [362, 14],
-  [478, 11],
-];
-const LEG_HALF: Pt[] = [
-  [250, 16],
-  [300, 14.5],
-  [340, 11],
-  [362, 9],
-  [395, 10.5],
-  [440, 7.5],
-  [478, 5],
-];
-const ARM: Rib[] = [
-  [160, 97, 8],
-  [165, 140, 7.2],
-  [170, 184, 6],
-  [172, 224, 5.4],
-  [174, 262, 4],
-];
-
-/** A point along the right arm: 0 at the shoulder, 1 the elbow, 2 the wrist. */
-function arm(t: number): Rib {
-  const scaled = Math.max(0, Math.min(2, t)) * 2;
-  const i = Math.min(ARM.length - 2, Math.floor(scaled));
-  const a = ARM[i];
-  const b = ARM[i + 1];
-  const part = scaled - i;
-  return [
-    lerp(a[0], b[0], part),
-    lerp(a[1], b[1], part),
-    lerp(a[2], b[2], part),
-  ];
-}
-
-const legRib = (y: number, extra = 0): Rib => [
-  CX + at(LEG_X, y),
-  y,
-  at(LEG_HALF, y) + extra,
-];
-const LEG_YS = [250, 300, 340, 362, 395, 440, 478];
-const FOOT: Pt[] = [
-  [126, 476],
-  [136, 476],
-  [138.5, 498],
-  [135, 517],
-  [131.5, 521],
-  [128.5, 516],
-  [127, 498],
-];
-const HAND: Rib[] = [
-  [174, 259, 4],
-  [175.5, 273, 5],
-  [175.5, 287, 3.8],
-  [174.5, 297, 1.6],
-];
-
-const both = (points: readonly Pt[]) => [points, flip(points)];
-
-function paint(
-  points: readonly Pt[],
-  look: Paint,
-  more: Partial<Shape> = {},
-): Shape {
-  return {
-    d: path(points),
-    fill: look.color,
-    print: look.print,
-    material: look.material,
-    sketch: !look.colorKnown,
-    ...more,
-  };
-}
-const seam = (points: readonly Pt[], more: Partial<Shape> = {}): Shape => ({
-  d: path(points, false),
-  line: "detail",
-  ...more,
-});
 
 function body(skin: string): Shape[] {
   const flesh = { color: skin, colorKnown: true };
+  // Dark ink would vanish on deep skin, so its folds are a lighter brown.
+  const fold: Partial<Shape> = isDeep(skin)
+    ? { line: "none", stroke: "#b98a6c", strokeWidth: 0.7 }
+    : { opacity: 0.4 };
   return [
-    ...both(tube(LEG_YS.map((y) => legRib(y)))),
-    ...both(FOOT),
-    ...both(tube(ARM)),
-    ...both(tube(HAND)),
-    sym([
-      [8, 83],
-      [26, 87],
-      ...corner(41, 92),
-      [36, 104],
-      [31, 119],
-      [31, 130],
-      [25, 152],
-      [20, 176],
-      [27, 200],
-      [33, 224],
-      ...corner(32, 252),
-      [0, 258],
-    ]),
-    tube([
-      [CX, 58, 6.5],
-      [CX, 74, 6.3],
-      [CX, 87, 9],
-    ]),
-    sym([
-      [0, 18],
-      [12, 21],
-      [17, 36],
-      [15.5, 52],
-      [9, 63],
-      [0, 68],
-    ]),
-  ].map((points) => paint(points, flesh));
+    paint(sym(SILHOUETTE), flesh),
+    ...both([
+      [CX + 4, 92.4],
+      [CX + 14, 90.6],
+      [CX + 25, 92.6],
+    ]).map((points) => seam(points, fold)),
+    paint(
+      sym([
+        [0, 18],
+        [12, 21],
+        [17, 36],
+        [15.5, 52],
+        [9, 63],
+        [0, 68],
+      ]),
+      flesh,
+    ),
+  ];
 }
 
 // ---------------------------------------------------------------------------
 // Garments
 // ---------------------------------------------------------------------------
+
+const WHITE: Paint = { color: "#fbf9f3", colorKnown: true };
+const METAL: Paint = { color: "#c5c7ca", colorKnown: true };
+const FUR_TRIM: Paint = { color: "#cdb596", colorKnown: true, material: "fur" };
+
+const button = (x: number, y: number, r: number): Shape => ({
+  d: circle(x, y, r),
+  fill: "#fbf9f3",
+  line: "detail",
+});
+
+/** A zip done up, from its pull down to where it ends. */
+const zipLine = (fromY: number, toY: number): Shape[] => [
+  seam([
+    [CX, fromY],
+    [CX, toY],
+  ]),
+  {
+    d: path([
+      ...corner(CX - 1.6, fromY),
+      ...corner(CX + 1.6, fromY),
+      ...corner(CX + 1.6, fromY + 7),
+      ...corner(CX - 1.6, fromY + 7),
+    ]),
+    fill: METAL.color,
+    line: "detail",
+  },
+];
 
 const EASE: Record<Fit, number> = {
   fitted: 1.5,
@@ -1331,11 +1512,34 @@ const DRAPE: Record<Fit, number> = {
   oversized: 1,
 };
 
+/** Necklines with nothing to hang a sleeve from. */
+const BARE_ARMED = new Set<Neck>([
+  "halter",
+  "oneshoulder",
+  "straps",
+  "strapless",
+]);
+
+/** Where a sleeve is sewn on: loose clothes drop it down the arm a little. */
+const shoulderTip = (ease: number): Pt => {
+  const drop = Math.max(0, ease - 5);
+  return [40 + drop * 0.7, 91 + drop * 0.3];
+};
+/** From the shoulder round the armhole to the armpit. */
+const armhole = (ease: number): Pt[] => [
+  [28, 88.9],
+  ...corner(...shoulderTip(ease)),
+  [35.5 + ease * 0.9, 105],
+  ...corner(31 + ease, 119 + ease * 0.3),
+];
+/** How many of those points lie past the tip. */
+const PAST_TIP = 4;
+
 /** Neckline to armpit, down the right side. */
 function bodice(neck: Neck, sleeved: boolean, ease: number): Pt[] {
   const armpit: Pt = [31 + ease, 119 + ease * 0.3];
   const shoulder: Pt[] = sleeved
-    ? [...corner(43 + ease * 0.5, 92.5), [36.5 + ease * 0.9, 106], armpit]
+    ? armhole(ease)
     : [...corner(28, 89), [25.5, 103], armpit];
   switch (neck) {
     case "strapless":
@@ -1358,6 +1562,9 @@ function bodice(neck: Neck, sleeved: boolean, ease: number): Pt[] {
             [25, 117.5],
             ...corner(31 + ease, 123.5),
           ];
+    // Drawn by `outline`, which has a side for each shoulder.
+    case "oneshoulder":
+      return [...corner(13, 86), ...shoulder];
     case "offshoulder":
       return [[0, 111], [16, 109], ...corner(32 + ease, 110.5)];
     case "halter":
@@ -1389,6 +1596,55 @@ function bodice(neck: Neck, sleeved: boolean, ease: number): Pt[] {
   }
 }
 
+/** A whole front: the neckline, both sides, and the hem given in `rest`. */
+function outline(
+  neck: Neck,
+  sleeved: boolean,
+  ease: number,
+  rest: readonly Pt[],
+): Pt[] {
+  if (neck !== "oneshoulder")
+    return sym([...bodice(neck, sleeved, ease), ...rest]);
+  // Over one shoulder, and under the other arm.
+  return [
+    ...[...bodice(neck, false, ease), ...rest].map(
+      ([dx, y]) => [CX + dx, y] as const,
+    ),
+    ...[...rest]
+      .reverse()
+      .filter(([dx]) => dx !== 0)
+      .map(([dx, y]) => [CX - dx, y] as const),
+    ...corner(CX - 31 - ease, 124),
+    [CX - 11, 112],
+  ];
+}
+
+const INKED: Partial<Shape> = { line: "ink" };
+
+/**
+ * The front of something with sleeves. The shoulder runs on into the sleeve in
+ * one line, and the armhole is a fine seam.
+ */
+function sleevedFront(
+  look: Paint,
+  neck: Neck,
+  ease: number,
+  rest: readonly Pt[],
+): Shape[] {
+  const top = bodice(neck, true, ease);
+  // Fur hides its seams.
+  if (look.material === "fur") return [paint(sym([...top, ...rest]), look)];
+  const place = ([dx, y]: Pt): Pt => [CX + dx, y];
+  const neckline = top.slice(0, -PAST_TIP + 1).map(place);
+  const hem = [top[top.length - 1], ...rest].map(place);
+  return [
+    paint(sym([...top, ...rest]), look, { line: "none" }),
+    ...both(top.slice(-PAST_TIP).map(place)).map((points) => seam(points)),
+    seam([...flip(neckline).reverse(), ...neckline], INKED),
+    seam([...hem, ...flip(hem).reverse()], INKED),
+  ];
+}
+
 /** The side seam from the armpit down, hugging the body or hanging straight. */
 function sideSeam(toY: number, ease: number, drape: number, flare = 0): Pt[] {
   const fromY = 119 + ease * 0.3;
@@ -1406,26 +1662,29 @@ function sleeve(
   length: Sleeve,
   ease: number,
   cuffed: boolean,
-  /** Starts below the shoulder, for an off-the-shoulder neckline. */
-  dropped = false,
+  /** Where it is sewn on, or null when it starts below a bare shoulder. */
+  tip: Pt | null,
 ): Pt[] | null {
   if (length === "none") return null;
   const end = { short: 0.46, elbow: 1.15, long: 2.04 }[length];
   const top = arm(0.1);
-  // Starts narrow on the shoulder slope so the sleeve head is rounded.
-  const ribs: Rib[] = dropped
-    ? [[top[0], top[1], top[2] + ease]]
-    : [
-        [CX + 30, 89, 2],
-        [CX + 40 + ease * 0.35, 95.5, 6.5 + ease * 0.7],
-      ];
+  const ribs: Rib[] = tip ? [] : [[top[0], top[1], top[2] + ease]];
   for (let t = 0.25; t < end - 0.1; t += 0.25) {
     const [x, y, half] = arm(t);
     ribs.push([x, y, half + ease]);
   }
   const [x, y, half] = arm(end);
   ribs.push([x, y, half + (cuffed ? Math.min(ease, 2.5) : ease)]);
-  return tube(ribs);
+  if (!tip) return tube(ribs);
+  // The cap carries the shoulder over into the arm.
+  return [
+    ...corner(CX + 28, 88.9),
+    [CX + tip[0], tip[1]],
+    [Math.max(CX + 46.6 + ease * 0.6, CX + tip[0] + 4), 96 + tip[1] - 91],
+    [CX + 49.8 + ease * 0.95, 106],
+    ...tube(ribs).slice(1, -1),
+    [CX + 30, 104],
+  ];
 }
 
 const SLEEVE_EASE: Record<Fit, number> = {
@@ -1542,35 +1801,63 @@ function thinStraps(look: Paint, fromX = 17, fromY = 116, toX = 13.5): Shape[] {
   ).map((points) => paint(points, look));
 }
 
-function topShapes(look: Paint, cut: Extract<Cut, { draw: "top" }>): Shape[] {
+/** Down the sides to the leg openings, for what closes between the legs. */
+const LEOTARD: Pt[] = [
+  ...[136, 152, 176, 200].map((y): Pt => [at(BODY_HALF, y) + 0.8, y]),
+  ...corner(at(BODY_HALF, 217) + 0.8, 217),
+  [23, 236],
+  [10, 252],
+  [0, 258.5],
+];
+
+function topShapes(
+  look: Paint,
+  cut: Extract<Cut, { draw: "top" }>,
+  /** Goes into a waistband, so its hem mustn't show beside it. */
+  tucked = false,
+): Shape[] {
   const ease = EASE[cut.fit];
   const hemY =
     (cut.boned && cut.length === "crop"
       ? 171
-      : { crop: 158, waist: 181, hip: 216, long: 254 }[cut.length]) +
-    (cut.fit === "oversized" ? 8 : 0);
+      : {
+          crop: 158,
+          waist: tucked ? 181 : 198,
+          hip: 216,
+          long: 254,
+        }[cut.length]) + (cut.fit === "oversized" ? 8 : 0);
   const dropped = cut.neck === "offshoulder";
-  const sleeved = cut.sleeve !== "none" && cut.neck !== "halter";
-  const side = sideSeam(hemY, ease, DRAPE[cut.fit]);
+  const sleeved = cut.sleeve !== "none" && !BARE_ARMED.has(cut.neck);
+  const loose = sideSeam(hemY, ease, DRAPE[cut.fit]);
+  const side = tucked
+    ? [...loose.slice(0, -3), ...corner(21.5, 172), ...corner(21.5, hemY)]
+    : loose;
   const hemHalf = side[side.length - 1][0];
   const shapes: Shape[] = [];
 
-  const arm = sleeved
-    ? sleeve(cut.sleeve, SLEEVE_EASE[cut.fit], cut.knit, dropped)
+  const limb = sleeved
+    ? sleeve(
+        cut.sleeve,
+        SLEEVE_EASE[cut.fit],
+        cut.knit,
+        dropped ? null : shoulderTip(ease),
+      )
     : null;
-  if (arm) shapes.push(...both(arm).map((points) => paint(points, look)));
+  if (limb) shapes.push(...both(limb).map((points) => paint(points, look)));
   if (cut.hood) shapes.push(...hoodShapes(look));
   if (cut.neck === "straps") shapes.push(...thinStraps(look));
+  const below: Pt[] =
+    cut.body && !tucked
+      ? LEOTARD
+      : [
+          ...side,
+          // A corset comes to a point at the front.
+          ...(cut.boned ? corner(0, hemY + 9) : [[0, hemY + 2] as const]),
+        ];
   shapes.push(
-    paint(
-      sym([
-        ...bodice(cut.neck, sleeved, ease),
-        ...side,
-        // A corset comes to a point at the front.
-        ...(cut.boned ? corner(0, hemY + 9) : [[0, hemY + 2] as const]),
-      ]),
-      look,
-    ),
+    ...(sleeved && !dropped
+      ? sleevedFront(look, cut.neck, ease, below)
+      : [paint(outline(cut.neck, sleeved, ease, below), look)]),
   );
 
   if (cut.neck === "turtle")
@@ -1585,25 +1872,52 @@ function topShapes(look: Paint, cut: Extract<Cut, { draw: "top" }>): Shape[] {
         [CX + 9, 78],
       ]),
     );
-  if (cut.neck === "collar") shapes.push(...collarFlaps(look));
+  if (cut.neck === "collar")
+    shapes.push(...collarFlaps(cut.contrast ? WHITE : look));
   if (cut.neck === "cowl") shapes.push(...cowlFolds());
   if (dropped)
     shapes.push(...shoulderBand(look, sleeved ? SLEEVE_EASE[cut.fit] : 0));
   if (cut.boned) shapes.push(...boning(hemY));
-  if (cut.buttons) {
+  if (cut.closure === "buttons" || cut.closure === "placket") {
+    const from = cut.neck === "crew" ? 92 : 108;
+    const to = cut.closure === "placket" ? from + 30 : hemY + 1;
     shapes.push(
       seam([
-        [CX, 108],
-        [CX + 0.5, hemY + 1],
+        [CX, from],
+        [CX + 0.5, to],
       ]),
     );
-    for (let y = 122; y < hemY - 6; y += 20)
-      shapes.push({
-        d: circle(CX + 3.5, y, 1.1),
-        fill: "#fbf9f3",
-        line: "detail",
-      });
+    if (cut.closure === "placket")
+      shapes.push(
+        seam([...corner(CX + 6, from), ...corner(CX + 6, to), [CX, to]]),
+        button(CX + 3, from + 9, 1.1),
+        button(CX + 3, from + 20, 1.1),
+      );
+    else
+      for (let y = from + 14; y < hemY - 6; y += 20)
+        shapes.push(button(CX + 3.5, y, 1.1));
   }
+  if (cut.closure === "halfzip") shapes.push(...zipLine(74, 122));
+  if (cut.closure === "zip") shapes.push(...zipLine(cut.hood ? 92 : 74, hemY));
+  // Buttoned at the wrist, and in white on a banker's shirt.
+  if (cut.sleeve === "long" && sleeved && cut.closure === "buttons") {
+    const [from, to] = [arm(1.84), arm(2.04)];
+    const cuffEase = SLEEVE_EASE[cut.fit] + 0.5;
+    if (cut.contrast)
+      shapes.push(
+        ...both(
+          tube([
+            [from[0], from[1], from[2] + cuffEase],
+            [to[0], to[1], to[2] + cuffEase],
+          ]),
+        ).map((points) => paint(points, WHITE)),
+      );
+    else
+      shapes.push(
+        ...both(sleeveBand(1.86, cuffEase - 0.5)).map((points) => seam(points)),
+      );
+  }
+  if (cut.bow) shapes.push(...bow(look, CX, 95, 13, 42));
   if (cut.knit) {
     shapes.push(
       seam([
@@ -1705,26 +2019,26 @@ const LEG_EDGES: Record<Leg, { outer: Pt[]; inner: Pt[] }> = {
   },
 };
 
+const PANT_HEM: Record<PantLength, number> = {
+  micro: 274,
+  short: 298,
+  mid: 326,
+  bermuda: 352,
+  capri: 420,
+  cropped: 462,
+  full: 488,
+};
+
 const WAIST_Y = 171;
 const WAIST_HALF = at(BODY_HALF, WAIST_Y) + 2;
 
 function pantsShapes(
   look: Paint,
-  cut: {
-    leg: Leg;
-    length: "short" | "bermuda" | "capri" | "cropped" | "full";
-    denim: boolean;
-  },
+  cut: Omit<Extract<Cut, { draw: "pants" }>, "draw">,
 ): Shape[] {
   const { outer, inner } = LEG_EDGES[cut.leg];
-  const hemY = {
-    short: 298,
-    bermuda: 352,
-    capri: 420,
-    cropped: 462,
-    full: 488,
-  }[cut.length];
-  const flare = cut.length === "short" && cut.leg !== "skinny" ? 2.5 : 0;
+  const hemY = PANT_HEM[cut.length];
+  const flare = hemY < 330 && cut.leg !== "skinny" ? 2.5 : 0;
   const ys = [250, 300, 362, 400, 440, 466].filter((y) => y < hemY - 10);
   const right: Pt[] = [
     ...corner(WAIST_HALF, WAIST_Y),
@@ -1759,7 +2073,7 @@ function pantsShapes(
         [CX + 31, 196],
       ]).map((points) => seam(points)),
     );
-  else if (cut.leg !== "skinny" && cut.length !== "short")
+  else if (cut.leg !== "skinny" && hemY > 300 && cut.finish !== "sport")
     shapes.push(
       ...both([
         [CX + (at(outer, 270) + at(inner, 270)) / 2, 268],
@@ -1773,7 +2087,99 @@ function pantsShapes(
         [CX + at(outer, 478), 478],
       ]).map((points) => seam(points)),
     );
+  shapes.push(...finishShapes(look, cut, hemY, flare));
   return shapes;
+}
+
+/** Cargo pockets, pleats, a side stripe or a torn hem. */
+function finishShapes(
+  look: Paint,
+  { leg, finish, length }: Omit<Extract<Cut, { draw: "pants" }>, "draw">,
+  hemY: number,
+  flare: number,
+): Shape[] {
+  const { outer, inner } = LEG_EDGES[leg];
+  switch (finish) {
+    case "cargo": {
+      const top = Math.min(292, hemY - 42);
+      const edge = (y: number) => CX + at(outer, y) + 2;
+      return both([
+        ...corner(edge(top) - 15, top),
+        ...corner(edge(top), top),
+        ...corner(edge(top + 30), top + 30),
+        ...corner(edge(top + 30) - 15, top + 30),
+      ]).flatMap((points, side) => [
+        paint(points, look),
+        seam(
+          [
+            [points[0][0], top + 8],
+            [points[2][0], top + 8],
+          ],
+          { opacity: side ? 0.7 : 0.8 },
+        ),
+      ]);
+    }
+    case "tailored":
+      return [
+        ...both([
+          [CX + 9.5, WAIST_Y + 7],
+          [CX + 10.5, WAIST_Y + 24],
+        ]).map((points) => seam(points)),
+        // Turned up at the hem, unless they reach the floor.
+        ...(length === "full"
+          ? []
+          : both([
+              [CX + at(inner, hemY - 7) + 0.4, hemY - 7],
+              [CX + at(outer, hemY - 7) + flare, hemY - 7],
+            ]).map((points) => seam(points))),
+      ];
+    case "sport": {
+      const ys = [186, 224, 262, 300, 362, 420, 484].filter((y) => y < hemY);
+      const pale = look.color === INK_PAPER || !isDeep(look.color);
+      return [
+        ...both(
+          [...ys, hemY - 1].map(
+            (y): Pt => [
+              CX +
+                (y < 224
+                  ? lerp(WAIST_HALF, outer[0][1] - 1.5, (y - WAIST_Y) / 53)
+                  : at(outer, y)) -
+                3.4,
+              y,
+            ],
+          ),
+        ).map((points) =>
+          seam(points, {
+            stroke: pale ? "#4a4847" : "#fbf9f3",
+            strokeWidth: 1.7,
+            line: "none",
+            opacity: 0.9,
+          }),
+        ),
+        ...both([
+          [CX + 1.4, WAIST_Y + 5],
+          [CX + 3.4, WAIST_Y + 13],
+          [CX + 2.8, WAIST_Y + 22],
+        ]).map((points) =>
+          seam(points, { stroke: "#fbf9f3", strokeWidth: 1.2, line: "detail" }),
+        ),
+      ];
+    }
+    case "raw": {
+      const [from, to] = [at(inner, hemY) + 1, at(outer, hemY) + flare];
+      const threads: Pt[][] = [];
+      for (let dx = from; dx < to; dx += 2.4)
+        threads.push([
+          [CX + dx, hemY],
+          [CX + dx + 0.5, hemY + 4],
+        ]);
+      return threads.flatMap((points) =>
+        both(points).map((side) => seam(side)),
+      );
+    }
+    default:
+      return [];
+  }
 }
 
 const HEM_Y: Record<SkirtLength, number> = {
@@ -1905,12 +2311,17 @@ function dressShapes(
   const hemY = HEM_Y[cut.length];
   const hemHalf = skirtHalf(cut.shape, hemY) + ease * 0.6;
   const dropped = cut.neck === "offshoulder";
-  const sleeved = cut.sleeve !== "none" && cut.neck !== "halter";
+  const sleeved = cut.sleeve !== "none" && !BARE_ARMED.has(cut.neck);
   const shapes: Shape[] = [];
-  const arm = sleeved
-    ? sleeve(cut.sleeve, SLEEVE_EASE[cut.fit], cut.knit, dropped)
+  const limb = sleeved
+    ? sleeve(
+        cut.sleeve,
+        SLEEVE_EASE[cut.fit],
+        cut.knit,
+        dropped ? null : shoulderTip(ease),
+      )
     : null;
-  if (arm) shapes.push(...both(arm).map((points) => paint(points, look)));
+  if (limb) shapes.push(...both(limb).map((points) => paint(points, look)));
   if (cut.neck === "straps")
     shapes.push(
       ...both(
@@ -1923,20 +2334,19 @@ function dressShapes(
   const waist = sideSeam(176, ease, DRAPE[cut.fit]).slice(0, -2);
   const waistHalf = lerp(20 + ease, 30 + ease, DRAPE[cut.fit]);
   const flared = cut.shape === "aline" || cut.shape === "wrap";
-  const [, ...below] = skirtSide(cut.shape, hemY, ease);
+  const [, ...skirt] = skirtSide(cut.shape, hemY, ease);
+  const below: Pt[] = [
+    ...waist,
+    [waistHalf, 176],
+    [34 + ease + (flared ? 2 : 0), 224],
+    ...skirt,
+    [hemHalf * 0.5, hemY + 3],
+    [0, hemY + 2],
+  ];
   shapes.push(
-    paint(
-      sym([
-        ...bodice(cut.neck, sleeved, ease),
-        ...waist,
-        [waistHalf, 176],
-        [34 + ease + (flared ? 2 : 0), 224],
-        ...below,
-        [hemHalf * 0.5, hemY + 3],
-        [0, hemY + 2],
-      ]),
-      look,
-    ),
+    ...(sleeved && !dropped
+      ? sleevedFront(look, cut.neck, ease, below)
+      : [paint(outline(cut.neck, sleeved, ease, below), look)]),
   );
   if (cut.neck === "turtle")
     shapes.push(
@@ -1950,6 +2360,7 @@ function dressShapes(
   if (dropped)
     shapes.push(...shoulderBand(look, sleeved ? SLEEVE_EASE[cut.fit] : 0));
   if (cut.boned) shapes.push(...boning(172));
+  if (cut.bow) shapes.push(...bow(look, CX, 95, 13, 42));
   if (flared && cut.fit === "fitted")
     shapes.push(
       seam([
@@ -1980,6 +2391,42 @@ function dressShapes(
   return shapes;
 }
 
+/** Done up over a shirt, with a deep V and two points at the hem. */
+function waistcoatShapes(look: Paint, closure: Closure = "buttons"): Shape[] {
+  const ease = 3.4;
+  const double = closure === "double";
+  return [
+    paint(
+      sym([
+        ...corner(0, 142),
+        ...corner(12, 84.5),
+        ...corner(29, 88.8),
+        [27.5, 104],
+        [31 + ease, 121],
+        [26 + ease, 152],
+        [22.6 + ease, 172],
+        ...corner(26 + ease, 192),
+        ...corner(11, 206),
+        ...corner(0, 194),
+      ]),
+      look,
+    ),
+    seam([
+      [CX, 142],
+      [CX, 194],
+    ]),
+    ...(closure === "none" ? [] : [148, 159, 170, 181]).flatMap((y) =>
+      double
+        ? [button(CX - 6, y, 1.4), button(CX + 6, y, 1.4)]
+        : [button(CX + 3, y, 1.4)],
+    ),
+    ...both([
+      [CX + 13, 172],
+      [CX + 24, 170],
+    ]).map((points) => seam(points)),
+  ];
+}
+
 function outerShapes(
   look: Paint,
   cut: Extract<Cut, { draw: "outer" }>,
@@ -2004,6 +2451,8 @@ function outerShapes(
       ]),
     ];
 
+  if (cut.style === "waistcoat") return waistcoatShapes(look, cut.closure);
+
   const ease = {
     jacket: 6,
     blazer: 4.5,
@@ -2011,7 +2460,7 @@ function outerShapes(
     puffer: 10.5,
     cardigan: 5.5,
   }[cut.style];
-  const hemY = { crop: 170, hip: 228, thigh: 294, knee: 364, long: 442 }[
+  const hemY = { crop: 186, hip: 228, thigh: 294, knee: 364, long: 442 }[
     cut.length
   ];
   const lapels = cut.style === "blazer" || cut.style === "coat";
@@ -2025,29 +2474,84 @@ function outerShapes(
   const gap = cut.closed ? 0.6 : cut.style === "puffer" ? 3.5 : 6;
   const side = sideSeam(hemY, ease, 0.85, Math.max(0, hemY - 228) * 0.05);
   const hemHalf = side[side.length - 1][0];
+  const place = ([dx, y]: Pt): Pt => [CX + dx, y];
   const shoulder: Pt[] = cut.sleeves
-    ? [...corner(44 + ease * 0.5, 92), [37 + ease * 0.9, 106]]
-    : [...corner(38, 90.5), [33 + ease * 0.5, 106]];
-  const panel: Pt[] = [
-    ...corner(11.5, 83.5),
-    ...shoulder,
-    [31 + ease, 119 + ease * 0.3],
+    ? armhole(ease)
+    : [
+        ...corner(38, 90.5),
+        [33 + ease * 0.5, 106],
+        [31 + ease, 119 + ease * 0.3],
+      ];
+  // From the armpit down, round the hem and up the front to the neck.
+  const front: Pt[] = [
     ...side,
     ...corner(gap, hemY + 1),
     [gap, Math.min(breakY + 24, hemY - 4)],
     ...corner(gap + 1.5, Math.min(breakY, hemY - 12)),
-  ].map(([dx, y]) => [CX + dx, y] as const);
+    ...corner(11.5, 83.5),
+  ];
+  const panel = [...shoulder, ...front].map(place);
 
   const shapes: Shape[] = [];
   const sleeveEase = ease * 0.72 + 1;
   if (cut.sleeves) {
-    const arm = sleeve("long", sleeveEase, cut.style !== "coat");
-    if (arm) shapes.push(...both(arm).map((points) => paint(points, look)));
+    const limb = sleeve(
+      "long",
+      sleeveEase,
+      cut.style !== "coat",
+      shoulderTip(ease),
+    );
+    if (limb) shapes.push(...both(limb).map((points) => paint(points, look)));
   }
+  // Fur frames the hood, or lies at the collar and cuffs.
+  const trim: Paint | null = cut.trim ? FUR_TRIM : null;
+  if (cut.hood && trim)
+    shapes.push(
+      ...both([
+        ...corner(CX + 7, 88),
+        [CX + 20, 66],
+        [CX + 34, 82],
+        ...corner(CX + 20, 103),
+      ]).map((points) => paint(points, trim)),
+    );
   if (cut.hood) shapes.push(...hoodShapes(look));
-  shapes.push(...both(panel).map((points) => paint(points, look)));
+  if (cut.sleeves && look.material !== "fur")
+    shapes.push(
+      ...both(panel).map((points) => paint(points, look, { line: "none" })),
+      ...both(shoulder.slice(-PAST_TIP).map(place)).map((points) =>
+        seam(points),
+      ),
+      ...both(
+        [
+          shoulder[shoulder.length - 1],
+          ...front,
+          ...shoulder.slice(0, -PAST_TIP + 1),
+        ].map(place),
+      ).map((points) => seam(points, INKED)),
+    );
+  else shapes.push(...both(panel).map((points) => paint(points, look)));
 
-  if (lapels)
+  if (trim && !cut.hood) {
+    const [from, to] = [arm(1.82), arm(2.08)];
+    shapes.push(
+      ...both([
+        ...corner(CX + 8.6, 81),
+        [CX + 22, 84],
+        [CX + 27, 96],
+        [CX + 19, 114],
+        ...corner(CX + gap + 3, 128),
+        [CX + 8, 104],
+      ]).map((points) => paint(points, trim)),
+      ...(cut.sleeves
+        ? both(
+            tube([
+              [from[0], from[1], from[2] + sleeveEase + 1.5],
+              [to[0], to[1], to[2] + sleeveEase + 2],
+            ]),
+          ).map((points) => paint(points, trim))
+        : []),
+    );
+  } else if (lapels)
     shapes.push(
       ...both([
         ...corner(CX + 11.5, 83.5),
@@ -2056,7 +2560,8 @@ function outerShapes(
         ...corner(CX + gap + 1.5, breakY),
       ]).map((points) => paint(points, look)),
     );
-  if (cut.style === "jacket" && !cut.hood) shapes.push(...collarFlaps(look));
+  if (cut.style === "jacket" && !cut.hood && !trim)
+    shapes.push(...collarFlaps(look));
   if (cut.style === "puffer") {
     for (let y = 132; y < hemY - 12; y += 24) {
       const half = at(
@@ -2085,11 +2590,6 @@ function outerShapes(
   const closure: Closure =
     cut.closure ??
     (cut.style === "cardigan" || (cut.closed && lapels) ? "buttons" : "none");
-  const button = (x: number, y: number, r: number): Shape => ({
-    d: circle(x, y, r),
-    fill: "#fbf9f3",
-    line: "detail",
-  });
   const fastenFrom = Math.min(breakY, hemY - 12);
   const fastenTo = Math.min(hemY - 8, 262);
   if (closure === "buttons")
@@ -2107,22 +2607,7 @@ function outerShapes(
   if (closure === "zip")
     shapes.push(
       ...(cut.closed
-        ? [
-            seam([
-              [CX, fastenFrom],
-              [CX, hemY],
-            ]),
-            {
-              d: path([
-                ...corner(CX - 1.5, fastenFrom),
-                ...corner(CX + 1.5, fastenFrom),
-                ...corner(CX + 1.5, fastenFrom + 7),
-                ...corner(CX - 1.5, fastenFrom + 7),
-              ]),
-              fill: "#c5c7ca",
-              line: "detail" as const,
-            },
-          ]
+        ? zipLine(fastenFrom, hemY)
         : both([
             [CX + gap + 2.4, fastenFrom + 8],
             [CX + gap + 2.2, hemY - 1],
@@ -2354,7 +2839,108 @@ function shoeShapes(
       ];
     }
     case "heels":
+    case "kitten":
       return pair(pointed);
+    case "block":
+      return [
+        ...pair(
+          [
+            ...corner(126.4, 514),
+            ...corner(137.6, 514),
+            ...corner(137.2, 524),
+            ...corner(126.8, 524),
+          ],
+          dark,
+        ),
+        ...pair(pointed),
+      ];
+    case "slingbacks":
+      return [
+        ...pair([
+          ...corner(126.4, 507),
+          ...corner(137.4, 507),
+          [137.2, 512],
+          [135, 519],
+          [132, 524.5],
+          [129, 519],
+          [126.8, 512],
+        ]),
+        ...straps(across(490, 0.8), 1.6),
+      ];
+    case "ski": {
+      const { shaft, tread } = sturdyBoot(412);
+      return [
+        ...pair(shaft),
+        ...pair(tread, dark),
+        ...pair(
+          [
+            ...corner(119.6, 410),
+            ...corner(142.4, 410),
+            ...corner(142.4, 417),
+            ...corner(119.6, 417),
+          ],
+          dark,
+        ),
+        ...[432, 456, 482, 500].flatMap((y) =>
+          pair(
+            [
+              ...corner(123, y),
+              ...corner(141, y - 1),
+              ...corner(141, y + 4),
+              ...corner(123, y + 5),
+            ],
+            METAL,
+          ),
+        ),
+      ];
+    }
+    case "skates": {
+      const { shaft } = sturdyBoot(438);
+      return [
+        ...pair(
+          [
+            ...corner(129.6, 514),
+            ...corner(132.4, 514),
+            ...corner(132, 529),
+            ...corner(130, 529),
+          ],
+          METAL,
+        ),
+        ...pair(shaft),
+        ...[450, 462, 474, 486, 498].flatMap((y) =>
+          lines([
+            [127, y],
+            [135, y - 1],
+          ]),
+        ),
+      ];
+    }
+    case "flipflops":
+      return [
+        ...pair([
+          [126.6, 514],
+          [137.6, 514],
+          [135.4, 523.4],
+          [129, 523.4],
+        ]),
+        ...straps(
+          [
+            [126.6, 508],
+            [131, 515],
+            [132, 518],
+          ],
+          1.9,
+        ),
+        ...straps(
+          [
+            [138, 507],
+            [133.6, 514],
+            [132, 518],
+          ],
+          1.9,
+        ),
+      ];
+    case "wedges":
     case "platforms":
       return [
         ...pair([
@@ -2437,6 +3023,29 @@ function shoeShapes(
           ],
           { ...sole, material: "fuzzy" },
         ),
+      ];
+    case "oxfords":
+      return [
+        ...pair([
+          ...corner(125.4, 492),
+          ...corner(138, 492),
+          [139.8, 506],
+          [137, 517],
+          [132, 521],
+          [127, 517],
+          [123.8, 506],
+        ]),
+        ...[497, 501.5, 506].flatMap((y) =>
+          lines([
+            [129, y],
+            [134.6, y],
+          ]),
+        ),
+        ...lines([
+          [125.6, 511.4],
+          [131.8, 513.4],
+          [138.4, 511.4],
+        ]),
       ];
     case "loafers":
       return [
@@ -2731,230 +3340,8 @@ function bagShapes(look: Paint, cut: Extract<Cut, { draw: "bag" }>): Shape[] {
   }
 }
 
-/** Outlines that are already written as paths, painted like a piece. */
-const traced = (
-  outlines: readonly string[],
-  look: Paint,
-  lines: readonly string[] = [],
-): Shape[] => [
-  ...outlines.map((d) => ({ ...paint([[0, 0]], look), d })),
-  ...lines.map((d): Shape => ({ d, line: "detail" })),
-];
-
-/** Everything worn on the head that is a piece of its own to choose. */
-export const HEADWEAR: ReadonlySet<string> = new Set([
-  "beanie",
-  "hat",
-  ...Object.keys(HEAD_COVERINGS),
-]);
 const isCovering = (style: string): style is CoveringStyle =>
   style in HEAD_COVERINGS;
-
-function accessoryShapes(
-  look: Paint,
-  cut: Extract<Cut, { draw: "accessory" }>,
-): Shape[] {
-  const line = (points: Pt[], width: number): Shape =>
-    seam(points, { stroke: look.color, strokeWidth: width, line: "none" });
-  if (isCovering(cut.style)) {
-    const { front, lines } = HEAD_COVERINGS[cut.style];
-    return traced(front, look, lines);
-  }
-  switch (cut.style) {
-    case "beanie":
-      return [
-        paint(
-          sym([[0, 8], [12.5, 11], [19.5, 24], ...corner(21, 40), [0, 36]]),
-          look,
-        ),
-        seam([
-          [CX - 20.5, 31],
-          [CX, 27.5],
-          [CX + 20.5, 31],
-        ]),
-        ...ribbing(CX - 20, CX + 20, 38),
-      ];
-    case "hat":
-      return [
-        paint(
-          sym([
-            [0, 24.5],
-            [22, 25.5],
-            [37, 30],
-            [22, 35.5],
-            [0, 37],
-          ]),
-          look,
-        ),
-        paint(
-          sym([
-            [0, 6],
-            [12.5, 7.5],
-            [17.5, 17],
-            ...corner(18.5, 30),
-            [0, 32.5],
-          ]),
-          look,
-        ),
-        seam([
-          [CX - 18, 25],
-          [CX, 27.5],
-          [CX + 18, 25],
-        ]),
-      ];
-    case "scarf":
-      return [
-        paint(
-          [
-            ...corner(CX + 2, 90),
-            ...corner(CX + 15, 89),
-            ...corner(CX + 18, 152),
-            ...corner(CX + 6, 154),
-          ],
-          look,
-        ),
-        paint(
-          sym([
-            [0, 69.5],
-            [11, 70.5],
-            [17, 80],
-            [14.5, 93],
-            [0, 97],
-          ]),
-          look,
-        ),
-        seam([
-          [CX - 13, 80],
-          [CX + 1, 86],
-          [CX + 14, 79],
-        ]),
-        ...[8, 11.5, 15].map((dx) =>
-          seam([
-            [CX + dx, 153],
-            [CX + dx + 0.5, 160],
-          ]),
-        ),
-      ];
-    case "sunglasses":
-      return [
-        ...both([
-          [CX + 3.2, 38.5],
-          [CX + 14, 38],
-          [CX + 15.2, 41.5],
-          [CX + 13, 46.5],
-          [CX + 5.2, 46.5],
-          [CX + 3, 42.5],
-        ]).map((points) => paint(points, look, { opacity: 0.92 })),
-        seam([
-          [CX - 3.2, 39.5],
-          [CX, 38.6],
-          [CX + 3.2, 39.5],
-        ]),
-      ];
-    case "belt":
-      return [
-        paint(
-          sym([
-            ...corner(0, 172.5),
-            ...corner(23.5, 171.5),
-            ...corner(24, 179),
-            ...corner(0, 180),
-          ]),
-          look,
-        ),
-        {
-          d: path([
-            ...corner(CX - 4, 171.5),
-            ...corner(CX + 4, 171.5),
-            ...corner(CX + 4, 180.5),
-            ...corner(CX - 4, 180.5),
-          ]),
-          fill: "#c9a24d",
-          line: "detail",
-        },
-      ];
-    case "necklace":
-      return [
-        line(
-          [
-            [CX - 9.5, 85],
-            [CX - 5.5, 99],
-            [CX, 104],
-            [CX + 5.5, 99],
-            [CX + 9.5, 85],
-          ],
-          1.1,
-        ),
-        { d: circle(CX, 106, 1.9), fill: look.color, line: "detail" },
-      ];
-    case "hoops":
-      return [-18.5, 18.5].map((dx) => ({
-        d: circle(CX + dx, 56.5, 4.2),
-        stroke: look.color,
-        strokeWidth: 1.3,
-        line: "none" as const,
-      }));
-    case "studs":
-    case "earrings":
-      return [-17.2, 17.2].map((dx) => ({
-        d: circle(CX + dx, 52.5, 2),
-        fill: look.color,
-        line: "detail" as const,
-      }));
-    case "watch":
-    case "bracelet":
-      return [
-        paint(
-          [
-            ...corner(168.5, 252),
-            ...corner(179.5, 252.6),
-            ...corner(179.6, 257.6),
-            ...corner(168.6, 257),
-          ],
-          look,
-        ),
-        ...(cut.style === "watch"
-          ? [{ d: circle(174, 254.8, 3.8), fill: "#f7f3ea" }]
-          : []),
-      ];
-    case "mittens":
-    case "gloves":
-      return both(
-        tube([
-          [174, 250, 5.6],
-          [175.5, 272, 6.2],
-          [175.5, 288, 5],
-          [174.5, 299, 2.4],
-        ]),
-      ).map((points) => paint(points, look));
-    case "headband":
-      return [
-        line(
-          [
-            [CX - 17, 33],
-            [CX - 11, 21.5],
-            [CX, 18],
-            [CX + 11, 21.5],
-            [CX + 17, 33],
-          ],
-          3.2,
-        ),
-      ];
-    default:
-      return [
-        paint(
-          [
-            ...corner(CX - 2.6, 92),
-            ...corner(CX + 2.6, 92),
-            [CX + 4.2, 138],
-            ...corner(CX, 147),
-            [CX - 4.2, 138],
-          ],
-          look,
-        ),
-      ];
-  }
-}
 
 /** Hair worn high has to come down to fit under a hat. */
 const UNDER_A_HAT: Partial<Record<Hair["style"], Hair["style"]>> = {
@@ -2964,18 +3351,6 @@ const UNDER_A_HAT: Partial<Record<Hair["style"], Hair["style"]>> = {
   "half-up": "long",
   afro: "curly",
 };
-/** What sits on the crown of the head. Earmuffs and a headband go round it. */
-const ON_THE_CROWN = new Set([
-  "beanie",
-  "hat",
-  "pom-beanie",
-  "trapper",
-  "beret",
-  "headscarf",
-  "wide-brim",
-  "cap",
-]);
-
 function hairShapes(hair: Hair): { back: Shape[]; front: Shape[] } {
   const tint = { color: hair.color, colorKnown: true };
   const extra = extraHair(hair.style);
@@ -3191,6 +3566,29 @@ function briefsShapes(
   look: Paint,
   cut: Extract<Cut, { draw: "briefs" }>,
 ): Shape[] {
+  if (cut.rise === "boxer")
+    return [
+      paint(
+        sym([
+          [0, 205],
+          ...corner(hug(204), 204),
+          [hug(224) + 1, 224],
+          ...corner(35, 279),
+          ...corner(2.4, 280),
+          ...corner(0, 260),
+        ]),
+        look,
+      ),
+      seam([
+        [CX - hug(204), 210.5],
+        [CX, 212],
+        [CX + hug(204), 210.5],
+      ]),
+      seam([
+        [CX, 212],
+        [CX, 240],
+      ]),
+    ];
   const top = cut.rise === "high" ? 184 : 212;
   const sides: Pt[] = [200, 224]
     .filter((y) => y > top + 6)
@@ -3216,6 +3614,72 @@ function briefsShapes(
   ];
 }
 
+/** A band at the hips, and the straps that hold stockings up. */
+function garterShapes(look: Paint): Shape[] {
+  return [
+    ...[14, 29].flatMap((dx) =>
+      both(
+        tube([
+          [CX + dx, 210, 1.2],
+          [CX + dx + 1, 262, 1.2],
+        ]),
+      ).map((points) => paint(points, look)),
+    ),
+    paint(
+      sym([
+        [0, 192],
+        ...corner(hug(190), 190),
+        [hug(204), 204],
+        ...corner(hug(214), 214),
+        [16, 217],
+        [0, 211],
+      ]),
+      look,
+    ),
+  ];
+}
+
+const HOSE_TOP: Record<HoseHeight, number> = {
+  ankle: 466,
+  crew: 436,
+  knee: 372,
+  thigh: 292,
+  waist: 250,
+};
+/** How much skin shows through: least through wool, most through a net. */
+const HOSE_WEIGHT: Partial<Record<Material, number>> = {
+  net: 0.12,
+  lace: 0.4,
+  sheer: 0.7,
+};
+const HEAVY = /opaque|fleece|wool|thermal|knit|winter|warm|cable/;
+
+function hoseShapes(
+  look: Look & Extract<Cut, { draw: "tights" | "socks" }>,
+): Shape[] {
+  const socks = look.draw === "socks";
+  const topY = HOSE_TOP[look.height];
+  const extra = socks ? 1.6 : 0.5;
+  const opacity = socks
+    ? undefined
+    : HEAVY.test(look.name.toLowerCase())
+      ? 0.95
+      : ((look.material && HOSE_WEIGHT[look.material]) ?? 0.72);
+  const [x, , half] = legRib(topY + 7, extra);
+  return [
+    ...both(legAndFoot(topY, extra)).map((points) =>
+      paint(points, look, { opacity }),
+    ),
+    // A band where it ends on the leg.
+    ...(look.height === "waist"
+      ? []
+      : both([
+          [x - half, topY + 7],
+          [x + half, topY + 7.6],
+        ]).map((points) => seam(points))),
+  ];
+}
+
 /** The top half of a bikini. */
 function bikiniTop(look: Paint, neck: Neck): Shape[] {
   if (neck === "sweetheart")
@@ -3223,11 +3687,7 @@ function bikiniTop(look: Paint, neck: Neck): Shape[] {
   if (neck !== "straps" && neck !== "halter")
     return [
       paint(
-        sym([
-          ...bodice(neck, false, 0.8),
-          ...corner(hug(133), 133),
-          [0, 135.5],
-        ]),
+        outline(neck, false, 0.8, [...corner(hug(133), 133), [0, 135.5]]),
         look,
       ),
     ];
@@ -3280,17 +3740,7 @@ function swimShapes(look: Paint, cut: Extract<Cut, { draw: "swim" }>): Shape[] {
     ];
   return [
     ...(cut.neck === "straps" ? thinStraps(look) : []),
-    paint(
-      sym([
-        ...bodice(cut.neck, false, 0.8),
-        ...[136, 152, 176, 200].map((y) => [hug(y), y] as const),
-        ...corner(hug(217), 217),
-        [23, 236],
-        [10, 252],
-        [0, 258.5],
-      ]),
-      look,
-    ),
+    paint(outline(cut.neck, false, 0.8, LEOTARD), look),
   ];
 }
 
@@ -3310,6 +3760,7 @@ export function halvesOf(
           leg: look.leg,
           length: look.bottom === "shorts" ? "short" : "full",
           denim: false,
+          finish: "none",
         },
     {
       ...shared,
@@ -3320,7 +3771,7 @@ export function halvesOf(
       length: "hip",
       knit,
       hood: false,
-      buttons: look.buttons,
+      closure: look.buttons ? "buttons" : "none",
     },
   ];
 }
@@ -3352,11 +3803,16 @@ function shapewearShapes(
         length: "hip",
         knit: false,
         hood: false,
-        buttons: false,
+        closure: "none",
       }),
     ];
   return [
-    ...pantsShapes(look, { leg: "skinny", length: "short", denim: false }),
+    ...pantsShapes(look, {
+      leg: "skinny",
+      length: "short",
+      denim: false,
+      finish: "none",
+    }),
     paint(
       sym([
         [0, 139],
@@ -3375,6 +3831,8 @@ function shapewearShapes(
 // ---------------------------------------------------------------------------
 
 const TALL_BOOTS = new Set([
+  "ski",
+  "skates",
   "otk",
   "knee",
   "cowboy",
@@ -3384,8 +3842,26 @@ const TALL_BOOTS = new Set([
   "chelsea",
   "ankle",
 ]);
-/** Drawn only while she is dressing the layer underneath. */
-const UNDER_ONLY = new Set<Cut["draw"]>(["bra", "briefs", "shapewear"]);
+/**
+ * Never drawn on her, only flat in the closet and the bag. `layer: "under"`
+ * is for that small picture.
+ */
+export const UNDER_ONLY: ReadonlySet<Cut["draw"]> = new Set([
+  "bra",
+  "briefs",
+  "garter",
+  "shapewear",
+]);
+/** What goes over what, among the layers: a waistcoat under any jacket. */
+const OUTER_ORDER = [
+  "waistcoat",
+  "cardigan",
+  "blazer",
+  "jacket",
+  "puffer",
+  "coat",
+  "cape",
+];
 
 // How much wider than the drawn figure each build is, as [height, times].
 const BUILDS: Record<Exclude<Build, "regular" | keyof typeof FRAMES>, Pt[]> = {
@@ -3471,7 +3947,19 @@ export function drawFigure(
   };
   // Looser tops go over closer-fitting ones.
   const tops = of("top").sort((a, b) => EASE[a.fit] - EASE[b.fit]);
+  // A sweater goes over a shirt and its tie, and the collar comes out on top.
+  const shirts = tops.filter((look) => look.neck === "collar");
+  const pulledOver = tops.filter(
+    (look) => look.knit && shirts.length > 0 && !shirts.includes(look),
+  );
+  const collarsOut = pulledOver.some(({ neck }) => neck !== "turtle")
+    ? shirts
+    : [];
+  const next = tops.filter((look) => !pulledOver.includes(look));
   const bottoms = of("pants");
+  const tucked = bottoms.length + of("skirt").length > 0;
+  const onItsOwn =
+    tucked && tops.length + of("dress").length + of("set").length === 0;
   const shoes = of("shoes");
   // Boots go over slim trousers and under loose ones.
   const looseHem = bottoms.some(
@@ -3483,104 +3971,106 @@ export function drawFigure(
     look.style === "knee" ||
     look.style === "otk" ||
     (TALL_BOOTS.has(look.style) && !looseHem);
-  const worn = (style: string) =>
-    of("accessory").filter((look) => look.style === style);
-  const head = of("accessory").filter(
-    ({ style }) => style === "headband" || HEADWEAR.has(style),
-  );
+  const extras = of("accessory");
+  const extrasAt = (turn: Turn) =>
+    extras
+      .filter(({ style }) => EXTRAS[style].turn === turn)
+      .flatMap((look) =>
+        mark(look, EXTRAS[look.style].draw(look, look.clear ?? false)),
+      );
+  const wears = (styles: ReadonlySet<string>) =>
+    extras.some(({ style }) => styles.has(style));
   const usual = hair ?? DEFAULT_HAIR;
-  const hairParts = head.some(({ style }) => style === "hijab")
+  const hairParts = wears(HIDES_HAIR)
     ? { back: [], front: [] }
     : hairShapes(
-        head.some(({ style }) => ON_THE_CROWN.has(style))
+        wears(ON_THE_CROWN)
           ? { ...usual, style: UNDER_A_HAT[usual.style] ?? usual.style }
           : usual,
       );
-  const neck = ["scarf", "necklace", "tie"];
+  const drawn = <D extends Look>(those: D[], draw: (look: D) => Shape[]) =>
+    those.flatMap((look) => mark(look, draw(look)));
 
   const shapes = [
     ...hairParts.back,
-    ...head.flatMap((look) =>
+    ...drawn(extras, (look) =>
       isCovering(look.style)
-        ? mark(look, traced(HEAD_COVERINGS[look.style].back ?? [], look))
+        ? traced(HEAD_COVERINGS[look.style].back ?? [], look)
         : [],
     ),
     ...body(skin),
     ...face(skin, lips),
-    ...of("tights").flatMap((look) =>
-      mark(
-        look,
-        [...both(tube(LEG_YS.map((y) => legRib(y, 0.4)))), ...both(FOOT)].map(
-          (points) => paint(points, look, { opacity: 0.72 }),
-        ),
+    ...drawn(of("tights"), hoseShapes),
+    ...drawn(of("socks"), hoseShapes),
+    ...extrasAt("skin"),
+    ...drawn(of("briefs"), (look) => briefsShapes(look, look)),
+    ...drawn(of("garter"), garterShapes),
+    ...drawn(of("bra"), (look) => braShapes(look, look)),
+    ...drawn(of("shapewear"), (look) => shapewearShapes(look, look)),
+    ...drawn(of("swim"), (look) => swimShapes(look, look)),
+    ...drawn(
+      shoes.filter((look) => !over(look)),
+      (look) => shoeShapes(look, look),
+    ),
+    ...drawn(
+      next.filter((look) => look.length === "waist"),
+      (look) => topShapes(look, look, tucked),
+    ),
+    ...drawn(bottoms, (look) => pantsShapes(look, look)),
+    ...drawn(of("skirt"), (look) => skirtShapes(look, look)),
+    ...drawn(of("set"), setShapes),
+    ...drawn(of("jumpsuit"), (look) => [
+      ...pantsShapes(look, {
+        leg: look.leg,
+        length: look.length,
+        denim: false,
+        finish: "none",
+      }),
+      ...topShapes(look, {
+        draw: "top",
+        neck: look.neck,
+        sleeve: look.sleeve,
+        fit: "fitted",
+        length: "waist",
+        knit: false,
+        hood: false,
+        closure: "none",
+      }),
+    ]),
+    ...drawn(
+      next.filter((look) => look.length !== "waist"),
+      (look) => topShapes(look, look),
+    ),
+    ...drawn(of("dress"), (look) => dressShapes(look, look)),
+    ...extrasAt("shirt"),
+    ...drawn(pulledOver, (look) => topShapes(look, look)),
+    ...drawn(collarsOut, collarFlaps),
+    ...extrasAt("waist"),
+    ...extrasAt("shins"),
+    ...drawn(shoes.filter(over), (look) => shoeShapes(look, look)),
+    ...drawn(
+      of("outer").sort(
+        (a, b) => OUTER_ORDER.indexOf(a.style) - OUTER_ORDER.indexOf(b.style),
       ),
+      // With nothing under it, it is worn done up.
+      (look) => outerShapes(look, onItsOwn ? { ...look, closed: true } : look),
     ),
-    ...of("socks").flatMap((look) =>
-      mark(
-        look,
-        [
-          ...both(tube([legRib(436, 1.6), legRib(456, 1.8), legRib(478, 2)])),
-          ...both(FOOT),
-        ].map((points) => paint(points, look)),
-      ),
-    ),
-    ...of("briefs").flatMap((look) => mark(look, briefsShapes(look, look))),
-    ...of("bra").flatMap((look) => mark(look, braShapes(look, look))),
-    ...of("shapewear").flatMap((look) =>
-      mark(look, shapewearShapes(look, look)),
-    ),
-    ...of("swim").flatMap((look) => mark(look, swimShapes(look, look))),
-    ...shoes
-      .filter((look) => !over(look))
-      .flatMap((look) => mark(look, shoeShapes(look, look))),
-    ...tops
-      .filter((look) => look.length === "waist")
-      .flatMap((look) => mark(look, topShapes(look, look))),
-    ...bottoms.flatMap((look) => mark(look, pantsShapes(look, look))),
-    ...of("skirt").flatMap((look) => mark(look, skirtShapes(look, look))),
-    ...of("set").flatMap((look) => mark(look, setShapes(look))),
-    ...of("jumpsuit").flatMap((look) =>
-      mark(look, [
-        ...pantsShapes(look, {
-          leg: look.leg,
-          length: look.length,
-          denim: false,
-        }),
-        ...topShapes(look, {
-          draw: "top",
-          neck: look.neck,
-          sleeve: look.sleeve,
-          fit: "fitted",
-          length: "waist",
-          knit: false,
-          hood: false,
-          buttons: false,
-        }),
-      ]),
-    ),
-    ...tops
-      .filter((look) => look.length !== "waist")
-      .flatMap((look) => mark(look, topShapes(look, look))),
-    ...of("dress").flatMap((look) => mark(look, dressShapes(look, look))),
-    ...worn("belt").flatMap((look) => mark(look, accessoryShapes(look, look))),
-    ...shoes.filter(over).flatMap((look) => mark(look, shoeShapes(look, look))),
-    ...of("outer").flatMap((look) => mark(look, outerShapes(look, look))),
-    ...of("accessory")
-      .filter((look) => neck.includes(look.style))
-      .flatMap((look) => mark(look, accessoryShapes(look, look))),
-    ...of("bag").flatMap((look) => mark(look, bagShapes(look, look))),
-    ...["bracelet", "watch", "gloves", "mittens"].flatMap((style) =>
-      worn(style).flatMap((look) => mark(look, accessoryShapes(look, look))),
-    ),
+    ...extrasAt("over"),
+    ...drawn(of("bag"), (look) => bagShapes(look, look)),
+    ...extrasAt("hands"),
     ...hairParts.front,
-    ...["earrings", "studs", "hoops", "sunglasses"].flatMap((style) =>
-      worn(style).flatMap((look) => mark(look, accessoryShapes(look, look))),
-    ),
-    ...head.flatMap((look) => mark(look, accessoryShapes(look, look))),
+    ...extrasAt("face"),
+    ...extrasAt("head"),
+    ...extrasAt("last"),
   ];
-  if (build === "regular") return shapes;
-  return shapes.map((shape) => ({
-    ...shape,
-    d: widen(shape.d, outOn(build)),
-  }));
+  const move = build === "regular" ? null : outOn(build);
+  return shapes.map((shape) => {
+    const d = move ? widen(shape.d, move) : shape.d;
+    // Fur has no clean edge, whatever it is made into.
+    return shape.material === "fur" && shape.fill
+      ? { ...shape, d: shaggy(d) }
+      : move
+        ? { ...shape, d }
+        : shape;
+  });
 }
