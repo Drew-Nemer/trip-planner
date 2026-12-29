@@ -266,7 +266,18 @@ describe("what is there already", () => {
       why: "8 more for 8 days",
     });
     const others = ask(HARBOR, { items: [listed("Ankle socks", 2)] });
-    expect(others.get("Socks")?.quantity).toBe(7);
+    expect(others.names).not.toContain("Socks");
+    expect(others.get("Ankle socks")).toMatchObject({
+      typed: "9 Ankle socks",
+      why: "7 more for 8 days",
+    });
+    // A friend's are not hers to pack more of.
+    const friends = ask(HARBOR, {
+      items: [listed("Ankle socks", 2, null)],
+    });
+    expect(friends.get("Socks")?.quantity).toBe(7);
+    const tops = ask(HARBOR, { items: [listed("Black top")] });
+    expect(tops.get("T-shirts")?.quantity).toBe(6);
     const half = ask(HARBOR, { items: [listed("Socks", 5)] });
     expect(half.names).not.toContain("Socks");
   });

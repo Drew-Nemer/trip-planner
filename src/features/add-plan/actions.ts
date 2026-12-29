@@ -21,7 +21,7 @@ import {
 } from "@/features/packing/leg";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { parseQuickAdd } from "@/features/packing/quick-add";
-import { readTyped } from "@/features/packing/typing";
+import { readTyped, type Typed } from "@/features/packing/typing";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 import { locateTrip } from "@/features/travel/locate-trip";
@@ -161,18 +161,39 @@ export async function addThings(
   const added = await packing.addThings(spaceKey, tripId, who, to, leg);
   const moved = readings.flatMap((one) => one.moved);
   const back = readings.flatMap((one) => one.back);
+  const more = readings.flatMap(moreOf);
+  const said = ({ id, name }: { id: string; name: string }) => {
+    const raised = more.find((one) => one.id === id);
+    return raised ? `${name} ×${raised.now}` : name;
+  };
   return {
     added,
-    /** The names of what was not new. */
-    moved: moved.map(({ name }) => name),
-    back: back.map(({ name }) => name),
+    /** What was not new, with the number where there are more of it now. */
+    moved: moved.map(said),
+    back: back.map(said),
+    more: more.filter(({ isHere }) => isHere),
     before: {
       leg,
       places: [...moved, ...back].map(placeOf),
       dropped: droppedOf(back),
+      amounts: more.map(({ id, quantity }) => ({ id, quantity })),
     },
   };
 }
+
+/** What was on the list and is there in a higher number now. */
+const moreOf = ({ changes, here, moved, back }: Typed) =>
+  [...here, ...moved, ...back].flatMap((item) => {
+    const { id, name, quantity } = item;
+    const now = changes.get(id)?.quantity ?? quantity;
+    return now > quantity
+      ? [{ id, name, quantity, now, isHere: here.includes(item) }]
+      : [];
+  });
+
+const amounts = z
+  .array(z.object({ id, quantity: z.number().int().min(1).max(99) }))
+  .max(500);
 
 /** Undo for `addThings`. */
 export async function takeThingsOut(
@@ -185,5 +206,20 @@ export async function takeThingsOut(
   }
   if (before.dropped.length > 0) {
     await packing.setComing(spaceKey, before.dropped, false);
+  }
+  if (before.amounts.length > 0) {
+    await Promise.all(
+      amounts
+        .parse(before.amounts)
+        .map(async ({ id, quantity }) =>
+          unwrap(
+            await db(spaceKey)
+              .from("packing_items")
+              .update({ quantity })
+              .eq("id", id),
+          ),
+        ),
+    );
+    refresh();
   }
 }
