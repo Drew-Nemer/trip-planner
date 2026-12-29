@@ -9,7 +9,7 @@ vi.mock("@/components/kit/day", () => ({
 
 describe("sceneOf", () => {
   const show = (title: string, category: ActivityCategory) =>
-    sceneOf({ title, category });
+    sceneOf({ title, category }, true);
 
   it("has a picture for every kind of plan but an unnamed other", () => {
     const kinds: ActivityCategory[] = [
@@ -32,5 +32,12 @@ describe("sceneOf", () => {
     expect(show("Hot cocoa", "food")).toBe("coffee");
     expect(show("Gondola ride", "activity")).toBe("gondola");
     expect(show("Ski lesson", "activity")).toBe("ski");
+    expect(show("Ice skating", "activity")).toBe("skate");
+  });
+
+  it("shows no snow where there is none", () => {
+    const cabin = { title: "Cabin", category: "lodging" } as const;
+    expect(sceneOf(cabin, true)).toBe("inn");
+    expect(sceneOf(cabin, false)).toBe("innGreen");
   });
 });

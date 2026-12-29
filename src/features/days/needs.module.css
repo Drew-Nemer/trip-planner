@@ -67,9 +67,11 @@
   left: calc(var(--edge) * 2);
   background: rgb(255 255 255 / 0.58);
 }
-.pile[data-pile="2"] > .edge:first-child,
-.pile[data-pile="3"] > .edge {
-  display: block;
+@media (max-width: 899.9px) {
+  .pile[data-pile="2"] > .edge:first-child,
+  .pile[data-pile="3"] > .edge {
+    display: block;
+  }
 }
 
 .tag {
@@ -363,9 +365,6 @@
   }
   .slot:nth-child(2) > * {
     height: auto;
-  }
-  .pile > .edge.edge {
-    display: none;
   }
   .tag {
     left: calc(max(0.75rem, (100% / 3 - 30rem) / 2) + 12px);

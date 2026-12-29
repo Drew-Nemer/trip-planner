@@ -1,5 +1,4 @@
 import {
-  clock as clockWords,
   isOver,
   type Look,
   minutesOf,
@@ -24,6 +23,7 @@ import {
   addDays,
   daysBetween,
   formatMonthDay,
+  formatTime,
   formatWeekday,
 } from "@/lib/dates";
 import type { Moment, TripDay } from "./moments";
@@ -190,7 +190,7 @@ function leaving({ leavings, leavingHref, now }: NeedFacts): Need[] {
         first: false,
         at: stampAt(day, by ?? "00:00"),
         title: by
-          ? `You leave tomorrow at ${clockWords(by)}`
+          ? `You leave tomorrow at ${formatTime(by)}`
           : "You leave tomorrow",
         line: words.join(", ") || "A look around before bed",
         picture,
@@ -207,7 +207,7 @@ function leaving({ leavings, leavingHref, now }: NeedFacts): Need[] {
       at,
       title: from ? `Leaving ${from}` : "Time to pack up",
       line: by
-        ? `${kind === "start" ? "Leave" : "Out"} by ${clockWords(by)}`
+        ? `${kind === "start" ? "Leave" : "Out"} by ${formatTime(by)}`
         : null,
       picture,
       button: "Last look",
@@ -235,7 +235,7 @@ function leave({ where, now, townOn }: NeedFacts): Need[] {
       first: pressing,
       // Packing for it comes before going there.
       at: next.at,
-      title: `Leave by ${clockWords(leaveAt.slice(11))}`,
+      title: `Leave by ${formatTime(leaveAt.slice(11, 16))}`,
       line:
         journey || !timing?.travelMinutes
           ? plan.title
@@ -342,7 +342,7 @@ function pickLook(facts: NeedFacts): Need[] {
       title: `Pick a look ${whatFor(stop.plan)}`,
       line: [
         capital(dayWords(stop.day, now.today)),
-        stop.time && clockWords(stop.time),
+        stop.time && formatTime(stop.time),
       ]
         .filter(Boolean)
         .join(", "),

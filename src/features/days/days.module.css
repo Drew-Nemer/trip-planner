@@ -27,8 +27,10 @@
   --below: calc(var(--frame-bottom) + 10rem);
   --sky: calc(var(--frame-top) + 5.6rem);
   --photo: 10 / 6;
+  --near-photo: 10 / 5;
   --words: 12px;
-  --lift: -6px;
+  --middle-lift: -8px;
+  --lift: -30px;
 }
 @container screen (height < 760px) {
   .world {
@@ -200,6 +202,9 @@
 .card > :first-child {
   aspect-ratio: var(--photo, 10 / 7);
 }
+.card[data-size="near"] > :first-child {
+  aspect-ratio: var(--near-photo, var(--photo, 10 / 7));
+}
 .card[data-size="middle"] {
   --name: var(--words, 13px);
 }
@@ -271,6 +276,24 @@
   transform: translate(-50%, -100%);
   border-radius: 2rem;
   cursor: pointer;
+}
+
+/* Beside her head while nothing is chosen, like "+ Look" in the day list. */
+.toChoose {
+  position: absolute;
+  left: 78%;
+  top: 4%;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  height: 2.125rem;
+  padding: 0 0.625rem 0 0.375rem;
+  border: 1.5px dashed #302c7c;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.82);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 /* ---- While she is dressed here -------------------------------------------- */
