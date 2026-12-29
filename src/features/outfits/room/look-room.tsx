@@ -83,6 +83,12 @@ export async function LookRoom({
   const worn = outfit.plans.map((plan) => plan.day);
   // Whose it is matters once there are more people to dress.
   const whose = people.length > 1 ? wearer?.name : undefined;
+  const isAnyones = !wearer && people.length > 1;
+  const whoseLook = {
+    spaceKey,
+    outfitId: outfit.id,
+    people: people.map(({ id, name, avatar }) => ({ id, name, avatar })),
+  };
   const at = looks.indexOf(outfit.id);
   const nextTo = (id: string | undefined, which: string) => {
     const look = id && all.find((candidate) => candidate.id === id);
@@ -153,16 +159,8 @@ export async function LookRoom({
               </Suspense>
             }
             instead={
-              !wearer && people.length > 1 ? (
-                <WhoseLook
-                  spaceKey={spaceKey}
-                  outfitId={outfit.id}
-                  people={people.map(({ id, name, avatar }) => ({
-                    id,
-                    name,
-                    avatar,
-                  }))}
-                />
+              isAnyones ? (
+                <WhoseLook {...whoseLook} />
               ) : (
                 <OneYouHave
                   spaceKey={spaceKey}
@@ -220,6 +218,9 @@ export async function LookRoom({
                         activities={activities}
                         days={eachDay(trip.start_date, trip.end_date)}
                         place={place}
+                        whose={
+                          isAnyones && <WhoseLook {...whoseLook} inPanel />
+                        }
                       />
                     }
                     person={wearer?.name}
