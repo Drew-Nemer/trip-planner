@@ -13,10 +13,13 @@ export function SceneryPicture({
   scene,
   light = "day",
   className = "absolute inset-0 size-full",
+  onLoad,
 }: {
   scene: Scene;
   light?: Light;
   className?: string;
+  /** The picture has arrived, for a page that fades it in. */
+  onLoad?: () => void;
 }) {
   const { phone, computer } = sceneFiles(scene, light);
   return (
@@ -28,6 +31,7 @@ export function SceneryPicture({
         aria-hidden
         draggable={false}
         fetchPriority="high"
+        onLoad={onLoad}
         className={`pointer-events-none object-cover object-top select-none ${className}`}
       />
     </picture>
