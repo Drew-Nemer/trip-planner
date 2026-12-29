@@ -5,9 +5,8 @@ export const routes = {
    * What the household reuses on every trip: its people, bags and pets.
    * Opened from inside a trip, it remembers which, to offer the way back.
    */
-  profile: (spaceKey: string, from?: { tripId?: string; who?: string }) => {
+  profile: (spaceKey: string, from?: { tripId?: string }) => {
     const query = new URLSearchParams();
-    if (from?.who) query.set("who", from.who);
     if (from?.tripId) query.set("trip", from.tripId);
     const options = query.size > 0 ? `?${query}` : "";
     return `/s/${spaceKey}/profile${options}`;

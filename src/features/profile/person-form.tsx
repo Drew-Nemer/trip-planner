@@ -6,14 +6,9 @@ import type { ActionResult } from "@/lib/forms";
 import { EARLIEST_BIRTH_YEAR, SEX_CHOICES } from "./details";
 import { SegChoice } from "./seg-choice";
 
-/** The line under a field that says what the detail is for. */
-function UsedFor({ children }: { children: ReactNode }) {
-  return <p className="mt-1.5 text-[13px] text-muted-foreground">{children}</p>;
-}
-
 /**
- * A person's name and their optional details. Only the name is needed. Each
- * optional detail says what it is for, and leaving it empty changes nothing.
+ * A person's name and their optional details. Only the name is needed, and
+ * leaving the rest empty changes nothing.
  */
 export function PersonForm({
   action,
@@ -29,42 +24,31 @@ export function PersonForm({
       action={action}
       submitLabel="Save"
       footer={footer}
-      className="space-y-5"
+      className="space-y-4"
     >
-      <div>
-        <Field label="First name">
-          <input
-            name="name"
-            className="input"
-            required
-            maxLength={40}
-            defaultValue={person.name}
-            autoComplete="off"
-          />
-        </Field>
-        <UsedFor>Shown on their things, outfits and to-dos.</UsedFor>
-      </div>
-
-      <div>
-        <Field label="Year of birth" hint="optional">
-          <input
-            name="birth_year"
-            className="input max-w-36"
-            type="number"
-            inputMode="numeric"
-            min={EARLIEST_BIRTH_YEAR}
-            step={1}
-            placeholder="1992"
-            defaultValue={person.birth_year ?? ""}
-            autoComplete="off"
-          />
-        </Field>
-        <UsedFor>
-          Not used yet. It’s for packing suggestions that fit an age, still to
-          come. A year stays right, where an age goes out of date.
-        </UsedFor>
-      </div>
-
+      <Field label="First name">
+        <input
+          name="name"
+          className="input"
+          required
+          maxLength={40}
+          defaultValue={person.name}
+          autoComplete="off"
+        />
+      </Field>
+      <Field label="Year of birth" hint="optional">
+        <input
+          name="birth_year"
+          className="input max-w-36"
+          type="number"
+          inputMode="numeric"
+          min={EARLIEST_BIRTH_YEAR}
+          step={1}
+          placeholder="1992"
+          defaultValue={person.birth_year ?? ""}
+          autoComplete="off"
+        />
+      </Field>
       <div>
         <span className="field-label">
           Sex<span className="font-normal opacity-80"> · optional</span>
@@ -75,10 +59,9 @@ export function PersonForm({
           options={SEX_CHOICES}
           defaultValue={person.sex ?? ""}
         />
-        <UsedFor>
-          Not used yet. It’s for suggestions that fit, still to come. The figure
-          is set separately.
-        </UsedFor>
+        <p className="mt-2 text-[13px] text-muted-foreground">
+          Year and sex are kept for packing suggestions. Nothing uses them yet.
+        </p>
       </div>
     </ActionForm>
   );

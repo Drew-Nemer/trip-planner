@@ -109,10 +109,13 @@ function useSettled(save: () => void) {
 export function FigurePicker({
   name,
   avatar,
+  part = "all",
   onChange,
 }: {
   name: string;
   avatar: Person["avatar"];
+  /** Which choices to show, for a panel that takes them one part at a time. */
+  part?: "all" | "body" | "hair";
   onChange: (figure: Figure) => Promise<unknown>;
 }) {
   const [kept, show] = useOptimistic(figureOf(avatar));
@@ -143,59 +146,69 @@ export function FigurePicker({
         {...figure}
       />
       <div className="min-w-0 flex-1 space-y-4">
-        <Choices label="Skin">
-          <SkinSlider
-            skin={skin}
-            onSlide={(tone) => {
-              setSliding(tone);
-              settle.soon();
-            }}
-            onRelease={settle.now}
-          />
-        </Choices>
-        <Choices label="Build">
-          {BUILDS_OFFERED.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={value === build}
-              className={`chip cursor-pointer ${value === build ? "chip-on" : ""}`}
-              onClick={() => choose({ build: value })}
-            >
-              {capitalized(value)}
-            </button>
-          ))}
-        </Choices>
-        <Choices label="Usual hair">
-          {HAIR_STYLES.map((style) => (
-            <button
-              key={style}
-              type="button"
-              aria-pressed={style === figure.hair.style}
-              className={`chip cursor-pointer ${
-                style === figure.hair.style ? "chip-on" : ""
-              }`}
-              onClick={() => choose({ hair: { ...figure.hair, style } })}
-            >
-              {hairName(style)}
-            </button>
-          ))}
-        </Choices>
-        <Choices label="Hair color">
-          {HAIR_TONES.map((tone, index) => (
-            <Swatch
-              key={tone}
-              color={tone}
-              name={`${HAIR_TONE_NAMES[index] ?? "Hair color"} hair`}
-              chosen={tone === figure.hair.color}
-              onChoose={() => choose({ hair: { ...figure.hair, color: tone } })}
-            />
-          ))}
-        </Choices>
-        <p className="text-xs text-muted-foreground">
-          For one outfit with different hair, write it in that outfit’s styling
-          note, like “blonde bob wig”.
-        </p>
+        {part !== "hair" && (
+          <>
+            <Choices label="Skin">
+              <SkinSlider
+                skin={skin}
+                onSlide={(tone) => {
+                  setSliding(tone);
+                  settle.soon();
+                }}
+                onRelease={settle.now}
+              />
+            </Choices>
+            <Choices label="Build">
+              {BUILDS_OFFERED.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={value === build}
+                  className={`chip cursor-pointer ${value === build ? "chip-on" : ""}`}
+                  onClick={() => choose({ build: value })}
+                >
+                  {capitalized(value)}
+                </button>
+              ))}
+            </Choices>
+          </>
+        )}
+        {part !== "body" && (
+          <>
+            <Choices label="Usual hair">
+              {HAIR_STYLES.map((style) => (
+                <button
+                  key={style}
+                  type="button"
+                  aria-pressed={style === figure.hair.style}
+                  className={`chip cursor-pointer ${
+                    style === figure.hair.style ? "chip-on" : ""
+                  }`}
+                  onClick={() => choose({ hair: { ...figure.hair, style } })}
+                >
+                  {hairName(style)}
+                </button>
+              ))}
+            </Choices>
+            <Choices label="Hair color">
+              {HAIR_TONES.map((tone, index) => (
+                <Swatch
+                  key={tone}
+                  color={tone}
+                  name={`${HAIR_TONE_NAMES[index] ?? "Hair color"} hair`}
+                  chosen={tone === figure.hair.color}
+                  onChoose={() =>
+                    choose({ hair: { ...figure.hair, color: tone } })
+                  }
+                />
+              ))}
+            </Choices>
+            <p className="text-xs text-muted-foreground">
+              For one outfit with different hair, write it in that outfit’s
+              styling note, like “blonde bob wig”.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

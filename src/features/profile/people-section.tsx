@@ -1,24 +1,19 @@
-import { Check, Pencil, Plus, Users } from "lucide-react";
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { ActionButton } from "@/components/action-button";
+import Image from "next/image";
 import { ActionForm } from "@/components/action-form";
-import { ConfirmButton } from "@/components/confirm-button";
-import { Empty } from "@/components/empty";
+import { AnchorSheet } from "@/components/anchor-sheet";
 import { Field } from "@/components/field";
+import { NamePlate } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
-import { setMe } from "@/features/accounts/actions";
 import { lookFor } from "@/features/outfits/croquis/croquis";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
-import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
+import { addPerson } from "@/features/spaces/actions";
 import { figureOf } from "@/features/spaces/avatar";
-import { FigurePicker } from "@/features/spaces/figure-picker";
-import type { Person } from "@/lib/database.types";
-import { routes } from "@/lib/routes";
+import { homeNotFound } from "@/features/spaces/home";
+import { HomeForm } from "@/features/spaces/home-form";
+import type { Person, Space } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { updatePerson } from "./actions";
-import { detailFacts } from "./details";
-import { PersonForm } from "./person-form";
+import house from "./home.webp";
+import { PersonPanel } from "./person-panel";
 
 /** Plain clothes, so the figure's shape and hair are what you look at. */
 const BASICS = [
@@ -26,256 +21,159 @@ const BASICS = [
   lookFor("blue jeans", "bottom"),
 ].filter((look) => look !== null);
 
-function AddPerson({
-  spaceKey,
-  triggerClassName,
-  children,
-}: {
-  spaceKey: string;
-  triggerClassName: string;
-  children: ReactNode;
-}) {
+const STANDS =
+  "press flex cursor-pointer flex-col items-center rounded-2xl focus-visible:outline-offset-4";
+/** The soft shadow of whatever stands in the grass. */
+const SHADOW =
+  "relative before:absolute before:inset-x-[14%] before:h-[4%] before:min-h-2 before:rounded-[50%] before:bg-[rgb(34_58_40/0.4)] before:blur-[3px]";
+const FIGURE =
+  "relative h-[clamp(11rem,36dvh,20rem)] w-auto sm:h-[clamp(11rem,46dvh,38rem)] lg:h-[clamp(16rem,56dvh,34rem)]";
+const PLATE = "mt-1.5";
+
+/** A new person needs a name and nothing else. */
+export function NewPersonForm({ spaceKey }: { spaceKey: string }) {
   return (
-    <Sheet
-      title="Add a person"
-      triggerClassName={triggerClassName}
-      trigger={children}
+    <ActionForm
+      action={addPerson.bind(null, spaceKey)}
+      submitLabel="Add"
+      className="space-y-4"
     >
-      <ActionForm
-        action={addPerson.bind(null, spaceKey)}
-        submitLabel="Add"
-        className="space-y-4"
-      >
-        <Field label="First name">
-          <input
-            name="name"
-            className="input"
-            required
-            maxLength={40}
-            autoComplete="off"
-          />
-        </Field>
-      </ActionForm>
-    </Sheet>
+      <Field label="First name">
+        <input
+          name="name"
+          className="input"
+          required
+          maxLength={40}
+          autoComplete="off"
+        />
+      </Field>
+    </ActionForm>
   );
 }
 
 /**
- * Everyone in the household, as a row of faces, and the one who is picked:
- * their figure, their name and whatever optional details they have given.
- * It opens on whoever this device was said to belong to, and everyone else is
- * one tap away, because the link opens the whole household.
+ * Everyone in the household, standing in front of their house, whoever uses
+ * this device first. A tap on a person opens their figure and details, and a
+ * tap on the house says where trips start from. More people than fit slide
+ * sideways.
  */
 export function PeopleSection({
   spaceKey,
+  space,
   people,
   me,
-  who,
-  tripId,
 }: {
   spaceKey: string;
+  space: Space;
   people: Person[];
   /** Who uses this device, when somebody has said. */
   me: Person | null;
-  /** The person picked in the address, if any. */
-  who?: string;
-  /** The trip this page was opened from, kept while switching people. */
-  tripId?: string;
 }) {
-  const person = people.find((p) => p.id === who) ?? me ?? people[0];
+  const meFirst = me
+    ? [me, ...people.filter((person) => person.id !== me.id)]
+    : people;
 
   return (
-    <section id="people" className="mt-8 scroll-mt-6">
-      <h2 className="font-display text-2xl">People</h2>
-      {!person ? (
-        <Empty
-          icon={Users}
-          title="No people yet"
-          action={
-            <AddPerson spaceKey={spaceKey} triggerClassName="btn btn-primary">
-              <Plus className="size-4" aria-hidden /> Add a person
-            </AddPerson>
-          }
-        >
-          Whoever is coming along. Their things, outfits and to-dos carry their
-          name.
-        </Empty>
-      ) : (
-        <>
-          <ul className="-mx-5 mt-3 flex snap-x gap-1 overflow-x-auto px-5 pb-1">
-            {people.map((each) => {
-              const current = each.id === person.id;
-              return (
-                <li key={each.id} className="shrink-0 snap-start">
-                  <Link
-                    href={routes.profile(spaceKey, { who: each.id, tripId })}
-                    replace
-                    scroll={false}
-                    aria-current={current ? "true" : undefined}
-                    className="press flex w-[4.5rem] flex-col items-center gap-1.5 rounded-2xl py-1.5 text-center"
-                  >
-                    <CroquisFigure
-                      looks={[]}
-                      label=""
-                      crop="face"
-                      className={cn(
-                        "stage size-14 rounded-full",
-                        current
-                          ? "ring-2 ring-foreground ring-offset-2 ring-offset-background"
-                          : "opacity-80",
-                      )}
-                      {...figureOf(each.avatar)}
-                    />
-                    <span
-                      className={cn(
-                        "as-typed w-full truncate text-[13px]",
-                        current
-                          ? "font-semibold text-foreground"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      {each.name}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-            <li className="shrink-0 snap-start">
-              <AddPerson
-                spaceKey={spaceKey}
-                triggerClassName="press flex w-[4.5rem] cursor-pointer flex-col items-center gap-1.5 rounded-2xl py-1.5 text-[13px] text-muted-foreground"
-              >
-                <span className="grid size-14 place-items-center rounded-full border border-dashed border-input">
-                  <Plus className="size-5" aria-hidden />
-                </span>
-                Add
-              </AddPerson>
-            </li>
-          </ul>
-
-          <PersonBlock key={person.id} spaceKey={spaceKey} person={person}>
-            {/* With one person there is nobody to tell apart. */}
-            {people.length > 1 && (
-              <WhoseDevice
-                spaceKey={spaceKey}
-                person={person}
-                isMe={person.id === me?.id}
-              />
-            )}
-          </PersonBlock>
-        </>
-      )}
-    </section>
-  );
-}
-
-/**
- * Whether this is the person who uses this device. Saying so on someone else
- * is how it is changed, so there is nothing to switch off.
- */
-function WhoseDevice({
-  spaceKey,
-  person,
-  isMe,
-}: {
-  spaceKey: string;
-  person: Person;
-  isMe: boolean;
-}) {
-  return (
-    <div className="mt-3" aria-live="polite">
-      {isMe ? (
-        <p className="flex items-center gap-1.5 text-[15px] font-semibold">
-          <Check className="size-4 shrink-0" aria-hidden />
-          This is you on this device
-        </p>
-      ) : (
-        <>
-          <ActionButton
-            action={setMe.bind(null, spaceKey, person.id)}
-            className="chip min-h-11 cursor-pointer"
-          >
-            This is me
-          </ActionButton>
-          <p className="mt-1.5 text-[13px] text-muted-foreground">
-            Opens the profile here first on this device. It isn’t a sign-in.
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** One person: the figure opens its picker, Edit opens name and details. */
-function PersonBlock({
-  spaceKey,
-  person,
-  children,
-}: {
-  spaceKey: string;
-  person: Person;
-  children: ReactNode;
-}) {
-  const facts = detailFacts(person);
-  return (
-    <div className="mt-3 flex gap-4 border-t border-border pt-5">
-      <Sheet
-        title={`${person.name}’s figure`}
-        triggerLabel={`Change ${person.name}’s figure`}
-        triggerClassName="press shrink-0 cursor-pointer self-start rounded-2xl"
-        trigger={
-          <CroquisFigure
-            looks={BASICS}
-            label=""
-            className="stage h-52 w-auto rounded-2xl sm:h-64"
-            {...figureOf(person.avatar)}
-          />
-        }
-      >
-        <FigurePicker
-          name={person.name}
-          avatar={person.avatar}
-          onChange={setAvatar.bind(null, spaceKey, person.id)}
-        />
-      </Sheet>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <h3 className="as-typed font-display text-2xl leading-tight break-words">
-          {person.name}
-        </h3>
-        <p className="mt-1 text-[15px] text-muted-foreground">
-          {facts.length > 0 ? facts.join(" · ") : "No details yet"}
-        </p>
-        {children}
-        <p className="mt-3 text-[13px] text-muted-foreground">
-          Tap the figure to change skin, build and hair.
-        </p>
-        <div className="mt-4">
-          <Sheet
-            title={person.name}
-            triggerClassName="tool -ml-2.5"
+    <section
+      id="people"
+      aria-label="People and home"
+      className="relative pt-[calc(var(--frame-top)+0.75rem)] lg:sticky lg:top-0 lg:h-dvh"
+    >
+      <ul className="flex h-full items-end gap-1 overflow-x-auto overscroll-x-contain px-4 pb-4 [scrollbar-width:none] sm:gap-4 lg:pb-[8dvh] [&::-webkit-scrollbar]:hidden">
+        <li className="mb-5 ml-auto w-26 shrink-0 lg:w-40">
+          <AnchorSheet
+            id="home"
+            title="Where you leave from"
+            triggerLabel={
+              space.home ? `Home: ${space.home}` : "Add where you leave from"
+            }
+            triggerClassName={cn(STANDS, "w-full")}
             trigger={
               <>
-                <Pencil className="size-4" aria-hidden /> Name and details
+                <span className={cn(SHADOW, "before:-bottom-1")}>
+                  <Image src={house} alt="" unoptimized className="relative" />
+                </span>
+                <NamePlate
+                  empty={!space.home}
+                  className={cn(
+                    PLATE,
+                    !space.home && "text-muted-foreground",
+                    homeNotFound(space) && "text-clay",
+                  )}
+                >
+                  {space.home ?? "Add home"}
+                </NamePlate>
               </>
             }
           >
-            <PersonForm
-              action={updatePerson.bind(null, spaceKey, person.id)}
-              person={person}
-              footer={
-                <ConfirmButton
-                  action={removePerson.bind(null, spaceKey, person.id)}
-                  confirmLabel="Remove, and keep their things"
-                  pendingLabel="Removing…"
-                >
-                  Remove
-                </ConfirmButton>
+            <HomeForm spaceKey={spaceKey} space={space} />
+          </AnchorSheet>
+        </li>
+        {people.length === 0 && (
+          <li className="mr-auto shrink-0">
+            <Sheet
+              title="Add a person"
+              triggerClassName={STANDS}
+              trigger={
+                <>
+                  <span className={cn(SHADOW, "before:bottom-[3.2%]")}>
+                    <CroquisFigure
+                      looks={BASICS}
+                      label=""
+                      className={cn(FIGURE, "opacity-45 grayscale")}
+                      {...figureOf(null)}
+                    />
+                  </span>
+                  <NamePlate empty className={PLATE}>
+                    Add a person
+                  </NamePlate>
+                </>
               }
-            />
-          </Sheet>
-        </div>
-      </div>
-    </div>
+            >
+              <NewPersonForm spaceKey={spaceKey} />
+            </Sheet>
+          </li>
+        )}
+        {meFirst.map((person) => (
+          <li key={person.id} className="shrink-0 last:mr-auto">
+            <Sheet
+              title={person.name}
+              triggerLabel={
+                person.id === me?.id ? `${person.name}, you` : person.name
+              }
+              triggerClassName={STANDS}
+              trigger={
+                <>
+                  <span className={cn(SHADOW, "before:bottom-[3.2%]")}>
+                    <CroquisFigure
+                      looks={BASICS}
+                      label=""
+                      className={FIGURE}
+                      {...figureOf(person.avatar)}
+                    />
+                  </span>
+                  <NamePlate className={cn(PLATE, "max-w-32")}>
+                    <span className="as-typed">{person.name}</span>
+                    {people.length > 1 && person.id === me?.id && (
+                      <span className="font-semibold text-muted-foreground">
+                        {" "}
+                        · you
+                      </span>
+                    )}
+                  </NamePlate>
+                </>
+              }
+            >
+              <PersonPanel
+                spaceKey={spaceKey}
+                person={person}
+                isMe={person.id === me?.id}
+                isAlone={people.length === 1}
+              />
+            </Sheet>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

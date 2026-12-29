@@ -1,21 +1,35 @@
-/** The profile's outline while it loads: a title, the faces, one person. */
+import { frost } from "@/components/kit/day";
+import { ProfileLayout } from "@/features/profile/profile-layout";
+import { cn } from "@/lib/utils";
+
+/** The profile while it loads: the same places, still empty. */
 export default function Loading() {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 animate-pulse px-5 pt-4 pb-16 sm:pt-6">
-      <div className="h-9 w-24 rounded-full bg-line/70" />
-      <div className="mt-4 h-4 w-32 rounded bg-line" />
-      <div className="mt-2 h-10 w-40 rounded bg-line" />
-      <div className="mt-9 flex gap-4">
-        <div className="size-14 rounded-full bg-line/70" />
-        <div className="size-14 rounded-full bg-line/70" />
+    <ProfileLayout
+      strip={
+        <header
+          className={cn(
+            frost("strip"),
+            "fixed inset-x-2.5 top-[calc(0.625rem+var(--safe-top))] z-20 flex min-h-14 items-center rounded-[1.25rem] pl-13.5 md:inset-x-3 md:top-[calc(0.75rem+var(--safe-top))] md:min-h-15 md:rounded-[1.375rem] md:pl-14.5",
+          )}
+        >
+          <h1 className="font-display text-2xl leading-7">Profile</h1>
+        </header>
+      }
+      people={
+        <div className="h-[calc(var(--frame-top)+36dvh+4rem)] sm:h-[calc(var(--frame-top)+46dvh+4rem)] lg:h-dvh" />
+      }
+    >
+      <div className="animate-pulse space-y-5 py-5">
+        {["bags", "pets"].map((part) => (
+          <div key={part} className="flex gap-4">
+            <span className="size-20 rounded-2xl bg-line" />
+            <span className="size-20 rounded-2xl bg-line/70" />
+          </div>
+        ))}
+        <div className="h-4 w-2/5 rounded bg-line" />
+        <div className="h-4 w-1/3 rounded bg-line/70" />
       </div>
-      <div className="mt-8 flex gap-4">
-        <div className="h-52 w-24 rounded-2xl bg-line/70" />
-        <div className="flex-1 space-y-3">
-          <div className="h-7 w-1/2 rounded bg-line" />
-          <div className="h-4 w-2/3 rounded bg-line/70" />
-        </div>
-      </div>
-    </main>
+    </ProfileLayout>
   );
 }
