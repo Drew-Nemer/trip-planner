@@ -51,8 +51,13 @@ export type Wardrobe = {
   locked: boolean;
   /** These come off one choice and those go on it, together. */
   onSwap: (off: string[], on: string[], choice: number) => Promise<unknown>;
-  /** Adds typed pieces to one choice; the slot is where they were typed. */
-  onAdd: (text: string, typedUnder: Slot, choice: number) => Promise<unknown>;
+  /**
+   * Adds typed pieces to one choice; the slot is where they were typed. Says
+   * which of them are new on the packing list.
+   */
+  onAdd: (text: string, typedUnder: Slot, choice: number) => Promise<string[]>;
+  /** Takes pieces that were typed by mistake off the packing list again. */
+  onForget: (ids: string[]) => Promise<unknown>;
   /** After a swap: the choice gets back what came off, the swap is the next. */
   onKeepBoth: (choice: number, off: string[], on: string[]) => Promise<unknown>;
   onMakeFirst: (choice: number) => Promise<unknown>;
@@ -87,6 +92,7 @@ export function useDressing({
   locked: keptLocked,
   onSwap,
   onAdd,
+  onForget,
   onKeepBoth,
   onMakeFirst,
   onRemoveChoice,
@@ -217,13 +223,21 @@ export function useDressing({
     turnTo(next);
   };
 
-  const wear = (off: string[], pieces: string[], where = shown) => {
+  const wear = (
+    off: string[],
+    pieces: string[],
+    where = shown,
+    made: string[] = [],
+  ) => {
     setOpened(true);
     for (const id of off) if (on.includes(id)) flyHome(id);
     for (const id of pieces) flyOn(id);
     startTransition(async () => {
       change((now) => swapIn(now, where, off, pieces));
-      await saved(() => onSwap(off, pieces, where));
+      await saved(async () => {
+        await onSwap(off, pieces, where);
+        if (made.length > 0) await onForget(made);
+      });
     });
   };
 
@@ -313,9 +327,13 @@ export function useDressing({
     const already = closet.find(
       (piece) => piece.name.toLowerCase() === text.trim().toLowerCase(),
     );
-    step({ worn: on, choice: shown });
+    const before: Step = { worn: on, choice: shown };
+    step(before);
     setOpened(true);
-    await onAdd(text, slot, shown);
+    const made = await onAdd(text, slot, shown);
+    setSteps((steps) =>
+      steps.map((each) => (each === before ? { ...before, made } : each)),
+    );
     // On first and off second, so a failure leaves one too many, never none.
     const replaced = off.filter((id) => id !== already?.id);
     if (replaced.length > 0) await onSwap(replaced, [], shown);
@@ -357,6 +375,7 @@ export function useDressing({
         reversal.off.map((piece) => piece.id),
         reversal.on.map((piece) => piece.id),
         reversal.choice,
+        reversal.made,
       );
     }
   };
