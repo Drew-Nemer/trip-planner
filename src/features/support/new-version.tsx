@@ -1,0 +1,87 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useConnected, useOutdated } from "@/components/connection";
+import { frost } from "@/components/kit/day";
+import { OBJECTS } from "@/features/pictures/set";
+import { cn } from "@/lib/utils";
+
+type Field = HTMLInputElement | HTMLTextAreaElement;
+
+/**
+ * Whether anything is open or half typed, which a reload would lose. The
+ * fields can't tell this themselves: React also moves a field's starting
+ * value along while someone types.
+ */
+function busy(typedIn: Set<Field>): boolean {
+  if (document.querySelector("dialog[open]")) return true;
+  return [...typedIn].some(
+    (field) => field.isConnected && field.offsetParent && field.value !== "",
+  );
+}
+
+/**
+ * Says that a newer version of the app is ready, and waits for a tap. The
+ * page never reloads under her fingers. Only when the app comes back from
+ * the background, with nothing half typed, does it take the new one quietly.
+ */
+export function NewVersion() {
+  const outdated = useOutdated();
+  const online = useConnected();
+  const [later, setLater] = useState(false);
+
+  const typedIn = useRef(new Set<Field>());
+
+  useEffect(() => {
+    const typed = ({ target }: Event) => {
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement
+      ) {
+        typedIn.current.add(target);
+      }
+    };
+    document.addEventListener("input", typed);
+    return () => document.removeEventListener("input", typed);
+  }, []);
+
+  useEffect(() => {
+    if (!outdated) return;
+    const returned = () => {
+      if (document.visibilityState !== "visible") return;
+      if (!busy(typedIn.current)) location.reload();
+    };
+    document.addEventListener("visibilitychange", returned);
+    return () => document.removeEventListener("visibilitychange", returned);
+  }, [outdated]);
+
+  if (!outdated || !online || later) return null;
+  return (
+    <output
+      className={cn(
+        frost("open"),
+        "fixed inset-x-4 bottom-[calc(var(--frame-bottom)+0.75rem)] z-30 mx-auto flex max-w-sm items-center gap-3 rounded-2xl p-2.5 text-sm",
+      )}
+    >
+      {/* biome-ignore lint/performance/noImgElement: a small drawing that ships with the app */}
+      <img src={OBJECTS.show.src} alt="" aria-hidden className="size-11" />
+      <span className="min-w-0 flex-1 font-semibold">
+        A newer version is ready
+      </span>
+      <button
+        type="button"
+        className="min-h-11 cursor-pointer px-1 font-medium text-muted-foreground"
+        onClick={() => setLater(true)}
+      >
+        Later
+      </button>
+      <button
+        type="button"
+        className="btn btn-primary px-4"
+        onClick={() => location.reload()}
+      >
+        Refresh
+      </button>
+    </output>
+  );
+}

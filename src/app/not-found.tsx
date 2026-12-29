@@ -1,16 +1,30 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { OBJECTS } from "@/features/pictures/set";
+import { ScenePage } from "@/features/support/scene-page";
+import { TripsLink } from "@/features/support/trips-link";
 
+export const metadata: Metadata = { title: "Not found" };
+
+/** An address the app doesn't have, such as one that was cut short. */
 export default function NotFound() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-5 py-12">
-      <h1 className="font-display text-3xl">That link doesn’t open anything</h1>
-      <p className="text-muted-foreground">
-        It may be missing a few characters, or the trip was deleted. Ask whoever
-        shared it to send the link again.
+    <ScenePage
+      object={OBJECTS.tour}
+      title="Nothing at this address"
+      actions={
+        <>
+          <TripsLink />
+          <Link href="/" className="btn btn-quiet">
+            Go to the start page
+          </Link>
+        </>
+      }
+    >
+      <p>
+        The link may be missing a few characters. Your trips are where you left
+        them.
       </p>
-      <Link href="/" className="btn btn-quiet self-start">
-        Go to the start page
-      </Link>
-    </main>
+    </ScenePage>
   );
 }
