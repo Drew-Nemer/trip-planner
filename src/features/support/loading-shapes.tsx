@@ -7,6 +7,7 @@ import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { TODO_COLUMN } from "@/features/todos/column";
 import trips from "@/features/trips/trip-pictures.module.css";
 import { useSeenTrip } from "./seen-trip";
+import { OutlineMark } from "./underway";
 
 const BLOCK = "rounded bg-line";
 /** Where the scenery goes, for a trip this device has not seen yet. */
@@ -75,6 +76,7 @@ export function TripPageShape() {
 export function TripListShape() {
   return (
     <div className={trips.trips} aria-hidden>
+      <OutlineMark />
       {COLUMNS.map((column) => (
         <div key={column} className={trips.trip}>
           <div className={`absolute inset-0 ${SKY}`} />

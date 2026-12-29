@@ -1,5 +1,6 @@
 import { ProfileLayout } from "@/features/profile/profile-layout";
 import { ProfileStrip } from "@/features/profile/profile-strip";
+import { OutlineMark } from "@/features/support/underway";
 
 /** The profile while it loads: the same places, still empty. */
 export default function Loading() {
@@ -10,6 +11,7 @@ export default function Loading() {
         <div className="h-[calc(36dvh+2.25rem)] sm:h-[calc(46dvh+2.25rem)] lg:h-dvh" />
       }
     >
+      <OutlineMark />
       <div className="animate-pulse space-y-5 py-5">
         {["bags", "pets"].map((part) => (
           <div key={part} className="flex gap-4">
