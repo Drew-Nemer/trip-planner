@@ -11,7 +11,7 @@ export type Snow = "lies" | "could" | "never";
 const names = (list: string) => new RegExp(`\\b(?:${list})\\b`, "i");
 
 const SNOWY = names(
-  "stowe|killington|aspen|vail|breckenridge|telluride|park city|jackson hole|whistler|banff|lake placid|zermatt|chamonix|st\\.? moritz|innsbruck|vermont|new hampshire|adirondacks?|alaska|anchorage|montana|minneapolis|minnesota|buffalo|burlington|montreal|(?:mont.)?tremblant|quebec|ottawa|calgary|edmonton|winnipeg|lapland|rovaniemi|tromso|helsinki|oslo|tallinn|iceland|reykjavik|hokkaido|sapporo|niseko",
+  "stowe|killington|aspen|vail|breckenridge|telluride|park city|jackson hole|whistler|banff|lake placid|zermatt|chamonix|st\\.? moritz|innsbruck|lake tahoe|mammoth lakes|big sky|sun valley|steamboat springs|vermont|new hampshire|maine|adirondacks?|colorado|utah|wyoming|idaho|alaska|anchorage|montana|minneapolis|minnesota|buffalo|burlington|montreal|(?:mont.)?tremblant|quebec|ottawa|calgary|edmonton|winnipeg|lapland|rovaniemi|tromso|helsinki|oslo|tallinn|iceland|reykjavik|hokkaido|sapporo|niseko",
 );
 
 const MILD = names(

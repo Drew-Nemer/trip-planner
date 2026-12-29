@@ -291,6 +291,14 @@
   white-space: nowrap;
 }
 
+/* What she has on is for a later plan. */
+.toChoose[data-chosen] {
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  box-shadow: 0 6px 14px -8px rgb(34 58 74 / 0.5);
+}
+
 /* ---- While she is dressed here -------------------------------------------- */
 
 /* The dressing itself is in `dress-in-place.module.css`. Here everything
