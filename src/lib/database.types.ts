@@ -153,6 +153,9 @@ export type Activity = {
   arrives_at: string | null;
   /** What a skipped plan was before. */
   skipped_from: Exclude<ActivityStatus, "skipped"> | null;
+  /** The last day the booking can be cancelled for free, and the hour if known. */
+  cancel_day: string | null;
+  cancel_time: string | null;
   created_at: string;
 };
 
@@ -527,6 +530,8 @@ export type Database = {
         | "place_at"
         | "arrives_at"
         | "skipped_from"
+        | "cancel_day"
+        | "cancel_time"
       >;
       travel_legs: Table<TravelLeg, "created_at">;
       quiet_checks: Table<QuietCheck, "created_at">;

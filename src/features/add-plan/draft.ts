@@ -1,33 +1,36 @@
-import { isMoment, planKind } from "@/features/itinerary/kinds";
-import {
-  parseQuickActivity,
-  type QuickActivity,
-} from "@/features/itinerary/quick-add";
+import { isMoment } from "@/features/itinerary/kinds";
+import type { ByAMeal, LooseTime } from "@/features/itinerary/loose-time";
+import type { QuickActivity } from "@/features/itinerary/quick-add";
+import { DAY_MINUTES, toMinutes } from "@/features/itinerary/slots";
 import type { ActivityCategory, ActivityStatus } from "@/lib/database.types";
+import type { Around } from "./day-in-line";
+import { readLine } from "./line";
 
-/** The six kinds a plan is added as, one picture each. */
-export const KINDS = [
-  "meal",
-  "activity",
-  "travel",
-  "stay",
-  "todo",
-  "idea",
-] as const;
+/** The kinds of plan, one picture each. */
+export const KINDS = ["meal", "activity", "travel", "stay"] as const;
 export type Kind = (typeof KINDS)[number];
 
-/** Free time a plan can go in. Minutes after midnight. */
+/** Free time a plan is started in. Minutes after midnight. */
 export type Slot = { at: number; until: number | null };
+export type Gap = Slot & { day: string };
+
+/** When a plan is: at a time, in a part of the day, or beside a meal. */
+export type When =
+  | { at: number }
+  | { part: LooseTime }
+  | { by: Pick<ByAMeal, "says"> };
 
 /**
  * What was picked by hand, which always wins over what the words say. A key
- * that is there with null is a choice too: no time, or no length.
+ * that is there with null is a choice too: no day yet, any time, no end.
  */
 export type Picks = {
   kind?: Kind;
-  day?: string;
-  at?: number | null;
+  day?: string | null;
+  when?: When | null;
   length?: number | null;
+  /** The day a stay ends. */
+  until?: string | null;
 };
 
 /** The plan as it stands while it is being typed. */
@@ -37,15 +40,21 @@ export type Draft = {
   kind: Kind | null;
   category: ActivityCategory;
   status: ActivityStatus;
-  day: string;
-  at: number | null;
+  /** Null for an idea that has no day yet. */
+  day: string | null;
+  /** Null for any time. */
+  when: When | null;
   /** In minutes, or null for a moment and for a plan with no end. */
   length: number | null;
+  /** The day a stay ends. */
+  until: string | null;
   /** How it is reached, when the line says so. */
   travelMode: QuickActivity["travel_mode"];
+  /** A day the line names that is not on the trip: "Wednesday". */
+  outside: string | null;
 };
 
-/** When a meal is, unless the words or the gap say otherwise. */
+/** When a meal is, to put one in a free stretch. */
 const MEALS: [RegExp, number][] = [
   [/\bbreakfast\b/i, 8 * 60],
   [/\bbrunch\b/i, 10 * 60 + 30],
@@ -54,22 +63,20 @@ const MEALS: [RegExp, number][] = [
   [/\b(drinks?|cocktails?|bar)\b/i, 17 * 60],
   [/\bnightcap\b/i, 21 * 60],
 ];
-const CHECK_IN = 15 * 60;
-const CHECK_OUT = 11 * 60;
 const QUARTER = 15;
 
 export const CHECKING_OUT = /\bcheck(ing)?[\s-]*out\b/i;
 
-function kindOf(read: QuickActivity): Kind {
-  if (read.status === "idea") return "idea";
-  if (read.category === "food") return "meal";
-  if (read.category === "travel") return "travel";
-  if (read.category === "lodging") return "stay";
-  return "activity";
-}
+const KIND_OF: Partial<Record<ActivityCategory, Kind>> = {
+  food: "meal",
+  travel: "travel",
+  lodging: "stay",
+};
+export const kindOf = (category: ActivityCategory): Kind =>
+  KIND_OF[category] ?? "activity";
 
 /** The plan's own category for a kind picked by hand. */
-function categoryFor(
+export function categoryFor(
   kind: Kind | undefined,
   read: ActivityCategory,
 ): ActivityCategory {
@@ -80,12 +87,10 @@ function categoryFor(
       return "travel";
     case "stay":
       return "lodging";
-    case "todo":
-      return "other";
     case "activity":
       // "Photos at the ranch" stays a photo plan; dinner made an activity
       // does not stay a meal.
-      return ["activity", "photo", "downtime"].includes(read)
+      return ["activity", "photo", "downtime", "other"].includes(read)
         ? read
         : "activity";
     default:
@@ -93,10 +98,14 @@ function categoryFor(
   }
 }
 
-/** How long a plan like this usually is, or null for a moment. */
+/**
+ * How long a plan like this usually is. Null for a moment, and for a journey:
+ * when a train arrives is not for the app to make up.
+ */
 export function usualLength(
   plan: Pick<Draft, "title" | "category">,
 ): number | null {
+  if (plan.category === "travel" || plan.category === "lodging") return null;
   if (isMoment({ ...plan, end_time: null })) return null;
   if (plan.category === "food") {
     return /\b(dinner|supper)\b/i.test(plan.title) ? 120 : 60;
@@ -105,107 +114,102 @@ export function usualLength(
 }
 
 const roundUp = (minutes: number) => Math.ceil(minutes / QUARTER) * QUARTER;
-const minutesOf = (clock: string) =>
-  Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
-
-/** The start of the first free time this fits in, from `after` on. */
-function firstFit(slots: Slot[], length: number, after: number) {
-  for (const slot of slots) {
-    const at = roundUp(Math.max(slot.at, after));
-    if (at + length <= (slot.until ?? 23 * 60)) return at;
-  }
-  return null;
-}
 
 /**
  * The plan as far as it is known: read from the words, then filled in with
- * what is usual, so the day, the time and the length are never blank fields.
+ * what is usual. An hour is never made up: a plan with none is on its day, in
+ * a part of it or at any time.
  */
 export function readDraft(
   text: string,
   picks: Picks,
-  where: {
-    /** The gap the plan was started from, if it was. */
-    gap: (Slot & { day: string }) | null;
-    openOn: string;
-    /** The free time of each day. */
-    free: Record<string, Slot[]>;
-    /** Minutes now, when a day is today. */
-    now: { day: string; minutes: number } | null;
-  },
+  around: Around,
+  /** The free time it was started from, if it was. */
+  from: Gap | null = null,
 ): Draft {
-  const read = parseQuickActivity(text);
+  const read = readLine(text, around);
   const title = read?.title ?? "";
-  const kind = picks.kind ?? (read ? kindOf(read) : null);
   const category = categoryFor(picks.kind, read?.category ?? "activity");
-  const day = picks.day ?? where.gap?.day ?? where.openOn;
+  const kind = picks.kind ?? (read ? kindOf(category) : null);
+  const day =
+    picks.day !== undefined
+      ? picks.day
+      : (read?.day ?? from?.day ?? around.near);
   // A gap belongs to its own day: on another one it says nothing.
-  const gap = where.gap?.day === day ? where.gap : null;
-  const usual = usualLength({ title, category });
-  const typedAt = read?.start_time ? minutesOf(read.start_time) : null;
+  const gap = from?.day === day ? from : null;
 
-  const fits = (at: number) =>
-    !gap || (at >= gap.at && at < (gap.until ?? 24 * 60));
-  const usualTime = (): number | null => {
-    if (kind === "todo" || kind === "idea") return gap ? roundUp(gap.at) : null;
-    if (category === "lodging") {
-      return CHECKING_OUT.test(title) ? CHECK_OUT : CHECK_IN;
-    }
-    const meal =
-      category === "food" && MEALS.find(([words]) => words.test(title))?.[1];
-    if (meal && fits(meal)) return meal;
-    if (gap) return roundUp(gap.at);
-    return firstFit(
-      where.free[day] ?? [],
-      usual ?? QUARTER,
-      where.now?.day === day ? where.now.minutes : 0,
-    );
+  const inGap = (): When | null => {
+    if (!gap) return null;
+    const usual = MEALS.find(([words]) => words.test(title))?.[1];
+    const fits =
+      usual !== undefined && usual >= gap.at && usual < (gap.until ?? 1440);
+    return { at: fits ? usual : roundUp(gap.at) };
   };
-  const at = picks.at !== undefined ? picks.at : (typedAt ?? usualTime());
+  const said = (): When | null => {
+    if (!read) return null;
+    if (read.start_time) return { at: toMinutes(read.start_time) };
+    if (read.meal) return { by: read.meal };
+    return read.part ? { part: read.part } : null;
+  };
+  // "Lunch" alone in a gap at one o'clock is lunch at one.
+  const only = read?.byName ? (inGap() ?? said()) : (said() ?? inGap());
+  const when =
+    day === null ? null : picks.when !== undefined ? picks.when : only;
 
-  const usualUntil = (): number | null => {
-    if (at === null || usual === null) return null;
+  const typedLength = (): number | null => {
+    if (!read?.start_time || !read.end_time) return null;
+    const length = toMinutes(read.end_time) - toMinutes(read.start_time);
+    return length > 0 ? length : length + DAY_MINUTES;
+  };
+  const usualUntil = (at: number): number | null => {
+    const usual = usualLength({ title, category });
     // Only as long as the gap it was started in has room for.
     const room =
       gap?.until && at >= gap.at && at < gap.until ? gap.until - at : null;
-    return room !== null && room >= QUARTER ? Math.min(usual, room) : usual;
+    if (usual === null || room === null || room < QUARTER) return usual;
+    return Math.min(usual, room);
   };
-  const typedLength =
-    read?.start_time && read.end_time
-      ? minutesOf(read.end_time) - minutesOf(read.start_time)
-      : null;
   const length =
-    at === null
+    when === null || !("at" in when) || category === "lodging"
       ? null
       : picks.length !== undefined
         ? picks.length
-        : (typedLength ?? usualUntil());
+        : (typedLength() ?? usualUntil(when.at));
+
+  const stays = category === "lodging" && !CHECKING_OUT.test(title);
+  const last = around.days.at(-1) ?? null;
+  const until =
+    !stays || day === null || last === null || last <= day
+      ? null
+      : picks.until !== undefined && (picks.until ?? last) > day
+        ? picks.until
+        : last;
 
   return {
     title,
     kind,
     category,
-    status: kind === "idea" ? "idea" : "planned",
+    status: day === null ? "idea" : (read?.status ?? "planned"),
     day,
-    at,
+    when,
     length,
+    until,
     travelMode: read?.travel_mode ?? null,
+    outside: picks.day === undefined ? (read?.outside ?? null) : null,
   };
 }
 
 /** A name for a plan that was given a kind and no words yet. */
-export const UNNAMED: Record<Kind, string> = {
+export const KIND_NAMES: Record<Kind, string> = {
   meal: "Meal",
   activity: "Activity",
   travel: "Travel",
-  stay: "Place to stay",
-  todo: "To-do",
-  idea: "Idea",
+  stay: "Stay",
 };
 
 /** What the draft is called where it stands in the day. */
 export function draftName(draft: Pick<Draft, "title" | "kind">): string {
-  return draft.title || (draft.kind ? UNNAMED[draft.kind] : "New plan");
+  return draft.title || (draft.kind ? KIND_NAMES[draft.kind] : "New plan");
 }
 
 /** "1 hour", "1 hr 30 min", "45 min". */
@@ -216,7 +220,3 @@ export function lengthWords(minutes: number): string {
   if (rest) return `${hours} hr ${rest} min`;
   return hours === 1 ? "1 hour" : `${hours} hours`;
 }
-
-/** The label of what it will be, such as "Dinner", for a screen reader. */
-export const draftKind = (draft: Pick<Draft, "title" | "category">) =>
-  planKind(draft).label;

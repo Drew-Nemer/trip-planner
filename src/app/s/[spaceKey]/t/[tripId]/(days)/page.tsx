@@ -1,9 +1,8 @@
 import { Lightbulb, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
-import { AddInGap } from "@/features/add-plan/add-in-gap";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { DayList } from "@/features/day-list/day-list";
-import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import {
   readShow,
   SHOW_VALUES,
@@ -12,6 +11,7 @@ import {
 } from "@/features/itinerary/show";
 import { TripTools } from "@/features/navigation/trip-tools";
 import { readDay } from "@/features/navigation/trip-views";
+import { OpenAsked } from "@/features/plan-panel/open-asked";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { OutfitsLayer } from "@/features/schedule/view-button";
 import { IdeasShelf } from "@/features/shelf/ideas-shelf";
@@ -66,40 +66,39 @@ export default async function PlanPage({
 
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
-      <AddInGap adding={await addingTo(spaceKey, tripId)}>
-        <IdeasShelf spaceKey={spaceKey} tripId={tripId}>
-          <DayList
-            spaceKey={spaceKey}
-            tripId={tripId}
-            show={show}
-            withLooks={outfits}
-            openOn={day}
-            tools={
-              <TripTools
-                spaceKey={spaceKey}
-                tripId={tripId}
-                look="calendar"
-                days={1}
-                kinds={{
-                  current: show,
-                  choices: SHOW_VALUES.map((value) => ({
-                    value,
-                    label: SHOWS[value].tab,
-                    icon: <ShowIcon show={value} />,
-                    href: planLink({ show: value }),
-                  })),
-                }}
-              >
-                <OutfitsLayer
-                  on={outfits}
-                  href={planLink({ outfits: !outfits })}
-                />
-              </TripTools>
-            }
-            add={<AddPlan spaceKey={spaceKey} tripId={tripId} day={day} />}
-          />
-        </IdeasShelf>
-      </AddInGap>
+      <OpenAsked />
+      <IdeasShelf spaceKey={spaceKey} tripId={tripId}>
+        <DayList
+          spaceKey={spaceKey}
+          tripId={tripId}
+          show={show}
+          withLooks={outfits}
+          openOn={day}
+          tools={
+            <TripTools
+              spaceKey={spaceKey}
+              tripId={tripId}
+              look="calendar"
+              days={1}
+              kinds={{
+                current: show,
+                choices: SHOW_VALUES.map((value) => ({
+                  value,
+                  label: SHOWS[value].tab,
+                  icon: <ShowIcon show={value} />,
+                  href: planLink({ show: value }),
+                })),
+              }}
+            >
+              <OutfitsLayer
+                on={outfits}
+                href={planLink({ outfits: !outfits })}
+              />
+            </TripTools>
+          }
+          add={<AddAnything page="trip" day={day} />}
+        />
+      </IdeasShelf>
     </PlanPanels>
   );
 }

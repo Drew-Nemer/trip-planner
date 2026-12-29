@@ -10,13 +10,18 @@ import {
   useState,
   useTransition,
 } from "react";
+import { createPortal } from "react-dom";
 import { saved } from "@/components/save-failed";
 
 type Notice = { text: string; undo?: () => Promise<unknown> };
 
-/** Does something straight away, then says so and offers to undo it. */
+/**
+ * Does something straight away, then says so and offers to undo it. An action
+ * that returns false changed nothing, so then nothing is said. The words can
+ * wait for the action, when they depend on how it went.
+ */
 type Run = (
-  text: string,
+  text: string | (() => string),
   action: () => Promise<unknown>,
   undo?: () => Promise<unknown>,
 ) => void;
@@ -32,13 +37,23 @@ export function usePlanRun(): Run {
   return run;
 }
 
+/** The panel on top of the page, if one is open. */
+function openPanel(): Element | null {
+  return [...document.querySelectorAll("dialog[open]")].at(-1) ?? null;
+}
+
 /**
  * Wraps the Plan page and shows its "done, undo?" notice, the same strip the
  * packing page uses. It sits above the days, so it stays put when a plan
  * moves from one day to another.
+ *
+ * An open panel covers the page and mutes everything behind it. While there
+ * is one the notice joins it, at the top of the screen where it hides nothing
+ * of the panel, and it goes back to the page when the panel closes.
  */
 export function PlanNotices({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [panel, setPanel] = useState<Element | null>(null);
   const [, startTransition] = useTransition();
   const undoButton = useRef<HTMLButtonElement>(null);
 
@@ -63,36 +78,70 @@ export function PlanNotices({ children }: { children: ReactNode }) {
     return () => later.forEach(clearTimeout);
   }, [notice]);
 
+  useEffect(() => {
+    if (!notice) return;
+    const moved = () => setPanel(openPanel());
+    moved();
+    // Opening and closing a dialog is not heard on the page itself.
+    document.addEventListener("close", moved, true);
+    document.addEventListener("toggle", moved, true);
+    return () => {
+      document.removeEventListener("close", moved, true);
+      document.removeEventListener("toggle", moved, true);
+    };
+  }, [notice]);
+
   const run = useCallback<Run>((text, action, undo) => {
     startTransition(async () => {
-      if (await saved(action)) setNotice({ text, undo });
+      let changed = true;
+      const worked = await saved(async () => {
+        changed = (await action()) !== false;
+      });
+      if (!worked || !changed) return;
+      setNotice({ text: typeof text === "string" ? text : text(), undo });
     });
   }, []);
+
+  const strip = notice && (
+    <output className="as-typed pointer-events-auto flex max-w-md items-center gap-3 rounded-[1.75rem] bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
+      {/* Shown whole: a longer notice wraps instead of being cut. */}
+      <span className="min-w-0 py-1.5">{notice.text}</span>
+      {notice.undo && (
+        <button
+          ref={undoButton}
+          type="button"
+          className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
+          onClick={() => {
+            const { undo } = notice;
+            setNotice(null);
+            if (undo) run("Put back", undo);
+          }}
+        >
+          Undo
+        </button>
+      )}
+    </output>
+  );
 
   return (
     <RunContext value={run}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-30 flex flex-col items-center gap-2 px-4 md:bottom-[calc(var(--tray,0rem)+1.5rem)]">
-        {notice && (
-          <output className="as-typed pointer-events-auto flex max-w-md items-center gap-3 rounded-[1.75rem] bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
-            {/* Shown whole: a longer notice wraps instead of being cut. */}
-            <span className="min-w-0 py-1.5">{notice.text}</span>
-            {notice.undo && (
-              <button
-                ref={undoButton}
-                type="button"
-                className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
-                onClick={() => {
-                  const { undo } = notice;
-                  setNotice(null);
-                  if (undo) run("Put back", undo);
-                }}
-              >
-                Undo
-              </button>
-            )}
-          </output>
+      {panel?.isConnected &&
+        strip &&
+        createPortal(
+          <div
+            popover="manual"
+            ref={(node) => {
+              if (node && !node.matches(":popover-open")) node.showPopover?.();
+            }}
+            className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-auto m-0 hidden w-full flex-col items-center border-0 bg-transparent px-4 open:flex"
+          >
+            {strip}
+          </div>,
+          panel,
         )}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-30 flex flex-col items-center gap-2 px-4 md:bottom-[calc(var(--tray,0rem)+1.5rem)]">
+        {!panel?.isConnected && strip}
       </div>
     </RunContext>
   );

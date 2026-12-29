@@ -8,7 +8,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import Link from "next/link";
-import { useRef, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
@@ -43,6 +43,16 @@ type Settling = {
   tripMode: TravelMode;
 };
 
+/** What was just settled. It keeps its place in the list until that closes. */
+type Settled = {
+  finding: TripFinding;
+  /** Where it stood in the list. */
+  at: number;
+  /** "Ticket in hand". */
+  words: string;
+  undo: () => Promise<boolean>;
+};
+
 /**
  * One calm line that says whether anything on the trip still needs a look.
  * Tapping it opens the list. Each thing opens its plan, offers the one change
@@ -57,6 +67,16 @@ export function BeforeYouGoCard({
   const { spaceKey, tripId, planHref } = settling;
   const { line, pressing, notes, fine } = block;
   const clear = pressing.length === 0;
+  // A row that left at once would bring the next one up under the finger,
+  // and a second quick tap would settle that one too.
+  const [settled, setSettled] = useState<Settled[]>([]);
+  const isSettled = (key: string) =>
+    settled.some(({ finding }) => finding.key === key);
+  const rows = pressing.filter(({ key }) => !isSettled(key));
+  for (const { finding, at } of settled.toSorted((a, b) => a.at - b.at)) {
+    rows.splice(at, 0, finding);
+  }
+  const saidFine = fine.filter(({ key }) => !isSettled(key));
 
   const icon = (
     <span
@@ -78,7 +98,7 @@ export function BeforeYouGoCard({
   );
 
   // Nothing to open: the line stands on its own.
-  if (clear && !free && notes.length === 0 && fine.length === 0) {
+  if (rows.length === 0 && !free && notes.length === 0 && fine.length === 0) {
     return (
       <p className="card flex min-h-16 items-center gap-3 px-4 py-3 font-semibold">
         {icon}
@@ -88,7 +108,12 @@ export function BeforeYouGoCard({
   }
 
   return (
-    <details className="card group overflow-hidden">
+    <details
+      className="card group overflow-hidden"
+      onToggle={(event) => {
+        if (!event.currentTarget.open) setSettled([]);
+      }}
+    >
       <summary className={`${SUMMARY} min-h-16 px-4 py-3`}>
         {icon}
         <span className="min-w-0 flex-1 text-balance font-semibold">
@@ -100,10 +125,26 @@ export function BeforeYouGoCard({
           aria-hidden
         />
       </summary>
-      {pressing.length > 0 && (
+      {rows.length > 0 && (
         <ul className="divide-y divide-border border-t border-border">
-          {pressing.map((finding) => (
-            <ToSettle key={finding.key} finding={finding} {...settling} />
+          {rows.map((finding, at) => (
+            <ToSettle
+              key={finding.key}
+              finding={finding}
+              settled={settled.find((one) => one.finding.key === finding.key)}
+              onSettled={(words, undo) =>
+                setSettled((before) => [
+                  ...before,
+                  { finding, at, words, undo },
+                ])
+              }
+              onUndone={() =>
+                setSettled((before) =>
+                  before.filter((one) => one.finding.key !== finding.key),
+                )
+              }
+              {...settling}
+            />
           ))}
         </ul>
       )}
@@ -114,7 +155,7 @@ export function BeforeYouGoCard({
             {openTimes.map(({ day, words }) => (
               <li key={day}>
                 <Link
-                  href={`${planHref}#day-${day}`}
+                  href={`${planHref}?day=${day}`}
                   className={`${LINE} py-1.5 text-sm`}
                 >
                   <CalendarClock
@@ -155,11 +196,11 @@ export function BeforeYouGoCard({
           </ul>
         </section>
       )}
-      {fine.length > 0 && (
+      {saidFine.length > 0 && (
         <section className="border-t border-border pb-1">
           <h3 className={HEADING}>You said these are fine</h3>
           <ul>
-            {fine.map((finding) => (
+            {saidFine.map((finding) => (
               <SaidFine
                 key={finding.key}
                 finding={finding}
@@ -174,25 +215,56 @@ export function BeforeYouGoCard({
   );
 }
 
+/** The keys to remember when somebody says a row is fine. */
+const keysOf = ({ key, covers }: TripFinding) => covers ?? [key];
+
+/**
+ * What a row is about in bold, and what is up with it below: a list of them
+ * can be looked down, where one sentence after another has to be read.
+ */
+function Says({ finding }: { finding: TripFinding }) {
+  const { title, short, day, detail } = finding;
+  const about = [title && short, detail].filter(Boolean).join(". ");
+  return (
+    <span className="min-w-0 flex-1 text-pretty">
+      <span className="as-typed block leading-5 font-semibold">
+        {title ?? short}
+      </span>
+      <span className="block text-sm text-muted-foreground">
+        {day && !detail && `${formatShortDay(day)}${about ? ": " : ""}`}
+        {about}
+      </span>
+    </span>
+  );
+}
+
 /** One thing to look at: what it is, what would settle it, and "It's fine". */
 function ToSettle({
   finding,
+  settled,
+  onSettled,
+  onUndone,
   spaceKey,
   tripId,
   planHref,
   onAdd,
   tripMode,
-}: { finding: TripFinding } & Settling) {
+}: {
+  finding: TripFinding;
+  /** Set once it is settled, for as long as the list stays open. */
+  settled?: Settled;
+  onSettled: (words: string, undo: Settled["undo"]) => void;
+  onUndone: () => void;
+} & Settling) {
   const [pending, startTransition] = useTransition();
-  const row = useRef<HTMLLIElement>(null);
   const { fix } = finding;
+  const undoing = useRef<HTMLButtonElement>(null);
 
-  // The button goes with its line, so whoever is on it is taken to the count.
-  const stepBack = () =>
-    row.current
-      ?.closest("details")
-      ?.querySelector("summary")
-      ?.focus({ preventScroll: true });
+  // The button that was tapped makes way for Undo, and so does the focus.
+  const isSettled = settled !== undefined;
+  useEffect(() => {
+    if (isSettled) undoing.current?.focus({ preventScroll: true });
+  }, [isSettled]);
 
   const settle = (change: Extract<TripFix, { do: "times" }>) =>
     startTransition(async () => {
@@ -206,50 +278,68 @@ function ToSettle({
         toast("That plan has changed since. Here is how it is now.");
         return;
       }
-      stepBack();
-      toast(change.done, {
-        action: {
-          label: "Undo",
-          onClick: () => saved(() => setPlanTimes(spaceKey, planId, to, from)),
-        },
-      });
+      onSettled(change.done, () =>
+        saved(() => setPlanTimes(spaceKey, planId, to, from)),
+      );
     });
 
   const got = ({ planId, done }: Extract<TripFix, { do: "ready" }>) =>
     startTransition(async () => {
       const inHand = (is: boolean) =>
         saved(() => setEntryReady(spaceKey, planId, is));
-      if (!(await inHand(true))) return;
-      stepBack();
-      toast(done, {
-        action: { label: "Undo", onClick: () => inHand(false) },
-      });
+      if (await inHand(true)) onSettled(done, () => inHand(false));
     });
 
   const quiet = () =>
     startTransition(async () => {
       const said = (is: boolean) =>
-        saved(() => setCheckQuiet(spaceKey, tripId, finding.key, is));
-      if (!(await said(true))) return;
-      stepBack();
-      toast("Fine as it is", {
-        action: { label: "Undo", onClick: () => said(false) },
-      });
+        saved(() => setCheckQuiet(spaceKey, tripId, keysOf(finding), is));
+      if (await said(true)) onSettled("Fine as it is", () => said(false));
     });
 
+  if (settled) {
+    return (
+      <li
+        className={`flex min-h-24 items-center gap-3 py-2 pr-2 pl-4 ${pending ? "opacity-60" : ""}`}
+      >
+        <Check className="size-5 shrink-0 text-brand" aria-hidden />
+        <span className="min-w-0 flex-1 text-pretty">
+          <span className="as-typed block text-sm text-muted-foreground">
+            {finding.title ?? finding.short}
+          </span>
+          <span className="as-typed block font-semibold">{settled.words}</span>
+        </span>
+        <button
+          ref={undoing}
+          type="button"
+          disabled={pending}
+          aria-label={`Undo: ${settled.words}`}
+          onClick={() =>
+            startTransition(async () => {
+              if (await settled.undo()) onUndone();
+            })
+          }
+          className={`${BUTTON} shrink-0 hover:bg-accent`}
+        >
+          Undo
+        </button>
+      </li>
+    );
+  }
+
   return (
-    <li ref={row} className={pending ? "opacity-60" : undefined}>
+    <li className={pending ? "opacity-60" : undefined}>
       <Link
         href={findingHref(planHref, finding)}
         className={`${LINE} pt-3 pb-1`}
       >
-        <span className="min-w-0 flex-1 text-pretty">{finding.text}</span>
+        <Says finding={finding} />
         <ChevronRight
           className="size-4 shrink-0 text-muted-foreground"
           aria-hidden
         />
       </Link>
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-4 pb-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3">
         {(fix?.do === "times" || fix?.do === "ready") && (
           <button
             type="button"
@@ -305,7 +395,7 @@ function SaidFine({
         onClick={() =>
           startTransition(async () => {
             await saved(() =>
-              setCheckQuiet(spaceKey, tripId, finding.key, false),
+              setCheckQuiet(spaceKey, tripId, keysOf(finding), false),
             );
           })
         }

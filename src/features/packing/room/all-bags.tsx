@@ -9,6 +9,7 @@ import { AddBag } from "../bag-sheet";
 import { bagOwner } from "../bags";
 import { filterByWho, inNoBag, progress } from "../group";
 import { usePacking } from "../selection";
+import { useAdding } from "./adding";
 import { HoldToEdit } from "./hold-to-edit";
 import { OwnerLabel } from "./owner-label";
 import { type OwnerMark, ownerMarks } from "./owners";
@@ -16,7 +17,9 @@ import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
 import { StandingBag } from "./standing-bag";
 import { artFor } from "./thing-art";
+import { Finds, TypeIn } from "./type-in";
 import { useTap } from "./use-tap";
+import { isAimed } from "./use-typing";
 import { useRoom } from "./view-state";
 
 /**
@@ -28,18 +31,20 @@ export function AllBags({
   people,
   onEdit,
   empty,
-  offer,
+  more,
   children,
 }: {
   people: Person[];
   onEdit: (id: string) => void;
   /** What stands here while nothing is on the list. */
   empty: ReactNode;
-  offer?: ReactNode;
+  /** What to add, under the line while nothing is typed. */
+  more: ReactNode;
   children?: ReactNode;
 }) {
   const { items: all, bags, leg, tick } = usePacking();
   const { state, go } = useRoom();
+  const typing = useAdding();
   const tap = useTap();
   const items = filterByWho(all, state.who);
   const loose = inNoBag(items, bags);
@@ -47,7 +52,7 @@ export function AllBags({
     people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
 
   return (
-    <div className={styles.bed} data-foot="count">
+    <div className={styles.bed} data-foot={typing.open ? "typing" : "count"}>
       <RoomPicture bags />
       {bags.length > 0 && (
         <div className={styles.standing}>
@@ -65,6 +70,7 @@ export function AllBags({
                   }
                   packed={inside.packed}
                   total={inside.total}
+                  aimed={isAimed(typing, bag)}
                   onClick={() => go({ bag: bag.id }, { push: true })}
                 />
               </DropTarget>
@@ -79,13 +85,14 @@ export function AllBags({
             ? "No bags yet"
             : loose.length > 0
               ? `${loose.length} in no bag`
-              : "Everything has a bag"}
+              : all.length > 0
+                ? "Everything has a bag"
+                : "Nothing to pack yet"}
         </h2>
         <AddBag people={people} />
       </div>
 
-      {offer}
-      {all.length === 0 && empty}
+      {all.length === 0 && !typing.open && empty}
       <ul className={styles.quilt}>
         {loose.map((item) => (
           <li key={item.id}>
@@ -100,16 +107,25 @@ export function AllBags({
       </ul>
       {children}
 
-      <div className={styles.foot}>
-        <PackShelf
-          count={
-            <PackCount
-              {...progress(items)}
-              where={leg === "home" ? "to go home" : undefined}
-            />
-          }
-        />
-      </div>
+      {(typing.open || all.length > 0) && (
+        <div className={styles.foot}>
+          <PackShelf
+            count={
+              typing.open ? (
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                  <TypeIn typing={typing} />
+                  {typing.value.trim() ? <Finds typing={typing} /> : more}
+                </div>
+              ) : (
+                <PackCount
+                  {...progress(items)}
+                  where={leg === "home" ? "to go home" : undefined}
+                />
+              )
+            }
+          />
+        </div>
+      )}
     </div>
   );
 }

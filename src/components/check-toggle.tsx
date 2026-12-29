@@ -9,9 +9,12 @@ export function CheckToggle({
   checked,
   onChange,
   label,
+  kept = false,
 }: {
   checked: boolean;
   onChange: (next: boolean) => Promise<unknown>;
+  /** `onChange` keeps it on this phone, so there is no save to wait for. */
+  kept?: boolean;
   /** What is being ticked off, for screen readers. */
   label: string;
 }) {
@@ -28,7 +31,8 @@ export function CheckToggle({
         onChange={() =>
           startTransition(async () => {
             setShown(!shown);
-            await saved(() => onChange(!shown));
+            if (kept) await onChange(!shown);
+            else await saved(() => onChange(!shown));
           })
         }
       />

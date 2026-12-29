@@ -1,124 +1,280 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
-import type { Ref } from "react";
+import { ChevronDown, Plus, Search, Users, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { ShelfThing } from "@/components/kit/day";
 import { EACH_PERSON } from "@/features/spaces/by-person";
+import { Face } from "@/features/spaces/who-picker";
 import { readPastedList } from "@/lib/pasted-list";
 import { cn } from "@/lib/utils";
 import { guessCategory } from "../categories";
 import { usePacking } from "../selection";
+import { BagPicture } from "./bag-picture";
 import { Drawn } from "./drawn";
-import type { Typing } from "./use-typing";
+import { TYPED, type Typing } from "./use-typing";
+
+const drawn = (name: string) => (
+  <Drawn
+    item={{ name, category: guessCategory(name), slot: null, look: null }}
+  />
+);
 
 /**
- * The field that things are typed into, right where they go: on the shelf of
- * an open bag, or above its list. Enter adds, and it stays ready for the next.
+ * The line that things are typed into: the thing's picture as soon as it has a
+ * name, whose it is, the bag it goes in, and Add. It finds what is on the list
+ * already at the same time. Enter adds, and it stays ready for the next.
  */
 export function TypeIn({
   typing,
-  into,
-  field,
   onFocus,
-  onClose,
   className,
 }: {
   typing: Typing;
-  /** The bag's name, or null for the whole list. */
-  into: string | null;
-  field?: Ref<HTMLInputElement>;
   onFocus?: () => void;
-  /** Puts the field away again, where it only shows when asked for. */
-  onClose?: () => void;
   className?: string;
 }) {
-  const { leg } = usePacking();
-  const { value, setValue, who, choices } = typing;
+  const { bags, leg } = usePacking();
+  const { value, setValue, thing } = typing;
   return (
     <form
-      className={cn("flex items-center gap-2", className)}
+      className={cn(
+        "flex h-13 items-center gap-1 rounded-2xl border-2 border-foreground/25 bg-white p-1 focus-within:border-foreground",
+        className,
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         typing.add();
       }}
     >
-      <span className="relative min-w-0 flex-1">
-        <input
-          ref={field}
-          value={value}
-          onFocus={onFocus}
-          onChange={(event) => setValue(event.target.value)}
-          onPaste={(event) => {
-            // A box of one line would run a pasted list together.
-            const things = readPastedList(event.clipboardData.getData("text"));
-            if (!things) return;
-            event.preventDefault();
-            typing.add(things.join("\n"));
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-            if (value) setValue("");
-            else onClose?.();
-          }}
-          className={cn("input as-typed bg-white!", value && "pr-11")}
-          aria-label={into ? `Add to ${into}` : "Add or find a thing"}
-          placeholder={
-            leg === "home" ? "Got there: mug, scarf…" : "Add or find a thing"
-          }
-          enterKeyHint="enter"
-          autoComplete="off"
-        />
-        {value && (
-          <button
-            type="button"
-            aria-label="Clear"
-            className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center text-muted-foreground"
-            onClick={() => setValue("")}
-          >
-            <X className="size-4" aria-hidden />
-          </button>
-        )}
+      <span
+        data-tile={TYPED}
+        className="grid size-9 shrink-0 place-items-center text-muted-foreground *:max-h-9 *:max-w-9"
+        aria-hidden
+      >
+        {thing ? drawn(thing) : <Search className="size-4.5" />}
       </span>
-      {choices.length > 0 && (
-        <select
-          aria-label="Whose is it"
-          className="input w-auto max-w-26 shrink-0 bg-white! px-2"
-          value={who}
-          onChange={(event) => typing.setWho(event.target.value)}
-        >
-          <option value="">Shared</option>
-          {choices.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.name}
-            </option>
-          ))}
-          <option value={EACH_PERSON}>Each of us</option>
-        </select>
+      <input
+        ref={typing.field}
+        value={value}
+        onFocus={() => {
+          if (!typing.open) typing.start();
+          onFocus?.();
+        }}
+        onChange={(event) => setValue(event.target.value)}
+        onPaste={(event) => {
+          // A box of one line would run a pasted list together.
+          const things = readPastedList(event.clipboardData.getData("text"));
+          if (!things) return;
+          event.preventDefault();
+          typing.add(things.join("\n"));
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+          if (value) setValue("");
+          else typing.stop();
+        }}
+        // 16px or more, or an iPhone zooms in on it.
+        className="as-typed h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+        aria-label="Add or find a thing"
+        placeholder={leg === "home" ? "Got there: mug…" : "Add or find"}
+        enterKeyHint="enter"
+        autoComplete="off"
+      />
+      {typing.open && (
+        <>
+          {typing.choices.length > 0 && <Whose typing={typing} />}
+          {bags.length > 0 && <Where typing={typing} />}
+        </>
       )}
-      {value.trim() ? (
+      {value.trim() && (
         <button
           type="submit"
-          aria-label="Add"
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-foreground text-background"
+          className="h-full shrink-0 cursor-pointer rounded-xl bg-foreground px-3 text-sm font-bold text-background"
         >
-          <Plus className="size-5" aria-hidden />
+          Add
         </button>
-      ) : (
-        onClose && (
-          <button
-            type="button"
-            aria-label="Done adding"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-foreground/5 lg:hidden"
-            onClick={onClose}
-          >
-            <X className="size-5" aria-hidden />
-          </button>
-        )
       )}
       <span aria-live="polite" className="sr-only">
         {typing.added && `Added ${typing.added}`}
       </span>
     </form>
+  );
+}
+
+/** A small button that opens the phone's own list of choices. */
+function Pick({
+  label,
+  value,
+  onPick,
+  options,
+  className,
+  children,
+}: {
+  label: string;
+  value: string;
+  onPick: (value: string) => void;
+  options: { value: string; name: string }[];
+  className?: string;
+  /** What it is set to. */
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "relative flex h-full shrink-0 items-center gap-1 rounded-xl bg-foreground/7 px-1.5 text-sm font-semibold focus-within:outline-2 focus-within:outline-foreground hover:bg-foreground/12",
+        className,
+      )}
+    >
+      {children}
+      <ChevronDown
+        className="size-3.5 shrink-0 text-muted-foreground"
+        aria-hidden
+      />
+      <select
+        aria-label={label}
+        // Not smaller than 16px, or an iPhone zooms in on it.
+        className="absolute inset-0 size-full cursor-pointer text-base opacity-0"
+        value={value}
+        onChange={(event) => onPick(event.target.value)}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.name}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+const NO_BAG = "none";
+
+/** The bag it goes in, guessed from what it is until someone says. */
+function Where({ typing }: { typing: Typing }) {
+  const { into, places } = typing;
+  return (
+    <Pick
+      label="Where it goes"
+      value={into?.id ?? NO_BAG}
+      onPick={(id) =>
+        typing.setInto(places.find((bag) => bag.id === id) ?? null)
+      }
+      options={[
+        ...places.map(({ id, name }) => ({ value: id, name })),
+        { value: NO_BAG, name: "No bag yet" },
+      ]}
+      className={typing.value ? "max-w-[38%]" : "max-w-[46%]"}
+    >
+      {into && <BagPicture bag={into} height={24} />}
+      <span className="as-typed min-w-0 truncate" aria-hidden>
+        {into?.name ?? "No bag"}
+      </span>
+    </Pick>
+  );
+}
+
+/** Whose it will be: a face, two people for shared, or everyone. */
+export function Whose({
+  typing: { who, setWho, choices },
+  named = false,
+}: {
+  typing: Typing;
+  /** Says it in words too, where there is room. */
+  named?: boolean;
+}) {
+  const person = choices.find(({ id }) => id === who);
+  const name = person?.name ?? (who === EACH_PERSON ? "Each of us" : "Shared");
+  return (
+    <Pick
+      label="Whose is it"
+      value={who}
+      onPick={setWho}
+      options={[
+        { value: "", name: "Shared" },
+        ...choices.map(({ id, name }) => ({ value: id, name })),
+        { value: EACH_PERSON, name: "Each of us" },
+      ]}
+      className={cn(named && "h-11 px-2.5")}
+    >
+      <span className="flex shrink-0 -space-x-2" aria-hidden>
+        {person ? (
+          <Face person={person} className="size-6" />
+        ) : who === EACH_PERSON ? (
+          choices
+            .slice(0, 2)
+            .map((one) => <Face key={one.id} person={one} className="size-6" />)
+        ) : (
+          <Users className="size-5" />
+        )}
+      </span>
+      {named && <span aria-hidden>{name}</span>}
+    </Pick>
+  );
+}
+
+/**
+ * What is typed, under the line: the things before it, the ones that are on
+ * the list already, and new ones it could mean.
+ */
+export function Finds({
+  typing,
+  listed = false,
+  className,
+}: {
+  typing: Typing;
+  /** What is on the list already shows as rows below. */
+  listed?: boolean;
+  className?: string;
+}) {
+  const { bags, tick } = usePacking();
+  const { before, offers, setValue } = typing;
+  const found = listed ? [] : typing.found;
+  if (before.length + found.length + offers.length === 0) return null;
+  return (
+    <ul
+      className={cn(
+        "flex gap-1.5 overflow-x-auto overscroll-x-contain pt-1 [scrollbar-width:none]",
+        className,
+      )}
+    >
+      {before.map((name) => (
+        <li key={`before ${name}`} className="w-17 shrink-0">
+          <ShelfThing name={name} className="w-full!">
+            {drawn(name)}
+          </ShelfThing>
+        </li>
+      ))}
+      {found.map((item) => (
+        <li key={item.id} className="w-17 shrink-0">
+          <button
+            type="button"
+            aria-pressed={item.packed}
+            aria-label={`${item.name}, ${item.packed ? "packed" : "still to pack"}, ${item.bag ? `in ${item.bag}` : "in no bag"}`}
+            className="block w-full cursor-pointer"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              tick(item.id, !item.packed);
+              setValue("");
+            }}
+          >
+            <span className={cn("block", item.packed && "opacity-45")}>
+              <ShelfThing name={item.name} className="w-full!">
+                <Drawn item={item} />
+              </ShelfThing>
+            </span>
+            <span className="block truncate px-0.5 text-center text-[11px] leading-3.5 text-muted-foreground">
+              {item.packed && "In "}
+              {bags.find(({ id }) => id === item.bag_id)?.name ?? "No bag yet"}
+            </span>
+          </button>
+        </li>
+      ))}
+      {offers.map((name) => (
+        <li key={name} className="shrink-0">
+          <Offer name={name} onAdd={() => typing.add(name)} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -153,16 +309,7 @@ export function Offer({
         onClick={onAdd}
       >
         <ShelfThing name={name} className={className}>
-          <span className="opacity-55">
-            <Drawn
-              item={{
-                name,
-                category: guessCategory(name),
-                slot: null,
-                look: null,
-              }}
-            />
-          </span>
+          <span className="opacity-55">{drawn(name)}</span>
         </ShelfThing>
         {why && (
           <span className="line-clamp-2 px-0.5 text-center text-[11px] leading-3.5 text-muted-foreground">

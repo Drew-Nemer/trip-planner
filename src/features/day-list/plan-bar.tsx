@@ -1,5 +1,7 @@
-import Image from "next/image";
-import { isReturn } from "@/features/itinerary/kinds";
+import { Plus } from "lucide-react";
+import { isReturn, wantsOutfit } from "@/features/itinerary/kinds";
+import { ToLook } from "@/features/outfits/to-look";
+import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
 import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
@@ -62,7 +64,7 @@ function detailOf(plan: Activity): string {
  * One plan: its picture, its name and where it is, and whoever goes to it
  * standing at the end in what they wear. The bar has no color of its own;
  * the picture says what kind of plan it is. Tapping it opens the plan, and
- * tapping a look goes straight to the looks.
+ * tapping whoever stands there goes straight to dressing them.
  */
 export function PlanBar({
   plan,
@@ -84,6 +86,7 @@ export function PlanBar({
   const maybe = plan.status === "idea";
   const skipped = plan.status === "skipped";
   const dressed = withLooks && worn.length > 0;
+  const toDress = withLooks && !dressed && !skipped && wantsOutfit(plan);
   const booked = plan.status === "booked";
   const toGet = Boolean(plan.entry) && !plan.entry_ready;
   const tall = dressed || booked || toGet;
@@ -93,31 +96,33 @@ export function PlanBar({
     ? Math.min(worn.length, MOST_STANDING) > 1
       ? "pr-26"
       : "pr-16"
-    : "pr-3";
+    : toDress
+      ? "pr-24 group-data-over/row:pr-3"
+      : "pr-3";
 
   return (
-    <div className={`relative ${skipped ? "opacity-70" : ""}`}>
+    <div className="relative">
       <OpenPlan
         id={plan.id}
         className={`press flex w-full cursor-pointer items-center gap-2.75 py-1.5 pl-2.25 text-left ${SKY_BAR} ${room} ${
           tall ? "min-h-18" : "min-h-13.5"
         } ${maybe ? "border-[1.5px] border-dashed border-[#302c7c]/60" : ""}`}
       >
-        <Image
-          src={planObject(plan)}
-          alt=""
-          unoptimized
-          className={`shrink-0 object-contain ${tall ? "size-12.5" : "size-10.5"}`}
+        <PlanImage
+          planId={plan.id}
+          drawing={planObject(plan)}
+          className={`shrink-0 ${tall ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
         />
         {/* The guide points at the plan itself: Move is inside it. */}
         <span className="min-w-0 flex-1" data-tour="plan-move">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span
-              className={`as-typed line-clamp-2 min-w-0 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "line-through" : ""}`}
+              className={`as-typed line-clamp-2 min-w-0 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : ""}`}
             >
               {plan.title}
             </span>
             {booked && <Settled>Booked</Settled>}
+            {skipped && <span className="sr-only">Skipped</span>}
           </span>
           {detail && (
             <span
@@ -144,14 +149,27 @@ export function PlanBar({
         </span>
       </OpenPlan>
       {dressed && (
-        <OpenPlan
-          id={plan.id}
-          view="outfits"
+        <ToLook
+          plan={plan}
+          worn={worn}
           label={`Change the look for ${plan.title}`}
           className="press absolute right-2.5 bottom-1.5 min-w-11 cursor-pointer"
         >
           <Stands outfits={worn} />
-        </OpenPlan>
+        </ToLook>
+      )}
+      {toDress && (
+        <ToLook
+          plan={plan}
+          worn={worn}
+          label={`Choose a look for ${plan.title}`}
+          className={`press absolute top-1/2 right-2.5 flex min-h-11 -translate-y-1/2 cursor-pointer items-center ${GONE}`}
+        >
+          <span className="flex h-9.5 items-center gap-1 rounded-[0.8125rem] border-[1.5px] border-dashed border-[#302c7c] bg-white/70 pr-3 pl-2 text-sm font-extrabold text-[#111114]">
+            <Plus className="size-4" strokeWidth={2.4} aria-hidden />
+            Look
+          </span>
+        </ToLook>
       )}
       {dressed && toPack > 0 && (
         <span
