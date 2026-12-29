@@ -56,11 +56,15 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
     await ann.tap("Add an item");
     await ann.type(
       page.getByRole("combobox", { name: /^Add an item/ }),
-      "black dress, ankle boots",
+      "black dress, tights and ankle boots",
     );
-    await page.keyboard.press("Enter");
+    await ann.tap(
+      page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Add", exact: true }),
+    );
     await expect(
-      page.getByRole("link", { name: /^Packing.*2 to pack/ }),
+      page.getByRole("link", { name: /^Packing.*3 to pack/ }),
     ).toBeVisible();
   });
 
@@ -124,4 +128,31 @@ test("closing the app in the middle of a sentence loses nothing", async ({
   await again.tap("Go on");
   await expect(again.addPanel.getByLabel("A plan")).toHaveValue("louvre");
   expect([...cat.faults, ...again.faults]).toEqual([]);
+});
+
+test("clothes go on with the keyboard's own Enter too", async ({ page }) => {
+  const dee = new Newcomer(page);
+  await dee.startTrip("Rome");
+  await dee.openAddPanel();
+  await dee.type(
+    dee.addPanel.getByLabel("A plan"),
+    `dinner ${nextMonth().secondWeekday} 7pm`,
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/^Dinner is on/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await dee.tap(page.getByRole("link", { name: /^Outfits/ }));
+  await dee.tap(
+    page.getByRole("button", { name: /^Choose what .* for Dinner$/ }),
+  );
+  await dee.tap("Add an item");
+  await dee.type(
+    page.getByRole("combobox", { name: /^Add an item/ }),
+    "blue jeans",
+  );
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("link", { name: /^Packing.*1 to pack/ }),
+  ).toBeVisible();
+  expect(dee.faults).toEqual([]);
 });
