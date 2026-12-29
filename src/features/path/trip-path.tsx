@@ -91,7 +91,7 @@ function measures(width: number, height: number) {
         tree: 40,
         letter: 7,
         least: 64,
-        most: 104,
+        most: 110,
         sign: { day: 56 * small, letter: 11.6, most: 196 * small, open: 84 },
         route: {
           reach: width / 2 - 32,
@@ -142,8 +142,12 @@ export type Place = {
 /** What a plate takes up with its name on one line, and what a second adds. */
 const PLATE = { tall: 38 + 12, line: 16 };
 
+/** Between one plate and the next, or their names read as one line. */
+const BETWEEN = 8;
+
 /** What a plate says: its building shows which place she checks out of. */
-const nameOn = ({ name, checkOut }: Stop) => (checkOut ? "Check out" : name);
+const nameOn = ({ name, checkOut, plan }: Stop) =>
+  checkOut ? "Check out" : plan.status === "idea" ? `${name}?` : name;
 
 /** The room a name needs on a plate, on two lines at the most. */
 function roomFor(name: string, { letter, least, most }: Measures): number {
@@ -154,7 +158,7 @@ function roomFor(name: string, { letter, least, most }: Measures): number {
       words.slice(i + 1).join(" ").length,
     ),
   );
-  return clamp(Math.min(...lines) * letter + 18, least, most);
+  return clamp(Math.min(...lines) * letter + 16 + BETWEEN, least, most);
 }
 
 /** The board where a place begins: "Seattle, Jun 12 to 15". */
@@ -1024,7 +1028,7 @@ export function TripPath({
             {spots.map(({ stop: index, building, ride, dir, wide }) => {
               const stop = stops[index];
               const maybe = stop.plan.status === "idea";
-              const room = Math.min(wide - 4, size.widest);
+              const room = Math.min(wide - BETWEEN, size.widest);
               const when = stop.time && formatTime(stop.time);
               const leave = leaving?.stop === stop && leaving.at;
               const skipped = stop.plan.status === "skipped";
@@ -1118,7 +1122,7 @@ export function TripPath({
                         when && <span className={styles.when}>{when}</span>
                       )}
                       <span className={styles.name}>
-                        {maybe ? `${stop.name}?` : nameOn(stop)}
+                        {nameOn(stop)}
                       </span>
                     </button>
                   </div>
