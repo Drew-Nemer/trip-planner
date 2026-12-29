@@ -3,19 +3,17 @@
 import { Undo2 } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { frost } from "@/components/kit/day";
-import { DragArea, DropTarget, useFlying } from "@/components/kit/motion";
-import { FigureZones } from "../figure-zones";
-import { SLOT_VALUES, SLOTS, slotFor } from "../garments";
-import { OutfitFigure } from "../outfit-figure";
-import { Hand, PlaceForIt, WornPieces } from "../worn-pieces";
+import { DragArea, DropTarget } from "@/components/kit/motion";
+import { SLOT_VALUES, SLOTS } from "../garments";
+import { Hand } from "../worn-pieces";
 import { BagRail } from "./bag-panel";
 import { ChoiceStack, KeepBoth } from "./choice-stack";
 import { Closet, PieceBar } from "./closet";
 import { useRoom } from "./dressing";
 import { DressingRail } from "./dressing-rail";
+import { Her } from "./her";
 import { useKeyboard } from "./keyboard";
 import { LookLock, Unlock } from "./look-lock";
-import { Nobody } from "./nobody";
 import styles from "./room.module.css";
 import { Scenery } from "./scenery";
 import { SmallBag } from "./small-bag";
@@ -48,10 +46,6 @@ export function DressingRoom({
 }) {
   const room = useRoom();
   const { wearing, bagOpen } = room;
-  const wearable = room.closet.map((piece) => ({
-    ...piece,
-    slot: slotFor(piece),
-  }));
   const wide = useWide();
   const keyboard = useKeyboard(room.undo ? room.undo.run : undefined);
 
@@ -70,20 +64,7 @@ export function DressingRoom({
         <Scenery view={view} />
         <DropTarget id="stage" className={`${styles.target} after:hidden!`}>
           <div {...room.standProps} className={styles.figure}>
-            <Her name={name}>
-              <FigureZones
-                onTap={(zone) => room.open(room.partAt(zone, "tap"))}
-                onSwipe={(zone, step) =>
-                  room.flipRack(room.partAt(zone, "swipe"), step)
-                }
-              />
-              <WornPieces
-                pieces={room.liftable}
-                onTug={room.locked ? room.refuse : undefined}
-                onOpen={(piece) => room.pick(piece.id)}
-              />
-              <PlaceForIt closet={wearable} />
-            </Her>
+            <Her name={name} />
           </div>
         </DropTarget>
         {!room.bare && <WornTiles on="curtain" className={styles.worn} />}
@@ -141,30 +122,6 @@ export function DressingRoom({
       </ol>
       <Hand worn={room.on} onChange={room.setInHand} />
     </DragArea>
-  );
-}
-
-/** Her in the look, or her outline while there is none. */
-function Her({ name, children }: { name: string; children: ReactNode }) {
-  const { bare, onFigure, note, figure } = useRoom();
-  /** On their way onto her: she has them on, but they are not there yet. */
-  const flying = useFlying();
-  if (bare)
-    return (
-      <div className="relative aspect-[240/560] h-full">
-        <Nobody label={`${name}: nothing on yet`} />
-        {children}
-      </div>
-    );
-  return (
-    <OutfitFigure
-      pieces={onFigure.filter((piece) => !flying.has(piece.id))}
-      label={`${name} look`}
-      styling={note}
-      figure={figure}
-    >
-      {children}
-    </OutfitFigure>
   );
 }
 

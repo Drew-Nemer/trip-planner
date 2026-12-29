@@ -62,6 +62,7 @@ import { type LeavingNeed, needsOf } from "./needs";
 import { NeedsPile } from "./needs-pile";
 import { GROUND_OF } from "./places";
 import { useDays } from "./use-days";
+import { useDresser, type Wardrobe } from "./use-dresser";
 
 /** One person's trip: what they go to, what they wear, what they pack. */
 export type Traveller = {
@@ -106,6 +107,9 @@ const useSideBySide = () =>
     () => false,
   );
 
+/** A phone on its side is too low for her and the closet's rail together. */
+const TOO_LOW = "(max-height: 499px)";
+
 /** What a promise brings, or null for as long as it takes. */
 function useArrived<Value>(promise: Promise<Value | null>): Value | null {
   const [value, setValue] = useState<Value | null>(null);
@@ -143,6 +147,7 @@ export function Days({
   menu,
   late,
   needing,
+  wardrobe,
   onZoom,
 }: {
   spaceKey: string;
@@ -160,6 +165,7 @@ export function Days({
   /** What to do when they are behind, for the day it is today. */
   late: ReactNode;
   needing: Needing;
+  wardrobe: Wardrobe;
   onZoom: (days: DaysShown) => void;
 }) {
   const now = useNow(nowOnServer);
@@ -170,17 +176,24 @@ export function Days({
   const { days, plans } = who;
   const count = days.length;
 
+  const { dressed, withJust, dress, onLeave, onLeft } = useDresser(
+    wardrobe,
+    looksOnPage,
+  );
+  /** On a computer there is room for all of Outfits, so she leads there. */
+  const inPlace = wide ? null : dressed;
+
   // As they are on this phone: with ticks the app has not heard of yet.
   const { ticks, tick } = useTicks(spaceKey);
   const looks = useMemo(
     () =>
       Object.fromEntries(
-        Object.entries(looksOnPage).map(([id, look]) => [
+        Object.entries(withJust(looksOnPage)).map(([id, look]) => [
           id,
           { ...look, bag: withTicks(look.bag, ticks, "out") },
         ]),
       ),
-    [looksOnPage, ticks],
+    [withJust, looksOnPage, ticks],
   );
   const bag = useMemo(() => {
     const things = withTicks(who.bag.things, ticks, who.bag.leg);
@@ -341,11 +354,13 @@ export function Days({
     }
   }, [pager.still, knowsToday, day, spaceKey, trip.id]);
 
+  const isDressing = inPlace !== null;
+  const isAway = inPlace !== null && !inPlace.leaving;
   useEffect(() => {
     const turn = (event: KeyboardEvent) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (document.querySelector("dialog[open]")) return;
+      if (isDressing || document.querySelector("dialog[open]")) return;
       const typing = (event.target as HTMLElement).closest?.(
         "input, textarea, select, [role=radiogroup], [role=menu]",
       );
@@ -355,7 +370,7 @@ export function Days({
     };
     window.addEventListener("keydown", turn);
     return () => window.removeEventListener("keydown", turn);
-  }, [goTo, at]);
+  }, [goTo, at, isDressing]);
 
   const onTrip = Boolean(
     now && days[0].day <= now.today && now.today <= days[count - 1].day,
@@ -376,6 +391,7 @@ export function Days({
       <div
         ref={world}
         className={cn(styles.world, light === "evening" && DARK_SCENE)}
+        data-dressing={inPlace ? "" : undefined}
         style={{ "--count": count, "--opens-on": opensOn } as CSSProperties}
       >
         {places.map(({ scene, name, to }, place) => (
@@ -410,6 +426,7 @@ export function Days({
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls has to be reachable by keyboard
           tabIndex={0}
           aria-label="The days of the trip"
+          inert={isDressing}
         >
           <div
             className={styles.track}
@@ -445,6 +462,13 @@ export function Days({
                 bag={bag}
                 bagOnWide={index === opensOn}
                 late={now?.today === each.day && late}
+                isHere={index === at}
+                isAway={inPlace?.day === index && !inPlace.leaving}
+                onDress={(outfit) =>
+                  !wide &&
+                  !window.matchMedia(TOO_LOW).matches &&
+                  dress(outfit, index)
+                }
               />
             ))}
             <div
@@ -460,6 +484,7 @@ export function Days({
                   <div
                     key={each.day}
                     data-day={index}
+                    data-dressed={inPlace?.day === index ? "" : undefined}
                     className={styles.her}
                     style={
                       {
@@ -486,7 +511,11 @@ export function Days({
         </section>
 
         {travellers.length > 1 && (
-          <div className={styles.others}>
+          <div
+            className={styles.others}
+            data-away={isAway ? "" : undefined}
+            inert={isDressing}
+          >
             {travellers
               .filter(({ id }) => id !== who.id)
               .map((other) => {
@@ -529,61 +558,86 @@ export function Days({
             needs={needs}
             today={now.today}
             sideBySide={wide}
+            isAway={isAway}
             onPack={(itemId, packed) => tick([itemId], packed, "out")}
           />
         )}
+        {inPlace && (
+          <div
+            style={
+              {
+                "--x": land.stands[inPlace.day].x / DAY - inPlace.day,
+                "--down": shareDown(land.stands[inPlace.day].y),
+              } as CSSProperties
+            }
+          >
+            <inPlace.Overlay
+              key={inPlace.outfit.id}
+              {...wardrobe}
+              spaceKey={spaceKey}
+              outfit={inPlace.outfit}
+              outfitsHref={looks[inPlace.outfit.id].href}
+              stands={figures}
+              day={inPlace.day}
+              onLeave={onLeave}
+              onLeft={onLeft}
+            />
+          </div>
+        )}
       </div>
 
-      <TitleStrip
-        menu={menu}
-        title={
-          sideBySide ? (
-            formatDays(day, days[last].day)
-          ) : (
-            <>
-              <span className="max-[429px]:text-xl max-[389px]:hidden">
-                {formatWeekday(day)}
-              </span>
-              <span className="min-[390px]:hidden">
-                {formatWeekday(day).slice(0, 3)}
-              </span>
-            </>
-          )
-        }
-        letters={formatWeekday(day).length}
-        below={
-          <span className="as-typed min-w-0 truncate">
-            {shortFactOf(day, now?.today)}
-          </span>
-        }
-        beside={
-          <Countdown
-            start={trip.start_date}
-            end={trip.end_date}
-            nowOnServer={nowOnServer}
-          />
-        }
-        turn={{
-          before: days[at - 1] && {
-            ...besideDay("before", days[at - 1].day),
-            onPick: () => goTo(at - 1),
-          },
-          after: days[beyond] && {
-            ...besideDay("after", days[beyond].day),
-            onPick: () => goTo(at + 1),
-          },
-        }}
-        tools={
-          <TripTools
-            spaceKey={spaceKey}
-            tripId={trip.id}
-            look="path"
-            days={1}
-          />
-        }
-        zoom={{ spaceKey, trip, look: "path", days: 1, onPick: onZoom }}
-        add={<AddAnything page="trip" day={day} />}
-      />
+      {!isAway && (
+        <TitleStrip
+          menu={menu}
+          title={
+            sideBySide ? (
+              formatDays(day, days[last].day)
+            ) : (
+              <>
+                <span className="max-[429px]:text-xl max-[389px]:hidden">
+                  {formatWeekday(day)}
+                </span>
+                <span className="min-[390px]:hidden">
+                  {formatWeekday(day).slice(0, 3)}
+                </span>
+              </>
+            )
+          }
+          letters={formatWeekday(day).length}
+          below={
+            <span className="as-typed min-w-0 truncate">
+              {shortFactOf(day, now?.today)}
+            </span>
+          }
+          beside={
+            <Countdown
+              start={trip.start_date}
+              end={trip.end_date}
+              nowOnServer={nowOnServer}
+            />
+          }
+          turn={{
+            before: days[at - 1] && {
+              ...besideDay("before", days[at - 1].day),
+              onPick: () => goTo(at - 1),
+            },
+            after: days[beyond] && {
+              ...besideDay("after", days[beyond].day),
+              onPick: () => goTo(at + 1),
+            },
+          }}
+          tools={
+            <TripTools
+              spaceKey={spaceKey}
+              tripId={trip.id}
+              look="path"
+              days={1}
+            />
+          }
+          zoom={{ spaceKey, trip, look: "path", days: 1, onPick: onZoom }}
+          add={<AddAnything page="trip" day={day} />}
+        />
+      )}
     </div>
   );
 }

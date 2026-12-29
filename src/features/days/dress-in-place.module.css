@@ -1,0 +1,214 @@
+/* She is dressed where she stands on the day's path. The sizes are the ones
+   of `days.module.css`; what differs is the room the rail takes under her. */
+.dressing {
+  --below: calc(var(--frame-bottom) + 10rem);
+  --feet: calc(100cqh - var(--below));
+  --tall: calc(var(--feet) - var(--sky));
+  --she: min(100cqw * 1.36, var(--feet) - var(--frame-top) - 1rem);
+  /* Near the middle: clear of the tiles on one side, of Keep both on the
+     other. The path is at its widest there. */
+  --left: min(
+    max(100cqw * var(--x), 100cqw * 0.475),
+    100cqw -
+    72px -
+    var(--she) *
+    0.16
+  );
+  --ease: cubic-bezier(0.3, 0.9, 0.4, 1);
+  /* For the choices, which are as large as fits beside her. */
+  --ceiling: var(--frame-top);
+  --foot: var(--feet);
+  --bag-top: var(--feet);
+  --bag-left: 94px;
+  outline: none;
+}
+.area,
+.scenery {
+  position: absolute;
+  inset: 0;
+}
+/* In front of all that stands on the path. The strip lies higher still, over
+   the bar at the top of a tablet. */
+.area > :not(.strip) {
+  z-index: 8;
+}
+/* Where a piece can be let go to put it on: the room above the rail. Touches
+   beside her go through to the scenery. */
+.stage {
+  position: absolute;
+  inset: 0 0 var(--below);
+  pointer-events: none;
+}
+.stand {
+  position: absolute;
+  top: calc(var(--sky) + var(--tall) * var(--down));
+  left: var(--left);
+  transform-origin: 0 0;
+}
+.stand::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: -46px;
+  width: 104px;
+  height: 17px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(30 50 65 / 0.42), transparent);
+}
+/* The drawing has some empty space below the soles. */
+.her {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: var(--she);
+  transform: translate(-50%, 5.8%);
+}
+/* Her outline has none. */
+.her[data-bare] {
+  transform: translate(-50%, 0);
+}
+.her button {
+  pointer-events: auto;
+}
+
+.tiles {
+  --room: calc(var(--feet) - var(--frame-top) - 1.5rem);
+  position: absolute;
+  top: calc(var(--frame-top) + 0.25rem);
+  right: 0;
+}
+.choices {
+  position: absolute;
+  top: calc(var(--frame-top) + 1rem);
+  left: 0.625rem;
+}
+.keepBoth {
+  position: absolute;
+  bottom: calc(var(--below) + 0.75rem);
+  left: 0.625rem;
+}
+.lock {
+  --lock: 48px;
+  position: absolute;
+  top: calc(var(--feet) - 3.5rem);
+  left: calc(var(--left) + var(--she) * 0.16);
+}
+.rail {
+  --head: 26px;
+  --pulled: 0px;
+  position: absolute;
+  right: 10px;
+  bottom: calc(var(--frame-bottom) + 10px);
+  left: 10px;
+  max-width: 40rem;
+  margin-inline: auto;
+  translate: 0 var(--pulled);
+  transition: translate 200ms var(--ease);
+}
+.rail[data-held] {
+  transition: none;
+}
+/* A name stays clear of the next one. */
+.rail label > :last-child {
+  max-width: 76px;
+}
+/* As wide as the rail, and a finger may start a little above it. */
+.grip {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  cursor: grab;
+  touch-action: none;
+}
+.grip::before {
+  content: "";
+  position: absolute;
+  inset: -14px -8px 0 -14px;
+}
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: calc(50% - 20px);
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(17 17 20 / 0.32);
+}
+.unlock {
+  position: absolute;
+  bottom: calc(var(--frame-bottom) + 10px);
+  left: 50%;
+  display: flex;
+  translate: -50% 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .strip,
+  .lock {
+    animation: appear 250ms ease-out both;
+  }
+  .tiles {
+    animation: from-right 250ms var(--ease) both;
+  }
+  .choices,
+  .keepBoth {
+    animation: from-left 250ms var(--ease) both;
+  }
+  .rail,
+  .unlock {
+    animation: from-below 250ms var(--ease) both;
+  }
+  .dressing[data-leaving] :is(.strip, .lock) {
+    animation: vanish 200ms ease-out both;
+  }
+  .dressing[data-leaving] .tiles {
+    animation: to-right 250ms ease-in both;
+  }
+  .dressing[data-leaving] :is(.choices, .keepBoth) {
+    animation: to-left 250ms ease-in both;
+  }
+  .dressing[data-leaving] :is(.rail, .unlock) {
+    animation: to-below 250ms ease-in both;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vanish {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes from-right {
+  from {
+    transform: translateX(110%);
+  }
+}
+@keyframes to-right {
+  to {
+    transform: translateX(110%);
+  }
+}
+@keyframes from-left {
+  from {
+    transform: translateX(-130%);
+  }
+}
+@keyframes to-left {
+  to {
+    transform: translateX(-130%);
+  }
+}
+@keyframes from-below {
+  from {
+    transform: translateY(calc(100% + var(--frame-bottom) + 10px));
+  }
+}
+@keyframes to-below {
+  to {
+    transform: translateY(calc(100% + var(--frame-bottom) + 10px));
+  }
+}
