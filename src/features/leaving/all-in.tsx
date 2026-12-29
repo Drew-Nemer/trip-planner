@@ -101,6 +101,7 @@ export function AllIn({
   }
 
   const ticket = ride && onTheTicket(ride);
+  const by = bareOutBy(leaving);
   return (
     <>
       <Outside {...outside} />
@@ -115,9 +116,7 @@ export function AllIn({
                     ? "1 bag"
                     : `${bags.length} bags`}
               </h2>
-              {leaving.by && !steps && (
-                <p className="font-bold">{bareOutBy(leaving)}</p>
-              )}
+              {by && !steps && <p className="font-bold">{by}</p>}
             </div>
             {ride && (
               <>

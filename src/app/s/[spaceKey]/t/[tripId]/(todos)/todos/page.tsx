@@ -61,12 +61,6 @@ async function Todos({ params }: Props) {
       />
       <div className={TODO_COLUMN}>
         <div className={`${frost("open")} rounded-3xl px-2 py-1`}>
-          {todos.length === 0 && (
-            <p className="px-3 pt-4 pb-1 text-muted-foreground">
-              Things to sort out before you leave: bookings, errands, who waters
-              the plants.
-            </p>
-          )}
           <ul className="[&>li+li]:border-t [&>li+li]:border-border">
             {rows(open)}
             <li>
