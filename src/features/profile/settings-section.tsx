@@ -2,6 +2,7 @@ import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { AnchorPanel } from "@/components/anchor-panel";
 import { SavedAccounts } from "@/features/accounts/saved-accounts";
+import { HerePanel } from "@/features/here/here-panel";
 import { pushKeys } from "@/features/reminders/keys";
 import { RemindersPanel } from "@/features/reminders/reminders-panel";
 import { ShareLink } from "@/features/spaces/share-link";
@@ -37,9 +38,9 @@ function Setting({
 
 /**
  * What belongs to the household as a whole, a line for each: its name, the
- * link that opens it and the Google accounts it is saved to, reminders on this
- * phone, the trips that are over, and a word with whoever made this. Nothing
- * here needs signing in.
+ * link that opens it and the Google accounts it is saved to, reminders and
+ * location on this phone, the trips that are over, and a word with whoever made
+ * this. Nothing here needs signing in.
  */
 export function SettingsSection({
   spaceKey,
@@ -87,6 +88,11 @@ export function SettingsSection({
           />
         </Setting>
       )}
+
+      {/* For the phone it is open on as well. */}
+      <Setting id="location" title="Location">
+        <HerePanel />
+      </Setting>
 
       <Setting id="trips" title="Past trips">
         {pastTrips}

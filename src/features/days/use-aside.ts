@@ -24,12 +24,17 @@ function subscribe(changed: () => void) {
 function parse(text: string | null): Aside {
   if (!text) return {};
   try {
-    const kept = JSON.parse(text);
-    return kept && typeof kept === "object" ? kept : {};
+    const aside = JSON.parse(text);
+    return aside && typeof aside === "object" ? aside : {};
   } catch {
     return {};
   }
 }
+
+const kept = (tripId: string) => readStored("localStorage", keyOf(tripId));
+
+/** As it is this moment, for what is not drawn from it. */
+export const readAside = (tripId: string): Aside => parse(kept(tripId));
 
 export function keepAside(tripId: string, aside: Aside) {
   store("localStorage", keyOf(tripId), JSON.stringify(aside));
@@ -39,7 +44,7 @@ export function keepAside(tripId: string, aside: Aside) {
 export function useAside(tripId: string): Aside {
   const text = useSyncExternalStore(
     subscribe,
-    () => readStored("localStorage", keyOf(tripId)),
+    () => kept(tripId),
     () => null,
   );
   return useMemo(() => parse(text), [text]);
