@@ -2,6 +2,7 @@ import "server-only";
 import type { Activity } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 
+/** What is on the days of a trip. Ideas on the shelf are in `listShelf`. */
 export async function listActivities(
   spaceKey: string,
   tripId: string,
@@ -11,7 +12,23 @@ export async function listActivities(
       .from("activities")
       .select("*")
       .eq("trip_id", tripId)
+      .eq("on_shelf", false)
       .order("day")
       .order("start_time", { nullsFirst: false }),
+  );
+}
+
+/** The ideas that wait above the days, in the order they came up. */
+export async function listShelf(
+  spaceKey: string,
+  tripId: string,
+): Promise<Activity[]> {
+  return unwrap(
+    await db(spaceKey)
+      .from("activities")
+      .select("*")
+      .eq("trip_id", tripId)
+      .eq("on_shelf", true)
+      .order("created_at"),
   );
 }

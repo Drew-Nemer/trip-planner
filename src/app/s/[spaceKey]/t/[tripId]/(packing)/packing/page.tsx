@@ -4,6 +4,7 @@ import { ActionButton } from "@/components/action-button";
 import { frost } from "@/components/kit/day";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { Keep } from "@/features/navigation/trip-place";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { addBasics } from "@/features/packing/actions";
 import { bagOwner, sortBags } from "@/features/packing/bags";
@@ -16,6 +17,7 @@ import { ColdWeather } from "@/features/packing/room/cold-weather";
 import { pileLabel, pileOf } from "@/features/packing/room/piles";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
+  bagFor,
   type RoomQuery,
   readRoom,
   roomQuery,
@@ -60,11 +62,17 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const links = { ...linked, outfits };
   const leg = legOf(trip);
   const bags = sortBags(onTrip, people);
-  const state = readRoom(query, bags);
+  const items = forLeg(listed, leg);
+  // Someone alone has no use for a bag picked by whose it is.
+  const wanted =
+    query.bag ??
+    (query.for && people.length > 1
+      ? bagFor(query.for, bags, items)
+      : undefined);
+  const state = readRoom({ ...query, bag: wanted }, bags);
   const bag = bags.find((one) => one.id === state.bag);
   const owner = bag && bagOwner(bag, people);
 
-  const items = forLeg(listed, leg);
   // A pile that is spread out has the strip to itself, with the way back.
   const inBag = items.filter((item) => item.bag_id === bag?.id);
   const pile =
@@ -86,6 +94,13 @@ export default async function PackingPage({ params, searchParams }: Props) {
 
   return (
     <RoomView state={state}>
+      <Keep
+        tripId={tripId}
+        bag={state.bag}
+        who={
+          bag?.person_id ?? people.find((person) => person.id === state.who)?.id
+        }
+      />
       <PackingSelection
         spaceKey={spaceKey}
         tripId={tripId}
