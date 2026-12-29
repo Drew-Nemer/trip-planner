@@ -1,4 +1,4 @@
-import type { Bag, Person } from "@/lib/database.types";
+import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { sortBags } from "../bags";
 import {
   type PackingShow,
@@ -31,10 +31,35 @@ export type RoomState = {
 
 export type RoomQuery = Partial<
   Record<
-    "bag" | "view" | "by" | "show" | "packed" | "group" | "sort" | "who",
+    | "bag"
+    | "for"
+    | "view"
+    | "by"
+    | "show"
+    | "packed"
+    | "group"
+    | "sort"
+    | "who",
     string
   >
 >;
+
+/**
+ * The bag to open for someone whose clothes were just looked at: the one of
+ * their own with most in it, or all the bags when none is theirs.
+ */
+export function bagFor(
+  personId: string,
+  bags: Pick<Bag, "id" | "person_id">[],
+  items: Pick<PackingItem, "bag_id">[],
+): string {
+  const inside = (id: string) =>
+    items.filter((item) => item.bag_id === id).length;
+  const [fullest] = bags
+    .filter((bag) => bag.person_id === personId)
+    .sort((a, b) => inside(b.id) - inside(a.id));
+  return fullest?.id ?? ALL_BAGS;
+}
 
 /**
  * Reads the address. A link written before the open bag existed still opens
