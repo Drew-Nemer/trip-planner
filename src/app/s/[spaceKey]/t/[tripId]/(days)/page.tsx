@@ -11,6 +11,7 @@ import {
 } from "@/features/itinerary/show";
 import { TripTools } from "@/features/navigation/trip-tools";
 import { readDay } from "@/features/navigation/trip-views";
+import { OpenAsked } from "@/features/plan-panel/open-asked";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { OutfitsLayer } from "@/features/schedule/view-button";
 import { IdeasShelf } from "@/features/shelf/ideas-shelf";
@@ -65,6 +66,7 @@ export default async function PlanPage({
 
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
+      <OpenAsked />
       <IdeasShelf spaceKey={spaceKey} tripId={tripId}>
         <DayList
           spaceKey={spaceKey}

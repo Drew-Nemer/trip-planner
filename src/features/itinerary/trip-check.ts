@@ -16,11 +16,11 @@
  */
 import type { PlanTiming } from "@/features/travel/timing";
 import type { Activity, TravelMode, Trip } from "@/lib/database.types";
-import { eachDay, formatShortDay } from "@/lib/dates";
+import { addDays, eachDay, formatDays, formatShortDay } from "@/lib/dates";
 import { type DayContext, dayContext } from "./day-problems";
 import { byTime } from "./days";
 import { finding, type TripCheckWeight, type TripFinding } from "./finding";
-import { open, type TripFix } from "./fixes";
+import { brief, open, type TripFix } from "./fixes";
 import { isTimeIn } from "./kinds";
 import { pairFindings } from "./pair-findings";
 import { isFirm, isStay, toMinutes } from "./slots";
@@ -74,9 +74,19 @@ const EVENING = 17 * 60;
 const BOOKING_WORDS =
   /reservation|reserve|booking|ticket|timed|show|tour|tasting|omakase|lesson|rental|spa|massage|sleigh|concert/i;
 
-/** "Fri, Jan 1", "Fri, Jan 1 and Sat, Jan 2" or "Fri, Jan 1, Sat, Jan 2 and Sun, Jan 3". */
+/** "Fri, Jan 1", "Fri, Jan 1 and Sat, Jan 2", or "Jan 1 to 4" for days in a row. */
 function listDays(days: string[]): string {
-  const names = days.map(formatShortDay);
+  const runs: string[][] = [];
+  for (const day of days) {
+    const run = runs.at(-1);
+    if (run && addDays(run[run.length - 1], 1) === day) run.push(day);
+    else runs.push([day]);
+  }
+  const names = runs.flatMap((run) =>
+    run.length < 3
+      ? run.map(formatShortDay)
+      : [formatDays(run[0], run[run.length - 1]).replace(" – ", " to ")],
+  );
   if (names.length < 3) return names.join(" and ");
   return `${names.slice(0, -1).join("; ")} and ${names[names.length - 1]}`;
 }
@@ -109,6 +119,7 @@ function noStay(plans: Activity[], nights: string[]): TripFinding[] {
         bare.length === 1
           ? `No stay on ${formatShortDay(bare[0])}`
           : `No stay for ${bare.length} nights`,
+      detail: bare.length === 1 ? undefined : listDays(bare),
       // Which nights, by the first and how many, so that it asks again when
       // another night comes open.
       key: `${bare[0]}:${bare.length}`,
@@ -158,7 +169,7 @@ function bookings(plans: Activity[]): TripFinding[] {
       say(
         "entry",
         `${entry} for ${plan.title} ${many ? "are" : "is"} not in hand yet.`,
-        "Ticket not in hand yet",
+        `${brief(entry, 26)} not in hand yet`,
         {
           do: "ready",
           words: many ? "Got them" : "Got it",
