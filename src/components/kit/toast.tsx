@@ -11,7 +11,8 @@ export { dismissToast, toast } from "./toast-store";
 /**
  * Draws the app's notices. Mounted once, near the root of the page. On a
  * phone a notice sits just above the floating bar, on a computer at the
- * bottom of the window, and a swipe down sends it away.
+ * bottom of the window, and a swipe down sends it away. A tray that opens at
+ * the foot of a page sets `--tray` to its height, and notices stand above it.
  *
  * It is built on the Toast piece already inside the radix-ui package, so it
  * adds nothing to install. `toast()` takes the same arguments as Sonner's,
@@ -53,7 +54,7 @@ export function Toaster({ className }: { className?: string }) {
       )}
       <Toast.Viewport
         className={cn(
-          "fixed inset-x-4 bottom-[calc(var(--frame-bottom)+0.75rem)] z-[60] m-0 mx-auto flex max-w-md list-none flex-col p-0 outline-none md:bottom-6",
+          "fixed inset-x-4 bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-[60] m-0 mx-auto flex max-w-md list-none flex-col p-0 outline-none md:bottom-[calc(var(--tray,0rem)+1.5rem)]",
           className,
         )}
       />
