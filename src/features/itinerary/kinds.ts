@@ -313,8 +313,11 @@ const RETURN = /^(?:back|return(?:ing)?|head(?:ing)? back|go(?:ing)? back)\b/i;
  * lodge". It starts wherever the day's last plan was, never from the stay.
  */
 export function isReturn(
-  activity: Pick<Activity, "title" | "category">,
+  activity: Pick<Activity, "title" | "category"> &
+    Partial<Pick<Activity, "goes_to">>,
 ): boolean {
+  // "Taxi home" is one too, once it says that home is where it goes.
+  if (activity.goes_to && activity.category === "travel") return true;
   return activity.category !== "lodging" && RETURN.test(activity.title.trim());
 }
 

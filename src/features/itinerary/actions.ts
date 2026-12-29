@@ -22,7 +22,7 @@ import {
   time,
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
-import { byTime, stayName, stayPhrase } from "./days";
+import { byTime, stayPhrase } from "./days";
 import { insertPlan } from "./insert-plan";
 import { looseTimeStart } from "./loose-time";
 import { link } from "./plan-fields";
@@ -78,11 +78,12 @@ export async function saveActivity(
     const kept = unwrap(
       await client
         .from("activities")
-        .update(
-          plan.entry === null && "entry" in changes
-            ? { ...changes, entry_ready: false }
-            : changes,
-        )
+        .update({
+          ...changes,
+          ...("entry" in changes && !plan.entry && { entry_ready: false }),
+          // An address of its own takes the place of "where they stay".
+          ...("location" in changes && { goes_to: null }),
+        })
         .eq("id", id.parse(activityId))
         .select("id"),
     );
@@ -119,30 +120,6 @@ export async function deleteActivity(spaceKey: string, activityId: string) {
   );
   // The plan after it is now reached from somewhere else.
   if (deleted) after(() => locateTrip(spaceKey, deleted.trip_id));
-  refresh();
-}
-
-/** Saves one line of a plan on its own: its note, or where it is. */
-export async function savePlanText(
-  spaceKey: string,
-  activityId: string,
-  field: "notes" | "location",
-  value: string,
-) {
-  const fields = {
-    notes: blankable(text(2000)),
-    location: blankable(text(300)),
-  };
-  const kept = fields[z.enum(["notes", "location"]).parse(field)].parse(value);
-  const plan = unwrapRow(
-    await db(spaceKey)
-      .from("activities")
-      .update(field === "notes" ? { notes: kept } : { location: kept })
-      .eq("id", id.parse(activityId))
-      .select("trip_id")
-      .single(),
-  );
-  if (field === "location") after(() => locateTrip(spaceKey, plan.trip_id));
   refresh();
 }
 
@@ -187,6 +164,7 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     on_shelf: z.boolean(),
     place_at: z.number().int().min(0).max(1439).nullable(),
     arrives_at: z.string().nullable(),
+    goes_to: z.enum(["stay", "home"]).nullable().default(null),
     skipped_from: z.enum(["idea", "planned", "booked", "done"]).nullable(),
     cancel_day: day.nullable(),
     cancel_time: time.nullable(),
@@ -287,7 +265,7 @@ export async function moveActivity(
 
 /**
  * Adds the trip back to a stay at the end of a day: "Back to Fieldstone
- * Lodge", at the stay's address, by the same means as the day's last plan.
+ * Lodge", wherever that is, by the same means as the day's last plan.
  * Returns the new plan's id, so it can be taken back.
  */
 export async function addReturnToStay(
@@ -300,7 +278,7 @@ export async function addReturnToStay(
   const stay = unwrapRow(
     await client
       .from("activities")
-      .select("trip_id, space_id, title, location")
+      .select("trip_id, space_id, title")
       .eq("id", id.parse(stayId))
       .eq("category", "lodging")
       .single(),
@@ -322,7 +300,6 @@ export async function addReturnToStay(
     )
     .sort(byTime)
     .at(-1);
-  const name = stayName(stay.title);
   const [added] = unwrap(
     await client
       .from("activities")
@@ -331,10 +308,7 @@ export async function addReturnToStay(
         category: "travel",
         status: "planned",
         day: on,
-        // Found on the map by its address, or else by its name, if it has
-        // one of its own.
-        location:
-          stay.location ?? (stayPhrase(stay.title) === name ? name : null),
+        goes_to: "stay",
         travel_mode: last?.travel_mode ?? null,
         trip_id: stay.trip_id,
         space_id: stay.space_id,
