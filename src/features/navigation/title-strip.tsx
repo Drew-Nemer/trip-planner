@@ -150,7 +150,11 @@ export function TitleStrip({
         ? "narrow"
         : "small";
   const besideName = isCrowded ? "max-xl:hidden" : "max-md:hidden";
-  const hides = turn?.onlyNames || turn?.isOne ? besideName : undefined;
+  const isHidden = turn?.onlyNames || turn?.isOne;
+  // Faces are never hidden: on a phone they are the only way to the other
+  // person's looks.
+  const hides = ({ picture }: Beside) =>
+    isHidden && !picture ? besideName : undefined;
   // On a phone every bit counts once the way next door is an arrow.
   const isTight = arrows !== "small";
   // The calendar says how many days it shows, in the corner of a wide screen.
@@ -176,7 +180,7 @@ export function TitleStrip({
           to={turn.before}
           arrows={arrows}
           gives={scrolls}
-          className={hides}
+          className={hides(turn.before)}
         />
       )}
       <div className={`relative min-w-0 ${hasRoom ? "max-md:flex-1" : ""}`}>
@@ -227,7 +231,7 @@ export function TitleStrip({
           to={turn.after}
           arrows={arrows}
           gives={scrolls}
-          className={hides}
+          className={hides(turn.after)}
         />
       )}
     </>
