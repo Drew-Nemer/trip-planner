@@ -10,6 +10,7 @@ import { inTripOrder } from "@/features/packing/looks";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { AddItem } from "@/features/packing/room/add-item";
 import { Adding, AddMore } from "@/features/packing/room/adding";
+import { BagName } from "@/features/packing/room/bag-name";
 import { NotComing } from "@/features/packing/room/not-coming";
 import { NothingYet } from "@/features/packing/room/nothing-yet";
 import { pileLabel, pileOf } from "@/features/packing/room/piles";
@@ -94,6 +95,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
       label: `${which}, ${stop.name}`,
       href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, pile: null })}`,
     };
+  const onName = bag && <BagName key={bag.id} bag={bag} people={people} />;
   const upTo = (name: string, to: Partial<typeof state>) => ({
     label: `Back to ${name}`,
     href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null, ...to })}`,
@@ -138,9 +140,10 @@ export default async function PackingPage({ params, searchParams }: Props) {
               pile && bag
                 ? { name: pile, before: up, back: up }
                 : around && bag
-                  ? { name: bag.name, before: up, back: up }
+                  ? { name: bag.name, onName, before: up, back: up }
                   : {
                       name: stops[at].name,
+                      onName,
                       back:
                         at > 0
                           ? upTo("all bags", { bag: stops[0].id })

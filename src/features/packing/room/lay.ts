@@ -12,6 +12,8 @@ export type Lying = {
   h: number;
   /** A small object, which must not lie on top of clothes. */
   isSmall?: boolean;
+  /** How wide the name under it is, which never gets smaller. */
+  label?: number;
 };
 
 /** The inside of the bag, and how much larger than usual things are in it. */
@@ -64,7 +66,12 @@ function sized(things: Lying[], size: number): Sized[] {
   return things.map((thing, order) => {
     const longest = Math.max(thing.w, thing.h);
     const by = Math.max(size, Math.min(1, SMALLEST / longest));
-    return { id: thing.id, order, w: thing.w * by, h: thing.h * by };
+    return {
+      id: thing.id,
+      order,
+      w: Math.max(thing.w * by, thing.label ?? 0),
+      h: thing.h * by,
+    };
   });
 }
 

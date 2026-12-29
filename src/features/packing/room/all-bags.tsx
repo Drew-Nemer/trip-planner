@@ -10,6 +10,7 @@ import { bagOwner, goesInBag, standing, withInside } from "../bags";
 import { LEFT } from "../drop";
 import { filterByWho, inNoBag, progress } from "../group";
 import { usePacking } from "../selection";
+import { withAmount } from "../typing";
 import { useAdding } from "./adding";
 import { HoldToEdit } from "./hold-to-edit";
 import { OwnerLabel } from "./owner-label";
@@ -55,6 +56,7 @@ export function AllBags({
     ...lying.filter((item) => !known.has(item.id)).reverse(),
     ...lying.filter((item) => known.has(item.id)),
   ];
+  const ready = bags.length > 0 ? loose.filter((item) => item.packed) : [];
   const marks =
     people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
 
@@ -100,11 +102,11 @@ export function AllBags({
         empty
       ) : (
         <div className="mt-8 mb-4 flex min-h-11 items-center justify-between gap-3">
-          <h2 className="min-w-0 font-display text-3xl leading-9">
+          <h2 className="min-w-0 font-display text-3xl leading-9 max-sm:text-[1.75rem]">
             {bags.length === 0
               ? "No bags yet"
               : loose.length > 0
-                ? `${loose.length} in no bag`
+                ? `${loose.length} without a bag`
                 : all.length > 0
                   ? "Everything has a bag"
                   : "Nothing to pack yet"}
@@ -138,6 +140,7 @@ export function AllBags({
               ) : (
                 <PackCount
                   {...progress(items)}
+                  bagless={ready.length}
                   where={leg === "home" ? "to go home" : undefined}
                 />
               )
@@ -178,7 +181,7 @@ function Loose({
           item.name,
           mark?.name,
           item.packed ? "packed" : "still to pack",
-          "in no bag",
+          "no bag yet",
         ]
           .filter(Boolean)
           .join(", ")}
@@ -200,7 +203,7 @@ function Loose({
             item.packed && "text-muted-foreground line-through",
           )}
         >
-          {item.name}
+          {withAmount(item)}
         </span>
       </DragPiece>
     </HoldToEdit>
