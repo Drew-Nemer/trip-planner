@@ -145,6 +145,7 @@ export async function DayList({
       0,
     );
   };
+  const goersOf = goersIn(people, outfits);
   const facts: SceneFacts = {
     spaceKey,
     trip,
@@ -154,7 +155,13 @@ export async function DayList({
     wornFor,
     toPackFor,
     problemWith: (plan) => rowWords(problemOf(findings, plan.id)),
-    goersOf: goersIn(people, outfits),
+    goersOf,
+    namesOf: (plan) => {
+      const goers = goersOf(plan);
+      return people
+        .filter(({ id }) => goers?.includes(id))
+        .map(({ name }) => name);
+    },
     today,
   };
 

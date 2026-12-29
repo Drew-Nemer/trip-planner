@@ -12,22 +12,29 @@ import type { Stamp } from "@/lib/clock";
 /** Times are minutes after midnight, on the day itself. */
 type Base = { key: string; at: number | null };
 
-/** A plan, drawn as a frosted bar. */
-export type BarRow = Base & {
-  type: "bar";
-  /** When it is over, if that is known. */
-  until: number | null;
+/** What a bar needs to know of its plan, by itself or beside another. */
+export type Bar = {
+  key: string;
   /** How many people stand on it in what they wear for it. */
   standing: number;
-  maybe: boolean;
-  /** "Afternoon", for a plan with no time that has a place in the day. */
-  part: string | null;
   /** Whether it can be picked up: not a booking, which is where it is. */
   moves: boolean;
   /** When it is behind her, or null for never. See `overAt`. */
   overAt: Stamp | null;
   done: boolean;
 };
+/** A plan, drawn as a frosted bar. */
+export type BarRow = Base &
+  Bar & {
+    type: "bar";
+    /** When it is over, if that is known. With two in it, when both are. */
+    until: number | null;
+    maybe: boolean;
+    /** "Afternoon", for a plan with no time that has a place in the day. */
+    part: string | null;
+    /** Somebody else's plan in the same hour, which shares the row. */
+    beside?: Bar;
+  };
 /** A moment, straight on the sky: get up, leave, check in. */
 export type LineRow = Base & { type: "line" };
 /** Time to spare. */
@@ -239,7 +246,8 @@ export function withNow(rows: SceneRow[], now: number | null): SceneRow[] {
     key: "now",
     type: "now",
     at: now,
-    left: at?.until && at.until > now ? at.until - now : null,
+    // Two plans side by side don't end together, so it says nothing there.
+    left: at?.until && !at.beside && at.until > now ? at.until - now : null,
     after: at?.key ?? null,
     close: under !== undefined && under === at && at.standing > 0,
   };
