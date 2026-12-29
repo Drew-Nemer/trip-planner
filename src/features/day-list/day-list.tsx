@@ -2,7 +2,7 @@ import { CalendarDays, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
-import { leftToPack, looksOf } from "@/features/board/stops";
+import { looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
@@ -153,10 +153,9 @@ export async function DayList({
   // and Packing has the whole of it.
   const toPackFor = (plan: Activity) => {
     const away = today ? daysBetween(today, plan.day) : null;
-    if (away === null || away < 0 || away > PACK_WITHIN) return 0;
-    return pickedFor(plan).reduce(
-      (count, id) => count + leftToPack(looks[id], away),
-      0,
+    if (away === null || away < 0 || away > PACK_WITHIN) return [];
+    return pickedFor(plan).flatMap(
+      (id) => looks[id]?.bag.filter(({ packed }) => !packed) ?? [],
     );
   };
   const goersOf = goersIn(people, outfits);

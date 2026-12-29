@@ -39,6 +39,7 @@ import {
   readKind,
   standing,
 } from "./bags";
+import { noteLeftHome } from "./left-home";
 import { placeOf } from "./leg";
 import { SORT_WITH, SortBags } from "./room/sort-bags";
 import { usePacking } from "./selection";
@@ -126,7 +127,14 @@ export function TripBagPanel({
   const leaveHome = () =>
     run(
       `${bag.name} stays home`,
-      () => leaveBagBehind(spaceKey, tripId, bag.id),
+      () => {
+        noteLeftHome(tripId, bag.id, {
+          things: inside.map(({ id, pocket }) => ({ id, pocket })),
+          bags: small,
+          fellTo: bag.inside,
+        });
+        return leaveBagBehind(spaceKey, tripId, bag.id);
+      },
       async () => {
         await bringBag(spaceKey, tripId, bag.id, bag.inside);
         if (small.length > 0) await putBagIn(spaceKey, tripId, small, bag.id);

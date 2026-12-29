@@ -46,7 +46,7 @@ export async function TripFrame({
     tripMenu(spaceKey, tripId),
   ]);
 
-  const toPack = forLeg(ticks, legOf(trip)).filter(({ packed }) => !packed);
+  const leg = legOf(trip);
 
   return (
     <PackingTone trip={trip}>
@@ -57,7 +57,7 @@ export async function TripFrame({
           start_date={trip.start_date}
           end_date={trip.end_date}
         />
-        <TripNav trip={trip} toPack={toPack.length} {...menu} />
+        <TripNav trip={trip} things={forLeg(ticks, leg)} leg={leg} {...menu} />
         <Suspense fallback={null}>
           <RememberPage spaceKey={spaceKey} tripId={tripId} />
         </Suspense>

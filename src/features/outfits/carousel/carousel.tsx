@@ -15,6 +15,8 @@ import { AddAnything } from "@/features/add-plan/add-anything";
 import { TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
 import { Keep } from "@/features/navigation/trip-place";
+import { stillToPack } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
 import { ViewButton } from "@/features/schedule/view-button";
 import { noteInAddress } from "@/lib/address";
 import { routes } from "@/lib/routes";
@@ -64,6 +66,7 @@ export function Carousel({
   menu: MenuProps;
 }) {
   const { spaceKey, tripId } = menu;
+  const { ticks } = useTicks(spaceKey);
   const stage = useRef<HTMLElement>(null);
   const [showing, setShowing] = useState<Showing>({});
   // Coming back here, the address knows where she was (see below), and what
@@ -166,8 +169,12 @@ export function Carousel({
     stand: standId({ look: first?.outfitId ?? slide.started, plan: slide.key }),
   };
   // For the choice that is on her, as the stage counts it too.
-  const toPack = slide.dressed.flatMap(
-    ({ outfitId, counts, toPack }) => toPack[showing[outfitId] ?? counts],
+  const toPack = stillToPack(
+    slide.dressed.flatMap(
+      ({ outfitId, counts, toPack }) => toPack[showing[outfitId] ?? counts],
+    ),
+    ticks,
+    "out",
   );
   const scene = { slides, showing, spaceKey, tripId };
 

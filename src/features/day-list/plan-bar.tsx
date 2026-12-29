@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import type { ToPack } from "@/features/board/stops";
 import { wantsOutfit } from "@/features/itinerary/kinds";
 import { ToLook } from "@/features/outfits/to-look";
 import { PlanImage } from "@/features/photos/own-photos";
@@ -17,6 +18,7 @@ import {
   STANDING_ROOM,
 } from "./row-style";
 import { Stands } from "./stands";
+import { ToPackTag } from "./to-pack-tag";
 
 /** What was still to do is not worth saying once a plan is over. */
 const GONE = "group-data-over/row:hidden";
@@ -33,7 +35,8 @@ export function PlanBar({
   picked,
   worn,
   withLooks,
-  toPack = 0,
+  spaceKey,
+  toPack = [],
   problem,
   half,
 }: {
@@ -46,8 +49,9 @@ export function PlanBar({
   worn: string[];
   /** False while looks are hidden. */
   withLooks: boolean;
-  /** How many pieces of those outfits are not packed yet. */
-  toPack?: number;
+  spaceKey: string;
+  /** The pieces of those outfits that are not packed yet. */
+  toPack?: ToPack[];
   /** What is wrong with its time, said in a few words. */
   problem?: string | null;
   /** Set when it shares its row with somebody else's plan. */
@@ -200,12 +204,12 @@ export function PlanBar({
           </span>
         </ToLook>
       )}
-      {dressed && toPack > 0 && (
-        <span
+      {dressed && toPack.length > 0 && (
+        <ToPackTag
+          spaceKey={spaceKey}
+          pieces={toPack}
           className={`pointer-events-none absolute -top-2 rounded-lg bg-[#c22e18] ${GONE} px-1.75 text-xs leading-5 font-extrabold text-white ${worn.length > 1 ? "right-19" : half ? "right-10.5 md:right-13.5" : "right-13.5"}`}
-        >
-          {toPack} to pack
-        </span>
+        />
       )}
     </div>
   );

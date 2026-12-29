@@ -19,6 +19,7 @@ import {
   readKind,
   standing,
 } from "../bags";
+import { whatWasIn } from "../left-home";
 import { usePacking } from "../selection";
 import { BagPicture } from "./bag-picture";
 import { shortName } from "./organizers";
@@ -76,7 +77,10 @@ export function SortBags({
     } else if (more.includes(own)) {
       run(
         `${own.name} ${where}`,
-        () => bringBag(spaceKey, tripId, own.id, bag.id),
+        () => {
+          const held = whatWasIn(tripId, own.id);
+          return bringBag(spaceKey, tripId, own.id, bag.id, held);
+        },
         () => leaveBagBehind(spaceKey, tripId, own.id),
       );
     } else {
