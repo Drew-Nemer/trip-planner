@@ -77,6 +77,8 @@ const SNOWY: Partial<Record<Land, Scene>> = {
   lake: "snowy-forest",
 };
 
+const WHITE: Scene[] = ["snowy-mountains", "snowy-forest"];
+
 export type SceneryOf = {
   /** Names of the trip and its stops. Each counts as much as two plans. */
   places: readonly string[];
@@ -110,7 +112,14 @@ export function readScenery({ places, plans, snow = "could" }: SceneryOf): {
     if (land === "city") count += places.filter(isCity).length;
     if (count > (best?.count ?? 0)) best = { land, words, count };
   }
-  if (!best) return { scenes: ["countryside"], because: [] };
+  if (!best) {
+    // "Vermont" in January says no more than its name, and that is white.
+    const isWhite = snow === "lies" && places.length > 0;
+    return {
+      scenes: [...(isWhite ? WHITE : []), "countryside"],
+      because: [],
+    };
+  }
   const { land, words } = best;
 
   // Where it could lie, it is drawn when the plans speak of it.
