@@ -14,6 +14,7 @@ import {
   useTransition,
 } from "react";
 import { DragArea } from "@/components/kit/motion";
+import { useOnlyNotice } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
 import { withTicks } from "@/features/offline/ticks";
@@ -177,6 +178,7 @@ export function PackingSelection({
   const pressed = useRef({ x: 0, y: 0 });
   const carried = useRef(0);
 
+  useOnlyNotice(notice, () => setNotice(null));
   useEffect(() => {
     if (!notice) return;
     const hide = setTimeout(() => setNotice(null), NOTICE_MS);

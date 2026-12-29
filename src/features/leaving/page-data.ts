@@ -126,12 +126,15 @@ export async function getCheckout(
     worn: leavers.flatMap(({ pieces }) => pieces.map(({ id }) => id)),
     people: people.map(({ id, name }) => ({ id, name })),
     leavers,
-    bags: sortBags(bags.onTrip, people).map(({ id, name, kind, color }) => ({
-      id,
-      name,
-      kind,
-      color,
-    })),
+    bags: sortBags(bags.onTrip, people).map(
+      ({ id, name, kind, color, inside }) => ({
+        id,
+        name,
+        kind,
+        color,
+        inside,
+      }),
+    ),
     whoFor: [...new Set([...giftsFor, ...USUALLY_FOR])].slice(0, MOST_NAMES),
     ride,
     word: ride && rideWord(ride),

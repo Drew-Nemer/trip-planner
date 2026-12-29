@@ -10,7 +10,11 @@ import {
   parseQuickActivity,
   type QuickActivity,
 } from "@/features/itinerary/quick-add";
+import { DAY_MINUTES, toClock, toMinutes } from "@/features/itinerary/slots";
+import { readPlace } from "@/features/places/known";
+import type { Activity, ActivityCategory } from "@/lib/database.types";
 import { type Around, readDay } from "./day-in-line";
+import { readArrival, readLength } from "./length-in-line";
 
 export type ReadLine = QuickActivity & {
   /** The day the words name, if they do. */
@@ -23,9 +27,55 @@ export type ReadLine = QuickActivity & {
   byName: boolean;
   /** "after lunch", for a line with no clock time. */
   meal: ByAMeal | null;
+  /** "3 hours" in a line with no clock time, and its name without it. */
+  long: { minutes: number; title: string } | null;
+  /** Where they are staying, or home, for a line that names no other place. */
+  goes_to: Activity["goes_to"];
 };
 
 const lift = (title: string) => title[0].toUpperCase() + title.slice(1);
+
+const AT_THE_STAY = /\s+(?:at|in|to)\s+(?:the|our|my)\s.*$/i;
+const SLEEPING = /^(?:stay|sleep|night|room|book|\d+ nights?)/i;
+
+/**
+ * What a line about their own hotel or home is. "Back to the hotel" is the
+ * way there and "Nap at the hotel" is a nap. Neither is another stay.
+ */
+function atTheirs({
+  title,
+  category,
+}: QuickActivity): Pick<ReadLine, "category" | "goes_to"> {
+  const place = readPlace(title);
+  if (!place) return { category, goes_to: null };
+  const is = (now: ActivityCategory) => ({
+    category: now,
+    goes_to: now === "lodging" ? null : place.goes_to,
+  });
+  if (place.back) return is("travel");
+  if (category !== "lodging" || SLEEPING.test(title)) return is(category);
+  const doing = parseQuickActivity(title.replace(AT_THE_STAY, ""));
+  return is(doing?.category ?? category);
+}
+
+/**
+ * A line with a clock time, and how long it is if it says: "Hike 3 hours
+ * 8am" ends at 11, and "Train 2pm arrives 6" at 6.
+ */
+function readTimed(text: string, said?: string): QuickActivity | null {
+  const [arrival, long] = [readArrival(text), readLength(text)];
+  for (const [found, end] of [
+    [arrival, (from: number) => arrival?.after(from)],
+    [long, (from: number) => from + (long?.minutes ?? 0)],
+  ] as const) {
+    const read = found && parseQuickActivity(found.title, said);
+    if (!read?.start_time || read.end_time) continue;
+    const until = end(toMinutes(read.start_time));
+    if (until === undefined) continue;
+    return { ...read, end_time: toClock(until % DAY_MINUTES) };
+  }
+  return parseQuickActivity(text, said);
+}
 
 /**
  * Reads one typed line as a plan: its name, its kind, its day and when it is.
@@ -37,17 +87,29 @@ export function readLine(text: string, around: Around): ReadLine | null {
   // "Hike at 6 in the morning": the words say which 6 it is.
   const phrase = readPhrase(rest);
   const said = phrase.part ?? dayPart;
-  const timed = parseQuickActivity(
+  const timed = readTimed(
     phrase.title,
     LOOSE_TIMES.find(({ key }) => key === said)?.key,
   );
   const none = { day, outside, part: null, byName: false, meal: null };
-  if (timed?.start_time) return { ...timed, ...none };
+  if (timed?.start_time) {
+    return { ...timed, ...none, long: null, ...atTheirs(timed) };
+  }
   // Without an hour, "Fri" or "in the morning" alone is still a name.
   const plain = parseQuickActivity(phrase.title) ?? parseQuickActivity(text);
   if (!plain) return null;
   const meal = readByAMeal(plain.title);
-  if (meal) return { ...plain, title: lift(meal.title), ...none, meal };
-  const part = said ?? readLooseTime(plain.title).part;
-  return { ...plain, ...none, part, byName: said === null && part !== null };
+  const title = meal ? lift(meal.title) : plain.title;
+  const found = readLength(title);
+  const long = found && { ...found, title: lift(found.title) };
+  const line = {
+    ...plain,
+    ...none,
+    title,
+    long,
+    ...atTheirs({ ...plain, title }),
+  };
+  if (meal) return { ...line, meal };
+  const part = said ?? readLooseTime(title).part;
+  return { ...line, part, byName: said === null && part !== null };
 }

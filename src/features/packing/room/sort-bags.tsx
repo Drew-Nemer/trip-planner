@@ -55,7 +55,7 @@ export function SortBags({
         `${newBag(kind, [...bags, ...more]).name} ${where}`,
         async () => {
           const to = { inside: bag.id, owner: bag.person_id };
-          made = await makeBag(spaceKey, tripId, kind, to);
+          ({ id: made } = await makeBag(spaceKey, tripId, kind, to));
         },
         () => deleteBag(spaceKey, made),
       );

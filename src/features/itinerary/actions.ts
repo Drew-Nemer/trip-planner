@@ -22,11 +22,11 @@ import {
   time,
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
-import { byTime, stayPhrase } from "./days";
 import { insertPlan } from "./insert-plan";
 import { looseTimeStart } from "./loose-time";
 import { link } from "./plan-fields";
 import { timeInName } from "./quick-add";
+import { DAY_MINUTES, toClock, toMinutes } from "./slots";
 
 const activity = z
   .object({
@@ -264,63 +264,6 @@ export async function moveActivity(
 }
 
 /**
- * Adds the trip back to a stay at the end of a day: "Back to Fieldstone
- * Lodge", wherever that is, by the same means as the day's last plan.
- * Returns the new plan's id, so it can be taken back.
- */
-export async function addReturnToStay(
-  spaceKey: string,
-  stayId: string,
-  dayText: string,
-): Promise<string> {
-  const on = day.parse(dayText);
-  const client = db(spaceKey);
-  const stay = unwrapRow(
-    await client
-      .from("activities")
-      .select("trip_id, space_id, title")
-      .eq("id", id.parse(stayId))
-      .eq("category", "lodging")
-      .single(),
-  );
-  const sameDay = unwrap(
-    await client
-      .from("activities")
-      .select("*")
-      .eq("trip_id", stay.trip_id)
-      .eq("on_shelf", false)
-      .eq("day", on),
-  );
-  const last = sameDay
-    .filter(
-      (plan) =>
-        plan.category !== "lodging" &&
-        plan.status !== "idea" &&
-        plan.status !== "skipped",
-    )
-    .sort(byTime)
-    .at(-1);
-  const [added] = unwrap(
-    await client
-      .from("activities")
-      .insert({
-        title: `Back to ${stayPhrase(stay.title)}`.slice(0, 120),
-        category: "travel",
-        status: "planned",
-        day: on,
-        goes_to: "stay",
-        travel_mode: last?.travel_mode ?? null,
-        trip_id: stay.trip_id,
-        space_id: stay.space_id,
-      })
-      .select("id"),
-  );
-  after(() => locateTrip(spaceKey, stay.trip_id));
-  refresh();
-  return added.id;
-}
-
-/**
  * Adds a plan from one typed line, working out its time and category. `at`
  * is the time it starts when the line does not say one.
  */
@@ -344,14 +287,20 @@ export async function quickAddActivity(
   // lunch", "in the afternoon".
   const said = read.meal || (read.part && !read.byName);
   const start_time = read.start_time ?? (said ? null : given);
+  // "Hike 3 hours" added at 8 ends at 11.
+  const long = start_time && !read.start_time ? read.long : null;
   const added = await insertPlan(spaceKey, trip, {
-    title: read.title,
+    title: long?.title ?? read.title,
     category: read.category,
     status: read.status,
     travel_mode: read.travel_mode,
+    goes_to: read.goes_to,
     day: read.day ?? on,
     start_time,
-    end_time: read.end_time,
+    end_time:
+      long && start_time
+        ? toClock((toMinutes(start_time) + long.minutes) % DAY_MINUTES)
+        : read.end_time,
     // "Check in at the lodge" is a stay, and a stay with no check-out day
     // covers no nights. Assume the rest of the trip; it is easy to shorten.
     end_day: read.category === "lodging" ? trip.end_date : null,
