@@ -14,6 +14,7 @@ const phone: Sizes = {
   swing: 30,
   gap: 170,
   legGap: 130,
+  man: 90,
   view: 120,
   plate: { tall: 58, line: 15, room: 26, most: 128 },
   sign: { day: 60, places: [90, 90], open: 70 },
@@ -153,6 +154,16 @@ describe("layRoute", () => {
     // nothing of the second hangs right above its two plans.
     const long = taller({ long: 400 });
     expect(long.rows[2] - high.rows[2]).toBe(phone.plate.line);
+  });
+
+  it("moves a row further off where a head would cover a name", () => {
+    const days = [day(1, 2), day(2, 2), day(3, 2)];
+    const rise = (man: number) => {
+      const { rows } = layRoute(days, { ...phone, man });
+      return rows[2] - rows[1];
+    };
+    expect(rise(60)).toBe(phone.gap);
+    expect(rise(140)).toBe(140 + phone.plate.tall);
   });
 
   it("begins the next place where the last one ends", () => {

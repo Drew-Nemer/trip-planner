@@ -2,6 +2,7 @@ import type { DayWeather, Forecast } from "@/features/weather/forecast";
 import type { Outfit } from "@/lib/database.types";
 import { formatShortDay } from "@/lib/dates";
 import type { Slot } from "./garments";
+import { type DayPart, partOf } from "./place";
 
 /** Below this an outfit wants something warm over it; 50°F. */
 const COLD_C = 10;
@@ -23,6 +24,18 @@ const HOUR: Record<NonNullable<Outfit["time_of_day"]>, number | null> = {
   evening: 19,
 };
 
+/** And for one that has its own place between the plans of a day. */
+const PART_HOUR: Record<DayPart, number> = {
+  morning: 9,
+  afternoon: 15,
+  evening: 19,
+};
+
+function hourOf({ day_place, time_of_day }: Worn): number | null {
+  if (day_place != null) return PART_HOUR[partOf(day_place)];
+  return time_of_day ? HOUR[time_of_day] : null;
+}
+
 type Occasion = { title: string | null; day: string; hour: number | null };
 
 export type WeatherNote = {
@@ -35,7 +48,8 @@ export type WeatherNote = {
 };
 
 type Known = Pick<Forecast, "days" | "hours" | "fahrenheit">;
-type Worn = Pick<Outfit, "day" | "time_of_day">;
+type Worn = Pick<Outfit, "day" | "time_of_day"> &
+  Partial<Pick<Outfit, "day_place">>;
 type WornFor = { title: string; day: string; start_time: string | null }[];
 
 /** Each time an outfit is worn that the forecast reaches. */
@@ -52,7 +66,7 @@ function momentsOf(forecast: Known, outfit: Worn, wornFor: WornFor) {
             {
               title: null,
               day: outfit.day,
-              hour: outfit.time_of_day ? HOUR[outfit.time_of_day] : null,
+              hour: hourOf(outfit),
             },
           ]
         : [];
@@ -110,7 +124,7 @@ export function weatherNote(
   const said =
     coldest.at === undefined
       ? `${when}: high ${coldest.weather.high}°, low ${coldest.weather.low}°`
-      : `${coldest.at}° for ${coldest.title ?? "then"}, ${when}`;
+      : `${coldest.at}°${coldest.title ? ` for ${coldest.title}` : ""}, ${when}`;
   const wet = Math.max(...moments.map((moment) => moment.weather.wet ?? 0));
 
   return {

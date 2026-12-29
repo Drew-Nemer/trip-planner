@@ -50,10 +50,13 @@ export function SettingsSection({
   spaceKey,
   space,
   pastTrips,
+  hasCopies,
 }: {
   spaceKey: string;
   space: Space;
   pastTrips: ReactNode;
+  /** Whether deleted trips can be found again here. */
+  hasCopies: boolean;
 }) {
   const reminderKeys = pushKeys();
   return (
@@ -112,12 +115,17 @@ export function SettingsSection({
         {pastTrips}
       </Setting>
 
-      <li>
-        <Link href={routes.copies(spaceKey)} className={SETTING_LINE}>
-          <span className="flex-1 font-bold">Deleted trips and copies</span>
-          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-        </Link>
-      </li>
+      {hasCopies && (
+        <li>
+          <Link href={routes.copies(spaceKey)} className={SETTING_LINE}>
+            <span className="flex-1 font-bold">Deleted trips and copies</span>
+            <ChevronRight
+              className="size-4 text-muted-foreground"
+              aria-hidden
+            />
+          </Link>
+        </li>
+      )}
 
       <Setting id="about" title="Feedback and privacy">
         <SupportLinks />

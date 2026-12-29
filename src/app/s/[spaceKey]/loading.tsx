@@ -7,10 +7,14 @@ import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
 import DaysLayout from "./t/[tripId]/(days)/layout";
 import DaysLoading from "./t/[tripId]/(days)/loading";
+import LeavingLayout from "./t/[tripId]/(leaving)/layout";
+import LeavingLoading from "./t/[tripId]/(leaving)/loading";
 import PackingLayout from "./t/[tripId]/(packing)/layout";
 import PackingLoading from "./t/[tripId]/(packing)/loading";
 import PetsLayout from "./t/[tripId]/(pets)/layout";
 import PetsLoading from "./t/[tripId]/(pets)/loading";
+import BookingsLoading from "./t/[tripId]/(tickets)/bookings/loading";
+import TicketsLayout from "./t/[tripId]/(tickets)/layout";
 import PagesLayout from "./t/[tripId]/(trip)/layout";
 import PagesLoading from "./t/[tripId]/(trip)/loading";
 import WardrobeLayout from "./t/[tripId]/(wardrobe)/layout";
@@ -55,6 +59,12 @@ export default function Loading() {
         days={inFrame(DaysLayout, DaysLoading)}
         areas={{
           board: inFrame(BoardLayout, BoardLoading),
+          bookings: inFrame(TicketsLayout, BookingsLoading),
+          leaving: (
+            <LeavingLayout>
+              <LeavingLoading />
+            </LeavingLayout>
+          ),
           outfits: inFrame(WardrobeLayout, WardrobeLoading),
           packing: inFrame(PackingLayout, PackingLoading),
           pets: inFrame(PetsLayout, PetsLoading),
