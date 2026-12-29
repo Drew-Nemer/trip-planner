@@ -33,7 +33,6 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
   });
 
   await test.step("a plan, typed the way one says it", async () => {
-    await ann.tap("Not now");
     ann.taps = 0;
     await ann.openAddPanel();
     await ann.type(
@@ -103,7 +102,6 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
     await expect(guest.getByText("Ann wants you along")).toBeVisible();
     await expect(guest.getByText("I’m Ben")).toBeVisible();
     await ben.tap("Open the trip");
-    await ben.tap("Not now");
     await expect(
       guest.getByRole("button", { name: /Dinner/ }).first(),
     ).toBeVisible();

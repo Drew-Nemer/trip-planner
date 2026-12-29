@@ -113,32 +113,22 @@ function Stub({ ticket, large }: { ticket: Ticket; large?: boolean }) {
 }
 
 /**
- * The name and the seats on one line. What doesn't fit is on the opened
- * ticket: a journey keeps its seats, "Train, seats 12A, 12B", and anything
- * else keeps its name.
+ * The name and the seats: "Train, seats 12A, 12B". A long name takes a second
+ * line, so it is read without opening the ticket.
  */
 function NameAndSeats({ ticket }: { ticket: Ticket }) {
   const { plan } = ticket;
   const seats = seatLine(plan.notes);
   const small = seats && seats[0].toLowerCase() + seats.slice(1);
-  const line =
-    "flex h-4.75 overflow-hidden text-[14.5px] leading-4.75 font-bold text-foreground/85";
-  if (small && plan.category === "travel") {
-    const [ride, place] = whereTo(plan) ?? [nameOn(ticket)];
-    return (
-      <span className={line}>
-        <span className="min-w-0 truncate">
-          {ride.replace(/ to $/, "")}
-          {place && <span className="sr-only"> to {place}</span>},
-        </span>
-        <span className="shrink-0 whitespace-pre"> {small}</span>
-      </span>
-    );
-  }
+  // With seats beside it, where a journey goes is left to the opened ticket.
+  const [ride, place] = (small &&
+    plan.category === "travel" &&
+    whereTo(plan)) || [nameOn(ticket)];
   return (
-    <span className={`${line} flex-wrap`}>
-      <span className="max-w-full min-w-0 truncate">{nameOn(ticket)}</span>
-      {small && <span className="shrink-0 whitespace-pre">, {small}</span>}
+    <span className="line-clamp-2 max-[359px]:line-clamp-3 text-[14.5px] leading-4.75 font-bold text-balance break-words text-foreground/85">
+      {place ? ride.replace(/ to $/, "") : ride}
+      {place && <span className="sr-only"> to {place}</span>}
+      {small && `, ${small}`}
     </span>
   );
 }

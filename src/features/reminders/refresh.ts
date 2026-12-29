@@ -4,6 +4,7 @@ import { listActivities } from "@/features/itinerary/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getSkyPlace } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import { addDays } from "@/lib/dates";
 import { db, unwrap } from "@/lib/db";
 import { type Composed, composeReminders } from "./compose";
@@ -64,7 +65,7 @@ async function rewrite(spaceKey: string, tripId: string) {
   const zones = new Map<string, string | null>();
   await Promise.all(
     legs.map(async ({ stop }) => {
-      const place = await getSkyPlace(stop.place);
+      const place = await getSkyPlace(townFor(stop.place, activities));
       zones.set(stop.id, place?.timezone ?? null);
     }),
   );

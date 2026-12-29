@@ -1,5 +1,5 @@
 /** What people write after a comma, in place of the full name. */
-const SHORT: Record<string, string> = {
+export const SHORT: Record<string, string> = {
   AL: "Alabama",
   AK: "Alaska",
   AZ: "Arizona",
@@ -70,8 +70,20 @@ const SHORT: Record<string, string> = {
   UAE: "United Arab Emirates",
 };
 
-const plain = (text: string) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export const plain = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+
+/** "VT", "Vermont", "Qc": the weather service knows all of these by name. */
+export function isStateOrProvince(typed: string): boolean {
+  const said = plain(typed);
+  return Object.entries(SHORT).some(
+    ([short, name]) =>
+      !COUNTRIES.has(short) &&
+      (short.toLowerCase() === said || plain(name) === said),
+  );
+}
+
+const COUNTRIES = new Set(["USA", "UK", "UAE"]);
 
 /** Is a place in what was typed after its name: "VT", "Québec", "Portugal"? */
 export function isWithin(
