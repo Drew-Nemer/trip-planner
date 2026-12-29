@@ -12,7 +12,7 @@ import { SheetPanel } from "@/components/sheet";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { addBasics, removeItems } from "../actions";
-import { type BagKind, isOrganizer, readKind } from "../bags";
+import { isOrganizer, readKind } from "../bags";
 import { ReadyLists } from "../ready-lists";
 import { usePacking } from "../selection";
 import type { TripFacts } from "../suggest/facts";
@@ -24,6 +24,7 @@ import { Offer, Whose } from "./type-in";
 import { useBegun } from "./use-begun";
 import { type Typing, useTyping } from "./use-typing";
 import { useRoom } from "./view-state";
+import { MADE_FOR } from "./where";
 
 const AddingContext = createContext<Typing | null>(null);
 
@@ -53,16 +54,6 @@ export function Adding({
 const SORT_WITH = "A bag to sort with";
 /** What people mostly bring back, for one tap. */
 const GOT = ["Souvenir", "Gift", "New clothes", "Food or drink"];
-/** What a small bag is offered, by what it is made for. */
-const WASHING = ["toiletries", "beauty", "health"];
-const MADE_FOR: Partial<Record<BagKind, readonly string[]>> = {
-  toiletry: WASHING,
-  zip_bag: WASHING,
-  shoe_bag: ["shoes"],
-  jewelry: ["jewelry"],
-  cube: ["clothing"],
-  pouch: ["electronics", "documents"],
-};
 
 /**
  * Under the line while nothing is typed: what this trip asks for, and the ways
@@ -161,7 +152,7 @@ export function AddMore({
                 kind === "toiletry" ? [name, "Toiletry bag"] : name,
               ),
             ]}
-            opensOn={madeFor === WASHING ? "toiletries" : undefined}
+            opensOn={madeFor?.includes("toiletries") ? "toiletries" : undefined}
             onAdd={typing.put}
             onAll={async (adding) => {
               setOpen(null);

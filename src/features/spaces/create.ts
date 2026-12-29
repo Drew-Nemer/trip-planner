@@ -1,8 +1,9 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { db, unwrap, unwrapRow } from "@/lib/db";
+import { figureOf, freshHair } from "./avatar";
 import { holdMe } from "./me";
-import { getSpace } from "./queries";
+import { getSpace, listPeople } from "./queries";
 
 /** What Postgres answers when a row with that id is already there. */
 const TAKEN = "23505";
@@ -32,16 +33,22 @@ export async function openSpace(
   return spaceKey;
 }
 
-/** Adds someone to a household and returns their id. */
+/** Adds someone to a household and returns their id, one of its own or `id`. */
 export async function insertPerson(
   spaceKey: string,
   name: string,
+  id?: string,
 ): Promise<string> {
-  const space = await getSpace(spaceKey);
+  const [space, people] = await Promise.all([
+    getSpace(spaceKey),
+    listPeople(spaceKey),
+  ]);
+  // Two people who look the same can't be told apart until one is changed.
+  const hair = freshHair(people.map(({ avatar }) => figureOf(avatar).hair));
   const added = unwrapRow(
     await db(spaceKey)
       .from("people")
-      .insert({ space_id: space.id, name })
+      .insert({ id, space_id: space.id, name, avatar: { hair } })
       .select("id")
       .single(),
   );
