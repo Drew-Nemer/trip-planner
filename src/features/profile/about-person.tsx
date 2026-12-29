@@ -7,6 +7,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { SlidingSegments } from "@/components/kit/motion";
 import { useKept } from "@/components/kit/panel-words";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
+import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { FieldRow } from "@/components/saved-field";
 import { setMe } from "@/features/accounts/actions";
@@ -43,6 +44,7 @@ export function AboutPerson({
   const [isOddYear, setOddYear] = useState(false);
   const typed = useKept(isOpen);
   const thisYear = new Date().getFullYear();
+  const notSaved = `Not saved: use a year from ${EARLIEST_BIRTH_YEAR} to ${thisYear}`;
 
   return (
     <>
@@ -61,6 +63,8 @@ export function AboutPerson({
         isOpen={isOpen}
         mayClose={typed.keep}
         onClose={() => {
+          // Said again outside, for a year that was left half typed.
+          if (isOddYear) toast(notSaved, { tone: "problem" });
           setOddYear(false);
           setOpen(false);
         }}
@@ -110,7 +114,7 @@ export function AboutPerson({
           )}
         >
           {isOddYear
-            ? `Not saved: use a year from ${EARLIEST_BIRTH_YEAR} to ${thisYear}.`
+            ? `${notSaved}.`
             : "Optional. Packing suggestions go by sex."}
         </p>
         <div className="mt-3">
