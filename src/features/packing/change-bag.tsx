@@ -1,18 +1,18 @@
 "use client";
 
-import { Ellipsis, Pencil, X } from "lucide-react";
+import { Layers2, Pencil, Shapes, Trash2, X } from "lucide-react";
 import {
   type ReactNode,
-  useId,
+  useEffect,
   useOptimistic,
   useRef,
   useState,
   useTransition,
 } from "react";
+import { type Kept, PanelName, useKept } from "@/components/kit/panel-words";
+import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
-import { RemoveButton } from "@/components/remove-button";
 import { saved } from "@/components/save-failed";
-import { SheetPanel, usePanel } from "@/components/sheet";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { figureOf } from "@/features/spaces/avatar";
 import type { Bag, Person } from "@/lib/database.types";
@@ -24,101 +24,170 @@ import {
   changeBag,
   deleteBag,
   leaveBagBehind,
+  putBagIn,
   restoreItems,
 } from "./actions";
-import { Kinds, Standing } from "./add-bag";
+import { BAG_TILE, Kinds, Standing } from "./add-bag";
 import {
   BAG_COLOR_VALUES,
   BAG_COLORS,
+  BAG_KIND_VALUES,
+  type BagOnTrip,
+  insideOf,
+  isOrganizer,
   MAX_POCKETS,
   parsePockets,
   readKind,
+  standing,
 } from "./bags";
-import { usePacking } from "./selection";
+import { placeOf, usePacking } from "./selection";
 
-const PENCIL =
-  "-my-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-foreground/5 hover:text-foreground";
-const TILE =
-  "press cursor-pointer rounded-[18px] outline-offset-0 aria-pressed:bg-white aria-pressed:outline-[2.5px] aria-pressed:outline-foreground";
+/** A choice with a picture and a word side by side. */
+const CHOICE = `${BAG_TILE} flex h-14 max-w-full flex-auto items-center justify-center gap-2 bg-white/70 px-2`;
+const WIDE =
+  "press mt-1.5 h-12 w-full cursor-pointer rounded-[18px] bg-white/70 text-base font-bold";
 
-/** A bag on the packing page: change it, leave it home, or delete it. */
-export function EditBag({
-  bag,
-  people,
-  className = PENCIL,
-  children = <Pencil className="size-4" aria-hidden />,
-  onGone,
-}: {
-  bag: Bag;
-  people: Person[];
-  className?: string;
-  children?: ReactNode;
-  /** Once it is not coming any more. */
-  onGone?: () => void;
-}) {
-  const { spaceKey, tripId, items } = usePacking();
-  const inside = items.filter((item) => item.bag_id === bag.id);
+/** The pencil beside a bag's name in the list, and the bag it opens. */
+export function EditBag({ bag, people }: { bag: BagOnTrip; people: Person[] }) {
+  const [isOpen, setOpen] = useState(false);
   return (
-    <ChangeBag
-      spaceKey={spaceKey}
-      bag={bag}
-      people={people}
-      className={className}
-      onGone={onGone}
-      footer={
-        <RemoveButton
-          className="press mt-2 h-12 w-full cursor-pointer rounded-[18px] bg-white/70 font-bold"
-          gone={`${bag.name} stays home`}
-          remove={async () => {
-            await leaveBagBehind(spaceKey, tripId, bag.id);
-            onGone?.();
-          }}
-          restore={async () => {
-            await bringBag(spaceKey, tripId, bag.id);
-            if (inside.length > 0) await restoreItems(spaceKey, inside);
-          }}
-        >
-          Leave it home
-        </RemoveButton>
-      }
-    >
-      {children}
-    </ChangeBag>
+    <>
+      <button
+        type="button"
+        className="-my-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+        aria-label={`Change ${bag.name}`}
+        onClick={() => setOpen(true)}
+      >
+        <Pencil className="size-4" aria-hidden />
+      </button>
+      <TripBagPanel
+        bag={bag}
+        people={people}
+        isOpen={isOpen}
+        onClose={() => setOpen(false)}
+      />
+    </>
   );
 }
 
-/**
- * Something to tap, and the bag it opens: as large as it fits, then in every
- * color, then whose it is. A tap on any of them does it, there is nothing to
- * save. The name is changed where it stands, and what is seldom wanted waits
- * behind the three dots: another kind, its pockets, and deleting it.
- */
-export function ChangeBag({
+/** A bag on the profile, and the panel a tap on it opens. */
+export function ProfileBag({
   spaceKey,
-  bag: savedBag,
+  bag,
   people,
   className,
   children,
-  footer,
-  onGone,
 }: {
   spaceKey: string;
   bag: Bag;
   people: Person[];
-  className?: string;
+  className: string;
   children: ReactNode;
-  footer?: ReactNode;
-  onGone?: () => void;
 }) {
-  const { isThere, open, panel } = usePanel();
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className={className}
+        aria-label={`Change ${bag.name}`}
+        onClick={() => setOpen(true)}
+      >
+        {children}
+      </button>
+      <BagPanel
+        spaceKey={spaceKey}
+        bag={bag}
+        people={people}
+        isOpen={isOpen}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
+/** A bag that is coming: change it, put it in another one, or leave it home. */
+export function TripBagPanel({
+  bag,
+  people,
+  isOpen,
+  onClose,
+}: {
+  bag: BagOnTrip;
+  people: Person[];
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const { spaceKey, tripId, leg, items, bags, run } = usePacking();
+  const inside = items.filter((item) => item.bag_id === bag.id);
+  const small = insideOf(bags, bag.id).map(({ id }) => id);
+
+  const leaveHome = () =>
+    run(
+      `${bag.name} stays home`,
+      () => leaveBagBehind(spaceKey, tripId, bag.id),
+      async () => {
+        await bringBag(spaceKey, tripId, bag.id, bag.inside);
+        if (small.length > 0) await putBagIn(spaceKey, tripId, small, bag.id);
+        if (inside.length > 0) {
+          await restoreItems(spaceKey, inside.map(placeOf), leg);
+        }
+      },
+    );
+
+  return (
+    <BagPanel
+      spaceKey={spaceKey}
+      bag={bag}
+      people={people}
+      isOpen={isOpen}
+      onClose={onClose}
+    >
+      {isOrganizer(bag) && <GoesIn bag={bag} />}
+      <button
+        type="button"
+        className={WIDE}
+        onClick={() => {
+          onClose();
+          leaveHome();
+        }}
+      >
+        Leave it home
+      </button>
+    </BagPanel>
+  );
+}
+
+/**
+ * One bag: large, then in every color, then whose it is. A tap on any of them
+ * does it, so there is nothing to save. The name is changed where it stands,
+ * and what is seldom wanted waits behind the three dots: another kind, its
+ * pockets, and deleting it.
+ */
+function BagPanel({
+  spaceKey,
+  bag: savedBag,
+  people,
+  isOpen,
+  onClose,
+  children,
+}: {
+  spaceKey: string;
+  bag: Bag;
+  people: Person[];
+  isOpen: boolean;
+  onClose: () => void;
+  /** What can be done with it on this trip. */
+  children?: ReactNode;
+}) {
+  const [page, setPage] = useState<"kind" | "pockets" | null>(null);
   const [bag, show] = useOptimistic(savedBag, (now: Bag, to: BagChanges) => ({
     ...now,
     ...to,
   }));
   const [, startTransition] = useTransition();
+  const typed = useKept(isOpen);
   const kind = readKind(bag.kind);
-  const [isMore, setIsMore] = useState(false);
-  const more = useId();
 
   const change = (to: BagChanges) =>
     startTransition(async () => {
@@ -126,58 +195,98 @@ export function ChangeBag({
       await saved(() => changeBag(spaceKey, bag.id, to));
     });
 
+  const remove = () =>
+    startTransition(async () => {
+      let gone: Awaited<ReturnType<typeof deleteBag>> | undefined;
+      await saved(async () => {
+        gone = await deleteBag(spaceKey, bag.id);
+      });
+      if (!gone) return;
+      const whole = gone;
+      onClose();
+      toast(`${bag.name} deleted`, {
+        action: {
+          label: "Undo",
+          onClick: () => saved(() => bringBagBack(spaceKey, whole)),
+        },
+      });
+    });
+
+  const back = async () => {
+    if (await typed.keep()) setPage(null);
+  };
+
   return (
-    <>
-      <button
-        type="button"
-        className={className}
-        aria-label={`Change ${bag.name}`}
-        onClick={() => {
-          setIsMore(false);
-          open();
-        }}
-      >
-        {children}
-      </button>
-      {isThere && (
-        <SheetPanel
-          {...panel}
-          title={
-            <BagName name={bag.name} onRename={(name) => change({ name })} />
-          }
-          tools={
-            <button
-              type="button"
-              className="btn-icon -mr-3"
-              aria-label="More for this bag"
-              aria-expanded={isMore}
-              aria-controls={more}
-              onClick={() => setIsMore(!isMore)}
-            >
-              <Ellipsis className="size-5" aria-hidden />
-            </button>
-          }
-        >
-          <div className="grid h-40 place-items-center">
-            <Standing bag={bag} carryOn={150} />
+    <SmallPanel
+      label={`Change ${bag.name}`}
+      isOpen={isOpen}
+      mayClose={typed.keep}
+      onClose={() => {
+        setPage(null);
+        onClose();
+      }}
+      onBack={page ? back : undefined}
+      acts={
+        page
+          ? []
+          : [
+              {
+                label: "Another kind",
+                icon: Shapes,
+                onChoose: () => setPage("kind"),
+              },
+              {
+                label: "Pockets",
+                icon: Layers2,
+                onChoose: () => setPage("pockets"),
+              },
+              { label: "Delete", icon: Trash2, onChoose: remove },
+            ]
+      }
+      title={
+        page ? (
+          <h2 className={PANEL_TITLE}>
+            {page === "kind" ? "Another kind" : "Pockets"}
+          </h2>
+        ) : (
+          <PanelName
+            key={bag.name}
+            label="Name of the bag"
+            name={bag.name}
+            ownName={bag.name}
+            max={40}
+            kept={typed}
+            onSave={async (name) =>
+              // A bag always has a name: none typed leaves it as it was.
+              !name.trim() || saved(() => changeBag(spaceKey, bag.id, { name }))
+            }
+          />
+        )
+      }
+    >
+      {page === "kind" && (
+        <Kinds
+          kinds={BAG_KIND_VALUES}
+          chosen={kind}
+          onPick={(to) => {
+            change({ kind: to });
+            setPage(null);
+          }}
+        />
+      )}
+      {page === "pockets" && (
+        <Pockets
+          pockets={bag.pockets}
+          kept={typed}
+          onChange={(pockets) => change({ pockets })}
+        />
+      )}
+      {!page && (
+        <>
+          <div className="grid h-42 place-items-center">
+            <Standing bag={bag} carryOn={148} />
           </div>
-          {kind !== "other" && (
-            <fieldset className="mt-3 grid grid-cols-5 gap-1.5">
-              <legend className="sr-only">Color</legend>
-              {[null, ...BAG_COLOR_VALUES].map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  aria-pressed={bag.color === color}
-                  aria-label={color ? BAG_COLORS[color].label : "Plain"}
-                  className={cn(TILE, "grid h-16 place-items-center")}
-                  onClick={() => change({ color })}
-                >
-                  <Standing bag={{ kind, color }} carryOn={56} />
-                </button>
-              ))}
-            </fieldset>
-          )}
+          <Colors bag={bag} onPick={(color) => change({ color })} />
           {people.length > 1 && (
             <fieldset className="mt-3 flex flex-wrap gap-1.5">
               <legend className="sr-only">Whose</legend>
@@ -198,66 +307,39 @@ export function ChangeBag({
               />
             </fieldset>
           )}
-          {footer}
-          <div id={more} hidden={!isMore && kind !== "other"}>
-            <h3 className="mt-5 mb-1 text-[15px] font-bold">Kind</h3>
-            <Kinds chosen={kind} onPick={(kind) => change({ kind })} />
-            <Pockets
-              pockets={bag.pockets}
-              onChange={(pockets) => change({ pockets })}
-            />
-            <RemoveButton
-              className="btn btn-danger mt-4"
-              gone={`${bag.name} deleted`}
-              remove={async () => {
-                const gone = await deleteBag(spaceKey, bag.id);
-                onGone?.();
-                return gone;
-              }}
-              restore={(gone) => bringBagBack(spaceKey, gone)}
-            >
-              Delete this bag
-            </RemoveButton>
-          </div>
-        </SheetPanel>
+          {children}
+        </>
       )}
-    </>
+    </SmallPanel>
   );
 }
 
-/** The panel's title is the bag's name, and typing over it renames the bag. */
-function BagName({
-  name,
-  onRename,
+/** The bag itself in every color. A zip bag and a carton come in one. */
+function Colors({
+  bag,
+  onPick,
 }: {
-  name: string;
-  onRename: (name: string) => void;
+  bag: Bag;
+  onPick: (color: BagChanges["color"]) => void;
 }) {
+  const kind = readKind(bag.kind);
+  if (kind === "zip_bag" || kind === "other") return null;
   return (
-    <label className="group flex cursor-text items-center gap-2">
-      <input
-        key={name}
-        data-saves-itself
-        aria-label="The bag’s name"
-        className="as-typed field-sizing-content min-w-12 max-w-full truncate rounded-md bg-transparent pr-1 italic outline-offset-4"
-        defaultValue={name}
-        maxLength={40}
-        size={Math.max(4, name.length)}
-        enterKeyHint="done"
-        onKeyDown={({ key, nativeEvent, currentTarget }) => {
-          if (key === "Enter" && !nativeEvent.isComposing) currentTarget.blur();
-        }}
-        onBlur={({ currentTarget }) => {
-          const typed = currentTarget.value.trim();
-          if (typed && typed !== name) onRename(typed);
-          else currentTarget.value = name;
-        }}
-      />
-      <Pencil
-        className="size-4 shrink-0 text-muted-foreground group-focus-within:invisible"
-        aria-hidden
-      />
-    </label>
+    <fieldset className="mt-2 grid grid-cols-5 gap-0.5">
+      <legend className="sr-only">Color</legend>
+      {[null, ...BAG_COLOR_VALUES].map((color) => (
+        <button
+          key={color}
+          type="button"
+          aria-pressed={bag.color === color}
+          aria-label={color ? BAG_COLORS[color].label : "Plain"}
+          className={cn(BAG_TILE, "grid h-16 place-items-center")}
+          onClick={() => onPick(color)}
+        >
+          <Standing bag={{ kind, color }} carryOn={56} />
+        </button>
+      ))}
+    </fieldset>
   );
 }
 
@@ -276,10 +358,7 @@ function Owner({
     <button
       type="button"
       aria-pressed={chosen}
-      className={cn(
-        TILE,
-        "flex h-14 min-w-0 flex-1 basis-24 items-center justify-center gap-2 bg-white/60 px-2",
-      )}
+      className={CHOICE}
       onClick={onPick}
     >
       <span className="flex shrink-0 -space-x-3">
@@ -299,12 +378,66 @@ function Owner({
   );
 }
 
+/** Which bag a small one lies in, or by itself. A tap does it, with Undo. */
+function GoesIn({ bag }: { bag: BagOnTrip }) {
+  const { spaceKey, tripId, bags } = usePacking();
+  const [inside, show] = useOptimistic(bag.inside);
+  const [, startTransition] = useTransition();
+  const big = standing(bags).filter((one) => !isOrganizer(one));
+  if (big.length === 0) return null;
+
+  const put = (into: string | null, words?: string) =>
+    startTransition(async () => {
+      show(into);
+      const isSaved = await saved(() =>
+        putBagIn(spaceKey, tripId, [bag.id], into),
+      );
+      if (!isSaved || !words) return;
+      toast(words, {
+        action: { label: "Undo", onClick: () => put(bag.inside) },
+      });
+    });
+
+  return (
+    <fieldset className="mt-3 flex flex-wrap gap-1.5">
+      <legend className="mb-1 pl-1.5 text-[15px] font-bold">Goes in</legend>
+      {[...big, null].map((into) => {
+        const isHere = inside === (into?.id ?? null);
+        return (
+          <button
+            key={into?.id ?? "alone"}
+            type="button"
+            aria-pressed={isHere}
+            className={CHOICE}
+            onClick={() => {
+              if (isHere) return;
+              put(
+                into?.id ?? null,
+                into
+                  ? `${bag.name} is in ${into.name}`
+                  : `${bag.name} goes by itself`,
+              );
+            }}
+          >
+            {into && <Standing bag={into} carryOn={38} />}
+            <span className="as-typed min-w-0 truncate font-bold">
+              {into?.name ?? "By itself"}
+            </span>
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
 /** The pockets it has, each with a cross, and a line to type one more. */
 function Pockets({
   pockets,
+  kept,
   onChange,
 }: {
   pockets: string[];
+  kept: Kept;
   onChange: (pockets: string[]) => void;
 }) {
   const line = useRef<HTMLInputElement>(null);
@@ -314,46 +447,49 @@ function Pockets({
     onChange(parsePockets([...pockets, field.value].join(",")));
     field.value = "";
   }
+  // One still being typed is added before the panel goes back or closes. Not
+  // on leaving the field: the panel would grow under the finger that taps.
+  useEffect(() =>
+    kept.add(async () => {
+      add();
+      return true;
+    }),
+  );
   return (
-    <>
-      <h3 className="mt-5 mb-1.5 text-[15px] font-bold">Pockets</h3>
-      <ul className="flex flex-wrap gap-1.5">
-        {pockets.map((pocket) => (
-          <li key={pocket}>
-            <button
-              type="button"
-              className="press as-typed flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-white/70 pr-2.5 pl-3.5 text-sm font-semibold"
-              aria-label={`Remove ${pocket}`}
-              onClick={() => {
-                onChange(pockets.filter((one) => one !== pocket));
-                toast(`${pocket} removed`, {
-                  action: { label: "Undo", onClick: () => onChange(pockets) },
-                });
-              }}
-            >
-              {pocket}
-              <X className="size-4 text-muted-foreground" aria-hidden />
-            </button>
-          </li>
-        ))}
-        {pockets.length < MAX_POCKETS && (
-          <li className="min-w-32 flex-1">
-            <input
-              ref={line}
-              data-saves-itself
-              aria-label="Add a pocket"
-              placeholder="Shoe side"
-              maxLength={40}
-              enterKeyHint="done"
-              className="as-typed h-11 w-full rounded-xl border-[1.5px] border-dashed border-foreground/35 bg-transparent px-3.5 text-sm font-semibold placeholder:font-medium placeholder:text-muted-foreground"
-              onKeyDown={({ key, nativeEvent }) => {
-                if (key === "Enter" && !nativeEvent.isComposing) add();
-              }}
-              onBlur={add}
-            />
-          </li>
-        )}
-      </ul>
-    </>
+    <ul className="mt-3 flex flex-wrap gap-1.5 pb-1">
+      {pockets.map((pocket) => (
+        <li key={pocket}>
+          <button
+            type="button"
+            className="press as-typed flex h-11 cursor-pointer items-center gap-2 rounded-[14px] bg-white/80 pr-2.5 pl-3.5 font-semibold"
+            aria-label={`Remove ${pocket}`}
+            onClick={() => {
+              onChange(pockets.filter((one) => one !== pocket));
+              toast(`${pocket} removed`, {
+                action: { label: "Undo", onClick: () => onChange(pockets) },
+              });
+            }}
+          >
+            {pocket}
+            <X className="size-4 text-muted-foreground" aria-hidden />
+          </button>
+        </li>
+      ))}
+      {pockets.length < MAX_POCKETS && (
+        <li className="min-w-36 flex-1">
+          <input
+            ref={line}
+            aria-label="Add a pocket"
+            placeholder="Shoe side"
+            maxLength={40}
+            enterKeyHint="done"
+            className="as-typed h-11 w-full rounded-[14px] border-[1.5px] border-dashed border-foreground/40 bg-transparent px-3.5 text-base font-semibold placeholder:font-medium placeholder:text-muted-foreground"
+            onKeyDown={({ key, nativeEvent }) => {
+              if (key === "Enter" && !nativeEvent.isComposing) add();
+            }}
+          />
+        </li>
+      )}
+    </ul>
   );
 }

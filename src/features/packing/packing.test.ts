@@ -539,6 +539,16 @@ describe("bags in a bag", () => {
     expect(second.name).toBe("Packing cube 2");
     expect(second.color).not.toBe(first.color);
   });
+
+  it("tells a second carry-on apart from the first", () => {
+    const first = newBag("carry_on", []);
+    expect(first).toMatchObject({ name: "Carry-on", color: null });
+    // A list brought over from elsewhere may write the kind with a dash.
+    expect(newBag("carry_on", [{ ...first, kind: "carry-on" }])).toMatchObject({
+      name: "Carry-on 2",
+      color: "blue",
+    });
+  });
 });
 
 describe("readDrop", () => {

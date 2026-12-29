@@ -611,7 +611,10 @@ export async function makeBag(
   spaceKey: string,
   tripId: string | null,
   kind: BagKind,
-  { inside = null, owner }: { inside?: string | null; owner?: string | null } = {},
+  {
+    inside = null,
+    owner,
+  }: { inside?: string | null; owner?: string | null } = {},
 ): Promise<Pick<Bag, "id" | "name">> {
   const client = db(spaceKey);
   const [space, trip, me, people, saved] = await Promise.all([

@@ -3,7 +3,7 @@ import { Sheet } from "@/components/sheet";
 import { StandingTile, TILE_BUTTON } from "@/components/standing-tile";
 import { BagChoices } from "@/features/packing/add-bag";
 import { bagOwner, sortBags } from "@/features/packing/bags";
-import { ChangeBag } from "@/features/packing/change-bag";
+import { ProfileBag } from "@/features/packing/change-bag";
 import { listHouseholdBags } from "@/features/packing/queries";
 import { BagPicture } from "@/features/pictures/bag-picture";
 import type { Person } from "@/lib/database.types";
@@ -29,7 +29,6 @@ export async function BagsSection({
           <RailItem>
             <Sheet
               title="Add a bag"
-              below="Tap the kind it is"
               triggerClassName={TILE_BUTTON}
               trigger={
                 <StandingTile
@@ -47,7 +46,7 @@ export async function BagsSection({
         )}
         {sortBags(bags, people).map((bag) => (
           <RailItem key={bag.id}>
-            <ChangeBag
+            <ProfileBag
               spaceKey={spaceKey}
               bag={bag}
               people={people}
@@ -58,7 +57,7 @@ export async function BagsSection({
                 name={bag.name}
                 detail={bagOwner(bag, people)}
               />
-            </ChangeBag>
+            </ProfileBag>
           </RailItem>
         ))}
       </Rail>

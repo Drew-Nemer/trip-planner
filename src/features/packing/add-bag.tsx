@@ -1,43 +1,52 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { type MouseEvent, type ReactNode, useTransition } from "react";
+import { type MouseEvent, useState, useTransition } from "react";
+import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
-import { Sheet } from "@/components/sheet";
 import type { Bag, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { addBagOfKind, bringBag, deleteBag, leaveBagBehind } from "./actions";
-import { BAG_KIND_VALUES, BAG_KINDS, type BagKind, bagOwner } from "./bags";
+import { bringBag, deleteBag, leaveBagBehind, makeBag } from "./actions";
+import { BAG_KINDS, type BagKind, bagOwner, TO_CARRY } from "./bags";
 import { BagPicture, standingHeight } from "./room/bag-picture";
 import { usePacking } from "./selection";
 
-const TILE =
-  "press flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-2xl pt-2 pb-1 text-center disabled:cursor-default disabled:opacity-50";
-const NAME = "as-typed w-full truncate px-0.5 text-sm leading-5 font-semibold";
+const NAME =
+  "line-clamp-2 text-sm leading-[1.15] font-semibold text-balance break-words";
 
-/** "Add a bag" on the packing page: one of hers, or a new one. */
+/** "Add a bag" on the packing page: one of theirs, or a new one. */
 export function AddBag({ people }: { people: Person[] }) {
   const { spaceKey, tripId, more } = usePacking();
+  const [isOpen, setOpen] = useState(false);
   return (
-    <Sheet
-      title="Add a bag"
-      below="Tap one and it comes along"
-      triggerClassName="chip press min-h-11 cursor-pointer"
-      trigger={
-        <>
-          <Plus className="size-4" aria-hidden />
-          Add a bag
-        </>
-      }
-    >
-      <BagChoices
-        spaceKey={spaceKey}
-        tripId={tripId}
-        saved={more}
-        people={people}
-      />
-    </Sheet>
+    <>
+      <button
+        type="button"
+        className="chip press min-h-11 cursor-pointer"
+        onClick={() => setOpen(true)}
+      >
+        <Plus className="size-4" aria-hidden />
+        Add a bag
+      </button>
+      <SmallPanel
+        label="Add a bag"
+        title={<h2 className={PANEL_TITLE}>Add a bag</h2>}
+        fact={
+          <p className="text-[15px] leading-5 font-semibold text-muted-foreground">
+            Tap one and it comes along
+          </p>
+        }
+        isOpen={isOpen}
+        onClose={() => setOpen(false)}
+      >
+        <BagChoices
+          spaceKey={spaceKey}
+          trip={{ id: tripId, more }}
+          people={people}
+        />
+      </SmallPanel>
+    </>
   );
 }
 
@@ -48,15 +57,12 @@ export function AddBag({ people }: { people: Person[] }) {
  */
 export function BagChoices({
   spaceKey,
-  tripId = null,
-  saved: own = [],
+  trip,
   people = [],
 }: {
   spaceKey: string;
-  /** The trip it comes along on. Without one it is only kept. */
-  tripId?: string | null;
-  /** The household's bags that are not coming yet. */
-  saved?: Bag[];
+  /** Where it comes along, and the household's bags that don't yet. */
+  trip?: { id: string; more: Bag[] };
   people?: Person[];
 }) {
   const [isPending, startTransition] = useTransition();
@@ -70,7 +76,7 @@ export function BagChoices({
       await saved(async () => {
         const { name, undo } = await save();
         currentTarget.closest("dialog")?.close();
-        toast(tripId ? `${name} is coming` : `${name} added`, {
+        toast(trip ? `${name} is coming` : `${name} added`, {
           action: { label: "Undo", onClick: () => saved(undo) },
         });
       });
@@ -78,10 +84,10 @@ export function BagChoices({
 
   return (
     <>
-      {tripId && own.length > 0 && (
+      {trip && trip.more.length > 0 && (
         <>
-          <ul className="grid grid-cols-3 gap-x-1.5 gap-y-2">
-            {own.map((bag) => (
+          <ul className="mt-3 grid grid-cols-3 gap-x-1.5 gap-y-2">
+            {trip.more.map((bag) => (
               <li key={bag.id} className="min-w-0">
                 <button
                   type="button"
@@ -89,10 +95,10 @@ export function BagChoices({
                   disabled={isPending}
                   onClick={(event) =>
                     add(event, async () => {
-                      await bringBag(spaceKey, tripId, bag.id);
+                      await bringBag(spaceKey, trip.id, bag.id);
                       return {
                         name: bag.name,
-                        undo: () => leaveBagBehind(spaceKey, tripId, bag.id),
+                        undo: () => leaveBagBehind(spaceKey, trip.id, bag.id),
                       };
                     })
                   }
@@ -100,7 +106,7 @@ export function BagChoices({
                   <span className="mb-1.5 grid h-24 place-items-center rounded-[18px] bg-white/80">
                     <Standing bag={bag} carryOn={78} />
                   </span>
-                  <span className={cn(NAME, "block")}>{bag.name}</span>
+                  <span className={cn(NAME, "as-typed")}>{bag.name}</span>
                   {people.length > 1 && (
                     <span className="as-typed block truncate text-xs leading-4 text-muted-foreground">
                       {bagOwner(bag, people) ?? "Shared"}
@@ -110,14 +116,15 @@ export function BagChoices({
               </li>
             ))}
           </ul>
-          <h3 className="mt-4 mb-1 text-[15px] font-bold">A new one</h3>
+          <h3 className="mt-3.5 pl-1.5 text-[15px] font-bold">A new one</h3>
         </>
       )}
       <Kinds
+        kinds={TO_CARRY}
         disabled={isPending}
         onPick={(kind, event) =>
           add(event, async () => {
-            const bag = await addBagOfKind(spaceKey, kind, tripId);
+            const bag = await makeBag(spaceKey, trip?.id ?? null, kind);
             return { name: bag.name, undo: () => deleteBag(spaceKey, bag.id) };
           })
         }
@@ -126,34 +133,33 @@ export function BagChoices({
   );
 }
 
-/** The kinds of bag to choose from, each drawn. "Something else" is no choice. */
+/** Kinds of bag to choose from, each drawn. */
 export function Kinds({
+  kinds,
   chosen,
   disabled,
   onPick,
 }: {
+  kinds: readonly BagKind[];
   chosen?: BagKind;
   disabled?: boolean;
   onPick: (kind: BagKind, event: MouseEvent<HTMLElement>) => void;
 }) {
   return (
-    <ul className="-mx-1 grid grid-cols-4 gap-x-1 gap-y-1">
-      {BAG_KIND_VALUES.filter((kind) => kind !== "other").map((kind) => (
+    <ul className="mt-1 grid grid-cols-4 gap-1">
+      {kinds.map((kind) => (
         <li key={kind} className="min-w-0">
           <button
             type="button"
-            className={cn(
-              TILE,
-              kind === chosen && "bg-white outline-2 outline-foreground",
-            )}
+            className={cn(BAG_TILE, "w-full pt-1.5 pb-1 text-center")}
             aria-pressed={chosen && kind === chosen}
             disabled={disabled}
             onClick={(event) => onPick(kind, event)}
           >
-            <span className="flex h-19 items-end">
+            <span className="mb-1 grid h-19 place-items-end justify-items-center">
               <Standing bag={{ kind, color: null }} carryOn={68} />
             </span>
-            <span className={cn(NAME, "text-[13px]")}>
+            <span className={cn(NAME, "min-h-7.5 text-[13px] tracking-tight")}>
               {BAG_KINDS[kind].label}
             </span>
           </button>
@@ -163,6 +169,10 @@ export function Kinds({
   );
 }
 
+/** Something to choose, outlined in ink once it is chosen. */
+export const BAG_TILE =
+  "press cursor-pointer rounded-[18px] disabled:opacity-50 aria-pressed:bg-white aria-pressed:outline-[2.5px] aria-pressed:outline-foreground";
+
 /** A bag with a shadow under it, as large as it is beside a carry-on. */
 export function Standing({
   bag,
@@ -170,7 +180,7 @@ export function Standing({
 }: {
   bag: Pick<Bag, "kind" | "color">;
   carryOn: number;
-}): ReactNode {
+}) {
   return (
     <BagPicture
       bag={bag}
