@@ -97,6 +97,38 @@ describe("reading what is typed", () => {
     expect(draft("Lodge Sun", { kind: "stay" }).until).toBeNull();
   });
 
+  it("lasts the nights the words say, unless a day is picked", () => {
+    const one = draft("Harbor Hotel, 1 night Fri");
+    expect(one).toMatchObject({ title: "Harbor Hotel", day: FRI, until: SAT });
+    expect(draft("The Marlowe for two nights Fri 3pm")).toMatchObject({
+      title: "The Marlowe",
+      kind: "stay",
+      when: { at: 15 * 60 },
+      until: SUN,
+    });
+    // It says more than the nights without a bed it was started from.
+    expect(
+      draft("Harbor Hotel, 1 night", staying(SUN, { day: FRI })),
+    ).toMatchObject({ title: "Harbor Hotel", until: SAT, status: "booked" });
+    expect(
+      draft("Harbor Hotel, 1 night", staying(SUN, { day: FRI, until: SUN }))
+        .until,
+    ).toBe(SUN);
+    expect(draft("Harbor Hotel 3-night stay Fri").until).toBe("2027-01-04");
+    expect(draft("3 nights at the inn Fri")).toMatchObject({
+      title: "3 nights at the inn",
+      until: "2027-01-04",
+    });
+  });
+
+  it.each([
+    "Jazz festival 3 nights",
+    "Sledding one night",
+    "Route 66 night drive",
+  ])("sees no stay in %s", (words) => {
+    expect(draft(words)).toMatchObject({ until: null, title: words });
+  });
+
   it("is a booked stay when it was started from nights without a bed", () => {
     const nights = (picks: Picks) => staying(SUN, picks);
     expect(draft("Harbor Hotel 3pm", nights({ day: SAT }))).toMatchObject({

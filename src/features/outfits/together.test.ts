@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { slotTyped } from "./garments";
-import { takesPlaceOf } from "./together";
+import { typedPieces } from "./sets";
+import { takenOffBy, takesPlaceOf } from "./together";
 
 const piece = (name: string) => ({ name, slot: slotTyped(name, "top") });
 const both = (a: string, b: string) => [
@@ -45,5 +46,31 @@ describe("takesPlaceOf", () => {
     ["Jeans", "White tee"],
   ])("%s and %s go together", (a, b) => {
     expect(both(a, b)).toEqual([false, false]);
+  });
+});
+
+describe("takenOffBy", () => {
+  const typed = (text: string, wearing: string[]) =>
+    takenOffBy(typedPieces(text, []).map(piece), wearing.map(piece)).map(
+      ({ name }) => name,
+    );
+
+  it.each([
+    ["purple pant suit, silver heels", ["Black slip dress", "Black boots"]],
+    ["pink skirt suit", ["Black slip dress"]],
+    ["pajama set", ["Black slip dress"]],
+    ["white tee, jeans", ["Black slip dress"]],
+  ])("%s goes on in place of a dress", (text, wearing) => {
+    expect(typed(text, wearing)).toEqual(wearing);
+  });
+
+  it.each([
+    ["denim jacket, black leggings", ["Black slip dress"]],
+    ["jeans", ["Black slip dress"]],
+    ["white tee", ["Black slip dress"]],
+    ["silver heels", ["Black slip dress"]],
+    ["navy suit", ["Gold necklace", "White shirt"]],
+  ])("%s leaves the rest on", (text, wearing) => {
+    expect(typed(text, wearing)).toEqual([]);
   });
 });

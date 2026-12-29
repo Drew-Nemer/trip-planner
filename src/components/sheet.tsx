@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -133,6 +134,7 @@ export function SheetPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
+  const name = useId();
   const waits = useRef(false);
   const typing = useRef<ReturnType<typeof watchTyping>>(null);
   const [asking, setAsking] = useState(false);
@@ -159,6 +161,7 @@ export function SheetPanel({
     // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
     <dialog
       ref={dialog}
+      aria-labelledby={name}
       className="sheet text-left"
       onClose={(event) => {
         if (!hasClosed(event)) return;
@@ -176,7 +179,9 @@ export function SheetPanel({
     >
       <div className="p-5 sm:p-6">
         <header className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="font-display text-2xl">{title}</h2>
+          <h2 id={name} className="font-display text-2xl">
+            {title}
+          </h2>
           <button
             type="button"
             aria-label="Close"

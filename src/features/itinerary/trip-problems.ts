@@ -27,6 +27,7 @@ import { isReturn, isTimeIn, planKind } from "./kinds";
 import {
   DAY_MINUTES,
   endsBeforeItStarts,
+  isFirm,
   isStay,
   slotOf,
   spanOf,
@@ -280,15 +281,17 @@ const coversNight = (stay: Activity, night: string) =>
 
 /**
  * The nights nobody has a bed for. A stay with no check-out day covers its
- * own night, and so does a train or a flight that runs through it.
+ * own night, and so does a train or a flight that runs through it. A stay that
+ * was skipped, or is only an idea, is no bed.
  */
 export function nightsWithoutAStay(
   nights: string[],
   plans: Activity[],
 ): string[] {
+  const firm = plans.filter(isFirm);
   return nights.filter(
     (night) =>
-      !plans.some((plan) =>
+      !firm.some((plan) =>
         isStay(plan)
           ? coversNight(plan, night)
           : plan.category === "travel" &&

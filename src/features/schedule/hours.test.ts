@@ -6,6 +6,7 @@ import {
   halfHourAt,
   hourLabel,
   isDark,
+  isEvening,
   snapped,
 } from "./hours";
 
@@ -35,6 +36,11 @@ describe("the hours", () => {
 
   it("are dark late and before dawn", () => {
     expect([4 * 60, 12 * 60, 21 * 60].map(isDark)).toEqual([true, false, true]);
+    expect([4 * 60, 17 * 60, 18 * 60].map(isEvening)).toEqual([
+      true,
+      false,
+      true,
+    ]);
   });
 });
 
