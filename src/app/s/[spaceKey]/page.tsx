@@ -1,15 +1,16 @@
-import { CircleHelp, Mountain } from "lucide-react";
+import { CircleHelp } from "lucide-react";
 import type { Metadata } from "next";
-import { Empty } from "@/components/empty";
 import { RememberSpace } from "@/components/resume-link";
 import { HelpButton } from "@/features/guide/help-button";
 import { AddButton } from "@/features/navigation/add-button";
+import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { ProfileLink } from "@/features/profile/profile-link";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { createTrip } from "@/features/trips/actions";
-import { listTrips } from "@/features/trips/queries";
+import { OpenCurrentTrip } from "@/features/trips/open-current";
+import { listTripScenes } from "@/features/trips/scenes";
 import { TripForm } from "@/features/trips/trip-form";
-import { TripList } from "@/features/trips/trip-list";
+import { TripPictures } from "@/features/trips/trip-pictures";
 import { visitorNow } from "@/lib/visitor-clock";
 
 export const metadata: Metadata = { title: "Trips" };
@@ -20,30 +21,33 @@ export default async function SpacePage({
   params: Promise<{ spaceKey: string }>;
 }) {
   const { spaceKey } = await params;
-  const space = await getSpace(spaceKey);
-  const [trips, people, now] = await Promise.all([
-    listTrips(spaceKey),
-    listPeople(spaceKey),
-    visitorNow(),
-  ]);
+  // A link that opens nothing says so here.
+  await getSpace(spaceKey);
+  const [people, now] = await Promise.all([listPeople(spaceKey), visitorNow()]);
+  const today = now?.slice(0, 10) ?? null;
+  const { coming, past } = await listTripScenes(
+    spaceKey,
+    people,
+    today ?? new Date().toISOString().slice(0, 10),
+  );
+  const [next] = coming;
+  const isOn = today !== null && next && next.start_date <= today;
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))] pb-10">
+    <main className="relative flex min-h-dvh flex-1 flex-col">
       <RememberSpace spaceKey={spaceKey} />
-      <header className="glass sticky top-[calc(0.625rem+var(--safe-top))] z-20 -mx-2.5 mb-5 flex min-h-14 items-center gap-1.5 rounded-[1.25rem] py-1 pr-2 pl-4">
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl leading-7">
-            {/* The smallest phones have no room for both words. */}
-            <span className="max-[359px]:hidden">Your trips</span>
-            <span className="min-[360px]:hidden">Trips</span>
-          </h1>
-          <p className="as-typed truncate text-xs leading-4 font-medium text-muted-foreground">
-            {space.name}
-          </p>
-        </div>
+      {next && (isOn || coming.length + past.length === 1) && (
+        <OpenCurrentTrip spaceKey={spaceKey} trip={next} />
+      )}
+      <header className="glass fixed inset-x-2.5 top-[calc(0.625rem+var(--safe-top))] z-20 flex min-h-14 items-center gap-1.5 rounded-[1.25rem] py-1 pr-2 pl-5 lg:inset-x-3 lg:top-[calc(0.75rem+var(--safe-top))] lg:min-h-15 lg:pl-7">
+        <h1 className="min-w-0 flex-1 font-display text-2xl leading-7 italic">
+          {/* The smallest phones have no room for both words. */}
+          <span className="max-[359px]:hidden">Your trips</span>
+          <span className="min-[360px]:hidden">Trips</span>
+        </h1>
         <HelpButton
           aria-label="Help and how-tos"
-          className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-secondary"
+          className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-2xl hover:bg-secondary"
         >
           <CircleHelp className="size-5" aria-hidden />
         </HelpButton>
@@ -56,15 +60,27 @@ export default async function SpacePage({
         </AddButton>
       </header>
 
-      {trips.length === 0 ? (
-        <Empty icon={Mountain} title="No trips yet">
-          Tap + Trip. A name and rough dates are enough to start.
-        </Empty>
+      {coming.length + past.length === 0 ? (
+        <>
+          <SceneryPicture
+            scene="countryside"
+            className="fixed inset-0 -z-1 h-lvh w-full"
+          />
+          <div className="px-6 pt-[calc(6.25rem+var(--safe-top))] lg:px-10 lg:pt-32">
+            <h2 className="font-display text-4xl leading-tight italic lg:text-6xl">
+              Where to first?
+            </h2>
+            <p className="mt-2 max-w-xs font-semibold">
+              Tap + Trip. A name and rough dates are enough to start.
+            </p>
+          </div>
+        </>
       ) : (
-        <TripList
+        <TripPictures
           spaceKey={spaceKey}
-          trips={trips}
-          today={now?.slice(0, 10) ?? null}
+          coming={coming}
+          past={past}
+          today={today}
         />
       )}
     </main>
