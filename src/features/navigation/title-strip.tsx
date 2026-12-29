@@ -150,10 +150,11 @@ export function TitleStrip({
         ? "narrow"
         : "small";
   const besideName = isCrowded ? "max-xl:hidden" : "max-md:hidden";
-  // A picture, such as the other person, never reads as the way back, and on a
-  // phone it is the only way there.
-  const hides = (to: Beside) =>
-    (turn?.onlyNames || turn?.isOne) && !to.picture ? besideName : undefined;
+  const isHidden = turn?.onlyNames || turn?.isOne;
+  // Faces are never hidden: on a phone they are the only way to the other
+  // person's looks.
+  const hides = ({ picture }: Beside) =>
+    isHidden && !picture ? besideName : undefined;
   // On a phone every bit counts once the way next door is an arrow.
   const isTight = arrows !== "small";
   // The calendar says how many days it shows, in the corner of a wide screen.
