@@ -2,9 +2,12 @@
 // to this phone while there is a connection.
 //
 // The app answers with a stamp that is the same as long as nothing in the
-// household changed. Each copy is kept with the stamp of its moment, so only
-// what is out of date is fetched again, and a round that was cut off goes on
-// where it stopped.
+// household changed, and one for each trip. Each copy is kept with the stamp of
+// its moment, so only what is out of date is fetched again, and a round that
+// was cut off goes on where it stopped.
+//
+// Every page costs the app work and the phone data. So after a change only the
+// open page is saved at once, and the others when the changes have stopped.
 
 const PAGES = "pages-v1";
 const ASSETS = "assets-v1";
@@ -18,13 +21,14 @@ const MEDIA = "/_next/static/media/";
 
 /**
  * What after the "?" makes a page of its own, by the area of a trip. The rest
- * is only a way of showing the same page. Same list as in `saved-copy.ts`.
+ * is only a way of showing the same page: the calendar goes to its day by
+ * itself. Same list as in `saved-copy.ts`.
  */
 const VIEWS = {
-  schedule: ["days", "day"],
+  schedule: ["days"],
   packing: ["bag"],
   leaving: ["day"],
-  outfits: ["view", "who", "days", "day"],
+  outfits: ["view", "who", "days"],
 };
 
 /** Most pages kept of one household. */
@@ -33,10 +37,13 @@ const MOST_PAGES = 160;
 const LANES = 2;
 /** A copy this old is taken again: the weather has moved on. */
 const OLD_MS = 6 * 60 * 60 * 1000;
-/** A change is brought to every day, bag and look at most this often. */
-const VIEWS_MS = 10 * 60 * 1000;
-/** The same for the trips that aren't open. */
-const OTHERS_MS = 60 * 60 * 1000;
+/** The same for one look or another view of a page, and for the other trips. */
+const OLD_VIEW_MS = 24 * 60 * 60 * 1000;
+const OLD_OTHER_MS = 3 * 24 * 60 * 60 * 1000;
+/** A change is brought to every look and view at most this often. */
+const VIEWS_MS = 30 * 60 * 1000;
+/** The same when the phone is put away, which may be the last chance. */
+const LAST_CHANCE_MS = 10 * 60 * 1000;
 /** Pictures that keep their name when they change are fetched again after this. */
 const PICTURE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Files of older releases are thrown away after this. */
@@ -82,14 +89,18 @@ async function fetchToKeep(address, options) {
 /**
  * What to look for when a page is asked for: the page exactly as asked, then
  * ever plainer ones. A look fills the page, whichever day it was opened from.
+ * For one day of the wardrobe all days stand in, which go to that day.
  * Same rule as `copiesOf` in `saved-copy.ts`.
  */
 function copiesOf({ pathname, searchParams }) {
   const area = pathname.split("/")[5];
   const names = searchParams.get("look") ? ["look"] : (VIEWS[area] ?? []);
+  const isOneDay = area === "outfits" && searchParams.get("day");
+  const saidOf = (name) =>
+    name === "days" && isOneDay ? "all" : searchParams.get(name);
   const said = names
-    .filter((name) => searchParams.get(name))
-    .map((name) => `${name}=${encodeURIComponent(searchParams.get(name))}`);
+    .filter(saidOf)
+    .map((name) => `${name}=${encodeURIComponent(saidOf(name))}`);
   return [
     ...said.map(
       (_, at) => `${pathname}?${said.slice(0, said.length - at).join("&")}`,
@@ -240,12 +251,15 @@ function* linksIn(html, household) {
   }
 }
 
-/** What the household looks like now, or "" when the app doesn't say. */
-async function stampOf(household) {
+/** What the household and each trip look like now, if the app says so. */
+async function stampsOf(household) {
   const response = await fetchToKeep(`${household}/stamp`, {
     cache: "no-store",
   });
-  return response.ok ? (await response.json()).stamp : "";
+  const { stamp = "", trips = {} } = response.ok ? await response.json() : {};
+  /** The one that says whether this page has changed. */
+  const of = (path) => trips[TRIP.exec(path)?.[0].split("/")[4]] ?? stamp;
+  return { stamp, of };
 }
 
 const indexOf = (household) => `${household}/kept-index`;
@@ -263,13 +277,17 @@ async function readIndex(cache, household) {
 let round = 0;
 
 /**
- * Saves what is out of date: the page that is `open`, the `pages` of its
- * trip, that trip's days, bags and looks, and then the pages of the other
- * trips. Their days and bags follow once they are opened. It finds the pages
- * by their links. Stops quietly when the connection goes. `only` saves the
- * open page alone.
+ * Saves the page that is `open`, the `pages` of its trip and that trip's days,
+ * bags and looks, and then the plain pages of the other trips. It finds the
+ * pages by their links. Stops quietly when the connection goes. How much of
+ * it, `when` says:
+ *
+ * - `saved`: something was just changed. The open page alone.
+ * - `opened`: also what this trip has no copy of yet, or an old one.
+ * - `settled`: everything that is out of date. The changes have stopped.
+ * - `leaving`: the same, but not the other trips. The phone is put away.
  */
-async function keep({ open, pages = [], only = false }) {
+async function keep({ open, pages = [], when = "settled" }) {
   const household = HOUSEHOLD.exec(open)?.[0];
   if (!household) return;
   const mine = ++round;
@@ -277,7 +295,7 @@ async function keep({ open, pages = [], only = false }) {
   const files = noFiles();
   const tried = new Set();
   try {
-    const stamp = await stampOf(household);
+    const stamps = await stampsOf(household);
     const index = await readIndex(cache, household);
     const know = (path) => {
       index.pages[path] ??= null;
@@ -285,6 +303,13 @@ async function keep({ open, pages = [], only = false }) {
     };
     index.trip = TRIP.exec(open)?.[0] ?? index.trip;
     for (const path of [open, household, ...pages]) know(path);
+    // A page says what the household looked like. If that is still so, then so
+    // is its trip, and a change in another trip won't matter to it.
+    for (const [path, kept] of Object.entries(index.pages)) {
+      if (kept && stamps.stamp && kept[0] === stamps.stamp) {
+        kept[0] = stamps.of(path);
+      }
+    }
 
     const rank = (path) => {
       if (path === open) return 0;
@@ -294,26 +319,36 @@ async function keep({ open, pages = [], only = false }) {
       if (!trip) return 4;
       return (trip === index.trip ? 2 : 5) + (path.includes("?") ? 1 : 0);
     };
-    const [here] = open.split("?");
-    const isDue = (path) => {
+    /** Whether its copy will do: not too old, or too old for one behind. */
+    const isGood = (path, oldMs, behindMs) => {
       const kept = index.pages[path];
-      const isOther = rank(path) > 4;
-      const [plain, view] = path.split("?");
-      if (!kept) return !(isOther && view);
+      if (!kept) return false;
       const age = Date.now() - kept[1];
-      if (age > OLD_MS) return true;
-      if (stamp && kept[0] === stamp) return false;
-      if (age > (isOther ? OTHERS_MS : VIEWS_MS)) return true;
-      // Changes are most likely in the bag or on the day next to this one.
-      return stamp !== "" && !isOther && (!view || plain === here);
+      // Without a stamp there is only the age to go by.
+      const isSame = !stamps.stamp || kept[0] === stamps.of(path);
+      return age <= (isSame ? oldMs : Math.min(oldMs, behindMs));
+    };
+    const isDue = (path) => {
+      if (path === open) return !isGood(path, OLD_MS, 0);
+      if (when === "saved") return false;
+      const isView = path.includes("?");
+      if (rank(path) > 4) {
+        // The bags and looks of another trip follow once it is opened.
+        const isWanted = when === "settled" && (index.pages[path] || !isView);
+        return isWanted && !isGood(path, OLD_OTHER_MS, VIEWS_MS);
+      }
+      const oldMs = isView ? OLD_VIEW_MS : OLD_MS;
+      if (when === "opened") return !isGood(path, oldMs, oldMs);
+      // What is in each bag changes most, and is wanted most.
+      const isPlain = !isView || path.includes("/packing?");
+      const viewsMs = when === "leaving" ? LAST_CHANCE_MS : VIEWS_MS;
+      return !isGood(path, oldMs, isPlain ? 0 : viewsMs);
     };
     const next = () => {
       const known = Object.keys(index.pages)
         .sort((one, other) => rank(one) - rank(other))
         .slice(0, MOST_PAGES);
-      return known.find(
-        (path) => !tried.has(path) && (path === open || !only) && isDue(path),
-      );
+      return known.find((path) => !tried.has(path) && isDue(path));
     };
     const lane = async () => {
       for (;;) {
@@ -331,7 +366,9 @@ async function keep({ open, pages = [], only = false }) {
         } else if (isPage(response) && !wentWrong(html)) {
           await keepFilesOf(html, household, files);
           await keepPage(cache, path, html, response);
-          index.pages[path] = [stampIn(html), Date.now()];
+          const stamp = stampIn(html);
+          const isNow = stamp !== "" && stamp === stamps.stamp;
+          index.pages[path] = [isNow ? stamps.of(path) : stamp, Date.now()];
           for (const link of linksIn(html, household)) know(link);
         }
         if (mine !== round) return;
@@ -339,7 +376,7 @@ async function keep({ open, pages = [], only = false }) {
       }
     };
     await Promise.all(Array.from({ length: LANES }, lane));
-    if (only) return;
+    if (when === "saved") return;
     for (const file of files.later) {
       if (mine !== round) return;
       await keepFile(file, files);
