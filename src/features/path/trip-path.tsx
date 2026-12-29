@@ -41,7 +41,7 @@ import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { besideOf } from "./beside";
+import { besideOf, makeRoom } from "./beside";
 import { clamp, type Hill, mix, see, share, under } from "./hill";
 import { LANDS, paint, slabsOn, treesFor } from "./paint";
 import { isRide, type PathDay } from "./path-days";
@@ -586,12 +586,14 @@ export function TripPath({
         { least: 0.9 },
       );
     }
-    for (const [index, walker] of walkers.entries()) {
-      const { x, y } = standsAt(walker, index);
+    const stands = walkers.map(standsAt);
+    const apart = held ? stands : makeRoom(stands, size.man * 0.29);
+    for (const [index, { id }] of walkers.entries()) {
+      const { x, y } = apart[index];
       put(
-        `walker-${walker.id}`,
+        `walker-${id}`,
         { x, y: y - 1 },
-        { front: 2001 + (held === walker.id ? 500 : 0) },
+        { front: 2001 + (held === id ? 500 : 0) },
       );
     }
   }, [

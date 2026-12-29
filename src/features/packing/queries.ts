@@ -12,8 +12,8 @@ export async function listPackingItems(
       .from("packing_items")
       .select("*")
       .eq("trip_id", tripId)
+      // Things added in one go share a time, and must not change places.
       .order("created_at")
-      // Things added together have one time. They keep one order as well.
       .order("id"),
   );
 }
