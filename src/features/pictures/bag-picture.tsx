@@ -1,0 +1,70 @@
+import type { StaticImageData } from "next/image";
+import type { CSSProperties } from "react";
+import {
+  BAG_COLOR_VALUES,
+  type BagColor,
+  type BagKind,
+} from "@/features/packing/bags";
+import type { Bag } from "@/lib/database.types";
+import { cn } from "@/lib/utils";
+import backpack from "./bags/backpack.webp";
+import carryOn from "./bags/carry-on.webp";
+import carton from "./bags/carton.webp";
+import duffel from "./bags/duffel.webp";
+import garment from "./bags/garment.webp";
+import handbag from "./bags/handbag.webp";
+import suitcase from "./bags/suitcase.webp";
+import toiletry from "./bags/toiletry.webp";
+import tote from "./bags/tote.webp";
+
+/** Each file but the carton is a row: plain first, then the colors in order. */
+const COLORS_IN_ROW = 1 + BAG_COLOR_VALUES.length;
+
+const ROWS: Partial<Record<BagKind, StaticImageData>> = {
+  suitcase,
+  carry_on: carryOn,
+  backpack,
+  duffel,
+  tote,
+  handbag,
+  toiletry,
+  garment,
+};
+
+/**
+ * A bag standing up, drawn as its kind and in its own color, so two
+ * suitcases can be told apart. It fits the height it is given with
+ * `--tall`, and narrows a wide bag to `--wide`. It only decorates: the bag's
+ * name is always written beside it.
+ */
+export function BagPicture({
+  bag,
+  className,
+}: {
+  bag: Pick<Bag, "kind" | "color">;
+  className?: string;
+}) {
+  const row = ROWS[bag.kind as BagKind];
+  const picture = row ?? carton;
+  const cells = row ? COLORS_IN_ROW : 1;
+  // An unknown color is found nowhere, which lands on plain.
+  const cell = row ? BAG_COLOR_VALUES.indexOf(bag.color as BagColor) + 1 : 0;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "block w-[min(var(--wide,5.5rem),calc(var(--tall,5rem)*var(--shape)))] bg-no-repeat",
+        className,
+      )}
+      style={
+        {
+          "--shape": picture.width / cells / picture.height,
+          aspectRatio: "var(--shape)",
+          backgroundImage: `url(${picture.src})`,
+          backgroundSize: `${cells * 100}% 100%`,
+          backgroundPosition: `${cells > 1 ? (cell / (cells - 1)) * 100 : 0}% 0`,
+        } as CSSProperties
+      }
+    />
+  );
+}

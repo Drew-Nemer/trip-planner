@@ -5,6 +5,7 @@ import type { Pet } from "@/lib/database.types";
 import type { ActionResult } from "@/lib/forms";
 import { careNotes } from "./care";
 import { PET_KIND_VALUES, PET_KINDS } from "./kinds";
+import { PetPicture } from "./pet-picture";
 
 const NOTES = [
   {
@@ -61,25 +62,23 @@ export function PetForm({
 
       <fieldset>
         <legend className="field-label">Kind</legend>
-        <div className="flex flex-wrap gap-2">
-          {PET_KIND_VALUES.map((value) => {
-            const { label, icon: Icon } = PET_KINDS[value];
-            return (
-              <label
-                key={value}
-                className="chip cursor-pointer has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground"
-              >
-                <input
-                  type="radio"
-                  name="kind"
-                  value={value}
-                  defaultChecked={(pet?.kind ?? "cat") === value}
-                  className="sr-only"
-                />
-                <Icon className="size-4" aria-hidden /> {label}
-              </label>
-            );
-          })}
+        <div className="grid grid-cols-4 gap-2">
+          {PET_KIND_VALUES.map((value) => (
+            <label
+              key={value}
+              className="press flex cursor-pointer flex-col items-center gap-1 rounded-2xl bg-secondary px-0.5 pt-2 pb-1.5 text-[13px] leading-4 font-semibold has-checked:ring-2 has-checked:ring-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-4"
+            >
+              <input
+                type="radio"
+                name="kind"
+                value={value}
+                defaultChecked={(pet?.kind ?? "cat") === value}
+                className="sr-only"
+              />
+              <PetPicture kind={value} className="h-12" />
+              {PET_KINDS[value].label}
+            </label>
+          ))}
         </div>
       </fieldset>
 

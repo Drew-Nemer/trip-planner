@@ -121,7 +121,11 @@ export function AddThing({
             Name
           </label>
           <input
-            ref={input}
+            ref={(element) => {
+              // Where a dialog puts the cursor when it opens.
+              element?.setAttribute("autofocus", "");
+              input.current = element;
+            }}
             id={id}
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -130,8 +134,6 @@ export function AddThing({
             enterKeyHint="done"
             autoComplete="off"
             maxLength={300}
-            // biome-ignore lint/a11y/noAutofocus: typing a name is all this panel is for
-            autoFocus
           />
           {souvenir && (
             <div className="mt-2.5 flex flex-wrap gap-2">

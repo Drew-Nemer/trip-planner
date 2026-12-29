@@ -1,40 +1,54 @@
+"use client";
+
 import { Plus } from "lucide-react";
-import type { ReactNode } from "react";
-import { Sheet } from "@/components/sheet";
+import type { ComponentProps, ReactNode } from "react";
+import { SheetPanel, usePanel } from "@/components/sheet";
 
 /**
- * The one button that adds, at the end of the title strip. It says what it
- * adds on this page, "+ Plan" or "+ Outfit", and opens the panel for it.
+ * The plus at the end of every page's strip, for a panel that opens
+ * beside the page. `AddButton` is the same one with a dialog behind it.
  */
+export function PlusButton({
+  label,
+  ...button
+}: Omit<ComponentProps<"button">, "children" | "className" | "type"> & {
+  /** What it adds here, read out and shown to a mouse: "Add a plan". */
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="strip-tool strip-add"
+      {...button}
+    >
+      <Plus className="size-5.5" strokeWidth={2.4} aria-hidden />
+    </button>
+  );
+}
+
+/** The plus of a page that adds one thing, with the panel for it. */
 export function AddButton({
-  adds,
   title,
   id,
   children,
 }: {
-  /** One word, for a small screen: "Plan", "Outfit". */
-  adds: string;
-  /** The panel's title, and the button's own words on a wide screen. */
+  /** "Add a plan": what the button says, and the panel's title. */
   title: string;
   /** Lets another control open the panel by clicking this button. */
   id?: string;
   children: ReactNode;
 }) {
+  const { isThere, open, panel } = usePanel();
   return (
-    <Sheet
-      title={title}
-      triggerLabel={title}
-      triggerId={id}
-      triggerClassName="strip-tool strip-add"
-      trigger={
-        <>
-          <Plus className="size-4.5" strokeWidth={2.6} aria-hidden />
-          <span className="xl:hidden">{adds}</span>
-          <span className="max-xl:hidden">{title}</span>
-        </>
-      }
-    >
-      {children}
-    </Sheet>
+    <>
+      <PlusButton id={id} label={title} onClick={open} />
+      {isThere && (
+        <SheetPanel title={title} {...panel}>
+          {children}
+        </SheetPanel>
+      )}
+    </>
   );
 }

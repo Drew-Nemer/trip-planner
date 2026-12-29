@@ -6,6 +6,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { dismissToast, toast } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { useNow } from "@/components/use-now";
+import { stampOf } from "@/features/itinerary/over";
 import { deletePackingItem } from "@/features/packing/actions";
 import type { BuildingName } from "@/features/pictures/building-files";
 import type { Scene } from "@/features/pictures/scenery";
@@ -36,11 +37,10 @@ import { hourOf, lightOutside } from "./light";
 import { OpenedRoom } from "./opened-room";
 import { isClear, PLACES, type Place } from "./places";
 import { Shelf } from "./shelf";
+import type { Said } from "./steps";
 import { namesOf } from "./things";
-import { onTheDay, theDayBefore, timeLeft, whereAndWhen } from "./words";
+import { countdown, onTheDay, theDayBefore, whereAndWhen } from "./words";
 
-/** From here on the time left stands out. */
-const SOON = 10;
 /** Long enough to see the last light go out before the house is left. */
 const LAST_LIGHT = 650;
 const ALL_LIGHTS = 350;
@@ -65,6 +65,8 @@ export type CheckoutProps = {
   bags: StandingBag[];
   /** Who gifts are likely for. */
   whoFor: string[];
+  /** How far along the journey someone said they were. */
+  said: Said[];
   /** The journey they leave for, and what to call it. */
   ride: Activity | null;
   word: string | null;
@@ -72,6 +74,8 @@ export type CheckoutProps = {
   sun: SunTimes;
   building: BuildingName;
   directions: string | null;
+  /** The way from where the journey ends. */
+  onward: string | null;
   /** The day, or the bag it was opened from. */
   back: string;
   packing: string;
@@ -171,8 +175,16 @@ export function Checkout(props: CheckoutProps) {
 
   const answer = (id: string, as: CheckedThing["answer"]) =>
     lightsOut({ answers: [{ id, as }] }, LAST_LIGHT);
-  const toggle = ({ item, answer: is }: CheckedThing) =>
-    answer(item.id, is === "out" ? "in" : "out");
+  /** Puts in what is still out of these, or takes all of them out again. */
+  function toggle(things: CheckedThing[]) {
+    const out = things.filter((thing) => thing.answer === "out");
+    const as = out.length > 0 ? "in" : "out";
+    const answers = (out.length > 0 ? out : things).map(({ item }) => ({
+      id: item.id,
+      as: as as CheckedThing["answer"],
+    }));
+    lightsOut({ answers }, LAST_LIGHT);
+  }
 
   async function add(thing: NewThing): Promise<boolean> {
     let fresh: string[] = [];
@@ -206,11 +218,11 @@ export function Checkout(props: CheckoutProps) {
   const snow = props.scene.startsWith("snowy");
   const night = light === "night" && !outside;
 
-  const left = by && now?.today === day ? hourOf(by) - now.minutes : null;
+  const left = now?.today === day ? countdown(leaving, now.minutes) : null;
   const strip =
     evening && now
       ? theDayBefore(leaving, word, now.today)
-      : onTheDay(leaving, word);
+      : onTheDay(leaving, word, now?.today === day ? now.minutes : 0);
 
   return (
     <div className={styles.screen}>
@@ -252,30 +264,29 @@ export function Checkout(props: CheckoutProps) {
             {undo ? "Undo" : "Look again"}
           </button>
         ) : (
-          left !== null &&
-          left > -60 && (
+          left && (
             <p
               className={styles.left}
-              data-soon={left < SOON ? "" : undefined}
+              data-soon={left.soon ? "" : undefined}
               role="timer"
             >
-              {left > 0 ? (
-                <>
-                  {timeLeft(left)} <small>left</small>
-                </>
-              ) : (
-                "Time to go"
-              )}
+              {left.text} {left.isLeft && <small>left</small>}
             </p>
           )
         )}
       </header>
       {outside ? (
         <AllIn
+          spaceKey={spaceKey}
+          tripId={tripId}
           leaving={leaving}
+          said={props.said}
+          now={now && stampOf(now)}
           ride={props.ride}
           word={word}
           directions={props.directions}
+          onward={props.onward}
+          onStep={() => setUndo(null)}
           back={props.back}
           building={props.building}
           snow={snow}

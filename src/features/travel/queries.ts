@@ -6,6 +6,7 @@ import { homePoint } from "@/features/spaces/home";
 import { getSpace } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
+import { getConditions } from "./conditions";
 import { legKey, type PlanTiming, planTimings } from "./timing";
 
 /** Minutes on the road between the points looked up so far, by `legKey`. */
@@ -31,13 +32,15 @@ export const getPlanTimings = cache(
     spaceKey: string,
     tripId: string,
   ): Promise<Map<string, PlanTiming>> => {
-    const [trip, activities, outfitLinks, drives, space] = await Promise.all([
-      getTrip(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      getOutfitLinks(spaceKey, tripId),
-      getDrives(spaceKey),
-      getSpace(spaceKey),
-    ]);
+    const [trip, activities, outfitLinks, drives, space, conditions] =
+      await Promise.all([
+        getTrip(spaceKey, tripId),
+        listActivities(spaceKey, tripId),
+        getOutfitLinks(spaceKey, tripId),
+        getDrives(spaceKey),
+        getSpace(spaceKey),
+        getConditions(spaceKey, tripId),
+      ]);
     return planTimings(
       activities,
       drives,
@@ -52,6 +55,7 @@ export const getPlanTimings = cache(
       ),
       trip.travel_mode,
       homePoint(space),
+      conditions,
     );
   },
 );

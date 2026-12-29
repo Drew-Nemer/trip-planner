@@ -6,6 +6,9 @@ export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 /** Every in-app URL is built here, so the shape of a link is decided in one place. */
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
+  /** The trips, right after one of them was deleted: they offer Undo. */
+  deleted: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}?deleted=${tripId}`,
   /** The first-time steps, one question each. */
   welcome: (spaceKey: string, step: WelcomeStep = "you") =>
     `/s/${spaceKey}/welcome${step === "you" ? "" : `?step=${step}`}`,
@@ -13,13 +16,16 @@ export const routes = {
    * What the household reuses on every trip: its people, bags and pets.
    * Opened from inside a trip, it remembers which, to offer the way back.
    */
-  profile: (spaceKey: string, from?: { tripId?: string; who?: string }) => {
+  profile: (spaceKey: string, from?: { tripId?: string }) => {
     const query = new URLSearchParams();
-    if (from?.who) query.set("who", from.who);
     if (from?.tripId) query.set("trip", from.tripId);
     const options = query.size > 0 ? `?${query}` : "";
     return `/s/${spaceKey}/profile${options}`;
   },
+  /** The kept copies of the household, to bring a deleted trip back from. */
+  copies: (spaceKey: string) => `/s/${spaceKey}/copies`,
+  /** Everything in the household as one file. Never kept offline. */
+  copyFile: (spaceKey: string) => `/s/${spaceKey}/copies/file`,
   manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
   /**
    * What an invite opens: the trip, and "Which one is you?". `keep` is the
@@ -42,6 +48,9 @@ export const routes = {
   /** A trip's home: the big picture, and today while the trip is on. */
   overview: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/overview`,
+  /** Everything booked for the trip, and what still isn't. */
+  bookings: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/bookings`,
   packing: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/packing`,
   /**

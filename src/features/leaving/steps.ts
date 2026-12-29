@@ -1,6 +1,7 @@
 import { travelModeIn } from "@/features/travel/modes";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, LeavingTick, TravelMode } from "@/lib/database.types";
+import type { Leaving } from "./leavings";
 
 /** The points of a journey someone can say they have reached, in order. */
 export const STEPS = {
@@ -20,6 +21,9 @@ const BY_MODE: Partial<Record<TravelMode, Step[]>> = {
   shuttle: ["board", "here"],
   ferry: ["board", "here"],
 };
+
+/** A point of a journey that someone said they had reached. */
+export type Said = Pick<LeavingTick, "plan_id" | "step">;
 
 type Journey = Pick<
   Activity,
@@ -45,7 +49,7 @@ const minutesOf = (time: string) =>
  */
 export function stepNow(
   plan: Journey,
-  ticks: Pick<LeavingTick, "plan_id" | "step">[],
+  ticks: Said[],
   now: Stamp,
 ): { reached: Step | null; next: Step | null } {
   const steps = stepsOf(plan);
@@ -54,6 +58,28 @@ export function stepNow(
     .map((tick) => steps.indexOf(tick.step as Step));
   const at = Math.max(-1, ...said, byClock(plan, steps, now));
   return { reached: steps[at] ?? null, next: steps[at + 1] ?? null };
+}
+
+/**
+ * Whether they have set off: the time to be out has come, or someone has said
+ * how far they are. Until then the steps would only be in the way. When a
+ * train or flight has no such time, being all packed is what sets them off.
+ */
+export function hasSetOff(
+  { day, by, ride }: Pick<Leaving, "day" | "by" | "ride">,
+  plan: Journey,
+  said: Said[],
+  now: Stamp,
+): boolean {
+  if (now.slice(0, 10) !== day) return false;
+  const onlyDeparture =
+    by === ride?.startTime && !ride?.leaveBy && stepsOf(plan)[0] !== "here";
+  return (
+    by === null ||
+    onlyDeparture ||
+    now.slice(11, 16) >= by ||
+    said.some((one) => one.plan_id === plan.id)
+  );
 }
 
 function byClock(plan: Journey, steps: Step[], now: Stamp): number {
