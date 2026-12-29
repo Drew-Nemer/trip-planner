@@ -92,7 +92,15 @@ export async function keepUsual(
     ...picked.pets
       .filter((pet) => !pets.some((each) => each.kind === pet.kind))
       .map((pet) =>
-        addPet(spaceKey, asForm({ ...NO_CARE_NOTES, ...pet, starter: "on" })),
+        addPet(
+          spaceKey,
+          asForm({
+            ...NO_CARE_NOTES,
+            ...pet,
+            starter: "on",
+            usual_care: "along",
+          }),
+        ),
       ),
   ];
   const failed = (await Promise.all(saves)).find((result) => !result.ok);
