@@ -9,6 +9,7 @@ import {
 } from "react";
 import { saved } from "@/components/save-failed";
 import { SheetPanel } from "@/components/sheet";
+import { SCENE_BUTTON } from "@/features/support/scene-page";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { addBasics, removeItems } from "../actions";
@@ -188,7 +189,7 @@ export function StartBasics({
   return (
     <button
       type="button"
-      className="btn btn-primary"
+      className={SCENE_BUTTON}
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
