@@ -115,7 +115,7 @@ export function Guide({ without }: { without: string[] }) {
         ? stepHref(step.area, spaceKey, tripId)
         : null;
     if (home && step.area && !isIn(step.area, area)) {
-      if (run) noteMove(run);
+      if (run) noteMove(run, home);
       moving.current = step;
       router.push(home);
       // This runs again when the address changes. If it never does, the step
@@ -130,7 +130,7 @@ export function Guide({ without }: { without: string[] }) {
     // page, so this goes on below.
     const showing = new URLSearchParams(window.location.search);
     if (run && home && (showing.has("look") || showing.has("view"))) {
-      noteMove(run);
+      noteMove(run, home);
       moving.current = step;
       router.push(home);
     }
