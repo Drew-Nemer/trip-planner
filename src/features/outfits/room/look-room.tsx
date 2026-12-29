@@ -16,6 +16,7 @@ import { shownChoice, wornInEach } from "../choices";
 import { wornElsewhere } from "../find";
 import { slotFor } from "../garments";
 import { OutfitWeather } from "../outfit-weather";
+import { LeavesNothing } from "../pick-look/leave-look";
 import { buildOutfitViews, getOutfitLinks } from "../queries";
 import { wornLine } from "../when";
 import { AboutLook } from "./about-look";
@@ -135,6 +136,13 @@ export async function LookRoom({
           who={wearer?.id}
           days={(worn.length > 0 ? worn : [outfit.day ?? ""]).join(" ")}
         />
+        {outfit.pieces.length === 0 && (
+          <LeavesNothing
+            key={`leave ${outfit.id}`}
+            spaceKey={spaceKey}
+            outfitId={outfit.id}
+          />
+        )}
         <Dressing
           // A look next door is dressed afresh, not this one with new clothes.
           key={outfit.id}

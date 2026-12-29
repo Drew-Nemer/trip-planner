@@ -23,13 +23,28 @@ export function whenLabel(
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+type Placed = Pick<Activity, "day" | "start_time" | "location">;
+
+/** "Sat 7:30 PM", or "Sat" while it has no time. */
+function whenOf(plan: Placed): string {
+  const day = formatWeekday(plan.day).slice(0, 3);
+  return plan.start_time ? `${day} ${formatTime(plan.start_time)}` : day;
+}
+
+/** An address begins with the place's name; the street is on the plan. */
+const placeOf = (plan: Placed) => plan.location?.split(",")[0].trim() || null;
+
+/** "Sat 7:30 PM, Harrison’s": when and where a plan is, beside its name. */
+export const planLine = (plan: Placed): string =>
+  [whenOf(plan), placeOf(plan)].filter(Boolean).join(", ");
+
 /**
  * "Sat 7:30 PM, Harrison’s": the plan a look is for, or else its own day. A
  * look with choices says so instead of the place: "Sat 7:30 PM, 3 choices".
  */
 export function wornLine(
   outfit: Pick<Outfit, "day" | "time_of_day" | "choice_count">,
-  plans: Pick<Activity, "day" | "start_time" | "location" | "title">[],
+  plans: (Placed & Pick<Activity, "title">)[],
 ): string | null {
   const plan = plans[0];
   const choices =
@@ -40,11 +55,7 @@ export function wornLine(
       ? [day, choices].filter(Boolean).join(", ")
       : whenLabel(outfit);
   }
-  const day = formatWeekday(plan.day).slice(0, 3);
-  const when = plan.start_time ? `${day} ${formatTime(plan.start_time)}` : day;
-  // An address begins with the place's name; the street is on the plan.
-  const place = plan.location?.split(",")[0].trim();
-  return `${when}, ${choices ?? (place || plan.title)}`;
+  return `${whenOf(plan)}, ${choices ?? placeOf(plan) ?? plan.title}`;
 }
 
 /** Outfits in the order they are worn; ones with no day set come last. */
