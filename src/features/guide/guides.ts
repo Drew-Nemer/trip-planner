@@ -42,19 +42,19 @@ export const MARKERS = [
   "overview-days",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
-  /** "+ Plan" at the top of Trip. Bookings and stops are added in its panel. */
+  /** The + on Trip. Bookings and stops are added in its panel. */
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
   /** "Way back" at the end of a day with somewhere to stay. */
   "plan-back",
-  /** Path and Calendar at the top of Trip. The one you are in opens View. */
+  /** The view button at the top of Trip: Path, Calendar and Bookings. */
   "plan-view",
   /** The two magnifiers beside them, or at the bottom of a phone. */
   "plan-zoom",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
-  /** "+ Look" at the top of Outfits. */
+  /** The + on Outfits. */
   "outfits-add",
   /** The View button there: every day, or one. */
   "outfits-view",
@@ -62,11 +62,11 @@ export const MARKERS = [
   "outfit-figure",
   /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
-  /** "+ Item" at the top of Packing. */
+  /** The + on Packing. */
   "packing-add",
   /** The View button at the top of Packing. */
   "packing-views",
-  /** "+ To-do" at the top of To-dos. */
+  /** The + on To-dos. */
   "todo-add",
 ] as const;
 export type Marker = (typeof MARKERS)[number];
@@ -109,7 +109,7 @@ export const TOUR: Guide = {
       target: "nav-areas",
       area: "trip",
       title: "Three places, one tap apart",
-      body: "Trip is your days, Outfits is what you’ll wear and Packing is what you’ll bring. Start with whichever is on your mind.",
+      body: "The house is your trip, the hanger what you’ll wear and the suitcase what you’ll bring. Tap one, or slide along them.",
     },
     {
       target: "plan-paste",
@@ -317,15 +317,15 @@ export const HOW_TOS: Guide[] = [
   },
   {
     id: "calendar-view",
-    title: "See the trip in two ways",
-    summary: "As a path or a calendar, near or far",
+    title: "See the trip in three ways",
+    summary: "As a path, a calendar or tickets, near or far",
     group: "trip",
     steps: [
       {
         target: "plan-view",
         area: "trip",
-        title: "Path or Calendar",
-        body: "Tap the other one to switch. Path strings your plans along a trail, and Calendar lines them up by the hour.",
+        title: "Tap here and pick a picture",
+        body: "Path strings your plans along a trail, Calendar lines them up by the hour, and Bookings has your tickets.",
       },
       {
         target: "plan-zoom",
@@ -349,8 +349,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "plan",
-        title: "Tap the one with the arrow",
-        body: "Then pick a kind, like Food. The button changes to remind you, and All there brings every plan back.",
+        title: "Tap here",
+        body: "Then pick a kind under the pictures, like Food. The button changes to remind you, and All brings every plan back.",
       },
       {
         area: "plan",
@@ -368,8 +368,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "trip",
-        title: "Tap the one with the arrow",
-        body: "Path or Calendar, whichever you’re in. Overview is at the bottom of what opens.",
+        title: "Tap here",
+        body: "Overview is at the bottom of what opens.",
       },
       {
         target: "overview-days",
