@@ -8,7 +8,8 @@ const TORN =
 /**
  * A ticket: cream paper with a stub that tears off along a dashed line. It is
  * the shape of a booking wherever one is shown, always inside something that
- * can be tapped. The stub holds the code or the number.
+ * can be tapped. The stub holds the code or the number. Beside its opened
+ * booking, on a computer, it is outlined.
  */
 export function TicketPaper({
   stub,
@@ -28,7 +29,7 @@ export function TicketPaper({
     >
       <span
         aria-hidden
-        className="absolute inset-0 drop-shadow-[0_7px_9px_rgb(44_40_60/0.26)]"
+        className="absolute inset-0 drop-shadow-[0_7px_9px_rgb(44_40_60/0.26)] lg:group-data-opened/ticket:[filter:drop-shadow(2px_0_0_var(--foreground))_drop-shadow(-2px_0_0_var(--foreground))_drop-shadow(0_2px_0_var(--foreground))_drop-shadow(0_-2px_0_var(--foreground))]"
       >
         <span
           className="block size-full rounded-[17px] bg-[#fdf6e6]"

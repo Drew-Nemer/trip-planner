@@ -17,11 +17,13 @@ import type { Stamp } from "@/lib/clock";
 import type { TravelMode, Trip } from "@/lib/database.types";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import type { ActionResult } from "@/lib/forms";
+import { BookingHost } from "./booking-host";
 import { BookingTicket, NextTicket, type Ticket } from "./booking-ticket";
 import {
   type BookingKind,
   type Entry,
   type Gap,
+  isBooking,
   listBookings,
   type Only,
 } from "./bookings";
@@ -41,48 +43,61 @@ type Facts = {
   trip: Pick<Trip, "id" | "start_date" | "end_date">;
   adding: AddingBookings;
   now: Now | null;
-  /** Every booking of the trip with what its ticket shows, by its plan. */
+  /** Every plan shown here with what its ticket shows, by its id. */
   tickets: Map<string, Ticket>;
 };
+
+type Shown = {
+  gaps: Gap[];
+  only: Only | null;
+  /** The address of the list with nothing left out. */
+  everything: string;
+};
+
+/** The bookings of a trip, each of which opens over the list. */
+export function BookingsList({
+  spaceKey,
+  trip,
+  tickets,
+  adding,
+  nowOnServer,
+  ...shown
+}: Omit<Facts, "now" | "tickets"> &
+  Shown & {
+    /** What is booked, and what a gap in `gaps` is about. */
+    tickets: Ticket[];
+    nowOnServer: Stamp | null;
+  }) {
+  const now = useNow(nowOnServer);
+  const byPlan = new Map(tickets.map((ticket) => [ticket.plan.id, ticket]));
+  return (
+    <BookingHost
+      tickets={tickets}
+      spaceKey={spaceKey}
+      tripId={trip.id}
+      now={now}
+    >
+      <Listed
+        facts={{ spaceKey, trip, adding, now, tickets: byPlan }}
+        {...shown}
+      />
+    </BookingHost>
+  );
+}
 
 /**
  * Everything booked, in the order it is needed, with what still isn't in its
  * place between. The next one is the largest, and what is over folds away.
  */
-export function BookingsList({
-  spaceKey,
-  trip,
-  tickets,
-  gaps,
-  only,
-  everything,
-  adding,
-  nowOnServer,
-}: Omit<Facts, "now" | "tickets"> & {
-  tickets: Ticket[];
-  gaps: Gap[];
-  only: Only | null;
-  /** The address of the list with nothing left out. */
-  everything: string;
-  nowOnServer: Stamp | null;
-}) {
-  const now = useNow(nowOnServer);
+function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
+  const { trip, adding, now } = facts;
   const [opened, setOpened] = useState(false);
-  const { days, earlier, counts } = listBookings(
-    tickets.map(({ plan }) => plan),
-    gaps,
-    now,
-    only,
-  );
-  const facts: Facts = {
-    spaceKey,
-    trip,
-    adding,
-    now,
-    tickets: new Map(tickets.map((ticket) => [ticket.plan.id, ticket])),
-  };
+  const booked = [...facts.tickets.values()]
+    .map(({ plan }) => plan)
+    .filter(isBooking);
+  const { days, earlier, counts } = listBookings(booked, gaps, now, only);
 
-  if (tickets.length === 0 && !only) {
+  if (booked.length === 0 && !only) {
     return (
       <>
         <NothingBooked trip={trip} adding={adding} />

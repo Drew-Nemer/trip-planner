@@ -45,6 +45,9 @@ describe("map links", () => {
     expect(directionsLink("A St", "B Ave")).toBe(
       "https://www.google.com/maps/dir/?api=1&origin=A+St&destination=B+Ave",
     );
+    expect(directionsLink(null, "B Ave")).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=B+Ave",
+    );
   });
 });
 

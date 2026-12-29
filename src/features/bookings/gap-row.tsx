@@ -8,7 +8,7 @@ import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
 import { setCheckQuiet } from "@/features/itinerary/check-actions";
 import { OBJECTS } from "@/features/pictures/set";
-import { OpenPlan } from "@/features/plan-panel/panel-host";
+import { OpenBooking } from "./booking-host";
 import type { Gap } from "./bookings";
 
 /**
@@ -49,8 +49,8 @@ export function NoStayRow({ gap, add }: { gap: Gap; add: ReactNode }) {
 }
 
 /**
- * A plan that may want a booking, as one quiet line: a tap on it opens the
- * plan, and "No need" is the end of it.
+ * A plan that may want a booking, as one quiet line: a tap on it opens
+ * what it takes to book it, and "No need" is the end of it.
  */
 export function NotBookedRow({
   gap,
@@ -83,12 +83,12 @@ export function NotBookedRow({
     <div
       className={`flex min-h-8.5 items-stretch rounded-xl border border-white/80 bg-white/65 shadow-sm backdrop-blur-sm ${pending ? "opacity-60" : ""}`}
     >
-      <OpenPlan
+      <OpenBooking
         id={planId}
         className="as-typed relative min-w-0 flex-1 cursor-pointer rounded-l-xl py-1.5 pl-3.5 text-left text-[14.5px] leading-5 font-bold break-words before:absolute before:-inset-y-1.5 before:inset-x-0"
       >
         {gap.text}
-      </OpenPlan>
+      </OpenBooking>
       <button
         type="button"
         disabled={pending}
