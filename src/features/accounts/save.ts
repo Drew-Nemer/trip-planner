@@ -25,13 +25,16 @@ export async function saveSpace(client: AccountClient, spaceKey: string) {
 /**
  * Saves a space for whoever is signed in, if anyone is. For moments when
  * saving is a courtesy, such as right after a space is made: it never fails
- * the work it follows.
+ * the work it follows. Says whether it is saved.
  */
-export async function saveSpaceIfSignedIn(spaceKey: string) {
+export async function saveSpaceIfSignedIn(spaceKey: string): Promise<boolean> {
   try {
     const client = await accountClient(spaceKey);
-    if (await signedInEmail(client)) await saveSpace(client, spaceKey);
+    if (!(await signedInEmail(client))) return false;
+    await saveSpace(client, spaceKey);
+    return true;
   } catch (fault) {
     console.error(fault);
+    return false;
   }
 }

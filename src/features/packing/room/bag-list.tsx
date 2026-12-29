@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Undo2 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { BAGS, frost, PackCount, PackShelf } from "@/components/kit/day";
-import { DragPiece } from "@/components/kit/motion";
+import { DragPiece, SwipeRow } from "@/components/kit/motion";
 import type { OutfitLinks } from "@/features/outfits/queries";
 import { PersonTag } from "@/features/spaces/person-tag";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
@@ -22,13 +22,16 @@ import {
 } from "../group";
 import { looksInBag, looksWearing } from "../looks";
 import { SelectAll, Selectable, usePacking } from "../selection";
-import { SwipeToPack } from "../swipe-to-pack";
+import { findThings, isDraft } from "../typing";
+import { useFirstTime } from "./first-time";
 import { LookFigure } from "./look-figure";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
 import { standsAs } from "./standing";
 import type { RoomGroup } from "./state";
 import { artFor } from "./thing-art";
+import { Offer, TypeIn } from "./type-in";
+import type { Typing } from "./use-typing";
 import { useRoom } from "./view-state";
 
 /** One run of rows under a heading. */
@@ -68,6 +71,7 @@ export function BagList({
   bag,
   people,
   links,
+  typing,
   leftBehind,
   onEdit,
   empty,
@@ -77,6 +81,7 @@ export function BagList({
   bag: Bag | null;
   people: Person[];
   links: OutfitLinks;
+  typing: Typing;
   /** On the way home: things that were never ticked on the way there. */
   leftBehind: ReadonlySet<string>;
   onEdit: (id: string) => void;
@@ -89,7 +94,15 @@ export function BagList({
   const here = filterByWho(all, state.who).filter(
     (item) => !bag || item.bag_id === bag.id,
   );
-  const shown = filterByShow(here, state.show);
+  const { finding } = typing;
+  // What is typed is looked for everywhere, whatever else is hidden.
+  const shown = finding
+    ? findThings(here, finding)
+    : filterByShow(here, state.show);
+  const elsewhere =
+    finding && bag
+      ? findThings(all, finding).filter((item) => item.bag_id !== bag.id)
+      : [];
   const inOrder: Block[] =
     state.view === "looks"
       ? byLook(shown, all, bag, links, people)
@@ -98,7 +111,8 @@ export function BagList({
           sort: state.sort,
         });
   // Folding only makes sense where what is packed comes last anyway.
-  const folds = state.show !== "packed" && state.sort === "left" && !selecting;
+  const folds =
+    state.show !== "packed" && state.sort === "left" && !selecting && !finding;
   // What is finished stands below what is not, as it was when the list was
   // opened: a heading must not jump away under the thumb that ticks its last
   // thing.
@@ -121,7 +135,18 @@ export function BagList({
         ...inOrder.filter(({ key }) => finished.has(key)),
       ]
     : inOrder;
+  if (elsewhere.length > 0) {
+    blocks.push({
+      key: "elsewhere",
+      label: "Not in this bag",
+      sections: [{ key: "all", label: null, items: elsewhere }],
+    });
+  }
   const count = progress(here);
+  const first = blocks
+    .flatMap(({ sections }) => sections.flatMap(({ items }) => items))
+    .find((item) => !item.packed)?.id;
+  const [nudge] = useFirstTime("swipe-to-pack", Boolean(first) && !selecting);
   const picture = BAGS[bag ? standsAs(bag) : "suitcase"];
 
   const nameOf = (lookId: string) =>
@@ -147,7 +172,8 @@ export function BagList({
         people.length > 1 &&
         item.person_id !== bag?.person_id
       }
-      showBag={!bag && state.group !== "bag"}
+      showBag={under === "elsewhere" || (!bag && state.group !== "bag")}
+      nudge={nudge && item.id === first}
       onEdit={() => onEdit(item.id)}
     />
   );
@@ -159,7 +185,26 @@ export function BagList({
         empty
       ) : (
         <div className={cn(frost("open"), styles.sheet)}>
-          {blocks.length === 0 && (
+          {!selecting && (
+            <TypeIn
+              typing={typing}
+              into={bag?.name ?? null}
+              className="pt-3 pb-2"
+            />
+          )}
+          {typing.offers.length > 0 && (
+            <ul
+              aria-label="Add"
+              className="-mx-1 flex gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]"
+            >
+              {typing.offers.map((name) => (
+                <li key={name} className="shrink-0">
+                  <Offer name={name} onAdd={() => typing.add(name)} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {blocks.length === 0 && !finding && (
             <p className="py-6 text-center text-muted-foreground">
               {NOTHING[state.show]}
             </p>
@@ -352,6 +397,12 @@ function PackedLine({
 const IN_HAND =
   "[div&]:-mt-12 [div&]:max-w-60 [div&]:rounded-2xl [div&]:bg-card [div&]:px-3";
 
+/** A swipe to the right packs, one to the left takes out, everywhere. */
+const SWIPES = {
+  pack: { label: "Packed", icon: Check },
+  out: { label: "Take out", icon: Undo2, tone: "plain" as const },
+};
+
 /** One thing in words. A tap on its name changes it, and a swipe ticks it. */
 function Row({
   item,
@@ -360,6 +411,7 @@ function Row({
   note,
   showOwner,
   showBag,
+  nudge,
   onEdit,
 }: {
   item: PackingItem;
@@ -368,6 +420,8 @@ function Row({
   note?: string;
   showOwner: boolean;
   showBag: boolean;
+  /** Slides open once, to show that it can. */
+  nudge: boolean;
   onEdit: () => void;
 }) {
   const { tick } = usePacking();
@@ -389,59 +443,78 @@ function Row({
       name={name}
       detail={[forLooks, details].filter(Boolean).join(" · ")}
     >
-      <SwipeToPack packed={item.packed}>
-        <DragPiece
-          id={item.id}
-          type={item.bag_id ?? OUT}
-          lift="hold"
-          onActivate={onEdit}
-          className={`flex min-h-15 min-w-0 flex-1 cursor-pointer rounded-xl focus-visible:-outline-offset-2 items-center gap-3 py-1.5 text-left ${IN_HAND}`}
+      <li>
+        <SwipeRow
+          right={
+            item.packed
+              ? undefined
+              : { ...SWIPES.pack, onSwipe: () => tick(item.id, true) }
+          }
+          left={
+            item.packed
+              ? { ...SWIPES.out, onSwipe: () => tick(item.id, false) }
+              : undefined
+          }
+          disabled={isDraft(item.id)}
+          nudge={nudge}
+          className="rounded-xl"
+          faceClassName="flex items-center bg-transparent data-[side]:bg-[#fffdf8]"
         >
-          <span
-            className={`grid h-10.5 w-11 shrink-0 ${item.packed ? "opacity-50" : ""}`}
+          <DragPiece
+            id={item.id}
+            type={item.bag_id ?? OUT}
+            lift="hold"
+            onActivate={onEdit}
+            className={`flex min-h-15 min-w-0 flex-1 cursor-pointer rounded-xl focus-visible:-outline-offset-2 items-center gap-3 py-1.5 text-left ${IN_HAND}`}
           >
-            {artFor(item).picture}
-          </span>
-          <span className="min-w-0 flex-1 leading-5">
             <span
-              className={`line-clamp-2 break-words font-bold ${item.packed ? "text-muted-foreground" : ""}`}
+              className={`grid h-10.5 w-11 shrink-0 ${item.packed ? "opacity-50" : ""}`}
             >
-              {name}
+              {artFor(item).picture}
             </span>
-            {forLooks && (
+            <span className="min-w-0 flex-1 leading-5">
               <span
-                className={`block truncate text-[13px] font-semibold ${item.packed ? "text-muted-foreground" : "text-hot"}`}
+                className={`line-clamp-2 break-words font-bold ${item.packed ? "text-muted-foreground" : ""}`}
               >
-                {forLooks}
+                {name}
               </span>
+              {forLooks && (
+                <span
+                  className={`block truncate text-[13px] font-semibold ${item.packed ? "text-muted-foreground" : "text-hot"}`}
+                >
+                  {forLooks}
+                </span>
+              )}
+              {details && (
+                <span className="block truncate text-[13px] text-muted-foreground">
+                  {details}
+                </span>
+              )}
+            </span>
+            {showOwner && (
+              <PersonTag people={people} personId={item.person_id} />
             )}
-            {details && (
-              <span className="block truncate text-[13px] text-muted-foreground">
-                {details}
-              </span>
-            )}
-          </span>
-          {showOwner && <PersonTag people={people} personId={item.person_id} />}
-        </DragPiece>
-        <label className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center">
-          <input
-            type="checkbox"
-            className="peer sr-only"
-            aria-label={`${item.name} packed`}
-            checked={item.packed}
-            onChange={() => tick(item.id, !item.packed)}
-          />
-          <span
-            className={`grid size-6.5 place-items-center rounded-[0.5625rem] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${
-              item.packed
-                ? "border-brand bg-brand text-brand-foreground"
-                : "border-muted-foreground bg-white"
-            }`}
-          >
-            {item.packed && <Check className="size-4" strokeWidth={3.5} />}
-          </span>
-        </label>
-      </SwipeToPack>
+          </DragPiece>
+          <label className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center">
+            <input
+              type="checkbox"
+              className="peer sr-only"
+              aria-label={`${item.name} packed`}
+              checked={item.packed}
+              onChange={() => tick(item.id, !item.packed)}
+            />
+            <span
+              className={`grid size-6.5 place-items-center rounded-[0.5625rem] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${
+                item.packed
+                  ? "border-brand bg-brand text-brand-foreground"
+                  : "border-muted-foreground bg-white"
+              }`}
+            >
+              {item.packed && <Check className="size-4" strokeWidth={3.5} />}
+            </span>
+          </label>
+        </SwipeRow>
+      </li>
     </Selectable>
   );
 }

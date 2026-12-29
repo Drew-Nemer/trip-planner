@@ -11,6 +11,8 @@ export { Letter, Missing, Tick, ToPack } from "./marks";
 export { NamePlate } from "./name-plate";
 export { PackCount } from "./pack-count";
 export { PackShelf, ShelfThing } from "./pack-shelf";
+export { PackingTone, Tone } from "./packing-tone";
+export { Padlock } from "./padlock";
 export { BAGS, SCENES } from "./pictures";
 export { PieceTile } from "./piece-tile";
 export { StopCard } from "./stop-card";

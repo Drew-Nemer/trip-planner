@@ -92,7 +92,7 @@ describe("lookFor", () => {
     });
     expect(look("Swim trunks", "bottom")).toMatchObject({
       draw: "pants",
-      length: "short",
+      length: "mid",
     });
     expect(look("Swim shirt", "top")).toMatchObject({ draw: "top" });
   });
@@ -331,7 +331,8 @@ describe("drawFigure", () => {
   it("draws every kind of piece as a clean path", () => {
     for (const [name, slot] of wardrobe) {
       const shapes = drawFigure([look(name, slot)]);
-      expect(shapes.length, name).toBeGreaterThan(14);
+      // One line round her, her face, and the piece on top.
+      expect(shapes.length, name).toBeGreaterThan(12);
       for (const shape of shapes)
         expect(shape.d, name).toMatch(/^M[-\d. CaZ]+$/);
     }
@@ -398,7 +399,7 @@ describe("hats and head coverings", () => {
     expect(styleOf("Navy hijab")).toBe("hijab");
     expect(styleOf("Straw sun hat")).toBe("wide-brim");
     expect(styleOf("Yankees cap")).toBe("cap");
-    expect(styleOf("Bucket hat")).toBe("hat");
+    expect(styleOf("Bucket hat")).toBe("bucket-hat");
     expect(styleOf("Grey wool scarf")).toBe("scarf");
     expect(styleOf("Pom pom earrings")).toBe("earrings");
   });

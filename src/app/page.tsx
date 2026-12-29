@@ -35,7 +35,7 @@ export default function LandingPage() {
         </AccountPanel>
       </Suspense>
 
-      <Suspense fallback={<div className="card h-80" aria-hidden />}>
+      <Suspense fallback={<div className="h-20" aria-hidden />}>
         <StartPlanning />
       </Suspense>
 

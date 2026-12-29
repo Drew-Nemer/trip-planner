@@ -41,12 +41,14 @@ export async function GET(request: NextRequest) {
   }
 
   // Signed in from the start page: straight to their trips. Someone new gets
-  // a household ready to use; with several, the start page lists them. If
-  // that fails they are still signed in, and the start page says what to do.
-  const spaces = await readySpaces(client, data.user).catch((fault) => {
+  // a household ready to use and the first-time steps; with several, the
+  // start page lists them. If that fails they are still signed in, and the
+  // start page says what to do.
+  const { keys, made } = await readySpaces(client, data.user).catch((fault) => {
     console.error(fault);
-    return [];
+    return { keys: [], made: false };
   });
   await agreeOnMe(client);
-  redirect(spaces.length === 1 ? routes.space(spaces[0]) : "/");
+  if (keys.length !== 1) redirect("/");
+  redirect(made ? routes.welcome(keys[0]) : routes.space(keys[0]));
 }

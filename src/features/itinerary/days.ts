@@ -11,13 +11,27 @@ export type ItineraryDay = {
   checkingOut: Activity[];
 };
 
-/** Timed plans first, in time order; the rest in the order they were added. */
+/** Where a plan stands in its day, in minutes, or null for the end of it. */
+function standsAt(plan: Pick<Activity, "start_time" | "place_at">) {
+  if (!plan.start_time) return plan.place_at ?? null;
+  const [hours, minutes] = plan.start_time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+/**
+ * The order of a day: by time, with a plan that has none where it was put
+ * among the others. One that was never put anywhere comes at the end, in the
+ * order they were added.
+ */
 export function byTime(a: Activity, b: Activity): number {
-  if (a.start_time && b.start_time) {
-    return a.start_time.localeCompare(b.start_time);
+  const [one, other] = [standsAt(a), standsAt(b)];
+  if (one !== null && other !== null && one !== other) return one - other;
+  if (one === null && other !== null) return 1;
+  if (one !== null && other === null) return -1;
+  // At the same minute a real time goes first.
+  if (Boolean(a.start_time) !== Boolean(b.start_time)) {
+    return a.start_time ? -1 : 1;
   }
-  if (a.start_time) return -1;
-  if (b.start_time) return 1;
   return a.created_at.localeCompare(b.created_at);
 }
 

@@ -7,13 +7,19 @@
  */
 
 import type { Look, Paint, Shape, ShoeStyle } from "./croquis";
+import { shaggy } from "./fur";
 
 /** What a part is made of: the piece's own colour, or one of the soles. */
-type Wash = "own" | "paper" | "dark" | "cork" | "fuzzy";
+type Wash = "own" | "paper" | "dark" | "cork" | "metal" | "fuzzy";
 type Part = readonly [d: string, wash: Wash];
 export type Drawing = { parts: readonly Part[]; lines?: readonly string[] };
 
-const SOLES = { paper: "#f7f3ea", dark: "#3a322d", cork: "#d8c3a0" } as const;
+const SOLES = {
+  paper: "#f7f3ea",
+  dark: "#3a322d",
+  cork: "#d8c3a0",
+  metal: "#c5c7ca",
+} as const;
 
 // A ballet flat's outline, which a Mary Jane shares.
 const FLAT =
@@ -119,6 +125,113 @@ const SIDES: Record<ShoeStyle, Drawing> = {
         "M8 22C11 18 16 18 18 23C24 46 40 66 60 66C70 62 90 70 97 84C98 89 96 91 91 91L74 91C55 91 42 78 31 58L11 51C5 44 5 31 8 22Z",
         "own",
       ],
+    ],
+  },
+  kitten: {
+    parts: [
+      ["M12 60L29 68C25 75 24 82 24 91L17.5 91C17.5 80 15 70 12 60Z", "own"],
+      ["M13 42C25 43 36 60 60 66L58 73C38 71 20 64 13 42Z", "paper"],
+      [
+        "M9 43C12 39 17 39 19 44C26 60 42 70 60 70C71 66 90 73 97 85C98 89 96 91 91 91L70 91C52 91 42 83 30 71L12 67C6 61 6 50 9 43Z",
+        "own",
+      ],
+    ],
+  },
+  block: {
+    parts: [
+      ["M10 46L33 58C32 70 32 80 33 92L11 92C12 76 12 60 10 46Z", "own"],
+      ["M12 21C24 22 34 52 62 62L60 70C38 68 20 50 12 21Z", "paper"],
+      [
+        "M8 22C11 18 16 18 18 23C24 46 40 66 60 66C70 62 90 70 97 84C98 89 96 91 91 91L74 91C55 91 42 78 31 58L11 51C5 44 5 31 8 22Z",
+        "own",
+      ],
+    ],
+  },
+  slingbacks: {
+    parts: [
+      ["M11 60L25 68C22 76 21 84 21 92L15 92C15 80 13 70 11 60Z", "own"],
+      ["M10 54C10 30 32 34 52 66L47 68C32 42 17 40 15 56Z", "own"],
+      [
+        "M9 54C13 51 17 53 21 58C31 69 42 77 58 80L54 90C38 85 26 75 12 66C7 62 7 57 9 54Z",
+        "paper",
+      ],
+      [
+        "M42 71C50 74 60 72 66 68C77 67 91 73 97 85C98 89 96 91 91 91L72 91C58 91 48 85 38 77Z",
+        "own",
+      ],
+    ],
+  },
+  wedges: {
+    parts: [
+      ["M10 57C30 63 50 76 95 80L95 92L12 92Z", "cork"],
+      [
+        "M10 36C13 33 18 35 21 40C29 54 43 60 57 56C68 56 90 67 95 81C86 85 72 86 62 84C48 80 38 72 27 63L12 59C8 52 8 42 10 36Z",
+        "own",
+      ],
+    ],
+    lines: ["M12 72C40 78 64 88 95 88", "M12 82C30 84 50 91 70 91"],
+  },
+  flipflops: {
+    parts: [
+      ["M34 80C40 58 62 54 79 72L78 79L73 78C60 64 48 66 43 81Z", "own"],
+      ["M73 68L79 69L80 81L74 81Z", "own"],
+      [
+        "M7 78C22 76 40 81 58 81C72 81 84 78 93 80C95 85 93 88 88 88L13 88C7 88 5 83 7 78Z",
+        "own",
+      ],
+    ],
+    lines: ["M8 82C40 85 70 84 93 83"],
+  },
+  oxfords: {
+    parts: [
+      [
+        "M10 52C15 48 24 49 30 50L40 45C47 55 58 61 70 63C85 65 92 71 92 80L9 80C8 70 8 59 10 52Z",
+        "own",
+      ],
+      ["M8 79L93 79L93 85L34 85L33 90L8 90Z", "dark"],
+    ],
+    lines: [
+      "M41 55L48 48",
+      "M47 60L54 53",
+      "M54 64L60 57",
+      "M76 65C71 69 70 75 71 79",
+      "M30 50C34 58 36 68 36 79",
+    ],
+  },
+  ski: {
+    parts: [
+      [
+        "M22 9L54 7C55 24 55 38 59 48C72 54 92 60 96 77L96 85L10 85L10 74C15 58 19 34 22 9Z",
+        "own",
+      ],
+      ["M20 5L55 3L56 13L20 15Z", "dark"],
+      ["M7 84L97 84L97 92L78 92L76 88L34 88L32 92L7 92Z", "dark"],
+      ["M36 23L57 20L58 26L36 29Z", "metal"],
+      ["M35 39L59 35L61 41L35 45Z", "metal"],
+      ["M46 57L68 50L71 56L49 63Z", "metal"],
+      ["M62 69L84 61L88 66L66 75Z", "metal"],
+    ],
+    lines: ["M16 50C30 48 46 50 59 48"],
+  },
+  skates: {
+    parts: [
+      [
+        "M6 82C4 82 3 89 8 90L88 90C96 90 98 82 95 77L92 78C92 82 90 84 86 84Z",
+        "metal",
+      ],
+      ["M20 70L32 70L30 85L23 85Z", "metal"],
+      ["M66 70L78 70L75 85L69 85Z", "metal"],
+      [
+        "M18 6L46 6C45 24 46 34 52 42C64 50 88 52 92 66L92 72L12 72C12 50 17 28 18 6Z",
+        "own",
+      ],
+    ],
+    lines: [
+      "M37 14L46 12",
+      "M37 22L46 20",
+      "M38 30L47 28",
+      "M42 38L50 34",
+      "M49 46L56 40",
     ],
   },
   platforms: {
@@ -237,7 +350,7 @@ export function painted({ parts, lines = [] }: Drawing, look: Paint): Shape[] {
       ([d, wash]): Shape =>
         wash === "own"
           ? {
-              d,
+              d: look.material === "fur" ? shaggy(d, 1.15) : d,
               fill: look.color,
               print: look.print,
               material: look.material,

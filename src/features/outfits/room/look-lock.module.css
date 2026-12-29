@@ -22,29 +22,12 @@
     rgb(40 8 24 / 0)
   );
 }
-.lock img {
+/* Its body over the shadow; the open shackle stands out to one side. */
+.lock .brass {
   position: absolute;
   right: calc(50% - var(--lock) * 101 / 383);
   bottom: 0;
-  height: calc(var(--lock) * 331 / 383);
-  max-width: none;
-}
-.lock img[data-open] {
   height: var(--lock);
-}
-.rattle {
-  transform-origin: 50% 20%;
-  animation: rattle 380ms ease-in-out;
-}
-@keyframes rattle {
-  20%,
-  60% {
-    transform: rotate(-13deg);
-  }
-  40%,
-  80% {
-    transform: rotate(13deg);
-  }
 }
 .why {
   position: absolute;

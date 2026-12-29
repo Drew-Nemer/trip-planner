@@ -4,7 +4,6 @@ import { AnchorSheet } from "@/components/anchor-sheet";
 import { Field } from "@/components/field";
 import { NamePlate } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
-import { lookFor } from "@/features/outfits/croquis/croquis";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { SHADOW, STANDS } from "@/features/pictures/scene-and-panel";
 import house from "@/features/pictures/standing/house.webp";
@@ -12,15 +11,10 @@ import { addPerson } from "@/features/spaces/actions";
 import { figureOf } from "@/features/spaces/avatar";
 import { homeNotFound } from "@/features/spaces/home";
 import { HomeForm } from "@/features/spaces/home-form";
+import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
 import type { Person, Space } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { PersonPanel } from "./person-panel";
-
-/** Plain clothes, so the figure's shape and hair are what you look at. */
-const BASICS = [
-  lookFor("white tee", "top"),
-  lookFor("blue jeans", "bottom"),
-].filter((look) => look !== null);
 
 const FIGURE =
   "relative h-[clamp(11rem,36dvh,20rem)] w-auto sm:h-[clamp(11rem,46dvh,38rem)] lg:h-[clamp(16rem,56dvh,34rem)]";
@@ -114,7 +108,7 @@ export function PeopleSection({
                 <>
                   <span className={cn(SHADOW, "before:bottom-[3.2%]")}>
                     <CroquisFigure
-                      looks={BASICS}
+                      looks={PLAIN_CLOTHES}
                       label=""
                       className={cn(FIGURE, "opacity-45 grayscale")}
                       {...figureOf(null)}
@@ -142,7 +136,7 @@ export function PeopleSection({
                 <>
                   <span className={cn(SHADOW, "before:bottom-[3.2%]")}>
                     <CroquisFigure
-                      looks={BASICS}
+                      looks={PLAIN_CLOTHES}
                       label=""
                       className={FIGURE}
                       {...figureOf(person.avatar)}
