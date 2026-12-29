@@ -22,19 +22,30 @@ const usual = (minutes: number, from: number, to: number): Usual => ({
   to,
 });
 
-/** Words that say more than the kind does. The first that matches wins. */
-const BY_WORDS: [RegExp, Usual][] = [
-  [
-    /\b(?:ski|snowboard|full|whole|all)[ -]?day\b|\bday trip\b|\btheme park\b/i,
-    usual(360, at(9), at(10, 30)),
-  ],
+type Worded = [RegExp, Usual];
+
+const ALL_DAY: Worded = [
+  /\b(?:ski|snowboard|full|whole|all)[ -]?day\b|\bday trip\b|\btheme park\b/i,
+  usual(360, at(9), at(10, 30)),
+];
+const SKIING: Worded = [
+  /\b(?:ski(?:ing)?|snowboard(?:ing)?)\b/i,
+  usual(240, at(9), at(13)),
+];
+/** What a meal and an outing are both named after. */
+const EITHER: Worded[] = [
   [/\b(?:breakfast|brunch)\b/i, usual(60, at(8), at(11))],
   [/\blunch\b/i, usual(75, at(11, 30), at(14))],
   [/\b(?:dinner|supper)\b/i, usual(90, at(17), at(20, 30))],
+  [/\bapr[eè]s[ -]?ski\b/i, usual(75, at(15), at(20))],
   [/\b(?:fireworks|stargaz\w*|northern lights)\b/i, usual(60, at(19), at(22))],
   [/\b(?:evening|night|jazz|karaoke|club)\b/i, usual(120, at(19), at(21, 30))],
-  [/\bski(?:ing)?\b|\bsnowboard(?:ing)?\b/i, usual(240, at(9), at(13))],
 ];
+/** Words that say more than the kind does. The first that matches wins. */
+const BY_WORDS: Partial<Record<Activity["category"], Worded[]>> = {
+  activity: [ALL_DAY, ...EITHER, SKIING],
+  food: EITHER,
+};
 
 const BY_KIND: Record<string, Usual> = {
   Breakfast: usual(60, at(8), at(11)),
@@ -56,9 +67,8 @@ const BY_KIND: Record<string, Usual> = {
 const OTHERWISE = usual(90, at(9), at(20));
 
 export function usualFor(plan: Pick<Activity, "title" | "category">): Usual {
-  const worded =
-    plan.category === "food" || plan.category === "activity"
-      ? BY_WORDS.find(([words]) => words.test(plan.title))?.[1]
-      : undefined;
-  return worded ?? BY_KIND[planKind(plan).label] ?? OTHERWISE;
+  const worded = BY_WORDS[plan.category]?.find(([words]) =>
+    words.test(plan.title),
+  );
+  return worded?.[1] ?? BY_KIND[planKind(plan).label] ?? OTHERWISE;
 }

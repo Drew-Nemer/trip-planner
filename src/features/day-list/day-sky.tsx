@@ -77,6 +77,7 @@ export function DaySky({
   saysHow,
   above,
   night,
+  late,
   nowOnServer,
   children,
 }: {
@@ -95,6 +96,8 @@ export function DaySky({
   above?: ReactNode;
   /** The place they sleep in that night. */
   night: Night;
+  /** What to do when they are behind, on the line of now. */
+  late?: ReactNode;
   nowOnServer: Stamp | null;
   /** What stands on the land at the end of the day. */
   children?: ReactNode;
@@ -198,7 +201,7 @@ export function DaySky({
             drop={open ? dropOn(row, day, past) : null}
           >
             {row.type === "now" ? (
-              <NowLine row={row} sun={sun} wearing={wearing} />
+              <NowLine row={row} sun={sun} wearing={wearing} late={late} />
             ) : row.type === "open" ? (
               <Open
                 row={row}
@@ -524,10 +527,12 @@ function NowLine({
   row,
   sun,
   wearing,
+  late,
 }: {
   row: LaidRow & Extract<SceneRow, { type: "now" }>;
   sun: SunTimes;
   wearing: string[];
+  late: ReactNode;
 }) {
   const bright = row.at >= sun.rise && row.at < sun.set - 30;
   const teal = bright ? "#0f766e" : "#5eead4";
@@ -535,16 +540,17 @@ function NowLine({
   return (
     <div
       id="now"
-      className={`relative ${stands ? "h-29" : bright ? "h-16" : "h-9"} mb-3 scroll-mt-(--frame-top)`}
+      className={`relative ${stands ? "h-29" : bright ? "h-16 has-[button]:h-18" : "h-9 has-[button]:h-18"} group/now mb-3 scroll-mt-(--frame-top)`}
     >
       {bright && (
         <Sun className={`left-[27%] ${stands ? "top-14" : "top-7"}`} />
       )}
       {stands && (
-        <span className="absolute bottom-0 left-[45%]">
+        <span className="absolute bottom-0 left-[45%] group-has-[button]/now:left-[52%]">
           <Stands outfits={wearing} className="h-22" />
         </span>
       )}
+      <span className="absolute bottom-7 left-0 z-1">{late}</span>
       <span className="absolute right-0 bottom-1.5 text-sm leading-5 font-extrabold group-data-frost/row:rounded-lg group-data-frost/row:bg-white/80 group-data-frost/row:px-1.5 group-data-frost/row:text-[#111114]">
         Now{row.left !== null && `, ${formatDrive(row.left)} left here`}
       </span>

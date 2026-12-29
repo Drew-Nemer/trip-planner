@@ -202,6 +202,8 @@ export function AddPanel(to: AddingTo) {
 
   function undo({ undo: back, ...it }: Done, isPanelOpen: boolean) {
     setDone(null);
+    // Undo itself goes away, and the words come back to be changed.
+    if (isPanelOpen) line.current?.focus();
     startSaving(async () => {
       if (!back) return;
       if (!(await saved(back))) return setDone({ undo: back, ...it });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apart, goersByLooks } from "./goers";
+import { apart, goersByLooks, goersIn } from "./goers";
 
 describe("apart", () => {
   it("is only sure when both are known and share nobody", () => {
@@ -26,5 +26,26 @@ describe("goersByLooks", () => {
   it("takes everyone for a plan with no look, or with one that is nobody's", () => {
     expect(goersOf({ id: "breakfast" })).toBeNull();
     expect(goersOf({ id: "museum" })).toBeNull();
+  });
+});
+
+describe("goersIn", () => {
+  const people = [
+    { id: "maya", name: "Maya" },
+    { id: "june", name: "June" },
+  ];
+  const goersOf = goersIn(people, [
+    { person_id: "june", plans: [{ id: "shops" }] },
+  ]);
+
+  it("goes by who was picked, then by the name in front, then by the looks", () => {
+    const shops = { id: "shops", title: "Maya: shops", goers: null };
+    expect(goersOf({ ...shops, goers: ["maya", "june"] })).toEqual([
+      "maya",
+      "june",
+    ]);
+    expect(goersOf(shops)).toEqual(["maya"]);
+    expect(goersOf({ ...shops, title: "Shops" })).toEqual(["june"]);
+    expect(goersOf({ id: "lunch", title: "Lunch", goers: null })).toBeNull();
   });
 });
