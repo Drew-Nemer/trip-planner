@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { keepCopy } from "@/features/copies/keep";
+import { tripHome } from "@/features/navigation/trip-home";
 import { getSpace } from "@/features/spaces/queries";
 import { daysBetween } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
@@ -69,7 +70,7 @@ export async function createTrip(
       }),
     );
   }
-  redirect(routes.trip(spaceKey, created.id));
+  redirect(await tripHome(spaceKey, { ...parsed.data, id: created.id }));
 }
 
 /** Also says how many plans the new days leave outside the trip. */
