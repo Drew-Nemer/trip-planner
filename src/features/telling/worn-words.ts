@@ -167,6 +167,53 @@ export const WORN: [RegExp, (...found: string[]) => Meaning[]][] = [
   ],
 ];
 
+const PUTS =
+  "(?:(?:let's|(?:can|could) (?:i|we|you)|(?:i|we)(?:'ll|'d like to| want to| will| could| should| would like to)?) )?";
+const TOGETHER: RegExp[] = [
+  new RegExp(
+    `\\b${PUTS}put (?!together\\b)([^.;]+?) together(?: with ([^.;]+?))?(?=$|[,.;]| (?:for|to|on|and)\\b)`,
+    "i",
+  ),
+  new RegExp(
+    `\\b${PUTS}put together ([^.;]+?)(?=$|[,.;]| (?:for|to|on)\\b)`,
+    "i",
+  ),
+  new RegExp(
+    `\\b${PUTS}(?:pair|match|combine|style) ([^.;]+?) (?:with|and) ([^.;]+?)(?=$|[,.;]| (?:for|to|on)\\b)`,
+    "i",
+  ),
+  new RegExp(
+    `\\b${PUTS}(?:use|pick(?! up\\b)|choose|go with|i want) ([^.;]+?)(?= (?:for|to|on)\\b)`,
+    "i",
+  ),
+];
+
+/**
+ * "Put the turtleneck and jeans together for the ferry" is what is worn there.
+ * It is said around the clothes, so it is heard before a line is parted.
+ */
+export function asWorn(sentence: string): string {
+  for (const way of TOGETHER) {
+    const [all, one, other] = sentence.match(way) ?? [];
+    if (!all || !isPiece(one) || (other && !isPiece(other))) continue;
+    const things = [one, other].filter(Boolean).join(" and ");
+    return sentence.replace(all, `wearing ${things}`);
+  }
+  return sentence;
+}
+
+/** "Buy boots and gloves for the hike" is something to do. */
+const DOES =
+  /\b(?:buy|get|pick|rent|return|wash|clean|iron|find|order|mend|fix|try|shop)/i;
+
+/** "Black dress and gold heels for dinner": two pieces or more, and what for. */
+export function isLookFor(words: string): boolean {
+  const [, clothes] = words.match(/^(.+?) for \S/i) ?? [];
+  if (!clothes || DOES.test(clothes) || asWorn(words) !== words) return false;
+  const pieces = clothes.split(/\s*,\s*(?:and\s+)?|\s+(?:and|with)\s+/i);
+  return pieces.length > 1 && pieces.every(isPiece);
+}
+
 /** "Make it red", once nothing else is made of it. */
 export const IT_LOOKS: [RegExp, (...found: string[]) => Meaning[]] = [
   says("(?:make|give|turn) (it|that|them|this|those) (?:into )?(.+)"),
