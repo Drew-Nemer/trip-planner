@@ -23,10 +23,10 @@ export default function SpaceLayout({
         <InstallLink />
         <TapAnswer />
         <ReminderKeeper />
+        <AutoRefresh />
         <DailyCopy params={params} />
       </Suspense>
       {children}
-      <AutoRefresh />
       <NewVersion />
       {/* The tour and Help. It reads the address too. */}
       <Suspense fallback={null}>

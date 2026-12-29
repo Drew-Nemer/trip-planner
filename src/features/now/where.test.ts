@@ -35,6 +35,8 @@ function plan(id: string, fields: Partial<Activity> = {}): Activity {
     place_at: null,
     arrives_at: null,
     skipped_from: null,
+    cancel_day: null,
+    cancel_time: null,
     created_at: "2026-12-28T00:00:00Z",
     ...fields,
   };

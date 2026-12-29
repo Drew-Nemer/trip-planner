@@ -22,12 +22,13 @@ export function MiniBag({
   leg: Leg;
 }) {
   const packed = packedOf(items, bag.id, leg);
+  const piles = pilesOf(packed, MOST_PILES);
   return (
     <span className={styles.mini}>
       {/* biome-ignore lint/performance/noImgElement: a small drawing that ships with the app */}
       <img src={openCase(bag.color).tall.src} alt="" />
-      {isPiled(packed.length, false) ? (
-        <StillPiles piles={pilesOf(packed, MOST_PILES)} />
+      {isPiled(piles) ? (
+        <StillPiles piles={piles} />
       ) : (
         lieIn(TALL, packed).spots.map(({ id, x, y, w, h, turn, row }) => {
           const item = packed.find((one) => one.id === id);

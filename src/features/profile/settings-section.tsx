@@ -1,4 +1,5 @@
 import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { AnchorSheet } from "@/components/anchor-sheet";
@@ -11,6 +12,9 @@ import { SupportLinks } from "@/features/support/support-links";
 import type { Space } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { renameSpace } from "./actions";
+
+const LINE =
+  "-mx-2 flex min-h-13 w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-xl px-2 text-left text-[15px] hover:bg-accent";
 
 /** One line that says what a setting is now, and opens it. */
 function Setting({
@@ -29,7 +33,7 @@ function Setting({
       <AnchorSheet
         id={id}
         title={title}
-        triggerClassName="-mx-2 flex min-h-13 w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-xl px-2 text-left text-[15px] hover:bg-accent"
+        triggerClassName={LINE}
         trigger={
           <>
             <span className="shrink-0 font-bold">{title}</span>
@@ -121,8 +125,15 @@ export function SettingsSection({
         {pastTrips}
       </Setting>
 
+      <li>
+        <Link href={routes.copies(spaceKey)} className={LINE}>
+          <span className="flex-1 font-bold">Deleted trips and copies</span>
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </Link>
+      </li>
+
       <Setting id="about" title="Feedback and privacy">
-        <SupportLinks spaceKey={spaceKey} />
+        <SupportLinks />
       </Setting>
     </ul>
   );

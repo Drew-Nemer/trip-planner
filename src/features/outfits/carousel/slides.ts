@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { type Figure, figureOf } from "@/features/spaces/avatar";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { formatTime, formatWeekday } from "@/lib/dates";
@@ -46,8 +45,11 @@ export type Slide = {
 /** The same with what is behind her, as the page draws it. */
 export type SlideInPlace = Omit<Slide, "plan" | "minutes"> &
   Behind & {
-    /** What a tap opens where nothing is chosen: a new look, or one she has. */
-    chooser: ReactNode;
+    /** For a plan that nothing is chosen for: whose look a tap starts. */
+    toDress: {
+      plan: Pick<Activity, "id" | "title" | "goers">;
+      wearer: string | null;
+    } | null;
   };
 
 const drawn = (pieces: PackingItem[]): WornPiece[] =>
