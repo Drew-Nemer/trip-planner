@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   currentToast,
   dismissToast,
+  leaveToastBehind,
   subscribeToasts,
   TOAST_MS,
   TOAST_WITH_ACTION_MS,
   toast,
   toastUndo,
+  wentOn,
 } from "./toast-store";
 
 afterEach(() => dismissToast());
@@ -35,6 +37,30 @@ describe("toast", () => {
     stop();
     toast("Passport packed");
     expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("leaveToastBehind", () => {
+  it("keeps a notice that comes with the page it leads to", () => {
+    toast("This is the copy");
+    leaveToastBehind();
+    expect(currentToast()?.text).toBe("This is the copy");
+  });
+
+  it("puts one away once something else was tapped before", () => {
+    toast("Socks packed");
+    wentOn();
+    expect(currentToast()?.text).toBe("Socks packed");
+    leaveToastBehind();
+    expect(currentToast()).toBeNull();
+  });
+
+  it("starts afresh with the next notice", () => {
+    toast("Socks packed");
+    wentOn();
+    toast("Passport packed");
+    leaveToastBehind();
+    expect(currentToast()?.text).toBe("Passport packed");
   });
 });
 

@@ -2,17 +2,24 @@
 
 import { CircleAlert } from "lucide-react";
 import { Toast } from "radix-ui";
-import { useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
-import { currentToast, dismissToast, subscribeToasts } from "./toast-store";
+import {
+  currentToast,
+  dismissToast,
+  leaveToastBehind,
+  subscribeToasts,
+  type ToastItem,
+  wentOn,
+} from "./toast-store";
 
 export { dismissToast, toast, toastUndo } from "./toast-store";
 
+const openPanels = () => document.querySelectorAll<HTMLElement>("dialog[open]");
+
 /** The panel in front, or the page when none is open. */
-const inFront = () =>
-  [...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1) ??
-  document.body;
+const inFront = () => [...openPanels()].at(-1) ?? document.body;
 
 const onPanels = (change: () => void) => {
   const watch = new MutationObserver(change);
@@ -56,6 +63,49 @@ function Stand({ className }: { className?: string }) {
 }
 
 /**
+ * Sends the notice away once people go on to another panel: it would lie over
+ * what is new there. For another page `instrumentation-client.ts` does it.
+ */
+function useLeftBehind(item: ToastItem | null) {
+  useEffect(() => {
+    if (!item) return;
+    let count = openPanels().length;
+    const stop = onPanels(() => {
+      const before = count;
+      count = openPanels().length;
+      if (count > before) leaveToastBehind();
+    });
+    const touched = ({ target }: Event) => {
+      if (target instanceof Element && !target.closest("[data-notice]")) {
+        wentOn();
+      }
+    };
+    document.addEventListener("pointerdown", touched, true);
+    document.addEventListener("keydown", touched, true);
+    return () => {
+      stop();
+      document.removeEventListener("pointerdown", touched, true);
+      document.removeEventListener("keydown", touched, true);
+    };
+  }, [item]);
+}
+
+/**
+ * For a notice drawn by a page itself, so that there is only ever one: it
+ * takes the place of the one here, and goes when a new one comes.
+ */
+export function useOnlyNotice(notice: object | null, hide: () => void) {
+  const onNew = useEffectEvent(() => {
+    if (currentToast()) hide();
+  });
+  useEffect(() => {
+    if (!notice) return;
+    dismissToast();
+    return subscribeToasts(() => onNew());
+  }, [notice]);
+}
+
+/**
  * Draws the app's notices. Mounted once, near the root of the page. On a
  * phone a notice sits just above the floating bar, on a computer at the
  * bottom of the window, and a swipe down sends it away. A tray that opens at
@@ -67,12 +117,14 @@ function Stand({ className }: { className?: string }) {
  */
 export function Toaster({ className }: { className?: string }) {
   const item = useSyncExternalStore(subscribeToasts, currentToast, () => null);
+  useLeftBehind(item);
 
   return (
     <Toast.Provider swipeDirection="down" label="Notice">
       {item && (
         <Toast.Root
           key={item.id}
+          data-notice
           duration={item.duration}
           type={item.tone === "problem" ? "foreground" : "background"}
           onOpenChange={(open) => {

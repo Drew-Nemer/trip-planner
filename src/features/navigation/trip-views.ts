@@ -182,7 +182,7 @@ export function zoomed(
 
 /**
  * What fits the moment: the whole trip before leaving, today during it, and
- * its last day once it is over. It keeps the look used last, unless that one
+ * its last day once it is over. It keeps the look picked last, unless that one
  * cannot come so close yet.
  */
 export function homePlace(
