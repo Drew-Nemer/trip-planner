@@ -98,6 +98,20 @@ a.corner:not([aria-label]) {
   line-height: 48px;
 }
 
+/* A low screen keeps its room for the figure and the button. */
+@media (max-height: 700px) {
+  .title {
+    margin-top: 2px;
+    padding-inline: 0;
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .title[data-size="large"] {
+    font-size: 36px;
+    line-height: 40px;
+  }
+}
+
 /* ---- Who stands there --------------------------------------------------- */
 
 .ground {
@@ -107,6 +121,11 @@ a.corner:not([aria-label]) {
   align-items: flex-end;
   justify-content: center;
   min-height: 210px;
+}
+@media (max-height: 620px) {
+  .ground {
+    min-height: 170px;
+  }
 }
 /* The drawing keeps empty room at its sides, for a wide coat or a bag. It may
    overlap whatever stands next to it, but never makes the page wider. Placed

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import {
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
   useDeferredValue,
@@ -67,6 +68,7 @@ export function NewTrip({
             maxLength={80}
             autoComplete="off"
             enterKeyHint="next"
+            style={{ "--letters": place.length || 1 } as CSSProperties}
             value={place}
             onChange={(event) => setPlace(event.target.value)}
           />
