@@ -72,6 +72,7 @@ import { saidTimes, TimesLine } from "./times-line";
 import { howFar, planObject, trackFor } from "./track";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
 import { EditsProvider, usePlanEdits } from "./use-plan-edits";
+import { WayBackLine } from "./way-back-line";
 import { WhenView } from "./when-view";
 
 /** Something that happens somewhere, so a missing place is worth a line. */
@@ -541,6 +542,14 @@ function Front({
           HAPPENS_SOMEWHERE.test(activity.category) && (
             <QuietLine onOpen={() => onView("place")}>No place yet</QuietLine>
           )}
+        {!settled && plan.back && (
+          <WayBackLine
+            planId={activity.id}
+            back={plan.back}
+            spaceKey={trip.spaceKey}
+            isToday={activity.day === now?.today}
+          />
+        )}
         {activity.notes && (
           <button
             type="button"

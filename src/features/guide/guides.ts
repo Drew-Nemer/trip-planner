@@ -48,7 +48,7 @@ export const MARKERS = [
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
-  /** "Way back" at the end of a day with somewhere to stay. */
+  /** How far it is to bed, at the end of a day. */
   "plan-back",
   /** The view button at the top of Trip: Path, Calendar and Bookings. */
   "plan-view",
@@ -328,14 +328,19 @@ export const HOW_TOS: Guide[] = [
   {
     id: "back-to-stay",
     title: "Get back to where you’re staying",
-    summary: "One tap adds the trip back",
+    summary: "How far it is, and the way there",
     group: "trip",
     steps: [
       {
         target: "plan-back",
         area: "plan",
-        title: "Tap Way back at the end of a day",
-        body: "It’s beside where you’re staying that night, on days that take you somewhere. It adds the trip back, and you can undo it.",
+        title: "Each day ends where you sleep",
+        body: "So you never add a plan for that. Tap the time beside it for directions from your last plan.",
+      },
+      {
+        area: "plan",
+        title: "Going back in between?",
+        body: "Tap the plan you come from. It says how far back it is, and Add puts the way back right after it.",
       },
     ],
   },

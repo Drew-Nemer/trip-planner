@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
-import { addReturnToStay, deleteActivity } from "@/features/itinerary/actions";
-import { BackToStay } from "@/features/itinerary/back-to-stay";
-import { type ItineraryDay, stayPhrase } from "@/features/itinerary/days";
+import {
+  type ItineraryDay,
+  stayPhrase,
+  stayWord,
+} from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
 import type { GoersOf } from "@/features/itinerary/goers";
-import { isMoment, isReturn } from "@/features/itinerary/kinds";
+import { isMoment, isReturn, isWayBack } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
@@ -15,6 +17,7 @@ import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
 import { journeyWords, type PlanTiming } from "@/features/travel/timing";
+import type { DayEnds } from "@/features/travel/ways";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Trip } from "@/lib/database.types";
 import {
@@ -57,6 +60,10 @@ export type SceneFacts = {
   goersOf: GoersOf;
   /** Their names. */
   namesOf: (plan: Activity) => string[];
+  /** Where a day starts and ends, and the ways between that and its plans. */
+  endsOf: (day: string) => DayEnds;
+  /** The names of the places they stay in on this trip. */
+  stays: string[];
   /** Today where the traveller is, when that is known. */
   today: string | null;
 };
@@ -69,9 +76,6 @@ export type BuiltRows = {
 
 /** A plan with no end time is taken to be over an hour after it starts. */
 const USUAL = 60;
-
-/** Out later than this, the way back is worth planning. */
-const LATE = 20 * 60;
 
 /**
  * Whether a check-out belongs just above this plan: the plan is the first
@@ -178,6 +182,12 @@ export function buildRows(
       </SkyLine>,
     );
 
+  /** "the lodge" or "home", when that is what they leave for a plan. */
+  const baseIn = ({ from }: PlanTiming): string | null =>
+    from === "home" ? from : facts.stays.includes(from) ? stayWord(from) : null;
+  // The line about leaving home is also the way to the bags.
+  let leftHome = false;
+
   plans.forEach((activity, index) => {
     for (const stay of checkingOut) {
       if (comesBefore(stay, activity, plans[index - 1])) addCheckOut(stay);
@@ -275,11 +285,17 @@ export function buildRows(
         </SkyLine>,
       );
     }
-    if (timing) {
+    // A way back is itself the line that says how long it takes.
+    if (timing && !isWayBack(activity)) {
+      const base = baseIn(timing);
+      const packs = first && base === "home" && leaveAt ? packUp : undefined;
+      if (packs) leftHome = true;
       line(
         "leave",
         leaveAt,
         <SkyLine
+          href={packs}
+          aside={packs && <PackUp />}
           picture={
             timing.mode === "walk"
               ? OBJECTS.tour
@@ -293,11 +309,13 @@ export function buildRows(
         >
           {/* The time to spare, and whether this is a guess, are in the opened
               plan. With no time to leave by, where it is from says more. */}
-          {leaveAt ? said("Leave, ") : who && `${who}: `}
-          {journeyWords(
-            { ...timing, spareMinutes: null, guess: false },
-            leaveAt ? undefined : timing.from,
-          )}
+          {leaveAt
+            ? said(base ? `Leave ${base}, ` : "Leave, ")
+            : who && `${who}: `}
+          <span className="whitespace-nowrap">
+            {journeyWords({ ...timing, spareMinutes: null, guess: false })}
+          </span>
+          {!leaveAt && ` from ${timing.from}`}
           {named("to")}
         </SkyLine>,
       );
@@ -310,6 +328,19 @@ export function buildRows(
     if (isMoment(activity) && !maybe) {
       const key = `plan-${activity.id}`;
       add({ key, type: "line", at }, <Moment plan={activity} />);
+      return;
+    }
+    if (isWayBack(activity)) {
+      const key = `plan-${activity.id}`;
+      const timing = timings.get(activity.id);
+      add(
+        {
+          key,
+          type: "line",
+          at: timing?.leaveBy ? toMinutes(timing.leaveBy) : at,
+        },
+        <WayBackLine plan={activity} timing={timing} />,
+      );
       return;
     }
     // Two that don't start together each say when they do.
@@ -365,7 +396,7 @@ export function buildRows(
   }
 
   if (narrowed) return { rows, nodes };
-  if (first && packUp && happening.length > 0) {
+  if (first && packUp && !leftHome && happening.length > 0) {
     const row: SceneRow = { key: "leaving-home", type: "line", at: null };
     rows.unshift(row);
     nodes[row.key] = (
@@ -405,17 +436,30 @@ function PackUp() {
   );
 }
 
-/** Whether the day ends late and somewhere else than where they sleep. */
-function endsAway(happening: Activity[], stay: Activity): boolean {
-  const last = happening.findLast((plan) => plan.start_time);
-  const end = last && lastEnd([last]);
-  return Boolean(
-    last?.location &&
-      last.category !== "lodging" &&
-      last.location !== stay.location &&
-      !isReturn(last) &&
-      end &&
-      end.at > LATE,
+/** Going back between two plans: "Back to the lodge, 7 min by taxi". */
+function WayBackLine({
+  plan,
+  timing,
+}: {
+  plan: Activity;
+  timing: PlanTiming | undefined;
+}) {
+  const skipped = plan.status === "skipped";
+  return (
+    <SkyLine picture={OBJECTS.house} opens={plan.id} tour="plan-move">
+      <span className={skipped ? "opacity-70" : ""}>
+        {plan.title}
+        {timing && (
+          <>
+            ,{" "}
+            <span className="whitespace-nowrap">
+              {journeyWords({ ...timing, spareMinutes: null, guess: false })}
+            </span>
+          </>
+        )}
+        {skipped && <span className="sr-only">, skipped</span>}
+      </span>
+    </SkyLine>
   );
 }
 
@@ -484,13 +528,9 @@ export function DayScene({
   late?: ReactNode;
   nowOnServer: Stamp | null;
 }) {
-  const { spaceKey, show } = facts;
+  const { show, today } = facts;
   const { day, staying } = plan;
   const withStays = show === "all" || show === "stays";
-  const happening = plan.activities.filter(
-    (a) => a.status !== "idea" && a.status !== "skipped",
-  );
-  const lastStay = staying.at(-1);
   return (
     <DaySky
       day={day}
@@ -512,20 +552,7 @@ export function DayScene({
       nowOnServer={nowOnServer}
     >
       {withStays && (
-        <Tonight
-          stays={staying}
-          day={day}
-          wayBack={
-            lastStay &&
-            endsAway(happening, lastStay) && (
-              <BackToStay
-                stay={stayPhrase(lastStay.title)}
-                onAdd={addReturnToStay.bind(null, spaceKey, lastStay.id, day)}
-                onUndo={deleteActivity.bind(null, spaceKey)}
-              />
-            )
-          }
-        />
+        <Tonight stays={staying} ends={facts.endsOf(day)} today={today} />
       )}
       {below}
     </DaySky>
