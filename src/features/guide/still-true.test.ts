@@ -30,6 +30,8 @@ const NAMES = [
   "Skipped it",
   "Running late?",
   "Location",
+  "Reminders",
+  "Turn on reminders",
   "Late?",
   "+ Time",
   "Dress it",
