@@ -24,6 +24,7 @@ describe("reading what is typed", () => {
       length: 120,
       until: null,
       travelMode: null,
+      goesTo: null,
       outside: null,
     });
     expect(draft("Hot cocoa at 4", {}, gap)).toMatchObject({
@@ -94,6 +95,64 @@ describe("reading what is typed", () => {
     expect(draft("Lodge Fri", { kind: "stay", until: SAT }).until).toBe(SAT);
     expect(draft("Check out 11am Fri").until).toBeNull();
     expect(draft("Lodge Sun", { kind: "stay" }).until).toBeNull();
+  });
+});
+
+describe("how long, when the line says it", () => {
+  it("counts from the hour, typed or picked", () => {
+    expect(draft("Hike 3 hours 8am")).toMatchObject({
+      title: "Hike",
+      when: { at: 8 * 60 },
+      length: 180,
+    });
+    expect(draft("Hike 3 hours", { when: { at: 9 * 60 } })).toMatchObject({
+      title: "Hike",
+      length: 180,
+    });
+    expect(draft("Hike 3 hours", {}, gap)).toMatchObject({
+      title: "Hike",
+      length: 180,
+    });
+    expect(draft("Hike 3 hours")).toMatchObject({
+      title: "Hike 3 hours",
+      when: null,
+      length: null,
+    });
+    expect(draft("Hike 3 hours 8am", { length: 60 }).length).toBe(60);
+  });
+});
+
+describe("their own hotel and home", () => {
+  it.each([
+    ["Back to the hotel 9pm", "travel", "stay"],
+    ["Walk back to the lodge", "travel", "stay"],
+    ["Return to the hotel after dinner", "travel", "stay"],
+    ["Home by 6pm", "travel", "home"],
+    ["Nap at the hotel", "downtime", "stay"],
+    ["Hot tub at our cabin", "activity", "stay"],
+    ["Breakfast at the hotel 8am", "food", "stay"],
+    ["Dinner at home", "food", "home"],
+  ])("reads %s as no second stay", (words, category, goesTo) => {
+    expect(draft(words)).toMatchObject({ category, goesTo, until: null });
+  });
+
+  it.each([
+    "Hotel",
+    "Stay at the hotel",
+    "Night at the hotel",
+    "Check in at the hotel 3pm",
+  ])("still adds a stay for %s", (words) => {
+    expect(draft(words)).toMatchObject({ category: "lodging", goesTo: null });
+  });
+
+  it("gives a plan at a named place none of theirs", () => {
+    expect(draft("Dinner at Harrison's").goesTo).toBeNull();
+    expect(draft("Back to the Fieldstone Lodge").goesTo).toBeNull();
+    // Made a stay by hand, it is one.
+    expect(draft("Nap at the hotel", { kind: "stay" })).toMatchObject({
+      category: "lodging",
+      goesTo: null,
+    });
   });
 });
 

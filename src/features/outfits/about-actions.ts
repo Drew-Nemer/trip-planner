@@ -63,6 +63,21 @@ const words = z
   })
   .partial();
 
+/** Whose look it is. Null when it is nobody's in particular. */
+export async function giveLook(
+  spaceKey: string,
+  outfitId: string,
+  personId: string | null,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("outfits")
+      .update({ person_id: id.nullable().parse(personId) })
+      .eq("id", id.parse(outfitId)),
+  );
+  refresh();
+}
+
 /** Its name or its note. A blank one is taken away. */
 export async function writeLook(
   spaceKey: string,

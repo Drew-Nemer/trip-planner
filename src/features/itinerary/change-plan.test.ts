@@ -23,6 +23,7 @@ const dinner: PlanFields = {
   end_day: null,
   location: null,
   arrives_at: null,
+  goes_to: null,
   url: null,
   phone: null,
   confirmation: null,
@@ -312,6 +313,12 @@ describe("clashWith", () => {
     const hers = at("hers", "19:00", "22:00", ["maya"]);
     expect(clashWith({ ...show, goers: ["june"] }, [hers])).toBeNull();
     expect(clashWith(show, [hers])?.id).toBe("hers");
+  });
+
+  it("takes someone else's word for who goes", () => {
+    const plan = at("plan", "21:30", "22:30");
+    expect(clashWith(plan, [show], () => true)).toBeNull();
+    expect(clashWith(plan, [show], () => false)?.id).toBe("show");
   });
 
   it("guesses at nothing without an end, or for a maybe", () => {

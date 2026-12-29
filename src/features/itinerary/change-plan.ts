@@ -14,6 +14,7 @@ export type PlanFields = Pick<
   | "end_day"
   | "location"
   | "arrives_at"
+  | "goes_to"
   | "url"
   | "phone"
   | "confirmation"
@@ -75,7 +76,8 @@ export function cameBackAs(
  *
  * A later start takes the end along. A stay that moves keeps its nights. A
  * booking number makes a plan booked. An end before the start is after
- * midnight, unless that would make it absurdly long.
+ * midnight, unless that would make it absurdly long. A plan is at an address
+ * or wherever they are staying, whichever was said last.
  */
 export function settle(
   plan: PlanFields,
@@ -119,6 +121,12 @@ export function settle(
       return refuse("That day isn’t part of this trip.");
     }
   }
+
+  // A place of its own and "wherever they are staying" rule each other out,
+  // and a stay is itself that place.
+  if (set.location !== undefined) set.goes_to ??= null;
+  if (isStay && (set.goes_to ?? plan.goes_to)) set.goes_to = null;
+  if (set.goes_to) set.location = null;
 
   if (!isStay) {
     const refused = settleTimes(plan, set, category === "travel");
@@ -290,6 +298,9 @@ function stretch(plan: Clashing): [number, number] | null {
 export function clashWith<Plan extends Clashing>(
   plan: Clashing,
   plans: Plan[],
+  /** Whether two plans are for different people: see `apartFor`. */
+  forOthers: (one: Clashing, other: Clashing) => boolean = (one, other) =>
+    apart(one.goers, other.goers),
 ): Plan | null {
   const mine = stretch(plan);
   if (!mine) return null;
@@ -297,7 +308,7 @@ export function clashWith<Plan extends Clashing>(
     plans.find((other) => {
       if (other.id === plan.id || other.day !== plan.day) return false;
       const theirs = stretch(other);
-      if (!theirs || apart(plan.goers, other.goers)) return false;
+      if (!theirs || forOthers(plan, other)) return false;
       return mine[0] < theirs[1] && theirs[0] < mine[1];
     }) ?? null
   );

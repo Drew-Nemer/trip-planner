@@ -2,6 +2,7 @@ import "server-only";
 import { listActivities } from "@/features/itinerary/queries";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { sceneryFor } from "@/features/pictures/scenery";
+import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { inOrder, layOutRoute } from "@/features/stops/route";
 import { getTrip } from "@/features/trips/queries";
@@ -10,6 +11,7 @@ import {
   getRouteForecast,
   getUsualWeather,
 } from "@/features/weather/forecast";
+import { saidGoers } from "@/features/who-goes/who-goes";
 import type { Trip } from "@/lib/database.types";
 import { eachDay } from "@/lib/dates";
 import { db, unwrap } from "@/lib/db";
@@ -40,12 +42,14 @@ export async function readTripFacts(
 }
 
 async function gather(spaceKey: string, tripId: string): Promise<TripFacts> {
-  const [trip, stops, activities, { outfits }] = await Promise.all([
+  const [trip, stops, activities, { outfits }, people] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listActivities(spaceKey, tripId),
     getOutfitLinks(spaceKey, tripId),
+    listPeople(spaceKey),
   ]);
+  const goersOf = saidGoers(people);
   const days = eachDay(trip.start_date, trip.end_date);
   const places = stops.map((stop) => stop.place);
   const plans = activities.filter((plan) => plan.status !== "skipped");
@@ -64,11 +68,12 @@ async function gather(spaceKey: string, tripId: string): Promise<TripFacts> {
     scene: sceneryFor({ places: [trip.name, ...places], plans })[0],
     sky: joinSkies(skies.filter((sky) => sky !== null)),
     // Only what is needed: a plan also holds addresses and booking codes.
-    plans: plans.map(({ title, category, location, travel_mode }) => ({
-      title,
-      category,
-      location,
-      travel_mode,
+    plans: plans.map((plan) => ({
+      title: plan.title,
+      category: plan.category,
+      location: plan.location,
+      travel_mode: plan.travel_mode,
+      goers: goersOf(plan),
     })),
     abroad: abroad.filter((stop) => stop !== null),
     styling: outfits.flatMap(({ person_id, styling }) =>

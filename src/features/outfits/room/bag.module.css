@@ -54,6 +54,33 @@
 .case[data-shut] .drawn > :not(:last-child) {
   opacity: 0;
 }
+/* Any other kind, as high as it stands beside a suitcase. */
+.standing {
+  --tall: calc(0.9 * var(--high) * var(--k));
+  --wide: calc(96 * var(--k));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  transition: transform 200ms var(--spring);
+}
+.standing::before {
+  position: absolute;
+  bottom: calc(-3 * var(--k));
+  width: 80%;
+  height: calc(10 * var(--k));
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(60 30 30 / 0.42), transparent);
+  content: "";
+}
+.standing > * {
+  position: relative;
+}
+.small[data-over] .standing {
+  transform: translateY(-4px) scale(1.07);
+}
 .smallInside {
   position: absolute;
   inset: 45% 37.5% 24% 11.5%;
@@ -97,6 +124,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.count {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* On a narrow phone the name goes first, and "Pack all 3" says the rest. */
+@media (max-width: 24rem) {
+  .rail .count[data-said] {
+    display: none;
+  }
+}
 /* On the smallest phones the name matters more than the space around it. */
 @media (max-width: 22rem) {
   .head {
@@ -123,6 +163,21 @@
   scrollbar-width: none;
 }
 .beside::-webkit-scrollbar {
+  display: none;
+}
+/* Three of them stand whole beside the bag, too small there for names. */
+.rail .body {
+  container-type: inline-size;
+}
+.rail .beside[data-many="3"] :is(.waiting, .tile) {
+  --size: calc((52cqi - 24px) / 3);
+  width: var(--size);
+}
+.waiting > button {
+  display: block;
+  width: 100%;
+}
+.rail .beside[data-many="3"] .name {
   display: none;
 }
 /* A mouse can't slide the row, so there they stand in two, without names. */

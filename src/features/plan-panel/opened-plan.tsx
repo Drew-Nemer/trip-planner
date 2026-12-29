@@ -18,6 +18,7 @@ import {
   type RefObject,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -41,6 +42,8 @@ import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { usePhoto } from "@/features/photos/photo-buttons";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
+import { WhoGoes } from "@/features/who-goes/faces";
+import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
@@ -50,6 +53,7 @@ import {
   BookingPart,
   EditSide,
   GettingPart,
+  goersOfPlan,
   NamePart,
   NotePart,
   OwnPicture,
@@ -65,12 +69,14 @@ import { PeopleIn } from "./people-in";
 import { hasMap, PlanMap } from "./plan-map";
 import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
 import { PlanTicket, ticketWords } from "./plan-ticket";
+import { ProblemLine } from "./problem-line";
 import { PlanScene } from "./scene";
 import { type Slide, Slides } from "./slides";
 import { saidTimes, TimesLine } from "./times-line";
 import { howFar, planObject, trackFor } from "./track";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
-import { EditsProvider, usePlanEdits } from "./use-plan-edits";
+import { EditsProvider, typedIn, usePlanEdits } from "./use-plan-edits";
+import { WayBackLine } from "./way-back-line";
 import { WhenView } from "./when-view";
 
 /** Something that happens somewhere, so a missing place is worth a line. */
@@ -89,6 +95,7 @@ export function OpenedPlan({
   activities,
   trip,
   startsOn,
+  night,
   leaving,
   onClose,
 }: {
@@ -97,6 +104,8 @@ export function OpenedPlan({
   activities: Activity[];
   trip: TripFacts;
   startsOn: PanelView;
+  /** The night a stay was opened for. */
+  night: string | null;
   /** Filled in with what has to happen before the panel closes. */
   leaving: RefObject<LeavePlan | null>;
   onClose: () => void;
@@ -109,6 +118,10 @@ export function OpenedPlan({
   // The views gone through, so that Done goes back one step.
   const [path, setPath] = useState<PanelView[]>([startsOn]);
   const view = path[path.length - 1];
+  const editsHere = useMemo(
+    () => ({ ...edits, here: typedIn(plan.activity.id, view) }),
+    [edits, plan.activity.id, view],
+  );
   const card = useRef<HTMLDivElement>(null);
   const photo = usePhoto(trip.spaceKey, shown.id, plan.photo);
   const current = { ...plan, activity: shown };
@@ -157,6 +170,7 @@ export function OpenedPlan({
         activities={activities}
         trip={trip}
         photo={photo.shown}
+        night={night}
         act={act}
         onView={open}
         onClose={onClose}
@@ -213,7 +227,9 @@ export function OpenedPlan({
             <GettingPart plan={current} activity={shown} trip={trip} />
           )}
           {view === "booking" && <BookingPart activity={shown} trip={trip} />}
-          {view === "who" && <WhoPart activity={shown} trip={trip} />}
+          {view === "who" && (
+            <WhoPart plan={plan} activity={shown} trip={trip} />
+          )}
           {view === "picture" && <PicturePart activity={shown} photo={photo} />}
           {view === "outfits" && (
             <LooksPart activity={shown} worn={plan.worn} trip={trip} />
@@ -224,7 +240,7 @@ export function OpenedPlan({
   }
 
   return (
-    <EditsProvider value={edits}>
+    <EditsProvider value={editsHere}>
       <div
         ref={card}
         // Turns over between its two sides, and stays still within one.
@@ -250,6 +266,7 @@ function Front({
   activities,
   trip,
   photo,
+  night,
   act,
   onView,
   onClose,
@@ -258,6 +275,7 @@ function Front({
   activities: Activity[];
   trip: TripFacts;
   photo: string | null;
+  night: string | null;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
   onClose: () => void;
@@ -276,7 +294,10 @@ function Front({
   const over = past && !skipped;
   const settled = past || skipped;
 
-  const worn = trip.looks.filter((look) => plan.worn.includes(look.outfit.id));
+  const isWorn = wornAt(trip.people);
+  const worn = trip.looks.filter(
+    ({ outfit }) => plan.worn.includes(outfit.id) && isWorn(activity, outfit),
+  );
   const mine = worn.find((look) => look.outfit.person_id === trip.me);
   const [picked, setPicked] = useState<string | null>(null);
   const front =
@@ -330,6 +351,7 @@ function Front({
                 seen={seen}
                 over={settled}
                 today={now?.today ?? null}
+                night={night}
                 tripMode={trip.tripMode}
               />
             ),
@@ -450,19 +472,35 @@ function Front({
         </span>
       </Slides>
       <div className="px-4 pt-3.5 pb-4.5">
-        <h2 id="opened-plan" tabIndex={-1} className="flex outline-none">
-          {settled ? (
-            <PlanName title={activity.title} pale={skipped} />
-          ) : (
-            <button
-              type="button"
-              className="flex min-w-0 flex-1 cursor-pointer text-left"
-              onClick={() => onView("name")}
-            >
-              <PlanName title={activity.title} />
-            </button>
-          )}
-        </h2>
+        <div className="flex items-start gap-2">
+          <h2
+            id="opened-plan"
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 outline-none"
+          >
+            {settled ? (
+              <PlanName title={activity.title} pale={skipped} />
+            ) : (
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 cursor-pointer text-left"
+                onClick={() => onView("name")}
+              >
+                <PlanName title={activity.title} />
+              </button>
+            )}
+          </h2>
+          <WhoGoes
+            plan={activity}
+            people={trip.people}
+            goersOf={goersOfPlan(plan, trip)}
+            onChange={
+              settled ? undefined : (words, goers) => act(words, { goers })
+            }
+            onLast={(words) => run(words, async () => {})}
+            className="-my-1 -mr-1 max-w-1/2 shrink-0"
+          />
+        </div>
         {stops.length > 0 ? (
           settled ? (
             <div className="mt-2.5">
@@ -485,6 +523,15 @@ function Front({
           <QuietLine onOpen={settled ? undefined : () => onView("when")}>
             {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
           </QuietLine>
+        )}
+        {!settled && plan.problem && (
+          <ProblemLine
+            key={plan.problem.key}
+            planId={activity.id}
+            problem={plan.problem}
+            trip={trip}
+            onView={onView}
+          />
         )}
         {!settled && front && (
           <Clothes
@@ -524,6 +571,14 @@ function Front({
           HAPPENS_SOMEWHERE.test(activity.category) && (
             <QuietLine onOpen={() => onView("place")}>No place yet</QuietLine>
           )}
+        {!settled && plan.back && (
+          <WayBackLine
+            planId={activity.id}
+            back={plan.back}
+            spaceKey={trip.spaceKey}
+            isToday={activity.day === now?.today}
+          />
+        )}
         {activity.notes && (
           <button
             type="button"

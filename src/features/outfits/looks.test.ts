@@ -102,6 +102,22 @@ describe("plans with nothing chosen", () => {
     }
   });
 
+  it("leave out plans someone doesn't go to", () => {
+    const plans = [
+      plan({ title: "Spa", goers: ["ava"] }),
+      plan({ title: "Ben: skiing" }),
+      dinner,
+    ];
+    expect(titles(undressedPlans(plans, [], ava, [ava, ben]))).toEqual([
+      "Dinner",
+      "Spa",
+    ]);
+    expect(titles(undressedPlans(plans, [], ben, [ava, ben]))).toEqual([
+      "Dinner",
+      "Ben: skiing",
+    ]);
+  });
+
   it("leave out maybes, skipped plans and plans that need no outfit", () => {
     const plans = [
       plan({ title: "Spa", status: "idea" }),

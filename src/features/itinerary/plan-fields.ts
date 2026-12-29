@@ -15,6 +15,7 @@ export const link = z
   .pipe(z.url("That isn’t a web address."));
 
 const goers = z.array(id).min(1).max(20).nullable();
+const goesTo = z.enum(["stay", "home"]).nullable();
 const placeAt = z.number().int().min(0).max(1439).nullable();
 
 /** What a person may change about a plan, checked. Blank text is nothing. */
@@ -29,6 +30,7 @@ export const planChange: z.ZodType<PlanChange> = z
     end_day: day.nullable(),
     location: blankable(text(300)),
     arrives_at: blankable(text(300)),
+    goes_to: goesTo,
     url: blankable(link),
     phone: blankable(text(40)),
     confirmation: blankable(text(80)),
@@ -58,6 +60,7 @@ const asItWas: z.ZodType<Partial<PlanFields>> = z
     end_day: day.nullable(),
     location: z.string().max(300).nullable(),
     arrives_at: z.string().max(300).nullable(),
+    goes_to: goesTo,
     // Never anything a tap could run.
     url: z
       .string()

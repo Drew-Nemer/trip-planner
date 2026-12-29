@@ -218,6 +218,29 @@ const NAMED_END =
   /(?<=(?:-|–|—|\bto|\buntil|\btill)\s*)\b(?:noon|midday|midnight)\b|\b(?:noon|midday)\b(?=\s*(?:-|–|—|to\b|until\b|till\b)\s*\d)/gi;
 /** A bare hour counts only after "at" or "by", at the end: "Spa at 4". */
 const BARE_HOUR = /(?:\b(?:at|by)\b|@)\s*(1[0-2]|[1-9])(?=\s*(?:$|[,;?]))/i;
+/**
+ * A meal says enough for a bare hour that it can be at: "Dinner with Lee 7",
+ * "brunch 11 with Sam". "Dinner for 7" and "Dinner 6 courses" are no times.
+ */
+const MEAL_HOURS: [string, string][] = [
+  ["breakfast", "[6-9]|1[01]"],
+  ["brunch", "9|1[0-2]|1"],
+  ["lunch", "1[1-2]|[1-3]"],
+  ["dinner|supper", "[5-9]|10"],
+];
+const MEAL_HOUR = MEAL_HOURS.flatMap(([meal, hours]) => [
+  new RegExp(
+    `\\b(?:${meal})\\s+(${hours})(?=\\s*(?:$|[,;?]|@|(?:at|with|w/|in|near)\\s))`,
+    "i",
+  ),
+  new RegExp(`(?<=\\b(?:${meal})\\b.*\\s)(${hours})(?=\\s*(?:$|[,;?]))`, "i"),
+]);
+/** Before a number that counts people or places, not hours. */
+const COUNTED =
+  /\b(for|of|table|party|day|no|number|studio|bar|cafe|level)\s*$/i;
+/** "Meet Lee at 7" is after the day's plans; "Meet the guide at 8" before. */
+const MEETING =
+  /\bmeet(?:ing)?\s+(?:up\s+)?(?:with\s+)?(?!(?:up|with|the|our|at|in|by|for|on|guide|group|driver|instructor)\b)[a-z]/i;
 const EVENING =
   /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|tonight|evening|night|sunset|party/i;
 const MORNING = /\bmorning\b|breakfast|sunrise|\bwake up\b|\bget up\b/i;
@@ -256,7 +279,9 @@ function guess(typed: Typed, text: string): number | null {
   if (MORNING.test(text)) return minutesOf(typed, false);
   // A 6:15 flight or train is as likely the morning one, so only 1 to 4
   // is moved to the afternoon for those.
-  const afternoon = TRANSPORT.test(text) ? hour <= 4 : hour <= 6;
+  const afternoon = TRANSPORT.test(text)
+    ? hour <= 4
+    : hour <= (MEETING.test(text) ? 9 : 6);
   return minutesOf(typed, afternoon || EVENING.test(text));
 }
 
@@ -343,6 +368,20 @@ function extractTime(text: string, said = ""): Found {
     if (minutes !== null) {
       return { rest, time: format(minutes), end: null };
     }
+  }
+  for (const pattern of MEAL_HOUR) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const from = (match.index ?? 0) + match[0].lastIndexOf(match[1]);
+    const before = text.slice(0, from);
+    if (NUMBERED.test(before) || COUNTED.test(before)) continue;
+    const minutes = guess({ hour: match[1] }, text);
+    if (minutes === null) continue;
+    return {
+      rest: `${before} ${text.slice(from + match[1].length)}`,
+      time: format(minutes),
+      end: null,
+    };
   }
   return { rest: text, time: null, end: null };
 }

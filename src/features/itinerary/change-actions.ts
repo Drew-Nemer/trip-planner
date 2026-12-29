@@ -35,10 +35,14 @@ const MOVES = [
   "category",
   "title",
   "location",
+  "arrives_at",
+  "goes_to",
   "travel_mode",
   "travel_minutes",
   "spare_minutes",
   "leave_at",
+  // Without someone there, the others may come from somewhere else.
+  "goers",
 ] as const;
 
 /**

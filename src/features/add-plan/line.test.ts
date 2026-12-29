@@ -69,6 +69,24 @@ describe("the day in a line", () => {
       readLine("Wed dinner 7pm", { ...around, days: days.slice(0, 3) }),
     ).toMatchObject({ day: null, outside: "Wednesday", title: "Wed dinner" });
   });
+
+  it.each([
+    ["Jul 4 fireworks 9pm", "Jul 4"],
+    ["dentist Jan 15th 9am", "Jan 15"],
+    ["Fireworks 4 July", "Jul 4"],
+  ])("says when %s is on no day of the trip", (text, outside) => {
+    expect(read(text)).toMatchObject({ day: null, outside });
+  });
+
+  it("does not take every number for a date", () => {
+    expect(read("Jul 4 party Sat 9pm")).toMatchObject({
+      day: "2027-01-02",
+      outside: null,
+    });
+    for (const name of ["Drinks at Marina 5", "Split 7/8 of a pizza"]) {
+      expect(read(name)).toMatchObject({ title: name, outside: null });
+    }
+  });
 });
 
 describe("when, without a clock", () => {
@@ -126,5 +144,68 @@ describe("times typed in a hurry", () => {
   it("still needs a name", () => {
     expect(read("Fri")).toMatchObject({ title: "Fri" });
     expect(read("  ")).toBeNull();
+  });
+});
+
+describe("an hour with nothing but a meal beside it", () => {
+  it.each([
+    ["Dinner with Lee at Canlis Tue 7", "Dinner with Lee at Canlis", "19:00"],
+    ["dinner 7", "Dinner", "19:00"],
+    ["brunch 11 with Sam", "Brunch with Sam", "11:00"],
+    ["Lunch at the deli 1", "Lunch at the deli", "13:00"],
+    ["breakfast 8", "Breakfast", "08:00"],
+    ["meet Lee at 7", "Meet Lee", "19:00"],
+    ["Meet the guide at 8", "Meet the guide", "08:00"],
+    ["meet Lee at 10", "Meet Lee", "10:00"],
+  ])("reads %s", (text, title, start_time) => {
+    expect(read(text)).toMatchObject({ title, start_time });
+  });
+
+  it.each([
+    "Dinner for 7",
+    "Dinner party of 8",
+    "Dinner at Pier 7",
+    "Lunch table 2",
+    "Dinner 7 courses",
+    "Lunch 40",
+    "Museum 7",
+  ])("leaves %s alone", (name) => {
+    expect(read(name)).toMatchObject({ title: name, start_time: null });
+  });
+});
+
+describe("how long, and until when", () => {
+  it.each([
+    ["hike 3 hours Wed 8am", "Hike", "08:00", "11:00"],
+    ["Hike 8am for 3 hours", "Hike", "08:00", "11:00"],
+    ["2 hour massage 4pm", "Massage", "16:00", "18:00"],
+    ["Run 7am 45 min", "Run", "07:00", "07:45"],
+    ["Museum 1.5 hrs at 2", "Museum", "14:00", "15:30"],
+    ["Tour 1 hr 30 min 10am", "Tour", "10:00", "11:30"],
+    ["Coffee 10am for an hour", "Coffee", "10:00", "11:00"],
+    ["Party 10pm 4 hours", "Party", "22:00", "02:00"],
+    ["Train to Boston 9:15am arrives 1", "Train to Boston", "09:15", "13:00"],
+    ["Train 2pm arrives 6", "Train", "14:00", "18:00"],
+    ["Flight 11pm lands at 6:30am", "Flight", "23:00", "06:30"],
+    ["Ski 9am-3pm", "Ski", "09:00", "15:00"],
+  ])("reads %s", (text, title, start_time, end_time) => {
+    expect(read(text)).toMatchObject({ title, start_time, end_time });
+  });
+
+  it("keeps the words where there is no hour to count from", () => {
+    expect(read("Hike 3 hours")).toMatchObject({
+      title: "Hike 3 hours",
+      end_time: null,
+      long: { minutes: 180, title: "Hike" },
+    });
+  });
+
+  it.each([
+    ["Leave in 2 hours 9am", "Leave in 2 hours"],
+    ["Airport 2 hours before 9am", "Airport 2 hours before"],
+    ["48 Hours exhibit 2pm", "48 Hours exhibit"],
+    ["Happy hour 5pm", "Happy hour"],
+  ])("leaves %s alone", (text, title) => {
+    expect(read(text)).toMatchObject({ title, end_time: null });
   });
 });
