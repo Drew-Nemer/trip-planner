@@ -226,6 +226,29 @@ describe("changing a look", () => {
     `);
   });
 
+  it("keeps what is said of one look in one row", () => {
+    expect(
+      rows(
+        "Take the black boots off for skating. Wear the snow boots to skating",
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "Snow boots | not Black boots | On Ann’s look for Skating, Sat, Mar 6",
+      ]
+    `);
+  });
+
+  it("means the plan that was just told by its name", () => {
+    expect(
+      rows("Dinner Sunday at 7. I'm wearing the red dress to dinner"),
+    ).toMatchInlineSnapshot(`
+      [
+        "Dinner | Sun, Mar 7, 7 PM",
+        "Red dress | Ann’s new look for Dinner, Sun, Mar 7",
+      ]
+    `);
+  });
+
   it("finds the look by what comes off", () => {
     expect(
       rows("Actually wear the black dress instead of the red one"),
