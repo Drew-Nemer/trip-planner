@@ -1048,8 +1048,8 @@ export const HOW_TOS: Guide[] = [
         body: "Open it once while you’re connected. After that its days, looks, bags and photos open on this device without a signal.",
       },
       {
-        title: "Ticks wait for a signal",
-        body: "Tick as usual, for packing and at checkout. It’s sent once you’re connected. Any other change needs a signal: the app says so and keeps what you typed.",
+        title: "Packing waits for a signal",
+        body: "Tick things and put them in bags as usual, and tick at checkout. It’s sent once you’re connected. Other changes need a signal: the app says so and keeps your words.",
       },
     ],
   },
