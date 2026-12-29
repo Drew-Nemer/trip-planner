@@ -43,6 +43,8 @@ export type Piece = { id: string; name: string; slot: Slot; look?: unknown };
 const AT_HOME = /pajama|pyjama|\bpjs?\b|nightgown|nightie|robe\b|lingerie/i;
 const SPORTY =
   /\bski|snow|thermal|base ?layer|fleece|parka|legging|jogger|sweat|hik/i;
+/** Made for the snow, and out of place at a table. */
+const FOR_SNOW = /\bski\b|snow(?!flake)|thermal|base ?layer/i;
 /** Soft enough to sleep in when nothing was packed for that. */
 const SOFT =
   /jogger|legging|sweat|lounge|hoodie|fleece|yoga|\btee\b|t-?shirt|henley|tank|cardigan|slipper/i;
@@ -173,10 +175,13 @@ function fit(piece: Piece, look: Look, mood: Mood, air: Air | null): number {
       : mood === "active"
         ? active(look)
         : everyday(look);
+  const outOfPlace = mood !== "active" && FOR_SNOW.test(piece.name) ? 4 : 0;
   // For an evening out a coat does the warming, not the dress under it.
   const warm = warmth(look) * (mood === "dressy" ? 0.5 : 1);
   return (
-    suits + (air?.feels === "cold" ? warm : air?.feels === "hot" ? -warm : 0)
+    suits -
+    outOfPlace +
+    (air?.feels === "cold" ? warm : air?.feels === "hot" ? -warm : 0)
   );
 }
 

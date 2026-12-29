@@ -68,6 +68,20 @@ describe("what hangs first for a plan", () => {
     expect(first("sleep", null)).toContain("Flannel pajamas");
   });
 
+  it("keeps ski pants off the dinner table, and heels out of bed", () => {
+    const some = closet.filter(({ slot }) => slot !== "dress");
+    expect(first("dressy", null, some)).not.toContain("Ski pants");
+    const nap = first("sleep", null, [
+      ...some.filter(({ name }) => !name.includes("pajamas")),
+      { id: "joggers", name: "Grey joggers", slot: "bottom" as const },
+    ]);
+    expect(nap).toEqual([
+      "Cream cable knit sweater",
+      "Grey joggers",
+      "White tank top",
+    ]);
+  });
+
   it("never begins with underwear, and leaves nothing out", () => {
     const { first, rest } = forPlan(closet, "dressy", cold);
     expect(first.map(({ slot }) => slot)).not.toContain("under");
