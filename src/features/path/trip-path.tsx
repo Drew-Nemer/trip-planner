@@ -83,7 +83,10 @@ function measures(width: number, height: number) {
         setback: 27,
         road: 18,
         step: 12,
-        plate: 50,
+        /** A name on two lines, and what a building needs beside one. */
+        plate: 58,
+        clear: 26,
+        widest: 128,
         tree: 40,
         letter: 7,
         least: 64,
@@ -106,7 +109,9 @@ function measures(width: number, height: number) {
         setback: 36,
         road: 24,
         step: 16,
-        plate: 50,
+        plate: 58,
+        clear: 48,
+        widest: 190,
         tree: 58,
         letter: 7.2,
         least: 112,
@@ -133,6 +138,9 @@ export type Place = {
   to: string;
 };
 
+/** What a plate takes up with its name on one line, and what a second adds. */
+const PLATE = { tall: 38 + 12, line: 16 };
+
 /** The room a name needs on a plate, on two lines at the most. */
 function roomFor(name: string, { letter, least, most }: Measures): number {
   const words = name.split(" ");
@@ -142,7 +150,7 @@ function roomFor(name: string, { letter, least, most }: Measures): number {
       words.slice(i + 1).join(" ").length,
     ),
   );
-  return clamp(Math.min(...lines) * letter + 14, least, most);
+  return clamp(Math.min(...lines) * letter + 18, least, most);
 }
 
 /** The board where a place begins: "Seattle, Jun 12 to 15". */
@@ -168,18 +176,26 @@ function buildingFor(stops: Stop[], index: number) {
   return BUILDINGS[(stay && planBuilding(stay.plan)) ?? "house"];
 }
 
+/** How far above the road the top of a plan's building is. */
+function heightOf(stops: Stop[], index: number, size: Measures) {
+  const { day } = buildingFor(stops, index);
+  return Math.max(size.man, size.setback + day.height * size.shrink);
+}
+
 const half = (time: string) => (Number(time.slice(0, 2)) < 12 ? "AM" : "PM");
 const short = (time: string) => clock(time).replace(":00", "");
 
-/** "7:30 PM", or "7:30 to 10 PM" where that fits. */
-function hours({ time, plan, checkOut }: Stop, letters = Infinity) {
+/** "7:30 PM". */
+const starts = ({ time }: Stop) => time && `${short(time)} ${half(time)}`;
+
+/** "7:30 to 10 PM", or only when it starts, where no end is known. */
+function hours({ time, plan, checkOut }: Stop) {
   if (!time) return null;
   const from = `${short(time)} ${half(time)}`;
   const end = checkOut || plan.category === "lodging" ? null : plan.end_time;
   if (!end || end === time) return from;
   const start = half(time) === half(end) ? short(time) : from;
-  const both = `${start} to ${short(end)} ${half(end)}`;
-  return both.length <= letters ? both : from;
+  return `${start} to ${short(end)} ${half(end)}`;
 }
 
 /**
@@ -244,6 +260,8 @@ export function TripPath({
           id: stop.id,
           rides: isRide(stop),
           wide: roomFor(stop.name, size),
+          long: stop.name.length * size.letter + 22,
+          tall: heightOf(stops, stops.indexOf(stop), size),
         })),
       }),
     ),
@@ -257,6 +275,12 @@ export function TripPath({
     const sizes: Sizes = {
       ...size.route,
       sign: { ...size.sign, places: boards.map(({ wide }) => wide) },
+      plate: {
+        tall: PLATE.tall + size.road / 2 + 3,
+        line: PLATE.line,
+        room: size.clear,
+        most: size.widest,
+      },
     };
     const plain = layRoute(trip, sizes);
     // A short trip takes the room there is.
@@ -353,7 +377,8 @@ export function TripPath({
     [width, foot, size],
   );
   const reach = useMemo(() => {
-    const top = size.horizon + size.man * 1.5;
+    // Its roofs stay clear of the houses in the picture.
+    const top = size.horizon + size.man * (size.phone ? 1.85 : 1.7);
     let from = 0;
     const last = route.rows.at(-1) ?? 0;
     while (see(hillAt(from), { x: 0, y: last }).y < top) from += 4;
@@ -363,7 +388,14 @@ export function TripPath({
   const current = stopNow(stops, now);
   const next = nextStop(stops, now);
   const asked = readDay(useSearchParams().get("day"));
-  const start = openingAt(stops, asked, current, now?.today);
+  // Of two plans at the same time, the one she goes to.
+  const hers = (at: number) => walkers[0]?.at[at] ?? at;
+  const start = hers(openingAt(stops, asked, current, now?.today));
+  /** Where the clock is, on one of the trip's days. */
+  const present =
+    now && days.some(({ day }) => day === now.today)
+      ? hers(openingAt(stops, undefined, current, now.today))
+      : null;
   /** Where the strip of time is, in stops: 1.5 is halfway to the third. */
   const time = useRef(start);
   /** Whoever was put somewhere else by hand. */
@@ -428,14 +460,13 @@ export function TripPath({
       big: !phone,
     });
 
-    // The furthest place on screen is the one in the distance.
+    // One sky at a time: that of the next place, once the skyline of the last
+    // one has come away from the horizon.
     for (const [place, { from }] of route.places.entries()) {
-      const node = nodes.current.get(`sky-${place}`);
-      if (!node) continue;
       const begins = see(hill, { x: 0, y: from }).y;
-      node.style.opacity = String(
-        place === 0 ? 1 : share(begins, horizon, horizon + 90),
-      );
+      nodes.current
+        .get(`sky-${place}`)
+        ?.toggleAttribute("data-on", place === 0 || begins > horizon + 60);
     }
 
     const put = (
@@ -447,7 +478,7 @@ export function TripPath({
       if (!node) return;
       const seen = see(hill, at);
       const there =
-        share(seen.y, horizon + 14, horizon + 70) *
+        share(seen.y, horizon + 34, horizon + 104) *
         (1 - share(seen.y, foot + 24, foot + 70));
       const gone = there < 0.03 || seen.y > height + 200;
       node.style.visibility = gone ? "hidden" : "visible";
@@ -549,18 +580,20 @@ export function TripPath({
   /** How far to scroll for a stop: its row in sight, and what is ahead. */
   const topOf = useCallback(
     (at: number) => {
-      // The row before theirs is in front, and what comes next is ahead.
+      // The row before theirs is in front, where there is room for it, and
+      // what comes next is ahead.
+      const before = foot - size.horizon > size.route.gap * 2.4 ? 1 : 0;
       const { y } = onRoad(route, alongAt(route, at));
       const row = route.rows.findLastIndex((ahead) => ahead <= y + 12);
       const part = share(y, route.rows[row], route.rows[row + 1] ?? Infinity);
       const from = mix(
-        route.rows[Math.max(0, row - 1)],
-        route.rows[Math.max(0, row)],
+        route.rows[Math.max(0, row - before)],
+        route.rows[Math.min(route.rows.length - 1, row + 1 - before)],
         part,
       );
       return reach - clamp(from, 0, reach);
     },
-    [route, reach],
+    [route, reach, foot, size],
   );
 
   const gliding = useRef(0);
@@ -585,14 +618,26 @@ export function TripPath({
   useEffect(() => () => cancelAnimationFrame(gliding.current), []);
 
   // It opens on where she is, also once the browser knows the time.
+  // Coming back to the page finds everyone where they were.
   const settled = useRef<string | null>(null);
+  const awake = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      awake.current = false;
+    },
+    [],
+  );
   useLayoutEffect(() => {
     const key = `${start}|${width}x${height}|${reach}`;
-    if (settled.current === key) return;
+    const known = settled.current === key;
+    if (known && awake.current) return;
     settled.current = key;
-    time.current = start;
-    own.current = {};
-    setHere(start);
+    awake.current = true;
+    if (!known) {
+      time.current = start;
+      own.current = {};
+      setHere(start);
+    }
     strip.current?.slideTo(time.current, "instant");
     follow(time.current, "jump");
     dress();
@@ -620,17 +665,19 @@ export function TripPath({
   /** Whether she looked or walked away from where the clock is. */
   const [away, setAway] = useState(false);
   const looked = () => {
+    if (present === null) return;
     const top = scroller.current?.scrollTop ?? 0;
     setAway(
-      Math.abs(time.current - start) > 0.5 ||
+      Math.abs(time.current - present) > 0.5 ||
         Object.keys(own.current).length > 0 ||
-        Math.abs(top - topOf(start)) > size.route.gap,
+        Math.abs(top - topOf(present)) > size.route.gap,
     );
   };
   const comeBack = () => {
+    if (present === null) return;
     own.current = {};
-    strip.current?.slideTo(start, calm ? "instant" : "smooth");
-    follow(start, "glide");
+    strip.current?.slideTo(present, calm ? "instant" : "smooth");
+    follow(present, "glide");
     dress();
     draw();
     setAway(false);
@@ -767,8 +814,10 @@ export function TripPath({
       from !== null && from >= 0 && to !== null && to < 1e9
         ? (now.minutes - from) / (to - from)
         : 0.5;
-    return after - 1 + between;
-  }, [now, stops]);
+    // On the strip she is at the same plans as on the road.
+    const her = (at: number) => walkers[0]?.at[at] ?? at;
+    return mix(her(after - 1), her(after), between);
+  }, [now, stops, walkers]);
 
   const lifted = horizonAt(width, height) - size.horizon;
   const busy = new Set(
@@ -858,7 +907,9 @@ export function TripPath({
                             ? formatWeekday(day).slice(0, 3)
                             : formatWeekday(day)}
                         </h3>
-                        <p>{today ? "Today" : formatMonthDay(day)}</p>
+                        <p data-today={today ? "" : undefined}>
+                          {today ? "Today" : formatMonthDay(day)}
+                        </p>
                       </>
                     )}
                   </div>
@@ -869,8 +920,8 @@ export function TripPath({
             {spots.map(({ stop: index, building, ride, dir, wide }) => {
               const stop = stops[index];
               const maybe = stop.plan.status === "idea";
-              const room = Math.min(wide - 4, size.phone ? 128 : 190);
-              const when = hours(stop, room / size.letter);
+              const room = Math.min(wide - 4, size.widest);
+              const when = starts(stop);
               const leave =
                 stop.id === next?.id && !stop.checkOut
                   ? leaveBy[stop.plan.id]
@@ -893,7 +944,6 @@ export function TripPath({
                             type="button"
                             onClick={() => goTo(index)}
                             className={styles.thing}
-                            data-maybe={maybe ? "" : undefined}
                             data-over={isOver(stop, now) ? "" : undefined}
                             style={{ height: drawn.height }}
                             // One of the two is enough to reach the plan.
@@ -1018,7 +1068,7 @@ export function TripPath({
       </div>
 
       <div ref={dock} className={styles.dock}>
-        {current && away && (
+        {present !== null && away && (
           <button type="button" className={styles.back} onClick={comeBack}>
             Now
           </button>
@@ -1054,9 +1104,7 @@ export function TripPath({
                 return {
                   id: stop.id,
                   name: stop.name,
-                  hour: stop.time
-                    ? `${short(stop.time)} ${half(stop.time)}`
-                    : null,
+                  hour: starts(stop),
                   maybe: stop.plan.status === "idea",
                   over: isOver(stop, now),
                   picture: image && (
