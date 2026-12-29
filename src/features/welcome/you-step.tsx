@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useRef } from "react";
+import { useCursorHere } from "@/components/use-cursor-here";
 import { useFormSave } from "@/components/use-form-save";
 import { SCENE_BUTTON } from "@/features/first-look/scene-page";
 import type { Figure } from "@/features/spaces/avatar";
@@ -12,8 +13,9 @@ import type { ActionResult } from "@/lib/forms";
 import styles from "./you.module.css";
 
 /**
- * "This is you". The figure and the name save themselves, and Next goes on. A name Google already gave stands on the plate; it is typed
- * over right there.
+ * "This is you". The figure and the name save themselves, and Next goes on.
+ * A name Google already gave stands on the plate; it is typed over right
+ * there.
  */
 export function YouStep({
   name,
@@ -32,6 +34,7 @@ export function YouStep({
 }) {
   const { pending, error, setError, onSubmit } = useFormSave(onName);
   const plate = useRef<HTMLInputElement>(null);
+  useCursorHere(plate);
   const typed = useSettled(() => {
     const name = plate.current?.value.trim();
     // Next says it when this doesn't work.
