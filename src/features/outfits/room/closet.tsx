@@ -6,6 +6,7 @@ import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { frost, Letter } from "@/components/kit/day";
 import { MENU_PANEL } from "@/components/kit/menu-style";
 import { DragPiece, useDropTarget } from "@/components/kit/motion";
+import { saved } from "@/components/save-failed";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,11 +18,13 @@ import { CroquisFigure } from "../croquis/croquis-figure";
 import { lookWith } from "../croquis/details";
 import { drawPicture } from "../croquis/piece";
 import { LookPicture, PiecePicture } from "../croquis/piece-picture";
+import { finds } from "../find";
 import { SLOTS, type Slot, slotFor } from "../garments";
 import { ONE_AT_A_TIME } from "../together";
 import { comesOff } from "../worn-pieces";
 import { arrange, STANDS, shelve } from "./arrange";
 import { letteredChoice } from "./choice-names";
+import { SearchBox, SearchButton } from "./closet-search";
 import { useParts, useRoom } from "./dressing";
 import { Chosen, NoteButton, SMALL } from "./dressing-rail";
 import { type FirstPieces, ForThePlan } from "./first-pieces";
@@ -31,41 +34,90 @@ import { MenuChoice } from "./menu-choice";
 import { NONE } from "./names";
 import { ROOM } from "./pictures";
 import styles from "./room.module.css";
+import { TypedPieces } from "./typed-pieces";
 
-type Piece = { id: string; name: string; slot: Slot; look?: unknown };
+type Piece = {
+  id: string;
+  name: string;
+  slot: Slot;
+  look?: unknown;
+  /** The other days it is worn, where that is what the closet shows. */
+  when?: string[];
+};
 
 /**
  * The closet beside her on a computer: two rods and a shelf, with everything
  * she could wear and isn't. A click puts a piece on, and so does dragging it
- * onto her. The more there is on a rod, the closer it hangs.
+ * onto her. The more there is on a rod, the closer it hangs. Typing leaves
+ * only what fits the words.
  */
 export function Closet() {
   const room = useRoom();
   const [kind, setKind] = useState<Slot | null>(null);
   const parts = useParts();
-  const onlyWorn = room.wearingOnly && !room.atHair;
+  /** What she typed to find a piece, while the box for it is open. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const [wasTyping, setWasTyping] = useState(false);
+  const finding = typed !== null && !room.locked && !room.atHair;
+  const onlyWorn = room.wearingOnly && !room.atHair && !finding;
   const { ref } = useDropTarget("tray", comesOff(room.wearing));
 
   const inside: Piece[] = onlyWorn
     ? room.wearing
-    : room.closet
+    : (room.atOtherDays && !finding ? room.otherDays : room.closet)
         .filter((piece) => !room.on.includes(piece.id))
         .map((piece) => ({ ...piece, slot: slotFor(piece) }));
-  const shown = kind ? inside.filter(({ slot }) => slot === kind) : inside;
+  const shown = finding
+    ? inside.filter((piece) => finds(piece, typed))
+    : kind
+      ? inside.filter(({ slot }) => slot === kind)
+      : inside;
   const use = (piece: Piece) => {
     if (onlyWorn) return room.pick(piece.id);
     if (room.refuse()) return;
     const item = room.closet.find((each) => each.id === piece.id);
     if (!item) return;
-    room.open(piece.slot);
+    if (!room.atOtherDays) room.open(piece.slot);
     room.putOn(item);
     room.setPicked(piece.id);
+  };
+
+  const find = () => {
+    // From everything she has, whatever the closet showed.
+    if (room.wearingOnly || room.atOtherDays) room.open(room.slot);
+    setKind(null);
+    setTyped("");
+  };
+  const closeFind = () => {
+    setTyped(null);
+    setWasTyping(true);
+  };
+  const addIt = () => {
+    if (!typed?.trim()) return;
+    setTyped("");
+    saved(() => room.addTyped(typed)).then((went) => {
+      // Her words come back if they did not save, unless she typed on.
+      if (!went) setTyped((now) => now || typed);
+    });
+  };
+  const enter = () => {
+    if (shown.length === 0) return addIt();
+    if (shown.length > 1) {
+      // The keyboard goes on among what is left.
+      document
+        .querySelector<HTMLElement>(`[data-hanger="${shown[0].id}"]`)
+        ?.closest<HTMLElement>("[data-garment]")
+        ?.focus();
+      return;
+    }
+    use(shown[0]);
+    setTyped("");
   };
 
   /** On two rods and a shelf. The first pieces for a plan have a rod to themselves. */
   const rowsOf = (forPlan?: FirstPieces) => {
     if (room.atHair) return hairRows(room);
-    const rows = forPlan
+    const rows: Piece[][] = forPlan
       ? [
           forPlan.first,
           forPlan.rest.filter(({ slot }) => !STANDS.has(slot)),
@@ -98,6 +150,74 @@ export function Closet() {
     });
   };
 
+  /** What the head of the closet offers while she isn't typing. */
+  const menus = (forPlan?: FirstPieces) => (
+    <>
+      {forPlan ? (
+        <span className="min-w-0 flex-1">{forPlan.heading}</span>
+      ) : (
+        <Pick
+          label={
+            onlyWorn
+              ? "What’s on"
+              : room.atHair
+                ? "Hair"
+                : room.atOtherDays
+                  ? "Other days"
+                  : "Closet"
+          }
+        >
+          <MenuChoice
+            on={!onlyWorn && !room.atHair && !room.atOtherDays}
+            onSelect={() => room.open(room.slot)}
+          >
+            Closet
+          </MenuChoice>
+          <MenuChoice on={onlyWorn} onSelect={room.showWorn}>
+            Only what’s on
+          </MenuChoice>
+          {room.otherDays.length > 0 && (
+            <MenuChoice
+              count={room.otherDays.length}
+              on={room.atOtherDays}
+              onSelect={room.showOtherDays}
+            >
+              Worn on other days
+            </MenuChoice>
+          )}
+          <MenuChoice on={room.atHair} onSelect={room.openHair}>
+            Hair
+          </MenuChoice>
+        </Pick>
+      )}
+      {room.atHair ? (
+        <NoteButton />
+      ) : (
+        <span className="flex shrink-0 items-center">
+          <SearchButton focused={wasTyping} onClick={find} />
+          <Pick label={kind ? SLOTS[kind] : "All kinds"}>
+            <MenuChoice on={!kind} onSelect={() => setKind(null)}>
+              All kinds
+            </MenuChoice>
+            {parts
+              .filter(({ count }) => count > 0)
+              .map(({ slot, count }) => (
+                <MenuChoice
+                  key={slot}
+                  icon={SLOT_ICONS[slot]}
+                  count={count}
+                  on={kind === slot}
+                  onSelect={() => setKind(slot)}
+                >
+                  {SLOTS[slot]}
+                </MenuChoice>
+              ))}
+          </Pick>
+        </span>
+      )}
+    </>
+  );
+
   const hung = (forPlan?: FirstPieces) => {
     const rows = rowsOf(forPlan);
     return (
@@ -124,50 +244,25 @@ export function Closet() {
           style={{ backgroundImage: `url("${ROOM.closetTop}")` }}
         />
         <div className={`${frost("button")} ${styles.closetHead}`}>
-          {forPlan ? (
-            <span className="min-w-0 flex-1">{forPlan.heading}</span>
+          {finding ? (
+            <SearchBox
+              typed={typed}
+              onType={setTyped}
+              onEnter={enter}
+              onAdd={addIt}
+              onClose={closeFind}
+            />
           ) : (
-            <Pick
-              label={onlyWorn ? "What’s on" : room.atHair ? "Hair" : "Closet"}
-            >
-              <MenuChoice
-                on={!onlyWorn && !room.atHair}
-                onSelect={() => room.open(room.slot)}
-              >
-                Closet
-              </MenuChoice>
-              <MenuChoice on={onlyWorn} onSelect={room.showWorn}>
-                Only what’s on
-              </MenuChoice>
-              <MenuChoice on={room.atHair} onSelect={room.openHair}>
-                Hair
-              </MenuChoice>
-            </Pick>
-          )}
-          {room.atHair ? (
-            <NoteButton />
-          ) : (
-            <Pick label={kind ? SLOTS[kind] : "All kinds"}>
-              <MenuChoice on={!kind} onSelect={() => setKind(null)}>
-                All kinds
-              </MenuChoice>
-              {parts
-                .filter(({ count }) => count > 0)
-                .map(({ slot, count }) => (
-                  <MenuChoice
-                    key={slot}
-                    icon={SLOT_ICONS[slot]}
-                    count={count}
-                    on={kind === slot}
-                    onSelect={() => setKind(slot)}
-                  >
-                    {SLOTS[slot]}
-                  </MenuChoice>
-                ))}
-            </Pick>
+            menus(forPlan)
           )}
         </div>
-        {!room.atHair && shown.length === 0 && (
+        {finding && typed.trim() && shown.length === 0 && (
+          <div className="absolute inset-x-5 top-[14%] grid justify-items-center text-center font-semibold">
+            Not in her closet yet. Enter adds it and puts it on.
+            <TypedPieces typed={typed} />
+          </div>
+        )}
+        {!room.atHair && !typed?.trim() && shown.length === 0 && (
           <p className="absolute inset-x-10 top-[33%] text-center font-semibold">
             {inside.length === 0 && room.closet.length > 0
               ? onlyWorn
@@ -179,7 +274,11 @@ export function Closet() {
       </section>
     );
   };
-  return room.occasion && room.bare && !kind && inside.length > 0 ? (
+  return room.occasion &&
+    room.bare &&
+    !kind &&
+    !finding &&
+    inside.length > 0 ? (
     <ForThePlan occasion={room.occasion}>{hung}</ForThePlan>
   ) : (
     hung()
@@ -241,6 +340,7 @@ function Garment({
   onUse: () => void;
 }) {
   const look = lookWith(piece.name, piece.slot, piece.look);
+  const when = piece.when ? `, also worn ${piece.when.join(" and ")}` : "";
   const stands = STANDS.has(piece.slot);
   const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
   const [, , width, height] = look
@@ -269,8 +369,9 @@ function Garment({
       // The hand takes the piece, and its hanger stays on the rod.
       carries={{ whole: cloth, face: picture }}
       onTug={onTug}
-      aria-label={`${movable && !onTug ? "Put on " : ""}${piece.name}${letter ? `, choice ${letter}` : ""}`}
-      title={piece.name}
+      aria-label={`${movable && !onTug ? "Put on " : ""}${piece.name}${letter ? `, choice ${letter}` : ""}${when}`}
+      title={`${piece.name}${when}`}
+      data-garment
       onActivate={onUse}
       className={styles.garment}
       data-stand={stands ? "" : undefined}

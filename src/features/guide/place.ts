@@ -17,6 +17,7 @@ const AREA_PATHS: Record<Area, (spaceKey: string, tripId: string) => string> = {
   outfits: routes.outfits,
   packing: routes.packing,
   todos: routes.todos,
+  bookings: routes.bookings,
   // The same page as "trip", which comes first and so names it in `placeOf`.
   path: routes.board,
 };
@@ -40,7 +41,8 @@ export const stepHref = (area: Area, spaceKey: string, tripId: string) =>
  */
 export const isIn = (area: Area, at: Area | null) =>
   at === area ||
-  (area === "trip" && (at === "plan" || at === "calendar")) ||
+  (area === "trip" &&
+    (at === "plan" || at === "calendar" || at === "bookings")) ||
   (area === "path" && at === "trip");
 
 /** Reads a path such as "/s/<key>/t/<trip>/packing". Null outside a household. */
