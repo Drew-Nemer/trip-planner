@@ -287,6 +287,28 @@ export async function removeItems(spaceKey: string, ids: string[]) {
   refresh();
 }
 
+const amounts = z
+  .array(z.object({ id, quantity: z.number().int().min(1).max(99) }))
+  .max(500);
+
+/** Undo of adding more of a thing: how many there were before. */
+export async function setAmounts(
+  spaceKey: string,
+  before: { id: string; quantity: number }[],
+) {
+  const client = db(spaceKey);
+  await Promise.all(
+    amounts
+      .parse(before)
+      .map(async ({ id, quantity }) =>
+        unwrap(
+          await client.from("packing_items").update({ quantity }).eq("id", id),
+        ),
+      ),
+  );
+  refresh();
+}
+
 /** Starts a list with what most people bring, for each person their own. */
 export async function addBasics(
   spaceKey: string,
