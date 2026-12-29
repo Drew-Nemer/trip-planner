@@ -7,6 +7,7 @@ import {
   startTransition,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -155,11 +156,17 @@ export function AddPanel(to: AddingTo) {
   });
 
   const dialog = useModal(isOpen);
-  useAboveKeyboard(dialog);
+  useAboveKeyboard(dialog, isOpen);
   // In the same moment as the tap, or a phone won't bring its keyboard up.
   useEffect(() => {
     if (isOpen) line.current?.focus();
   }, [isOpen]);
+  // Here as well: a phone only lets a page paste in answer to a tap.
+  const pasteAsked = useEffectEvent(pasteFromClipboard);
+  const pastes = asked?.paste ?? false;
+  useEffect(() => {
+    if (pastes) void pasteAsked();
+  }, [pastes]);
 
   const { day, at, until, name, detail, picture } = plan.shown ?? {};
   const shown = useMemo(
@@ -275,6 +282,7 @@ export function AddPanel(to: AddingTo) {
       ref={dialog}
       aria-label="Add"
       className={styles.panel}
+      data-beside-list
       onClose={(event) => {
         if (!hasClosed(event)) return;
         close();

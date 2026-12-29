@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { stayPhrase } from "@/features/itinerary/days";
 import { directionsLink } from "@/features/itinerary/maps";
 import { PlanImage } from "@/features/photos/own-photos";
-import { OBJECTS } from "@/features/pictures/set";
+import { placeToSleep } from "@/features/pictures/place-to-sleep";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive } from "@/features/travel/timing";
@@ -37,7 +37,7 @@ export function Tonight({
       <Row first>
         <span className="flex min-h-11 min-w-0 flex-1 items-center gap-3 pl-2.75">
           <Image
-            src={OBJECTS.house}
+            src={placeToSleep({ title: "Home" })}
             alt=""
             unoptimized
             className="size-8.5 shrink-0 object-contain"
@@ -60,7 +60,7 @@ export function Tonight({
         >
           <PlanImage
             planId={stay.id}
-            drawing={OBJECTS.house}
+            drawing={placeToSleep(stay)}
             className="size-8.5 shrink-0"
           />
           <span className="as-typed min-w-0 truncate text-base leading-5 font-extrabold">

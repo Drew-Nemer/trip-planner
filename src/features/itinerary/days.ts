@@ -11,6 +11,9 @@ export type ItineraryDay = {
   checkingOut: Activity[];
 };
 
+/** What says where in its day a plan comes. */
+export type Timed = Pick<Activity, "start_time" | "place_at" | "created_at">;
+
 /** Where a plan stands in its day, in minutes, or null for the end of it. */
 function standsAt(plan: Pick<Activity, "start_time" | "place_at">) {
   if (!plan.start_time) return plan.place_at ?? null;
@@ -23,7 +26,7 @@ function standsAt(plan: Pick<Activity, "start_time" | "place_at">) {
  * among the others. One that was never put anywhere comes at the end, in the
  * order they were added.
  */
-export function byTime(a: Activity, b: Activity): number {
+export function byTime(a: Timed, b: Timed): number {
   const [one, other] = [standsAt(a), standsAt(b)];
   if (one !== null && other !== null && one !== other) return one - other;
   if (one === null && other !== null) return 1;
@@ -47,8 +50,12 @@ export function buildItinerary(
   const days = new Set(eachDay(trip.start_date, trip.end_date));
   for (const activity of activities) days.add(activity.day);
 
+  // Nobody sleeps in one that was skipped, or checks out of it.
   const stays = activities.filter(
-    (activity) => activity.category === "lodging" && activity.end_day,
+    (activity) =>
+      activity.category === "lodging" &&
+      activity.end_day &&
+      activity.status !== "skipped",
   );
   // Checking out is something on a day too, even a day after the trip ends.
   for (const stay of stays) days.add(stay.end_day as string);
