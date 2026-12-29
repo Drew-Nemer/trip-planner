@@ -377,6 +377,64 @@ export async function placeOutfit(
   refresh();
 }
 
+/** What changes when a look is carried to another shelf or hanger. */
+const move = z.object({
+  /** The plans it is worn to from now on, and no longer. */
+  on: z.array(id).max(50),
+  off: z.array(id).max(50),
+  /** Its own day and place, or null to leave them. */
+  own: z
+    .object({ day: day.nullable(), place: z.number().nullable() })
+    .nullable(),
+});
+
+/**
+ * Moves a look to another day, another place in its day, or another plan. It
+ * is taken off the old plan last: if the signal goes halfway, it is worn
+ * twice instead of nowhere.
+ */
+export async function moveLook(
+  spaceKey: string,
+  outfitId: string,
+  to: z.infer<typeof move>,
+) {
+  const look = id.parse(outfitId);
+  const { on, off, own } = move.parse(to);
+  const client = db(spaceKey);
+  const outfit = unwrapRow(
+    await client.from("outfits").select("id, space_id").eq("id", look).single(),
+  );
+  if (own) {
+    const place =
+      own.day !== null && own.place !== null
+        ? inDay(own.day, own.place)
+        : { day: null, day_place: null, time_of_day: null };
+    unwrap(await client.from("outfits").update(place).eq("id", look));
+  }
+  if (on.length > 0) {
+    unwrap(
+      await client.from("outfit_activities").upsert(
+        on.map((activity_id) => ({
+          outfit_id: look,
+          activity_id,
+          space_id: outfit.space_id,
+        })),
+        { ignoreDuplicates: true },
+      ),
+    );
+  }
+  if (off.length > 0) {
+    unwrap(
+      await client
+        .from("outfit_activities")
+        .delete()
+        .eq("outfit_id", look)
+        .in("activity_id", off),
+    );
+  }
+  refresh();
+}
+
 /** A day and a place in it, and the words for that part of the day. */
 function inDay(onDay: string, place: number) {
   const at = z.number().min(0).lt(2880).parse(place);
