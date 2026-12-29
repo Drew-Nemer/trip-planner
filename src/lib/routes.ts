@@ -3,6 +3,10 @@ import type { PlanPhoto } from "./database.types";
 export const WELCOME_STEPS = ["you", "along", "trip"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 
+/** Which trip a page was opened from, so that it can offer the way back. */
+const fromTrip = (from?: { tripId?: string }) =>
+  from?.tripId ? `?${new URLSearchParams({ trip: from.tripId })}` : "";
+
 /** Every in-app URL is built here, so the shape of a link is decided in one place. */
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
@@ -13,12 +17,11 @@ export const routes = {
    * What the household reuses on every trip: its people, bags and pets.
    * Opened from inside a trip, it remembers which, to offer the way back.
    */
-  profile: (spaceKey: string, from?: { tripId?: string }) => {
-    const query = new URLSearchParams();
-    if (from?.tripId) query.set("trip", from.tripId);
-    const options = query.size > 0 ? `?${query}` : "";
-    return `/s/${spaceKey}/profile${options}`;
-  },
+  profile: (spaceKey: string, from?: { tripId?: string }) =>
+    `/s/${spaceKey}/profile${fromTrip(from)}`,
+  /** One person of the household, on a screen of their own. */
+  person: (spaceKey: string, personId: string, from?: { tripId?: string }) =>
+    `/s/${spaceKey}/profile/${personId}${fromTrip(from)}`,
   manifest: (spaceKey: string) => `/s/${spaceKey}/manifest.webmanifest`,
   /**
    * What an invite opens: the trip, and "Which one is you?". `keep` is the

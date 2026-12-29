@@ -182,11 +182,65 @@ export async function renamePetThing(
   return ok;
 }
 
-/** Takes a thing off the pet's list for good, on every trip. */
-export async function removePetThing(spaceKey: string, itemId: string) {
-  unwrap(
-    await db(spaceKey).from("pet_items").delete().eq("id", id.parse(itemId)),
+const removedThing = z.object({
+  id,
+  pet_id: id,
+  name: text(120),
+  list,
+  created_at: z.string(),
+  /** The trips it was ready for. */
+  readyFor: z.array(id),
+});
+export type RemovedPetThing = z.infer<typeof removedThing>;
+
+/**
+ * Takes a thing off the pet's list, on every trip. Gives back what Undo
+ * needs, or null when it was already gone.
+ */
+export async function removePetThing(
+  spaceKey: string,
+  itemId: string,
+): Promise<RemovedPetThing | null> {
+  const client = db(spaceKey);
+  const ready = unwrap(
+    await client
+      .from("trip_pet_checks")
+      .select("trip_id")
+      .eq("pet_item_id", id.parse(itemId)),
   );
+  const [removed] = unwrap(
+    await client
+      .from("pet_items")
+      .delete()
+      .eq("id", itemId)
+      .select("id, pet_id, name, list, created_at"),
+  );
+  refresh();
+  return removed
+    ? { ...removed, readyFor: ready.map(({ trip_id }) => trip_id) }
+    : null;
+}
+
+/** Undo: the thing is back in its place, ready for the same trips. */
+export async function putBackPetThing(
+  spaceKey: string,
+  removed: RemovedPetThing,
+) {
+  const { readyFor, ...thing } = removedThing.parse(removed);
+  const { id: space_id } = await getSpace(spaceKey);
+  const client = db(spaceKey);
+  unwrap(await client.from("pet_items").insert({ ...thing, space_id }));
+  if (readyFor.length > 0) {
+    unwrap(
+      await client.from("trip_pet_checks").insert(
+        readyFor.map((trip_id) => ({
+          trip_id,
+          pet_item_id: thing.id,
+          space_id,
+        })),
+      ),
+    );
+  }
   refresh();
 }
 
