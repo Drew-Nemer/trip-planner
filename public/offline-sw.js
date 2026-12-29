@@ -27,16 +27,21 @@ const VIEWS = {
   outfits: ["view", "who", "days", "day"],
 };
 
+/** Each bag, the calendar however wide, and everything one person wears. */
+const MAIN_VIEW = /\/(packing\?|schedule\?|outfits\?(who=[^&]+&)?days=all$)/;
+
 /** Most pages kept of one household. */
 const MOST_PAGES = 160;
 /** Pages fetched at the same time. */
 const LANES = 2;
 /** A copy this old is taken again: the weather has moved on. */
 const OLD_MS = 6 * 60 * 60 * 1000;
-/** A change is brought to every day, bag and look at most this often. */
-const VIEWS_MS = 10 * 60 * 1000;
-/** The same for the trips that aren't open. */
-const OTHERS_MS = 60 * 60 * 1000;
+/** The same for one look or day, and for the pages outside this trip. */
+const OLD_REST_MS = 24 * 60 * 60 * 1000;
+/** A change is brought to every look and day at most this often. */
+const VIEWS_MS = 60 * 60 * 1000;
+/** The same for the pages outside this trip. */
+const OTHERS_MS = 6 * 60 * 60 * 1000;
 /** Pictures that keep their name when they change are fetched again after this. */
 const PICTURE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Files of older releases are thrown away after this. */
@@ -126,7 +131,7 @@ async function keepPage(cache, path, html, response) {
 }
 
 /** What the household looked like when a page was read, as the page has it. */
-const stampIn = (html) => /\\"stamp\\":\\"(\w+)\\"/.exec(html)?.[1] ?? "";
+const stampIn = (html) => /\\"stamp\\":\\"([\w-]+)\\"/.exec(html)?.[1] ?? "";
 
 const isOld = (response, ms) =>
   Date.now() - Date.parse(response.headers.get("Date") ?? "") > ms;
@@ -294,18 +299,19 @@ async function keep({ open, pages = [], only = false }) {
       if (!trip) return 4;
       return (trip === index.trip ? 2 : 5) + (path.includes("?") ? 1 : 0);
     };
-    const [here] = open.split("?");
+    // Each page costs the app work and the phone data, so after a change only
+    // the main pages of this trip follow at once.
     const isDue = (path) => {
       const kept = index.pages[path];
       const isOther = rank(path) > 4;
-      const [plain, view] = path.split("?");
-      if (!kept) return !(isOther && view);
+      const isView = path.includes("?");
+      if (!kept) return !(isOther && isView);
+      const isMain = rank(path) < 4 && (!isView || MAIN_VIEW.test(path));
       const age = Date.now() - kept[1];
-      if (age > OLD_MS) return true;
-      if (stamp && kept[0] === stamp) return false;
-      if (age > (isOther ? OTHERS_MS : VIEWS_MS)) return true;
-      // Changes are most likely in the bag or on the day next to this one.
-      return stamp !== "" && !isOther && (!view || plain === here);
+      if (age > (isMain ? OLD_MS : OLD_REST_MS)) return true;
+      if (!stamp || kept[0] === stamp) return false;
+      if (path === open || isMain) return true;
+      return age > (rank(path) < 4 ? VIEWS_MS : OTHERS_MS);
     };
     const next = () => {
       const known = Object.keys(index.pages)
