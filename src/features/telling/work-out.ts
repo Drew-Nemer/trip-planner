@@ -119,7 +119,11 @@ export function workOut(told: Meant[], facts: Facts): Told {
   const all = told.flatMap((one) => byWearer(one, facts));
   for (const { said, may, isQuestion } of all) {
     if (isQuestion) {
-      rest.push({ said, why: "That is a question, so nothing is saved." });
+      rest.push({
+        said,
+        why: "Your trip has no answer to that, so nothing is saved.",
+        isQuestion,
+      });
       before = [];
       continue;
     }

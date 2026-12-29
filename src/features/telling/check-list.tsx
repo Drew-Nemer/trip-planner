@@ -222,11 +222,21 @@ export function CheckList({
       </ul>
       {rest.length > 0 && (
         <ul className="flex flex-col gap-1 px-1.5 text-sm">
-          {rest.map(({ said, why }, at) => (
+          {rest.map(({ said, why, isQuestion, isSo }, at) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: none ever moves
             <li key={at} className="as-typed wrap-anywhere">
-              <span className="font-semibold">“{said}”</span>{" "}
-              <span className="text-muted-foreground">
+              <span
+                className={isQuestion && isSo ? undefined : "font-semibold"}
+              >
+                “{said}”
+              </span>{" "}
+              <span
+                className={
+                  isQuestion && isSo
+                    ? "block text-base font-semibold whitespace-pre-line"
+                    : "text-muted-foreground"
+                }
+              >
                 {why ?? "Not clear, so it stays in the line."}
               </span>
             </li>

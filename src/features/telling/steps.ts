@@ -98,6 +98,8 @@ export type Unread = {
   why: string | null;
   /** It is so already: "on your list already". Nothing is left to do. */
   isSo?: boolean;
+  /** It was asked. With `isSo`, `why` is the answer. */
+  isQuestion?: boolean;
 };
 
 export type Told = { heard: Heard[]; rest: Unread[] };

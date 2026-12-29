@@ -10,6 +10,7 @@ import { readLine } from "@/features/add-plan/line";
 import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { Meaning, Meant } from "./meant";
+import { askOf } from "./questions";
 import { asLine, plainTimes, withoutFillers } from "./spoken";
 import {
   IT_LOOKS,
@@ -501,7 +502,10 @@ export function readTold(text: string, around: Around): Meant[] {
   for (const raw of plainTimes(text).split(SENTENCES)) {
     const sentence = withoutFillers(raw ?? "");
     if (!sentence || CHATTER.test(sentence)) continue;
-    if (QUESTION.test(sentence) && !signsIn(sentence, around).hour) {
+    const isQuestion =
+      askOf(sentence) !== null ||
+      (QUESTION.test(sentence) && !signsIn(sentence, around).hour);
+    if (isQuestion) {
       told.push({ said: sentence, may: [], isQuestion: true });
       continue;
     }
@@ -581,6 +585,9 @@ export function isTelling(
   const told = readTold(inFullFor(into, text), around);
   const [first] = told;
   if (!first) return false;
+  if (told.some(({ said, isQuestion }) => isQuestion && askOf(said))) {
+    return true;
+  }
   // A look is given a name there, unless it is said what is worn.
   if (into === "look") {
     return first.may.some((one) => /^(?:wear|restyle|change)$/.test(one.do));
@@ -591,6 +598,15 @@ export function isTelling(
   }
   if (told.length > 1) return told.some(({ may }) => may.length > 0);
   return first.may.length > 0 && first.may[0].do !== "plan";
+}
+
+/** Nothing but questions that the trip can answer: there is nothing to save. */
+export function isAsking(text: string, around: Around): boolean {
+  const told = readTold(text, around);
+  return (
+    told.length > 0 &&
+    told.every(({ said, isQuestion }) => isQuestion && askOf(said))
+  );
 }
 
 /** What a seller writes, and nobody says to their own calendar. */

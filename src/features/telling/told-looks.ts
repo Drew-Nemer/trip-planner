@@ -190,7 +190,7 @@ function onto(view: OutfitView): Target {
 }
 
 /** The looks "dinner", "Friday" or "Saturday night" may mean, or why none. */
-function targetsFor(
+export function targetsFor(
   what: string,
   looks: OutfitView[],
   { plans, around, soFar }: Facts,
@@ -261,7 +261,10 @@ const isListed = (piece: Piece): piece is PackingItem =>
 const isNew = (piece: Piece): piece is string => typeof piece === "string";
 
 /** What she has on as far as it was told, and what of it is the look's own. */
-function wearingIn({ view, so }: Target): { own: PackingItem[]; on: Piece[] } {
+export function wearingIn({ view, so }: Target): {
+  own: PackingItem[];
+  on: Piece[];
+} {
   const own = view ? shownIn(view).on : [];
   if (!so) return { own, on: own };
   const left = own.filter((item) => !so.off.some(({ id }) => id === item.id));
