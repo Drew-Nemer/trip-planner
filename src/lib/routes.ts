@@ -6,6 +6,7 @@ export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 /** Every in-app URL is built here, so the shape of a link is decided in one place. */
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
+  newTrip: (spaceKey: string) => `/s/${spaceKey}/new`,
   /** The trips, right after one of them was deleted: they offer Undo. */
   deleted: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}?deleted=${tripId}`,

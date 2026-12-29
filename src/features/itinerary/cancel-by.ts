@@ -12,7 +12,7 @@ import {
   type Around,
   findDates,
   findTimes,
-} from "@/features/confirmations/read";
+} from "@/features/confirmations/dates";
 import type { Stamp } from "@/lib/clock";
 import type { ActivityStatus } from "@/lib/database.types";
 import { formatShortDay, formatTime } from "@/lib/dates";
@@ -35,6 +35,10 @@ function minutesAt(day: string, clock: string): number {
   return Date.parse(`${day}T${clock.slice(0, 5)}:00Z`) / 60_000;
 }
 
+/** "Free to cancel until Tue, Dec 29, 4 PM" */
+export const freeUntil = ({ day, time }: CancelMoment): string =>
+  `Free to cancel until ${formatShortDay(day)}${time ? `, ${formatTime(time)}` : ""}`;
+
 /**
  * What to say about cancelling a booking, or null when it has no such moment,
  * when the moment is past, or when the plan is skipped, done or only a maybe.
@@ -54,11 +58,9 @@ export function cancelBy(
     minutesAt(day, time ?? "00:00") - minutesAt(today, now.slice(11));
   if (time ? left <= 0 : day < today) return null;
 
-  const moment = `${formatShortDay(day)}${time ? `, ${formatTime(time)}` : ""}`;
-  if (left > 3 * DAY)
-    return { level: "later", text: `Free to cancel until ${moment}` };
-  if (left > DAY)
-    return { level: "soon", text: `Free to cancel until ${moment}` };
+  if (left > DAY) {
+    return { level: left > 3 * DAY ? "later" : "soon", text: freeUntil(until) };
+  }
   if (!time) {
     return {
       level: "today",

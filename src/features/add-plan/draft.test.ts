@@ -1,152 +1,137 @@
 import { describe, expect, it } from "vitest";
-import { lengthWords, readDraft } from "./draft";
+import { lengthWords, type Picks, readDraft } from "./draft";
 
+const FRI = "2027-01-01";
 const SAT = "2027-01-02";
 const SUN = "2027-01-03";
-const where = {
-  gap: null,
-  openOn: SAT,
-  free: {
-    [SAT]: [
-      { at: 14 * 60, until: 18 * 60 + 30 },
-      { at: 21 * 60 + 30, until: null },
-    ],
-    [SUN]: [{ at: 7 * 60, until: null }],
-  },
-  now: null,
-};
+const around = { days: [FRI, SAT, SUN], near: SAT, today: null };
 const gap = { day: SAT, at: 14 * 60 + 40, until: 18 * 60 + 30 };
+const draft = (
+  text: string,
+  picks: Picks = {},
+  from: typeof gap | null = null,
+) => readDraft(text, picks, around, from);
 
 describe("reading what is typed", () => {
-  it("fills in the day, time and length around the words", () => {
-    expect(readDraft("Hot cocoa at 4", {}, { ...where, gap })).toMatchObject({
-      title: "Hot cocoa",
+  it("sets the day, the kind, the time and the length", () => {
+    expect(draft("Fri dinner 7pm")).toEqual({
+      title: "Dinner",
       kind: "meal",
       category: "food",
       status: "planned",
+      day: FRI,
+      when: { at: 19 * 60 },
+      length: 120,
+      until: null,
+      travelMode: null,
+      outside: null,
+    });
+    expect(draft("Hot cocoa at 4", {}, gap)).toMatchObject({
+      title: "Hot cocoa",
+      kind: "meal",
       day: SAT,
-      at: 16 * 60,
+      when: { at: 16 * 60 },
       length: 60,
     });
   });
 
-  it("knows when meals are", () => {
-    const at = (text: string) => readDraft(text, {}, where).at;
-    expect(at("Dinner at Harrison's")).toBe(19 * 60);
-    expect(at("breakfast")).toBe(8 * 60);
-    expect(at("Dinner 8:15")).toBe(20 * 60 + 15);
+  it("never makes up an hour", () => {
+    expect(draft("Museum")).toMatchObject({ when: null, length: null });
+    expect(draft("Dinner at Harrison's").when).toEqual({ part: "dinner" });
+    expect(draft("Skating Sunday afternoon")).toMatchObject({
+      title: "Skating",
+      day: SUN,
+      when: { part: "afternoon" },
+    });
+    expect(draft("Skating after lunch").when).toMatchObject({
+      by: { says: "after lunch" },
+    });
   });
 
-  it("starts at the gap it was opened from", () => {
-    expect(readDraft("Sledding", {}, { ...where, gap })).toMatchObject({
-      at: 14 * 60 + 45,
+  it("does not make up when a journey ends", () => {
+    expect(draft("Train 9:15am")).toMatchObject({
+      kind: "travel",
+      when: { at: 9 * 60 + 15 },
+      length: null,
+    });
+    expect(draft("Train 9:15am to 12:45pm").length).toBe(210);
+    expect(draft("Bar crawl 10pm to 1am").length).toBe(180);
+  });
+
+  it("starts at the free time it was opened from", () => {
+    expect(draft("Sledding", {}, gap)).toMatchObject({
+      when: { at: 14 * 60 + 45 },
       length: 120,
     });
-    // Dinner is not at half past two because the gap is.
-    expect(readDraft("Dinner", {}, { ...where, gap }).at).toBe(14 * 60 + 45);
-    expect(
-      readDraft("Dinner", {}, { ...where, gap: { ...gap, until: null } }).at,
-    ).toBe(19 * 60);
+    // On another day the gap says nothing.
+    expect(draft("Sledding Sunday", {}, gap)).toMatchObject({
+      day: SUN,
+      when: null,
+    });
+    // Dinner is not at a quarter to three because the gap is.
+    expect(draft("Dinner", {}, { ...gap, until: 23 * 60 }).when).toEqual({
+      at: 19 * 60,
+    });
+    expect(draft("Museum", {}, { ...gap, until: 16 * 60 }).length).toBe(75);
   });
 
-  it("is no longer than the gap", () => {
-    const short = { day: SAT, at: 600, until: 690 };
-    expect(readDraft("Museum", {}, { ...where, gap: short }).length).toBe(90);
-  });
-
-  it("finds the first free time, and never one that has gone", () => {
-    expect(readDraft("Museum", {}, where).at).toBe(14 * 60);
-    expect(
-      readDraft(
-        "Museum",
-        {},
-        {
-          ...where,
-          now: { day: SAT, minutes: 15 * 60 + 5 },
-        },
-      ).at,
-    ).toBe(15 * 60 + 15);
-  });
-
-  it("asks nothing of a maybe or a to-do", () => {
-    expect(readDraft("sushi?", {}, where)).toMatchObject({
-      title: "Sushi",
-      kind: "idea",
-      category: "food",
+  it("keeps a maybe on its day, and an idea without one", () => {
+    expect(draft("Skiing?")).toMatchObject({ status: "idea", day: SAT });
+    expect(draft("Skiing 9am", { day: null })).toMatchObject({
       status: "idea",
-      at: null,
-      length: null,
-    });
-    expect(readDraft("Buy gloves", { kind: "todo" }, where)).toMatchObject({
-      category: "other",
-      status: "planned",
-      at: null,
+      day: null,
+      when: null,
     });
   });
 
-  it("gives a moment no length", () => {
-    expect(readDraft("Get up 7:15", {}, where)).toMatchObject({
-      at: 7 * 60 + 15,
+  it("has a stay last to the end of the trip unless it is shorter", () => {
+    expect(draft("Check in at the lodge 3pm Fri")).toMatchObject({
+      kind: "stay",
+      day: FRI,
       length: null,
+      until: SUN,
     });
-    expect(readDraft("The lodge", { kind: "stay" }, where)).toMatchObject({
-      category: "lodging",
-      at: 15 * 60,
-      length: null,
-    });
-  });
-
-  it("reads a start and an end", () => {
-    expect(readDraft("Ski 9am-3pm by shuttle", {}, where)).toMatchObject({
-      title: "Ski",
-      at: 9 * 60,
-      length: 6 * 60,
-      travelMode: "shuttle",
-    });
+    expect(draft("Lodge Fri", { kind: "stay", until: SAT }).until).toBe(SAT);
+    expect(draft("Check out 11am Fri").until).toBeNull();
+    expect(draft("Lodge Sun", { kind: "stay" }).until).toBeNull();
   });
 });
 
 describe("what is picked by hand", () => {
   it("wins over the words", () => {
     expect(
-      readDraft(
-        "Dinner 7pm",
-        { day: SUN, at: 20 * 60, length: 30, kind: "activity" },
-        where,
-      ),
+      draft("Fri dinner 7pm", {
+        day: SUN,
+        when: { at: 18 * 60 },
+        length: 45,
+        kind: "activity",
+      }),
     ).toMatchObject({
-      day: SUN,
-      at: 20 * 60,
-      length: 30,
+      title: "Dinner",
       category: "activity",
+      day: SUN,
+      when: { at: 18 * 60 },
+      length: 45,
     });
-  });
-
-  it("can be no time at all", () => {
-    expect(readDraft("Dinner 7pm", { at: null }, where)).toMatchObject({
-      at: null,
+    expect(draft("Dinner 7pm", { when: null })).toMatchObject({
+      when: null,
       length: null,
     });
   });
 
-  it("keeps a photo plan one when it is called an activity", () => {
-    expect(
-      readDraft("Photos at the ranch", { kind: "activity" }, where).category,
-    ).toBe("photo");
-  });
-
-  it("forgets the gap on another day", () => {
-    expect(readDraft("Museum", { day: SUN }, { ...where, gap }).at).toBe(
-      7 * 60,
-    );
+  it("says when a day is not on the trip, until one is picked", () => {
+    expect(draft("Wed dinner").outside).toBe("Wednesday");
+    expect(draft("Wed dinner", { day: SAT }).outside).toBeNull();
   });
 });
 
-it("says a length plainly", () => {
-  expect([45, 60, 90, 120].map(lengthWords)).toEqual([
-    "45 min",
-    "1 hour",
-    "1 hr 30 min",
-    "2 hours",
-  ]);
+describe("lengthWords", () => {
+  it("reads like a person would say it", () => {
+    expect([45, 60, 90, 120].map(lengthWords)).toEqual([
+      "45 min",
+      "1 hour",
+      "1 hr 30 min",
+      "2 hours",
+    ]);
+  });
 });

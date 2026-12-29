@@ -37,6 +37,8 @@ function plan(fields: Partial<Activity> & { title: string }): Activity {
     place_at: null,
     arrives_at: null,
     skipped_from: null,
+    cancel_day: null,
+    cancel_time: null,
     created_at: `2026-12-28T00:00:${String(made % 60).padStart(2, "0")}Z`,
     ...fields,
   };
@@ -94,6 +96,19 @@ describe("checkTrip", () => {
     );
     expect(finding.text).toBe("No stay yet for the night of Sat, Jan 2.");
     expect(finding.day).toBe("2027-01-02");
+  });
+
+  it("says a run of nights by its first and last", () => {
+    const long = { start_date: "2027-06-15", end_date: "2027-07-04" };
+    const [finding] = checkTrip(long, [
+      lodge({ day: "2027-06-15", end_day: "2027-06-19" }),
+    ]).filter(({ kind }) => kind === "no-stay");
+    expect(finding).toMatchObject({
+      text: "No stay yet for 15 nights: Jun 19 to Jul 3.",
+      title: null,
+      short: "No stay for 15 nights",
+      detail: "Jun 19 to Jul 3",
+    });
   });
 
   it("takes a stay with no check-out day to cover its own night", () => {
@@ -213,8 +228,8 @@ describe("checkTrip", () => {
       plan({ title: "Sleigh ride", status: "booked", confirmation: "S-7" }),
     ]);
     expect(found.map((finding) => finding.text)).toEqual([
-      "Check in at Field Guide Lodge is booked, with no confirmation code saved.",
       "Sleigh ride is booked, with no time on it.",
+      "Check in at Field Guide Lodge is booked, with no confirmation code saved.",
     ]);
   });
 
@@ -379,6 +394,8 @@ describe("checkTrip", () => {
       plan({
         title: "Sleigh ride",
         status: "booked",
+        confirmation: "S-7",
+        entry: "Tickets",
         day: "2027-01-02",
         start_time: "16:00",
       }),
@@ -398,8 +415,8 @@ describe("checkTrip", () => {
       plan({ title: "Sleigh ride", status: "booked", day: "2027-01-02" }),
     ];
     expect(kinds(activities, { from: "2027-01-02" })).toEqual([
-      "no-code",
       "no-time",
+      "no-code",
     ]);
     expect(
       checkTrip(trip, activities, { from: "2027-01-02" }).map(

@@ -28,10 +28,11 @@ export const areaHref = (area: Area, spaceKey: string, tripId: string) =>
 
 /**
  * Where a step finds the controls it points at. On a computer Outfits opens
- * on the stage, and what the steps name is on the shelves.
+ * on the stage, and what the steps name is on the shelves. The path opens on
+ * one day during a trip, and the steps begin with all of it.
  */
 export const stepHref = (area: Area, spaceKey: string, tripId: string) =>
-  `${areaHref(area, spaceKey, tripId)}${area === "outfits" ? "?days=all" : ""}`;
+  `${areaHref(area, spaceKey, tripId)}${area === "outfits" || area === "path" ? "?days=all" : ""}`;
 
 /**
  * Whether someone standing in `at` can follow a step for `area` right there.

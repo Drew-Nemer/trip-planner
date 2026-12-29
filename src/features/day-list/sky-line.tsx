@@ -1,5 +1,6 @@
 import Image, { type StaticImageData } from "next/image";
 import type { ReactNode } from "react";
+import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import type { PanelView } from "@/features/plan-panel/types";
 import { SKY_PILL } from "./row-style";
@@ -11,6 +12,7 @@ import { SKY_PILL } from "./row-style";
  */
 export function SkyLine({
   picture,
+  own = false,
   opens,
   view,
   tour,
@@ -18,6 +20,8 @@ export function SkyLine({
   children,
 }: {
   picture: StaticImageData;
+  /** True when the line is the plan itself, so its own photo may stand here. */
+  own?: boolean;
   /** The plan it opens. */
   opens: string;
   view?: PanelView;
@@ -35,12 +39,20 @@ export function SkyLine({
         // The line is slim; the finger's target is not.
         className="press relative flex min-w-0 cursor-pointer items-center gap-2.75 text-left after:absolute after:-inset-y-1.5 after:inset-x-0"
       >
-        <Image
-          src={picture}
-          alt=""
-          unoptimized
-          className="mx-1.5 size-7.5 shrink-0 object-contain"
-        />
+        {own ? (
+          <PlanImage
+            planId={opens}
+            drawing={picture}
+            className="mx-1.5 size-7.5 shrink-0"
+          />
+        ) : (
+          <Image
+            src={picture}
+            alt=""
+            unoptimized
+            className="mx-1.5 size-7.5 shrink-0 object-contain"
+          />
+        )}
         <span
           data-tour={tour}
           className={`as-typed min-w-0 py-1 text-sm leading-[1.125rem] font-bold break-words group-data-frost/row:px-2 ${SKY_PILL}`}
