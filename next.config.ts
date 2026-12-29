@@ -7,8 +7,14 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: version },
   cacheComponents: true,
   partialPrefetching: true,
-  // A household's copy, brought back from a file, is larger than the usual 1 MB.
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  experimental: {
+    // A household's copy, brought back from a file, is larger than the usual 1 MB.
+    serverActions: { bodySizeLimit: "4mb" },
+    // Going back to a page seen in the last minute shows it at once, without
+    // asking the server. Every save drops what is remembered (`refresh()` in
+    // its action), and so does a change from the other phone (`AutoRefresh`).
+    staleTimes: { dynamic: 60 },
+  },
   turbopack: {
     rules: {
       "*.css": {
