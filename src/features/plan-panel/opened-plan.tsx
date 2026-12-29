@@ -2,10 +2,10 @@
 
 import {
   CalendarArrowUp,
+  Camera,
   Check,
   MapPin,
   Pencil,
-  Plus,
   RedoDot,
   Scan,
   Trash2,
@@ -40,7 +40,8 @@ import { mapLink } from "@/features/itinerary/maps";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
-import { usePhoto } from "@/features/photos/photo-buttons";
+import { PhotoPicker } from "@/features/photos/photo-picker";
+import { usePhoto } from "@/features/photos/use-photo";
 import { knownPlaces } from "@/features/places/known";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
@@ -137,6 +138,7 @@ export function OpenedPlan({
   );
   const card = useRef<HTMLDivElement>(null);
   const photo = usePhoto(trip.spaceKey, shown.id, plan.photo);
+  const picker = useRef<HTMLInputElement>(null);
   const current = { ...plan, activity: shown };
 
   // Whoever reads the page aloud, or uses it by keyboard, starts at the name.
@@ -158,8 +160,7 @@ export function OpenedPlan({
   };
   const back = async () => {
     if (!(await flush())) return;
-    // The list of things to add has done its work once one of them is there.
-    const to = path.slice(0, path[path.length - 2] === "add" ? -2 : -1);
+    const to = path.slice(0, -1);
     if (to.length === 0) return onClose();
     forget();
     if (to[to.length - 1] === "plan") finish();
@@ -186,10 +187,11 @@ export function OpenedPlan({
         night={night}
         act={act}
         onView={open}
+        onPhoto={() => picker.current?.click()}
         onClose={onClose}
       />
     );
-  } else if (view === "edit" || view === "add") {
+  } else if (view === "edit") {
     side = (
       <EditSide
         plan={current}
@@ -197,7 +199,6 @@ export function OpenedPlan({
         trip={trip}
         places={places}
         photo={photo}
-        adding={view === "add"}
         onView={open}
         onDone={back}
       />
@@ -236,7 +237,7 @@ export function OpenedPlan({
               }
             />
           )}
-          {view === "name" && <NamePart activity={shown} />}
+          {view === "name" && <NamePart activity={shown} onDone={back} />}
           {view === "note" && <NotePart activity={shown} />}
           {view === "place" && (
             <PlacePart
@@ -272,6 +273,19 @@ export function OpenedPlan({
         className={path.length > 1 || view !== startsOn ? "plan-turn" : ""}
       >
         {side}
+        {view === "plan" && (
+          <>
+            <PhotoPicker ref={picker} own={photo} />
+            {photo.problem && (
+              <p
+                role="alert"
+                className="px-4 pb-4 text-[15px] font-bold text-[#b3270f]"
+              >
+                {photo.problem}
+              </p>
+            )}
+          </>
+        )}
         {edits.problem && (
           <p
             role="alert"
@@ -293,6 +307,7 @@ function Front({
   night,
   act,
   onView,
+  onPhoto,
   onClose,
 }: {
   plan: OpenablePlan;
@@ -302,6 +317,8 @@ function Front({
   night: string | null;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
+  /** Opens the phone's photo picker. */
+  onPhoto: () => void;
   onClose: () => void;
 }) {
   const { activity, timing, readyAt } = plan;
@@ -347,7 +364,7 @@ function Front({
       label: "Picture",
       content: () => (
         <>
-          <PlanScene plan={activity} scene={trip.scene} withRoom={asks} />
+          <PlanScene plan={activity} scene={plan.scene} withRoom={asks} />
           {asks && (
             <PeopleIn
               plan={activity}
@@ -407,7 +424,11 @@ function Front({
   };
   const choices: MenuChoice[] = [
     { label: "Edit", icon: Pencil, onChoose: () => onView("edit") },
-    { label: "Add", icon: Plus, onChoose: () => onView("add") },
+    {
+      label: photo ? "Another photo" : "Add a photo",
+      icon: Camera,
+      onChoose: onPhoto,
+    },
     ...(!settled && movable
       ? [
           {

@@ -33,6 +33,7 @@ describe("objectNamed", () => {
     ["Makeup brush set", "makeup"],
     ["Hair ties", "hairties"],
     ["Gift wrap", "gift"],
+    ["Daypack", "backpack"],
   ])("%s is drawn as %s", (name, drawing) => {
     expect(drawingOf(name)).toBe(drawing);
   });

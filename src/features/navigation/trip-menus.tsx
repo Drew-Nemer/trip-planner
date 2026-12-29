@@ -6,7 +6,9 @@ import {
   CircleHelp,
   ClipboardCheck,
   ListChecks,
+  Map as MapIcon,
   PawPrint,
+  Plus,
   Settings2,
   UserPlus,
   Users,
@@ -43,9 +45,11 @@ type Props = {
 const ROW =
   "min-h-11 cursor-pointer gap-3 rounded-lg px-3 text-[15px] font-semibold [&_svg:not([class*=size-])]:size-5";
 
-/** The nearest trips, with a tick on the open one, and the way to them all. */
-function TripRows({ spaceKey, tripId, trips }: Props) {
+/** The nearest trips, with a tick on the open one. */
+function NearTrips({ spaceKey, tripId, trips }: Props) {
   const today = useToday();
+  // An only trip is the one whose name was just tapped.
+  if (trips.length < 2) return null;
   return (
     <>
       <DropdownMenuLabel className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">
@@ -60,9 +64,6 @@ function TripRows({ spaceKey, tripId, trips }: Props) {
         </DropdownMenuItem>
       ))}
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild className={ROW}>
-        <Link href={routes.space(spaceKey)}>All trips and new trip</Link>
-      </DropdownMenuItem>
     </>
   );
 }
@@ -128,7 +129,17 @@ function MenuRows({ hasPets, ...props }: MenuProps) {
         <CircleHelp /> Help and how-tos
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <TripRows {...props} />
+      <NearTrips {...props} />
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.space(spaceKey)}>
+          <MapIcon /> All trips
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.newTrip(spaceKey, { tripId })}>
+          <Plus /> New trip
+        </Link>
+      </DropdownMenuItem>
     </DropdownMenuContent>
   );
 }

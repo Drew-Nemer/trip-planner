@@ -65,7 +65,7 @@ describe("reading a typed name", () => {
       text: "tee",
     });
     expect(look("Old Navy white tee", "top").colorKnown).toBe(true);
-    expect(look("Old Navy tee", "top").colorKnown).toBe(false);
+    expect(look("Old Navy tee", "top").color).toBe(look("tee", "top").color);
   });
 
   it("knows where a brand is worn, but not when it is only a word", () => {

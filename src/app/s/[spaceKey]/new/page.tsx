@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NewTrip } from "@/features/first-look/new-trip";
 import { SCENE_CORNER, SceneTop } from "@/features/first-look/scene-page";
+import { listTripLinks } from "@/features/navigation/queries";
+import { BackToTrip } from "@/features/navigation/trip-place";
 import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
@@ -11,30 +13,41 @@ import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "New trip" };
 
-/** One line for where and one button for the days, in the trip's scenery. */
+/**
+ * One line for where and one button for the days, in the trip's scenery.
+ * Closing it leads back to the trip it was opened from, or to all of them.
+ */
 export default async function NewTripPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ spaceKey: string }>;
+  searchParams: Promise<{ trip?: string }>;
 }) {
   const { spaceKey } = await params;
-  const [people, me] = await Promise.all([
+  const { trip: tripId } = await searchParams;
+  const [people, me, trips] = await Promise.all([
     listPeople(spaceKey),
     getMe(spaceKey),
+    tripId ? listTripLinks(spaceKey) : [],
   ]);
+  const cameFrom = trips.find((trip) => trip.id === tripId);
+  const close = {
+    "aria-label": "Close",
+    className: SCENE_CORNER,
+    children: <X className="size-5" aria-hidden />,
+  };
   return (
     <NewTrip
       title="Where to?"
       top={
         <SceneTop
           end={
-            <Link
-              href={routes.space(spaceKey)}
-              aria-label="Close"
-              className={SCENE_CORNER}
-            >
-              <X className="size-5" aria-hidden />
-            </Link>
+            cameFrom ? (
+              <BackToTrip spaceKey={spaceKey} trip={cameFrom} {...close} />
+            ) : (
+              <Link href={routes.space(spaceKey)} {...close} />
+            )
           }
         />
       }

@@ -168,3 +168,7 @@ export function onTheTicket(
   if (seats) return `Seat${/[,&]|and/.test(seats) ? "s" : ""} ${seats}`;
   return plan.confirmation ? `Code ${plan.confirmation}` : null;
 }
+
+/** "for Mom", "for us": how it is said under a gift. */
+export const forName = (name: string) =>
+  `for ${/^(us$|me$|an? )/i.test(name) ? name[0].toLowerCase() + name.slice(1) : name}`;

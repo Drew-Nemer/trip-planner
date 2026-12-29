@@ -53,6 +53,8 @@ export type OpenablePlan = {
   photo: string | null;
   /** The address of the picture of its ticket. */
   ticket: string | null;
+  /** The scenery it is in. */
+  scene: Scene;
 };
 
 export type LookPiece = WornPiece & Pick<PackingItem, "packed" | "packed_at">;
@@ -76,8 +78,6 @@ export type TripFacts = {
   me: string | null;
   /** The household's address, if they gave it. */
   home: string | null;
-  /** The scenery the trip is drawn in. */
-  scene: Scene;
   /** The traveller's time when the page was made, if it is known. */
   nowOnServer: Stamp | null;
 };
@@ -89,7 +89,6 @@ export type TripFacts = {
 export type PanelView =
   | "plan"
   | "edit"
-  | "add"
   | "name"
   | "when"
   | "reschedule"

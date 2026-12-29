@@ -1,9 +1,10 @@
 import { listActivities } from "@/features/itinerary/queries";
 import { listStops } from "@/features/stops/queries";
 import { getTrip } from "@/features/trips/queries";
-import { type Scene, sceneryFor } from "./scenery";
+import { landsOf, sceneOfWhole } from "./lands";
+import type { Scene } from "./scenery";
 
-/** The scenery a trip lies in, from its name, its places and its plans. */
+/** The scenery a trip lies in, for a page that is about all of it. */
 export async function sceneOfTrip(
   spaceKey: string,
   tripId: string,
@@ -13,8 +14,5 @@ export async function sceneOfTrip(
     listStops(spaceKey, tripId),
     listActivities(spaceKey, tripId),
   ]);
-  return sceneryFor({
-    places: [trip.name, ...stops.map(({ place }) => place)],
-    plans: plans.filter(({ category }) => category !== "travel"),
-  })[0];
+  return sceneOfWhole(landsOf({ trip, stops, plans }));
 }

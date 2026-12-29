@@ -107,9 +107,10 @@ export function shelvesFor({
 }
 
 /**
- * What the wardrobe holds, each look once: "5 looks, 1 to choose". A look
- * that was started and has nothing on yet is still to choose. Next to a day
- * there is only room for the half that matters.
+ * What the wardrobe holds, each look once: "5 looks, 1 to choose", or
+ * "6 looks to choose" while there is none. A look that was started and has
+ * nothing on yet is still to choose. Next to a day there is only room for the
+ * half that matters.
  */
 export function countLooks(shelves: Shelf[], short = false): string {
   const standing = shelves.flatMap(({ stands }) => stands);
@@ -120,12 +121,11 @@ export function countLooks(shelves: Shelf[], short = false): string {
   const bare = worn.length - looks;
   const missing = bare + standing.filter(({ outfit }) => !outfit).length;
   const toChoose = missing > 0 && `${missing} to choose`;
-  const held =
-    looks > 0 ? `${looks} ${looks === 1 ? "look" : "looks"}` : "no looks yet";
-  const words = short
-    ? toChoose || held
-    : [held, toChoose].filter(Boolean).join(", ");
-  return words[0].toUpperCase() + words.slice(1);
+  const count = (some: number) => `${some} ${some === 1 ? "look" : "looks"}`;
+  if (short && toChoose) return toChoose;
+  if (looks > 0) return [count(looks), toChoose].filter(Boolean).join(", ");
+  // One phrase: beside the faces a phone has no room for both halves.
+  return toChoose ? `${count(missing)} to choose` : "No looks yet";
 }
 
 /**

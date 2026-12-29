@@ -158,7 +158,7 @@ export function DueChip({
   return (
     <ChipSelect
       label="By when"
-      says={due ? `By ${words(due).replace(/^T/, "t")}` : "By when?"}
+      says={due ? `By ${words(due).replace(/^To/, "to")}` : "By when?"}
       value={due ?? NONE}
       groups={[
         { choices: [{ value: NONE, label: "No date" }] },

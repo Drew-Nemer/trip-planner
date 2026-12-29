@@ -7,8 +7,8 @@ import { readLine } from "@/features/add-plan/line";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
-import type { Activity, ActivityStatus } from "@/lib/database.types";
-import { addDays, daysBetween, eachDay } from "@/lib/dates";
+import type { Activity } from "@/lib/database.types";
+import { addDays, eachDay } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -229,41 +229,6 @@ export async function restorePlan(spaceKey: string, removed: RemovedPlan) {
 }
 
 /**
- * Moves a plan to another day, keeping its time. A stay keeps its number of
- * nights, so its check-out day moves with it.
- */
-export async function moveActivity(
-  spaceKey: string,
-  activityId: string,
-  toDay: string,
-) {
-  const to = day.parse(toDay);
-  const client = db(spaceKey);
-  const plan = unwrapRow(
-    await client
-      .from("activities")
-      .select("trip_id, day, end_day")
-      .eq("id", id.parse(activityId))
-      .single(),
-  );
-  if (plan.day === to) return;
-  unwrap(
-    await client
-      .from("activities")
-      .update({
-        day: to,
-        end_day: plan.end_day
-          ? addDays(to, daysBetween(plan.day, plan.end_day))
-          : null,
-      })
-      .eq("id", activityId),
-  );
-  // It is now reached from a different plan, and so is the one after it.
-  after(() => locateTrip(spaceKey, plan.trip_id));
-  refresh();
-}
-
-/**
  * Adds a plan from one typed line, working out its time and category. `at`
  * is the time it starts when the line does not say one.
  */
@@ -316,24 +281,6 @@ export async function quickAddActivity(
     beside: start_time ? null : read.meal,
   });
   if (added.did === "added") after(() => locateTrip(spaceKey, trip.id));
-  refresh();
-}
-
-export async function setActivityStatus(
-  spaceKey: string,
-  activityId: string,
-  status: ActivityStatus,
-) {
-  const saved = unwrapRow(
-    await db(spaceKey)
-      .from("activities")
-      .update({ status: z.enum(ACTIVITY_STATUS_VALUES).parse(status) })
-      .eq("id", id.parse(activityId))
-      .select("trip_id")
-      .single(),
-  );
-  // Picking a maybe changes which plan the next one is reached from.
-  after(() => locateTrip(spaceKey, saved.trip_id));
   refresh();
 }
 

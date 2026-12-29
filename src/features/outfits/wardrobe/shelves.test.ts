@@ -105,7 +105,7 @@ describe("shelvesFor", () => {
     const all = shelves([
       look("Started", { plans: [ski, again], pieces: [], looks: [[]] }),
     ]);
-    expect(countLooks(all)).toBe("No looks yet, 1 to choose");
+    expect(countLooks(all)).toBe("1 look to choose");
   });
 });
 

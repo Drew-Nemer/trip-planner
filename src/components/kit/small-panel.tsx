@@ -53,9 +53,13 @@ export function SmallPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
-  // The panel itself has the keyboard first, so nothing in it looks chosen.
+  // The panel itself has the keyboard first, so nothing in it looks chosen,
+  // unless there is a field in it that it was opened for.
   useEffect(() => {
-    if (isOpen) dialog.current?.focus({ preventScroll: true });
+    if (!isOpen) return;
+    const field =
+      dialog.current?.querySelector<HTMLElement>("[data-typed-first]");
+    (field ?? dialog.current)?.focus({ preventScroll: true });
   }, [isOpen, dialog]);
   const leave = async () => {
     if (!mayClose || (await mayClose())) dialog.current?.close();
@@ -79,6 +83,8 @@ export function SmallPanel({
       ref={dialog}
       tabIndex={-1}
       aria-label={label}
+      // On a computer the day list moves out from under it.
+      data-beside-list
       className={cn("sheet text-left outline-none", styles.panel)}
       onCancel={(event) => {
         // Escape, and the back gesture where a phone has one.
