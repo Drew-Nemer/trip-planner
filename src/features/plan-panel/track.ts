@@ -92,7 +92,8 @@ export function trackFor(
     ];
   }
   if (isMoment(plan)) return [{ at: start, label: planKind(plan).label }];
-  if (before.length > 0) return [...before, { at: start, label: startWord(plan) }];
+  if (before.length > 0)
+    return [...before, { at: start, label: startWord(plan) }];
   return [
     { at: start, label: startWord(plan) },
     ...(end ? [{ at: end, label: "Ends" }] : []),

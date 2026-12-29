@@ -6,7 +6,7 @@ import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
-import { id } from "@/lib/forms";
+import { id, time } from "@/lib/forms";
 import {
   endedBy,
   type PlanBefore,
@@ -115,6 +115,51 @@ async function endStaysBefore(
     );
   }
   return ending;
+}
+
+/**
+ * Puts "Get ready" in the day before a plan, done by the time to set off.
+ * Returns the new plan's id, so it can be taken out again.
+ */
+export async function addGetReady(
+  spaceKey: string,
+  planId: string,
+  /** When to be ready: "HH:MM". */
+  by: string,
+): Promise<string | null> {
+  const client = db(spaceKey);
+  const plan: Activity = unwrapRow(
+    await client
+      .from("activities")
+      .select("*")
+      .eq("id", id.parse(planId))
+      .single(),
+  );
+  const trip = await getTrip(spaceKey, plan.trip_id);
+  const done = time.parse(by);
+  const begins =
+    Number(done.slice(0, 2)) * 60 +
+    Number(done.slice(3, 5)) -
+    trip.get_ready_minutes;
+  // Before midnight it would be on the day before, and in the wrong place.
+  if (begins < 0) return null;
+  const [added] = unwrap(
+    await client
+      .from("activities")
+      .insert({
+        title: "Get ready",
+        category: "downtime",
+        status: "planned",
+        day: plan.day,
+        start_time: `${String(Math.floor(begins / 60)).padStart(2, "0")}:${String(begins % 60).padStart(2, "0")}`,
+        goers: plan.goers,
+        trip_id: plan.trip_id,
+        space_id: plan.space_id,
+      })
+      .select("id"),
+  );
+  refresh();
+  return added.id;
 }
 
 /** Undoes a change: each plan gets the fields back that it had. */

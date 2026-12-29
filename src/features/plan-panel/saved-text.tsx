@@ -53,14 +53,21 @@ export function SavedText({
     save.current = onSave;
   });
 
+  /** How the last save goes, for whoever asks while it is under way. */
+  const saving = useRef(Promise.resolve(true));
+
   const commit = useRef(async () => {
     const next = latest.current.trim();
     const was = kept.current;
-    if (next === was) return true;
+    if (next === was) return saving.current;
     // Said first, so that leaving the field after Enter doesn't save twice.
     kept.current = next;
-    const worked = await save.current(next || null);
-    if (!worked) kept.current = was;
+    saving.current = save.current(next || null);
+    const worked = await saving.current;
+    if (!worked) {
+      kept.current = was;
+      saving.current = Promise.resolve(true);
+    }
     setFailed(!worked);
     return worked;
   });

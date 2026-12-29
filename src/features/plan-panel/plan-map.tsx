@@ -36,12 +36,15 @@ export function PlanMap({
   plan,
   seen,
   over,
+  today,
 }: {
   plan: OpenablePlan;
   /** False until it has been swiped to. */
   seen: boolean;
   /** Getting there on time is of no use any more. */
   over: boolean;
+  /** The day that is on now, when they set off from wherever they are. */
+  today: string | null;
 }) {
   const [box, setBox] = useState<{ width: number; height: number } | null>(
     null,
@@ -69,7 +72,12 @@ export function PlanMap({
       : { tiles: [], spots: [] };
 
   const to = findOnMap ?? `${activity.lat},${activity.lon}`;
-  const way = from ? directionsLink(from.findOnMap, to) : mapLink(to);
+  const way = over
+    ? mapLink(to)
+    : directionsLink(
+        activity.day === today ? null : (from?.findOnMap ?? null),
+        to,
+      );
   const minutes = timing ? `, ${formatDrive(timing.travelMinutes)}` : "";
   return (
     <div ref={measure} className="absolute inset-0 bg-[#f3efe7]">
@@ -124,7 +132,7 @@ export function PlanMap({
         href={way}
         target="_blank"
         rel="noreferrer"
-        aria-label={`Directions to ${shortName(activity)}${minutes}`}
+        aria-label={`${over ? "Open the map at" : "Directions to"} ${shortName(activity)}${over ? "" : minutes}`}
         className="absolute inset-0"
       >
         {!over && (

@@ -32,18 +32,16 @@ export function ticketWords(
   const seats = rest.join(", ");
   const cancel =
     !over && now && plan.cancel_day
-      ? cancelBy(
-          status,
-          { day: plan.cancel_day, time: plan.cancel_time },
-          now,
-        )
+      ? cancelBy(status, { day: plan.cancel_day, time: plan.cancel_time }, now)
       : null;
   const detail = [
     seats && seats[0].toUpperCase() + seats.slice(1),
     !over && confirmation,
     // What can still be decided goes before what is merely good to know.
     cancel?.text ??
-      (plan.end_time && plan.category !== "travel" && plan.category !== "lodging"
+      (plan.end_time &&
+      plan.category !== "travel" &&
+      plan.category !== "lodging"
         ? `until ${shortClock(plan.end_time)}`
         : null),
   ].filter(Boolean) as string[];

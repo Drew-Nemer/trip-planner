@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { layMap } from "./tiles";
 
@@ -59,5 +60,17 @@ describe("layMap", () => {
     expect(fiji.tiles.map((tile) => tile.src).join(" ")).toContain("/15/0/");
     const pole = layMap([{ lat: 85.05, lon: 0 }], box, margin);
     for (const { src } of pole.tiles) expect(src).toMatch(/\/15\/\d+\/\d+\./);
+  });
+});
+
+describe("asking for the squares", () => {
+  it("names the app, which the map's server insists on", () => {
+    // The rest of the site sends no address at all, see next.config.ts.
+    const source = readFileSync(
+      new URL("./plan-map.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain('referrerPolicy="origin"');
+    expect(source).toContain("© OpenStreetMap contributors");
   });
 });

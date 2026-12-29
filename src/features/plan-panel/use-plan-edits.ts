@@ -12,10 +12,7 @@ import {
   useTransition,
 } from "react";
 import { saved } from "@/components/save-failed";
-import {
-  changePlan,
-  putBackPlans,
-} from "@/features/itinerary/change-actions";
+import { changePlan, putBackPlans } from "@/features/itinerary/change-actions";
 import {
   changedWords,
   clashWith,
@@ -39,6 +36,15 @@ export type PlanEdits = {
   change: (change: PlanChange) => Promise<boolean>;
   /** Registers a field being typed in. Returns how to take it off again. */
   addDraft: (commit: Commit) => () => void;
+};
+
+/** The changes made since the plan was opened, or since the last notice. */
+type Round = {
+  /** The plan as it was when they began. */
+  was: Activity;
+  before: PlanBefore[];
+  /** Names of the stays that now end sooner. */
+  ended: string[];
 };
 
 const EditsContext = createContext<PlanEdits | null>(null);
@@ -70,10 +76,7 @@ export function usePlanEdits(
   const [problem, setProblem] = useState<string | null>(null);
 
   const now = useRef(shown);
-  const before = useRef<PlanBefore[]>([]);
-  const ended = useRef<string[]>([]);
-  /** The plan as it was when this round of changes began. */
-  const began = useRef<Activity | null>(null);
+  const round = useRef<Round | null>(null);
   const underWay = useRef(new Set<Promise<boolean>>());
   const drafts = useRef(new Set<Commit>());
   useEffect(() => {
@@ -90,7 +93,9 @@ export function usePlanEdits(
       }
       setProblem(null);
       if (Object.keys(settled.set).length === 0) return Promise.resolve(true);
-      began.current ??= now.current;
+      // A save that ends after the round does still belongs to it.
+      round.current ??= { was: now.current, before: [], ended: [] };
+      const mine = round.current;
       // The next change may come before this one has been drawn.
       now.current = { ...now.current, ...settled.set };
       const saving = new Promise<boolean>((resolve) => {
@@ -100,8 +105,8 @@ export function usePlanEdits(
           await saved(async () => {
             const result = await changePlan(spaceKey, activity.id, wanted);
             if (result.ok) {
-              before.current.push(result.before);
-              ended.current.push(...result.ended);
+              mine.before.push(result.before);
+              mine.ended.push(...result.ended);
               kept = true;
             } else setProblem(result.error);
           });
@@ -147,28 +152,24 @@ export function usePlanEdits(
 
   /** Ends a round of changes: one notice for all of them, with Undo. */
   const finish = useCallback(() => {
-    const was = began.current;
-    if (!was) return;
-    began.current = null;
+    const over = round.current;
+    if (!over) return;
+    round.current = null;
     setProblem(null);
     const is = now.current;
-    const changes = before.current;
-    const stays = ended.current;
     const waiting = [...underWay.current];
-    before.current = [];
-    ended.current = [];
     run(
       () =>
-        changedWords(was, is, {
+        changedWords(over.was, is, {
           clash: clashWith(is, plans)?.title ?? null,
-          ended: stays,
+          ended: over.ended,
         }),
       async () => {
         await Promise.all(waiting);
         // Each failed save has already said so.
-        return changes.length > 0;
+        return over.before.length > 0;
       },
-      undo(changes),
+      undo(over.before),
     );
   }, [plans, run, undo]);
 
@@ -196,5 +197,6 @@ export function usePlanEdits(
     () => ({ problem, change, addDraft }),
     [problem, change, addDraft],
   );
-  return { shown, edits, flush, finish, act };
+  const forget = useCallback(() => setProblem(null), []);
+  return { shown, edits, flush, finish, act, forget };
 }

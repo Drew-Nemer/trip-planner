@@ -1,14 +1,22 @@
 import Image from "next/image";
 import { PLAN_TINTS } from "@/components/icons";
+import type { Scene } from "@/features/pictures/scenery";
 import table from "@/features/pictures/scenes/parts/table.webp";
 import train from "@/features/pictures/scenes/parts/train.webp";
 import { SCENES } from "@/features/pictures/set";
-import { pickPicture, planPictures } from "@/features/pictures/subjects";
+import {
+  type PlanSubject,
+  pickPicture,
+  planPictures,
+} from "@/features/pictures/subjects";
 import type { Activity } from "@/lib/database.types";
 import { planObject } from "./track";
 
 /** Dinner is served at a window with the night behind it from this hour. */
 const EVENING = "17:00";
+
+/** Pictures with snow in them, for trips that have some. */
+const IN_SNOW = new Set<PlanSubject>(["stay", "inn", "photo"]);
 
 /**
  * The drawn picture of a plan. What it shows stands left of the middle while
@@ -16,23 +24,28 @@ const EVENING = "17:00";
  */
 export function PlanScene({
   plan,
+  scene: around,
   withRoom,
 }: {
   plan: Activity;
+  /** The scenery the trip is drawn in. */
+  scene: Scene;
   /** Leaves the right of the picture free for whoever goes. */
   withRoom: boolean;
 }) {
   const subjects = planPictures(plan);
   const [subject] = subjects;
+  const snow = around.startsWith("snowy");
   if (subject === "train") return <Station />;
   if (
     (subject === "dinner" || subject === "restaurant") &&
     (!plan.start_time || plan.start_time >= EVENING)
   ) {
-    return <DinnerTable />;
+    return <DinnerTable snow={snow} />;
   }
   const scene = pickPicture(subjects, SCENES);
-  if (!scene) return <Landscape plan={plan} withRoom={withRoom} />;
+  if (!scene || (IN_SNOW.has(subject) && !snow))
+    return <Landscape plan={plan} withRoom={withRoom} />;
   return (
     <Image
       src={scene}
@@ -51,7 +64,7 @@ const DRAWING = "absolute inset-0 h-full w-full";
 const LEFT_OF_MIDDLE = "left-[35%] -translate-x-1/2";
 
 /** A table for two by a window, with the lights on. */
-function DinnerTable() {
+function DinnerTable({ snow }: { snow: boolean }) {
   const lights = [
     [30, 47],
     [74, 53],
@@ -108,13 +121,18 @@ function DinnerTable() {
           />
           <path
             d="M20 160 62 112l22 24 34-40 40 48 26-24 50 44v30H20Z"
-            fill="#8f9fd6"
+            fill={snow ? "#8f9fd6" : "#4f5c9c"}
           />
+          {snow && (
+            <path
+              d="m62 112 22 24-10 8-14-10-12 8ZM118 96l22 26-14-4-10 10-12-10Z"
+              fill="#eef1fb"
+            />
+          )}
           <path
-            d="m62 112 22 24-10 8-14-10-12 8ZM118 96l22 26-14-4-10 10-12-10Z"
-            fill="#eef1fb"
+            d="M20 164c60-10 130-8 220 2v20H20Z"
+            fill={snow ? "#dfe5f6" : "#3b4a6e"}
           />
-          <path d="M20 164c60-10 130-8 220 2v20H20Z" fill="#dfe5f6" />
           {stars.map(([x, y]) => (
             <circle key={x} cx={x} cy={y} r="1.6" fill="#fff" />
           ))}
@@ -227,13 +245,7 @@ function Station() {
 }
 
 /** Hills under a sky in the colour of the kind, with its object on them. */
-function Landscape({
-  plan,
-  withRoom,
-}: {
-  plan: Activity;
-  withRoom: boolean;
-}) {
+function Landscape({ plan, withRoom }: { plan: Activity; withRoom: boolean }) {
   return (
     <div className={`absolute inset-0 ${PLAN_TINTS[plan.category]}`}>
       <svg

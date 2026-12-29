@@ -1,10 +1,5 @@
 import type { Activity, ActivityStatus, Trip } from "@/lib/database.types";
-import {
-  addDays,
-  daysBetween,
-  formatTime,
-  formatWeekday,
-} from "@/lib/dates";
+import { addDays, daysBetween, formatTime, formatWeekday } from "@/lib/dates";
 import { apart } from "./goers";
 
 /** Everything about a plan that a person can change. */
@@ -322,13 +317,16 @@ export function changedWords(
   },
 ): string {
   const at = now.start_time?.slice(0, 5) ?? null;
-  const moved = now.day !== was.day || at !== (was.start_time?.slice(0, 5) ?? null);
+  const moved =
+    now.day !== was.day || at !== (was.start_time?.slice(0, 5) ?? null);
   const said = [
     moved
       ? `Moved to ${formatWeekday(now.day)}${at ? `, ${formatTime(at)}` : ""}`
       : `Changed ${now.title}`,
     // Only the app's copy moved. Whoever took the booking doesn't know.
-    moved && was.status === "booked" && "The booking itself isn’t changed",
+    moved &&
+      (was.skipped_from ?? was.status) === "booked" &&
+      "The booking itself isn’t changed",
     more.clash && `Overlaps ${more.clash}`,
     more.ended.length > 0 &&
       `${more.ended.join(" and ")} now ends ${formatWeekday(now.day)}`,

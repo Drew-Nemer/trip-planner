@@ -6,12 +6,10 @@ export function mapLink(query: string): string {
   return `https://www.google.com/maps/search/?${params}`;
 }
 
-export function directionsLink(from: string, to: string): string {
-  const params = new URLSearchParams({
-    api: "1",
-    origin: from,
-    destination: to,
-  });
+/** The way there. With no `from` it starts where the phone is. */
+export function directionsLink(from: string | null, to: string): string {
+  const params = new URLSearchParams({ api: "1", destination: to });
+  if (from) params.set("origin", from);
   return `https://www.google.com/maps/dir/?${params}`;
 }
 

@@ -344,10 +344,14 @@ describe("changedWords", () => {
 
   it("says which stay ends sooner", () => {
     expect(
-      changedWords(stay, { ...stay, day: "2027-01-02" }, {
-        clash: null,
-        ended: ["Trapp Lodge"],
-      }),
+      changedWords(
+        stay,
+        { ...stay, day: "2027-01-02" },
+        {
+          clash: null,
+          ended: ["Trapp Lodge"],
+        },
+      ),
     ).toContain("Trapp Lodge now ends Saturday");
   });
 });

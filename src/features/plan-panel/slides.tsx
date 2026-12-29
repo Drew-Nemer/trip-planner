@@ -51,10 +51,10 @@ export function Slides({
   };
 
   return (
-    <div className="relative h-[262px] overflow-hidden rounded-t-[inherit] lg:h-[274px]">
+    <div className="relative h-[262px] lg:h-[274px]">
       <div
         ref={track}
-        className={`flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] ${
+        className={`flex h-full rounded-t-[27px] snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] ${
           pale
             ? "opacity-50 brightness-[1.12] contrast-[0.8] grayscale-[0.85]"
             : ""
@@ -80,7 +80,9 @@ export function Slides({
       {slides.length > 1 && (
         <div
           className={`absolute flex h-[22px] items-center rounded-full bg-[#111114]/42 px-1 text-white ${
-            onMap ? "right-3.5 bottom-6" : "bottom-2.5 left-1/2 -translate-x-1/2"
+            onMap
+              ? "right-3.5 bottom-6"
+              : "bottom-2.5 left-1/2 -translate-x-1/2"
           }`}
         >
           {slides.map(({ key, label }, index) => {

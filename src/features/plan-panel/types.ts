@@ -62,7 +62,14 @@ export type TripFacts = {
 export type PanelView =
   | "plan"
   | "edit"
+  | "add"
+  | "name"
   | "when"
+  | "reschedule"
   | "place"
+  | "getting"
   | "booking"
+  | "note"
+  | "who"
+  | "picture"
   | "outfits";

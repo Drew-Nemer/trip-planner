@@ -49,12 +49,16 @@ export function PeopleIn({
     const figure = (
       <>
         <span className="absolute -bottom-1.5 left-1/2 h-3.5 w-24 -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(30_20_40/0.4),transparent)]" />
-        <OutfitFigure
-          pieces={pieces}
-          label={`${name}’s look`}
-          styling={outfit.styling}
-          figure={wearer && figureOf(wearer.avatar)}
-        />
+        {pieces.length > 0 ? (
+          <OutfitFigure
+            pieces={pieces}
+            label={`${name}’s look`}
+            styling={outfit.styling}
+            figure={wearer && figureOf(wearer.avatar)}
+          />
+        ) : (
+          <GhostFigure className="relative h-full text-white drop-shadow-[0_1px_2px_rgb(20_20_40/0.55)]" />
+        )}
       </>
     );
     const place = {
