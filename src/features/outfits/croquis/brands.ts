@@ -245,7 +245,11 @@ export function brandIn(
       .replace(/\s+/g, " ")
       .trim();
     const stands =
-      brand.means && brand.means[0] === slot && !SAYS_WHAT.test(rest)
+      brand.means &&
+      brand.means[0] === slot &&
+      // "Ugg boots" says boots, and the brand says which.
+      (!SAYS_WHAT.test(rest) ||
+        (/\bboots?\b/.test(rest) && / boot$/.test(brand.means[1])))
         ? ` ${brand.means[1]}`
         : "";
     return { brand: brand.name, text: `${rest}${stands}`.trim() };

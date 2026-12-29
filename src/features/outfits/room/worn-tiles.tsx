@@ -1,8 +1,10 @@
 "use client";
 
+import { Luggage, Undo2 } from "lucide-react";
 import type { CSSProperties } from "react";
-import { iconFor, SLOT_ICONS } from "@/components/icons";
+import { Hanger, iconFor, SLOT_ICONS } from "@/components/icons";
 import { PieceTile } from "@/components/kit/day";
+import { SlideTile, type TileSlide } from "@/components/kit/motion";
 import { cn } from "@/lib/utils";
 import { hairName, stylingFor } from "../croquis/croquis";
 import { CroquisFigure } from "../croquis/croquis-figure";
@@ -26,8 +28,10 @@ const DOWN = [
 
 /**
  * Her hair and everything she has on, as a column of small pictures. A tap
- * opens the rail at that piece. Place it with `className` and tell it how
- * high it may be with `--room`: with many pieces on, the tiles draw together.
+ * opens the rail at that piece. Slid to the right it is packed; slid to the
+ * left it goes one step back, out of the bag or off her. Place it with
+ * `className` and tell it how high it may be with `--room`: with many pieces
+ * on, the tiles draw together.
  */
 export function WornTiles({
   on,
@@ -43,6 +47,29 @@ export function WornTiles({
   const pieces = DOWN.flatMap((slot) =>
     room.wearing.filter((piece) => piece.slot === slot),
   );
+
+  const slides = (id: string): { right?: TileSlide; left?: TileSlide } =>
+    room.packed.includes(id)
+      ? {
+          left: {
+            label: "Take out",
+            icon: Undo2,
+            onSlide: () => room.pack([id], false),
+          },
+        }
+      : {
+          right: {
+            label: "Pack",
+            icon: Luggage,
+            tone: "done",
+            onSlide: () => room.pack([id], true),
+          },
+          left: {
+            label: "Take off",
+            icon: Hanger,
+            onSlide: () => room.swap([id], null),
+          },
+        };
 
   return (
     <section
@@ -70,23 +97,26 @@ export function WornTiles({
       {pieces.map((piece) => {
         const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
         return (
-          <PieceTile
-            key={piece.id}
-            on={on}
-            name={piece.name}
-            packed={room.packed.includes(piece.id)}
-            chosen={piece.id === room.chosen?.id}
-            onClick={() => room.pick(piece.id)}
-            className={styles.tile}
-          >
-            <PiecePicture
-              name={piece.name}
-              slot={piece.slot}
-              changes={piece.look}
-              size={46}
-              fallback={<Icon className="size-6" />}
-            />
-          </PieceTile>
+          <SlideTile key={piece.id} {...slides(piece.id)}>
+            <span data-tile={piece.id} className="block">
+              <PieceTile
+                on={on}
+                name={piece.name}
+                packed={room.packed.includes(piece.id)}
+                chosen={piece.id === room.chosen?.id}
+                onClick={() => room.pick(piece.id)}
+                className={styles.tile}
+              >
+                <PiecePicture
+                  name={piece.name}
+                  slot={piece.slot}
+                  changes={piece.look}
+                  size={46}
+                  fallback={<Icon className="size-6" />}
+                />
+              </PieceTile>
+            </span>
+          </SlideTile>
         );
       })}
     </section>
