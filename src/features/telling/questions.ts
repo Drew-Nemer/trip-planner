@@ -40,7 +40,7 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
   ],
   [
     asks(
-      `(?:am i|are we) (?:all |fully )?(?:packed|(?:done|finished|through)(?: with)? packing)|(?:did|have) ${WE} (?:forget|forgotten|forgot) anything|(?:did|have) ${WE} (?:already )?pack(?:ed)? (?:everything|it all)|what (?:am i|are we) (?:missing|forgetting)`,
+      `(?:am i|are we) (?:all |fully )?(?:packed|(?:done|finished|through)(?: with)? packing)|(?:did|have) ${WE} (?:forget|forgotten|forgot) anything|(?:did|have) ${WE} (?:already )?pack(?:ed)? (?:everything|it all)|what (?:am i|are we) (?:missing|forgetting)|what (?:did|have) ${WE} (?:forget|forgotten|forgot)`,
     ),
     () => ({ ask: "left" }),
   ],
@@ -129,7 +129,7 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
   ],
   [
     asks(
-      `(?:when|what time|what day)(?:${IS}| do(?:es)?| did| can)?(?: ${WE})? (.+?)(?: (?:start|starts|begin|begins|at|on|again|open))?`,
+      `(?!when ${WE}\\b)(?:when|what time|what day)(?:${IS}| do(?:es)?| did| can)?(?: ${WE})? (.+?)(?: (?:start|starts|begin|begins|at|on|again|open))?`,
     ),
     (what) => ({ ask: "when", what: what ?? "" }),
   ],
@@ -144,6 +144,26 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
     (one, other) => ({ ask: "where", what: one ?? other ?? "" }),
   ],
 ];
+
+const ABOUT =
+  "(?:is|are|am|was|were|do|does|did|can|could|should|shall|will|would|have|has|else|time|day|kind|many|much|far|long|often|early|late|big|hot|cold|warm|deep)";
+const THEM = "(?:i|we|you|they|it|he|she|there|this|that)";
+/**
+ * Asks, with or without the mark at the end: "who is going surfing". "Hike?"
+ * is a plan that isn't sure yet, and "how about sushi" is a wish.
+ */
+const PLAINLY = [
+  `(?:what|who|where|when|why|which|how)(?:'(?:s|re|ll|d)\\b| ${ABOUT}\\b)(?! about\\b)`,
+  "(?:what|where|who) to\\b",
+  "(?:tell|show) me\\b",
+  `(?:is|are|was|were|does|did|has|will) (?:${THEM}|the|my|our)\\b`,
+  `(?:am i|(?:do|have) ${THEM})\\b`,
+  "(?:what|who|where|when|why|which|how)\\b(?! (?:about|if|don't|not)\\b).*\\?$",
+  "(?:is|are|was|were|does|do|did|will|have|has)\\b.*\\?$",
+].map((way) => new RegExp(`^${way}`, "i"));
+
+export const isPlainlyAsked = (words: string) =>
+  PLAINLY.some((way) => way.test(words.replace(/[’‘]/g, "'").trim()));
 
 /** What is asked, or null when the trip can't answer it. */
 export function askOf(question: string): Ask | null {

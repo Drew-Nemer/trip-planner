@@ -10,7 +10,7 @@ import { readLine } from "@/features/add-plan/line";
 import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { Meaning, Meant } from "./meant";
-import { askOf } from "./questions";
+import { askOf, isPlainlyAsked } from "./questions";
 import { asLine, hoursAsDigits, plainTimes, withoutFillers } from "./spoken";
 import {
   afterOops,
@@ -560,9 +560,6 @@ const inHalf = (line: string, part: LooseTime) =>
     `$1${part === "morning" ? "am" : "pm"}`,
   );
 
-/** "Is dinner at 7?" asks, and tells of no dinner. */
-const YES_OR_NO = /^(?:is|are|was|were|does|do|did|will|have|has)\b.*\?$/i;
-
 /** "Can you put the boots in the tote?" wants it done. */
 const isRequest = (raw: string) =>
   /^\W*(?:(?:okay|ok|so|hey|and|also|then|now|please)\W+)*(?:can|could|would) you\b/i.test(
@@ -572,13 +569,14 @@ const isRequest = (raw: string) =>
 /** What is to be answered, as against what is wished for with a "can we". */
 function isQuestion(sentence: string, around: Around): boolean {
   if (askOf(sentence)) return true;
-  if (!QUESTION.test(sentence) && !isWish(sentence)) return false;
+  const isPlain = isPlainlyAsked(sentence);
+  if (!isPlain && !QUESTION.test(sentence) && !isWish(sentence)) return false;
   const words = sentence.replace(/\s*\?+$/, "");
   const [wished] = (isWish(words) && asked(words)) || [];
   if (wished?.do === "drop") return false;
   // "Can we change what I'm wearing?" names no plan.
   if (wished?.do === "change" && !QUESTION.test(wished.what)) return false;
-  if (YES_OR_NO.test(sentence)) return true;
+  if (isPlain) return true;
   const signs = signsIn(words, around);
   return !signs.hour && !(signs.day && isWishedPlan(words));
 }
@@ -665,6 +663,14 @@ export function inFullFor(into: "plan" | "pack" | "look", text: string) {
   return isLook && !asked(line) ? `Wearing ${line}` : text;
 }
 
+/** Really asked. "Hike?" is a plan that isn't sure yet, and stays one. */
+const isPutToTrip = ({ said, isQuestion }: Meant) =>
+  isQuestion === true &&
+  (askOf(said) !== null ||
+    isPlainlyAsked(said) ||
+    isWish(said) ||
+    /^(?:can|could|should|shall|may) (?:i|we|you|they|it)\b/i.test(said));
+
 /**
  * Whether a line tells more than the one plan it is typed as, or something
  * other than what it is typed into. Everything else stays one Enter.
@@ -678,9 +684,7 @@ export function isTelling(
   const told = readTold(inFullFor(into, text), around);
   const [first] = told;
   if (!first) return false;
-  if (told.some(({ said, isQuestion }) => isQuestion && askOf(said))) {
-    return true;
-  }
+  if (told.some(isPutToTrip)) return true;
   // A look is given a name there, unless it is said what is worn.
   if (into === "look") {
     return first.may.some((one) => /^(?:wear|restyle|change)$/.test(one.do));
@@ -693,13 +697,10 @@ export function isTelling(
   return first.may.length > 0 && first.may[0].do !== "plan";
 }
 
-/** Nothing but questions that the trip can answer: there is nothing to save. */
+/** Nothing but questions, with an answer or not: there is nothing to save. */
 export function isAsking(text: string, around: Around): boolean {
   const told = readTold(text, around);
-  return (
-    told.length > 0 &&
-    told.every(({ said, isQuestion }) => isQuestion && askOf(said))
-  );
+  return told.length > 0 && told.every(isPutToTrip);
 }
 
 /** What a seller writes, and nobody says to their own calendar. */

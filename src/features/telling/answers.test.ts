@@ -7,7 +7,16 @@ import type { Facts } from "./facts";
 import { dressed, facts, PLANS, SUITCASE, thing } from "./test-trip";
 import { workOut } from "./work-out";
 
-const [, docPonds] = PLANS;
+const [lodge, docPonds] = PLANS;
+/** So many plans like this one, a day apart from March 5 on. */
+const everyDay = (plan: (typeof PLANS)[number], titles: string[]) =>
+  titles.map((title, at) => ({
+    ...plan,
+    id: title,
+    title,
+    day: `2027-03-${String(5 + at).padStart(2, "0")}`,
+    end_day: plan.end_day && `2027-03-${String(6 + at).padStart(2, "0")}`,
+  }));
 const TIMES = new Map([
   [docPonds.id, { leaveBy: "17:35", getReadyBy: "16:35" } as PlanTiming],
 ]);
@@ -24,6 +33,10 @@ async function ask(question: string, more: Partial<Facts> = {}) {
 const ANSWERS: [question: string, answer: string][] = [
   [
     "What's left to pack?",
+    "Still to pack: Black boots, Snow boots, Red dress, Umbrella, and Toothpaste.",
+  ],
+  [
+    "What did I forget?",
     "Still to pack: Black boots, Snow boots, Red dress, Umbrella, and Toothpaste.",
   ],
   ["Did I pack the swimsuit?", "Swimsuit: packed."],
@@ -116,9 +129,42 @@ describe("what the trip answers", () => {
     expect(why).toContain("Spa");
   });
 
-  it("leaves a question the trip can't answer unanswered", async () => {
-    const one = await ask("Should I bring a coat?");
+  it("names every stay to check out of", async () => {
+    const names = ["Inn", "Cabin", "Barn", "Loft", "Tent", "Yurt", "Cottage"];
+    const { why } = await ask("When is check-out?", {
+      plans: everyDay(lodge, names),
+    });
+    expect(why?.split("\n")).toHaveLength(7);
+    expect(why).toContain("Check out of Cottage: Fri, Mar 12");
+  });
+
+  it("says how many more there are", async () => {
+    const plans = everyDay(
+      docPonds,
+      [1, 2, 3, 4, 5, 6, 7, 8].map((number) => `Dinner ${number}`),
+    );
+    const { why } = await ask("When is dinner?", { plans });
+    expect(why).toMatch(/^Dinner 1: [\s\S]*\nDinner 5: [^\n]*\nAnd 3 more\.$/);
+    const six = await ask("When is dinner?", { plans: plans.slice(0, 6) });
+    expect(six.why).toMatch(/\nDinner 6: [^\n]*$/);
+  });
+
+  it("begins with what is still to come", async () => {
+    const plans = everyDay(
+      docPonds,
+      [1, 2, 3, 4, 5, 6, 7, 8].map((number) => `Dinner ${number}`),
+    );
+    const now = { today: "2027-03-07", minutes: 12 * 60 };
+    const { why } = await ask("When is dinner?", { plans, now });
+    expect(why).toMatch(/^Dinner 3: [\s\S]*\nDinner 7: [^\n]*\nAnd 3 more\.$/);
+  });
+
+  it.each([
+    "Should I bring a coat?",
+    "What's the weather Saturday?",
+  ])("%s says that it has no answer", async (question) => {
+    const one = await ask(question);
     expect(one.isSo).toBeFalsy();
-    expect(one.why).toContain("nothing is saved");
+    expect(one.why).toContain("no answer to that");
   });
 });

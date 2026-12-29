@@ -28,12 +28,23 @@ import { namesOf } from "./words";
 export type LeaveTimes = () => Promise<Map<string, PlanTiming>>;
 
 const MOST_NAMED = 6;
-const MOST_PLANS = 3;
+const MOST_LINES = 5;
 
 const lines = (parts: (string | null)[]) => parts.filter(Boolean).join("\n");
+/** A line for each, and how many more there are when that is too many. */
+function inLines<T>(all: T[], say: (one: T) => string): string {
+  // "And 1 more" would take the line that names it.
+  const fit = all.length <= MOST_LINES + 1 ? all.length : MOST_LINES;
+  const more = all.length - fit;
+  return lines([
+    ...all.slice(0, fit).map(say),
+    more > 0 ? `And ${more} more.` : null,
+  ]);
+}
 /** A plan alone says where it stands in its day. */
 const NO_PLACE = { day_place: null, time_of_day: null };
 const isOn = ({ status }: Activity) => status !== "skipped";
+const isStay = ({ category }: Activity) => category === "lodging";
 
 const whenIs = (plan: Activity) => {
   const day = formatShortDay(plan.day);
@@ -45,15 +56,28 @@ const whenIs = (plan: Activity) => {
   return part ? `${day}, ${part}` : `${day}, no time yet`;
 };
 
-/** The plans a name means, or in words that there is none. */
-function plansIn(what: string, { plans, around }: Facts): Activity[] | string {
+const isAhead = ({ day, start_time }: Activity, { now }: Facts) =>
+  day > now.today ||
+  (day === now.today &&
+    start_time !== null &&
+    toMinutes(start_time) >= now.minutes);
+
+/**
+ * The plans a name means, those still to come first, or in words that there
+ * is none.
+ */
+function plansIn(what: string, facts: Facts): Activity[] | string {
+  const { plans, around } = facts;
   const on = plans.filter(isOn);
   const [, way] = what.match(/^check(?:ing)?[- ]?(in|out)\b/i) ?? [];
   const found = way
-    ? on.filter(({ category }) => category === "lodging")
+    ? on.filter(isStay)
     : plansMeant(what.replace(/^(?:the|my|our) /i, ""), on, around);
+  const [next, gone] = [true, false].map((is) =>
+    found.filter((plan) => isAhead(plan, facts) === is),
+  );
   return found.length > 0
-    ? found.slice(0, MOST_PLANS)
+    ? [...next, ...gone]
     : `Nothing on your plan is called “${what.replace(/^(?:the|my|our) /i, "")}”.`;
 }
 
@@ -63,7 +87,7 @@ const forEach = (
   say: (plan: Activity) => string,
 ) => {
   const found = plansIn(what, facts);
-  return typeof found === "string" ? found : lines(found.map(say));
+  return typeof found === "string" ? found : inLines(found, say);
 };
 
 /** Hers and what they share, or everyone's when nobody is said to have it. */
@@ -87,14 +111,10 @@ function packed(things: string, facts: Facts): string {
     named(things, facts).map(({ said, name }) => {
       const { items } = meantThings(said, facts);
       if (items.length === 0) return `${name} isn’t on the list.`;
-      return lines(
-        items
-          .slice(0, MOST_PLANS)
-          .map((item) =>
-            item.packed
-              ? `${item.name}: packed${inBag(item)}.`
-              : `${item.name}: not packed yet${inBag(item)}.`,
-          ),
+      return inLines(items, (item) =>
+        item.packed
+          ? `${item.name}: packed${inBag(item)}.`
+          : `${item.name}: not packed yet${inBag(item)}.`,
       );
     }),
   );
@@ -112,10 +132,12 @@ function checkOut(stay: Activity): string {
 }
 
 function when(what: string, facts: Facts): string {
-  const isOut = /^check(?:ing)?[- ]?out\b/i.test(what);
-  return forEach(what, facts, (plan) =>
-    isOut ? checkOut(plan) : `${plan.title}: ${whenIs(plan)}.`,
-  );
+  if (/^check(?:ing)?[- ]?out\b/i.test(what)) {
+    const stays = facts.plans.filter((plan) => isOn(plan) && isStay(plan));
+    // All of them: the last one is the way home.
+    if (stays.length > 0) return lines(stays.map(checkOut));
+  }
+  return forEach(what, facts, (plan) => `${plan.title}: ${whenIs(plan)}.`);
 }
 
 const byClock = (a: Activity, b: Activity) =>
@@ -124,14 +146,11 @@ const byClock = (a: Activity, b: Activity) =>
   );
 
 /** What is still to come, soonest first. */
-function ahead({ plans, now }: Facts): Activity[] {
-  const isAhead = ({ day, start_time }: Activity) =>
-    day > now.today ||
-    (day === now.today &&
-      start_time !== null &&
-      toMinutes(start_time) >= now.minutes);
-  return plans
-    .filter((plan) => isOn(plan) && plan.status !== "done" && isAhead(plan))
+function ahead(facts: Facts): Activity[] {
+  return facts.plans
+    .filter(
+      (plan) => isOn(plan) && plan.status !== "done" && isAhead(plan, facts),
+    )
     .sort(byClock);
 }
 
@@ -171,19 +190,15 @@ function worn(what: string | undefined, facts: Facts): string {
   if (dressed.length === 0) {
     return `No look for ${what?.replace(/^(?:my|our) /i, "the ") ?? "that day"} yet.`;
   }
-  return lines(
-    dressed.slice(0, MOST_PLANS).map(({ view, on }) => {
-      const [plan] = view.plans;
-      const to = plan?.title ?? view.name;
-      const pieces = on.map((piece) =>
-        typeof piece === "string" ? { name: piece } : piece,
-      );
-      return `${to ? `${to}: ` : ""}${namesOf(pieces, MOST_NAMED)}.`;
-    }),
-  );
+  return inLines(dressed, ({ view, on }) => {
+    const [plan] = view.plans;
+    const to = plan?.title ?? view.name;
+    const pieces = on.map((piece) =>
+      typeof piece === "string" ? { name: piece } : piece,
+    );
+    return `${to ? `${to}: ` : ""}${namesOf(pieces, MOST_NAMED)}.`;
+  });
 }
-
-const isStay = ({ category }: Activity) => category === "lodging";
 
 function leaveFor(plan: Activity, timing: PlanTiming | undefined): string {
   if (!timing?.leaveBy) {
@@ -240,13 +255,13 @@ async function leave(
 
   const left =
     from && !FROM_HERE.test(from)
-      ? plansMeant(from, plans.filter(isOn), around).slice(0, MOST_PLANS)
+      ? plansMeant(from, plans.filter(isOn), around)
       : null;
   const lastDay = around.days.at(-1);
   // "When do we leave Vermont?" is about the way home.
   if (left?.length === 0 && lastDay) return leaveOn(lastDay, facts, timings);
   if (left?.length && !left.some(isStay)) {
-    return lines(left.map((plan) => `${plan.title}: ${whenIs(plan)}.`));
+    return inLines(left, (plan) => `${plan.title}: ${whenIs(plan)}.`);
   }
   const next = ahead(facts).find(({ id }) => timings.get(id)?.leaveBy);
   return (
