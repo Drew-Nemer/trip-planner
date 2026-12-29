@@ -1,0 +1,489 @@
+"use client";
+
+import {
+  type ComponentProps,
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import { DARK_SCENE, frost } from "@/components/kit/day";
+import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
+import { useNow } from "@/components/use-now";
+import { BASE_CLOTHES, type Look } from "@/features/board/stops";
+import { AddPlanPanel } from "@/features/itinerary/add-plan-panel";
+import { stampOf } from "@/features/itinerary/over";
+import { AddButton } from "@/features/navigation/add-button";
+import { Countdown } from "@/features/navigation/countdown";
+import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
+import type { MenuProps } from "@/features/navigation/trip-menus";
+import { keepPlace, useKept } from "@/features/navigation/trip-place";
+import { TripTools } from "@/features/navigation/trip-tools";
+import type { Days as DaysShown } from "@/features/navigation/trip-views";
+import { tripHref } from "@/features/navigation/trip-views";
+import { whereInDay } from "@/features/now/where";
+import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
+import type { Scene } from "@/features/pictures/scenery";
+import type { Figure } from "@/features/spaces/avatar";
+import type { PlanTiming } from "@/features/travel/timing";
+import type { Stamp } from "@/lib/clock";
+import type { Activity, Trip } from "@/lib/database.types";
+import { formatDays, formatMonthDay, formatWeekday } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { DayPage, showsTonight, wornOn } from "./day-page";
+import { DayPath, drawPath } from "./day-path";
+import styles from "./days.module.css";
+import {
+  DAY,
+  indexAt,
+  type PathPoint,
+  pathThrough,
+  shapeOf,
+  shareDown,
+  standsOn,
+  TALL,
+} from "./land";
+import {
+  type Clock,
+  factOf,
+  momentOf,
+  shortFactOf,
+  type TripDay,
+} from "./moments";
+import { GROUND_OF } from "./places";
+import { useDays } from "./use-days";
+
+/** One person's trip: what they go to, what they wear, what they pack. */
+export type Traveller = {
+  id: string;
+  name: string | null;
+  figure: Figure | undefined;
+  days: TripDay[];
+  /** The plans they go to. */
+  plans: Activity[];
+  bag: { packed: number; total: number };
+  links: { plan: string; outfits: string; packing: string };
+};
+
+/** Days further off than this are drawn once she comes nearer. */
+const NEAR = 3;
+
+/** From here on three days stand side by side. */
+const SIDE_BY_SIDE = "(min-width: 900px)";
+const useSideBySide = () =>
+  useSyncExternalStore(
+    (changed) => {
+      const media = window.matchMedia(SIDE_BY_SIDE);
+      media.addEventListener("change", changed);
+      return () => media.removeEventListener("change", changed);
+    },
+    () => window.matchMedia(SIDE_BY_SIDE).matches,
+    () => false,
+  );
+
+/** Far away she is smaller, though less than the path is, to stay readable. */
+const sizeAt = (point: PathPoint) => 0.34 + 0.66 * Math.min(1, point.wide / 88);
+
+/**
+ * The trip one day at a time. Each day is a stretch of the same path: what
+ * comes before the plan the day is about stands on one side of her, what
+ * comes after it on the other. Sideways turns to the next day, and she walks
+ * there along the path.
+ */
+export function Days({
+  spaceKey,
+  trip,
+  travellers,
+  places,
+  looks,
+  timings,
+  nowOnServer,
+  asked,
+  adding,
+  menu,
+  onZoom,
+}: {
+  spaceKey: string;
+  trip: Trip;
+  /** At least one. */
+  travellers: Traveller[];
+  /** The scenery of each part of the trip, in order, and until which day. */
+  places: { name: string | null; scene: Scene; to: string }[];
+  looks: Record<string, Look>;
+  timings: ReadonlyMap<string, PlanTiming>;
+  nowOnServer: Stamp | null;
+  /** The day to open on, if it is one of the trip's. */
+  asked: string | undefined;
+  adding: Omit<ComponentProps<typeof AddPlanPanel>, "openOn">;
+  menu: MenuProps;
+  onZoom: (days: DaysShown) => void;
+}) {
+  const now = useNow(nowOnServer);
+  const calm = useReducedMotion();
+  const wide = useSideBySide();
+  const kept = useKept(trip.id).who;
+  const who = travellers.find(({ id }) => id === kept) ?? travellers[0];
+  const { days, plans } = who;
+  const count = days.length;
+  const opensOn = Math.max(
+    0,
+    days.findIndex(({ day }) => day === asked),
+  );
+
+  const facts = useMemo(
+    () => ({ trip, plans, timings }),
+    [trip, plans, timings],
+  );
+  const clock = useMemo(
+    (): Clock =>
+      now && { now, where: whereInDay({ ...facts, now: stampOf(now) }) },
+    [now, facts],
+  );
+  const moments = useMemo(
+    () => days.map((day) => momentOf(day, clock, facts)),
+    [days, clock, facts],
+  );
+
+  /** Which place each day is spent in. */
+  const placeOf = useMemo(
+    () =>
+      days.map(({ day }) => {
+        const at = places.findIndex(({ to }) => day <= to);
+        return at === -1 ? places.length - 1 : at;
+      }),
+    [days, places],
+  );
+  // Counted, so the land is laid out anew when a plan passes, not every minute.
+  const counted = JSON.stringify(
+    moments.map(({ heading, before, after, over }, index) => ({
+      heading: heading !== null,
+      before: before.length,
+      after: after.length + (showsTonight(days[index], over, now) ? 1 : 0),
+      over,
+    })),
+  );
+  const land = useMemo(() => {
+    const shores = placeOf.map((at) => GROUND_OF[places[at].scene].shore);
+    const shapes = (JSON.parse(counted) as Parameters<typeof shapeOf>[0][]).map(
+      (day, index) => shapeOf(day, shores[index]),
+    );
+    const path = pathThrough(shapes, shores);
+    return {
+      shapes,
+      path,
+      drawn: drawPath(path, shapes.length),
+      stands: standsOn(path, shapes),
+    };
+  }, [counted, placeOf, places]);
+
+  const world = useRef<HTMLDivElement>(null);
+  const figures = useRef<HTMLDivElement>(null);
+
+  /** Moves what does not simply lie on the days: the far land, and her. */
+  const move = useCallback(
+    (at: number, column: number) => {
+      const box = world.current;
+      if (!box) return;
+      const shown = box.clientWidth / column;
+      const middle = at + (shown - 1) / 2;
+      for (const picture of box.querySelectorAll<HTMLElement>("[data-place]")) {
+        const place = Number(picture.dataset.place);
+        const first = placeOf.indexOf(place);
+        const last = placeOf.lastIndexOf(place);
+        // Slower than the path, and never past the picture's own edge.
+        const turns = Math.max(1, last - first + 1 - shown + 1);
+        const room = Math.max(0, picture.offsetWidth - box.clientWidth);
+        const step = Math.min(column / 3, room / turns);
+        const gone = Math.max(0, Math.min(turns, at - first + 0.5));
+        picture.style.transform = `translate3d(${(-step * gone).toFixed(1)}px, 0, 0)`;
+        // The next place comes up while turning to its first day.
+        const seen = place === 0 ? 1 : (middle - first + 0.75) * 2;
+        picture.style.opacity = Math.max(0, Math.min(1, seen)).toFixed(2);
+      }
+      const her = figures.current;
+      if (!her) return;
+      const walks = !calm && shown < 1.5;
+      const { path, stands } = land;
+      const leaves = Math.max(0, Math.min(count - 1, Math.floor(at)));
+      const part = at - leaves;
+      for (const figure of her.querySelectorAll<HTMLElement>("[data-day]")) {
+        const day = Number(figure.dataset.day);
+        const home = stands[day];
+        const next = stands[leaves + 1];
+        if (!walks || part < 0.004 || part > 0.996 || !next) {
+          figure.style.transform = "";
+          figure.style.opacity = "";
+          continue;
+        }
+        const from = stands[leaves];
+        const point = path[indexAt(path, from.at + (next.at - from.at) * part)];
+        const x = ((point.x - home.x) / DAY) * column;
+        const y = ((point.y - home.y) / TALL) * her.offsetHeight;
+        figure.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sizeAt(point).toFixed(3)})`;
+        // One look before the half way point and the next one after it.
+        const shows =
+          day === leaves ? part < 0.5 : day === leaves + 1 && part >= 0.5;
+        figure.style.opacity = shows ? "1" : "0";
+      }
+    },
+    [calm, count, land, placeOf],
+  );
+  const pager = useDays({ count, opensOn, calm, move });
+  const { goTo } = pager;
+  const at = Math.min(pager.at, count - 1);
+  const { day } = days[at];
+
+  // The day in the address follows, for a page opened again, and the other
+  // pages of the trip open on the same day.
+  useEffect(() => {
+    if (!pager.still) return;
+    const place = { look: "path", days: 1, day } as const;
+    keepPlace(trip.id, place);
+    const url = tripHref(spaceKey, trip.id, place);
+    if (`${location.pathname}${location.search}` !== url) {
+      window.history.replaceState(null, "", url);
+    }
+  }, [pager.still, day, spaceKey, trip.id]);
+
+  useEffect(() => {
+    const turn = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      const typing = (event.target as HTMLElement).closest?.(
+        "input, textarea, select, [role=radiogroup], [role=menu]",
+      );
+      if (typing) return;
+      event.preventDefault();
+      goTo(at + (event.key === "ArrowRight" ? 1 : -1));
+    };
+    window.addEventListener("keydown", turn);
+    return () => window.removeEventListener("keydown", turn);
+  }, [goTo, at]);
+
+  const onTrip = Boolean(
+    now && days[0].day <= now.today && now.today <= days[count - 1].day,
+  );
+  const light =
+    onTrip && now ? lightAt(stampOf(now).slice(11)) : ("day" as const);
+
+  const sideBySide = wide && count > 1;
+  const last = Math.min(count - 1, at + 2);
+  const beyond = sideBySide ? last + 1 : at + 1;
+  const shownPlaces = placeOf.slice(at, (sideBySide ? last : at) + 1);
+  const several = places.filter(({ name }) => name).length > 1;
+  const placeName = (index: number) =>
+    several ? places[placeOf[index]].name?.split(",")[0] : null;
+
+  return (
+    <div className={styles.screen}>
+      <div
+        ref={world}
+        className={cn(styles.world, light === "evening" && DARK_SCENE)}
+        style={{ "--count": count, "--opens-on": opensOn } as CSSProperties}
+      >
+        {places.map(({ scene, name, to }, place) => (
+          // biome-ignore lint/performance/noImgElement: a drawing that ships with the app, at the one size it is needed
+          <img
+            key={`${name}-${to}`}
+            data-place={place}
+            src={sceneFiles(scene, light).computer}
+            alt=""
+            aria-hidden
+            draggable={false}
+            fetchPriority={placeOf[opensOn] === place ? "high" : "low"}
+            className={styles.backdrop}
+          />
+        ))}
+        {places.some(({ scene }) => GROUND_OF[scene].tall) && (
+          <div
+            className={styles.haze}
+            data-evening={light === "evening" ? "" : undefined}
+            style={{
+              opacity: shownPlaces.some(
+                (place) => GROUND_OF[places[place].scene].tall,
+              )
+                ? 1
+                : 0,
+            }}
+          />
+        )}
+        <section
+          ref={pager.days}
+          className={styles.days}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls has to be reachable by keyboard
+          tabIndex={0}
+          aria-label="The days of the trip"
+        >
+          <div
+            className={styles.track}
+            data-asleep={pager.awake ? undefined : ""}
+          >
+            {days.map((each, index) => (
+              <DayPage
+                key={each.day}
+                day={each}
+                index={index}
+                moment={moments[index]}
+                shape={land.shapes[index]}
+                stand={land.stands[index]}
+                path={
+                  Math.abs(index - at) <= NEAR ? (
+                    <DayPath
+                      drawn={land.drawn[index]}
+                      day={index}
+                      edge={GROUND_OF[places[placeOf[index]].scene].edge}
+                    />
+                  ) : null
+                }
+                now={now}
+                leaving={trip.start_date}
+                fact={[
+                  placeName(index),
+                  factOf(each, clock) ?? formatMonthDay(each.day),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                looks={looks}
+                who={who}
+                bagOnWide={index === opensOn}
+                adding={adding}
+              />
+            ))}
+            <div
+              ref={figures}
+              className={cn(styles.path, styles.figures)}
+              style={{ "--drawn": 1 } as CSSProperties}
+            >
+              {days.map((each, index) => {
+                if (Math.abs(index - at) > NEAR) return null;
+                const look = wornOn(moments[index], looks);
+                const { x, y } = land.stands[index];
+                return (
+                  <div
+                    key={each.day}
+                    data-day={index}
+                    className={styles.her}
+                    style={
+                      {
+                        "--x": x / DAY,
+                        "--down": shareDown(y),
+                      } as CSSProperties
+                    }
+                  >
+                    <div>
+                      <OutfitFigure
+                        pieces={
+                          look?.pieces.length ? look.pieces : BASE_CLOTHES
+                        }
+                        styling={look?.styling}
+                        figure={who.figure}
+                        label={`${who.name ?? "You"} on ${formatWeekday(each.day)}${look ? `, wearing ${look.name}` : ""}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {travellers.length > 1 && (
+          <div className={styles.others}>
+            {travellers
+              .filter(({ id }) => id !== who.id)
+              .map((other) => {
+                const look = wornOn(
+                  momentOf(other.days[at], clock, {
+                    ...facts,
+                    plans: other.plans,
+                  }),
+                  looks,
+                );
+                return (
+                  <button
+                    key={other.id}
+                    type="button"
+                    onClick={() => keepPlace(trip.id, { who: other.id })}
+                    aria-label={`Show ${other.name}’s days`}
+                    className={cn(frost("tile"), "press", styles.other)}
+                  >
+                    <span aria-hidden>
+                      <OutfitFigure
+                        pieces={
+                          look?.pieces.length ? look.pieces : BASE_CLOTHES
+                        }
+                        styling={look?.styling}
+                        figure={other.figure}
+                        label=""
+                      />
+                    </span>
+                    <span>{other.name}</span>
+                  </button>
+                );
+              })}
+          </div>
+        )}
+      </div>
+
+      <TitleStrip
+        menu={menu}
+        title={
+          sideBySide ? (
+            formatDays(day, days[last].day)
+          ) : (
+            <>
+              <span className="max-[429px]:text-xl max-[389px]:hidden">
+                {formatWeekday(day)}
+              </span>
+              <span className="min-[390px]:hidden">
+                {formatWeekday(day).slice(0, 3)}
+              </span>
+            </>
+          )
+        }
+        letters={formatWeekday(day).length}
+        named
+        below={
+          <span className="as-typed min-w-0 truncate">
+            {shortFactOf(day, now?.today)}
+          </span>
+        }
+        beside={
+          <Countdown
+            start={trip.start_date}
+            end={trip.end_date}
+            nowOnServer={nowOnServer}
+          />
+        }
+        turn={{
+          before: days[at - 1] && {
+            ...besideDay("before", days[at - 1].day),
+            onPick: () => goTo(at - 1),
+          },
+          after: days[beyond] && {
+            ...besideDay("after", days[beyond].day),
+            onPick: () => goTo(at + 1),
+          },
+        }}
+        tools={
+          <TripTools
+            spaceKey={spaceKey}
+            tripId={trip.id}
+            look="path"
+            days={1}
+          />
+        }
+        zoom={{ spaceKey, trip, look: "path", days: 1, onPick: onZoom }}
+        add={
+          <AddButton title="Add a plan">
+            <AddPlanPanel {...adding} openOn={day} />
+          </AddButton>
+        }
+      />
+    </div>
+  );
+}

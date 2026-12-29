@@ -364,21 +364,41 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "one-day",
+    title: "Go from day to day",
+    summary: "One day on the screen, with what you’ll wear",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-zoom",
+        area: "path",
+        title: "Come closer with the plus",
+        body: "Each day fills the screen. Swipe sideways for the next one, or tap its name at the top.",
+      },
+      {
+        area: "path",
+        title: "Tap what you want to see",
+        body: "A picture opens its plan, the suitcase opens Packing, and tapping you opens your outfit.",
+      },
+    ],
+  },
+  {
     id: "walk-path",
     title: "Walk through the trip",
     summary: "What’s next, and what you’ll wear there",
     group: "trip",
     steps: [
       {
+        target: "plan-zoom",
+        area: "path",
+        title: "Step back with the minus",
+        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+      },
+      {
         target: "path-strip",
         area: "path",
         title: "Slide the little pictures",
         body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
-      },
-      {
-        area: "path",
-        title: "Tap the picture in the middle",
-        body: "The plan you’re standing at opens. To walk to another one, tap its building on the road.",
       },
       {
         area: "path",
