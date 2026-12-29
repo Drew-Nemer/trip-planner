@@ -70,7 +70,11 @@ export async function readWardrobe(
     people[0] ??
     null;
   const shelves = (whose: Person | null) =>
-    shelvesFor({ days, outfits, activities, person: whose, people });
+    shelvesFor({
+      ...{ days, outfits, activities, people },
+      person: whose,
+      dressing: dressing?.id,
+    });
   const stamp = await visitorNow();
   const clock = stamp ? momentOf(stamp) : null;
   // Coming from another day of the trip, "next" is counted from that day on.

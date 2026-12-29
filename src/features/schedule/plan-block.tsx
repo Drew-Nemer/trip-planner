@@ -10,6 +10,7 @@ import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { Face } from "@/features/spaces/face";
 import { Goers } from "@/features/who-goes/faces";
 import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
+import { cn } from "@/lib/utils";
 import styles from "./calendar.module.css";
 import type { CalendarPlan } from "./calendar-plan";
 import { fitHalf, fitPlan } from "./fitting";
@@ -151,6 +152,9 @@ export function PlanBlock({
           ...{ height, figures, isShaded, sizes },
         });
   const { name, mark, room, isTimed, hasFigure } = fitted;
+  // A finger that carries a plan by its figure loses hold of it when the figure
+  // leaves the page, so there it is only out of sight.
+  const stands = cn(styles.stands, !hasFigure && "invisible");
   return (
     <div
       data-plan={plan.key}
@@ -201,22 +205,18 @@ export function PlanBlock({
           )}
         </span>
       </OpenPlan>
-      {hasFigure && plan.changes.length > 0 && (
+      {(hasFigure || isHeld) && plan.changes.length > 0 && (
         <ToLook
           plan={plan}
           worn={plan.worn}
           label={`See the look for ${plan.short}`}
-          className={styles.stands}
+          className={stands}
         >
           <Stands outfits={changes} className={styles.figure} />
         </ToLook>
       )}
-      {hasFigure && plan.isBare && (
-        <MissingLook
-          plan={plan}
-          isUrgent={isUrgent}
-          className={styles.stands}
-        />
+      {(hasFigure || isHeld) && plan.isBare && (
+        <MissingLook plan={plan} isUrgent={isUrgent} className={stands} />
       )}
     </div>
   );

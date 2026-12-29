@@ -57,6 +57,24 @@ export const isLocked = ({
 }): boolean => locked || (allPacked(pieces) && isWhole(pieces));
 
 /**
+ * A look that a plus on a day started and that was left as it was: nothing on,
+ * no name, no plan and nothing written about it. It says nothing yet, so it
+ * hangs nowhere, and the next plus at that part of that day takes it up again
+ * (see `start-look.ts`).
+ */
+export const isOnlyStarted = (outfit: OutfitView): boolean =>
+  outfit.pieces.length === 0 &&
+  outfit.plans.length === 0 &&
+  outfit.day !== null &&
+  outfit.day_place !== null &&
+  !outfit.own_name &&
+  !outfit.styling &&
+  !outfit.inspo &&
+  !outfit.notes &&
+  !outfit.locked &&
+  !(outfit.choice_count > 1);
+
+/**
  * The plans someone has nothing to wear for yet, in trip order. An outfit
  * that belongs to nobody in particular dresses everyone. Maybes, skipped
  * plans, kinds that never need an outfit and plans someone doesn't go to are

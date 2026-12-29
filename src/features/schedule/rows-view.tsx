@@ -13,6 +13,7 @@ import type { CalendarFacts } from "./calendar";
 import styles from "./calendar.module.css";
 import type { CalendarDay, CalendarPlace } from "./calendar-plan";
 import { whenIs } from "./columns";
+import { isDark } from "./hours";
 import { MissingLook, MissingStay } from "./missing";
 import { PlanGoers, PlanMark, sayPlan } from "./plan-block";
 import {
@@ -64,7 +65,7 @@ export function Rows({
             style={{
               left: `${(xAt(at, { ...scale, width: 1 }) * 100).toFixed(2)}%`,
             }}
-            data-dark={at >= 21 * 60 || undefined}
+            data-dark={isDark(at) || undefined}
           >
             {label}
           </span>

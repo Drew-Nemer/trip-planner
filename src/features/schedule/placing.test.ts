@@ -55,6 +55,20 @@ describe("placeDay", () => {
     expect(folded[0].plans.map(({ key }) => key)).toEqual(["maybe"]);
   });
 
+  it("never folds away the plan that is being carried", () => {
+    const three = ["kayaks", "shops", "held"].map((key) =>
+      planOf(key, [14, 17]),
+    );
+    const { plans, folded } = placeDay(
+      { plans: three, stands: [] },
+      SCALE,
+      8 * 60,
+      "held",
+    );
+    expect(plans.map(({ plan }) => plan.key)).toContain("held");
+    expect(folded[0].plans.map(({ key }) => key)).toEqual(["shops"]);
+  });
+
   it("does not let an end nobody stated run into the next plan", () => {
     const { plans } = place([
       planOf("coffee", [9, 10], { hasEnd: false }),

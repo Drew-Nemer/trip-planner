@@ -10,6 +10,7 @@ import {
   toMinutes,
 } from "@/features/itinerary/slots";
 import { nightsWithoutAStay } from "@/features/itinerary/trip-problems";
+import { isOnlyStarted } from "@/features/outfits/looks";
 import { placeInDay } from "@/features/outfits/place";
 import { type OutfitView, shownPieces } from "@/features/outfits/queries";
 import { BUILDINGS } from "@/features/pictures/building-files";
@@ -182,8 +183,10 @@ export function readCalendar({
       });
     const stands = shown
       .filter(
-        ({ day: on, plans }) =>
-          on === day && !plans.some(({ status }) => status !== "skipped"),
+        (outfit) =>
+          outfit.day === day &&
+          !outfit.plans.some(({ status }) => status !== "skipped") &&
+          !isOnlyStarted(outfit),
       )
       .map((outfit) => ({
         key: outfit.id,

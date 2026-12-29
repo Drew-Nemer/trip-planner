@@ -35,7 +35,12 @@ describe("the hours", () => {
   });
 
   it("are dark late and before dawn", () => {
-    expect([4 * 60, 12 * 60, 21 * 60].map(isDark)).toEqual([true, false, true]);
+    expect([4, 12, 21, 22].map((hour) => isDark(hour * 60))).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
     expect([4 * 60, 17 * 60, 18 * 60].map(isEvening)).toEqual([
       true,
       false,

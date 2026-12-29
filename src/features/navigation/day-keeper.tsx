@@ -25,6 +25,16 @@ function daysAtLine(): string[] {
   return passed.filter(({ top }) => top === nearest).map(({ day }) => day);
 }
 
+/** Nothing of it is under the title strip or the menu: its margins say so. */
+function isWhole(part: Element): boolean {
+  const { top, bottom } = part.getBoundingClientRect();
+  const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(part);
+  return (
+    top >= Number.parseFloat(scrollMarginTop) &&
+    bottom <= window.innerHeight - Number.parseFloat(scrollMarginBottom)
+  );
+}
+
 /**
  * How far down each address was when it was left. A page that is drawn afresh
  * on the way back, like the shelves after a look was on the stage, has no
@@ -63,7 +73,9 @@ export function DayKeeper({
       return;
     }
     // A look named after the # is found by the page itself.
-    if (day && !window.location.hash) shownPart(`day-${day}`)?.scrollIntoView();
+    const part = !window.location.hash && day && shownPart(`day-${day}`);
+    // Where the day is on screen already, the ones before it stay there too.
+    if (part && !isWhole(part)) part.scrollIntoView();
     height.current = window.scrollY;
   }, [day]);
 
