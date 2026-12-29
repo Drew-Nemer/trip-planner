@@ -29,26 +29,20 @@ async function listQuietChecks(
 }
 
 /**
- * A trip read through for mistakes, for any page that shows them: what is
- * still to look at, what somebody has said is fine, and when each day is
- * open. Uses everything the app knows: travel times, outfits, home, and the
- * time it is once the trip is under way.
+ * What the rules about time need to know of a trip: its plans, how long it
+ * takes to get around, who goes where, and what time it is.
  */
-export const getTripChecks = cache(async (spaceKey: string, tripId: string) => {
-  const [trip, activities, timings, drives, space, people, looks, quiet, now] =
+export const getTripTimes = cache(async (spaceKey: string, tripId: string) => {
+  const [trip, activities, timings, drives, people, looks, now] =
     await Promise.all([
       getTrip(spaceKey, tripId),
       listActivities(spaceKey, tripId),
       getPlanTimings(spaceKey, tripId),
       getDrives(spaceKey),
-      getSpace(spaceKey),
       listPeople(spaceKey),
       getOutfitLinks(spaceKey, tripId),
-      listQuietChecks(spaceKey, tripId),
       visitorNow(),
     ]);
-  const today = now?.slice(0, 10);
-  const minute = now ? toMinutes(now.slice(11, 16)) : undefined;
   const byName = goersByName(people);
   const byLooks = goersByLooks(
     looks.outfits.map(({ id, person_id }) => ({
@@ -59,32 +53,49 @@ export const getTripChecks = cache(async (spaceKey: string, tripId: string) => {
     })),
   );
   const goers = (plan: Activity) => byName(plan) ?? byLooks(plan);
-  const known = {
-    timings,
-    drives,
-    tripMode: trip.travel_mode,
-    apart: (a: Activity, b: Activity) => apart(goers(a), goers(b)),
+  return {
+    trip,
+    activities,
+    known: {
+      timings,
+      drives,
+      tripMode: trip.travel_mode,
+      apart: (a: Activity, b: Activity) => apart(goers(a), goers(b)),
+    },
+    /** The day and minute it is there, or undefined while that is not known. */
+    now: now
+      ? { day: now.slice(0, 10), minute: toMinutes(now.slice(11, 16)) }
+      : undefined,
   };
+});
+
+/**
+ * A trip read through for mistakes, for any page that shows them: what is
+ * still to look at, what somebody has said is fine, and when each day is
+ * open. Uses everything the app knows: travel times, outfits, home, and the
+ * time it is once the trip is under way.
+ */
+export const getTripChecks = cache(async (spaceKey: string, tripId: string) => {
+  const [{ trip, activities, known, now }, space, quiet] = await Promise.all([
+    getTripTimes(spaceKey, tripId),
+    getSpace(spaceKey),
+    listQuietChecks(spaceKey, tripId),
+  ]);
   const findings = checkTrip(trip, activities, {
     ...known,
     home: homePoint(space),
-    from: today,
-    minute,
+    from: now?.day,
+    minute: now?.minute,
     isOver: (plan) =>
       isPlanOver(
         plan,
         activities,
-        today && minute !== undefined ? { today, minutes: minute } : null,
+        now ? { today: now.day, minutes: now.minute } : null,
       ),
   });
   return {
     findings: findings.filter(({ key }) => !quiet.has(key)),
     fine: findings.filter(({ key }) => quiet.has(key)),
-    openTimes: openTimes(
-      activities,
-      trip,
-      dayContext(activities, known),
-      today && minute !== undefined ? { day: today, minute } : undefined,
-    ),
+    openTimes: openTimes(activities, trip, dayContext(activities, known), now),
   };
 });

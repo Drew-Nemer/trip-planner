@@ -13,9 +13,8 @@ export const routes = {
    * What the household reuses on every trip: its people, bags and pets.
    * Opened from inside a trip, it remembers which, to offer the way back.
    */
-  profile: (spaceKey: string, from?: { tripId?: string; who?: string }) => {
+  profile: (spaceKey: string, from?: { tripId?: string }) => {
     const query = new URLSearchParams();
-    if (from?.who) query.set("who", from.who);
     if (from?.tripId) query.set("trip", from.tripId);
     const options = query.size > 0 ? `?${query}` : "";
     return `/s/${spaceKey}/profile${options}`;
@@ -44,6 +43,21 @@ export const routes = {
     `/s/${spaceKey}/t/${tripId}/overview`,
   packing: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/packing`,
+  /**
+   * The last look round before leaving a place, for one day of leaving or
+   * the next one. Opened from the bag, it goes back there.
+   */
+  leaving: (
+    spaceKey: string,
+    tripId: string,
+    { day, from }: { day?: string; from?: "packing" } = {},
+  ) => {
+    const query = new URLSearchParams();
+    if (day) query.set("day", day);
+    if (from) query.set("from", from);
+    const options = query.size > 0 ? `?${query}` : "";
+    return `/s/${spaceKey}/t/${tripId}/leaving${options}`;
+  },
   outfits: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/outfits`,
   /** Outfits, with one look on the stage to be dressed. */

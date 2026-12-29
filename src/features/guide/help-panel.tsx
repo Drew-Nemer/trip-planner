@@ -46,7 +46,7 @@ export function HelpPanel({
           <button
             type="button"
             aria-label="Close"
-            className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
+            className="btn-icon btn-quiet -mr-1 sm:-mr-2"
             onClick={() => dialog.current?.close()}
           >
             <X className="size-5" />
@@ -56,14 +56,16 @@ export function HelpPanel({
         {tripOpen ? (
           <button
             type="button"
-            className="btn btn-primary w-full justify-between px-5"
+            className="btn btn-primary min-h-12 w-full justify-between px-4"
             onClick={() => onPick(TOUR)}
           >
             <span className="inline-flex items-center gap-2">
               <Compass className="size-5" aria-hidden />
               {TOUR.title}
             </span>
-            <span className="label-tiny opacity-70">{TOUR.summary}</span>
+            <span className="text-xs font-medium opacity-75">
+              {TOUR.summary}
+            </span>
           </button>
         ) : (
           <p className="text-muted-foreground">
@@ -74,17 +76,19 @@ export function HelpPanel({
 
         {helpList(area, tripOpen).map((section) => (
           <section key={section.label} className="mt-5">
-            <h3 className="eyebrow">{section.label}</h3>
+            <h3 className="text-sm font-bold text-muted-foreground">
+              {section.label}
+            </h3>
             <ul className="mt-1 divide-y divide-border">
               {section.guides.map((guide) => (
                 <li key={guide.id}>
                   <button
                     type="button"
-                    className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-accent active:bg-accent"
+                    className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent active:bg-accent"
                     onClick={() => onPick(guide)}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block font-medium">{guide.title}</span>
+                      <span className="block font-bold">{guide.title}</span>
                       <span className="block text-sm text-muted-foreground">
                         {guide.summary}
                       </span>

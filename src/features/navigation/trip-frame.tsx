@@ -7,6 +7,7 @@ import { listTicks } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
+import { RememberTrip } from "@/features/support/seen-trip";
 import { setTripTravelMode } from "@/features/travel/actions";
 import { TripModeSelect } from "@/features/travel/trip-mode-select";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
@@ -44,6 +45,7 @@ export async function TripFrame({
 
   return (
     <div className="group/trip flex min-w-0 flex-1 flex-col">
+      <RememberTrip tripId={tripId} name={trip.name} />
       <TripNav trip={trip} toPack={toPack.length} {...menu} />
       <Suspense fallback={null}>
         <RememberPage spaceKey={spaceKey} tripId={tripId} />
@@ -58,18 +60,14 @@ export async function TripFrame({
       >
         {/* Set once for a trip, and saved on the pick, so they stand apart
             from the form and its Save button. */}
-        <div className="mb-5 space-y-4 border-b border-border pb-5">
-          <div>
-            <h3 className="field-label">Stops</h3>
-            <StopsStrip
-              trip={trip}
-              stops={stops}
-              legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
-              spaceKey={spaceKey}
-            />
-          </div>
-          <div>
-            <h3 className="field-label">Getting around</h3>
+        <div className="mb-4 -mt-2 border-b border-border">
+          <StopsStrip
+            trip={trip}
+            stops={stops}
+            legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
+            spaceKey={spaceKey}
+          />
+          <div className="border-t border-border">
             <TripModeSelect
               mode={trip.travel_mode}
               onChange={setTripTravelMode.bind(null, spaceKey, trip.id)}

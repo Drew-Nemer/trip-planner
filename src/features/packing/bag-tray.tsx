@@ -2,11 +2,10 @@
 
 import { Check, Luggage, PackageOpen } from "lucide-react";
 import type { ReactNode } from "react";
-import { BAGS } from "@/components/kit/day";
 import { useDropTarget } from "@/components/kit/motion";
 import type { Bag, PackingItem } from "@/lib/database.types";
 import { OUT, PACKED } from "./drop";
-import { standsAs } from "./room/standing";
+import { BagPicture } from "./room/bag-picture";
 
 /** One place in the tray. It swells a little under the thing in the hand. */
 function Place({
@@ -71,14 +70,7 @@ export function BagTray({
         <Place
           key={bag.id}
           id={bag.id}
-          icon={
-            // biome-ignore lint/performance/noImgElement: a small drawing that ships with the app
-            <img
-              src={BAGS[standsAs(bag)].src}
-              alt=""
-              className="h-9 object-contain"
-            />
-          }
+          icon={<BagPicture bag={bag} height={36} />}
           label={bag.name}
           note={`${items.filter((item) => item.bag_id === bag.id && item.packed).length} in`}
           typed

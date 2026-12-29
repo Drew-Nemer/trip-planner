@@ -607,8 +607,10 @@
     box-shadow: var(--card-shadow);
   }
 
+  /* A button is a rounded block, never a pill: ink for the one main thing to
+     do, a soft tint for the rest. */
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-5 text-[15px] font-bold transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
   }
   /* The tools at the end of the title strip: small to look at, with the full
      44 px to touch. */
@@ -717,45 +719,47 @@
     @apply bg-brand text-brand-foreground hover:brightness-95;
   }
   .btn-quiet {
-    @apply border border-glass-border bg-glass-strong text-foreground hover:bg-card;
+    @apply bg-secondary text-foreground hover:bg-foreground/12;
+  }
+  /* A button that is only an icon: the cross on a panel, the plus after a box
+     to type in. */
+  .btn-icon {
+    @apply grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
   }
   .btn-danger {
     @apply text-destructive hover:bg-destructive/10;
   }
   .field-label {
-    @apply mb-1.5 block text-[13px] font-semibold text-muted-foreground;
+    @apply mb-1.5 block text-sm font-bold text-foreground;
   }
   /* 16px text keeps iOS from zooming the page when a field is focused.
      A field is a box with corners, so it never reads as a pill button. */
   .input {
-    border-radius: 12px;
-    @apply block min-h-11 w-full border border-input bg-glass-strong px-3.5 text-base text-foreground placeholder:text-muted-foreground/85 focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring;
+    @apply block min-h-12 w-full rounded-lg border border-foreground/15 bg-paper px-4 text-base text-foreground placeholder:text-muted-foreground/85 focus:border-foreground focus:outline-none;
+    /* The line gets thicker inwards, so nothing on the page moves. */
+    &:focus {
+      box-shadow: inset 0 0 0 1px var(--foreground);
+    }
   }
   textarea.input {
-    @apply py-2.5;
+    @apply py-3;
+  }
+  /* A list to choose from, with the app's own arrow instead of the browser's. */
+  select.input {
+    appearance: none;
+    padding-right: 2.5rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2377777f' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.875rem center;
+    background-repeat: no-repeat;
   }
   .chip {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-glass-border bg-glass-strong px-3.5 text-sm text-foreground;
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-md border-2 border-transparent bg-secondary px-3 text-sm font-medium text-foreground;
   }
-  /* A filter that is on. Not ink: ink fill is for the one main action and
-     for where you are in the bar. */
+  /* The one that is chosen: white with an ink ring, like a chosen picture. Not
+     filled with ink: that is for the one main action. */
   .chip-on {
-    @apply font-semibold;
-    border-color: color-mix(
-      in oklab,
-      var(--tint, var(--foreground)) 55%,
-      var(--foreground)
-    );
-    color: color-mix(
-      in oklab,
-      var(--tint, var(--foreground)) 55%,
-      var(--foreground)
-    );
-    background: color-mix(
-      in oklab,
-      var(--tint, var(--foreground)) 12%,
-      var(--surface)
-    );
+    @apply border-foreground bg-paper font-bold;
   }
 
   /* The controls. Rules and pictures: design/ui-elements.md, "Controls".
@@ -765,10 +769,10 @@
   }
   /* View switch: the same things, arranged another way. One joined track. */
   .seg {
-    @apply inline-flex shrink-0 items-center rounded-full bg-secondary p-0.5;
+    @apply inline-flex shrink-0 items-center rounded-lg bg-secondary p-0.5;
   }
   .seg-item {
-    @apply inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-9 sm:px-3;
+    @apply inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-[0.75rem] px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-9 sm:px-3;
   }
   .seg-on {
     @apply font-semibold text-foreground;
@@ -779,7 +783,7 @@
   }
   /* A tool in the toolbar: filter, sort, more. No outline until it is on. */
   .tool {
-    @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary sm:min-h-9 sm:min-w-9;
+    @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary sm:min-h-9 sm:min-w-9;
   }
   .tool-on {
     @apply font-semibold;
@@ -812,30 +816,35 @@
   }
   /* The small links under a plan: map, website, outfits. */
   .plan-link {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-glass-strong px-3 text-sm font-medium text-foreground hover:bg-card;
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-md bg-glass-strong px-3 text-sm font-medium text-foreground hover:bg-card;
   }
   .eyebrow {
     @apply text-[11.5px] font-bold tracking-[0.12em] text-muted-foreground uppercase;
   }
 }
 
+/* A panel: a card that floats clear of the edges, over the page it belongs to.
+   At the bottom of a phone, in the middle of a tablet, and under the right end
+   of the bar on a computer, where the page stays in plain sight beside it. */
 dialog.sheet {
-  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl p-0 text-foreground sm:m-auto sm:max-w-lg sm:rounded-3xl lg:mt-21 lg:mr-3 lg:mb-auto lg:ml-auto lg:max-h-[calc(100dvh-6rem)] lg:w-104;
+  @apply mx-auto mt-auto mb-[calc(0.625rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-lg overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-104;
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
-  padding-bottom: env(safe-area-inset-bottom);
+  animation: plan-panel-in 180ms ease-out;
 }
 dialog.sheet::backdrop {
-  background: rgb(14 16 32 / 0.35);
+  background: rgb(214 226 233 / 0.55);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
-/* On a computer it is a panel under the right end of the bar, and the page
-   stays in plain sight beside it. */
 @media (width >= 64rem) {
   dialog.sheet::backdrop {
-    background: rgb(14 16 32 / 0.08);
+    background: rgb(14 16 32 / 0.06);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -951,17 +960,30 @@ dialog.plan-panel .plan-link:hover {
     --frame-bottom: 0rem;
   }
 }
-:root:has([data-offline]) {
+:root:has([data-offline]):not(:has([data-no-signal])) {
   --safe-top: calc(env(safe-area-inset-top) + 2.75rem);
 }
+:root:has([data-no-signal]) [data-offline] {
+  display: none;
+}
 
-/* The answer to a tap while the next page is on its way: ink running along
-   the top edge. */
+/* A page's scenery, on a page that was not waiting for anything else. */
+.scene-arrives {
+  animation: scene-arrives 180ms ease-out;
+}
+@keyframes scene-arrives {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The answer to a tap while the next page is on its way: a line in the
+   deep color of the trip's plans, running along the top edge. */
 .tap-answer::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--color-ink);
+  background: #35307f;
   transform-origin: left;
   animation: tap-answer 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
 }
