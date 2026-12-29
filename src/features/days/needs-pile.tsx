@@ -92,7 +92,8 @@ export function NeedsPile({
   sideBySide: boolean;
   /** She is being dressed: the closet's rail is where the pile was. */
   isAway: boolean;
-  onPack: (itemId: string, packed: boolean) => void;
+  /** Gives back what undoes it. */
+  onPack: (itemId: string) => () => void;
   onSay: (reach: Reach) => void;
 }) {
   const aside = useAside(trip.id);
@@ -183,12 +184,12 @@ export function NeedsPile({
     const { act, id, title } = need;
     if (act.does === "pack") {
       const { piece } = act;
-      onPack(piece.id, true);
+      const undo = onPack(piece.id);
       toastUndo({
         kind: "packed",
         words: (count) =>
           count === 1 ? `${piece.name}: packed` : `${count} packed`,
-        undo: () => onPack(piece.id, false),
+        undo,
       });
     } else if (act.does === "say") {
       const { plan: planId, step, day, words } = act;
