@@ -127,7 +127,7 @@ export function KeepBoth({ className }: { className?: string }) {
       aria-label={`Keep both, as choices ${letters.join(" and ")}`}
       onClick={keepBoth}
       className={cn(
-        "press inline-flex h-11 shrink-0 cursor-pointer items-center gap-[7px] rounded-[15px] bg-foreground pr-3.5 pl-[9px] text-sm font-extrabold text-white",
+        "press inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-[15px] bg-foreground pr-3 pl-2 text-[13.5px] font-extrabold text-white lg:gap-[7px] lg:pr-3.5 lg:text-sm",
         className,
       )}
     >
@@ -135,7 +135,7 @@ export function KeepBoth({ className }: { className?: string }) {
         <span
           key={letter}
           aria-hidden
-          className="grid size-[22px] place-items-center rounded-[7px] bg-white text-[13px] text-foreground"
+          className="grid size-[19px] place-items-center rounded-[6px] bg-white text-xs text-foreground last-of-type:mr-0.5 lg:size-[22px] lg:text-[13px]"
         >
           {letter}
         </span>

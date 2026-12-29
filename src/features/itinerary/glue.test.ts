@@ -137,16 +137,40 @@ describe("glueFor", () => {
     expect(glue.get(any.id)?.free).toBeNull();
   });
 
-  it("points a plan with no time at the longest stretch, never a short one", () => {
-    const a = plan("Coffee", "09:00", "09:30");
-    const b = plan("Shops", "10:15", "11:00");
-    const c = plan("Dinner", "18:00", "20:00");
-    const ski = plan("Ski", null);
-    const glue = glueFor([a, b, c, ski], new Map());
-    expect(glue.get(b.id)?.free?.roomFor).toBeNull();
-    expect(glue.get(c.id)?.free?.roomFor).toBe("Ski");
-    expect(glueFor([a, b, ski], new Map()).get(b.id)?.free?.roomFor).toBeNull();
-    const two = glueFor([a, b, c, ski, plan("Gloves", null)], new Map());
-    expect(two.get(c.id)?.free?.roomFor).toBe("2 plans with no time yet");
+  it("lets plans for different people run side by side", () => {
+    const shops = plan("Shops", "14:00", "16:00");
+    const museum = plan("Museum", "14:30", "16:30");
+    const dinner = plan("Dinner", "18:00", "20:00");
+    const goes: Record<string, string[]> = {
+      [shops.id]: ["maya"],
+      [museum.id]: ["june"],
+    };
+    const day = [shops, museum, dinner];
+    const glue = glueFor(day, new Map(), ({ id }) => goes[id] ?? null);
+    expect(glue.get(museum.id)).toMatchObject({ overlap: null, free: null });
+    // Nobody is free until both are back.
+    expect(glue.get(dinner.id)?.free?.minutes).toBe(90);
+    // With no word on who goes, two at once is worth saying.
+    expect(glueFor(day, new Map()).get(museum.id)?.overlap).toEqual({
+      minutes: 90,
+      title: "Shops",
+    });
+  });
+
+  it("still sees a clash past someone else's plan", () => {
+    const spa = plan("Spa", "13:00", "17:00");
+    const museum = plan("Museum", "13:30", "18:00");
+    const drinks = plan("Drinks", "16:30", "17:30");
+    const goes: Record<string, string[]> = {
+      [spa.id]: ["maya"],
+      [museum.id]: ["june"],
+      [drinks.id]: ["maya"],
+    };
+    const glue = glueFor(
+      [spa, museum, drinks],
+      new Map(),
+      ({ id }) => goes[id] ?? null,
+    );
+    expect(glue.get(drinks.id)?.overlap).toEqual({ minutes: 30, title: "Spa" });
   });
 });

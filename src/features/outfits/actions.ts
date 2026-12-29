@@ -225,15 +225,6 @@ export async function setPieceWorn(
   );
 }
 
-/** Takes a piece out of an outfit. It stays on the packing list. */
-export async function removePiece(
-  spaceKey: string,
-  outfitId: string,
-  packingItemId: string,
-) {
-  await swapPieces(spaceKey, outfitId, [packingItemId], []);
-}
-
 /**
  * Takes some pieces off an outfit and puts others on, as one step: what a
  * swipe through the rack does, and what Undo does. With a choice named, the
@@ -329,22 +320,6 @@ export async function restoreChoices(
 ) {
   const back = choices.parse(before);
   await changeChoices(db(spaceKey), id.parse(outfitId), () => back);
-  refresh();
-}
-
-/** Picks the choice to wear on the day. None goes back to "not decided". */
-export async function pickChoice(
-  spaceKey: string,
-  outfitId: string,
-  choice: number | null,
-) {
-  const picked = choiceNumber.nullable().parse(choice);
-  unwrap(
-    await db(spaceKey)
-      .from("outfits")
-      .update({ chosen_choice: picked })
-      .eq("id", id.parse(outfitId)),
-  );
   refresh();
 }
 
