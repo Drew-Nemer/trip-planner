@@ -131,7 +131,7 @@ const DRAWINGS: Record<(typeof ORGANIZERS)[number], Drawing> = {
     back: SHOE_BACK,
     front: SHOE_FRONT,
     body: { x: 37, y: 137, w: 315, h: 244 },
-    inside: { x: 62, y: 122, w: 262, h: 150 },
+    inside: { x: 62, y: 146, w: 262, h: 132 },
   },
   zip_bag: {
     back: zipBack,
