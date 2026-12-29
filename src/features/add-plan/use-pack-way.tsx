@@ -49,6 +49,8 @@ export type PackingTo = {
 };
 
 export type PackWay = Way & {
+  /** Whoever is being packed for. */
+  who: string | null;
   open: (on: { who?: string; bag?: string }) => void;
 };
 
@@ -168,6 +170,7 @@ export function usePackWay({
         undo: isNothing(did) ? undefined : () => takeThingsOut(spaceKey, did),
       };
     },
+    who,
     // Whose they are and the bag stay for the next line.
     clear: () => () => {},
     open: (on) => {
