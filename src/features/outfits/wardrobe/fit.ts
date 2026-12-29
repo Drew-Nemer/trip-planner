@@ -1,4 +1,4 @@
-import type { Shelf } from "./shelves";
+import type { Shelf, Stand } from "./shelves";
 
 /**
  * How the shelves fill a screen. The style sheet does the measuring; this
@@ -16,16 +16,16 @@ const LEAST = 260;
 /** The room under the strip on a usual computer. */
 const SCREEN = 780;
 
+/** Words beside a look take this much of the shelf as well. */
+const TOLD = 120;
+
 /** How many of so many shelves go side by side on a screen this wide. */
-export function shelvesAcross(
-  shelves: number,
-  looks: number,
-  width: number,
-): number {
+export function shelvesAcross(shelves: number, fit: Fit, width: number) {
   const tall = (across: number) => {
     const height = Math.max(LEAST, SCREEN / Math.ceil(shelves / across));
-    const room = (width / across - SIDE) / looks;
-    return Math.min(height - FOOT, room * 2, 460);
+    const words = fit.told ? fit.looks * TOLD : 0;
+    const room = width / across - SIDE - words;
+    return Math.min(height - FOOT, (room * 2 * PLACE) / fit.wide, 460);
   };
   let best = 1;
   for (let across = 2; across <= shelves; across++) {
@@ -54,19 +54,47 @@ export function letters(name: string): number {
   return Math.min(...breaks);
 }
 
+/** The width a look gets, of its height, and with words beside it. */
+const PLACE = 0.58;
+const PLACE_TOLD = 0.45;
+/** Each further choice stands this much to the side of the one before. */
+const STEP = 0.145;
+
 export type Fit = {
   /** The most looks on any one shelf. */
   looks: number;
+  /** The width those take together, counted in heights of a figure. */
+  wide: number;
   /** Some name takes two lines, so the shelves have a higher edge. */
   isLong: boolean;
+  /** There are words beside each look. */
+  told: boolean;
 };
 
-export function fitOf(shelves: Pick<Shelf, "stands">[]): Fit {
-  const most = Math.max(1, ...shelves.map(({ stands }) => stands.length));
+export function fitOf(
+  shelves: Pick<Shelf, "stands">[],
+  { told = false } = {},
+): Fit {
+  const place = told ? PLACE_TOLD : PLACE;
+  const wideOf = ({ outfit }: Stand) => {
+    const choices = outfit?.looks.length ?? 1;
+    return choices > 1 ? PLACE + (choices - 1) * STEP : place;
+  };
+  const widths = shelves.map(({ stands }) =>
+    stands
+      .map(wideOf)
+      .sort((a, b) => b - a)
+      .slice(0, MOST),
+  );
   return {
-    looks: Math.min(most, MOST),
+    looks: Math.max(1, ...widths.map(({ length }) => length)),
+    wide: Math.max(
+      place,
+      ...widths.map((shelf) => shelf.reduce((sum, wide) => sum + wide, 0)),
+    ),
     isLong: shelves.some(({ stands }) =>
       stands.some(({ name }) => name.length > ONE_LINE),
     ),
+    told,
   };
 }

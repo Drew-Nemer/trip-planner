@@ -110,7 +110,7 @@ describe("slidesFor", () => {
 
   it("counts what is not packed, over all the choices", () => {
     const [only] = slides([look("Dress", { plans: [dinner] })], [dinner]);
-    expect(only.dressed[0].toPack.map(({ name }) => name)).toEqual(["Coat"]);
+    expect(only.dressed[0].toPack[0].map(({ name }) => name)).toEqual(["Coat"]);
   });
 });
 

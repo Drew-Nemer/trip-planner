@@ -8,32 +8,37 @@ import { FigureZones } from "../figure-zones";
 import { SLOT_VALUES, SLOTS, slotFor } from "../garments";
 import { OutfitFigure } from "../outfit-figure";
 import { Hand, PlaceForIt, WornPieces } from "../worn-pieces";
+import { BagRail } from "./bag-panel";
 import { ChoiceStack, KeepBoth } from "./choice-stack";
 import { Closet, PieceBar } from "./closet";
 import { useRoom } from "./dressing";
 import { DressingRail } from "./dressing-rail";
+import { useKeyboard } from "./keyboard";
 import { LookLock, Unlock } from "./look-lock";
 import { Nobody } from "./nobody";
 import styles from "./room.module.css";
-import { Scenery, type View } from "./scenery";
+import { Scenery } from "./scenery";
+import { SmallBag } from "./small-bag";
 import { WornTiles } from "./worn-tiles";
 
 /**
  * What happens in a `Room`: she stands on the podium in front of the window, what
  * she wears hangs as small pictures on the curtain beside her, and the rail
- * below holds what she could wear instead. Tapping always works. Pieces can
- * also be dragged: from the rail onto her, and off her to anywhere else.
+ * below holds what she could wear instead. The bag it all goes into stands at
+ * her feet. Tapping always works. Pieces can also be dragged: from the rail
+ * onto her, into the bag, and off her to anywhere else.
  */
 export function DressingRoom({
   name,
-  view = "mountains",
+  view,
   weather,
   instead,
   children,
 }: {
   /** The look's name. */
   name: string;
-  view?: View;
+  /** What is outside the window: `WindowView`. */
+  view?: ReactNode;
   /** What the weather will be, if it is known. */
   weather?: ReactNode;
   /** Another way to be dressed, offered for as long as she has nothing on. */
@@ -42,18 +47,21 @@ export function DressingRoom({
   children?: ReactNode;
 }) {
   const room = useRoom();
-  const { wearing } = room;
+  const { wearing, bagOpen } = room;
   const wearable = room.closet.map((piece) => ({
     ...piece,
     slot: slotFor(piece),
   }));
   const wide = useWide();
+  const keyboard = useKeyboard(room.undo ? room.undo.run : undefined);
 
   return (
     <DragArea
       onDrop={room.drop}
+      {...keyboard}
       className={styles.inside}
-      data-locked={room.locked ? "" : undefined}
+      // She makes room for the open bag as she does for the closet.
+      data-locked={room.locked && !bagOpen ? "" : undefined}
     >
       <div
         className={styles.stage}
@@ -79,6 +87,7 @@ export function DressingRoom({
           </div>
         </DropTarget>
         {!room.bare && <WornTiles on="curtain" className={styles.worn} />}
+        <SmallBag wide={wide} className={styles.bagPlace} />
         <LookLock className={styles.lockPlace} />
         <div className={styles.besideHer}>
           <ChoiceStack />
@@ -87,6 +96,7 @@ export function DressingRoom({
         </div>
         {wide !== true && (
           <div className={styles.actions}>
+            <KeepBoth />
             {room.undo && (
               <button
                 type="button"
@@ -98,8 +108,6 @@ export function DressingRoom({
                 <Undo2 className="size-[19px]" aria-hidden /> Undo
               </button>
             )}
-            {/* On the other side of the lock. */}
-            <KeepBoth className="ml-auto" />
           </div>
         )}
         {wide !== false && (
@@ -112,10 +120,10 @@ export function DressingRoom({
       {children}
       {wide !== true && (
         <>
-          <div className={styles.railPlace} inert={room.locked}>
-            <DressingRail rod="brass" />
+          <div className={styles.railPlace} inert={room.locked && !bagOpen}>
+            {bagOpen ? <BagRail /> : <DressingRail rod="brass" />}
           </div>
-          <Unlock className={styles.unlock} />
+          {!bagOpen && <Unlock className={styles.unlock} />}
         </>
       )}
       {wide !== false && <Closet />}

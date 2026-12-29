@@ -1,6 +1,6 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { stayPhrase } from "@/features/itinerary/days";
+import { PlanImage } from "@/features/photos/own-photos";
 import { OBJECTS } from "@/features/pictures/set";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import type { Activity } from "@/lib/database.types";
@@ -35,24 +35,24 @@ export function Tonight({
             id={stay.id}
             className="press flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 pl-2.75 text-left"
           >
-            <Image
-              src={OBJECTS.house}
-              alt=""
-              unoptimized
-              className="size-8.5 shrink-0 object-contain"
+            <PlanImage
+              planId={stay.id}
+              drawing={OBJECTS.house}
+              className="size-8.5 shrink-0"
             />
-            <span className="as-typed min-w-0">
-              <span className="line-clamp-2 text-base leading-5 font-extrabold break-words">
-                {capitalised(stayPhrase(stay.title))}
-              </span>
-              {nights > 1 && (
-                <span
-                  className={`block text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT}`}
-                >
-                  Night {daysBetween(stay.day, day) + 1} of {nights}
-                </span>
-              )}
+            <span className="as-typed min-w-0 truncate text-base leading-5 font-extrabold">
+              {capitalised(stayPhrase(stay.title))}
             </span>
+            {nights > 1 && (
+              <span
+                className={`shrink-0 text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT} ${
+                  // The name needs the room more.
+                  wayBack && index === stays.length - 1 ? "max-md:sr-only" : ""
+                }`}
+              >
+                night {daysBetween(stay.day, day) + 1} of {nights}
+              </span>
+            )}
           </OpenPlan>
           {index === stays.length - 1 && wayBack}
         </div>

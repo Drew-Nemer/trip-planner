@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpToLine, Trash2 } from "lucide-react";
-import type { MouseEvent } from "react";
+import { type ComponentProps, type MouseEvent, memo } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { ChoiceCard } from "@/components/kit/day";
 import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
@@ -32,6 +32,25 @@ function openMenu({ currentTarget }: MouseEvent<HTMLButtonElement>) {
     }),
   );
 }
+
+/**
+ * She is drawn again only when what she wears on this card changes, not with
+ * every tap in the room.
+ */
+const CardFigure = memo(
+  OutfitFigure,
+  (before, after) => drawnFrom(before) === drawnFrom(after),
+);
+const drawnFrom = ({
+  pieces,
+  styling,
+  figure,
+}: ComponentProps<typeof OutfitFigure>) =>
+  JSON.stringify([
+    pieces.map(({ name, slot, look }) => [name, slot, look]),
+    styling,
+    figure,
+  ]);
 
 /**
  * The choices of this look as cards, A on top. A tap puts one on her. Holding
@@ -84,7 +103,7 @@ export function ChoiceStack() {
                 className="press cursor-pointer select-none"
               >
                 <span className="block h-[88px]">
-                  <OutfitFigure
+                  <CardFigure
                     pieces={pieces}
                     label=""
                     styling={room.note}

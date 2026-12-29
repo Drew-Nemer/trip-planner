@@ -30,22 +30,26 @@ describe("goersByLooks", () => {
 });
 
 describe("goersIn", () => {
-  const people = [
-    { id: "maya", name: "Maya" },
-    { id: "june", name: "June" },
-  ];
-  const goersOf = goersIn(people, [
-    { person_id: "june", plans: [{ id: "shops" }] },
-  ]);
+  const goersOf = goersIn(
+    [
+      { id: "maya", name: "Maya" },
+      { id: "june", name: "June" },
+    ],
+    [{ person_id: "june", plans: [{ id: "shops" }] }],
+  );
+  const plan = (title: string, goers: string[] | null = null) => ({
+    id: "shops",
+    title,
+    goers,
+  });
 
-  it("goes by who was picked, then by the name in front, then by the looks", () => {
-    const shops = { id: "shops", title: "Maya: shops", goers: null };
-    expect(goersOf({ ...shops, goers: ["maya", "june"] })).toEqual([
-      "maya",
+  it("goes by who was picked, then the name in front, then the looks", () => {
+    expect(goersOf(plan("Maya: shops", ["june", "maya"]))).toEqual([
       "june",
+      "maya",
     ]);
-    expect(goersOf(shops)).toEqual(["maya"]);
-    expect(goersOf({ ...shops, title: "Shops" })).toEqual(["june"]);
-    expect(goersOf({ id: "lunch", title: "Lunch", goers: null })).toBeNull();
+    expect(goersOf(plan("Maya: shops"))).toEqual(["maya"]);
+    expect(goersOf(plan("Shops"))).toEqual(["june"]);
+    expect(goersOf({ ...plan("Shops"), id: "lunch" })).toBeNull();
   });
 });

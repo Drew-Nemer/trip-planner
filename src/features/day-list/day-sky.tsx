@@ -33,6 +33,7 @@ import {
   ROW_COLUMNS,
   SKY_BAR,
   SKY_SOFT,
+  STANDING_ROOM,
   shortClock,
   toClock,
 } from "./row-style";
@@ -52,7 +53,7 @@ import { Stands } from "./stands";
 const INK = "#111114";
 
 /** How far down the words of open sky reach, in pixels. */
-const WORDS = 62;
+const WORDS = 44;
 
 /** Which part of a row's sky its time label is on: the top of it. */
 const LABEL = 0.5;
@@ -161,7 +162,7 @@ export function DaySky({
       )}
       {!first && (
         // Out of last night's snow and into this morning's first light.
-        <div aria-hidden className="h-16" style={dawn(sun, opens)} />
+        <div aria-hidden className="h-13" style={dawn(sun, opens)} />
       )}
       <header
         className={`pb-3 ${first ? "pt-[calc(var(--frame-top)+0.75rem)]" : "pt-1"}`}
@@ -172,7 +173,7 @@ export function DaySky({
       >
         {/* On a phone the first day's name is in the strip from the start. */}
         <h2
-          className={`relative z-2 mx-auto w-full max-w-2xl px-4 font-display text-3xl leading-9 italic ${first ? "max-md:sr-only" : ""}`}
+          className={`relative z-2 mx-auto w-full max-w-155 px-4 font-display text-3xl leading-9 italic ${first ? "max-md:sr-only" : ""}`}
         >
           {weekday}
           <span className="as-typed ml-2 font-sans text-sm font-bold not-italic">
@@ -181,7 +182,7 @@ export function DaySky({
           </span>
         </h2>
         {above && (
-          <div className="relative z-2 mx-auto w-full max-w-2xl px-2.5 pt-1 pb-2.5">
+          <div className="relative z-2 mx-auto w-full max-w-155 px-2.5 pt-1 pb-2.5">
             {above}
           </div>
         )}
@@ -226,7 +227,7 @@ export function DaySky({
       </ol>
       <Dusk sun={sun} from={lastAt} to={sky.ends} />
       <div
-        className="relative min-h-48.5 md:min-h-[calc(max(16.5rem,20.3vw)-4.375rem)]"
+        className="relative min-h-38 md:min-h-[calc(max(16.5rem,20.3vw)-4.375rem)]"
         style={{
           background: `linear-gradient(${skyAt(sun, sky.ends)} 7rem, var(--land) 7rem)`,
         }}
@@ -234,7 +235,7 @@ export function DaySky({
         {/* The peaks rise behind the day's last rows. */}
         <Stars className="inset-x-0 -top-17.5 z-1 h-28 w-full" />
         <NightLand night={night} className="inset-x-0 -top-17.5 z-1" />
-        <div className="relative z-2 space-y-2 pt-17.5 pb-9">{children}</div>
+        <div className="relative z-2 space-y-2 pt-17.5 pb-6">{children}</div>
       </div>
     </section>
   );
@@ -308,15 +309,22 @@ function lookWornBy(rows: LaidRow[], worn: Record<string, string[]>): string[] {
   return last ? worn[last.key] : [];
 }
 
-/** On a day that is not today the sun stands in its first open stretch. */
+/** Where in its row the sun stands: this far down. */
+const SUN_AT = 0.6;
+
+/**
+ * On a day that is not today the sun stands in its first open stretch that is
+ * still light where it hangs, above the colors of the evening. With none,
+ * there is no sun.
+ */
 function sunRow(rows: LaidRow[], sun: SunTimes): string | null {
   return (
     rows.find(
       (row) =>
         row.type === "open" &&
-        openHeight(row) >= 110 &&
+        openHeight(row) >= 90 &&
         row.from >= sun.rise &&
-        row.from < sun.set - 60,
+        row.from + (row.to - row.from) * SUN_AT < sun.set - 75,
     )?.key ?? null
   );
 }
@@ -382,7 +390,7 @@ function Row({
       data-frost={ink === "frost" ? "" : undefined}
       className={`group/row relative scroll-mt-[calc(var(--frame-top)+3rem)] ${
         row.type === "bar" || row.type === "draft"
-          ? `py-1.25 ${crowded ? "pt-9" : ""}`
+          ? `py-1.25 ${crowded ? "pt-8" : ""}`
           : ""
       }`}
       style={{
@@ -407,7 +415,7 @@ function Row({
           <TimeLabel row={row} ink={labelInk} />
         )}
         <div
-          className={`col-start-2 min-w-0 ${under ? (under > 1 ? "pr-26" : "pr-14") : ""}`}
+          className={`col-start-2 min-w-0 ${under ? STANDING_ROOM[under] : ""}`}
         >
           {children}
         </div>
@@ -492,20 +500,22 @@ function Open({
           : `${row.known ? "Free after" : "Free from about"} ${short(row.at)}`;
   return (
     <div
-      className="flex items-start justify-between gap-3 pt-2.5"
+      className="flex items-start justify-between gap-3 pt-1.5"
       style={{ minHeight: height }}
     >
-      <div className="as-typed min-w-0 pl-2.5 group-data-frost/row:rounded-2xl group-data-frost/row:bg-white/80 group-data-frost/row:px-3 group-data-frost/row:py-1.5 group-data-frost/row:text-[#111114]">
-        <p className="text-base leading-5 font-extrabold">{words}</p>
-        {minutes !== null && (
-          <p className="text-sm leading-5 font-bold">
-            {row.known ? "" : "about "}
-            {formatDrive(minutes)}
-          </p>
-        )}
+      <div className="as-typed min-w-0 pt-2.5 pl-2.5 group-data-frost/row:mt-1.5 group-data-frost/row:rounded-2xl group-data-frost/row:bg-white/80 group-data-frost/row:px-3 group-data-frost/row:py-1 group-data-frost/row:text-[#111114]">
+        <p className="text-base leading-6 font-extrabold">
+          {words}
+          {minutes !== null && (
+            <span className="text-sm font-bold">
+              , {row.known ? "" : "about "}
+              {formatDrive(minutes)}
+            </span>
+          )}
+        </p>
         {saysHow && (
           <p className="max-w-64 text-sm leading-5 font-semibold">
-            The train up, dinner, the ski day. Tap the plus and type it.
+            Tap the plus and type what you plan.
           </p>
         )}
       </div>
@@ -598,7 +608,7 @@ function DraftBar({ draft }: { draft: ShownDraft }) {
 
 /** From the day's last row into the dark. */
 function Dusk({ sun, from, to }: { sun: SunTimes; from: number; to: number }) {
-  const height = Math.round(Math.min(110, 20 + (to - from) * 0.3));
+  const height = Math.round(Math.min(84, 20 + (to - from) * 0.25));
   return (
     <div
       aria-hidden

@@ -249,7 +249,7 @@ function TripEnd({
   roads: boolean;
 }) {
   return (
-    <footer className="mx-auto max-w-2xl px-4 pt-6">
+    <footer className="mx-auto max-w-155 px-4 pt-6">
       <div data-tour="plan-calendar">
         <CalendarLink path={calendar} />
       </div>
