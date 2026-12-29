@@ -13,13 +13,15 @@ export function legOf(trip: Pick<Trip, "repacking_since">): Leg {
 }
 
 /**
- * The same things with `packed` saying whether each is in for this leg, so
- * the counts, filters and rows need not know there are two sets of ticks.
+ * What is on the list for this leg, with `packed` saying whether each thing is
+ * in for it, so the counts, filters and rows need not know there are two sets
+ * of ticks. What was got on the trip is only on the list for going home.
  */
 export function forLeg<
-  Item extends Pick<PackingItem, "packed"> & Partial<Pick<PackingItem, "home">>,
+  Item extends Pick<PackingItem, "packed"> &
+    Partial<Pick<PackingItem, "home" | "home_only">>,
 >(items: Item[], leg: Leg): Item[] {
-  if (leg === "out") return items;
+  if (leg === "out") return items.filter((item) => !item.home_only);
   return items.map((item) => ({ ...item, packed: Boolean(item.home) }));
 }
 
@@ -29,6 +31,14 @@ export function tickFor(leg: Leg, packed: boolean) {
   return leg === "home"
     ? { home: packed ? ("packed" as const) : null, home_at: at }
     : { packed, packed_at: at };
+}
+
+/**
+ * What a thing got on the trip starts with. It was never left at home, so
+ * wherever a look or a day asks about the way there, it counts as packed.
+ */
+export function gotOnTrip() {
+  return { ...tickFor("out", true), home_only: true };
 }
 
 /**

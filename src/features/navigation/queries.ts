@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
+import { petsInUse } from "@/features/pets/queries";
 import { db, unwrap } from "@/lib/db";
+import type { MenuProps } from "./trip-menus";
 
 export type TripLink = {
   id: string;
@@ -19,3 +21,15 @@ export const listTripLinks = cache(
         .order("start_date"),
     ),
 );
+
+/** What the menu behind a trip's title needs to know. */
+export async function tripMenu(
+  spaceKey: string,
+  tripId: string,
+): Promise<MenuProps> {
+  const [trips, hasPets] = await Promise.all([
+    listTripLinks(spaceKey),
+    petsInUse(spaceKey),
+  ]);
+  return { spaceKey, tripId, trips, hasPets };
+}

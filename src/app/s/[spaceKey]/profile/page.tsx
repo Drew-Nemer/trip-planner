@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RememberSpace } from "@/components/resume-link";
+import { BackToTrip } from "@/features/navigation/trip-place";
 import { PetsSection } from "@/features/pets/pets-section";
 import { BagsSection } from "@/features/profile/bags-section";
 import { PastTrips } from "@/features/profile/past-trips";
@@ -42,19 +43,21 @@ export default async function ProfilePage({
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-4 pb-16 sm:pt-6">
       <RememberSpace spaceKey={spaceKey} />
-      <Link
-        href={
-          cameFrom
-            ? routes.overview(spaceKey, cameFrom.id)
-            : routes.space(spaceKey)
-        }
-        className="tool -ml-2.5 max-w-full"
-      >
-        <ArrowLeft className="size-4 shrink-0" aria-hidden />
-        <span className="as-typed truncate">
-          {cameFrom ? cameFrom.name : "All trips"}
-        </span>
-      </Link>
+      {cameFrom ? (
+        <BackToTrip
+          spaceKey={spaceKey}
+          trip={cameFrom}
+          className="tool -ml-2.5 max-w-full"
+        >
+          <ArrowLeft className="size-4 shrink-0" aria-hidden />
+          <span className="as-typed truncate">{cameFrom.name}</span>
+        </BackToTrip>
+      ) : (
+        <Link href={routes.space(spaceKey)} className="tool -ml-2.5 max-w-full">
+          <ArrowLeft className="size-4 shrink-0" aria-hidden />
+          All trips
+        </Link>
+      )}
       <p className="eyebrow mt-3">
         <span className="as-typed">{space.name}</span>
       </p>

@@ -9,6 +9,7 @@ import type { GarmentShape } from "@/features/outfits/garment-picture/shapes";
 import { cn } from "@/lib/utils";
 import {
   BagCount,
+  ChoiceCard,
   DARK_SCENE,
   frost,
   HangerItem,
@@ -16,6 +17,7 @@ import {
   PieceTile,
   SCENES,
   StopCard,
+  Tone,
 } from "../day";
 import { DragArea, DragPiece, DropTarget } from "../motion";
 import { DressingRoom } from "./outfit-demos";
@@ -103,6 +105,12 @@ export function StopDemo() {
           time="7:30"
           scene={SCENES.dinner}
           toPack={2}
+          missing={
+            <>
+              <GarmentPicture shape="heel" color="#b3262e" size={20} />
+              <GarmentPicture shape="jewellery" color="#c79a3b" size={20} />
+            </>
+          }
           size="near"
         />
         <StopCard
@@ -128,15 +136,15 @@ const COATS: {
   shape: GarmentShape;
   color: string;
 }[] = [
-  { id: "coat", name: "Coat", shape: "coat", color: "#b98a52" },
-  { id: "blazer", name: "Blazer", shape: "blazer", color: "#2b2b30" },
-  { id: "puffer", name: "Puffer", shape: "puffer", color: "#b3262e" },
-  { id: "cardigan", name: "Cardigan", shape: "cardigan", color: "#9a9a9e" },
-  { id: "jacket", name: "Jacket", shape: "jacket", color: "#4f78ad" },
+  { id: "day-coat", name: "Coat", shape: "coat", color: "#b98a52" },
+  { id: "day-blazer", name: "Blazer", shape: "blazer", color: "#2b2b30" },
+  { id: "day-puffer", name: "Puffer", shape: "puffer", color: "#b3262e" },
+  { id: "day-cardigan", name: "Cardigan", shape: "cardigan", color: "#9a9a9e" },
+  { id: "day-jacket", name: "Jacket", shape: "jacket", color: "#4f78ad" },
 ];
 
 export function PieceDemo() {
-  const [coat, setCoat] = useState<string | null>("coat");
+  const [coat, setCoat] = useState<string | null>("day-coat");
   const [changing, setChanging] = useState(true);
   const [packed, setPacked] = useState(false);
   const on = COATS.find((one) => one.id === coat);
@@ -185,6 +193,65 @@ export function PieceDemo() {
         )}
       </Scenery>
       <DressingRoom />
+    </div>
+  );
+}
+
+const TONES = [
+  { calm: true, says: "More than a week before" },
+  { calm: false, says: "The last seven days, and on the trip" },
+];
+
+export function ToneDemo() {
+  return (
+    <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
+      {TONES.map(({ calm, says }) => (
+        <Scenery key={says} className="grid content-between gap-8">
+          <p
+            className={cn(
+              frost("words"),
+              "justify-self-start rounded-2xl px-3 py-1 text-sm font-semibold",
+            )}
+          >
+            {says}
+          </p>
+          <Tone calm={calm}>
+            <div className="flex flex-wrap items-end gap-x-7 gap-y-9 pb-5">
+              <StopCard
+                name="Ski"
+                time="9:30"
+                scene={SCENES.ski}
+                toPack={3}
+                size="near"
+              />
+              <StopCard
+                name="Dinner"
+                time="7:30"
+                scene={SCENES.dinner}
+                toPack={1}
+                missing={
+                  <GarmentPicture shape="heel" color="#b3262e" size={20} />
+                }
+                size="near"
+              />
+              <PieceTile name="Gold necklace" packed={false}>
+                <GarmentPicture shape="jewellery" color="#c9a13b" size={44} />
+              </PieceTile>
+              <ChoiceCard
+                chosen={false}
+                letter="B"
+                name="Black blazer"
+                toPack={1}
+                missing={
+                  <GarmentPicture shape="blazer" color="#2b2b30" size={20} />
+                }
+              >
+                <GarmentPicture shape="blazer" color="#2b2b30" size={56} />
+              </ChoiceCard>
+            </div>
+          </Tone>
+        </Scenery>
+      ))}
     </div>
   );
 }

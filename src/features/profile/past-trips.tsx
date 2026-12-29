@@ -1,11 +1,10 @@
 "use client";
 
 import { ChevronRight, History } from "lucide-react";
-import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { useToday } from "@/components/use-today";
+import { OpenTrip } from "@/features/navigation/trip-place";
 import { formatDateRange } from "@/lib/dates";
-import { routes } from "@/lib/routes";
 import { pastTrips } from "./details";
 
 export type TripRow = {
@@ -46,8 +45,9 @@ export function PastTrips({
     <ul className="mt-2 divide-y divide-border">
       {past.map((trip) => (
         <li key={trip.id}>
-          <Link
-            href={routes.overview(spaceKey, trip.id)}
+          <OpenTrip
+            spaceKey={spaceKey}
+            trip={trip}
             className="flex min-h-14 items-center gap-3 py-2.5 hover:text-foreground"
           >
             <span className="min-w-0 flex-1">
@@ -72,7 +72,7 @@ export function PastTrips({
               className="size-4 shrink-0 text-muted-foreground"
               aria-hidden
             />
-          </Link>
+          </OpenTrip>
         </li>
       ))}
     </ul>

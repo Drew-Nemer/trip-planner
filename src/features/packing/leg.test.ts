@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterByShow, progress, whatIsLeft } from "./group";
-import { forLeg, legOf, mayBeAtHome, tickFor } from "./leg";
+import { forLeg, gotOnTrip, legOf, mayBeAtHome, tickFor } from "./leg";
 
 type Item = Parameters<typeof progress>[0][number];
 
@@ -78,6 +78,28 @@ describe("packing for the way out and the way home", () => {
   it("counts a thing as dealt with however it was, not only packed", () => {
     const [soap] = forLeg([thing("Soap", { home: "used_up" })], "home");
     expect(soap.packed).toBe(true);
+  });
+});
+
+describe("things got on the trip", () => {
+  const mug = thing("Mug", gotOnTrip());
+  const coat = thing("Coat", { packed: true });
+
+  it("puts them only on the list for going home, still to pack", () => {
+    expect(forLeg([coat, mug], "out")).toEqual([coat]);
+    const home = forLeg([coat, mug], "home");
+    expect(progress(home)).toMatchObject({ packed: 0, total: 2 });
+    expect(whatIsLeft(home)).toContain("Mug");
+  });
+
+  it("never takes them for something left at home", () => {
+    expect(mayBeAtHome(mug, { repacking_since: "2027-01-03T20:00:00Z" })).toBe(
+      false,
+    );
+  });
+
+  it("never makes a look unpacked, since it was not left at home", () => {
+    expect(mug.packed).toBe(true);
   });
 });
 

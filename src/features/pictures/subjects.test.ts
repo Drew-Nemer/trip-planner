@@ -31,10 +31,12 @@ describe("planPictures", () => {
   });
 
   it("tells one kind of stay from another, by its place too", () => {
-    expect(first("lodging", "Green Mountain Inn")).toBe("hotel");
+    expect(first("lodging", "Green Mountain Inn")).toBe("inn");
+    expect(first("lodging", "Hotel Vermont")).toBe("hotel");
+    expect(first("lodging", "Holiday Inn")).toBe("hotel");
     expect(first("lodging", "Trapp Family Lodge")).toBe("cabin");
     expect(first("lodging", "Airbnb")).toBe("house");
-    expect(first("lodging", "Check in", { location: "The Inn" })).toBe("hotel");
+    expect(first("lodging", "Check in", { location: "The Inn" })).toBe("inn");
     expect(first("lodging", "Check in", { location: null })).toBe("stay");
   });
 
@@ -65,6 +67,85 @@ describe("planPictures", () => {
     expect(first("activity", "Hike the Pinnacle")).toBe("hike");
   });
 
+  it.each([
+    // Drew's list, the way someone would type it, in any category it lands in.
+    ["travel", "Train to Boston", "train"],
+    ["travel", "Bus to town", "bus"],
+    ["travel", "Rental car", "car"],
+    ["travel", "Plane home", "plane"],
+    ["travel", "Ferry to the island", "ferry"],
+    ["travel", "Water taxi", "ferry"],
+    ["travel", "Bike to the lake", "bike"],
+    ["activity", "Bike the rec path", "bike"],
+    ["activity", "Boat tour", "ferry"],
+    ["activity", "Beach", "beach"],
+    ["downtime", "Lie on the beach", "beach"],
+    ["activity", "Central Park", "park"],
+    ["activity", "Picnic", "park"],
+    ["activity", "Art gallery", "museum"],
+    ["activity", "Galleries on Main Street", "museum"],
+    ["activity", "Musée d'Orsay", "museum"],
+    ["food", "Cocktail bar", "cocktails"],
+    ["activity", "Speakeasy", "cocktails"],
+    ["food", "Rooftop bar", "cocktails"],
+    ["food", "Dinner", "dinner"],
+    ["food", "Restaurant", "restaurant"],
+    ["activity", "Italian bistro", "restaurant"],
+    ["activity", "Dance party", "dance"],
+    ["activity", "New Year's Eve party", "dance"],
+    ["activity", "Night club", "nightclub"],
+    ["activity", "Nightclub", "nightclub"],
+    ["food", "The club", "nightclub"],
+    ["food", "Pâtisserie", "patisserie"],
+    ["activity", "patisserie", "patisserie"],
+    ["food", "Patissery", "patisserie"],
+    ["food", "Bakery", "patisserie"],
+    ["food", "Café", "coffee"],
+    ["activity", "Coffee shop", "coffee"],
+    ["lodging", "Hotel", "hotel"],
+  ] as const)("a %s called %s shows %s", (category, title, subject) => {
+    expect(first(category, title)).toBe(subject);
+  });
+
+  it("goes by the word that comes first", () => {
+    expect(first("food", "Drinks before dinner")).toBe("drinks");
+    expect(first("food", "Dinner, then the club")).toBe("dinner");
+    expect(first("food", "Dinner at the bistro")).toBe("dinner");
+    expect(first("activity", "Cafe in the park")).toBe("coffee");
+    expect(first("travel", "Taxi to the ferry")).toBe("taxi");
+    expect(first("travel", "Shuttle to the train station")).toBe("shuttle");
+    expect(first("activity", "Walk to the patisserie")).toBe("patisserie");
+  });
+
+  it("does not take a word for a place it is not", () => {
+    expect(first("activity", "Comedy club")).toBe("show");
+    expect(first("activity", "Beach club")).toBe("beach");
+    expect(first("activity", "Golf club")).toBe("outing");
+    expect(first("food", "Club sandwich")).toBe("meal");
+    expect(first("food", "Table, party of 4")).toBe("meal");
+    expect(first("food", "Sushi bar")).toBe("restaurant");
+    expect(first("activity", "Bar Harbor")).toBe("outing");
+    expect(first("activity", "Barn visit")).toBe("outing");
+    expect(first("other", "Park the car")).toBe("place");
+    expect(first("activity", "Acadia National Park")).toBe("outdoors");
+    expect(first("activity", "Dance recital")).toBe("show");
+    expect(first("activity", "Pool party")).toBe("swim");
+  });
+
+  it("does not show the club while getting ready for it", () => {
+    expect(first("downtime", "Get ready for the club")).toBe("ready");
+    expect(first("downtime", "Pack for the beach")).toBe("suitcase");
+    expect(first("travel", "Uber to the night club")).toBe("taxi");
+    expect(first("lodging", "Beach hotel")).toBe("hotel");
+  });
+
+  it("falls back to the plan's own kind, never to a guess", () => {
+    expect(first("food", "Harrison's")).toBe("meal");
+    expect(first("lodging", "Field Guide")).toBe("stay");
+    expect(first("travel", "To Stowe")).toBe("travel");
+    expect(first("activity", "Meet Sam")).toBe("outing");
+  });
+
   it("covers the parts of a day that are not places", () => {
     expect(first("downtime", "Wake up")).toBe("wake");
     expect(first("downtime", "Lights out")).toBe("sleep");
@@ -84,6 +165,9 @@ describe("planPictures", () => {
     expect(
       planPictures({ category: "lodging", title: "A-frame cabin" }),
     ).toEqual(["cabin", "house", "stay"]);
+    expect(planPictures({ category: "activity", title: "Night club" })).toEqual(
+      ["nightclub", "dance", "outing"],
+    );
   });
 });
 

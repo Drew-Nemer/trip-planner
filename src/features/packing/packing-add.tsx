@@ -15,6 +15,7 @@ export function PackingAdd({
   defaultPersonId,
   listed,
   days,
+  opensOn,
   onAdd,
 }: {
   people: Person[];
@@ -23,6 +24,8 @@ export function PackingAdd({
   days: number;
   /** Names already on the list, lower case. */
   listed: string[];
+  /** The ready-made list to start on, by its key. */
+  opensOn?: string;
   onAdd: (personId: string | null, input: string) => Promise<unknown>;
 }) {
   const [added, setAdded] = useState("");
@@ -52,6 +55,7 @@ export function PackingAdd({
             personId={personId}
             days={days}
             listed={listed}
+            opensOn={opensOn}
             onAdd={onAdd}
           />
         </>

@@ -67,7 +67,7 @@ export function SaveFailedNotice() {
       ref={notice}
       role="alert"
       popover="manual"
-      className="fixed inset-x-4 top-auto bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 m-0 mx-auto w-auto max-w-md rounded-2xl border-0 bg-ink px-4 py-3 text-center text-sm font-medium text-white shadow-lg"
+      className="fixed inset-x-4 top-auto bottom-[calc(var(--frame-bottom)+0.75rem)] z-50 m-0 mx-auto w-auto max-w-md rounded-2xl border-0 bg-ink px-4 py-3 text-center text-sm font-medium text-white shadow-lg"
     >
       {SAVE_FAILED_MESSAGE}
     </p>,

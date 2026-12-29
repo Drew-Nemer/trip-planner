@@ -607,7 +607,7 @@ const BY_NAME: [RegExp, LucideIcon][] = [
   [/\bgym\b|yoga|workout|weights/, Dumbbell],
   [/tent|sleeping bag|camping/, Tent],
   [/flashlight|headlamp|torch/, Flashlight],
-  [/gift|\bpresent\b/, Gift],
+  [/gift|\bpresent\b|souvenir/, Gift],
   [/speaker|music/, Music],
   [/beach|\bpool\b|float/, Waves],
   [/cocktail|drinks/, Martini],

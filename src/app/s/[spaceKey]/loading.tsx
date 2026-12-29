@@ -1,10 +1,8 @@
 export default function Loading() {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 animate-pulse space-y-4 px-5 py-8">
-      <div className="h-4 w-24 rounded bg-line" />
-      <div className="h-9 w-2/3 rounded bg-line" />
-      <div className="h-28 rounded-2xl bg-line/70" />
-      <div className="h-28 rounded-2xl bg-line/70" />
+    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))]">
+      <div className="glass -mx-2.5 mb-5 h-14 rounded-[1.25rem]" />
+      <div className="h-28 animate-pulse rounded-2xl bg-line/70" />
     </main>
   );
 }

@@ -15,6 +15,19 @@ export async function listPackingItems(
   );
 }
 
+/** Just enough of a trip's things to count them. */
+export async function listTicks(
+  spaceKey: string,
+  tripId: string,
+): Promise<Pick<PackingItem, "packed" | "home">[]> {
+  return unwrap(
+    await db(spaceKey)
+      .from("packing_items")
+      .select("packed, home")
+      .eq("trip_id", tripId),
+  );
+}
+
 /** Every bag the household has saved, with how many trips each has been on. */
 export async function listHouseholdBags(
   spaceKey: string,
