@@ -59,8 +59,8 @@ export async function PlanPanels({
     me,
     nowOnServer,
     conditions,
-    { ground, known },
     { findings },
+    { ground, known },
   ] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
@@ -74,8 +74,8 @@ export async function PlanPanels({
     getMe(spaceKey),
     visitorNow(),
     getConditions(spaceKey, tripId),
-    getGround(spaceKey, tripId),
     getTripChecks(spaceKey, tripId),
+    getGround(spaceKey, tripId),
   ]);
   const itinerary = buildItinerary(trip, activities);
   const days = itinerary.map(({ day }) => day);
