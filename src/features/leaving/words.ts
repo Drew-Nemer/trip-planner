@@ -82,11 +82,11 @@ export function theDayBefore(
   };
 }
 
-/** "Pine Lodge, Saturday", with the day cut short after a long name. */
+/** "Sat, Pine Lodge": the day first, since a long name is cut at its end. */
 export function whereAndWhen({ from, kind, day }: Leaving): string {
   const weekday = formatWeekday(day);
   if (!from || kind === "start") return weekday;
-  return `${from}, ${from.length > 14 ? weekday.slice(0, 3) : weekday}`;
+  return `${weekday.slice(0, 3)}, ${from}`;
 }
 
 /** How long is left, as one number and its unit: "42 min", "2 h 10". */

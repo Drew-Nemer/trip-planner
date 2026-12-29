@@ -75,16 +75,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.title[data-long],
-.strip[data-pale] .line {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-}
 .title[data-long] {
   font-size: 1.1875rem;
-  line-height: 1.3125rem;
 }
 .line {
   overflow: hidden;

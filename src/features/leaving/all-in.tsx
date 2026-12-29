@@ -1,6 +1,7 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { type CSSProperties, useOptimistic, useTransition } from "react";
+import { toast } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { OutfitFigure, type WornPiece } from "@/features/outfits/outfit-figure";
 import {
@@ -77,6 +78,7 @@ export function AllIn({
       ? stepNow(ride, said, now)
       : null;
   const reached = steps?.reached ?? null;
+  const next = steps?.next;
   const byHand = said.some(
     (one) => one.plan_id === ride?.id && one.step === reached,
   );
@@ -88,7 +90,15 @@ export function AllIn({
     const on = { day: leaving.day, planId: ride.id };
     startTransition(async () => {
       say({ step, reached: isReached });
-      await saved(() => reachStep(spaceKey, tripId, on, step, isReached));
+      const worked = await saved(() =>
+        reachStep(spaceKey, tripId, on, step, isReached),
+      );
+      // The row goes once they are there, and its way back with it.
+      if (worked && isReached && step === "here") {
+        toast("You’re there.", {
+          action: { label: "Undo", onClick: () => reach(step, false) },
+        });
+      }
     });
   }
 
@@ -133,7 +143,7 @@ export function AllIn({
               </>
             )}
           </div>
-          {steps && (
+          {next && (
             <div className={styles.steps}>
               <p aria-live="polite">
                 {reached ? STEPS[reached].reached : "On the way"}
@@ -143,15 +153,13 @@ export function AllIn({
                   Undo
                 </button>
               )}
-              {steps.next && (
-                <button
-                  type="button"
-                  className={styles.say}
-                  onClick={() => steps.next && reach(steps.next, true)}
-                >
-                  {STEPS[steps.next].button}
-                </button>
-              )}
+              <button
+                type="button"
+                className={styles.say}
+                onClick={() => reach(next, true)}
+              >
+                {STEPS[next].button}
+              </button>
             </div>
           )}
         </section>
