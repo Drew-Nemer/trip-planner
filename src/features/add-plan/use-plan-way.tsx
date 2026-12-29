@@ -203,10 +203,10 @@ export function usePlanWay({
             picture: planObject({ ...draft, travel_mode: draft.travelMode }),
           }
         : null,
-    open: ({ gap, day: on, stayUntil }, isEmpty) => {
+    open: ({ gap, day: on, stayUntil: until = null }, isEmpty) => {
       setFrom(gap ?? null);
-      // Words typed before were for something else.
-      setStayUntil((isEmpty && stayUntil) || null);
+      // Words typed before for something else are not a stay.
+      setStayUntil(isEmpty || until === stayUntil ? until : null);
       setChoosing(false);
       if (on === null) {
         setPicks({ ...(isEmpty ? {} : picks), day: null });

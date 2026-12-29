@@ -233,7 +233,7 @@ function Days({
 }
 
 function EntryRow({ entry, facts }: { entry: Entry; facts: Facts }) {
-  const { spaceKey, trip, adding, now, tickets } = facts;
+  const { spaceKey, trip, now, tickets } = facts;
   if (entry.type === "booking") {
     const ticket = tickets.get(entry.plan.id);
     if (!ticket) return null;
