@@ -74,6 +74,26 @@ describe("trackFor", () => {
     ]);
   });
 
+  it("names the day when it ends the morning after", () => {
+    const party = plan({ category: "activity", end_time: "00:30" });
+    expect(words(party)[1]).toBe("Sun 00:30 Ends");
+  });
+
+  it("puts the airport of a flight to Seattle under its arrival", () => {
+    const flight = plan({
+      title: "Flight to Seattle",
+      category: "travel",
+      travel_mode: "plane",
+      start_time: "08:10",
+      end_time: "11:35",
+      location: "Seattle-Tacoma International Airport, WA",
+    });
+    expect(words(flight)).toEqual([
+      "08:10 Departs (3 hr 25 min)",
+      "11:35 Seattle-Tacoma International Airport",
+    ]);
+  });
+
   it("follows a train from station to station", () => {
     expect(words(train)).toEqual([
       "10:10 South Station (3 hr 55 min)",
