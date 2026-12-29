@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type CSSProperties,
   type ReactNode,
   type RefObject,
   useCallback,
@@ -64,7 +63,23 @@ export function TimeStrip({
   className?: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const width = useRef(64);
+  const line = useRef<HTMLSpanElement>(null);
+  /** How far to scroll for each plan. A day without any takes room as well. */
+  const spots = useRef<number[]>([0]);
+  const leftOf = useCallback((at: number) => {
+    const all = spots.current;
+    const place = clamp(at, 0, all.length - 1);
+    const from = all[Math.floor(place)];
+    return from + (all[Math.ceil(place)] - from) * (place % 1);
+  }, []);
+  const atOf = useCallback((left: number) => {
+    const all = spots.current;
+    const after = all.findIndex((spot) => spot >= left);
+    if (after === 0) return 0;
+    if (after === -1) return all.length - 1;
+    const before = all[after - 1];
+    return after - 1 + (left - before) / (all[after] - before);
+  }, []);
   const lean = useCallback((at: number) => {
     const tiles =
       scroller.current?.querySelectorAll<HTMLElement>("[data-tile]") ?? [];
@@ -78,21 +93,30 @@ export function TimeStrip({
 
   useImperativeHandle(handle, () => ({
     slideTo: (at, how = "smooth") =>
-      scroller.current?.scrollTo({
-        left: at * width.current,
-        behavior: how,
-      }),
+      scroller.current?.scrollTo({ left: leftOf(at), behavior: how }),
   }));
+
+  const measured = days.map(({ items }) => items.length).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: other plans stand elsewhere
+  useLayoutEffect(() => {
+    const cells = [
+      ...(scroller.current?.querySelectorAll<HTMLElement>("[data-cell]") ?? []),
+    ].map((cell) => cell.getBoundingClientRect().left);
+    if (cells.length) spots.current = cells.map((left) => left - cells[0]);
+  }, [measured]);
+  useLayoutEffect(() => {
+    if (line.current && now !== null) {
+      line.current.style.setProperty("--at", `${leftOf(now)}px`);
+    }
+  });
 
   const startsAt = useRef(startAt);
   useLayoutEffect(() => {
     const box = scroller.current;
-    const tile = box?.querySelector<HTMLElement>("[data-cell]");
-    if (!box || !tile) return;
-    width.current = tile.offsetWidth;
-    box.scrollLeft = startsAt.current * width.current;
+    if (!box) return;
+    box.scrollLeft = leftOf(startsAt.current);
     lean(startsAt.current);
-  }, [lean]);
+  }, [lean, leftOf]);
 
   useEffect(() => {
     const box = scroller.current;
@@ -101,7 +125,7 @@ export function TimeStrip({
     const moved = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const at = box.scrollLeft / width.current;
+        const at = atOf(box.scrollLeft);
         lean(at);
         onSlide(at);
       });
@@ -111,7 +135,7 @@ export function TimeStrip({
       cancelAnimationFrame(frame);
       box.removeEventListener("scroll", moved);
     };
-  }, [lean, onSlide]);
+  }, [lean, onSlide, atOf]);
 
   return (
     <section
@@ -122,11 +146,7 @@ export function TimeStrip({
       <div ref={scroller} className={styles.rail}>
         <div className={styles.film}>
           {now !== null && (
-            <span
-              aria-hidden
-              className={styles.now}
-              style={{ "--at": now } as CSSProperties}
-            >
+            <span ref={line} aria-hidden className={styles.now}>
               {marker}
             </span>
           )}

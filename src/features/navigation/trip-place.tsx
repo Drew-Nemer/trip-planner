@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ComponentProps, useEffect, useSyncExternalStore } from "react";
 import { useToday } from "@/components/use-today";
+import { readStored, store } from "./storage";
 import {
   type Days,
   homePlace,
+  type Kept,
+  keeping,
   LOOKS,
   type Look,
   readDay,
@@ -32,76 +35,80 @@ function subscribe(onChange: () => void) {
   return () => listeners.delete(onChange);
 }
 
-/** Reads and writes that shrug when a browser allows no storage. */
-function read(area: "localStorage" | "sessionStorage", key: string) {
-  try {
-    return window[area].getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(
-  area: "localStorage" | "sessionStorage",
-  key: string,
-  value: string,
-) {
-  try {
-    window[area].setItem(key, value);
-  } catch {
-    // Trips then open on what fits the moment every time.
-  }
-}
-
 const isLook = (value: unknown): value is Look =>
   typeof value === "string" && Object.hasOwn(LOOKS, value);
 
-function parsePlace(text: string | null): TripPlace | null {
-  if (!text) return null;
+function parseKept(text: string | null): Kept {
+  if (!text) return {};
   try {
-    const place = JSON.parse(text);
-    return isLook(place?.look) && readDays(String(place.days)) ? place : null;
+    const kept = JSON.parse(text);
+    return kept && typeof kept === "object" ? kept : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
 /**
  * Tells the frame what is on screen now, such as the day that was slid to:
- * once per day passed, not while it moves. The other look then opens there.
+ * once per day passed, not while it moves. The other pages then open there.
  */
-export function keepPlace(tripId: string, change: Partial<TripPlace>) {
+export function keepPlace(tripId: string, change: Kept) {
   const key = placeKey(tripId);
-  const before = parsePlace(read("sessionStorage", key));
-  const place = { look: "path", days: "all", ...before, ...change };
-  const text = JSON.stringify(place);
-  if (text === read("sessionStorage", key)) return;
-  write("sessionStorage", key, text);
-  if (change.look) write("localStorage", LOOK_KEY, change.look);
+  const before = readStored("sessionStorage", key);
+  const text = JSON.stringify(keeping(parseKept(before), change));
+  if (text === before) return;
+  store("sessionStorage", key, text);
+  if (change.look) store("localStorage", LOOK_KEY, change.look);
   for (const listener of listeners) listener();
 }
 
-/** What was on screen last in this trip, or null when it was not open yet. */
-export function useTripPlace(tripId: string): TripPlace | null {
-  return parsePlace(
+/** What is kept right now, for code that runs outside of drawing. */
+export function keptIn(tripId: string): Kept {
+  return parseKept(readStored("sessionStorage", placeKey(tripId)));
+}
+
+/** What someone was last looking at in this trip, on any of its pages. */
+export function useKept(tripId: string): Kept {
+  return parseKept(
     useSyncExternalStore(
       subscribe,
-      () => read("sessionStorage", placeKey(tripId)),
+      () => readStored("sessionStorage", placeKey(tripId)),
       () => null,
     ),
   );
 }
 
+/** How Trip itself was left, or null when it was not open yet. */
+export function placeIn({ look, days, ...kept }: Kept): TripPlace | null {
+  return isLook(look) && days && readDays(String(days))
+    ? { ...kept, look, days }
+    : null;
+}
+
+export function useTripPlace(tripId: string): TripPlace | null {
+  return placeIn(useKept(tripId));
+}
+
+const lastLook = (): Look => {
+  const last = readStored("localStorage", LOOK_KEY);
+  return isLook(last) ? last : "path";
+};
+
+/** The address of what a trip opens on, for code that runs outside of drawing. */
+export function homeHref(
+  spaceKey: string,
+  trip: TripSpan,
+  today: string | null,
+  look: Look = lastLook(),
+): string {
+  return tripHref(spaceKey, trip.id, homePlace(trip, today, look));
+}
+
 /** The address of what a trip opens on. */
 export function useTripHome(spaceKey: string, trip: TripSpan): string {
   const today = useToday();
-  const last = useSyncExternalStore(
-    subscribe,
-    () => read("localStorage", LOOK_KEY),
-    () => null,
-  );
-  const look = isLook(last) ? last : "path";
-  return tripHref(spaceKey, trip.id, homePlace(trip, today, look));
+  const look = useSyncExternalStore(subscribe, lastLook, () => "path" as const);
+  return homeHref(spaceKey, trip, today, look);
 }
 
 /**
@@ -131,6 +138,37 @@ export function KeepPlace({
       ...(day && { day }),
     });
   }, [tripId, look, shown, day, show, outfits]);
+  return null;
+}
+
+/**
+ * Put on a page that shows one person's things, one bag or one day, so that
+ * the other areas open on the same. What the page leaves out stays as it was.
+ */
+export function Keep({
+  tripId,
+  who,
+  bag,
+  days = "",
+}: {
+  tripId: string;
+  who?: string | null;
+  bag?: string;
+  /**
+   * The day it is about, or several with a space between them, such as those
+   * a look is worn on. The one being looked at stays if it is among them.
+   */
+  days?: string;
+}) {
+  useEffect(() => {
+    const [first, ...more] = days.split(" ");
+    const isAmong = more.includes(keptIn(tripId).day ?? "");
+    keepPlace(tripId, {
+      ...(who && { who }),
+      ...(bag && { bag }),
+      ...(first && !isAmong && { day: first }),
+    });
+  }, [tripId, who, bag, days]);
   return null;
 }
 

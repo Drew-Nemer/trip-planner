@@ -1,10 +1,18 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AREA_ICONS } from "@/components/icons";
-import { Sheet } from "@/components/sheet";
+import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 export type ViewChoice = {
   value: string;
@@ -16,93 +24,120 @@ export type ViewChoice = {
   push: boolean;
 };
 
+/** The small menu under the button that says how a page is looked at. */
+export function ViewMenu({
+  name,
+  className,
+  trigger,
+  children,
+}: {
+  /** What the button is, read out. */
+  name: string;
+  /** The button's own classes. */
+  className: string;
+  trigger: ReactNode;
+  /** `ViewLine`, `ViewKinds` and `ViewLayer`. */
+  children: ReactNode;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label={name} className={className}>
+        {trigger}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={10}
+        collisionPadding={10}
+        className={`${MENU_PANEL} [&>[role=separator]:first-child]:hidden`}
+      >
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** One line of the menu: a small picture, a word, and what it is set to. */
+export function ViewLine({
+  picture,
+  label,
+  isOn = false,
+  end = isOn && <Check className="text-foreground" aria-hidden />,
+  ...link
+}: {
+  picture: ReactNode;
+  label: string;
+  /** It is what shows now. */
+  isOn?: boolean;
+  /** At the end of the line, in place of the tick. */
+  end?: ReactNode;
+  href: string;
+  replace?: boolean;
+  scroll?: boolean;
+  "aria-label"?: string;
+}) {
+  return (
+    <DropdownMenuItem asChild className={MENU_ROW}>
+      <Link {...link} aria-current={isOn ? "true" : undefined}>
+        <span
+          aria-hidden
+          className="grid h-6 w-8 place-items-center text-muted-foreground"
+        >
+          {picture}
+        </span>
+        <span className={cn("flex-1", isOn && "font-semibold")}>{label}</span>
+        {end}
+      </Link>
+    </DropdownMenuItem>
+  );
+}
+
+/** A small drawing of a layout fills its place, where an icon keeps its size. */
+const drawn = (picture: ReactNode) => (
+  <span className="grid size-full [&>svg]:size-full!">{picture}</span>
+);
+
 /**
- * One button that shows the layout in use and opens a picture of each. It
- * takes the room of one control however many views there are.
+ * One button that shows the layout in use and opens a small picture of each.
+ * It takes the room of one control however many views there are.
  */
 export function ViewButton({
   current,
   choices,
-  only,
   tour,
-  children,
 }: {
   current: string;
   choices: ViewChoice[];
-  /**
-   * The one kind of thing showing while the rest is left out. The button
-   * wears it, so nobody thinks what is hidden has gone.
-   */
-  only?: { icon: ReactNode; label: string };
   /** The name the guided tour points at this button by. */
   tour: string;
-  /** What else changes the view, such as whether outfits are laid over it. */
-  children?: ReactNode;
 }) {
   const now = choices.find(({ value }) => value === current);
-
   return (
     <span className="inline-flex" data-tour={tour}>
-      <Sheet
-        title="View"
-        triggerLabel={
-          only
-            ? `View: ${now?.label ?? "Usual"}, only ${only.label}. Change it.`
-            : `View: ${now?.label ?? "Usual"}. Change it.`
-        }
-        triggerClassName={`strip-tool ${only ? "border-foreground! ring-1 ring-foreground" : ""}`}
+      <ViewMenu
+        name={`View: ${now?.label ?? "Usual"}. Change it.`}
+        className="strip-tool"
         trigger={
-          only ? (
-            <>
-              <span className="grid place-items-center [&>svg]:size-4.5">
-                {only.icon}
-              </span>
-              {only.label}
-              <ChevronDown className="size-4" aria-hidden />
-            </>
-          ) : (
-            <>
-              <span className="grid h-5.5 w-7 place-items-center [&>svg]:size-full">
-                {now?.picture}
-              </span>
-              <span className="max-lg:hidden">{now?.label}</span>
-              <ChevronDown
-                className="size-4 text-muted-foreground"
-                aria-hidden
-              />
-            </>
-          )
+          <>
+            <span className="grid h-5.5 w-7 place-items-center [&>svg]:size-full">
+              {now?.picture}
+            </span>
+            <span className="max-lg:hidden">{now?.label}</span>
+            <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+          </>
         }
       >
-        <ul
-          className={`grid gap-3 ${choices.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}
-        >
-          {choices.map(({ value, label, picture, href, push }) => (
-            <li key={value}>
-              <Link
-                href={href}
-                replace={!push}
-                scroll={false}
-                aria-current={value === current ? "true" : undefined}
-                onClick={(event) =>
-                  event.currentTarget.closest("dialog")?.close()
-                }
-                className="group block rounded-2xl text-center"
-              >
-                <span className="press grid h-24 place-items-center rounded-2xl border border-line bg-scene-ridge/60 text-muted-foreground transition-colors group-hover:border-foreground group-hover:text-foreground group-aria-[current]:border-primary group-aria-[current]:bg-primary group-aria-[current]:text-primary-foreground">
-                  <span className="grid h-14 w-[4.75rem] place-items-center [&>svg]:size-full">
-                    {picture}
-                  </span>
-                </span>
-                <span className="mt-1.5 block text-sm font-semibold">
-                  {label}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {children}
-      </Sheet>
+        {choices.map(({ value, label, picture, href, push }) => (
+          <ViewLine
+            key={value}
+            picture={drawn(picture)}
+            label={label}
+            isOn={value === current}
+            href={href}
+            replace={!push}
+            scroll={false}
+          />
+        ))}
+      </ViewMenu>
     </span>
   );
 }
@@ -114,10 +149,7 @@ export type KindChoice = {
   href: string;
 };
 
-/**
- * Narrows a view to one kind of thing, such as only the food. Picking one
- * closes the panel, since the page behind it is what was asked for.
- */
+/** Narrows a view to one kind of thing, such as only the food. */
 export function ViewKinds({
   current,
   choices,
@@ -126,37 +158,26 @@ export function ViewKinds({
   choices: KindChoice[];
 }) {
   return (
-    <nav aria-label="Show" className="mt-5 border-t border-border pt-4">
-      <p aria-hidden className="mb-2.5 text-[15px] font-semibold">
-        Show
-      </p>
-      <ul className="grid grid-cols-3 gap-2 max-[359px]:grid-cols-2 [&_svg]:shrink-0">
-        {choices.map(({ value, label, icon, href }) => (
-          <li key={value}>
-            <Link
-              href={href}
-              replace
-              scroll={false}
-              aria-current={value === current ? "true" : undefined}
-              onClick={(event) =>
-                event.currentTarget.closest("dialog")?.close()
-              }
-              className={`chip press min-h-11 w-full justify-center px-2 ${value === current ? "chip-on" : ""}`}
-            >
-              {icon}
-              {label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <>
+      <DropdownMenuSeparator />
+      {choices.map(({ value, label, icon, href }) => (
+        <ViewLine
+          key={value}
+          picture={icon}
+          label={label}
+          isOn={value === current}
+          href={href}
+          replace
+          scroll={false}
+        />
+      ))}
+    </>
   );
 }
 
 /**
  * Something laid over a view that can be taken away, such as the outfits on
- * the plan. It is a link like the views, so the choice is in the address,
- * and the panel stays open to show it change.
+ * the plan. It is a link like the views, so the choice is in the address.
  */
 export function ViewLayer({
   icon,
@@ -171,22 +192,25 @@ export function ViewLayer({
   href: string;
 }) {
   return (
-    <Link
-      href={href}
-      replace
-      scroll={false}
-      aria-label={`${label} ${on ? "are showing. Hide them." : "are hidden. Show them."}`}
-      className="mt-5 flex min-h-12 items-center gap-3 border-t border-border pt-3 text-[15px] font-semibold [&_svg]:size-5"
-    >
-      <span className="text-muted-foreground">{icon}</span>
-      <span className="flex-1">{label}</span>
-      <span
-        aria-hidden
-        className={`flex h-7 w-12 items-center rounded-full p-0.5 transition-colors ${on ? "justify-end bg-primary" : "bg-foreground/20"}`}
-      >
-        <span className="size-6 rounded-full bg-white" />
-      </span>
-    </Link>
+    <>
+      <DropdownMenuSeparator />
+      <ViewLine
+        picture={icon}
+        label={label}
+        aria-label={`${label} ${on ? "are showing. Hide them." : "are hidden. Show them."}`}
+        href={href}
+        replace
+        scroll={false}
+        end={
+          <span
+            aria-hidden
+            className={`flex h-6 w-10 items-center rounded-full p-0.5 ${on ? "justify-end bg-primary" : "bg-foreground/25"}`}
+          >
+            <span className="size-5 rounded-full bg-white" />
+          </span>
+        }
+      />
+    </>
   );
 }
 

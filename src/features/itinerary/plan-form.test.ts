@@ -27,6 +27,11 @@ const plan: Activity = {
   leave_at: "18:30:00",
   entry: "Voucher",
   entry_ready: true,
+  goers: null,
+  on_shelf: false,
+  place_at: null,
+  arrives_at: null,
+  skipped_from: null,
   created_at: "2026-12-28T00:00:00Z",
 };
 

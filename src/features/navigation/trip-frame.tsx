@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
+import { PeoplePanel } from "@/features/invite/people-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
@@ -13,6 +14,7 @@ import { getTrip } from "@/features/trips/queries";
 import { TripForm } from "@/features/trips/trip-form";
 import { eachDay } from "@/lib/dates";
 import { tripMenu } from "./queries";
+import { RememberPage } from "./reopen-app";
 import { TripNav } from "./trip-nav";
 import { TRIP_SETTINGS_ID } from "./trip-settings";
 
@@ -43,6 +45,9 @@ export async function TripFrame({
   return (
     <div className="group/trip flex min-w-0 flex-1 flex-col">
       <TripNav trip={trip} toPack={toPack.length} {...menu} />
+      <Suspense fallback={null}>
+        <RememberPage spaceKey={spaceKey} tripId={tripId} />
+      </Suspense>
       {/* Opened from the menus; the trip is renamed here and nowhere else. */}
       <Sheet
         title="Trip settings"
@@ -87,6 +92,7 @@ export async function TripFrame({
           }
         />
       </Sheet>
+      <PeoplePanel spaceKey={spaceKey} trip={trip} />
       {children}
     </div>
   );

@@ -181,11 +181,15 @@ export function openAt(
 ): number {
   const named = placeNamed(slides, at);
   if (named >= 0) return named;
+  // Coming from another day of the trip, "next" is counted from that day on.
+  const isDay = slides.some(({ day }) => day === at);
+  const from =
+    isDay && at && at !== now?.today ? { today: at, minutes: 0 } : now;
   const next = slides.findIndex(
     ({ day, minutes }) =>
-      now &&
+      from &&
       day &&
-      (day > now.today || (day === now.today && minutes >= now.minutes)),
+      (day > from.today || (day === from.today && minutes >= from.minutes)),
   );
   return Math.max(0, next);
 }

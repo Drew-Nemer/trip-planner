@@ -67,7 +67,7 @@ export async function AccountPanel({ children }: { children: ReactNode }) {
         <section>
           <ActionButton
             action={continueWithGoogle}
-            className="btn btn-quiet w-full"
+            className="btn btn-primary w-full"
           >
             Continue with Google
           </ActionButton>

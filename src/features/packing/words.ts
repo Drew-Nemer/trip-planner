@@ -935,7 +935,7 @@ const TIE_ORDER: PackingCategory[] = [
 ];
 
 const literal = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
 
 const MATCHERS = PACKING_KINDS.map((kind, index) => {
@@ -1021,7 +1021,7 @@ const OFFERS = PACKING_KINDS.flatMap((kind) =>
 );
 
 /** Does any word of the text start with what was typed? */
-const startsAWord = (text: string, typed: string) =>
+export const startsAWord = (text: string, typed: string) =>
   text.split(/[\s-]+/).some((word) => word.startsWith(typed));
 
 /**

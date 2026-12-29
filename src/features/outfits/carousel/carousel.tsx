@@ -14,6 +14,7 @@ import { DARK_SCENE, frost } from "@/components/kit/day";
 import { SheetPanel } from "@/components/sheet";
 import { TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
+import { Keep } from "@/features/navigation/trip-place";
 import { ViewButton } from "@/features/schedule/view-button";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,7 @@ export function Carousel({
 }: {
   /** At least one. */
   slides: SlideInPlace[];
+  /** Where to start when the address does not name one of them. */
   opensOn: number;
   /** Everybody in the household who can be looked at. */
   faces: Face[];
@@ -56,21 +58,23 @@ export function Carousel({
   const [showing, setShowing] = useState<Showing>({});
   /** The place whose look is being chosen, by its key. */
   const [choosing, setChoosing] = useState<string | null>(null);
+  // The address says where to be, and is kept up to date below. Coming back
+  // here, only the browser knows it: what the server read is from before.
+  const search = useSearchParams();
+  const named = placeNamed(slides, search.get("at"));
+  const place = named >= 0 ? named : opensOn;
   const glide = useGlide(stage, {
     of: slides,
-    opensOn,
+    opensOn: place,
     onTurn: (by) => turn(by),
   });
   const { rest, near, leaving } = glide;
 
-  // The looks changed: another person's, or one that was just chosen. The
-  // address says where to be, and is kept up to date below.
-  const search = useSearchParams();
+  // The looks changed: another person's, or one that was just chosen.
   const [known, setKnown] = useState(slides);
   if (known !== slides) {
     setKnown(slides);
-    const same = placeNamed(slides, search.get("at"));
-    glide.show(same >= 0 ? same : opensOn);
+    glide.show(place);
     // One was just chosen for it.
     if (!slides.some((one) => one.key === choosing && one.chooser)) {
       setChoosing(null);
@@ -159,6 +163,12 @@ export function Carousel({
 
   return (
     <div className={slide.light === "evening" ? DARK_SCENE : undefined}>
+      <Keep
+        tripId={tripId}
+        // Only someone who was asked for: the first person is just a guess.
+        who={search.get("who") === person ? person : null}
+        days={slides[rest]?.day ?? undefined}
+      />
       <TitleStrip
         menu={menu}
         title={slide.title}

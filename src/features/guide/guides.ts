@@ -378,7 +378,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-view",
         area: "plan",
         title: "Tap the one with the arrow",
-        body: "Then pick a kind under Show, like Food. The button changes to remind you, and All there brings every plan back.",
+        body: "Then pick a kind, like Food. The button changes to remind you, and All there brings every plan back.",
       },
       {
         area: "plan",
@@ -559,12 +559,12 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Beside the box, “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
-        title: "Say whose it is",
-        body: "Beside the box, pick who it’s for. “Each of us” gives everyone their own.",
+        title: "Or type right into an open bag",
+        body: "Open a bag and use its Add or find a thing box. It stays ready for the next one, and shows a thing you already have, in whichever bag it is.",
       },
       {
         area: "packing",
@@ -575,7 +575,7 @@ export const HOW_TOS: Guide[] = [
   },
   {
     id: "swipe-to-pack",
-    title: "Tap or drag to pack",
+    title: "Tap or slide to pack",
     summary: "Into the bag, and out again",
     group: "packing",
     steps: [
@@ -587,7 +587,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap a thing to pack it",
-        body: "It goes into the bag. Tap it there to take it out again. You can drag it both ways, too, or onto another bag.",
+        body: "Or slide it a little toward the bag. Tap it there to take it out again, or slide it back. You can carry it onto another bag, too. Undo puts it back.",
       },
       {
         area: "packing",
@@ -610,8 +610,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "packing",
-        title: "Swipe a row to the right",
-        body: "On a phone or tablet, that packs it. Its box does the same. What’s packed folds up under a green tick: tap that to see it or take something out.",
+        title: "Swipe right to pack",
+        body: "Swipe left to take it out. That’s for a phone or tablet. Tapping its box does the same everywhere.",
       },
     ],
   },

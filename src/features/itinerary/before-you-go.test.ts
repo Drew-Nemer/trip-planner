@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { beforeYouGo, findingHref } from "./before-you-go";
+import { beforeYouGo } from "./before-you-go";
+import { findingHref } from "./finding";
+import { checkTrip } from "./trip-check";
 
 const trip = { start_date: "2027-01-01", end_date: "2027-01-03" };
 
@@ -31,6 +33,11 @@ function plan(fields: Partial<Activity> & { title: string }): Activity {
     leave_at: null,
     entry: null,
     entry_ready: false,
+    goers: null,
+    on_shelf: false,
+    place_at: null,
+    arrives_at: null,
+    skipped_from: null,
     created_at: "2026-12-28T00:00:00Z",
     ...fields,
   };
@@ -81,6 +88,7 @@ describe("beforeYouGo", () => {
       line: "Nothing needs fixing",
       pressing: [],
       notes: [],
+      fine: [],
     });
   });
 
@@ -120,6 +128,20 @@ describe("beforeYouGo", () => {
     ]);
   });
 
+  it("does not count what somebody said is fine", () => {
+    const plans = [...settled(), dinner()];
+    const [clash] = checkTrip(trip, plans);
+    const block = beforeYouGo(trip, plans, null, {
+      findings: [],
+      fine: [clash],
+    });
+    expect(block).toMatchObject({
+      line: "Nothing needs fixing",
+      pressing: [],
+      fine: [clash],
+    });
+  });
+
   it("is gone once the trip is over, and still there on its last day", () => {
     expect(beforeYouGo(trip, settled(), "2027-01-04")).toBeNull();
     expect(beforeYouGo(trip, settled(), "2027-01-03")).not.toBeNull();
@@ -137,8 +159,21 @@ describe("findingHref", () => {
     weight: "fix" as const,
     day: "2027-01-01",
     planIds: ["a", "b"],
+    on: "b",
     text: "",
+    short: "",
+    key: "clash:2027-01-01:a:b",
+    fix: null,
   };
+
+  it("opens the plan to change, when there is something to do", () => {
+    expect(
+      findingHref("/plan", {
+        ...finding,
+        fix: { do: "open", words: "Set the days", planId: "a" },
+      }),
+    ).toBe("/plan#plan-a");
+  });
 
   it("opens the later of two plans, a day, or the page", () => {
     expect(findingHref("/plan", finding)).toBe("/plan#plan-b");

@@ -6,7 +6,7 @@
  * Drawn in a 100 by 100 box, like the shoes.
  */
 
-import type { BagStyle, Look } from "./croquis";
+import type { BagStyle, HoseHeight, Look } from "./croquis";
 import type { Drawing } from "./shoe-side";
 
 type AccessoryStyle = Extract<Look, { draw: "accessory" }>["style"];
@@ -88,6 +88,77 @@ const ACCESSORIES: Partial<Record<AccessoryStyle, Drawing>> = {
     ],
     lines: ["M34 78L74.5 78", "M44 79L44 92", "M54 79L54 92", "M64 79L64 92"],
   },
+  "ski-gloves": {
+    parts: [
+      [
+        "M30 74C24 66 16 58 12 50C8 42 17 35 24 41L33 49L31 22C30 12 42 11 44 20L46 38L47 14C47 4 59 4 59 14L59.5 38L63 18C65 9 76 11 75 21L72 42L76 34C80 27 88 31 86 39L78 62L76 74Z",
+        "own",
+      ],
+      ["M28 74L78 74L82 95L24 95Z", "own"],
+      ["M28 70L78 70L79 78L27 78Z", "dark"],
+    ],
+    lines: ["M46 38L46.5 48", "M59.5 38L59 48", "M27 88L80 88"],
+  },
+  "opera-gloves": {
+    parts: [
+      [
+        "M22 96C26 76 32 56 40 40C44 32 44 22 48 14C51 6 58 6 60 12L72 8C80 8 80 14 74 17L64 21C64 32 60 42 56 50C50 64 46 80 44 98Z",
+        "own",
+      ],
+    ],
+    lines: ["M52 12L50 20", "M36 52C42 52 48 54 54 56", "M24 90L44.6 93"],
+  },
+  "fingerless-gloves": {
+    parts: [
+      [
+        "M34 95L34 62C28 56 23 50 19 44L30 34L36 42L35 26L74 26L73 60L73 95Z",
+        "own",
+      ],
+    ],
+    lines: [
+      "M35 33L74 33",
+      "M45 27L45 40",
+      "M55 27L55 40",
+      "M65 27L65 40",
+      "M34 86L73 86",
+    ],
+  },
+  ring: {
+    parts: [
+      [ring(51, 62, 30, 30, 7), "own"],
+      ["M38 20L64 20L72 32L51 50L30 32Z", "paper"],
+    ],
+    lines: [
+      "M30 32L72 32",
+      "M42 32L51 49L60 32",
+      "M42 32L46 20",
+      "M60 32L56 20",
+    ],
+  },
+  anklet: {
+    parts: [
+      [ring(51, 42, 42, 24, 4), "own"],
+      [disc(51, 72, 8), "own"],
+      [disc(30, 67, 4), "own"],
+      [disc(72, 67, 4), "own"],
+    ],
+  },
+  suspenders: {
+    parts: [
+      ["M22 8L31 8L54 58L48 62Z", "own"],
+      ["M80 8L71 8L48 58L54 62Z", "own"],
+      ["M47.5 58L54.5 58L54.5 84L47.5 84Z", "own"],
+      ["M20 2L33 2L33 12L20 12Z", "metal"],
+      ["M69 2L82 2L82 12L69 12Z", "metal"],
+      ["M44.5 82L57.5 82L57.5 94L44.5 94Z", "metal"],
+    ],
+  },
+  "fur-hat": {
+    parts: [
+      ["M24 58C20 14 82 14 78 58Z", "own"],
+      ["M14 54C30 46 72 46 88 54L88 80C70 72 32 72 14 80Z", "own"],
+    ],
+  },
   hoops: {
     parts: [
       [ring(28, 56, 21, 21, 5.5), "own"],
@@ -152,21 +223,61 @@ const ACCESSORIES: Partial<Record<AccessoryStyle, Drawing>> = {
 export function stillOf(look: Look): Drawing | undefined {
   if (look.draw === "bag") return BAGS[look.style];
   if (look.draw === "accessory") return ACCESSORIES[look.style];
-  if (look.draw === "socks") return SOCK;
+  if (look.draw === "tights") return STOCKINGS[look.height];
+  if (look.draw === "socks") return SOCKS[look.height];
 }
 
-const SOCK: Drawing = {
+/** Two legs side by side, without the rest of her: `top` is where they end. */
+const stockings = (top: number, band: boolean): Drawing => {
+  const leg = (x: number, side: 1 | -1) =>
+    `M${x - 12} ${top}L${x + 12} ${top}C${x + 11} 48 ${x + 8} 60 ${x + 6} 80` +
+    `C${x + 6} 84 ${x + (side > 0 ? 13 : 6)} 90 ${x + (side > 0 ? 16 : 5)} 95` +
+    `L${x - (side > 0 ? 5 : 16)} 95` +
+    `C${x - (side > 0 ? 6 : 13)} 90 ${x - 6} 84 ${x - 6} 80C${x - 8} 60 ${x - 11} 48 ${x - 12} ${top}Z`;
+  return {
+    parts: [
+      [leg(35, -1), "own"],
+      [leg(67, 1), "own"],
+    ],
+    lines: band
+      ? [`M23.6 ${top + 8}L46.4 ${top + 8}`, `M55.6 ${top + 8}L78.4 ${top + 8}`]
+      : [],
+  };
+};
+const STOCKINGS: Record<HoseHeight, Drawing> = {
+  waist: {
+    parts: [
+      [
+        "M30 4L72 4C76 16 79 26 80 36C78 54 74 66 72 82C73 88 79 90 81 96L63 96C61 90 60 86 60 82C60 66 56 48 51 36C46 48 42 66 42 82C42 86 41 90 39 96L21 96C23 90 29 88 30 82C28 66 24 54 22 36C23 26 26 16 30 4Z",
+        "own",
+      ],
+    ],
+    lines: ["M29 9C40 11 62 11 73 9", "M51 10L51 36"],
+  },
+  thigh: stockings(5, true),
+  knee: stockings(26, true),
+  crew: stockings(52, false),
+  ankle: stockings(66, false),
+};
+
+/** A sock folded flat. `top` is how far up the leg it comes. */
+const sock = (top: number): Drawing => ({
   parts: [
     [
-      "M32 8L62 8L62 48C62 56 68 60 80 66C94 73 92 92 76 92L50 92C38 92 32 84 32 72Z",
+      `M32 ${top}L62 ${top}L62 48C62 56 68 60 80 66C94 73 92 92 76 92L50 92C38 92 32 84 32 72Z`,
       "own",
     ],
   ],
   lines: [
-    "M32 20L62 20",
-    "M40 9L40 19",
-    "M47 9L47 19",
-    "M54 9L54 19",
+    `M32 ${top + 9}L62 ${top + 9}`,
+    ...[40, 47, 54].map((x) => `M${x} ${top + 1}L${x} ${top + 8}`),
     "M33 74C42 68 48 74 48 91",
   ],
+});
+const SOCKS: Record<HoseHeight, Drawing> = {
+  ankle: sock(42),
+  crew: sock(24),
+  knee: sock(4),
+  thigh: stockings(5, true),
+  waist: stockings(5, true),
 };

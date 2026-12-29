@@ -177,6 +177,11 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     leave_at: time.nullable(),
     entry: z.string().nullable(),
     entry_ready: z.boolean(),
+    goers: z.array(id).min(1).max(20).nullable(),
+    on_shelf: z.boolean(),
+    place_at: z.number().int().min(0).max(1439).nullable(),
+    arrives_at: z.string().nullable(),
+    skipped_from: z.enum(["idea", "planned", "booked", "done"]).nullable(),
     created_at: z.string(),
   }),
   outfits: z.array(id),
@@ -297,6 +302,7 @@ export async function addReturnToStay(
       .from("activities")
       .select("*")
       .eq("trip_id", stay.trip_id)
+      .eq("on_shelf", false)
       .eq("day", on),
   );
   const last = sameDay

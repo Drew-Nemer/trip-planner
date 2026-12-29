@@ -11,8 +11,9 @@ import {
 } from "react";
 import { saved } from "@/components/save-failed";
 import type { Figure } from "@/features/spaces/avatar";
+import type { PackingItem } from "@/lib/database.types";
 import type { Hair } from "../croquis/croquis";
-import type { Slot } from "../garments";
+import { type Slot, slotFor } from "../garments";
 import { useDressing, type Wardrobe } from "../use-dressing";
 import type { Occasion } from "./for-plan";
 import { withHair } from "./hair-note";
@@ -22,6 +23,7 @@ function useRoomState({
   onStyling,
   figure,
   occasion,
+  elsewhere = {},
   ...wardrobe
 }: Wardrobe & {
   styling: string | null;
@@ -29,6 +31,8 @@ function useRoomState({
   figure?: Figure;
   /** What the look is for. With nothing on yet, the closet begins with it. */
   occasion?: Occasion | null;
+  /** When she wears a piece in her other looks: "Sat", first day first. */
+  elsewhere?: Record<string, string[]>;
 }) {
   const dressing = useDressing(wardrobe);
   const [, startTransition] = useTransition();
@@ -37,6 +41,9 @@ function useRoomState({
 
   const { wearing, wornHere, slot, looking, wearingOnly, locked } = dressing;
   const bare = dressing.on.length === 0;
+  /** The closet shows only what she wears on other days. */
+  const [openedOtherDays, setAtOtherDays] = useState(false);
+  const atOtherDays = openedOtherDays && !locked;
   /** Her hair is being changed, rather than something she puts on. */
   const atHair = openedHair && !locked;
   /** With nothing on she looked at one part of the closet by herself. */
@@ -48,7 +55,7 @@ function useRoomState({
       looking && !dressing.packed.includes(looking.id)
       ? looking
       : undefined
-    : wearingOnly
+    : wearingOnly || atOtherDays
       ? looking
       : looking?.slot === slot
         ? looking
@@ -70,13 +77,29 @@ function useRoomState({
     setHair: (style: Hair["style"] | null) => writeNote(withHair(note, style)),
     atHair,
     openHair: () => {
-      if (!dressing.refuse()) setAtHair(true);
+      if (dressing.refuse()) return;
+      setAtHair(true);
+      setAtOtherDays(false);
+    },
+    atOtherDays,
+    /** What she wears on other days, with when, in the trip's order. */
+    otherDays: Object.entries(elsewhere).flatMap(([id, when]) => {
+      const piece = dressing.closet.find((each) => each.id === id);
+      return piece ? [{ ...piece, slot: slotFor(piece), when }] : [];
+    }),
+    showOtherDays: () => {
+      if (dressing.refuse()) return;
+      setAtHair(false);
+      if (wearingOnly) dressing.toggleWearing();
+      dressing.setPicked(null);
+      setLookedElsewhere(true);
+      setAtOtherDays(true);
     },
     /** Nothing is on her yet. */
     bare,
     /** What the first pieces are for, while they are what the closet shows. */
     occasion:
-      bare && !lookedElsewhere && !atHair && !wearingOnly
+      bare && !lookedElsewhere && !atHair && !wearingOnly && !atOtherDays
         ? occasion
         : undefined,
     chosen: atHair ? undefined : chosen,
@@ -84,9 +107,20 @@ function useRoomState({
     open: (part: Slot) => {
       if (dressing.refuse()) return;
       setAtHair(false);
+      setAtOtherDays(false);
       setLookedElsewhere(true);
       dressing.setPicked(null);
       dressing.open(part);
+    },
+    /** Puts on a piece from anywhere, and turns the closet to its part. */
+    start: (piece: PackingItem) => {
+      const part = slotFor(piece);
+      if (dressing.refuse()) return;
+      setAtHair(false);
+      setAtOtherDays(false);
+      dressing.open(part);
+      dressing.putOn(piece);
+      dressing.setPicked(piece.id);
     },
     /**
      * Turns to a piece she wears, to change or swap it. While the look is
@@ -97,12 +131,14 @@ function useRoomState({
       if (!piece || (dressing.packed.includes(id) && dressing.refuse())) return;
       if (locked) return dressing.setPicked(id);
       setAtHair(false);
+      setAtOtherDays(false);
       if (!wearingOnly) dressing.open(piece.slot);
       dressing.setPicked(id);
     },
     /** Leaves the closet for only what she has on. */
     showWorn: () => {
       setAtHair(false);
+      setAtOtherDays(false);
       if (!wearingOnly) dressing.toggleWearing();
     },
   };
