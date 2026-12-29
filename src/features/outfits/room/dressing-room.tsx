@@ -17,7 +17,7 @@ import { useKeyboard } from "./keyboard";
 import { LookLock, Unlock } from "./look-lock";
 import { Nobody } from "./nobody";
 import styles from "./room.module.css";
-import { Scenery, type View } from "./scenery";
+import { Scenery } from "./scenery";
 import { SmallBag } from "./small-bag";
 import { WornTiles } from "./worn-tiles";
 
@@ -30,13 +30,14 @@ import { WornTiles } from "./worn-tiles";
  */
 export function DressingRoom({
   name,
-  view = "mountains",
+  view,
   weather,
   children,
 }: {
   /** The look's name. */
   name: string;
-  view?: View;
+  /** What is outside the window: `WindowView`. */
+  view?: ReactNode;
   /** What the weather will be, if it is known. */
   weather?: ReactNode;
   /** The strip on top. */

@@ -69,9 +69,23 @@
   left: calc(var(--mid) - 112 * var(--u));
   width: calc(224 * var(--u));
   height: calc(358 * var(--u));
+  overflow: hidden;
   border-radius: calc(112 * var(--u)) calc(112 * var(--u)) 0 0;
-  background-size: cover;
-  background-position: bottom;
+  background: linear-gradient(#cfe3ee, #eef3f1);
+}
+.place {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  animation: dawn 300ms ease-out;
+}
+@keyframes dawn {
+  from {
+    opacity: 0;
+  }
 }
 .frame {
   top: calc(var(--foot) - 538 * var(--u));

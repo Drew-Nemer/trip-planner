@@ -43,6 +43,9 @@ export type Piece = { id: string; name: string; slot: Slot; look?: unknown };
 const AT_HOME = /pajama|pyjama|\bpjs?\b|nightgown|nightie|robe\b|lingerie/i;
 const SPORTY =
   /\bski|snow|thermal|base ?layer|fleece|parka|legging|jogger|sweat|hik/i;
+/** Soft enough to sleep in when nothing was packed for that. */
+const SOFT =
+  /jogger|legging|sweat|lounge|hoodie|fleece|yoga|\btee\b|t-?shirt|henley|tank|cardigan|slipper/i;
 const SHINY = new Set(["satin", "velvet", "lace", "sequin"]);
 const WARM = new Set([
   "knit",
@@ -125,6 +128,22 @@ function everyday(look: Look): number {
   }
 }
 
+function soft(look: Look): number {
+  // Nobody lies down in a coat, or in shoes other than slippers.
+  if (look.draw === "outer" && look.style !== "cardigan") return -9;
+  if (look.draw === "shoes") return look.style === "slippers" ? 3 : -9;
+  if (SPORTY.test(look.name) && !SOFT.test(look.name)) return -9;
+  const { material } = look;
+  const stiff =
+    ("denim" in look && look.denim) || ("boned" in look && look.boned);
+  return (
+    (SOFT.test(look.name) ? 4 : 0) +
+    (material === "knit" || material === "fuzzy" ? 1 : 0) -
+    (stiff ? 4 : 0) -
+    (material && SHINY.has(material) ? 1 : 0)
+  );
+}
+
 /** How well it keeps the cold out, about -3 to 4. */
 function warmth(look: Look): number {
   let sum = look.material && WARM.has(look.material) ? 1 : 0;
@@ -146,7 +165,7 @@ function fit(piece: Piece, look: Look, mood: Mood, air: Air | null): number {
   const swims = look.draw === "swim";
   const sleeps = AT_HOME.test(piece.name);
   if (mood === "water") return swims ? 9 : sleeps ? 2 : everyday(look);
-  if (mood === "sleep") return sleeps ? 9 : swims ? -9 : 0;
+  if (mood === "sleep") return sleeps ? 9 : swims ? -9 : soft(look);
   if (swims || sleeps) return -9;
   const suits =
     mood === "dressy"

@@ -25,7 +25,8 @@ import { dressingFor } from "./dressing-for";
 import { DressingRoom } from "./dressing-room";
 import { LookMenu } from "./look-menu";
 import { occasionOf } from "./occasion";
-import { Room, type View } from "./scenery";
+import { Room } from "./scenery";
+import { WindowView } from "./window-view";
 
 /**
  * One look, worn and ready to be changed: the strip on top, her on the
@@ -41,7 +42,6 @@ export async function LookRoom({
   closeHref = `${routes.outfits(spaceKey, tripId)}#outfit-${outfitId}`,
   views,
   place,
-  view,
   others,
   looks,
 }: {
@@ -63,8 +63,6 @@ export async function LookRoom({
   looks: string[];
   /** Moves a look without a plan in its day; stands with its name and plans. */
   place?: ReactNode;
-  /** What is outside the window. */
-  view?: View;
 }) {
   const [trip, links, packingItems, bags, people, activities] =
     await Promise.all([
@@ -142,7 +140,16 @@ export async function LookRoom({
         >
           <DressingRoom
             name={outfit.name}
-            view={view}
+            view={
+              <Suspense>
+                <WindowView
+                  spaceKey={spaceKey}
+                  trip={trip}
+                  outfit={outfit}
+                  activities={activities}
+                />
+              </Suspense>
+            }
             weather={
               <Suspense>
                 <OutfitWeather
