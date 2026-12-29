@@ -364,7 +364,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Something happens there?",
-        body: "Open that plan, then its place. Likely places stand first, and the hotel, home and places you’ve used are one tap each. A new one can be a name, an address or a pasted map link.",
+        body: "Open that plan, then its place. Likely places stand first, then the hotel, home and places you’ve used. A new one can be a name, an address or a pasted map link.",
       },
     ],
   },
