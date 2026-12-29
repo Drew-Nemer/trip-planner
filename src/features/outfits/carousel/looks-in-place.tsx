@@ -88,7 +88,7 @@ export async function LooksInPlace({
           <SceneryPicture scene={scene} />
           <div className={`${frost("open")} relative rounded-3xl`}>
             <Empty icon={AREA_ICONS.outfits} title="No looks yet">
-              Tap + Look for the first one. Here it stands in the place it is
+              Add the first one at the top. Here it stands in the place it is
               for, and a swipe goes on to the next.
             </Empty>
           </div>

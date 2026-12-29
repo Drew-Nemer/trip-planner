@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS } from "@/components/icons";
 import { frost } from "@/components/kit/day";
-import { Sheet } from "@/components/sheet";
 import { AddButton } from "@/features/navigation/add-button";
 import type { DayTurn, OneOf } from "@/features/navigation/title-bar";
 import { OBJECTS } from "@/features/pictures/set";
@@ -23,7 +22,7 @@ import { Bay, Bays, MANY_DAYS } from "./bay";
 import { fitOf } from "./fit";
 import { carouselHref, shelvesHref } from "./hrefs";
 import { MoveLook } from "./move-look";
-import { type LookFor, NewLook } from "./new-look";
+import { NewLook, StartLook } from "./new-look";
 import {
   canWearFor,
   partShelves,
@@ -199,63 +198,57 @@ export const looksInOrder = ({ shelves }: WardrobeProps): string[] => [
   ),
 ];
 
-/** A look for a day and no plan, after everything else worn that day. */
-const atEndOf = (shelf: Shelf): LookFor["is"] => ({
-  day: shelf.day as string,
-  place: placeAtEnd(
-    "evening",
-    shelf.stands.map(({ place }) => place),
-  ),
-});
+/** Where a look without a plan goes in each part of a day: after the rest. */
+const partsOf = (stands: Stand[]) =>
+  DAY_PARTS.map(({ key, label }) => ({
+    label,
+    place: placeAtEnd(
+      key,
+      stands.map(({ place }) => place),
+    ),
+  }));
 
 /** "+ Look": for a plan that has none, for another one, or just for a day. */
-export function AddLook(props: WardrobeProps) {
-  const { spaceKey, trip, people, person, day, activities, shelves } = props;
-  const offered = day ? looksOn(shelves, day) : shelves;
-  const days = offered.flatMap((shelf) => {
+export function AddLook({
+  person,
+  day,
+  activities,
+  outfits,
+  shelves,
+}: WardrobeProps) {
+  const looksFor = (plan: Activity) =>
+    outfits.filter(
+      ({ person_id, pieces, plans }) =>
+        pieces.length > 0 &&
+        (!person || !person_id || person_id === person.id) &&
+        plans.some(({ id }) => id === plan.id),
+    ).length;
+  const days = (day ? looksOn(shelves, day) : shelves).flatMap((shelf) => {
     const on = shelf.day;
     if (!on) return [];
-    const plans = activities.filter((plan) => plan.day === on);
+    const plans = activities
+      .filter((plan) => plan.day === on && canWearFor(plan))
+      .map((plan) => ({
+        id: plan.id,
+        title: plan.title,
+        time: plan.start_time && formatTime(plan.start_time),
+        picture: objectFor(plan),
+        looks: looksFor(plan),
+      }));
     return [
       {
+        day: on,
         label: formatShortDay(on),
-        options: [
-          ...plans.filter(canWearFor).map((plan) => ({
-            value: plan.id,
-            label: [plan.title, plan.start_time && formatTime(plan.start_time)]
-              .filter(Boolean)
-              .join(", "),
-            is: plan.id,
-          })),
-          {
-            value: on,
-            label: `${formatWeekday(on)}, no plan`,
-            is: atEndOf(shelf),
-          },
-        ],
+        plans,
+        parts: partsOf(shelf.stands),
       },
     ];
   });
-  // What has nothing yet comes first, since that is what is usually meant.
-  const missing = offered
-    .flatMap(({ stands }) => stands)
-    .find(({ outfit }) => !outfit)?.plan;
-  const all = days.flatMap(({ options }) => options);
-  const start = all.find(({ value }) => value === missing?.id) ?? all.at(-1);
-  if (!start) return null;
+  if (days.length === 0) return null;
   return (
     <span data-tour="outfits-add" className="inline-flex">
       <AddButton adds="Look" title="New look">
-        <NewLook
-          key={person?.id}
-          spaceKey={spaceKey}
-          tripId={trip.id}
-          people={people}
-          personId={person?.id ?? null}
-          askWho
-          days={days}
-          start={start}
-        />
+        <NewLook days={days} wearer={person?.id ?? null} />
       </AddButton>
     </span>
   );
@@ -271,8 +264,8 @@ export function Wardrobe(props: WardrobeProps) {
       {outfits.length === 0 && isEmpty && (
         <div className={`${frost("open")} mb-5 rounded-3xl`}>
           <Empty icon={AREA_ICONS.outfits} title="No looks yet">
-            One for the drive, one for dinner, one for the slopes. Tap + Look,
-            and what you put on it joins the packing list.
+            One for the drive, one for dinner, one for the slopes. Add the first
+            at the top, and what you put on it joins the packing list.
           </Empty>
         </div>
       )}
@@ -355,7 +348,7 @@ function OneDay(props: WardrobeProps & { day: string }) {
   const plans = activities.filter((plan) => plan.day === day);
   const parts = partShelves(stands, plans);
   return (
-    <Bays count={parts.length} fit={fitOf(parts)}>
+    <Bays count={parts.length} fit={fitOf(parts, { told: true })}>
       {parts.map(({ part, label, line, stands: here }) => (
         <Bay
           key={part}
@@ -401,41 +394,22 @@ function Told({ stand, all }: { stand: Stand; all: Stand[] }) {
 
 /** The plus on a part of the day: a look there, with no plan needed. */
 function AddHere({
-  spaceKey,
-  trip,
-  people,
   person,
   day,
   part,
   stands,
 }: WardrobeProps & { day: string; part: DayPart; stands: Stand[] }) {
   const label = DAY_PARTS.find(({ key }) => key === part)?.label ?? "";
-  const when = `${formatWeekday(day)} ${label.toLowerCase()}`;
+  const places = stands.map(({ place }) => place);
   return (
-    <Sheet
-      title={when}
-      triggerLabel={`Add a look for ${when}`}
-      triggerClassName={`${frost("button")} ${styles.addButton} press`}
-      trigger={<Plus className="size-5.5" strokeWidth={2.2} aria-hidden />}
+    <StartLook
+      wornFor={{ day, place: placeAtEnd(part, places) }}
+      wearer={person?.id ?? null}
+      label={`Add a look for ${formatWeekday(day)} ${label.toLowerCase()}`}
+      className={`${frost("button")} ${styles.addButton} press`}
     >
-      <NewLook
-        spaceKey={spaceKey}
-        tripId={trip.id}
-        people={people}
-        personId={person?.id ?? null}
-        start={{
-          value: part,
-          label: when,
-          is: {
-            day,
-            place: placeAtEnd(
-              part,
-              stands.map(({ place }) => place),
-            ),
-          },
-        }}
-      />
-    </Sheet>
+      <Plus className="size-5.5" strokeWidth={2.2} aria-hidden />
+    </StartLook>
   );
 }
 

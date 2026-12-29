@@ -12,8 +12,8 @@ import { frost } from "@/components/kit/day";
 import { rememberStand } from "./show-dressing";
 import styles from "./wardrobe.module.css";
 
-/** How much of a look has to be in view for it to count as in view. */
-const WHOLE = 0.97;
+/** The shelf keeps this free at its two ends, in pixels. */
+const ENDS = 14;
 
 /**
  * What stands on a shelf. When it is more than fits, the shelf slides
@@ -31,8 +31,13 @@ export function Row({ children }: { children: ReactNode }) {
     const slides = shelf.scrollWidth > shelf.clientWidth + 1;
     for (const stand of shelf.children) {
       const box = stand.getBoundingClientRect();
-      const seen = Math.min(box.right, left + width) - Math.max(box.left, left);
-      const isWhole = seen >= Math.min(box.width, width) * WHOLE;
+      // The words beside it stand in its margin.
+      const words = stand.hasAttribute("data-told")
+        ? Number.parseFloat(getComputedStyle(stand).marginRight)
+        : 0;
+      const right = box.right + words;
+      const seen = Math.min(right, left + width) - Math.max(box.left, left);
+      const isWhole = seen >= Math.min(box.width + words, width - ENDS) - 2;
       stand.toggleAttribute("data-cut", slides && !isWhole);
     }
     const next = {
