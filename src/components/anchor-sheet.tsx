@@ -13,15 +13,12 @@ export function AnchorSheet({
   title,
   trigger,
   triggerClassName,
-  triggerLabel,
   children,
 }: {
   id: string;
   title: string;
   trigger: ReactNode;
   triggerClassName?: string;
-  /** Accessible name for the trigger when its content is not text. */
-  triggerLabel?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -49,7 +46,6 @@ export function AnchorSheet({
         type="button"
         id={id}
         className={triggerClassName}
-        aria-label={triggerLabel}
         onClick={() => setOpen(true)}
       >
         {trigger}

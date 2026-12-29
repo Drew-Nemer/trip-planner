@@ -1,13 +1,25 @@
+"use client";
+
 import { Check } from "lucide-react";
+import { useState } from "react";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
-import { Sheet } from "@/components/sheet";
+import { SlidingSegments } from "@/components/kit/motion";
+import { useKept } from "@/components/kit/panel-words";
+import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
+import { saved } from "@/components/save-failed";
+import { FieldRow } from "@/components/saved-field";
 import { setMe } from "@/features/accounts/actions";
 import { removePerson } from "@/features/spaces/actions";
-import type { Person } from "@/lib/database.types";
-import { updatePerson } from "./actions";
-import { detailFacts } from "./details";
-import { PersonForm } from "./person-form";
+import type { Person, PersonSex } from "@/lib/database.types";
+import { cn } from "@/lib/utils";
+import { changePerson } from "./actions";
+import {
+  detailFacts,
+  EARLIEST_BIRTH_YEAR,
+  readBirthYear,
+  SEX_CHOICES,
+} from "./details";
 import { SETTING_LINE, SettingLine } from "./setting-line";
 
 /**
@@ -27,33 +39,91 @@ export function AboutPerson({
   /** With one person there is nobody to tell apart. */
   isAlone: boolean;
 }) {
+  const [isOpen, setOpen] = useState(false);
+  const [isOddYear, setOddYear] = useState(false);
+  const typed = useKept(isOpen);
+  const thisYear = new Date().getFullYear();
+
   return (
-    <Sheet
-      title={`About ${person.name}`}
-      triggerClassName={SETTING_LINE}
-      trigger={
+    <>
+      <button
+        type="button"
+        className={SETTING_LINE}
+        onClick={() => setOpen(true)}
+      >
         <SettingLine title="About" value={detailFacts(person).join(", ")} />
-      }
-    >
-      <div className="space-y-5">
+      </button>
+      <SmallPanel
+        label={`About ${person.name}`}
+        title={
+          <h2 className={cn(PANEL_TITLE, "as-typed")}>About {person.name}</h2>
+        }
+        isOpen={isOpen}
+        mayClose={typed.keep}
+        onClose={() => {
+          setOddYear(false);
+          setOpen(false);
+        }}
+      >
         {!isAlone && (
           <WhoseDevice spaceKey={spaceKey} person={person} isMe={isMe} />
         )}
-        <PersonForm
-          action={updatePerson.bind(null, spaceKey, person.id)}
-          person={person}
-          footer={
-            <ConfirmButton
-              action={removePerson.bind(null, spaceKey, person.id)}
-              confirmLabel="Remove, and keep their things"
-              pendingLabel="Removing…"
-            >
-              Remove
-            </ConfirmButton>
+        <SlidingSegments
+          label="Sex"
+          className="mt-3"
+          value={person.sex ?? ""}
+          options={SEX_CHOICES}
+          onChange={(value) =>
+            saved(() =>
+              changePerson(spaceKey, person.id, {
+                sex: (value || null) as PersonSex | null,
+              }),
+            )
           }
         />
-      </div>
-    </Sheet>
+        <div className="mt-2 rounded-2xl bg-white">
+          <FieldRow
+            label="Year of birth"
+            value={person.birth_year?.toString() ?? ""}
+            placeholder="1992"
+            max={4}
+            oneLine
+            numeric
+            kept={typed}
+            onSave={async (words) => {
+              const birth_year = readBirthYear(words, thisYear);
+              setOddYear(birth_year === undefined);
+              // One that can't be right is not saved, and keeps nobody here.
+              return (
+                birth_year === undefined ||
+                saved(() => changePerson(spaceKey, person.id, { birth_year }))
+              );
+            }}
+          />
+        </div>
+        <p
+          aria-live="polite"
+          // Two lines either way: nothing moves under a finger about to tap.
+          className={cn(
+            "mt-2 min-h-10 px-1.5 text-sm",
+            isOddYear ? "text-clay" : "text-muted-foreground",
+          )}
+        >
+          {isOddYear
+            ? `Not saved: use a year from ${EARLIEST_BIRTH_YEAR} to ${thisYear}.`
+            : "Both are optional. Packing suggestions go by sex. The year isn’t used yet."}
+        </p>
+        <div className="mt-3">
+          <ConfirmButton
+            action={removePerson.bind(null, spaceKey, person.id)}
+            confirmLabel="Remove, and keep their things"
+            pendingLabel="Removing…"
+          >
+            Remove
+          </ConfirmButton>
+        </div>
+      </SmallPanel>
+    </>
   );
 }
 
@@ -72,9 +142,9 @@ function WhoseDevice({
   isMe: boolean;
 }) {
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" className="mt-2">
       {isMe ? (
-        <p className="flex min-h-11 items-center gap-1.5 text-[15px] font-semibold">
+        <p className="flex min-h-11 items-center gap-1.5 px-1.5 text-[15px] font-semibold">
           <Check className="size-4 shrink-0" aria-hidden />
           This is you on this device
         </p>

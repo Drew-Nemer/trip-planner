@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
-import { AnchorSheet } from "@/components/anchor-sheet";
 import { Field } from "@/components/field";
 import { NamePlate } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
@@ -11,7 +10,7 @@ import house from "@/features/pictures/standing/house.webp";
 import { addPerson } from "@/features/spaces/actions";
 import { figureOf } from "@/features/spaces/avatar";
 import { homeNotFound } from "@/features/spaces/home";
-import { HomeForm } from "@/features/spaces/home-form";
+import { HomePanel } from "@/features/spaces/home-panel";
 import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
 import type { Person, Space } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
@@ -75,12 +74,10 @@ export function PeopleSection({
     >
       <ul className="flex items-end gap-1 sm:gap-4">
         <li className="mb-5 ml-auto w-26 shrink-0 lg:w-40">
-          <AnchorSheet
-            id="home"
-            title="Where you leave from"
-            triggerLabel={
-              space.home ? `Home: ${space.home}` : "Add where you leave from"
-            }
+          <HomePanel
+            spaceKey={spaceKey}
+            home={space.home}
+            isNotFound={homeNotFound(space)}
             triggerClassName={cn(STANDS, "w-full")}
             trigger={
               <>
@@ -99,9 +96,7 @@ export function PeopleSection({
                 </NamePlate>
               </>
             }
-          >
-            <HomeForm spaceKey={spaceKey} space={space} />
-          </AnchorSheet>
+          />
         </li>
         {people.length === 0 && (
           <li className="mr-auto shrink-0">
