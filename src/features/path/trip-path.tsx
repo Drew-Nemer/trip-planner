@@ -284,6 +284,8 @@ export function TripPath({
     const trip: RouteDay[] = JSON.parse(shape);
     const sizes: Sizes = {
       ...size.route,
+      // The drawing has some air above the hair.
+      man: size.man * 0.97,
       sign: { ...size.sign, places: boards.map(({ wide }) => wide) },
       plate: {
         tall: PLATE.tall + size.road / 2 + 3,
