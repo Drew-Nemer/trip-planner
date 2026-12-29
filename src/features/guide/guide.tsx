@@ -13,8 +13,13 @@ import { bringIntoView, findTarget, isOccupied, isOffScreen } from "./target";
 
 /** A beat after a trip opens before the tour is offered, so the page is there first. */
 const OFFER_AFTER_MS = 900;
-/** How long a step waits for its control before it shows without a pointer. */
+/** How long a step waits for its page before it shows without a pointer. */
 const PATIENCE_MS = 4000;
+/**
+ * How long it waits for its control once the page is there. A trip may have
+ * none yet, say no bags. One that comes later still gets the pointer.
+ */
+const PATIENCE_ARRIVED_MS = 1500;
 /** The same for a step that moves nobody: its control is there already, or it isn't. */
 const PATIENCE_IN_PLACE_MS = 400;
 /** How often a step checks that its control is still where it was. */
@@ -120,7 +125,7 @@ export function Guide() {
     // Keep looking for as long as the step is up: the control may arrive
     // late on a slow connection, or be redrawn when the page refreshes.
     const since = Date.now();
-    const patience = step.area ? PATIENCE_MS : PATIENCE_IN_PLACE_MS;
+    const patience = step.area ? PATIENCE_ARRIVED_MS : PATIENCE_IN_PLACE_MS;
     let pointingAt: HTMLElement | null | undefined;
     const check = () => {
       const found = findTarget(marker);
