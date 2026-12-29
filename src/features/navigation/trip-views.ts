@@ -28,7 +28,7 @@ export type Days = number | "all";
  */
 export const LEVELS: Record<Look, Days[]> = {
   path: [1, "all"],
-  calendar: [1, 3, 7, "all"],
+  calendar: [1, 3, 5, "all"],
 };
 
 /** What someone is looking at. It is also what the address says. */

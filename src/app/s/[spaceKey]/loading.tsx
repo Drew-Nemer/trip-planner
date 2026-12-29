@@ -7,6 +7,8 @@ import NewTripLoading from "./new/loading";
 import ProfileLoading from "./profile/loading";
 import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
+import CalendarLayout from "./t/[tripId]/(calendar)/layout";
+import CalendarLoading from "./t/[tripId]/(calendar)/loading";
 import DaysLayout from "./t/[tripId]/(days)/layout";
 import DaysLoading from "./t/[tripId]/(days)/loading";
 import LeavingLayout from "./t/[tripId]/(leaving)/layout";
@@ -77,6 +79,7 @@ export default function Loading() {
           outfits: inFrame(WardrobeLayout, WardrobeLoading),
           packing: inFrame(PackingLayout, PackingLoading),
           pets: inFrame(PetsLayout, PetsLoading),
+          schedule: inFrame(CalendarLayout, CalendarLoading),
           todos: inFrame(TodosLayout, TodosLoading),
         }}
         pages={inFrame(PagesLayout, PagesLoading)}
