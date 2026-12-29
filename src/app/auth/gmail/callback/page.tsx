@@ -2,13 +2,21 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
+import { ActionButton } from "@/components/action-button";
 import { frost } from "@/components/kit/day/frost";
+import { LookAgain } from "@/features/accounts/look-again";
+import { lookAgain } from "@/features/accounts/sign-in";
 import { TicketPaper } from "@/features/bookings/ticket-paper";
 import { SceneLoading } from "@/features/first-look/scene-loading";
 import { ScenePage, SceneTitle } from "@/features/first-look/scene-page";
-import { addGmailFinds } from "@/features/gmail/actions";
+import { addGmailFinds, checkGmail } from "@/features/gmail/actions";
 import { FoundBookings } from "@/features/gmail/found-bookings";
-import { GMAIL_CHECK, passFor, readCheck } from "@/features/gmail/google";
+import {
+  GMAIL_CHECK,
+  GMAIL_PATH,
+  passFor,
+  readCheck,
+} from "@/features/gmail/google";
 import {
   plansToOffer,
   readBookingEmails,
@@ -20,6 +28,7 @@ import { ticket } from "@/features/support/objects";
 import {
   ScenePage as NotePage,
   SCENE_BUTTON,
+  SCENE_QUIET,
 } from "@/features/support/scene-page";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
@@ -29,7 +38,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "From your Gmail" };
 
-type Answer = Promise<{ code?: string; state?: string }>;
+type Answer = Promise<{ code?: string; state?: string; again?: string }>;
 
 const PANEL = cn(frost("open"), "rounded-[1.625rem] p-3");
 
@@ -78,6 +87,7 @@ function Note({
   title,
   scene,
   back,
+  onAgain,
   unread = [],
   children,
 }: {
@@ -85,6 +95,8 @@ function Note({
   scene?: Scene;
   /** The trip. Without one it leads to the start. */
   back?: string;
+  /** Asks Google once more, when that may help. */
+  onAgain?: () => Promise<void>;
   unread?: Unread[];
   children: ReactNode;
 }) {
@@ -94,9 +106,19 @@ function Note({
       objects={unread.length > 0 ? [] : [{ picture: ticket, width: 210 }]}
       title={title}
       actions={
-        <Link href={back ?? "/"} className={SCENE_BUTTON}>
-          {back ? "Back to your trip" : "Back to the start"}
-        </Link>
+        <>
+          {onAgain && (
+            <ActionButton action={onAgain} className={SCENE_BUTTON}>
+              Try again
+            </ActionButton>
+          )}
+          <Link
+            href={back ?? "/"}
+            className={onAgain ? SCENE_QUIET : SCENE_BUTTON}
+          >
+            {back ? "Back to your trip" : "Back to the start"}
+          </Link>
+        </>
       }
     >
       {children}
@@ -146,6 +168,17 @@ async function Finds({ answer }: { answer: Answer }) {
   const { code, state } = await answer;
   const check = readCheck((await cookies()).get(GMAIL_CHECK)?.value);
   if (!check) {
+    // A phone can leave the cookies out when it comes straight from Google.
+    const asked = new URLSearchParams(await answer);
+    const next = code && state && lookAgain(asked, 1);
+    if (next) {
+      return (
+        <>
+          <Looking />
+          <LookAgain at={`${GMAIL_PATH}?${next}`} />
+        </>
+      );
+    }
     return (
       <Note title="This check has run out">
         Open your trip and choose “Check my Gmail” again.
@@ -153,15 +186,21 @@ async function Finds({ answer }: { answer: Answer }) {
     );
   }
   const back = routes.trip(check.spaceKey, check.tripId);
+  const onAgain = checkGmail.bind(null, check.spaceKey, check.tripId);
   const [trip, scene] = await Promise.all([
     getTrip(check.spaceKey, check.tripId),
     sceneOfTrip(check.spaceKey, check.tripId),
   ]);
   if (!code || state !== check.state) {
     return (
-      <Note title="Gmail wasn’t checked" scene={scene} back={back}>
-        Nothing was read and nothing changed. You can try again, or paste a
-        booking email behind the plus.
+      <Note
+        title="Gmail wasn’t checked"
+        scene={scene}
+        back={back}
+        onAgain={onAgain}
+      >
+        Nothing was read and nothing changed. You can also paste a booking email
+        behind the plus.
       </Note>
     );
   }
@@ -179,9 +218,13 @@ async function Finds({ answer }: { answer: Answer }) {
   })();
   if (!found) {
     return (
-      <Note title="Gmail couldn’t be read just now" scene={scene} back={back}>
-        Nothing changed. You can try again, or paste a booking email behind the
-        plus.
+      <Note
+        title="Gmail couldn’t be read just now"
+        scene={scene}
+        back={back}
+        onAgain={onAgain}
+      >
+        Nothing changed. You can also paste a booking email behind the plus.
       </Note>
     );
   }

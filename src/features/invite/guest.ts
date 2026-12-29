@@ -1,7 +1,15 @@
+import { SIGN_IN_FAILED } from "@/features/accounts/sign-in";
 import { NO_NAME } from "@/features/spaces/names";
 
-/** Who an invite's address says sent it and who it is for, by id. */
-export type InviteFrom = { by?: string; to?: string };
+/**
+ * Who an invite's address says sent it and who it is for, by id. `sign-in`
+ * is there when they came back from Google without having signed in.
+ */
+export type InviteFrom = {
+  by?: string;
+  to?: string;
+  [SIGN_IN_FAILED]?: string;
+};
 
 /** Answers "Which one is you?" for someone who is not on the list yet. */
 export const NEW_GUEST = "new";
