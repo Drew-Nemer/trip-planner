@@ -1,3 +1,4 @@
+import { fileItem } from "@/features/packing/words";
 import type { GarmentSlot, PackingItem } from "@/lib/database.types";
 import { brandSlot } from "./croquis/brands";
 
@@ -358,10 +359,17 @@ export function slotByName(name: string): Slot | null {
 
 /**
  * Where a piece typed under one part of an outfit goes: where its name says,
- * or where its brand is known for ("Levi's" are jeans), or where it was typed.
+ * or where its brand is known for ("Levi's" are jeans), or with its own kind of
+ * thing ("Red lipstick" is beauty), or where it was typed.
  */
 export function slotTyped(name: string, under: Slot): Slot {
-  return slotByName(name) ?? brandSlot(name) ?? under;
+  const said = slotByName(name) ?? brandSlot(name);
+  if (said) return said;
+  // A lipstick is no top, whatever was looked at when it was typed.
+  const { category } = fileItem(name);
+  return category === "clothing" || category === "other"
+    ? under
+    : slotFor({ name, category });
 }
 
 // A brand only decides for things that are worn: "Travel docs" are papers.

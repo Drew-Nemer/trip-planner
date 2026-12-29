@@ -13,7 +13,14 @@ import { startLook } from "./start-look";
  * is put on it. With `replace` the stage takes the place of this step in the
  * browser's history.
  */
-export function useStartLook({ replace = false } = {}) {
+export function useStartLook({
+  replace = false,
+  onStarted,
+}: {
+  replace?: boolean;
+  /** Called on the way to the stage, to close what it was started from. */
+  onStarted?: () => void;
+} = {}) {
   const { spaceKey, tripId } = useParams<{
     spaceKey: string;
     tripId: string;
@@ -29,6 +36,7 @@ export function useStartLook({ replace = false } = {}) {
         started = await startLook(spaceKey, tripId, wornFor, who);
       });
       if (!isSaved) return;
+      onStarted?.();
       const stage = routes.outfit(spaceKey, tripId, started);
       if (replace) router.replace(stage);
       else router.push(stage);

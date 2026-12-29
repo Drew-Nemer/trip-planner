@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { frost } from "@/components/kit/day";
+import { glide } from "@/components/kit/motion/flights";
 import { formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { GhostFigure } from "../ghost-figure";
@@ -45,7 +46,7 @@ export function LookRow({
     const its = look.getBoundingClientRect();
     const inside = box.getBoundingClientRect();
     const middle = its.left - inside.left - (inside.width - its.width) / 2;
-    box.scrollBy({ left: middle, behavior: "smooth" });
+    box.scrollBy({ left: middle, behavior: glide() });
   }, [current, slides]);
 
   return (
