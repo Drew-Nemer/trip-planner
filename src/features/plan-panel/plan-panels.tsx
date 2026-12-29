@@ -9,7 +9,8 @@ import { getShownTimings } from "@/features/itinerary/shown-timings";
 import { isWornIn, shownChoice } from "@/features/outfits/choices";
 import { slotFor } from "@/features/outfits/garments";
 import { getOutfitLinks } from "@/features/outfits/queries";
-import { listPackingItems } from "@/features/packing/queries";
+import { inNoBag } from "@/features/packing/group";
+import { listBags, listPackingItems } from "@/features/packing/queries";
 import { OwnPhotos } from "@/features/photos/own-photos";
 import { listPhotos } from "@/features/photos/store";
 import { landOn, landsOf, sceneOfPlan } from "@/features/pictures/lands";
@@ -53,6 +54,7 @@ export async function PlanPanels({
     activities,
     links,
     packingItems,
+    { onTrip: bags },
     people,
     timings,
     photos,
@@ -68,6 +70,7 @@ export async function PlanPanels({
     listActivities(spaceKey, tripId),
     getOutfitLinks(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
+    listBags(spaceKey, tripId),
     listPeople(spaceKey),
     getShownTimings(spaceKey, tripId),
     listPhotos(spaceKey, tripId),
@@ -169,6 +172,7 @@ export async function PlanPanels({
   );
 
   const items = new Map(packingItems.map((item) => [item.id, item]));
+  const loose = new Set(inNoBag(packingItems, bags));
   const looks: OpenableLook[] = links.outfits.map((outfit) => ({
     outfit,
     pieces: links.items
@@ -185,6 +189,7 @@ export async function PlanPanels({
         look: item.look,
         packed: item.packed,
         packed_at: item.packed_at,
+        loose: loose.has(item) ? item : undefined,
       })),
   }));
 
@@ -200,6 +205,7 @@ export async function PlanPanels({
           days={days}
           plans={plans}
           looks={looks}
+          bags={bags}
           people={people}
           me={me?.id ?? null}
           home={ground.home?.home ?? null}
