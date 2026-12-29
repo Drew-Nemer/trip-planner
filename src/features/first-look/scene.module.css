@@ -22,7 +22,7 @@
   z-index: -1;
   inset: 0 0 auto;
   height: 100lvh;
-  background: #e6eff4;
+  background: linear-gradient(#e2edf3, #f3f1ea);
   pointer-events: none;
 }
 .layer {
@@ -89,9 +89,27 @@ a.corner:not([aria-label]) {
   overflow-wrap: anywhere;
 }
 
-.title[data-small] {
+.title[data-size="small"] {
   font-size: 26px;
   line-height: 32px;
+}
+.title[data-size="large"] {
+  font-size: 44px;
+  line-height: 48px;
+}
+
+/* A low screen keeps its room for the figure and the button. */
+@media (max-height: 700px) {
+  .title {
+    margin-top: 2px;
+    padding-inline: 0;
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .title[data-size="large"] {
+    font-size: 36px;
+    line-height: 40px;
+  }
 }
 
 /* ---- Who stands there --------------------------------------------------- */
@@ -104,13 +122,22 @@ a.corner:not([aria-label]) {
   justify-content: center;
   min-height: 210px;
 }
+@media (max-height: 620px) {
+  .ground {
+    min-height: 170px;
+  }
+}
 /* The drawing keeps empty room at its sides, for a wide coat or a bag. It may
-   overlap whatever stands next to it, but never makes the page wider. */
+   overlap whatever stands next to it, but never makes the page wider. Placed
+   and not laid out, because only then does every browser know the height it
+   is a share of. */
 .stander {
-  position: relative;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
   display: block;
-  flex: none;
   height: min(100%, var(--tall));
+  transform: translateX(-50%);
   aspect-ratio: 240 / 560;
 }
 .stander > svg {
@@ -133,8 +160,12 @@ a.corner:not([aria-label]) {
     rgb(60 44 60 / 0)
   );
 }
+.stander[data-new]::before {
+  content: none;
+}
 .plate {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   max-width: 100%;
@@ -151,6 +182,110 @@ a.corner:not([aria-label]) {
 .plate[data-chosen] {
   background: var(--primary);
   color: var(--primary-foreground);
+}
+
+/* ---- Several people ----------------------------------------------------- */
+
+.crowd {
+  min-height: 250px;
+}
+/* Side by side while they fit, and otherwise a row to swipe through, as wide
+   as the screen also where the words above it are not. */
+.row {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+  padding: 26px 10px 34px;
+  scroll-padding-inline: 40px;
+  scrollbar-width: none;
+}
+.one {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: max(114px, min(100% / var(--count), var(--apart)));
+  height: 100%;
+  transition: transform 320ms var(--spring);
+}
+.one[data-tap] {
+  cursor: pointer;
+}
+.one[data-front] {
+  z-index: 1;
+}
+.feet {
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  transform-origin: bottom;
+  transition: transform 320ms var(--spring);
+}
+.one .stander::before {
+  left: 16%;
+  width: 68%;
+}
+.one .plate {
+  max-width: calc(100% + 6px);
+  margin-top: 6px;
+  padding-inline: 11px;
+  font-size: 14px;
+  transition:
+    background-color 200ms,
+    color 200ms;
+}
+.one:has(:focus-visible) .plate {
+  outline: 2.5px solid var(--foreground);
+  outline-offset: 2px;
+}
+/* Whoever is meant steps forward. */
+.row[data-step] .one[data-front] {
+  transform: translateY(26px);
+}
+.row[data-step] .one[data-front] .feet {
+  transform: scale(1.16);
+}
+.arrives {
+  animation: step-in 420ms var(--spring) both;
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+/* A name typed under someone's feet. 16px text or more keeps iOS from
+   zooming in on it. */
+.plateField {
+  field-sizing: content;
+  min-width: min(108px, 100%);
+  max-width: calc(100% + 8px);
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--card);
+  color: var(--foreground);
+  caret-color: #4c46c9;
+  font-family: var(--display-family);
+  font-size: 19px;
+  font-style: italic;
+  font-weight: 600;
+  font-variation-settings: "opsz" var(--display-opsz);
+  line-height: 28px;
+  text-align: center;
+  outline: 2.5px solid var(--foreground);
+}
+.plateField::placeholder {
+  color: #5d5d68;
 }
 
 /* ---- What is tapped ----------------------------------------------------- */
@@ -209,7 +344,12 @@ a.corner:not([aria-label]) {
   .layer[data-state="in"] {
     animation-duration: 1ms;
   }
-  .button {
+  .button,
+  .one,
+  .feet {
     transition: none;
+  }
+  .arrives {
+    animation: none;
   }
 }
