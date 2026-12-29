@@ -517,7 +517,7 @@ const PRINTS: [RegExp, Print][] = [
   [/houndstooth|dogtooth/, "houndstooth"],
   [/gingham|checkerboard|checkered/, "gingham"],
   [
-    /pin ?strip|banker|bengal|chalk[- ]?strip|ticking|vertical strip|strip.*(button|oxford|dress shirt|blouse|trousers|pants|suit|blazer|waistcoat)/,
+    /pin ?strip|banker|bengal|chalk[- ]?strip|ticking|vertical strip|strip.*(button|oxford|dress shirt|blouse|trousers|pants|\bsuit|blazer|waistcoat)/,
     "pinstripe",
   ],
   [/strip|breton|rugby/, "stripes"],

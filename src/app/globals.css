@@ -919,6 +919,15 @@ dialog.plan-panel::backdrop {
     backdrop-filter: none;
   }
 }
+/* A panel at the right of a computer's screen would lie on the ends of the
+   day list, where people stand in their looks. The list is 38.75rem wide and
+   in the middle: it moves left by as much as that takes, and never off the
+   screen. */
+@media (min-width: 64rem) {
+  body:has(dialog[data-beside-list][open]) [data-day-list] {
+    --aside: min(0px, max(50vw - 45.125rem, 19.375rem - 50vw));
+  }
+}
 @keyframes plan-panel-in {
   from {
     opacity: 0;

@@ -266,7 +266,7 @@ describe("stays", () => {
   it("offers to add the first night with none", () => {
     const [one] = found("no-stay", [lodge({ end_day: SUN })]);
     expect(one).toMatchObject({
-      short: "No stay on Sun, Mar 7",
+      short: "No stay for 1 night",
       fix: { do: "add", category: "lodging", day: SUN },
     });
   });

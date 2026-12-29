@@ -13,17 +13,20 @@ import type { LookPiece } from "./types";
 const MOST = 6;
 
 /**
- * What is worn, as small pictures. A piece that is packed is simply there;
- * one that is not has a red edge and says so. A tap packs it, and another tap
- * takes it out again.
+ * What is worn, as small pictures. A piece that is packed is simply there. One
+ * that is not has a dashed edge, and shortly before leaving a red one that
+ * says so. A tap packs it, and another tap takes it out again.
  */
 export function Clothes({
   pieces,
   spaceKey,
+  isUrgent,
   look,
 }: {
   pieces: LookPiece[];
   spaceKey: string;
+  /** They leave soon, so what is not packed is in red. */
+  isUrgent: boolean;
   /** Where the whole look is, when it is more than fits here. */
   look: string;
 }) {
@@ -42,7 +45,7 @@ export function Clothes({
         .sort((a, b) => Number(missing.has(b.id)) - Number(missing.has(a.id)))
         .slice(0, MOST - 1);
   const more = shown.length - row.length;
-  const labelled = row.some((piece) => !piece.packed);
+  const labelled = isUrgent && row.some((piece) => !piece.packed);
   return (
     <ul
       aria-label="What to wear"
@@ -58,13 +61,15 @@ export function Clothes({
             className={`press grid h-14 w-full cursor-pointer place-items-center rounded-[15px] bg-white ${
               piece.packed
                 ? "ring-1 ring-[#111114]/10"
-                : "ring-[2.5px] ring-[#c22e18]"
+                : isUrgent
+                  ? "ring-[2.5px] ring-[#c22e18]"
+                  : "border-[1.5px] border-dashed border-[#302c7c]/50"
             }`}
             onClick={() => tick([piece.id], !piece.packed)}
           >
             <PiecePicture piece={piece} />
           </button>
-          {!piece.packed && (
+          {isUrgent && !piece.packed && (
             <span
               aria-hidden
               className="pointer-events-none absolute -bottom-[11px] left-1/2 h-5 -translate-x-1/2 rounded-[7px] bg-[#c22e18] px-[7px] text-[11.5px] leading-5 font-extrabold whitespace-nowrap text-white"

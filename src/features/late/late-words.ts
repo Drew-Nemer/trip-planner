@@ -2,7 +2,7 @@
 import type { PlanSlot } from "@/features/itinerary/slots";
 import { formatDrive } from "@/features/travel/timing";
 import { formatTime } from "@/lib/dates";
-import type { LateMove, LateTight, LateTrouble } from "./late";
+import type { LateMove, LateSkip, LateTight, LateTrouble } from "./late";
 
 /** What changes on a plan: when it starts, or only when it is over. */
 export function moveWords({ from, to }: Pick<LateMove, "from" | "to">): {
@@ -45,6 +45,17 @@ export const tightWords = ({ title, left }: LateTight) =>
   left > 0
     ? `${title} still works, with ${formatDrive(left)} to spare.`
     : `${title} still works, with nothing to spare.`;
+
+export const skipWords = ({ title, makes }: LateSkip) =>
+  makes
+    ? `Leave out ${title}, and you’re on time for ${makes.title} at ${formatTime(makes.at)}.`
+    : `There’s no time for ${title} before that.`;
+
+/** What the one button does. */
+export function doWords(moves: LateMove[], skip: LateSkip | null): string {
+  if (skip) return moves.length === 0 ? "Leave it out" : "Do that";
+  return moves.length === 1 ? "Move it" : `Move these ${moves.length}`;
+}
 
 /** What is said once the plans were moved, and which ones were left alone. */
 export function movedWords(moves: LateMove[], moved: string[]): string {
