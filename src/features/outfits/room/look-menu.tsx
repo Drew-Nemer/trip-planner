@@ -13,10 +13,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ABOUT_ID } from "./about-panel";
 import { MenuChoice } from "./menu-choice";
 
 const FIGURE_ID = "dress-figure";
-const ABOUT_ID = "about-look";
 
 /**
  * The strip's View button while one look is open: back to all of them, and
@@ -36,7 +36,7 @@ export function LookMenu({
   views?: ReactNode;
   /** The other people's looks: lines after "One look". */
   others?: ReactNode;
-  /** The panel with the look's name, plans and notes. */
+  /** The panel with the look's name, plans and note. */
   about: ReactNode;
   /** Whose look it is; nobody's has no figure of its own to change. */
   person?: string;
@@ -80,15 +80,7 @@ export function LookMenu({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Sheet
-        title="About this look"
-        trigger={null}
-        triggerId={ABOUT_ID}
-        triggerLabel="Name, plans and notes"
-        triggerClassName="hidden"
-      >
-        {about}
-      </Sheet>
+      {about}
       {person && (
         <Sheet
           title={`${person}’s figure`}

@@ -183,6 +183,14 @@ export function Keep({
   return null;
 }
 
+/** Starts with one person's things, until someone else is picked. */
+export function StartWith({ tripId, who }: { tripId: string; who: string }) {
+  useEffect(() => {
+    if (!keptIn(tripId).who) keepPlace(tripId, { who });
+  }, [tripId, who]);
+  return null;
+}
+
 /** Put on the bookings, which leave the day and the look as they were. */
 export function KeepBookings({ tripId }: { tripId: string }) {
   useEffect(() => keepPlace(tripId, { bookings: true }), [tripId]);
