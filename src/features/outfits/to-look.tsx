@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { type ReactNode, useTransition } from "react";
-import { saved } from "@/components/save-failed";
+import { useParams } from "next/navigation";
+import type { ReactNode } from "react";
 import { useKept } from "@/features/navigation/trip-place";
 import { useLooks } from "@/features/plan-panel/panel-host";
 import type { Activity } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { startLook } from "./start-look";
+import { useStartLook } from "./use-start-look";
 import { whoseLook } from "./whose-look";
 
 /**
@@ -50,10 +49,9 @@ export function ToLook({
     spaceKey: string;
     tripId: string;
   }>();
-  const router = useRouter();
   const { looks, people } = useLooks();
   const asked = useKept(tripId).who;
-  const [pending, startTransition] = useTransition();
+  const { pending, start } = useStartLook({ replace });
 
   // The one of whoever was on screen last, where several are dressed.
   const outfits = looks.map(({ outfit }) => outfit);
@@ -80,21 +78,11 @@ export function ToLook({
       aria-busy={pending}
       className={cn(className, pending && "animate-pulse")}
       onClick={() => {
-        if (pending) return;
         const who =
           wearer === undefined
             ? whoseLook({ plan, people, looks: outfits, worn, asked })
             : wearer;
-        startTransition(async () => {
-          let started = "";
-          const isSaved = await saved(async () => {
-            started = await startLook(spaceKey, tripId, plan.id, who);
-          });
-          if (!isSaved) return;
-          const stage = routes.outfit(spaceKey, tripId, started);
-          if (replace) router.replace(stage);
-          else router.push(stage);
-        });
+        start(plan.id, who);
       }}
     >
       {children}

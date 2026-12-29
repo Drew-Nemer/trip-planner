@@ -8,6 +8,7 @@ import { modeOf } from "@/features/travel/modes";
 import type { Activity } from "@/lib/database.types";
 import { addDays, eachDay, formatTime, formatWeekday } from "@/lib/dates";
 import { TimeWheel } from "./time-wheel";
+import { nextDay } from "./track";
 import type { TripFacts } from "./types";
 
 /** Where the wheel starts for a plan that has no time yet. */
@@ -64,7 +65,12 @@ export function WhenView({
       ? eachDay(addDays(plan.day, 1), addDays(trip.end_date, 1))
       : days;
 
-  const tab = (which: End, label: string, time: string | null) => {
+  const tab = (
+    which: End,
+    label: string,
+    time: string | null,
+    morning?: string,
+  ) => {
     const on = which === (onEnd ? "end" : "start");
     return (
       <button
@@ -80,7 +86,8 @@ export function WhenView({
               : "border-transparent font-bold text-muted-foreground"
           }`}
         >
-          {label} {time && shortClock(time)}
+          {label} {morning && `${morning} `}
+          {time && shortClock(time)}
         </span>
       </button>
     );
@@ -98,7 +105,7 @@ export function WhenView({
       <div className="mt-2.5 flex items-center justify-center gap-3.5">
         {tab("start", first, start)}
         {isStay || stop ? (
-          tab("end", second, stop)
+          tab("end", second, stop, isStay ? undefined : nextDay(plan))
         ) : start ? (
           <button
             type="button"

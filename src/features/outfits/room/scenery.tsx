@@ -1,20 +1,20 @@
 import type { ReactNode } from "react";
-import { ROOM, VIEWS } from "./pictures";
+import { ROOM } from "./pictures";
 import styles from "./room.module.css";
-
-/** What can be seen through her window. */
-export type View = keyof typeof VIEWS;
 
 const picture = (src: string) => ({ backgroundImage: `url("${src}")` });
 
-/** The wallpaper, the floor, the window and what is outside, the curtains. */
-export function Scenery({ view }: { view: View }) {
+/**
+ * The wallpaper, the floor, the window and what is outside, the curtains.
+ * Until the `view` is known there is only sky.
+ */
+export function Scenery({ view }: { view?: ReactNode }) {
   const layer = (name: string) => `${styles.layer} ${name}`;
   return (
     <div aria-hidden>
       <div className={layer(styles.wall)} style={picture(ROOM.wall)} />
       <div className={layer(styles.floor)} style={picture(ROOM.floor)} />
-      <div className={layer(styles.view)} style={picture(VIEWS[view])} />
+      <div className={layer(styles.view)}>{view}</div>
       <div className={layer(styles.frame)} style={picture(ROOM.frame)} />
       <div
         className={layer(styles.curtain)}
@@ -53,11 +53,11 @@ export function Room({
 }
 
 /** The room before anyone is in it, while the look is on its way. */
-export function EmptyRoom({ view = "mountains" }: { view?: View }) {
+export function EmptyRoom() {
   return (
     <div className={styles.room} aria-busy>
       <div className={styles.stage}>
-        <Scenery view={view} />
+        <Scenery />
       </div>
       {/* Keeps the window where it will be with the looks beside her. */}
       <div className={styles.beside} />

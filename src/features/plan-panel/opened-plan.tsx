@@ -3,6 +3,7 @@
 import {
   CalendarArrowUp,
   Check,
+  MapPin,
   Pencil,
   Plus,
   RedoDot,
@@ -33,6 +34,7 @@ import {
 } from "@/features/itinerary/change-plan";
 import { isTimeIn, wantsOutfit } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
+import { mapLink } from "@/features/itinerary/maps";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
@@ -130,10 +132,12 @@ export function OpenedPlan({
   };
   const back = async () => {
     if (!(await flush())) return;
-    if (path.length === 1) return onClose();
+    // The list of things to add has done its work once one of them is there.
+    const to = path.slice(0, path[path.length - 2] === "add" ? -2 : -1);
+    if (to.length === 0) return onClose();
     forget();
-    if (path[path.length - 2] === "plan") finish();
-    setPath((before) => before.slice(0, -1));
+    if (to[to.length - 1] === "plan") finish();
+    setPath(to);
   };
   useImperativeHandle(
     leaving,
@@ -496,6 +500,24 @@ function Front({
             onOpen={() => onView("booking")}
             onHave={() => act(`Got ${activity.entry}`, { entry_ready: true })}
           />
+        )}
+        {activity.location && plan.findOnMap && !hasMap(plan) && (
+          <a
+            href={mapLink(plan.findOnMap)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Open ${activity.location} in Maps`}
+            className="as-typed mt-1.5 flex min-h-11 items-center gap-2.5 text-[15px] leading-[20px] font-semibold"
+          >
+            <MapPin
+              className="size-[21px] shrink-0 text-[#302c7c]"
+              strokeWidth={2}
+              aria-hidden
+            />
+            <span className="line-clamp-2 min-w-0 break-words underline decoration-[#302c7c]/35 underline-offset-4">
+              {activity.location}
+            </span>
+          </a>
         )}
         {!activity.location &&
           !settled &&

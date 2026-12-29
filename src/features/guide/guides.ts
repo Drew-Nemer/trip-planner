@@ -385,21 +385,41 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "one-day",
+    title: "Go from day to day",
+    summary: "One day on the screen, with what you’ll wear",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-zoom",
+        area: "path",
+        title: "Come closer with the plus",
+        body: "Each day fills the screen. Swipe sideways for the next one, or tap its name at the top.",
+      },
+      {
+        area: "path",
+        title: "Tap what you want to see",
+        body: "A picture opens its plan, the suitcase opens Packing, and tapping you opens your outfit.",
+      },
+    ],
+  },
+  {
     id: "walk-path",
     title: "Walk through the trip",
     summary: "What’s next, and what you’ll wear there",
     group: "trip",
     steps: [
       {
+        target: "plan-zoom",
+        area: "path",
+        title: "Step back with the minus",
+        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+      },
+      {
         target: "path-strip",
         area: "path",
         title: "Slide the little pictures",
         body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
-      },
-      {
-        area: "path",
-        title: "Tap the picture in the middle",
-        body: "The plan you’re standing at opens. To walk to another one, tap its building on the road.",
       },
       {
         area: "path",
@@ -602,6 +622,20 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "pack-look",
+    title: "Pack a look while you dress",
+    summary: "Into the small suitcase beside the figure",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Tap the suitcase in the look",
+        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the look.",
+      },
+    ],
+  },
+  {
     id: "look-without-plan",
     title: "Add a look with no plan",
     summary: "Anywhere between getting up and bed",
@@ -630,17 +664,17 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. In the button under the line, “Each of us” gives everyone their own.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Tap the face beside the box to say whose: “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
-        title: "Or type right into an open bag",
-        body: "Open one and type in Add or find a thing. On a phone, tap Add first. It’s ready for the next one at once, and finds what you already have in any bag.",
+        title: "Check where it goes",
+        body: "The bag beside the box is a guess: a toothbrush goes in your toiletry bag. Tap it to choose another one.",
       },
       {
         area: "packing",
-        title: "Or start from a ready-made list",
-        body: "They’re under the box. Pick one, like Snow day, and tap what you’re taking, or Add all. The amounts fit how long the trip is.",
+        title: "Or tap what this trip asks for",
+        body: "Under the box are ideas for your weather and plans. Lists opens ready-made ones, like Snow day. Tap Done when you have it all.",
       },
     ],
   },

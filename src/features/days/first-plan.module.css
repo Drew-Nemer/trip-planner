@@ -1,0 +1,122 @@
+/* Drawn at 390 by 844. Everything keeps its place above the menu, and she
+   gets shorter on a short screen, so the words stay on open sky. */
+.page {
+  --she: min(
+    13.875rem,
+    100cqh -
+    var(--frame-top) -
+    var(--frame-bottom) -
+    15rem
+  );
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  container: page / size;
+}
+.veil {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 20.5rem;
+  background: linear-gradient(rgb(246 250 252 / 0.72), transparent);
+  pointer-events: none;
+}
+.words {
+  position: absolute;
+  inset: calc(var(--frame-top) + 1.125rem) 1.5rem auto;
+  text-align: center;
+}
+.ground {
+  position: absolute;
+  inset: auto 0 calc(var(--frame-bottom) + 7.875rem);
+  width: min(100%, 27rem);
+  margin-inline: auto;
+}
+.her,
+.suitcase,
+.plane {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+.her {
+  left: 30%;
+  height: var(--she);
+}
+/* The drawing has some empty space below the soles. */
+.her > * {
+  position: relative;
+  height: 100%;
+  transform: translateY(5.8%);
+}
+.suitcase {
+  left: 44.5%;
+  bottom: -0.3125rem;
+  width: calc(var(--she) * 0.315);
+}
+.plane {
+  left: 72.5%;
+  bottom: calc(var(--she) * 0.13);
+  width: calc(var(--she) * 0.675);
+}
+.her::before,
+.suitcase::before,
+.plane::before {
+  content: "";
+  position: absolute;
+  inset: auto -8% 0;
+  aspect-ratio: 100 / 16;
+  transform: translateY(45%);
+  background: radial-gradient(closest-side, rgb(60 44 50 / 0.4), transparent);
+}
+.her::before {
+  inset-inline: 10%;
+}
+.add {
+  position: absolute;
+  bottom: calc(var(--frame-bottom) + 1.8125rem);
+  left: 50%;
+  display: grid;
+  place-content: center;
+  width: 4.75rem;
+  height: 4.0625rem;
+  transform: translateX(-50%);
+  border: 2px dashed #111114;
+  border-radius: 1.25rem;
+  background: rgb(255 255 255 / 0.6);
+  cursor: pointer;
+}
+.add:hover {
+  background: rgb(255 255 255 / 0.85);
+}
+
+@media (min-width: 768px) {
+  .page {
+    --she: min(22rem, 34cqh);
+  }
+  .ground {
+    width: calc(var(--she) * 1.75);
+  }
+}
+/* A computer has the words on the ground at the left and her at the right. */
+@media (min-width: 768px) and (min-aspect-ratio: 1 / 1) {
+  .page {
+    --she: min(26rem, 56cqh);
+  }
+  .veil {
+    inset: auto 0 0;
+    height: 60%;
+    background: linear-gradient(transparent, rgb(246 250 252 / 0.72));
+  }
+  .words {
+    inset: auto auto calc(12cqh + 5.5rem) 9.4cqw;
+    text-align: left;
+  }
+  .add {
+    bottom: 12cqh;
+    left: 9.4cqw;
+    transform: none;
+  }
+  .ground {
+    inset: auto 5cqw 11cqh auto;
+  }
+}

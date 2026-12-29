@@ -9,6 +9,9 @@ export function DoneButton({ onDone }: { onDone: () => void }) {
     <button
       type="button"
       className="press absolute top-3.5 right-3 z-10 flex h-[42px] cursor-pointer items-center gap-1.5 rounded-[14px] bg-[#111114] pr-4 pl-3 text-[15px] font-extrabold text-white before:absolute before:-inset-1"
+      // The field being typed in keeps the cursor until the tap has landed.
+      // Saving it on the way could grow the card and move Done from under it.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onDone}
     >
       <Check className="size-[19px]" strokeWidth={2.8} aria-hidden /> Done

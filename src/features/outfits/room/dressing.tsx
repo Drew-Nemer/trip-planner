@@ -10,6 +10,8 @@ import {
   useTransition,
 } from "react";
 import { saved } from "@/components/save-failed";
+import { withTicks } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
 import type { Figure } from "@/features/spaces/avatar";
 import type { PackingItem } from "@/lib/database.types";
 import type { Hair } from "../croquis/croquis";
@@ -19,13 +21,16 @@ import type { Occasion } from "./for-plan";
 import { withHair } from "./hair-note";
 
 function useRoomState({
+  spaceKey,
+  closet,
   styling,
   onStyling,
   figure,
   occasion,
   elsewhere = {},
   ...wardrobe
-}: Wardrobe & {
+}: Omit<Wardrobe, "onPack"> & {
+  spaceKey: string;
   styling: string | null;
   onStyling: (text: string) => Promise<unknown>;
   figure?: Figure;
@@ -34,10 +39,17 @@ function useRoomState({
   /** When she wears a piece in her other looks: "Sat", first day first. */
   elsewhere?: Record<string, string[]>;
 }) {
-  const dressing = useDressing(wardrobe);
+  const { ticks, tick } = useTicks(spaceKey);
+  const dressing = useDressing({
+    ...wardrobe,
+    closet: withTicks(closet, ticks, "out"),
+    onPack: tick,
+  });
   const [, startTransition] = useTransition();
   const [note, showNote] = useOptimistic(styling ?? "");
   const [openedHair, setAtHair] = useState(false);
+  /** Her bag is seen from close by: on a phone, where the closet's rail is. */
+  const [bagOpen, setBagOpen] = useState(false);
 
   const { wearing, wornHere, slot, looking, wearingOnly, locked } = dressing;
   const bare = dressing.on.length === 0;
@@ -82,12 +94,15 @@ function useRoomState({
   return {
     ...dressing,
     figure,
+    bagOpen,
+    setBagOpen,
     note,
     writeNote,
     setHair: (style: Hair["style"] | null) => writeNote(withHair(note, style)),
     atHair,
     openHair: () => {
       if (dressing.refuse()) return;
+      setBagOpen(false);
       setAtHair(true);
       setAtOtherDays(false);
     },
@@ -112,6 +127,7 @@ function useRoomState({
     /** Turns to one part of the closet, away from her hair. */
     open: (part: Slot) => {
       if (dressing.refuse()) return;
+      setBagOpen(false);
       setAtHair(false);
       setAtOtherDays(false);
       setLookedElsewhere(true);
@@ -131,6 +147,7 @@ function useRoomState({
     pick: (id: string) => {
       const piece = wearing.find((each) => each.id === id);
       if (!piece || (dressing.packed.includes(id) && dressing.refuse())) return;
+      setBagOpen(false);
       if (locked) return dressing.setPicked(id);
       setAtHair(false);
       setAtOtherDays(false);

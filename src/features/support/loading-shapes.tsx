@@ -1,14 +1,15 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import cafe from "@/features/pictures/buildings/cafe.webp";
-import house from "@/features/pictures/buildings/house.webp";
-import viewpoint from "@/features/pictures/buildings/viewpoint.webp";
+import { frost } from "@/components/kit/day/frost";
+import { TicketPaper } from "@/features/bookings/ticket-paper";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import trips from "@/features/trips/trip-pictures.module.css";
 import { useSeenTrip } from "./seen-trip";
 
 const BLOCK = "rounded bg-line";
-const ROWS = ["first", "second"];
+/** Where the scenery goes, for a trip this device has not seen yet. */
+const SKY = "bg-linear-to-b from-[#cfe0ea] to-[#eef3f7]";
 const COLUMNS = ["one", "two", "three"];
 
 /** The calendar on its way: its days side by side, with a few plans in them. */
@@ -19,11 +20,11 @@ function CalendarShape() {
         <div key={column}>
           <div className={`h-7 w-16 ${BLOCK}`} />
           <div
-            className="mt-6 h-20 rounded-xl bg-line"
+            className="mt-6 h-20 rounded-xl bg-white shadow-sm"
             style={{ marginTop: `${1.5 + at * 2.5}rem` }}
           />
-          <div className="mt-10 h-28 rounded-xl bg-line/70" />
-          <div className="mt-6 h-16 rounded-xl bg-line/70" />
+          <div className="mt-10 h-28 rounded-xl bg-white shadow-sm" />
+          <div className="mt-6 h-16 rounded-xl bg-white shadow-sm" />
         </div>
       ))}
     </div>
@@ -39,9 +40,28 @@ function CardsShape() {
   );
 }
 
+/** The to-dos on their way: the trip's scenery, and the panel they stand on. */
+function TodosShape() {
+  const seen = useSeenTrip(usePathname().split("/")[4]);
+  return (
+    <>
+      <div className={`fixed inset-0 -z-1 h-lvh ${SKY}`}>
+        {seen?.scene && (
+          <SceneryPicture
+            scene={seen.scene}
+            className="scene-arrives size-full"
+          />
+        )}
+      </div>
+      <div className={`${frost("open")} h-39 max-w-2xl rounded-3xl`} />
+    </>
+  );
+}
+
 /** The outline of whichever of the trip's reading pages is on its way. */
 export function TripPageShape() {
   const area = usePathname().split("/")[5];
+  if (area === "todos") return <TodosShape />;
   return (
     <div className="animate-pulse">
       {area === "schedule" ? <CalendarShape /> : <CardsShape />}
@@ -49,31 +69,64 @@ export function TripPageShape() {
   );
 }
 
-/** The list of trips on its way: the next one large, the others a line each. */
+/** Your trips on their way: a piece of sky and snow for each, and its name. */
 export function TripListShape() {
   return (
-    <div className="animate-pulse">
-      <div className="card p-5">
-        <div className="flex justify-between gap-3">
-          <div className={`h-9 w-3/5 ${BLOCK}`} />
-          <div className="h-7 w-20 rounded-full bg-line/70" />
-        </div>
-        <div className={`mt-3 h-4 w-2/5 ${BLOCK}`} />
-        <div className="mt-2 h-4 w-1/3 rounded bg-line/70" />
-        <div className="mt-6 h-1.5 rounded-full bg-line" />
-      </div>
-      {ROWS.map((row) => (
-        <div
-          key={row}
-          className="flex min-h-16 items-center gap-3 border-b border-line px-1 py-3"
-        >
-          <div className="flex-1 space-y-2">
-            <div className={`h-4 w-1/2 ${BLOCK}`} />
-            <div className="h-3.5 w-2/3 rounded bg-line/70" />
+    <div className={trips.trips} aria-hidden>
+      {COLUMNS.map((column) => (
+        <div key={column} className={trips.trip}>
+          <div className={`absolute inset-0 ${SKY}`} />
+          <div className={`${trips.words} animate-pulse`}>
+            <div className="h-8 w-4/5 rounded-xl bg-white/80" />
+            <div className="mt-2.5 h-4.5 w-1/2 rounded-lg bg-white/70" />
           </div>
-          <div className="h-6 w-16 rounded-full bg-line/70" />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Where the tickets usually lie: two days, with the next one the largest. */
+const TICKETS = {
+  today: ["min-h-37.5 md:row-span-2", "min-h-17.5", "min-h-17.5"],
+  tomorrow: ["min-h-17.5"],
+};
+
+/** The bookings on their way: blank tickets on the trip's own scenery. */
+export function BookingsShape() {
+  const seen = useSeenTrip(usePathname().split("/")[4]);
+  return (
+    <div aria-hidden className="flex-1">
+      <div className="fixed inset-0">
+        {seen?.scene && (
+          <SceneryPicture
+            scene={seen.scene}
+            className="scene-arrives size-full"
+          />
+        )}
+        <div className="absolute inset-0 bg-linear-to-r from-white/75 via-white/40 to-white/20" />
+      </div>
+      <div className="relative animate-pulse space-y-3 pt-[calc(var(--frame-top)+0.75rem)] pr-2.5 pl-3.25 md:px-9 md:pt-[calc(var(--frame-top)+1.25rem)] lg:space-y-4.5">
+        {Object.entries(TICKETS).map(([day, tickets]) => (
+          <div
+            key={day}
+            className="grid grid-cols-[3.5625rem_minmax(0,1fr)] md:grid-cols-[5.75rem_minmax(0,1fr)]"
+          >
+            <div className={`mt-2.5 h-5 w-10 ${BLOCK}`} />
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[repeat(2,minmax(0,22.125rem))] md:gap-x-3">
+              {tickets.map((size, at) => (
+                <TicketPaper
+                  key={`${day}-${at + 1}`}
+                  stub={null}
+                  className={size}
+                >
+                  <span className="flex-1" />
+                </TicketPaper>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -82,53 +135,10 @@ export function TripListShape() {
 export function FrameShape() {
   return (
     <div aria-hidden>
-      <div className="tab-bar fixed inset-x-0 bottom-0 z-20 md:hidden">
-        <div className="h-11" />
+      <div className="tab-bar z-20 md:hidden">
+        <div className="h-11.5" />
       </div>
       <div className="glass fixed inset-x-3 top-[calc(0.75rem+var(--safe-top))] z-20 hidden h-15 rounded-[1.375rem] md:block" />
-    </div>
-  );
-}
-
-/** Where the first places usually stand, as shares of the screen. */
-const PLACES = [
-  { of: viewpoint, className: "top-[45%] left-[64%] w-21" },
-  { of: house, className: "top-[51%] left-[17%] w-27" },
-  { of: cafe, className: "top-[63%] left-[53%] w-30" },
-  { of: house, className: "top-[56%] left-[74%] w-30 max-md:hidden" },
-  { of: viewpoint, className: "top-[70%] left-[32%] w-27 max-md:hidden" },
-];
-
-/**
- * The trip as a path on its way: its own scenery, as last seen here, with
- * the white shapes of the places and of their names.
- */
-export function PathShape() {
-  const seen = useSeenTrip(usePathname().split("/")[4]);
-  return (
-    <div aria-hidden className="absolute inset-0 overflow-hidden">
-      {seen?.scene && (
-        <SceneryPicture
-          scene={seen.scene}
-          className="scene-arrives absolute inset-0 size-full"
-        />
-      )}
-      {PLACES.map(({ of, className }) => (
-        <div
-          key={className}
-          // White on snow needs an edge.
-          className={`absolute drop-shadow-[0_2px_5px_rgb(40_60_90/0.2)] ${className}`}
-        >
-          <div
-            className="bg-white/72"
-            style={{
-              aspectRatio: `${of.width} / ${of.height}`,
-              mask: `url(${of.src}) center / contain no-repeat`,
-            }}
-          />
-          <div className="-mx-2 mt-1 h-8.5 rounded-xl bg-white/80" />
-        </div>
-      ))}
     </div>
   );
 }

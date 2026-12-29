@@ -43,6 +43,8 @@ export type Sizes = {
   /** From one row to the next, and to a row with nothing but a ride. */
   gap: number;
   legGap: number;
+  /** How tall people are, who stand to one side of a plan. */
+  man: number;
   /** What the view behind a place takes up, where the next one begins. */
   view: number;
   /**
@@ -223,15 +225,18 @@ export function layRoute(days: RouteDay[], sizes: Sizes): Route {
     const across = shareOut(row, dir, reach);
     const arrives = before !== undefined && before.place !== row.place;
     if (before) {
-      // Names hang down over the row behind them, but never over a roof.
+      // Names hang down over the row behind them, but never over a roof, or
+      // where someone's head would cover them.
       const apart = across.flatMap(({ cell, x, wide }) => {
         if (cell.kind !== "stop") return [];
-        const roofs = behind.flatMap((other) =>
-          other.cell.kind === "stop" &&
-          Math.abs(other.x - x) < plate.room + cell.least / 2
-            ? [plans[other.cell.stop].tall]
-            : [],
-        );
+        const roofs = behind.flatMap((other) => {
+          if (other.cell.kind !== "stop") return [];
+          const off = Math.abs(other.x - x) - cell.least / 2;
+          if (off < plate.room) {
+            return [Math.max(plans[other.cell.stop].tall, sizes.man)];
+          }
+          return off < plate.room + sizes.man * 0.6 ? [sizes.man] : [];
+        });
         const lines =
           plans[cell.stop].long > Math.min(wide, plate.most) ? plate.line : 0;
         return roofs.length ? [Math.max(...roofs) + plate.tall + lines] : [];

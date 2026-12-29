@@ -224,7 +224,7 @@ describe("open sky", () => {
     const tall = (from: string, until: string | null) =>
       openHeight(open("x", from, until));
     expect(tall("10:00", "11:00")).toBeLessThan(tall("10:00", "13:00"));
-    expect(tall("10:00", "20:00")).toBe(168);
+    expect(tall("10:00", "20:00")).toBe(132);
   });
 
   it("says nothing for less than an hour", () => {

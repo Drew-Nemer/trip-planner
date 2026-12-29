@@ -6,20 +6,15 @@ import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { SendButton } from "@/components/kit/motion";
 import { Sheet } from "@/components/sheet";
-import { routes } from "@/lib/routes";
 import { feedbackText } from "./feedback";
 
 const ROW =
   "flex min-h-12 w-full cursor-pointer items-center gap-3 border-b border-border text-left font-medium";
 
-/** The end of the settings: get a trip back, say what is wrong, who made this. */
-export function SupportLinks({ spaceKey }: { spaceKey: string }) {
+/** The end of the settings: say what is wrong, and who made this. */
+export function SupportLinks() {
   return (
     <div className="mt-2">
-      <Link href={routes.copies(spaceKey)} className={ROW}>
-        <span className="flex-1">Deleted trips and copies</span>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </Link>
       <Sheet
         title="Send feedback"
         triggerClassName={ROW}
@@ -49,16 +44,21 @@ export function SupportLinks({ spaceKey }: { spaceKey: string }) {
 
 function Feedback() {
   const [words, setWords] = useState("");
+  // Words that were sent or copied are safe: a new field with the same words
+  // in it closes without asking whether they may be lost.
+  const [handedOver, setHandedOver] = useState(0);
+  const keepWords = () => setHandedOver((times) => times + 1);
   // Known only in the browser: a phone can share, most computers cannot.
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare(typeof navigator.share === "function"), []);
   const text = feedbackText(words, process.env.NEXT_PUBLIC_APP_VERSION ?? "");
 
   return (
-    <>
+    <form onSubmit={(event) => event.preventDefault()}>
       <label className="block">
         <span className="field-label">What went wrong, and on which page?</span>
         <textarea
+          key={handedOver}
           className="input min-h-28 py-3"
           value={words}
           onChange={(event) => setWords(event.target.value)}
@@ -71,12 +71,15 @@ function Feedback() {
       </p>
       {words.trim() !== "" && (
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <CopyButton text={text} label="Copy" />
+          <CopyButton text={text} label="Copy" onCopied={keepWords} />
           {canShare && (
             <SendButton
               onSend={() =>
                 navigator.share({ text }).then(
-                  () => true,
+                  () => {
+                    keepWords();
+                    return true;
+                  },
                   () => false,
                 )
               }
@@ -84,6 +87,6 @@ function Feedback() {
           )}
         </div>
       )}
-    </>
+    </form>
   );
 }

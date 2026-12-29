@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useTransition } from "react";
 import { SLOT_ICONS } from "@/components/icons";
-import { saved } from "@/components/save-failed";
+import { withTicks } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
 import { lookFor } from "@/features/outfits/croquis/croquis";
 import { GarmentPicture } from "@/features/outfits/garment-picture/garment-picture";
 import { garmentShapeFor } from "@/features/outfits/garment-picture/shapes";
-import { setPacked } from "@/features/packing/actions";
 import type { LookPiece } from "./types";
 
 /** One row holds this many and stays easy to hit. */
@@ -28,14 +27,8 @@ export function Clothes({
   /** Where the whole look is, when it is more than fits here. */
   look: string;
 }) {
-  const [shown, flip] = useOptimistic(
-    pieces,
-    (now, changed: { id: string; packed: boolean }) =>
-      now.map((piece) =>
-        piece.id === changed.id ? { ...piece, packed: changed.packed } : piece,
-      ),
-  );
-  const [, startTransition] = useTransition();
+  const { ticks, tick } = useTicks(spaceKey);
+  const shown = withTicks(pieces, ticks, "out");
   if (pieces.length === 0) return null;
   // With more than fits, what is still to pack is what has to be seen. By how
   // it was before the tap, so that nothing jumps away under a finger.
@@ -67,13 +60,7 @@ export function Clothes({
                 ? "ring-1 ring-[#111114]/10"
                 : "ring-[2.5px] ring-[#c22e18]"
             }`}
-            onClick={() =>
-              startTransition(async () => {
-                const packed = !piece.packed;
-                flip({ id: piece.id, packed });
-                await saved(() => setPacked(spaceKey, piece.id, packed));
-              })
-            }
+            onClick={() => tick([piece.id], !piece.packed)}
           >
             <PiecePicture piece={piece} />
           </button>

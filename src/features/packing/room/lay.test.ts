@@ -46,6 +46,30 @@ describe("layOut", () => {
     }
   });
 
+  test.each([1, 3, 8])("%i small things lie clear of the clothes", (count) => {
+    const small = (id: string): Lying => ({ id, w: 46, h: 51, isSmall: true });
+    const { spots, hidden } = layOut(
+      [
+        ...many(count, small),
+        ...["a", "b", "c", "d", "e", "f"].map((id) => coat(id)),
+      ],
+      PHONE,
+    );
+    expect(hidden).toEqual([]);
+    const [strip, clothes] = [true, false].map((isSmall) =>
+      spots.filter(({ id }) => id.startsWith("thing") === isSmall),
+    );
+    expect(strip).toHaveLength(count);
+    const top = Math.min(...strip.map(({ y }) => y));
+    expect(Math.max(...clothes.map(({ y, h }) => y + h))).toBeLessThan(top);
+    for (const { x, y, w, h } of strip) {
+      expect(h).toBeGreaterThanOrEqual(44);
+      expect(x).toBeGreaterThanOrEqual(-0.01);
+      expect(x + w).toBeLessThanOrEqual(PHONE.width + 0.01);
+      expect(y + h).toBeLessThanOrEqual(PHONE.height + 0.01);
+    }
+  });
+
   test("past what fits, the newest stay in sight", () => {
     const { spots, hidden } = layOut(many(200, coat), PHONE);
     expect(hidden[0]).toBe("thing-0");

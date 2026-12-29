@@ -133,6 +133,7 @@ export async function PlanPanels({
         name: item.name,
         slot: slotFor(item),
         packed: item.packed,
+        packed_at: item.packed_at,
       })),
   }));
 

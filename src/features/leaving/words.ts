@@ -41,6 +41,25 @@ export function outBy({
   return by === checkOut ? `check out by ${formatTime(by)}` : null;
 }
 
+/** A line that is never cut or broken between a word and its time. */
+const unbroken = (text: string) => text.replaceAll(" ", "\u00a0");
+
+/** The same in as few words as fit beside the train: "Out by 11 AM". */
+export function bareOutBy({ by, ride }: Pick<Leaving, "by" | "ride">): string {
+  const word = by === ride?.leaveBy ? "Leave" : "Out";
+  return by ? unbroken(`${word} by ${formatTime(by)}`) : "";
+}
+
+/** "train 8:42 AM" beside the bags. Only a plan's own name may take two lines. */
+export function rideAndTime(
+  plan: Pick<Activity, "start_time" | "category">,
+  word: string | null,
+): string {
+  const time = plan.start_time && unbroken(formatTime(plan.start_time));
+  const both = [word, time].filter(Boolean).join(" ");
+  return plan.category === "travel" ? unbroken(both) : both;
+}
+
 export type StripWords = { title: string; line: string };
 
 /**
