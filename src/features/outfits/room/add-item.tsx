@@ -41,8 +41,11 @@ export function AddItem() {
       >
         <QuickAdd
           onAdd={async (typed) => {
-            await addTyped(typed);
+            // The box holds back what changes before this until it is saved.
+            await null;
+            const saving = addTyped(typed);
             close();
+            await saving;
           }}
           label="Add an item, or find one in her closet"
           placeholder="Black turtleneck"
