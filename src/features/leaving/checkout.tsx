@@ -6,6 +6,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { dismissToast, toast } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { useNow } from "@/components/use-now";
+import { stampOf } from "@/features/itinerary/over";
 import { deletePackingItem } from "@/features/packing/actions";
 import type { BuildingName } from "@/features/pictures/building-files";
 import type { Scene } from "@/features/pictures/scenery";
@@ -36,6 +37,7 @@ import { hourOf, lightOutside } from "./light";
 import { OpenedRoom } from "./opened-room";
 import { isClear, PLACES, type Place } from "./places";
 import { Shelf } from "./shelf";
+import type { Said } from "./steps";
 import { namesOf } from "./things";
 import { onTheDay, theDayBefore, timeLeft, whereAndWhen } from "./words";
 
@@ -65,6 +67,8 @@ export type CheckoutProps = {
   bags: StandingBag[];
   /** Who gifts are likely for. */
   whoFor: string[];
+  /** How far along the journey someone said they were. */
+  said: Said[];
   /** The journey they leave for, and what to call it. */
   ride: Activity | null;
   word: string | null;
@@ -72,6 +76,8 @@ export type CheckoutProps = {
   sun: SunTimes;
   building: BuildingName;
   directions: string | null;
+  /** The way from where the journey ends. */
+  onward: string | null;
   /** The day, or the bag it was opened from. */
   back: string;
   packing: string;
@@ -272,10 +278,15 @@ export function Checkout(props: CheckoutProps) {
       </header>
       {outside ? (
         <AllIn
+          spaceKey={spaceKey}
+          tripId={tripId}
           leaving={leaving}
+          said={props.said}
+          now={now && stampOf(now)}
           ride={props.ride}
           word={word}
           directions={props.directions}
+          onward={props.onward}
           back={props.back}
           building={props.building}
           snow={snow}
