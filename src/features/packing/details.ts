@@ -27,6 +27,8 @@ export const itemDetails = z.object({
   charge: z.literal(true).optional().catch(undefined),
   /** Goes in last, on the morning of leaving: still in use until then. */
   last: z.literal(true).optional().catch(undefined),
+  /** Who it is a gift for. */
+  for: z.string().trim().min(1).max(40).optional().catch(undefined),
 });
 export type ItemDetails = z.infer<typeof itemDetails>;
 
@@ -56,8 +58,8 @@ export const FIELDS_FOR: Record<PackingCategory, ItemField[]> = {
   other: [],
 };
 
-/** Asked of anything: a toothbrush and a phone charger both go in last. */
-const ANY: ItemField[] = ["last"];
+/** Fits anything: a toothbrush goes in last, and any souvenir can be a gift. */
+const ANY: ItemField[] = ["last", "for"];
 
 export const asksFor = (category: PackingCategory, field: ItemField) =>
   ANY.includes(field) || FIELDS_FOR[category].includes(field);
@@ -81,6 +83,7 @@ export function detailTags(
 ): string[] {
   const details = detailsFor(item.category, detailsOf(item));
   return [
+    details.for && `For ${details.for}`,
     details.when && WHEN[details.when],
     details.keep_close && "Keep with me",
     details.charge && "Charge the night before",

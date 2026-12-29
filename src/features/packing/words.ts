@@ -938,6 +938,15 @@ const literal = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export const plain = (text: string) =>
   text.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
 
+/**
+ * A name as a key, the same for one and for many: "Toothbrush" is on the list
+ * when "Toothbrushes" is.
+ */
+export const nameKey = (name: string) =>
+  plain(name)
+    .replace(/(ss|sh|ch|x)es$/, "$1")
+    .replace(/([^s])s$/, "$1");
+
 const MATCHERS = PACKING_KINDS.map((kind, index) => {
   const phrases = [
     ...kind.words,

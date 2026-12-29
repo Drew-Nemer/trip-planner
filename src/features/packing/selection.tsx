@@ -75,6 +75,8 @@ type Selection = {
   ) => void;
   /** Ticks one thing, or unticks it, wherever it is. */
   tick: (id: string, packed: boolean) => void;
+  /** Ticks everything named here, with one Undo. */
+  tickAll: (ids: string[], where: string) => void;
   /** Packs one thing in a bag. */
   putIn: (id: string, bagId: string) => void;
   /** Inside a transition: shows changes until what they wait for is saved. */
@@ -179,24 +181,24 @@ export function PackingSelection({
     [say],
   );
 
-  /** Changes one thing: on screen first, then saved, then offered to undo. */
+  /** Changes things: on screen first, then saved, then offered to undo. */
   const place = useCallback(
     (
-      item: PackingItem,
+      some: PackingItem[],
       change: Partial<Place>,
       text: string,
       save: () => Promise<unknown>,
     ) => {
       startTransition(async () => {
-        showChanges(new Map([[item.id, change]]));
+        showChanges(new Map(some.map(({ id }) => [id, change])));
         if (!(await saved(save))) return;
         setNotice({
           text,
           undo: () =>
             startTransition(async () => {
-              const before = placeOf(item);
-              showChanges(new Map([[item.id, before]]));
-              const back = () => restoreItems(spaceKey, [before], leg);
+              const before = some.map(placeOf);
+              showChanges(new Map(before.map((was) => [was.id, was])));
+              const back = () => restoreItems(spaceKey, before, leg);
               if (await saved(back)) setNotice({ text: "Put back" });
             }),
         });
@@ -209,12 +211,33 @@ export function PackingSelection({
       const item = items.find((one) => one.id === id);
       if (!item || item.packed === packed) return;
       place(
-        item,
+        [item],
         { packed },
         packed
           ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : ""}`
           : `Took ${item.name} out`,
         () => setPackedMany(spaceKey, [id], packed, leg),
+      );
+    },
+    [items, spaceKey, leg, place],
+  );
+  const tickAll = useCallback<Selection["tickAll"]>(
+    (ids, where) => {
+      const some = items.filter(
+        ({ id, packed }) => ids.includes(id) && !packed,
+      );
+      if (some.length === 0) return;
+      place(
+        some,
+        { packed: true },
+        `Packed ${things(some.length)} in ${where}`,
+        () =>
+          setPackedMany(
+            spaceKey,
+            some.map(({ id }) => id),
+            true,
+            leg,
+          ),
       );
     },
     [items, spaceKey, leg, place],
@@ -225,7 +248,7 @@ export function PackingSelection({
       const bag = bags.find((one) => one.id === bagId);
       if (!item || !bag) return;
       place(
-        item,
+        [item],
         { bag_id: bagId, bag: bag.name, pocket: null, packed: true },
         `Packed ${item.name} in ${bag.name}`,
         () =>
@@ -252,7 +275,7 @@ export function PackingSelection({
     if (drop.does === "bag") putIn(item.id, drop.bagId);
     if (drop.does === "out") {
       const out = { bag_id: null, bag: null, pocket: null, packed: false };
-      place(item, out, `Took ${item.name} out`, () =>
+      place([item], out, `Took ${item.name} out`, () =>
         restoreItems(spaceKey, [{ ...placeOf(item), ...out }], leg),
       );
     }
@@ -274,6 +297,7 @@ export function PackingSelection({
       setMany,
       run,
       tick,
+      tickAll,
       putIn,
       show: showChanges,
       say,
@@ -292,6 +316,7 @@ export function PackingSelection({
       setMany,
       run,
       tick,
+      tickAll,
       putIn,
       showChanges,
       say,
@@ -312,8 +337,9 @@ export function PackingSelection({
         >
           {children}
         </div>
-        {/* It stands above the shelf or the count at the foot of a phone. */}
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=shelf]/tray:bottom-[calc(max(var(--frame-bottom),var(--keyboard,0px))+9.75rem)] max-lg:group-has-data-[foot=typing]/tray:bottom-[calc(max(var(--frame-bottom),var(--keyboard,0px))+11.25rem)]">
+        {/* Above the count at the foot of a list, and at the head of an open
+            bag, whose front is where the thing just landed. */}
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
           <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
             {saving && !notice && (
               <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">
