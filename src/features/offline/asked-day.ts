@@ -21,3 +21,20 @@ export function useAskedDay(said: string | undefined): string | undefined {
   );
   return (isTakenOver && inAddress) || said;
 }
+
+/**
+ * What the address says under `name`. `said` is what it said to the server: a
+ * saved copy stands in for other addresses too, and its first drawing has to be
+ * the server's, or React draws it all anew. The address counts right after.
+ */
+export function useAsked(
+  name: string,
+  said: string | undefined,
+): string | undefined {
+  const inAddress = useSearchParams().get(name) ?? undefined;
+  return useSyncExternalStore(
+    still,
+    () => inAddress,
+    () => said,
+  );
+}

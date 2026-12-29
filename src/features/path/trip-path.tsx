@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -26,7 +26,6 @@ import {
 } from "@/features/board/stops";
 import { stampOf } from "@/features/itinerary/over";
 import { keepPlace } from "@/features/navigation/trip-place";
-import { readDay } from "@/features/navigation/trip-views";
 import { type DayFacts, whereInDay } from "@/features/now/where";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { PhotoInstead } from "@/features/photos/own-photos";
@@ -226,6 +225,7 @@ function openingAt(
  * up and put down further on, and wears what is planned there.
  */
 export function TripPath({
+  asked,
   days,
   places,
   walkers,
@@ -238,6 +238,8 @@ export function TripPath({
 }: {
   /** The page to dress someone on, for a trip without plans. */
   outfits: string;
+  /** The day to open on, if someone asked for one. */
+  asked: string | undefined;
   /** `plans` are the ones the first of the walkers goes to. */
   trip: DayFacts["trip"] & { id: string };
   plans: DayFacts["plans"];
@@ -448,7 +450,6 @@ export function TripPath({
         at: where.next.leaveAt.slice(11),
       }
     : null;
-  const asked = readDay(useSearchParams().get("day"));
   // Of two plans at the same time, the one she goes to.
   const hers = (at: number) => walkers[0]?.at[at] ?? at;
   const today = now?.today;

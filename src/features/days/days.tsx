@@ -162,6 +162,7 @@ export function Days({
   timings,
   nowOnServer,
   asked,
+  knowsAsked,
   menu,
   late,
   needing,
@@ -180,6 +181,8 @@ export function Days({
   nowOnServer: Stamp | null;
   /** The day to open on, if it is one of the trip's. */
   asked: string | undefined;
+  /** False in the first drawing of a saved copy that is of another day. */
+  knowsAsked: boolean;
   menu: MenuProps;
   /** What to do when they are behind, for the day it is today. */
   late: ReactNode;
@@ -410,23 +413,24 @@ export function Days({
   const at = Math.min(pager.at, count - 1);
   const { day } = days[at];
 
-  // Until then it stands on the first day, which nobody asked for.
-  // It is known one step after the clock, once the right day is on screen.
-  const [knowsToday, setKnowsToday] = useState(nowOnServer !== null);
+  // Until then it stands on a day nobody asked for: the first one, or the one
+  // a saved copy is of. It is known one step after the clock and the address,
+  // once the right day is on screen.
+  const [knowsDay, setKnowsDay] = useState(nowOnServer !== null && knowsAsked);
   useEffect(() => {
-    if (now) setKnowsToday(true);
-  }, [now]);
+    if (now && knowsAsked) setKnowsDay(true);
+  }, [now, knowsAsked]);
   // The day in the address follows, for a page opened again, and the other
   // pages of the trip open on the same day.
   useEffect(() => {
-    if (pager.restsOn !== at || !knowsToday) return;
+    if (pager.restsOn !== at || !knowsDay) return;
     const place = { look: "path", days: 1, day } as const;
     keepPlace(trip.id, place);
     const url = tripHref(spaceKey, trip.id, place);
     if (`${location.pathname}${location.search}` !== url) {
       window.history.replaceState(null, "", url);
     }
-  }, [pager.restsOn, at, knowsToday, day, spaceKey, trip.id]);
+  }, [pager.restsOn, at, knowsDay, day, spaceKey, trip.id]);
 
   const isDressing = inPlace !== null;
   const isAway = inPlace !== null && !inPlace.leaving;

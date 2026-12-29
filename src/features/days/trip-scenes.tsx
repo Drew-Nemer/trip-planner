@@ -16,6 +16,7 @@ import {
   readDays,
   tripHref,
 } from "@/features/navigation/trip-views";
+import { useAsked } from "@/features/offline/asked-day";
 import { TripPath } from "@/features/path/trip-path";
 import { type Land, landOn } from "@/features/pictures/lands";
 import { SceneryChoice } from "@/features/scenery/scenery-choice";
@@ -32,6 +33,7 @@ type Shared = "trip" | "looks" | "nowOnServer";
  * it is instant, and works without a connection.
  */
 export function TripScenes({
+  asked,
   days,
   path,
   spaceKey,
@@ -41,6 +43,8 @@ export function TripScenes({
   wardrobe,
   ...shared
 }: {
+  /** What the address said to the server. */
+  asked: { days?: string; day?: string };
   days: Pick<ComponentProps<typeof Days>, "travellers" | "timings">;
   path: Pick<ComponentProps<typeof TripPath>, "days" | "walkers"> & {
     places: Land[];
@@ -52,11 +56,13 @@ export function TripScenes({
   wardrobe: ComponentProps<typeof Days>["wardrobe"];
 } & Pick<ComponentProps<typeof Days>, Shared>) {
   const { trip, nowOnServer } = shared;
-  const search = useSearchParams();
+  const daysAsked = useAsked("days", asked.days);
+  const dayAsked = useAsked("day", asked.day);
+  const inAddress = useSearchParams().get("day") ?? undefined;
   const today = useNow(nowOnServer)?.today ?? null;
   const home = homePlace(trip, today, "path");
-  const shown = nearestLevel("path", readDays(search.get("days")) ?? home.days);
-  const day = readDay(search.get("day"));
+  const shown = nearestLevel("path", readDays(daysAsked) ?? home.days);
+  const day = readDay(dayAsked);
 
   const [lands, pickScenery] = useLands(spaceKey, trip.id, path.places);
 
@@ -80,6 +86,7 @@ export function TripScenes({
         places={lands}
         onScenery={pickScenery}
         asked={day ?? home.day}
+        knowsAsked={dayAsked === inAddress}
         onZoom={show}
       />
     );
@@ -140,6 +147,7 @@ export function TripScenes({
         <TripPath
           {...shared}
           {...path}
+          asked={day}
           places={lands}
           timings={days.timings}
           plans={days.travellers[0].plans}
