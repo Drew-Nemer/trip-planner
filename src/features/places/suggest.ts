@@ -6,7 +6,12 @@
 import { sleepsIn, stayAt, staysIn, wokeUpIn } from "@/features/travel/base";
 import type { Activity, ActivityCategory } from "@/lib/database.types";
 import { type PlaceKind, placeKind } from "./kinds";
-import { type KnownPlace, knownPlaces, readPlace } from "./known";
+import {
+  type KnownPlace,
+  knownPlaces,
+  type PlacedPlan,
+  readPlace,
+} from "./known";
 import { placesFor } from "./picking";
 import type { PickedPlace } from "./use-places";
 
@@ -17,6 +22,8 @@ export type SuggestedPlace = {
   detail: string;
   /** What taking it changes. */
   pick: PickedPlace;
+  /** Set for a place the trip knows: what is there already. */
+  plan?: PlacedPlan;
 };
 
 /** A plan as far as it is known while its place is looked for. */
@@ -115,11 +122,12 @@ const HOTEL =
   /\b(?:hotel|motel|inn|resorts?|lodge|suites|spa|marriott|hilton|hyatt|sheraton|westin|ritz|fairmont|wyndham|radisson|four seasons)\b/i;
 
 const asSuggested = (
-  { name, choice }: KnownPlace,
+  { name, choice, plan }: KnownPlace,
   detail: string,
 ): SuggestedPlace => ({
   name,
   detail,
+  plan,
   pick: { choice, says: choice.location ?? name },
 });
 

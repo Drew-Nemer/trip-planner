@@ -19,7 +19,17 @@ export type KnownPlace = {
   detail: string | null;
   /** Hand this to `changePlan`, or save it with a new plan. */
   choice: PlaceChoice;
+  /** The stay or plan it is known from, for its picture. */
+  plan?: PlacedPlan;
 };
+
+export type PlacedPlan = Pick<Activity, "title" | "category" | "location">;
+
+const pictured = ({ title, category, location }: Activity): PlacedPlan => ({
+  title,
+  category,
+  location,
+});
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
@@ -50,6 +60,7 @@ function usedPlace(plan: Activity & { location: string }): KnownPlace {
     name,
     detail: rest || null,
     choice: { goes_to: null, location },
+    plan: pictured(plan),
   };
 }
 
@@ -75,6 +86,7 @@ export function knownPlaces(
       name: capital(stayPhrase(stay.title)),
       detail: stay.location,
       choice: { goes_to: "stay", location: null },
+      plan: pictured(stay),
     });
   }
   if (home) {

@@ -1,7 +1,7 @@
 import type { ActivityCategory } from "@/lib/database.types";
 import type { Around } from "./dates";
 import { OUTING, TICKET } from "./outing";
-import { isTable, type ReadPlan, readConfirmation } from "./read";
+import { isTable, NO_NAME, type ReadPlan, readConfirmation } from "./read";
 
 /** More pieces than this are read as fewer, longer ones. */
 const MOST_PIECES = 60;
@@ -25,8 +25,7 @@ const SURELY: Partial<
 > = {
   travel: ({ title, start_time }) =>
     /^(?:Flight|Train) to /.test(title) || start_time !== null,
-  lodging: ({ title, end_day }) =>
-    end_day !== null && title !== "Place to stay",
+  lodging: ({ end_day }) => end_day !== null,
   food: ({ start_time }, text) =>
     start_time !== null &&
     (SELLS_TABLES.test(text) || (isTable(text) && !HOUSE.test(text))),
@@ -42,11 +41,16 @@ const isSure = (plan: ReadPlan, text: string) =>
   plan.day !== plan.cancel_day &&
   (SURELY[plan.category]?.(plan, text) ?? false);
 
-/** What would be missing if a piece were cut too short. */
+/** What would be missing if a piece were cut too short, a stay's name most. */
 const detailsIn = (plans: ReadPlan[]) =>
-  plans.flatMap((plan) =>
-    [plan.confirmation, plan.start_time, plan.end_time].filter(Boolean),
-  ).length;
+  plans.reduce(
+    (total, plan) =>
+      total +
+      [plan.confirmation, plan.start_time, plan.end_time].filter(Boolean)
+        .length +
+      (plan.category === "lodging" && plan.title !== NO_NAME ? 2 : 0),
+    0,
+  );
 
 /** One seller's letter can say things twice, and that is still one booking. */
 function areTwo(one: ReadPlan, other: ReadPlan): boolean {
