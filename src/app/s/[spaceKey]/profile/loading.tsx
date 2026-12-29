@@ -17,7 +17,7 @@ export default function Loading() {
         </header>
       }
       people={
-        <div className="h-[calc(var(--frame-top)+36dvh+4rem)] sm:h-[calc(var(--frame-top)+46dvh+4rem)] lg:h-dvh" />
+        <div className="h-[calc(36dvh+2.25rem)] sm:h-[calc(46dvh+2.25rem)] lg:h-dvh" />
       }
     >
       <div className="animate-pulse space-y-5 py-5">

@@ -58,14 +58,21 @@ export async function PetsSection({ spaceKey }: { spaceKey: string }) {
       id="pets"
       className="scroll-mt-24 border-t border-border pt-1.5 pb-3"
     >
-      <PetsOnOff
-        on={space.pets_on}
-        name="Pets"
-        onChange={setPetsOn.bind(null, spaceKey)}
-        title={<h2 className="text-[15px] font-bold">Pets</h2>}
-        whenOn={rail(false)}
-        whenOff={pets.length > 0 && rail(true)}
-      />
+      {pets.length === 0 ? (
+        <>
+          <h2 className="pt-2.5 text-[15px] font-bold">Pets</h2>
+          {rail(false)}
+        </>
+      ) : (
+        <PetsOnOff
+          on={space.pets_on}
+          name="Pets"
+          onChange={setPetsOn.bind(null, spaceKey)}
+          title={<h2 className="text-[15px] font-bold">Pets</h2>}
+          whenOn={rail(false)}
+          whenOff={rail(true)}
+        />
+      )}
     </section>
   );
 }

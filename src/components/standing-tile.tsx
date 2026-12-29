@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** The button around a `StandingTile`: wide enough for a name of two words. */
@@ -33,7 +33,15 @@ export function StandingTile({
         {picture}
       </span>
       <span className="as-typed mt-2 line-clamp-2 w-full text-[13px] leading-4 font-bold break-words">
-        {name}
+        {/* "Carry-on" moves to the next line whole; only a word too long for
+            a line of its own is split. */}
+        {name.split(" ").map((word, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: words can repeat, and they never change places
+          <Fragment key={at}>
+            {at > 0 && " "}
+            <span className="inline-block max-w-full">{word}</span>
+          </Fragment>
+        ))}
       </span>
       {detail && (
         <span className="as-typed w-full truncate text-xs leading-4 text-muted-foreground">
