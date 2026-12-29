@@ -111,7 +111,7 @@
   max-width: 26rem;
   margin: 2rem auto 0;
 }
-.ways > * {
+.ways > :is(a, button) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -122,11 +122,11 @@
   font-weight: 700;
   cursor: pointer;
 }
-.ways > *:hover {
+.ways > :is(a, button):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.ways > *:first-child {
+.ways > :is(a, button):first-child {
   min-height: 3.625rem;
   margin-bottom: 0.25rem;
   padding: 0.5rem 1.25rem;
@@ -139,22 +139,15 @@
   text-decoration: none;
   transition: transform 150ms var(--spring);
 }
-.ways > *:first-child:active {
+.ways > :is(a, button):first-child:active {
   transform: scale(0.98);
 }
-.ways > *:disabled {
+.ways > :is(a, button):disabled {
   cursor: default;
   opacity: 0.6;
 }
 .ways > form {
-  display: block;
-  min-height: 0;
   padding-block: 0.25rem;
-  font-weight: inherit;
-  cursor: auto;
-}
-.ways > form:hover {
-  text-decoration: none;
 }
 .small {
   display: flex;
@@ -237,10 +230,10 @@
     max-width: none;
     margin: 1rem 0 0;
   }
-  .ways > * {
+  .ways > :is(a, button) {
     width: auto;
   }
-  .ways > *:first-child {
+  .ways > :is(a, button):first-child {
     flex: 0 0 auto;
     width: 20.6rem;
     /* A line of its own. */
@@ -255,7 +248,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ways > *:first-child {
+  .ways > :is(a, button):first-child {
     transition: none;
   }
 }
