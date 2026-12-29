@@ -251,7 +251,7 @@ export function TitleStrip({
       data-wide
       data-days={turn && !scrolls ? (turn.onlyNames ? "named" : "") : undefined}
       data-corner={isCornered ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.back || (turn?.before && !hasRoom) ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
+      className={`${TITLE_BAR} ${turn?.back || turn?.before?.picture || (turn?.before && !hasRoom) ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
     >
       {turn?.onlyNames ? (
         // On a wide screen the fact at the end goes first where the names
@@ -375,7 +375,7 @@ function Neighbour({
     "aria-label": to.label,
     className: cn(
       BESIDE_TITLE,
-      arrows !== "small" && NARROW,
+      arrows !== "small" && !to.picture && NARROW,
       gives && "max-[359px]:hidden md:hidden",
       to.picture && "relative h-11 w-13 px-0 md:px-0",
       className,
