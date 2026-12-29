@@ -152,6 +152,8 @@ export function TripScenes({
           who={days.travellers[0]}
           looks={shared.looks}
           scene={lands[0].scene}
+          from={trip.start_date}
+          until={trip.end_date}
         />
       ) : (
         <TripPath

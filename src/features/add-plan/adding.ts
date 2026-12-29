@@ -2,7 +2,7 @@
 
 import type { StaticImageData } from "next/image";
 import { createContext, useContext } from "react";
-import type { Gap } from "./draft";
+import type { Gap, Kind } from "./draft";
 
 /** What the panel can add, in the order its pictures stand. */
 export const ADDS = ["plan", "look", "pack", "todo"] as const;
@@ -15,6 +15,8 @@ export type Start = {
   day?: string | null;
   /** The free time that was tapped. */
   gap?: Gap;
+  /** The kind of plan it will be, unless the words say another. */
+  kind?: Kind;
   /** For nights without a bed: the day they end. Then it is a booked stay. */
   stayUntil?: string;
   /** Pastes what was copied as it opens, for a button that says so. */

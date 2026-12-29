@@ -40,6 +40,8 @@ export type Picks = {
   place?: PickedPlace | null;
   /** The day the nights without a bed end, unless the words say another. */
   bareUntil?: string;
+  /** What it was started as, unless the words say another. */
+  meant?: Kind;
   /** Said by where it was started from, not by a button. */
   status?: ActivityStatus;
 };
@@ -166,8 +168,11 @@ export function readDraft(
 ): Draft {
   const read = readLine(text, around, picks.kind === "stay");
   const name = read?.title ?? "";
-  const category = categoryFor(picks.kind, read?.category ?? "activity");
-  const kind = picks.kind ?? (read ? kindOf(category) : null);
+  const says = read?.category ?? "activity";
+  const picked =
+    picks.kind ?? (kindOf(says) === "activity" ? picks.meant : undefined);
+  const category = categoryFor(picked, says);
+  const kind = picked ?? (read ? kindOf(category) : null);
   const day =
     picks.day !== undefined
       ? picks.day
@@ -239,10 +244,9 @@ export function readDraft(
     choice: { goes_to: null, location: address },
     says: address,
   };
-  const picked = picks.place ?? (typedPlace || null);
+  const at = picks.place ?? (typedPlace || null);
   // A stay is itself where they stay.
-  const place =
-    category === "lodging" && picked?.choice.goes_to ? null : picked;
+  const place = category === "lodging" && at?.choice.goes_to ? null : at;
   const saidToGo = picks.place === undefined ? (read?.goes_to ?? null) : null;
 
   return {
