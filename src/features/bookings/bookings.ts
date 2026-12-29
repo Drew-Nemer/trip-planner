@@ -1,12 +1,14 @@
 import type { Now } from "@/components/use-now";
 import { byTime } from "@/features/itinerary/days";
+import type { TripCheckKind, TripFinding } from "@/features/itinerary/finding";
 import { isPlanOver } from "@/features/itinerary/over";
+import { toMinutes } from "@/features/itinerary/slots";
 import {
-  checkTrip,
-  type TripCheckKind,
-  type TripFinding,
-} from "@/features/itinerary/trip-check";
+  nightsOf,
+  nightsWithoutAStay,
+} from "@/features/itinerary/trip-problems";
 import type { Activity, Trip } from "@/lib/database.types";
+import { addDays, formatShortDay, formatWeekday } from "@/lib/dates";
 
 /**
  * What of a trip is booked, what still isn't, and which of it comes next.
@@ -61,22 +63,35 @@ export function isBooking(
 
 const clock = (time: string) => time.slice(0, 5);
 
+/** Something that lasts for days: a stay, or a car until it is returned. */
+const lasts = (plan: Activity) =>
+  plan.category === "lodging" || plan.end_day !== null;
+
+/**
+ * Whether something that lasts has begun: its check-in time has come, or its
+ * first day where no time is known.
+ */
+export function hasBegun(plan: Activity, now: Now | null): boolean {
+  if (!now || !lasts(plan) || now.today < plan.day) return false;
+  return (
+    now.today > plan.day || now.minutes >= toMinutes(plan.start_time ?? "00:00")
+  );
+}
+
 /**
  * Where a booking stands in the list: the day and time it is next needed. A
- * stay is needed at check-in, is simply there on the days after, and again
- * at check-out.
+ * stay is needed at check-in, is simply there from then on, and is needed
+ * again at check-out.
  */
 export function neededAt(
   plan: Activity,
-  today: string | null,
+  now: Now | null,
 ): { day: string; time: string | null } {
-  const start = plan.start_time && clock(plan.start_time);
-  const lasts = plan.category === "lodging" || plan.end_day;
-  if (!lasts || !today || today <= plan.day) {
-    return { day: plan.day, time: start };
+  if (!now || !hasBegun(plan, now)) {
+    return { day: plan.day, time: plan.start_time && clock(plan.start_time) };
   }
-  const leaves = today === plan.end_day && plan.end_time;
-  return { day: today, time: leaves ? clock(plan.end_time as string) : null };
+  const leaves = now.today === plan.end_day && plan.end_time;
+  return { day: now.today, time: leaves ? clock(leaves) : null };
 }
 
 // ── What isn't booked ─────────────────────────────────────────────────────
@@ -87,14 +102,18 @@ export type Gap = {
   day: string;
   time: string | null;
   kind: BookingKind;
-  /** "No stay yet for the night of Fri, Jan 1", or the plan's name. */
+  /** "No place to stay", or "Lunch by the lake, no table". */
   text: string;
-  /** The plan it is about, to open and book. Without one, something to add. */
-  plan: Activity | null;
+  /** "Tuesday night", for a stay. */
+  nights: string | null;
+  /** The plan to open and book. Without one, something to add. */
+  planId: string | null;
+  /** What to tell the checks when it needs no booking after all. */
+  checks: string[];
 };
 
-const MISSING = new Set<TripCheckKind>([
-  "no-stay",
+const UNBOOKED = new Set<TripCheckKind>([
+  "not-booked",
   "may-need-booking",
   "entry",
 ]);
@@ -102,44 +121,81 @@ const MISSING = new Set<TripCheckKind>([
 /** An ID or a permit has to be brought along, not booked. */
 const BOUGHT = /ticket|booking|reservation|rental|voucher|\blift\b|\bpass\b/i;
 
-function gapsIn(finding: TripFinding, plans: Activity[], start: string): Gap[] {
-  if (!MISSING.has(finding.kind)) return [];
-  if (finding.kind === "no-stay") {
-    const day = finding.day ?? start;
-    return [
-      {
-        key: `no-stay ${day}`,
-        day,
-        time: null,
-        kind: "stays",
-        text: finding.text.replace(/\.$/, ""),
-        plan: null,
-      },
-    ];
+/** What a plan is still without: "no table", "no lift tickets". */
+function without(plan: Activity): string {
+  const entry = plan.entry?.trim();
+  if (entry && BOUGHT.test(entry))
+    return `no ${entry[0].toLowerCase()}${entry.slice(1)}`;
+  if (plan.category === "food") return "no table";
+  return plan.category === "travel" ? "no ticket" : "not booked";
+}
+
+/** "Tuesday night", or "3 nights, Tue to Fri" for several in a row. */
+function nightsIn([first, ...more]: string[]): string {
+  if (more.length === 0) return `${formatWeekday(first)} night`;
+  const until = addDays(first, more.length + 1);
+  const [from, to] = [first, until].map((day) =>
+    formatWeekday(day).slice(0, 3),
+  );
+  return more.length < 6
+    ? `${more.length + 1} nights, ${from} to ${to}`
+    : `${more.length + 1} nights from ${formatShortDay(first)}`;
+}
+
+/** Nights with no bed, those in a row as one. */
+function bareNights(nights: string[], plans: Activity[]): Gap[] {
+  const runs: string[][] = [];
+  for (const night of nightsWithoutAStay(nights, plans)) {
+    const last = runs.at(-1);
+    if (last && addDays(last.at(-1) as string, 1) === night) last.push(night);
+    else runs.push([night]);
   }
-  return plans
-    .filter((plan) => finding.planIds.includes(plan.id) && !isBooking(plan))
-    .filter((plan) => finding.kind !== "entry" || BOUGHT.test(plan.entry ?? ""))
-    .map((plan) => ({
-      key: `${finding.kind} ${plan.id}`,
+  return runs.map((run) => ({
+    key: `night ${run[0]}`,
+    day: run[0],
+    time: null,
+    kind: "stays",
+    text: "No place to stay",
+    nights: nightsIn(run),
+    planId: null,
+    checks: [],
+  }));
+}
+
+/**
+ * What the trip still needs booked, out of everything that was found when it
+ * was read through for mistakes. What somebody said is fine isn't in there.
+ */
+export function gapsFrom(
+  findings: TripFinding[],
+  plans: Activity[],
+  trip: Pick<Trip, "start_date" | "end_date">,
+  today: string | null,
+): Gap[] {
+  const gaps = findings.some(({ kind }) => kind === "no-stay")
+    ? bareNights(nightsOf(trip, today ?? undefined), plans)
+    : [];
+  for (const plan of plans) {
+    if (isBooking(plan)) continue;
+    const about = findings.filter(
+      ({ kind, planIds }) =>
+        UNBOOKED.has(kind) &&
+        planIds.includes(plan.id) &&
+        (kind !== "entry" || BOUGHT.test(plan.entry ?? "")),
+    );
+    if (about.length === 0) continue;
+    gaps.push({
+      key: plan.id,
       day: plan.day,
       time: plan.start_time && clock(plan.start_time),
       kind: bookingKind(plan),
-      text: plan.title,
-      plan,
-    }));
-}
-
-/** What the trip still needs booked, from today on. */
-export function findGaps(
-  trip: Pick<Trip, "start_date" | "end_date">,
-  plans: Activity[],
-  today: string | null,
-): Gap[] {
-  const from = today && today > trip.start_date ? today : undefined;
-  return checkTrip(trip, plans, { from }).flatMap((finding) =>
-    gapsIn(finding, plans, from ?? trip.start_date),
-  );
+      text: `${plan.title.replace(/\?+$/, "")}, ${without(plan)}`,
+      nights: null,
+      planId: plan.id,
+      checks: about.map(({ key }) => key),
+    });
+  }
+  return gaps;
 }
 
 // ── The list ──────────────────────────────────────────────────────────────
@@ -200,7 +256,7 @@ export function listBookings(
   const ahead: Placed[] = shown
     .filter((plan) => !over.has(plan))
     .map((plan) => ({
-      ...neededAt(plan, now?.today ?? null),
+      ...neededAt(plan, now),
       added: plan.created_at,
       entry: { type: "booking", plan, next: false },
     }));
@@ -213,7 +269,7 @@ export function listBookings(
     .map((gap) => ({
       day: gap.day,
       time: gap.time,
-      added: gap.plan?.created_at ?? "",
+      added: "",
       entry: { type: "gap", gap },
     }));
 

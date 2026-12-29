@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { checkTrip } from "@/features/itinerary/trip-check";
+import type { Activity } from "@/lib/database.types";
 import {
   bookingKind,
   type Entry,
-  findGaps,
+  gapsFrom,
   isBooking,
   listBookings,
   neededAt,
@@ -11,6 +13,17 @@ import {
 import { plan } from "./plan.fixture";
 
 const TRIP = { start_date: "2027-01-01", end_date: "2027-01-03" };
+const findGaps = (
+  trip: typeof TRIP,
+  plans: Activity[],
+  today: string | null = null,
+) =>
+  gapsFrom(
+    checkTrip(trip, plans, { from: today ?? undefined }),
+    plans,
+    trip,
+    today,
+  );
 
 const train = plan({
   title: "Train up",
@@ -77,13 +90,15 @@ describe("bookingKind", () => {
 
 describe("neededAt", () => {
   it("moves a stay along with the days, and puts check-out at its hour", () => {
-    expect(neededAt(inn, null)).toEqual({ day: "2027-01-01", time: "15:00" });
-    expect(neededAt(inn, "2027-01-01").time).toBe("15:00");
-    expect(neededAt(inn, "2027-01-02")).toEqual({
+    const start = { day: "2027-01-01", time: "15:00" };
+    expect(neededAt(inn, null)).toEqual(start);
+    expect(neededAt(inn, at("2027-01-01", 14))).toEqual(start);
+    expect(neededAt(inn, at("2027-01-01", 15)).time).toBeNull();
+    expect(neededAt(inn, at("2027-01-02", 9))).toEqual({
       day: "2027-01-02",
       time: null,
     });
-    expect(neededAt(inn, "2027-01-03")).toEqual({
+    expect(neededAt(inn, at("2027-01-03", 9))).toEqual({
       day: "2027-01-03",
       time: "11:00",
     });
@@ -119,7 +134,7 @@ describe("listBookings", () => {
   });
 
   it("shows one kind at a time and still counts the rest", () => {
-    const gaps = findGaps(TRIP, [train, dinner, show], null);
+    const gaps = findGaps(TRIP, [train, dinner, show]);
     const list = listBookings([train, dinner, show], gaps, null, "food");
     expect(list.days.map(({ entries }) => names(entries))).toEqual([
       ["> Dinner at Alma"],
@@ -135,24 +150,44 @@ describe("listBookings", () => {
   });
 });
 
-describe("findGaps", () => {
-  it("finds the night with no bed and the table nobody booked", () => {
+describe("gapsFrom", () => {
+  it("finds the nights with no bed and the table nobody booked", () => {
     const table = plan({
-      title: "Dinner at the mill",
+      title: "Dinner at the mill?",
       category: "food",
       status: "planned",
       start_time: "19:00:00",
     });
-    const gaps = findGaps(TRIP, [table], null);
-    expect(gaps.map(({ text }) => text)).toEqual([
-      "Nowhere to stay is on the plan yet",
-      "Dinner at the mill",
+    const gaps = findGaps(TRIP, [table]);
+    expect(gaps.map(({ text, nights }) => nights ?? text)).toEqual([
+      "2 nights, Fri to Sun",
+      "Dinner at the mill, no table",
     ]);
+    expect(gaps[1].checks).toHaveLength(1);
     expect(read([table], gaps, null, "missing")).toEqual([
-      [
-        "2027-01-01",
-        ["? Dinner at the mill", "? Nowhere to stay is on the plan yet"],
-      ],
+      ["2027-01-01", ["? Dinner at the mill, no table", "? No place to stay"]],
+    ]);
+  });
+
+  it("makes one line of each run of nights", () => {
+    const week = { start_date: "2027-01-01", end_date: "2027-01-06" };
+    const one = plan({ ...inn, day: "2027-01-02", end_day: "2027-01-03" });
+    expect(findGaps(week, [one]).map(({ nights }) => nights)).toEqual([
+      "Friday night",
+      "3 nights, Sun to Wed",
+    ]);
+  });
+
+  it("asks once for a train nobody booked, whatever is wrong with it", () => {
+    const night = plan({
+      title: "Night train",
+      category: "travel",
+      status: "planned",
+      start_time: "09:00:00",
+      end_time: "12:00:00",
+    });
+    expect(findGaps(TRIP, [inn, night]).map(({ text }) => text)).toEqual([
+      "Night train, no ticket",
     ]);
   });
 
@@ -168,20 +203,24 @@ describe("findGaps", () => {
       status: "planned",
       entry: "Passports",
     });
-    expect(
-      findGaps(TRIP, [inn, ski, border], null).map(({ text }) => text),
-    ).toEqual(["Ski day"]);
+    expect(findGaps(TRIP, [inn, ski, border]).map(({ text }) => text)).toEqual([
+      "Ski day, no lift tickets",
+    ]);
   });
 
   it("says nothing of what is booked already, or of days gone by", () => {
-    expect(findGaps(TRIP, [inn, dinner], null)).toEqual([]);
-    expect(findGaps(TRIP, [], null)).toEqual([]);
+    expect(findGaps(TRIP, [inn, dinner])).toEqual([]);
+    expect(findGaps(TRIP, [])).toEqual([]);
     const missed = plan({
       title: "Museum tour",
       status: "planned",
       start_time: "10:00:00",
     });
     expect(findGaps(TRIP, [inn, missed], "2027-01-02")).toEqual([]);
+  });
+
+  it("leaves out what somebody said needs no booking", () => {
+    expect(gapsFrom([], [lunch], TRIP, null)).toEqual([]);
   });
 });
 

@@ -1,66 +1,117 @@
 import { describe, expect, it } from "vitest";
 import { plan } from "./plan.fixture";
 import {
-  bookingDays,
   bookingName,
+  journeyEnds,
+  momentLine,
   numberGroups,
+  stubLines,
   ticketDetails,
-  ticketTimes,
+  ticketLine,
 } from "./ticket-facts";
 
-describe("ticketTimes", () => {
-  it("says when a journey leaves and arrives", () => {
+const now = (today: string, hour: number) => ({ today, minutes: hour * 60 });
+const train = plan({
+  title: "Train up",
+  category: "travel",
+  start_time: "16:55:00",
+  end_time: "20:08:00",
+});
+const inn = plan({
+  title: "Check in at the Fern Inn",
+  category: "lodging",
+  start_time: "15:00:00",
+  end_time: "11:00:00",
+  end_day: "2027-01-03",
+});
+
+describe("ticketLine", () => {
+  it("says when a journey runs, with a shared AM or PM once", () => {
+    expect(ticketLine(train, null)).toBe("4:55 to 8:08 PM");
+    expect(ticketLine({ ...train, start_time: "09:05" }, null)).toBe(
+      "9:05 AM to 8:08 PM",
+    );
+    expect(ticketLine({ ...train, end_time: "07:00" }, null)).toBe(
+      "4:55 PM to Sat, 7 AM",
+    );
+  });
+
+  it("gives a stay from check-in to check-out, and then only until", () => {
+    expect(ticketLine(inn, null)).toBe("3 PM to Sun, 11 AM");
+    expect(ticketLine(inn, now("2027-01-01", 14))).toBe("3 PM to Sun, 11 AM");
+    expect(ticketLine(inn, now("2027-01-01", 15))).toBe("Until Sun, 11 AM");
+    expect(ticketLine(inn, now("2027-01-03", 9))).toBe("Until 11 AM");
+    expect(ticketLine({ ...inn, start_time: null }, null)).toBe(
+      "Until Sun, 11 AM",
+    );
+    expect(ticketLine({ ...inn, end_time: null }, null)).toBe("3 PM to Sun");
+    expect(ticketLine({ ...inn, end_day: null }, null)).toBe("3 PM");
+  });
+
+  it("says for how many a table is", () => {
+    const table = { start_time: "19:00", end_time: "21:00" };
+    expect(ticketLine(plan(table), null)).toBe("7 PM");
+    expect(ticketLine(plan({ ...table, notes: "Table for 2" }), null)).toBe(
+      "7 PM for 2",
+    );
+    expect(ticketLine(plan({ notes: "3 adults" }), null)).toBe("For 3");
+    expect(ticketLine(plan({}), null)).toBeNull();
+  });
+});
+
+describe("journeyEnds", () => {
+  it("names where it runs from and to only when that is written down", () => {
     expect(
-      ticketTimes(
-        plan({ category: "travel", start_time: "09:05", end_time: "13:20" }),
+      journeyEnds({ ...train, notes: "Delta 5123 · JFK to BTV" })?.map(
+        ({ label }) => label,
       ),
+    ).toEqual(["JFK", "BTV"]);
+    expect(
+      journeyEnds({
+        ...train,
+        title: "Train from Dover to Calais",
+        end_time: "06:00",
+      }),
     ).toEqual([
-      { at: "9:05 AM", label: "Departs" },
-      { at: "1:20 PM", label: "Arrives" },
+      { at: "4:55 PM", label: "Dover" },
+      { at: "6 AM", label: "Calais, Sat" },
     ]);
-  });
-
-  it("names the day a night train arrives", () => {
     expect(
-      ticketTimes(
-        plan({
-          category: "travel",
-          start_time: "22:00",
-          end_time: "07:00",
-          end_day: "2027-01-02",
-        }),
-      )[1],
-    ).toEqual({ at: "7 AM", label: "Arrives, Sat" });
-  });
-
-  it("gives a stay its check-in and check-out, by day where no hour is known", () => {
-    expect(
-      ticketTimes(
-        plan({
-          category: "lodging",
-          start_time: "15:00",
-          end_day: "2027-01-03",
-        }),
+      journeyEnds({ ...train, notes: "Sit on the left to see the river" })?.map(
+        ({ label }) => label,
       ),
-    ).toEqual([
-      { at: "3 PM", label: "Check-in, Fri" },
-      { at: "Sun, Jan 3", label: "Check-out" },
-    ]);
+    ).toEqual(["Leaves", "Arrives"]);
   });
 
-  it("leads with the start of anything else, and with nothing at no time", () => {
-    expect(
-      ticketTimes(plan({ start_time: "19:30", end_time: "21:00" })),
-    ).toEqual([{ at: "7:30 PM" }]);
-    expect(ticketTimes(plan({ start_time: null }))).toEqual([]);
+  it("is only for journeys with both times", () => {
+    expect(journeyEnds({ ...train, end_time: null })).toBeNull();
+    expect(journeyEnds(inn)).toBeNull();
+  });
+});
+
+describe("momentLine", () => {
+  it("says the day the way a person would", () => {
+    const jazz = plan({ start_time: "22:15" });
+    expect(momentLine(jazz, now("2027-01-01", 9))).toBe("Tonight, 10:15 PM");
+    expect(momentLine(train, now("2027-01-01", 9))).toBe("Today, 4:55 PM");
+    expect(momentLine(train, now("2026-12-31", 9))).toBe("Tomorrow, 4:55 PM");
+    expect(momentLine(train, null)).toBe("Fri, Jan 1, 4:55 PM");
+  });
+
+  it("is about check-in, and about check-out once there", () => {
+    expect(momentLine(inn, now("2027-01-01", 9))).toBe("Check in today, 3 PM");
+    expect(momentLine(inn, now("2027-01-01", 18))).toBe(
+      "Check out Sun, Jan 3, 11 AM",
+    );
+    expect(momentLine(inn, now("2027-01-02", 9))).toBe(
+      "Check out tomorrow, 11 AM",
+    );
   });
 });
 
 describe("ticketDetails", () => {
   it("finds the table, the coach and the seats in a note", () => {
-    expect(ticketDetails("table for 2, by the window")).toEqual([
-      "Table for 2",
-    ]);
+    expect(ticketDetails("table for 2, by the window")).toEqual([]);
     expect(ticketDetails("Coach 5, seats 12A and 12B")).toEqual([
       "Coach 5",
       "Seats 12A and 12B",
@@ -118,10 +169,11 @@ describe("the rest of a ticket", () => {
     );
   });
 
-  it("says the days it lasts", () => {
-    expect(bookingDays(plan({}))).toBe("Fri, Jan 1");
-    expect(bookingDays(plan({ end_day: "2027-01-03" }))).toBe(
-      "Fri, Jan 1 to Sun, Jan 3",
-    );
+  it("puts a short number on the stub, and leaves a long one for the desk", () => {
+    expect(stubLines("RSV311")).toEqual(["RSV", "311"]);
+    expect(stubLines("4417203899")).toEqual(["441", "720", "3899"]);
+    expect(stubLines("GMI-20411-88")).toBeNull();
+    expect(stubLines("7KQ2M9XWP47KQ")).toBeNull();
+    expect(stubLines(" ")).toBeNull();
   });
 });
