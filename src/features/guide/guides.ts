@@ -257,7 +257,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-view",
         area: "plan",
         title: "Tap here, then Ideas",
-        body: "Type anything you’d like to do, like ice skating. It waits there without a day.",
+        body: "Type anything you’d like to do, like ice skating. It waits there without a day. After that, the trip’s menu has a line Ideas on every page.",
       },
       {
         area: "plan",
