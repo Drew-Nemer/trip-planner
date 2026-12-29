@@ -7,8 +7,7 @@ import { EARLIEST_BIRTH_YEAR, SEX_CHOICES } from "./details";
 import { SegChoice } from "./seg-choice";
 
 /**
- * A person's name and their optional details. Only the name is needed, and
- * leaving the rest empty changes nothing.
+ * A person's optional details. Leaving them empty changes nothing.
  */
 export function PersonForm({
   action,
@@ -26,16 +25,6 @@ export function PersonForm({
       footer={footer}
       className="space-y-4"
     >
-      <Field label="First name">
-        <input
-          name="name"
-          className="input"
-          required
-          maxLength={40}
-          defaultValue={person.name}
-          autoComplete="off"
-        />
-      </Field>
       <Field label="Year of birth" hint="optional">
         <input
           name="birth_year"

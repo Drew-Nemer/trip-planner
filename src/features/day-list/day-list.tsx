@@ -5,14 +5,16 @@ import { Empty } from "@/components/empty";
 import { leftToPack, looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { buildItinerary } from "@/features/itinerary/days";
-import { goersByLooks } from "@/features/itinerary/goers";
+import { goersIn } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
 import { SHOWS, type Show } from "@/features/itinerary/show";
+import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { NIGHTS } from "@/features/sky/nights";
 import { type SunTimes, sunTimes } from "@/features/sky/sun";
+import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
@@ -64,7 +66,7 @@ export async function DayList({
   tools: ReactNode;
   add: ReactNode;
 }) {
-  const [trip, stops, activities, links, items, timings, now, menu] =
+  const [trip, stops, activities, links, items, timings, people, now, menu] =
     await Promise.all([
       getTrip(spaceKey, tripId),
       listStops(spaceKey, tripId),
@@ -72,6 +74,7 @@ export async function DayList({
       getOutfitLinks(spaceKey, tripId),
       listPackingItems(spaceKey, tripId),
       getPlanTimings(spaceKey, tripId),
+      listPeople(spaceKey),
       visitorNow(),
       tripMenu(spaceKey, tripId),
     ]);
@@ -138,7 +141,7 @@ export async function DayList({
     withLooks,
     wornFor,
     toPackFor,
-    goersOf: goersByLooks(outfits),
+    goersOf: goersIn(people, outfits),
     today,
   };
 
@@ -188,6 +191,7 @@ export async function DayList({
       </>
     );
   }
+  const late = <RunningLateFor spaceKey={spaceKey} tripId={tripId} />;
   return (
     <div className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+var(--tray,0rem)+4rem)] md:bg-[#545fa9]">
       {strip}
@@ -207,6 +211,7 @@ export async function DayList({
             night={nightOn(plan.day)}
             saysHow={activities.length === 0 && index === 0}
             weather={inWords(forecast?.days[plan.day])}
+            late={plan.day === today && late}
             nowOnServer={now}
             above={
               arriving && (
@@ -244,7 +249,7 @@ function TripEnd({
   roads: boolean;
 }) {
   return (
-    <footer className="mx-auto max-w-2xl px-4 pt-6">
+    <footer className="mx-auto max-w-155 px-4 pt-6">
       <div data-tour="plan-calendar">
         <CalendarLink path={calendar} />
       </div>

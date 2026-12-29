@@ -59,6 +59,41 @@ export function toast(text: string, options: ToastOptions = {}): number {
   return lastId;
 }
 
+let gathered: { id: number; kind: string; undos: (() => unknown)[] } | null =
+  null;
+
+/**
+ * Says what was just done and offers Undo. Doing the same kind of thing again
+ * while the notice is up adds to it, so one Undo takes back all that it names:
+ *
+ *     toastUndo({
+ *       kind: "packed",
+ *       words: (count) => (count === 1 ? `${name} is packed` : `${count} packed`),
+ *       undo: () => unpack(id),
+ *     });
+ */
+export function toastUndo({
+  kind,
+  words,
+  undo,
+}: {
+  kind: string;
+  /** What the notice says for this many of them. */
+  words: (count: number) => string;
+  undo: () => unknown;
+}) {
+  const isMore = gathered?.kind === kind && gathered.id === current?.id;
+  const undos = [...(isMore && gathered ? gathered.undos : []), undo];
+  const id = toast(words(undos.length), {
+    action: {
+      label: "Undo",
+      // The last one first, the way it was done.
+      onClick: () => Promise.all(undos.toReversed().map((back) => back())),
+    },
+  });
+  gathered = { id, kind, undos };
+}
+
 /** Takes the notice away. With an id, only if that one is still showing. */
 export function dismissToast(id?: number) {
   if (current === null) return;

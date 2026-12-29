@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { dismissToast, toast } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { useNow } from "@/components/use-now";
@@ -37,13 +37,12 @@ import { hourOf, lightOutside } from "./light";
 import { OpenedRoom } from "./opened-room";
 import { isClear, PLACES, type Place } from "./places";
 import { Shelf } from "./shelf";
-import type { Said } from "./steps";
+import { isDeparture, type Said } from "./steps";
 import { namesOf } from "./things";
 import { countdown, onTheDay, theDayBefore, whereAndWhen } from "./words";
 
 /** Long enough to see the last light go out before the house is left. */
-const LAST_LIGHT = 650;
-const ALL_LIGHTS = 350;
+const LAST_LIGHT = 500;
 
 const isEmpty = ({ looked, again, answers }: LeavingChange) =>
   !looked?.length && !again?.length && !answers?.length;
@@ -115,14 +114,31 @@ export function Checkout(props: CheckoutProps) {
    * same room would not: the evening before, and once they are outside.
    */
   const [undo, setUndo] = useState<LeavingChange | null>(null);
+  /** Takes back having arrived. */
+  const [arrived, setArrived] = useState<{ takeBack: () => void } | null>(null);
 
   const evening = now !== null && now.today < day;
-  const outside = isOutside && check.done;
+  // Never while someone is typing what to add: another phone may finish first.
+  const outside = isOutside && check.done && !adding;
   const everyThing = [
     ...check.places.flatMap(({ things }) => things),
     ...check.fromTrip,
   ];
   const names = namesOf(everyThing, people);
+
+  // They go outside with the last light, whoever put it out: this phone or
+  // another one.
+  useEffect(() => {
+    if (!check.done) {
+      setOutside(false);
+      return;
+    }
+    const leave = setTimeout(() => {
+      dismissToast();
+      setOutside(true);
+    }, LAST_LIGHT);
+    return () => clearTimeout(leave);
+  }, [check.done]);
 
   function save(change: LeavingChange): LeavingChange {
     const all = startsGoingHome(change, leaving, state);
@@ -132,23 +148,15 @@ export function Checkout(props: CheckoutProps) {
       const worked = await saved(() =>
         saveLeaving(spaceKey, tripId, leaving, all),
       );
-      if (worked) return;
-      setOutside(false);
-      setUndo(null);
+      if (!worked) setUndo(null);
     });
     return undo;
   }
 
-  /** Saves a tap, and goes outside if it put the last light out. */
-  function lightsOut(change: LeavingChange, after: number) {
+  /** Saves a tap that packs something, and how to take it back. */
+  function lightsOut(change: LeavingChange) {
     const takesBack = save(change);
     const { done } = checkOf(applied(state, leaving, change));
-    if (done) {
-      setTimeout(() => {
-        dismissToast();
-        setOutside(true);
-      }, after);
-    }
     if (done || evening) setUndo(takesBack);
   }
 
@@ -160,7 +168,6 @@ export function Checkout(props: CheckoutProps) {
       evening
         ? clearTonight(check, place, leaving)
         : clearPlace(check, place, leaving),
-      LAST_LIGHT,
     );
 
   function tapRoom(place: Place) {
@@ -174,7 +181,7 @@ export function Checkout(props: CheckoutProps) {
   }
 
   const answer = (id: string, as: CheckedThing["answer"]) =>
-    lightsOut({ answers: [{ id, as }] }, LAST_LIGHT);
+    lightsOut({ answers: [{ id, as }] });
   /** Puts in what is still out of these, or takes all of them out again. */
   function toggle(things: CheckedThing[]) {
     const out = things.filter((thing) => thing.answer === "out");
@@ -183,7 +190,7 @@ export function Checkout(props: CheckoutProps) {
       id: item.id,
       as: as as CheckedThing["answer"],
     }));
-    lightsOut({ answers }, LAST_LIGHT);
+    lightsOut({ answers });
   }
 
   async function add(thing: NewThing): Promise<boolean> {
@@ -218,7 +225,14 @@ export function Checkout(props: CheckoutProps) {
   const snow = props.scene.startsWith("snowy");
   const night = light === "night" && !outside;
 
-  const left = now?.today === day ? countdown(leaving, now.minutes) : null;
+  const left =
+    now?.today === day
+      ? countdown(
+          leaving,
+          now.minutes,
+          props.ride !== null && isDeparture(leaving, props.ride),
+        )
+      : null;
   const strip =
     evening && now
       ? theDayBefore(leaving, word, now.today)
@@ -248,7 +262,11 @@ export function Checkout(props: CheckoutProps) {
             {outside ? "All in" : strip.title}
           </h1>
           <p className={styles.line}>
-            {outside ? whereAndWhen(leaving) : strip.line}
+            {!outside
+              ? strip.line
+              : arrived
+                ? "You’re there"
+                : whereAndWhen(leaving)}
           </p>
         </div>
         {outside || undo ? (
@@ -256,12 +274,13 @@ export function Checkout(props: CheckoutProps) {
             type="button"
             className={styles.undo}
             onClick={() => {
+              if (arrived) return arrived.takeBack();
               setOutside(false);
               if (undo) save(undo);
               setUndo(null);
             }}
           >
-            {undo ? "Undo" : "Look again"}
+            {undo || arrived ? "Undo" : "Look again"}
           </button>
         ) : (
           left && (
@@ -286,7 +305,10 @@ export function Checkout(props: CheckoutProps) {
           word={word}
           directions={props.directions}
           onward={props.onward}
-          onStep={() => setUndo(null)}
+          onStep={(takeBack) => {
+            setUndo(null);
+            setArrived(takeBack ? { takeBack } : null);
+          }}
           back={props.back}
           building={props.building}
           snow={snow}
@@ -449,12 +471,11 @@ export function Checkout(props: CheckoutProps) {
           <button
             type="button"
             className={styles.main}
-            onClick={() =>
-              lightsOut(
-                evening ? tonight : everythingIn(check, leaving),
-                ALL_LIGHTS,
-              )
-            }
+            onClick={() => {
+              // After another look round, with nothing put back on.
+              if (check.done) return setOutside(true);
+              lightsOut(evening ? tonight : everythingIn(check, leaving));
+            }}
           >
             {evening ? "The rest is packed" : "Everything’s in"}
           </button>

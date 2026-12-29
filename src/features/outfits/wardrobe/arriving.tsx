@@ -3,15 +3,17 @@
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { TitleBarLoading } from "@/features/navigation/title-bar-loading";
+import { OutlineMark } from "@/features/support/underway";
 import carousel from "../carousel/carousel.module.css";
 import { EmptyRoom } from "../room/scenery";
 import { Bay, Bays } from "./bay";
+import { fitOf } from "./fit";
 
 const EmptyShelves = () => (
   <>
     <TitleBarLoading />
     <div className="px-1.5 pt-[calc(var(--frame-top)+0.75rem)] md:px-5 md:pt-[calc(var(--frame-top)+1.25rem)]">
-      <Bays count={3} fit={{ looks: 2, isLong: false }}>
+      <Bays count={3} fit={fitOf([])}>
         {["first", "second", "third"].map((key) => (
           <Bay key={key} name="" object={null}>
             {null}
@@ -45,6 +47,13 @@ export const EmptyOutfits = () => (
   </>
 );
 
+const EmptyStage = () => (
+  <>
+    <OutlineMark />
+    <EmptyRoom />
+  </>
+);
+
 /**
  * Holds the place of the shelves or the stage while they are read. Going from
  * one to the other shows the empty one at once, so a tap on a look answers
@@ -68,7 +77,7 @@ function At({ children }: { children: ReactNode }) {
         ? "shelves"
         : "start";
   const empty = {
-    stage: <EmptyRoom />,
+    stage: <EmptyStage />,
     carousel: <EmptyCarousel />,
     shelves: <EmptyShelves />,
     start: <EmptyOutfits />,

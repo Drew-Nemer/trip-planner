@@ -6,9 +6,11 @@ import {
   momentLine,
   numberGroups,
   placeLine,
+  seatLine,
   stubLines,
   ticketDetails,
   ticketLine,
+  whereTo,
 } from "./ticket-facts";
 
 const now = (today: string, hour: number) => ({ today, minutes: hour * 60 });
@@ -161,6 +163,38 @@ describe("ticketDetails", () => {
     );
     expect(ticketDetails("The bus leaves early")).toEqual([]);
     expect(ticketDetails(null)).toEqual([]);
+  });
+});
+
+describe("seatLine", () => {
+  it("is the seats before the room, and the room before the coach", () => {
+    expect(seatLine("Amtrak train 290. Coach 5, seats 12A and 12B")).toBe(
+      "Seats 12A, 12B",
+    );
+    expect(seatLine("Seats 1A, 1B, and 1C")).toBe("Seats 1A, 1B, 1C");
+    expect(seatLine("Room 512, late arrival is fine")).toBe("Room 512");
+    expect(seatLine("Coach 5")).toBe("Coach 5");
+  });
+
+  it("is empty when the note says none of them", () => {
+    expect(seatLine("Amtrak train 290")).toBeNull();
+    expect(seatLine(null)).toBeNull();
+  });
+});
+
+describe("whereTo", () => {
+  const to = (title: string, category = train.category) =>
+    whereTo({ title, category });
+
+  it("is the place a journey goes to", () => {
+    expect(to("Flight to Seattle")).toEqual(["Flight to ", "Seattle"]);
+    expect(to("Train to the river")).toEqual(["Train to ", "The river"]);
+  });
+
+  it("leaves every other name whole", () => {
+    expect(to("Flight home")).toBeNull();
+    expect(to("Amtrak to Rutland")).toBeNull();
+    expect(to("Train to the river", "activity")).toBeNull();
   });
 });
 

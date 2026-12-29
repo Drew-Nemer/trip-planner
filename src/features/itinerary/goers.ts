@@ -1,10 +1,15 @@
-import type { Activity } from "@/lib/database.types";
+import type { Activity, Person } from "@/lib/database.types";
+import { goersByName } from "./goers-by-name";
 
 /**
  * Who goes to a plan: people's ids, or null for everyone. Nobody is ever
  * asked, so null is the usual answer.
  */
-export type GoersOf = (plan: Pick<Activity, "id">) => readonly string[] | null;
+export type GoersOf = (
+  plan: Pick<Activity, "id" | "title" | "goers">,
+) => readonly string[] | null;
+
+type Look = { person_id: string | null; plans: Pick<Activity, "id">[] };
 
 /** What a rule about one person's day uses when it is not told who goes. */
 export const EVERYONE: GoersOf = () => null;
@@ -27,8 +32,8 @@ export function apart(
  * is everyone.
  */
 export function goersByLooks(
-  outfits: { person_id: string | null; plans: Pick<Activity, "id">[] }[],
-): GoersOf {
+  outfits: Look[],
+): (plan: Pick<Activity, "id">) => readonly string[] | null {
   const wearers = new Map<string, Set<string | null>>();
   for (const { person_id, plans } of outfits) {
     for (const { id } of plans) {
@@ -41,4 +46,17 @@ export function goersByLooks(
     const known = found.filter((person) => person !== null);
     return known.length > 0 && known.length === found.length ? known : null;
   };
+}
+
+/**
+ * Who goes to each plan: whoever was picked for it, else the names it starts
+ * with, as in "Sam: kayaks", else whoever has a look for it.
+ */
+export function goersIn(
+  people: Pick<Person, "id" | "name">[],
+  outfits: Look[],
+): GoersOf {
+  const byName = goersByName(people);
+  const byLooks = goersByLooks(outfits);
+  return (plan) => plan.goers ?? byName(plan) ?? byLooks(plan);
 }

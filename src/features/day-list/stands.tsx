@@ -12,7 +12,7 @@ import { MOST_STANDING } from "./row-style";
  */
 export function Stands({
   outfits,
-  className = "h-26.5",
+  className = "h-24",
 }: {
   /** Ids of outfits. */
   outfits: string[];
@@ -30,7 +30,7 @@ export function Stands({
         return (
           <span
             key={outfit.id}
-            className={`relative block aspect-[240/560] not-first:-ml-1.5 ${className}`}
+            className={`relative block aspect-[240/560] not-first:-ml-4 ${className}`}
           >
             <span className="absolute inset-x-0.5 -bottom-1 h-3 rounded-[50%] bg-[radial-gradient(closest-side,rgb(30_30_70/0.4),transparent)]" />
             {pieces.length > 0 ? (

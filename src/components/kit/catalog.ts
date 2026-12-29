@@ -280,19 +280,21 @@ export const KIT: KitEntry[] = [
   {
     id: "dialog",
     asked: "Dialogs",
-    name: "ConfirmDialog",
+    name: "RemoveButton and ConfirmButton",
     verdict: "improved",
     purpose:
-      "Asks before something big goes for good: a whole trip, a bag with things in it, a person.",
-    usedIn: ["Trip settings: delete the trip", "Bags: delete a bag", "People"],
-    instead:
-      "Anything that can be put back is done at once with Undo in a toast, with no question. Details and forms open in the sheet or the side panel, not a pop-up in the middle of a phone.",
-    files: [
-      "src/components/kit/confirm-dialog.tsx",
-      "src/components/ui/alert-dialog.tsx",
-      "src/components/ui/dialog.tsx",
+      "Deletes without a pop-up. What can come back goes at once, with Undo. What cannot takes a second tap.",
+    usedIn: [
+      "RemoveButton: a to-do, a plan, a thing to pack",
+      "ConfirmButton: a person, a bag, a whole trip",
     ],
-    note: "The app's own Sheet stays the panel for details. Its two-tap delete button stays for small things inside a sheet.",
+    instead:
+      "Never a pop-up in the middle of the screen that asks whether you are sure. Details and forms open in the sheet or the side panel.",
+    files: [
+      "src/components/remove-button.tsx",
+      "src/components/confirm-button.tsx",
+    ],
+    note: "The question stands where the tap was, and with a lot at stake the answer is never under the same thumb.",
   },
   {
     id: "overlay",
@@ -361,7 +363,7 @@ export const KIT: KitEntry[] = [
   {
     id: "toast",
     asked: "Toast",
-    name: "toast() and Toaster",
+    name: "toast(), toastUndo() and Toaster",
     verdict: "improved",
     purpose:
       "Says what the app just did and offers Undo, then leaves by itself.",
@@ -375,7 +377,7 @@ export const KIT: KitEntry[] = [
       "src/components/kit/toast.tsx",
       "src/components/kit/toast-store.ts",
     ],
-    note: "Packing and the dressing screen each had their own Undo notice, and a failed save had a third. This is one for the whole app, with no new package.",
+    note: "toastUndo() adds up quick ones of a kind: “3 packed”, and one Undo takes back all three. Back and closing a panel leave it standing.",
   },
   {
     id: "tooltip",

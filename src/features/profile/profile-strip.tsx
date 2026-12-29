@@ -11,24 +11,55 @@ import { cn } from "@/lib/utils";
 const BACK =
   "press grid h-11 min-w-11 shrink-0 cursor-pointer place-items-center rounded-xl hover:bg-accent";
 
-/**
- * The strip on top of the profile, the same shape as a trip's. The profile
- * is outside any trip, so it has a way back where a trip has its areas:
- * to the trip it was opened from, or to all of them.
- */
-export function ProfileStrip({
+/** The way back at the start of the strip, to a page outside any trip. */
+export function BackLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} aria-label={label} className={BACK}>
+      <ArrowLeft className="size-5" aria-hidden />
+    </Link>
+  );
+}
+
+/** The profile's way back: to the trip it was opened from, or to all. */
+export function BackFromProfile({
   spaceKey,
-  household,
   cameFrom,
-  add,
 }: {
   spaceKey: string;
-  /** The household's name. */
-  household: string;
   cameFrom?: Trip;
-  add: ReactNode;
 }) {
-  const arrow = <ArrowLeft className="size-5" aria-hidden />;
+  if (!cameFrom) {
+    return <BackLink href={routes.space(spaceKey)} label="All trips" />;
+  }
+  return (
+    <BackToTrip
+      spaceKey={spaceKey}
+      trip={cameFrom}
+      aria-label={`Back to ${cameFrom.name}`}
+      className={BACK}
+    >
+      <ArrowLeft className="size-5" aria-hidden />
+    </BackToTrip>
+  );
+}
+
+/**
+ * The strip on top of the profile and its pages, the same shape as a trip's.
+ * The profile is outside any trip, so it has a way back where a trip has its
+ * areas. Without `back` it is the strip of a page that is still loading.
+ */
+export function ProfileStrip({
+  back,
+  title,
+  line,
+  add,
+}: {
+  back?: ReactNode;
+  title: ReactNode;
+  /** A small fact under the title. */
+  line?: string;
+  add?: ReactNode;
+}) {
   return (
     <header
       className={cn(
@@ -36,36 +67,25 @@ export function ProfileStrip({
         "fixed inset-x-2.5 top-[calc(0.625rem+var(--safe-top))] z-20 flex min-h-14 items-center gap-1.5 rounded-[1.25rem] py-1 pr-2 pl-1.5 md:inset-x-3 md:top-[calc(0.75rem+var(--safe-top))] md:min-h-15 md:rounded-[1.375rem] md:pr-2.5 md:pl-2",
       )}
     >
-      {cameFrom ? (
-        <BackToTrip
-          spaceKey={spaceKey}
-          trip={cameFrom}
-          aria-label={`Back to ${cameFrom.name}`}
-          className={BACK}
-        >
-          {arrow}
-        </BackToTrip>
-      ) : (
-        <Link
-          href={routes.space(spaceKey)}
-          aria-label="All trips"
-          className={BACK}
-        >
-          {arrow}
-        </Link>
-      )}
+      {back ?? <span className="w-11 shrink-0" />}
       <div className="min-w-0 flex-1">
-        <h1 className="font-display text-2xl leading-7">Profile</h1>
-        <p className="as-typed truncate text-xs leading-4 font-medium text-muted-foreground">
-          {household}
-        </p>
+        <h1 className="as-typed truncate font-display text-2xl leading-7">
+          {title}
+        </h1>
+        {line && (
+          <p className="as-typed truncate text-xs leading-4 font-medium text-muted-foreground">
+            {line}
+          </p>
+        )}
       </div>
-      <HelpButton
-        aria-label="Help and how-tos"
-        className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-accent"
-      >
-        <CircleHelp className="size-5" aria-hidden />
-      </HelpButton>
+      {back && (
+        <HelpButton
+          aria-label="Help and how-tos"
+          className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-accent"
+        >
+          <CircleHelp className="size-5" aria-hidden />
+        </HelpButton>
+      )}
       {add}
     </header>
   );

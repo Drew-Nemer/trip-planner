@@ -69,6 +69,22 @@
   max-width: none;
   height: 100%;
 }
+/* Her own photo of the place, stood up like a print. Wider than a house, so
+   a little lower, or it would lean on the neighbours. */
+.thing .print {
+  top: 16%;
+  height: 84%;
+  aspect-ratio: 4 / 3;
+  border: 5px solid #fff;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(20 40 55 / 0.35);
+}
+.stamp {
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: #fff;
+}
 /* Pale, but not see-through: there are trees behind it. */
 .thing[data-over] img {
   filter: saturate(0.5) contrast(0.6) brightness(1.24);
