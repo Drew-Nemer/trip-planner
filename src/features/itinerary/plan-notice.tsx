@@ -132,7 +132,9 @@ export function PlanNotices({ children }: { children: ReactNode }) {
           <div
             popover="manual"
             ref={(node) => {
-              if (node && !node.matches(":popover-open")) node.showPopover?.();
+              // The panel can go in the same moment, and the strip with it.
+              if (!node?.isConnected || node.matches(":popover-open")) return;
+              node.showPopover?.();
             }}
             className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-auto m-0 hidden w-full flex-col items-center border-0 bg-transparent px-4 open:flex"
           >

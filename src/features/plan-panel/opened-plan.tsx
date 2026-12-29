@@ -40,6 +40,7 @@ import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { usePhoto } from "@/features/photos/photo-buttons";
+import { knownPlaces } from "@/features/places/known";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
 import { WhoGoes } from "@/features/who-goes/faces";
@@ -59,13 +60,13 @@ import {
   OwnPicture,
   PartHead,
   PicturePart,
-  PlacePart,
   PlanName,
   WhoPart,
 } from "./edit-side";
 import { LooksPart } from "./looks-part";
 import { WideButton } from "./parts";
 import { PeopleIn } from "./people-in";
+import { PlacePart } from "./place-part";
 import { hasMap, PlanMap } from "./plan-map";
 import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
 import { PlanTicket, ticketWords } from "./plan-ticket";
@@ -110,17 +111,27 @@ export function OpenedPlan({
   leaving: RefObject<LeavePlan | null>;
   onClose: () => void;
 }) {
+  const { id, day, category } = plan.activity;
+  const places = useMemo(
+    () =>
+      knownPlaces(activities, day, trip.home, id).filter(
+        // A stay is itself where they stay.
+        ({ kind }) => category !== "lodging" || kind === "used",
+      ),
+    [activities, day, trip.home, id, category],
+  );
   const { shown, edits, flush, finish, act, forget } = usePlanEdits(
     plan.activity,
     activities,
     trip,
+    places,
   );
   // The views gone through, so that Done goes back one step.
   const [path, setPath] = useState<PanelView[]>([startsOn]);
   const view = path[path.length - 1];
   const editsHere = useMemo(
-    () => ({ ...edits, here: typedIn(plan.activity.id, view) }),
-    [edits, plan.activity.id, view],
+    () => ({ ...edits, here: typedIn(id, view) }),
+    [edits, id, view],
   );
   const card = useRef<HTMLDivElement>(null);
   const photo = usePhoto(trip.spaceKey, shown.id, plan.photo);
@@ -182,6 +193,7 @@ export function OpenedPlan({
         plan={current}
         activity={shown}
         trip={trip}
+        places={places}
         photo={photo}
         adding={view === "add"}
         onView={open}
@@ -222,7 +234,15 @@ export function OpenedPlan({
           )}
           {view === "name" && <NamePart activity={shown} />}
           {view === "note" && <NotePart activity={shown} />}
-          {view === "place" && <PlacePart plan={current} activity={shown} />}
+          {view === "place" && (
+            <PlacePart
+              plan={current}
+              activity={shown}
+              trip={trip}
+              places={places}
+              onPicked={back}
+            />
+          )}
           {view === "getting" && (
             <GettingPart plan={current} activity={shown} trip={trip} />
           )}
