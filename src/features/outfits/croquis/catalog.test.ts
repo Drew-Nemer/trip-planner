@@ -51,6 +51,8 @@ describe("what a name asks for", () => {
     ["Kilt", { draw: "skirt", shape: "pleated", print: "plaid" }],
     ["Undershirt", { sleeve: "short", color: "#fbf9f3" }],
     ["Tuxedo shirt", { neck: "collar", color: "#fbf9f3" }],
+    ["Striped swimsuit", { draw: "swim", print: "stripes" }],
+    ["Striped suit", { draw: "set", print: "pinstripe" }],
     ["Navy Fair Isle sweater", { print: "fairisle", sleeve: "long" }],
     ["Hawaiian shirt", { print: "floral", sleeve: "short" }],
     ["Black blazer dress", { draw: "dress", neck: "v", sleeve: "long" }],
