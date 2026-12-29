@@ -67,6 +67,9 @@ const dinner = (fields: Partial<Activity> = {}) =>
     title: "Dinner",
     category: "food",
     status: "booked",
+    confirmation: "D-1",
+    // Not in hand yet, which is one thing to check.
+    entry: "Voucher",
     start_time: "19:00",
     ...fields,
   });
@@ -145,6 +148,33 @@ describe("beforeYouGo", () => {
     });
   });
 
+  it("makes one row of several plans past the end of the trip", () => {
+    const late = (title: string, day: string) => plan({ title, day });
+    const plans = [
+      ...settled(),
+      late("Skating", "2027-01-04"),
+      late("Spa", "2027-01-05"),
+    ];
+    const block = beforeYouGo(trip, plans, null);
+    expect(block?.line).toBe("1 thing to check before you go");
+    const [row] = block?.pressing ?? [];
+    expect(row).toMatchObject({
+      text: "2 plans are after the trip ends on Sun, Jan 3.",
+      short: "2 plans are after the trip ends",
+      detail: "It ends Sun, Jan 3",
+      day: "2027-01-04",
+      covers: checkTrip(trip, plans)
+        .filter(({ kind }) => kind === "outside")
+        .map(({ key }) => key),
+    });
+    expect(findingHref("/plan", row)).toBe("/plan?day=2027-01-04");
+    // One plan past the end is that plan's own row.
+    const alone = beforeYouGo(trip, plans.slice(0, -1), null);
+    expect(alone?.pressing).toMatchObject([
+      { title: "Skating", short: "The day after the trip ends" },
+    ]);
+  });
+
   it("is gone once the trip is over, and still there on its last day", () => {
     expect(beforeYouGo(trip, settled(), "2027-01-04")).toBeNull();
     expect(beforeYouGo(trip, settled(), "2027-01-03")).not.toBeNull();
@@ -164,6 +194,7 @@ describe("findingHref", () => {
     planIds: ["a", "b"],
     on: "b",
     text: "",
+    title: "Dinner",
     short: "",
     key: "clash:2027-01-01:a:b",
     fix: null,
@@ -175,13 +206,13 @@ describe("findingHref", () => {
         ...finding,
         fix: { do: "open", words: "Set the days", planId: "a" },
       }),
-    ).toBe("/plan#plan-a");
+    ).toBe("/plan?day=2027-01-01#plan-a");
   });
 
   it("opens the later of two plans, a day, or the page", () => {
-    expect(findingHref("/plan", finding)).toBe("/plan#plan-b");
+    expect(findingHref("/plan", finding)).toBe("/plan?day=2027-01-01#plan-b");
     expect(findingHref("/plan", { ...finding, planIds: [] })).toBe(
-      "/plan#day-2027-01-01",
+      "/plan?day=2027-01-01",
     );
     expect(findingHref("/plan", { ...finding, planIds: [], day: null })).toBe(
       "/plan",
