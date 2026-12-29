@@ -1,6 +1,9 @@
+import { Undo2 } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useOptimistic, useTransition } from "react";
+import { toast } from "@/components/kit/toast";
+import { saved } from "@/components/save-failed";
 import { OutfitFigure, type WornPiece } from "@/features/outfits/outfit-figure";
 import {
   BUILDINGS,
@@ -9,11 +12,15 @@ import {
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
 import type { Figure } from "@/features/spaces/avatar";
+import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
+import { formatTime } from "@/lib/dates";
+import { reachStep } from "./actions";
 import styles from "./leaving.module.css";
 import type { Leaving } from "./leavings";
 import { standingBag } from "./pictures";
-import { clock, onTheTicket, outBy } from "./words";
+import { hasSetOff, type Said, STEPS, type Step, stepNow } from "./steps";
+import { onTheTicket, outBy } from "./words";
 
 /** Someone who is leaving, in what they have on. */
 export type Leaver = {
@@ -33,63 +40,143 @@ export type StandingBag = {
 
 /** Everyone's things are in: they are outside, with what they set off for. */
 export function AllIn({
+  spaceKey,
+  tripId,
   leaving,
+  said: saidBefore,
+  now,
   ride,
   word,
   directions,
+  onward,
+  onStep,
   back,
   ...outside
 }: Parameters<typeof Outside>[0] & {
+  spaceKey: string;
+  tripId: string;
   leaving: Leaving;
+  /** How far they said they were. */
+  said: Said[];
+  now: Stamp | null;
   /** The journey they leave for, and what to call it. */
   ride: Activity | null;
   word: string | null;
+  /** The way to where they set off from, and to where they go after it. */
   directions: string | null;
+  onward: string | null;
+  /** They have moved on, so what came before is no longer the last tap. */
+  onStep: () => void;
   back: string;
 }) {
   const { bags } = outside;
-  const time = ride?.start_time && clock(ride.start_time);
+  const [said, say] = useOptimistic(
+    saidBefore,
+    (all: Said[], { step, reached }: { step: Step; reached: boolean }) =>
+      reached && ride
+        ? [...all, { plan_id: ride.id, step }]
+        : all.filter((one) => one.plan_id !== ride?.id || one.step !== step),
+  );
+  const [, startTransition] = useTransition();
+  const steps =
+    now && ride && hasSetOff(leaving, ride, said, now)
+      ? stepNow(ride, said, now)
+      : null;
+  const reached = steps?.reached ?? null;
+  const next = steps?.next;
+  const byHand = said.some(
+    (one) => one.plan_id === ride?.id && one.step === reached,
+  );
+  // On the train, the way to the station is behind them.
+  const way = reached === "board" || reached === "here" ? onward : directions;
+
+  function reach(step: Step, isReached: boolean) {
+    if (!ride) return;
+    const on = { day: leaving.day, planId: ride.id };
+    onStep();
+    startTransition(async () => {
+      say({ step, reached: isReached });
+      const worked = await saved(() =>
+        reachStep(spaceKey, tripId, on, step, isReached),
+      );
+      // The row goes once they are there, and its way back with it.
+      if (worked && isReached && step === "here") {
+        toast("You’re there.", {
+          action: { label: "Undo", onClick: () => reach(step, false) },
+        });
+      }
+    });
+  }
+
+  const time = ride?.start_time && formatTime(ride.start_time);
   const ticket = ride && onTheTicket(ride);
   const by = outBy(leaving);
   return (
     <>
       <Outside {...outside} />
       <div className={styles.foot} data-out>
-        <section className={`${styles.ready} ${styles.facts}`}>
-          <div className="min-w-0">
-            <h2 className={styles.title}>
-              {bags.length === 0
-                ? "Ready to go"
-                : bags.length === 1
-                  ? "1 bag"
-                  : `${bags.length} bags`}
-            </h2>
-            {by && <p className="font-bold first-letter:uppercase">{by}</p>}
-          </div>
-          {ride && (
-            <>
-              <p className="ml-auto min-w-0 text-right leading-5 font-extrabold">
-                <span className="line-clamp-2 first-letter:uppercase">
-                  {[word, time].filter(Boolean).join(" ")}
-                </span>
-                {ticket && (
-                  <span className="block text-sm leading-5 font-medium text-[#4a4756]">
-                    {ticket}
+        <section className={styles.ready}>
+          <div className={styles.facts}>
+            <div className="min-w-0">
+              <h2 className={styles.title}>
+                {bags.length === 0
+                  ? "Ready to go"
+                  : bags.length === 1
+                    ? "1 bag"
+                    : `${bags.length} bags`}
+              </h2>
+              {by && !steps && (
+                <p className="font-bold first-letter:uppercase">{by}</p>
+              )}
+            </div>
+            {ride && (
+              <>
+                <p className="ml-auto min-w-0 text-right leading-5 font-extrabold">
+                  <span className="line-clamp-2 first-letter:uppercase">
+                    {[word, time].filter(Boolean).join(" ")}
                   </span>
-                )}
+                  {ticket && (
+                    <span className="block text-sm leading-5 font-medium text-[#4a4756]">
+                      {ticket}
+                    </span>
+                  )}
+                </p>
+                <Image
+                  src={planObject(ride)}
+                  alt=""
+                  className="h-13 w-16 shrink-0 object-contain max-[21rem]:hidden"
+                />
+              </>
+            )}
+          </div>
+          {next && (
+            <div className={styles.steps}>
+              <p aria-live="polite">
+                {reached ? STEPS[reached].reached : "On the way"}
               </p>
-              <Image
-                src={planObject(ride)}
-                alt=""
-                className="h-13 w-16 shrink-0 object-contain"
-              />
-            </>
+              {reached && byHand && (
+                <button
+                  type="button"
+                  aria-label="Undo"
+                  onClick={() => reach(reached, false)}
+                >
+                  <Undo2 className="size-5" aria-hidden />
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.say}
+                onClick={() => reach(next, true)}
+              >
+                {STEPS[next].button}
+              </button>
+            </div>
           )}
         </section>
         <div className={styles.buttons}>
-          {directions && (
+          {way && (
             <a
-              href={directions}
+              href={way}
               target="_blank"
               rel="noreferrer"
               className={styles.main}
@@ -103,7 +190,7 @@ export function AllIn({
               {ticket ? "Ticket" : "The plan"}
             </OpenPlan>
           )}
-          {!directions && !ride && (
+          {!way && !ride && (
             <Link href={back} className={styles.main} data-dark>
               Done
             </Link>

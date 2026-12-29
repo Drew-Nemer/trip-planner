@@ -11,6 +11,9 @@ const plan = (
 
 const timing: PlanTiming = {
   travelMinutes: 25,
+  guess: false,
+  spareMinutes: 10,
+  departs: null,
   from: "Pine Lodge",
   leaveBy: "18:15",
   getReadyBy: null,
@@ -62,7 +65,7 @@ describe("titles", () => {
 describe("journeyText", () => {
   it("says how far, from where, and when it starts", () => {
     expect(journeyText(plan("Dinner", "food"), timing)).toBe(
-      "25 min drive from Pine Lodge. Starts at 6:45 PM.",
+      "25 min drive from Pine Lodge + 10 min to spare. Starts at 6:45 PM.",
     );
   });
 
@@ -72,13 +75,15 @@ describe("journeyText", () => {
         ...timing,
         from: "where you are",
       }),
-    ).toBe("25 min drive.");
+    ).toBe("25 min drive + 10 min to spare.");
   });
 
   it("fits a train and a check-in", () => {
     expect(
       journeyText(plan("Train home", "travel"), { ...timing, mode: "walk" }),
-    ).toBe("25 min on foot from Pine Lodge. Leaves at 6:45 PM.");
+    ).toBe(
+      "25 min on foot from Pine Lodge + 10 min to spare. Leaves at 6:45 PM.",
+    );
     expect(journeyText(plan("Pine Lodge", "lodging"), timing)).toContain(
       "Check-in is at 6:45 PM.",
     );

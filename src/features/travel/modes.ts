@@ -14,8 +14,8 @@ import type { Activity, TravelMode } from "@/lib/database.types";
  * The ways of getting to a plan. The app can estimate a journey by road, so
  * a car or a ride gets a "leave by" from that estimate. A shuttle or a bus
  * runs to its own timetable: the road time is still worth showing, but when
- * to leave is only known once the traveller says. A train, plane, ferry or
- * walk is never guessed at.
+ * to leave is only known once the traveller says. A walk is guessed from the
+ * distance. A train, plane or ferry is never guessed at.
  */
 export const TRAVEL_MODES: Record<
   TravelMode,
@@ -28,15 +28,33 @@ export const TRAVEL_MODES: Record<
     byRoad: boolean;
     /** Leaves when you do, so the estimate also says when to set off. */
     ownPace: boolean;
+    /** Minutes to spare when a plan is reached this way. */
+    spare: number;
+    /** Minutes to be there ahead when it is what you are catching. */
+    wait: number;
+    /** Where that wait is, as in "30 min at the station". */
+    waitAt: string;
   }
 > = {
-  drive: { label: "Car", by: "drive", icon: Car, byRoad: true, ownPace: true },
+  drive: {
+    label: "Car",
+    by: "drive",
+    icon: Car,
+    byRoad: true,
+    ownPace: true,
+    spare: 10,
+    wait: 0,
+    waitAt: "to spare",
+  },
   ride: {
     label: "Taxi or ride",
     by: "by taxi",
     icon: CarTaxiFront,
     byRoad: true,
     ownPace: true,
+    spare: 10,
+    wait: 0,
+    waitAt: "to spare",
   },
   shuttle: {
     label: "Shuttle",
@@ -44,14 +62,29 @@ export const TRAVEL_MODES: Record<
     icon: Bus,
     byRoad: true,
     ownPace: false,
+    spare: 10,
+    wait: 10,
+    waitAt: "at the stop",
   },
-  bus: { label: "Bus", by: "by bus", icon: Bus, byRoad: true, ownPace: false },
+  bus: {
+    label: "Bus",
+    by: "by bus",
+    icon: Bus,
+    byRoad: true,
+    ownPace: false,
+    spare: 10,
+    wait: 15,
+    waitAt: "at the stop",
+  },
   train: {
     label: "Train",
     by: "by train",
     icon: TrainFront,
     byRoad: false,
     ownPace: false,
+    spare: 10,
+    wait: 30,
+    waitAt: "at the station",
   },
   plane: {
     label: "Plane",
@@ -59,6 +92,9 @@ export const TRAVEL_MODES: Record<
     icon: Plane,
     byRoad: false,
     ownPace: false,
+    spare: 10,
+    wait: 120,
+    waitAt: "at the airport",
   },
   ferry: {
     label: "Ferry",
@@ -66,6 +102,9 @@ export const TRAVEL_MODES: Record<
     icon: Ship,
     byRoad: false,
     ownPace: false,
+    spare: 10,
+    wait: 30,
+    waitAt: "at the dock",
   },
   walk: {
     label: "On foot",
@@ -73,6 +112,9 @@ export const TRAVEL_MODES: Record<
     icon: Footprints,
     byRoad: false,
     ownPace: true,
+    spare: 5,
+    wait: 0,
+    waitAt: "to spare",
   },
 };
 

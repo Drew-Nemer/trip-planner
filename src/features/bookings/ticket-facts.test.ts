@@ -5,6 +5,7 @@ import {
   journeyEnds,
   momentLine,
   numberGroups,
+  placeLine,
   stubLines,
   ticketDetails,
   ticketLine,
@@ -105,6 +106,36 @@ describe("momentLine", () => {
     );
     expect(momentLine(inn, now("2027-01-02", 9))).toBe(
       "Check out tomorrow, 11 AM",
+    );
+  });
+});
+
+describe("placeLine", () => {
+  it("says where, and when it ends", () => {
+    const at = { location: "King Street Station" };
+    expect(placeLine({ ...train, ...at }, null)).toBe(
+      "King Street Station, arrives 8:08 PM",
+    );
+    expect(placeLine({ ...train, ...at, end_time: "07:00" }, null)).toBe(
+      "King Street Station, arrives Sat, 7 AM",
+    );
+    expect(placeLine({ ...inn, location: "1200 Front St" }, null)).toBe(
+      "1200 Front St, until Sun, 11 AM",
+    );
+  });
+
+  it("says one of them, or nothing", () => {
+    expect(placeLine(train, null)).toBe("Arrives 8:08 PM");
+    expect(placeLine(plan({ location: "The Low Note" }), null)).toBe(
+      "The Low Note",
+    );
+    expect(placeLine(plan({}), null)).toBeNull();
+  });
+
+  it("leaves the check-out to the line above once they are there", () => {
+    const there = now("2027-01-02", 9);
+    expect(placeLine({ ...inn, location: "1200 Front St" }, there)).toBe(
+      "1200 Front St",
     );
   });
 });

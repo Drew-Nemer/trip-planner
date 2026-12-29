@@ -23,7 +23,12 @@ export const getPetCare = cache(
     if (pets.length === 0) return [];
     const client = db(spaceKey);
     const [items, tripPets, checks] = await Promise.all([
-      client.from("pet_items").select("*").order("created_at").then(unwrap),
+      client
+        .from("pet_items")
+        .select("*")
+        .order("created_at")
+        .order("name")
+        .then(unwrap),
       client
         .from("trip_pets")
         .select("pet_id, care")

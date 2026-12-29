@@ -76,7 +76,12 @@ export function OneLookPicture() {
 /** One picture in the middle, and the edges of the ones beside it. */
 export function CarouselPicture() {
   return (
-    <svg viewBox="0 0 56 42" fill="none" aria-hidden="true">
+    <svg
+      viewBox="0 0 56 42"
+      fill="none"
+      className="size-full"
+      aria-hidden="true"
+    >
       <g
         stroke="currentColor"
         strokeWidth="3.4"

@@ -1,4 +1,4 @@
-import type { Activity } from "@/lib/database.types";
+import type { Activity, TravelMode } from "@/lib/database.types";
 import { stayName } from "./days";
 
 export function mapLink(query: string): string {
@@ -6,12 +6,31 @@ export function mapLink(query: string): string {
   return `https://www.google.com/maps/search/?${params}`;
 }
 
-export function directionsLink(from: string, to: string): string {
-  const params = new URLSearchParams({
-    api: "1",
-    origin: from,
-    destination: to,
-  });
+/** The way of going as Google Maps knows it. A flight is not one of its own. */
+const MAPS_MODE: Record<TravelMode, string | null> = {
+  drive: "driving",
+  ride: "driving",
+  shuttle: "driving",
+  bus: "transit",
+  train: "transit",
+  ferry: "transit",
+  walk: "walking",
+  plane: null,
+};
+
+/**
+ * Directions the way they are going, or the map's own pick where nobody said.
+ * Without `from` they start wherever the device is.
+ */
+export function directionsLink(
+  from: string | null,
+  to: string,
+  mode?: TravelMode,
+): string {
+  const params = new URLSearchParams({ api: "1", destination: to });
+  if (from) params.set("origin", from);
+  const travelmode = mode && MAPS_MODE[mode];
+  if (travelmode) params.set("travelmode", travelmode);
   return `https://www.google.com/maps/dir/?${params}`;
 }
 

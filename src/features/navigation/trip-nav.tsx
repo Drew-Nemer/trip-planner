@@ -190,7 +190,7 @@ export function TripNav({
                   {/* A page about one day needs the room for its days. Pages
                       you came from stay in the document, hidden, and must not
                       count. */}
-                  <span className="group-has-[[data-days]:not([style*=none]_*)]/trip:max-xl:sr-only">
+                  <span className="group-has-[[data-days]:not([style*='display:_none']_*)]/trip:max-xl:sr-only">
                     {label}
                   </span>
                 </Link>

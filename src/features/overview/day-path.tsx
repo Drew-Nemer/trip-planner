@@ -7,7 +7,6 @@ import { Hanger } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { useStartAdding } from "@/features/add-plan/adding";
 import { ACTIVITY_CATEGORIES } from "@/features/itinerary/categories";
-import { formatDrive } from "@/features/travel/timing";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import {
   ROAD_HEIGHT,
@@ -203,7 +202,7 @@ export function DayPath({
                     </p>
                     {plan.drive && (
                       <p className="text-sm text-muted-foreground">
-                        {formatDrive(plan.drive.minutes)} from {plan.drive.from}
+                        {plan.drive.words}
                         {plan.drive.leaveBy &&
                           ` · leave by ${formatTime(plan.drive.leaveBy)}`}
                       </p>

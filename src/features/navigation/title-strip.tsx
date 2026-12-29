@@ -135,7 +135,7 @@ export function TitleStrip({
     <header
       data-wide
       data-days={turn && !scrolls ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${isTight ? "max-md:gap-1" : ""}`}
+      className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
     >
       {turn?.before && (
         <Neighbour

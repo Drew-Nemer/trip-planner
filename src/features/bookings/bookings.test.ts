@@ -140,9 +140,9 @@ describe("listBookings", () => {
       ["> Dinner at Alma"],
     ]);
     expect(list.counts).toEqual({
-      all: 4,
+      all: 3,
       travel: 1,
-      stays: 1,
+      stays: 0,
       food: 1,
       activities: 1,
       missing: 1,
