@@ -362,6 +362,11 @@ export const HOW_TOS: Guide[] = [
         title: "Going back in between?",
         body: "Tap the plan you come from. It says how far back it is, and Add puts the way back right after it.",
       },
+      {
+        area: "plan",
+        title: "Something happens there?",
+        body: "Open that plan, then its place. The hotel, home and places you’ve used are one tap each. A new one can be a name, an address or a pasted map link.",
+      },
     ],
   },
   {

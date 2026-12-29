@@ -29,8 +29,12 @@ const pet = z.object({
   vet: blankable(text(1000)),
   notes: blankable(text(1000)),
 });
-// A ticked box on the form for a new pet.
-const newPet = pet.extend({ starter: z.literal("on").optional() });
+const newPet = pet.extend({
+  // A ticked box on the form for a new pet.
+  starter: z.literal("on").optional(),
+  // Asked only of someone new, as "What usually comes along?".
+  usual_care: care.optional(),
+});
 
 /** Adds a pet, with the usual things for its kind on both lists unless unticked. */
 export async function addPet(

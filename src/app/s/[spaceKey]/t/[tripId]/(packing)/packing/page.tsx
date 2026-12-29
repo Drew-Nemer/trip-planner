@@ -6,11 +6,12 @@ import { Keep } from "@/features/navigation/trip-place";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { bagOwner, sortBags } from "@/features/packing/bags";
 import { progress } from "@/features/packing/group";
-import { forLeg, legOf, mayBeAtHome } from "@/features/packing/leg";
+import { forLeg, legOf, mayBeAtHome, notComing } from "@/features/packing/leg";
 import { inTripOrder } from "@/features/packing/looks";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { AddItem } from "@/features/packing/room/add-item";
 import { Adding, AddMore, StartBasics } from "@/features/packing/room/adding";
+import { NotComing } from "@/features/packing/room/not-coming";
 import { pileLabel, pileOf } from "@/features/packing/room/piles";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
@@ -113,6 +114,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
         tripId={tripId}
         leg={leg}
         items={items}
+        gone={notComing(listed, leg)}
         bags={bags}
         more={saved.filter(({ id }) => !onTrip.some((one) => one.id === id))}
       >
@@ -202,6 +204,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
               </div>
             }
           >
+            <NotComing />
             <PetsPackingLink spaceKey={spaceKey} tripId={tripId} />
           </PackingRoom>
         </Adding>
