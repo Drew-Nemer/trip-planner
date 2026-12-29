@@ -111,7 +111,7 @@ export type LookInBag = {
  * is the whole trip, `packed` being the tick for the way being packed for.
  */
 export function looksInBag(
-  bagId: string | null,
+  bagIds: ReadonlySet<string | null>,
   items: Pick<PackingItem, "id" | "bag_id" | "packed">[],
   links: {
     outfits: { id: string; name: string }[];
@@ -127,7 +127,7 @@ export function looksInBag(
       return {
         id,
         name,
-        here: pieces.filter((p) => p.bag_id === bagId).map((p) => p.id),
+        here: pieces.filter((p) => bagIds.has(p.bag_id)).map((p) => p.id),
         missing: pieces.filter((p) => !p.packed).map((p) => p.id),
       };
     })
