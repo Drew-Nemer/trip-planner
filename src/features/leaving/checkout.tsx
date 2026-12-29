@@ -61,7 +61,8 @@ export type CheckoutProps = {
   worn: string[];
   people: { id: string; name: string }[];
   leavers: Leaver[];
-  bags: StandingBag[];
+  /** With the bag each one lies in, if it lies in one. */
+  bags: (StandingBag & { inside: string | null })[];
   /** Who gifts are likely for. */
   whoFor: string[];
   /** How far along the journey someone said they were. */
@@ -314,7 +315,8 @@ export function Checkout(props: CheckoutProps) {
           snow={snow}
           dark={light !== "day"}
           leavers={props.leavers}
-          bags={props.bags}
+          // A pouch in the suitcase is not one more to carry.
+          bags={props.bags.filter((bag) => !bag.inside)}
         />
       ) : (
         house()
