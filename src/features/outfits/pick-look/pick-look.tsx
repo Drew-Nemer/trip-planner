@@ -9,7 +9,7 @@ import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import type { OpenableLook } from "@/features/plan-panel/types";
 import { figureOf } from "@/features/spaces/avatar";
-import { Face } from "@/features/spaces/who-picker";
+import { Face } from "@/features/spaces/face";
 import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type { Activity, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";

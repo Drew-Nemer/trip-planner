@@ -6,6 +6,8 @@ import { sceneOfTrip } from "@/features/pictures/trip-scenery";
 import { listPeople } from "@/features/spaces/queries";
 import { listTodos } from "@/features/todos/queries";
 import { TodoList } from "@/features/todos/todo-list";
+import { getTrip } from "@/features/trips/queries";
+import { eachDay } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "To-dos" };
 
@@ -30,7 +32,8 @@ export default async function TodosPage(props: Props) {
 
 async function Todos({ params }: Props) {
   const { spaceKey, tripId } = await params;
-  const [todos, people, scene] = await Promise.all([
+  const [trip, todos, people, scene] = await Promise.all([
+    getTrip(spaceKey, tripId),
     listTodos(spaceKey, tripId),
     listPeople(spaceKey),
     sceneOfTrip(spaceKey, tripId),
@@ -41,6 +44,7 @@ async function Todos({ params }: Props) {
       tripId={tripId}
       todos={todos}
       people={people}
+      days={eachDay(trip.start_date, trip.end_date)}
       scene={scene}
     >
       <SceneryPicture
