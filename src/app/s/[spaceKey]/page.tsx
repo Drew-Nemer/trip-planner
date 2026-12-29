@@ -1,6 +1,8 @@
 import { CircleHelp } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { RememberSpace } from "@/components/resume-link";
+import { UndoDelete } from "@/features/copies/undo-delete";
 import { HelpButton } from "@/features/guide/help-button";
 import { AddButton } from "@/features/navigation/add-button";
 import { ReopenApp } from "@/features/navigation/reopen-app";
@@ -34,6 +36,9 @@ export default async function SpacePage({
   return (
     <main className="relative flex min-h-dvh flex-1 flex-col">
       <RememberSpace spaceKey={spaceKey} />
+      <Suspense fallback={null}>
+        <UndoDelete spaceKey={spaceKey} />
+      </Suspense>
       <ReopenApp
         spaceKey={spaceKey}
         trips={[...coming, ...past].map(({ id, start_date, end_date }) => ({

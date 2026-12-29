@@ -4,6 +4,7 @@ import { detailsOf } from "@/features/packing/details";
 import { artFor } from "@/features/packing/room/thing-art";
 import { type Answer, type CheckedThing, isGone } from "./check";
 import styles from "./leaving.module.css";
+import { type Pile, pilesOf } from "./piles";
 
 /** "in the bag", for a thing that needs no more looking for. */
 function whereItIs(answer: Answer): string | null {
@@ -15,6 +16,17 @@ function whereItIs(answer: Answer): string | null {
 /** "for Mom", as it is said. */
 const whom = (name: string | undefined) =>
   name && `for ${/^(us|me)$/i.test(name) ? name.toLowerCase() : name}`;
+
+/** What a tile says under its name. */
+function under({ things }: Pile): string | undefined {
+  const [{ item, answer }] = things;
+  if (things.length === 1) {
+    return whereItIs(answer) ?? whom(detailsOf(item).for);
+  }
+  const out = things.filter((thing) => thing.answer === "out").length;
+  if (out === 0) return "in the bag";
+  return out === things.length ? `${out} things` : `${out} left`;
+}
 
 /**
  * One row under the house for what is not in a room: souvenirs, what stays
@@ -42,7 +54,8 @@ export function Shelf({
   empty: string;
   /** What its button adds. */
   add: string;
-  onTap: (thing: CheckedThing) => void;
+  /** One thing, or the few of a kind that share a tile. */
+  onTap: (things: CheckedThing[]) => void;
   onAdd: () => void;
 }) {
   return (
@@ -52,24 +65,22 @@ export function Shelf({
         {first || things.length > 0 ? (
           <ul>
             {first && <li>{first}</li>}
-            {things.map((thing) => {
-              const { item, answer } = thing;
-              const small = whereItIs(answer) ?? whom(detailsOf(item).for);
+            {pilesOf(things, names).map((pile) => {
+              const isIn = pile.things.every(({ answer }) => answer !== "out");
+              const small = under(pile);
               return (
-                <li key={item.id}>
+                <li key={pile.key}>
                   <button
                     type="button"
-                    aria-pressed={answer !== "out"}
-                    data-in={answer === "out" ? undefined : ""}
+                    aria-pressed={isIn}
+                    data-in={isIn ? "" : undefined}
                     className={styles.tile}
-                    onClick={() => onTap(thing)}
+                    onClick={() => onTap(pile.things)}
                   >
                     <span className={styles.tilePicture} aria-hidden>
-                      {artFor(item).picture}
+                      {artFor(pile.things[0].item).picture}
                     </span>
-                    <span className={styles.tileName}>
-                      {names.get(item.id) ?? item.name}
-                    </span>
+                    <span className={styles.tileName}>{pile.name}</span>
                     {small && <small>{small}</small>}
                   </button>
                 </li>
