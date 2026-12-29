@@ -64,7 +64,6 @@ const WORDS = 44;
 const LABEL = 0.5;
 
 const say = (minutes: number) => formatTime(toClock(minutes));
-const short = (minutes: number) => shortClock(toClock(minutes));
 
 /**
  * One day drawn under its own sky. It takes the rows as they were worked out
@@ -507,6 +506,21 @@ const PARTS: Record<string, string> = {
   Evening: "Evening",
 };
 
+/** An hour in the narrow column: the half of the day stands under it. */
+function Clock({ at }: { at: number }) {
+  return (
+    <>
+      <span aria-hidden className="block leading-4">
+        {shortClock(toClock(at))}
+        <span className="block text-[0.7rem] leading-3 font-bold">
+          {at % 1440 < 720 ? "AM" : "PM"}
+        </span>
+      </span>
+      <span className="sr-only">{say(at)}</span>
+    </>
+  );
+}
+
 /** When a row is, in the ink that reads on the sky beside it. */
 function TimeLabel({ row, ink }: { row: LaidRow; ink: SkyInk }) {
   const tall = row.type !== "line";
@@ -518,8 +532,8 @@ function TimeLabel({ row, ink }: { row: LaidRow; ink: SkyInk }) {
     <span
       className={`justify-self-end text-right leading-5 font-extrabold tabular-nums ${
         row.at === null ? "text-xs" : "text-[0.905rem]"
-      } ${tall ? "mt-2" : "self-center"} ${
-        ink === "frost" ? "h-fit rounded-lg bg-white/80 px-1" : ""
+      } ${tall ? "mt-2.5" : "self-center"} ${
+        ink === "frost" ? "h-fit rounded-lg bg-white/80 px-1 py-0.5" : ""
       }`}
       style={{ color: inkColor(ink) }}
     >
@@ -530,10 +544,7 @@ function TimeLabel({ row, ink }: { row: LaidRow; ink: SkyInk }) {
           (row.type === "bar" && row.part && PARTS[row.part]) || "Any time"
         )
       ) : (
-        <>
-          <span aria-hidden>{short(row.at)}</span>
-          <span className="sr-only">{say(row.at)}</span>
-        </>
+        <Clock at={row.at} />
       )}
     </span>
   );
@@ -592,12 +603,12 @@ function Open({
   const minutes = row.until === null || row.first ? null : row.until - row.at;
   const words =
     row.until !== null
-      ? `${row.waiting ? "Wait" : "Free"} until ${short(row.until)}`
+      ? `${row.waiting ? "Wait" : "Free"} until ${say(row.until)}`
       : row.first
         ? "Free all day"
         : fromNow
           ? "Nothing else planned"
-          : `${row.known ? "Free after" : "Free from about"} ${short(row.at)}`;
+          : `${row.known ? "Free after" : "Free from about"} ${say(row.at)}`;
   return (
     <div
       className="flex items-start justify-between gap-3 pt-1.5"
@@ -608,8 +619,11 @@ function Open({
           {words}
           {minutes !== null && (
             <span className="text-sm font-bold">
-              , {row.known ? "" : "about "}
-              {formatDrive(minutes)}
+              ,{" "}
+              <span className="whitespace-nowrap">
+                {row.known ? "" : "about "}
+                {formatDrive(minutes)}
+              </span>
             </span>
           )}
         </p>
@@ -667,10 +681,9 @@ function NowLine({
         style={{ background: teal }}
       />
       <span
-        className={`absolute -bottom-2 right-full mr-2 text-[0.905rem] leading-5 font-extrabold tabular-nums ${bright ? "" : "rounded-lg bg-white/86 px-1"} text-[#0b5c56]`}
+        className={`absolute right-full -bottom-3.5 mr-2 text-right text-[0.905rem] leading-5 font-extrabold tabular-nums ${bright ? "" : "rounded-lg bg-white/86 px-1 py-0.5"} text-[#0b5c56]`}
       >
-        <span aria-hidden>{short(row.at)}</span>
-        <span className="sr-only">{say(row.at)}</span>
+        <Clock at={row.at} />
       </span>
     </div>
   );

@@ -31,10 +31,15 @@ export function Tonight({
 }) {
   const { day, end } = ends;
   const over = today !== null && day < today;
+  const night = !over
+    ? "Tonight"
+    : daysBetween(day, today) === 1
+      ? "Last night"
+      : "That night";
   const way = !over && <WayThere ends={ends} today={today} />;
   if (stays.length === 0 && end?.kind === "home") {
     return (
-      <Row first>
+      <Row night={night}>
         <span className="flex min-h-11 min-w-0 flex-1 items-center gap-3 pl-2.75">
           <Image
             src={placeToSleep({ title: "Home" })}
@@ -52,7 +57,7 @@ export function Tonight({
     const nights = stay.end_day ? daysBetween(stay.day, stay.end_day) : 0;
     const goes = stay.id === end?.planId && ends.last !== null && way;
     return (
-      <Row key={stay.id} first={index === 0}>
+      <Row key={stay.id} night={night} again={index > 0}>
         <OpenPlan
           id={stay.id}
           night={day}
@@ -83,14 +88,23 @@ export function Tonight({
   });
 }
 
-function Row({ first, children }: { first: boolean; children: ReactNode }) {
+function Row({
+  night,
+  again = false,
+  children,
+}: {
+  night: string;
+  /** Another bed for the same night, which is only said once. */
+  again?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className={`${ROW_COLUMNS} items-center`}>
       {/* On the snow white alone is hard to read, so it has night behind. */}
       <span
-        className={`-mr-1 justify-self-end rounded-lg bg-[#24255c]/72 px-1 text-[0.78rem] leading-5 font-extrabold text-white ${first ? "" : "sr-only"}`}
+        className={`-mr-1 w-min justify-self-end rounded-lg bg-[#24255c]/72 px-1 text-right text-[0.78rem] leading-5 font-extrabold text-white ${again ? "sr-only" : ""}`}
       >
-        Tonight
+        {night}
       </span>
       <div className="col-start-2 flex min-w-0 items-center gap-2 rounded-2xl border border-white/85 bg-white/86 py-1 pr-2 text-[#111114] shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_14px_30px_-18px_rgb(34_58_74/0.55)] backdrop-blur-[18px] backdrop-saturate-150">
         {children}

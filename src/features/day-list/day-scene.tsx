@@ -26,12 +26,13 @@ import {
   addDays,
   daysBetween,
   formatMonthDay,
+  formatTime,
   formatWeekday,
 } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DaySky } from "./day-sky";
 import { PlanBar } from "./plan-bar";
-import { MOST_STANDING, shortClock, toClock, toMinutes } from "./row-style";
+import { MOST_STANDING, toClock, toMinutes } from "./row-style";
 import {
   type Bar,
   isEarlier,
@@ -330,9 +331,12 @@ export function buildRows(
           </span>
           {!leaveAt && ` from ${timing.from}`}
           {there !== null && start !== null && there > start && (
-            <span className="whitespace-nowrap">
-              , there {shortClock(toClock(there))}
-            </span>
+            <>
+              ,{" "}
+              <span className="whitespace-nowrap">
+                there {formatTime(toClock(there))}
+              </span>
+            </>
           )}
           {named("to")}
         </SkyLine>,
