@@ -1,17 +1,18 @@
 "use client";
 
-import { Pencil } from "lucide-react";
-import { useState } from "react";
-import { ActionForm } from "@/components/action-form";
-import { Field } from "@/components/field";
+import { type FormEvent, useRef } from "react";
+import { useFormSave } from "@/components/use-form-save";
+import { SCENE_BUTTON } from "@/features/first-look/scene-page";
 import type { Figure } from "@/features/spaces/avatar";
 import { FigurePicker } from "@/features/spaces/figure-picker";
+import { NameOnPlate } from "@/features/spaces/name-on-plate";
 import type { Person } from "@/lib/database.types";
 import type { ActionResult } from "@/lib/forms";
 
 /**
- * "This is you". A name Google already gave is shown, not asked for again;
- * only someone who came in without one gets the empty box.
+ * "This is you". The figure saves itself as it is changed and the name goes
+ * with Next. A name Google already gave stands on the plate; it is typed
+ * over right there.
  */
 export function YouStep({
   name,
@@ -25,38 +26,53 @@ export function YouStep({
   onName: (formData: FormData) => Promise<ActionResult>;
   onFigure: (figure: Figure) => Promise<unknown>;
 }) {
-  const [asking, setAsking] = useState(name === null);
+  const { pending, error, setError, onSubmit } = useFormSave(onName);
+  const plate = useRef<HTMLInputElement>(null);
+
+  function next(event: FormEvent<HTMLFormElement>) {
+    if (plate.current?.value.trim()) return onSubmit(event);
+    event.preventDefault();
+    setError("Type your first name, then Next.");
+    plate.current?.focus();
+  }
+
   return (
-    <ActionForm action={onName} submitLabel="Next" docked className="space-y-6">
-      {asking ? (
-        <Field label="First name">
-          <input
-            name="name"
-            className="input"
-            required
-            maxLength={40}
-            defaultValue={name ?? ""}
-            autoComplete="given-name"
-            // biome-ignore lint/a11y/noAutofocus: they have just asked to change it
-            autoFocus={name !== null}
+    <form noValidate onSubmit={next} className="flex flex-1 flex-col">
+      <fieldset disabled={pending} className="contents">
+        {/* The figures stand from one edge of the screen to the other. */}
+        <div className="mx-[calc(50%-50vw)] flex w-screen flex-1 flex-col">
+          <FigurePicker
+            name={name ?? "You"}
+            avatar={avatar}
+            onChange={onFigure}
+            plate={
+              <NameOnPlate
+                ref={plate}
+                value={name}
+                required
+                autoComplete="given-name"
+                enterKeyHint="next"
+                onInput={() => setError(null)}
+              />
+            }
+            foot={
+              <div className="mt-3">
+                {error && (
+                  <p
+                    role="alert"
+                    className="mb-2 text-center text-sm font-semibold text-clay"
+                  >
+                    {error}
+                  </p>
+                )}
+                <button type="submit" className={SCENE_BUTTON}>
+                  {pending ? "Saving…" : "Next"}
+                </button>
+              </div>
+            }
           />
-        </Field>
-      ) : (
-        <div className="flex items-center gap-1">
-          <input type="hidden" name="name" value={name ?? ""} />
-          <p className="as-typed min-w-0 truncate font-display text-2xl">
-            {name}
-          </p>
-          <button
-            type="button"
-            className="tool"
-            onClick={() => setAsking(true)}
-          >
-            <Pencil className="size-4" aria-hidden /> Change
-          </button>
         </div>
-      )}
-      <FigurePicker name={name ?? "You"} avatar={avatar} onChange={onFigure} />
-    </ActionForm>
+      </fieldset>
+    </form>
   );
 }
