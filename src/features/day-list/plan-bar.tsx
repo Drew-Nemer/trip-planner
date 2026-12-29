@@ -127,9 +127,7 @@ export function PlanBar({
               <span
                 className={`shrink-0 whitespace-pre ${half ? "first-letter:uppercase" : ""}`}
               >
-                {where && (
-                  <span className={half ? "sr-only" : ""}>, </span>
-                )}
+                {where && <span className={half ? "sr-only" : ""}>, </span>}
                 {when}
               </span>
             )}
