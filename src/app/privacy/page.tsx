@@ -6,7 +6,7 @@ import {
   ReadingPage,
   ReadingSection,
 } from "@/features/support/reading-page";
-import { tellingModel } from "@/features/telling/by-model";
+import { makerOf, tellingModel } from "@/features/telling/by-model";
 import { APP_NAME } from "@/lib/app";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -16,6 +16,7 @@ export const metadata: Metadata = { title: "Privacy" };
  * changes what is stored, shown or sent somewhere changes this page too.
  */
 export default function PrivacyPage() {
+  const model = tellingModel();
   return (
     <ReadingPage
       title="Privacy"
@@ -95,17 +96,21 @@ export default function PrivacyPage() {
         </p>
       </ReadingSection>
 
-      {tellingModel() && (
+      {model && (
         <ReadingSection title="If you tell it your plans in your own words">
           <p>
             When you tell the app several things at once and tap Next, your
-            words go to an AI service, reached through Vercel, which sorts them
-            into a list for you to check. The days of your trip and the names,
-            days and times of its plans go with them, so it knows which dinner
-            you mean. Your packing list, your link and your booking numbers
-            don’t, unless you say them. The service keeps none of it and doesn’t
-            learn from it. When it can’t be reached, the app reads your words by
-            itself.
+            words go to an AI model, which sorts them into a list for you to
+            check. The model is {makerOf(model)}, run by a company called Wafer
+            and reached through Vercel. Vercel says that none of it is kept or
+            used to train AI.
+          </p>
+          <p>
+            What goes along: your words, the days of your trip, and the names,
+            days and times of its plans, so it knows which dinner you mean. Your
+            packing list, your link, addresses and booking numbers don’t go,
+            unless they are in your words or in a plan’s name. When the model
+            can’t be reached, the app reads your words by itself.
           </p>
         </ReadingSection>
       )}

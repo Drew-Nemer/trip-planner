@@ -13,6 +13,14 @@ import type { Meaning, Meant, Reached } from "./meant";
  */
 export const tellingModel = () => process.env.TELLING_MODEL?.trim() || null;
 
+const MAKERS: Record<string, string> = { deepseek: "DeepSeek", zai: "GLM" };
+
+/** What people call it, for the page that says where their words go. */
+export function makerOf(model: string): string {
+  const [maker] = model.split("/");
+  return MAKERS[maker] ?? maker;
+}
+
 /** Longer than this and the rules have it done sooner. */
 const WAIT_MS = 8000;
 
