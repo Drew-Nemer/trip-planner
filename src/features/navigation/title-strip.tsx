@@ -5,7 +5,7 @@ import { formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { TITLE_BAR } from "./title-bar-style";
 import { type MenuProps, TitleMenu } from "./trip-menus";
-import { type Zoom, ZoomButtons } from "./trip-tools";
+import { type Zoom, ZoomButtons, zoomWords } from "./trip-tools";
 
 /**
  * What lies next to the thing in the title: the day before, the next bag.
@@ -130,6 +130,8 @@ export function TitleStrip({
   const besideName = isCrowded ? "max-xl:hidden" : "max-md:hidden";
   // On a phone every bit counts once the way next door is an arrow.
   const isTight = arrows !== "small";
+  // The calendar says how many days it shows, in the corner of a wide screen.
+  const isCornered = zoom?.look === "calendar";
   // Says the title opens: the menu's button lies over all of it.
   const opens = (
     <ChevronDown className="size-3.5 shrink-0 md:hidden" aria-hidden />
@@ -138,6 +140,7 @@ export function TitleStrip({
     <header
       data-wide
       data-days={turn && !scrolls ? "" : undefined}
+      data-corner={isCornered ? "" : undefined}
       className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
     >
       {turn?.before && (
@@ -208,7 +211,9 @@ export function TitleStrip({
       {(tools || zoom || add) && (
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {tools}
-          {zoom && <ZoomButtons {...zoom} className="max-md:hidden" />}
+          {zoom && !isCornered && (
+            <ZoomButtons {...zoom} className="max-md:hidden" />
+          )}
           {add}
         </div>
       )}
@@ -219,6 +224,17 @@ export function TitleStrip({
       {strip}
       {/* Some pages space out all that stands in them, which moves it. */}
       <ZoomButtons {...zoom} className="glass zoom-bar m-0! md:hidden" />
+      {isCornered && (
+        <ZoomButtons
+          {...zoom}
+          between={
+            <span className="min-w-14 text-center text-sm font-bold">
+              {zoomWords(zoom)}
+            </span>
+          }
+          className="glass fixed right-10 bottom-2.5 z-20 rounded-2xl px-0.5 max-md:hidden"
+        />
+      )}
     </>
   ) : (
     strip

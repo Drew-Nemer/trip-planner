@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { useReducedMotion } from "@/components/kit/motion";
-import { eased, GLIDE_MS, heldBack, poseAt, restAt } from "./glide";
+import { eased, GLIDE_MS, heldBack, poseAt, restAt, startAfter } from "./glide";
 
 /** A finger has to move this far before it is a swipe and not a tap. */
 const SWIPE = 8;
@@ -117,7 +117,7 @@ export function useGlide(
     setNear(to);
   };
 
-  const glideTo = (to: number) => {
+  const glideTo = (to: number, start?: number) => {
     stop();
     aim.current = to;
     const from = at.current;
@@ -125,7 +125,7 @@ export function useGlide(
     const step = (time: number) => {
       const part = Math.min(1, Math.max(0, time - started) / GLIDE_MS);
       if (part === 1) return settle(to);
-      at.current = from + (to - from) * eased(part);
+      at.current = from + (to - from) * eased(part, start);
       paint();
       frame.current = requestAnimationFrame(step);
     };
@@ -239,7 +239,8 @@ export function useGlide(
     const to =
       now.way === "across" ? restAt(now.from, gone, speed, last) : now.from;
     if (calm) fadeTo(to);
-    else if (at.current !== to) glideTo(to);
+    else if (at.current !== to)
+      glideTo(to, startAfter(speed / now.width, to - at.current));
   };
 
   /** The browser took the finger over, to scroll or to go back. */
