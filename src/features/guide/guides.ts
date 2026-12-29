@@ -22,6 +22,7 @@ export const AREAS = [
   "packing",
   "todos",
   "path",
+  "bookings",
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -53,6 +54,10 @@ export const MARKERS = [
   "plan-zoom",
   /** The strip of little pictures under the path: the trip in order. */
   "path-strip",
+  /** The first ticket on Bookings. */
+  "booking-ticket",
+  /** "Paste a confirmation" there, under the tickets. */
+  "booking-paste",
   /** "Ideas" at the foot of the day list: things to do without a day yet. */
   "ideas",
   /** "Add this trip to my calendar" under the day list. */
@@ -185,7 +190,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "trip",
         title: "Check the name and the day",
-        body: "It reads the booking for you. Fix anything it got wrong, then tap Add.",
+        body: "It reads the booking for you. Fix anything it got wrong, then tap Add. Several in one email? Each gets its own ticket, and the X leaves one out.",
       },
     ],
   },
@@ -290,6 +295,24 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "running-late",
+    title: "Running late",
+    summary: "See what still works, and move the rest",
+    group: "trip",
+    steps: [
+      {
+        area: "plan",
+        title: "Tap Running late? on the day itself",
+        body: "It’s there while you’re at a plan, or nearly due at one, with more still to come. Say how late you are.",
+      },
+      {
+        area: "plan",
+        title: "See what still works",
+        body: "One tap moves the rest of the day, and you can undo it. Anything booked stays put: you see when you’d be there, and can call them.",
+      },
+    ],
+  },
+  {
     id: "skip-plan",
     title: "Skip a plan, or do it later",
     summary: "For when the day went another way",
@@ -338,6 +361,11 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Going back in between?",
         body: "Tap the plan you come from. It says how far back it is, and Add puts the way back right after it.",
+      },
+      {
+        area: "plan",
+        title: "Something happens there?",
+        body: "Open that plan, then its place. The hotel, home and places you’ve used are one tap each. A new one can be a name, an address or a pasted map link.",
       },
     ],
   },
@@ -443,6 +471,70 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "bookings",
+    title: "Show a ticket at the desk",
+    summary: "Every booking number in one place",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "trip",
+        title: "Tap here, then Bookings",
+        body: "Tickets, stays and tables, in the order you need them. What isn’t booked yet stands in between.",
+      },
+      {
+        target: "booking-ticket",
+        area: "bookings",
+        title: "Tap a ticket to hold it out",
+        body: "Its number fills the screen, and a tap copies it. Is there a code to scan? Add a picture of the ticket, and that shows too.",
+      },
+      {
+        target: "booking-paste",
+        area: "bookings",
+        title: "Paste a confirmation for a new one",
+        body: "It turns into a ticket. For a plan that’s already here, tap it, type its number and tap It’s booked.",
+      },
+    ],
+  },
+  {
+    id: "day-check",
+    title: "Check nothing is missing",
+    summary: "Until the day you leave",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Tap here, then Things to check",
+        body: "A night with no bed, two plans at once, no ticket number. Tap what to change, or tap It’s fine.",
+      },
+    ],
+  },
+  {
+    id: "pets",
+    title: "Leave the pets with a sitter",
+    summary: "Send what they need, in one message",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Tap here, then Pets",
+        body: "It’s in the menu once a pet is in your Profile. Tap a pet to say what it needs.",
+      },
+      {
+        area: "trip",
+        title: "Send the sitter the list",
+        body: "On that page, tap the paper plane at the top, then Copy or Send. The link to your trip is never in it.",
+      },
+      {
+        area: "trip",
+        title: "Is one of them coming along?",
+        body: "Tap that pet and say so, or pick Not this trip. The sitter’s list is only for the ones who stay.",
+      },
+    ],
+  },
+  {
     id: "stops",
     title: "Add another stop",
     summary: "For a trip to more than one place",
@@ -450,6 +542,7 @@ export const HOW_TOS: Guide[] = [
     steps: [
       {
         target: "help",
+        area: "trip",
         title: "Open this menu, then Trip settings",
         body: "Tap Add a stop, then say where it is and the day you get there. You change or remove one in the same place.",
       },
@@ -770,6 +863,23 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "looks-like",
+    title: "Change how someone looks",
+    summary: "Build, skin, hair and name",
+    group: "anywhere",
+    steps: [
+      {
+        target: "help",
+        title: "Tap here, then Profile",
+        body: "On your list of trips, Profile is right there. Tap the person you want to change.",
+      },
+      {
+        title: "Swipe, slide and tap",
+        body: "Swipe the figure for another build, slide the color for the skin, and tap the hair for other hair. The name is under the feet. It all saves itself.",
+      },
+    ],
+  },
+  {
     id: "home-screen",
     title: "Put it on your Home Screen",
     summary: "Open it like any app on an iPhone",
@@ -844,6 +954,7 @@ function groupOf(area: Area): Guide["group"] {
     case "plan":
     case "calendar":
     case "path":
+    case "bookings":
       return "trip";
     default:
       return area;

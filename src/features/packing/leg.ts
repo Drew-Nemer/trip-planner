@@ -12,17 +12,40 @@ export function legOf(trip: Pick<Trip, "repacking_since">): Leg {
   return trip.repacking_since ? "home" : "out";
 }
 
+/** As much of a thing as it takes to say if it is on a leg's list. */
+type Ticked = Pick<PackingItem, "packed"> &
+  Partial<Pick<PackingItem, "home" | "home_only">>;
+
+/** Every thing that ever was on this leg's list, with its tick for that leg. */
+function everOn<Item extends Ticked>(items: Item[], leg: Leg): Item[] {
+  if (leg === "out") return items.filter((item) => !item.home_only);
+  return items.map((item) => ({ ...item, packed: Boolean(item.home) }));
+}
+
+/**
+ * Whether nobody has to pack a thing any more: left at home on purpose, and on
+ * the way back also used up or left behind.
+ */
+const isDropped = ({ packed, home }: Ticked, leg: Leg) =>
+  leg === "out"
+    ? !packed && home === "left"
+    : home === "left" || home === "used_up";
+
 /**
  * What is on the list for this leg, with `packed` saying whether each thing is
  * in for it, so the counts, filters and rows need not know there are two sets
- * of ticks. What was got on the trip is only on the list for going home.
+ * of ticks. What was got on the trip is only on the list for going home, and
+ * what is not coming is on neither: see `notComing`.
  */
-export function forLeg<
-  Item extends Pick<PackingItem, "packed"> &
-    Partial<Pick<PackingItem, "home" | "home_only">>,
->(items: Item[], leg: Leg): Item[] {
-  if (leg === "out") return items.filter((item) => !item.home_only);
-  return items.map((item) => ({ ...item, packed: Boolean(item.home) }));
+export function forLeg<Item extends Ticked>(items: Item[], leg: Leg): Item[] {
+  return everOn(items, leg).filter((item) => !isDropped(item, leg));
+}
+
+/** What was on this leg's list and is not coming after all. */
+export function notComing<Item extends Ticked>(items: Item[], leg: Leg) {
+  return everOn(items, leg)
+    .filter((item) => isDropped(item, leg))
+    .map((item) => ({ ...item, packed: false }));
 }
 
 /**
@@ -62,3 +85,9 @@ export function mayBeAtHome(
     Date.parse(item.created_at) < Date.parse(trip.repacking_since)
   );
 }
+
+/** What is saved of things that are not coming, to say so again. */
+export const droppedOf = (things: Pick<PackingItem, "id" | "home">[]) =>
+  things.flatMap(({ id, home }) =>
+    home === "left" || home === "used_up" ? [{ id, home }] : [],
+  );

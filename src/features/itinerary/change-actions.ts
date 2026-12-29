@@ -2,6 +2,8 @@
 
 import { refresh } from "next/cache";
 import { after } from "next/server";
+import { z } from "zod";
+import type { Point } from "@/features/travel/distance";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
@@ -25,6 +27,11 @@ export type Changed =
       ended: string[];
     }
   | { ok: false; error: string };
+
+const point = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+});
 
 /** The parts of a plan that decide how long it takes to get somewhere. */
 const MOVES = [
@@ -53,6 +60,8 @@ export async function changePlan(
   spaceKey: string,
   planId: string,
   change: PlanChange,
+  /** Where the map has the new address, when it was picked from the map. */
+  at?: Point,
 ): Promise<Changed> {
   const read = planChange.safeParse(change);
   if (!read.success) {
@@ -71,7 +80,13 @@ export async function changePlan(
   if (Object.keys(set).length === 0) {
     return { ok: true, before: [], ended: [] };
   }
-  unwrap(await client.from("activities").update(set).eq("id", plan.id));
+  const found = at && set.location ? point.parse(at) : null;
+  unwrap(
+    await client
+      .from("activities")
+      .update({ ...set, ...(found && { ...found, located_as: set.location }) })
+      .eq("id", plan.id),
+  );
 
   const now = { ...plan, ...set };
   const ended =

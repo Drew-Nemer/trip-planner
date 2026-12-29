@@ -140,7 +140,7 @@ export function AddPanel(to: AddingTo) {
       setNear(on ?? days[0]);
       setNote(null);
       setHoldToPaste(false);
-      plan.open({ gap: asked.gap ?? null, day: asked.day }, words === "");
+      plan.open(asked, words === "");
       pack.open(asked);
     }
   }
@@ -221,6 +221,9 @@ export function AddPanel(to: AddingTo) {
         bringBack();
       } else if (made.did) {
         setDone({ ...made.did, adds, typed, bringBack });
+      } else {
+        // It went on to a look, which may be on this very page.
+        dialog.current?.close();
       }
     });
     if (!way.needsNoWords) line.current?.focus();

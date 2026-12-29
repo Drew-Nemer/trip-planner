@@ -74,6 +74,8 @@ export type TripFacts = {
   people: Person[];
   /** The id of whoever uses this device, if they have said. */
   me: string | null;
+  /** The household's address, if they gave it. */
+  home: string | null;
   /** The scenery the trip is drawn in. */
   scene: Scene;
   /** The traveller's time when the page was made, if it is known. */

@@ -15,6 +15,8 @@ export type Start = {
   day?: string | null;
   /** The free time that was tapped. */
   gap?: Gap;
+  /** For nights without a bed: the day they end. Then it is a booked stay. */
+  stayUntil?: string;
   /** Whose thing or look it will be, by id. */
   who?: string;
   /** The bag things go in, by id. */
