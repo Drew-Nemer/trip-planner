@@ -1,8 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { type ComponentProps, useMemo } from "react";
-import { useNow } from "@/components/use-now";
+import { type ComponentProps, useCallback, useEffect, useMemo } from "react";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
@@ -25,6 +24,7 @@ import { useLands } from "@/features/scenery/use-lands";
 import { formatDays } from "@/lib/dates";
 import { Days } from "./days";
 import { FirstPlan } from "./first-plan";
+import { lastTakenUp, useTakenUp } from "./use-taken-up";
 
 type Shared = "trip" | "looks" | "nowOnServer";
 
@@ -60,17 +60,31 @@ export function TripScenes({
   const daysAsked = useAsked("days", asked.days);
   const dayAsked = useAsked("day", asked.day);
   const inAddress = useSearchParams().get("day") ?? undefined;
-  const today = useNow(nowOnServer)?.today ?? null;
+  const today = useTakenUp(nowOnServer);
   const home = homePlace(trip, today, "path");
   const shown = nearestLevel("path", readDays(daysAsked) ?? home.days);
   const day = readDay(dayAsked);
+  // Today needs no date in the address. With one, a page left open overnight
+  // or loaded again in the morning would stay on the day before.
+  const goTo = useCallback(
+    (days: DaysShown, day: string | undefined) => {
+      const href = tripHref(spaceKey, trip.id, {
+        look: "path",
+        days,
+        day: day === lastTakenUp() ? undefined : day,
+      });
+      if (`${location.pathname}${location.search}` === href) return;
+      window.history.replaceState(null, "", href);
+    },
+    [spaceKey, trip.id],
+  );
+  useEffect(() => {
+    if (inAddress === today) goTo(shown, inAddress);
+  }, [goTo, shown, inAddress, today]);
 
   const [lands, pickScenery] = useLands(spaceKey, trip.id, path.places);
 
-  const show = (to: DaysShown) => {
-    const place = { look: "path", days: to, day: keptIn(trip.id).day } as const;
-    window.history.replaceState(null, "", tripHref(spaceKey, trip.id, place));
-  };
+  const show = (to: DaysShown) => goTo(to, keptIn(trip.id).day);
 
   // With what was said on this phone since the page was read.
   const said = useSaid({
@@ -98,6 +112,7 @@ export function TripScenes({
         asked={day ?? home.day}
         knowsAsked={dayAsked === inAddress}
         onZoom={show}
+        onRest={goTo}
       />
     );
   }
