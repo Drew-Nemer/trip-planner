@@ -137,8 +137,8 @@ describe("isTripView", () => {
   const at = (path: string) =>
     isTripView(`/s/key/t/trip${path}`, "key", "trip");
 
-  it("knows both looks and the overview", () => {
-    for (const path of ["", "/schedule", "/board", "/overview"]) {
+  it("knows every look", () => {
+    for (const path of ["", "/schedule", "/board", "/bookings"]) {
       expect(at(path)).toBe(true);
     }
   });

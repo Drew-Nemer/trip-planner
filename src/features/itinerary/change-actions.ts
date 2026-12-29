@@ -6,7 +6,7 @@ import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
-import { id, time } from "@/lib/forms";
+import { deletedMeanwhile, id, time } from "@/lib/forms";
 import {
   endedBy,
   type PlanBefore,
@@ -35,10 +35,14 @@ const MOVES = [
   "category",
   "title",
   "location",
+  "arrives_at",
+  "goes_to",
   "travel_mode",
   "travel_minutes",
   "spare_minutes",
   "leave_at",
+  // Without someone there, the others may come from somewhere else.
+  "goers",
 ] as const;
 
 /**
@@ -55,13 +59,11 @@ export async function changePlan(
     return { ok: false, error: read.error.issues[0].message };
   }
   const client = db(spaceKey);
-  const plan: Activity = unwrapRow(
-    await client
-      .from("activities")
-      .select("*")
-      .eq("id", id.parse(planId))
-      .single(),
+  const [plan]: Activity[] = unwrap(
+    await client.from("activities").select("*").eq("id", id.parse(planId)),
   );
+  // No refresh here: it would take the panel away with the words still in it.
+  if (!plan) return deletedMeanwhile("plan");
   const trip = await getTrip(spaceKey, plan.trip_id);
   const settled = settle(plan, read.data, trip);
   if (!settled.ok) return settled;

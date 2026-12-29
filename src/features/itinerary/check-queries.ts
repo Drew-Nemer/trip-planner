@@ -10,8 +10,7 @@ import { db, unwrap } from "@/lib/db";
 import { visitorNow } from "@/lib/visitor-clock";
 import { dayContext } from "./day-problems";
 import { openTimes } from "./fits";
-import { apart, goersByLooks } from "./goers";
-import { goersByName } from "./goers-by-name";
+import { apart, goersIn } from "./goers";
 import { isPlanOver } from "./over";
 import { listActivities } from "./queries";
 import { toMinutes } from "./slots";
@@ -43,8 +42,8 @@ export const getTripTimes = cache(async (spaceKey: string, tripId: string) => {
       getOutfitLinks(spaceKey, tripId),
       visitorNow(),
     ]);
-  const byName = goersByName(people);
-  const byLooks = goersByLooks(
+  const goers = goersIn(
+    people,
     looks.outfits.map(({ id, person_id }) => ({
       person_id,
       plans: looks.activities
@@ -52,10 +51,12 @@ export const getTripTimes = cache(async (spaceKey: string, tripId: string) => {
         .map((link) => ({ id: link.activity_id })),
     })),
   );
-  const goers = (plan: Activity) => byName(plan) ?? byLooks(plan);
   return {
     trip,
     activities,
+    people,
+    /** Who goes to a plan, or null for everyone. */
+    goers,
     known: {
       timings,
       drives,

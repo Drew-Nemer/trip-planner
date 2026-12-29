@@ -9,9 +9,10 @@ import { PlanStand } from "./plan-stand";
 import {
   bookingName,
   journeyEnds,
+  seatLine,
   stubLines,
-  ticketDetails,
   ticketLine,
+  whereTo,
 } from "./ticket-facts";
 import { TicketPaper } from "./ticket-paper";
 
@@ -111,14 +112,35 @@ function Stub({ ticket, large }: { ticket: Ticket; large?: boolean }) {
   );
 }
 
-/** "Train to the river, seats 12A, 12B". */
-function nameAndSeats(ticket: Ticket): string {
-  const seats = ticketDetails(ticket.plan.notes).map((detail) =>
-    /^(?:seats?|row|coach|car|carriage|platform|rooms?) /i.test(detail)
-      ? detail[0].toLowerCase() + detail.slice(1).replace(/ and /g, ", ")
-      : detail,
+/**
+ * The name and the seats on one line. What doesn't fit is on the opened
+ * ticket: a journey keeps its seats, "Train, seats 12A, 12B", and anything
+ * else keeps its name.
+ */
+function NameAndSeats({ ticket }: { ticket: Ticket }) {
+  const { plan } = ticket;
+  const seats = seatLine(plan.notes);
+  const small = seats && seats[0].toLowerCase() + seats.slice(1);
+  const line =
+    "flex h-4.75 overflow-hidden text-[14.5px] leading-4.75 font-bold text-foreground/85";
+  if (small && plan.category === "travel") {
+    const [ride, place] = whereTo(plan) ?? [nameOn(ticket)];
+    return (
+      <span className={line}>
+        <span className="min-w-0 truncate">
+          {ride.replace(/ to $/, "")}
+          {place && <span className="sr-only"> to {place}</span>},
+        </span>
+        <span className="shrink-0 whitespace-pre"> {small}</span>
+      </span>
+    );
+  }
+  return (
+    <span className={`${line} flex-wrap`}>
+      <span className="max-w-full min-w-0 truncate">{nameOn(ticket)}</span>
+      {small && <span className="shrink-0 whitespace-pre">, {small}</span>}
+    </span>
   );
-  return [nameOn(ticket), ...seats].join(", ");
 }
 
 /** A booking in the list. A tap opens it. */
@@ -134,37 +156,45 @@ export function BookingTicket({
   return (
     <OpenBooking id={plan.id} className={OPENS} tour="booking-ticket">
       <TicketPaper stub={<Stub ticket={ticket} />} className="min-h-17.5">
-        <span className="relative flex w-[4.625rem] shrink-0 items-end justify-center pb-1 pl-1.5">
-          <PlanStand plan={plan} className="-mt-3 max-h-19 w-[4.125rem]" />
+        <span className="relative flex w-[4.625rem] shrink-0 max-[359px]:w-14 items-end justify-center pb-1 pl-1.5">
+          <PlanStand
+            plan={plan}
+            className="-mt-3 max-h-19 w-[4.125rem] max-[359px]:w-12"
+          />
           {whose && <Face whose={whose} />}
         </span>
         <span className="as-typed relative flex min-w-0 flex-1 flex-col justify-center py-2.5 pr-1.5 pl-2">
           {line && (
-            <span className="text-[19px] leading-6 font-extrabold tracking-tight text-balance">
+            <span className="text-[19px] leading-6 font-extrabold tracking-tight text-balance max-[359px]:text-base max-[359px]:leading-5">
               <Times text={line} />
             </span>
           )}
-          <span className="text-[14.5px] leading-4.75 font-bold break-words text-foreground/85">
-            {nameAndSeats(ticket)}
-          </span>
+          <NameAndSeats ticket={ticket} />
         </span>
       </TicketPaper>
     </OpenBooking>
   );
 }
 
-/**
- * The type a name is set in, by its length and its longest word, so that all
- * of it is there and no word is broken in two.
- */
-function nameType(name: string): string {
-  const longest = Math.max(...name.split(/[\s-]/).map((word) => word.length));
-  if (name.length > 36 || longest > 10) {
-    return "text-[17px] leading-5.5 font-extrabold max-[359px]:text-sm";
+/** Whether a name breaks into two lines of so many letters. */
+function onTwoLines(name: string, letters: number): boolean {
+  const lines = [""];
+  for (const word of name.split(" ")) {
+    const line = `${lines[lines.length - 1]} ${word}`.trim();
+    if (line.length <= letters) lines[lines.length - 1] = line;
+    else lines.push(word);
   }
-  return longest > 8
+  return lines.length <= 2 && lines.every(({ length }) => length <= letters);
+}
+
+/** The largest type in which a name stands on two lines, no word broken. */
+function nameType(name: string): string {
+  if (onTwoLines(name, 10)) {
+    return "font-display text-2xl leading-6.5 max-[359px]:text-lg max-[359px]:leading-5.5";
+  }
+  return onTwoLines(name, 12)
     ? "font-display text-xl leading-5.5 max-[359px]:text-[15px]"
-    : "font-display text-2xl leading-6.5 max-[359px]:text-lg max-[359px]:leading-5.5";
+    : "text-[17px] leading-5.5 font-extrabold max-[359px]:text-sm";
 }
 
 /** The one that is needed next: the same ticket, twice the size. */
@@ -176,10 +206,15 @@ export function NextTicket({
   now: Now | null;
 }) {
   const { plan, whose } = ticket;
-  const name = nameOn(ticket);
+  const to = whereTo(plan);
+  const name = to?.[1] ?? nameOn(ticket);
   const ends = journeyEnds(plan);
   const line = ticketLine(plan, now);
-  const facts = [placeOf(plan), ...ticketDetails(plan.notes)].filter(Boolean);
+  // For a journey the seats matter. The airport is on the opened ticket.
+  const facts = [
+    plan.category === "travel" ? null : placeOf(plan),
+    seatLine(plan.notes),
+  ].filter(Boolean);
   return (
     <OpenBooking id={plan.id} className={OPENS} tour="booking-ticket">
       <TicketPaper
@@ -193,11 +228,14 @@ export function NextTicket({
               {whose && <Face whose={whose} />}
             </span>
             <span className="as-typed min-w-0 flex-1">
-              <span className={`block break-words ${nameType(name)}`}>
+              <span
+                className={`line-clamp-2 break-words max-[359px]:line-clamp-3 ${nameType(name)}`}
+              >
+                {to && <span className="sr-only">{to[0]}</span>}
                 {name}
               </span>
               {facts.length > 0 && (
-                <span className="mt-1 block text-sm leading-4.5 font-semibold break-words text-foreground/80">
+                <span className="mt-1 line-clamp-2 text-sm leading-4.5 font-semibold text-foreground/80">
                   {facts.join(", ")}
                 </span>
               )}
@@ -210,7 +248,7 @@ export function NextTicket({
                   key={index ? "to" : "from"}
                   className={index ? "text-right" : ""}
                 >
-                  <span className="block text-[22px] leading-6.5 font-extrabold whitespace-nowrap">
+                  <span className="block text-[22px] leading-6.5 font-extrabold whitespace-nowrap max-[359px]:text-[17px]">
                     <Times text={at} />
                   </span>
                   <span className="block text-[13.5px] leading-4.5 font-semibold text-foreground/80">
@@ -221,7 +259,7 @@ export function NextTicket({
             </span>
           ) : (
             line && (
-              <span className="as-typed text-2xl leading-7 font-extrabold">
+              <span className="as-typed text-2xl leading-7 font-extrabold max-[359px]:text-lg">
                 <Times text={line} />
               </span>
             )

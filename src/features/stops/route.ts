@@ -1,4 +1,5 @@
 import type { Stop } from "@/lib/database.types";
+import { formatMonthDay } from "@/lib/dates";
 
 /** The run of days a trip spends at one stop. */
 export type Leg = { stop: Stop; from: string; to: string };
@@ -36,4 +37,13 @@ export function layOutRoute(stops: Stop[], days: string[]): Leg[] {
 /** The stop a day is spent at, if the trip has any stops. */
 export function legOn(legs: Leg[], day: string): Leg | undefined {
   return legs.find((leg) => leg.from <= day && day <= leg.to);
+}
+
+type Dates = { start_date: string; end_date: string };
+
+/** Says that a stop outside the trip's days has made the trip longer. */
+export function longerWords({ was, is }: { was: Dates; is: Dates }): string {
+  return is.end_date === was.end_date
+    ? `Trip now starts ${formatMonthDay(is.start_date)}`
+    : `Trip now ends ${formatMonthDay(is.end_date)}`;
 }

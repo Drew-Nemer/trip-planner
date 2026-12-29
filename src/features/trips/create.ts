@@ -17,8 +17,9 @@ export const tripForm = z
     name: text(80),
     start_date: day,
     end_date: day,
-    notes: blankable(text(2000)),
-    // Only on the edit form; a new trip starts with the usual 45 minutes.
+    // Only on the edit form; a new trip starts with no notes and the usual 45
+    // minutes.
+    notes: blankable(text(2000)).optional(),
     get_ready_minutes: z.coerce.number().int().min(0).max(240).optional(),
   })
   .refine((value) => value.end_date >= value.start_date, {

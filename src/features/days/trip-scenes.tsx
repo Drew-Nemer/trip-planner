@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps } from "react";
 import { useNow } from "@/components/use-now";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { Countdown } from "@/features/navigation/countdown";
@@ -19,6 +19,7 @@ import {
 import { TripPath } from "@/features/path/trip-path";
 import { formatDays } from "@/lib/dates";
 import { Days } from "./days";
+import { FirstPlan } from "./first-plan";
 
 type Shared = "trip" | "looks" | "nowOnServer";
 
@@ -32,12 +33,14 @@ export function TripScenes({
   path,
   spaceKey,
   menu,
+  late,
   ...shared
 }: {
   days: Pick<ComponentProps<typeof Days>, "travellers" | "timings">;
   path: Pick<ComponentProps<typeof TripPath>, "days" | "places" | "walkers">;
   spaceKey: string;
   menu: ComponentProps<typeof TitleStrip>["menu"];
+  late: ComponentProps<typeof Days>["late"];
 } & Pick<ComponentProps<typeof Days>, Shared>) {
   const { trip, nowOnServer } = shared;
   const search = useSearchParams();
@@ -51,13 +54,16 @@ export function TripScenes({
     window.history.replaceState(null, "", tripHref(spaceKey, trip.id, place));
   };
 
-  if (shown === 1) {
+  const empty = days.travellers.every(({ plans }) => plans.length === 0);
+
+  if (shown === 1 && !empty) {
     return (
       <Days
         {...shared}
         {...days}
         spaceKey={spaceKey}
         menu={menu}
+        late={late}
         places={path.places}
         asked={day ?? home.day}
         onZoom={show}
@@ -71,14 +77,11 @@ export function TripScenes({
       nowOnServer={nowOnServer}
     />
   );
-  // The zoom buttons float above the strip of time.
-  const lift = days.travellers[0].plans.length > 0 ? "5.25rem" : "0rem";
   return (
-    <div className="contents" style={{ "--zoom-lift": lift } as CSSProperties}>
+    <>
       <TitleStrip
         menu={menu}
         title={trip.name}
-        named
         onlyPhone
         below={
           <>
@@ -98,16 +101,28 @@ export function TripScenes({
             days="all"
           />
         }
-        zoom={{ spaceKey, trip, look: "path", days: "all", onPick: show }}
+        zoom={
+          empty
+            ? undefined
+            : { spaceKey, trip, look: "path", days: "all", onPick: show }
+        }
         add={<AddAnything page="trip" />}
       />
-      <TripPath
-        {...shared}
-        {...path}
-        timings={days.timings}
-        plans={days.travellers[0].plans}
-        outfits={days.travellers[0].links.outfits}
-      />
-    </div>
+      {empty ? (
+        <FirstPlan
+          who={days.travellers[0]}
+          looks={shared.looks}
+          scene={path.places[0].scene}
+        />
+      ) : (
+        <TripPath
+          {...shared}
+          {...path}
+          timings={days.timings}
+          plans={days.travellers[0].plans}
+          outfits={days.travellers[0].links.outfits}
+        />
+      )}
+    </>
   );
 }

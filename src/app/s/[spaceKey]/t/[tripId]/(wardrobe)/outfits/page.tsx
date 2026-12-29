@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { DayKeeper } from "@/features/navigation/day-keeper";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
@@ -9,7 +10,6 @@ import { Arriving } from "@/features/outfits/wardrobe/arriving";
 import { OpenOnWide } from "@/features/outfits/wardrobe/open-on-wide";
 import { readWardrobe } from "@/features/outfits/wardrobe/read";
 import {
-  AddLook,
   closeHref,
   looksInOrder,
   OthersLines,
@@ -61,7 +61,7 @@ async function Outfits({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const search = await searchParams;
   const wardrobe = await readWardrobe({ spaceKey, tripId }, search);
-  const { dressing, person, day } = wardrobe;
+  const { dressing, person, day, today } = wardrobe;
   if (dressing) {
     return (
       <LookRoom
@@ -93,14 +93,22 @@ async function Outfits({ params, searchParams }: Props) {
         who={person?.id === search.who ? search.who : null}
         days={day ?? undefined}
       />
-      {!day && <DayKeeper key={person?.id} tripId={tripId} day={search.at} />}
+      {!day && (
+        <DayKeeper
+          key={person?.id}
+          tripId={tripId}
+          day={search.at ?? today ?? undefined}
+        />
+      )}
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
         title="Outfits"
         {...wardrobeTitle(wardrobe)}
         tools={<WardrobeView {...wardrobe} />}
-        add={<AddLook {...wardrobe} />}
+        add={
+          <AddAnything page="outfits" day={day ?? undefined} who={person?.id} />
+        }
       />
       {next && (
         <div className="max-[80rem]:hidden">

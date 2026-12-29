@@ -2,41 +2,41 @@
 
 import { useRef } from "react";
 import { Field } from "@/components/field";
+import type { Trip } from "@/lib/database.types";
 
 /**
- * The first and last day of a trip. The last day follows the first until it
- * is picked, so the phone opens it on the right month instead of on today,
- * and a trip can't be sent off ending before it starts.
+ * A trip's first and last day. The last day comes along when the first one is
+ * picked, so its calendar opens in the right month and never ends too early.
+ * Each is keyed by its day, because adding a stop can move it meanwhile.
  */
-export function TripDates({ from, to }: { from?: string; to?: string }) {
+export function TripDates({ trip }: { trip: Trip }) {
   const last = useRef<HTMLInputElement>(null);
   return (
     <div className="grid grid-cols-2 gap-3">
       <Field label="From">
         <input
+          key={trip.start_date}
           type="date"
           name="start_date"
           className="input"
           required
-          defaultValue={from}
-          onChange={(event) => {
-            const first = event.target.value;
-            const input = last.current;
-            if (!input || !first) return;
-            input.min = first;
-            if (input.value < first) input.value = first;
+          defaultValue={trip.start_date}
+          onChange={({ target }) => {
+            if (last.current && last.current.value < target.value) {
+              last.current.value = target.value;
+            }
           }}
         />
       </Field>
       <Field label="To">
         <input
+          key={trip.end_date}
           ref={last}
           type="date"
           name="end_date"
           className="input"
           required
-          min={from}
-          defaultValue={to}
+          defaultValue={trip.end_date}
         />
       </Field>
     </div>

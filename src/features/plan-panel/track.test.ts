@@ -15,6 +15,7 @@ const plan = (fields: Partial<Activity>) =>
     end_day: null,
     location: null,
     arrives_at: null,
+    goes_to: null,
     travel_mode: null,
     ...fields,
   }) as Activity;
@@ -71,6 +72,26 @@ describe("trackFor", () => {
     expect(words(dinner, timing, "18:30", true)).toEqual([
       "20:00 Dinner",
       "22:00 Ends",
+    ]);
+  });
+
+  it("names the day when it ends the morning after", () => {
+    const party = plan({ category: "activity", end_time: "00:30" });
+    expect(words(party)[1]).toBe("Sun 00:30 Ends");
+  });
+
+  it("puts the airport of a flight to Seattle under its arrival", () => {
+    const flight = plan({
+      title: "Flight to Seattle",
+      category: "travel",
+      travel_mode: "plane",
+      start_time: "08:10",
+      end_time: "11:35",
+      location: "Seattle-Tacoma International Airport, WA",
+    });
+    expect(words(flight)).toEqual([
+      "08:10 Departs (3 hr 25 min)",
+      "11:35 Seattle-Tacoma International Airport",
     ]);
   });
 

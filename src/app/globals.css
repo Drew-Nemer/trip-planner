@@ -626,7 +626,7 @@
     }
   }
   .strip-add {
-    @apply w-11 justify-center border-primary bg-primary px-0 text-primary-foreground hover:border-primary hover:bg-pine-deep lg:px-0;
+    @apply border-primary bg-primary text-primary-foreground hover:border-primary hover:bg-pine-deep;
   }
   /* The areas of a trip, in columns of one width, so that the highlight under
      the current one can slide to the next by counting columns. It rests in
@@ -700,6 +700,40 @@
       -webkit-tap-highlight-color: transparent;
       &[data-on] {
         color: #fff;
+      }
+    }
+  }
+  /* Closer by and further away, on the menu's line, in what it leaves at the
+     right. The two take the touch up to the edge of the screen, and the
+     smallest phones have them one above the other over that line. */
+  .zoom-bar {
+    @apply fixed z-20 rounded-2xl;
+    right: 10px;
+    bottom: calc(var(--tab-bar-edge) + 5px);
+    width: min(86px, 50vw - var(--tab-bar-width) / 2 - 16px);
+    & > * {
+      @apply relative size-auto h-11 flex-1;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -5px 0;
+      }
+      &:first-child::after {
+        left: -6px;
+      }
+      &:last-child::after {
+        right: -10px;
+      }
+    }
+    @media (width < 350px) {
+      @apply flex-col-reverse;
+      bottom: calc(var(--frame-bottom) + 10px);
+      width: 44px;
+      & > * {
+        @apply w-full flex-none;
+        &::after {
+          content: none;
+        }
       }
     }
   }
@@ -825,6 +859,14 @@ dialog.sheet {
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
   animation: plan-panel-in 180ms ease-out;
+}
+/* The button that saves stays in reach at the foot of the panel, and is never
+   half cut off, however long the form is. */
+dialog.sheet > div > form:last-child > fieldset > [data-foot] {
+  @apply sticky bottom-0 z-10 -mx-5 -mb-5 px-5 pt-3 pb-5 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 dialog.sheet::backdrop {
   background: rgb(214 226 233 / 0.55);

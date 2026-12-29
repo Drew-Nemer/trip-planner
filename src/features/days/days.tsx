@@ -2,6 +2,7 @@
 
 import {
   type CSSProperties,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -101,6 +102,7 @@ export function Days({
   nowOnServer,
   asked,
   menu,
+  late,
   onZoom,
 }: {
   spaceKey: string;
@@ -115,6 +117,8 @@ export function Days({
   /** The day to open on, if it is one of the trip's. */
   asked: string | undefined;
   menu: MenuProps;
+  /** What to do when they are behind, for the day it is today. */
+  late: ReactNode;
   onZoom: (days: DaysShown) => void;
 }) {
   const now = useNow(nowOnServer);
@@ -346,6 +350,7 @@ export function Days({
                 looks={looks}
                 who={who}
                 bagOnWide={index === opensOn}
+                late={now?.today === each.day && late}
               />
             ))}
             <div
@@ -441,7 +446,6 @@ export function Days({
           )
         }
         letters={formatWeekday(day).length}
-        named
         below={
           <span className="as-typed min-w-0 truncate">
             {shortFactOf(day, now?.today)}

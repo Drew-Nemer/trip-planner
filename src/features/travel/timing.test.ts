@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
 import {
   drivesNeeded,
@@ -42,6 +43,7 @@ function plan(fields: Partial<Activity>): Activity {
     on_shelf: false,
     place_at: null,
     arrives_at: null,
+    goes_to: null,
     skipped_from: null,
     cancel_day: null,
     cancel_time: null,
@@ -579,5 +581,90 @@ describe("leaving home", () => {
       start_time: "09:00",
     });
     expect(origins([train, lodge], HOME).size).toBe(0);
+  });
+});
+
+describe("two people at different plans", () => {
+  const SLOPE = { lat: 44.53, lon: -72.78 };
+  const SPA = { lat: 44.48, lon: -72.71 };
+  const people = [
+    { id: "sam", name: "Sam" },
+    { id: "alex", name: "Alex" },
+  ];
+  const apart = apartFor(people);
+  const ski = plan({
+    title: "Ski lesson",
+    start_time: "10:00",
+    end_time: "12:00",
+    goers: ["sam"],
+    ...SLOPE,
+  });
+  const spa = plan({
+    title: "Spa",
+    start_time: "12:30",
+    end_time: "14:00",
+    goers: ["alex"],
+    ...SPA,
+  });
+  const late = plan({ title: "Late lunch", start_time: "14:30", ...LUNCH });
+  const roads = new Map([
+    [key(LODGE, SPA), 10],
+    [key(LODGE, SLOPE), 25],
+    [key(SLOPE, SPA), 40],
+  ]);
+  const at = (plans: Activity[], one: Activity) =>
+    planTimings(
+      plans,
+      roads,
+      45,
+      new Map([
+        [ski.id, new Set(["ski-look"])],
+        [spa.id, new Set(["robe"])],
+      ]),
+      "drive",
+      null,
+      undefined,
+      apart,
+    ).get(one.id);
+
+  it("leaves for the spa from the stay, not from the other one's slope", () => {
+    const day = [lodge, ski, spa, late];
+    expect(origins(day).get(spa.id)?.id).toBe(ski.id);
+    expect(origins(day, null, apart).get(spa.id)?.id).toBe(lodge.id);
+    expect(at(day, spa)?.travelMinutes).toBe(10);
+    expect(at(day, spa)?.from).toBe("Field Guide Lodge");
+  });
+
+  it("looks up the drive that is needed for it", () => {
+    const wanted = drivesNeeded([lodge, ski, spa], "drive", null, apart).map(
+      (leg) => legKey(leg.origin, leg.destination),
+    );
+    expect(wanted).toContain(key(LODGE, SPA));
+    expect(wanted).not.toContain(key(SLOPE, SPA));
+  });
+
+  it("goes on from whatever came last once they are together again", () => {
+    const day = [lodge, ski, spa, late];
+    expect(origins(day, null, apart).get(late.id)?.id).toBe(spa.id);
+  });
+
+  it("gives each their own time to get ready", () => {
+    expect(at([lodge, ski, spa], spa)?.changing).toBe(false);
+  });
+
+  it("reads the names a plan starts with", () => {
+    const hers = { ...ski, title: "Sam: ski lesson", goers: null };
+    const theirs = { ...spa, title: "Alex: spa", goers: null };
+    expect(origins([lodge, hers, theirs], null, apart).get(theirs.id)?.id).toBe(
+      lodge.id,
+    );
+  });
+
+  it("has a first plan away from home for each who travels alone", () => {
+    const home = { lat: 40.71, lon: -74 };
+    const found = origins([ski, spa], home, apart);
+    expect(found.get(ski.id)?.id).toBe("home");
+    expect(found.get(spa.id)?.id).toBe("home");
+    expect(origins([ski, spa], home).get(spa.id)?.id).toBe(ski.id);
   });
 });

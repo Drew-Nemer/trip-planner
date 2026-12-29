@@ -9,16 +9,15 @@
  */
 
 /**
- * The screens a step can be on. The first four are all Trip: the path or
- * whichever look is open, the calendar at one day (which is the day list), the
- * calendar with days side by side, and Overview. "path" is for a step that
- * only makes sense on the path itself.
+ * The screens a step can be on. The first three are all Trip: the path or
+ * whichever look is open, the calendar at one day (which is the day list), and
+ * the calendar with days side by side. "path" is for a step that only makes
+ * sense on the path itself.
  */
 export const AREAS = [
   "trip",
   "plan",
   "calendar",
-  "overview",
   "outfits",
   "packing",
   "todos",
@@ -40,8 +39,6 @@ export const MARKERS = [
   "nav-areas",
   /** What opens the menu Help is in: the title on a phone, else the trip's name. */
   "help",
-  /** "Day by day" on Overview. */
-  "overview-days",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
   /** The + on Trip. Bookings are pasted in its panel. */
@@ -441,26 +438,6 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
-    id: "day-check",
-    title: "Check each day is covered",
-    summary: "Plans, outfits and what’s left to pack",
-    group: "trip",
-    steps: [
-      {
-        target: "plan-view",
-        area: "trip",
-        title: "Tap here",
-        body: "Overview is at the bottom of what opens.",
-      },
-      {
-        target: "overview-days",
-        area: "overview",
-        title: "One line for each day",
-        body: "The calendar counts its plans, the shirt counts the plans that have an outfit, and the tag says what still needs packing. Tap a day to open it.",
-      },
-    ],
-  },
-  {
     id: "stops",
     title: "Add another stop",
     summary: "For a trip to more than one place",
@@ -579,6 +556,20 @@ export const HOW_TOS: Guide[] = [
         area: "outfits",
         title: "Choose Carousel here",
         body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn.",
+      },
+    ],
+  },
+  {
+    id: "pack-look",
+    title: "Pack a look while you dress",
+    summary: "Into the small suitcase beside the figure",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Tap the suitcase in the look",
+        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the look.",
       },
     ],
   },
@@ -847,7 +838,6 @@ function groupOf(area: Area): Guide["group"] {
   switch (area) {
     case "plan":
     case "calendar":
-    case "overview":
     case "path":
       return "trip";
     default:

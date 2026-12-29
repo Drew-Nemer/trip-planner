@@ -1,9 +1,9 @@
 import { ChevronRight, MapPin, Plus } from "lucide-react";
-import { ConfirmButton } from "@/components/confirm-button";
+import { RemoveButton } from "@/components/remove-button";
 import { Sheet } from "@/components/sheet";
 import type { Stop, Trip } from "@/lib/database.types";
 import { formatDays } from "@/lib/dates";
-import { addStop, deleteStop, updateStop } from "./actions";
+import { addStop, deleteStop, restoreStop, updateStop } from "./actions";
 import type { Leg } from "./route";
 import { StopForm } from "./stop-form";
 
@@ -54,16 +54,19 @@ export function StopsStrip({
               }
             >
               <StopForm
+                spaceKey={spaceKey}
+                tripId={trip.id}
                 action={updateStop.bind(null, spaceKey, stop.id)}
                 stop={stop}
                 submitLabel="Save"
                 footer={
-                  <ConfirmButton
-                    action={deleteStop.bind(null, spaceKey, stop.id)}
-                    confirmLabel="Tap again to remove"
+                  <RemoveButton
+                    remove={deleteStop.bind(null, spaceKey, stop.id)}
+                    restore={restoreStop.bind(null, spaceKey)}
+                    gone={`${stop.place} removed`}
                   >
                     Remove stop
-                  </ConfirmButton>
+                  </RemoveButton>
                 }
               />
             </Sheet>
@@ -82,6 +85,8 @@ export function StopsStrip({
           }
         >
           <StopForm
+            spaceKey={spaceKey}
+            tripId={trip.id}
             action={addStop.bind(null, spaceKey, trip.id)}
             arriveOn={stops.length === 0 ? trip.start_date : undefined}
             submitLabel="Add"
