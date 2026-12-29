@@ -163,6 +163,12 @@ describe("an hour with nothing but a meal beside it", () => {
     ["meet Lee at 7", "Meet Lee", "19:00"],
     ["Meet the guide at 8", "Meet the guide", "08:00"],
     ["meet Lee at 10", "Meet Lee", "10:00"],
+    ["ski lesson saturday 10", "Ski lesson", "10:00"],
+    ["ski lesson 10", "Ski lesson", "10:00"],
+    ["shuttle to the airport 2", "Shuttle to the airport", "14:00"],
+    ["Museum Sat 2", "Museum", "14:00"],
+    ["Hike Sat morning 6", "Hike", "06:00"],
+    ["train sat 9", "Train", "09:00"],
   ])("reads %s", (text, title, start_time) => {
     expect(read(text)).toMatchObject({ title, start_time });
   });
@@ -175,8 +181,58 @@ describe("an hour with nothing but a meal beside it", () => {
     "Dinner 7 courses",
     "Lunch 40",
     "Museum 7",
+    "Shuttle from gate 2",
+    "Flight 7",
+    "Tour for 4",
+    "Train tickets 2",
+    "Spa day 2",
   ])("leaves %s alone", (name) => {
     expect(read(name)).toMatchObject({ title: name, start_time: null });
+  });
+});
+
+describe("check-in and check-out in one line", () => {
+  it.each([
+    ["Hotel Topnotch Fri to Sun", "Hotel Topnotch", "2027-01-01", 2],
+    ["Hotel Topnotch Fri-Sun", "Hotel Topnotch", "2027-01-01", 2],
+    [
+      "Stay at Topnotch Resort Tue to Thu",
+      "Stay at Topnotch Resort",
+      "2027-01-05",
+      2,
+    ],
+    ["Hotel Topnotch Jan 5 to 7", "Hotel Topnotch", "2027-01-05", 2],
+    ["Hotel Topnotch Jan 5-7", "Hotel Topnotch", "2027-01-05", 2],
+    ["Hotel Topnotch Jan 5 - Jan 8", "Hotel Topnotch", "2027-01-05", 3],
+    ["Hotel Topnotch 1/5-1/8", "Hotel Topnotch", "2027-01-05", 3],
+    ["Hotel from Saturday until Monday", "Hotel", "2027-01-02", 2],
+    ["Fri to Sun Hotel Topnotch", "Hotel Topnotch", "2027-01-01", 2],
+    // It ends on the day after the trip, a Monday.
+    ["Hotel Topnotch Jan 9 to Mon", "Hotel Topnotch", "2027-01-09", 2],
+  ])("reads %s", (text, title, day, nights) => {
+    expect(read(text)).toMatchObject({
+      title,
+      day,
+      nights: { nights, title },
+      category: "lodging",
+    });
+  });
+
+  it("keeps the hour they check in", () => {
+    expect(read("Hotel Topnotch Fri to Sun 3pm")).toMatchObject({
+      day: "2027-01-01",
+      start_time: "15:00",
+      nights: { nights: 2 },
+    });
+  });
+
+  it("is only for a stay, or what was said to be one", () => {
+    expect(read("Skiing Fri to Sun")?.nights).toBeNull();
+    expect(readLine("The Marlowe Fri to Sun", around, true)).toMatchObject({
+      title: "The Marlowe",
+      day: "2027-01-01",
+      nights: { nights: 2 },
+    });
   });
 });
 
