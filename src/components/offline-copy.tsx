@@ -174,12 +174,16 @@ function useKeeping({
     const pages = tripId
       ? TRIP_PAGES.map((page) => page(spaceKey, tripId))
       : [];
-    navigator.serviceWorker?.ready.then(({ active }) =>
-      tellWorker(
-        { type: "keep", open, pages: [...pages, ...inTheMenu()], when },
-        active,
-      ),
-    );
+    navigator.serviceWorker?.ready
+      .then(({ active }) =>
+        tellWorker(
+          { type: "keep", open, pages: [...pages, ...inTheMenu()], when },
+          active,
+        ),
+      )
+      // A page left while it waits has nothing to keep any more. The next one
+      // asks again.
+      .catch(() => {});
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: each page anew
