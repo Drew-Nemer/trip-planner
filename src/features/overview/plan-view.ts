@@ -16,8 +16,8 @@ export type PlanView = {
   directionsHref: string | null;
   /** The drive there, once it is known. Clock times are "HH:MM". */
   drive: {
-    minutes: number;
-    from: string;
+    /** "12 min drive from the lodge + 10 min to spare". */
+    words: string;
     leaveBy: string | null;
     getReadyBy: string | null;
   } | null;
@@ -27,9 +27,3 @@ export type PlanView = {
   pieces: number;
   toPack: number;
 };
-
-/** Google Maps directions that start from the device's own position. */
-export function directionsFromHere(to: string): string {
-  const params = new URLSearchParams({ api: "1", destination: to });
-  return `https://www.google.com/maps/dir/?${params}`;
-}

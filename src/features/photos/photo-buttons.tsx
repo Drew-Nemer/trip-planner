@@ -4,6 +4,7 @@ import { Camera } from "lucide-react";
 import { type ReactNode, useRef, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import { savePhoto, showPhoto } from "./actions";
+import type { PhotoKind } from "./kinds";
 import { shrink } from "./shrink";
 
 /** A plan's own photo, and what can be done with it. */
@@ -24,6 +25,7 @@ export function usePhoto(
   spaceKey: string,
   planId: string,
   photo: string | null,
+  kind: PhotoKind = "photo",
 ): OwnPhoto {
   // Shown straight from the phone until the kept one arrives.
   const [onItsWay, setOnItsWay] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export function usePhoto(
         const form = new FormData();
         form.set("photo", small, "photo.jpg");
         await saved(async () => {
-          const result = await savePhoto(spaceKey, planId, form);
+          const result = await savePhoto(spaceKey, planId, form, kind);
           if (!result.ok) setProblem(result.error);
         });
         setOnItsWay(null);
@@ -59,13 +61,13 @@ export function usePhoto(
       }),
     takeOff: () =>
       startTransition(async () => {
-        if (await saved(() => showPhoto(spaceKey, planId, false))) {
+        if (await saved(() => showPhoto(spaceKey, planId, false, kind))) {
           setTakenOff(true);
         }
       }),
     putBack: () =>
       startTransition(async () => {
-        await saved(() => showPhoto(spaceKey, planId, true));
+        await saved(() => showPhoto(spaceKey, planId, true, kind));
       }),
   };
 }

@@ -274,13 +274,20 @@ export async function setPetsOn(spaceKey: string, on: boolean) {
   refresh();
 }
 
-/** Leaves pets out of one trip, or brings them back as they were. */
+/**
+ * Leaves pets out of one trip, or brings them back as they were. A trip can
+ * only show them while the household does, so on means on for both.
+ */
 export async function setTripPetsOn(
   spaceKey: string,
   tripId: string,
   on: boolean,
 ) {
-  const trip = await getTrip(spaceKey, tripId);
+  const [trip, space] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    getSpace(spaceKey),
+  ]);
+  if (on && !space.pets_on) await setPetsOn(spaceKey, true);
   unwrap(
     await db(spaceKey)
       .from("trips")

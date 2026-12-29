@@ -19,10 +19,13 @@ export function SendToSitter({ message }: { message: string }) {
   return (
     <Sheet
       title="For the sitter"
-      triggerClassName="btn btn-primary shrink-0"
+      triggerLabel="Send to sitter"
+      triggerClassName="strip-tool strip-add pl-2.5!"
       trigger={
         <>
-          <Send className="size-4" aria-hidden /> Send to sitter
+          <Send className="size-4" aria-hidden />
+          <span className="xl:hidden">Send</span>
+          <span className="max-xl:hidden">Send to sitter</span>
         </>
       }
     >

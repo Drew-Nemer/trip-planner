@@ -679,6 +679,29 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "check-out",
+    title: "Leave nothing behind",
+    summary: "The evening before, and the last look round",
+    group: "packing",
+    steps: [
+      {
+        area: "plan",
+        title: "The evening before, tap Pack up",
+        body: "It’s beside “Check out” in your list of days. Tap The rest is packed, and what you need in the morning stays out.",
+      },
+      {
+        area: "plan",
+        title: "Before you go, tap each room",
+        body: "Its light goes out once you’ve looked. Tap a room’s name to see each thing in it, or tap Everything’s in to be done at once.",
+      },
+      {
+        area: "plan",
+        title: "Take the souvenirs, too",
+        body: "Tap Souvenir and say who it’s for. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
+      },
+    ],
+  },
+  {
     id: "todos",
     title: "Keep a to-do list",
     summary: "What to sort out before you go",

@@ -1,7 +1,6 @@
 "use client";
 
-import { ChevronRight, History } from "lucide-react";
-import { Empty } from "@/components/empty";
+import { ChevronRight } from "lucide-react";
 import { useToday } from "@/components/use-today";
 import { OpenTrip } from "@/features/navigation/trip-place";
 import { formatDateRange } from "@/lib/dates";
@@ -35,14 +34,14 @@ export function PastTrips({
 
   if (past.length === 0) {
     return (
-      <Empty icon={History} title="No past trips yet">
-        A trip moves here the day after it ends, with its plans and its packing
-        list kept as they were.
-      </Empty>
+      <p className="text-[15px] text-muted-foreground">
+        No past trips yet. A trip moves here the day after it ends, with its
+        plans and its packing list kept as they were.
+      </p>
     );
   }
   return (
-    <ul className="mt-2 divide-y divide-border">
+    <ul className="-mt-2 divide-y divide-border">
       {past.map((trip) => (
         <li key={trip.id}>
           <OpenTrip

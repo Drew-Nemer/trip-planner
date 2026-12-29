@@ -210,7 +210,7 @@ export type BookingList = {
   days: BookingDay[];
   /** Bookings that are over, the latest first. */
   earlier: Activity[];
-  /** How many each choice in the View panel would show. */
+  /** How many bookings there are of each kind, and how many are missing. */
   counts: Record<"all" | Only, number>;
 };
 
@@ -238,7 +238,7 @@ export function listBookings(
 ): BookingList {
   const bookings = plans.filter(isBooking);
   const counts: BookingList["counts"] = {
-    all: bookings.length + gaps.length,
+    all: bookings.length,
     travel: 0,
     stays: 0,
     food: 0,
@@ -246,7 +246,6 @@ export function listBookings(
     missing: gaps.length,
   };
   for (const plan of bookings) counts[bookingKind(plan)] += 1;
-  for (const gap of gaps) counts[gap.kind] += 1;
 
   const shown =
     only === "missing"
