@@ -10,6 +10,27 @@ import {
 import { materialFill, printFill, SurfaceDefs } from "./surfaces";
 
 const INK = "#2b2420";
+/** The line on black cloth, where ink would not be seen. */
+const CHALK = "#a9a099";
+
+const isBlack = (hex: string) => {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return (
+    0.299 * (value >> 16) +
+      0.587 * ((value >> 8) & 255) +
+      0.114 * (value & 255) <
+    52
+  );
+};
+
+/** Marks what is drawn on black clothes: their lapels, seams and quilting. */
+export function onBlack(shapes: Shape[]): Shape[] {
+  let cloth: string | undefined;
+  return shapes.map((shape) => {
+    if (shape.fill) cloth = shape.fill;
+    return cloth && isBlack(cloth) ? { ...shape, onBlack: true } : shape;
+  });
+}
 
 /**
  * The fills every drawing needs: soft shading, pencil hatching for a piece
@@ -82,6 +103,17 @@ export function Piece({
           <path d={shape.d} fill={`url(#${id}-volume)`} />
         </>
       )}
+      {/* A silver chain would vanish in a small picture without its edge. */}
+      {crisp && shape.stroke && (
+        <path
+          d={shape.d}
+          fill="none"
+          stroke={INK}
+          strokeWidth={(shape.strokeWidth ?? 1.5) + 1}
+          opacity=".65"
+          strokeLinecap="round"
+        />
+      )}
       {shape.stroke && (
         <path
           d={shape.d}
@@ -100,6 +132,18 @@ export function Piece({
           opacity={
             line === "detail" ? (shape.fill ? 0.8 : (shape.opacity ?? 0.7)) : 1
           }
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect={steady}
+        />
+      )}
+      {line !== "none" && shape.onBlack && (
+        <path
+          d={shape.d}
+          fill="none"
+          stroke={CHALK}
+          strokeWidth={line === "detail" ? 0.6 : 0.4}
+          opacity={0.8 * (shape.fill ? 1 : (shape.opacity ?? 1))}
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect={steady}
@@ -131,8 +175,9 @@ export function CroquisFigure({
   faded?: readonly number[];
 } & FigureOptions) {
   const id = useId();
-  const shapes = drawFigure(looks, options).map((shape, order) => ({
-    shape,
+  const shapes = onBlack(drawFigure(looks, options)).map((shape, order) => ({
+    // Her own dark hair keeps its ink.
+    shape: shape.piece === undefined ? { ...shape, onBlack: undefined } : shape,
     key: `shape-${order}`,
   }));
   return (

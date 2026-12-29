@@ -12,10 +12,13 @@ import type { Scene } from "./scenery";
 export function SceneryPicture({
   scene,
   light = "day",
+  ahead = false,
   className = "absolute inset-0 size-full",
 }: {
   scene: Scene;
   light?: Light;
+  /** Not in view yet: fetched after what is. */
+  ahead?: boolean;
   className?: string;
 }) {
   const { phone, computer } = sceneFiles(scene, light);
@@ -27,7 +30,7 @@ export function SceneryPicture({
         alt=""
         aria-hidden
         draggable={false}
-        fetchPriority="high"
+        fetchPriority={ahead ? "low" : "high"}
         className={`pointer-events-none object-cover object-top select-none ${className}`}
       />
     </picture>

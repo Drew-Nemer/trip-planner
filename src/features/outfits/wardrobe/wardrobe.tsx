@@ -22,6 +22,7 @@ import { routes } from "@/lib/routes";
 import { DAY_PARTS, type DayPart, placeAtEnd } from "../place";
 import { Bay, Bays, MANY_DAYS } from "./bay";
 import { fitOf } from "./fit";
+import { carouselHref, shelvesHref } from "./hrefs";
 import { MoveLook } from "./move-look";
 import { type LookFor, NewLook } from "./new-look";
 import {
@@ -35,28 +36,14 @@ import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
 import { BackToShelf, ShowDressing } from "./show-dressing";
 import { EmptyStand, LookStand } from "./stand";
+import { viewChoices } from "./view-choices";
 import { ViewLines } from "./view-lines";
 import styles from "./wardrobe.module.css";
-import {
-  EveryDayPicture,
-  OneDayPicture,
-  OneLookPicture,
-} from "./wardrobe-pictures";
 
-/**
- * The wardrobe's address, for a person and a day. Every day is said out loud:
- * without it, a computer opens the dressing room with the next look.
- */
-function hrefFor(
+const hrefFor = (
   { spaceKey, trip }: WardrobeProps,
   to: { person: Person | null; day: string | null },
-): string {
-  const query = new URLSearchParams();
-  if (to.person) query.set("who", to.person.id);
-  if (to.day) query.set("day", to.day);
-  else query.set("days", "all");
-  return `${routes.outfits(spaceKey, trip.id)}?${query}`;
-}
+) => shelvesHref(spaceKey, trip.id, { who: to.person?.id, day: to.day });
 
 /** Where the stage opens for whoever's wardrobe this is, if they have looks. */
 export function stageHref({
@@ -145,56 +132,42 @@ export function wardrobeTitle(props: WardrobeProps): {
 const firstBusy = ({ shelves, days }: WardrobeProps) =>
   shelves.find((shelf) => shelf.day && shelf.stands.length > 0)?.day ?? days[0];
 
-/** One look on the stage, every day at once, or one day from start to end. */
+/** One look, one after the other, every day at once, or one day. */
 export function WardrobeView(props: WardrobeProps) {
-  const { day, person } = props;
-  const stage = stageHref(props);
+  const { spaceKey, trip, day, person } = props;
+  const look = stageHref(props);
   return (
     <ViewButton
       tour="outfits-view"
       current={day ? "day" : "all"}
-      choices={[
-        ...(stage
-          ? [
-              {
-                value: "look",
-                label: "One look",
-                picture: <OneLookPicture />,
-                href: stage,
-                push: true,
-              },
-            ]
-          : []),
-        {
-          value: "all",
-          label: "Every day",
-          picture: <EveryDayPicture />,
-          href: hrefFor(props, { person, day: null }),
-          push: false,
-        },
-        {
-          value: "day",
-          label: "One day",
-          picture: <OneDayPicture />,
-          href: hrefFor(props, { person, day: day ?? firstBusy(props) }),
-          push: true,
-        },
-      ]}
+      choices={viewChoices({
+        look,
+        carousel: look && carouselHref(spaceKey, trip.id, { who: person?.id }),
+        all: hrefFor(props, { person, day: null }),
+        day: hrefFor(props, { person, day: day ?? firstBusy(props) }),
+      })}
     />
   );
 }
 
-/** The same from the stage, as a line in its menu: the day this look is for. */
-export function OneDayLine(props: WardrobeProps) {
-  const { person, shelves, dressing } = props;
+/**
+ * The same from the stage, as lines in its menu: this look where it is worn,
+ * with the others beside it, and the day it is for.
+ */
+export function ViewsFromStage(props: WardrobeProps) {
+  const { spaceKey, trip, person, shelves, dressing } = props;
   const worn = shelves.find(
     ({ day, stands }) =>
       day && stands.some(({ outfit }) => outfit?.id === dressing),
   );
   const day = worn?.day ?? firstBusy(props);
+  const to = { who: person?.id, at: dressing };
   return (
     <ViewLines
-      lines={[{ label: "One day", href: hrefFor(props, { person, day }) }]}
+      lines={[
+        { label: "One day", href: hrefFor(props, { person, day }) },
+        { label: "Carousel", href: carouselHref(spaceKey, trip.id, to) },
+      ]}
     />
   );
 }

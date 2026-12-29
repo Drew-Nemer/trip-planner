@@ -128,8 +128,14 @@ export function AddThings({
       people={people}
       defaultPersonId={person?.id ?? bag?.person_id ?? null}
       days={days}
-      listed={items.map((item) => item.name.toLowerCase())}
-      opensOn={opensOn}
+      // A bag that is coming is not also a thing to put in a bag.
+      listed={[
+        ...items.map((item) => item.name),
+        ...bags.flatMap(({ name, kind }) =>
+          kind === "toiletry" ? [name, "Toiletry bag"] : name,
+        ),
+      ]}
+      opensOn={opensOn ?? (bag?.kind === "toiletry" ? "toiletries" : undefined)}
       onAdd={(who, input) =>
         bag
           ? addToBag(spaceKey, tripId, who, bag.id, input)

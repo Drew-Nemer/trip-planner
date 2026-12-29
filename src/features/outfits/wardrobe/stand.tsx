@@ -1,14 +1,12 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { Letter, NamePlate } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
 import { figureOf } from "@/features/spaces/avatar";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { CHOICE_LETTERS, shownChoice } from "../choices";
-import { PiecePicture } from "../croquis/piece-picture";
 import { slotFor } from "../garments";
 import { isLocked, packingState } from "../looks";
 import { OutfitFigure } from "../outfit-figure";
@@ -17,6 +15,7 @@ import lockClosed from "../room/pictures/lock-closed.webp";
 import { letters } from "./fit";
 import { timeOfStand } from "./one-day";
 import type { Stand } from "./shelves";
+import { ToPack } from "./to-pack";
 import styles from "./wardrobe.module.css";
 
 const worn = (pieces: PackingItem[]) =>
@@ -83,29 +82,6 @@ const Hanger = ({ object }: { object: StaticImageData | null }) => (
     {object && <Image src={object} alt="" className={styles.subject} />}
   </>
 );
-
-/** What is still to pack, as itself. With more than one, how many as well. */
-function ToPack({ pieces }: { pieces: PackingItem[] }) {
-  const missing = pieces.filter((piece) => !piece.packed);
-  const [first] = missing;
-  if (!first) return null;
-  const slot = slotFor(first);
-  const Icon = iconFor(first.name, SLOT_ICONS[slot]);
-  return (
-    <span className={styles.missing} aria-hidden>
-      <PiecePicture
-        name={first.name}
-        slot={slot}
-        changes={first.look}
-        size={27}
-        fallback={<Icon className="size-6" />}
-      />
-      {missing.length > 1 && (
-        <span className={styles.howMany}>{missing.length}</span>
-      )}
-    </span>
-  );
-}
 
 /**
  * Its name on the shelf's edge, with a small lock once the look is ready. The
@@ -211,7 +187,14 @@ export function LookStand({
               .reverse()}
           </>
         )}
-        {!locked && <ToPack pieces={outfit.pieces} />}
+        {!locked && (
+          <ToPack
+            pieces={worn(outfit.pieces.filter(({ packed }) => !packed))}
+            size={27}
+            className={styles.missing}
+            countClassName={styles.howMany}
+          />
+        )}
         {several && (
           <span className={styles.letters}>
             {CHOICE_LETTERS.slice(0, outfit.looks.length).map(

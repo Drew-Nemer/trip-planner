@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
+import { placeByAMeal } from "@/features/shelf/place";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/forms";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { byTime, stayName, stayPhrase } from "./days";
+import { looseTimeStart, readByAMeal, readLooseTime } from "./loose-time";
 import { parseQuickActivity, timeInName } from "./quick-add";
 
 /** People paste links without the scheme; store them as working https links. */
@@ -339,6 +341,43 @@ export async function addReturnToStay(
 }
 
 /**
+ * Reads when a plan is from words that hold no hour: "Museum in the
+ * afternoon", "Skating after lunch". It gets a place in the day and no time.
+ */
+async function looseTimeOf(
+  spaceKey: string,
+  tripId: string,
+  on: string,
+  title: string,
+  /** It is being added at a time, which only a clear word goes before. */
+  hasTime: boolean,
+): Promise<Partial<Pick<Activity, "title" | "place_at" | "start_time">>> {
+  const loose = { start_time: null };
+  const beside = readByAMeal(title);
+  if (beside) {
+    const plans = unwrap(
+      await db(spaceKey)
+        .from("activities")
+        .select("*")
+        .eq("trip_id", tripId)
+        .eq("day", on)
+        .eq("on_shelf", false),
+    )
+      .filter((plan) => plan.status !== "idea" && plan.status !== "skipped")
+      .sort(byTime);
+    return {
+      ...loose,
+      title: beside.title,
+      place_at: placeByAMeal(plans, beside),
+    };
+  }
+  const { title: rest, part } = readLooseTime(title);
+  // "Lunch at the deli" says when it is only as long as nothing else does.
+  if (!part || (hasTime && rest === title)) return {};
+  return { ...loose, title: rest, place_at: looseTimeStart(part) };
+}
+
+/**
  * Adds a plan from one typed line, working out its time and category. `at`
  * is the time it starts when the line does not say one.
  */
@@ -351,12 +390,15 @@ export async function quickAddActivity(
 ) {
   const read = parseQuickActivity(input.slice(0, 300));
   if (!read) return;
+  const trip = await getTrip(spaceKey, tripId);
+  const on = day.parse(dayText);
   const parsed = {
     ...read,
     start_time: read.start_time ?? time.nullable().parse(at),
+    ...(read.start_time
+      ? null
+      : await looseTimeOf(spaceKey, trip.id, on, read.title, at !== null)),
   };
-  const trip = await getTrip(spaceKey, tripId);
-  const on = day.parse(dayText);
   const client = db(spaceKey);
   const checkingOut = /\bcheck(ing)?[\s-]*out\b/i.test(parsed.title);
   // "Check out 11am" on the day a stay ends is that stay's check-out time,
