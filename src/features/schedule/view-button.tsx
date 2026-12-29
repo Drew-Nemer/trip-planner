@@ -203,12 +203,13 @@ export function ViewKinds({
   return (
     <>
       <DropdownMenuSeparator />
-      <div className="grid auto-cols-fr grid-flow-col gap-0.5 max-[359px]:grid-flow-row max-[359px]:grid-cols-3">
+      {/* As wide as the word, and the rest shared, so no two words touch. */}
+      <div className="flex gap-0.5 max-[359px]:grid max-[359px]:grid-cols-3">
         {choices.map(({ value, label, icon, count, href }) => (
           <DropdownMenuItem
             key={value}
             asChild
-            className="press flex min-h-14 cursor-pointer flex-col items-center justify-end gap-1 rounded-[0.9375rem] px-0 py-2 text-center text-xs leading-4 font-semibold aria-[current]:bg-foreground aria-[current]:text-background aria-[current]:[&_.icon-ink]:text-current"
+            className="press flex min-h-14 min-w-11 flex-auto cursor-pointer flex-col items-center justify-end gap-1 rounded-[0.9375rem] px-0 py-2 text-center text-xs leading-4 font-semibold aria-[current]:bg-foreground aria-[current]:text-background aria-[current]:[&_.icon-ink]:text-current"
           >
             <Link
               href={href}

@@ -107,6 +107,16 @@ describe("sceneryFor", () => {
     ).toBe("snowy-forest");
   });
 
+  it("is white where snow lies, though the place says no more than its name", () => {
+    const of = { places: ["Vermont"], plans: plans("Dinner") };
+    expect(sceneryFor({ ...of, snow: "lies" })[0]).toBe("snowy-mountains");
+    expect(sceneryFor(of)).toEqual(["countryside"]);
+    // A plan by itself still lies in the scenery of its trip.
+    expect(
+      sceneryFor({ places: [], plans: plans("Dinner"), snow: "lies" }),
+    ).toEqual(["countryside"]);
+  });
+
   it("falls back to countryside when nothing gives a clue", () => {
     expect(sceneryFor({ places: [], plans: [] })).toEqual(["countryside"]);
   });

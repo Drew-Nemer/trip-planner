@@ -7,11 +7,10 @@ import {
 } from "@/features/confirmations/again";
 import { saysCancelled } from "@/features/confirmations/cancelled";
 import type { Around } from "@/features/confirmations/dates";
+import { findConfirmation, findPhone } from "@/features/confirmations/details";
 import { bookingLink } from "@/features/confirmations/links";
 import { markedBookings } from "@/features/confirmations/marked";
 import {
-  findConfirmation,
-  findPhone,
   plainText,
   type ReadPlan,
   readConfirmation,
@@ -19,8 +18,11 @@ import {
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 
-/** The most emails looked at in one check. */
-const MOST_EMAILS = 25;
+/** The most emails looked at in one check: a year of bookings for most. */
+const MOST_EMAILS = 50;
+
+/** Gmail turns away too many questions at once from one person. */
+const AT_ONCE = 10;
 
 /** Who booking confirmations usually come from. */
 const SENDERS = [
@@ -49,9 +51,25 @@ const SENDERS = [
   "alaskaair.com",
   "greyhound.com",
   "flixbus.com",
+  "megabus.com",
   "turo.com",
+  "hertz.com",
+  "avis.com",
+  "budget.com",
+  "enterprise.com",
+  "nationalcar.com",
+  "alamo.com",
+  "viator.com",
+  "getyourguide.com",
+  "fareharbor.com",
+  "klook.com",
+  "epicpass.com",
+  "vailresorts.com",
+  "ikonpass.com",
   "ticketmaster.com",
   "eventbrite.com",
+  "axs.com",
+  "seatgeek.com",
 ];
 
 /** What their subject lines usually say. */
@@ -351,14 +369,22 @@ export async function readBookingEmails(
     })}`,
     pass,
   );
-  const emails = await Promise.all(
-    (found.messages ?? []).map((message) =>
-      ask<{ payload?: GmailPart }>(
-        `${GMAIL}/${encodeURIComponent(message.id)}?format=full`,
-        pass,
-      ),
-    ),
-  );
+  const messages = found.messages ?? [];
+  const emails: { payload?: GmailPart }[] = [];
+  for (let at = 0; at < messages.length; at += AT_ONCE) {
+    emails.push(
+      ...(await Promise.all(
+        messages
+          .slice(at, at + AT_ONCE)
+          .map((message) =>
+            ask<{ payload?: GmailPart }>(
+              `${GMAIL}/${encodeURIComponent(message.id)}?format=full`,
+              pass,
+            ),
+          ),
+      )),
+    );
+  }
   return {
     ...readAll(
       emails.map((email) => email.payload ?? {}),
