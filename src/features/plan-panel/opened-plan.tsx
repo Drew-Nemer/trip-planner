@@ -65,6 +65,7 @@ import { PeopleIn } from "./people-in";
 import { hasMap, PlanMap } from "./plan-map";
 import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
 import { PlanTicket, ticketWords } from "./plan-ticket";
+import { ProblemLine } from "./problem-line";
 import { PlanScene } from "./scene";
 import { type Slide, Slides } from "./slides";
 import { saidTimes, TimesLine } from "./times-line";
@@ -485,6 +486,15 @@ function Front({
           <QuietLine onOpen={settled ? undefined : () => onView("when")}>
             {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
           </QuietLine>
+        )}
+        {!settled && plan.problem && (
+          <ProblemLine
+            key={plan.problem.key}
+            planId={activity.id}
+            problem={plan.problem}
+            trip={trip}
+            onView={onView}
+          />
         )}
         {!settled && front && (
           <Clothes

@@ -10,6 +10,7 @@ import type {
   Person,
   TravelMode,
 } from "@/lib/database.types";
+import type { PlanProblem } from "./problems";
 
 /** A plan with what the app has worked out about it. */
 export type OpenablePlan = {
@@ -26,6 +27,8 @@ export type OpenablePlan = {
    * slept the night before.
    */
   from: { plan: Activity; findOnMap: string } | null;
+  /** What doesn't work about it, if anything. */
+  problem: PlanProblem | null;
   /** The ids of the outfits picked for it. */
   worn: string[];
   /** The address of their own photo of it. */
