@@ -78,23 +78,26 @@ export async function PeoplePanel({
   );
 }
 
-/** As many faces as fit on one line of the overview. */
-const FACES = 4;
+/** As many faces, or names, as fit on one line of a phone. */
+const FEW = 3;
 
 /** Who is coming, on the overview: their faces, and the way to add more. */
 export function PeopleRow({ people }: { people: Person[] }) {
-  const more = people.length - FACES;
   return (
     <li>
       <OpenPeople>
         <span className="min-w-0 flex-1 text-left">
-          <span className="block font-semibold">Who’s coming</span>
+          <span className="block font-semibold whitespace-nowrap">
+            Who’s coming
+          </span>
           <span className="as-typed mt-0.5 block truncate text-sm text-muted-foreground">
-            {people.map(({ name }) => name).join(", ")}
+            {people.length > FEW
+              ? `${people.length} people`
+              : people.map(({ name }) => name).join(", ")}
           </span>
         </span>
         <span className="flex shrink-0 -space-x-2">
-          {people.slice(0, FACES).map((person) => (
+          {people.slice(0, FEW).map((person) => (
             <Face
               key={person.id}
               person={person}
@@ -102,7 +105,6 @@ export function PeopleRow({ people }: { people: Person[] }) {
             />
           ))}
         </span>
-        {more > 0 && <span className="text-sm font-medium">+{more}</span>}
       </OpenPeople>
     </li>
   );

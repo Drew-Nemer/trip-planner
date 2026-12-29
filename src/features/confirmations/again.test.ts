@@ -15,6 +15,8 @@ const dinner: There = {
   entry: null,
   entry_ready: false,
   notes: "Ask for the table by the window",
+  cancel_day: null,
+  cancel_time: null,
 };
 const email = {
   ...dinner,
@@ -46,6 +48,23 @@ describe("fillIn", () => {
     expect(fillIn(dinner, { ...email, start_time: null }).start_time).toBe(
       "19:00:00",
     );
+  });
+
+  it("takes a new day to cancel by together with its hour, or keeps both", () => {
+    const known = {
+      ...dinner,
+      cancel_day: "2026-12-30",
+      cancel_time: "16:00:00",
+    };
+    expect(fillIn(known, email)).toMatchObject({
+      cancel_day: "2026-12-30",
+      cancel_time: "16:00:00",
+    });
+    const moved = { ...email, cancel_day: "2026-12-31", cancel_time: null };
+    expect(fillIn(known, moved)).toMatchObject({
+      cancel_day: "2026-12-31",
+      cancel_time: null,
+    });
   });
 
   it("never unticks a ticket she has in hand", () => {

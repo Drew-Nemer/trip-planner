@@ -1,9 +1,12 @@
 import type { WornPiece } from "@/features/outfits/outfit-figure";
+import type { Scene } from "@/features/pictures/scenery";
 import type { Reaching } from "@/features/travel/getting-there";
 import type { PlanTiming } from "@/features/travel/timing";
+import type { Stamp } from "@/lib/clock";
 import type {
   Activity,
   Outfit,
+  PackingItem,
   Person,
   TravelMode,
 } from "@/lib/database.types";
@@ -18,13 +21,20 @@ export type OpenablePlan = {
   readyAt: string | null;
   /** What to search the map for to find it, if anything. */
   findOnMap: string | null;
-  /** The same for the day's plan before it, for directions. */
-  comingFrom: string | null;
+  /**
+   * Where they set off from: the day's plan before it, or else where they
+   * slept the night before.
+   */
+  from: { plan: Activity; findOnMap: string } | null;
   /** The ids of the outfits picked for it. */
   worn: string[];
+  /** The address of their own photo of it. */
+  photo: string | null;
+  /** The address of the picture of its ticket. */
+  ticket: string | null;
 };
 
-export type LookPiece = WornPiece & { packed: boolean };
+export type LookPiece = WornPiece & Pick<PackingItem, "packed" | "packed_at">;
 
 /** An outfit with its pieces, as the panel draws it. */
 export type OpenableLook = { outfit: Outfit; pieces: LookPiece[] };
@@ -35,15 +45,35 @@ export type TripFacts = {
   tripId: string;
   /** How the travellers usually get around. */
   tripMode: TravelMode;
-  tripEnd: string;
+  start_date: string;
+  end_date: string;
   /** Every day of the plan, for moving to. */
   days: string[];
   looks: OpenableLook[];
   people: Person[];
+  /** The id of whoever uses this device, if they have said. */
+  me: string | null;
+  /** The scenery the trip is drawn in. */
+  scene: Scene;
+  /** The traveller's time when the page was made, if it is known. */
+  nowOnServer: Stamp | null;
 };
 
 /**
- * What the panel is showing: the plan itself, or one of the few things that
- * need the whole panel, with a way back.
+ * What the panel opens on: the plan itself, its other side where it is
+ * changed, or straight to one part of it.
  */
-export type PanelView = "plan" | "edit" | "move" | "outfits";
+export type PanelView =
+  | "plan"
+  | "edit"
+  | "add"
+  | "name"
+  | "when"
+  | "reschedule"
+  | "place"
+  | "getting"
+  | "booking"
+  | "note"
+  | "who"
+  | "picture"
+  | "outfits";

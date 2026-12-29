@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { placeIn } from "@/features/first-look/place";
 import { saveBag } from "@/features/packing/actions";
 import { listHouseholdBags } from "@/features/packing/queries";
 import { addPet } from "@/features/pets/actions";
@@ -88,13 +89,16 @@ export async function keepUsual(
   redirect(routes.welcome(spaceKey, "trip"));
 }
 
-/** "Where to first?": the trip goes by its place until someone renames it. */
+/** "Where to first?": the trip goes by what was typed until it is renamed. */
 export async function startFirstTrip(
   spaceKey: string,
   formData: FormData,
 ): Promise<ActionResult> {
-  const place = formData.get("place");
-  if (typeof place === "string") formData.set("name", place.slice(0, 80));
+  const typed = formData.get("place");
+  if (typeof typed === "string") {
+    formData.set("name", typed.slice(0, 80));
+    formData.set("place", placeIn(typed));
+  }
   formData.set("notes", "");
   return createTrip(spaceKey, formData);
 }

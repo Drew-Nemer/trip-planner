@@ -4,4 +4,5 @@ import { lookFor } from "@/features/outfits/croquis/croquis";
 export const PLAIN_CLOTHES = [
   lookFor("white tee", "top"),
   lookFor("blue jeans", "bottom"),
+  lookFor("white sneakers", "shoes"),
 ].filter((look) => look !== null);

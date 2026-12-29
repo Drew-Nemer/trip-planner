@@ -11,6 +11,7 @@ import {
   type ActionResult,
   blankable,
   day,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -77,12 +78,15 @@ export async function updateTrip(
 ): Promise<ActionResult> {
   const parsed = parseForm(trip, formData);
   if ("failure" in parsed) return parsed.failure;
-  unwrap(
+  if (!parsed.changes) return ok;
+  const kept = unwrap(
     await db(spaceKey)
       .from("trips")
-      .update(parsed.data)
-      .eq("id", id.parse(tripId)),
+      .update(parsed.changes)
+      .eq("id", id.parse(tripId))
+      .select("id"),
   );
+  if (kept.length === 0) return deletedMeanwhile("trip");
   refresh();
   return ok;
 }

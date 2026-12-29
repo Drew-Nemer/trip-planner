@@ -5,6 +5,7 @@ import { memo } from "react";
 import { routes } from "@/lib/routes";
 import { GhostFigure } from "../ghost-figure";
 import { OutfitFigure } from "../outfit-figure";
+import { ToLook } from "../to-look";
 import styles from "./carousel.module.css";
 import { Place } from "./place";
 import type { SlideInPlace } from "./slides";
@@ -27,15 +28,12 @@ export const Scene = memo(function Scene({
   showing,
   spaceKey,
   tripId,
-  onChoose,
 }: {
   slides: SlideInPlace[];
   middle: number;
   showing: Showing;
   spaceKey: string;
   tripId: string;
-  /** Opens the choosing of a look for a place without one. */
-  onChoose: (key: string) => void;
 }) {
   const near = slides
     .map((slide, at) => ({ slide, at }))
@@ -91,15 +89,7 @@ export const Scene = memo(function Scene({
               </Link>
             ))}
             {dressed.length === 0 && (
-              <NobodyYet
-                slide={slide}
-                isMiddle={isMiddle}
-                href={
-                  slide.started &&
-                  routes.outfit(spaceKey, tripId, slide.started)
-                }
-                onChoose={onChoose}
-              />
+              <NobodyYet slide={slide} isMiddle={isMiddle} />
             )}
           </div>
         );
@@ -108,35 +98,26 @@ export const Scene = memo(function Scene({
   );
 });
 
-/** The outline of a person where nothing is chosen: a tap chooses. */
+/** The outline of a person where nothing is chosen: a tap dresses her. */
 function NobodyYet({
-  slide,
+  slide: { title, started, toDress },
   isMiddle,
-  href,
-  onChoose,
 }: {
   slide: SlideInPlace;
   isMiddle: boolean;
-  /** The look that was started for it, to put something on. */
-  href: string | null;
-  onChoose: (key: string) => void;
 }) {
   const outline = <GhostFigure className={styles.outline} />;
-  const label = `Choose a look for ${slide.title}`;
-  if (!isMiddle) return <span className={styles.person}>{outline}</span>;
-  return href ? (
-    <Link href={href} className={styles.person} aria-label={label}>
-      {outline}
-    </Link>
-  ) : (
-    <button
-      type="button"
+  if (!isMiddle || !toDress) {
+    return <span className={styles.person}>{outline}</span>;
+  }
+  return (
+    <ToLook
+      {...toDress}
+      worn={started ? [started] : []}
+      label={`Choose a look for ${title}`}
       className={styles.person}
-      aria-label={label}
-      aria-haspopup="dialog"
-      onClick={() => onChoose(slide.key)}
     >
       {outline}
-    </button>
+    </ToLook>
   );
 }

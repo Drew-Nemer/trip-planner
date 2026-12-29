@@ -55,12 +55,11 @@ function subscribe(notify: () => void) {
   };
 }
 
+/** Whether the last thing asked was answered, to ask once. */
+export const isConnected = () => answered && navigator.onLine;
+
 export function useConnected(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => answered && navigator.onLine,
-    () => true,
-  );
+  return useSyncExternalStore(subscribe, isConnected, () => true);
 }
 
 /** Whether a newer release is waiting. Known after the next check. */
