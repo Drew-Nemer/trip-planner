@@ -1,4 +1,5 @@
 import type { WornPiece } from "@/features/outfits/outfit-figure";
+import type { Reaching } from "@/features/travel/getting-there";
 import type { PlanTiming } from "@/features/travel/timing";
 import type {
   Activity,
@@ -12,6 +13,8 @@ import type {
 export type OpenablePlan = {
   activity: Activity;
   timing?: PlanTiming;
+  /** What can be picked about getting there, unless it is the journey itself. */
+  reaching: Reaching | null;
   /** When the traveller's own "Get ready" before it starts, if there is one. */
   readyAt: string | null;
   /** What to search the map for to find it, if anything. */

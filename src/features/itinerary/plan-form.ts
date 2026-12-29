@@ -42,6 +42,7 @@ export function planForm(plan: Activity): FormData {
     travel_mode: plan.travel_mode ?? "",
     travel_minutes: plan.travel_minutes?.toString() ?? "",
     leave_at: time(plan.leave_at),
+    spare_minutes: plan.spare_minutes?.toString() ?? "",
     entry: plan.entry ?? "",
   };
   const form = new FormData();

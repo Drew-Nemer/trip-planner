@@ -68,6 +68,70 @@ export function clearPlace(
   };
 }
 
+/**
+ * Tapping a dark place: the light comes back on, and what was put in from
+ * there lies in it again. What will not be packed stays gone.
+ */
+export function reopenPlace(
+  check: LeavingCheck,
+  place: Place,
+  leaving: LeavingDay,
+): LeavingChange {
+  const here = check.places.find((one) => one.place === place);
+  return {
+    again: leaving.kind === "start" ? [] : [place],
+    answers: (here?.things ?? [])
+      .filter(({ answer }) => answer === "in")
+      .map(({ item }) => ({ id: item.id, as: "out" })),
+  };
+}
+
+/**
+ * Tapping a place the evening before packs what can go in tonight, and the
+ * toothbrush stays out. Where only such things are left it clears the place.
+ */
+export function clearTonight(
+  check: LeavingCheck,
+  place: Place,
+  leaving: LeavingDay,
+): LeavingChange {
+  const out = (
+    check.places.find((one) => one.place === place)?.things ?? []
+  ).filter(({ answer }) => answer === "out");
+  const tonight = out.filter(({ last }) => !last);
+  return tonight.length > 0 && tonight.length < out.length
+    ? { answers: putIn(tonight) }
+    : clearPlace(check, place, leaving);
+}
+
+/** Looked at again in the morning, whatever was done the evening before. */
+const LOOK_AGAIN: Place[] = ["plug", "fridge"];
+
+/**
+ * Everything but what stays out until the morning. In the morning only the
+ * places with something in them are left to look at, and the two that are
+ * forgotten most.
+ */
+export function theRestIn(
+  check: LeavingCheck,
+  leaving: LeavingDay,
+): LeavingChange {
+  return {
+    looked:
+      leaving.kind === "start"
+        ? []
+        : check.places
+            .filter(
+              ({ place, things, clear }) =>
+                !clear &&
+                !LOOK_AGAIN.includes(place) &&
+                !things.some((thing) => thing.last && thing.answer === "out"),
+            )
+            .map(({ place }) => place),
+    answers: putIn(check.tonight),
+  };
+}
+
 /** The one button for all of it. */
 export function everythingIn(
   check: LeavingCheck,
@@ -85,11 +149,6 @@ export function everythingIn(
     ],
   };
 }
-
-/** Packing some things the evening before, with the places still to look at. */
-export const packThese = (
-  things: { item: PackingItem; answer: Answer }[],
-): LeavingChange => ({ answers: putIn(things) });
 
 /**
  * Going home has its own list in Packing. The first thing put in for it
@@ -120,7 +179,10 @@ function answered(
   as: Answer,
   { kind }: LeavingDay,
 ): PackingItem {
-  if (kind === "start") return { ...item, packed: as === "in" };
+  if (kind === "start") {
+    const home = as === "left" ? as : item.home === "left" ? null : item.home;
+    return { ...item, packed: as === "in", home };
+  }
   // On a move, "in" is a tick for the day and not for the thing. Only a
   // thing that is gone says so itself, since it will not go home either.
   if (kind === "move" && !isGone(as)) {

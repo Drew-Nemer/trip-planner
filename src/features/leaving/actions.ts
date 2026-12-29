@@ -2,11 +2,15 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { tickFor } from "@/features/packing/leg";
+import { guessCategory } from "@/features/packing/categories";
+import { detailsFor, detailsOf } from "@/features/packing/details";
+import { withWhom } from "@/features/packing/gift";
+import { gotOnTrip, tickFor } from "@/features/packing/leg";
+import { parseQuickAdd } from "@/features/packing/quick-add";
 import { getTrip } from "@/features/trips/queries";
-import type { LeavingTick } from "@/lib/database.types";
-import { db, unwrap } from "@/lib/db";
-import { day, id } from "@/lib/forms";
+import type { LeavingTick, PackingItem } from "@/lib/database.types";
+import { db, unwrap, unwrapRow } from "@/lib/db";
+import { day, id, text } from "@/lib/forms";
 import { HOME_ANSWERS, type LeavingChange } from "./change";
 import type { Answer, LeavingDay } from "./check";
 import { PLACE_KEYS } from "./places";
@@ -79,7 +83,7 @@ export async function saveLeaving(
         .in(column, which),
     );
   };
-  const items = (ids: string[], values: ReturnType<typeof tickFor>) =>
+  const items = (ids: string[], values: Partial<PackingItem>) =>
     client
       .from("packing_items")
       .update(values)
@@ -91,11 +95,19 @@ export async function saveLeaving(
     drop("place", again),
   ];
   if (kind === "start") {
-    for (const packed of [true, false]) {
-      const ids = saying(packed ? "in" : "out");
-      if (ids.length > 0) {
-        saves.push(items(ids, tickFor("out", packed)).then(unwrap));
-      }
+    for (const as of ["in", "out", "left"] as const) {
+      const ids = saying(as);
+      if (ids.length === 0) continue;
+      const ticked = tickFor("out", as === "in");
+      saves.push(
+        as === "left"
+          ? items(ids, { ...ticked, home: "left" }).then(unwrap)
+          : Promise.all([
+              items(ids, ticked).then(unwrap),
+              // It is coming after all.
+              items(ids, { home: null }).eq("home", "left").then(unwrap),
+            ]),
+      );
     }
   } else {
     const now = new Date().toISOString();
@@ -143,6 +155,138 @@ export async function saveLeaving(
   }
   await Promise.all(saves);
   refresh();
+}
+
+const newThing = z.object({
+  text: text(300),
+  as: z.enum(["souvenir", "morning", "spot"]),
+  spot: z.enum(PLACE_KEYS).optional(),
+  whom: text(40).optional(),
+  bagId: id.optional(),
+});
+
+/**
+ * Adds what was typed while leaving. A souvenir is only on the list for going
+ * home, and in its bag if one was picked. Something for the morning stays out
+ * until then. Something found in a room is in the bag already: it is added
+ * because it turned up. What is on the list by that name is not added twice.
+ * Returns the ids of what is new, so it can be taken back.
+ */
+export async function addWhileLeaving(
+  spaceKey: string,
+  tripId: string,
+  leaving: LeavingDay,
+  thing: z.input<typeof newThing>,
+): Promise<string[]> {
+  const { day: leave_on, kind } = leavingDay.parse({
+    day: leaving.day,
+    kind: leaving.kind,
+  });
+  const { text: typed, as, spot, whom, bagId } = newThing.parse(thing);
+  const trip = await getTrip(spaceKey, id.parse(tripId));
+  const client = db(spaceKey);
+  const ours = { trip_id: trip.id, space_id: trip.space_id };
+  const souvenir = as === "souvenir";
+  const isIn = souvenir ? bagId !== undefined : as === "spot";
+  const now = new Date().toISOString();
+
+  const bag = bagId
+    ? unwrapRow(
+        await client.from("bags").select("id, name").eq("id", bagId).single(),
+      )
+    : null;
+  if (bag) {
+    unwrap(
+      await client
+        .from("trip_bags")
+        .upsert(
+          { bag_id: bag.id, trip_id: trip.id, space_id: trip.space_id },
+          { onConflict: "trip_id,bag_id", ignoreDuplicates: true },
+        ),
+    );
+  }
+  const lines = parseQuickAdd(typed);
+  const named = souvenir
+    ? withWhom(lines).map((line) => ({ ...line, for: line.for ?? whom }))
+    : lines.map((line) => ({ ...line, for: undefined }));
+  const listed = souvenir
+    ? []
+    : unwrap(
+        await client
+          .from("packing_items")
+          .select("id, name, category, details")
+          .eq("trip_id", trip.id)
+          .eq("home_only", false),
+      );
+  // What a thing is, once it was added here. Away from home it came along.
+  const state = {
+    ...(souvenir
+      ? gotOnTrip()
+      : tickFor("out", kind === "start" ? isIn : true)),
+    ...(kind === "home" && isIn ? tickFor("home", true) : {}),
+  };
+  const said = { last: as === "morning" ? (true as const) : undefined, spot };
+  const known: typeof listed = [];
+  const fresh = named.flatMap(({ for: whose, ...item }) => {
+    const same = listed.filter(
+      (one) => one.name.trim().toLowerCase() === item.name.trim().toLowerCase(),
+    );
+    known.push(...same);
+    if (same.length > 0) return [];
+    const category = guessCategory(item.name);
+    return [
+      {
+        ...item,
+        ...ours,
+        ...state,
+        category,
+        bag_id: bag?.id ?? null,
+        bag: bag?.name ?? null,
+        details: detailsFor(category, { ...said, for: whose ?? undefined }),
+      },
+    ];
+  });
+
+  const [added] = await Promise.all([
+    fresh.length > 0
+      ? client.from("packing_items").insert(fresh).select("id").then(unwrap)
+      : [],
+    ...known.map((one) =>
+      client
+        .from("packing_items")
+        .update({
+          ...state,
+          details: detailsFor(one.category, {
+            ...detailsOf(one),
+            ...(spot ? { spot } : { last: true }),
+          }),
+        })
+        .eq("id", one.id)
+        .then(unwrap),
+    ),
+  ]);
+  if (isIn && kind === "move") {
+    unwrap(
+      await client.from("leaving_ticks").upsert(
+        [...added, ...known].map((one) => ({
+          ...ours,
+          leave_on,
+          item_id: one.id,
+        })),
+        AGAIN,
+      ),
+    );
+  }
+  if (isIn && kind === "home" && trip.repacking_since === null) {
+    unwrap(
+      await client
+        .from("trips")
+        .update({ repacking_since: now })
+        .eq("id", trip.id),
+    );
+  }
+  refresh();
+  return added.map((one) => one.id);
 }
 
 /** Says a point of the journey was reached, or takes that back. */

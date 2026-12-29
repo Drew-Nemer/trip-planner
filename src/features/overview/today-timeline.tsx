@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import type { Now } from "@/components/use-now";
-import { formatDrive } from "@/features/travel/timing";
 import { formatTime } from "@/lib/dates";
 import { PlanLinks } from "./plan-links";
 import type { PlanView } from "./plan-view";
@@ -195,10 +194,7 @@ export function TodayTimeline({
               </p>
               {next.drive && (
                 <p className="text-sm text-muted-foreground">
-                  {[
-                    leaveCue(next.drive.leaveBy, now.minutes),
-                    `${formatDrive(next.drive.minutes)} from ${next.drive.from}`,
-                  ]
+                  {[leaveCue(next.drive.leaveBy, now.minutes), next.drive.words]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>

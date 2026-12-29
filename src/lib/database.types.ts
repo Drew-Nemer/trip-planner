@@ -137,6 +137,8 @@ export type Activity = {
   travel_minutes: number | null;
   /** When to set off, as locked in by the traveller. */
   leave_at: string | null;
+  /** Time to spare on top of the journey, or null for what suits the way. */
+  spare_minutes: number | null;
   /** What it takes to get in: a lift ticket, a pass, ID. */
   entry: string | null;
   /** Whether that is in hand. */
@@ -234,6 +236,8 @@ export type TripBag = {
   trip_id: string;
   bag_id: string;
   space_id: string;
+  /** The bag it lies in on this trip, or null when it goes by itself. */
+  inside: string | null;
   created_at: string;
 };
 
@@ -506,6 +510,7 @@ export type Database = {
         | "travel_mode"
         | "travel_minutes"
         | "leave_at"
+        | "spare_minutes"
         | "entry"
         | "entry_ready"
         | "goers"
@@ -536,7 +541,7 @@ export type Database = {
         | "home_only"
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
-      trip_bags: Table<TripBag, "created_at">;
+      trip_bags: Table<TripBag, "created_at" | "inside">;
       leaving_ticks: Table<
         LeavingTick,
         Generated | "place" | "item_id" | "plan_id" | "step"

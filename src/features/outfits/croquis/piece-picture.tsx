@@ -2,7 +2,7 @@ import { type ReactNode, useId } from "react";
 import { GarmentPicture } from "../garment-picture/garment-picture";
 import { garmentShapeFor } from "../garment-picture/shapes";
 import type { CroquisSlot, Look, Shape } from "./croquis";
-import { FigureDefs, Piece } from "./croquis-figure";
+import { FigureDefs, onBlack, Piece } from "./croquis-figure";
 import { lookWith } from "./details";
 import { drawPicture, NECK_VIEW_BOX } from "./piece";
 
@@ -28,7 +28,8 @@ export function LookPicture({
   className?: string;
 }) {
   const id = useId();
-  const { shapes, viewBox } = drawPicture(look);
+  const { shapes: drawn, viewBox } = drawPicture(look);
+  const shapes = onBlack(drawn);
   const keyed = shapes.map((shape, order) => ({ shape, key: `s${order}` }));
   return (
     <svg

@@ -29,6 +29,7 @@ import laptop from "./pictures/thing-laptop.webp";
 import lipstick from "./pictures/thing-lipstick.webp";
 import lotion from "./pictures/thing-lotion.webp";
 import makeup from "./pictures/thing-makeup.webp";
+import mug from "./pictures/thing-mug.webp";
 import passport from "./pictures/thing-passport.webp";
 import pearls from "./pictures/thing-pearls.webp";
 import pills from "./pictures/thing-pills.webp";
@@ -49,6 +50,8 @@ export type ThingArt = {
   picture: ReactNode;
   w: number;
   h: number;
+  /** Only an icon, for want of a drawing. */
+  isIcon?: true;
 };
 
 /**
@@ -107,7 +110,12 @@ const OBJECTS: [RegExp, StaticImageData, { w: number; h: number }][] = [
   [/\bbracelets?\b|\bbangles?\b/, bracelet, { w: 50, h: 44 }],
   [/\brings?\b(?! light)/, ring, { w: 34, h: 31 }],
   [/water ?bottle|thermos|tumbler|\bflask\b/, waterBottle, { w: 50, h: 57 }],
-  [/\bsnacks?\b|granola|trail mix|\bchips\b/, snacks, { w: 52, h: 52 }],
+  [/\bmugs?\b|\b(tea|coffee) ?cups?\b/, mug, { w: 58, h: 48 }],
+  [
+    /\bsnacks?\b|granola|trail mix|\bchips\b|\bcand(y|ies)\b|\bchocolates?\b|\bcookies?\b|\bsweets\b/,
+    snacks,
+    { w: 52, h: 52 },
+  ],
   [/\b(books?|novel|journal|notebook)\b/, book, { w: 58, h: 54 }],
 ];
 
@@ -222,5 +230,6 @@ export function artFor(
     ),
     w: 46,
     h: 46,
+    isIcon: true,
   };
 }

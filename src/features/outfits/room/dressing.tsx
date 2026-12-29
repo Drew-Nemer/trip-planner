@@ -51,21 +51,31 @@ function useRoomState({
 
   const { wearing, wornHere, slot, looking, wearingOnly, locked } = dressing;
   const bare = dressing.on.length === 0;
+  /** She is being dressed from nothing, so all kinds of clothes hang ready. */
+  const [fresh, setFresh] = useState(bare);
+  /** She looked at one part of the closet by herself. */
+  const [lookedElsewhere, setLookedElsewhere] = useState(false);
+  if (bare && !fresh) {
+    setFresh(true);
+    setLookedElsewhere(false);
+  }
   /** The closet shows only what she wears on other days. */
   const [openedOtherDays, setAtOtherDays] = useState(false);
   const atOtherDays = openedOtherDays && !locked;
   /** Her hair is being changed, rather than something she puts on. */
   const atHair = openedHair && !locked;
-  /** With nothing on she looked at one part of the closet by herself. */
-  const [lookedElsewhere, setLookedElsewhere] = useState(false);
-  if (lookedElsewhere && !bare) setLookedElsewhere(false);
+  /** What the first pieces are for, while they are what the closet shows. */
+  const firstFor =
+    fresh && !lookedElsewhere && !atHair && !wearingOnly && !atOtherDays
+      ? occasion
+      : undefined;
   /** The piece that Change is about: the one tapped, or what is on there. */
   const chosen = locked
     ? // Then it is one that is still to pack.
       looking && !dressing.packed.includes(looking.id)
       ? looking
       : undefined
-    : wearingOnly || atOtherDays
+    : wearingOnly || atOtherDays || firstFor
       ? looking
       : looking?.slot === slot
         ? looking
@@ -107,11 +117,7 @@ function useRoomState({
     },
     /** Nothing is on her yet. */
     bare,
-    /** What the first pieces are for, while they are what the closet shows. */
-    occasion:
-      bare && !lookedElsewhere && !atHair && !wearingOnly && !atOtherDays
-        ? occasion
-        : undefined,
+    occasion: firstFor,
     chosen: atHair ? undefined : chosen,
     /** Turns to one part of the closet, away from her hair. */
     open: (part: Slot) => {
@@ -122,13 +128,9 @@ function useRoomState({
       dressing.setPicked(null);
       dressing.open(part);
     },
-    /** Puts on a piece from anywhere, and turns the closet to its part. */
+    /** Puts on one of the first pieces. The rest stay, for the next one. */
     start: (piece: PackingItem) => {
-      const part = slotFor(piece);
       if (dressing.refuse()) return;
-      setAtHair(false);
-      setAtOtherDays(false);
-      dressing.open(part);
       dressing.putOn(piece);
       dressing.setPicked(piece.id);
     },
@@ -142,6 +144,7 @@ function useRoomState({
       if (locked) return dressing.setPicked(id);
       setAtHair(false);
       setAtOtherDays(false);
+      setLookedElsewhere(true);
       if (!wearingOnly) dressing.open(piece.slot);
       dressing.setPicked(id);
     },

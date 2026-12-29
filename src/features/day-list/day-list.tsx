@@ -189,7 +189,7 @@ export async function DayList({
     );
   }
   return (
-    <div className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+3.5rem)] md:bg-[#545fa9]">
+    <div className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+var(--tray,0rem)+4rem)] md:bg-[#545fa9]">
       {strip}
       {drawn.map(({ plan, sun, built }, index) => {
         const arriving =

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { buildItinerary } from "@/features/itinerary/days";
+import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { mapQuery } from "@/features/itinerary/maps";
 import { PlanNotices } from "@/features/itinerary/plan-notice";
 import { listActivities } from "@/features/itinerary/queries";
@@ -9,11 +10,17 @@ import { listPackingItems } from "@/features/packing/queries";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
+import { getConditions } from "@/features/travel/conditions";
 import { getPlanTimings } from "@/features/travel/queries";
-import { ownGetReady } from "@/features/travel/timing";
+import { departsBy, slowedBySnow, usualSpare } from "@/features/travel/spare";
+import { isTheJourney, ownGetReady } from "@/features/travel/timing";
 import { getTrip } from "@/features/trips/queries";
+import type { Activity } from "@/lib/database.types";
 import { PanelHost } from "./panel-host";
 import type { OpenableLook, OpenablePlan } from "./types";
+
+/** False for a drive that is the plan itself, and for time spent in. */
+const isReached = (plan: Activity) => !isTheJourney(plan) && !isTimeIn(plan);
 
 /**
  * Wrap a page in this and any plan on it can be opened: put `OpenPlan` with
@@ -30,16 +37,25 @@ export async function PlanPanels({
   tripId: string;
   children: ReactNode;
 }) {
-  const [trip, stops, activities, links, packingItems, people, timings] =
-    await Promise.all([
-      getTrip(spaceKey, tripId),
-      listStops(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      getOutfitLinks(spaceKey, tripId),
-      listPackingItems(spaceKey, tripId),
-      listPeople(spaceKey),
-      getPlanTimings(spaceKey, tripId),
-    ]);
+  const [
+    trip,
+    stops,
+    activities,
+    links,
+    packingItems,
+    people,
+    timings,
+    conditions,
+  ] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    listPeople(spaceKey),
+    getPlanTimings(spaceKey, tripId),
+    getConditions(spaceKey, tripId),
+  ]);
   const itinerary = buildItinerary(trip, activities);
   const days = itinerary.map(({ day }) => day);
   const legs = layOutRoute(stops, days);
@@ -54,6 +70,16 @@ export async function PlanPanels({
         return {
           activity,
           timing: timings.get(activity.id),
+          reaching: isReached(activity)
+            ? {
+                departs: departsBy(activity),
+                usualSpare:
+                  activity.start_time && !isReturn(activity)
+                    ? usualSpare(activity, trip.travel_mode, conditions)
+                    : null,
+                snow: slowedBySnow(activity, trip.travel_mode, conditions),
+              }
+            : null,
           readyAt: ownGetReady(activity, onDay)?.start_time ?? null,
           findOnMap: mapQuery(activity, town),
           comingFrom: before ? mapQuery(before, town) : null,

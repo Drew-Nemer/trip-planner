@@ -13,6 +13,16 @@ export const WHEN_VALUES = Object.keys(WHEN) as [
   ...(keyof typeof WHEN)[],
 ];
 
+/** The spots of a room someone looks through before leaving it. */
+export const SPOTS = [
+  "plug",
+  "bathroom",
+  "bed",
+  "closet",
+  "safe",
+  "fridge",
+] as const;
+
 /**
  * Facts only some kinds of item have, stored together on the item. Each one
  * is optional and unknown keys are dropped, so an old row reads as "nothing
@@ -29,6 +39,8 @@ export const itemDetails = z.object({
   last: z.literal(true).optional().catch(undefined),
   /** Who it is a gift for. */
   for: z.string().trim().min(1).max(40).optional().catch(undefined),
+  /** Where it was in the room, when that is not where such a thing usually is. */
+  spot: z.enum(SPOTS).optional().catch(undefined),
 });
 export type ItemDetails = z.infer<typeof itemDetails>;
 
@@ -59,7 +71,7 @@ export const FIELDS_FOR: Record<PackingCategory, ItemField[]> = {
 };
 
 /** Fits anything: a toothbrush goes in last, and any souvenir can be a gift. */
-const ANY: ItemField[] = ["last", "for"];
+const ANY: ItemField[] = ["last", "for", "spot"];
 
 export const asksFor = (category: PackingCategory, field: ItemField) =>
   ANY.includes(field) || FIELDS_FOR[category].includes(field);

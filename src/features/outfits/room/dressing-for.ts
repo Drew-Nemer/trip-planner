@@ -3,6 +3,7 @@ import { figureOf } from "@/features/spaces/avatar";
 import type { Outfit, PackingItem, Person } from "@/lib/database.types";
 import {
   addPieces,
+  forgetPieces,
   keepBothChoices,
   makeChoiceFirst,
   removeOutfitChoice,
@@ -13,6 +14,7 @@ import {
 } from "../actions";
 import { setPieceLook } from "../look-actions";
 import type { OutfitLinks } from "../queries";
+import { isWorn } from "../wearable";
 import type { Occasion } from "./for-plan";
 
 /**
@@ -40,19 +42,24 @@ export function dressingFor({
   elsewhere?: Record<string, string[]>;
 }) {
   const wearer = people.find((person) => person.id === outfit.person_id);
+  const inLook = links.items.filter((link) => link.outfit_id === outfit.id);
   return {
     spaceKey,
-    // An outfit for nobody in particular can draw on everything.
+    // An outfit for nobody in particular can draw on everyone's clothes.
     closet: packingItems.filter(
       (item) =>
-        !wearer || item.person_id === wearer.id || item.person_id === null,
+        (!wearer || item.person_id === wearer.id || item.person_id === null) &&
+        // Whatever was put in the look by name stays in it.
+        (isWorn(item) ||
+          inLook.some((link) => link.packing_item_id === item.id)),
     ),
     look: {
       count: outfit.choice_count,
       chosen: outfit.chosen_choice,
-      pieces: links.items
-        .filter((link) => link.outfit_id === outfit.id)
-        .map(({ packing_item_id, choices }) => ({ packing_item_id, choices })),
+      pieces: inLook.map(({ packing_item_id, choices }) => ({
+        packing_item_id,
+        choices,
+      })),
     },
     locked: outfit.locked,
     styling: outfit.styling,
@@ -61,6 +68,7 @@ export function dressingFor({
     elsewhere,
     onSwap: swapPieces.bind(null, spaceKey, outfit.id),
     onAdd: addPieces.bind(null, spaceKey, outfit.id),
+    onForget: forgetPieces.bind(null, spaceKey, outfit.id),
     onKeepBoth: keepBothChoices.bind(null, spaceKey, outfit.id),
     onMakeFirst: makeChoiceFirst.bind(null, spaceKey, outfit.id),
     onRemoveChoice: removeOutfitChoice.bind(null, spaceKey, outfit.id),

@@ -19,7 +19,7 @@ import { drawPicture } from "../croquis/piece";
 import { LookPicture, PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot, slotFor } from "../garments";
 import { ONE_AT_A_TIME } from "../together";
-import { arrange, STANDS } from "./arrange";
+import { arrange, STANDS, shelve } from "./arrange";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
 import { Chosen, NoteButton, SMALL } from "./dressing-rail";
@@ -70,8 +70,8 @@ export function Closet() {
           forPlan.rest.filter(({ slot }) => STANDS.has(slot)),
         ]
       : arrange(shown);
-    return rows.map((row, at) => (
-      <Row key={at === 2 ? "shelf" : `rod-${at + 1}`} stands={at === 2}>
+    const hang = (row: Piece[], key: string, part?: "back" | "front") => (
+      <Row key={key} stands={key === "shelf" || Boolean(part)} part={part}>
         {row.map((piece) => {
           const choice = letteredChoice(room.looks, room.shown, piece.id);
           return (
@@ -86,7 +86,14 @@ export function Closet() {
           );
         })}
       </Row>
-    ));
+    );
+    return rows.map((row, at) => {
+      if (at < 2) return hang(row, `rod-${at + 1}`);
+      const [back, front] = shelve(row);
+      return front
+        ? [hang(back, "back", "back"), hang(front, "front", "front")]
+        : hang(back, "shelf");
+    });
   };
 
   const hung = (forPlan?: FirstPieces) => {
@@ -169,7 +176,7 @@ export function Closet() {
       </section>
     );
   };
-  return room.occasion && !kind && inside.length > 0 ? (
+  return room.occasion && room.bare && !kind && inside.length > 0 ? (
     <ForThePlan occasion={room.occasion}>{hung}</ForThePlan>
   ) : (
     hung()
@@ -193,9 +200,22 @@ function Pick({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Row({ stands, children }: { stands: boolean; children: ReactNode }) {
+function Row({
+  stands,
+  part,
+  children,
+}: {
+  stands: boolean;
+  /** Where on a full shelf: on the rail at the back, or in front of it. */
+  part?: "back" | "front";
+  children: ReactNode;
+}) {
   return (
-    <div className={styles.row} data-stand={stands ? "" : undefined}>
+    <div
+      className={styles.row}
+      data-stand={stands ? "" : undefined}
+      data-part={part}
+    >
       {children}
     </div>
   );
