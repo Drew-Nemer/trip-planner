@@ -3,12 +3,14 @@
 import type { CSSProperties, Ref } from "react";
 import { PhotoInstead } from "@/features/photos/own-photos";
 import type { BuildingPicture } from "@/features/pictures/building-files";
+import type { Side } from "./pins";
 import styles from "./trip-map.module.css";
 import type { Words } from "./words";
 
 /**
  * A place on the map: its small building with its foot on the spot, and its
- * name on a plate below. Where the plate has no room, its number stays.
+ * name on a plate below or next to it. Where the plate has no room, its number
+ * stays.
  */
 export function MapPin({
   ref,
@@ -18,7 +20,7 @@ export function MapPin({
   photoOf,
   tall,
   widest,
-  hasWords,
+  side,
   isHere,
   isMaybe,
   isOver,
@@ -35,7 +37,8 @@ export function MapPin({
   tall: number;
   /** Of its words. A name on two lines is not to leave half a plate empty. */
   widest: number;
-  hasWords: boolean;
+  /** Where its name stands, if it has the room. */
+  side: Side | undefined;
   isHere: boolean;
   isMaybe: boolean;
   isOver: boolean;
@@ -83,17 +86,18 @@ export function MapPin({
             />
           </PhotoInstead>
         </span>
-        {(hasWords || number) && (
+        {(side || number) && (
           <span
             className={styles.plate}
-            data-small={hasWords ? undefined : ""}
+            data-side={side}
+            data-small={side ? undefined : ""}
             data-numbered={number ? "" : undefined}
           >
             {number && <span className={styles.number}>{number}</span>}
-            {hasWords && (
+            {side && (
               <span
                 className={styles.words}
-                data-centered={number ? undefined : ""}
+                data-centered={number || side !== "below" ? undefined : ""}
               >
                 {when && <span className={styles.when}>{when}</span>}
                 <span className={styles.name}>{name}</span>

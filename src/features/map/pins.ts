@@ -149,17 +149,46 @@ const meets = (a: Rect, b: Rect) =>
   a.top < b.bottom + GAP &&
   b.top < a.bottom + GAP;
 
+/** Where a name stands: under its building, or next to it. */
+export type Side = "below" | "right" | "left";
+
+/** Between a building and a name next to it. */
+const BESIDE = 3;
+/** Under its building is the best place, though not for hiding the way. */
+const BELOW_COVERS = 2;
+/** How wide somebody is, for how tall they are. */
+const BODY = 0.32;
+
 /**
- * Which pins can have their words beside no other pin. The ones that matter
- * most choose first: `first` is the pin they are at.
+ * Which pins have the room to say their name, and on which side of them. The
+ * ones that matter most choose first: `first` is the pin they are at.
  */
 export function withWords(
   pins: Pin[],
   shapes: Shape[],
   zoom: number,
   first: string | null,
-): Set<string> {
+  {
+    says = () => true,
+    sight,
+    stands,
+    way = [],
+  }: {
+    /** Which pins may say it at all. */
+    says?: (pin: Pin) => boolean;
+    /** What is on the screen from west to east: a name keeps inside it. */
+    sight?: { middle: number; wide: number };
+    /** How tall they are, and on which side of the first pin they stand. */
+    stands?: { tall: number; isLeft: boolean };
+    /** Spots along the way, which had better stay in sight. */
+    way?: Spot[];
+  } = {},
+): Map<string, Side> {
   const world = worldAt(zoom);
+  const inSight = ({ left, right }: Rect) =>
+    !sight ||
+    (left > sight.middle * world - sight.wide / 2 + GAP &&
+      right < sight.middle * world + sight.wide / 2 - GAP);
   const rects = pins.map((pin, index) => {
     const { tall, wide, plate, small, low } = shapes[index];
     const [x, y] = [pin.spot.x * world, pin.spot.y * world];
@@ -167,25 +196,105 @@ export function withWords(
       left: x - width / 2,
       right: x + width / 2,
     });
+    const next = { top: y - (tall + low) / 2, bottom: y - (tall - low) / 2 };
+    const edge = wide / 2 + BESIDE;
+    const plates: Record<Side, Rect> = {
+      below: { ...across(plate), top: y, bottom: y + low },
+      right: { left: x + edge, right: x + edge + plate, ...next },
+      left: { left: x - edge - plate, right: x - edge, ...next },
+    };
     return {
       key: pin.key,
       isBase: pin.isBase,
+      mayName: says(pin),
       picture: { ...across(wide), top: y - tall, bottom: y },
       small: { ...across(small), top: y, bottom: y + 20 },
-      plate: { ...across(plate), top: y, bottom: y + low },
+      plates,
     };
   });
+  const here = rects.find(({ key }) => key === first)?.picture;
+  const body = here &&
+    stands && {
+      left: stands.isLeft ? here.left - stands.tall * BODY : here.right,
+      right: stands.isLeft ? here.left : here.right + stands.tall * BODY,
+      top: here.bottom - stands.tall,
+      bottom: here.bottom,
+    };
+  const covers = ({ left, right, top, bottom }: Rect) =>
+    way.filter(
+      ({ x, y }) =>
+        x * world > left &&
+        x * world < right &&
+        y * world > top &&
+        y * world < bottom,
+    ).length;
   const weight = ({ key, isBase }: (typeof rects)[number]) =>
     key === first ? 0 : isBase ? 1 : 2;
-  const shown = new Set<string>();
+  const shown = new Map<string, Side>();
   for (const rect of [...rects].sort((a, b) => weight(a) - weight(b))) {
-    const isFree = rects.every(
-      (other) =>
-        other === rect ||
-        (!meets(rect.plate, other.picture) &&
-          !meets(rect.plate, shown.has(other.key) ? other.plate : other.small)),
-    );
-    if (isFree || rect.key === first) shown.add(rect.key);
+    if (!rect.mayName) continue;
+    const isFree = (side: Side) =>
+      (side === "below" || inSight(rect.plates[side])) &&
+      !(body && meets(rect.plates[side], body)) &&
+      rects.every((other) => {
+        if (other === rect) return true;
+        const named = shown.get(other.key);
+        const plate = named ? other.plates[named] : other.small;
+        return (
+          !meets(rect.plates[side], other.picture) &&
+          !meets(rect.plates[side], plate)
+        );
+      });
+    // Where they are it is always below: they stand beside it themselves.
+    if (rect.key === first) {
+      shown.set(rect.key, "below");
+      continue;
+    }
+    const [best] = (["below", "right", "left"] as const)
+      .filter(isFree)
+      .map((side) => ({
+        side,
+        cost: covers(rect.plates[side]) - (side === "below" ? BELOW_COVERS : 0),
+      }))
+      .sort((a, b) => a.cost - b.cost);
+    if (best) shown.set(rect.key, best.side);
   }
   return shown;
+}
+
+/**
+ * The pins that they stand to the left of. It is the right, unless they would
+ * stand in front of another building there.
+ */
+export function standLeft(
+  pins: Pin[],
+  shapes: Pick<Shape, "tall" | "wide">[],
+  zoom: number,
+  man: number,
+): Set<string> {
+  const world = worldAt(zoom);
+  const rects = pins.map(({ spot }, index) => {
+    const { tall, wide } = shapes[index];
+    const [x, y] = [spot.x * world, spot.y * world];
+    return {
+      left: x - wide / 2,
+      right: x + wide / 2,
+      top: y - tall,
+      bottom: y,
+    };
+  });
+  const isFree = (body: Rect, own: Rect) =>
+    rects.every((other) => other === own || !meets(body, other));
+  return new Set(
+    pins.flatMap(({ key }, index) => {
+      const own = rects[index];
+      const upright = { top: own.bottom - man, bottom: own.bottom };
+      const right = { left: own.right, right: own.right + man * BODY };
+      const left = { left: own.left - man * BODY, right: own.left };
+      return !isFree({ ...right, ...upright }, own) &&
+        isFree({ ...left, ...upright }, own)
+        ? [key]
+        : [];
+    }),
+  );
 }

@@ -21,8 +21,16 @@ export const SIZES = {
     room: { across: 46, down: 74 },
     /** The widest a name is. */
     name: 104,
+    /** How large its letters are, in rem: see `.name` in the style sheet. */
+    letters: 0.78125,
   },
-  wide: { shrink: 0.13, man: 94, room: { across: 56, down: 94 }, name: 136 },
+  wide: {
+    shrink: 0.13,
+    man: 94,
+    room: { across: 56, down: 94 },
+    name: 136,
+    letters: 0.8125,
+  },
 };
 export type Sizes = (typeof SIZES)["phone"];
 
