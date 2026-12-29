@@ -26,6 +26,16 @@ import styles from "./room.module.css";
 /** What fits the picture's place, whatever the shape of the bag. */
 const SIZES: Partial<Record<BagKind, number>> = { pouch: 26, toiletry: 32 };
 
+/** Six names in the width of a phone. */
+const SHORT = {
+  zip_bag: "Zip bag",
+  cube: "Cube",
+  pouch: "Pouch",
+  shoe_bag: "Shoe bag",
+  jewelry: "Jewelry",
+  toiletry: "Toiletry",
+} satisfies Record<(typeof ORGANIZERS)[number], string>;
+
 /**
  * Small bags to put in the open one, one of each kind: one that is saved
  * already before a new one. One tap puts it in, with one Undo.
@@ -36,7 +46,7 @@ export function SortBags({
   onDone,
 }: {
   bag: BagOnTrip;
-  /** With the names under the pictures, where there is room. */
+  /** With the whole names, where there is room. */
   named?: boolean;
   onDone?: () => void;
 }) {
@@ -92,7 +102,6 @@ export function SortBags({
             <button
               type="button"
               aria-label={`Put ${own ? name : `a new ${name.toLowerCase()}`} in ${bag.name}`}
-              title={named ? undefined : name}
               className={cn(
                 "press grid w-full cursor-pointer justify-items-center rounded-xl hover:bg-foreground/5",
                 named && "gap-1.5 py-3",
@@ -110,11 +119,14 @@ export function SortBags({
                   className={styles.sortPicture}
                 />
               </span>
-              {named && (
-                <span className="as-typed max-w-full truncate text-sm font-semibold">
-                  {name}
-                </span>
-              )}
+              <span
+                className={cn(
+                  "as-typed max-w-full truncate font-semibold",
+                  named ? "text-sm" : "text-[11px] leading-4 tracking-tight",
+                )}
+              >
+                {named ? name : (own?.name ?? SHORT[kind])}
+              </span>
             </button>
           </li>
         );
