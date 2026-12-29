@@ -19,6 +19,7 @@ const NAMES = [
   "Trip settings",
   "Getting around",
   "Show",
+  "Ideas",
   "Add a stop",
   "To-dos",
   "Save",
