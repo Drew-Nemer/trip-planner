@@ -148,7 +148,7 @@ async function Scenes({ params }: Props) {
           bags: sortBags(bags.onTrip, people),
           people: people.map(({ id, avatar }) => ({ id, avatar })),
         }}
-        late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} />}
+        late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} short />}
         days={{ travellers: everyone.map(traveller), timings }}
         path={{
           days,

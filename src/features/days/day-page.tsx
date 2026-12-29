@@ -226,7 +226,7 @@ export function DayPage({
             </>
           )}
         </div>
-        {late && <div className="mt-2">{late}</div>}
+        {late && <div className={styles.late}>{late}</div>}
       </div>
 
       {earlier.map((stop, i) => (

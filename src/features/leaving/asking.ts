@@ -19,6 +19,11 @@ export type Question = {
   /** From when to when it is asked. */
   from: Stamp;
   until: Stamp;
+  /**
+   * From when on the phone can tell by itself, for whoever lets it say where
+   * it is. Null when the map doesn't know the place they get to.
+   */
+  sees: Stamp | null;
 };
 
 /** How long each is asked, in minutes. After that it is gone by itself. */
@@ -30,6 +35,9 @@ const THERE_FOR = 30;
 const JUST_BEFORE = 5;
 /** Once everything is in the bags, checking out can come a little sooner. */
 const SOONER = 30;
+/** A room is often ready before its time, and people are early for a plan. */
+const ROOM_READY = 60;
+const EARLY = 15;
 
 const isBooked = ({ status, confirmation }: Activity) =>
   status === "booked" || (status === "planned" && !!confirmation);
@@ -69,7 +77,15 @@ export function questionsOn(
     plan: Activity,
     from: Stamp,
     minutes: number,
-  ): Question => ({ step, plan, day, from, until: addMinutes(from, minutes) });
+    sees: Stamp | null,
+  ): Question => ({
+    step,
+    plan,
+    day,
+    from,
+    until: addMinutes(from, minutes),
+    sees,
+  });
 
   const found: Question[] = [];
 
@@ -82,7 +98,8 @@ export function questionsOn(
   if (stay && opens) {
     // Nobody checks in before they are there.
     const from = arrives && arrives > opens ? arrives : opens;
-    found.push(asked("check-in", stay, from, CHECK_IN_FOR));
+    const sees = addMinutes(opens, -ROOM_READY);
+    found.push(asked("check-in", stay, from, CHECK_IN_FOR, sees));
   }
 
   const left = stays.find((one) => one.end_day === day);
@@ -91,7 +108,7 @@ export function questionsOn(
       ? stampAt(day, leaving.by)
       : inMinutes(day, USUAL_CHECK_OUT);
     const from = leaving.done ? addMinutes(by, -SOONER) : by;
-    found.push(asked("check-out", left, from, CHECK_OUT_FOR));
+    found.push(asked("check-out", left, from, CHECK_OUT_FOR, by));
   }
 
   for (const plan of plans) {
@@ -100,18 +117,25 @@ export function questionsOn(
       continue;
     }
     if (plan.category !== "travel") {
-      const from = addMinutes(stampAt(day, plan.start_time), -JUST_BEFORE);
-      found.push(asked("here", plan, from, JUST_BEFORE + THERE_FOR));
+      const start = stampAt(day, plan.start_time);
+      const from = addMinutes(start, -JUST_BEFORE);
+      const sees = addMinutes(start, -EARLY);
+      found.push(asked("here", plan, from, JUST_BEFORE + THERE_FOR, sees));
       continue;
     }
     const from = arrivalOf(plan);
     // Being checked in says that they arrived.
     if (from && !(opens && from >= opens)) {
-      found.push(asked("here", plan, from, ARRIVED_FOR));
+      // Its pin is where the train leaves from.
+      found.push(asked("here", plan, from, ARRIVED_FOR, null));
     }
   }
   return found.sort((a, b) => a.from.localeCompare(b.from));
 }
+
+/** The same for as long as it is the same question. */
+export const idOf = ({ step, plan, day }: Question) =>
+  `${step}-${plan.id}-${day}`;
 
 /** Whether nobody needs to ask any more, since something they said tells. */
 export function isAnswered(

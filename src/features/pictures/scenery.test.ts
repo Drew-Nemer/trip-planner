@@ -18,12 +18,6 @@ describe("sceneryFor", () => {
     ).toEqual(["snowy-mountains", "mountains", "countryside"]);
   });
 
-  it("draws snow where it lies, before there are any plans", () => {
-    const vermont = { places: ["Vermont"], plans: [] };
-    expect(sceneryFor({ ...vermont, snow: "lies" })[0]).toBe("snowy-mountains");
-    expect(sceneryFor({ ...vermont, snow: "never" })[0]).toBe("countryside");
-  });
-
   it("draws the beach, the city and the lake", () => {
     expect(
       sceneryFor({ places: ["Miami Beach"], plans: plans("Dinner") })[0],

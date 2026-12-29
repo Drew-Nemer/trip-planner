@@ -70,6 +70,8 @@ export const MARKERS = [
   "outfit-figure",
   /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
+  /** A bag among all of them, which a tap opens. */
+  "bag",
   /** The + on Packing. */
   "packing-add",
   /** The View button at the top of Packing. */
@@ -190,6 +192,11 @@ export const HOW_TOS: Guide[] = [
         area: "trip",
         title: "Check the name and the day",
         body: "It reads the booking for you. Fix anything it got wrong, then tap Add. Several in one email? Each gets its own ticket, and the X leaves one out.",
+      },
+      {
+        area: "trip",
+        title: "Is it in your Gmail?",
+        body: "If you see Check my Gmail in the same panel, tap it. It finds this trip’s booking emails, and you look before anything is added.",
       },
     ],
   },
@@ -364,7 +371,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Something happens there?",
-        body: "Open that plan, then its place. The hotel, home and places you’ve used are one tap each. A new one can be a name, an address or a pasted map link.",
+        body: "Open that plan, then its place. Likely places stand first, then the hotel, home and places you’ve used. A new one can be a name, an address or a pasted map link.",
       },
     ],
   },
@@ -427,7 +434,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "path",
         title: "See what’s left to do",
-        body: "When something is, a card at the bottom says so. The black button does it, and Later puts it off. On a phone, swiping it right or left does the same.",
+        body: "When something is, a card at the bottom says so. The black button does it, and the one beside it puts it off. On a phone, swiping right or left does the same.",
       },
     ],
   },
@@ -453,6 +460,20 @@ export const HOW_TOS: Guide[] = [
         area: "path",
         title: "Tap someone to dress them",
         body: "What they’re wearing at that stop opens, ready to change. Nothing chosen yet? Pick a look. You can also drag them along the road.",
+      },
+    ],
+  },
+  {
+    id: "scenery",
+    title: "Change the scenery",
+    summary: "Mountains, a beach, a city",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "path",
+        title: "Tap here, then a postcard",
+        body: "It’s under the pictures, and you see it behind the menu at once. Match my plans lets the app choose again.",
       },
     ],
   },
@@ -635,6 +656,25 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "move-look",
+    title: "Move a look to another day",
+    summary: "Drag it there, and you can undo it",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Drag the look to where it goes",
+        body: "With a finger, hold it a moment first. Drop it on another day, or on a plan’s hanger to wear it there.",
+      },
+      {
+        area: "outfits",
+        title: "Or do it without dragging",
+        body: "Tap the look, then its name at the top. Under Worn to, pick another day, a plan, or a time of day.",
+      },
+    ],
+  },
+  {
     id: "lock-look",
     title: "Keep a finished look as it is",
     summary: "Lock it, so nothing changes by accident",
@@ -715,7 +755,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Or tap what this trip asks for",
-        body: "Under the box are ideas for your weather and plans. Lists, at the end of that row, has ready-made ones, like Snow day. It stays open until you close it.",
+        body: "Under the box are ideas for your weather and plans. Lists, the first in that row, has ready-made ones, like Snow day. It stays open until you close it.",
       },
     ],
   },
@@ -726,6 +766,7 @@ export const HOW_TOS: Guide[] = [
     group: "packing",
     steps: [
       {
+        target: "bag",
         area: "packing",
         title: "Open a bag",
         body: "Tap it. What’s packed lies inside, and what’s left waits on the shelf below.",
@@ -768,6 +809,7 @@ export const HOW_TOS: Guide[] = [
     group: "packing",
     steps: [
       {
+        target: "bag",
         area: "packing",
         title: "Start with all your bags",
         body: "Drag a thing onto a bag to pack it there. Add a bag saves one for every trip. A garment bag or a small bag can lie in a suitcase: open it and tap its name.",
@@ -843,7 +885,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Take the souvenirs, too",
-        body: "Tap Souvenir and say who it’s for. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
+        body: "Tap Souvenir and type it in, like “Mug for Mom”. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
       },
     ],
   },
@@ -916,8 +958,8 @@ export const HOW_TOS: Guide[] = [
         body: "Open it once while you’re connected. After that its days, looks, bags and photos open on this device without a signal.",
       },
       {
-        title: "Packing ticks wait for a signal",
-        body: "Tick as usual: they’re sent once you’re connected. Any other change needs a signal. The app says so, and what you typed stays put.",
+        title: "Ticks wait for a signal",
+        body: "Tick as usual, for packing and at checkout. It’s sent once you’re connected. Any other change needs a signal: the app says so and keeps what you typed.",
       },
     ],
   },

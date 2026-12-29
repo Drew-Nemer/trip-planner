@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { DragPiece } from "@/components/kit/motion";
+import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { dismissToast, toast } from "@/components/kit/toast-store";
 import { watchTyping } from "./unsaved";
 import { hasClosed, useModal } from "./use-modal";
@@ -179,7 +180,7 @@ export function SheetPanel({
     >
       <div className="p-5 sm:p-6">
         <header className="mb-4 flex items-center justify-between gap-4">
-          <h2 id={name} className="font-display text-2xl">
+          <h2 id={name} className={PANEL_TITLE}>
             {title}
           </h2>
           <button
