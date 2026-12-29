@@ -9,13 +9,12 @@ import { useToday } from "@/components/use-today";
 import type { Trip } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { type MenuProps, TripMenu } from "./trip-menus";
-import { useKept, useTripHome, useTripPlace } from "./trip-place";
+import { useKept, useTripBack, useTripHome } from "./trip-place";
 import {
   isTripView,
   outfitsHref,
   packingHref,
   type TripSpan,
-  tripHref,
 } from "./trip-views";
 
 type Area = {
@@ -55,7 +54,7 @@ export function TripNav({
   const at = (href: string) => pathname === href;
   const within = (href: string) => at(href) || pathname.startsWith(`${href}/`);
   const home = useTripHome(spaceKey, trip);
-  const place = useTripPlace(tripId);
+  const back = useTripBack(spaceKey, trip);
   const kept = useKept(tripId);
   const outfits = routes.outfits(spaceKey, tripId);
   const packing = routes.packing(spaceKey, tripId);
@@ -66,7 +65,7 @@ export function TripNav({
 
   const areas: Area[] = [
     {
-      href: here || !place ? home : tripHref(spaceKey, tripId, place),
+      href: here ? home : back,
       label: "Trip",
       icon: House,
       color: "var(--color-indigo-600)",

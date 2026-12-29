@@ -109,6 +109,8 @@ export type KindChoice = {
   value: string;
   label: string;
   icon?: ReactNode;
+  /** How many there are, for a view that counts them. */
+  count?: number;
   href: string;
 };
 
@@ -123,6 +125,35 @@ export function ViewKinds({
   current: string;
   choices: KindChoice[];
 }) {
+  // With a number to say, each is a picture of what it holds, in one row.
+  if (choices.some(({ count }) => count !== undefined)) {
+    return (
+      <nav aria-label="Show" className="mt-4 border-t border-border pt-3">
+        <ul className="grid auto-cols-fr grid-flow-col gap-0.5 max-[359px]:grid-flow-row max-[359px]:grid-cols-3">
+          {choices.map(({ value, label, icon, count, href }) => (
+            <li key={value}>
+              <Link
+                href={href}
+                replace
+                scroll={false}
+                aria-current={value === current ? "true" : undefined}
+                onClick={(event) =>
+                  event.currentTarget.closest("dialog")?.close()
+                }
+                className="press flex h-full flex-col items-center rounded-[15px] pt-2 pb-2 text-center text-[12.5px] leading-4 font-bold hover:bg-accent aria-[current]:bg-foreground aria-[current]:text-background sm:text-sm"
+              >
+                <span className="mb-1 grid size-11 place-items-center">
+                  {icon}
+                </span>
+                {label}
+                <span className="font-medium opacity-80">{count}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    );
+  }
   return (
     <nav aria-label="Show" className="mt-5 border-t border-border pt-4">
       <p aria-hidden className="mb-2.5 text-[15px] font-semibold">

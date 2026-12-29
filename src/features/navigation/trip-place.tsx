@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ComponentProps, useEffect, useSyncExternalStore } from "react";
 import { useToday } from "@/components/use-today";
+import { routes } from "@/lib/routes";
 import {
   type Days,
   homePlace,
@@ -118,6 +119,15 @@ export function useTripHome(spaceKey: string, trip: TripSpan): string {
   return tripHref(spaceKey, trip.id, homePlace(trip, today, look));
 }
 
+/** The address of what was on screen when Trip was left, or what it opens on. */
+export function useTripBack(spaceKey: string, trip: TripSpan): string {
+  const home = useTripHome(spaceKey, trip);
+  const place = useTripPlace(trip.id);
+  const { bookings } = useKept(trip.id);
+  if (bookings) return routes.bookings(spaceKey, trip.id);
+  return place ? tripHref(spaceKey, trip.id, place) : home;
+}
+
 /**
  * Put on each page that looks at the trip. The address knows the day and the
  * filters; `days` is how many this page shows when the address leaves it out.
@@ -142,6 +152,7 @@ export function KeepPlace({
       days: shown,
       show,
       outfits,
+      bookings: undefined,
       ...(day && { day }),
     });
   }, [tripId, look, shown, day, show, outfits]);
@@ -179,6 +190,12 @@ export function Keep({
   return null;
 }
 
+/** Put on the bookings, which leave the day and the look as they were. */
+export function KeepBookings({ tripId }: { tripId: string }) {
+  useEffect(() => keepPlace(tripId, { bookings: true }), [tripId]);
+  return null;
+}
+
 /** A link that opens a trip on what fits the moment. */
 export function OpenTrip({
   spaceKey,
@@ -200,9 +217,5 @@ export function BackToTrip({
   spaceKey: string;
   trip: TripSpan;
 }) {
-  const home = useTripHome(spaceKey, trip);
-  const place = useTripPlace(trip.id);
-  return (
-    <Link {...link} href={place ? tripHref(spaceKey, trip.id, place) : home} />
-  );
+  return <Link {...link} href={useTripBack(spaceKey, trip)} />;
 }
