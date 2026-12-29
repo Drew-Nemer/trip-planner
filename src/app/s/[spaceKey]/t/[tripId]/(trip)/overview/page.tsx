@@ -4,8 +4,12 @@ import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS, AREA_TINTS } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
+import { PeopleRow } from "@/features/invite/people-panel";
+import { saveActivity } from "@/features/itinerary/actions";
 import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
+import { beforeYouGo } from "@/features/itinerary/before-you-go";
 import { BeforeYouGoCard } from "@/features/itinerary/before-you-go-card";
+import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
 import { mapLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
@@ -79,6 +83,7 @@ async function Overview({ params }: Props) {
     todos,
     people,
     timings,
+    checks,
   ] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
@@ -88,6 +93,7 @@ async function Overview({ params }: Props) {
     listTodos(spaceKey, tripId),
     listPeople(spaceKey),
     getPlanTimings(spaceKey, tripId),
+    getTripChecks(spaceKey, tripId),
   ]);
   const now = await visitorNow();
   const today = now?.slice(0, 10) ?? null;
@@ -96,7 +102,8 @@ async function Overview({ params }: Props) {
   const over = phase === "after";
   // Before they go, and only then: on the trip itself, a list of what is
   // still missing would read as a backlog.
-  const beforeTheTrip = phase === "before";
+  const beforeTheTrip =
+    phase === "before" ? beforeYouGo(trip, activities, today, checks) : null;
 
   const plans = activities
     .filter((a) => a.status !== "idea" && a.status !== "skipped")
@@ -210,9 +217,13 @@ async function Overview({ params }: Props) {
         />
         {beforeTheTrip && (
           <BeforeYouGoCard
-            trip={trip}
-            activities={activities}
+            block={beforeTheTrip}
+            openTimes={checks.openTimes}
+            spaceKey={spaceKey}
+            tripId={tripId}
             planHref={routes.trip(spaceKey, tripId)}
+            onAdd={saveActivity.bind(null, spaceKey, tripId, null)}
+            tripMode={trip.travel_mode}
           />
         )}
         <nav aria-label="Areas of the trip">
@@ -281,6 +292,7 @@ async function Overview({ params }: Props) {
               }
             />
             {!over && <PetsAreaRow spaceKey={spaceKey} tripId={tripId} />}
+            {!over && <PeopleRow people={people} />}
           </ul>
         </nav>
         {trip.notes && (

@@ -1,6 +1,5 @@
 import Image from "next/image";
-import nightDesk from "./night-desk.webp";
-import nightPhone from "./night-phone.webp";
+import type { Night } from "./nights";
 
 /*
  * What stands in the sky. All of it is decoration: hidden from screen
@@ -80,24 +79,34 @@ export function Stars({
 }
 
 /**
- * Snowy mountains at night with a lit lodge; clear above the peaks. What is
- * drawn under it takes over from its last color: `#4c54a3` for the phone's
- * picture, `#545fa9` for the wide one.
+ * The place they sleep in, at night. The pictures differ in height, so they
+ * stand on the bottom edge of the box and a tall skyline rises out of it.
+ * What is drawn under it takes over from its last color: `#4c54a3` for the
+ * phone's picture, `#545fa9` for the wide one.
  */
-export function NightLand({ className = "" }: { className?: string }) {
+export function NightLand({
+  night,
+  className = "",
+}: {
+  night: Night;
+  className?: string;
+}) {
   return (
-    <div aria-hidden className={`pointer-events-none absolute ${className}`}>
+    <div
+      aria-hidden
+      className={`pointer-events-none absolute flex h-66 items-end md:h-[max(16.5rem,20.3vw)] ${className}`}
+    >
       <Image
-        src={nightPhone}
+        src={night.phone}
         alt=""
         unoptimized
-        className="h-66 w-full object-fill md:hidden"
+        className="h-auto max-h-80 w-full object-cover object-bottom md:hidden"
       />
       <Image
-        src={nightDesk}
+        src={night.desk}
         alt=""
         unoptimized
-        className="hidden h-[max(16.5rem,20.3vw)] w-full object-cover md:block"
+        className="hidden h-auto min-h-full w-full object-cover object-bottom md:block"
       />
     </div>
   );
