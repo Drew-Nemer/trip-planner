@@ -25,7 +25,16 @@ import {
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
-import type { TripFacts } from "./types";
+import type { PanelView, TripFacts } from "./types";
+
+/** The name words typed in one part of a plan are kept under on this phone. */
+export const typedIn = (planId: string, view: PanelView) =>
+  `plan-${planId} ${view} `;
+/** Reads such a name back. */
+export function whereTyped(part: string) {
+  const [, planId, view] = /^plan-(\S+) (\S+) /.exec(part) ?? [];
+  return { planId, view: view as PanelView };
+}
 
 /** Saves what is typed so far. False when that did not work. */
 type Commit = () => Promise<boolean>;
@@ -48,10 +57,13 @@ type Round = {
   ended: string[];
 };
 
-const EditsContext = createContext<PlanEdits | null>(null);
+/** With where in the plan they are made: see `typedIn`. */
+type EditsHere = PlanEdits & { here: string };
+
+const EditsContext = createContext<EditsHere | null>(null);
 export const EditsProvider = EditsContext.Provider;
 
-export function useEdits(): PlanEdits {
+export function useEdits(): EditsHere {
   const edits = useContext(EditsContext);
   if (!edits) throw new Error("Used outside an opened plan");
   return edits;

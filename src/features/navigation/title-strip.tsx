@@ -158,7 +158,8 @@ export function TitleStrip({
             letters > LONG_NAME && "max-md:text-xl",
             onlyPhone && "max-[359px]:text-lg",
             onlyPhone && "md:sr-only",
-            isLong && "md:max-w-40 2xl:max-w-80",
+            isLong &&
+              "md:max-w-40 lg:max-w-52 min-[69rem]:max-w-72 2xl:max-w-96",
             isCrowded && "md:max-w-28 lg:max-w-44 xl:max-w-60 2xl:max-w-96",
           )}
         >

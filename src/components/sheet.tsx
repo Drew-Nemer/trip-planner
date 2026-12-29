@@ -193,7 +193,14 @@ export function SheetPanel({
               <button
                 type="button"
                 className="btn btn-quiet"
-                onClick={() => dialog.current?.close()}
+                onClick={() => {
+                  // Nor should it be there again the next time.
+                  for (const form of dialog.current?.querySelectorAll("form") ??
+                    []) {
+                    form.reset();
+                  }
+                  dialog.current?.close();
+                }}
               >
                 Close anyway
               </button>
