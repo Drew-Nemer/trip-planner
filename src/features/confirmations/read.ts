@@ -1,6 +1,6 @@
 import { findCancelBy } from "@/features/itinerary/cancel-by";
-import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { ActivityCategory } from "@/lib/database.types";
+import { BUS, isCar, readBus, readCar } from "./by-road";
 import {
   type Around,
   dayNumber,
@@ -9,7 +9,19 @@ import {
   findTimes,
   MONTH,
 } from "./dates";
+import {
+  blank,
+  findAddress,
+  findConfirmation,
+  findPhone,
+  NOT_A_NAME,
+  nameAboveAddress,
+  nameFrom,
+  tidy,
+  titled,
+} from "./details";
 import { decoded } from "./html";
+import { OUTING, readOuting } from "./outing";
 
 /**
  * Reads a booking confirmation as plain text and works out the plans in it.
@@ -106,125 +118,6 @@ function unforwarded(
   };
 }
 
-const isShouting = (text: string) => !/[a-z]/.test(text);
-
-/** "NEW YORK (PENN STATION), NY" as "New York (Penn Station), NY". */
-function titled(text: string): string {
-  if (!isShouting(text)) return text.trim();
-  return text
-    .toLowerCase()
-    .replace(
-      /(^|[\s(/-])([a-z])/g,
-      (_, lead, letter) => lead + letter.toUpperCase(),
-    )
-    .replace(/ (?:At|Of|The|And|In|On)(?= )/g, (word) => word.toLowerCase())
-    .replace(/, ([a-z]{2})$/i, (_, state) => `, ${state.toUpperCase()}`)
-    .trim();
-}
-
-const clip = (text: string | null, max: number) =>
-  text ? text.trim().slice(0, max).trim() || null : null;
-
-// ── Details any confirmation can carry ────────────────────────────────────
-
-/** The booking's own number or code. */
-export function findConfirmation(text: string): string | null {
-  const label =
-    /\b(?:confirmation|reservation|booking|record locator|itinerary|order|reference|conf\b\.?|pnr)(?![a-z])/gi;
-  const qualifier = "(?:number|code|no\\.?|num\\.?|id|locator|reference|ref)";
-  // Each label is tried on its own, so "Order Confirmation #W482" is read
-  // from "Confirmation" after "Order" turns out to be followed by a word.
-  const afterLabels = [...text.matchAll(label)].map((match) =>
-    text.slice(
-      match.index + match[0].length,
-      match.index + match[0].length + 60,
-    ),
-  );
-  // With a digit in it, a code is unmistakable.
-  const numbered = new RegExp(
-    `^\\s*${qualifier}?\\s*(?:is\\b)?[\\s:#-]*([A-Za-z0-9][A-Za-z0-9.-]{3,19})(?![A-Za-z0-9])`,
-    "i",
-  );
-  for (const rest of afterLabels) {
-    const code = numbered.exec(rest)?.[1].replace(/\.$/, "");
-    const looksLikeCode =
-      code !== undefined &&
-      /\d/.test(code) &&
-      code === code.toUpperCase() &&
-      !/^\d{4}-\d{2}-\d{2}$/.test(code) &&
-      !/^\d{1,2}[-.]\d{1,2}[-.]\d{2,4}$/.test(code);
-    if (looksLikeCode) return code;
-  }
-  // Airline codes are often six letters, which only count when labelled.
-  const lettered = new RegExp(
-    `^\\s*(?:${qualifier}\\s*(?:is\\b)?|is\\b|[:#-])[\\s:#-]*([A-Za-z]{6})\\b`,
-    "i",
-  );
-  for (const rest of afterLabels) {
-    const code = lettered.exec(rest)?.[1];
-    if (code && code === code.toUpperCase()) return code;
-  }
-  return null;
-}
-
-export function findPhone(text: string): string | null {
-  return (
-    text.match(
-      // One from abroad starts with its country: "+33 1 40 00 01 42".
-      /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+[2-9]\d{0,2}(?:[ .()-]{0,2}\d){7,12}\b/,
-    )?.[0] ?? null
-  );
-}
-
-const STREET =
-  "(?:Road|Rd|Street|St|Avenue(?: [A-Z]\\b(?! ?[a-z]))?|Ave|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Highway|Hwy|Route|Rte|Court|Ct|Place|Pl|Parkway|Pkwy|Trail|Trl|Square|Sq|Circle|Cir|Terrace|Turnpike|Pike|Plaza|Broadway)";
-
-// "9, rue Exemple, 75009 Paris", or the postcode on the line below.
-const FRENCH_STREET =
-  /\b\d{1,4}(?: ?(?:bis|ter))?,? (?:[Rr]ue|[Aa]venue|[Bb]oulevard|[Pp]lace|[Qq]uai|[Ii]mpasse)(?: (?:d[eu]s?|la|les?|l'|d'|et|\p{Lu})[\p{L}'.-]*){1,7}/u;
-const FRENCH_TOWN = /^,?\s+\d{5} \p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)*/u;
-
-function findFrenchAddress(text: string): Found<string> | null {
-  const street = FRENCH_STREET.exec(text);
-  if (!street) return null;
-  const end = street.index + street[0].length;
-  const town = FRENCH_TOWN.exec(text.slice(end));
-  return {
-    value: street[0] + (town?.[0].replace(/^,?\s*\n/, ", ") ?? ""),
-    index: street.index,
-    end,
-  };
-}
-
-/** A street address, with its town and state when they follow it. */
-export function findAddress(text: string): string | null {
-  const street = new RegExp(
-    `\\b\\d{1,6} +(?:[A-Za-z0-9.'-]+ +){0,5}?${STREET}\\b\\.?(?: +(?:N|S|E|W|NE|NW|SE|SW)\\b)?(?:,? *(?:Suite|Ste|Unit|#) *[A-Za-z0-9-]+)?`,
-  );
-  const match = street.exec(text);
-  const french = findFrenchAddress(text);
-  if (!match) return french?.value ?? null;
-  const rest = text.slice(match.index + match[0].length);
-  const town = /^[,\s]*([A-Za-z .'-]{2,40}),\s*([A-Z]{2})\b(\s+\d{5})?/.exec(
-    rest,
-  );
-  // Whichever comes first: a company's own address is in the small print.
-  if (
-    french &&
-    (french.index < match.index || (french.index === match.index && !town))
-  ) {
-    return french.value;
-  }
-  const address = town
-    ? `${match[0]}, ${town[1].trim()}, ${town[2]}${town[3] ?? ""}`
-    : match[0];
-  return address.replace(/\s+/g, " ").trim();
-}
-
-function findLink(text: string): string | null {
-  return text.match(/https?:\/\/[^\s<>"')]+/i)?.[0] ?? null;
-}
-
 // "For 15 minutes" and "for 2 January" say how long and when, not how many.
 const NOT_HOW_MANY = `(?!\\s*(?:[:.%/]|-?\\s*(?:min|hour|hr|day|night|week|month|year|a\\.?m|p\\.?m)|${MONTH}\\b))`;
 const PARTY = [
@@ -240,63 +133,6 @@ function partySize(text: string): string | null {
     if (size) return `Table for ${size}`;
   }
   return null;
-}
-
-const DAY_OR_MONTH =
-  "mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
-// A date, or a word that starts a sentence about the booking. "Sun Valley
-// Lodge" and "Marriott" are names: only a day or month followed by more of a
-// date, or by nothing, is not.
-const NOT_A_NAME = new RegExp(
-  `^(?:(?:${DAY_OR_MONTH})\\b[\\s,.]*(?:\\d|$|(?:${DAY_OR_MONTH})\\b)|(?:you|your|the following|tonight|today|tomorrow)\\b)`,
-  "i",
-);
-
-/** The first of the patterns to find a believable name. */
-function nameFrom(text: string, patterns: RegExp[]): string | null {
-  for (const pattern of patterns) {
-    const name = pattern
-      .exec(text)?.[1]
-      ?.trim()
-      .replace(/[\s,.!:-]+$/, "")
-      // "at the Fieldstone Lodge" is Fieldstone Lodge; "The Snowline Inn"
-      // keeps its capital The.
-      .replace(/^the\s+/, "");
-    // "12 Saturday" out of "for 12 Saturday" is no name either.
-    const words = name?.replace(/^\d+\s+/, "") ?? "";
-    if (name && name.length >= 2 && !NOT_A_NAME.test(words)) return name;
-  }
-  return null;
-}
-
-export const blank: Omit<ReadPlan, "title" | "category"> = {
-  day: null,
-  start_time: null,
-  end_time: null,
-  end_day: null,
-  location: null,
-  confirmation: null,
-  phone: null,
-  url: null,
-  entry: null,
-  entry_ready: false,
-  notes: null,
-  cancel_day: null,
-  cancel_time: null,
-};
-
-/** Trims every field to what a plan can hold. */
-export function tidy(plan: ReadPlan): ReadPlan {
-  return {
-    ...plan,
-    title: clip(plan.title, 120) ?? "Reservation",
-    location: clip(plan.location, 300),
-    confirmation: clip(plan.confirmation, 80),
-    phone: clip(plan.phone, 40),
-    url: plan.url && plan.url.length <= 500 ? plan.url : null,
-    entry: clip(plan.entry, 120),
-    notes: clip(plan.notes, 2000),
-  };
 }
 
 /** The part of the text a segment owns: from its marker to the next one. */
@@ -444,7 +280,7 @@ const CARRIER_NAMES = [
 const CARRIER_CODES = Object.keys(CARRIERS).join("|");
 const CODES_ABROAD = Object.keys(ABROAD).join("|");
 const FLIGHT = new RegExp(
-  `(?:\\b(${CARRIER_NAMES})(?:\\s+Air\\s?lines)?\\s+(?:flight\\s*)?#?\\s*|\\b((?:${CARRIER_CODES})(?=\\s?\\d)|(?:${CODES_ABROAD})(?=\\d))\\s?|\\bflight\\s*(?:number|no\\.?|#)?\\s*:?\\s*(?:(?:[A-Z][A-Z0-9]|\\d[A-Z])\\s?)?)(\\d{1,4})\\b(?!\\s+of\\b)`,
+  `(?:\\b(${CARRIER_NAMES})(?:\\s+Air\\s?lines)?\\s+(?:flight\\s*)?#?\\s*|\\b((?:${CARRIER_CODES})(?=\\s?\\d)|(?:${CODES_ABROAD})(?=\\d))\\s?|\\bflight\\s*(?:number|no\\.?|#)?\\s*:?\\s*(?:(?:[A-Z][A-Z0-9]|\\d[A-Z])\\s?)?)(\\d{1,4})\\b(?!\\s+of\\b|\\s*[:-]\\s*(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\\b)`,
   "gi",
 );
 /** "flight on 2 January": two letters before a number that are no airline. */
@@ -507,6 +343,17 @@ function airports(part: string): [string, string] | null {
       return [match[1], match[2]];
     }
   }
+  // "JFK" over "BTV" over "New York, NY".
+  const stacked =
+    /^([A-Z]{3})\n([A-Z]{3})\n[A-Z][A-Za-z .'-]+, ?[A-Z]{2}$/m.exec(part);
+  if (stacked) return [stacked[1], stacked[2]];
+  // "BWI 9:20 AM" on one line and "BTV 10:55 AM" on another.
+  const beside = [...part.matchAll(new RegExp(`^([A-Z]{3})\\s+${HOUR}`, "gm"))]
+    .map((match) => match[1])
+    .filter((code) => !NOT_AN_AIRPORT.has(code));
+  if (beside.length >= 2 && beside[0] !== beside[1]) {
+    return [beside[0], beside[1]];
+  }
   // "NEW YORK" over "07:35AM", then "BURLINGTON" over "08:50AM".
   const cities = [
     ...part.matchAll(
@@ -550,15 +397,27 @@ function readFlight(text: string, around: Around): Reading {
   // Some airlines write the date above each flight and some after it. The
   // first flight settles which, so the second is not given the first's date.
   const first = markers[0]?.index ?? 0;
-  const dateComesFirst = dates.some(
-    (date) => date.end <= first && first - date.end < 120,
-  );
-  const plans: ReadPlan[] = [];
-  windows(
+  const parts = windows(
     text,
     markers.map((match) => match.index),
     500,
-  ).forEach((after, index) => {
+  );
+  const onTrip = (day: string | undefined) =>
+    day !== undefined && day >= around.from && day <= around.to;
+  const count = (days: (string | undefined)[]) => days.filter(onTrip).length;
+  // A receipt has its own date on top; the flights then have theirs after.
+  const dateComesFirst =
+    dates.some((date) => date.end <= first && first - date.end < 120) &&
+    count(markers.map(({ index }) => dateJustBefore(dates, index, 500))) >=
+      count(parts.map((part) => findDates(part, around)[0]?.value));
+  const opening = text.slice(Math.max(first - 300, 0), first);
+  // Then the times after the first number are those of the second flight.
+  const numbersLast =
+    findTimes(parts.at(-1) ?? "").length === 0 &&
+    findTimes(opening).length > 1 &&
+    airports(opening) !== null;
+  const plans: ReadPlan[] = [];
+  parts.forEach((after, index) => {
     const marker = markers[index];
     // Some print the number last, below the route and the times.
     const before = text.slice(
@@ -569,9 +428,10 @@ function readFlight(text: string, around: Around): Reading {
       marker.index,
     );
     const numberLast =
-      findTimes(after).length === 0 &&
-      findTimes(before).length > 1 &&
-      airports(before) !== null;
+      numbersLast ||
+      (findTimes(after).length === 0 &&
+        findTimes(before).length > 1 &&
+        airports(before) !== null);
     const part = numberLast ? before : after;
     const code = airlineCode(marker);
     const carrier =
@@ -630,24 +490,6 @@ const STAY_WORD =
 /** Leaves on or after the day it starts, and within two months of it. */
 const plausibleStay = (day: string, endDay: string) =>
   endDay >= day && dayNumber(endDay) - dayNumber(day) <= 60;
-
-/** The name printed on the line over a street address. */
-function nameAboveAddress(text: string): string | null {
-  const lines = text.split("\n");
-  const at = lines.findIndex(
-    (line) => /^\d{1,6} /.test(line) && findAddress(line) !== null,
-  );
-  const above = lines[at - 1];
-  const named =
-    above !== undefined &&
-    above.length <= 60 &&
-    /^[A-Z]/.test(above) &&
-    !/[:@|!?]|\d{3}|\b(address|location|directions|details|contact|map|your|confirmed|reservation|booking)\b/i.test(
-      above,
-    ) &&
-    !NOT_A_NAME.test(above);
-  return named ? above : null;
-}
 
 function readStay(text: string, around: Around): Reading {
   // Every "check-in", "arrival", "check-out" or "departure" owns the text up
@@ -708,6 +550,10 @@ function readStay(text: string, around: Around): Reading {
         `thank you for (?:choosing|booking with|booking|staying at|staying with)\\s+([A-Z][^\\n.,!:]{2,60}?)${end}`,
         "i",
       ),
+      /^([A-Z][^\n:]{2,80})\n[^\n]{0,60}\bhosted by\b/im,
+      new RegExp(
+        `\\bconfirmed at\\s+(?:the\\s+)?([A-Z][^\\n.,!:]{2,60}?)${end}`,
+      ),
       new RegExp(`welcome to\\s+([A-Z][^\\n.,!:]{2,60}?)${end}`, "i"),
       /(?:hotel|property|lodging)(?: name)?\s*:\s*([^\n]{2,60})/i,
       // Expedia and its sister sites print it over their own number.
@@ -716,7 +562,7 @@ function readStay(text: string, around: Around): Reading {
     nameAboveAddress(text) ??
     nameFrom(text, [
       new RegExp(
-        `^((?:[A-Z][A-Za-z'&.-]* +){0,4}(?:${STAY_WORD})(?: +(?:(?:at|of|on|by|in|and|the|de|du|la|le) +){0,2}[A-Z][A-Za-z'&.-]*){0,4})(?: *\\([^)\\n]{1,30}\\))?$`,
+        `^((?:[A-Z][A-Za-z'&.-]* +){0,4}(?:${STAY_WORD})(?: +(?:(?:at|of|on|by|in|and|the|with|de|du|la|le) +){0,2}[A-Z][A-Za-z'&.-]*){0,4})(?: *\\([^)\\n]{1,30}\\))?$`,
         "m",
       ),
     ]) ??
@@ -749,10 +595,6 @@ export function meal(time: string | null): string {
   if (time < "16:00") return "Lunch";
   return "Dinner";
 }
-
-/** Words that make it an outing, however many people are going. */
-export const OUTING =
-  /\b(rides?|tours?|lessons?|class(es)?|rentals?|tickets?|spa|massage|tubing|skating|skiing|snowshoe\w*|hikes?|show|concert)\b/i;
 
 /** Says so, or is a reservation for a number of people at a time. */
 export function isTable(text: string): boolean {
@@ -836,7 +678,7 @@ function readPass(text: string, around: Around): Reading {
   ]);
   const ticket = text
     .match(
-      /\b((?:[A-Z0-9][\w-]*\s+){0,4}(?:Lift Ticket|Lift Access|Day Pass|Ski Pass|Day Ticket))\b/,
+      /\b((?:[A-Z0-9][\w-]* +){0,4}(?:Lift Ticket|Lift Access|Day Pass|Ski Pass|Day Ticket))\b/,
     )?.[1]
     ?.replace(/^\d+\s*x?\s+/i, "");
   return {
@@ -851,39 +693,6 @@ function readPass(text: string, around: Around): Reading {
         entry: ticket ?? "Lift ticket",
         entry_ready: true,
         location: findAddress(text),
-      }),
-    ],
-  };
-}
-
-// ── Anything else ─────────────────────────────────────────────────────────
-
-function readAnything(text: string, around: Around): Reading | null {
-  const date = findDates(text, around)[0];
-  const times = findTimes(text);
-  const time =
-    (date && times.find((found) => found.index >= date.index)) ?? times[0];
-  const confirmation = findConfirmation(text);
-  if (!date && !time && !confirmation) return null;
-  const subject = /^subject:\s*(.+)$/im.exec(text)?.[1];
-  const title = (subject ?? text.split("\n")[0])
-    .replace(/^((re|fwd?):\s*)+/i, "")
-    .replace(/^your\s+/i, "")
-    .replace(/\s*[-:|]?\s*(is\s+)?(confirmed|confirmation)\b.*$/i, "")
-    .trim();
-  return {
-    source: "a booking",
-    plans: [
-      tidy({
-        ...blank,
-        title: title ? title[0].toUpperCase() + title.slice(1) : "Reservation",
-        category: guessActivityCategory(title),
-        day: date?.value ?? null,
-        start_time: time?.value ?? null,
-        location: findAddress(text),
-        confirmation,
-        phone: findPhone(text),
-        url: findLink(text),
       }),
     ],
   };
@@ -908,15 +717,17 @@ export function readConfirmation(raw: string, nearby: Around): Reading | null {
       return readStay(text, around);
     }
     if (
-      /\barrival\b/i.test(text) &&
-      /\bdeparture\b/i.test(text) &&
+      /\barriv(?:al|e|ing)\b/i.test(text) &&
+      /\bdepart(?:ure|ing)?\b/i.test(text) &&
       /\b(rooms?|nights?|guests?|hotel|inn|lodge|resort)\b/i.test(text)
     ) {
       return readStay(text, around);
     }
+    if (BUS.test(text)) return readBus(text, around);
+    if (isCar(text)) return readCar(text, around);
     if (PASS.test(text)) return readPass(text, around);
     if (isTable(text)) return readTable(text, around, "a restaurant");
-    return readAnything(text, around);
+    return readOuting(text, around);
   })();
   if (!reading || reading.plans.length === 0) return null;
   const until = findCancelBy(text, around);

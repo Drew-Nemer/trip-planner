@@ -70,7 +70,6 @@ export class Newcomer {
     ).toBeVisible();
     await this.tap("Skip");
     await this.nameTrip(place);
-    await this.tap("Not now");
   }
 
   /** "Where to?", with the days still open when they press Start. */

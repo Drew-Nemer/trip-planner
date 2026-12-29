@@ -9,6 +9,7 @@ import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
 import { countryOf, getSkyPlace } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import type { Trip } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import type { TripFacts } from "./compose";
@@ -43,13 +44,14 @@ export async function readTripFacts(
   const zones = new Map<string, string>();
   await Promise.all(
     legs.map(async ({ stop, from, to }) => {
+      const town = townFor(stop.place, plans);
       const [place, country] = await Promise.all([
-        getSkyPlace(stop.place),
-        countryOf(stop.place),
+        getSkyPlace(town),
+        countryOf(town),
       ]);
       if (!place) return;
       const found = { lat: place.latitude, lon: place.longitude };
-      const isMeant = isThePlace(stop.place, found, {
+      const isMeant = isThePlace(town, found, {
         isCertain: country !== null,
         plans: plans.flatMap(({ day, lat, lon }) =>
           lat !== null && lon !== null && from <= day && day <= to
