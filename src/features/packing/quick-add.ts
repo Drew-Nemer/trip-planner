@@ -85,6 +85,32 @@ function areTwo(left: string, right: string, stillTyping: boolean): boolean {
   return stillTyping || isKnownThing(other);
 }
 
+/** The things on a line without commas. */
+function partAtAnd(line: string, stillTyping: boolean): string[] {
+  // Every other one is an "and".
+  const [first, ...rest] = line.split(AND);
+  const things = [first];
+  let from = 0;
+  while (from < rest.length) {
+    const left = things[things.length - 1];
+    let to = from + 2;
+    let right = rest[from + 1];
+    // "Hat and black and white scarf": "black" is nothing by itself.
+    while (to < rest.length && !isKnownThing(parseOne(right)?.name ?? "")) {
+      right += rest[to] + rest[to + 1];
+      to += 2;
+    }
+    if (areTwo(left, right, stillTyping && to >= rest.length)) {
+      things.push(right);
+      from = to;
+    } else {
+      things[things.length - 1] = left + rest[from] + rest[from + 1];
+      from += 2;
+    }
+  }
+  return things;
+}
+
 /**
  * Puts a comma for every "and" between two things the list knows: "socks and
  * phone charger" are two, "salt and pepper" and "a black and white scarf" are
@@ -93,18 +119,9 @@ function areTwo(left: string, right: string, stillTyping: boolean): boolean {
 export function withCommas(line: string, stillTyping = false): string {
   const pieces = line.split(/([,;\n]+)/);
   return pieces
-    .map((piece, at) => {
-      const [first, ...rest] = piece.split(AND);
-      const things = [first];
-      for (let n = 0; n < rest.length; n += 2) {
-        const [and, next] = rest.slice(n, n + 2);
-        const isLast = at === pieces.length - 1 && n + 2 === rest.length;
-        const before = things[things.length - 1];
-        if (areTwo(before, next, stillTyping && isLast)) things.push(next);
-        else things[things.length - 1] = before + and + next;
-      }
-      return things.join(", ");
-    })
+    .map((piece, at) =>
+      partAtAnd(piece, stillTyping && at === pieces.length - 1).join(", "),
+    )
     .join("");
 }
 

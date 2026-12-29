@@ -42,6 +42,11 @@ describe('"and" on a typed line', () => {
     ["phone and charger", ["Phone", "Charger"]],
     ["snowboard and helmet", ["Snowboard", "Helmet"]],
     ["black and white scarf and gloves", ["Black and white scarf", "Gloves"]],
+    [
+      "phone and laptop charger and socks",
+      ["Phone and laptop charger", "Socks"],
+    ],
+    ["hat and a black and white scarf", ["Hat", "Black and white scarf"]],
   ])("reads %s as several", (typed, names) => {
     expect(parseQuickAdd(typed).map(({ name }) => name)).toEqual(names);
   });
@@ -83,6 +88,7 @@ describe('"and" on a typed line', () => {
     ["socks and ph", "socks, ", "ph"],
     ["hat, socks and 2 pan", "hat, socks, 2 ", "pan"],
     ["black and wh", "", "black and wh"],
+    ["hat and black and wh", "hat, ", "black and wh"],
     ["socks and ", "socks, ", ""],
   ])("completes the last thing of %s", (line, before, typed) => {
     expect(lastThing(line)).toEqual({ before, typed });
