@@ -3,17 +3,19 @@ import type { Leaving } from "./leavings";
 import { goesLast, PLACE_KEYS, type Place, placeOf } from "./places";
 
 /** Where a thing stands on a day of leaving. */
-export type Answer =
+export const ANSWERS = [
   /** Back in a bag. */
-  | "in"
+  "in",
   /** Not in yet. */
-  | "out"
+  "out",
   /** Finished, so there is nothing to bring. */
-  | "used_up"
+  "used_up",
   /** Left behind on purpose. */
-  | "left"
+  "left",
   /** Worn on the way home. */
-  | "worn";
+  "worn",
+] as const;
+export type Answer = (typeof ANSWERS)[number];
 
 /** Whether a thing will not be packed again: used up, or left on purpose. */
 export const isGone = (answer: Answer) =>

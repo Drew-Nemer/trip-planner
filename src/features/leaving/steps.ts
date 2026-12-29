@@ -1,6 +1,7 @@
 import { travelModeIn } from "@/features/travel/modes";
-import type { Stamp } from "@/lib/clock";
+import { addMinutes, type Stamp, stampAt } from "@/lib/clock";
 import type { Activity, LeavingTick, TravelMode } from "@/lib/database.types";
+import { addDays } from "@/lib/dates";
 import type { Leaving } from "./leavings";
 
 /** The points of a journey someone can say they have reached, in order. */
@@ -12,7 +13,17 @@ export const STEPS = {
 } as const;
 
 export type Step = keyof typeof STEPS;
-export const STEP_KEYS = Object.keys(STEPS) as [Step, ...Step[]];
+
+/** All that can be said about a plan: how far they are, or in or out of a stay. */
+export const REACHED = [
+  "airport",
+  "security",
+  "board",
+  "here",
+  "check-in",
+  "check-out",
+] as const;
+export type Reached = (typeof REACHED)[number];
 
 const BY_MODE: Partial<Record<TravelMode, Step[]>> = {
   plane: ["airport", "security", "board", "here"],
@@ -22,13 +33,14 @@ const BY_MODE: Partial<Record<TravelMode, Step[]>> = {
   ferry: ["board", "here"],
 };
 
-/** A point of a journey that someone said they had reached. */
-export type Said = Pick<LeavingTick, "plan_id" | "step">;
+/** Something about a plan that someone said, on the day it was about. */
+export type Said = Pick<LeavingTick, "plan_id" | "step" | "leave_on">;
 
 type Journey = Pick<
   Activity,
   "id" | "day" | "title" | "start_time" | "end_time" | "travel_mode"
->;
+> &
+  Partial<Pick<Activity, "travel_minutes">>;
 
 /** The points a journey has, by how it is made. */
 export function stepsOf(plan: Pick<Journey, "title" | "travel_mode">): Step[] {
@@ -39,8 +51,15 @@ export function stepsOf(plan: Pick<Journey, "title" | "travel_mode">): Step[] {
 /** With no arrival time, a journey is taken to be over after this long. */
 const LONG_ENOUGH = 4 * 60;
 
-const minutesOf = (time: string) =>
-  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+/** When a journey should be over, or null when nothing says when it starts. */
+export function arrivalOf(plan: Omit<Journey, "id">): Stamp | null {
+  const { day, start_time: starts, end_time: ends, travel_minutes } = plan;
+  if (!starts) return null;
+  const from = stampAt(day, starts);
+  if (!ends) return addMinutes(from, travel_minutes ?? LONG_ENOUGH);
+  // An end before the start is after midnight.
+  return stampAt(ends < starts ? addDays(day, 1) : day, ends);
+}
 
 /**
  * How far along a journey they are, and the one thing left to say. Nobody has
@@ -99,14 +118,12 @@ export function hasSetOff(
 }
 
 function byClock(plan: Journey, steps: Step[], now: Stamp): number {
-  const last = steps.length - 1;
-  const today = now.slice(0, 10);
-  if (today !== plan.day) return today > plan.day ? last : -1;
-  if (!plan.start_time) return -1;
-  const time = minutesOf(now.slice(11, 16));
-  const leaves = minutesOf(plan.start_time);
-  const ends = plan.end_time ? minutesOf(plan.end_time) : leaves + LONG_ENOUGH;
-  // One that arrives after midnight is not over today.
-  if (ends >= leaves && time >= ends) return last;
-  return time >= leaves ? steps.indexOf("board") : -1;
+  const arrives = arrivalOf(plan);
+  if (!plan.start_time || !arrives) {
+    return now.slice(0, 10) > plan.day ? steps.length - 1 : -1;
+  }
+  if (now >= arrives) return steps.length - 1;
+  return now >= stampAt(plan.day, plan.start_time)
+    ? steps.indexOf("board")
+    : -1;
 }
