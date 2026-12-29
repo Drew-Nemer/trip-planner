@@ -48,6 +48,12 @@ describe("finding a thing by a few letters", () => {
     expect(names("ella")).toEqual([]);
   });
 
+  it("takes the words in any order, with others between them", () => {
+    expect(names("belt lea")).toEqual(["Leather belt"]);
+    expect(names("wom rob")).toEqual(["Women’s robe"]);
+    expect(names("belt umb")).toEqual([]);
+  });
+
   it("waits for a second letter", () => {
     expect(names("b")).toEqual([]);
     expect(names("  ")).toEqual([]);
@@ -135,5 +141,38 @@ describe("typing things into a bag", () => {
     expect(fresh[0]).toMatchObject({ name: "Hat", bag_id: null });
     expect(here).toEqual([belt]);
     expect(moved).toEqual([]);
+  });
+});
+
+describe("one and many", () => {
+  const read = (line: string, items: PackingItem[], leg: "out" | "home") =>
+    readTyped(parseQuickAdd(line), {
+      items,
+      owners: ["ava"],
+      bag: SUITCASE,
+      leg,
+      tripId: "t",
+    });
+
+  it("knows a thing whether it is one or many", () => {
+    for (const [listed, typed] of [
+      ["Phone chargers", "phone charger"],
+      ["Toothbrush", "Toothbrushes"],
+      ["Black dress", "black dresses"],
+    ]) {
+      const { fresh, here } = read(typed, [thing(listed)], "out");
+      expect(fresh).toEqual([]);
+      expect(here.map(({ name }) => name)).toEqual([listed]);
+    }
+    expect(read("glass", [thing("Grass")], "out").fresh).toHaveLength(1);
+  });
+
+  it("keeps a gift for each person apart", () => {
+    const forDad = thing("Mug", { home_only: true, details: { for: "Dad" } });
+    const { fresh, here } = read("mug for Mom, mug for Dad", [forDad], "home");
+    expect(fresh.map(({ name, details }) => [name, details])).toEqual([
+      ["Mug", { for: "Mom" }],
+    ]);
+    expect(here).toEqual([forDad]);
   });
 });

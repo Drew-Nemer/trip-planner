@@ -4,7 +4,9 @@ import {
   pieceIsFor,
   shownChoice,
 } from "@/features/outfits/choices";
-import type { Outfit, PackingItem } from "@/lib/database.types";
+import { minutesOf, placeInDay } from "@/features/outfits/place";
+import type { Activity, Outfit, PackingItem } from "@/lib/database.types";
+import { formatWeekday } from "@/lib/dates";
 
 type Worn = { outfit_id: string; packing_item_id: string; choices: Mark };
 
@@ -22,6 +24,52 @@ export function looksWearing(
       const look = links.outfits.find(({ id }) => id === outfit_id);
       return look ? { id: look.id, name: pieceIsFor(look.name, choices) } : [];
     });
+}
+
+/**
+ * The looks in the order they are first worn, and the day of each that has
+ * one: "Thu", or "Thu 7" on a trip that has two Thursdays.
+ */
+export function inTripOrder<
+  Look extends Pick<Outfit, "id" | "day" | "day_place" | "time_of_day">,
+>(
+  outfits: Look[],
+  worn: { outfit_id: string; activity_id: string }[],
+  plans: Pick<Activity, "id" | "day" | "start_time" | "status">[],
+  days: number,
+): { outfits: Look[]; days: Record<string, string> } {
+  const placed = outfits.map((outfit) => {
+    const [first] = worn
+      .filter((link) => link.outfit_id === outfit.id)
+      .flatMap(
+        ({ activity_id }) => plans.find(({ id }) => id === activity_id) ?? [],
+      )
+      .filter((plan) => plan.status !== "skipped")
+      .sort(
+        (a, b) =>
+          a.day.localeCompare(b.day) ||
+          minutesOf(a.start_time ?? "24:00") -
+            minutesOf(b.start_time ?? "24:00"),
+      );
+    const day = first?.day ?? outfit.day;
+    return { outfit, day, place: placeInDay(outfit, first) };
+  });
+  const dayName = (day: string) =>
+    formatWeekday(day).slice(0, 3) +
+    (days > 7 ? ` ${Number(day.slice(8))}` : "");
+  return {
+    outfits: placed
+      .sort(
+        (a, b) =>
+          (a.day ?? "9999").localeCompare(b.day ?? "9999") || a.place - b.place,
+      )
+      .map(({ outfit }) => outfit),
+    days: Object.fromEntries(
+      placed.flatMap(({ outfit, day }) =>
+        day ? [[outfit.id, dayName(day)]] : [],
+      ),
+    ),
+  };
 }
 
 /**
@@ -58,8 +106,8 @@ export type LookInBag = {
 };
 
 /**
- * Which looks a bag holds and what is missing from each, looks with something
- * missing first. `bagId` null is the things that are in no bag yet. `items`
+ * Which looks a bag holds and what is missing from each, in the order they are
+ * given. `bagId` null is the things that are in no bag yet. `items`
  * is the whole trip, `packed` being the tick for the way being packed for.
  */
 export function looksInBag(
@@ -83,10 +131,7 @@ export function looksInBag(
         missing: pieces.filter((p) => !p.packed).map((p) => p.id),
       };
     })
-    .filter((look) => look.here.length > 0)
-    .sort(
-      (a, b) => Number(b.missing.length > 0) - Number(a.missing.length > 0),
-    );
+    .filter((look) => look.here.length > 0);
 }
 
 /**

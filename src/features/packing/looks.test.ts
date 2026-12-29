@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
-import { dressedIn, everyPiecePacked, looksInBag, looksWearing } from "./looks";
+import {
+  dressedIn,
+  everyPiecePacked,
+  inTripOrder,
+  looksInBag,
+  looksWearing,
+} from "./looks";
 
 const thing = (id: string, bag_id: string | null, packed: boolean) => ({
   id,
@@ -37,10 +43,10 @@ const found = (bagId: string | null) =>
   ]);
 
 describe("looksInBag", () => {
-  it("lists the looks a bag holds, unfinished ones first", () => {
+  it("lists the looks a bag holds, in the order they are worn", () => {
     expect(found("roller")).toEqual([
-      ["Dinner", ["coat", "dress"], ["necklace"]],
       ["Drive up", ["coat", "jeans"], []],
+      ["Dinner", ["coat", "dress"], ["necklace"]],
     ]);
   });
 
@@ -112,5 +118,57 @@ describe("everyPiecePacked", () => {
 
   it("does not call a look without pieces packed", () => {
     expect(everyPiecePacked("empty", items, links)).toBe(false);
+  });
+});
+
+describe("inTripOrder", () => {
+  const look = (id: string, day: string | null = null) => ({
+    id,
+    day,
+    day_place: null,
+    time_of_day: null,
+  });
+  const plan = (id: string, day: string, start_time: string | null) => ({
+    id,
+    day,
+    start_time,
+    status: "planned" as const,
+  });
+  const plans = [
+    plan("ski", "2027-01-03", "09:00"),
+    plan("dinner", "2027-01-02", "19:00"),
+    plan("drive", "2027-01-02", "08:00"),
+  ];
+  const wear = (outfit_id: string, activity_id: string) => ({
+    outfit_id,
+    activity_id,
+  });
+  const read = (days: number) =>
+    inTripOrder(
+      [
+        look("someday"),
+        look("a"),
+        look("b"),
+        look("c"),
+        look("d", "2027-01-04"),
+      ],
+      [wear("a", "ski"), wear("b", "dinner"), wear("c", "drive")],
+      plans,
+      days,
+    );
+
+  it("goes by when a look is first worn, with undecided ones last", () => {
+    expect(read(4).outfits.map(({ id }) => id)).toEqual([
+      "c",
+      "b",
+      "a",
+      "d",
+      "someday",
+    ]);
+  });
+
+  it("names the date too on a trip with two Saturdays", () => {
+    expect(read(4).days).toEqual({ a: "Sun", b: "Sat", c: "Sat", d: "Mon" });
+    expect(read(9).days.b).toBe("Sat 2");
   });
 });

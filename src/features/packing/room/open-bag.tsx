@@ -1,16 +1,9 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import {
-  type CSSProperties,
-  type ReactNode,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
-  BagCount,
   frost,
   LookCard,
   LookRow,
@@ -27,45 +20,56 @@ import { filterByWho, inNoBag, progress } from "../group";
 import { looksInBag, looksWearing } from "../looks";
 import { usePacking } from "../selection";
 import { findThings, isDraft } from "../typing";
+import { IN_BAG, Piles, Spread } from "./bag-inside";
 import { Drawn } from "./drawn";
 import { SlideGhost, useFirstTime } from "./first-time";
 import { HoldToEdit } from "./hold-to-edit";
 import { LookFigure } from "./look-figure";
-import { lieIn, packedOf, TALL, WIDE } from "./packed";
+import { marksIn } from "./owners";
+import { MOST_PILES, packedOf } from "./packed";
 import { openCase } from "./pictures";
+import { isPiled, pileNamed, pileOf, pilesOf } from "./piles";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
-import { standsAs } from "./standing";
-import { artFor } from "./thing-art";
+import { StandingBag } from "./standing-bag";
 import { Offer, TypeIn } from "./type-in";
 import { useTap } from "./use-tap";
 import type { Typing } from "./use-typing";
 import { useRoom } from "./view-state";
 
-const IN_BAG = "in";
 const LEFT = "left";
+
+/** From this many things on, one tap can put them all in. */
+const WORTH_ONE_TAP = 3;
 
 const LONG_WORD = /\S{10}/;
 
 /**
  * One bag, open on the bed. What is packed lies in it, the looks it holds are
  * in the lid, and what is still to pack waits on the shelf. A tap moves a
- * thing between the two, and so does carrying it there.
+ * thing between the two, and so does carrying it there. A full bag shows
+ * piles, and a tap on one spreads it out in its place.
  */
 export function OpenBag({
   bag,
   people,
   links,
+  days,
   typing,
+  leftBehind,
   onEdit,
 }: {
   bag: Bag;
   people: Person[];
   links: OutfitLinks;
+  /** The day each look is first worn. */
+  days: Record<string, string>;
   typing: Typing;
+  /** On the way home: things that were never ticked on the way there. */
+  leftBehind: ReadonlySet<string>;
   onEdit: (id: string) => void;
 }) {
-  const { items: all, bags, leg, tick, putIn } = usePacking();
+  const { items: all, bags, leg, tick, tickAll, putIn } = usePacking();
   const { state, go } = useRoom();
   const tap = useTap();
   const [lookId, setLookId] = useState<string | null>(null);
@@ -78,13 +82,7 @@ export function OpenBag({
   // What was in the bag on arrival is simply there; what goes in later lands.
   const [there] = useState(() => new Set(packed.map((item) => item.id)));
 
-  // Unfinished looks first, in the order they had when the bag was opened: a
-  // card stays where it is while its last piece goes in or comes out.
-  const holds = looksInBag(bag.id, all, links);
-  const [order] = useState(() => holds.map((one) => one.id));
-  const rank = (id: string) =>
-    order.includes(id) ? order.indexOf(id) : order.length;
-  const looks = [...holds].sort((a, b) => rank(a.id) - rank(b.id));
+  const looks = looksInBag(bag.id, all, links);
   const look = looks.find((one) => one.id === lookId);
   const inLook = new Set(
     links.items
@@ -97,6 +95,13 @@ export function OpenBag({
   const { finding } = typing;
   const found = new Set(findThings(all, finding ?? "").map(({ id }) => id));
   const isMeant = (item: PackingItem) => !finding || found.has(item.id);
+  const piles = pilesOf(packed, MOST_PILES);
+  const [piled, setPiled] = useState(() => isPiled(packed.length, false));
+  if (isPiled(packed.length, piled) !== piled) setPiled(!piled);
+  // A chosen look or what is typed is looked for in the whole bag.
+  const pile = look || finding ? null : pileNamed(state.pile, piles);
+  const isOnPile = (item: PackingItem) =>
+    !pile || pile.kinds.includes(pileOf(item));
   // What was typed or bought since the bag was opened comes first, where it
   // was typed.
   const [known] = useState(() => new Set(all.map((item) => item.id)));
@@ -106,13 +111,21 @@ export function OpenBag({
   ];
   const left = look
     ? all.filter((item) => look.missing.includes(item.id))
-    : newFirst(mine.filter((item) => !item.packed && isMeant(item)));
+    : newFirst(
+        mine.filter(
+          (item) =>
+            !item.packed &&
+            isMeant(item) &&
+            (isOnPile(item) || !known.has(item.id)),
+        ),
+      );
   const loose = look
     ? []
     : inNoBag(items, bags).filter(
         (item) =>
           !item.packed &&
           isMeant(item) &&
+          isOnPile(item) &&
           (!bag.person_id ||
             !item.person_id ||
             item.person_id === bag.person_id),
@@ -125,14 +138,17 @@ export function OpenBag({
       })
     : [];
 
-  const art = new Map(packed.map((item) => [item.id, artFor(item)]));
-  const key = packed.map((item) => item.id).join();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: where things lie only depends on which things there are
-  const { tall, wide } = useMemo(
-    () => ({ tall: lieIn(TALL, packed), wide: lieIn(WIDE, packed) }),
-    [key],
-  );
-  const wideSpots = new Map(wide.spots.map((spot) => [spot.id, spot]));
+  // Only when it is in here do the others make way for what is typed.
+  const seek = finding && packed.some(isMeant);
+  // What the bag shows on its own, in place of everything in it.
+  const only = look
+    ? packed.filter((item) => inLook.has(item.id))
+    : pile
+      ? pile.items
+      : seek
+        ? packed.filter(isMeant)
+        : null;
+  const marks = marksIn(bag, people);
 
   const forLook = (item: PackingItem) => {
     const [first, ...more] = looksWearing(item.id, links);
@@ -170,17 +186,31 @@ export function OpenBag({
         >
           <Drawn item={item} />
         </ShelfThing>
+        {leftBehind.has(item.id) && (
+          <span className="block max-w-17 text-center text-[11px] leading-3.5 text-muted-foreground lg:max-w-none">
+            Left at home?
+          </span>
+        )}
       </DragPiece>
     </HoldToEdit>
   );
 
-  // Only when it is in here do the others make way for it.
-  const seek = finding && packed.some(isMeant);
   const picture = openCase(bag.color);
-  const count = progress(mine);
+  // The count is of what is shown: a look's things wherever they are packed.
+  const count = progress(
+    look
+      ? all.filter((item) => inLook.has(item.id))
+      : pile
+        ? mine.filter(isOnPile)
+        : mine,
+  );
   const others = bags.filter((one) => one.id !== bag.id);
 
   const waits = [...left, ...loose];
+  const showAll = () => {
+    setLookId(null);
+    if (pile) go({ pile: null });
+  };
   const [ghost, endGhost] = useFirstTime("slide-to-pack", waits.length > 0);
 
   return (
@@ -211,6 +241,9 @@ export function OpenBag({
                       setLookId((now) => (now === one.id ? null : one.id))
                     }
                   >
+                    {days[one.id] && (
+                      <span className={styles.lookDay}>{days[one.id]}</span>
+                    )}
                     <LookFigure
                       outfit={outfit}
                       items={all}
@@ -229,89 +262,48 @@ export function OpenBag({
             className={styles.inside}
           >
             <span data-bag className="absolute inset-0 -z-10" />
-            {packed.length === 0 && (
-              <p className="grid size-full place-items-center">
+            {(pile || look) && (
+              // The bag around the pile. The strip has the same way back.
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden
+                className="absolute inset-0"
+                onClick={showAll}
+              />
+            )}
+            {(only ?? packed).length === 0 && (
+              <p className="pointer-events-none relative grid size-full place-items-center">
                 <span
                   className={cn(
                     frost("words"),
                     "max-w-[80%] rounded-xl px-3 py-1.5 text-center text-sm font-semibold",
                   )}
                 >
-                  {waits.length > 0
-                    ? "Nothing in it yet. Tap a thing to put it in."
-                    : "Nothing in it yet"}
+                  {look
+                    ? `Nothing for ${look.name} is in here`
+                    : pile
+                      ? `No ${pile.label.toLowerCase()} in here now`
+                      : "Nothing in this bag yet"}
+                  {waits.length > 0 && ". Tap a thing to put it in."}
                 </span>
               </p>
             )}
           </DropTarget>
-          {tall.spots.map((spot) => {
-            const item = packed.find(({ id }) => id === spot.id);
-            if (!item) return null;
-            const away = look ? !inLook.has(item.id) : seek && !isMeant(item);
-            const on = wideSpots.get(spot.id) ?? spot;
-            return (
-              <HoldToEdit
-                key={spot.id}
-                onEdit={() => onEdit(spot.id)}
-                className={cn(
-                  styles.lying,
-                  "transition-opacity",
-                  away && "pointer-events-none opacity-15",
-                )}
-                style={
-                  {
-                    "--row": spot.row,
-                    "--x": spot.x,
-                    "--y": spot.y,
-                    "--w": spot.w,
-                    "--h": spot.h,
-                    "--turn": spot.turn,
-                    "--wide-x": on.x,
-                    "--wide-y": on.y,
-                    "--wide-w": on.w,
-                    "--wide-h": on.h,
-                  } as CSSProperties
-                }
-              >
-                <DragPiece
-                  id={item.id}
-                  type={IN_BAG}
-                  axis="none"
-                  aria-label={`${item.name}, packed. Take it out`}
-                  onActivate={() => tap(() => tick(item.id, false))}
-                >
-                  <span
-                    className={cn(
-                      "block size-full",
-                      !there.has(item.id) && "animate-land",
-                    )}
-                  >
-                    <span className={styles.drawn}>
-                      {art.get(item.id)?.picture}
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden
-                    className={cn(frost("words"), styles.nameTag)}
-                  >
-                    {item.name}
-                  </span>
-                </DragPiece>
-              </HoldToEdit>
-            );
-          })}
-          {tall.hidden.length > 0 && (
-            <button
-              type="button"
-              className={cn(
-                frost("words"),
-                styles.more,
-                "z-10 min-h-9 cursor-pointer rounded-full px-3 text-sm font-bold",
-              )}
-              onClick={() => go({ view: "list" })}
-            >
-              +{tall.hidden.length} more
-            </button>
+          {piled && !only ? (
+            <Piles
+              piles={piles}
+              marks={marks}
+              onOpen={(pile) => go({ pile }, { push: true })}
+            />
+          ) : (
+            <Spread
+              things={only ?? packed}
+              there={there}
+              marks={marks}
+              onEdit={onEdit}
+              onMore={() => go({ view: "list" })}
+            />
           )}
         </div>
       </div>
@@ -324,9 +316,9 @@ export function OpenBag({
             );
             return (
               <DropTarget key={other.id} id={other.id} className="rounded-2xl">
-                <BagCount
-                  bag={standsAs(other)}
-                  name={other.name}
+                <StandingBag
+                  bag={other}
+                  height={72}
                   packed={packed}
                   total={total}
                   onClick={() => go({ bag: other.id })}
@@ -347,11 +339,33 @@ export function OpenBag({
           className="h-full"
           count={
             <div className="grid gap-3.5">
-              <PackCount
-                {...count}
-                where={leg === "home" ? "to go home" : undefined}
-                className={cn(typing.open && "max-lg:hidden!")}
-              />
+              <div
+                className={cn(
+                  "flex items-center gap-3",
+                  typing.open && "max-lg:hidden",
+                )}
+              >
+                <PackCount
+                  {...count}
+                  where={leg === "home" ? "to go home" : undefined}
+                  className="min-w-0 flex-1"
+                />
+                {left.length >= WORTH_ONE_TAP && !look && !finding && (
+                  <button
+                    type="button"
+                    aria-label={`Pack all ${left.length} in ${bag.name}`}
+                    className="-my-3 min-h-11 shrink-0 cursor-pointer rounded-full px-1 text-sm font-bold underline underline-offset-4 hover:bg-foreground/5"
+                    onClick={() =>
+                      tickAll(
+                        left.map((item) => item.id),
+                        bag.name,
+                      )
+                    }
+                  >
+                    Pack all
+                  </button>
+                )}
+              </div>
               <TypeIn
                 typing={typing}
                 into={bag.name}

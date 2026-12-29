@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import type { Ref } from "react";
 import { ShelfThing } from "@/components/kit/day";
 import { EACH_PERSON } from "@/features/spaces/by-person";
+import { readPastedList } from "@/lib/pasted-list";
 import { cn } from "@/lib/utils";
 import { guessCategory } from "../categories";
 import { usePacking } from "../selection";
@@ -47,6 +48,13 @@ export function TypeIn({
           value={value}
           onFocus={onFocus}
           onChange={(event) => setValue(event.target.value)}
+          onPaste={(event) => {
+            // A box of one line would run a pasted list together.
+            const things = readPastedList(event.clipboardData.getData("text"));
+            if (!things) return;
+            event.preventDefault();
+            typing.add(things.join("\n"));
+          }}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
             if (value) setValue("");

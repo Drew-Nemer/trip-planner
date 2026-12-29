@@ -2,14 +2,18 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ActionButton } from "@/components/action-button";
 import { frost } from "@/components/kit/day";
+import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { getOutfitLinks } from "@/features/outfits/queries";
-import { addPackingItems } from "@/features/packing/actions";
+import { addBasics } from "@/features/packing/actions";
 import { bagOwner, sortBags } from "@/features/packing/bags";
+import { progress } from "@/features/packing/group";
 import { forLeg, legOf, mayBeAtHome } from "@/features/packing/leg";
+import { inTripOrder } from "@/features/packing/looks";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { AddItem } from "@/features/packing/room/add-item";
 import { ColdWeather } from "@/features/packing/room/cold-weather";
+import { pileLabel, pileOf } from "@/features/packing/room/piles";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
   type RoomQuery,
@@ -29,9 +33,6 @@ import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Packing" };
 
-const STARTER_LIST =
-  "Underwear, Bras, Socks, Pajamas, T-shirts, Pants, Sweater, Jacket, Shoes, Toothbrush, Toothpaste, Deodorant, Hairbrush, Skincare, Makeup, Towel, Medications, Supplements, Phone charger, Wallet, ID";
-
 type Props = {
   params: Promise<{ spaceKey: string; tripId: string }>;
   searchParams: Promise<RoomQuery>;
@@ -40,18 +41,35 @@ type Props = {
 export default async function PackingPage({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const query = await searchParams;
-  const [trip, listed, people, links, { saved, onTrip }] = await Promise.all([
-    getTrip(spaceKey, tripId),
-    listPackingItems(spaceKey, tripId),
-    listPeople(spaceKey),
-    getOutfitLinks(spaceKey, tripId),
-    listBags(spaceKey, tripId),
-  ]);
+  const [trip, listed, people, linked, { saved, onTrip }, plans] =
+    await Promise.all([
+      getTrip(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      listPeople(spaceKey),
+      getOutfitLinks(spaceKey, tripId),
+      listBags(spaceKey, tripId),
+      listActivities(spaceKey, tripId),
+    ]);
+  const length = daysBetween(trip.start_date, trip.end_date) + 1;
+  const { outfits, days } = inTripOrder(
+    linked.outfits,
+    linked.activities,
+    plans,
+    length,
+  );
+  const links = { ...linked, outfits };
   const leg = legOf(trip);
   const bags = sortBags(onTrip, people);
   const state = readRoom(query, bags);
   const bag = bags.find((one) => one.id === state.bag);
   const owner = bag && bagOwner(bag, people);
+
+  const items = forLeg(listed, leg);
+  // A pile that is spread out has the strip to itself, with the way back.
+  const inBag = items.filter((item) => item.bag_id === bag?.id);
+  const pile =
+    bag && state.view === "open" ? pileLabel(state.pile, inBag) : null;
+  const onPile = progress(inBag.filter((item) => pileOf(item) === state.pile));
 
   const stops = stopsOf(bags, people);
   const at = stops.findIndex((stop) => stop.id === state.bag);
@@ -59,7 +77,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
     stop && {
       name: stop.name,
       label: `${which}, ${stop.name}`,
-      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id })}`,
+      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, pile: null })}`,
     };
   // On the everyone view the basics are personal: a wallet and an ID each.
   const starterFor =
@@ -72,7 +90,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
         spaceKey={spaceKey}
         tripId={tripId}
         leg={leg}
-        items={forLeg(listed, leg)}
+        items={items}
         bags={bags}
         more={saved.filter((one) => !onTrip.includes(one))}
       >
@@ -80,19 +98,31 @@ export default async function PackingPage({ params, searchParams }: Props) {
           spaceKey={spaceKey}
           tripId={tripId}
           title="Packing"
-          one={{
-            name: stops[at].name,
-            before: beside("The bag before", stops[at - 1]),
-            after: beside("The next bag", stops[at + 1]),
-          }}
+          one={
+            pile && bag
+              ? {
+                  name: pile,
+                  before: {
+                    label: `Back to all of ${bag.name}`,
+                    href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null })}`,
+                  },
+                }
+              : {
+                  name: stops[at].name,
+                  before: beside("The bag before", stops[at - 1]),
+                  after: beside("The next bag", stops[at + 1]),
+                }
+          }
           line={
-            leg === "home"
-              ? "To go home"
-              : bag
-                ? owner
-                  ? `${owner}'s bag`
-                  : "Shared bag"
-                : "The whole trip"
+            pile
+              ? `${onPile.packed} of ${onPile.total} in`
+              : leg === "home"
+                ? "To go home"
+                : bag
+                  ? owner
+                    ? `${owner}'s bag`
+                    : "Shared bag"
+                  : "The whole trip"
           }
           tools={
             <ViewMenu people={people} links={links} starts={trip.start_date} />
@@ -100,7 +130,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
           add={
             <AddItem
               people={people}
-              days={daysBetween(trip.start_date, trip.end_date) + 1}
+              days={length}
               starts={trip.start_date}
               got={listed
                 .filter((item) => item.home_only)
@@ -111,6 +141,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
         <PackingRoom
           people={people}
           links={links}
+          days={days}
           leftBehind={listed
             .filter((item) => mayBeAtHome(item, trip))
             .map((item) => item.id)}
@@ -134,13 +165,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
                 start from what most people bring.
               </p>
               <ActionButton
-                action={addPackingItems.bind(
-                  null,
-                  spaceKey,
-                  tripId,
-                  starterFor,
-                  STARTER_LIST,
-                )}
+                action={addBasics.bind(null, spaceKey, tripId, starterFor)}
               >
                 {starterFor === EACH_PERSON
                   ? "Start each of you with the basics"
