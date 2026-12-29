@@ -1,3 +1,4 @@
+import type { ToPack } from "@/features/board/stops";
 import { type Figure, figureOf } from "@/features/spaces/avatar";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { formatTime, formatWeekday } from "@/lib/dates";
@@ -21,7 +22,7 @@ export type Dressed = {
   /** The choice that counts, from 0. */
   counts: number;
   /** What is not in a bag yet, for each choice. */
-  toPack: WornPiece[][];
+  toPack: ToPack[][];
 };
 
 /** One place in the carousel: a plan or a part of a day, and who goes. */
@@ -73,7 +74,15 @@ const dress = (outfit: OutfitView, wearer: Person | null): Dressed => ({
   choices: outfit.looks.map(drawn),
   counts: shownChoice(outfit) - 1,
   toPack: outfit.looks.map((pieces) =>
-    isLocked(outfit) ? [] : drawn(pieces.filter((piece) => !piece.packed)),
+    isLocked(outfit)
+      ? []
+      : pieces
+          .filter((piece) => !piece.packed)
+          .map((piece) => ({
+            ...drawn([piece])[0],
+            packed: false,
+            packed_at: piece.packed_at,
+          })),
   ),
 });
 

@@ -38,6 +38,7 @@ import {
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
 import { withWhom } from "./gift";
+import type { LeftIn } from "./left-home";
 import { gotOnTrip, LEGS, type Leg, notComing, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
 import { basicsFor } from "./starters";
@@ -754,17 +755,65 @@ async function bagAround(
   return bag && !goesInBag(bag) && unwrap(coming).length > 0 ? bag.id : null;
 }
 
-/** Brings a saved bag on this trip, on its own or in one that is coming. */
+const leftIn = z.object({
+  things: z
+    .array(z.object({ id, pocket: z.string().max(40).nullable() }))
+    .max(500),
+  bags: z.array(id).max(50),
+  fellTo: id.nullable(),
+});
+
+/**
+ * Brings a saved bag on this trip, on its own or in one that is coming. With
+ * what was in it when it was left at home, that goes back in, except for what
+ * was put somewhere else since.
+ */
 export async function bringBag(
   spaceKey: string,
   tripId: string,
   bagId: string,
   inside: string | null = null,
+  held?: LeftIn,
 ) {
   const trip = await getTrip(spaceKey, tripId);
-  await placeIn(spaceKey, trip, { bagId: id.parse(bagId) });
+  const place = await placeIn(spaceKey, trip, { bagId: id.parse(bagId) });
+  if (held) await refill(spaceKey, trip.id, place, leftIn.parse(held));
   if (inside) await putBagIn(spaceKey, tripId, [bagId], inside);
   else refresh();
+}
+
+/** Puts things and small bags back in a bag, if they still are where they fell. */
+async function refill(
+  spaceKey: string,
+  tripId: string,
+  { bag_id, bag }: Placement,
+  { things, bags, fellTo }: LeftIn,
+) {
+  const client = db(spaceKey);
+  const pockets = new Map<string | null, string[]>();
+  for (const thing of things) {
+    pockets.set(thing.pocket, [...(pockets.get(thing.pocket) ?? []), thing.id]);
+  }
+  for (const [pocket, ids] of pockets) {
+    const back = client
+      .from("packing_items")
+      .update({ bag_id, bag, pocket })
+      .eq("trip_id", tripId)
+      .in("id", ids);
+    unwrap(
+      await (fellTo ? back.eq("bag_id", fellTo) : back.is("bag_id", null)),
+    );
+  }
+  if (bags.length > 0) {
+    unwrap(
+      await client
+        .from("trip_bags")
+        .update({ inside: bag_id })
+        .eq("trip_id", tripId)
+        .in("bag_id", bags)
+        .is("inside", null),
+    );
+  }
 }
 
 /**

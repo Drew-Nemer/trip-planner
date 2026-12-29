@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ToPack } from "@/features/board/stops";
 import {
   type ItineraryDay,
   stayPhrase,
@@ -57,7 +58,7 @@ export type SceneFacts = {
   /** Those of them with clothes in them. */
   wornFor: (plan: Activity) => string[];
   /** Pieces of those outfits still to pack; 0 until the plan is near. */
-  toPackFor: (plan: Activity) => number;
+  toPackFor: (plan: Activity) => ToPack[];
   /** What doesn't work about a plan, in a few words, or null. */
   problemWith: (plan: Activity) => string | null;
   /** Who goes to a plan, so two for different people are no clash. */
@@ -391,6 +392,7 @@ export function buildRows(
         picked={facts.pickedFor(activity)}
         worn={worn}
         withLooks={withLooks}
+        spaceKey={facts.spaceKey}
         toPack={facts.toPackFor(activity)}
         problem={
           narrowed || activity.status === "idea"

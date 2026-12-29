@@ -141,6 +141,13 @@ export function withTicks<Item extends Ticked>(
   });
 }
 
+/** What is still to pack on this phone, for a count that stands by itself. */
+export const stillToPack = <Item extends Ticked>(
+  items: Item[],
+  ticks: Ticks,
+  leg: Leg,
+): Item[] => withTicks(items, ticks, leg).filter(({ packed }) => !packed);
+
 /** Reads what the phone kept. Anything it can't make sense of is left out. */
 export function readTicks(text: string | null): Ticks {
   if (!text) return {};

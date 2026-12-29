@@ -17,6 +17,7 @@ import {
   ORGANIZERS,
   TO_CARRY,
 } from "./bags";
+import { whatWasIn } from "./left-home";
 import { BagPicture, standingHeight } from "./room/bag-picture";
 import { usePacking } from "./selection";
 
@@ -128,7 +129,8 @@ export function BagChoices({
                   disabled={isPending}
                   onClick={(event) =>
                     add(event, async () => {
-                      await bringBag(spaceKey, trip.id, bag.id);
+                      const held = whatWasIn(trip.id, bag.id);
+                      await bringBag(spaceKey, trip.id, bag.id, null, held);
                       return {
                         name: bag.name,
                         undo: () => leaveBagBehind(spaceKey, trip.id, bag.id),
