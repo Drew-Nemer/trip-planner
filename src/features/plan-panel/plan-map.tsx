@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useCallback, useState } from "react";
 import { stayName } from "@/features/itinerary/days";
 import { directionsLink, mapLink } from "@/features/itinerary/maps";
-import { reachedBy } from "@/features/travel/spare";
+import { onMap, reachedBy } from "@/features/travel/spare";
 import { formatDrive } from "@/features/travel/timing";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import { layMap, type Point } from "./tiles";
@@ -89,7 +89,10 @@ export function PlanMap({
     : directionsLink(
         day === today ? null : (from?.findOnMap ?? null),
         to,
-        reachedBy(activity, tripMode),
+        // Walking is only doubted where nobody picked it for this plan.
+        activity.travel_mode === "walk"
+          ? "walk"
+          : onMap(reachedBy(activity, tripMode), takes),
       );
   const minutes = takes ? `, ${formatDrive(takes)}` : "";
   return (
