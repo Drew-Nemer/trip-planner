@@ -129,12 +129,12 @@ export function useDressing({
     .map((piece) => ({ packed: packed.includes(piece.id) }));
   const [lockedByHand, showLocked] = useOptimistic(keptLocked);
   /**
-   * A look that is packed can be opened too. That only counts for now: it is
-   * not saved, and once something is missing the lock follows the packing.
+   * A look that is packed can be opened too, and one she is still dressing is
+   * open whatever is packed of it. That only counts for now: it is not saved,
+   * and packing the last piece closes the lock again.
    */
   const [opened, setOpened] = useState(false);
   const isPacked = isLocked({ locked: false, pieces: inLook });
-  if (opened && !isPacked) setOpened(false);
   const locked = lockedByHand || (isPacked && !opened);
   /** How often a change was tried while it is locked, for the lock to say so. */
   const [refused, setRefused] = useState(0);
@@ -218,6 +218,7 @@ export function useDressing({
   };
 
   const wear = (off: string[], pieces: string[], where = shown) => {
+    setOpened(true);
     for (const id of off) if (on.includes(id)) flyHome(id);
     for (const id of pieces) flyOn(id);
     startTransition(async () => {
@@ -313,6 +314,7 @@ export function useDressing({
       (piece) => piece.name.toLowerCase() === text.trim().toLowerCase(),
     );
     step({ worn: on, choice: shown });
+    setOpened(true);
     await onAdd(text, slot, shown);
     // On first and off second, so a failure leaves one too many, never none.
     const replaced = off.filter((id) => id !== already?.id);
@@ -438,6 +440,7 @@ export function useDressing({
     if (nowPacked) flyIntoBag(ids.filter((id) => !packed.includes(id)));
     else for (const id of ids) flyOutOfBag(id);
     setJustPacked(nowPacked ? ids : null);
+    if (nowPacked) setOpened(false);
     startTransition(async () => {
       markPacked({ ids, packed: nowPacked });
       await saved(() => onPack(ids, nowPacked));
