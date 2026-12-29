@@ -9,10 +9,11 @@ import { onHelpAsked } from "./help-button";
 import { HelpPanel } from "./help-panel";
 import { isIn, placeOf, stepHref } from "./place";
 import { hasSeen, markSeen } from "./seen";
-import { bringIntoView, findTarget, isOccupied, isOffScreen } from "./target";
+import { bringIntoView, canOfferTour, findTarget, isOffScreen } from "./target";
+import { TourOffer } from "./tour-offer";
 
-/** A beat after a trip opens before the tour is offered, so the page is there first. */
-const OFFER_AFTER_MS = 900;
+/** How often a trip is asked whether the tour can be offered on it yet. */
+const OFFER_CHECK_MS = 900;
 /** How long a step waits for its page before it shows without a pointer. */
 const PATIENCE_MS = 4000;
 /**
@@ -27,7 +28,7 @@ const CHECK_EVERY_MS = 150;
 
 /**
  * The guide, mounted once for the whole household. It does three things:
- * offers the tour the first time a trip is opened on a device, opens Help
+ * offers the tour once a trip has its first plan, opens Help
  * when any Help button asks, and walks a tour or a how-to one step at a time,
  * moving to the right area and pointing at the control each step names.
  *
@@ -55,24 +56,17 @@ export function Guide() {
 
   useEffect(() => onHelpAsked(() => setHelpOpen(true)), []);
 
-  // The first time one of a trip's areas is opened on this device, offer the
-  // tour. Whatever the answer, it is never offered again. Someone who is
-  // already doing something is left alone and asked on the next page instead.
+  // Offer the tour until it is answered once on this device. The line is
+  // there only while the page has room for it, so it comes and goes with it.
   useEffect(() => {
-    if (area === null || hasSeen(TOUR.id)) return;
-    let busy = false;
-    const began = () => {
-      busy = true;
-    };
-    window.addEventListener("pointerdown", began, true);
-    window.addEventListener("keydown", began, true);
-    const timer = setTimeout(() => {
-      if (!busy && !isOccupied()) setOffering(true);
-    }, OFFER_AFTER_MS);
+    if (area !== "trip" || hasSeen(TOUR.id)) return;
+    const asking = setInterval(
+      () => setOffering(!hasSeen(TOUR.id) && canOfferTour()),
+      OFFER_CHECK_MS,
+    );
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener("pointerdown", began, true);
-      window.removeEventListener("keydown", began, true);
+      clearInterval(asking);
+      setOffering(false);
     };
   }, [area]);
 
@@ -146,36 +140,7 @@ export function Guide() {
   }, [step, area, spaceKey, tripId, router]);
 
   let note: Note | null = null;
-  if (offering) {
-    note = {
-      guide: "Welcome",
-      title: WELCOME.title,
-      body: WELCOME.body,
-      target: null,
-      actions: (
-        <div className="mt-3 flex justify-end gap-2">
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={() => {
-              stop();
-              toast(WELCOME.declined);
-            }}
-          >
-            {WELCOME.decline}
-          </button>
-          <button
-            type="button"
-            data-primary
-            className="btn btn-primary"
-            onClick={() => start(TOUR)}
-          >
-            {WELCOME.accept}
-          </button>
-        </div>
-      ),
-    };
-  } else if (run && shown && shown.step === step) {
+  if (run && shown && shown.step === step) {
     const { guide, index } = run;
     const count = guide.steps.length;
     note = {
@@ -206,7 +171,16 @@ export function Guide() {
           onClose={() => setHelpOpen(false)}
         />
       )}
-      {(offering || run) && <CoachMark note={note} onClose={stop} />}
+      {offering && (
+        <TourOffer
+          onAccept={() => start(TOUR)}
+          onDecline={() => {
+            stop();
+            toast(WELCOME.declined);
+          }}
+        />
+      )}
+      {run && <CoachMark note={note} onClose={stop} />}
     </>
   );
 }

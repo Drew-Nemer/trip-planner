@@ -98,14 +98,13 @@ export type Guide = {
   steps: Step[];
 };
 
-/** The question asked once, the first time a trip is opened on a device. */
+/** The question asked once on a device, when the trip has its first plan. */
 export const WELCOME = {
   title: "Want a quick tour?",
-  body: "Five steps, about 30 seconds.",
   accept: "Show me",
   decline: "Not now",
   /** Said for a moment after no, so it still teaches where Help is. */
-  declined: "The tour stays in the menu at the top",
+  declined: "You’ll find it under Help and how-tos",
 };
 
 /** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
