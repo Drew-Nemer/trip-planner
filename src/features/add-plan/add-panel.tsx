@@ -1,5 +1,6 @@
 "use client";
 
+import { ImageUp } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { unstable_rethrow } from "next/navigation";
@@ -21,6 +22,7 @@ import { useGoOn } from "@/components/use-kept";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
+import { pictureIn } from "@/features/photos/copied";
 import { mapLinkIn } from "@/features/places/map-link";
 import { type Hearing, hear } from "@/features/telling/actions";
 import {
@@ -40,6 +42,7 @@ import {
   HostContext,
   useStartAdding,
 } from "./adding";
+import { fromClipboard } from "./clipboard";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
@@ -50,6 +53,7 @@ import packPicture from "./pictures/add-to-pack.webp";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
 import { type PackingTo, usePackWay } from "./use-pack-way";
+import { usePicture } from "./use-picture";
 import { usePlanWay } from "./use-plan-way";
 import { useTodoWay } from "./use-todo-way";
 import type { Saved, Way } from "./way";
@@ -80,6 +84,11 @@ const LONG_PASTE = 60;
 const MOST_LETTERS = 4000;
 const NOT_A_BOOKING =
   "Nothing in that looks like a booking. Paste the whole email, or type it in a few words.";
+const NO_BOOKING_IN_PICTURE =
+  "No booking was found in that picture. Try one that shows the day and the name, or type it in a few words.";
+const PICTURE_NOT_READ =
+  "That picture couldn’t be read here. Copy the words out of it, or type it in a few words.";
+const FROM_PICTURE = "Read from your picture. Check the day, time and number.";
 const NOTHING_HEARD = "None of that was clear. Try it in other words.";
 
 /** The four things are added from one line, however it was typed or said. */
@@ -99,6 +108,9 @@ export type AddingTo = PackingTo & {
   /** Another way to bring bookings in, where it is set up. */
   mail: ReactNode;
 };
+
+/** What went wrong, something to look at, or the answer to what was asked. */
+type Note = string | { hint: string } | { answer: string };
 
 type Done = Saved & {
   adds: Adds;
@@ -127,8 +139,7 @@ export function AddPanel(to: AddingTo) {
    */
   const [left, setLeft] = useState<Lines | null>(null);
   const [near, setNear] = useState(days[0]);
-  /** What went wrong, or the answer to what was asked. */
-  const [note, setNote] = useState<string | { answer: string } | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const [several, setSeveral] = useState<Pasted | null>(null);
   const [hearing, setHearing] = useState<Hearing | null>(null);
   const [holdToPaste, setHoldToPaste] = useState(false);
@@ -136,6 +147,7 @@ export function AddPanel(to: AddingTo) {
   const [isSaving, startSaving] = useTransition();
   const [isListening, startListening] = useTransition();
   const line = useRef<HTMLTextAreaElement>(null);
+  const seen = usePicture((words) => void readOff(words));
 
   const around = useMemo(
     () => ({ days, near, today: days.includes(today) ? today : null }),
@@ -348,38 +360,51 @@ export function AddPanel(to: AddingTo) {
     line.current?.focus();
   }
 
+  /** Puts bookings where they are looked over. False when there are none. */
+  function take(read: Pasted, hint?: string): boolean {
+    if (!read.booking && !read.several) return false;
+    setAdds("plan");
+    if (read.several) setSeveral({ ...read, note: read.note ?? hint ?? null });
+    if (read.booking) {
+      setText(plan.fill(read.booking));
+      setNote(read.note ?? (hint ? { hint } : null));
+      line.current?.focus();
+    }
+    return true;
+  }
+
+  async function readOff(words: string | null) {
+    if (words === null) return setNote(PICTURE_NOT_READ);
+    if (!take(await readPasted(words, days), FROM_PICTURE)) {
+      setNote(NO_BOOKING_IN_PICTURE);
+    }
+  }
+
   async function paste(raw: string) {
     const isDictated = isInOwnWords(raw) && isTelling(raw, "plan", around);
     if (isDictated) return typeIn(raw);
-    const read = await readPasted(raw, days);
-    if (read.several) {
+    if (take(await readPasted(raw, days))) return;
+    if (mapLinkIn(raw)) {
       setAdds("plan");
-      return setSeveral(read);
-    }
-    if (read.booking) {
-      setAdds("plan");
-      setText(plan.fill(read.booking));
-      setNote(read.note);
-    } else if (mapLinkIn(raw)) {
-      setAdds("plan");
-      return plan.askWhere(oneLine(raw.trim()));
+      plan.askWhere(oneLine(raw.trim()));
     } else if (
       adds !== "plan" ||
       raw.trim().length <= LONG_PASTE ||
       isTelling(raw, "plan", around)
     ) {
       // A list from her notes: every line is one more thing.
-      return typeIn(raw);
+      typeIn(raw);
     } else {
       setNote(NOT_A_BOOKING);
+      line.current?.focus();
     }
-    line.current?.focus();
   }
 
   async function pasteFromClipboard() {
     try {
-      const raw = await navigator.clipboard.readText();
-      if (raw.trim()) return await paste(raw);
+      const copied = await fromClipboard();
+      if (copied instanceof Blob) return await seen.read(copied);
+      if (copied?.trim()) return await paste(copied);
     } catch {
       // Not allowed, or not asked for: she can still paste by hand.
     }
@@ -397,6 +422,7 @@ export function AddPanel(to: AddingTo) {
       onClose={(event) => {
         if (!hasClosed(event)) return;
         close();
+        seen.drop();
         if (done?.undo) {
           toast(done.words, {
             action: { label: "Undo", onClick: () => undo(done, false) },
@@ -498,9 +524,16 @@ export function AddPanel(to: AddingTo) {
                     setText(value);
                     if (value === "") plan.forget();
                     setNote(null);
+                    seen.drop();
                   }}
                   onPaste={(event) => {
                     const raw = event.clipboardData.getData("text");
+                    const picture = pictureIn(event.clipboardData.files);
+                    if (picture && !raw.trim()) {
+                      event.preventDefault();
+                      setNote(null);
+                      return void seen.read(picture);
+                    }
                     const isShort =
                       raw.trim().length <= LONG_PASTE && !/\n./.test(raw);
                     if (isShort && !mapLinkIn(raw)) return;
@@ -520,13 +553,31 @@ export function AddPanel(to: AddingTo) {
                 </button>
               ) : (
                 adds === "plan" && (
-                  <button
-                    type="button"
-                    className={styles.paste}
-                    onClick={() => void pasteFromClipboard()}
-                  >
-                    Paste
-                  </button>
+                  <>
+                    <label className={styles.pick}>
+                      <ImageUp aria-hidden />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        aria-label="Read a screenshot of a booking"
+                        className="sr-only"
+                        onChange={(event) => {
+                          const picture = pictureIn(event.target.files ?? []);
+                          // So choosing the same one again counts as choosing.
+                          event.target.value = "";
+                          setNote(null);
+                          if (picture) void seen.read(picture);
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className={styles.paste}
+                      onClick={() => void pasteFromClipboard()}
+                    >
+                      Paste
+                    </button>
+                  </>
                 )
               )}
             </form>
@@ -541,18 +592,15 @@ export function AddPanel(to: AddingTo) {
             ) : (
               <div className="flex flex-wrap gap-1.5">{way.chips}</div>
             )}
-            {note && (
+            {seen.isReading && (
               <p
                 aria-live="polite"
-                className={
-                  typeof note === "string"
-                    ? "as-typed px-1 text-sm text-clay"
-                    : "as-typed px-1 text-base font-semibold whitespace-pre-line"
-                }
+                className="px-1 text-sm font-semibold text-muted-foreground"
               >
-                {typeof note === "string" ? note : note.answer}
+                Reading the picture…
               </p>
             )}
+            {note && <NoteLine note={note} />}
             {!isTold && way.below}
             <fieldset className={styles.adds}>
               <legend className="sr-only">What to add</legend>
@@ -596,6 +644,20 @@ export function AddPanel(to: AddingTo) {
         )}
       </div>
     </dialog>
+  );
+}
+
+function NoteLine({ note }: { note: Note }) {
+  const [words, look] =
+    typeof note === "string"
+      ? [note, "text-sm text-clay"]
+      : "hint" in note
+        ? [note.hint, "text-sm font-semibold text-muted-foreground"]
+        : [note.answer, "text-base font-semibold whitespace-pre-line"];
+  return (
+    <p aria-live="polite" className={`as-typed px-1 ${look}`}>
+      {words}
+    </p>
   );
 }
 
