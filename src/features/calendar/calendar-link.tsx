@@ -24,7 +24,10 @@ export function CalendarLink({ path }: { path: string }) {
   return (
     <Sheet
       title="In my calendar"
-      triggerClassName={cn(frost("button"), "h-12 w-full justify-center gap-2")}
+      triggerClassName={cn(
+        frost("button"),
+        "press flex h-12 w-full items-center justify-center gap-2 rounded-2xl font-semibold",
+      )}
       trigger={
         <>
           <CalendarPlus className="size-5" aria-hidden /> Add this trip to my
