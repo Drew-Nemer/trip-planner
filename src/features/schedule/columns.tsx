@@ -237,9 +237,12 @@ export function Columns({
     const isToday = now && seen.some(({ day }) => day === now.today);
     const room = box.clientHeight - size.head;
     const line = isToday ? toY(now.minutes) - room * 0.4 : 0;
+    const top = Math.max(early > from * 60 ? toY(early) - 14 : 0, line);
+    // The rows above the hours are all there, or not at all: never cut.
+    const whole = band > room / 3 ? band : 0;
     box.scrollTo({
       left: first * column.getBoundingClientRect().width,
-      top: Math.max(early > from * 60 ? toY(early) - 14 : 0, line),
+      top: top < band ? whole : top,
       behavior: "instant",
     });
   }, []);

@@ -30,7 +30,7 @@ import { useParts, useRoom } from "./dressing";
 import { Chosen, NoteButton, SMALL } from "./dressing-rail";
 import { type FirstPieces, ForThePlan } from "./first-pieces";
 import { hairSaid } from "./hair-note";
-import { Unlock } from "./look-lock";
+import { LockedBar } from "./look-lock";
 import { MenuChoice } from "./menu-choice";
 import { NONE } from "./names";
 import { ROOM } from "./pictures";
@@ -463,7 +463,7 @@ function hairRows(room: ReturnType<typeof useRoom>): ReactNode[] {
 
 /**
  * Under her on a computer: the piece she tapped, and what can be done. On a
- * look that is locked, that is unlocking it.
+ * look that is locked, that is packing what is missing.
  */
 export function PieceBar() {
   const { chosen, atHair, note, figure, undo, swap, locked } = useRoom();
@@ -479,7 +479,7 @@ export function PieceBar() {
       <Undo2 className="size-[18px]" aria-hidden /> Undo
     </button>
   );
-  if (locked) return <Unlock className={styles.bar}>{undoIt}</Unlock>;
+  if (locked) return <LockedBar className={styles.bar}>{undoIt}</LockedBar>;
   if (!chosen && !atHair && !undo) return null;
   return (
     <div className={`${frost("tile")} ${styles.bar}`}>

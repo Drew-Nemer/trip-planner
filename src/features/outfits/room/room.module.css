@@ -311,7 +311,7 @@
   transform: translateY(110%);
   pointer-events: none;
 }
-.unlock {
+.lockedBar {
   position: absolute;
   bottom: calc(var(--frame-bottom) + 10px);
   left: 50%;
@@ -390,7 +390,7 @@
   }
   .actions,
   .railPlace,
-  .unlock {
+  .lockedBar {
     display: none;
   }
   :root:has(.inside:not([data-locked]) .railPlace) {

@@ -13,7 +13,7 @@ import { useRoom } from "./dressing";
 import { DressingRail } from "./dressing-rail";
 import { Her } from "./her";
 import { useKeyboard } from "./keyboard";
-import { LookLock, Unlock } from "./look-lock";
+import { LockedBar, LookLock } from "./look-lock";
 import styles from "./room.module.css";
 import { Scenery } from "./scenery";
 import { SmallBag } from "./small-bag";
@@ -104,7 +104,7 @@ export function DressingRoom({
           <div className={styles.railPlace} inert={room.locked && !bagOpen}>
             {bagOpen ? <BagRail /> : <DressingRail rod="brass" />}
           </div>
-          {!bagOpen && <Unlock className={styles.unlock} />}
+          {!bagOpen && <LockedBar className={styles.lockedBar} />}
         </>
       )}
       {wide !== false && <Closet />}

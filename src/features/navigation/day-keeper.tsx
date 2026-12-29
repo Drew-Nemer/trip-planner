@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useAskedDay } from "@/features/offline/asked-day";
 import { isAtEnd, isShown, shownPart } from "./shown-part";
 import { keepPlace, keptIn } from "./trip-place";
 
@@ -36,7 +37,14 @@ const leftAt = new Map<string, number>();
  * `day-2027-01-02`. It opens on the day it is given and tells the frame which
  * day has been scrolled to. Coming back to it finds the page where it was.
  */
-export function DayKeeper({ tripId, day }: { tripId: string; day?: string }) {
+export function DayKeeper({
+  tripId,
+  day: saidDay,
+}: {
+  tripId: string;
+  day?: string;
+}) {
+  const day = useAskedDay(saidDay);
   /** What it opened on, and how far down it was when it was last on screen. */
   const opened = useRef<{ day?: string }>(undefined);
   const height = useRef(0);

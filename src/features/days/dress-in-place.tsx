@@ -25,7 +25,7 @@ import { dressingFor } from "@/features/outfits/room/dressing-for";
 import { DressingRail } from "@/features/outfits/room/dressing-rail";
 import { Her } from "@/features/outfits/room/her";
 import { useKeyboard } from "@/features/outfits/room/keyboard";
-import { LookLock, Unlock } from "@/features/outfits/room/look-lock";
+import { LockedBar, LookLock } from "@/features/outfits/room/look-lock";
 import { WornTiles } from "@/features/outfits/room/worn-tiles";
 import { Hand } from "@/features/outfits/worn-pieces";
 import { cn } from "@/lib/utils";
@@ -182,7 +182,7 @@ function OnThePath({
             </h2>
             <p className="truncate text-xs leading-4 font-medium text-muted-foreground md:hidden">
               {room.locked ? (
-                "Locked, so nothing changes"
+                "Tap the lock to change it"
               ) : (
                 <>
                   <span className="max-[374px]:hidden">
@@ -215,7 +215,7 @@ function OnThePath({
           </div>
         </header>
         {room.locked ? (
-          <Unlock className={styles.unlock} />
+          <LockedBar className={styles.lockedBar} />
         ) : (
           <PullDown onDown={leave}>
             {(grip) => (

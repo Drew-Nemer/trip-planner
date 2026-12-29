@@ -25,7 +25,7 @@ export type Moment = {
   /** The heading plan is over, and with it the day. */
   over: boolean;
   /** What she is at while the heading plan is still to come. */
-  meanwhile: string | null;
+  meanwhile: { name: string; until: string | null } | null;
   /** Under the heading: where and when, then what to do about it. */
   lines: string[];
   before: Stop[];
@@ -115,7 +115,10 @@ export function momentOf(
     over,
     meanwhile:
       during && during.stop !== heading
-        ? untilWhen(during.stop.name, during.on)
+        ? {
+            name: during.stop.name,
+            until: during.on.isGuess ? null : shortTimeOf(during.on.until),
+          }
         : null,
     lines: [
       [

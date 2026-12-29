@@ -1,3 +1,5 @@
+import type { ReminderKind } from "@/lib/database.types";
+
 /** Time to lock the phone before the test arrives. */
 export const TEST_WAIT_SECONDS = 20;
 /** After the due time, how long to wait for a tap before asking. */
@@ -5,8 +7,8 @@ const SETTLE_MS = 8000;
 
 /** What the test says, so its picture on the page is what arrives. */
 export const TEST = {
-  title: "Leave by 6:15 PM for dinner at Harrison’s",
-  body: "This one is only a test. Tap it to finish.",
+  title: "Test: reminders reach this phone",
+  body: "A real one says, for example: Leave by 6:15 PM for dinner at Harrison’s. Tap to finish.",
 };
 
 /** The last test on this phone, and what became of it. */
@@ -31,6 +33,8 @@ export type Phone = {
   permission: NotificationPermission;
   /** Whether someone turned reminders on here. */
   on: boolean;
+  /** What it hears about while they are on. */
+  kinds: ReminderKind[];
   /** Whether the phone still holds its side of the connection. */
   connected: boolean;
   test: Test | null;

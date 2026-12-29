@@ -1,4 +1,5 @@
 import { forgetSpaces, WAYS_BACK } from "@/components/resume-link";
+import { outboxesWaiting, sendOutboxes } from "./outboxes";
 import { householdsWithTicks, sendTicks, ticksAt, ticksOf } from "./tick-store";
 import { waitingIn } from "./ticks";
 
@@ -9,10 +10,13 @@ const WORKER_MS = 3000;
 
 const after = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** The packing ticks still waiting here go to the app first, if they can. */
+/** The ticks and taps still waiting here go to the app first, if they can. */
 export const sendWhatWaits = () =>
   Promise.race([
-    Promise.all(householdsWithTicks().map(sendTicks)),
+    Promise.all([
+      ...householdsWithTicks().map(sendTicks),
+      ...outboxesWaiting().map(({ spaceKey }) => sendOutboxes(spaceKey)),
+    ]),
     after(SEND_MS),
   ]);
 
@@ -31,6 +35,7 @@ const whatStays = (names: string[]) => [
   ...householdsWithTicks()
     .filter((spaceKey) => waitingIn(ticksOf(spaceKey)).length > 0)
     .map(ticksAt),
+  ...outboxesWaiting().map(({ storedAt }) => storedAt),
 ];
 
 /**
