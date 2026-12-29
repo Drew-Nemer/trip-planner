@@ -12,6 +12,7 @@ import tallPlain from "./pictures/case-tall-plain.webp";
 import tallPlum from "./pictures/case-tall-plum.webp";
 import tallRose from "./pictures/case-tall-rose.webp";
 import tallTeal from "./pictures/case-tall-teal.webp";
+import tallYellow from "./pictures/case-tall-yellow.webp";
 import wideBlack from "./pictures/case-wide-black.webp";
 import wideBlue from "./pictures/case-wide-blue.webp";
 import wideBrown from "./pictures/case-wide-brown.webp";
@@ -22,6 +23,7 @@ import widePlain from "./pictures/case-wide-plain.webp";
 import widePlum from "./pictures/case-wide-plum.webp";
 import wideRose from "./pictures/case-wide-rose.webp";
 import wideTeal from "./pictures/case-wide-teal.webp";
+import wideYellow from "./pictures/case-wide-yellow.webp";
 import tallGarmentBlack from "./pictures/garment-tall-black.webp";
 import tallGarmentBlue from "./pictures/garment-tall-blue.webp";
 import tallGarmentBrown from "./pictures/garment-tall-brown.webp";
@@ -52,9 +54,10 @@ export const ROOM = { tall: roomTall, wide: roomWide, bed } as const;
 
 type Case = { tall: StaticImageData; wide: StaticImageData };
 
-/** The open case in each color a bag can have, and in two for a plain one. */
-const CASES: Record<BagColor | "leather" | "plain", Case> = {
+/** The open case in each color a bag can have, and in three for a plain one. */
+const CASES: Record<BagColor | "leather" | "yellow" | "plain", Case> = {
   leather: { tall: tallLeather, wide: wideLeather },
+  yellow: { tall: tallYellow, wide: wideYellow },
   plain: { tall: tallPlain, wide: widePlain },
   black: { tall: tallBlack, wide: wideBlack },
   grey: { tall: tallGrey, wide: wideGrey },
@@ -68,6 +71,8 @@ const CASES: Record<BagColor | "leather" | "plain", Case> = {
 /** What each kind is made of without a color, so it opens as it stands. */
 const UNCOLORED: Partial<Record<BagKind, keyof typeof CASES>> = {
   suitcase: "leather",
+  carry_on: "yellow",
+  tote: "leather",
   duffel: "olive",
   backpack: "blue",
   handbag: "rose",

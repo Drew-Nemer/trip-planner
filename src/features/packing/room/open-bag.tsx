@@ -282,6 +282,7 @@ export function OpenBag({
       ref={scene}
       className={styles.scene}
       data-foot={typing.open ? "typing" : "shelf"}
+      data-leg={leg}
       // With room for the small bags on offer: see `AddMore`.
       data-sorts={goesInBag(bag) || leg === "home" ? undefined : ""}
     >
