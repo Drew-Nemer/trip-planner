@@ -1,18 +1,20 @@
 "use client";
 
-import { Check } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { BagCount, frost, PackCount, PackShelf } from "@/components/kit/day";
+import { frost, PackCount, PackShelf } from "@/components/kit/day";
 import { DragPiece, DropTarget } from "@/components/kit/motion";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { AddBag } from "../bag-sheet";
+import { bagOwner } from "../bags";
 import { filterByWho, inNoBag, progress } from "../group";
 import { usePacking } from "../selection";
 import { HoldToEdit } from "./hold-to-edit";
+import { OwnerLabel } from "./owner-label";
+import { type OwnerMark, ownerMarks } from "./owners";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
-import { standsAs } from "./standing";
+import { StandingBag } from "./standing-bag";
 import { artFor } from "./thing-art";
 import { useTap } from "./use-tap";
 import { useRoom } from "./view-state";
@@ -41,6 +43,8 @@ export function AllBags({
   const tap = useTap();
   const items = filterByWho(all, state.who);
   const loose = inNoBag(items, bags);
+  const marks =
+    people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
 
   return (
     <div className={styles.bed} data-foot="count">
@@ -50,14 +54,15 @@ export function AllBags({
           {bags.map((bag) => {
             const inside = progress(items.filter((i) => i.bag_id === bag.id));
             return (
-              <DropTarget
-                key={bag.id}
-                id={bag.id}
-                className="shrink-0 rounded-2xl"
-              >
-                <BagCount
-                  bag={standsAs(bag)}
-                  name={bag.name}
+              <DropTarget key={bag.id} id={bag.id} className="rounded-2xl">
+                <StandingBag
+                  bag={bag}
+                  height={96}
+                  owner={
+                    people.length > 1
+                      ? (bagOwner(bag, people) ?? "Shared")
+                      : undefined
+                  }
                   packed={inside.packed}
                   total={inside.total}
                   onClick={() => go({ bag: bag.id }, { push: true })}
@@ -73,7 +78,7 @@ export function AllBags({
           {bags.length === 0
             ? "No bags yet"
             : loose.length > 0
-              ? "No bag yet"
+              ? `${loose.length} in no bag`
               : "Everything has a bag"}
         </h2>
         <AddBag people={people} />
@@ -86,6 +91,7 @@ export function AllBags({
           <li key={item.id}>
             <Loose
               item={item}
+              mark={marks?.get(item.person_id ?? "")}
               onEdit={() => onEdit(item.id)}
               onTap={() => tap(() => tick(item.id, !item.packed))}
             />
@@ -114,10 +120,13 @@ const LARGEST = { w: 84, h: 68 };
 /** One thing on the quilt. It keeps its place when it is ticked. */
 function Loose({
   item,
+  mark,
   onTap,
   onEdit,
 }: {
   item: PackingItem;
+  /** Whose it is, where the things of several people lie together. */
+  mark?: OwnerMark;
   onTap: () => void;
   onEdit: () => void;
 }) {
@@ -129,23 +138,32 @@ function Loose({
         id={item.id}
         lift="hold"
         aria-pressed={item.packed}
-        aria-label={`${item.name}, ${item.packed ? "packed" : "still to pack"}, in no bag`}
+        aria-label={[
+          item.name,
+          mark?.name,
+          item.packed ? "packed" : "still to pack",
+          "in no bag",
+        ]
+          .filter(Boolean)
+          .join(", ")}
         onActivate={onTap}
       >
         <span
           className={styles.looseThing}
           style={{ "--w": w * by, "--h": h * by, "--turn": 0 } as CSSProperties}
         >
-          <span className={cn(styles.drawn, item.packed && "opacity-60")}>
+          <span className={cn(styles.drawn, item.packed && "opacity-40")}>
             {picture}
           </span>
-          {item.packed && (
-            <span className="absolute top-0 left-[calc(50%+1.25rem)] grid size-5.5 animate-land place-items-center rounded-full bg-brand text-brand-foreground ring-2 ring-white">
-              <Check className="size-3.5" strokeWidth={3.5} aria-hidden />
-            </span>
-          )}
+          <OwnerLabel mark={mark} />
         </span>
-        <span className={cn(frost("words"), styles.looseName)}>
+        <span
+          className={cn(
+            frost("words"),
+            styles.looseName,
+            item.packed && "text-muted-foreground line-through",
+          )}
+        >
           {item.name}
         </span>
       </DragPiece>

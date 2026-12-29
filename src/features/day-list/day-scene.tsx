@@ -6,8 +6,10 @@ import { type ItineraryDay, stayPhrase } from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
 import type { GoersOf } from "@/features/itinerary/goers";
 import { isMoment, isReturn } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
+import { isFixed } from "@/features/itinerary/slots";
 import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
@@ -286,6 +288,9 @@ export function buildRows(
               : 24 * 60,
         standing: withLooks ? Math.min(worn.length, MOST_STANDING) : 0,
         maybe,
+        part: maybe ? null : partOfDay(activity),
+        moves:
+          activity.status !== "skipped" && !isFixed(activity, trip.travel_mode),
         overAt: overAt(activity, plan.activities),
         done: activity.status === "done",
       },

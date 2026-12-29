@@ -14,7 +14,7 @@ import {
 import { parseQuickAdd } from "../quick-add";
 import { placeOf, usePacking } from "../selection";
 import { ENOUGH, readTyped } from "../typing";
-import { suggestPacking } from "../words";
+import { nameKey, suggestPacking } from "../words";
 import { useRoom } from "./view-state";
 
 export type Typing = {
@@ -60,7 +60,7 @@ export function useTyping(bag: Bag | null, people: Person[]): Typing {
   const { before, typed } = lastPiece(value);
   const words = typed.trim();
   const finding = words.length >= ENOUGH ? words : null;
-  const listed = new Set(items.map((item) => item.name.toLowerCase()));
+  const listed = new Set(items.map((item) => nameKey(item.name)));
   const known = finding ? suggestPacking(finding) : [];
   const offers = finding
     ? [
@@ -71,7 +71,7 @@ export function useTyping(bag: Bag | null, people: Person[]): Typing {
         ...known,
       ].filter(
         (name, at, all) =>
-          !listed.has(name.toLowerCase()) &&
+          !listed.has(nameKey(name)) &&
           all.findIndex((one) => one.toLowerCase() === name.toLowerCase()) ===
             at,
       )
@@ -109,7 +109,12 @@ export function useTyping(bag: Bag | null, people: Person[]): Typing {
         say(`${here.name} is ${bag ? "in here" : "on the list"} already`);
       } else if (state.view !== "open") {
         // It is filed under its kind, which can be out of sight.
-        say(`Added ${reading.fresh.map(({ name }) => name).join(", ")}`);
+        const [only, ...more] = reading.fresh;
+        say(
+          more.length > 0
+            ? `Added ${more.length + 1} things`
+            : `Added ${only.name}`,
+        );
       }
       setAdded(reading.fresh.map(({ name }) => name).join(", "));
     });

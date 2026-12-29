@@ -223,3 +223,12 @@ describe("undo for the lock", () => {
     expect(steps).toEqual([]);
   });
 });
+
+describe("undo of something typed", () => {
+  it("says which new pieces go off the packing list too", () => {
+    const steps: Step[] = [{ worn: ["top"], choice: 1, made: ["coat"] }];
+    const last = lastStep(steps, closet, wearing("top", "coat"));
+    expect(last?.reversal).toMatchObject({ off: [coat], made: ["coat"] });
+    expect(last && undoLabel(last.reversal)).toBe("Undo, Camel coat off");
+  });
+});

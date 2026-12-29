@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Slot } from "../garments";
-import { arrange } from "./arrange";
+import { arrange, shelve } from "./arrange";
 
 const pieces = (...slots: Slot[]) =>
   slots.map((slot, at) => ({ id: `${slot}-${at}`, slot }));
@@ -30,6 +30,33 @@ describe("the closet beside her", () => {
   it("puts many shoes on every shelf", () => {
     const shoes = arrange(pieces(...Array<Slot>(8).fill("shoes")));
     expect(shoes.map((row) => row.length)).toEqual([3, 3, 2]);
+  });
+
+  it("shares a full rod's tops with the other one", () => {
+    const many = pieces(
+      "layer",
+      "dress",
+      ...Array<Slot>(9).fill("top"),
+      "bottom",
+    );
+    const [upper, lower] = slots(arrange(many));
+    expect(upper).toHaveLength(6);
+    expect(lower).toHaveLength(6);
+    expect(lower).toContain("bottom");
+  });
+
+  it("puts small things on a rail behind the shoes when the shelf is full", () => {
+    const few = pieces("shoes", "accessory");
+    expect(shelve(few)).toEqual([few]);
+    const many = pieces(
+      "accessory",
+      "shoes",
+      ...Array<Slot>(6).fill("accessory"),
+      "bag",
+    );
+    expect(shelve(many).map((row) => row.length)).toEqual([7, 2]);
+    const shoes = pieces(...Array<Slot>(9).fill("shoes"));
+    expect(shelve(shoes)).toEqual([shoes]);
   });
 
   it("leaves nothing out", () => {
