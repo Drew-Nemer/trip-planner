@@ -7,6 +7,7 @@ import {
   startTransition,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -160,6 +161,12 @@ export function AddPanel(to: AddingTo) {
   useEffect(() => {
     if (isOpen) line.current?.focus();
   }, [isOpen]);
+  // Here as well: a phone only lets a page paste in answer to a tap.
+  const pasteAsked = useEffectEvent(pasteFromClipboard);
+  const pastes = asked?.paste ?? false;
+  useEffect(() => {
+    if (pastes) void pasteAsked();
+  }, [pastes]);
 
   const { day, at, until, name, detail, picture } = plan.shown ?? {};
   const shown = useMemo(
