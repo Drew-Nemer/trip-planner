@@ -12,7 +12,6 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import {
   type ReactNode,
   type RefObject,
@@ -37,7 +36,6 @@ import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { usePhoto } from "@/features/photos/photo-buttons";
-import { OutfitPicker } from "@/features/schedule/outfit-picker";
 import { figureOf } from "@/features/spaces/avatar";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
@@ -57,6 +55,7 @@ import {
   PlanName,
   WhoPart,
 } from "./edit-side";
+import { LooksPart } from "./looks-part";
 import { WideButton } from "./parts";
 import { PeopleIn } from "./people-in";
 import { hasMap, PlanMap } from "./plan-map";
@@ -203,13 +202,7 @@ export function OpenedPlan({
           {view === "who" && <WhoPart activity={shown} trip={trip} />}
           {view === "picture" && <PicturePart activity={shown} photo={photo} />}
           {view === "outfits" && (
-            <OutfitPicker
-              activity={shown}
-              outfits={trip.looks.map((look) => look.outfit)}
-              worn={new Set(plan.worn)}
-              people={trip.people}
-              spaceKey={trip.spaceKey}
-            />
+            <LooksPart activity={shown} worn={plan.worn} trip={trip} />
           )}
         </div>
       </div>
@@ -257,7 +250,6 @@ function Front({
 }) {
   const { activity, timing, readyAt } = plan;
   const run = usePlanRun();
-  const router = useRouter();
   const now = useNow(trip.nowOnServer);
   const maybe = activity.status === "idea";
   const skipped = activity.status === "skipped";
@@ -283,12 +275,6 @@ function Front({
   );
   // Nobody is asked to dress for a train or a check-in.
   const asks = worn.length > 0 || (!settled && wantsOutfit(activity));
-  const dress = () => {
-    if (!front) return onView("outfits");
-    // In place of the opened plan, so that going back lands on the page.
-    router.replace(routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id));
-    onClose();
-  };
 
   const slides: Slide[] = [
     ...(photo
@@ -308,11 +294,12 @@ function Front({
           <PlanScene plan={activity} scene={trip.scene} withRoom={asks} />
           {asks && (
             <PeopleIn
+              plan={activity}
               looks={worn}
               front={front?.outfit.id ?? null}
               people={trip.people}
               onFront={setPicked}
-              onDress={settled ? undefined : dress}
+              over={settled}
             />
           )}
         </>
@@ -489,7 +476,7 @@ function Front({
           <Clothes
             pieces={front.pieces}
             spaceKey={trip.spaceKey}
-            onAll={dress}
+            look={routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id)}
           />
         )}
         {words && (

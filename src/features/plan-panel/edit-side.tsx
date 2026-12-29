@@ -11,6 +11,7 @@ import {
   Phone,
   Plus,
   Route,
+  Shirt,
   StickyNote,
   Ticket,
   Undo2 as Undo,
@@ -146,6 +147,10 @@ export function EditSide({
     : activity.location;
   const [name, ...address] = (activity.location ?? "").split(/,\s*/);
 
+  const looks = trip.looks
+    .filter(({ outfit }) => plan.worn.includes(outfit.id))
+    .map(({ outfit }) => outfit.name);
+
   const readyFor = timing?.leaveBy ?? activity.start_time?.slice(0, 5);
   const toAdd: { label: string; icon: LucideIcon; to: () => void }[] = [
     !photo.shown && {
@@ -164,6 +169,12 @@ export function EditSide({
       to: () => onView("booking"),
     },
     !place && { label: "Place", icon: MapPin, to: () => onView("place") },
+    looks.length === 0 &&
+      planKind(activity).outfit !== "never" && {
+        label: "Look",
+        icon: Shirt,
+        to: () => onView("outfits"),
+      },
     !wayKnown && {
       label: goes ? "How" : "Getting there",
       icon: Route,
@@ -252,6 +263,13 @@ export function EditSide({
               title={booking}
               detail={activity.confirmation}
               onOpen={() => onView("booking")}
+            />
+          )}
+          {looks.length > 0 && (
+            <EditRow
+              icon={Shirt}
+              title={looks.join(" and ")}
+              onOpen={() => onView("outfits")}
             />
           )}
           {wayKnown && (

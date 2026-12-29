@@ -1,7 +1,8 @@
 import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import { ToLook } from "@/features/outfits/to-look";
 import { figureOf } from "@/features/spaces/avatar";
-import type { Person } from "@/lib/database.types";
+import type { Activity, Person } from "@/lib/database.types";
 import type { OpenableLook } from "./types";
 
 /** Where they stand, across the picture, by how many there are. */
@@ -14,32 +15,36 @@ const FOOT = "absolute bottom-3.5 h-[180px] -translate-x-1/2";
  * with their clothes, and tapping the one in front changes the look.
  */
 export function PeopleIn({
+  plan,
   looks,
   front,
   people,
   onFront,
-  onDress,
+  over,
 }: {
+  plan: Activity;
   looks: OpenableLook[];
   /** Whose clothes are shown below, by the id of the look. */
   front: string | null;
   people: Person[];
   onFront: (id: string) => void;
-  /** Left out once the plan is over: what was worn was worn. */
-  onDress?: () => void;
+  /** Once the plan is over, what was worn was worn. */
+  over: boolean;
 }) {
   if (looks.length === 0) {
-    return onDress ? (
-      <button
-        type="button"
-        aria-label="Choose what to wear"
-        className={`${FOOT} cursor-pointer text-white drop-shadow-[0_1px_2px_rgb(20_20_40/0.55)]`}
-        style={{ left: "80%" }}
-        onClick={onDress}
-      >
-        <GhostFigure className="h-full" />
-      </button>
-    ) : null;
+    return over ? null : (
+      <span className={FOOT} style={{ left: "80%" }}>
+        <ToLook
+          plan={plan}
+          worn={[]}
+          replace
+          label="Choose what to wear"
+          className="block h-full cursor-pointer text-white drop-shadow-[0_1px_2px_rgb(20_20_40/0.55)]"
+        >
+          <GhostFigure className="h-full" />
+        </ToLook>
+      </span>
+    );
   }
   const standing = looks.slice(0, PLACES.length);
   return standing.map(({ outfit, pieces }, index) => {
@@ -65,10 +70,22 @@ export function PeopleIn({
       left: `${PLACES[standing.length - 1][index]}%`,
       zIndex: isFront ? 1 : 0,
     };
-    if (isFront && !onDress) {
+    if (isFront) {
       return (
         <span key={outfit.id} className={FOOT} style={place}>
-          {figure}
+          {over ? (
+            figure
+          ) : (
+            <ToLook
+              plan={plan}
+              worn={[outfit.id]}
+              replace
+              label={`Change ${name}’s look`}
+              className="block h-full cursor-pointer"
+            >
+              {figure}
+            </ToLook>
+          )}
         </span>
       );
     }
@@ -76,14 +93,10 @@ export function PeopleIn({
       <button
         key={outfit.id}
         type="button"
-        aria-label={
-          isFront ? `Change ${name}’s look` : `Show what ${name} wears`
-        }
-        className={`${FOOT} cursor-pointer transition-transform ${
-          isFront || standing.length === 1 ? "" : "scale-[0.94]"
-        } origin-bottom`}
+        aria-label={`Show what ${name} wears`}
+        className={`${FOOT} origin-bottom scale-[0.94] cursor-pointer transition-transform`}
         style={place}
-        onClick={() => (isFront ? onDress?.() : onFront(outfit.id))}
+        onClick={() => onFront(outfit.id)}
       >
         {figure}
       </button>

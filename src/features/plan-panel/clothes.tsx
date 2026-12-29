@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { SLOT_ICONS } from "@/components/icons";
 import { saved } from "@/components/save-failed";
@@ -20,12 +21,12 @@ const MOST = 6;
 export function Clothes({
   pieces,
   spaceKey,
-  onAll,
+  look,
 }: {
   pieces: LookPiece[];
   spaceKey: string;
-  /** Opens the whole look, when it is more than fits here. */
-  onAll: () => void;
+  /** Where the whole look is, when it is more than fits here. */
+  look: string;
 }) {
   const [shown, flip] = useOptimistic(
     pieces,
@@ -88,14 +89,15 @@ export function Clothes({
       ))}
       {more > 0 && (
         <li>
-          <button
-            type="button"
+          {/* In place of the opened plan, so that Back lands on the page. */}
+          <Link
+            href={look}
+            replace
             aria-label={`${more} more pieces`}
-            className="press grid h-14 w-full cursor-pointer place-items-center rounded-[15px] bg-[#302c7c]/8 text-[15px] font-extrabold text-[#302c7c]"
-            onClick={onAll}
+            className="press grid h-14 w-full place-items-center rounded-[15px] bg-[#302c7c]/8 text-[15px] font-extrabold text-[#302c7c]"
           >
             +{more}
-          </button>
+          </Link>
         </li>
       )}
     </ul>
