@@ -12,45 +12,44 @@ import { Goers } from "@/features/who-goes/faces";
 import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import styles from "./calendar.module.css";
 import type { CalendarPlan } from "./calendar-plan";
-import { fitName } from "./fitting";
+import { fitHalf, fitPlan } from "./fitting";
 import { clockWithHalf, isEvening } from "./hours";
 import { MissingLook } from "./missing";
 import type { PlacedPlan } from "./placing";
 
 /** The same measures as in the styles, for what is worked out here. */
 const SIZES = {
-  // A plan shorter than `under` has its name beside its picture, not under it.
   phone: {
-    under: 56,
     pad: 5,
     between: 4,
+    mark: 29,
     beside: 31,
     name: 12.5,
+    time: 15,
     room: 28,
     figure: 62,
+    halfName: 12.5,
+    halfRoom: 22,
     halfFigure: 54,
   },
   wide: {
-    under: 60,
     pad: 8,
     between: 6,
+    mark: 33,
     beside: 38,
     name: 13.5,
+    time: 16,
     room: 36,
     figure: 78,
+    halfName: 12.5,
+    halfRoom: 26,
     halfFigure: 62,
   },
 };
-/** How much further to the left a second person stands. */
-const NEXT_PERSON = 15;
 /** Only one person fits in a column narrower than this. */
 const FOR_TWO = 84;
-/** From here on there is room for the time it starts, under the name. */
-const WITH_TIME = { short: 74, long: 92 };
-/** How far down the picture, two lines of name and the time reach. */
-const WORDS = 70;
-/** How far down two lines of name reach without a picture. */
-const NAME_ONLY = 36;
+/** In a plan narrower than this the name needs its edges too. */
+const NARROW = { below: 90, pad: 3 };
 
 /** What a plan is, for whoever has it read out. */
 export function sayPlan({ title, start, end, hasEnd, status }: CalendarPlan) {
@@ -134,51 +133,44 @@ export function PlanBlock({
   const said = saidGoers(people)({ ...plan, goers: plan.said });
   const faces = people.filter(({ id }) => goesTo(said, id)).length;
   const sizes = isPhone ? SIZES.phone : SIZES.wide;
-  const isUnder = height >= sizes.under;
   const changes = column < FOR_TWO ? plan.changes.slice(0, 1) : plan.changes;
   const figures = Math.min(changes.length + Number(plan.isBare), MOST_STANDING);
-  // Beside another plan she stands in for the face of the one who goes.
-  const isHerself = half !== null && changes.length > 0;
-  // In a tall plan the words end above her head.
-  const isClear = isHerself
-    ? height >= NAME_ONLY + sizes.halfFigure
-    : isUnder && height >= WORDS + sizes.figure;
-  const room =
-    !isClear && (figures > 0 || isShaded)
-      ? (half === null ? sizes.room : 22) +
-        (Math.max(figures, 1) - 1) * NEXT_PERSON
-      : 0;
-  const width =
-    (half === null
-      ? column - sizes.between
-      : (column - sizes.between) / 2 - 1) - sizes.pad;
-  const name = fitName(plan.short, {
-    width: width - Math.max(room, sizes.pad),
-    beside: isUnder || half !== null ? 0 : sizes.beside,
-    size: half === null ? sizes.name : 12.5,
-    lead: half === null && faces < people.length ? 8 + faces * 12 : 0,
-  });
-  const isTimed =
-    half === null &&
-    height >= (name.isShort ? WITH_TIME.short : WITH_TIME.long);
+  const across = column - sizes.between;
+  const width = half === null ? across : across / 2 - 1;
+  const pad = half !== null && width < NARROW.below ? NARROW.pad : sizes.pad;
+  const fitted =
+    half === null
+      ? fitPlan(plan.short, {
+          width: width - 2 * pad,
+          lead: faces < people.length ? 8 + faces * 12 : 0,
+          ...{ height, figures, isShaded, sizes },
+        })
+      : fitHalf(plan.short, {
+          width: width - 2 * pad,
+          isMissing: plan.isBare && isUrgent,
+          ...{ height, figures, isShaded, sizes },
+        });
+  const { name, mark, room, isTimed, hasFigure } = fitted;
   return (
     <div
       data-plan={plan.key}
       data-half={half ?? undefined}
-      data-under={isUnder || undefined}
+      data-under={mark === "above" || half !== null || undefined}
       data-maybe={plan.status === "idea" || undefined}
       data-now={isNow || undefined}
       data-over={isOver || undefined}
       data-held={isHeld || undefined}
       data-moves={plan.moves || undefined}
-      data-cut={name.isCut || undefined}
+      data-broken={name.isBroken || undefined}
       data-any-time={plan.start === null || undefined}
       className={styles.plan}
       style={
         {
           "--at": at,
+          "--pad": `${pad}px`,
           "--room": room > 0 ? `${room}px` : undefined,
           "--name": `${name.size}px`,
+          "--lines": name.lines,
           "--figure": half === null ? undefined : `${sizes.halfFigure}px`,
           top,
           height,
@@ -187,7 +179,7 @@ export function PlanBlock({
       onPointerDown={(event) => onPointerDown(event, plan)}
     >
       <OpenPlan id={plan.id} label={sayPlan(plan)} className={styles.bar}>
-        {!isHerself && (isUnder || (half === null && name.withMark)) && (
+        {mark && (
           <PlanMark
             plan={plan}
             isAlone={half !== null}
@@ -204,7 +196,7 @@ export function PlanBlock({
           )}
         </span>
       </OpenPlan>
-      {plan.changes.length > 0 && (
+      {hasFigure && plan.changes.length > 0 && (
         <ToLook
           plan={plan}
           worn={plan.worn}
@@ -214,7 +206,7 @@ export function PlanBlock({
           <Stands outfits={changes} className={styles.figure} />
         </ToLook>
       )}
-      {plan.isBare && (
+      {hasFigure && plan.isBare && (
         <MissingLook
           plan={plan}
           isUrgent={isUrgent}

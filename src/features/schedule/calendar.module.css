@@ -541,19 +541,26 @@
   }
 }
 /* Room for whoever stands there, and for the head of whoever stands on the
-   plan below: `plan-block` says how much, and how large the name can be. */
+   plan below: `fitting` says how much, and how large the name can be. */
 .plan[data-plan] .bar {
   padding-right: var(--room, 5px);
+}
+.plan[data-half] .bar {
+  padding: 4px var(--room, var(--pad)) 4px var(--pad);
+}
+.plan[data-half]:not(:has(.mark, .stands)) .bar {
+  justify-content: center;
+  padding-block: 0;
 }
 .plan .title {
   font-size: var(--name);
   line-height: 1.19;
+  -webkit-line-clamp: var(--lines);
 }
-.plan[data-cut] .title {
-  display: block;
-  overflow-wrap: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.plan[data-broken] .title {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: anywhere;
 }
 /* The band above the hours is one plan high, and so is she there. */
 .plan[data-any-time] {
