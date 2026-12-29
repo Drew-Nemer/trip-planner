@@ -28,8 +28,10 @@ import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import type { Leg } from "@/features/packing/leg";
+import type { Land } from "@/features/pictures/lands";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
-import type { Scene } from "@/features/pictures/scenery";
+import { SceneryChoice } from "@/features/scenery/scenery-choice";
+import type { PickScenery } from "@/features/scenery/use-lands";
 import type { Figure } from "@/features/spaces/avatar";
 import type { PlanTiming } from "@/features/travel/timing";
 import { weatherSoon } from "@/features/weather/soon";
@@ -140,6 +142,7 @@ export function Days({
   trip,
   travellers,
   places,
+  onScenery,
   looks: looksOnPage,
   timings,
   nowOnServer,
@@ -154,8 +157,9 @@ export function Days({
   trip: Trip;
   /** At least one. */
   travellers: Traveller[];
-  /** The scenery of each part of the trip, in order, and until which day. */
-  places: { name: string | null; scene: Scene; to: string }[];
+  /** Each part of the trip and its scenery, in order. */
+  places: Land[];
+  onScenery: PickScenery;
   looks: Record<string, Look>;
   timings: ReadonlyMap<string, PlanTiming>;
   nowOnServer: Stamp | null;
@@ -632,7 +636,13 @@ export function Days({
               tripId={trip.id}
               look="path"
               days={1}
-            />
+            >
+              <SceneryChoice
+                lands={places}
+                at={() => placeOf[at]}
+                onPick={onScenery}
+              />
+            </TripTools>
           }
           zoom={{ spaceKey, trip, look: "path", days: 1, onPick: onZoom }}
           add={<AddAnything page="trip" day={day} />}

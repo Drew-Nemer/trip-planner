@@ -1,6 +1,6 @@
 import "server-only";
 import { tripMenu } from "@/features/navigation/queries";
-import { sceneryFor } from "@/features/pictures/scenery";
+import { landsOf, sceneOfPlan } from "@/features/pictures/lands";
 import { figureOf } from "@/features/spaces/avatar";
 import { listStops } from "@/features/stops/queries";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -10,7 +10,7 @@ import type { WardrobeProps } from "../wardrobe/read";
 import { whoseLook } from "../whose-look";
 import { Carousel } from "./carousel";
 import { daysOf } from "./days-of";
-import { behind, lightOf, sceneOf } from "./place-behind";
+import { behind, lightOf } from "./place-behind";
 import { openAt, slidesFor } from "./slides";
 
 /** Outfits as a carousel: every look where it is worn, one after the other. */
@@ -31,10 +31,7 @@ export async function LooksInPlace({
 
   if (slides.length === 0) {
     // The outline of her where the trip goes: a tap dresses the first look.
-    const [scene] = sceneryFor({
-      places: [trip.name, ...stops.map(({ place }) => place)],
-      plans: activities,
-    });
+    const [{ scene }] = landsOf({ trip, stops, plans: activities });
     return (
       <Carousel
         slides={[
@@ -69,11 +66,11 @@ export async function LooksInPlace({
   return (
     <Carousel
       slides={slides.map(({ plan, minutes, ...slide }) => {
-        const { scenes, sun } = placeOn(slide.day);
+        const { land, sun } = placeOn(slide.day);
         return {
           ...slide,
           ...behind(plan, {
-            scene: sceneOf(plan, scenes),
+            scene: sceneOfPlan(plan, land),
             light: lightOf(minutes, sun),
           }),
           toDress:

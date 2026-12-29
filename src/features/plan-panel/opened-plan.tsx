@@ -347,7 +347,7 @@ function Front({
       label: "Picture",
       content: () => (
         <>
-          <PlanScene plan={activity} scene={trip.scene} withRoom={asks} />
+          <PlanScene plan={activity} scene={plan.scene} withRoom={asks} />
           {asks && (
             <PeopleIn
               plan={activity}
