@@ -6,31 +6,40 @@ import { SCENE_BUTTON } from "@/features/first-look/scene-page";
 import type { Figure } from "@/features/spaces/avatar";
 import { FigurePicker } from "@/features/spaces/figure-picker";
 import { NameOnPlate } from "@/features/spaces/name-on-plate";
+import { useSettled } from "@/features/spaces/use-settled";
 import type { Person } from "@/lib/database.types";
 import type { ActionResult } from "@/lib/forms";
 import styles from "./you.module.css";
 
 /**
- * "This is you". The figure saves itself as it is changed and the name goes
- * with Next. A name Google already gave stands on the plate; it is typed
+ * "This is you". The figure and the name save themselves, and Next goes on. A name Google already gave stands on the plate; it is typed
  * over right there.
  */
 export function YouStep({
   name,
   avatar,
   onName,
+  onTyped,
   onFigure,
 }: {
   /** Null when nobody has said it yet. */
   name: string | null;
   avatar: Person["avatar"];
   onName: (formData: FormData) => Promise<ActionResult>;
+  /** Keeps the name as it is typed, in case they stop halfway. */
+  onTyped: (name: string) => Promise<unknown>;
   onFigure: (figure: Figure) => Promise<unknown>;
 }) {
   const { pending, error, setError, onSubmit } = useFormSave(onName);
   const plate = useRef<HTMLInputElement>(null);
+  const typed = useSettled(() => {
+    const name = plate.current?.value.trim();
+    // Next says it when this doesn't work.
+    if (name) onTyped(name).catch(() => {});
+  });
 
   function next(event: FormEvent<HTMLFormElement>) {
+    typed.cancel();
     if (plate.current?.value.trim()) return onSubmit(event);
     event.preventDefault();
     setError("Type your first name, then Next.");
@@ -54,7 +63,10 @@ export function YouStep({
                 required
                 autoComplete="given-name"
                 enterKeyHint="next"
-                onInput={() => setError(null)}
+                onInput={() => {
+                  setError(null);
+                  typed.soon();
+                }}
               />
             }
             foot={

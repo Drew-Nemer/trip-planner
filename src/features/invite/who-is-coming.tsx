@@ -20,8 +20,9 @@ import { SCENE_PANEL } from "@/features/first-look/scene-page";
 import { SomeoneNew } from "@/features/first-look/someone-new";
 import { Plate, Stander } from "@/features/first-look/stander";
 import { figureOf } from "@/features/spaces/avatar";
-import { sameName } from "@/features/spaces/names";
+import { NO_NAME, sameName } from "@/features/spaces/names";
 import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
+import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { SendLink } from "./send-link";
 
@@ -44,20 +45,28 @@ export function WhoIsComing({
   trip,
   people,
   me,
+  newcomer,
   onAdd,
+  onName,
 }: {
   spaceKey: string;
   trip: { id: string; name: string };
   people: Coming[];
   /** The one using this device, who needs no link. Null when nobody said. */
   me: string | null;
+  /** What someone who has just been added will look like. */
+  newcomer: Person["avatar"];
   onAdd: (personId: string, name: string) => Promise<unknown>;
+  /** Names whoever had skipped that. */
+  onName: (personId: string, name: string) => Promise<unknown>;
 }) {
   const [shown, showAlso] = useOptimistic(people, (list, person: Coming) => [
     ...list,
     person,
   ]);
-  const others = shown.filter(({ id }) => id !== me);
+  // A guest can't tell who "Me" is, so the invite waits for a name.
+  const nameless = people.find(({ name }) => name === NO_NAME);
+  const others = shown.filter(({ id }) => id !== me && id !== nameless?.id);
   const [picked, setPicked] = useState<string>();
   const [typed, setTyped] = useState<string | null>(null);
   // Set by a key that ends the typing, for the blur that follows it.
@@ -67,6 +76,23 @@ export function WhoIsComing({
     others.find(({ id }) => id === picked) ?? (me ? others[0] : undefined);
   const asking = typed !== null;
   const called = typed?.trim() || guest?.name;
+
+  const own = useRef<HTMLInputElement>(null);
+  const [missing, setMissing] = useState(false);
+
+  function keepOwn(name: string) {
+    if (!nameless || !name.trim()) return;
+    startTransition(async () => {
+      await saved(() => onName(nameless.id, name.trim()));
+    });
+  }
+  /** Whether the link can go. If not, it says what is still missing. */
+  function mayGo(): boolean {
+    if (!nameless || own.current?.value.trim()) return true;
+    setMissing(true);
+    own.current?.focus();
+    return false;
+  }
 
   function finish() {
     const name = typed?.trim();
@@ -110,13 +136,13 @@ export function WhoIsComing({
                 person.figure ?? (
                   <Stander
                     looks={PLAIN_CLOTHES}
-                    figure={figureOf(null)}
+                    figure={figureOf(newcomer)}
                     tall={TALL}
                   />
                 )
               }
               choice={
-                person.id === me ? undefined : (
+                person.id === me || person.id === nameless?.id ? undefined : (
                   <input
                     type="radio"
                     name="guest"
@@ -127,7 +153,29 @@ export function WhoIsComing({
                   />
                 )
               }
-              plate={<NamePlate chosen={meant}>{person.name}</NamePlate>}
+              plate={
+                person.id === nameless?.id ? (
+                  <input
+                    ref={own}
+                    className={PLATE_FIELD}
+                    aria-label={
+                      person.id === me ? "Your first name" : "Their first name"
+                    }
+                    placeholder={person.id === me ? "Your name" : "First name"}
+                    maxLength={40}
+                    autoComplete={person.id === me ? "given-name" : "off"}
+                    autoCapitalize="words"
+                    enterKeyHint="done"
+                    onInput={() => setMissing(false)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                    onBlur={(event) => keepOwn(event.currentTarget.value)}
+                  />
+                ) : (
+                  <NamePlate chosen={meant}>{person.name}</NamePlate>
+                )
+              }
             />
           );
         })}
@@ -176,8 +224,16 @@ export function WhoIsComing({
         />
       </CrowdRow>
       <div className={cn(SCENE_PANEL, "text-center")}>
-        <p className="mb-3 text-[15px] font-semibold text-balance">
-          {called ? (
+        <p
+          role={missing ? "alert" : undefined}
+          className={cn(
+            "mb-3 text-[15px] font-semibold text-balance",
+            missing && "text-clay",
+          )}
+        >
+          {missing ? (
+            "Type your first name, so they know it’s you."
+          ) : called ? (
             <>
               <span className="as-typed">{called}</span> sees all your trips and
               can plan too.
@@ -191,6 +247,7 @@ export function WhoIsComing({
           trip={trip}
           from={{ by: me ?? undefined, to: guest?.id }}
           guest={called}
+          mayGo={mayGo}
         />
       </div>
     </>

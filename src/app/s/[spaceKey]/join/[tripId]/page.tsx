@@ -10,6 +10,7 @@ import { type InviteFrom, readInvite } from "@/features/invite/guest";
 import { WhichOne } from "@/features/invite/which-one";
 import { tripHome } from "@/features/navigation/trip-home";
 import { getMe } from "@/features/spaces/me";
+import { getSpace } from "@/features/spaces/queries";
 import { listTrips } from "@/features/trips/queries";
 import { formatDays } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -30,7 +31,11 @@ export default async function JoinPage({
   searchParams: Promise<InviteFrom>;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trips, me] = await Promise.all([listTrips(spaceKey), getMe(spaceKey)]);
+  const [space, trips, me] = await Promise.all([
+    getSpace(spaceKey),
+    listTrips(spaceKey),
+    getMe(spaceKey),
+  ]);
   // A trip since deleted still leads somewhere: to the others.
   const trip = trips.find((each) => each.id === tripId);
   if (!trip) redirect(routes.space(spaceKey));
@@ -45,7 +50,7 @@ export default async function JoinPage({
 
   return (
     <ScenePage scene={crowd.scene}>
-      <RememberSpace spaceKey={spaceKey} />
+      <RememberSpace spaceKey={spaceKey} name={space.name} invited />
       <header className="px-3.5 pt-7 text-center font-semibold">
         <p>
           {sender ? (

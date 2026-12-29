@@ -4,10 +4,11 @@ import { frost } from "@/components/kit/day/frost";
 import { crowdOf } from "@/features/first-look/crowd";
 import { ScenePage } from "@/features/first-look/scene-page";
 import { Stander } from "@/features/first-look/stander";
-import { addToTrip } from "@/features/invite/actions";
+import { addToTrip, nameSender } from "@/features/invite/actions";
 import { CloseToTrip } from "@/features/invite/close-to-trip";
 import { WhoIsComing } from "@/features/invite/who-is-coming";
 import { tripHome } from "@/features/navigation/trip-home";
+import { freshHair } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
 import { listTrips } from "@/features/trips/queries";
 import { cn } from "@/lib/utils";
@@ -52,6 +53,8 @@ export default async function ComingPage({
         }))}
         me={me?.id ?? null}
         onAdd={addToTrip.bind(null, spaceKey)}
+        onName={nameSender.bind(null, spaceKey)}
+        newcomer={{ hair: freshHair(people.map(({ figure }) => figure.hair)) }}
       />
     </ScenePage>
   );

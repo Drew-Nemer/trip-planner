@@ -32,7 +32,7 @@ export default async function SpacePage({
 }) {
   const { spaceKey } = await params;
   // A link that opens nothing says so here.
-  await getSpace(spaceKey);
+  const space = await getSpace(spaceKey);
   const [people, me, now] = await Promise.all([
     listPeople(spaceKey),
     getMe(spaceKey),
@@ -48,7 +48,7 @@ export default async function SpacePage({
 
   return (
     <main className="relative flex min-h-dvh flex-1 flex-col">
-      <RememberSpace spaceKey={spaceKey} />
+      <RememberSpace spaceKey={spaceKey} name={space.name} />
       <Suspense fallback={null}>
         <UndoDelete spaceKey={spaceKey} />
       </Suspense>

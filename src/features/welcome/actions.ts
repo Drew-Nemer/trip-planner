@@ -20,7 +20,7 @@ import { bagNameFor, usualThings } from "./usual";
 /** A pet's care notes come later; the form for a pet expects them named. */
 const NO_CARE_NOTES = { feeding: "", medication: "", vet: "", notes: "" };
 
-/** "This is you": keeps the name. The figure saves itself as it is changed. */
+/** "This is you": keeps the name and goes on. The figure saves itself. */
 export async function sayName(
   spaceKey: string,
   personId: string,
@@ -28,7 +28,17 @@ export async function sayName(
 ): Promise<ActionResult> {
   const parsed = parseForm(z.object({ name: text(40) }), formData);
   if ("failure" in parsed) return parsed.failure;
-  const { name } = parsed.data;
+  await keepName(spaceKey, personId, parsed.data.name);
+  redirect(routes.welcome(spaceKey, "along"));
+}
+
+/** Keeps what someone is called, and lets the household's name follow. */
+export async function keepName(
+  spaceKey: string,
+  personId: string,
+  typed: string,
+) {
+  const name = text(40).parse(typed);
   const person = id.parse(personId);
   const [space, people] = await Promise.all([
     getSpace(spaceKey),
@@ -48,7 +58,6 @@ export async function sayName(
       );
     }
   }
-  redirect(routes.welcome(spaceKey, "along"));
 }
 
 /** "What usually comes along": the bags are this person's, the pets everyone's. */

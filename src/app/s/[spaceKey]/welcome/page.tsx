@@ -18,8 +18,13 @@ import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
 import { NO_NAME } from "@/features/spaces/names";
 import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
-import { listPeople } from "@/features/spaces/queries";
-import { keepUsual, sayName, startTrip } from "@/features/welcome/actions";
+import { getSpace, listPeople } from "@/features/spaces/queries";
+import {
+  keepName,
+  keepUsual,
+  sayName,
+  startTrip,
+} from "@/features/welcome/actions";
 import { AlongStep } from "@/features/welcome/along-step";
 import { YouStep } from "@/features/welcome/you-step";
 import type { Person } from "@/lib/database.types";
@@ -41,7 +46,8 @@ export default async function WelcomePage({
 }) {
   const { spaceKey } = await params;
   const { step } = await searchParams;
-  const [people, held] = await Promise.all([
+  const [space, people, held] = await Promise.all([
+    getSpace(spaceKey),
     listPeople(spaceKey),
     getMe(spaceKey),
   ]);
@@ -51,7 +57,7 @@ export default async function WelcomePage({
 
   return (
     <>
-      <RememberSpace spaceKey={spaceKey} />
+      <RememberSpace spaceKey={spaceKey} name={space.name} />
       {step === "along" ? (
         <Along spaceKey={spaceKey} me={me} />
       ) : step === "trip" ? (
@@ -80,6 +86,7 @@ export default async function WelcomePage({
             name={me.name === NO_NAME ? null : me.name}
             avatar={me.avatar}
             onName={sayName.bind(null, spaceKey, me.id)}
+            onTyped={keepName.bind(null, spaceKey, me.id)}
             onFigure={setAvatar.bind(null, spaceKey, me.id)}
           />
         </ScenePage>

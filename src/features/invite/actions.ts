@@ -10,6 +10,7 @@ import { insertPerson } from "@/features/spaces/create";
 import { sameName } from "@/features/spaces/names";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
+import { keepName } from "@/features/welcome/actions";
 import { type ActionResult, blankable, id, parseForm, text } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 import { NEW_GUEST } from "./guest";
@@ -33,6 +34,16 @@ export async function addToTrip(
   called: string,
 ) {
   await personCalled(spaceKey, name.parse(called), id.parse(personId));
+  refresh();
+}
+
+/** Says who sends the invite, when they have skipped their name until now. */
+export async function nameSender(
+  spaceKey: string,
+  personId: string,
+  called: string,
+) {
+  await keepName(spaceKey, personId, called);
   refresh();
 }
 

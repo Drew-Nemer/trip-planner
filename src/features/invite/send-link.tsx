@@ -21,12 +21,15 @@ export function SendLink({
   trip,
   from,
   guest,
+  mayGo,
 }: {
   spaceKey: string;
   trip: { id: string; name: string };
   from: InviteFrom;
   /** Whom it is for, when that is known. */
   guest?: string;
+  /** Asked when it is pressed. No means something is missing first. */
+  mayGo: () => boolean;
 }) {
   const shares = useSyncExternalStore(
     never,
@@ -36,10 +39,12 @@ export function SendLink({
   const name = guest && guest.length <= FITS ? guest : null;
 
   async function send() {
+    if (!mayGo()) return false;
     const url = window.location.origin + routes.join(spaceKey, trip.id, from);
     const text = `Here’s our trip: ${trip.name}. Tap your name and you’re in.`;
     if (shares) await navigator.share({ title: trip.name, text, url });
     else await navigator.clipboard.writeText(`${text} ${url}`);
+    return true;
   }
 
   const sends = name ? `Send ${name} the link` : "Send the link";
