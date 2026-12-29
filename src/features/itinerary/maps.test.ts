@@ -42,9 +42,21 @@ describe("map links", () => {
     expect(mapLink("Harrison's, Stowe & more")).toBe(
       "https://www.google.com/maps/search/?api=1&query=Harrison%27s%2C+Stowe+%26+more",
     );
-    expect(directionsLink("A St", "B Ave")).toBe(
-      "https://www.google.com/maps/dir/?api=1&origin=A+St&destination=B+Ave",
+    expect(directionsLink("A St", "B Ave", "drive")).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=B+Ave&origin=A+St&travelmode=driving",
     );
+  });
+
+  it("ask Google Maps for the way they are going", () => {
+    const mode = (way: Parameters<typeof directionsLink>[2]) =>
+      new URL(directionsLink(null, "B Ave", way)).searchParams.get(
+        "travelmode",
+      );
+    expect(mode("walk")).toBe("walking");
+    expect(mode("train")).toBe("transit");
+    expect(mode("ride")).toBe("driving");
+    expect(mode("plane")).toBeNull();
+    expect(directionsLink(null, "B Ave", "walk")).not.toContain("origin");
   });
 });
 

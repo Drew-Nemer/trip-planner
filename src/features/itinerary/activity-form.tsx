@@ -68,6 +68,7 @@ export function ActivityForm({
     activity &&
       (activity.travel_mode ||
         activity.travel_minutes !== null ||
+        activity.spare_minutes !== null ||
         activity.leave_at ||
         activity.entry),
   );
@@ -241,7 +242,19 @@ export function ActivityForm({
                 placeholder="30"
               />
             </Field>
-            <Field label="Leave at">
+            <Field label="Time to spare" hint="minutes">
+              <input
+                type="number"
+                name="spare_minutes"
+                className="input"
+                inputMode="numeric"
+                min={0}
+                max={720}
+                defaultValue={activity?.spare_minutes ?? ""}
+                placeholder="As usual"
+              />
+            </Field>
+            <Field label="Leave at" className="col-span-2">
               <input
                 type="time"
                 name="leave_at"
@@ -251,8 +264,9 @@ export function ActivityForm({
             </Field>
           </div>
           <p className="as-typed text-sm text-muted-foreground">
-            What you fill in here is locked in. Left blank, a car or a taxi gets
-            an estimate, and a shuttle, bus or train waits for you to say.
+            What you fill in here stays as you set it. Left blank, a drive or a
+            walk gets an estimate without live traffic, with time to spare to
+            match. For a shuttle, bus or train, say how long it takes.
           </p>
           <div className="flex items-end gap-3">
             <Field

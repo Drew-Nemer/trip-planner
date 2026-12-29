@@ -137,6 +137,8 @@ export type Activity = {
   travel_minutes: number | null;
   /** When to set off, as locked in by the traveller. */
   leave_at: string | null;
+  /** Time to spare on top of the journey, or null for what suits the way. */
+  spare_minutes: number | null;
   /** What it takes to get in: a lift ticket, a pass, ID. */
   entry: string | null;
   /** Whether that is in hand. */
@@ -487,6 +489,7 @@ export type Database = {
         | "travel_mode"
         | "travel_minutes"
         | "leave_at"
+        | "spare_minutes"
         | "entry"
         | "entry_ready"
         | "goers"

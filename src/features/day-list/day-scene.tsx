@@ -12,8 +12,11 @@ import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
-import { TRAVEL_MODES } from "@/features/travel/modes";
-import { formatDrive, type PlanTiming } from "@/features/travel/timing";
+import {
+  formatDrive,
+  journeyWords,
+  type PlanTiming,
+} from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Trip } from "@/lib/database.types";
 import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
@@ -242,7 +245,6 @@ export function buildRows(
       );
     }
     if (timing) {
-      const way = `${formatDrive(timing.travelMinutes)} ${TRAVEL_MODES[timing.mode].by}`;
       line(
         "leave",
         leaveAt,
@@ -255,7 +257,9 @@ export function buildRows(
           opens={activity.id}
         >
           {/* With no time to leave by, where it is from says more. */}
-          {leaveAt ? `Leave, ${way}` : `${way} from ${timing.from}`}
+          {leaveAt
+            ? `Leave, ${journeyWords(timing)}`
+            : journeyWords({ ...timing, spareMinutes: null }, timing.from)}
           {named("to")}
         </SkyLine>,
       );

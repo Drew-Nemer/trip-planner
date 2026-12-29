@@ -7,10 +7,11 @@
 import { isTimeIn } from "@/features/itinerary/kinds";
 import { toMinutes } from "@/features/itinerary/slots";
 import type { Activity, TravelMode } from "@/lib/database.types";
+import { guessWalk, kilometres, type Point } from "./distance";
 import { TRAVEL_MODES } from "./modes";
 import { legKey, type PlanTiming, pointKey } from "./timing";
 
-export type Point = { lat: number; lon: number };
+export { kilometres, type Point };
 
 export type Journey = {
   minutes: number;
@@ -28,12 +29,8 @@ export type Roads = {
   tripMode: TravelMode;
 };
 
-const EARTH_KM = 6371;
 /** Roads are longer than the straight line between two places. */
 const DETOUR = 1.4;
-const WALK_KM_PER_HOUR = 4.5;
-/** Farther than this on foot is more likely a wrong pin, or not a walk. */
-const LONGEST_WALK_KM = 6;
 /** The same limit the leave-by times use for a drive within a day. */
 const LONGEST_DRIVE = 240;
 
@@ -41,17 +38,6 @@ export function pointOf(plan: Pick<Activity, "lat" | "lon">): Point | null {
   return plan.lat === null || plan.lon === null
     ? null
     : { lat: plan.lat, lon: plan.lon };
-}
-
-/** The straight line between two points on the map, in kilometres. */
-export function kilometres(a: Point, b: Point): number {
-  const rad = (degrees: number) => (degrees * Math.PI) / 180;
-  const lat = rad(b.lat - a.lat);
-  const lon = rad(b.lon - a.lon);
-  const h =
-    Math.sin(lat / 2) ** 2 +
-    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(lon / 2) ** 2;
-  return 2 * EARTH_KM * Math.asin(Math.sqrt(h));
 }
 
 /** A drive guessed from the distance: slower near town, faster farther out. */
@@ -104,14 +90,8 @@ export function journeyBetween(
   }
   const mode = to.travel_mode ?? tripMode;
   if (mode === "walk") {
-    const km = kilometres(a, b);
-    return km > LONGEST_WALK_KM
-      ? null
-      : {
-          minutes: Math.round(((km * 1.25) / WALK_KM_PER_HOUR) * 60),
-          guess: true,
-          locked: false,
-        };
+    const minutes = guessWalk(a, b);
+    return minutes === null ? null : { minutes, guess: true, locked: false };
   }
   if (!TRAVEL_MODES[mode].byRoad) return null;
   const road =

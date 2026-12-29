@@ -145,6 +145,20 @@ export async function getSkyPlace(
   }
 }
 
+/** The country a typed destination is in, or null when it can't be found. */
+export async function getCountry(
+  destination: string,
+): Promise<{ code: string; name: string } | null> {
+  try {
+    const place = await findPlace(destination.trim());
+    return place?.country_code
+      ? { code: place.country_code, name: place.country ?? place.country_code }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 type ForecastResponse = {
   daily: {
     time: string[];
