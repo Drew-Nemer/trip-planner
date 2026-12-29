@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
@@ -46,6 +47,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const query = await searchParams;
   // Taken before anything is read, so what is saved meanwhile counts as newer.
+  await io();
   const readAt = new Date().toISOString();
   const [trip, listed, people, linked, { saved, onTrip }, plans, scene] =
     await Promise.all([
