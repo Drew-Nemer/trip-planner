@@ -953,17 +953,30 @@ dialog.plan-panel .plan-link:hover {
     --frame-bottom: 0rem;
   }
 }
-:root:has([data-offline]) {
+:root:has([data-offline]):not(:has([data-no-signal])) {
   --safe-top: calc(env(safe-area-inset-top) + 2.75rem);
 }
+:root:has([data-no-signal]) [data-offline] {
+  display: none;
+}
 
-/* The answer to a tap while the next page is on its way: ink running along
-   the top edge. */
+/* A page's scenery, on a page that was not waiting for anything else. */
+.scene-arrives {
+  animation: scene-arrives 180ms ease-out;
+}
+@keyframes scene-arrives {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The answer to a tap while the next page is on its way: a line in the
+   deep color of the trip's plans, running along the top edge. */
 .tap-answer::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--color-ink);
+  background: #35307f;
   transform-origin: left;
   animation: tap-answer 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
 }

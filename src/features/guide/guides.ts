@@ -11,7 +11,8 @@
 /**
  * The screens a step can be on. The first four are all Trip: the path or
  * whichever look is open, the calendar at one day (which is the day list), the
- * calendar with days side by side, and Overview.
+ * calendar with days side by side, and Overview. "path" is for a step that
+ * only makes sense on the path itself.
  */
 export const AREAS = [
   "trip",
@@ -21,6 +22,7 @@ export const AREAS = [
   "outfits",
   "packing",
   "todos",
+  "path",
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -52,6 +54,8 @@ export const MARKERS = [
   "plan-view",
   /** The two magnifiers beside them, or at the bottom of a phone. */
   "plan-zoom",
+  /** The strip of little pictures under the path: the trip in order. */
+  "path-strip",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -341,6 +345,30 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "walk-path",
+    title: "Walk through the trip",
+    summary: "What’s next, and what you’ll wear there",
+    group: "trip",
+    steps: [
+      {
+        target: "path-strip",
+        area: "path",
+        title: "Slide the little pictures",
+        body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
+      },
+      {
+        area: "path",
+        title: "Tap the picture in the middle",
+        body: "The plan you’re standing at opens. To walk to another one, tap its building on the road.",
+      },
+      {
+        area: "path",
+        title: "Tap someone to see their outfit",
+        body: "It opens what they’re wearing at that stop. You can also drag them along the road.",
+      },
+    ],
+  },
+  {
     id: "one-kind",
     title: "See only one kind of plan",
     summary: "Just the food, or just the travel",
@@ -488,6 +516,20 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "swipe-looks",
+    title: "Swipe through your looks",
+    summary: "One at a time, in the place you’ll wear it",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfits-view",
+        area: "outfits",
+        title: "Choose Carousel here",
+        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn.",
+      },
+    ],
+  },
+  {
     id: "look-without-plan",
     title: "Add a look with no plan",
     summary: "Anywhere between getting up and bed",
@@ -521,7 +563,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Or type right into an open bag",
-        body: "Open a bag and use its Add or find a thing box. It stays ready for the next one, and shows a thing you already have, in whichever bag it is.",
+        body: "Open one and type in Add or find a thing. On a phone, tap Add first. It’s ready for the next one at once, and finds what you already have in any bag.",
       },
       {
         area: "packing",
@@ -695,17 +737,21 @@ export const HOW_TOS: Guide[] = [
   {
     id: "invite",
     title: "Plan with someone",
-    summary: "Share one private link",
+    summary: "Add them and send one link",
     group: "anywhere",
     steps: [
       {
         target: "help",
-        title: "Open Profile",
+        title: "Tap Invite someone",
         body: "In a trip, it’s in the menu: tap the title at the top of a phone, or the trip’s name on a bigger screen.",
       },
       {
-        title: "Tap Copy invite link",
-        body: "It’s under Settings. Anyone with the link can see and change your trips, so send it only to people you trust.",
+        title: "Add a name, then send the link",
+        body: "Tap Send the link, or Copy the invite on a computer. Whoever opens it taps their own name and is in.",
+      },
+      {
+        title: "Only for people coming along",
+        body: "The link opens all your trips, not just this one, and anyone who has it can change them.",
       },
     ],
   },
@@ -726,6 +772,7 @@ function groupOf(area: Area): Guide["group"] {
     case "plan":
     case "calendar":
     case "overview":
+    case "path":
       return "trip";
     default:
       return area;

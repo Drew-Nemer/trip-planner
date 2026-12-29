@@ -12,10 +12,13 @@ import { OpenBag } from "./open-bag";
 import { useTyping } from "./use-typing";
 import { useRoom } from "./view-state";
 
+const NO_LOOKS: OutfitLinks = { outfits: [], items: [], activities: [] };
+
 /** The bag that is open, or all of them, in the way someone chose to look. */
 export function PackingRoom({
   people,
   links,
+  days,
   leftBehind,
   empty,
   offer,
@@ -23,6 +26,8 @@ export function PackingRoom({
 }: {
   people: Person[];
   links: OutfitLinks;
+  /** The day each look is first worn. */
+  days: Record<string, string>;
   leftBehind: string[];
   /** What stands here while nothing is on the list. */
   empty: ReactNode;
@@ -31,13 +36,16 @@ export function PackingRoom({
   /** Goes under the things of the whole trip. */
   children?: ReactNode;
 }) {
-  const { items, bags, selecting } = usePacking();
+  const { items, bags, leg, selecting } = usePacking();
   const { state } = useRoom();
   const [editing, setEditing] = useState<string | null>(null);
   const bag = bags.find((one) => one.id === state.bag) ?? null;
   const item = items.find((one) => one.id === editing);
   const typing = useTyping(bag, people);
   const asList = state.view !== "open" || selecting;
+  const behind = new Set(leftBehind);
+  // On the way home the dinners are over: everything goes back, look or not.
+  const needed = leg === "home" ? NO_LOOKS : links;
 
   return (
     <>
@@ -45,9 +53,10 @@ export function PackingRoom({
         <BagList
           bag={bag}
           people={people}
-          links={links}
+          links={needed}
+          days={days}
           typing={typing}
-          leftBehind={new Set(leftBehind)}
+          leftBehind={behind}
           onEdit={setEditing}
           empty={empty}
         >
@@ -58,8 +67,10 @@ export function PackingRoom({
           key={bag.id}
           bag={bag}
           people={people}
-          links={links}
+          links={needed}
+          days={days}
           typing={typing}
+          leftBehind={behind}
           onEdit={setEditing}
         />
       ) : (

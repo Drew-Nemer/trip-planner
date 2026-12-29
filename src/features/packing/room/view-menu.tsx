@@ -79,7 +79,16 @@ export function ViewMenu({
       ),
     },
     { value: "list", label: "List", picture: listPicture() },
-    { value: "looks", label: "By look", picture: lookPicture() },
+    // On the way home nothing is packed for a look any more.
+    ...(leg === "home"
+      ? []
+      : [
+          {
+            value: "looks" as const,
+            label: "By look",
+            picture: lookPicture(),
+          },
+        ]),
   ];
   const Icon = ICONS[state.view];
   const narrowed = state.show !== "all" || state.who !== "all";

@@ -70,7 +70,7 @@ type Done = Saved & { adds: Adds; typed: string; bringBack: () => void };
  * was typed stays when it is closed, and it stays open for the next one.
  */
 export function AddPanel(to: AddingTo) {
-  const { spaceKey, tripId, days, people } = to;
+  const { spaceKey, tripId, days } = to;
   const { asked, close, show } = useContext(HostContext);
   const today = useNow(to.nowOnServer)?.today ?? days[0];
 

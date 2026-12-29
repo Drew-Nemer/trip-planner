@@ -1,22 +1,33 @@
 import type { Bag, PackingItem } from "@/lib/database.types";
 import { guessCategory } from "./categories";
+import { detailsOf } from "./details";
+import { withWhom } from "./gift";
 import type { Leg } from "./leg";
 import type { QuickItem } from "./quick-add";
-import { plain, startsAWord } from "./words";
+import { nameKey, plain } from "./words";
 
 /** Fewer letters than this say too little to look for. */
 export const ENOUGH = 2;
 
-/** The things on the list whose name has a word starting with what is typed. */
+/**
+ * The things on the list that have a word starting with each word typed, in
+ * any order: "black glov" finds Black leather gloves.
+ */
 export function findThings<Item extends Pick<PackingItem, "name">>(
   items: Item[],
   typed: string,
 ): Item[] {
   const words = plain(typed);
   if (words.length < ENOUGH) return [];
+  // The longest first, so "belt b" is a belt bag and not any belt.
+  const longest = words.split(" ").sort((a, b) => b.length - a.length);
   return items.filter(({ name }) => {
-    const known = plain(name);
-    return known.startsWith(words) || startsAWord(known, words);
+    const left = plain(name).split(/[\s-]+/);
+    return longest.every((word) => {
+      const at = left.findIndex((one) => one.startsWith(word));
+      if (at >= 0) left.splice(at, 1);
+      return at >= 0;
+    });
   });
 }
 
@@ -68,15 +79,20 @@ export function readTyped(
   // with other things got there.
   const onTrip = leg === "home";
   const known = items.filter((item) => item.home_only === onTrip);
+  // "Maple syrup for Dad", got on the trip, is a gift for Dad.
+  const things = onTrip
+    ? withWhom(typed)
+    : typed.map((thing) => ({ ...thing, for: null }));
   for (const owner of owners) {
-    for (const { name, quantity } of typed) {
+    for (const { name, quantity, for: whom } of things) {
       const same = known.find(
         (item) =>
           item.person_id === owner &&
-          item.name.trim().toLowerCase() === name.toLowerCase(),
+          nameKey(item.name) === nameKey(name) &&
+          (detailsOf(item).for ?? null) === whom,
       );
       if (!same) {
-        const id = `${DRAFT}${owner ?? ""}:${name.toLowerCase()}`;
+        const id = `${DRAFT}${owner ?? ""}:${nameKey(name)}:${whom ?? ""}`;
         const thing: PackingItem = {
           id,
           space_id: "",
@@ -85,7 +101,7 @@ export function readTyped(
           category: guessCategory(name),
           person_id: owner,
           ...where,
-          details: {},
+          details: whom ? { for: whom } : {},
           size: null,
           slot: null,
           look: null,

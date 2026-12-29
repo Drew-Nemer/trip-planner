@@ -8,7 +8,7 @@ import {
   useDropTarget,
 } from "@/components/kit/motion";
 import type { Look } from "./croquis/croquis";
-import { FigureDefs, Piece } from "./croquis/croquis-figure";
+import { FigureDefs, onBlack, Piece } from "./croquis/croquis-figure";
 import { lookWith } from "./croquis/details";
 import { drawPicture, drawPiece, pieceBox } from "./croquis/piece";
 import type { Slot } from "./garments";
@@ -167,7 +167,7 @@ function Worn({
   viewBox: string;
   id: string;
 }) {
-  const { shapes } = drawPiece(look);
+  const shapes = onBlack(drawPiece(look).shapes);
   return (
     <svg
       viewBox={viewBox}
