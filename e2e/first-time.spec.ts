@@ -55,7 +55,7 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
     await ann.tap("Choose what Ann wears for Dinner");
     await ann.tap("Add an item");
     await ann.type(
-      page.getByRole("combobox", { name: /^Add an item/ }),
+      page.getByRole("textbox", { name: /^Add an item/ }),
       "black dress, tights and ankle boots",
     );
     await ann.tap(
@@ -73,9 +73,9 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
     await expect(
       page.getByRole("button", { name: /^Black dress/ }),
     ).toBeVisible();
-    await ann.tap("Add an item");
+    await ann.openAddPanel();
     await ann.type(
-      page.getByLabel("Add or find a thing"),
+      ann.addPanel.getByRole("textbox", { name: "Things to pack" }),
       "toothbrush, 3 sweaters",
     );
     await page.keyboard.press("Enter");
@@ -89,20 +89,23 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
   await test.step("an invite, opened by the one who is coming along", async () => {
     await ann.tap(page.getByRole("button", { name: /More of this trip/ }));
     await ann.tap(page.getByRole("menuitem", { name: "Invite someone" }));
-    const coming = page
-      .getByRole("dialog")
-      .filter({ has: page.getByRole("heading", { name: "Who’s coming" }) });
-    await ann.type(coming.getByLabel("Add someone"), "Ben");
-    await ann.tap(coming.getByRole("button", { name: "Add", exact: true }));
-    await expect(coming.getByText("Ben", { exact: true })).toBeVisible();
-    await ann.tap(coming.getByRole("button", { name: "Send the link" }));
+    await expect(
+      page.getByRole("heading", { name: "Who’s coming" }),
+    ).toBeVisible();
+    // The place in line that is still free is one big button.
+    await ann.tap(page.getByRole("listitem").getByText("Add", { exact: true }));
+    await ann.type(page.getByLabel("Their first name"), "Ben");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("radio", { name: "Ben" })).toBeChecked();
+    await ann.tap(page.getByRole("button", { name: "Send Ben the link" }));
     await expect(page.locator("html")).toHaveAttribute("data-sent", /^http/);
     const link = await page.locator("html").getAttribute("data-sent");
 
     const guest = await (await browser.newContext()).newPage();
     const ben = new Newcomer(guest);
     await guest.goto(link ?? "");
-    await ben.tap(guest.getByRole("button", { name: "Ben" }));
+    await expect(guest.getByRole("radio", { name: /Ben/ })).toBeChecked();
+    await ben.tap("Open the trip");
     await ben.tap("Not now");
     await expect(
       guest.getByRole("button", { name: /Dinner/ }).first(),
@@ -147,7 +150,7 @@ test("clothes go on with the keyboard's own Enter too", async ({ page }) => {
   );
   await dee.tap("Add an item");
   await dee.type(
-    page.getByRole("combobox", { name: /^Add an item/ }),
+    page.getByRole("textbox", { name: /^Add an item/ }),
     "blue jeans",
   );
   await page.keyboard.press("Enter");
