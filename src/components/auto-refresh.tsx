@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { sendOutboxes } from "@/features/offline/outboxes";
-import { copyShown, endCopy } from "@/features/offline/shown-copy";
+import { copyHeld, endCopy } from "@/features/offline/shown-copy";
 import { askStamp, isBehind, readAt } from "@/features/offline/stamp";
 import { sendTicks, TICKS_SENT } from "@/features/offline/tick-store";
 import { isSavedCopy } from "@/features/support/saved-copy";
@@ -40,7 +40,7 @@ export function AutoRefresh({
   const router = useRouter();
   const screen = useRef({ stamp, at: 0 });
   useEffect(() => {
-    screen.current = { stamp, at: readAt(copyShown(), Date.now()) };
+    screen.current = { stamp, at: readAt(copyHeld(), Date.now()) };
   }, [stamp]);
   const [reading, startReading] = useTransition();
   useEffect(() => {
@@ -72,8 +72,8 @@ export function AutoRefresh({
         ? !document.activeElement?.matches(TYPED_IN)
         : !document.querySelector("dialog[open]"));
 
-    /** The page lacks something for certain, so this can't wait for long. */
-    const isLate = () => owed || copyShown() !== null;
+    /** Something here is old for certain, so this can't wait for long. */
+    const isLate = () => owed || copyHeld() !== null;
     let again: ReturnType<typeof setTimeout> | undefined;
 
     const ask = async () => {
