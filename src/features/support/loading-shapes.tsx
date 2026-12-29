@@ -107,3 +107,32 @@ export function TripListShape() {
     </div>
   );
 }
+
+/** The bars around every page of a trip, before the trip itself is read. */
+export function FrameShape() {
+  return (
+    <div aria-hidden>
+      <div className="tab-bar fixed inset-x-0 bottom-0 z-20 md:hidden">
+        <div className="h-11" />
+      </div>
+      <div className="glass fixed inset-x-3 top-[calc(0.75rem+var(--safe-top))] z-20 hidden h-15 rounded-[1.375rem] md:block" />
+    </div>
+  );
+}
+
+const CARDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
+
+/** The trip as a path on its way: its cards, before the ground is known. */
+export function PathShape() {
+  return (
+    <div className="grid animate-pulse grid-cols-3 justify-items-center gap-y-14 px-4 pt-[calc(var(--frame-top)+3.5rem)] md:grid-cols-6 md:px-10">
+      {CARDS.map((card, at) => (
+        <div
+          key={card}
+          className="h-24 w-18 rounded-xl bg-white/70 odd:translate-y-5 md:h-30 md:w-24"
+          style={{ opacity: 1 - at * 0.06 }}
+        />
+      ))}
+    </div>
+  );
+}

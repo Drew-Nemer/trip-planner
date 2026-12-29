@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { frost } from "@/components/kit/day";
 import { cn } from "@/lib/utils";
-import { savedHref, useSavedAt } from "./saved-copy";
+import { keptAs, savedHref, useSavedAt } from "./saved-copy";
 
 /** A page that opens sooner than this needs no answer of its own. */
 const AT_ONCE_MS = 150;
@@ -42,7 +42,7 @@ export function TapAnswer() {
         return;
       }
       setWait("none");
-      setGoing({ to: to.pathname, from: address });
+      setGoing({ to: keptAs(to.pathname, to.searchParams), from: address });
     };
     document.addEventListener("click", tapped);
     return () => document.removeEventListener("click", tapped);

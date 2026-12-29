@@ -5,7 +5,18 @@ const PAGES = "pages-v1";
 /** Added to an address to ask the worker for its copy, not a fresh page. */
 export const SAVED_PARAM = "saved";
 
-export const savedHref = (path: string) => `${path}?${SAVED_PARAM}`;
+/**
+ * What a page is kept under: its path, and for a look on the stage that look.
+ * Same rule as `keptAs` in `public/sw.js`.
+ */
+export function keptAs(pathname: string, search: URLSearchParams): string {
+  const look = search.get("look");
+  return look ? `${pathname}?look=${encodeURIComponent(look)}` : pathname;
+}
+
+/** Asks for the copy of a page, named as `keptAs` names it. */
+export const savedHref = (kept: string) =>
+  `${kept}${kept.includes("?") ? "&" : "?"}${SAVED_PARAM}`;
 
 /** Whether what is on screen is a saved copy somebody asked for. */
 export const isSavedCopy = () =>

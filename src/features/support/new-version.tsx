@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConnected, useOutdated } from "@/components/connection";
 import { frost } from "@/components/kit/day";
 import { OBJECTS } from "@/features/pictures/set";
 import { cn } from "@/lib/utils";
 
-/** Whether anything is half typed or open, which a reload would lose. */
-function busy(): boolean {
+type Field = HTMLInputElement | HTMLTextAreaElement;
+
+/**
+ * Whether anything is open or half typed, which a reload would lose. The
+ * fields can't tell this themselves: React also moves a field's starting
+ * value along while someone types.
+ */
+function busy(typedIn: Set<Field>): boolean {
   if (document.querySelector("dialog[open]")) return true;
-  const fields = document.querySelectorAll<
-    HTMLInputElement | HTMLTextAreaElement
-  >("input, textarea");
-  return [...fields].some(
-    (field) =>
-      field.type !== "hidden" &&
-      field.value !== field.defaultValue &&
-      field.offsetParent !== null,
+  return [...typedIn].some(
+    (field) => field.isConnected && field.offsetParent && field.value !== "",
   );
 }
 
@@ -30,10 +30,26 @@ export function NewVersion() {
   const online = useConnected();
   const [later, setLater] = useState(false);
 
+  const typedIn = useRef(new Set<Field>());
+
+  useEffect(() => {
+    const typed = ({ target }: Event) => {
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement
+      ) {
+        typedIn.current.add(target);
+      }
+    };
+    document.addEventListener("input", typed);
+    return () => document.removeEventListener("input", typed);
+  }, []);
+
   useEffect(() => {
     if (!outdated) return;
     const returned = () => {
-      if (document.visibilityState === "visible" && !busy()) location.reload();
+      if (document.visibilityState !== "visible") return;
+      if (!busy(typedIn.current)) location.reload();
     };
     document.addEventListener("visibilitychange", returned);
     return () => document.removeEventListener("visibilitychange", returned);

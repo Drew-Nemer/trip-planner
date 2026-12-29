@@ -1,13 +1,15 @@
 "use client";
 
 import { History, type LucideIcon, WifiOff } from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import {
+  keptAs,
   SAVED_PARAM,
   savedTime,
   useSavedAt,
 } from "@/features/support/saved-copy";
+import { routes } from "@/lib/routes";
 import { checkConnection, useConnected } from "./connection";
 import { SAVED } from "./save-failed";
 
@@ -15,6 +17,15 @@ import { SAVED } from "./save-failed";
 const AFTER_A_SAVE_MS = 5000;
 /** The other pages follow once the changes have stopped for a while. */
 const AFTER_THE_LAST_SAVE_MS = 45_000;
+
+const TRIP_PAGES = [
+  routes.trip,
+  routes.board,
+  routes.schedule,
+  routes.outfits,
+  routes.packing,
+  routes.todos,
+];
 
 /** `changed` says the copies of the other pages are out of date too. */
 function keep(paths: string[], changed = false) {
@@ -29,12 +40,15 @@ function keep(paths: string[], changed = false) {
  * when a page opens and again shortly after each change.
  */
 export function OfflineCopy() {
-  const pathname = usePathname();
-  // The household's own page: "/s/<key>", the start of every page in it.
-  const spacePath = pathname.split("/").slice(0, 3).join("/");
+  const { spaceKey, tripId } = useParams<{
+    spaceKey: string;
+    tripId?: string;
+  }>();
+  const search = useSearchParams();
+  const open = keptAs(usePathname(), search);
   const online = useConnected();
-  const asked = useSearchParams().has(SAVED_PARAM);
-  const savedAt = useSavedAt(asked ? pathname : null);
+  const asked = search.has(SAVED_PARAM);
+  const savedAt = useSavedAt(asked ? open : null);
 
   useEffect(() => {
     navigator.serviceWorker?.register("/sw.js").catch(() => {});
@@ -45,8 +59,11 @@ export function OfflineCopy() {
 
   useEffect(() => {
     if (!online || asked) return;
-    // The open page first, so its trip is kept before any other.
-    const paths = [pathname, spacePath];
+    // The open page first, then its trip, before any other trip. The worker
+    // finds the rest by their links, but some of these are linked only from
+    // panels that are still closed.
+    const paths = [open, routes.space(spaceKey)];
+    if (tripId) paths.push(...TRIP_PAGES.map((page) => page(spaceKey, tripId)));
     keep(paths);
     let soon: ReturnType<typeof setTimeout>;
     let later: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +91,7 @@ export function OfflineCopy() {
       window.removeEventListener(SAVED, changed);
       document.removeEventListener("visibilitychange", leaving);
     };
-  }, [online, asked, pathname, spacePath]);
+  }, [online, asked, open, spaceKey, tripId]);
 
   if (!online) {
     return (
@@ -89,7 +106,7 @@ export function OfflineCopy() {
       <Banner icon={History}>
         Saved copy{savedAt && ` from ${savedTime(savedAt)}`}.{" "}
         {/* A full load on purpose: the copy must not be patched up. */}
-        <a href={pathname} className="underline underline-offset-4">
+        <a href={open} className="underline underline-offset-4">
           Show the latest
         </a>
       </Banner>

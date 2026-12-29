@@ -1,12 +1,12 @@
 "use client";
 
-import { useParams, usePathname } from "next/navigation";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { checkConnection, useConnected } from "@/components/connection";
 import { OBJECTS } from "@/features/pictures/set";
 import { routes } from "@/lib/routes";
 import lodge from "./pictures/lodge-evening.webp";
-import { savedHref, savedTime, useSavedAt } from "./saved-copy";
+import { keptAs, savedHref, savedTime, useSavedAt } from "./saved-copy";
 import { ScenePage } from "./scene-page";
 
 /** How often it tries again by itself while somebody is looking. */
@@ -49,7 +49,8 @@ export function PageTrouble({
     spaceKey?: string;
     tripId?: string;
   }>();
-  const saved = useSavedAt(pathname);
+  const kept = keptAs(pathname, useSearchParams());
+  const saved = useSavedAt(kept);
   const [trying, setTrying] = useState<"no" | "now" | "failed">("no");
   // The timer must call the newest one without starting over each time.
   const newest = useRef(retry);
@@ -110,7 +111,7 @@ export function PageTrouble({
             {trying === "now" ? "Trying…" : "Try again"}
           </button>
           {saved && (
-            <a href={savedHref(pathname)} className="btn btn-quiet">
+            <a href={savedHref(kept)} className="btn btn-quiet">
               Open the copy saved {savedTime(saved)}
             </a>
           )}

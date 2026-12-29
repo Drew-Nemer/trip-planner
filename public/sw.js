@@ -10,8 +10,8 @@ const PAGES = "pages-v1";
 const ASSETS = "assets-v1";
 /** How long a page may take before the saved copy is shown instead. */
 const SLOW_MS = 5000;
-/** Most pages kept in one go: a trip's tabs and each outfit's screen. */
-const MOST_PAGES = 40;
+/** Most pages kept in one go: each trip's pages and each of its looks. */
+const MOST_PAGES = 80;
 /**
  * How old a copy may be before opening another page fetches it again. Without
  * this, every page opened would download the whole trip once more.
@@ -24,7 +24,10 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name !== PAGES && name !== ASSETS) await caches.delete(name);
+        const isOurs = /^(pages|assets)-/.test(name);
+        if (isOurs && name !== PAGES && name !== ASSETS) {
+          await caches.delete(name);
+        }
       }
       await self.clients.claim();
     })(),
@@ -75,19 +78,36 @@ async function keepIfGood(cache, path, response) {
   return html;
 }
 
+/**
+ * What a page is kept under. A look is a page of its own. Everything else
+ * after the "?", such as a day or a filter, is one way of showing the page,
+ * and stands on the copy of the plain one. Same rule as `keptAs` in
+ * `saved-copy.ts`.
+ */
+function keptAs(url) {
+  const look = url.searchParams.get("look");
+  return look
+    ? `${url.pathname}?look=${encodeURIComponent(look)}`
+    : url.pathname;
+}
+
 async function page(event) {
   const { request } = event;
   const cache = await caches.open(PAGES);
   const url = new URL(request.url);
-  const path = url.pathname;
-  const kept = () => cache.match(path, { ignoreVary: true });
+  const path = keptAs(url);
+  const kept = async () =>
+    (await cache.match(path, { ignoreVary: true })) ??
+    (await cache.match(url.pathname, { ignoreVary: true }));
   if (url.searchParams.has("saved")) {
     const copy = await kept();
     if (copy) return copy;
   }
   const fresh = fetch(request).then((response) => {
-    const copy = response.clone();
-    event.waitUntil(keepIfGood(cache, path, copy).catch(() => {}));
+    if (path === url.pathname + url.search) {
+      const copy = response.clone();
+      event.waitUntil(keepIfGood(cache, path, copy).catch(() => {}));
+    }
     return response;
   });
   try {
@@ -96,15 +116,22 @@ async function page(event) {
     // Too slow: show the copy if there is one, else keep waiting.
     return response ?? (await kept()) ?? (await fresh);
   } catch {
-    return (await kept()) ?? notKept(path);
+    return (await kept()) ?? notKept(await tripsKept(cache, path));
   }
 }
 
+/** The list of trips to go back to: the page's own, or the one kept here. */
+async function tripsKept(cache, path) {
+  const own = /^\/s\/[\w-]+/.exec(path)?.[0];
+  if (own) return own;
+  const paths = (await cache.keys()).map(({ url }) => new URL(url).pathname);
+  return paths.find((kept) => /^\/s\/[\w-]+$/.test(kept));
+}
+
 /** Drawn here in full, because with no signal nothing else can be fetched. */
-function notKept(path) {
-  const trips = /^\/s\/[\w-]+/.exec(path)?.[0];
+function notKept(trips) {
   const words = trips
-    ? "This page hasn’t been opened on this device yet, so there is no saved copy. The pages you have opened still work."
+    ? "There is no copy of this page on this device yet. Your saved trips still open."
     : "This page needs a connection.";
   const back = trips
     ? `<a class="black" href="${trips}">Your saved trips</a>`
@@ -170,8 +197,10 @@ async function keep(urls, changed) {
         const built = await fetch(file);
         if (built.ok) await assets.put(file, built);
       }
-      for (const [, link] of html.matchAll(/href="(\/s\/[^"#?]+)"/g)) {
-        if (link.startsWith(household) && !isDownload(link)) queue.push(link);
+      for (const [, href] of html.matchAll(/href="(\/s\/[^"#]+)"/g)) {
+        const link = new URL(href.replaceAll("&amp;", "&"), location.origin);
+        const isOurs = `${link.pathname}/`.startsWith(`${household}/`);
+        if (isOurs && !isDownload(link.pathname)) queue.push(keptAs(link));
       }
     }
   } catch {
