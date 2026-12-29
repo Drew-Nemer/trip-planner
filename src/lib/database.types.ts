@@ -234,6 +234,8 @@ export type TripBag = {
   trip_id: string;
   bag_id: string;
   space_id: string;
+  /** The bag it lies in on this trip, or null when it goes by itself. */
+  inside: string | null;
   created_at: string;
 };
 
@@ -494,7 +496,7 @@ export type Database = {
         | "home_only"
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
-      trip_bags: Table<TripBag, "created_at">;
+      trip_bags: Table<TripBag, "created_at" | "inside">;
       leaving_ticks: Table<
         LeavingTick,
         Generated | "place" | "item_id" | "plan_id" | "step"
