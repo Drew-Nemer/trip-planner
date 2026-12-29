@@ -199,11 +199,6 @@ button.stop:active {
 .scene + .name {
   margin-top: 5px;
 }
-.stop .tick {
-  --tick: 20px;
-  top: -6px;
-  right: -6px;
-}
 
 /* ---- The name on a shelf's edge ----------------------------------------- */
 
@@ -561,11 +556,6 @@ button.stop:active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.look .tick {
-  --tick: 19px;
-  top: -7px;
-  right: -6px;
-}
 @media (min-width: 64rem) {
   .looks {
     gap: 28px;
@@ -799,11 +789,6 @@ button.stop:active {
 .choice .letter {
   top: 5px;
   left: 5px;
-}
-.choice .tick {
-  --tick: 18px;
-  top: -5px;
-  right: -5px;
 }
 .choice .tag {
   top: -10px;

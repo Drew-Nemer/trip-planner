@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
+import type { SkyPlace } from "@/features/sky/sun";
 import { addDays } from "@/lib/dates";
 
 export type DayWeather = {
@@ -85,6 +86,7 @@ type Place = {
   country?: string;
   country_code?: string;
   admin1?: string;
+  timezone?: string;
 };
 
 async function getJson<T>(url: URL): Promise<T> {
@@ -119,6 +121,23 @@ async function findPlace(destination: string): Promise<Place | null> {
     results[0] ??
     null
   );
+}
+
+/**
+ * Where a typed destination is, for working out its sunrise and sunset. Null
+ * when it cannot be found or the service does not answer.
+ */
+export async function getSkyPlace(
+  destination: string,
+): Promise<SkyPlace | null> {
+  try {
+    const place = await findPlace(destination.trim());
+    if (!place?.timezone) return null;
+    const { latitude, longitude, timezone } = place;
+    return { latitude, longitude, timezone };
+  } catch {
+    return null;
+  }
 }
 
 type ForecastResponse = {
