@@ -131,29 +131,39 @@ const stampIn = (html) => /\\"stamp\\":\\"(\w+)\\"/.exec(html)?.[1] ?? "";
 const isOld = (response, ms) =>
   Date.now() - Date.parse(response.headers.get("Date") ?? "") > ms;
 
-/** The files whose own files were kept too, as long as this script runs. */
-const lookedInto = new Set();
+/** The pictures and letters each built file asks for, once it was read. */
+const mediaIn = new Map();
 
-/** Keeps a built file or a picture, and what a built file asks for in turn. */
-async function keepFile(file, used) {
+/**
+ * Keeps a built file or a picture. What a style sheet asks for belongs to the
+ * page. What a script may ask for some day, such as every drawing there is to
+ * choose from, goes in `later`.
+ */
+async function keepFile(file, { used, later }) {
   used.add(file);
   const cache = await caches.open(ASSETS);
   const kept = await cache.match(file);
-  const isBuilt = file.startsWith("/_next/static/");
+  const isText = /\.(js|css)$/.test(file);
   let text = null;
-  if (!kept || (!isBuilt && isOld(kept, PICTURE_MS))) {
+  if (!kept || (!file.startsWith("/_next/") && isOld(kept, PICTURE_MS))) {
     const response = await fetchToKeep(file);
     if (!response.ok) return;
-    if (/\.(js|css)$/.test(file)) text = await response.clone().text();
+    if (isText) text = await response.clone().text();
     await cache.put(file, response);
-  } else if (/\.(js|css)$/.test(file) && !lookedInto.has(file)) {
+  } else if (isText && !mediaIn.has(file)) {
     text = await kept.text();
   }
-  if (text === null) return;
-  for (const [, name] of text.matchAll(/\/media\/([\w.~-]+\.\w+)/g)) {
-    await keepFile(MEDIA + name, used);
+  if (text !== null) {
+    const names = text.matchAll(/\/media\/([\w.~-]+\.\w+)/g);
+    mediaIn.set(
+      file,
+      [...names].map(([, name]) => MEDIA + name),
+    );
   }
-  lookedInto.add(file);
+  for (const media of mediaIn.get(file) ?? []) {
+    if (file.endsWith(".js")) later.add(media);
+    else await keepFile(media, { used, later });
+  }
 }
 
 /** A plan's photo, fetched once. A new one takes the old one's place. */
@@ -170,6 +180,9 @@ async function photo(request, get = fetch) {
   return response;
 }
 
+/** What a round has kept so far, and what can wait until its end. */
+const noFiles = () => ({ used: new Set(), later: new Set() });
+
 /** A scene by day and in the evening, upright and wide. */
 const drawingsOf = (scene) =>
   ["phone", "phone-evening", "desk", "desk-evening"].map(
@@ -177,34 +190,34 @@ const drawingsOf = (scene) =>
   );
 
 /** Everything a page draws with: built files, scenery and photos. */
-async function keepFilesOf(html, household, used) {
-  const files = new Set();
+async function keepFilesOf(html, household, files) {
+  const named = new Set();
   for (const [, file] of html.matchAll(
     /["'(](\/_next\/static\/[^"'()\\\s<>]+)/g,
   )) {
-    files.add(file);
+    named.add(file);
   }
   // Pictures the server makes smaller. The whole one stands in for them all.
   for (const [, name] of html.matchAll(
     /_next%2Fstatic%2Fmedia%2F([\w.~%-]+?)&/g,
   )) {
-    files.add(MEDIA + decodeURIComponent(name));
+    named.add(MEDIA + decodeURIComponent(name));
   }
   // A page names only the picture for this light. The path fetches its own,
   // by the name of the scene.
   for (const [file, scene] of html.matchAll(
     /\/scenery\/([a-z-]+?)-(?:card|(?:phone|desk)(?:-evening)?)\.webp/g,
   )) {
-    files.add(file);
-    for (const drawing of drawingsOf(scene)) files.add(drawing);
+    named.add(file);
+    for (const drawing of drawingsOf(scene)) named.add(drawing);
   }
   for (const [, scene] of html.matchAll(/scene\\?":\\?"([a-z-]+)/g)) {
-    for (const drawing of drawingsOf(scene)) files.add(drawing);
+    for (const drawing of drawingsOf(scene)) named.add(drawing);
   }
-  for (const file of files) await keepFile(file, used);
+  for (const file of named) await keepFile(file, files);
   for (const [address] of html.matchAll(PHOTOS_IN)) {
     if (!address.startsWith(`${household}/`)) continue;
-    used.add(address);
+    files.used.add(address);
     await photo(new Request(address), fetchToKeep);
   }
 }
@@ -255,7 +268,7 @@ async function keep({ open, pages = [], only = false }) {
   if (!household) return;
   const mine = ++round;
   const cache = await caches.open(PAGES);
-  const used = new Set();
+  const files = noFiles();
   const tried = new Set();
   try {
     const stamp = await stampOf(household);
@@ -309,7 +322,7 @@ async function keep({ open, pages = [], only = false }) {
           delete index.pages[path];
           await cache.delete(path);
         } else if (isPage(response) && !wentWrong(html)) {
-          await keepFilesOf(html, household, used);
+          await keepFilesOf(html, household, files);
           await keepPage(cache, path, html, response);
           index.pages[path] = [stampIn(html), Date.now()];
           for (const link of linksIn(html, household)) know(link);
@@ -319,10 +332,15 @@ async function keep({ open, pages = [], only = false }) {
       }
     };
     await Promise.all(Array.from({ length: LANES }, lane));
+    if (only) return;
+    for (const file of files.later) {
+      if (mine !== round) return;
+      await keepFile(file, files);
+    }
     const isWhole = Object.keys(index.pages).every(
       (path) => tried.has(path) || !index.pages[path],
     );
-    if (mine === round && isWhole) await tidy(cache, household, used);
+    if (mine === round && isWhole) await tidy(cache, household, files.used);
   } catch {
     // No connection, or no room. What was kept so far stays.
   }
@@ -360,7 +378,7 @@ async function keepOpened(cache, url, response) {
   await keepPage(cache, path, html, response);
   const household = HOUSEHOLD.exec(path)?.[0];
   if (!household) return;
-  await keepFilesOf(html, household, new Set());
+  await keepFilesOf(html, household, noFiles());
   const index = await readIndex(cache, household);
   index.pages[path] = [stampIn(html), Date.now()];
   await cache.put(indexOf(household), Response.json(index));

@@ -4,19 +4,23 @@ import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
 import { leftToPack, looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
-import { buildItinerary } from "@/features/itinerary/days";
+import { getTripChecks } from "@/features/itinerary/check-queries";
+import { buildItinerary, stayName } from "@/features/itinerary/days";
 import { goersIn } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
 import { SHOWS, type Show } from "@/features/itinerary/show";
+import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { problemOf, rowWords } from "@/features/plan-panel/problems";
 import { NIGHTS } from "@/features/sky/nights";
 import { type SunTimes, sunTimes } from "@/features/sky/sun";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
-import { getPlanTimings } from "@/features/travel/queries";
+import { getGround, getPlanTimings } from "@/features/travel/queries";
+import { dayEnds } from "@/features/travel/ways";
 import { getTrip } from "@/features/trips/queries";
 import { conditionFor } from "@/features/weather/conditions";
 import {
@@ -24,6 +28,7 @@ import {
   getRouteForecast,
   getSkyPlace,
 } from "@/features/weather/forecast";
+import { wornAt } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
 import { daysBetween, formatDays } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -65,18 +70,31 @@ export async function DayList({
   tools: ReactNode;
   add: ReactNode;
 }) {
-  const [trip, stops, activities, links, items, timings, people, now, menu] =
-    await Promise.all([
-      getTrip(spaceKey, tripId),
-      listStops(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      getOutfitLinks(spaceKey, tripId),
-      listPackingItems(spaceKey, tripId),
-      getPlanTimings(spaceKey, tripId),
-      listPeople(spaceKey),
-      visitorNow(),
-      tripMenu(spaceKey, tripId),
-    ]);
+  const [
+    trip,
+    stops,
+    activities,
+    links,
+    items,
+    timings,
+    people,
+    now,
+    menu,
+    { findings },
+    { ground, known },
+  ] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    getPlanTimings(spaceKey, tripId),
+    listPeople(spaceKey),
+    visitorNow(),
+    tripMenu(spaceKey, tripId),
+    getTripChecks(spaceKey, tripId),
+    getGround(spaceKey, tripId),
+  ]);
   const itinerary = buildItinerary(trip, activities);
   const legs = layOutRoute(
     stops,
@@ -112,10 +130,13 @@ export async function DayList({
   const outfits = buildOutfitViews(links, items, activities);
   const looks = looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id));
   const today = now?.slice(0, 10) ?? null;
+  const outfitById = new Map(outfits.map((outfit) => [outfit.id, outfit]));
+  const isWorn = wornAt(people);
   const pickedFor = (plan: Activity) =>
     links.activities
       .filter((link) => link.activity_id === plan.id)
-      .map((link) => link.outfit_id);
+      .map((link) => link.outfit_id)
+      .filter((id) => isWorn(plan, outfitById.get(id)));
   // An outfit with no clothes in it yet stands there only on its own.
   const wornFor = (plan: Activity) => {
     const picked = pickedFor(plan);
@@ -132,6 +153,7 @@ export async function DayList({
       0,
     );
   };
+  const goersOf = goersIn(people, outfits);
   const facts: SceneFacts = {
     spaceKey,
     trip,
@@ -140,7 +162,19 @@ export async function DayList({
     withLooks,
     wornFor,
     toPackFor,
-    goersOf: goersIn(people, outfits),
+    problemWith: (plan) => rowWords(problemOf(findings, plan.id)),
+    goersOf,
+    namesOf: (plan) => {
+      const goers = goersOf(plan);
+      return people
+        .filter(({ id }) => goers?.includes(id))
+        .map(({ name }) => name);
+    },
+    endsOf: (day) => dayEnds(ground, day, known),
+    stays: activities
+      .filter(({ category }) => category === "lodging")
+      .map(({ title }) => stayName(title)),
+    people,
     today,
   };
 
@@ -190,6 +224,7 @@ export async function DayList({
       </>
     );
   }
+  const late = <RunningLateFor spaceKey={spaceKey} tripId={tripId} />;
   return (
     <div className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+var(--tray,0rem)+4rem)] md:bg-[#545fa9]">
       {strip}
@@ -209,6 +244,7 @@ export async function DayList({
             night={nightOn(plan.day)}
             saysHow={activities.length === 0 && index === 0}
             weather={inWords(forecast?.days[plan.day])}
+            late={plan.day === today && late}
             nowOnServer={now}
             above={
               arriving && (
@@ -247,7 +283,11 @@ function TripEnd({
 }) {
   return (
     <footer className="mx-auto max-w-155 px-4 pt-6">
-      <div data-tour="plan-calendar">
+      {/* Some nights are too dark for its words. */}
+      <div
+        data-tour="plan-calendar"
+        className="rounded-2xl border border-white/85 bg-white/86"
+      >
         <CalendarLink path={calendar} />
       </div>
       {(weather || roads) && (

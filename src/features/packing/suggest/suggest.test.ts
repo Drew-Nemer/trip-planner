@@ -24,6 +24,7 @@ function plan(title: string, more: Partial<PlanFact> = {}): PlanFact {
     category: "activity",
     location: null,
     travel_mode: null,
+    goers: null,
     ...more,
   };
 }
@@ -127,6 +128,25 @@ describe("a winter weekend in the snow", () => {
     expect(get("Swimsuit")?.why).toBe("For Hot tub");
     expect(get("Ice scraper")).toBeDefined();
     expect(names).not.toContain("Tickets");
+  });
+
+  it("leaves out what is only for a plan someone doesn't go to", () => {
+    const facts = {
+      ...VERMONT,
+      plans: [
+        plan("Ski lesson", { goers: [FRIEND] }),
+        plan("Hot tub", { goers: [HER, FRIEND] }),
+      ],
+    };
+    const people = [
+      { id: HER, sex: null },
+      { id: FRIEND, sex: null },
+    ];
+    const namesFor = (who: string) => ask(facts, { people, who }).names;
+    expect(namesFor(HER)).not.toContain("Snow pants");
+    expect(namesFor(HER)).toContain("Swimsuit");
+    expect(namesFor(FRIEND)).toContain("Snow pants");
+    expect(namesFor(EACH_PERSON)).toContain("Snow pants");
   });
 
   it("offers one of each kind", () => {

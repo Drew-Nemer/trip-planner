@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type CSSProperties,
   createContext,
   type ReactNode,
   useCallback,
@@ -10,11 +11,13 @@ import {
   useState,
 } from "react";
 import { useBackCloses } from "@/components/use-back-closes";
+import { useGoOn } from "@/components/use-kept";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { type LeavePlan, OpenedPlan } from "./opened-plan";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
+import { whereTyped } from "./use-plan-edits";
 
-type Open = (planId: string, view?: PanelView) => void;
+type Open = (planId: string, view?: PanelView, night?: string) => void;
 
 const OpenContext = createContext<Open | null>(null);
 const LooksContext = createContext<Pick<TripFacts, "looks" | "people">>({
@@ -24,6 +27,23 @@ const LooksContext = createContext<Pick<TripFacts, "looks" | "people">>({
 
 /** Every outfit of the trip with its pieces, and who the people are. */
 export const useLooks = () => useContext(LooksContext);
+
+/** What the page's plans need, and the opened one just as much. */
+function Around({
+  open,
+  wardrobe,
+  children,
+}: {
+  open: Open;
+  wardrobe: Pick<TripFacts, "looks" | "people">;
+  children: ReactNode;
+}) {
+  return (
+    <OpenContext value={open}>
+      <LooksContext value={wardrobe}>{children}</LooksContext>
+    </OpenContext>
+  );
+}
 
 /** For opening a plan from code, where the thing tapped does more than that. */
 export function useOpenPlan(): Open {
@@ -36,16 +56,21 @@ export function useOpenPlan(): Open {
 export function OpenPlan({
   id,
   view,
+  night,
   label,
   className,
+  style,
   children,
 }: {
   id: string;
+  /** For a stay: the night it stands for, which has its own way there. */
+  night?: string;
   /** Goes straight to one part of it, such as its form. */
   view?: PanelView;
   /** The accessible name, when the contents do not say it. */
   label?: string;
   className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const open = useOpenPlan();
@@ -56,7 +81,8 @@ export function OpenPlan({
       aria-label={label}
       data-open-plan={id}
       className={className}
-      onClick={() => open(id, view)}
+      style={style}
+      onClick={() => open(id, view, night)}
     >
       {children}
     </button>
@@ -85,17 +111,24 @@ export function PanelHost({
   children,
   ...trip
 }: TripFacts & { plans: OpenablePlan[]; children: ReactNode }) {
-  const [opened, setOpened] = useState<{ id: string; view: PanelView } | null>(
-    null,
-  );
+  const [opened, setOpened] = useState<{
+    id: string;
+    view: PanelView;
+    night: string | null;
+  } | null>(null);
   const open = useCallback<Open>(
-    (id, view = "plan") => setOpened({ id, view }),
+    (id, view = "plan", night) => setOpened({ id, view, night: night ?? null }),
     [],
   );
   // A plan someone else has just deleted closes with it.
   const plan =
     opened && plans.find(({ activity }) => activity.id === opened.id);
   const dialog = useModal(Boolean(plan));
+  useGoOn("plan-", (part) => {
+    const { planId, view } = whereTyped(part);
+    if (!plans.some(({ activity }) => activity.id === planId)) return null;
+    return () => open(planId, view);
+  });
 
   const activities = useMemo(
     () => plans.map(({ activity }) => activity),
@@ -120,8 +153,8 @@ export function PanelHost({
   const wardrobe = useMemo(() => ({ looks, people }), [looks, people]);
 
   return (
-    <OpenContext value={open}>
-      <LooksContext value={wardrobe}>{children}</LooksContext>
+    <Around open={open} wardrobe={wardrobe}>
+      {children}
       {opened && plan && (
         // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
         <dialog
@@ -153,11 +186,12 @@ export function PanelHost({
             activities={activities}
             trip={trip}
             startsOn={opened.view}
+            night={opened.night}
             leaving={leaving}
             onClose={close}
           />
         </dialog>
       )}
-    </OpenContext>
+    </Around>
   );
 }

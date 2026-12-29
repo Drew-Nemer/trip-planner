@@ -25,7 +25,10 @@ export function watchTyping(panel: HTMLElement) {
   let touched = false;
 
   const note = (field: Field) => {
-    if (!first.has(field)) first.set(field, saidBy(field));
+    if (first.has(field)) return;
+    // Words put back after a page load are as unsaved as before it.
+    if (field.dataset.before !== undefined) touched = true;
+    first.set(field, field.dataset.before ?? saidBy(field));
   };
   for (const field of panel.querySelectorAll<Field>(FIELDS)) note(field);
 
@@ -34,9 +37,12 @@ export function watchTyping(panel: HTMLElement) {
       note(target as Field);
     }
   };
-  // The cross that closes the panel stands outside its form.
+  // A tap on a face or a color sets a field too, one nobody sees. The cross
+  // that closes the panel stands outside the form and is no touch.
   const onTouch = ({ target }: Event) => {
-    if (target instanceof Element && target.closest("form")) touched = true;
+    if (target instanceof Element && target.closest(`form, ${FIELDS}`)) {
+      touched = true;
+    }
   };
   panel.addEventListener("focusin", onFocus);
   for (const touch of TOUCHES) panel.addEventListener(touch, onTouch);

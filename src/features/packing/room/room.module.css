@@ -39,6 +39,9 @@
 .bed[data-foot="typing"] {
   --shelf: 15rem;
 }
+.scene[data-foot="typing"][data-sorts] {
+  --shelf: 20.5rem;
+}
 html[data-keyboard] :is(.scene, .bed)[data-foot="typing"] {
   --shelf: 12.25rem;
 }
@@ -101,13 +104,13 @@ html[data-keyboard] :is(.scene, .bed)[data-foot="typing"] {
 .lying {
   position: absolute;
   z-index: calc(var(--row) + 1);
-  top: calc((217 + var(--y)) * var(--u));
-  left: calc((44 + var(--x)) * var(--u));
+  top: calc((var(--floor-y, 217) + var(--y)) * var(--u));
+  left: calc((var(--floor-x, 44) + var(--x)) * var(--u));
   width: calc(var(--w) * var(--u));
   height: calc(var(--h) * var(--u));
 }
 .lying > button {
-  --along: calc((var(--x) + var(--w) / 2) / 302);
+  --along: calc((var(--x) + var(--w) / 2) / var(--floor-w, 302));
   position: relative;
   width: 100%;
   height: 100%;
@@ -194,6 +197,39 @@ div > .nameTag {
 .plate > span {
   color: var(--muted-foreground);
 }
+/* A small bag in front of the clothes, with the same plate. */
+.organizer {
+  --high: calc(var(--h) * var(--u));
+  --across: calc(var(--w) * var(--u) * 0.94);
+}
+.organizer button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.organizer .plate {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.closed {
+  position: relative;
+  display: block;
+  filter: drop-shadow(0 3px 3px rgb(74 48 28 / 0.36));
+  transition: transform 200ms var(--spring);
+}
+.organizer [data-over] .closed,
+.organizer[data-aimed] .closed {
+  transform: scale(1.06);
+}
+.organizer[data-aimed] button {
+  border-radius: calc(14 * var(--u));
+  outline: 3px solid #fffdf8;
+  box-shadow: 0 0 1.25rem 0.5rem rgb(255 253 248 / 0.75);
+}
 /* The label sewn into someone's clothes, in a bag that several people share. */
 .ownerLabel {
   position: absolute;
@@ -229,6 +265,21 @@ div > .nameTag {
   .scene[data-foot="typing"] .shelf > section > :not(:first-child) {
     display: none;
   }
+}
+/* Small bags to put in the open one. A phone's keyboard leaves no room for
+   them, and a word on the line above opens them instead. */
+.sortRow {
+  padding-top: 0.5rem;
+}
+.sortLink,
+html[data-keyboard] .sortRow {
+  display: none;
+}
+html[data-keyboard] .sortLink {
+  display: contents;
+}
+.sortPicture {
+  filter: drop-shadow(0.1875rem 0.125rem 0.125rem rgb(96 72 44 / 0.3));
 }
 /* The way to add is the first thing on the shelf, in the ink of the one main
    action. */
@@ -313,19 +364,23 @@ div > .nameTag {
     border-radius: calc(22 * var(--u));
   }
   .lying {
-    top: calc((332 + var(--wide-y)) * var(--u));
-    left: calc((60 + var(--wide-x)) * var(--u));
+    top: calc((var(--floor-y, 332) + var(--wide-y)) * var(--u));
+    left: calc((var(--floor-x, 60) + var(--wide-x)) * var(--u));
     width: calc(var(--wide-w) * var(--u));
     height: calc(var(--wide-h) * var(--u));
   }
   .lying > button {
-    --along: calc((var(--wide-x) + var(--wide-w) / 2) / 620);
+    --along: calc((var(--wide-x) + var(--wide-w) / 2) / var(--floor-w, 620));
   }
   .fanned {
     top: calc(var(--wide-y) * var(--u));
     left: calc(var(--wide-x) * var(--u));
     width: calc(var(--wide-w) * var(--u));
     height: calc(var(--wide-h) * var(--u));
+  }
+  .organizer {
+    --high: calc(var(--wide-h) * var(--u));
+    --across: calc(var(--wide-w) * var(--u) * 0.94);
   }
   .plate {
     font-size: 14px;
@@ -375,6 +430,77 @@ div > .nameTag {
   }
 }
 
+/* ---- A small bag, open ---------------------------------------------------- */
+
+/* The same drawing on every screen, over the bag it lies in. */
+.case.small {
+  --u: min(100cqw / 390, 100cqh / 440);
+  top: calc(50cqh - 220 * var(--u));
+  bottom: auto;
+  left: calc(50% - 195 * var(--u));
+  width: calc(390 * var(--u));
+  height: calc(440 * var(--u));
+  pointer-events: none;
+}
+.small > * {
+  pointer-events: auto;
+}
+.small > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.small > .front {
+  z-index: 15;
+}
+.small > .body {
+  position: absolute;
+  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  touch-action: none;
+}
+.small > .inside {
+  touch-action: none;
+  top: calc(var(--floor-y) * var(--u));
+  left: calc(var(--floor-x) * var(--u));
+  width: calc(var(--floor-w) * var(--u));
+  height: calc(var(--floor-h) * var(--u));
+}
+.beside {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.behind {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  filter: blur(9px);
+}
+/* On a computer: which small bag a thing on the shelf goes in. */
+.goesIn {
+  display: none;
+}
+@media (min-width: 64rem) {
+  /* In the corner of the picture, clear of the thing's name. */
+  :has(> .goesIn) {
+    position: relative;
+  }
+  .goesIn {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    display: block;
+  }
+}
+
 /* ---- The same bag, small, in the View menu ------------------------------- */
 
 .mini {
@@ -392,6 +518,8 @@ div > .nameTag {
   height: 100%;
 }
 .mini .lying {
+  --high: calc(var(--h) * var(--u));
+  --across: calc(var(--w) * var(--u) * 0.94);
   top: calc((217 + var(--y)) * var(--u));
   left: calc((44 + var(--x)) * var(--u));
   width: calc(var(--w) * var(--u));

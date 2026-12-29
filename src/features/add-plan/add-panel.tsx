@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   type ReactNode,
@@ -11,18 +12,26 @@ import {
   useState,
   useTransition,
 } from "react";
+import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { useGoOn } from "@/components/use-kept";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
-import type { Reading } from "@/features/confirmations/read";
 import type { Stamp } from "@/lib/clock";
 import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
-import { ADDS, type Adds, type Asked, HostContext } from "./adding";
+import {
+  ADDS,
+  type Adds,
+  type Asked,
+  HostContext,
+  useStartAdding,
+} from "./adding";
+import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable, Named } from "./other-chips";
-import { readPasted, SeveralPlans } from "./pasted";
+import { type Pasted, readPasted } from "./pasted";
 import lookPicture from "./pictures/add-look.webp";
 import planPicture from "./pictures/add-plan.webp";
 import todoPicture from "./pictures/add-to-do.webp";
@@ -34,6 +43,11 @@ import { usePlanWay } from "./use-plan-way";
 import { useTodoWay } from "./use-todo-way";
 import type { Saved, Way } from "./way";
 
+/** The tickets are only fetched once a journey of several is pasted. */
+const SeveralBookings = dynamic(() =>
+  import("./several-bookings").then((module) => module.SeveralBookings),
+);
+
 const PICTURES: Record<Adds, { name: string; picture: typeof planPicture }> = {
   plan: { name: "Plan", picture: planPicture },
   look: { name: "Look", picture: lookPicture },
@@ -42,6 +56,8 @@ const PICTURES: Record<Adds, { name: string; picture: typeof planPicture }> = {
 };
 /** How long something can be taken back. */
 const UNDO_MS = 10_000;
+/** From this many letters on, the line needs a smaller size to show them. */
+const LONG_LINE = 18;
 /** More than this in one paste is a booking or a list, not a name. */
 const LONG_PASTE = 60;
 const NOT_A_BOOKING =
@@ -76,11 +92,14 @@ export function AddPanel(to: AddingTo) {
 
   const [adds, setAdds] = useState<Adds>("plan");
   const [text, setText] = useState("");
-  /** What was typed for the other three, for when their page is back. */
-  const [left, setLeft] = useState<Partial<Record<Adds, string>>>({});
+  /**
+   * What was typed for the other three, for when their page is back. Null
+   * until it first opens, when it takes up what this phone kept.
+   */
+  const [left, setLeft] = useState<Lines | null>(null);
   const [near, setNear] = useState(days[0]);
   const [note, setNote] = useState<string | null>(null);
-  const [several, setSeveral] = useState<Reading | null>(null);
+  const [several, setSeveral] = useState<Pasted | null>(null);
   const [holdToPaste, setHoldToPaste] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [isSaving, startSaving] = useTransition();
@@ -110,7 +129,9 @@ export function AddPanel(to: AddingTo) {
   if (asked !== opened) {
     setOpened(asked);
     if (asked) {
-      const kept = { ...left, [adds]: text };
+      const kept = left
+        ? { ...left, [adds]: text }
+        : unpackLines(readTyped(linesOf(tripId))).lines;
       const words = kept[asked.adds] ?? "";
       const on = [asked.near, today].find((day) => day && days.includes(day));
       setLeft({ ...kept, [asked.adds]: "" });
@@ -125,6 +146,18 @@ export function AddPanel(to: AddingTo) {
   }
 
   const isOpen = asked !== null;
+  useEffect(() => {
+    if (!left) return;
+    keepTyped(linesOf(tripId), packLines(adds, { ...left, [adds]: text }), {
+      told: !isOpen,
+    });
+  }, [tripId, left, adds, text, isOpen]);
+  const startAdding = useStartAdding();
+  useGoOn(linesOf(tripId), (_, kept) => {
+    const { adds } = unpackLines(kept);
+    return () => startAdding({ adds });
+  });
+
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog);
   // In the same moment as the tap, or a phone won't bring its keyboard up.
@@ -195,6 +228,8 @@ export function AddPanel(to: AddingTo) {
 
   function undo({ undo: back, ...it }: Done, isPanelOpen: boolean) {
     setDone(null);
+    // Undo itself goes away, and the words come back to be changed.
+    if (isPanelOpen) line.current?.focus();
     startSaving(async () => {
       if (!back) return;
       if (!(await saved(back))) return setDone({ undo: back, ...it });
@@ -207,7 +242,10 @@ export function AddPanel(to: AddingTo) {
 
   async function paste(raw: string) {
     const read = await readPasted(raw, days);
-    if (read.several) return setSeveral(read.several);
+    if (read.several) {
+      setAdds("plan");
+      return setSeveral(read);
+    }
     if (read.booking) {
       setAdds("plan");
       setText(plan.fill(read.booking));
@@ -241,7 +279,6 @@ export function AddPanel(to: AddingTo) {
       onClose={(event) => {
         if (!hasClosed(event)) return;
         close();
-        setSeveral(null);
         if (done?.undo) {
           toast(done.words, {
             action: { label: "Undo", onClick: () => undo(done, false) },
@@ -256,9 +293,10 @@ export function AddPanel(to: AddingTo) {
       }}
     >
       <div className={styles.card}>
-        {several ? (
-          <SeveralPlans
-            found={several}
+        {several?.several && adds === "plan" ? (
+          <SeveralBookings
+            bookings={several.several}
+            note={several.note}
             days={days}
             onAdd={async (plans) => {
               const { added } = await addReadPlans(spaceKey, tripId, plans);
@@ -276,7 +314,7 @@ export function AddPanel(to: AddingTo) {
                 bringBack: () => {},
               });
             }}
-            onDone={() => setSeveral(null)}
+            onLeave={() => setSeveral(null)}
           />
         ) : (
           <>
@@ -296,7 +334,7 @@ export function AddPanel(to: AddingTo) {
                 autoComplete="off"
                 enterKeyHint="done"
                 maxLength={2000}
-                className="as-typed"
+                className={`as-typed ${text.length >= LONG_LINE ? styles.long : ""}`}
                 onChange={(event) => {
                   const { value } = event.target;
                   setText(value);

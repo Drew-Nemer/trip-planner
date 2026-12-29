@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckToggle } from "@/components/check-toggle";
-import { toast } from "@/components/kit/toast-store";
+import { toastUndo } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 
 /**
@@ -24,11 +24,11 @@ export function TodoTick({
       onChange={async (done) => {
         await setDone(done);
         if (done) {
-          toast(`${title}: done`, {
-            action: {
-              label: "Undo",
-              onClick: () => saved(() => setDone(false)),
-            },
+          toastUndo({
+            kind: "todo-done",
+            words: (count) =>
+              count === 1 ? `${title}: done` : `${count} done`,
+            undo: () => saved(() => setDone(false)),
           });
         }
       }}

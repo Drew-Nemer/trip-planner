@@ -2,6 +2,7 @@ import "server-only";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS } from "@/components/icons";
 import { frost } from "@/components/kit/day";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { tripMenu } from "@/features/navigation/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { sceneryFor } from "@/features/pictures/scenery";
@@ -12,7 +13,7 @@ import { visitorNow } from "@/lib/visitor-clock";
 import { minutesOf } from "../place";
 import { EVERYONE } from "../wardrobe/hrefs";
 import type { WardrobeProps } from "../wardrobe/read";
-import { AddLook, WardrobeView } from "../wardrobe/wardrobe";
+import { WardrobeView } from "../wardrobe/wardrobe";
 import { whoseLook } from "../whose-look";
 import { Carousel } from "./carousel";
 import { daysOf } from "./days-of";
@@ -44,7 +45,7 @@ export async function LooksInPlace({
           tripId={trip.id}
           title="Outfits"
           tools={<WardrobeView {...wardrobe} />}
-          add={<AddLook {...wardrobe} />}
+          add={<AddAnything page="outfits" who={person?.id} />}
         />
         <div className="relative grid min-h-dvh place-items-center px-4">
           <SceneryPicture scene={scene} />

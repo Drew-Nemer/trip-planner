@@ -37,7 +37,7 @@ import { hourOf, lightOutside } from "./light";
 import { OpenedRoom } from "./opened-room";
 import { isClear, PLACES, type Place } from "./places";
 import { Shelf } from "./shelf";
-import type { Said } from "./steps";
+import { isDeparture, type Said } from "./steps";
 import { namesOf } from "./things";
 import { countdown, onTheDay, theDayBefore, whereAndWhen } from "./words";
 
@@ -61,7 +61,8 @@ export type CheckoutProps = {
   worn: string[];
   people: { id: string; name: string }[];
   leavers: Leaver[];
-  bags: StandingBag[];
+  /** With the bag each one lies in, if it lies in one. */
+  bags: (StandingBag & { inside: string | null })[];
   /** Who gifts are likely for. */
   whoFor: string[];
   /** How far along the journey someone said they were. */
@@ -225,7 +226,14 @@ export function Checkout(props: CheckoutProps) {
   const snow = props.scene.startsWith("snowy");
   const night = light === "night" && !outside;
 
-  const left = now?.today === day ? countdown(leaving, now.minutes) : null;
+  const left =
+    now?.today === day
+      ? countdown(
+          leaving,
+          now.minutes,
+          props.ride !== null && isDeparture(leaving, props.ride),
+        )
+      : null;
   const strip =
     evening && now
       ? theDayBefore(leaving, word, now.today)
@@ -307,7 +315,8 @@ export function Checkout(props: CheckoutProps) {
           snow={snow}
           dark={light !== "day"}
           leavers={props.leavers}
-          bags={props.bags}
+          // A pouch in the suitcase is not one more to carry.
+          bags={props.bags.filter((bag) => !bag.inside)}
         />
       ) : (
         house()

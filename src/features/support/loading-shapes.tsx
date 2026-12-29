@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { frost } from "@/components/kit/day/frost";
 import { TicketPaper } from "@/features/bookings/ticket-paper";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import { TODO_COLUMN } from "@/features/todos/column";
 import trips from "@/features/trips/trip-pictures.module.css";
 import { useSeenTrip } from "./seen-trip";
 import { OutlineMark } from "./underway";
@@ -13,36 +14,8 @@ const BLOCK = "rounded bg-line";
 const SKY = "bg-linear-to-b from-[#cfe0ea] to-[#eef3f7]";
 const COLUMNS = ["one", "two", "three"];
 
-/** The calendar on its way: its days side by side, with a few plans in them. */
-function CalendarShape() {
-  return (
-    <div className="grid grid-cols-3 gap-2 pl-10">
-      {COLUMNS.map((column, at) => (
-        <div key={column}>
-          <div className={`h-7 w-16 ${BLOCK}`} />
-          <div
-            className="mt-6 h-20 rounded-xl bg-white shadow-sm"
-            style={{ marginTop: `${1.5 + at * 2.5}rem` }}
-          />
-          <div className="mt-10 h-28 rounded-xl bg-white shadow-sm" />
-          <div className="mt-6 h-16 rounded-xl bg-white shadow-sm" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function CardsShape() {
-  return (
-    <div className="space-y-3">
-      <div className="h-20 rounded-2xl bg-line/70" />
-      <div className="h-20 rounded-2xl bg-line/70" />
-    </div>
-  );
-}
-
 /** The to-dos on their way: the trip's scenery, and the panel they stand on. */
-function TodosShape() {
+export function TodosShape() {
   const seen = useSeenTrip(usePathname().split("/")[4]);
   return (
     <>
@@ -54,18 +27,19 @@ function TodosShape() {
           />
         )}
       </div>
-      <div className={`${frost("open")} h-39 max-w-2xl rounded-3xl`} />
+      <div className={TODO_COLUMN}>
+        <div className={`${frost("open")} h-39 rounded-3xl`} />
+      </div>
     </>
   );
 }
 
 /** The outline of whichever of the trip's reading pages is on its way. */
 export function TripPageShape() {
-  const area = usePathname().split("/")[5];
-  if (area === "todos") return <TodosShape />;
   return (
-    <div className="animate-pulse">
-      {area === "schedule" ? <CalendarShape /> : <CardsShape />}
+    <div className="animate-pulse space-y-3">
+      <div className="h-20 rounded-2xl bg-line/70" />
+      <div className="h-20 rounded-2xl bg-line/70" />
     </div>
   );
 }

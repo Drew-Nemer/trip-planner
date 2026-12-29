@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
-import { addReturnToStay, deleteActivity } from "@/features/itinerary/actions";
-import { BackToStay } from "@/features/itinerary/back-to-stay";
-import { type ItineraryDay, stayPhrase } from "@/features/itinerary/days";
+import {
+  type ItineraryDay,
+  stayPhrase,
+  stayWord,
+} from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
 import type { GoersOf } from "@/features/itinerary/goers";
-import { isMoment, isReturn } from "@/features/itinerary/kinds";
+import { isMoment, isReturn, isWayBack } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
@@ -14,19 +16,28 @@ import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
-import {
-  formatDrive,
-  journeyWords,
-  type PlanTiming,
-} from "@/features/travel/timing";
+import { journeyWords, type PlanTiming } from "@/features/travel/timing";
+import type { DayEnds } from "@/features/travel/ways";
 import type { Stamp } from "@/lib/clock";
-import type { Activity, Trip } from "@/lib/database.types";
-import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
+import type { Activity, Person, Trip } from "@/lib/database.types";
+import {
+  addDays,
+  daysBetween,
+  formatMonthDay,
+  formatWeekday,
+} from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DaySky } from "./day-sky";
 import { PlanBar } from "./plan-bar";
 import { MOST_STANDING, toMinutes } from "./row-style";
-import { isEarlier, type SceneRow, withEnds, withLine } from "./scene";
+import {
+  type Bar,
+  isEarlier,
+  type SceneRow,
+  withEnds,
+  withLine,
+} from "./scene";
+import { sideBySide, whoIn } from "./side-by-side";
 import { LineTag, SkyLine } from "./sky-line";
 import { Tonight } from "./tonight";
 
@@ -43,8 +54,17 @@ export type SceneFacts = {
   wornFor: (plan: Activity) => string[];
   /** Pieces of those outfits still to pack; 0 until the plan is near. */
   toPackFor: (plan: Activity) => number;
+  /** What doesn't work about a plan, in a few words, or null. */
+  problemWith: (plan: Activity) => string | null;
   /** Who goes to a plan, so two for different people are no clash. */
   goersOf: GoersOf;
+  /** Their names. */
+  namesOf: (plan: Activity) => string[];
+  /** Where a day starts and ends, and the ways between that and its plans. */
+  endsOf: (day: string) => DayEnds;
+  /** The names of the places they stay in on this trip. */
+  stays: string[];
+  people: Person[];
   /** Today where the traveller is, when that is known. */
   today: string | null;
 };
@@ -57,9 +77,6 @@ export type BuiltRows = {
 
 /** A plan with no end time is taken to be over an hour after it starts. */
 const USUAL = 60;
-
-/** Out later than this, the way back is worth planning. */
-const LATE = 20 * 60;
 
 /**
  * Whether a check-out belongs just above this plan: the plan is the first
@@ -80,20 +97,11 @@ function comesBefore(
   return !after(plan) && (planBefore === undefined || after(planBefore));
 }
 
-/** What is wrong with when a plan is, in a few words, or null. */
-function problemWith(glue: Glue | undefined): string | null {
-  if (!glue) return null;
-  if (glue.wait !== null && glue.wait < 0) {
-    return `Leaves ${formatDrive(-glue.wait)} before the last one arrives`;
-  }
-  if (glue.wait === 0) return "Leaves just as the last one arrives";
-  if (glue.overlap) {
-    return `Overlaps ${glue.overlap.title} by ${formatDrive(glue.overlap.minutes)}`;
-  }
-  if (glue.late) {
-    return `Time to leave ${formatDrive(glue.late.minutes)} before ${glue.late.title} ends`;
-  }
-  return null;
+/** When a plan ends, if that is known. An end before the start is tomorrow. */
+function endOf({ start_time, end_time }: Activity): number | null {
+  if (!start_time || !end_time) return null;
+  const end = toMinutes(end_time);
+  return end > toMinutes(start_time) ? end : 24 * 60;
 }
 
 /** When the last thing of the day is over. */
@@ -145,6 +153,7 @@ export function buildRows(
   // A check-out is part of a stay, so it shows with the stays.
   const checkingOut = !narrowed || show === "stays" ? plan.checkingOut : [];
   const glue = glueFor(happening, timings, facts.goersOf);
+  const pairs = sideBySide(plans, facts.goersOf);
 
   // Packing up is worth offering from the evening before, on that way out.
   const away = facts.today === null ? null : daysBetween(facts.today, plan.day);
@@ -162,6 +171,8 @@ export function buildRows(
       <SkyLine
         picture={OBJECTS.suitcase}
         opens={stay.id}
+        // Its way there is last night's.
+        night={addDays(plan.day, -1)}
         // With no time yet, adding it is the thing to do.
         view={stay.end_time ? "plan" : "when"}
         href={packUp}
@@ -172,15 +183,31 @@ export function buildRows(
       </SkyLine>,
     );
 
+  /** "the lodge" or "home", when that is what they leave for a plan. */
+  const baseIn = ({ from }: PlanTiming): string | null =>
+    from === "home" ? from : facts.stays.includes(from) ? stayWord(from) : null;
+  // The line about leaving home is also the way to the bags.
+  let leftHome = false;
+
   plans.forEach((activity, index) => {
     for (const stay of checkingOut) {
       if (comesBefore(stay, activity, plans[index - 1])) addCheckOut(stay);
     }
+    const before = plans[index - 1];
+    const first = before && pairs.get(before.id) === activity ? before : null;
+    const paired = first !== null || pairs.has(activity.id);
     const between = glue.get(activity.id);
     if (between && !narrowed) {
-      addBetween(activity, between, timings.get(activity.id));
+      addBetween(
+        activity,
+        between,
+        timings.get(activity.id),
+        paired ? facts.namesOf(activity).join(" and ") : null,
+        first,
+      );
     }
-    addPlan(activity, narrowed ? null : problemWith(between));
+    // The second of two that share a row came with the first.
+    if (!first) addPlan(activity, pairs.get(activity.id));
   });
   for (const stay of checkingOut) {
     const placed = plans.some((_, index) =>
@@ -188,13 +215,17 @@ export function buildRows(
     );
     if (!placed) addCheckOut(stay);
   }
-  for (const maybe of maybes) addPlan(maybe, null);
+  for (const maybe of maybes) addPlan(maybe);
 
   /** What comes before a plan: time to spare, getting ready, setting off. */
   function addBetween(
     activity: Activity,
     { free, wait, readyAt, changing, leaveAt }: Glue,
     timing: PlanTiming | undefined,
+    /** Whose it is, when somebody else has a plan in the same hour. */
+    who: string | null,
+    /** The plan it shares a row with, which is there already. */
+    beside: Activity | null,
   ) {
     const start = activity.start_time ? toMinutes(activity.start_time) : null;
     const opens = readyAt ?? leaveAt ?? activity.start_time;
@@ -223,32 +254,49 @@ export function buildRows(
     const line = (kind: string, clock: string | null, node: ReactNode) => {
       const key = `${kind}-${activity.id}`;
       const at = clock ? toMinutes(clock) : null;
-      rows = withLine(rows, { key, type: "line", at });
+      const row = { key, type: "line" as const, at };
+      const shared = beside
+        ? rows.findIndex((other) => other.key === `plan-${beside.id}`)
+        : -1;
+      // What comes before either of two plans stands above them both.
+      rows =
+        shared < 0 || isEarlier(rows, at)
+          ? withLine(rows, row)
+          : rows.toSpliced(shared, 0, row);
       nodes[key] = node;
     };
     // Right above its plan the line needs no name; above another it does.
     const early = isEarlier(rows, opens ? toMinutes(opens) : null);
     const named = (word: string) => (
-      <span className={early ? "" : "sr-only"}>
+      <span className={early && !who ? "" : "sr-only"}>
         {" "}
         {word} {activity.title}
       </span>
     );
+    /** "June: get changed". */
+    const said = (words: string) =>
+      who ? `${who}: ${words[0].toLowerCase()}${words.slice(1)}` : words;
     if (readyAt) {
       line(
         "ready",
         readyAt,
         <SkyLine picture={OBJECTS.ready} opens={activity.id}>
-          {changing ? "Get changed" : "Get ready"}
+          {said(changing ? "Get changed" : "Get ready")}
           {named("for")}
         </SkyLine>,
       );
     }
-    if (timing) {
+    // A way back is itself the line that says how long it takes.
+    if (timing && !isWayBack(activity)) {
+      const base = baseIn(timing);
+      const packs = first && base === "home" && leaveAt ? packUp : undefined;
+      if (packs) leftHome = true;
       line(
         "leave",
         leaveAt,
         <SkyLine
+          href={packs}
+          aside={packs && <PackUp />}
           picture={
             timing.mode === "walk"
               ? OBJECTS.tour
@@ -262,59 +310,95 @@ export function buildRows(
         >
           {/* The time to spare, and whether this is a guess, are in the opened
               plan. With no time to leave by, where it is from says more. */}
-          {leaveAt && "Leave, "}
-          {journeyWords(
-            { ...timing, spareMinutes: null, guess: false },
-            leaveAt ? undefined : timing.from,
-          )}
+          {leaveAt
+            ? said(base ? `Leave ${base}, ` : "Leave, ")
+            : who && `${who}: `}
+          <span className="whitespace-nowrap">
+            {journeyWords({ ...timing, spareMinutes: null, guess: false })}
+          </span>
+          {!leaveAt && ` from ${timing.from}`}
           {named("to")}
         </SkyLine>,
       );
     }
   }
 
-  function addPlan(activity: Activity, problem: string | null) {
-    const key = `plan-${activity.id}`;
+  function addPlan(activity: Activity, other?: Activity) {
     const maybe = activity.status === "idea";
     const at = activity.start_time ? toMinutes(activity.start_time) : null;
     if (isMoment(activity) && !maybe) {
+      const key = `plan-${activity.id}`;
       add({ key, type: "line", at }, <Moment plan={activity} />);
       return;
     }
+    if (isWayBack(activity)) {
+      const key = `plan-${activity.id}`;
+      const timing = timings.get(activity.id);
+      add(
+        {
+          key,
+          type: "line",
+          at: timing?.leaveBy ? toMinutes(timing.leaveBy) : at,
+        },
+        <WayBackLine plan={activity} timing={timing} />,
+      );
+      return;
+    }
+    // Two that don't start together each say when they do.
+    const withStart = other && other.start_time !== activity.start_time;
+    const ends = [endOf(activity), other ? endOf(other) : 0];
+    add({
+      ...addBar(activity, other && { withStart }),
+      type: "bar",
+      // A maybe takes up no time: it waits at the end of the day.
+      at: maybe ? null : at,
+      until: ends.reduce(
+        (last, end) =>
+          last === null || end === null ? null : Math.max(last, end),
+        maybe ? null : 0,
+      ),
+      maybe,
+      part: maybe ? null : partOfDay(activity),
+      beside: other && addBar(other, { withStart }),
+    });
+  }
+
+  /** Draws a plan, and says what its row has to know of it. */
+  function addBar(activity: Activity, half?: { withStart?: boolean }): Bar {
+    const key = `plan-${activity.id}`;
     const worn = facts.wornFor(activity);
-    const end = activity.end_time ? toMinutes(activity.end_time) : null;
-    add(
-      {
-        key,
-        type: "bar",
-        // A maybe takes up no time: it waits at the end of the day.
-        at: maybe ? null : at,
-        until:
-          maybe || end === null || at === null
-            ? null
-            : end > at
-              ? end
-              : 24 * 60,
-        standing: withLooks ? Math.min(worn.length, MOST_STANDING) : 0,
-        maybe,
-        part: maybe ? null : partOfDay(activity),
-        moves:
-          activity.status !== "skipped" && !isFixed(activity, trip.travel_mode),
-        overAt: overAt(activity, plan.activities),
-        done: activity.status === "done",
-      },
+    nodes[key] = (
       <PlanBar
         plan={activity}
+        people={facts.people}
         worn={worn}
         withLooks={withLooks}
         toPack={facts.toPackFor(activity)}
-        problem={problem}
-      />,
+        problem={
+          narrowed || activity.status === "idea"
+            ? null
+            : facts.problemWith(activity)
+        }
+        half={
+          half && {
+            withStart: Boolean(half.withStart),
+            who: whoIn(activity.title, facts.namesOf(activity)),
+          }
+        }
+      />
     );
+    return {
+      key,
+      standing: withLooks ? Math.min(worn.length, MOST_STANDING) : 0,
+      moves:
+        activity.status !== "skipped" && !isFixed(activity, trip.travel_mode),
+      overAt: overAt(activity, plan.activities),
+      done: activity.status === "done",
+    };
   }
 
   if (narrowed) return { rows, nodes };
-  if (first && packUp && happening.length > 0) {
+  if (first && packUp && !leftHome && happening.length > 0) {
     const row: SceneRow = { key: "leaving-home", type: "line", at: null };
     rows.unshift(row);
     nodes[row.key] = (
@@ -332,7 +416,10 @@ export function buildRows(
       lastKnown: end?.known,
       // The way there starts the trip, and the way home ends it.
       coming: first && timed[0]?.category === "travel",
-      leaving: last && goesHome?.category === "travel" && !isReturn(goesHome),
+      leaving:
+        last &&
+        goesHome?.category === "travel" &&
+        (goesHome.goes_to === "home" || !isReturn(goesHome)),
     }),
     nodes,
   };
@@ -351,17 +438,30 @@ function PackUp() {
   );
 }
 
-/** Whether the day ends late and somewhere else than where they sleep. */
-function endsAway(happening: Activity[], stay: Activity): boolean {
-  const last = happening.findLast((plan) => plan.start_time);
-  const end = last && lastEnd([last]);
-  return Boolean(
-    last?.location &&
-      last.category !== "lodging" &&
-      last.location !== stay.location &&
-      !isReturn(last) &&
-      end &&
-      end.at > LATE,
+/** Going back between two plans: "Back to the lodge, 7 min by taxi". */
+function WayBackLine({
+  plan,
+  timing,
+}: {
+  plan: Activity;
+  timing: PlanTiming | undefined;
+}) {
+  const skipped = plan.status === "skipped";
+  return (
+    <SkyLine picture={OBJECTS.house} opens={plan.id} tour="plan-move">
+      <span className={skipped ? "opacity-70" : ""}>
+        {plan.title}
+        {timing && (
+          <>
+            ,{" "}
+            <span className="whitespace-nowrap">
+              {journeyWords({ ...timing, spareMinutes: null, guess: false })}
+            </span>
+          </>
+        )}
+        {skipped && <span className="sr-only">, skipped</span>}
+      </span>
+    </SkyLine>
   );
 }
 
@@ -407,6 +507,7 @@ export function DayScene({
   above,
   below,
   night,
+  late,
   nowOnServer,
 }: {
   plan: ItineraryDay;
@@ -425,15 +526,13 @@ export function DayScene({
   below?: ReactNode;
   /** The place they sleep in that night. */
   night: Night;
+  /** What to do when they are behind, on the line of now. */
+  late?: ReactNode;
   nowOnServer: Stamp | null;
 }) {
-  const { spaceKey, show } = facts;
+  const { show, today } = facts;
   const { day, staying } = plan;
   const withStays = show === "all" || show === "stays";
-  const happening = plan.activities.filter(
-    (a) => a.status !== "idea" && a.status !== "skipped",
-  );
-  const lastStay = staying.at(-1);
   return (
     <DaySky
       day={day}
@@ -451,23 +550,11 @@ export function DayScene({
       saysHow={saysHow}
       above={above}
       night={night}
+      late={late}
       nowOnServer={nowOnServer}
     >
       {withStays && (
-        <Tonight
-          stays={staying}
-          day={day}
-          wayBack={
-            lastStay &&
-            endsAway(happening, lastStay) && (
-              <BackToStay
-                stay={stayPhrase(lastStay.title)}
-                onAdd={addReturnToStay.bind(null, spaceKey, lastStay.id, day)}
-                onUndo={deleteActivity.bind(null, spaceKey)}
-              />
-            )
-          }
-        />
+        <Tonight stays={staying} ends={facts.endsOf(day)} today={today} />
       )}
       {below}
     </DaySky>

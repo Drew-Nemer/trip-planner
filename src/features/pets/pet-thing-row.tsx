@@ -1,11 +1,11 @@
 import { Pencil } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
-import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { Sheet } from "@/components/sheet";
-import { removePetThing, renamePetThing, setPetThingReady } from "./actions";
+import { renamePetThing, setPetThingReady } from "./actions";
 import type { PetThing } from "./care";
 import { ReadyToggle } from "./ready-toggle";
+import { RemoveThing } from "./remove-thing";
 
 /** One thing on a pet's list: a tap makes it ready, the pencil changes it. */
 export function PetThingRow({
@@ -36,14 +36,7 @@ export function PetThingRow({
           action={renamePetThing.bind(null, spaceKey, thing.id)}
           submitLabel="Save"
           className="space-y-4"
-          footer={
-            <ConfirmButton
-              action={removePetThing.bind(null, spaceKey, thing.id)}
-              confirmLabel="Tap again to remove"
-            >
-              Remove
-            </ConfirmButton>
-          }
+          footer={<RemoveThing spaceKey={spaceKey} thing={thing} />}
         >
           <Field label="What" hint="kept for every trip">
             <input

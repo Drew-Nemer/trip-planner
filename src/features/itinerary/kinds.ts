@@ -313,9 +313,28 @@ const RETURN = /^(?:back|return(?:ing)?|head(?:ing)? back|go(?:ing)? back)\b/i;
  * lodge". It starts wherever the day's last plan was, never from the stay.
  */
 export function isReturn(
-  activity: Pick<Activity, "title" | "category">,
+  activity: Pick<Activity, "title" | "category"> &
+    Partial<Pick<Activity, "goes_to">>,
 ): boolean {
+  // "Taxi home" is one too, once it says that home is where it goes.
+  if (activity.goes_to && activity.category === "travel") return true;
   return activity.category !== "lodging" && RETURN.test(activity.title.trim());
+}
+
+/**
+ * True for a way back that is only that: it goes to where they are staying,
+ * or home, with nothing booked for it. It is a line in the day, not a plan
+ * to look at.
+ */
+export function isWayBack(
+  activity: Pick<Activity, "category" | "goes_to" | "status">,
+): boolean {
+  return (
+    activity.category === "travel" &&
+    activity.goes_to !== null &&
+    activity.status !== "booked" &&
+    activity.status !== "idea"
+  );
 }
 
 /** Where a trip back ends: "Back to the Fieldstone Lodge" is "Fieldstone Lodge". */

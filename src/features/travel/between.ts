@@ -30,7 +30,7 @@ export type Roads = {
 };
 
 /** Roads are longer than the straight line between two places. */
-const DETOUR = 1.4;
+export const DETOUR = 1.4;
 /** The same limit the leave-by times use for a drive within a day. */
 const LONGEST_DRIVE = 240;
 

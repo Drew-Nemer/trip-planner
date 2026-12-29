@@ -8,6 +8,7 @@ import { AREA_ICONS } from "@/components/icons";
 import { useToday } from "@/components/use-today";
 import type { Trip } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 import { type MenuProps, TripMenu } from "./trip-menus";
 import { useKept, useTripBack, useTripHome } from "./trip-place";
 import {
@@ -30,6 +31,22 @@ type Area = {
   left?: number;
   current: boolean;
 };
+
+/** The tag with how many things are left to do in an area, on its corner. */
+function Left({ count, className }: { count?: number; className: string }) {
+  if (!count) return null;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute grid h-4.5 min-w-4.5 place-items-center rounded-[7px] bg-(--to-pack-tag,#c22e18) px-1 text-[11px] leading-none font-bold text-(--to-pack-ink,#fff) tabular-nums",
+        className,
+      )}
+    >
+      {count}
+    </span>
+  );
+}
 
 /**
  * How you move around a trip. Its three areas are what you will do, what you
@@ -153,14 +170,10 @@ export function TripNav({
               <Link {...link(index)} draggable={false} className="area-link">
                 <span className="relative">
                   <Icon className="size-6.25" strokeWidth={1.9} aria-hidden />
-                  {Boolean(left) && (
-                    <span
-                      aria-hidden
-                      className="absolute -top-2 left-[calc(100%-0.625rem)] grid h-4.5 min-w-4.5 place-items-center rounded-[7px] bg-(--to-pack-tag,#c22e18) px-1 text-[11px] leading-none font-bold text-(--to-pack-ink,#fff) tabular-nums"
-                    >
-                      {left}
-                    </span>
-                  )}
+                  <Left
+                    count={left}
+                    className="-top-2 left-[calc(100%-0.625rem)]"
+                  />
                 </span>
                 <span className="sr-only">{label}</span>
                 {Boolean(left) && (
@@ -180,19 +193,24 @@ export function TripNav({
             data-tour="nav-areas"
             className="area-bar rounded-[0.875rem]"
           >
-            {areas.map(({ label, icon: Icon }, index) => (
+            {areas.map(({ label, icon: Icon, left }, index) => (
               <li key={label}>
                 <Link
                   {...link(index)}
                   className="area-link h-11 gap-1.5 rounded-[0.875rem] px-3 text-sm lg:px-4"
                 >
                   <Icon className="size-4.5" aria-hidden />
-                  {/* A page about one day needs the room for its days. Pages
+                  {/* A page about one day needs the room for its days, and on
+                      a tablet the calendar needs it for its dates. Pages
                       you came from stay in the document, hidden, and must not
                       count. */}
-                  <span className="group-has-[[data-days]:not([style*='display:_none']_*)]/trip:max-xl:sr-only">
+                  <span className="group-has-[[data-corner]:not([style*='display:_none']_*)]/trip:max-[70rem]:sr-only group-has-[[data-days]:not([style*='display:_none']_*)]/trip:max-xl:sr-only">
                     {label}
                   </span>
+                  <Left count={left} className="-top-1 -right-1" />
+                  {Boolean(left) && (
+                    <span className="sr-only">, {left} to pack</span>
+                  )}
                 </Link>
               </li>
             ))}

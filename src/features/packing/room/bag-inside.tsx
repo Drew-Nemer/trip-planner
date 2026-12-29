@@ -5,25 +5,23 @@ import { frost } from "@/components/kit/day";
 import { DragPiece } from "@/components/kit/motion";
 import type { PackingItem } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
+import { IN_BAG } from "../drop";
 import { usePacking } from "../selection";
 import { HoldToEdit } from "./hold-to-edit";
 import type { Spot } from "./lay";
 import { OwnerLabel } from "./owner-label";
 import type { OwnerMark } from "./owners";
-import { lieIn, pileIn, TALL, WIDE } from "./packed";
+import { type Floors, lieIn, pileIn, TALL } from "./packed";
 import type { Cell, Fanned, Pile } from "./piles";
 import styles from "./room.module.css";
 import { artFor } from "./thing-art";
 import { useTap } from "./use-tap";
 
-/** What lies in the open bag. A shelf thing dropped on it is another type. */
-export const IN_BAG = "in";
-
 type Marks = ReadonlyMap<string, OwnerMark>;
 type Box = Pick<Cell, "x" | "y" | "w" | "h"> & { turn?: number };
 
 /** A place in both drawings: the tall one, and the wide one of a computer. */
-function placed(tall: Box, wide: Box, row = 0) {
+export function placed(tall: Box, wide: Box, row = 0) {
   return {
     "--row": row,
     "--x": tall.x,
@@ -41,6 +39,7 @@ function placed(tall: Box, wide: Box, row = 0) {
 /** Each thing on its own. A tap takes it out, and so does carrying it out. */
 export function Spread({
   things,
+  floors,
   there,
   marks,
   onEdit,
@@ -48,6 +47,8 @@ export function Spread({
 }: {
   /** From the first packed to the last. */
   things: PackingItem[];
+  /** The room they have in each drawing. */
+  floors: Floors;
   /** What was in the bag when it was opened; anything else lands in it. */
   there: ReadonlySet<string>;
   marks: Marks;
@@ -57,10 +58,17 @@ export function Spread({
 }) {
   const { tick } = usePacking();
   const tap = useTap();
-  const key = things.map((item) => item.id).join();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: where things lie only depends on which things there are
+  const key = [
+    floors.tall.height,
+    floors.wide.height,
+    ...things.map((item) => item.id),
+  ].join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: where things lie only depends on which things there are and their room
   const { tall, wide } = useMemo(
-    () => ({ tall: lieIn(TALL, things), wide: lieIn(WIDE, things) }),
+    () => ({
+      tall: lieIn(floors.tall, things),
+      wide: lieIn(floors.wide, things),
+    }),
     [key],
   );
   const art = new Map(things.map((item) => [item.id, artFor(item)]));
@@ -122,10 +130,15 @@ export function Spread({
 /** A full bag: a pile for each kind of thing. A tap spreads it. */
 export function Piles({
   piles,
+  floors,
+  organizers,
   marks,
   onOpen,
 }: {
   piles: Pile[];
+  floors: Floors;
+  /** How many small bags lie in front of them. */
+  organizers: number;
   marks: Marks;
   onOpen: (key: string) => void;
 }) {
@@ -133,10 +146,16 @@ export function Piles({
   const [there] = useState(
     () => new Set(piles.flatMap(({ items }) => items.map(({ id }) => id))),
   );
-  const key = piles.map(({ items }) => items.map(({ id }) => id)).join("|");
+  const key = [
+    organizers,
+    ...piles.map(({ items }) => items.map(({ id }) => id)),
+  ].join("|");
   // biome-ignore lint/correctness/useExhaustiveDependencies: where piles lie only depends on what is on them
   const { tall, wide } = useMemo(
-    () => ({ tall: pileIn(TALL, piles), wide: pileIn(WIDE, piles) }),
+    () => ({
+      tall: pileIn(floors.tall, piles, organizers).piles,
+      wide: pileIn(floors.wide, piles, organizers).piles,
+    }),
     [key],
   );
   return piles.map(({ key, label, items }, at) => (
@@ -195,8 +214,14 @@ function Fan({
 }
 
 /** The piles again, still, for the small bag in the View menu. */
-export function StillPiles({ piles }: { piles: Pile[] }) {
-  return pileIn(TALL, piles).map(({ cell, things }, at) => (
+export function StillPiles({
+  piles,
+  organizers,
+}: {
+  piles: Pile[];
+  organizers: number;
+}) {
+  return pileIn(TALL, piles, organizers).piles.map(({ cell, things }, at) => (
     <span
       key={piles[at].key}
       className={styles.lying}

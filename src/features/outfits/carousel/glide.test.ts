@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heldBack, poseAt, restAt } from "./glide";
+import { eased, GLIDE_MS, heldBack, poseAt, restAt, startAfter } from "./glide";
 
 describe("poseAt", () => {
   it("has her whole in the middle and 0.68 of her size next to it", () => {
@@ -30,6 +30,7 @@ describe("restAt", () => {
 
   it("goes on with speed, but not when flicked back", () => {
     expect(restAt(2, 2.1, 2, 5)).toBe(3);
+    expect(restAt(2, 2.15, 0.35, 5)).toBe(3);
     expect(restAt(2, 2.2, -2, 5)).toBe(2);
   });
 
@@ -44,5 +45,26 @@ describe("heldBack", () => {
     expect(heldBack(1.4, 3)).toBe(1.4);
     expect(heldBack(-0.5, 3)).toBeCloseTo(-0.167);
     expect(heldBack(3.6, 3)).toBeCloseTo(3.2);
+  });
+});
+
+describe("eased", () => {
+  it("goes from where it is to where it rests, whatever its first speed", () => {
+    for (const start of [1, 2, 3]) {
+      expect(eased(0, start)).toBe(0);
+      expect(eased(1, start)).toBe(1);
+      expect(eased(0.01, start) / 0.01).toBeCloseTo(start, 1);
+    }
+  });
+});
+
+describe("startAfter", () => {
+  it("keeps the speed of the finger, within bounds", () => {
+    const twice = 2 / GLIDE_MS;
+    expect(startAfter(twice, 1)).toBeCloseTo(2);
+    expect(startAfter(-twice, -1)).toBeCloseTo(2);
+    expect(startAfter(10 * twice, 1)).toBe(3);
+    expect(startAfter(0, 1)).toBe(1);
+    expect(startAfter(-twice, 1)).toBe(1);
   });
 });

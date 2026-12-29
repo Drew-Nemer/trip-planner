@@ -28,7 +28,7 @@ export type Days = number | "all";
  */
 export const LEVELS: Record<Look, Days[]> = {
   path: [1, "all"],
-  calendar: [1, 3, 7, "all"],
+  calendar: [1, 3, 5, "all"],
 };
 
 /** What someone is looking at. It is also what the address says. */
@@ -217,11 +217,7 @@ export function isTripView(
   spaceKey: string,
   tripId: string,
 ): boolean {
-  return [
-    routes.trip,
-    routes.schedule,
-    routes.board,
-    routes.bookings,
-    routes.overview,
-  ].some((page) => page(spaceKey, tripId) === pathname);
+  return [routes.trip, routes.schedule, routes.board, routes.bookings].some(
+    (page) => page(spaceKey, tripId) === pathname,
+  );
 }

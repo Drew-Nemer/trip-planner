@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // The Overview became part of Trip; saved links to it still open the trip.
+    return [
+      {
+        source: "/s/:space/t/:trip/overview",
+        destination: "/s/:space/t/:trip/board",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

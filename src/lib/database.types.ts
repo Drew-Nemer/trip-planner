@@ -151,6 +151,11 @@ export type Activity = {
   place_at: number | null;
   /** Where a journey ends, when `location` is where it leaves from. */
   arrives_at: string | null;
+  /**
+   * It happens where they are staying, or at home. The address is then read
+   * from there, by `fillPlaces`, and never kept with the plan.
+   */
+  goes_to: "stay" | "home" | null;
   /** What a skipped plan was before. */
   skipped_from: Exclude<ActivityStatus, "skipped"> | null;
   /** The last day the booking can be cancelled for free, and the hour if known. */
@@ -529,6 +534,7 @@ export type Database = {
         | "on_shelf"
         | "place_at"
         | "arrives_at"
+        | "goes_to"
         | "skipped_from"
         | "cancel_day"
         | "cancel_time"

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { looksOf, stopsOf, whoWalks } from "@/features/board/stops";
 import type { Traveller } from "@/features/days/days";
+import { loadNeeding, needingOf } from "@/features/days/needing";
 import { TripScenes } from "@/features/days/trip-scenes";
 import { buildItinerary } from "@/features/itinerary/days";
-import { goersByLooks } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
+import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { outfitsHref, packingHref } from "@/features/navigation/trip-views";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
@@ -21,6 +22,7 @@ import { layOutRoute } from "@/features/stops/route";
 import { RememberTrip } from "@/features/support/seen-trip";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
+import { ownDays } from "@/features/who-goes/own-day";
 import type { Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -40,18 +42,29 @@ export default async function BoardPage({ params }: Props) {
 
 async function Scenes({ params }: Props) {
   const { spaceKey, tripId } = await params;
-  const [trip, places, activities, links, items, people, timings, menu, now] =
-    await Promise.all([
-      getTrip(spaceKey, tripId),
-      listStops(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      getOutfitLinks(spaceKey, tripId),
-      listPackingItems(spaceKey, tripId),
-      listPeople(spaceKey),
-      getPlanTimings(spaceKey, tripId),
-      tripMenu(spaceKey, tripId),
-      visitorNow(),
-    ]);
+  const [
+    trip,
+    places,
+    activities,
+    links,
+    items,
+    people,
+    timings,
+    menu,
+    now,
+    loaded,
+  ] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    listPeople(spaceKey),
+    getPlanTimings(spaceKey, tripId),
+    tripMenu(spaceKey, tripId),
+    visitorNow(),
+    loadNeeding(spaceKey, tripId),
+  ]);
   const outfits = buildOutfitViews(links, items, activities);
   const itinerary = buildItinerary(trip, activities);
   // Everyone who has something to wear on this trip.
@@ -85,11 +98,9 @@ async function Scenes({ params }: Props) {
   const paths = seen.map((days) => pathDays(days, parts));
   const [days] = paths;
 
-  const goersOf = goersByLooks(outfits);
+  const goes = ownDays({ people, looks: outfits, plans: activities });
   const list = forLeg(items, legOf(trip));
   const traveller = (person: Person | null, index: number): Traveller => {
-    const goes = (plan: { id: string }) =>
-      !person || (goersOf(plan)?.includes(person.id) ?? true);
     const own = list.filter(
       ({ person_id }) => !person || !person_id || person_id === person.id,
     );
@@ -98,15 +109,20 @@ async function Scenes({ params }: Props) {
       id: who ?? "",
       name: person?.name ?? null,
       figure: person ? figureOf(person.avatar) : undefined,
-      plans: activities.filter(goes),
+      plans: activities.filter((plan) => goes(who, plan)),
       days: seen[index].map(({ day, stops }, at) => ({
         day,
-        stops: stops.filter(({ plan }) => goes(plan)),
+        stops: stops.filter(({ plan }) => goes(who, plan)),
         tonight: itinerary[at].staying.find((stay) => stay.day < day) ?? null,
       })),
       bag: {
-        packed: own.filter(({ packed }) => packed).length,
-        total: own.length,
+        leg: legOf(trip),
+        things: own.map(({ id, packed, packed_at, home_at }) => ({
+          id,
+          packed,
+          packed_at,
+          home_at,
+        })),
       },
       links: {
         plan: routes.trip(spaceKey, tripId),
@@ -125,6 +141,17 @@ async function Scenes({ params }: Props) {
         menu={menu}
         looks={looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id))}
         nowOnServer={now}
+        needing={needingOf({
+          trip,
+          places,
+          activities,
+          outfits,
+          items,
+          timings,
+          now,
+          loaded,
+        })}
+        late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} />}
         days={{ travellers: everyone.map(traveller), timings }}
         path={{
           days,
@@ -144,6 +171,7 @@ async function Scenes({ params }: Props) {
                 ),
               ]),
             ),
+            goes,
           ),
         }}
       />

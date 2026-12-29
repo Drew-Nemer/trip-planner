@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import { ToPack } from "@/components/kit/day";
 import { DropTarget } from "@/components/kit/motion";
 import {
@@ -9,6 +9,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { type BagKind, readKind } from "@/features/packing/bags";
+import { standingHeight } from "@/features/packing/room/bag-picture";
+import { BagPicture } from "@/features/pictures/bag-picture";
 import { cn } from "@/lib/utils";
 import styles from "./bag.module.css";
 import { BagInside } from "./bag-inside";
@@ -16,13 +19,17 @@ import { BagPanel } from "./bag-panel";
 import { smallCase } from "./bag-pictures";
 import { useRoom } from "./dressing";
 
+/** The kinds that lie open on the rug with clothes in them. */
+const OPENS: BagKind[] = ["suitcase", "carry_on"];
+
 /** How much room the opened bag needs beside the small one, in pixels. */
 const PANEL = 386 + 24;
 
 /**
  * The bag this look goes into, on the rug beside her. It is open while a
- * piece is missing and shuts on the last one. A piece can be dropped on it. A
- * tap opens it from close by: on a computer beside it, and on a phone where
+ * piece is missing and shuts on the last one; a backpack or a tote stands
+ * there as it is drawn everywhere else. A piece can be dropped on it. A tap
+ * opens it from close by: on a computer beside it, and on a phone where
  * the closet's rail is, which is `BagRail`.
  */
 export function SmallBag({
@@ -46,6 +53,7 @@ export function SmallBag({
   );
   const name = bag?.name ?? "Suitcase";
   const picture = smallCase(bag?.color);
+  const kind = readKind(bag?.kind ?? "suitcase");
 
   const open = (nowOpen: boolean) => {
     const left = small.current?.getBoundingClientRect().left ?? 0;
@@ -73,15 +81,27 @@ export function SmallBag({
           }
           className={styles.case}
         >
-          <span className={styles.drawn}>
-            {/* biome-ignore lint/performance/noImgElement: a drawing that ships with the app */}
-            <img src={picture.open.src} alt="" draggable={false} />
-            <span className={styles.smallInside}>
-              <BagInside pieces={packed} width={250} height={120} />
+          {OPENS.includes(kind) ? (
+            <span className={styles.drawn} data-gives>
+              {/* biome-ignore lint/performance/noImgElement: a drawing that ships with the app */}
+              <img src={picture.open.src} alt="" draggable={false} />
+              <span className={styles.smallInside}>
+                <BagInside pieces={packed} width={250} height={120} />
+              </span>
+              {/* biome-ignore lint/performance/noImgElement: a drawing that ships with the app */}
+              <img src={picture.shut.src} alt="" draggable={false} />
             </span>
-            {/* biome-ignore lint/performance/noImgElement: a drawing that ships with the app */}
-            <img src={picture.shut.src} alt="" draggable={false} />
-          </span>
+          ) : (
+            bag && (
+              <span
+                className={styles.standing}
+                data-gives
+                style={{ "--high": standingHeight(kind, 100) } as CSSProperties}
+              >
+                <BagPicture bag={bag} />
+              </span>
+            )
+          )}
           {missing > 0 && <ToPack count={missing} />}
         </PopoverTrigger>
       </DropTarget>

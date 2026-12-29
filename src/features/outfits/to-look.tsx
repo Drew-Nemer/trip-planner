@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useKept } from "@/features/navigation/trip-place";
 import { useLooks } from "@/features/plan-panel/panel-host";
 import type { Activity } from "@/lib/database.types";
@@ -28,6 +28,7 @@ export function ToLook({
   replace = false,
   label,
   className,
+  style,
   children,
 }: {
   plan: Pick<Activity, "id" | "title" | "goers">;
@@ -43,6 +44,7 @@ export function ToLook({
   /** What it does, read out: "Change the look for Dinner". */
   label: string;
   className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const { spaceKey, tripId } = useParams<{
@@ -66,6 +68,7 @@ export function ToLook({
         replace={replace}
         aria-label={label}
         className={className}
+        style={style}
       >
         {children}
       </Link>
@@ -77,6 +80,7 @@ export function ToLook({
       aria-label={label}
       aria-busy={pending}
       className={cn(className, pending && "animate-pulse")}
+      style={style}
       onClick={() => {
         const who =
           wearer === undefined
