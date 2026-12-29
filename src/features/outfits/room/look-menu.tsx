@@ -1,6 +1,6 @@
 "use client";
 
-import { NotebookPen, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { MENU_ROW } from "@/components/kit/menu-style";
 import { Sheet } from "@/components/sheet";
@@ -13,31 +13,21 @@ import { ABOUT_ID } from "./about-panel";
 
 const FIGURE_ID = "dress-figure";
 
-/** The panel's own row, for something that opens here instead of a page. */
-const Line = ({
-  picture,
-  opens,
-  children,
-}: {
-  picture: ReactNode;
-  /** The id of the button that opens it. */
-  opens: string;
-  children: ReactNode;
-}) => (
-  <DropdownMenuItem
-    className={MENU_ROW}
-    onSelect={() => document.getElementById(opens)?.click()}
-  >
-    <span aria-hidden className="grid h-6 w-8 place-items-center">
-      {picture}
-    </span>
-    {children}
-  </DropdownMenuItem>
-);
+/** Lies over the look's name in the strip: a tap on it opens its panel. */
+export function OpenAbout({ name }: { name: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={`About ${name}`}
+      className="size-full cursor-pointer rounded-xl hover:bg-foreground/5 active:bg-foreground/5"
+      onClick={() => document.getElementById(ABOUT_ID)?.click()}
+    />
+  );
+}
 
 /**
  * The strip's View button while one look is open: the other ways to see them,
- * and what is not about clothes, the look's own details and how she is drawn.
+ * and how she is drawn. The look's own details open from its name.
  */
 export function LookMenu({
   views,
@@ -60,15 +50,18 @@ export function LookMenu({
   return (
     <>
       <ViewButton tour="outfits-view" current="look" choices={views}>
-        <DropdownMenuSeparator />
+        {(others || person) && <DropdownMenuSeparator />}
         {others}
-        <Line opens={ABOUT_ID} picture={<NotebookPen />}>
-          Name, plans and notes
-        </Line>
         {person && (
-          <Line opens={FIGURE_ID} picture={<UserRound />}>
+          <DropdownMenuItem
+            className={MENU_ROW}
+            onSelect={() => document.getElementById(FIGURE_ID)?.click()}
+          >
+            <span aria-hidden className="grid h-6 w-8 place-items-center">
+              <UserRound />
+            </span>
             {person}’s figure
-          </Line>
+          </DropdownMenuItem>
         )}
       </ViewButton>
       {about}

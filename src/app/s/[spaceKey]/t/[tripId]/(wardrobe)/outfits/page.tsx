@@ -72,7 +72,7 @@ async function Outfits({ params, searchParams }: Props) {
         wardrobe={<ShelvesBeside {...wardrobe} />}
         looks={looksInOrder(wardrobe)}
         views={viewsFromStage(wardrobe)}
-        others={<OthersLines {...wardrobe} />}
+        others={wardrobe.people.length > 1 && <OthersLines {...wardrobe} />}
         place={<StepInDay {...wardrobe} />}
       />
     );

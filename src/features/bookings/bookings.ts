@@ -106,6 +106,8 @@ export type Gap = {
   text: string;
   /** "Tuesday night", for a stay. */
   nights: string | null;
+  /** The day after the last of those nights. */
+  until: string | null;
   /** The plan to open and book. Without one, something to add. */
   planId: string | null;
   /** What to tell the checks when it needs no booking after all. */
@@ -157,6 +159,7 @@ function bareNights(nights: string[], plans: Activity[]): Gap[] {
     kind: "stays",
     text: "No place to stay",
     nights: nightsIn(run),
+    until: addDays(run[0], run.length),
     planId: null,
     checks: [],
   }));
@@ -191,6 +194,7 @@ export function gapsFrom(
       kind: bookingKind(plan),
       text: `${plan.title.replace(/\?+$/, "")}, ${without(plan)}`,
       nights: null,
+      until: null,
       planId: plan.id,
       checks: about.map(({ key }) => key),
     });

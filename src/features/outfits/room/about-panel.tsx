@@ -16,6 +16,7 @@ import { type ReactNode, useOptimistic, useState, useTransition } from "react";
 import {
   type Kept,
   PanelName,
+  type SaveWords,
   useKept,
   useSavedWords,
 } from "@/components/kit/panel-words";
@@ -31,9 +32,10 @@ import {
   bringBackLook,
   copyLook,
   joinLook,
+  nameLook,
+  noteLook,
   takeApart,
   takeLook,
-  writeLook,
 } from "../about-actions";
 import { placeOutfit, setOutfitWorn } from "../actions";
 import { CHOICE_LETTERS } from "../choices";
@@ -115,7 +117,7 @@ export function AboutPanel({
 
   /** Off its last plan it stays on that day, or it would be hard to find. */
   const wear = (plan: WornTo, on: boolean, isUndo = false) => {
-    const stays = !on && plans.length === 1;
+    const stays = !on && plans.length === 1 && plans[0].id === plan.id;
     startTransition(async () => {
       show({ plan, on });
       const isSaved = await saved(async () => {
@@ -216,6 +218,19 @@ export function AboutPanel({
       });
     });
 
+  /** With what the other person wrote in it meanwhile. */
+  const keepNote = async (note: string, was: string) => {
+    let now = note.trim();
+    if (
+      !(await saved(async () => {
+        now = await noteLook(spaceKey, look.id, note, was);
+      }))
+    )
+      return false;
+    if (now !== note.trim()) toast("Both of your notes are kept");
+    return { now };
+  };
+
   const acts: PanelAct[] = [
     ...(canCopy ? [{ label: "Copy", icon: Copy, onChoose: copy }] : []),
     ...(beside
@@ -262,9 +277,7 @@ export function AboutPanel({
               name={look.name}
               ownName={look.ownName}
               kept={typed}
-              onSave={(name) =>
-                saved(() => writeLook(spaceKey, look.id, { name }))
-              }
+              onSave={(name) => saved(() => nameLook(spaceKey, look.id, name))}
             />
           )
         }
@@ -333,13 +346,7 @@ export function AboutPanel({
             {plans.length === 0 && place && (
               <div className="mt-2 [&_legend]:pl-1.5">{place}</div>
             )}
-            <Note
-              note={look.note}
-              kept={typed}
-              onSave={(notes) =>
-                saved(() => writeLook(spaceKey, look.id, { notes }))
-              }
-            />
+            <Note note={look.note} kept={typed} onSave={keepNote} />
           </>
         )}
       </SmallPanel>
@@ -471,7 +478,7 @@ function Note({
 }: {
   note: string;
   kept: Kept;
-  onSave: (note: string) => Promise<boolean>;
+  onSave: SaveWords;
 }) {
   const field = useSavedWords(note, onSave, kept);
   const links = linksIn(field.words);

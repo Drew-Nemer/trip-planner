@@ -677,7 +677,9 @@
 }
 .stand[data-told] {
   flex-grow: 0;
+  flex-shrink: 0;
   flex-basis: calc(var(--figure) * var(--place));
+  min-width: 0;
   margin-inline: 0 106px;
 }
 /* A long name goes on under the words, instead of pushing them away. */
@@ -692,6 +694,7 @@
 .stand[data-choices][data-told] {
   --step: calc(var(--figure) * 0.08);
   flex-basis: calc(var(--figure) * 0.58 + (var(--figures) - 1) * var(--step));
+  min-width: 0;
   margin-right: 86px;
 }
 .stand[data-choices] .told {

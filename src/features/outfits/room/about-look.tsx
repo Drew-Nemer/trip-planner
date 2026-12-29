@@ -4,6 +4,7 @@ import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import type { Activity } from "@/lib/database.types";
 import { formatShortDay, formatTime, formatWeekday } from "@/lib/dates";
 import { MAX_CHOICES } from "../choices";
+import { noteOf } from "../note-of";
 import { DAY_PARTS, partOf, placeAtEnd, placeInDay } from "../place";
 import type { OutfitView } from "../queries";
 import { canWearFor } from "../wardrobe/one-day";
@@ -85,8 +86,7 @@ export function AboutLook({
         id: outfit.id,
         name: outfit.name,
         ownName: outfit.own_name,
-        // Links once had a field of their own. They are part of the note now.
-        note: [outfit.notes, outfit.inspo].filter(Boolean).join("\n"),
+        note: noteOf(outfit),
         choices: outfit.choice_count,
       }}
       worn={outfit.plans.map(planRow)}

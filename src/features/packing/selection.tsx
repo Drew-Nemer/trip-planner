@@ -14,6 +14,7 @@ import {
   useTransition,
 } from "react";
 import { DragArea } from "@/components/kit/motion";
+import { useOnlyNotice } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
 import { withTicks } from "@/features/offline/ticks";
@@ -23,6 +24,7 @@ import { moveItems, packFor, putBagIn, restoreItems } from "./actions";
 import type { BagOnTrip } from "./bags";
 import { readDrop } from "./drop";
 import type { Leg } from "./leg";
+import { onlyBagFor } from "./room/where";
 
 /** What says where a thing is, and all that undoing a move has to send. */
 type Place = Pick<PackingItem, "bag_id" | "bag" | "pocket" | "packed">;
@@ -72,6 +74,8 @@ type Selection = {
   leg: Leg;
   /** Every item on the trip, `packed` being its tick for that leg. */
   items: PackingItem[];
+  /** What was on that list and is not coming after all. */
+  gone: PackingItem[];
   /** The bags coming on this trip, and which lies in which. */
   bags: BagOnTrip[];
   /** Saved bags that are not coming yet. */
@@ -129,6 +133,7 @@ export function PackingSelection({
   tripId,
   leg,
   items: savedItems,
+  gone,
   bags,
   more,
   children,
@@ -138,6 +143,8 @@ export function PackingSelection({
   leg: Leg;
   /** Every item on the trip, so a move can be undone. */
   items: PackingItem[];
+  /** What was on that list and is not coming after all. */
+  gone: PackingItem[];
   /** The bags coming on this trip, and which lies in which. */
   bags: BagOnTrip[];
   /** Saved bags that are not coming yet. */
@@ -171,6 +178,7 @@ export function PackingSelection({
   const pressed = useRef({ x: 0, y: 0 });
   const carried = useRef(0);
 
+  useOnlyNotice(notice, () => setNotice(null));
   useEffect(() => {
     if (!notice) return;
     const hide = setTimeout(() => setNotice(null), NOTICE_MS);
@@ -259,28 +267,6 @@ export function PackingSelection({
     },
     [keepTick, leg],
   );
-  const tick = useCallback<Selection["tick"]>(
-    (id, packed) => {
-      const item = items.find((one) => one.id === id);
-      if (!item || item.packed === packed) return;
-      const text = packed
-        ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : ""}`
-        : `Took ${item.name} out`;
-      tickThese([item], packed, text);
-    },
-    [items, tickThese],
-  );
-  const tickAll = useCallback<Selection["tickAll"]>(
-    (ids, where) => {
-      const some = items.filter(
-        ({ id, packed }) => ids.includes(id) && !packed,
-      );
-      if (some.length === 0) return;
-      const text = `Packed ${things(some.length)}${where ? ` in ${where}` : ""}`;
-      tickThese(some, true, text);
-    },
-    [items, tickThese],
-  );
   const putIn = useCallback<Selection["putIn"]>(
     (id, bagId) => {
       const item = items.find((one) => one.id === id);
@@ -302,6 +288,34 @@ export function PackingSelection({
       );
     },
     [items, bags, spaceKey, tripId, leg, place],
+  );
+  const tick = useCallback<Selection["tick"]>(
+    (id, packed) => {
+      const item = items.find((one) => one.id === id);
+      if (!item || item.packed === packed) return;
+      // Moving it needs signal, and a tick doesn't.
+      const only =
+        packed && !bags.some(({ id }) => id === item.bag_id) && navigator.onLine
+          ? onlyBagFor(item, bags)
+          : null;
+      if (only) return putIn(id, only.id);
+      const text = packed
+        ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : ""}`
+        : `Took ${item.name} out`;
+      tickThese([item], packed, text);
+    },
+    [items, bags, putIn, tickThese],
+  );
+  const tickAll = useCallback<Selection["tickAll"]>(
+    (ids, where) => {
+      const some = items.filter(
+        ({ id, packed }) => ids.includes(id) && !packed,
+      );
+      if (some.length === 0) return;
+      const text = `Packed ${things(some.length)}${where ? ` in ${where}` : ""}`;
+      tickThese(some, true, text);
+    },
+    [items, tickThese],
   );
 
   /** Something was carried to a bag, or back out of one. */
@@ -338,6 +352,7 @@ export function PackingSelection({
       tripId,
       leg,
       items,
+      gone,
       bags,
       more,
       selecting,
@@ -358,6 +373,7 @@ export function PackingSelection({
       tripId,
       leg,
       items,
+      gone,
       bags,
       more,
       selecting,

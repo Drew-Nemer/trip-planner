@@ -2,10 +2,10 @@
 
 import { Plus } from "lucide-react";
 import Image from "next/image";
-import { type ReactNode, useTransition } from "react";
+import { useTransition } from "react";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
-import { Sheet } from "@/components/sheet";
+import { useStartAdding } from "@/features/add-plan/adding";
 import { setCheckQuiet } from "@/features/itinerary/check-actions";
 import { OBJECTS } from "@/features/pictures/set";
 import { OpenBooking } from "./booking-host";
@@ -13,38 +13,38 @@ import type { Gap } from "./bookings";
 
 /**
  * The outline of a ticket that isn't there: nights with no bed. A tap
- * anywhere on it adds the place to stay.
+ * anywhere on it opens the add panel for a stay on those nights.
  */
-export function NoStayRow({ gap, add }: { gap: Gap; add: ReactNode }) {
+export function NoStayRow({ gap }: { gap: Gap }) {
+  const startAdding = useStartAdding();
   return (
-    <Sheet
-      title="Add a place to stay"
-      triggerLabel={`${gap.text}, ${gap.nights}. Add one.`}
-      triggerClassName="press flex min-h-15.5 w-full cursor-pointer items-center gap-2 rounded-[17px] border-2 border-dashed border-foreground bg-white/60 py-1.5 pr-2.5 pl-3 text-left backdrop-blur-sm"
-      trigger={
-        <>
-          <Image
-            src={OBJECTS.stay}
-            alt=""
-            unoptimized
-            className="w-15 shrink-0 object-contain opacity-60 saturate-50"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[17px] leading-5.5 font-extrabold">
-              {gap.text}
-            </span>
-            <span className="block text-[14.5px] leading-4.75 font-semibold text-foreground/85">
-              {gap.nights}
-            </span>
-          </span>
-          <span className="grid size-11 shrink-0 place-items-center rounded-[13px] bg-foreground text-background">
-            <Plus className="size-5" strokeWidth={2.6} aria-hidden />
-          </span>
-        </>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={`${gap.text}, ${gap.nights}. Add one.`}
+      onClick={() =>
+        startAdding({ day: gap.day, stayUntil: gap.until ?? undefined })
       }
+      className="press flex min-h-15.5 w-full cursor-pointer items-center gap-2 rounded-[17px] border-2 border-dashed border-foreground bg-white/60 py-1.5 pr-2.5 pl-3 text-left backdrop-blur-sm"
     >
-      {add}
-    </Sheet>
+      <Image
+        src={OBJECTS.stay}
+        alt=""
+        unoptimized
+        className="w-15 shrink-0 object-contain opacity-60 saturate-50"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] leading-5.5 font-extrabold">
+          {gap.text}
+        </span>
+        <span className="block text-[14.5px] leading-4.75 font-semibold text-foreground/85">
+          {gap.nights}
+        </span>
+      </span>
+      <span className="grid size-11 shrink-0 place-items-center rounded-[13px] bg-foreground text-background">
+        <Plus className="size-5" strokeWidth={2.6} aria-hidden />
+      </span>
+    </button>
   );
 }
 

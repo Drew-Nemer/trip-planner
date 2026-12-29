@@ -38,6 +38,7 @@ export function QuickAdd({
   suggest,
   preview,
   empty,
+  last = lastPiece,
   id,
 }: {
   onAdd: (text: string) => Promise<unknown>;
@@ -62,9 +63,11 @@ export function QuickAdd({
    */
   suggest?: (typed: string) => string[];
   /** Shown under the box for the piece being typed, such as its picture. */
-  preview?: (typed: string) => ReactNode;
+  preview?: (typed: string, line: string) => ReactNode;
   /** Shown there instead while nothing is being typed. */
   empty?: ReactNode;
+  /** Finds the piece being typed, where more than a comma parts them. */
+  last?: typeof lastPiece;
   /** For the input, so a button elsewhere can put the cursor in it. */
   id?: string;
 }) {
@@ -148,12 +151,12 @@ export function QuickAdd({
   );
   if (!suggest && !preview && !empty) return form;
 
-  const { before, typed } = lastPiece(value);
+  const { before, typed } = last(value);
   const guesses = suggest?.(typed) ?? [];
   return (
     <div>
       {form}
-      {typed.trim() ? preview?.(typed.trim()) : empty}
+      {typed.trim() ? preview?.(typed.trim(), value) : empty}
       {guesses.length > 0 && (
         <ul
           aria-label="Suggestions"

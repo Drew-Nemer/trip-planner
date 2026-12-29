@@ -11,6 +11,7 @@ import { db, unwrap, unwrapRow } from "@/lib/db";
 import { id } from "@/lib/forms";
 import { type Choices, joinChoices, MAX_CHOICES } from "./choices";
 import { changeChoices } from "./save-choices";
+import { saveNote } from "./save-note";
 
 // What the panel about a look does. Its clothes are changed on the stage.
 
@@ -56,13 +57,6 @@ async function insertWhole(client: Client, look: WholeLook) {
   ]);
 }
 
-const words = z
-  .object({
-    name: z.string().max(80),
-    notes: z.string().max(2000),
-  })
-  .partial();
-
 /** Whose look it is. Null when it is nobody's in particular. */
 export async function giveLook(
   spaceKey: string,
@@ -78,26 +72,41 @@ export async function giveLook(
   refresh();
 }
 
-/** Its name or its note. A blank one is taken away. */
-export async function writeLook(
+/** A blank name is taken away, and the look is called by its plan again. */
+export async function nameLook(
   spaceKey: string,
   outfitId: string,
-  input: z.infer<typeof words>,
-) {
-  const { name, notes } = words.parse(input);
+  input: string,
+): Promise<string> {
+  const name = z.string().max(80).parse(input).trim();
   unwrap(
     await db(spaceKey)
       .from("outfits")
-      .update({
-        ...(name === undefined ? {} : { name: name.trim() || null }),
-        // Links once had a field of their own. They are part of the note now.
-        ...(notes === undefined
-          ? {}
-          : { notes: notes.trim() || null, inspo: null }),
-      })
+      .update({ name: name || null })
       .eq("id", id.parse(outfitId)),
   );
   refresh();
+  return name;
+}
+
+/** Gives back the note as it is now: with the other person's words, if any. */
+export async function noteLook(
+  spaceKey: string,
+  outfitId: string,
+  input: string,
+  was: string,
+): Promise<string> {
+  const [note, before] = [input, was].map((text) =>
+    z.string().max(4000).parse(text),
+  );
+  const saved = await saveNote(
+    db(spaceKey),
+    id.parse(outfitId),
+    note.slice(0, 2000),
+    before,
+  );
+  refresh();
+  return saved;
 }
 
 /** "Dinner look 2" for a copy of "Dinner look". One without a name has none. */

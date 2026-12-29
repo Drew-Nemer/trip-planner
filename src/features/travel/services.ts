@@ -1,10 +1,11 @@
 import "server-only";
+import { asMatches, type Found, type Match } from "./match";
 
-// The two outside services travel time relies on, behind two functions so
+// The two outside services travel time relies on, behind these functions so
 // either can be swapped for another provider without touching the rest.
 // Both are free, run on donated servers, and ask for at most one request a
-// second from a client that says who it is. Everything they return is kept
-// in the database, so each address and each drive is asked for once.
+// second from a client that says who it is. The points and drives they return
+// are kept in the database, so each of those is asked for once.
 
 export type Point = { lat: number; lon: number };
 
@@ -39,6 +40,36 @@ export async function locate(query: string): Promise<Point | null> {
   const lat = Number(results[0]?.lat);
   const lon = Number(results[0]?.lon);
   return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+}
+
+/** About 50 km around a point, for finding what is close to it first. */
+const AROUND = 0.5;
+
+/**
+ * Up to four places that fit what was typed, the ones close to `near` first.
+ * Ask only once somebody has finished typing: the service forbids asking on
+ * every letter. Throws when it could not be asked.
+ */
+export async function matches(query: string, near?: Point): Promise<Match[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.search = new URLSearchParams({
+    q,
+    format: "jsonv2",
+    addressdetails: "1",
+    limit: "4",
+    "accept-language": "en",
+    ...(near && {
+      viewbox: [
+        near.lon - AROUND,
+        near.lat - AROUND,
+        near.lon + AROUND,
+        near.lat + AROUND,
+      ].join(),
+    }),
+  }).toString();
+  return asMatches((await getJson(url)) as Found[]);
 }
 
 /**
