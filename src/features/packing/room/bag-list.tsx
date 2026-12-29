@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { BagTray } from "../bag-tray";
 import { type BagOnTrip, insideOf, withInside } from "../bags";
 import { EditBag } from "../change-bag";
-import { asksFor, detailTags } from "../details";
+import { detailTags } from "../details";
 import { OUT } from "../drop";
 import {
   filterByShow,
@@ -486,10 +486,10 @@ function Row({
   const pack = () => (into ? putIn(item.id, into) : tick(item.id, true));
   const details = [
     note,
-    item.size && asksFor(item.category, "size") && `Size ${item.size}`,
     ...detailTags(item),
     showBag && (item.bag ?? (bags.length > 0 && "No bag yet")),
-    item.pocket,
+    // The main one is where a thing is anyway.
+    item.pocket && !/^main\b/i.test(item.pocket) && item.pocket,
   ]
     .filter(Boolean)
     .join(" · ");

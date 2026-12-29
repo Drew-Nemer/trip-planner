@@ -801,6 +801,8 @@ html[data-keyboard] .sortLink {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
   gap: 1.5rem 0.5rem;
+  /* Clear of the line above what comes below. */
+  margin-bottom: 0.75rem;
 }
 .loose {
   position: relative;
