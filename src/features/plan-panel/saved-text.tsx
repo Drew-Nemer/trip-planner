@@ -2,6 +2,7 @@
 
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 import { Field } from "@/components/field";
+import { keepTyped, readTyped } from "@/components/kept-typing";
 import { useEdits } from "./use-plan-edits";
 
 type Shared = {
@@ -22,7 +23,8 @@ type Shared = {
 /**
  * One thing typed about a plan. It saves itself: on Enter, on leaving the
  * field, on closing the card, on switching to another app. When a save fails
- * the words stay where they are, with a button to try again.
+ * the words stay where they are, with a button to try again. Until then they
+ * are kept on this phone too, for when the page is loaded afresh.
  */
 export function SavedText({
   label,
@@ -43,11 +45,24 @@ export function SavedText({
     ComponentProps<"input">,
     "type" | "inputMode" | "autoCapitalize" | "autoComplete" | "list"
   >) {
-  const { addDraft } = useEdits();
-  const [typed, setTyped] = useState(value ?? "");
+  const { addDraft, here } = useEdits();
+  const [part] = useState(here + label);
+  /** What was typed before the page went, if that was not saved. */
+  const [before, setBefore] = useState(() => readTyped(part));
+  // Unless someone else has changed it since: then theirs stands.
+  const isTheirs = before !== null && before.was !== (value ?? "");
+  const [typed, setTyped] = useState(
+    (isTheirs ? null : before?.text) ?? value ?? "",
+  );
   const [failed, setFailed] = useState(false);
   const latest = useRef(typed);
   const kept = useRef(value ?? "");
+  const type = (text: string) => {
+    latest.current = text;
+    setTyped(text);
+    keepTyped(part, text, { was: kept.current });
+    setBefore(null);
+  };
   const save = useRef(onSave);
   useEffect(() => {
     save.current = onSave;
@@ -68,6 +83,8 @@ export function SavedText({
       kept.current = was;
       saving.current = Promise.resolve(true);
     }
+    // More may have been typed while it was on its way.
+    keepTyped(part, latest.current, { was: kept.current });
     setFailed(!worked);
     return worked;
   });
@@ -86,10 +103,8 @@ export function SavedText({
     maxLength,
     className: `input ${className}`,
     onBlur: () => void commit.current(),
-    onChange: (event: { target: { value: string } }) => {
-      latest.current = event.target.value;
-      setTyped(event.target.value);
-    },
+    onChange: (event: { target: { value: string } }) =>
+      type(event.target.value),
   };
   const control = lines ? (
     <textarea {...shared} rows={lines} aria-label={bare ? label : undefined} />
@@ -112,6 +127,15 @@ export function SavedText({
         <Field label={label} hint={hint}>
           {control}
         </Field>
+      )}
+      {isTheirs && before.text.trim() !== typed.trim() && (
+        <button
+          type="button"
+          className="as-typed min-h-11 max-w-full cursor-pointer truncate text-left text-sm font-bold underline underline-offset-4"
+          onClick={() => type(before.text)}
+        >
+          Not saved, but kept: {before.text}
+        </button>
       )}
       {failed && (
         <button

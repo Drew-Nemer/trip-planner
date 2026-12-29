@@ -18,6 +18,7 @@ import {
   type RefObject,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -71,7 +72,7 @@ import { type Slide, Slides } from "./slides";
 import { saidTimes, TimesLine } from "./times-line";
 import { howFar, planObject, trackFor } from "./track";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
-import { EditsProvider, usePlanEdits } from "./use-plan-edits";
+import { EditsProvider, typedIn, usePlanEdits } from "./use-plan-edits";
 import { WhenView } from "./when-view";
 
 /** Something that happens somewhere, so a missing place is worth a line. */
@@ -113,6 +114,10 @@ export function OpenedPlan({
   // The views gone through, so that Done goes back one step.
   const [path, setPath] = useState<PanelView[]>([startsOn]);
   const view = path[path.length - 1];
+  const editsHere = useMemo(
+    () => ({ ...edits, here: typedIn(plan.activity.id, view) }),
+    [edits, plan.activity.id, view],
+  );
   const card = useRef<HTMLDivElement>(null);
   const photo = usePhoto(trip.spaceKey, shown.id, plan.photo);
   const current = { ...plan, activity: shown };
@@ -229,7 +234,7 @@ export function OpenedPlan({
   }
 
   return (
-    <EditsProvider value={edits}>
+    <EditsProvider value={editsHere}>
       <div
         ref={card}
         // Turns over between its two sides, and stays still within one.
