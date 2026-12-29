@@ -15,6 +15,7 @@ import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import bookings from "./looks/bookings.webp";
 import calendar from "./looks/calendar.webp";
+import map from "./looks/map.webp";
 import path from "./looks/path.webp";
 import { KeepBookings, KeepPlace, pickLook, useTripPlace } from "./trip-place";
 import {
@@ -27,11 +28,16 @@ import {
   zoomed,
 } from "./trip-views";
 
-const PAGES: Record<View, StaticImageData> = { path, calendar, bookings };
+const PAGES: Record<View, StaticImageData> = {
+  path,
+  calendar,
+  map,
+  bookings,
+};
 
 /**
- * The view button of Trip: Path, Calendar and Bookings, and under them what
- * else the one you are in can change.
+ * The view button of Trip: Path, Calendar, Map and Bookings, and under them
+ * what else the one you are in can change.
  */
 export function TripTools({
   spaceKey,
@@ -111,7 +117,7 @@ export function zoomWords({ days, trip }: Pick<Zoom, "days" | "trip">) {
 }
 
 /**
- * Closer by or further away: one day, a few, or the whole trip. Both looks
+ * Closer by or further away: one day, a few, or the whole trip. All looks
  * have the same two buttons, and there are none while a look has one level.
  */
 export function ZoomButtons({

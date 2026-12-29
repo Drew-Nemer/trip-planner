@@ -30,19 +30,23 @@ import { visitorNow } from "@/lib/visitor-clock";
 
 export const metadata: Metadata = { title: "Trip" };
 
-type Props = { params: Promise<{ spaceKey: string; tripId: string }> };
+type Props = {
+  params: Promise<{ spaceKey: string; tripId: string }>;
+  searchParams: Promise<{ days?: string; day?: string }>;
+};
 
-export default async function BoardPage({ params }: Props) {
+export default async function BoardPage({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   return (
     <PlanPanels spaceKey={spaceKey} tripId={tripId}>
-      <Scenes params={params} />
+      <Scenes params={params} searchParams={searchParams} />
     </PlanPanels>
   );
 }
 
-async function Scenes({ params }: Props) {
+async function Scenes({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
+  const { days: daysAsked, day: dayAsked } = await searchParams;
   const [
     trip,
     places,
@@ -126,6 +130,7 @@ async function Scenes({ params }: Props) {
     <>
       <RememberTrip tripId={tripId} name={trip.name} scene={lands[0].scene} />
       <TripScenes
+        asked={{ days: daysAsked, day: dayAsked }}
         spaceKey={spaceKey}
         trip={trip}
         menu={menu}
@@ -148,7 +153,7 @@ async function Scenes({ params }: Props) {
           bags: sortBags(bags.onTrip, people),
           people: people.map(({ id, avatar }) => ({ id, avatar })),
         }}
-        late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} />}
+        late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} short />}
         days={{ travellers: everyone.map(traveller), timings }}
         path={{
           days,

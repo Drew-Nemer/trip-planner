@@ -54,7 +54,7 @@ function nameInSubject(line: string, sender: string): string | null {
     .trim();
   // "Appointment", "Booking #214450987", "W48213377".
   const saysNothing = new RegExp(
-    `^${A_BOOKING}?\\s*(?:#?\\s*[A-Z0-9-]*\\d[A-Z0-9-]*)?$`,
+    `^(?:${A_BOOKING}|event|details)?\\s*(?:#?\\s*[A-Z0-9-]*\\d[A-Z0-9-]*)?$`,
     "i",
   ).test(name);
   const isSeller = sender.toLowerCase().includes(name.toLowerCase());
@@ -64,6 +64,10 @@ function nameInSubject(line: string, sender: string): string | null {
 /** A greeting, good news, a label or the small print. */
 const NOT_THE_NAME =
   /:|@|\b(?:confirm\w*|reserv\w*|bookings?|booked|thanks?|thank you|hello|hi|dear|your?|you're|we|order|reference|number|adults?|child(?:ren)?|guests?|riders|participants|party|phone|meeting point|operated by|hosted by|total|cancel\w*|cancellation|section|seats?|admission)\b/i;
+
+/** Headings side by side over what they head: "DATE DOORS". */
+const HEADINGS =
+  /^(?:(?:date|day|time|doors|venue|event|section|row|seat|gate)s?\s*)+$/i;
 
 /** The line that names it: one that says what it is, or the last above the date. */
 function nameInLines(
@@ -76,6 +80,7 @@ function nameInLines(
     /^(?:[A-Z]|\d+[- ](?:hour|day|minute)\b)/i.test(line) &&
     line.includes(" ") &&
     !NOT_THE_NAME.test(line) &&
+    !HEADINGS.test(line) &&
     findDates(line, around).length === 0 &&
     findTimes(line).length === 0 &&
     findPlace(line) === null;

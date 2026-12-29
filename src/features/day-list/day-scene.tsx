@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ToPack } from "@/features/board/stops";
 import {
   type ItineraryDay,
   stayPhrase,
@@ -57,7 +58,7 @@ export type SceneFacts = {
   /** Those of them with clothes in them. */
   wornFor: (plan: Activity) => string[];
   /** Pieces of those outfits still to pack; 0 until the plan is near. */
-  toPackFor: (plan: Activity) => number;
+  toPackFor: (plan: Activity) => ToPack[];
   /** What doesn't work about a plan, in a few words, or null. */
   problemWith: (plan: Activity) => string | null;
   /** Who goes to a plan, so two for different people are no clash. */
@@ -171,20 +172,17 @@ export function buildRows(
         key: `out-${stay.id}`,
         type: "line",
         at: stay.end_time ? toMinutes(stay.end_time) : null,
+        addsTimeTo: stay.end_time ? undefined : stay.id,
       },
       <SkyLine
         picture={OBJECTS.suitcase}
         opens={stay.id}
         // Its way there is last night's.
         night={addDays(plan.day, -1)}
-        // With no time yet, adding it is the thing to do.
-        view={stay.end_time ? "plan" : "when"}
         href={packUp}
         aside={packUp && <PackUp />}
       >
-        <Cut after={!stay.end_time && ", add the time"}>
-          Check out, {inSentence(stay)}
-        </Cut>
+        <Name>Check out, {inSentence(stay)}</Name>
       </SkyLine>,
     );
 
@@ -394,6 +392,7 @@ export function buildRows(
         picked={facts.pickedFor(activity)}
         worn={worn}
         withLooks={withLooks}
+        spaceKey={facts.spaceKey}
         toPack={facts.toPackFor(activity)}
         problem={
           narrowed || activity.status === "idea"
@@ -454,12 +453,12 @@ export function buildRows(
 const inSentence = (stay: Activity) =>
   stayPhrase(stay.title).replace(/^The /, "the ");
 
-/** One line: a long name is cut, and what comes after it never is. */
-function Cut({ after, children }: { after?: ReactNode; children: ReactNode }) {
+/** A name that is too long for the line goes on below it. */
+function Name({ after, children }: { after?: ReactNode; children: ReactNode }) {
   return (
-    <span className="flex">
-      <span className="truncate">{children}</span>
-      {after && <span className="shrink-0 whitespace-pre">{after}</span>}
+    <span className="line-clamp-3">
+      {children}
+      {after}
     </span>
   );
 }
@@ -489,14 +488,14 @@ function WayBackLine({
       tour="plan-move"
     >
       <span className={skipped ? "opacity-70" : ""}>
-        <Cut
+        <Name
           after={
             timing &&
             `, ${journeyWords({ ...timing, spareMinutes: null, guess: false })}`
           }
         >
           {plan.title}
-        </Cut>
+        </Name>
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>
@@ -523,7 +522,7 @@ function Moment({ plan }: { plan: Activity }) {
       }
     >
       <span className={skipped ? "opacity-70" : ""}>
-        {checkIn ? <Cut>Check in, {inSentence(plan)}</Cut> : plan.title}
+        {checkIn ? <Name>Check in, {inSentence(plan)}</Name> : plan.title}
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>
@@ -540,7 +539,7 @@ export function DayScene({
   facts,
   sun,
   first,
-  saysHow,
+  firstSteps,
   weather,
   above,
   below,
@@ -554,8 +553,8 @@ export function DayScene({
   sun: SunTimes;
   /** The day the page starts with, which opens under the title strip. */
   first: boolean;
-  /** Says how to add a plan: on the first day of a trip with none. */
-  saysHow: boolean;
+  /** What to begin with, on the first day of a trip with no plans. */
+  firstSteps: ReactNode;
   /** "24° and snow". */
   weather: string | null;
   /** Under the day's name, such as the stops of the trip or a new town. */
@@ -585,7 +584,7 @@ export function DayScene({
           : [],
       )}
       first={first}
-      saysHow={saysHow}
+      firstSteps={firstSteps}
       above={above}
       night={night}
       late={late}

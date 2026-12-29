@@ -72,6 +72,14 @@ describe("parseQuickActivity", () => {
       title: "Spa",
       start_time: "16:00",
     });
+    expect(parseQuickActivity("Dinner at 7 with Sam")).toMatchObject({
+      title: "Dinner with Sam",
+      start_time: "19:00",
+    });
+    expect(parseQuickActivity("Lunch at 12 at the lodge")).toMatchObject({
+      title: "Lunch at the lodge",
+      start_time: "12:00",
+    });
     expect(parseQuickActivity("Checkout by 11")).toMatchObject({
       title: "Checkout",
       start_time: "11:00",

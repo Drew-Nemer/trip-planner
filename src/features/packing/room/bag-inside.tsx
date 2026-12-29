@@ -7,12 +7,13 @@ import type { PackingItem } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { IN_BAG } from "../drop";
 import { usePacking } from "../selection";
+import { withAmount } from "../typing";
 import { Hanger } from "./hanger";
 import { HoldToEdit } from "./hold-to-edit";
 import type { Inside, Spot } from "./lay";
 import { OwnerLabel } from "./owner-label";
 import type { OwnerMark } from "./owners";
-import { type Floors, hangIn, lieIn, pileIn, TALL } from "./packed";
+import { type Floors, hangIn, lieIn, lookAlikes, pileIn, TALL } from "./packed";
 import type { Cell, Fanned, Pile } from "./piles";
 import styles from "./room.module.css";
 import { artFor } from "./thing-art";
@@ -45,6 +46,7 @@ export function Spread({
   there,
   marks,
   onEdit,
+  elsewhere = 0,
   onMore,
 }: {
   /** From the first packed to the last. */
@@ -57,8 +59,10 @@ export function Spread({
   there: ReadonlySet<string>;
   marks: Marks;
   onEdit: (id: string) => void;
-  /** Shows the ones there is no room for. */
-  onMore: () => void;
+  /** How many there is no room for in other parts of the bag. */
+  elsewhere?: number;
+  /** Shows the ones there is no room for. Without it nothing here says so. */
+  onMore?: () => void;
 }) {
   const { tick } = usePacking();
   const tap = useTap();
@@ -76,6 +80,7 @@ export function Spread({
     return { tall, wide: lay(floors.wide, shown) };
   }, [key]);
   const art = new Map(things.map((item) => [item.id, artFor(item)]));
+  const alike = lookAlikes(things);
   const wideSpots = new Map(wide.spots.map((spot) => [spot.id, spot]));
   const thing = (spot: Spot) => {
     const item = things.find(({ id }) => id === spot.id);
@@ -105,17 +110,23 @@ export function Spread({
             <span className={styles.drawn}>{art.get(item.id)?.picture}</span>
           </span>
           <OwnerLabel mark={mark} />
+          {alike.has(item.id) && (
+            <span aria-hidden className={styles.whichOne}>
+              {item.name}
+            </span>
+          )}
           <span aria-hidden className={cn(frost("words"), styles.nameTag)}>
-            {item.name}
+            {withAmount(item)}
           </span>
         </DragPiece>
       </HoldToEdit>
     );
   };
+  const hidden = tall.hidden.length + elsewhere;
   return (
     <>
       {tall.spots.map(thing)}
-      {tall.hidden.length > 0 && (
+      {onMore && hidden > 0 && (
         <button
           type="button"
           className={cn(
@@ -125,7 +136,7 @@ export function Spread({
           )}
           onClick={onMore}
         >
-          +{tall.hidden.length} more
+          +{hidden} more
         </button>
       )}
     </>

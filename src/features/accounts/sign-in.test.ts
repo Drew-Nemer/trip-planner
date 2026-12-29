@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   landingIn,
+  ledTo,
+  lookAgain,
   ownSpaces,
   pendingSave,
+  readLedTo,
   readOwnSpaces,
   readPendingSave,
   signInFailedAt,
@@ -135,5 +138,58 @@ describe("this device's own households, kept while signing in", () => {
     expect(readOwnSpaces(undefined)).toEqual([]);
     expect(readOwnSpaces("{")).toEqual([]);
     expect(readOwnSpaces('{"key":1}')).toEqual([]);
+  });
+});
+
+describe("a sign-in whose return page is asked for twice", () => {
+  it("leads to the same place, first-time steps included", () => {
+    for (const place of ["/", `${HOME}/welcome`, `${HOME}/profile#sharing`]) {
+      expect(readLedTo(ledTo("code-1", place), "code-1")).toBe(place);
+    }
+  });
+
+  it("says nothing about another sign-in", () => {
+    expect(readLedTo(ledTo("code-1", HOME), "code-2")).toBeNull();
+    expect(readLedTo(undefined, "code-1")).toBeNull();
+  });
+
+  it("never leaves the app", () => {
+    const kept = (place: unknown) =>
+      readLedTo(JSON.stringify({ code: "code-1", place }), "code-1");
+    expect(kept("https://elsewhere.example/")).toBeNull();
+    expect(kept("//elsewhere.example")).toBeNull();
+    expect(kept(`https://elsewhere.example${HOME}/profile`)).toBe(HOME);
+    expect(kept(7)).toBeNull();
+    expect(readLedTo("not json", "code-1")).toBeNull();
+    expect(readLedTo("null", "code-1")).toBeNull();
+  });
+});
+
+describe("looking again before saying that it failed", () => {
+  const after = (search: string) => lookAgain(new URLSearchParams(search));
+
+  it("keeps what Google sent and counts", () => {
+    expect(after("code=a%2Fb&state=s")).toBe("code=a%2Fb&state=s&again=1");
+    expect(after("code=c&again=1")).toBe("code=c&again=2");
+  });
+
+  it("stops after the third time, and at a count that is none", () => {
+    expect(after("code=c&again=3")).toBeNull();
+    expect(after("code=c&again=many")).toBeNull();
+    expect(after("code=c&again=-5")).toBeNull();
+  });
+
+  it("can be told to look only once", () => {
+    const search = new URLSearchParams("code=c&again=1");
+    expect(lookAgain(search, 1)).toBeNull();
+  });
+});
+
+describe("the address after a sign-in that did not finish", () => {
+  it("tells a fault from turning back, and keeps the section last", () => {
+    expect(signInFailedAt("/", "stopped")).toBe("/?sign-in=stopped");
+    expect(signInFailedAt(`${HOME}/profile#sharing`)).toBe(
+      `${HOME}/profile?sign-in=failed#sharing`,
+    );
   });
 });

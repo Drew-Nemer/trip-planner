@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Look } from "@/features/board/stops";
 import type { dressingFor } from "@/features/outfits/room/dressing-for";
+import type { BagOnTrip } from "@/features/packing/bags";
 import type { Outfit } from "@/lib/database.types";
 import type { DressInPlace, Worn } from "./dress-in-place";
 
 /** What there is to dress her with, read once for all her looks. */
 export type Wardrobe = { outfits: Outfit[] } & Pick<
   Parameters<typeof dressingFor>[0],
-  "links" | "packingItems" | "bags" | "people"
->;
+  "links" | "packingItems" | "people"
+> & { bags: BagOnTrip[] };
 
 /** A look she was just dressed in is shown from here until the page knows. */
 const PAGE_KNOWS_BY = 5000;

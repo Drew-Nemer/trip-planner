@@ -7,15 +7,17 @@ import { useEffect, useState } from "react";
 import { routes } from "@/lib/routes";
 import { keepPhone } from "./actions";
 import {
+  aboutPhone,
   asData,
   currentSubscription,
   keep,
   readKept,
   timeZoneHere,
 } from "./this-phone";
+import { useTapped } from "./use-tapped";
 
 /** Telling the server where this phone is once in a while is enough. */
-const TELL_AGAIN_MS = 6 * 60 * 60 * 1000;
+const TELL_AGAIN_MS = 60 * 60 * 1000;
 
 /**
  * Looks after reminders on a phone that has them on, each time the app comes
@@ -26,6 +28,7 @@ const TELL_AGAIN_MS = 6 * 60 * 60 * 1000;
 export function ReminderKeeper() {
   const { spaceKey } = useParams<{ spaceKey: string }>();
   const [stopped, setStopped] = useState(false);
+  useTapped();
 
   useEffect(() => {
     let current = true;
@@ -40,10 +43,11 @@ export function ReminderKeeper() {
       setStopped(!working && !kept.quiet);
       if (!working) return;
       const { endpoint } = subscription;
-      const known = endpoint === kept.endpoint;
+      const zone = timeZoneHere();
+      const known = endpoint === kept.endpoint && zone === kept.zone;
       if (known && Date.now() - kept.told < TELL_AGAIN_MS) return;
-      await keepPhone(spaceKey, asData(subscription), timeZoneHere());
-      keep(spaceKey, { endpoint, told: Date.now() });
+      await keepPhone(spaceKey, asData(subscription), aboutPhone(spaceKey));
+      keep(spaceKey, { endpoint, zone, told: Date.now() });
     };
     // With no signal it is asked again the next time the app opens.
     const lookQuietly = () => void look().catch(() => {});

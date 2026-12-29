@@ -1,10 +1,11 @@
 import { X } from "lucide-react";
+import { Suspense } from "react";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { removeAccount, saveSpaceToAccount } from "./actions";
 import { GoogleG } from "./google-g";
 import { googleSignInOn, listSpaceAccounts } from "./queries";
-import { SignInNotice } from "./sign-in-notice";
+import { OrTryAgain, SignInNotice } from "./sign-in-notice";
 
 /**
  * On a household's page: save its trips to a Google account, and see which
@@ -52,16 +53,18 @@ export async function SavedAccounts({
           ))}
         </ul>
       )}
+      <SignInNotice />
       {google && (
         <ActionButton
           action={saveSpaceToAccount.bind(null, spaceKey, backTo)}
           className="btn mt-3 w-full border border-foreground/15 bg-white"
         >
           <GoogleG />
-          Save to my Google account
+          <Suspense fallback="Save to my Google account">
+            <OrTryAgain>Save to my Google account</OrTryAgain>
+          </Suspense>
         </ActionButton>
       )}
-      <SignInNotice />
     </div>
   );
 }

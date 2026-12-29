@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Check,
   ListChecks,
+  LocateFixed,
   type LucideIcon,
   Map as MapIcon,
   MapPin,
@@ -27,6 +28,9 @@ import {
 } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { PACK_WITHIN } from "@/features/board/stops";
+import { choose, REFUSED_WORDS, turnOn } from "@/features/here/choice";
+import { openRunningLate } from "@/features/late/open";
+import type { Reach } from "@/features/leaving/taps";
 import { openTripChecks } from "@/features/navigation/trip-settings";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import { addStop, deleteStop } from "@/features/stops/actions";
@@ -35,13 +39,11 @@ import type { Trip } from "@/lib/database.types";
 import { daysBetween } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { NeedPicture } from "./need-picture";
-import { type Need, type NeedAct, pileOf, setAside } from "./needs";
+import { type Need, type NeedAct, pileOf, roundOf, setAside } from "./needs";
 import styles from "./needs.module.css";
 import { keepAside, useAside } from "./use-aside";
 import { useCardSwipe, type Way } from "./use-card-swipe";
 
-/** So many are counted, shown as edges on a phone and as cards on a computer. */
-const SHOWN = 3;
 /** What the pile takes of the foot of the page, so notices stand above it. */
 const ROOM = "9rem";
 
@@ -49,6 +51,8 @@ const ICONS: Record<NeedAct["does"], LucideIcon> = {
   place: MapPin,
   pack: Check,
   todo: Check,
+  say: Check,
+  locate: LocateFixed,
   map: MapIcon,
   open: ArrowUpRight,
   go: Suitcase,
@@ -60,7 +64,8 @@ const iconOf = ({ act, picture }: Need): LucideIcon =>
     : ICONS[act.does];
 
 /** Whether the black button settles the card, or opens what does. */
-const finishes = ({ act }: Need) => act.does === "pack" || act.does === "todo";
+const finishes = ({ act }: Need) =>
+  act.does === "pack" || act.does === "todo" || act.does === "say";
 
 /**
  * What needs her, one thing at a time: on a phone a small pile right above
@@ -77,6 +82,7 @@ export function NeedsPile({
   sideBySide,
   isAway,
   onPack,
+  onSay,
 }: {
   spaceKey: string;
   trip: Pick<Trip, "id" | "start_date">;
@@ -86,7 +92,9 @@ export function NeedsPile({
   sideBySide: boolean;
   /** She is being dressed: the closet's rail is where the pile was. */
   isAway: boolean;
-  onPack: (itemId: string, packed: boolean) => void;
+  /** Gives back what undoes it. */
+  onPack: (itemId: string) => () => void;
+  onSay: (reach: Reach) => void;
 }) {
   const aside = useAside(trip.id);
   // Settled here, until the page has heard of it.
@@ -103,9 +111,15 @@ export function NeedsPile({
     aside,
     today,
   );
-  const shown = pile.slice(0, SHOWN);
+  // Edges on a phone, side by side on a computer.
+  const [begun, setBegun] = useState<readonly string[]>([]);
+  const round = roundOf(pile, begun, aside, today);
+  if (round.begun.join() !== begun.join()) setBegun(round.begun);
+  const shown = round.cards;
   const top = pile[0]?.id;
   const isThere = shown.length > 0;
+  // A question can be left alone, so it is nothing to do.
+  const due = shown.filter(({ once }) => !once).length;
 
   useEffect(() => {
     // One that comes up again later, unticked elsewhere, shows again.
@@ -142,26 +156,46 @@ export function NeedsPile({
   }
 
   function later(need: Need, dx = 0) {
-    const alone = pile.length <= (sideBySide ? SHOWN : 1);
-    keepAside(trip.id, setAside(aside, need.id, { today, alone }));
+    const { act, id, once } = need;
+    if (act.does === "locate") {
+      choose("off");
+      fly(need, "left", dx);
+      toast("Stays off. It’s in Settings on your profile", {
+        action: { label: "Undo", onClick: () => choose(null) },
+      });
+      return;
+    }
+    const gone = !!once || pile.length === 1;
+    keepAside(trip.id, setAside(aside, id, { today, gone }));
     fly(need, "left", dx);
-    putOff.current = toast(
-      alone ? "Put off until tomorrow" : "Put at the back of the pile",
-      { action: { label: "Undo", onClick: () => keepAside(trip.id, aside) } },
-    );
+    // Not there yet: what does that do to the rest of the day?
+    if (act.does === "say" && act.step === "here" && openRunningLate()) return;
+    const words = once
+      ? "Won’t ask again"
+      : gone
+        ? "Put off until tomorrow"
+        : "Put at the back of the pile";
+    putOff.current = toast(act.does === "open" && once ? "Put away" : words, {
+      action: { label: "Undo", onClick: () => keepAside(trip.id, aside) },
+    });
   }
 
   function finish(need: Need, dx = 0) {
     const { act, id, title } = need;
     if (act.does === "pack") {
       const { piece } = act;
-      onPack(piece.id, true);
+      const undo = onPack(piece.id);
       toastUndo({
         kind: "packed",
         words: (count) =>
           count === 1 ? `${piece.name}: packed` : `${count} packed`,
-        undo: () => onPack(piece.id, false),
+        undo,
       });
+    } else if (act.does === "say") {
+      const { plan: planId, step, day, words } = act;
+      const say = (reached: boolean) => onSay({ day, planId, step, reached });
+      say(true);
+      toastUndo({ kind: id, words: () => words, undo: () => say(false) });
     } else if (act.does === "todo") {
       settle(id);
       const setDone = (done: boolean) =>
@@ -190,9 +224,23 @@ export function NeedsPile({
   function act(need: Need, dx = 0) {
     // Not over what opens now.
     if (!finishes(need) && putOff.current) dismissToast(putOff.current);
-    if (need.act.does === "open") openPlan(need.act.plan, need.act.view);
+    if (need.act.does === "open") {
+      openPlan(need.act.plan, need.act.view);
+      if (need.once) {
+        keepAside(trip.id, setAside(aside, need.id, { today, gone: true }));
+      }
+    } else if (need.act.does === "locate") void locate();
     else if (need.act.does === "check") openTripChecks();
     else finish(need, dx);
+  }
+
+  /** The phone asks now, and the card stays until it has an answer. */
+  async function locate() {
+    if (await turnOn()) {
+      toast("Location is on", {
+        action: { label: "Undo", onClick: () => choose("off") },
+      });
+    } else toast(REFUSED_WORDS);
   }
 
   async function addPlace(need: Need, place: string) {
@@ -224,7 +272,7 @@ export function NeedsPile({
   return (
     <section
       ref={section}
-      aria-label={`${shown.length} to do`}
+      aria-label={due > 0 ? `${due} to do` : "Right now"}
       data-pile={isThere ? shown.length : undefined}
       data-away={isAway ? "" : undefined}
       inert={isAway}
@@ -255,13 +303,16 @@ export function NeedsPile({
               </li>
             ))}
           </ul>
-          <span
-            aria-hidden
-            className={styles.tag}
-            data-calm={farOff ? "" : undefined}
-          >
-            {shown.length} to do
-          </span>
+          {/* One card says it all by itself. */}
+          {due > 1 && (
+            <span
+              aria-hidden
+              className={styles.tag}
+              data-calm={farOff ? "" : undefined}
+            >
+              {due} to do
+            </span>
+          )}
         </>
       )}
       {flown && (
@@ -302,7 +353,7 @@ function Card({
 }) {
   const card = useRef<HTMLElement>(null);
   const main = useRef<HTMLAnchorElement>(null);
-  const { act, title, line, button, picture } = need;
+  const { act, title, line, button, picture, once: notNow = "Later" } = need;
   const isPlace = act.does === "place";
   const swipe = useCardSwipe({
     card,
@@ -328,11 +379,11 @@ function Card({
   const putOff = (
     <button
       type="button"
-      aria-label={`Later: ${title}`}
+      aria-label={`${notNow}: ${title}`}
       className={cn("press", styles.button)}
       onClick={() => onLater(0)}
     >
-      Later
+      {notNow}
     </button>
   );
   return (
@@ -391,7 +442,7 @@ function Card({
       </div>
       <span aria-hidden className={styles.told}>
         <span>{words}</span>
-        <span>Later</span>
+        <span>{notNow}</span>
       </span>
     </article>
   );

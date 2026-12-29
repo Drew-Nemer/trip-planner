@@ -39,44 +39,83 @@ export function TimesLine({
           {walker}
         </span>
       )}
-      {stops.map(({ at, day, label, gap }, index) => {
-        const last = index === stops.length - 1;
-        const [clock, half] = formatTime(at).split(" ");
-        return (
-          <span
-            key={`${label}${at}`}
-            className={`flex min-w-min items-start ${last ? "" : "flex-1"}`}
-          >
+      {stops.length === 2 ? (
+        <TwoTimes from={stops[0]} to={stops[1]} />
+      ) : (
+        stops.map((stop, index) => {
+          const last = index === stops.length - 1;
+          return (
             <span
-              className={`flex min-w-min shrink flex-col text-[13.5px] leading-[18px] font-semibold text-muted-foreground ${
-                index === 0
-                  ? "items-start text-left"
-                  : last
-                    ? "items-end text-right"
-                    : "items-center text-center"
-              }`}
+              key={`${stop.label}${stop.at}`}
+              className={`flex min-w-min items-start ${last ? "" : "flex-1"}`}
             >
-              <b className="block text-[22px] leading-[27px] font-extrabold whitespace-nowrap text-foreground tabular-nums">
-                {day && `${day} `}
-                {clock}
-                <span className="ml-0.75 text-[13.5px]">{half}</span>
-              </b>
-              <span className="as-typed line-clamp-2 break-words">{label}</span>
-            </span>
-            {!last && (
               <span
-                className={`relative mx-[9px] mt-3 flex flex-1 items-center border-t-[3px] border-[#d9cdb4] ${gap ? "min-w-23" : "min-w-3.5"}`}
+                className={`flex min-w-min shrink flex-col ${WORDS} ${
+                  index === 0
+                    ? "items-start text-left"
+                    : last
+                      ? "items-end text-right"
+                      : "items-center text-center"
+                }`}
               >
-                {gap && (
-                  <span className="absolute left-1/2 -top-[12px] -translate-x-1/2 bg-[#fbfcfd] px-2 text-[13.5px] leading-5 font-bold whitespace-nowrap text-muted-foreground">
-                    {gap}
-                  </span>
-                )}
+                <Clock stop={stop} />
+                <span className={LABEL}>{stop.label}</span>
               </span>
-            )}
-          </span>
-        );
-      })}
+              {!last && <Between gap={stop.gap} />}
+            </span>
+          );
+        })
+      )}
+    </span>
+  );
+}
+
+const WORDS =
+  "text-[13.5px] leading-[18px] font-semibold text-muted-foreground";
+const LABEL = "as-typed line-clamp-2 break-words";
+
+/**
+ * From one time to the other, with the line all the way between them. Their
+ * words share a line of their own, so a long airport takes nothing from it.
+ */
+function TwoTimes({ from, to }: { from: TrackStop; to: TrackStop }) {
+  return (
+    <span className={`min-w-0 flex-1 ${WORDS}`}>
+      <span className="flex items-start">
+        <Clock stop={from} />
+        <Between gap={from.gap} />
+        <Clock stop={to} />
+      </span>
+      <span className="flex justify-between gap-4">
+        <span className={LABEL}>{from.label}</span>
+        <span className={`text-right ${LABEL}`}>{to.label}</span>
+      </span>
+    </span>
+  );
+}
+
+function Clock({ stop: { at, day } }: { stop: TrackStop }) {
+  const [clock, half] = formatTime(at).split(" ");
+  return (
+    <b className="block text-[22px] leading-[27px] font-extrabold whitespace-nowrap text-foreground tabular-nums">
+      {day && `${day} `}
+      {clock}
+      <span className="ml-0.75 text-[13.5px]">{half}</span>
+    </b>
+  );
+}
+
+/** The thin line, with how long it is from one to the next where that helps. */
+function Between({ gap }: { gap: TrackStop["gap"] }) {
+  return (
+    <span
+      className={`relative mx-[9px] mt-3 flex flex-1 items-center border-t-[3px] border-[#d9cdb4] ${gap ? "min-w-23" : "min-w-3.5"}`}
+    >
+      {gap && (
+        <span className="absolute left-1/2 -top-[12px] -translate-x-1/2 bg-[#fbfcfd] px-2 text-[13.5px] leading-5 font-bold whitespace-nowrap text-muted-foreground">
+          {gap}
+        </span>
+      )}
     </span>
   );
 }

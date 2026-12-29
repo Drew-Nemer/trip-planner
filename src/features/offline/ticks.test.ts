@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   readTicks,
   stillOfUse,
+  stillToPack,
   type Ticks,
   ticking,
   waitingIn,
@@ -39,6 +40,12 @@ describe("ticks made on this phone", () => {
     );
     expect(coat.packed).toBe(true);
     expect(hat.packed).toBe(true);
+  });
+
+  it("counts what is still to pack with the ticks that wait here", () => {
+    const things = [thing("coat", false), thing("hat", false)];
+    const left = stillToPack(things, tick({}, "coat", true), "out");
+    expect(left.map(({ id }) => id)).toEqual(["hat"]);
   });
 
   it("keeps the ticks for the way out and the way home apart", () => {

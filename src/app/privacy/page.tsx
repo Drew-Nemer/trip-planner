@@ -6,6 +6,7 @@ import {
   ReadingPage,
   ReadingSection,
 } from "@/features/support/reading-page";
+import { makerOf, tellingModel } from "@/features/telling/by-model";
 import { APP_NAME } from "@/lib/app";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -15,6 +16,7 @@ export const metadata: Metadata = { title: "Privacy" };
  * changes what is stored, shown or sent somewhere changes this page too.
  */
 export default function PrivacyPage() {
+  const model = tellingModel();
   return (
     <ReadingPage
       title="Privacy"
@@ -72,18 +74,68 @@ export default function PrivacyPage() {
           <Out href="https://osmfoundation.org/wiki/Privacy_Policy">
             OpenStreetMap
           </Out>
-          . Your name, your link and your email address never do. Google Maps
-          opens only when you tap a map or directions.
+          . While you type a plan, the name of its place, or what kind of place
+          it needs, and roughly the area you stay in go to{" "}
+          <Out href="https://photon.komoot.io/">Photon</Out>, a map search. Your
+          name, your link and your email address never do. Google Maps opens
+          only when you tap a map or directions.
+        </p>
+      </ReadingSection>
+
+      <ReadingSection title="If you turn on location">
+        <p>
+          It is off until you turn it on, and it is used only while the app is
+          open. Your phone compares where it is with the places in your plans,
+          so it can mark that you checked in or arrived, and say when to leave.
+          Where you are is never saved and never leaves your phone.
+        </p>
+        <p>
+          Only the check-in or arrival itself is kept with the trip, as if you
+          had tapped it, so everyone who shares the trip can see it. You can
+          turn location off under Settings on your profile.
+        </p>
+        <p>
+          When you open the map of a trip, your device asks{" "}
+          <Out href="https://openfreemap.org">OpenFreeMap</Out> for the piece of
+          the world you are looking at. It learns which area that is, and not
+          your plans or your name.
+        </p>
+      </ReadingSection>
+
+      {model && (
+        <ReadingSection title="If you tell it your plans in your own words">
+          <p>
+            When you tell the app several things at once and tap Next, your
+            words go to an AI model, which sorts them into a list for you to
+            check. The model is {makerOf(model)}, run by a company called Wafer
+            and reached through Vercel. Vercel says that none of it is kept or
+            used to train AI.
+          </p>
+          <p>
+            What goes along: your words, the days of your trip, and the names,
+            days and times of its plans, so it knows which dinner you mean. Your
+            packing list, your link, addresses and booking numbers don’t go,
+            unless they are in your words or in a plan’s name. When the model
+            can’t be reached, the app reads your words by itself.
+          </p>
+        </ReadingSection>
+      )}
+
+      <ReadingSection title="If you add a screenshot of a booking">
+        <p>
+          Your phone reads the picture itself. The picture isn’t sent anywhere
+          and isn’t kept. Only the plan it finds is saved, once you add it.
         </p>
       </ReadingSection>
 
       <ReadingSection title="What stays on your phone">
         <p>
-          A copy of your trips, so they open with no signal, the packing ticks
-          you make until the app has them, what you were typing and hadn’t saved
-          yet, and a few small notes, such as which trips you opened last.
-          Signing out clears them from this phone, and so does clearing this
-          website’s data in your browser. Your trips are not deleted by that.
+          A copy of your trips, so they open with no signal, the ticks you make
+          for packing and checking out until the app has them, what you were
+          typing and hadn’t saved yet, and a few small notes, such as which
+          trips you opened last and whether location is on. Signing out clears
+          them from this phone, and so does clearing this website’s data in your
+          browser. Your trips are not deleted by that.
         </p>
       </ReadingSection>
 

@@ -39,7 +39,9 @@ import {
   readKind,
   standing,
 } from "./bags";
+import { noteLeftHome } from "./left-home";
 import { placeOf } from "./leg";
+import { SORT_WITH, SortBags } from "./room/sort-bags";
 import { usePacking } from "./selection";
 
 /** A choice with a picture and a word side by side. */
@@ -125,7 +127,14 @@ export function TripBagPanel({
   const leaveHome = () =>
     run(
       `${bag.name} stays home`,
-      () => leaveBagBehind(spaceKey, tripId, bag.id),
+      () => {
+        noteLeftHome(tripId, bag.id, {
+          things: inside.map(({ id, pocket }) => ({ id, pocket })),
+          bags: small,
+          fellTo: bag.inside,
+        });
+        return leaveBagBehind(spaceKey, tripId, bag.id);
+      },
       async () => {
         await bringBag(spaceKey, tripId, bag.id, bag.inside);
         if (small.length > 0) await putBagIn(spaceKey, tripId, small, bag.id);
@@ -143,7 +152,16 @@ export function TripBagPanel({
       isOpen={isOpen}
       onClose={onClose}
     >
-      {goesInBag(bag) && <GoesIn bag={bag} />}
+      {goesInBag(bag) ? (
+        <GoesIn bag={bag} />
+      ) : (
+        <section aria-label={SORT_WITH} className="mt-3">
+          <h3 className="mb-1 text-sm font-semibold text-muted-foreground">
+            {SORT_WITH}
+          </h3>
+          <SortBags bag={bag} onDone={onClose} />
+        </section>
+      )}
       <button
         type="button"
         className={WIDE}

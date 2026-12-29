@@ -921,15 +921,15 @@ dialog.plan-panel::backdrop {
 }
 /* A panel at the right of a computer's screen would lie on the ends of the
    day list, where people stand in their looks. The list is 38.75rem wide and
-   in the middle: it moves left by as much as that takes, and never off the
-   screen. */
+   in the middle: it moves left by as much as the widest panel takes (26rem,
+   its margin and a little air), and never off the screen. */
 @media (min-width: 64rem) {
   body:has(dialog[data-beside-list][open]) [data-day-list] {
-    --aside: min(0px, max(50vw - 45.125rem, 19.375rem - 50vw));
+    --aside: min(0px, max(50vw - 46.625rem, 19.375rem - 50vw));
   }
   /* The to-dos, on a card of 42rem. */
   body:has(dialog[data-beside-list][open]) [data-todo-list] {
-    --aside: min(0px, max(50vw - 46.75rem, 22.25rem - 50vw));
+    --aside: min(0px, max(50vw - 48.25rem, 22.25rem - 50vw));
   }
 }
 @keyframes plan-panel-in {

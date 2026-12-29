@@ -15,14 +15,18 @@ import { drivesBack } from "./ways";
 /** The services ask for no more than one request a second. */
 const PAUSE_MS = 1100;
 /** Most lookups in one go, so a pasted itinerary cannot become heavy use. */
-const MOST_AT_ONCE = 8;
+export const MOST_AT_ONCE = 8;
 
-const pause = () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+export const pause = () =>
+  new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
 
-function toPoint(key: string): Point {
+export function toPoint(key: string): Point {
   const [lat, lon] = key.split(",").map(Number);
   return { lat, lon };
 }
+
+/** Trips being looked up right now, and whether one changed since it began. */
+const underWay = new Map<string, { isStale: boolean }>();
 
 /**
  * Brings a trip's travel times up to date: finds on the map any plan whose
@@ -30,14 +34,29 @@ function toPoint(key: string): Point {
  * not known yet. Meant to run after a response has been sent. It never
  * throws, because a plan must save whether or not a map service is up, and
  * whatever it could not do is picked up the next time a plan changes.
+ *
+ * Several plans saved at once are looked up in one go, not beside each other,
+ * so that the services are still asked no more than once a second.
  */
 export async function locateTrip(spaceKey: string, tripId: string) {
+  const before = underWay.get(tripId);
+  if (before) {
+    before.isStale = true;
+    return;
+  }
+  const run = { isStale: true };
+  underWay.set(tripId, run);
   try {
-    await findHome(spaceKey);
-    await findPlans(spaceKey, tripId);
-    await fetchDrives(spaceKey, tripId);
+    while (run.isStale) {
+      run.isStale = false;
+      await findHome(spaceKey);
+      await findPlans(spaceKey, tripId);
+      await fetchDrives(spaceKey, tripId);
+    }
   } catch (error) {
     console.error("Travel times could not be updated", error);
+  } finally {
+    underWay.delete(tripId);
   }
   // Reminders go by these times, so they are written again after them.
   await refreshReminders(spaceKey, tripId);

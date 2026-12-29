@@ -15,6 +15,29 @@ const draft = (
 const bare = (picks: Picks, isMeant = true) =>
   inBareNights({ until: SUN, isMeant }, picks);
 
+describe("a plan started as a way to get there", () => {
+  const meant = "travel";
+
+  it("is travel when the words don't say what it is", () => {
+    expect(draft("Fri 9am to Boston", { meant })).toMatchObject({
+      kind: "travel",
+      category: "travel",
+      length: null,
+    });
+  });
+
+  it("is what the words say when they do", () => {
+    expect(draft("dinner 7pm", { meant })).toMatchObject({ kind: "meal" });
+    expect(draft("hotel friday", { meant })).toMatchObject({ kind: "stay" });
+  });
+
+  it("gives way to a kind that is picked", () => {
+    expect(draft("to Boston", { meant, kind: "activity" }).kind).toBe(
+      "activity",
+    );
+  });
+});
+
 describe("reading what is typed", () => {
   it("sets the day, the kind, the time and the length", () => {
     expect(draft("Fri dinner 7pm")).toEqual({

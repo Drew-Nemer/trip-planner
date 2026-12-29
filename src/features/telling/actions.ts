@@ -1,0 +1,134 @@
+"use server";
+
+import { z } from "zod";
+import type { PackBag } from "@/features/add-plan/use-pack-way";
+import { listActivities } from "@/features/itinerary/queries";
+import { getShownTimings } from "@/features/itinerary/shown-timings";
+import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
+import { sortBags } from "@/features/packing/bags";
+import { forLeg, type Leg, legOf, notComing } from "@/features/packing/leg";
+import { listBags, listPackingItems } from "@/features/packing/queries";
+import { EACH_PERSON } from "@/features/spaces/by-person";
+import { getMe } from "@/features/spaces/me";
+import { getSpace, listPeople } from "@/features/spaces/queries";
+import { getTrip } from "@/features/trips/queries";
+import { eachDay } from "@/lib/dates";
+import { day, id } from "@/lib/forms";
+import { withAnswers } from "./answers";
+import { readByModel } from "./by-model";
+import { isAsking, readTold } from "./by-rules";
+import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
+import type { Deed } from "./deeds";
+import type { Facts } from "./facts";
+import type { Told } from "./steps";
+import { workOut } from "./work-out";
+
+const told = z.string().trim().min(1).max(4000);
+const where = z.object({
+  /** The day in view. */
+  near: day,
+  /** The clock of the phone it was said into. */
+  now: z.object({ today: day, minutes: z.number().int().min(0).max(1440) }),
+  /** Whoever is being packed for. */
+  who: z.union([id, z.literal(EACH_PERSON)]).nullable(),
+});
+
+export type Hearing = Told & {
+  /** Whether they are packing for the way there or for going home. */
+  leg: Leg;
+};
+
+/** What was said, held against the trip. Nothing is saved yet. */
+export async function hear(
+  spaceKey: string,
+  tripId: string,
+  text: string,
+  from: z.input<typeof where>,
+): Promise<Hearing> {
+  const { near, now, who } = where.parse(from);
+  const [trip, plans, items, links, people, bags, space, me] =
+    await Promise.all([
+      getTrip(spaceKey, id.parse(tripId)),
+      listActivities(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      listPeople(spaceKey),
+      listBags(spaceKey, tripId),
+      getSpace(spaceKey),
+      getMe(spaceKey),
+    ]);
+  const leg = legOf(trip);
+  const days = eachDay(trip.start_date, trip.end_date);
+  const around = {
+    days,
+    near,
+    today: days.includes(now.today) ? now.today : null,
+  };
+  const facts: Facts = {
+    trip,
+    now,
+    around,
+    plans,
+    things: forLeg(items, leg),
+    gone: notComing(items, leg),
+    looks: buildOutfitViews(links, items, plans),
+    people,
+    bags: sortBags(bags.onTrip, people).map(
+      ({ id, name, kind, person_id, inside }): PackBag => ({
+        id,
+        name,
+        kind,
+        person_id,
+        inside,
+      }),
+    ),
+    who,
+    me: me?.id ?? null,
+    home: space.home ?? null,
+    isUnderWay: around.today !== null || leg === "home",
+  };
+  const words = told.parse(text);
+  const times = () => getShownTimings(spaceKey, tripId);
+  // A question alone is answered from the trip, and goes no further.
+  const meant = isAsking(words, around)
+    ? null
+    : await readByModel(words, facts);
+  const byModel = meant && workOut(meant, facts);
+  const heard =
+    byModel && byModel.heard.length > 0
+      ? byModel
+      : workOut(readTold(words, around), facts);
+  return { ...(await withAnswers(heard, facts, times)), leg };
+}
+
+/** More than this is not something anybody said in one go. */
+const MOST = 60;
+
+export type CarriedOut =
+  | { ok: true; done: DoneDeed[]; toTick: string[] }
+  /** Nothing was kept, and why. */
+  | { ok: false; error: string };
+
+/** Saves all she said yes to. What comes back takes it back again. */
+export async function carryOut(
+  spaceKey: string,
+  tripId: string,
+  deeds: Deed[],
+): Promise<CarriedOut> {
+  const on = { spaceKey, tripId: id.parse(tripId) };
+  try {
+    return { ok: true, ...(await doAll(on, deeds.slice(0, MOST))) };
+  } catch (error) {
+    if (error instanceof Refused) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+/** Undo for `carryOut`: all of it, the last first. */
+export async function takeAllBack(
+  spaceKey: string,
+  tripId: string,
+  done: DoneDeed[],
+) {
+  await undoAll({ spaceKey, tripId: id.parse(tripId) }, done.slice(0, MOST));
+}

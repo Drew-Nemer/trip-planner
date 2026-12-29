@@ -34,6 +34,12 @@ describe("tripHref", () => {
     );
   });
 
+  it("puts the map on a page of its own", () => {
+    expect(href({ look: "map", days: 1, day: DAY })).toBe(
+      "/s/key/t/trip/map?days=1&day=2027-01-02",
+    );
+  });
+
   it("opens the day list for one day of the calendar", () => {
     expect(href({ look: "calendar", days: 1, day: DAY })).toBe(
       "/s/key/t/trip?day=2027-01-02",
@@ -69,6 +75,22 @@ describe("zoomed", () => {
   it("still has a day list for a trip of one day", () => {
     const day = { ...TRIP, end_date: TRIP.start_date };
     expect(zoomed("calendar", "all", day, "in")).toBe(1);
+  });
+});
+
+describe("the map", () => {
+  it("shows one day or all of them", () => {
+    expect(zoomed("map", "all", TRIP, "in")).toBe(1);
+    expect(zoomed("map", 1, TRIP, "out")).toBe("all");
+    expect(nearestLevel("map", 3)).toBe("all");
+  });
+
+  it("opens on today during the trip", () => {
+    expect(homePlace(TRIP, "2027-01-04", "map")).toEqual({
+      look: "map",
+      days: 1,
+      day: "2027-01-04",
+    });
   });
 });
 
@@ -156,7 +178,7 @@ describe("isTripView", () => {
     isTripView(`/s/key/t/trip${path}`, "key", "trip");
 
   it("knows every look", () => {
-    for (const path of ["", "/schedule", "/board", "/bookings"]) {
+    for (const path of ["", "/schedule", "/board", "/map", "/bookings"]) {
       expect(at(path)).toBe(true);
     }
   });

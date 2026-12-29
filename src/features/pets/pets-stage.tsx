@@ -12,7 +12,6 @@ import {
   useTransition,
 } from "react";
 import { NamePlate } from "@/components/kit/day";
-import { SlidingSegments } from "@/components/kit/motion";
 import { saved } from "@/components/save-failed";
 import {
   SceneAndPanel,
@@ -20,6 +19,7 @@ import {
   STANDS,
 } from "@/features/pictures/scene-and-panel";
 import car from "@/features/pictures/standing/car.webp";
+import home from "@/features/pictures/standing/house.webp";
 import type { PetCare, PetKind } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { PET_CARE, PET_CARE_VALUES } from "./care";
@@ -172,23 +172,42 @@ export function PetsStage({
           </h2>
           {picked.edit}
         </div>
-        <SlidingSegments
-          label={`${picked.name} on this trip`}
-          className="mt-2"
-          value={picked.care}
-          options={PET_CARE_VALUES.map((value) => ({
-            value,
-            label: PET_CARE[value].label,
-          }))}
-          onChange={(value) => {
-            const care = value as PetCare;
-            if (care === picked.care) return;
-            startTransition(async () => {
-              move({ id: picked.id, care });
-              await saved(() => onCare(picked.id, care));
-            });
-          }}
-        />
+        <fieldset className="mt-2 flex gap-1">
+          <legend className="sr-only">{picked.name} on this trip</legend>
+          {PET_CARE_VALUES.map((care) => (
+            <label
+              key={care}
+              className="press flex min-h-18 flex-auto cursor-pointer flex-col items-center justify-end gap-0.5 rounded-[1.1875rem] border-[2.5px] border-transparent px-1.5 py-1 text-center text-sm leading-tight font-bold hover:bg-accent has-checked:border-foreground has-checked:bg-card has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+            >
+              <input
+                type="radio"
+                name={`${panelId}-care`}
+                className="sr-only"
+                checked={care === picked.care}
+                onChange={() =>
+                  startTransition(async () => {
+                    move({ id: picked.id, care });
+                    await saved(() => onCare(picked.id, care));
+                  })
+                }
+              />
+              {care === "skip" ? (
+                <PetPicture
+                  kind={picked.kind}
+                  className="h-10 opacity-45 grayscale"
+                />
+              ) : (
+                <Image
+                  src={care === "sitter" ? home : car}
+                  alt=""
+                  unoptimized
+                  className="h-10 w-auto"
+                />
+              )}
+              {PET_CARE[care].label}
+            </label>
+          ))}
+        </fieldset>
         {picked.care !== "skip" && (
           <div
             inert={changing}

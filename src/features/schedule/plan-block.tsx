@@ -128,7 +128,7 @@ export function PlanBlock({
   isUrgent: boolean;
   onPointerDown: (event: PointerEvent<HTMLElement>, plan: CalendarPlan) => void;
 }) {
-  const { plan, top, height, half, isShaded } = placed;
+  const { plan, top, height, half, isShaded, headroom } = placed;
   const { people } = useLooks();
   const said = saidGoers(people)({ ...plan, goers: plan.said });
   const faces = people.filter(({ id }) => goesTo(said, id)).length;
@@ -171,7 +171,12 @@ export function PlanBlock({
           "--room": room > 0 ? `${room}px` : undefined,
           "--name": `${name.size}px`,
           "--lines": name.lines,
-          "--figure": half === null ? undefined : `${sizes.halfFigure}px`,
+          "--figure":
+            half !== null
+              ? `${sizes.halfFigure}px`
+              : headroom < sizes.figure
+                ? `${headroom}px`
+                : undefined,
           top,
           height,
         } as CSSProperties

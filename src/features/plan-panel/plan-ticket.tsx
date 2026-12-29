@@ -88,7 +88,7 @@ export function PlanTicket({
             {words.title}
           </b>
           {toGet ? (
-            <span className="block text-[13.5px] leading-[18px] font-bold text-[#b3270f]">
+            <span className="block text-[13.5px] leading-[18px] font-bold text-[var(--to-pack-ink,#b3270f)]">
               Still to get
             </span>
           ) : (
@@ -114,12 +114,12 @@ export function PlanTicket({
         // The whole ticket already opens it, for anyone not using a finger.
         tabIndex={toGet ? 0 : -1}
         aria-hidden={!toGet || undefined}
-        className={`grid h-16 cursor-pointer place-items-center rounded-r-2xl ${toGet ? "w-[86px]" : "w-[52px]"}`}
+        className={`grid h-16 shrink-0 cursor-pointer place-items-center rounded-r-2xl ${toGet ? "min-w-[86px] px-3" : "w-[52px]"}`}
         style={torn("0")}
         onClick={toGet ? onHave : onOpen}
       >
         {toGet ? (
-          <span className="flex items-center gap-1 text-sm font-extrabold text-[#0f5e57]">
+          <span className="flex items-center gap-1 text-sm font-extrabold whitespace-nowrap text-[#0f5e57]">
             <Check className="size-4" strokeWidth={3} aria-hidden />{" "}
             {gotWords(words.title)}
           </span>

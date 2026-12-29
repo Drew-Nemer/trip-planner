@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import type { ToPack } from "@/features/board/stops";
 import { wantsOutfit } from "@/features/itinerary/kinds";
 import { ToLook } from "@/features/outfits/to-look";
 import { PlanImage } from "@/features/photos/own-photos";
@@ -12,10 +13,12 @@ import {
   MOST_STANDING,
   SKY_BAR,
   SKY_SOFT,
+  SKY_TO_GET,
   SKY_WRONG,
   STANDING_ROOM,
 } from "./row-style";
 import { Stands } from "./stands";
+import { ToPackTag } from "./to-pack-tag";
 
 /** What was still to do is not worth saying once a plan is over. */
 const GONE = "group-data-over/row:hidden";
@@ -32,7 +35,8 @@ export function PlanBar({
   picked,
   worn,
   withLooks,
-  toPack = 0,
+  spaceKey,
+  toPack = [],
   problem,
   half,
 }: {
@@ -45,8 +49,9 @@ export function PlanBar({
   worn: string[];
   /** False while looks are hidden. */
   withLooks: boolean;
-  /** How many pieces of those outfits are not packed yet. */
-  toPack?: number;
+  spaceKey: string;
+  /** The pieces of those outfits that are not packed yet. */
+  toPack?: ToPack[];
   /** What is wrong with its time, said in a few words. */
   problem?: string | null;
   /** Set when it shares its row with somebody else's plan. */
@@ -87,7 +92,7 @@ export function PlanBar({
         id={plan.id}
         className={`press flex w-full cursor-pointer items-center gap-2.5 py-1.5 pl-2.25 text-left ${SKY_BAR} ${room} ${
           dressed ? "min-h-18" : "min-h-13.5"
-        } ${maybe ? "border-[1.5px] border-dashed border-[#302c7c]/60" : ""}`}
+        } ${maybe ? "border-[1.5px] border-dashed border-[#302c7c]/60!" : ""}`}
       >
         <PlanImage
           planId={plan.id}
@@ -157,7 +162,7 @@ export function PlanBar({
           {/* A ticket in hand needs nothing more, so only a missing one shows. */}
           {toGet && (
             <span
-              className={`as-typed line-clamp-2 text-[0.845rem] leading-[1.125rem] font-bold ${SKY_WRONG} ${GONE}`}
+              className={`as-typed line-clamp-2 text-[0.845rem] leading-[1.125rem] font-bold ${SKY_TO_GET} ${GONE}`}
             >
               {plan.entry} to get
             </span>
@@ -199,12 +204,12 @@ export function PlanBar({
           </span>
         </ToLook>
       )}
-      {dressed && toPack > 0 && (
-        <span
+      {dressed && toPack.length > 0 && (
+        <ToPackTag
+          spaceKey={spaceKey}
+          pieces={toPack}
           className={`pointer-events-none absolute -top-2 rounded-lg bg-[#c22e18] ${GONE} px-1.75 text-xs leading-5 font-extrabold text-white ${worn.length > 1 ? "right-19" : half ? "right-10.5 md:right-13.5" : "right-13.5"}`}
-        >
-          {toPack} to pack
-        </span>
+        />
       )}
     </div>
   );

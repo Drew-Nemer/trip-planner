@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type { PackingCategory, PackingItem } from "@/lib/database.types";
 
 /** When a medicine or supplement is taken. */
@@ -23,31 +22,50 @@ export const SPOTS = [
   "fridge",
 ] as const;
 
-/**
- * Facts only some kinds of item have, stored together on the item. Each one
- * is optional and unknown keys are dropped, so an old row reads as "nothing
- * said".
- */
-export const itemDetails = z.object({
+/** Facts only some kinds of item have, stored together on the item. */
+export type ItemDetails = {
   /** Health: when it is taken. */
-  when: z.enum(WHEN_VALUES).optional().catch(undefined),
+  when?: keyof typeof WHEN;
   /** Stays with you on the way, never in a checked bag. */
-  keep_close: z.literal(true).optional().catch(undefined),
+  keep_close?: true;
   /** Needs charging the night before leaving. */
-  charge: z.literal(true).optional().catch(undefined),
+  charge?: true;
   /** Goes in last, on the morning of leaving: still in use until then. */
-  last: z.literal(true).optional().catch(undefined),
+  last?: true;
   /** Who it is a gift for. */
-  for: z.string().trim().min(1).max(40).optional().catch(undefined),
+  for?: string;
   /** Where it was in the room, when that is not where such a thing usually is. */
-  spot: z.enum(SPOTS).optional().catch(undefined),
-});
-export type ItemDetails = z.infer<typeof itemDetails>;
+  spot?: (typeof SPOTS)[number];
+};
 
-/** An item's extra facts, read safely whatever is stored. */
+const yes = (value: unknown) => (value === true ? value : undefined);
+
+const oneOf = <T extends string>(all: readonly T[], value: unknown) =>
+  all.find((one) => one === value);
+
+function shortText(value: unknown): string | undefined {
+  const text = typeof value === "string" ? value.trim() : "";
+  return text.length <= 40 && text ? text : undefined;
+}
+
+/**
+ * An item's extra facts, read safely whatever is stored: a fact that makes no
+ * sense and one nobody knows are left out. It is written out rather than
+ * checked with zod, which would send all of zod to the phone for this alone.
+ */
 export function detailsOf(item: Pick<PackingItem, "details">): ItemDetails {
-  const parsed = itemDetails.safeParse(item.details ?? {});
-  return parsed.success ? parsed.data : {};
+  const said = (item.details ?? {}) as Record<string, unknown>;
+  const details: ItemDetails = {
+    when: oneOf(WHEN_VALUES, said.when),
+    keep_close: yes(said.keep_close),
+    charge: yes(said.charge),
+    last: yes(said.last),
+    for: shortText(said.for),
+    spot: oneOf(SPOTS, said.spot),
+  };
+  return Object.fromEntries(
+    Object.entries(details).filter(([, value]) => value !== undefined),
+  );
 }
 
 /** The questions the edit panel can ask beyond name, amount, owner and bag. */

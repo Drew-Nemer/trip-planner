@@ -4,6 +4,7 @@ import {
   droppedOf,
   forLeg,
   gotOnTrip,
+  isTimeToPackHome,
   legOf,
   mayBeAtHome,
   notComing,
@@ -165,5 +166,26 @@ describe("mayBeAtHome", () => {
 
   it("marks nothing on the way out", () => {
     expect(mayBeAtHome(thing("Mug"), { repacking_since: null })).toBe(false);
+  });
+});
+
+describe("isTimeToPackHome", () => {
+  const weekend = { starts: "2027-01-01", ends: "2027-01-03" };
+
+  it("is from the day before the last one, until the trip is over", () => {
+    const days = ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
+    expect(days.map((day) => isTimeToPackHome(weekend, day))).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect(isTimeToPackHome(weekend, "2027-01-04")).toBe(false);
+  });
+
+  it("is never the first day, when things for the way there may wait", () => {
+    const night = { starts: "2027-01-01", ends: "2027-01-02" };
+    expect(isTimeToPackHome(night, "2027-01-01")).toBe(false);
+    expect(isTimeToPackHome(night, "2027-01-02")).toBe(true);
   });
 });

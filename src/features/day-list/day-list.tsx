@@ -2,7 +2,7 @@ import { CalendarDays, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
-import { leftToPack, looksOf } from "@/features/board/stops";
+import { looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
@@ -38,6 +38,7 @@ import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { buildRows, DayScene, type SceneFacts } from "./day-scene";
 import { DayStrip } from "./day-strip";
+import { FirstSteps } from "./first-steps";
 import { LIST_WIDTH } from "./row-style";
 import { townIn } from "./town";
 
@@ -152,10 +153,9 @@ export async function DayList({
   // and Packing has the whole of it.
   const toPackFor = (plan: Activity) => {
     const away = today ? daysBetween(today, plan.day) : null;
-    if (away === null || away < 0 || away > PACK_WITHIN) return 0;
-    return pickedFor(plan).reduce(
-      (count, id) => count + leftToPack(looks[id], away),
-      0,
+    if (away === null || away < 0 || away > PACK_WITHIN) return [];
+    return pickedFor(plan).flatMap(
+      (id) => looks[id]?.bag.filter(({ packed }) => !packed) ?? [],
     );
   };
   const goersOf = goersIn(people, outfits);
@@ -197,6 +197,10 @@ export async function DayList({
     // While one kind is showing, a day with none of it steps aside.
     .filter(({ built }) => !narrowed || built.rows.length > 0);
 
+  /** Where a trip with no plans can begin. */
+  const firstToFill =
+    activities.length === 0 &&
+    drawn.find(({ plan }) => !today || plan.day >= today)?.plan.day;
   // With nothing of a kind to show, the strip still says which days these are.
   const days = (
     drawn.length > 0 ? drawn.map(({ plan }) => plan) : itinerary
@@ -251,7 +255,11 @@ export async function DayList({
             sun={sun}
             first={index === 0}
             night={nightOn(plan.day)}
-            saysHow={activities.length === 0 && index === 0}
+            firstSteps={
+              plan.day === firstToFill && (
+                <FirstSteps from={plan.day} until={trip.end_date} />
+              )
+            }
             weather={inWords(forecast?.days[plan.day])}
             late={plan.day === today && late}
             nowOnServer={now}

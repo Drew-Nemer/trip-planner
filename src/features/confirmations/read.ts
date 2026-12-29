@@ -35,6 +35,9 @@ import { OUTING, readOuting } from "./outing";
  * read from a connected mailbox later. HTML is accepted and stripped.
  */
 
+/** What a stay is called while its letter doesn't say. */
+export const NO_NAME = "Place to stay";
+
 /** One plan found in a confirmation, in the shape a plan is saved in. */
 export type ReadPlan = {
   title: string;
@@ -562,11 +565,11 @@ function readStay(text: string, around: Around): Reading {
     nameAboveAddress(text) ??
     nameFrom(text, [
       new RegExp(
-        `^((?:[A-Z][A-Za-z'&.-]* +){0,4}(?:${STAY_WORD})(?: +(?:(?:at|of|on|by|in|and|the|with|de|du|la|le) +){0,2}[A-Z][A-Za-z'&.-]*){0,4})(?: *\\([^)\\n]{1,30}\\))?$`,
+        `^((?:[A-Z][A-Za-z'&.-]* +){0,4}(?:${STAY_WORD})(?: +(?:(?:at|of|on|by|in|and|&|the|with|de|du|la|le) +){0,2}[A-Z][A-Za-z'&.-]*){0,4})(?: *\\([^)\\n]{1,30}\\))?$`,
         "m",
       ),
     ]) ??
-    "Place to stay";
+    NO_NAME;
 
   return {
     source: "a place to stay",
@@ -598,7 +601,11 @@ export function meal(time: string | null): string {
 
 /** Says so, or is a reservation for a number of people at a time. */
 export function isTable(text: string): boolean {
-  if (/\b(table for|party of|your table|dinner reservation)\b/i.test(text)) {
+  if (
+    /\b(table for|party of|your table|dinner reservation|minute grace period)\b/i.test(
+      text,
+    )
+  ) {
     return true;
   }
   const opening = text.split("\n").slice(0, 3).join("\n");

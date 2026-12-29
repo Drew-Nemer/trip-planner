@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { RememberSpace } from "@/components/resume-link";
 import { googleSignInOn } from "@/features/accounts/queries";
+import { SIGN_IN_FAILED } from "@/features/accounts/sign-in";
 import { crowdOf } from "@/features/first-look/crowd";
 import { ScenePage, SceneTitle } from "@/features/first-look/scene-page";
 import { Stander } from "@/features/first-look/stander";
@@ -31,22 +32,28 @@ export default async function JoinPage({
   searchParams: Promise<InviteFrom>;
 }) {
   const { spaceKey, tripId } = await params;
-  const [space, trips, me] = await Promise.all([
+  const [space, trips, me, from] = await Promise.all([
     getSpace(spaceKey),
     listTrips(spaceKey),
     getMe(spaceKey),
+    searchParams,
   ]);
   // A trip since deleted still leads somewhere: to the others.
   const trip = trips.find((each) => each.id === tripId);
   if (!trip) redirect(routes.space(spaceKey));
-  if (me) redirect(await tripHome(spaceKey, trip));
+  // Back from Google without having signed in: it says so, with the one they
+  // chose still in front, and Google or just the trip to go on with.
+  const failed = from[SIGN_IN_FAILED] === "failed";
+  if (me && !failed) redirect(await tripHome(spaceKey, trip));
 
-  const [crowd, from, google] = await Promise.all([
+  const [crowd, google] = await Promise.all([
     crowdOf(spaceKey, trip),
-    searchParams,
     googleSignInOn(),
   ]);
-  const { sender, guest, people } = readInvite(crowd.people, from);
+  const { sender, guest, people } = readInvite(
+    crowd.people,
+    me ? { to: me.id } : from,
+  );
 
   return (
     <ScenePage scene={crowd.scene}>
@@ -61,7 +68,10 @@ export default async function JoinPage({
             "You’re invited along"
           )}
         </p>
-        <SceneTitle size="large" className="as-typed mt-0">
+        <SceneTitle
+          size={titleSize(trip.name)}
+          className="as-typed mt-0 line-clamp-3"
+        >
           {trip.name}
         </SceneTitle>
         <p className="mt-1">{formatDays(trip.start_date, trip.end_date)}</p>
@@ -74,8 +84,15 @@ export default async function JoinPage({
         }))}
         guest={guest}
         google={google}
+        failed={failed}
         onJoin={joinTrip.bind(null, spaceKey, trip.id)}
       />
     </ScenePage>
   );
+}
+
+/** A long name gets smaller, so three lines hold it above the scenery. */
+function titleSize(name: string) {
+  if (name.length > 54) return "small";
+  return name.length > 34 ? undefined : "large";
 }

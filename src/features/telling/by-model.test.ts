@@ -1,0 +1,227 @@
+import { MockLanguageModelV4 } from "ai/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readByModel } from "./by-model";
+import { facts } from "./test-trip";
+import { wordsFor } from "./words";
+import { workOut } from "./work-out";
+
+vi.mock("server-only", () => ({}));
+afterEach(() => vi.restoreAllMocks());
+
+const NOTHING = {
+  day: null,
+  lastDay: null,
+  startsAt: null,
+  endsAt: null,
+  part: null,
+  newName: null,
+  bag: null,
+  wornFor: null,
+  insteadOf: null,
+  wearer: null,
+  isBooked: false,
+};
+
+/** Stands in for the model, with this for an answer. Nothing is sent. */
+const answering = (answer: unknown) =>
+  new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [{ type: "text", text: JSON.stringify(answer) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: {
+        inputTokens: {
+          total: 10,
+          noCache: 10,
+          cacheRead: undefined,
+          cacheWrite: undefined,
+        },
+        outputTokens: { total: 20, text: 20, reasoning: undefined },
+      },
+      warnings: [],
+    }),
+  });
+
+const item = (said: string, ...may: object[]) => ({
+  said,
+  isQuestion: false,
+  may: may.map((one) => ({ ...NOTHING, ...one })),
+});
+
+async function rowsFor(text: string, ...items: object[]) {
+  const all = facts();
+  const meant = await readByModel(text, all, answering({ items }));
+  const { heard, rest } = workOut(meant ?? [], all);
+  return [
+    ...heard.map(({ may }) =>
+      may
+        .map((step) => {
+          const { title, was, detail } = wordsFor(step, all.people);
+          return [title, was && `was ${was}`, detail]
+            .filter(Boolean)
+            .join(", ");
+        })
+        .join(" | "),
+    ),
+    ...rest.map(({ said, why }) => `? ${why ?? said}`),
+  ];
+}
+
+describe("what a model reads", () => {
+  it("becomes the same rows as what the rules read", async () => {
+    expect(
+      await rowsFor(
+        "massage at three on saturday, drinks sunday night, spa to sunday at 2",
+        item("massage at three on saturday", {
+          do: "plan",
+          what: "Massage",
+          day: "2027-03-06",
+          startsAt: "15:00",
+        }),
+        item("drinks sunday night", {
+          do: "plan",
+          what: "Drinks",
+          day: "2027-03-07",
+          part: "evening",
+        }),
+        item("spa to sunday at 2", {
+          do: "change",
+          what: "Spa",
+          day: "2027-03-07",
+          startsAt: "14:00",
+        }),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "Massage, Sat, Mar 6, 3 PM",
+        "Drinks, Sun, Mar 7, Evening",
+        "Spa, was Sat, Mar 6, 10 AM, Sun, Mar 7, 2 PM",
+      ]
+    `);
+  });
+
+  it("takes things, bags and to-dos", async () => {
+    expect(
+      await rowsFor(
+        "the umbrella is in, put the red dress in the carry-on, wool hat stays home, call the vet",
+        item("the umbrella is in", { do: "packed", what: "umbrella" }),
+        item("red dress in the carry-on", {
+          do: "pack",
+          what: "red dress",
+          bag: "carry-on",
+        }),
+        item("wool hat stays home", { do: "leave-home", what: "wool hat" }),
+        item("call the vet", { do: "todo", what: "Call the vet" }),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "Umbrella, Packed",
+        "Red dress, Goes in Carry-on",
+        "Wool hat, Stays at home",
+        "Call the vet, To do",
+      ]
+    `);
+  });
+
+  it("takes what is worn, and how a piece looks", async () => {
+    expect(
+      await rowsFor(
+        "red dress and gold heels to dinner saturday, make the dress velvet, sam wears a blue suit to the spa",
+        item("red dress and gold heels to dinner saturday", {
+          do: "wear",
+          what: "red dress, gold heels",
+          wornFor: "Dinner",
+          day: "2027-03-06",
+        }),
+        item("make the dress velvet", {
+          do: "restyle",
+          what: "red dress",
+          newName: "velvet",
+        }),
+        item("sam wears a blue suit to the spa", {
+          do: "wear",
+          what: "blue suit",
+          wornFor: "Spa",
+          wearer: "Sam",
+        }),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "Red dress and Gold heels, Ann’s new look for Dinner, Sat, Mar 6",
+        "Red velvet dress, was Red dress, Looks like this from now on",
+        "Blue suit jacket and Blue suit trousers, Sam’s new look for Spa, Sat, Mar 6",
+      ]
+    `);
+  });
+
+  it("keeps one plan of two when the first hour was taken back", async () => {
+    const museum = (startsAt: string) =>
+      item("museum", {
+        do: "plan",
+        what: "Museum",
+        day: "2027-03-06",
+        startsAt,
+      });
+    const both = [museum("10:00"), museum("11:00")];
+    expect(
+      await rowsFor(
+        "museum saturday at ten, wait no make that eleven",
+        ...both,
+      ),
+    ).toEqual(["Museum, Sat, Mar 6, 11 AM"]);
+    expect(
+      await rowsFor("museum saturday at ten and again at eleven", ...both),
+    ).toHaveLength(2);
+  });
+
+  it("leaves out what was never said", async () => {
+    expect(
+      await rowsFor(
+        "massage on saturday",
+        item("massage on saturday", {
+          do: "plan",
+          what: "Helicopter tour",
+          day: "2027-03-06",
+        }),
+      ),
+    ).toEqual(["? massage on saturday"]);
+  });
+});
+
+describe("asking a model", () => {
+  it("goes only to who keeps and learns nothing, is paid for already, and gets no more than it needs", async () => {
+    const model = answering({ items: [] });
+    await readByModel("massage on saturday", facts(), model);
+    const [call] = model.doGenerateCalls;
+    expect(call.providerOptions?.gateway).toMatchObject({
+      only: ["token-pass"],
+      zeroDataRetention: true,
+      disallowPromptTraining: true,
+    });
+    const sent = JSON.stringify(call.prompt);
+    expect(sent).toContain("Dinner at Doc Ponds");
+    for (const kept of [
+      "Red dress",
+      "Toothpaste",
+      "Summit Road",
+      "Home Street",
+      "Sam Lee",
+    ]) {
+      expect(sent).not.toContain(kept);
+    }
+  });
+
+  it("gives way to the rules when there is none, or it fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await readByModel("massage", facts(), null)).toBeNull();
+    const broken = new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw new Error("no credit left for: massage");
+      },
+    });
+    expect(await readByModel("massage", facts(), broken)).toBeNull();
+    expect(
+      await readByModel("massage", facts(), answering("nonsense")),
+    ).toBeNull();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("massage");
+  });
+});

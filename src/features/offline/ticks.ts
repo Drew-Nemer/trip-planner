@@ -67,6 +67,23 @@ export function withSent(ticks: Ticks, sent: Tick[], ahead: number): Ticks {
   return next;
 }
 
+/**
+ * The ticks after a message with some of them, whatever became of it. One that
+ * took three seconds makes the app's clock look three seconds further ahead,
+ * so what it brought may count from that much later. A thing ticked again
+ * meanwhile counts from later still, or the app would take it for the older.
+ */
+export function inOrder(ticks: Ticks, sent: Tick[], took: number): Ticks {
+  const next = { ...ticks };
+  for (const { at, ...tick } of sent) {
+    const key = tickKey(tick);
+    const now = next[key];
+    if (!now || now.at === at) continue;
+    next[key] = { ...now, at: Math.max(now.at, at + took + 1) };
+  }
+  return next;
+}
+
 /** The ticks without these, unless they were changed since. */
 export function without(ticks: Ticks, some: Tick[]): Ticks {
   const gone = new Map(some.map((tick) => [tickKey(tick), tick.at]));
@@ -123,6 +140,13 @@ export function withTicks<Item extends Ticked>(
     };
   });
 }
+
+/** What is still to pack on this phone, for a count that stands by itself. */
+export const stillToPack = <Item extends Ticked>(
+  items: Item[],
+  ticks: Ticks,
+  leg: Leg,
+): Item[] => withTicks(items, ticks, leg).filter(({ packed }) => !packed);
 
 /** Reads what the phone kept. Anything it can't make sense of is left out. */
 export function readTicks(text: string | null): Ticks {

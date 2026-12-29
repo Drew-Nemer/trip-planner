@@ -6,6 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { type CSSProperties, startTransition, useOptimistic } from "react";
 import { AREA_ICONS } from "@/components/icons";
 import { useToday } from "@/components/use-today";
+import { stillToPack } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
+import type { Leg } from "@/features/packing/leg";
 import type { Trip } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -62,12 +65,14 @@ function Left({ count, className }: { count?: number; className: string }) {
  */
 export function TripNav({
   trip,
-  toPack,
+  things,
+  leg,
   ...menu
 }: MenuProps & {
   trip: TripSpan & Pick<Trip, "name" | "repacking_since">;
-  /** How many things are not in a bag yet, for the way there or back. */
-  toPack: number;
+  /** Everything on the list for the way there or back, to count what's left. */
+  things: Parameters<typeof stillToPack>[0];
+  leg: Leg;
 }) {
   const { spaceKey, tripId } = menu;
   const pathname = usePathname();
@@ -81,6 +86,7 @@ export function TripNav({
   const here = isTripView(pathname, spaceKey, tripId);
   // Once away, what stayed at home is no longer something to do.
   const today = useToday();
+  const { ticks } = useTicks(spaceKey);
   const packUntil = trip.repacking_since ? trip.end_date : trip.start_date;
 
   const areas: Area[] = [
@@ -113,7 +119,10 @@ export function TripNav({
       icon: AREA_ICONS.packing,
       color: "var(--color-amber-600)",
       onDark: "#a8651a",
-      left: today && today <= packUntil ? toPack : 0,
+      left:
+        today && today <= packUntil
+          ? stillToPack(things, ticks, leg).length
+          : 0,
       current: within(packing),
     },
   ];

@@ -50,6 +50,9 @@ self.addEventListener("push", (event) => {
   );
 });
 
+/** The household a page is in: "/s/<key>". */
+const householdOf = (url) => /^\/s\/[^/]+/.exec(new URL(url).pathname)?.[0];
+
 self.addEventListener("notificationclick", (event) => {
   const { test, open } = event.notification.data ?? {};
   event.notification.close();
@@ -59,13 +62,21 @@ self.addEventListener("notificationclick", (event) => {
       const to = new URL(open || "/", self.location.origin);
       // Never lead anywhere but this app.
       if (to.origin !== self.location.origin) return;
-      const pages = await openPages();
-      // Already on that page: bring it forward and leave what is typed alone.
-      const there = pages.find(
-        (page) => new URL(page.url).pathname === to.pathname,
+      const cache = await caches.open(REMINDER_NOTES);
+      await cache.put(
+        "/tapped-last",
+        Response.json({
+          open: to.pathname + to.search + to.hash,
+          at: Date.now(),
+        }),
       );
-      if (there) return there.focus();
-      return self.clients.openWindow(to.href);
+      // Open already: it goes there itself, without loading all over again.
+      const page = (await openPages()).find(
+        ({ url }) => householdOf(url) === householdOf(to),
+      );
+      if (!page) return self.clients.openWindow(to.href);
+      page.postMessage("reminder-tapped");
+      return page.focus();
     })(),
   );
 });

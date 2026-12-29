@@ -175,6 +175,11 @@ export type TravelLeg = {
   destination: string;
   minutes: number;
   meters: number;
+  /**
+   * The shape of the road, for drawing it on the map: an encoded polyline
+   * with five decimals. Null until somebody looked at it there.
+   */
+  path: string | null;
   created_at: string;
 };
 
@@ -443,6 +448,8 @@ export type PushDevice = {
   p256dh: string;
   auth: string;
   kinds: ReminderKind[];
+  /** Whose phone it is, when somebody has said. */
+  person_id: string | null;
   /** The zone it was in when last opened. */
   time_zone: string | null;
   tested_at: string | null;
@@ -452,8 +459,11 @@ export type PushDevice = {
   created_at: string;
 };
 
-/** "leave": ten minutes before leaving. "evening": the evening before. */
-export type ReminderKind = "leave" | "evening";
+/**
+ * "leave": ten minutes before leaving. "evening": the evening before.
+ * "ready": ten minutes before getting dressed for a plan with a look.
+ */
+export type ReminderKind = "leave" | "evening" | "ready";
 
 /** One thing to say at one moment. The database sends it when it is due. */
 export type Reminder = {
@@ -546,7 +556,7 @@ export type Database = {
         | "cancel_day"
         | "cancel_time"
       >;
-      travel_legs: Table<TravelLeg, "created_at">;
+      travel_legs: Table<TravelLeg, "created_at" | "path">;
       quiet_checks: Table<QuietCheck, "created_at">;
       packing_items: Table<
         PackingItem,
@@ -611,7 +621,13 @@ export type Database = {
       >;
       push_devices: Table<
         PushDevice,
-        Generated | "kinds" | "time_zone" | "tested_at" | "seen_at" | "gone_at"
+        | Generated
+        | "kinds"
+        | "person_id"
+        | "time_zone"
+        | "tested_at"
+        | "seen_at"
+        | "gone_at"
       >;
       reminders: Table<
         Reminder,

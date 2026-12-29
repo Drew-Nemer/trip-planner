@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { type MouseEvent, useState, useTransition } from "react";
+import { frost } from "@/components/kit/day";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
@@ -16,6 +17,7 @@ import {
   ORGANIZERS,
   TO_CARRY,
 } from "./bags";
+import { whatWasIn } from "./left-home";
 import { BagPicture, standingHeight } from "./room/bag-picture";
 import { usePacking } from "./selection";
 
@@ -42,7 +44,14 @@ export function AddBag({
     <>
       <button
         type="button"
-        className={quiet ? SCENE_QUIET : "chip press min-h-11 cursor-pointer"}
+        className={
+          quiet
+            ? SCENE_QUIET
+            : cn(
+                frost("button"),
+                "press flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold",
+              )
+        }
         onClick={() => setOpen(true)}
       >
         {!quiet && <Plus className="size-4" aria-hidden />}
@@ -120,7 +129,8 @@ export function BagChoices({
                   disabled={isPending}
                   onClick={(event) =>
                     add(event, async () => {
-                      await bringBag(spaceKey, trip.id, bag.id);
+                      const held = whatWasIn(trip.id, bag.id);
+                      await bringBag(spaceKey, trip.id, bag.id, null, held);
                       return {
                         name: bag.name,
                         undo: () => leaveBagBehind(spaceKey, trip.id, bag.id),

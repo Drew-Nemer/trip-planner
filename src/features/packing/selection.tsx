@@ -11,6 +11,7 @@ import {
   useOptimistic,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
 } from "react";
 import { checkConnection } from "@/components/connection";
@@ -18,6 +19,7 @@ import { DragArea } from "@/components/kit/motion";
 import { useOnlyNotice } from "@/components/kit/toast";
 import { announceSaved, saved, withSignal } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
+import { newsFor } from "@/features/offline/box";
 import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import type { Bag, PackingItem } from "@/lib/database.types";
@@ -30,8 +32,10 @@ import {
 } from "./actions";
 import type { BagOnTrip } from "./bags";
 import { readDrop } from "./drop";
+import { inNoBag } from "./group";
+import { keepBags, keptBags, withBags } from "./kept-bags";
 import { type Leg, type Place, placeOf } from "./leg";
-import { onlyBagFor } from "./room/where";
+import { bagsToAsk, sureBagFor } from "./room/where";
 
 /**
  * What changes about some things, by id, shown before it is saved. A thing
@@ -64,18 +68,29 @@ type Notice = {
   ticked?: Ticked;
 };
 
-type Before = ReturnType<typeof placeOf>;
 type Ticked = {
   ids: string[];
   packed: boolean;
   at: number;
-  /** Where those that went to another bag were before. */
-  moved: Before[];
+  /** What puts those that went to another bag back where they were. */
+  putBack: (() => void)[];
+};
+
+/** Things that were ticked before anyone said which bag they are in. */
+type Asking = {
+  items: PackingItem[];
+  /** The bags they could be in. */
+  among: BagOnTrip[];
+  /** What was tapped, which the question stands beside. */
+  beside: { on: Element | null; getBoundingClientRect: () => DOMRect };
 };
 
 type Selection = {
   spaceKey: string;
   tripId: string;
+  /** The trip's first and last day. */
+  starts: string;
+  ends: string;
   /** Which set of ticks is on screen: the way out, or the way home. */
   leg: Leg;
   /** Every item on the trip, `packed` being its tick for that leg. */
@@ -98,10 +113,14 @@ type Selection = {
     action: () => Promise<unknown>,
     undo?: () => Promise<unknown>,
   ) => void;
-  /** Ticks one thing, or unticks it, wherever it is. */
+  /** Ticks one thing, or unticks it. In no bag, it goes in one or she is asked. */
   tick: (id: string, packed: boolean) => void;
-  /** Ticks everything named here, with one Undo. */
+  /** Ticks everything named here, with one Undo, and is done picking. */
   tickAll: (ids: string[], where?: string) => void;
+  /** Which bag it is, while that is asked. See `WhichBag`. */
+  asking: Asking | null;
+  /** Null is no bag yet. Without an answer nothing is ticked. */
+  answer: (bagId?: string | null) => void;
   /** Packs one thing in a bag. */
   putIn: (id: string, bagId: string) => void;
   /**
@@ -133,11 +152,26 @@ const IN_A_ROW_MS = 1200;
 const CARRIED_FAR = 24;
 const things = (count: number) =>
   `${count} ${count === 1 ? "thing" : "things"}`;
+/** "Board game", or "3 things". */
+export const nameOf = (some: PackingItem[]) =>
+  some.length === 1 ? some[0].name : things(some.length);
 const inBag = (bagId: string | null): Destination => ({
   bagId,
   newBag: null,
   pocket: null,
 });
+
+/** What a question about the thing that was just tapped stands beside. */
+function besideOf(tapped: Element | null): Asking["beside"] {
+  const on = tapped?.closest("button, li") ?? tapped;
+  const was = on?.getBoundingClientRect() ?? new DOMRect();
+  return {
+    on,
+    // A find is gone from its line once it is tapped.
+    getBoundingClientRect: () =>
+      on?.isConnected ? on.getBoundingClientRect() : was,
+  };
+}
 
 /** Runs a save that nothing hangs on, and only answers whether it worked. */
 async function tried(save: () => Promise<unknown>): Promise<boolean> {
@@ -158,7 +192,10 @@ async function tried(save: () => Promise<unknown>): Promise<boolean> {
 export function PackingSelection({
   spaceKey,
   tripId,
+  starts,
+  ends,
   leg,
+  readAt,
   items: savedItems,
   gone,
   bags,
@@ -167,7 +204,11 @@ export function PackingSelection({
 }: {
   spaceKey: string;
   tripId: string;
+  starts: string;
+  ends: string;
   leg: Leg;
+  /** When the page was read. What was saved from here since shows over it. */
+  readAt: string;
   /** Every item on the trip, so a move can be undone. */
   items: PackingItem[];
   /** What was on that list and is not coming after all. */
@@ -182,15 +223,25 @@ export function PackingSelection({
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, startTransition] = useTransition();
-  // A tick is kept on this phone and sent when there is signal.
+  // A tick and a picked bag are kept on this phone and sent when there is
+  // signal.
   const { ticks, tick: keepTick } = useTicks(spaceKey);
-  const ticked = useMemo(
-    () => withTicks(savedItems, ticks, leg),
-    [savedItems, ticks, leg],
+  const box = useSyncExternalStore(
+    keptBags.follow,
+    () => keptBags.of(spaceKey),
+    keptBags.none,
+  );
+  const kept = useMemo(
+    () =>
+      withBags(withTicks(savedItems, ticks, leg), newsFor(box, readAt), [
+        ...bags,
+        ...more,
+      ]),
+    [savedItems, ticks, leg, box, readAt, bags, more],
   );
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
-  const [items, showChanges] = useOptimistic(ticked, withChanges);
+  const [items, showChanges] = useOptimistic(kept, withChanges);
   const say = useCallback<Selection["say"]>((text, undo) => {
     setNotice({
       text,
@@ -202,7 +253,9 @@ export function PackingSelection({
           })),
     });
   }, []);
+  const [asking, setAsking] = useState<Asking | null>(null);
   const pressed = useRef({ x: 0, y: 0 });
+  const tapped = useRef<Element | null>(null);
   const carried = useRef(0);
 
   useOnlyNotice(notice, () => setNotice(null));
@@ -265,15 +318,15 @@ export function PackingSelection({
     [spaceKey, leg, showChanges],
   );
   /**
-   * Ticks things, or unticks them, then offers to undo it. `moved` is where
-   * those that go to another bag were before.
+   * Ticks things, or unticks them, then offers to undo it. `putBack` returns
+   * those that went to another bag with it.
    */
   const tickThese = useCallback(
     (
       some: PackingItem[],
       packed: boolean,
       text: string,
-      moved: Before[] = [],
+      putBack?: () => void,
     ) => {
       const ids = some
         .filter((item) => item.packed !== packed)
@@ -285,49 +338,83 @@ export function PackingSelection({
         const goesOn =
           last?.packed === packed && at - last.at < IN_A_ROW_MS ? last : null;
         const all = [...new Set([...(goesOn?.ids ?? []), ...ids])];
-        const before = [...(goesOn?.moved ?? []), ...moved];
+        const back = [
+          ...(goesOn?.putBack ?? []),
+          ...(putBack ? [putBack] : []),
+        ];
         return {
           text: !goesOn
             ? text
             : packed
               ? `Packed ${things(all.length)}`
               : `Took ${things(all.length)} out`,
-          ticked: { ids: all, packed, at, moved: before },
+          ticked: { ids: all, packed, at, putBack: back },
           undo: () => {
             if (all.length > 0) keepTick(all, !packed, leg);
+            for (const put of back) put();
             setNotice({ text: "Put back" });
-            if (before.length === 0) return;
-            startTransition(async () => {
-              showChanges(new Map(before.map((was) => [was.id, was])));
-              await tried(() => restoreItems(spaceKey, before, leg));
-            });
           },
         };
       });
     },
-    [keepTick, leg, spaceKey, showChanges],
+    [keepTick, leg],
   );
   /**
-   * A tick is kept on this phone and needs no signal, so it goes first. The
-   * bag is saved behind it. Should that fail, the thing is still packed, only
-   * not in there, and `isGuess` says nobody asked for that bag.
+   * The tick and the bag are both kept on this phone, so this needs no signal.
+   * Only a bag that is new, or not coming yet, has to be saved right away.
+   * Should that fail, the thing is still packed, only not in there.
    */
   const moveThese = useCallback(
-    (ids: string[], to: Destination, packed?: boolean, isGuess = false) => {
+    (ids: string[], to: Destination, packed?: boolean) => {
       const some = items.filter(({ id }) => ids.includes(id));
       if (some.length === 0) return;
-      const bag =
-        to.newBag ??
-        [...bags, ...more].find(({ id }) => id === to.bagId)?.name ??
-        null;
-      const what = some.length === 1 ? some[0].name : things(some.length);
-      const where = to.pocket ? `${bag}, ${to.pocket}` : bag;
+      const pocket = to.pocket ?? null;
+      const known = [...bags, ...more].find(({ id }) => id === to.bagId);
+      const bag = to.newBag ?? known?.name ?? null;
+      const what = nameOf(some);
+      const where = pocket ? `${bag}, ${pocket}` : bag;
       const text = !bag
         ? `Took ${what} out${packed === undefined ? " of the bag" : ""}`
         : packed
           ? `Packed ${what} in ${where}`
           : `Moved ${what} to ${where}`;
-      const change = { bag_id: to.bagId, bag, pocket: to.pocket };
+      const onlyMoves =
+        packed === undefined || some.every((item) => item.packed === packed);
+
+      const isComing =
+        !bag ||
+        (bags.some(({ id }) => id === to.bagId) &&
+          (!pocket || known?.pockets.includes(pocket)));
+      if (isComing) {
+        const { bagId } = to;
+        keepBags(
+          spaceKey,
+          tripId,
+          some.map(({ id, bag_id }) => ({ id, from: bag_id, bagId, pocket })),
+        );
+        const putBack = () =>
+          keepBags(
+            spaceKey,
+            tripId,
+            some.map(({ id, bag_id, pocket }) => ({
+              id,
+              from: bagId,
+              bagId: bag_id,
+              pocket,
+            })),
+          );
+        if (!onlyMoves) return tickThese(some, packed, text, putBack);
+        setNotice({
+          text,
+          undo: () => {
+            putBack();
+            setNotice({ text: "Put back" });
+          },
+        });
+        return;
+      }
+
+      const change = { bag_id: to.bagId, bag, pocket };
       const save = () =>
         moveItems(
           spaceKey,
@@ -335,29 +422,26 @@ export function PackingSelection({
           some.map(({ id }) => id),
           to,
         );
-      if (
-        packed === undefined ||
-        some.every((item) => item.packed === packed)
-      ) {
-        place(some, change, text, save);
-        return;
-      }
-      tickThese(some, packed, text, some.map(placeOf));
+      if (onlyMoves) return place(some, change, text, save);
+      const before = some.map(placeOf);
+      tickThese(some, packed, text, () =>
+        startTransition(async () => {
+          showChanges(new Map(before.map((was) => [was.id, was])));
+          await tried(() => restoreItems(spaceKey, before, leg));
+        }),
+      );
       startTransition(async () => {
         showChanges(new Map(some.map(({ id }) => [id, change])));
-        if ((await tried(save)) || !bag) return;
+        if (await tried(save)) return;
         const why = (await checkConnection()) ? "try again" : "no signal";
-        const instead = isGuess
-          ? `Packed ${what}`
-          : `Packed, but not in ${bag}: ${why}`;
         setNotice((now) =>
-          now && (now.text === text || (now.ticked && !isGuess))
-            ? { ...now, text: instead }
+          now && (now.text === text || now.ticked)
+            ? { ...now, text: `Packed, but not in ${bag}: ${why}` }
             : now,
         );
       });
     },
-    [items, bags, more, spaceKey, tripId, place, tickThese, showChanges],
+    [items, bags, more, spaceKey, tripId, leg, place, tickThese, showChanges],
   );
   const move = useCallback<Selection["move"]>(
     (ids, to, packed) => moveThese(ids, to, packed),
@@ -367,32 +451,73 @@ export function PackingSelection({
     (id, bagId) => moveThese([id], inBag(bagId), true),
     [moveThese],
   );
+  /**
+   * Packs things. One that is in no bag goes in the bag that is clearly meant,
+   * else in the one she says. That is asked once, before anything is ticked.
+   */
+  const pack = useCallback(
+    (some: PackingItem[], where?: string, said?: string | null) => {
+      const loose = bags.length > 0 ? inNoBag(some, bags) : [];
+      const unsure = loose.filter((item) => !sureBagFor(item, bags));
+      if (unsure.length > 0 && said === undefined) {
+        const beside = besideOf(tapped.current);
+        const among = bagsToAsk(unsure, bags);
+        // A second tap on the same thing takes the question back.
+        setAsking((now) =>
+          now?.beside.on === beside.on ? null : { items: some, among, beside },
+        );
+        return;
+      }
+      const parts = new Map<string | null, PackingItem[]>();
+      for (const item of some) {
+        const to = loose.includes(item)
+          ? (sureBagFor(item, bags)?.id ?? said ?? null)
+          : null;
+        parts.set(to, [...(parts.get(to) ?? []), item]);
+      }
+      for (const [bagId, part] of parts) {
+        if (bagId) {
+          const ids = part.map(({ id }) => id);
+          moveThese(ids, inBag(bagId), true);
+          continue;
+        }
+        const at = where ?? (part.length === 1 ? part[0].bag : null);
+        const into = part.some((item) => loose.includes(item))
+          ? ", no bag yet"
+          : at
+            ? ` in ${at}`
+            : "";
+        tickThese(part, true, `Packed ${nameOf(part)}${into}`);
+      }
+      if (selecting) stop();
+    },
+    [bags, moveThese, tickThese, selecting, stop],
+  );
+  const answer = useCallback<Selection["answer"]>(
+    (bagId) => {
+      setAsking(null);
+      if (asking && bagId !== undefined) pack(asking.items, undefined, bagId);
+    },
+    [asking, pack],
+  );
   const tick = useCallback<Selection["tick"]>(
     (id, packed) => {
       const item = items.find((one) => one.id === id);
       if (!item || item.packed === packed) return;
-      const only =
-        packed && !bags.some(({ id }) => id === item.bag_id)
-          ? onlyBagFor(item, bags)
-          : null;
-      if (only) return moveThese([id], inBag(only.id), true, true);
-      const text = packed
-        ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : ""}`
-        : `Took ${item.name} out`;
-      tickThese([item], packed, text);
+      if (packed) pack([item]);
+      else tickThese([item], false, `Took ${item.name} out`);
     },
-    [items, bags, moveThese, tickThese],
+    [items, pack, tickThese],
   );
   const tickAll = useCallback<Selection["tickAll"]>(
     (ids, where) => {
       const some = items.filter(
         ({ id, packed }) => ids.includes(id) && !packed,
       );
-      if (some.length === 0) return;
-      const text = `Packed ${things(some.length)}${where ? ` in ${where}` : ""}`;
-      tickThese(some, true, text);
+      if (some.length > 0) pack(some, where);
+      else stop();
     },
-    [items, tickThese],
+    [items, pack, stop],
   );
 
   /** Something was carried to a bag, or back out of one. */
@@ -422,6 +547,8 @@ export function PackingSelection({
     () => ({
       spaceKey,
       tripId,
+      starts,
+      ends,
       leg,
       items,
       gone,
@@ -436,6 +563,8 @@ export function PackingSelection({
       run,
       tick,
       tickAll,
+      asking,
+      answer,
       putIn,
       move,
       show: showChanges,
@@ -444,6 +573,8 @@ export function PackingSelection({
     [
       spaceKey,
       tripId,
+      starts,
+      ends,
       leg,
       items,
       gone,
@@ -457,6 +588,8 @@ export function PackingSelection({
       run,
       tick,
       tickAll,
+      asking,
+      answer,
       putIn,
       move,
       showChanges,
@@ -470,6 +603,10 @@ export function PackingSelection({
         <div
           onPointerDownCapture={(event) => {
             pressed.current = { x: event.clientX, y: event.clientY };
+            if (event.target instanceof Element) tapped.current = event.target;
+          }}
+          onKeyDownCapture={({ target }) => {
+            if (target instanceof Element) tapped.current = target;
           }}
           onPointerUpCapture={(event) => {
             const { x, y } = pressed.current;
@@ -477,37 +614,37 @@ export function PackingSelection({
           }}
         >
           {children}
-        </div>
-        {/* Above the count at the foot of a list, and at the head of an open
-            bag, whose front is where the thing just landed. */}
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
-          <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
-            {saving && !notice && (
-              <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">
-                Saving…
-              </output>
-            )}
-            {notice && (
-              <output
-                className={`pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-3 rounded-full bg-foreground py-1.5 pl-4 text-sm font-medium text-background shadow-lg ${notice.undo ? "pr-1.5" : "pr-4"}`}
-              >
-                <span className="min-w-0 truncate py-1.5">{notice.text}</span>
-                {notice.undo && (
-                  <button
-                    type="button"
-                    className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
-                    onClick={() => {
-                      const { undo } = notice;
-                      setNotice(null);
-                      undo?.();
-                    }}
-                  >
-                    Undo
-                  </button>
-                )}
-              </output>
-            )}
-            {selecting && <SelectionBar />}
+          {/* Above the count at the foot of a list, and at the head of an open
+              bag, whose front is where the thing just landed. */}
+          <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
+            <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
+              {saving && !notice && (
+                <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">
+                  Saving…
+                </output>
+              )}
+              {notice && (
+                <output
+                  className={`pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-3 rounded-full bg-foreground py-1.5 pl-4 text-sm font-medium text-background shadow-lg ${notice.undo ? "pr-1.5" : "pr-4"}`}
+                >
+                  <span className="min-w-0 truncate py-1.5">{notice.text}</span>
+                  {notice.undo && (
+                    <button
+                      type="button"
+                      className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
+                      onClick={() => {
+                        const { undo } = notice;
+                        setNotice(null);
+                        undo?.();
+                      }}
+                    >
+                      Undo
+                    </button>
+                  )}
+                </output>
+              )}
+              {selecting && <SelectionBar />}
+            </div>
           </div>
         </div>
       </DragArea>
@@ -549,10 +686,7 @@ function SelectionBar() {
           <button
             type="button"
             className="btn btn-quiet min-h-10 px-3.5 whitespace-nowrap"
-            onClick={() => {
-              tickAll(ids);
-              stop();
-            }}
+            onClick={() => tickAll(ids)}
           >
             <PackageCheck className="size-4" aria-hidden />
             Packed
@@ -661,7 +795,7 @@ function MoveForm() {
             New bag
           </Choice>
           <Choice on={bagId === null} onClick={() => setBagId(null)}>
-            Not in a bag
+            No bag yet
           </Choice>
         </div>
         {bagId === NEW && (
@@ -826,7 +960,7 @@ export function LegButton({
 }: {
   to: Leg;
   className: string;
-  onDone: () => void;
+  onDone?: () => void;
   children: ReactNode;
 }) {
   const { spaceKey, tripId, leg, run } = usePacking();
@@ -835,7 +969,7 @@ export function LegButton({
       type="button"
       className={className}
       onClick={() => {
-        onDone();
+        onDone?.();
         run(
           to === "home" ? "Now packing to go home" : "Back to the way there",
           async () => {

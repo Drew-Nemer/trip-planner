@@ -2,6 +2,7 @@ import "server-only";
 import {
   type Booking,
   clock,
+  type Found,
   sameBooking,
   wasAt,
 } from "@/features/confirmations/again";
@@ -159,9 +160,6 @@ const sameTime = (a: Booking, b: Booking) =>
 const samePlace = (a: Booking, b: Booking) =>
   a.title === b.title && a.day === b.day && sameTime(a, b);
 
-/** A plan found, and its time on the plan now when the email moves it. */
-export type Offered = ReadPlan & { was?: string };
-
 /**
  * The plans worth offering out of everything read: on the trip's days, each
  * booking once, in the order they happen. What is on the plan already is left
@@ -172,7 +170,7 @@ export function plansToOffer(
   read: ReadPlan[],
   around: Around,
   onThePlan: Booking[],
-): { fresh: Offered[]; already: number } {
+): { fresh: Found[]; already: number } {
   const onTrip = read.filter(
     (plan) =>
       plan.day !== null && plan.day >= around.from && plan.day <= around.to,
@@ -184,7 +182,7 @@ export function plansToOffer(
       ) === at,
   );
   const fresh = once
-    .flatMap((plan): Offered[] => {
+    .flatMap((plan): Found[] => {
       const there = onThePlan.filter((each) => sameBooking(plan, each));
       if (there.length === 0) return [plan];
       const was = there.map((each) => wasAt(each, plan));

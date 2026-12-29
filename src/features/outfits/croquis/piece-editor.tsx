@@ -12,19 +12,17 @@
 import { Check, RotateCcw, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { glide } from "@/components/kit/motion/flights";
-import { type CroquisSlot, type Look, lookFor } from "./croquis";
+import type { CroquisSlot, Look } from "./croquis";
 import {
-  type Changes,
   type Choice,
   change,
-  changesBetween,
   type Detail,
   detailsFor,
   lookWith,
   summaryOf,
 } from "./details";
 import { LookPicture, Swatch } from "./piece-picture";
-import { renamed } from "./rename";
+import { type Restyled, restyled, withDetail } from "./restyle";
 
 /** The order the tabs come in; anything not named here follows. */
 const ORDER = [
@@ -68,19 +66,6 @@ function tabsFor(look: Look): { key: string; label: string; of: Detail[] }[] {
   ];
 }
 
-/** A piece as it should be kept: its name, and what the name leaves out. */
-export type Restyled = { name: string; look: Changes | null };
-
-/** What a look needs besides its name to be drawn again exactly. */
-function restyled(look: Look, slot: CroquisSlot): Restyled {
-  const read = lookFor(look.name, slot);
-  const left = read ? changesBetween(read, look) : {};
-  return {
-    name: look.name,
-    look: Object.keys(left).length > 0 ? left : null,
-  };
-}
-
 export function PieceEditor({
   name,
   slot,
@@ -104,12 +89,10 @@ export function PieceEditor({
     onChange(restyled(next, slot));
   };
   const pick = (key: string, value: string) => {
-    const next = change(look, key, value);
+    const next = withDetail(look, slot, key, value);
     if (next === look) return;
-    const called = renamed(look.name, slot, look, next, key);
-    const kept = restyled({ ...next, name: called }, slot);
     setBefore([...before, look]);
-    show(lookWith(called, slot, kept.look) ?? next);
+    show(next);
   };
   const undo = () => {
     const last = before.at(-1);

@@ -2,11 +2,11 @@ import { Plus } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { Letter, NamePlate } from "@/components/kit/day";
+import { wornPiece } from "@/features/board/stops";
 import { figureOf } from "@/features/spaces/avatar";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { CHOICE_LETTERS, shownChoice } from "../choices";
-import { slotFor } from "../garments";
 import { isLocked, packingState } from "../looks";
 import { OutfitFigure } from "../outfit-figure";
 import { placeAtEnd } from "../place";
@@ -20,16 +20,19 @@ import { standId } from "./hrefs";
 import { StartLook } from "./new-look";
 import { timeOfStand } from "./one-day";
 import type { Stand } from "./shelves";
-import { ToPack } from "./to-pack";
+import { StillToPack } from "./still-to-pack";
 import styles from "./wardrobe.module.css";
 
-const worn = (pieces: PackingItem[]) =>
-  pieces.map((piece) => ({
-    id: piece.id,
-    name: piece.name,
-    slot: slotFor(piece),
-    look: piece.look,
-  }));
+const worn = (pieces: PackingItem[]) => pieces.map(wornPiece);
+
+const toPack = (pieces: PackingItem[]) =>
+  pieces
+    .filter(({ packed }) => !packed)
+    .map((piece) => ({
+      ...wornPiece(piece),
+      packed: false,
+      packed_at: piece.packed_at,
+    }));
 
 /** What a screen reader hears: "Ski, 9:30 AM, all packed". */
 function lookLabel(stand: Stand, outfit: OutfitView): string {
@@ -223,8 +226,9 @@ export function LookStand({
       >
         {bare && <Subject object={object} />}
         {!locked && (
-          <ToPack
-            pieces={worn(outfit.pieces.filter(({ packed }) => !packed))}
+          <StillToPack
+            spaceKey={spaceKey}
+            pieces={toPack(outfit.pieces)}
             size={27}
             className={styles.missing}
             countClassName={styles.howMany}

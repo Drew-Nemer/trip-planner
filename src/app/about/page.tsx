@@ -27,7 +27,14 @@ export default function AboutPage() {
           <Out href="https://www.openstreetmap.org/copyright">
             © OpenStreetMap contributors
           </Out>
-          . Icons by <Out href="https://lucide.dev/license">Lucide</Out>.
+          . The map is drawn by <Out href="https://maplibre.org/">MapLibre</Out>
+          , with map data from{" "}
+          <Out href="https://openfreemap.org">OpenFreeMap</Out> and{" "}
+          <Out href="https://www.openmaptiles.org/">© OpenMapTiles</Out>. Icons
+          by <Out href="https://lucide.dev/license">Lucide</Out>. Screenshots of
+          bookings are read with{" "}
+          <Out href="https://github.com/naptha/tesseract.js">Tesseract.js</Out>,
+          under the Apache License 2.0.
         </p>
         <p>
           Some drawings and pieces of code come from other people’s open

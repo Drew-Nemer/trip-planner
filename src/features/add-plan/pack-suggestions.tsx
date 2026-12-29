@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, ListChecks } from "lucide-react";
+import { ArrowLeft, Check, ListChecks, X } from "lucide-react";
 import {
   type ComponentProps,
   type ReactNode,
@@ -25,6 +25,7 @@ import { nameKey, suggestPacking } from "@/features/packing/words";
 import { cn } from "@/lib/utils";
 import { HostContext } from "./adding";
 import type { PackBag, PackingTo } from "./use-pack-way";
+import type { Saved } from "./way";
 
 /** Where the trip can't be read: what is needed and forgotten most. */
 const USUAL = [
@@ -62,6 +63,8 @@ type Props = PackingTo & {
   /** Adds a line for someone from a ready-made list, and returns the new ids. */
   onList: (who: string | null, line: string) => Promise<string[]>;
   onTakeOut: (ids: string[]) => Promise<unknown>;
+  /** Says what was done, with its Undo. */
+  onSay: (what: Saved) => void;
 };
 
 /** Things that go on the list with one tap, by what is being typed. */
@@ -133,13 +136,16 @@ function ForThisTrip({
   bags,
   into,
   onPick,
+  onSay,
   children,
 }: Props & { before: string; children: ReactNode }) {
   const facts = use(reading);
-  const { names: turnedDown } = useTurnedDown(tripId, who);
+  const { names: turnedDown, turn } = useTurnedDown(tripId, who);
   const offers = useMemo((): Offer[] => {
     if (!facts) {
-      const have = new Set(listed.map(({ name }) => nameKey(name)));
+      const have = new Set(
+        [...listed.map(({ name }) => name), ...turnedDown].map(nameKey),
+      );
       return USUAL.filter((name) => !have.has(nameKey(name))).map((name) => ({
         name,
         line: name,
@@ -166,6 +172,13 @@ function ForThisTrip({
         // With things typed in front of it, it is for the same person.
         onPick(before + line, { shared: shared && before === "" })
       }
+      onTurnDown={(name) => {
+        turn(name, true);
+        onSay({
+          words: `${name}: not this trip`,
+          undo: async () => turn(name, false),
+        });
+      }}
     >
       {children}
     </Row>
@@ -176,11 +189,14 @@ function Row({
   offers,
   listed,
   onPick,
+  onTurnDown,
   children,
 }: {
   offers: Offer[];
   listed: Props["listed"];
   onPick: (line: string, shared: boolean) => void;
+  /** Puts a small cross on each, for "not on this trip". */
+  onTurnDown?: (name: string) => void;
   /** Stands first, where it is seen without swiping. */
   children?: ReactNode;
 }) {
@@ -214,7 +230,7 @@ function Row({
     >
       {children && <li className="shrink-0">{children}</li>}
       {row.map((one, at) => (
-        <li key={one.name} className="shrink-0">
+        <li key={one.name} className="relative shrink-0">
           <Tile
             says={one.line}
             label={
@@ -236,6 +252,26 @@ function Row({
               }}
             />
           </Tile>
+          {onTurnDown && !isTicked(one.name) && (
+            <button
+              type="button"
+              aria-label={`Not ${one.name} this time`}
+              className="absolute top-0 right-0 grid size-9 cursor-pointer items-start justify-items-end p-1.5 text-muted-foreground hover:text-foreground"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={({ currentTarget }) => {
+                // On a keyboard the next one takes the focus.
+                if (currentTarget === document.activeElement) {
+                  const tile = currentTarget.closest("li");
+                  (tile?.nextElementSibling ?? tile?.previousElementSibling)
+                    ?.querySelector("button")
+                    ?.focus();
+                }
+                onTurnDown(one.name);
+              }}
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          )}
         </li>
       ))}
     </ul>

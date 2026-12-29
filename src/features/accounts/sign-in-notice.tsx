@@ -1,24 +1,29 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import { frost } from "@/components/kit/day/frost";
 import { SIGN_IN_FAILED, SIGNED_OUT } from "./sign-in";
 
+/** Whether someone just came back from Google without having signed in. */
+export const useSignInFailed = () => useSearchParams().has(SIGN_IN_FAILED);
+
 function Notice() {
-  if (!useSearchParams().has(SIGN_IN_FAILED)) return null;
+  if (!useSignInFailed()) return null;
   return (
     <p
       role="alert"
       className={`${frost("words")} mt-4 rounded-2xl px-4 py-3 text-sm font-semibold text-clay`}
     >
-      Signing in didn’t finish, so nothing changed. Your invite link works as
-      before, and you can try again.
+      Signing in didn’t finish. Everything you entered is still here.
     </p>
   );
 }
 
-/** Says so when someone comes back from Google without having signed in. */
+/**
+ * Says so when someone comes back from Google without having signed in. The
+ * button that signs in belongs right below, and then reads "Try again".
+ */
 export function SignInNotice() {
   return (
     // The address is only known once the page is asked for.
@@ -26,6 +31,11 @@ export function SignInNotice() {
       <Notice />
     </Suspense>
   );
+}
+
+/** What a button that signs in says, until it did not finish. */
+export function OrTryAgain({ children }: { children: ReactNode }) {
+  return useSignInFailed() ? "Try again" : children;
 }
 
 function SignedOut() {

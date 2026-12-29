@@ -1,9 +1,8 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useStartAdding } from "@/features/add-plan/adding";
 import { BASE_CLOTHES, type Look } from "@/features/board/stops";
+import { FirstSteps } from "@/features/day-list/first-steps";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import type { Scene } from "@/features/pictures/scenery";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
@@ -13,19 +12,23 @@ import type { Traveller } from "./days";
 import styles from "./first-plan.module.css";
 
 /**
- * A trip without plans: she stands ready where it goes, and there is one
- * thing to do. Drawn in design/supporting, "Empty trip".
+ * A trip without plans: she stands ready where it goes, and what
+ * it can begin with stands under her. Drawn in design/supporting, "Empty trip".
  */
 export function FirstPlan({
   who,
   looks,
   scene,
+  from,
+  until,
 }: {
   who: Traveller;
   looks: Record<string, Look>;
   scene: Scene;
+  /** The first and the last day of the trip. */
+  from: string;
+  until: string;
 }) {
-  const startAdding = useStartAdding();
   const look = Object.values(looks).find(({ pieces }) => pieces.length > 0);
   return (
     <div className={styles.page}>
@@ -36,7 +39,7 @@ export function FirstPlan({
           Where does it start?
         </h1>
         <p className="mt-2 text-base/[1.375rem] font-semibold md:mt-3">
-          One plan is enough. The rest can wait.
+          Pick one. The rest can wait.
         </p>
       </div>
       <div className={styles.ground}>
@@ -63,14 +66,9 @@ export function FirstPlan({
           <Drawing picture={plane} />
         </div>
       </div>
-      <button
-        type="button"
-        aria-label="Add the first plan"
-        onClick={() => startAdding({ adds: "plan" })}
-        className={styles.add}
-      >
-        <Plus className="size-7" strokeWidth={2.75} aria-hidden />
-      </button>
+      <div className={styles.steps}>
+        <FirstSteps from={from} until={until} />
+      </div>
     </div>
   );
 }

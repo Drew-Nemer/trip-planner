@@ -5,9 +5,11 @@ import type { ReactNode } from "react";
 import { ShelfThing } from "@/components/kit/day";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { Face } from "@/features/spaces/face";
+import type { PackingItem } from "@/lib/database.types";
 import { readPastedList } from "@/lib/pasted-list";
 import { cn } from "@/lib/utils";
 import { guessCategory } from "../categories";
+import { inNoBag } from "../group";
 import { usePacking } from "../selection";
 import { BagPicture } from "./bag-picture";
 import { Drawn } from "./drawn";
@@ -233,9 +235,15 @@ export function Finds({
   listed?: boolean;
   className?: string;
 }) {
-  const { bags, tick } = usePacking();
-  const { before, offers, setValue } = typing;
+  const { bags, tick, putIn } = usePacking();
+  const { before, offers, setValue, placeFor } = typing;
   const found = listed ? [] : typing.found;
+  // One in no bag goes where it would go if it were typed now.
+  const pack = (item: PackingItem) => {
+    const into = inNoBag([item], bags).length > 0 && placeFor(item.name);
+    if (into && !item.packed) putIn(item.id, into.id);
+    else tick(item.id, !item.packed);
+  };
   if (before.length + found.length + offers.length === 0) return null;
   return (
     <ul
@@ -256,11 +264,11 @@ export function Finds({
           <button
             type="button"
             aria-pressed={item.packed}
-            aria-label={`${item.name}, ${item.packed ? "packed" : "still to pack"}, ${item.bag ? `in ${item.bag}` : "in no bag"}`}
+            aria-label={`${item.name}, ${item.packed ? "packed" : "still to pack"}, ${item.bag ? `in ${item.bag}` : "no bag yet"}`}
             className="block w-full cursor-pointer"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
-              tick(item.id, !item.packed);
+              pack(item);
               setValue("");
             }}
           >

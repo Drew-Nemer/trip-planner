@@ -16,8 +16,9 @@ import {
 import { closeOnBack } from "@/components/back-closes";
 import { DragArea, DropTarget } from "@/components/kit/motion";
 import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
-import type { Look } from "@/features/board/stops";
+import { type Look, wornPiece } from "@/features/board/stops";
 import { TITLE_BAR } from "@/features/navigation/title-bar-style";
+import { shownChoice } from "@/features/outfits/choices";
 import { SLOT_VALUES, SLOTS } from "@/features/outfits/garments";
 import { ChoiceStack, KeepBoth } from "@/features/outfits/room/choice-stack";
 import { Dressing, useRoom } from "@/features/outfits/room/dressing";
@@ -25,7 +26,7 @@ import { dressingFor } from "@/features/outfits/room/dressing-for";
 import { DressingRail } from "@/features/outfits/room/dressing-rail";
 import { Her } from "@/features/outfits/room/her";
 import { useKeyboard } from "@/features/outfits/room/keyboard";
-import { LookLock, Unlock } from "@/features/outfits/room/look-lock";
+import { LockedBar, LookLock } from "@/features/outfits/room/look-lock";
 import { WornTiles } from "@/features/outfits/room/worn-tiles";
 import { Hand } from "@/features/outfits/worn-pieces";
 import { cn } from "@/lib/utils";
@@ -71,6 +72,7 @@ export function DressInPlace({
     <Dressing {...dressingFor(look)}>
       <OnThePath
         name={look.outfit.name ?? "Look"}
+        counts={shownChoice(look.outfit) - 1}
         outfitsHref={outfitsHref}
         stands={stands}
         day={day}
@@ -83,12 +85,18 @@ export function DressInPlace({
 
 function OnThePath({
   name,
+  counts,
   outfitsHref,
   stands,
   day,
   onLeave,
   onLeft,
-}: Around & { name: string; outfitsHref: string }) {
+}: Around & {
+  name: string;
+  /** Which of its choices the day shows: the one picked, else A. */
+  counts: number;
+  outfitsHref: string;
+}) {
   const room = useRoom();
   const calm = useReducedMotion();
   const [isLeaving, setIsLeaving] = useState(false);
@@ -117,9 +125,14 @@ function OnThePath({
     };
   }, [calm, stands, day, isLeaving]);
 
-  const left = useEffectEvent(() =>
-    onLeft({ pieces: room.wearing, styling: room.note || null }),
-  );
+  // Looked at last may be B, but the day shows the choice that counts.
+  const left = useEffectEvent(() => {
+    const worn = room.looks[counts] ?? room.on;
+    onLeft({
+      pieces: room.closet.filter(({ id }) => worn.includes(id)).map(wornPiece),
+      styling: room.note || null,
+    });
+  });
   useEffect(() => {
     if (!isLeaving) return;
     const timer = setTimeout(left, calm ? 0 : MOVES);
@@ -182,7 +195,7 @@ function OnThePath({
             </h2>
             <p className="truncate text-xs leading-4 font-medium text-muted-foreground md:hidden">
               {room.locked ? (
-                "Locked, so nothing changes"
+                "Tap the lock to change it"
               ) : (
                 <>
                   <span className="max-[374px]:hidden">
@@ -215,7 +228,7 @@ function OnThePath({
           </div>
         </header>
         {room.locked ? (
-          <Unlock className={styles.unlock} />
+          <LockedBar className={styles.lockedBar} />
         ) : (
           <PullDown onDown={leave}>
             {(grip) => (

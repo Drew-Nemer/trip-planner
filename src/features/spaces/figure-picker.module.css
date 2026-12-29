@@ -45,6 +45,19 @@
     scroll-behavior: smooth;
   }
 }
+/* On a wide screen one stands on either side as on a phone, not a whole row. */
+@media (width >= 48rem) {
+  .track {
+    --edge: calc(var(--slot) * 1.7);
+    --full: calc(var(--slot) * 1.45);
+    mask-image: linear-gradient(
+      90deg,
+      transparent calc(50% - var(--edge)),
+      #000 calc(50% - var(--full)) calc(50% + var(--full)),
+      transparent calc(50% + var(--edge))
+    );
+  }
+}
 .build {
   position: relative;
   display: flex;

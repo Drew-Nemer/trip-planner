@@ -19,9 +19,14 @@ import {
   readKind,
   standing,
 } from "../bags";
+import { whatWasIn } from "../left-home";
 import { usePacking } from "../selection";
 import { BagPicture } from "./bag-picture";
+import { shortName } from "./organizers";
 import styles from "./room.module.css";
+
+/** The heading over them. */
+export const SORT_WITH = "A bag to sort with";
 
 /** What fits the picture's place, whatever the shape of the bag. */
 const SIZES: Partial<Record<BagKind, number>> = { pouch: 26, toiletry: 32 };
@@ -72,7 +77,10 @@ export function SortBags({
     } else if (more.includes(own)) {
       run(
         `${own.name} ${where}`,
-        () => bringBag(spaceKey, tripId, own.id, bag.id),
+        () => {
+          const held = whatWasIn(tripId, own.id);
+          return bringBag(spaceKey, tripId, own.id, bag.id, held);
+        },
         () => leaveBagBehind(spaceKey, tripId, own.id),
       );
     } else {
@@ -125,7 +133,7 @@ export function SortBags({
                   named ? "text-sm" : "text-[11px] leading-4 tracking-tight",
                 )}
               >
-                {named ? name : (own?.name ?? SHORT[kind])}
+                {named ? name : own ? shortName(own.name) : SHORT[kind]}
               </span>
             </button>
           </li>

@@ -2,9 +2,11 @@
 
 import { MapPin } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
+import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { findPlaces } from "@/features/places/find-actions";
 import type { KnownPlace } from "@/features/places/known";
 import type { PlaceValue } from "@/features/places/picking";
+import type { SuggestedPlace } from "@/features/places/suggest";
 import {
   FindOnMap,
   type PickedPlace,
@@ -27,7 +29,9 @@ export function PlaceLine({
   value,
   says,
   text,
-  suggested,
+  nearby,
+  isLooking,
+  toFind,
   onType,
   onPick,
   onBack,
@@ -45,8 +49,12 @@ export function PlaceLine({
   says: string;
   /** What stands in the field. What is typed there outlives a closed panel. */
   text: string;
-  /** What to look for without typing it again. */
-  suggested: string | null;
+  /** Where it may well be. */
+  nearby: SuggestedPlace[];
+  /** More of those are on their way. */
+  isLooking: boolean;
+  /** What to look for on the map without typing it again. */
+  toFind: string | null;
   onType: (text: string) => void;
   /** Null when it was emptied. */
   onPick: (place: PickedPlace | null) => void;
@@ -61,6 +69,7 @@ export function PlaceLine({
   );
   const { rows, settle, isTyping, type, enter } = usePlaces({
     places,
+    suggested: nearby,
     value,
     find,
     onPick,
@@ -93,9 +102,7 @@ export function PlaceLine({
 
   return (
     <>
-      <p className="as-typed truncate px-1 text-[0.95rem] font-bold">
-        Where is {name}?
-      </p>
+      <h2 className={`${PANEL_TITLE} px-1`}>Where?</h2>
       <form
         className={styles.line}
         onSubmit={(event) => {
@@ -146,20 +153,25 @@ export function PlaceLine({
         </button>
       </form>
       <div className="px-1">
-        {suggested && !isTyping && (
+        {toFind && !isTyping && nearby.length === 0 && !isLooking && (
           <ul>
             <FindOnMap
-              words={suggested}
+              words={toFind}
               onFind={() => {
-                onType(suggested);
-                type(suggested);
-                looked.current = suggested;
-                enter(suggested);
+                onType(toFind);
+                type(toFind);
+                looked.current = toFind;
+                enter(toFind);
               }}
             />
           </ul>
         )}
         {rows}
+        {!isTyping && isLooking && (
+          <p className="py-2 text-[15px] font-semibold text-muted-foreground">
+            Looking for places nearby…
+          </p>
+        )}
       </div>
     </>
   );

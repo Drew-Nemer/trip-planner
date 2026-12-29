@@ -14,7 +14,13 @@ import { saved } from "@/components/save-failed";
 import { useGoOn, useKeptLine } from "@/components/use-kept";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
-import { addThings, removeItems, restoreItems, setComing } from "../actions";
+import {
+  addThings,
+  removeItems,
+  restoreItems,
+  setAmounts,
+  setComing,
+} from "../actions";
 import type { BagOnTrip } from "../bags";
 import { lastThing } from "../last-thing";
 import { droppedOf, placeOf } from "../leg";
@@ -23,7 +29,7 @@ import { usePacking } from "../selection";
 import { ENOUGH, findThings, readTyped } from "../typing";
 import { nameKey, suggestPacking } from "../words";
 import { useRoom } from "./view-state";
-import { byPlace, guessBag, toSave } from "./where";
+import { byPlace, guessBag, staysIn, toSave } from "./where";
 
 /** What marks the picture that flies into the bag: see `flyIntoBag`. */
 export const TYPED = "typed";
@@ -48,6 +54,8 @@ export type Typing = {
   found: PackingItem[];
   /** New things it could mean, the words themselves first. */
   offers: string[];
+  /** Where a thing of this name would go. */
+  placeFor: (name: string) => BagOnTrip | null;
   /** Where it goes, and everywhere it could. */
   into: BagOnTrip | null;
   setInto: (bag: Bag | null) => void;
@@ -123,7 +131,11 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
       return bags.find((one) => one.id === sent.to) ?? null;
     }
     // What was got on the trip lies wherever there was room.
-    return leg === "home" ? bag : guessBag(name, bag, bags, who || null);
+    if (leg === "home") return bag;
+    return (
+      staysIn(name, bag, bags, items, who || null) ??
+      guessBag(name, bag, bags, who || null)
+    );
   };
   const [thing] = parseQuickAdd(words);
 
@@ -153,9 +165,14 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     const fresh = readings.flatMap((one) => one.fresh);
     const moved = readings.flatMap((one) => one.moved);
     const back = readings.flatMap((one) => one.back);
-    const [here] = readings.flatMap((one) => one.here);
+    const here = readings.flatMap((one) => one.here);
+    const changes = new Map(readings.flatMap((one) => [...one.changes]));
+    // Of these there are more now than before.
+    const more = [...here, ...moved, ...back].filter(
+      ({ id, quantity }) => (changes.get(id)?.quantity ?? 0) > quantity,
+    );
     startTransition(async () => {
-      show(new Map(readings.flatMap(({ changes }) => [...changes])));
+      show(changes);
       let ids: string[] = [];
       const worked = await saved(async () => {
         ids = await save(whose || null, parts);
@@ -170,6 +187,12 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
         if (back.length > 0) {
           await restoreItems(spaceKey, back.map(placeOf), leg);
           await setComing(spaceKey, droppedOf(back), false);
+        }
+        if (more.length > 0) {
+          await setAmounts(
+            spaceKey,
+            more.map(({ id, quantity }) => ({ id, quantity })),
+          );
         }
       };
       const [first] = readings;
@@ -187,10 +210,12 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
         );
       } else if (back.length > 0) {
         say(`${back[0].name} is coming after all`, undo);
-      } else if (here) {
-        say(
-          `${here.name} is ${here.bag ? `in ${here.bag}` : "on the list"} already`,
-        );
+      } else if (more.length > 0) {
+        const [{ id, name }] = more;
+        say(`${name}, now ×${changes.get(id)?.quantity}`, undo);
+      } else if (here.length > 0) {
+        const [{ name, bag: at }] = here;
+        say(`${name} is ${at ? `in ${at}` : "on the list"} already`);
       }
       setAdded(fresh.map(({ name }) => name).join(", "));
     });
@@ -226,6 +251,7 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     finding,
     found,
     offers,
+    placeFor,
     into: thing
       ? placeFor(thing.name)
       : sent?.at === place

@@ -38,6 +38,7 @@ import {
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
 import { withWhom } from "./gift";
+import type { LeftIn } from "./left-home";
 import { gotOnTrip, LEGS, type Leg, notComing, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
 import { basicsFor } from "./starters";
@@ -156,7 +157,7 @@ async function add(
   const listed = unwrap(
     await client
       .from("packing_items")
-      .select("id, name, quantity, person_id, details, packed, home")
+      .select("id, name, quantity, person_id, details, packed, home, bag_id")
       .eq("trip_id", trip.id)
       .eq("home_only", onTrip),
   );
@@ -169,16 +170,28 @@ async function add(
   const have = new Map(
     listed.map((row) => [
       keyOf(row.name, row.person_id, detailsOf(row).for),
-      { id: row.id, quantity: row.quantity, gone: gone.has(row.id) },
+      {
+        id: row.id,
+        quantity: row.quantity,
+        gone: gone.has(row.id),
+        bag_id: row.bag_id,
+      },
     ]),
   );
 
   const fresh = [];
-  const changes: { id: string; quantity?: number; gone: boolean }[] = [];
+  const changes: {
+    id: string;
+    quantity?: number;
+    gone: boolean;
+    moves: boolean;
+  }[] = [];
   for (const person_id of owners) {
     for (const { for: whom, ...item } of typed) {
       const key = keyOf(item.name, person_id, whom);
       const match = have.get(key);
+      // One that is in that bag already keeps its pocket.
+      const moves = where !== null && match?.bag_id !== where.bag_id;
       if (!match) {
         fresh.push({
           ...item,
@@ -191,15 +204,21 @@ async function add(
           space_id: trip.space_id,
         });
         // "Socks, socks" on one line is still one item.
-        have.set(key, { id: "", quantity: item.quantity, gone: false });
+        have.set(key, {
+          id: "",
+          quantity: item.quantity,
+          gone: false,
+          bag_id: null,
+        });
       } else if (
         match.id &&
-        (where || match.gone || item.quantity > match.quantity)
+        (moves || match.gone || item.quantity > match.quantity)
       ) {
         changes.push({
           id: match.id,
           // Adding what was not coming says that it is.
           gone: match.gone,
+          moves,
           quantity: item.quantity > match.quantity ? item.quantity : undefined,
         });
       }
@@ -215,7 +234,7 @@ async function add(
         await client
           .from("packing_items")
           .update({
-            ...where,
+            ...(change.moves ? where : {}),
             ...(change.quantity ? { quantity: change.quantity } : {}),
             ...(change.gone ? { home: null } : {}),
           })
@@ -265,6 +284,28 @@ export async function removeItems(spaceKey: string, ids: string[]) {
       .from("packing_items")
       .delete()
       .in("id", itemIds.parse(ids)),
+  );
+  refresh();
+}
+
+const amounts = z
+  .array(z.object({ id, quantity: z.number().int().min(1).max(99) }))
+  .max(500);
+
+/** Undo of adding more of a thing: how many there were before. */
+export async function setAmounts(
+  spaceKey: string,
+  before: { id: string; quantity: number }[],
+) {
+  const client = db(spaceKey);
+  await Promise.all(
+    amounts
+      .parse(before)
+      .map(async ({ id, quantity }) =>
+        unwrap(
+          await client.from("packing_items").update({ quantity }).eq("id", id),
+        ),
+      ),
   );
   refresh();
 }
@@ -714,17 +755,65 @@ async function bagAround(
   return bag && !goesInBag(bag) && unwrap(coming).length > 0 ? bag.id : null;
 }
 
-/** Brings a saved bag on this trip, on its own or in one that is coming. */
+const leftIn = z.object({
+  things: z
+    .array(z.object({ id, pocket: z.string().max(40).nullable() }))
+    .max(500),
+  bags: z.array(id).max(50),
+  fellTo: id.nullable(),
+});
+
+/**
+ * Brings a saved bag on this trip, on its own or in one that is coming. With
+ * what was in it when it was left at home, that goes back in, except for what
+ * was put somewhere else since.
+ */
 export async function bringBag(
   spaceKey: string,
   tripId: string,
   bagId: string,
   inside: string | null = null,
+  held?: LeftIn,
 ) {
   const trip = await getTrip(spaceKey, tripId);
-  await placeIn(spaceKey, trip, { bagId: id.parse(bagId) });
+  const place = await placeIn(spaceKey, trip, { bagId: id.parse(bagId) });
+  if (held) await refill(spaceKey, trip.id, place, leftIn.parse(held));
   if (inside) await putBagIn(spaceKey, tripId, [bagId], inside);
   else refresh();
+}
+
+/** Puts things and small bags back in a bag, if they still are where they fell. */
+async function refill(
+  spaceKey: string,
+  tripId: string,
+  { bag_id, bag }: Placement,
+  { things, bags, fellTo }: LeftIn,
+) {
+  const client = db(spaceKey);
+  const pockets = new Map<string | null, string[]>();
+  for (const thing of things) {
+    pockets.set(thing.pocket, [...(pockets.get(thing.pocket) ?? []), thing.id]);
+  }
+  for (const [pocket, ids] of pockets) {
+    const back = client
+      .from("packing_items")
+      .update({ bag_id, bag, pocket })
+      .eq("trip_id", tripId)
+      .in("id", ids);
+    unwrap(
+      await (fellTo ? back.eq("bag_id", fellTo) : back.is("bag_id", null)),
+    );
+  }
+  if (bags.length > 0) {
+    unwrap(
+      await client
+        .from("trip_bags")
+        .update({ inside: bag_id })
+        .eq("trip_id", tripId)
+        .in("bag_id", bags)
+        .is("inside", null),
+    );
+  }
 }
 
 /**

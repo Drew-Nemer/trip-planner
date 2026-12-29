@@ -5,9 +5,10 @@ import Image from "next/image";
 import { Fragment, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import { TicketPaper } from "@/features/bookings/ticket-paper";
+import type { Found } from "@/features/confirmations/again";
 import type { ReadPlan } from "@/features/confirmations/read";
 import { planObject } from "@/features/plan-panel/track";
-import { formatShortDay } from "@/lib/dates";
+import { formatShortDay, formatTime } from "@/lib/dates";
 import { bookedDraft, bookingFrom, picksFrom } from "./booking";
 import type { Draft, Picks } from "./draft";
 import { fromTo, PlanChips } from "./plan-chips";
@@ -17,7 +18,7 @@ const INK = "text-[#1b1a22]";
 const SOFT_INK = "text-[#4d4857]";
 
 type Row = {
-  read: ReadPlan;
+  read: Found;
   picks: Picks;
   draft: Draft;
   isLeftOut: boolean;
@@ -43,15 +44,26 @@ function problemWith({ day }: Draft, days: string[]): string | null {
   return days.includes(day) ? null : "Outside the trip’s days";
 }
 
-const addWords = (kept: number, all: number) => {
-  if (kept < all || all === 1) return kept > 0 ? `Add ${kept}` : "Add";
+/** The button says what happens: new ones are added, moved ones changed. */
+function saveWords(kept: Row[], all: number): string {
+  const moved = kept.filter(({ read }) => read.was).length;
+  if (moved === 1 && kept.length === 1) return "Change the time";
+  if (moved > 0) {
+    return moved === kept.length
+      ? `Change ${moved} times`
+      : `Save all ${kept.length}`;
+  }
+  if (kept.length < all || all === 1) {
+    return kept.length > 0 ? `Add ${kept.length}` : "Add";
+  }
   return all === 2 ? "Add both" : `Add all ${all}`;
-};
+}
 
 /**
- * Several bookings out of one paste, each a paper ticket, to look over before
- * they are added. A tap on one opens its day and time. One that is left out
- * stays where it is, so a second quick tap can't leave out the next.
+ * Bookings read from a paste or from her mail, each a paper ticket, to look
+ * over before they are added. A tap on one opens its day and time. One that
+ * is left out stays where it is, so a second quick tap can't leave out the
+ * next. One that is on the plan already shows the time it had.
  */
 export function SeveralBookings({
   bookings,
@@ -60,7 +72,7 @@ export function SeveralBookings({
   onAdd,
   onLeave,
 }: {
-  bookings: ReadPlan[];
+  bookings: Found[];
   /** What to know before adding them, such as that they are cancelled. */
   note: string | null;
   days: string[];
@@ -104,7 +116,9 @@ export function SeveralBookings({
             {kept.length} {kept.length === 1 ? "booking" : "bookings"}
           </h2>
           <p className="as-typed text-sm font-semibold text-muted-foreground">
-            Tap one to change it
+            {bookings.some(({ was }) => !was)
+              ? "Tap one to change it"
+              : "On your plan already, at another time"}
           </p>
         </div>
         <button
@@ -122,7 +136,7 @@ export function SeveralBookings({
         </p>
       )}
       <ul className="flex flex-col gap-2.5 pb-1">
-        {rows.map(({ draft, isLeftOut }, at) => {
+        {rows.map(({ read, draft, isLeftOut }, at) => {
           const problem = isLeftOut ? null : problemWith(draft, days);
           const isOpen = open === at && !isLeftOut;
           return (
@@ -150,7 +164,8 @@ export function SeveralBookings({
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  disabled={isLeftOut}
+                  // A new time for a booking of hers is the seller's to say.
+                  disabled={isLeftOut || Boolean(read.was)}
                   onClick={() => setOpen(isOpen ? null : at)}
                   className="relative flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-l-[17px] py-2 pr-2 pl-2.5 text-left disabled:cursor-default"
                 >
@@ -181,7 +196,20 @@ export function SeveralBookings({
                               </span>{" "}
                             </Fragment>
                           ))}
+                      {!isLeftOut && read.was && (
+                        <span className="whitespace-nowrap">
+                          (was {formatTime(read.was)})
+                        </span>
+                      )}
                     </span>
+                    {!isLeftOut && read.confirmation && (
+                      <span
+                        className={`as-typed block text-sm leading-5 font-semibold wrap-anywhere ${SOFT_INK}`}
+                      >
+                        Code{" "}
+                        <span className="font-mono">{read.confirmation}</span>
+                      </span>
+                    )}
                     {problem && (
                       <span className="as-typed block text-sm leading-5 font-semibold text-[#a3260f]">
                         {problem}
@@ -215,9 +243,9 @@ export function SeveralBookings({
             if (worked) onLeave();
           })
         }
-        className="press sticky bottom-0 min-h-13 shrink-0 cursor-pointer rounded-[1.1875rem] bg-primary font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-60"
+        className="press sticky bottom-(--stick,0rem) min-h-13 shrink-0 cursor-pointer rounded-[1.1875rem] bg-primary font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-60"
       >
-        {isSaving ? "Adding…" : addWords(kept.length, rows.length)}
+        {isSaving ? "Adding…" : saveWords(kept, rows.length)}
       </button>
     </>
   );

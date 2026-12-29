@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { BagTray } from "../bag-tray";
 import { type BagOnTrip, insideOf, withInside } from "../bags";
 import { EditBag } from "../change-bag";
-import { asksFor, detailTags } from "../details";
+import { detailTags } from "../details";
 import { OUT } from "../drop";
 import {
   filterByShow,
@@ -23,10 +23,11 @@ import {
 } from "../group";
 import { looksInBag, looksWearing } from "../looks";
 import { SelectAll, Selectable, usePacking } from "../selection";
-import { findThings, isDraft } from "../typing";
+import { findThings, isDraft, withAmount } from "../typing";
 import { BagPicture } from "./bag-picture";
 import { useFirstTime } from "./first-time";
 import { LookFigure } from "./look-figure";
+import { PackHome } from "./pack-home";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
 import type { RoomGroup } from "./state";
@@ -34,6 +35,7 @@ import { artFor } from "./thing-art";
 import { Finds, TypeIn } from "./type-in";
 import type { Typing } from "./use-typing";
 import { useRoom } from "./view-state";
+import { placeIn, waitsFor } from "./where";
 
 /** One run of rows under a heading. */
 type Block = {
@@ -62,6 +64,9 @@ const NOTHING: Record<PackingShow, string> = {
 
 /** By then the first row has slid open and shut, in milliseconds. */
 const NUDGED = 2000;
+
+/** The heading for what has no bag yet, under a bag's own things. */
+const NO_BAG = "waits";
 
 /** How many pictures stand on the line that folds away what is packed. */
 const PEEK = 6;
@@ -163,7 +168,21 @@ export function BagList({
       sections: [{ key: "all", label: null, items: elsewhere }],
     });
   }
-  const count = progress(here);
+  // What has no bag yet can go in this one from here, as from its shelf.
+  const waits =
+    bag && !finding && state.show !== "packed"
+      ? waitsFor(bag, filterByWho(all, state.who), bags)
+      : [];
+  if (waits.length > 0) {
+    blocks.push({
+      key: NO_BAG,
+      label: "No bag yet",
+      sections: [{ key: "all", label: null, items: waits }],
+    });
+  }
+  const placeFor = bag && placeIn(bag, bags);
+  const toPack = waits.filter((item) => !item.packed);
+  const count = progress([...here, ...toPack]);
   // The same thing can be under two looks, but only one row shows the way.
   const [first] = blocks.flatMap(({ key, sections }) =>
     sections
@@ -204,7 +223,10 @@ export function BagList({
         item.person_id !== bag?.person_id
       }
       // A look's pieces can be in other bags than the one being looked at.
-      showBag={state.group !== "bag" && (!bag || item.bag_id !== bag.id)}
+      showBag={
+        state.group !== "bag" && under !== NO_BAG && item.bag_id !== bag?.id
+      }
+      into={under === NO_BAG ? placeFor?.(item).id : undefined}
       nudge={nudge && `${under} ${item.id}` === first}
       onEdit={() => onEdit(item.id)}
     />
@@ -235,7 +257,8 @@ export function BagList({
           )}
           {blocks.map((block) => {
             const items = block.sections.flatMap((section) => section.items);
-            const packed = folds ? items.filter((item) => item.packed) : [];
+            const isFolded = folds && block.key !== NO_BAG;
+            const packed = isFolded ? items.filter((item) => item.packed) : [];
             return (
               <section
                 key={block.key}
@@ -253,7 +276,7 @@ export function BagList({
                   </span>
                 </div>
                 {block.sections.map((section) => {
-                  const rows = folds
+                  const rows = isFolded
                     ? section.items.filter((item) => !item.packed)
                     : section.items;
                   if (rows.length === 0) return null;
@@ -296,11 +319,15 @@ export function BagList({
                     height={32}
                   />
                 </button>
-                <PackCount
-                  {...count}
-                  where={leg === "home" ? "to go home" : undefined}
-                  className="min-w-0 flex-1"
-                />
+                <div className="flex min-w-0 flex-1 items-center gap-3 lg:grid lg:gap-1">
+                  <PackCount
+                    {...count}
+                    bagless={waits.length - toPack.length}
+                    where={leg === "home" ? "to go home" : undefined}
+                    className="min-w-0 flex-1"
+                  />
+                  <PackHome />
+                </div>
               </div>
             }
           />
@@ -437,6 +464,7 @@ function Row({
   note,
   showOwner,
   showBag,
+  into,
   nudge,
   onEdit,
 }: {
@@ -446,21 +474,26 @@ function Row({
   note?: string;
   showOwner: boolean;
   showBag: boolean;
+  /** The bag it goes in with its tick, for a thing that has none yet. */
+  into?: string;
   /** Slides open once, to show that it can. */
   nudge: boolean;
   onEdit: () => void;
 }) {
-  const { tick, bags } = usePacking();
+  const { tick, putIn, bags } = usePacking();
+  // Ticked without a bag is not in this one yet.
+  const isIn = item.packed && !into;
+  const pack = () => (into ? putIn(item.id, into) : tick(item.id, true));
   const details = [
     note,
-    item.size && asksFor(item.category, "size") && `Size ${item.size}`,
     ...detailTags(item),
     showBag && (item.bag ?? (bags.length > 0 && "No bag yet")),
-    item.pocket,
+    // The main one is where a thing is anyway.
+    item.pocket && !/^main\b/i.test(item.pocket) && item.pocket,
   ]
     .filter(Boolean)
     .join(" · ");
-  const name = item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name;
+  const name = withAmount(item);
   const forLooks = looks.length > 0 && `For ${looks.join(", ")}`;
 
   return (
@@ -471,13 +504,9 @@ function Row({
     >
       <li>
         <SwipeRow
-          right={
-            item.packed
-              ? undefined
-              : { ...SWIPES.pack, onSwipe: () => tick(item.id, true) }
-          }
+          right={isIn ? undefined : { ...SWIPES.pack, onSwipe: pack }}
           left={
-            item.packed
+            isIn
               ? { ...SWIPES.out, onSwipe: () => tick(item.id, false) }
               : undefined
           }
@@ -494,19 +523,19 @@ function Row({
             className={`flex min-h-15 min-w-0 flex-1 cursor-pointer rounded-xl focus-visible:-outline-offset-2 items-center gap-3 py-1.5 text-left ${IN_HAND}`}
           >
             <span
-              className={`grid h-10.5 w-11 shrink-0 ${item.packed ? "opacity-50" : ""}`}
+              className={`grid h-10.5 w-11 shrink-0 ${isIn ? "opacity-50" : ""}`}
             >
               {artFor(item).picture}
             </span>
             <span className="min-w-0 flex-1 leading-5">
               <span
-                className={`line-clamp-2 break-words font-bold ${item.packed ? "text-muted-foreground" : ""}`}
+                className={`line-clamp-2 break-words font-bold ${isIn ? "text-muted-foreground" : ""}`}
               >
                 {name}
               </span>
               {forLooks && (
                 <span
-                  className={`block truncate text-[13px] font-semibold ${item.packed ? "text-muted-foreground" : "text-[var(--to-pack-words,var(--hot))]"}`}
+                  className={`block truncate text-[13px] font-semibold ${isIn ? "text-muted-foreground" : "text-[var(--to-pack-words,var(--hot))]"}`}
                 >
                   {forLooks}
                 </span>
@@ -526,17 +555,17 @@ function Row({
               type="checkbox"
               className="peer sr-only"
               aria-label={`${item.name} packed`}
-              checked={item.packed}
-              onChange={() => tick(item.id, !item.packed)}
+              checked={isIn}
+              onChange={() => (isIn ? tick(item.id, false) : pack())}
             />
             <span
               className={`grid size-6.5 place-items-center rounded-[0.5625rem] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${
-                item.packed
+                isIn
                   ? "border-muted-foreground bg-transparent text-muted-foreground"
                   : "border-foreground bg-white"
               }`}
             >
-              {item.packed && <Check className="size-4" strokeWidth={3.5} />}
+              {isIn && <Check className="size-4" strokeWidth={3.5} />}
             </span>
           </label>
         </SwipeRow>
