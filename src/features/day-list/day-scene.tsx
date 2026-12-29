@@ -182,9 +182,9 @@ export function buildRows(
         href={packUp}
         aside={packUp && <PackUp />}
       >
-        <Cut after={!stay.end_time && ", add the time"}>
+        <Name after={!stay.end_time && ", add the time"}>
           Check out, {inSentence(stay)}
-        </Cut>
+        </Name>
       </SkyLine>,
     );
 
@@ -454,12 +454,12 @@ export function buildRows(
 const inSentence = (stay: Activity) =>
   stayPhrase(stay.title).replace(/^The /, "the ");
 
-/** One line: a long name is cut, and what comes after it never is. */
-function Cut({ after, children }: { after?: ReactNode; children: ReactNode }) {
+/** A name that is too long for the line goes on below it. */
+function Name({ after, children }: { after?: ReactNode; children: ReactNode }) {
   return (
-    <span className="flex">
-      <span className="truncate">{children}</span>
-      {after && <span className="shrink-0 whitespace-pre">{after}</span>}
+    <span className="line-clamp-3">
+      {children}
+      {after}
     </span>
   );
 }
@@ -489,14 +489,14 @@ function WayBackLine({
       tour="plan-move"
     >
       <span className={skipped ? "opacity-70" : ""}>
-        <Cut
+        <Name
           after={
             timing &&
             `, ${journeyWords({ ...timing, spareMinutes: null, guess: false })}`
           }
         >
           {plan.title}
-        </Cut>
+        </Name>
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>
@@ -523,7 +523,7 @@ function Moment({ plan }: { plan: Activity }) {
       }
     >
       <span className={skipped ? "opacity-70" : ""}>
-        {checkIn ? <Cut>Check in, {inSentence(plan)}</Cut> : plan.title}
+        {checkIn ? <Name>Check in, {inSentence(plan)}</Name> : plan.title}
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>
