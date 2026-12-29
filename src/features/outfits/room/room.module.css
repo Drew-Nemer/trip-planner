@@ -450,6 +450,11 @@
     left: calc(12 * var(--g));
     display: flex;
     justify-content: space-evenly;
+    /* A row reaches over its neighbours; only what is on it can be clicked. */
+    pointer-events: none;
+  }
+  .row > * {
+    pointer-events: auto;
   }
   /* On a full rod the first and the last would hang over the ends. */
   .row:has(> :nth-child(8)) {
@@ -539,8 +544,6 @@
   }
   /* A full shelf: small things on a thin rail, shoes and bags before them. */
   .row[data-part="back"] {
-    top: 9%;
-    bottom: auto;
     align-items: flex-start;
   }
   .row[data-part="back"]::before {
@@ -557,10 +560,6 @@
   }
   .row[data-part="back"] .cloth {
     top: calc(3 * var(--g));
-  }
-  .row[data-part="front"] {
-    top: auto;
-    bottom: 13%;
   }
   .row[data-part="front"] .garment {
     --size: calc(58 * var(--g));
