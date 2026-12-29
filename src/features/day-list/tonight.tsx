@@ -33,6 +33,7 @@ export function Tonight({
         <div className="col-start-2 flex min-w-0 items-center gap-2 rounded-2xl border border-white/85 bg-white/86 py-1 pr-2 text-[#111114] shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_14px_30px_-18px_rgb(34_58_74/0.55)] backdrop-blur-[18px] backdrop-saturate-150">
           <OpenPlan
             id={stay.id}
+            night={day}
             className="press flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 pl-2.75 text-left"
           >
             <PlanImage

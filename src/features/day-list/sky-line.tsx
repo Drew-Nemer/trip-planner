@@ -16,6 +16,7 @@ export function SkyLine({
   own = false,
   opens,
   view,
+  night,
   href,
   tour,
   aside,
@@ -27,6 +28,8 @@ export function SkyLine({
   /** The plan it opens. */
   opens?: string;
   view?: PanelView;
+  /** For a stay: the night its way there is shown for. */
+  night?: string;
   /** The page it goes to, when that is of more use than the plan. */
   href?: string;
   /** The guide's name for it. */
@@ -70,7 +73,7 @@ export function SkyLine({
           {aside}
         </Link>
       ) : opens ? (
-        <OpenPlan id={opens} view={view} className={target}>
+        <OpenPlan id={opens} view={view} night={night} className={target}>
           {words}
         </OpenPlan>
       ) : (

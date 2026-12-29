@@ -36,6 +36,7 @@ function plan(fields: Partial<Activity> & { title: string }): Activity {
     on_shelf: false,
     place_at: null,
     arrives_at: null,
+    goes_to: null,
     skipped_from: null,
     cancel_day: null,
     cancel_time: null,

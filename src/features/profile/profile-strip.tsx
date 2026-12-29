@@ -69,7 +69,7 @@ export function ProfileStrip({
     >
       {back ?? <span className="w-11 shrink-0" />}
       <div className="min-w-0 flex-1">
-        <h1 className="as-typed truncate font-display text-2xl leading-7">
+        <h1 className="as-typed truncate font-display text-2xl leading-7 italic">
           {title}
         </h1>
         {line && (

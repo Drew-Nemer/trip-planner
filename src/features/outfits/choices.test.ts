@@ -3,6 +3,7 @@ import {
   type Choices,
   choiceLetters,
   isWornIn,
+  joinChoices,
   keepBoth,
   type Mark,
   makeFirst,
@@ -185,5 +186,29 @@ describe("saying which choice", () => {
     expect(choiceLetters(null)).toBeNull();
     expect(isWornIn(null, 2)).toBe(true);
     expect(isWornIn([1, 3], 2)).toBe(false);
+  });
+});
+
+describe("one look made a choice of another", () => {
+  it("comes after the choices that are there", () => {
+    const after = joinChoices(
+      look(1, { dress: null, coat: null }),
+      look(1, { jeans: null, coat: null }),
+    );
+    expect(after.count).toBe(2);
+    expect(worn(after)).toEqual({ dress: [1], coat: null, jeans: [2] });
+  });
+
+  it("brings its own choices along", () => {
+    const after = joinChoices(
+      look(1, { coat: null }),
+      look(2, { coat: [2], jeans: null }),
+    );
+    expect(worn(after)).toEqual({ coat: [1, 3], jeans: [2, 3] });
+  });
+
+  it("leaves the one picked for the day as it was", () => {
+    const two = look(2, { dress: [1], skirt: [2] }, 2);
+    expect(joinChoices(two, look(1, { jeans: null })).chosen).toBe(2);
   });
 });
