@@ -10,7 +10,11 @@ export function localToday(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-const subscribe = () => () => {};
+// An app left open overnight is about the new day once it is taken up again.
+function subscribe(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
 
 /**
  * Today's date on this device, or null while rendering on the server, which

@@ -11,6 +11,7 @@ import {
   phoneLevels,
   readDay,
   readDays,
+  stillKept,
   type TripPlace,
   tripHref,
   zoomed,
@@ -211,14 +212,51 @@ describe("what the other areas open on", () => {
 
   it("lets go of the bag when it turns to someone else", () => {
     const before = { day: DAY, who: "sam", bag: "tote" };
-    expect(keeping(before, { who: "maya" })).toEqual({
+    expect(keeping(before, { who: "maya" }, DAY)).toEqual({
       day: DAY,
       who: "maya",
       bag: undefined,
     });
-    expect(keeping(before, { who: "sam" })).toEqual(before);
-    expect(keeping(before, { who: "maya", bag: "carry-on" }).bag).toBe(
+    expect(keeping(before, { who: "sam" }, DAY)).toEqual(before);
+    expect(keeping(before, { who: "maya", bag: "carry-on" }, DAY).bag).toBe(
       "carry-on",
     );
+  });
+});
+
+describe("a trip left open overnight", () => {
+  const EVENING = "2027-01-02";
+  const MORNING = "2027-01-03";
+  const left = (day: string) =>
+    keeping({ who: "sam" }, { look: "path", days: 1, day }, EVENING);
+
+  it("lets go of today once that day is over", () => {
+    const kept = left(EVENING);
+    expect(stillKept(kept, EVENING)).toMatchObject({ day: EVENING });
+    expect(stillKept(kept, MORNING)).toEqual({
+      look: "path",
+      days: 1,
+      who: "sam",
+    });
+  });
+
+  it("stays on another day someone chose", () => {
+    expect(stillKept(left("2027-01-05"), MORNING).day).toBe("2027-01-05");
+  });
+
+  it("stays on yesterday when someone goes back to it in the morning", () => {
+    const back = keeping(
+      stillKept(left(EVENING), MORNING),
+      { day: EVENING },
+      MORNING,
+    );
+    expect(stillKept(back, MORNING).day).toBe(EVENING);
+  });
+
+  it("knows a chosen day from today again after the next one is picked", () => {
+    const next = keeping(left(EVENING), { day: "2027-01-05" }, EVENING);
+    expect(stillKept(next, MORNING).day).toBe("2027-01-05");
+    const again = keeping(next, { who: "maya" }, MORNING);
+    expect(stillKept(again, "2027-01-04").day).toBe("2027-01-05");
   });
 });

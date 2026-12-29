@@ -10,8 +10,13 @@ import {
 import { flushSync } from "react-dom";
 import { closeOnBack } from "@/components/back-closes";
 import { flyIntoBag } from "@/components/kit/motion";
-import { saved } from "@/components/save-failed";
-import { useGoOn, useKeptLine } from "@/components/use-kept";
+import {
+  backInLine,
+  useGoOn,
+  useKeptLine,
+  useSending,
+} from "@/components/use-kept";
+import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import {
@@ -44,6 +49,8 @@ export type Typing = {
   field: RefObject<HTMLInputElement | null>;
   value: string;
   setValue: (value: string) => void;
+  /** What was typed before is taking its time to be saved. */
+  isSlow: boolean;
   /** The thing being typed, as it would be listed. */
   thing: string | null;
   /** The ones before it on the same line. */
@@ -87,7 +94,7 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
   // Whose things go in, and where, is chosen for each bag.
   const [picked, setPicked] = useState<{ at: string; who: string }>();
   const [sent, setSent] = useState<{ at: string; to: string }>();
-  const [, startTransition] = useTransition();
+  const [isSaving, startTransition] = useTransition();
   useKeyboard(open);
   // Back puts the line away first. What was typed waits in it.
   useEffect(() => {
@@ -174,11 +181,10 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     startTransition(async () => {
       show(changes);
       let ids: string[] = [];
-      const worked = await saved(async () => {
+      const worked = await send(text, async () => {
         ids = await save(whose || null, parts);
       });
-      // The words come back if they did not save, unless more was typed.
-      if (!worked) return setValue((now) => now || text);
+      if (!worked) return;
       const undo = async () => {
         if (ids.length > 0) await removeItems(spaceKey, ids);
         if (moved.length > 0) {
@@ -228,6 +234,9 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     field.current?.focus();
   };
   useGoOn(line, () => start);
+  const send = useSending(line, (words) =>
+    backInLine(line, words) ? { says: words, open: start } : null,
+  );
 
   const found = finding ? findThings(items, finding) : [];
   return {
@@ -244,6 +253,7 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     field,
     value,
     setValue,
+    isSlow: useLasting(isSaving, SLOW_MS),
     thing: thing?.name ?? null,
     before: parseQuickAdd(before.replace(/[^,;\n]*$/, "")).map(
       ({ name }) => name,
