@@ -23,6 +23,7 @@ import car from "@/features/pictures/standing/car.webp";
 import type { PetCare, PetKind } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { PET_CARE, PET_CARE_VALUES } from "./care";
+import { isAddedHere } from "./new-pet-form";
 import { PetPicture } from "./pet-picture";
 
 export type StandingPet = {
@@ -56,11 +57,14 @@ export function PetsStage({
   onCare: (petId: string, next: PetCare) => Promise<unknown>;
 }) {
   const [pickedId, setPickedId] = useState(pets[0].id);
-  // One that has just been added goes on the panel by itself.
+  // One added here goes on the panel by itself. One that someone else adds
+  // does not: this person may be in the middle of another pet's list.
   const [known, setKnown] = useState(pets);
   if (known !== pets) {
     setKnown(pets);
-    const added = pets.find(({ id }) => !known.some((pet) => pet.id === id));
+    const added = pets.find(
+      ({ id, name }) => isAddedHere(name) && !known.some((p) => p.id === id),
+    );
     if (added) setPickedId(added.id);
   }
   const [shown, move] = useOptimistic(
