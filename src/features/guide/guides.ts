@@ -677,7 +677,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfit-figure",
         area: "outfits",
         title: "Open the look, then close its lock",
-        body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap Unlock. Once everything is packed, it locks by itself.",
+        body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap it again. Once everything is packed, it locks by itself.",
       },
     ],
   },
@@ -803,7 +803,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Start with all your bags",
-        body: "Drag a thing onto a bag to pack it there. Add a bag saves one for every trip. A garment bag or a small bag can lie in a suitcase: open it, tap View, then Change.",
+        body: "Drag a thing onto a bag to pack it there. Add a bag saves one for every trip. A garment bag or a small bag can lie in a suitcase: open it and tap its name.",
       },
       {
         target: "packing-views",
@@ -842,7 +842,7 @@ export const HOW_TOS: Guide[] = [
         target: "packing-views",
         area: "packing",
         title: "Tap here, then Pack to go home",
-        body: "It’s there once something is packed. You get fresh ticks for the same list, so there’s nothing to type again.",
+        body: "It’s there once something is packed. You get fresh ticks for the same list. The day before you leave, it also stands beside the count.",
       },
       {
         area: "packing",

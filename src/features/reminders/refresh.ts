@@ -1,14 +1,10 @@
 import "server-only";
-import { buildItinerary } from "@/features/itinerary/days";
-import { listActivities } from "@/features/itinerary/queries";
-import { layOutRoute, legOn } from "@/features/stops/route";
-import { getPlanTimings } from "@/features/travel/queries";
-import { getSkyPlace } from "@/features/weather/forecast";
-import { townFor } from "@/features/weather/town-for";
 import { addDays } from "@/lib/dates";
 import { db, unwrap } from "@/lib/db";
 import { type Composed, composeReminders } from "./compose";
 import { pushKeys } from "./keys";
+import { listPhones, zoneOnPhone } from "./phones";
+import { readTripFacts } from "./trip-facts";
 
 /**
  * Writes down a trip's reminders again from its plans as they now stand, for
@@ -39,45 +35,20 @@ export async function refreshAllReminders(spaceKey: string) {
 }
 
 async function rewrite(spaceKey: string, tripId: string) {
-  const client = db(spaceKey);
-  const devices = unwrap(
-    await client
-      .from("push_devices")
-      .select("time_zone")
-      .is("gone_at", null)
-      .order("seen_at", { ascending: false }),
-  );
-  if (devices.length === 0) return;
-
-  const [trips, stops, activities, timings] = await Promise.all([
-    client.from("trips").select("*").eq("id", tripId).then(unwrap),
-    client.from("stops").select("*").eq("trip_id", tripId).then(unwrap),
-    listActivities(spaceKey, tripId),
-    getPlanTimings(spaceKey, tripId),
-  ]);
-  const trip = trips[0];
-  if (!trip) return;
-
-  const legs = layOutRoute(
-    stops,
-    buildItinerary(trip, activities).map(({ day }) => day),
-  );
-  const zones = new Map<string, string | null>();
-  await Promise.all(
-    legs.map(async ({ stop }) => {
-      const place = await getSkyPlace(townFor(stop.place, activities));
-      zones.set(stop.id, place?.timezone ?? null);
-    }),
-  );
-  const onPhone = devices.find((device) => device.time_zone)?.time_zone ?? null;
-  const wanted = composeReminders(activities, timings, (plan, timing) => {
-    const stop = legOn(legs, plan.day)?.stop;
-    const there = stop ? (zones.get(stop.id) ?? null) : null;
-    // They set off from home by the clock at home.
-    return timing.from === "home" ? (onPhone ?? there) : (there ?? onPhone);
-  });
-
-  await write(spaceKey, trip, wanted);
+  const phones = await listPhones(spaceKey);
+  if (phones.length === 0) return;
+  const facts = await readTripFacts(spaceKey, tripId, zoneOnPhone(phones));
+  if (!facts) return;
+  // Two people can have a day each, so each is asked for. What both have is
+  // written down once, and put in each one's words when it is sent.
+  const wanted = new Map<string, Composed>();
+  for (const who of new Set(phones.map(({ person_id }) => person_id))) {
+    for (const one of composeReminders(facts, who)) {
+      const key = keyOf(one, one.send_at);
+      if (!wanted.has(key)) wanted.set(key, one);
+    }
+  }
+  await write(spaceKey, facts.trip, [...wanted.values()]);
 }
 
 const keyOf = (row: { activity_id: string; kind: string }, at: Date) =>
@@ -119,13 +90,12 @@ async function write(
   if (ahead.length === 0) return;
   unwrap(
     await client.from("reminders").upsert(
-      ahead.map(({ day, send_at, useless_after, ...one }) => ({
+      ahead.map(({ send_at, useless_after, ...one }) => ({
         ...one,
         space_id: trip.space_id,
         trip_id: trip.id,
         send_at: send_at.toISOString(),
         useless_after: useless_after.toISOString(),
-        path: `/t/${trip.id}?day=${day}`,
       })),
       { onConflict: "activity_id,kind,send_at" },
     ),

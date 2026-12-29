@@ -16,8 +16,8 @@ export type Home = Pick<Space, "home"> & {
 };
 
 /** When most places let people in, and want them out, if nothing was said. */
-const USUAL_CHECK_IN = 15 * 60;
-const USUAL_CHECK_OUT = 11 * 60;
+export const USUAL_CHECK_IN = 15 * 60;
+export const USUAL_CHECK_OUT = 11 * 60;
 
 /** A time of day in minutes. */
 const minutesOf = (clock: string) =>

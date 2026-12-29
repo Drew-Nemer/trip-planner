@@ -3,15 +3,20 @@
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
+import { getMe } from "@/features/spaces/me";
 import { stampIn } from "@/lib/clock";
+import type { ReminderKind } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import type { ActionResult } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 import { pushKeys } from "./keys";
+import { REMINDER_KINDS } from "./kinds";
 import { type Subscription, subscriptionShape } from "./push-service";
 import { refreshAllReminders } from "./refresh";
 import { TEST, TEST_WAIT_SECONDS } from "./screens";
 import { send } from "./send";
+
+const kindsShape = z.array(z.enum(REMINDER_KINDS));
 
 const zone = z
   .string()
@@ -21,25 +26,30 @@ const zone = z
   .catch(null);
 
 /**
- * Keeps this phone on the household's list, with the zone it is in now, and
- * brings the reminders up to date for it. Asked when reminders are turned on
- * and whenever the app is opened after that, because a phone can be given a
- * new address without saying so.
+ * Keeps this phone on the household's list, with whose it is, what it wants
+ * to hear and the zone it is in now, and brings the reminders up to date for
+ * it. Asked when any of that is changed and whenever the app is opened after
+ * that, because a phone can be given a new address without saying so.
  */
 export async function keepPhone(
   spaceKey: string,
   subscription: Subscription,
-  timeZone: string | null,
+  { timeZone, kinds }: { timeZone: string | null; kinds: ReminderKind[] },
 ): Promise<ActionResult> {
   const { endpoint, keys } = subscriptionShape.parse(subscription);
   const client = db(spaceKey);
-  const space = unwrapRow(await client.from("spaces").select("id").single());
+  const [space, me] = await Promise.all([
+    client.from("spaces").select("id").single().then(unwrapRow),
+    getMe(spaceKey),
+  ]);
   unwrap(
     await client.from("push_devices").upsert(
       {
         space_id: space.id,
         endpoint,
         ...keys,
+        kinds: kindsShape.parse(kinds),
+        person_id: me?.id ?? null,
         time_zone: zone.parse(timeZone),
         seen_at: new Date().toISOString(),
         gone_at: null,

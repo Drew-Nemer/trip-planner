@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useState } from "react";
 import { frost, Padlock } from "@/components/kit/day";
 import { useRoom } from "./dressing";
 import styles from "./look-lock.module.css";
-import { LOCK } from "./pictures";
 
 /** How long the lock says why nothing changed, in milliseconds. */
 const STAYS = 2600;
@@ -13,8 +12,8 @@ const STAYS = 2600;
  * The lock on a look, a brass padlock that stands beside her feet. She closes
  * it when the look is ready, and it closes by itself once every piece is
  * packed. While it is closed nothing goes on or comes off; whoever tries sees
- * it rattle and say so. Place it with `className` and say how large it is
- * with `--lock`.
+ * it rattle and say so. It is the only lock on the page, and a tap opens it
+ * again. Place it with `className` and say how large it is with `--lock`.
  */
 export function LookLock({ className }: { className?: string }) {
   const { locked, toggleLock, refused, bare } = useRoom();
@@ -33,9 +32,10 @@ export function LookLock({ className }: { className?: string }) {
       <div className="relative">
         <button
           type="button"
-          aria-pressed={locked}
-          aria-label="Lock this look"
-          title={locked ? "Open it to change the look" : "Lock it, it’s ready"}
+          aria-label={locked ? "Unlock this look" : "Lock this look"}
+          title={
+            locked ? "Unlock it to change the look" : "Lock it, it’s ready"
+          }
           className={`press ${styles.lock}`}
           onClick={toggleLock}
         >
@@ -43,7 +43,7 @@ export function LookLock({ className }: { className?: string }) {
         </button>
         {saying && locked && (
           <output className={`${frost("words")} ${styles.why}`}>
-            Open the lock to change it
+            Tap the lock to change it
           </output>
         )}
       </div>
@@ -52,10 +52,11 @@ export function LookLock({ className }: { className?: string }) {
 }
 
 /**
- * Stands where the closet or the piece's bar was while the look is locked.
- * A piece that is still missing can be packed here too, once it is tapped.
+ * Stands where the closet or the piece's bar was while the look is locked,
+ * once there is something to do: pack the missing piece she tapped, or what
+ * comes as `children`.
  */
-export function Unlock({
+export function LockedBar({
   className,
   children,
 }: {
@@ -63,37 +64,24 @@ export function Unlock({
   /** What else can be done, after it. */
   children?: ReactNode;
 }) {
-  const { locked, toggleLock, chosen, pack } = useRoom();
-  if (!locked) return null;
-  let missing: ReactNode = null;
-  if (chosen) {
-    missing = (
-      <>
-        <span className="min-w-0 truncate pl-3 text-base font-extrabold">
-          {chosen.name}
-        </span>
-        <button
-          type="button"
-          className="press h-10 shrink-0 cursor-pointer rounded-xl bg-white/90 px-3.5 text-[15px] font-bold"
-          onClick={() => pack([chosen.id], true)}
-        >
-          Pack it
-        </button>
-      </>
-    );
-  }
+  const { locked, chosen, pack } = useRoom();
+  if (!locked || !(chosen || children)) return null;
   return (
-    <div className={`${frost("tile")} ${styles.unlock} ${className ?? ""}`}>
-      {missing}
-      <button
-        type="button"
-        className="press inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 px-3.5 text-[15.5px] font-extrabold"
-        onClick={toggleLock}
-      >
-        {/* biome-ignore lint/performance/noImgElement: a small drawing of ours */}
-        <img src={LOCK.open} alt="" className="h-7 w-auto" />
-        Unlock
-      </button>
+    <div className={`${frost("tile")} ${styles.bar} ${className ?? ""}`}>
+      {chosen && (
+        <>
+          <span className="min-w-0 truncate pl-3 text-base font-extrabold">
+            {chosen.name}
+          </span>
+          <button
+            type="button"
+            className="press h-10 shrink-0 cursor-pointer rounded-xl bg-white/90 px-3.5 text-[15px] font-bold"
+            onClick={() => pack([chosen.id], true)}
+          >
+            Pack it
+          </button>
+        </>
+      )}
       {children}
     </div>
   );

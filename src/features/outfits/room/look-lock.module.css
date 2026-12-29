@@ -42,7 +42,7 @@
   font-weight: 700;
   transform: translateX(50%);
 }
-.unlock {
+.bar {
   align-items: center;
   height: 52px;
   max-width: calc(100% - 20px);

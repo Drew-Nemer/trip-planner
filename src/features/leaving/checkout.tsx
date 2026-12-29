@@ -2,9 +2,8 @@
 
 import { X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { dismissToast } from "@/components/kit/toast";
-import { saved } from "@/components/save-failed";
 import { useNow } from "@/components/use-now";
 import { stampOf } from "@/features/itinerary/over";
 import { findThings } from "@/features/packing/typing";
@@ -14,9 +13,15 @@ import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import type { SunTimes } from "@/features/sky/sun";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { addWhileLeaving, saveLeaving } from "./actions";
+import { addWhileLeaving } from "./actions";
 import { AddThing, type NewThing } from "./add-thing";
-import { AllIn, type Leaver, type StandingBag, TomorrowsLook } from "./all-in";
+import {
+  AllIn,
+  type Leaver,
+  ReadyOutside,
+  type StandingBag,
+  TomorrowsLook,
+} from "./all-in";
 import {
   applied,
   clearPlace,
@@ -39,6 +44,7 @@ import { isClear, PLACES, type Place, placeOf } from "./places";
 import { Shelf } from "./shelf";
 import { isDeparture, type Said } from "./steps";
 import { namesOf } from "./things";
+import { useTaps } from "./use-taps";
 import { countdown, onTheDay, theDayBefore, whereAndWhen } from "./words";
 
 /** Long enough to see the last light go out before the house is left. */
@@ -57,6 +63,8 @@ export type CheckoutProps = {
   tripStart: string;
   leaving: Leaving;
   state: LeavingState;
+  /** When that was read, by the app's clock. */
+  readAt: string;
   /** Ids of what they put on that day, which is never asked for. */
   worn: string[];
   people: { id: string; name: string }[];
@@ -91,12 +99,7 @@ export function Checkout(props: CheckoutProps) {
   const { spaceKey, tripId, tripStart, leaving, people, word } = props;
   const { day, kind, by } = leaving;
   const now = useNow(props.nowOnServer);
-  const [state, show] = useOptimistic(
-    props.state,
-    (current: LeavingState, change: LeavingChange) =>
-      applied(current, leaving, change),
-  );
-  const [, startTransition] = useTransition();
+  const { state, said, tap, reach } = useTaps(props);
   const checkOf = ({ items, ticks }: LeavingState) =>
     checkLeaving({
       leaving,
@@ -143,15 +146,8 @@ export function Checkout(props: CheckoutProps) {
 
   function save(change: LeavingChange): LeavingChange {
     const all = startsGoingHome(change, leaving, state);
-    const undo = undoing(state, leaving, all);
-    startTransition(async () => {
-      show(all);
-      const worked = await saved(() =>
-        saveLeaving(spaceKey, tripId, leaving, all),
-      );
-      if (!worked) setUndo(null);
-    });
-    return undo;
+    tap(all);
+    return undoing(state, leaving, all);
   }
 
   /** Saves a tap that packs something, and how to take it back. */
@@ -223,6 +219,8 @@ export function Checkout(props: CheckoutProps) {
   const light = lightOutside(props.sun, minutes);
   const snow = props.scene.startsWith("snowy");
   const night = light === "night" && !outside;
+  // A pouch in the suitcase is not one more to carry.
+  const carried = props.bags.filter((bag) => !bag.inside);
 
   const left =
     now?.today === day
@@ -295,15 +293,14 @@ export function Checkout(props: CheckoutProps) {
       </header>
       {outside ? (
         <AllIn
-          spaceKey={spaceKey}
-          tripId={tripId}
           leaving={leaving}
-          said={props.said}
+          said={said}
           now={now && stampOf(now)}
           ride={props.ride}
           word={word}
           directions={props.directions}
           onward={props.onward}
+          onReach={reach}
           onStep={(takeBack) => {
             setUndo(null);
             setArrived(takeBack ? { takeBack } : null);
@@ -313,8 +310,7 @@ export function Checkout(props: CheckoutProps) {
           snow={snow}
           dark={light !== "day"}
           leavers={props.leavers}
-          // A pouch in the suitcase is not one more to carry.
-          bags={props.bags.filter((bag) => !bag.inside)}
+          bags={carried}
         />
       ) : (
         house()
@@ -351,6 +347,13 @@ export function Checkout(props: CheckoutProps) {
             />
           )}
         </House>
+        <ReadyOutside
+          building={props.building}
+          snow={snow}
+          dark={light !== "day"}
+          bags={carried}
+          ride={props.ride}
+        />
         {at && (
           // The room itself has a button to close it, and so does Escape.
           <div

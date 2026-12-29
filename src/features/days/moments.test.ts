@@ -75,7 +75,7 @@ describe("momentOf", () => {
   it("is about what comes next, and says what she is at until then", () => {
     const moment = momentOf(day, at("2027-01-02", 12), facts);
     expect(moment.heading?.name).toBe("Dinner");
-    expect(moment.meanwhile).toBe("Ski until 2 PM");
+    expect(moment.meanwhile).toEqual({ name: "Ski", until: "2:00" });
     expect(names(moment.before)).toEqual(["Coffee", "Ski", "Hot tub"]);
   });
 

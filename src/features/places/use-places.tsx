@@ -20,6 +20,7 @@ import {
   placeMeant,
   placesFor,
 } from "./picking";
+import type { SuggestedPlace } from "./suggest";
 
 export type PickedPlace = {
   choice: PlaceChoice;
@@ -57,6 +58,7 @@ const asFound = (place: FoundPlace): PickedPlace => {
  */
 export function usePlaces({
   places,
+  suggested = [],
   value,
   find,
   onPick,
@@ -64,6 +66,8 @@ export function usePlaces({
 }: {
   /** From `knownPlaces`. */
   places: KnownPlace[];
+  /** Where it may well be, first in the list until something is typed. */
+  suggested?: SuggestedPlace[];
   value: PlaceValue;
   find: FindPlaces;
   onPick: (place: PickedPlace) => void;
@@ -123,10 +127,29 @@ export function usePlaces({
   const isNew =
     words.length > 2 && words !== value.location && !placeMeant(words, places);
 
+  const likely = words ? [] : suggested;
+  const isLikely = ({ choice }: KnownPlace) =>
+    likely.some(
+      ({ pick: { choice: one } }) =>
+        one.goes_to === choice.goes_to && one.location === choice.location,
+    );
+
   const rows = (
     <div>
       <ul>
-        {placesFor(words, places).map((place) => (
+        {likely.map(({ name, detail, pick: place }) => (
+          <PlaceRow
+            key={`${name} ${place.says}`}
+            icon={place.choice.goes_to ? ICONS[place.choice.goes_to] : MapPin}
+            name={name}
+            detail={detail}
+            onPick={() => pick(place)}
+          />
+        ))}
+        {placesFor(
+          words,
+          places.filter((one) => !isLikely(one)),
+        ).map((place) => (
           <PlaceRow
             key={`${place.kind} ${place.choice.location}`}
             icon={ICONS[place.kind]}

@@ -214,21 +214,26 @@ export function suggest({
 
     const amount = howMany(thing, { length, items, own, owners, belongs, who });
     if (!amount) continue;
+    const { name = thing.name } = amount;
+    if (down.has(plain(name))) continue;
     taken.push(thing.name);
     suggestions.push({
-      name: thing.name,
+      name,
       quantity: amount.quantity,
       why: reasonFor(thing, amount.quantity, amount.more, length),
       group: thing.clue?.group ?? "everyday",
       shared: thing.shared ?? false,
       often: often(thing),
-      typed: typedAs([{ name: thing.name, quantity: amount.quantity }]),
+      typed: typedAs([{ name, quantity: amount.quantity }]),
     });
   }
   return suggestions;
 }
 
-/** How many to offer, or null when it is covered. `more` tops up a number. */
+/**
+ * How many to offer, or null when it is covered. `more` tops up a number, of
+ * what is on the list under `name`.
+ */
 function howMany(
   thing: Offer,
   list: Pick<Asked, "items" | "who"> & {
@@ -237,7 +242,7 @@ function howMany(
     owners: (string | null)[];
     belongs: (personId: string | null, owner: string | null) => boolean;
   },
-): { quantity: number; more: number } | null {
+): { quantity: number; more: number; name?: string } | null {
   const rule = thing.amount ?? amountRuleFor(thing.name);
   const needed = rule ? amountFor(rule, list.length) : 1;
   const there = (thing.shared ? list.items : list.own).filter(
@@ -263,13 +268,21 @@ function howMany(
   const have = countOf(there);
   // Half of them may be the plan, with a wash on the way. One pair is not.
   if (!thing.daily || list.owners.length > 1 || have * 2 >= needed) return null;
-  // Typing the same name again tops it up to the number typed.
-  const same = there.filter(
-    (item) =>
-      plain(item.name) === plain(thing.name) && item.person_id === list.who,
-  );
   const more = needed - have;
   // Two dresses leave fewer T-shirts to pack, but they are not T-shirts.
-  const some = there.some((item) => isThing(thing, item.name));
-  return { quantity: more + countOf(same), more: some ? more : 0 };
+  const alike = there.filter((item) => isThing(thing, item.name));
+  // Typing the same name again tops it up to the number typed. More socks are
+  // more of the wool socks on the list, but nobody packs one blouse five times.
+  const [same] = alike
+    .filter(
+      (item) =>
+        item.person_id === list.who &&
+        (thing.pairs || plain(item.name) === plain(thing.name)),
+    )
+    .sort((a, b) => b.quantity - a.quantity);
+  return {
+    quantity: more + (same?.quantity ?? 0),
+    more: alike.length > 0 ? more : 0,
+    name: same?.name,
+  };
 }

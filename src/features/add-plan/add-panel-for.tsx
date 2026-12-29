@@ -63,10 +63,11 @@ export async function AddPanelFor({
           inside,
         }),
       )}
-      listed={items.map(({ name, quantity, person_id }) => ({
+      listed={items.map(({ name, quantity, person_id, bag_id }) => ({
         name,
         quantity,
         person_id,
+        bag_id,
       }))}
       // Not awaited: no page waits for the weather to show its plus.
       facts={readTripFacts(spaceKey, tripId)}
