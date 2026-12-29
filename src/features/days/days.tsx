@@ -224,6 +224,22 @@ export function Days({
     };
   }, [who.bag, ticks]);
 
+  /** Packs a thing, in its bag if that is clear. Gives back what undoes it. */
+  const pack = (itemId: string) => {
+    tick([itemId], true, "out");
+    const { packingItems, bags } = wardrobe;
+    const item = packingItems.find(({ id }) => id === itemId);
+    const inBag = import("@/features/packing/into-sure-bag").then(
+      ({ intoSureBag }) =>
+        item ? intoSureBag(spaceKey, trip.id, { item, bags }) : null,
+      () => null,
+    );
+    return () => {
+      tick([itemId], false, "out");
+      void inBag.then((takeOut) => takeOut?.());
+    };
+  };
+
   const opensOn = Math.max(
     0,
     days.findIndex(({ day }) => day === asked),
@@ -636,7 +652,7 @@ export function Days({
             today={now.today}
             sideBySide={wide}
             isAway={isAway}
-            onPack={(itemId, packed) => tick([itemId], packed, "out")}
+            onPack={pack}
             onSay={onSay}
           />
         )}
