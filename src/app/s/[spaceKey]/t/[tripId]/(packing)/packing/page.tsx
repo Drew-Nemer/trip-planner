@@ -125,6 +125,8 @@ export default async function PackingPage({ params, searchParams }: Props) {
       <PackingSelection
         spaceKey={spaceKey}
         tripId={tripId}
+        starts={trip.start_date}
+        ends={trip.end_date}
         leg={leg}
         items={items}
         gone={notComing(listed, leg)}

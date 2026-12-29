@@ -1,4 +1,5 @@
 import type { PackingItem, Trip } from "@/lib/database.types";
+import { addDays } from "@/lib/dates";
 
 /**
  * A trip is packed twice: for the way out, and again to go home. Each has its
@@ -101,3 +102,15 @@ export const droppedOf = (things: Pick<PackingItem, "id" | "home">[]) =>
   things.flatMap(({ id, home }) =>
     home === "left" || home === "used_up" ? [{ id, home }] : [],
   );
+
+/**
+ * From the day before the trip ends, packing means packing to go home. On a
+ * short trip that is not before its second day: on the first one, the things
+ * for the way there may still be waiting.
+ */
+export function isTimeToPackHome(
+  { starts, ends }: { starts: string; ends: string },
+  today: string,
+): boolean {
+  return today > starts && today >= addDays(ends, -1) && today <= ends;
+}

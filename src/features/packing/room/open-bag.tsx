@@ -45,6 +45,7 @@ import { LookFigure } from "./look-figure";
 import { openSmall } from "./opened";
 import { Organizer } from "./organizers";
 import { marksIn } from "./owners";
+import { BESIDE_COUNT, PackHome, useTimeToPackHome } from "./pack-home";
 import {
   besideBags,
   CASE,
@@ -161,6 +162,7 @@ export function OpenBag({
         ),
       );
   const placeFor = placeIn(bag, bags);
+  const goingHome = useTimeToPackHome();
   const loose = look
     ? []
     : waitsFor(bag, items, bags).filter(
@@ -496,11 +498,13 @@ export function OpenBag({
                   where={leg === "home" ? "to go home" : undefined}
                   className="min-w-0 flex-1"
                 />
-                {left.length >= WORTH_ONE_TAP && !look && !typing.open && (
+                {goingHome ? (
+                  <PackHome />
+                ) : left.length >= WORTH_ONE_TAP && !look && !typing.open ? (
                   <button
                     type="button"
                     aria-label={`Pack all ${left.length} in ${bag.name}`}
-                    className="-my-3 min-h-11 shrink-0 cursor-pointer lg:my-0 lg:-mb-3 lg:justify-self-end rounded-full px-1 text-sm font-bold underline underline-offset-4 hover:bg-foreground/5"
+                    className={BESIDE_COUNT}
                     onClick={() =>
                       tickAll(
                         left.map((item) => item.id),
@@ -510,7 +514,7 @@ export function OpenBag({
                   >
                     Pack all
                   </button>
-                )}
+                ) : null}
               </div>
               <TypeIn
                 typing={typing}

@@ -27,6 +27,7 @@ import { findThings, isDraft, withAmount } from "../typing";
 import { BagPicture } from "./bag-picture";
 import { useFirstTime } from "./first-time";
 import { LookFigure } from "./look-figure";
+import { PackHome } from "./pack-home";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
 import type { RoomGroup } from "./state";
@@ -318,12 +319,15 @@ export function BagList({
                     height={32}
                   />
                 </button>
-                <PackCount
-                  {...count}
-                  bagless={waits.length - toPack.length}
-                  where={leg === "home" ? "to go home" : undefined}
-                  className="min-w-0 flex-1"
-                />
+                <div className="flex min-w-0 flex-1 items-center gap-3 lg:grid lg:gap-1">
+                  <PackCount
+                    {...count}
+                    bagless={waits.length - toPack.length}
+                    where={leg === "home" ? "to go home" : undefined}
+                    className="min-w-0 flex-1"
+                  />
+                  <PackHome />
+                </div>
               </div>
             }
           />
