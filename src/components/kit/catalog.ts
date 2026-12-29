@@ -471,7 +471,7 @@ export const KIT: KitEntry[] = [
     name: "StopCard",
     verdict: "new",
     purpose:
-      "One stop of the day on the path: a picture, the time and the name. It shows what is undecided, what is done and how much is still to pack.",
+      "One stop of the day on the path: a picture, the time and the name. It shows what is undecided and which pieces are still to pack.",
     usedIn: ["The day screen", "The whole trip as a path"],
     instead:
       "Where many plans are compared or edited, use the list or the calendar. The card is for seeing the day.",
@@ -484,7 +484,7 @@ export const KIT: KitEntry[] = [
     name: "PieceTile, HangerRail and ChoiceCard",
     verdict: "new",
     purpose:
-      "The pieces of the outfit beside the figure, each with its own packed mark, a rail of hangers with what could be worn instead, and the choices A, B and C of one look.",
+      "The pieces of the outfit beside the figure, each marked while it is still to pack, a rail of hangers with what could be worn instead, and the choices A, B and C of one look.",
     usedIn: ["The day screen", "An opened plan", "The dressing room"],
     instead:
       "Things that are not worn go in the packing list as rows. More than about ten choices need search or groups before a rail.",
@@ -541,7 +541,7 @@ export const KIT: KitEntry[] = [
     name: "LookCard and LookRow",
     verdict: "new",
     purpose:
-      "The looks a bag holds, each with a tick when it is all packed or how many pieces are missing. A tap shows only that look’s things.",
+      "The looks a bag holds, each with small pictures of what is still to pack. A look that is all in has no mark. A tap shows only that look’s things.",
     usedIn: ["Packing: in the lid of the open bag"],
     instead:
       "A stop of the day is the larger picture card, with its time. A look opened to change it is the figure itself.",

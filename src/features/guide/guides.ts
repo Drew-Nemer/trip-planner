@@ -40,15 +40,13 @@ export const MARKERS = [
   "help",
   /** "Day by day" on Overview. */
   "overview-days",
-  /** A day's one-line box in the day list. */
+  /** The plus in a day's free time on Plan. */
   "plan-add",
-  /** The button beside a day's name there, which opens the full form. */
-  "plan-add-detailed",
-  /** "+ Plan" at the top of Trip. Bookings and stops are added in its panel. */
+  /** "+ Plan" at the top, whose panel has "Paste a confirmation" folded in it. */
   "plan-paste",
-  /** The button on a plan that moves it to another day. */
+  /** A plan in its day. Moving it is inside. */
   "plan-move",
-  /** "Back to the lodge" under a day with somewhere to stay. */
+  /** "Way back" at the end of a day with somewhere to stay. */
   "plan-back",
   /** Path and Calendar at the top of Trip. The one you are in opens View. */
   "plan-view",
@@ -171,14 +169,13 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-add",
         area: "plan",
-        title: "Or type it under its day",
-        body: "There’s a box under every day when Calendar is zoomed all the way in.",
+        title: "Tap the plus in free time",
+        body: "The day is picked for you. “Dinner 7pm” is enough: the time and the kind of plan are read from your words.",
       },
       {
-        target: "plan-add-detailed",
         area: "plan",
-        title: "Or open the full form",
-        body: "It’s the button beside the day’s name. Where it is, a booking number, a website, notes. All optional.",
+        title: "Know more already?",
+        body: "In the same panel, tap Fill in every detail. Where it is, a booking number, a website, notes. All optional.",
       },
     ],
   },
@@ -211,7 +208,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-add",
         area: "plan",
         title: "End it with a question mark",
-        body: "“Sushi?” waits under Maybe on that day. Add as many options as you like.",
+        body: "“Sushi?” waits as a maybe at the end of that day. Add as many options as you like.",
       },
       {
         area: "plan",
@@ -227,10 +224,10 @@ export const HOW_TOS: Guide[] = [
     group: "trip",
     steps: [
       {
-        target: "plan-add-detailed",
+        target: "plan-add",
         area: "plan",
-        title: "Open the full form on arrival day",
-        body: "It’s the button beside the day’s name. In the panel, choose Stay as the kind.",
+        title: "Tap the plus on arrival day",
+        body: "Then tap Fill in every detail, and choose Stay as the kind.",
       },
       {
         area: "plan",
@@ -300,8 +297,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-back",
         area: "plan",
-        title: "Tap Back to… under a day",
-        body: "It shows on nights you have somewhere to stay, and adds the trip back at the end of that day.",
+        title: "Tap Way back at the end of a day",
+        body: "It’s beside where you’re staying that night, on days that take you somewhere. It adds the trip back, and you can undo it.",
       },
     ],
   },

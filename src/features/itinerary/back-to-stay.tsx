@@ -32,7 +32,8 @@ export function BackToStay({
     <button
       type="button"
       data-tour="plan-back"
-      className="plan-link min-h-11 cursor-pointer"
+      aria-label={`Add the way back to ${stayWord(stay)}`}
+      className="press flex min-h-11 shrink-0 cursor-pointer items-center"
       onClick={() => {
         let added: string | null = null;
         run(
@@ -46,8 +47,10 @@ export function BackToStay({
         );
       }}
     >
-      <Plus className="size-4 shrink-0" aria-hidden />
-      Back to {stayWord(stay)}
+      <span className="flex h-8 items-center gap-0.5 rounded-[0.625rem] border-[1.5px] border-dashed border-[#302c7c]/55 px-2 text-[0.8125rem] font-bold text-[#302c7c]">
+        <Plus className="size-3.5" strokeWidth={2.6} aria-hidden />
+        Way back
+      </span>
     </button>
   );
 }
