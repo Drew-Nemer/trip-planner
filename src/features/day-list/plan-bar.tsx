@@ -136,6 +136,12 @@ export function PlanBar({
                     ? "grow basis-[calc(100%-4.5rem)]"
                     : ""
               }`}
+              // Without room for the time beside "Booked" it goes below it.
+              style={
+                booked && when && !half
+                  ? { minWidth: `min(100%, ${when.length / 2}em)` }
+                  : undefined
+              }
             >
               {!half && (
                 <Goers plan={plan} people={people} className="mr-1.5" />
@@ -144,7 +150,7 @@ export function PlanBar({
                   short line the time stands alone. */}
               {where && (
                 <span
-                  className={`min-w-0 truncate ${half || !when ? "" : "mr-1 @max-[8.5rem]:hidden"}`}
+                  className={`min-w-0 truncate ${half || !when ? "" : "mr-1 @max-[10rem]:hidden"}`}
                 >
                   {where}
                   {when && <span className={half ? "sr-only" : ""}>,</span>}
@@ -152,7 +158,7 @@ export function PlanBar({
               )}
               {when && (
                 <span
-                  className={`shrink-0 whitespace-pre ${half ? "first-letter:uppercase" : "@max-[8.5rem]:first-letter:uppercase"}`}
+                  className={`shrink-0 ${half ? "text-balance first-letter:uppercase" : "whitespace-pre @max-[10rem]:first-letter:uppercase"}`}
                 >
                   {when}
                 </span>

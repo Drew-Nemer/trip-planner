@@ -45,7 +45,7 @@ export const STANDING_ROOM = ["pr-3", "pr-12.5", "pr-19"];
 /** The same in half a row, where a phone has them above the words. */
 export const HALF_STANDING_ROOM = ["md:pr-3", "md:pr-12.5", "md:pr-19"];
 
-/** "7:15", with the half of the day left to the sky and to screen readers. */
+/** "7:15". Whatever shows it says which half of the day it is as well. */
 export function shortClock(clock: string): string {
   const hour = Number(clock.slice(0, 2)) % 12 || 12;
   return `${hour}:${clock.slice(3, 5)}`;

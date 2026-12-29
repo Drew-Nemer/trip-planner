@@ -63,7 +63,7 @@ export function SkyLine({
   const target =
     "press relative flex min-w-0 cursor-pointer items-center gap-2.5 text-left after:absolute after:-inset-y-1.5 after:inset-x-0";
   return (
-    <div className="flex min-h-8 items-center gap-2 pl-2.25">
+    <div className="flex min-h-9 items-center gap-2 pl-2.25">
       {href ? (
         <Link href={href} className={`${target} flex-1`}>
           {words}

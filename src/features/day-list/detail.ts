@@ -2,7 +2,6 @@ import { isReturn } from "@/features/itinerary/kinds";
 import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import type { Activity } from "@/lib/database.types";
 import { formatTime } from "@/lib/dates";
-import { shortClock } from "./row-style";
 
 /** "85 Pike St", which tells nobody at a glance where that is. */
 const STREET =
@@ -46,14 +45,11 @@ export function detailOf(
   const leavesFrom = mode !== null && !TRAVEL_MODES[mode].ownPace;
   const named = place && !saysWhere(plan.title, place);
   const { start_time, end_time } = plan;
-  // "Until 5:00" after a start at 1:00 looks right, also when it is 5 AM.
-  const isEarlier = start_time && end_time && end_time < start_time;
   const until =
-    end_time &&
-    `${goes ? "arrives" : "until"} ${isEarlier ? formatTime(end_time) : shortClock(end_time)}`;
+    end_time && `${goes ? "arrives" : "until"} ${formatTime(end_time)}`;
   const when =
     withStart && start_time
-      ? [shortClock(start_time), until].filter(Boolean).join(" ")
+      ? [formatTime(start_time), until].filter(Boolean).join(" ")
       : until;
   // A way back has its address at the end of it.
   if (named && !isReturn(plan)) {

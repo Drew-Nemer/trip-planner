@@ -33,7 +33,7 @@ describe("the line under a plan's name", () => {
           end_time: "20:30",
         }),
       ),
-    ).toEqual({ where: "Pier 56", when: "until 8:30" });
+    ).toEqual({ where: "Pier 56", when: "until 8:30 PM" });
   });
 
   it("says only the time when the name says the place already", () => {
@@ -47,7 +47,7 @@ describe("the line under a plan's name", () => {
           end_time: "21:30",
         }),
       ),
-    ).toEqual({ where: null, when: "Until 9:30" });
+    ).toEqual({ where: null, when: "Until 9:30 PM" });
   });
 
   it("says where a train leaves from and when it arrives", () => {
@@ -62,16 +62,16 @@ describe("the line under a plan's name", () => {
           end_time: "11:25",
         }),
       ),
-    ).toEqual({ where: "From North Station", when: "arrives 11:25" });
+    ).toEqual({ where: "From North Station", when: "arrives 11:25 AM" });
   });
 
-  it("says AM for an end that is earlier on the clock than the start", () => {
+  it("says which half of the day it ends in", () => {
     const skiing = { title: "Skiing", location: null, start_time: "13:00" };
     expect(detailOf(plan({ ...skiing, end_time: "05:00" })).when).toBe(
       "Until 5 AM",
     );
     expect(detailOf(plan({ ...skiing, end_time: "17:00" })).when).toBe(
-      "Until 5:00",
+      "Until 5 PM",
     );
   });
 });
