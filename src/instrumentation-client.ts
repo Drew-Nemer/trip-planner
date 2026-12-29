@@ -1,14 +1,17 @@
 // Next runs this file in the browser before its own router starts.
 
 import { watchBack } from "@/components/back-closes";
+import { leaveToastBehind } from "@/components/kit/toast-store";
 import { announceGoing } from "@/features/support/going";
 
 watchBack();
 
-/** Next calls this when a link or the app itself starts to open a page. */
+/** The router tells of every page it goes to, before it goes. */
 export function onRouterTransitionStart(
   url: string,
   way: "push" | "replace" | "traverse",
 ) {
+  const to = new URL(url, window.location.href);
+  if (to.pathname !== window.location.pathname) leaveToastBehind();
   if (way !== "traverse") announceGoing(url, way);
 }
