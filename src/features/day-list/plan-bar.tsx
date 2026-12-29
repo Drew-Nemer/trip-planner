@@ -119,16 +119,16 @@ export function PlanBar({
             {skipped && <span className="sr-only">, skipped</span>}
           </span>
           <span
-            className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT} ${half ? "max-md:flex-col" : ""}`}
+            className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT} ${half ? "flex-col" : ""}`}
           >
             {!half && <Goers plan={plan} people={people} className="mr-1.5" />}
             {where && <span className="min-w-0 truncate">{where}</span>}
             {when && (
               <span
-                className={`shrink-0 whitespace-pre ${half ? "max-md:first-letter:uppercase" : ""}`}
+                className={`shrink-0 whitespace-pre ${half ? "first-letter:uppercase" : ""}`}
               >
                 {where && (
-                  <span className={half ? "max-md:sr-only" : ""}>, </span>
+                  <span className={half ? "sr-only" : ""}>, </span>
                 )}
                 {when}
               </span>
