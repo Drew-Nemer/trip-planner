@@ -14,11 +14,34 @@ import {
 import { slotByName, slotFor } from "@/features/outfits/garments";
 import type { PackingItem } from "@/lib/database.types";
 import { PACKING_CATEGORIES } from "../categories";
+import book from "./pictures/thing-book.webp";
+import bracelet from "./pictures/thing-bracelet.webp";
 import brush from "./pictures/thing-brush.webp";
 import camera from "./pictures/thing-camera.webp";
+import charger from "./pictures/thing-charger.webp";
+import deodorant from "./pictures/thing-deodorant.webp";
 import dryer from "./pictures/thing-dryer.webp";
+import earrings from "./pictures/thing-earrings.webp";
+import hairbrush from "./pictures/thing-hairbrush.webp";
+import headphones from "./pictures/thing-headphones.webp";
 import key from "./pictures/thing-key.webp";
+import laptop from "./pictures/thing-laptop.webp";
+import lipstick from "./pictures/thing-lipstick.webp";
+import lotion from "./pictures/thing-lotion.webp";
+import makeup from "./pictures/thing-makeup.webp";
+import passport from "./pictures/thing-passport.webp";
+import pearls from "./pictures/thing-pearls.webp";
 import pills from "./pictures/thing-pills.webp";
+import razor from "./pictures/thing-razor.webp";
+import ring from "./pictures/thing-ring.webp";
+import snacks from "./pictures/thing-snacks.webp";
+import studs from "./pictures/thing-studs.webp";
+import sunscreen from "./pictures/thing-sunscreen.webp";
+import toothpaste from "./pictures/thing-toothpaste.webp";
+import towel from "./pictures/thing-towel.webp";
+import wallet from "./pictures/thing-wallet.webp";
+import watch from "./pictures/thing-watch.webp";
+import waterBottle from "./pictures/thing-water-bottle.webp";
 
 /** A thing's picture, and how big it lies in an open bag on a phone. */
 export type ThingArt = {
@@ -28,9 +51,19 @@ export type ThingArt = {
   h: number;
 };
 
-/** Things that are drawn as objects. More are added as they are drawn. */
+/**
+ * Things that are drawn as objects, by the words in their name. The first
+ * that fits is used, so "watch charger" is a charger and "sun lotion" is not
+ * the bottle from the bathroom.
+ */
 const OBJECTS: [RegExp, StaticImageData, { w: number; h: number }][] = [
-  [/tooth ?(brush|paste)/, brush, { w: 52, h: 48 }],
+  [
+    /charg(er|ing)|\b(cable|cord|power bank|(plug|power|travel) adapter)s?\b/,
+    charger,
+    { w: 62, h: 53 },
+  ],
+  [/tooth ?paste/, toothpaste, { w: 62, h: 33 }],
+  [/tooth ?brush/, brush, { w: 52, h: 48 }],
   [/camera|gopro/, camera, { w: 64, h: 47 }],
   [/(hair|blow) ?-?dryer/, dryer, { w: 62, h: 50 }],
   [/\bkeys?\b/, key, { w: 50, h: 42 }],
@@ -39,6 +72,43 @@ const OBJECTS: [RegExp, StaticImageData, { w: number; h: number }][] = [
     pills,
     { w: 46, h: 51 },
   ],
+  [/sun ?(screen|block|cream|lotion)|\bspf\b/, sunscreen, { w: 48, h: 47 }],
+  [/hair ?-?brush|\bcombs?\b/, hairbrush, { w: 52, h: 58 }],
+  [/deodorant|antiperspirant/, deodorant, { w: 48, h: 48 }],
+  [
+    /lipstick|\blip (balm|gloss|liner|stain)|chapstick/,
+    lipstick,
+    { w: 50, h: 46 },
+  ],
+  [
+    /make ?-?up|mascara|foundation|concealer|eye ?(shadow|liner)|blush\b|bronzer|highlighter/,
+    makeup,
+    { w: 50, h: 58 },
+  ],
+  [/\brazors?\b|\bshavers?\b/, razor, { w: 46, h: 51 }],
+  [
+    /lotion|moisturi[sz]er|shampoo|conditioner|(body|face) ?wash|shower gel|cleanser|hand (cream|soap)|\bsoap\b/,
+    lotion,
+    { w: 48, h: 51 },
+  ],
+  [/\btowels?\b/, towel, { w: 72, h: 58 }],
+  [/\bpassports?\b/, passport, { w: 54, h: 52 }],
+  [/\bwallet\b/, wallet, { w: 60, h: 43 }],
+  [
+    /head ?phones?|ear ?(phones?|buds?|pods?)|air ?pods?/,
+    headphones,
+    { w: 66, h: 40 },
+  ],
+  [/laptop|macbook|\bcomputer\b/, laptop, { w: 84, h: 76 }],
+  [/\bwatch(es)?\b/, watch, { w: 46, h: 53 }],
+  [/\bpearls\b/, pearls, { w: 54, h: 38 }],
+  [/\bstuds?\b|pearl earrings?/, studs, { w: 44, h: 22 }],
+  [/\bearrings?\b/, earrings, { w: 52, h: 34 }],
+  [/\bbracelets?\b|\bbangles?\b/, bracelet, { w: 50, h: 44 }],
+  [/\brings?\b(?! light)/, ring, { w: 34, h: 31 }],
+  [/water ?bottle|thermos|tumbler|\bflask\b/, waterBottle, { w: 50, h: 57 }],
+  [/\bsnacks?\b|granola|trail mix|\bchips\b/, snacks, { w: 52, h: 52 }],
+  [/\b(books?|novel|journal|notebook)\b/, book, { w: 58, h: 54 }],
 ];
 
 /** Flat drawings that are a top, so the figure's own drawing is as good. */
@@ -54,9 +124,6 @@ const TOPS = new Set<GarmentShape>([
   "hoodie",
   "vest",
 ]);
-
-/** Drawn as they are worn, these would be a few dots in a bag. */
-const TINY = /\b(earrings?|studs?|rings?)\b/;
 
 /** How big each kind lies in the bag, longest side first in mind. */
 const FITS: Partial<Record<Look["draw"], { w: number; h: number }>> = {
@@ -116,10 +183,8 @@ export function artFor(
     };
   }
 
-  const look = TINY.test(name)
-    ? null
-    : lookWith(item.name, slotFor(item), item.look);
-  const flat = TINY.test(name) ? null : garmentShapeFor(item.name);
+  const look = lookWith(item.name, slotFor(item), item.look);
+  const flat = garmentShapeFor(item.name);
   // Clothes the figure has no drawing for (a swimsuit, pajamas) come out as a
   // plain top there, so the flat drawing or the thing's own icon says more.
   const isGuess =
