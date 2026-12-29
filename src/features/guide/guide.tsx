@@ -14,7 +14,7 @@ import { onHelpAsked } from "./help-button";
 import { HelpPanel } from "./help-panel";
 import { isIn, placeOf, stepHref } from "./place";
 import { hasSeen, markSeen } from "./seen";
-import { bringIntoView, findTarget, isOffScreen } from "./target";
+import { bringIntoView, findTarget, isOccupied, isOffScreen } from "./target";
 
 /** A beat after a trip opens before the tour is offered, so the page is there first. */
 const OFFER_AFTER_MS = 900;
@@ -54,16 +54,25 @@ export function Guide() {
   useEffect(() => onHelpAsked(() => setHelpOpen(true)), []);
 
   // The first time one of a trip's areas is opened on this device, offer the
-  // tour. Whatever the answer, it is never offered again.
-  const inAnArea = area !== null;
+  // tour. Whatever the answer, it is never offered again. Someone who is
+  // already doing something is left alone and asked on the next page instead.
   useEffect(() => {
-    if (!inAnArea || hasSeen(TOUR.id)) return;
+    if (area === null || hasSeen(TOUR.id)) return;
+    let busy = false;
+    const began = () => {
+      busy = true;
+    };
+    window.addEventListener("pointerdown", began, true);
+    window.addEventListener("keydown", began, true);
     const timer = setTimeout(() => {
-      // Never on top of a panel that is already open.
-      if (!document.querySelector("dialog[open]")) setOffering(true);
+      if (!busy && !isOccupied()) setOffering(true);
     }, OFFER_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [inAnArea]);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", began, true);
+      window.removeEventListener("keydown", began, true);
+    };
+  }, [area]);
 
   const start = (guide: GuideWords) => {
     markSeen(TOUR.id);
