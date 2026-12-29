@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lengthWords, type Picks, readDraft, staying } from "./draft";
+import { inBareNights, lengthWords, type Picks, readDraft } from "./draft";
 
 const FRI = "2027-01-01";
 const SAT = "2027-01-02";
@@ -11,6 +11,9 @@ const draft = (
   picks: Picks = {},
   from: typeof gap | null = null,
 ) => readDraft(text, picks, around, from);
+/** Started from the nights until Sunday. */
+const bare = (picks: Picks, isMeant = true) =>
+  inBareNights({ until: SUN, isMeant }, picks);
 
 describe("reading what is typed", () => {
   it("sets the day, the kind, the time and the length", () => {
@@ -107,12 +110,13 @@ describe("reading what is typed", () => {
       until: SUN,
     });
     // It says more than the nights without a bed it was started from.
+    expect(draft("Harbor Hotel, 1 night", bare({ day: FRI }))).toMatchObject({
+      title: "Harbor Hotel",
+      until: SAT,
+      status: "booked",
+    });
     expect(
-      draft("Harbor Hotel, 1 night", staying(SUN, { day: FRI })),
-    ).toMatchObject({ title: "Harbor Hotel", until: SAT, status: "booked" });
-    expect(
-      draft("Harbor Hotel, 1 night", staying(SUN, { day: FRI, until: SUN }))
-        .until,
+      draft("Harbor Hotel, 1 night", bare({ day: FRI, until: SUN })).until,
     ).toBe(SUN);
     expect(draft("Harbor Hotel 3-night stay Fri").until).toBe("2027-01-04");
     expect(draft("3 nights at the inn Fri")).toMatchObject({
@@ -130,16 +134,17 @@ describe("reading what is typed", () => {
   });
 
   it("is a booked stay when it was started from nights without a bed", () => {
-    const nights = (picks: Picks) => staying(SUN, picks);
-    expect(draft("Harbor Hotel 3pm", nights({ day: SAT }))).toMatchObject({
+    expect(draft("Harbor Hotel 3pm", bare({ day: SAT }))).toMatchObject({
       title: "Harbor Hotel",
       kind: "stay",
       day: SAT,
       until: SUN,
       status: "booked",
     });
-    expect(draft("Harbor Hotel", nights({ day: null })).status).toBe("idea");
-    expect(draft("Harbor Grill", nights({ kind: "meal" }))).toMatchObject({
+    expect(draft("Harbor Hotel", bare({ day: null })).status).toBe("idea");
+    // Words that were in the line already may be for something else.
+    expect(draft("Skating", bare({}, false)).kind).toBe("activity");
+    expect(draft("Harbor Grill", bare({ kind: "meal" }))).toMatchObject({
       status: "planned",
       until: null,
     });

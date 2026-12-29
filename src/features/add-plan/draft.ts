@@ -42,11 +42,23 @@ export type Picks = {
   status?: ActivityStatus;
 };
 
+/** Nights without a bed that a plan is started from. */
+export type BareNights = {
+  /** The day they end. */
+  until: string;
+  /** False while the line still has words that were typed for something else. */
+  isMeant: boolean;
+};
+
 /**
  * What is picked for nights without a bed, before she picks anything else: a
  * booked stay until they end. Turned into another kind, it is no booking.
  */
-export function staying(until: string, picks: Picks): Picks {
+export function inBareNights(
+  { until, isMeant }: BareNights,
+  picks: Picks,
+): Picks {
+  if (!isMeant) return { bareUntil: until, ...picks };
   const kind = picks.kind ?? "stay";
   const status = kind === "stay" ? "booked" : undefined;
   return { bareUntil: until, status, ...picks, kind };

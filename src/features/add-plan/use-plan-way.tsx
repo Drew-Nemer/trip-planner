@@ -11,13 +11,14 @@ import type { ShownDraft, Start } from "./adding";
 import { bookedDraft, bookingFrom, clockOf, picksFrom } from "./booking";
 import type { Around } from "./day-in-line";
 import {
+  type BareNights,
   type Draft,
   draftName,
   type Gap,
+  inBareNights,
   lengthWords,
   type Picks,
   readDraft,
-  staying,
   type When,
 } from "./draft";
 import { BookedChip, KindRow, PlanChips } from "./plan-chips";
@@ -62,20 +63,15 @@ export function usePlanWay({
 }): PlanWay {
   const [picks, setPicks] = useState<Picks>({});
   const [from, setFrom] = useState<Gap | null>(null);
-  /** The last day of the nights without a bed it was started from. */
-  const [stayUntil, setStayUntil] = useState<string | null>(null);
+  /** The nights without a bed it was started from. */
+  const [bare, setBare] = useState<BareNights | null>(null);
   const [booking, setBooking] = useState<ReadPlan | null>(null);
   const [isChoosing, setChoosing] = useState(false);
   const { days } = around;
 
   const draft: Draft = booking
     ? bookedDraft(booking, text, picks)
-    : readDraft(
-        text,
-        stayUntil ? staying(stayUntil, picks) : picks,
-        around,
-        from,
-      );
+    : readDraft(text, bare ? inBareNights(bare, picks) : picks, around, from);
   const { day, when, length } = draft;
   const hasWords = draft.title !== "";
   const at = standsAt(when);
@@ -125,7 +121,7 @@ export function usePlanWay({
 
   return {
     label: "A plan",
-    example: stayUntil ? "Harbor Hotel 3pm" : "Fri dinner 7pm",
+    example: bare ? "Harbor Hotel 3pm" : "Fri dinner 7pm",
     button: "Add",
     picture: hasWords && (
       <button
@@ -180,16 +176,16 @@ export function usePlanWay({
     ),
     save,
     clear: () => {
-      const before = { picks, from, stayUntil, booking };
+      const before = { picks, from, bare, booking };
       setPicks(forNext(picks));
       setFrom(null);
-      setStayUntil(null);
+      setBare(null);
       setBooking(null);
       setChoosing(false);
       return () => {
         setPicks(before.picks);
         setFrom(before.from);
-        setStayUntil(before.stayUntil);
+        setBare(before.bare);
         setBooking(before.booking);
       };
     },
@@ -209,7 +205,8 @@ export function usePlanWay({
     open: ({ gap, day: on, stayUntil: until = null }, isEmpty) => {
       setFrom(gap ?? null);
       // Words typed before for something else are not a stay.
-      setStayUntil(isEmpty || until === stayUntil ? until : null);
+      const isMeant = isEmpty || bare !== null || draft.category === "lodging";
+      setBare(until === null ? null : { until, isMeant });
       setChoosing(false);
       if (on === null) {
         setPicks({ ...(isEmpty ? {} : picks), day: null });
@@ -228,6 +225,8 @@ export function usePlanWay({
       return read.title;
     },
     forget: () => {
+      // What comes instead is for those nights.
+      setBare(bare && { ...bare, isMeant: true });
       setPicks(forNext(picks));
       setBooking(null);
       setChoosing(false);
