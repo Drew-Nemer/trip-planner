@@ -29,10 +29,21 @@ export const hoursAsDigits = (text: string) =>
     return `${at} ${digits(hour)}${minutes?.[1] ?? ""}`;
   });
 
+/** "Make that eleven thirty" is a time. "Make that one black" is not. */
+const MADE_HOUR = new RegExp(
+  `\\b(make (?:it|that)) (${HOURS.join("|")})(?: (fifteen|thirty|forty[- ]five))?(?=\\s*(?:$|[,.;!?]|(?:instead|and|please|[ap]\\.?m)\\b))`,
+  "gi",
+);
+const madeHours = (text: string) =>
+  text.replace(MADE_HOUR, (_, make: string, hour: string, past?: string) => {
+    const minutes = MINUTES.find(([word]) => word.test(past ?? ""));
+    return `${make} ${digits(hour)}${minutes?.[1] ?? ""}`;
+  });
+
 /** "Around seven thirty" is "at 7:30", and "3ish" is "3". */
 export function plainTimes(text: string): string {
   return (
-    hoursAsDigits(text)
+    madeHours(hoursAsDigits(text))
       .replace(/[’‘]/g, "'")
       // "7 p.m. Then": the last dot also ends the sentence.
       .replace(/\b([ap])\.\s?m\.(?=\s+[A-Z]|\s*$)/g, "$1m.")
@@ -70,7 +81,10 @@ export const withoutFillers = (text: string) =>
     .trim();
 
 const SUBJECT =
-  /^(?:(?:we|i|they)(?:'re|'ll|'ve|'m|'d| are| am| will| would| were| was)?(?=\s)(?:\s+(?:also|just|all|both|definitely))*|let's|there's|there is|it's)\s+/i;
+  /^(?:(?:we|i|they)(?:'re|'ll|'ve|'m|'d| are| am| will| would| should| could| were| was)?(?=\s)(?:\s+(?:also|just|all|both|definitely))*|let's|there's|there is|it's)\s+/i;
+/** "Can we have dinner at 8?" tells of a dinner at 8. */
+const WISHED =
+  /^(?:can|could|shall|should) (?:we|i)\s+(?:(?:maybe|also|just|please)\s+)*(\S.*?)\s*\?*$/i;
 const MAYBE = /^(?:might|maybe|may|probably|possibly|perhaps)\s+/i;
 /** "Go home" and "take off" are plans as they stand. */
 const MEANING_TO =
@@ -102,7 +116,7 @@ const isSentence = (text: string) =>
 export function asLine(text: string, isSpoken = false): string {
   const plainly = plainTimes(text).trim();
   const said = withoutFillers(plainly);
-  const bare = said.replace(SUBJECT, "");
+  const bare = said.replace(WISHED, "$1").replace(SUBJECT, "");
   // "Let's Eat" with a capital is what a place is called.
   const isTyped = bare === said || /^\p{Lu}/u.test(bare);
   if (isTyped && !isSpoken && !isSentence(plainly)) return hoursAsDigits(text);

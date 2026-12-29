@@ -215,6 +215,24 @@ describe("what is told of plans", () => {
   });
 });
 
+describe("what is wished for", () => {
+  it.each([
+    ["Can we have dinner at 8 on Sunday?", ["plan 07: dinner at 8"]],
+    ["Can we go skating Sunday?", ["plan 07: skating"]],
+    [
+      "We could have lunch at the lodge Sunday",
+      ["plan 07: lunch at the lodge"],
+    ],
+    [
+      "Wait at the hotel for Sam at 3",
+      ["plan 05: Wait at the hotel for Sam at 3"],
+    ],
+    ["Changing of the guard on Sunday", ["plan 07: Changing of the guard"]],
+  ])("%s", (text, expected) => {
+    expect(told(text)).toEqual(expected);
+  });
+});
+
 describe("what is told of things", () => {
   it.each([
     [
@@ -268,6 +286,41 @@ describe("what changes", () => {
     ],
     ["change dinner to Prohibition Pig", ["change: dinner > Prohibition Pig"]],
     ["let's do lunch at 1 instead of 12", ["change: lunch > 1"]],
+    ["Can we push dinner to eight?", ["change: dinner > 8"]],
+    ["Can we do dinner at 8 instead of 7", ["change: dinner > 8"]],
+    ["Could we maybe move the spa to Sunday?", ["change: the spa > Sunday"]],
+    ["What if we move the spa to 8?", ["change: the spa > 8"]],
+    ["Is it possible to push dinner to 8?", ["change: dinner > 8"]],
+    ["Maybe push the spa to eight", ["change: the spa > 8"]],
+    ["We might move the spa to 8", ["change: the spa > 8"]],
+    ["I'd like to move the spa to 8", ["change: the spa > 8"]],
+    ["We're moving the spa to Sunday at 3", ["change: the spa > Sunday at 3"]],
+    ["I moved dinner to 8", ["change: dinner > 8"]],
+    ["The spa is at 8 now", ["change: The spa > 8"]],
+    ["Make the spa 8 instead", ["change: the spa > 8"]],
+    ["Can we skip the museum?", ["drop: the museum"]],
+    ["We cancelled the spa", ["drop: the spa"]],
+    [
+      "Museum around ten, wait no make that eleven",
+      ["plan 05: Museum at 10", "change: that > 11"],
+    ],
+    [
+      "Museum around ten wait no make that eleven",
+      ["plan 05: Museum at 10", "change: that > 11"],
+    ],
+    [
+      "Museum Sunday at ten. No, eleven thirty.",
+      ["plan 07: Museum at 10", "change: that > at 11:30"],
+    ],
+    [
+      "Skiing Saturday, sorry, Sunday morning",
+      ["plan 06: Skiing", "change: that > Sunday morning"],
+    ],
+    [
+      "Somebody has to print the tickets by Thursday",
+      ["todo: print the tickets by Thursday"],
+    ],
+    ["We should call the hotel", ["todo: call the hotel"]],
     ["make it 8", ["change: it > 8"]],
     ["cancel the spa", ["drop: the spa"]],
     ["the snowshoe tour got cancelled", ["drop: the snowshoe tour"]],
@@ -291,6 +344,10 @@ describe("what is no news", () => {
     ["I'm so excited for Friday!", []],
     ["That's it, thanks", []],
     ["What do I still need to pack?", ["asked: What do I still need to pack?"]],
+    ["Is dinner at 8?", ["asked: Is dinner at 8?"]],
+    ["Should we bring an umbrella?", ["asked: Should we bring an umbrella?"]],
+    ["Can we check in early?", ["asked: Can we check in early?"]],
+    ["Wait no", []],
     [
       "The weather looks lovely. Dinner at 7",
       ["unread: The weather looks lovely", "plan 05: Dinner at 7"],

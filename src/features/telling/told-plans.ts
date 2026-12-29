@@ -40,6 +40,12 @@ import { leave, meantThings } from "./told-things";
 const RESERVED =
   /\s*\b(?:reservations?|booked|reserved|tickets?(?= (?:for|to)\b))\b(?: (?:for|to)\b)?/gi;
 const MEAL = /\b(breakfast|brunch|lunch|dinner|supper)\b/i;
+/** "Dinner" in "Birthday dinner at Joe's", and none in "nap before dinner". */
+const IS_MEAL =
+  /^(?:(?!(?:for|to|before|after|until|till|from|and)\b)\S+ )*?(breakfast|brunch|lunch|dinner|supper)\b/i;
+/** What was said of a plan that is there, and no name for it. */
+const NO_NAME =
+  /^(?:can|could|shall|should|may|might|would|will|i|we|it|is|are|let's|maybe|please|what|how)\b|\b(?:move|moved|moving|push|pushed|pushing|change|changed|changing|switch|shift|bump|reschedule|rescheduled)\b|\b(?:to|at|on|for|from|by|be|is|are)$/i;
 
 const noPlan = (what: string) =>
   why(
@@ -215,7 +221,7 @@ function alreadyThere(draft: Draft, { plans, around }: Facts): Activity[] {
     ({ title, status }) =>
       status !== "skipped" && nameKey(title) === nameKey(draft.title),
   );
-  const meal = draft.title.match(MEAL)?.[0];
+  const meal = draft.title.match(IS_MEAL)?.[1];
   return same.length > 0 || !meal ? same : plansCalled(meal, day, around);
 }
 
@@ -226,8 +232,10 @@ export const plan: Way<"plan"> = (meaning, said, facts) => {
   const [there] = step.outside ? [] : alreadyThere(draft, facts);
   if (!there) return row(said, step);
 
+  const isNamed = !NO_NAME.test(draft.title);
   const change: PlanChange = {
     ...(nameKey(there.title) !== nameKey(draft.title) &&
+      isNamed &&
       // "Dinner" says less than "Dinner at Doc Ponds".
       wordsOf(draft.title).length > 1 && { title: draft.title }),
     ...whenOf(draft, there),
@@ -245,7 +253,8 @@ export const plan: Way<"plan"> = (meaning, said, facts) => {
   });
   if (isSame) return soAlready("On your plan already.", there);
   const changed = changeStep(there, change, facts);
-  return row(said, ...(isStep(changed) ? [changed] : []), step);
+  if (!isStep(changed)) return row(said, step);
+  return isNamed ? row(said, changed, step) : row(said, changed);
 };
 
 export const change: Way<"change"> = ({ what, to }, said, facts, before) => {

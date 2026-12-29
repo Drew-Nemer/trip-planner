@@ -11,7 +11,16 @@ import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { Meaning, Meant } from "./meant";
 import { askOf } from "./questions";
-import { asLine, plainTimes, withoutFillers } from "./spoken";
+import { asLine, hoursAsDigits, plainTimes, withoutFillers } from "./spoken";
+import {
+  afterOops,
+  isOnlyTime,
+  isOops,
+  isWish,
+  isWishedPlan,
+  plainAsk,
+  TAKES_BACK,
+} from "./wishes";
 import {
   IT_LOOKS,
   isGarment,
@@ -25,8 +34,10 @@ import {
 const SENTENCES =
   /(?<!\b(?:st|mt|dr|mr|mrs|ms|rd|ave|vs|no))(?:[.!]+|(?<=\?))(?=\s|$)|[;\n]+|,?\s+(?:and\s+)?then,?\s+/i;
 /** Between things in one sentence, which may still be one thing. */
-const PARTS =
-  /(\s*,\s*(?:(?:and|but|plus|also)\s+)*|\s+(?:and|but|plus)\s+(?:also\s+)?|(?<!\b(?:i|we|be|am|are|is|not|\w+'\w+|on|of|to))\s+(?=wearing\b))/i;
+const PARTS = new RegExp(
+  `(\\s*,\\s*(?:(?:and|but|plus|also)\\s+)*|\\s+(?:and|but|plus)\\s+(?:also\\s+)?|(?<!\\b(?:i|we|be|am|are|is|not|\\w+'\\w+|on|of|to))\\s+(?=wearing\\b)|${TAKES_BACK})`,
+  "i",
+);
 
 const I = "(?:(?:i|we)(?:'ve|'m|'re|'ll| have| am| are| had| will)?\\s+)?";
 const JUST = "(?:(?:already|also|just|both|finally|still|now)\\s+)*";
@@ -174,7 +185,14 @@ const ASKINGS: Asking[] = [
     ],
   ],
   [
-    on(`(?:need|have|got|want) to ((?:${CHORES}).*)`),
+    on(
+      `(?:(?:need|have|got|want) to|should|must|gotta|better) ((?:${CHORES}).*)`,
+    ),
+    (line) => [{ do: "todo", line }],
+  ],
+  [
+    // Nobody plans to "somebody has to feed the cat".
+    /^(?:somebody|someone|one of us)(?: still| really)*(?: has to| needs to| should| must| has got to|'s got to| gotta) (.+)$/i,
     (line) => [{ do: "todo", line }],
   ],
 
@@ -237,6 +255,14 @@ const ASKINGS: Asking[] = [
     (what, to) => [{ do: "change", what, to }],
   ],
   [
+    /^(.+?)(?: is| are|'s) (?:at|on) (.+?) (?:now|actually)$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
+  [
+    /^(?:do|have) ((?:at )?\d.*|noon) instead(?: of .+)?$/i,
+    (to) => [{ do: "change", what: "that", to }],
+  ],
+  [
     /^(?:make |do |have )?(.+?)(?: is| are|'s)? (?:at|on) (.+?) instead(?: of .+)?$/i,
     (what, to) => [{ do: "change", what, to }],
   ],
@@ -277,19 +303,25 @@ const isKnownPlan = (text: string) =>
 /** A verb only counts where no hour makes a plan of it: "Pack at 9". */
 const LISTS = new Set<Meaning["do"]>(["pack", "unpack", "leave", "get"]);
 
-/** "Let's move dinner to 8" asks no more than "move dinner to 8". */
-const LETS =
-  /^(?:let's|(?:i|we) (?:should|could|(?:want|need|have) to(?= (?:move|push|change|switch|shift|bump|reschedule|skip|drop|remove)\b)))\s+/i;
+/** "Let's pack the boots", "we should do lunch": what to do is what counts. */
+const LETS = new RegExp(
+  `^(?:let's|(?:i|we) (?:should|could)(?! (?:${CHORES})))\\s+`,
+  "i",
+);
+/** "At 8 instead of 7" is at 8. */
+const INSTEAD = /\s+instead(?: of .+)?$/i;
 
 function asked(words: string): Meaning[] | null {
-  const text = words.replace(LETS, "");
+  const text = plainAsk(words).replace(LETS, "");
   for (const [pattern, means] of ASKINGS) {
     const found = text.match(pattern);
     if (!found) continue;
     const may = means(...found.slice(1).map((one) => one?.trim()));
     const [first] = may;
     if (!first || (LISTS.has(first.do) && saysHour(text))) continue;
-    return may;
+    return may.map((one) =>
+      one.do === "change" ? { ...one, to: one.to.replace(INSTEAD, "") } : one,
+    );
   }
   return null;
 }
@@ -387,8 +419,17 @@ function belongs(
   return isAnd || endsAtPlace;
 }
 
-/** Says that something else follows, and nothing of its own. */
-const CORRECTS = /^(?:no|nope|wait|sorry|oops|i mean|scratch that)$/i;
+/** What can be given another time right after it was told. */
+const HAS_TIME = new Set<Meaning["do"]>(["plan", "change", "book"]);
+const isTimed = (clause: Clause | undefined) =>
+  clause !== undefined && (!clause.may || HAS_TIME.has(clause.may[0]?.do));
+
+/** "Ten, no, eleven": the time it is after all, for what was just told. */
+function timeAfterAll(words: string): Meaning[] | null {
+  if (!isOnlyTime(words)) return null;
+  const to = hoursAsDigits(`at ${words}`).replace(/^at (?!\d|noon)/i, "");
+  return [{ do: "change", what: "that", to: to.replace(INSTEAD, "") }];
+}
 
 /** Keeps the commas of an address out of the way while a line is parted. */
 const HELD = "\u0001";
@@ -399,19 +440,41 @@ function holdAddress(sentence: string): string {
     : sentence;
 }
 
-/** The clauses of one sentence, each with what it asks for. */
-function clausesOf(sentence: string, around: Around): Clause[] {
+/**
+ * The clauses of one sentence, each with what it asks for. The one told before
+ * it is what "no, make that 8" is about.
+ */
+function clausesOf(
+  sentence: string,
+  around: Around,
+  before: Clause | undefined,
+): Clause[] {
   const pieces = holdAddress(sentence).split(PARTS);
   const clauses: Clause[] = [];
   let joint = "";
+  let isTakenBack = false;
   for (const [at, piece] of pieces.entries()) {
     if (at % 2 === 1) {
       joint = piece;
       continue;
     }
-    const part = withoutFillers(piece.replaceAll(HELD, ","));
-    if (!part || CORRECTS.test(part)) continue;
+    if (isOops(piece)) {
+      isTakenBack = true;
+      continue;
+    }
+    const whole = piece.replaceAll(HELD, ",");
     const last = clauses.at(-1);
+    const isFixable = isTimed(last ?? before);
+    const fixed = isFixable ? afterOops(whole) : null;
+    const part = withoutFillers(fixed ?? whole);
+    if (!part) continue;
+    const again =
+      isFixable && (isTakenBack || fixed !== null) ? timeAfterAll(part) : null;
+    isTakenBack = false;
+    if (again) {
+      clauses.push({ said: part, may: again });
+      continue;
+    }
     const may = asked(part);
     const dressed = may ? null : plansInClothes(part);
     if (dressed) {
@@ -426,10 +489,10 @@ function clausesOf(sentence: string, around: Around): Clause[] {
     // "For dinner, I'm wearing the black dress", which is no dinner to add.
     if (last && !last.may && saysWhatFor(last.said)) {
       const words = first?.do === "wear" ? part : isGarment(part) && part;
-      const whole = words && asked(`${last.said}, ${words}`);
-      if (whole) {
+      const both = words && asked(`${last.said}, ${words}`);
+      if (both) {
         last.said += joint + part;
-        last.may = whole;
+        last.may = both;
         continue;
       }
     }
@@ -495,6 +558,23 @@ const inHalf = (line: string, part: LooseTime) =>
     `$1${part === "morning" ? "am" : "pm"}`,
   );
 
+/** "Is dinner at 7?" asks, and tells of no dinner. */
+const YES_OR_NO = /^(?:is|are|was|were|does|do|did|will|have|has)\b.*\?$/i;
+
+/** What is to be answered, as against what is wished for with a "can we". */
+function isQuestion(sentence: string, around: Around): boolean {
+  if (askOf(sentence)) return true;
+  if (!QUESTION.test(sentence) && !isWish(sentence)) return false;
+  const words = sentence.replace(/\s*\?+$/, "");
+  const [wished] = (isWish(words) && asked(words)) || [];
+  if (wished?.do === "drop") return false;
+  // "Can we change what I'm wearing?" names no plan.
+  if (wished?.do === "change" && !QUESTION.test(wished.what)) return false;
+  if (YES_OR_NO.test(sentence)) return true;
+  const signs = signsIn(words, around);
+  return !signs.hour && !(signs.day && isWishedPlan(words));
+}
+
 /** Each thing that was told, in the order it was said. */
 export function readTold(text: string, around: Around): Meant[] {
   const told: Meant[] = [];
@@ -502,14 +582,12 @@ export function readTold(text: string, around: Around): Meant[] {
   for (const raw of plainTimes(text).split(SENTENCES)) {
     const sentence = withoutFillers(raw ?? "");
     if (!sentence || CHATTER.test(sentence)) continue;
-    const isQuestion =
-      askOf(sentence) !== null ||
-      (QUESTION.test(sentence) && !signsIn(sentence, around).hour);
-    if (isQuestion) {
+    if (isQuestion(sentence, around)) {
       told.push({ said: sentence, may: [], isQuestion: true });
       continue;
     }
-    for (const { said, may } of clausesOf(sentence, around)) {
+    const words = sentence.replace(/\s*\?+$/, "");
+    for (const { said, may } of clausesOf(words, around, told.at(-1))) {
       if (may) {
         told.push({ said, may });
         continue;
