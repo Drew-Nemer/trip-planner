@@ -6,17 +6,21 @@ import { useSyncExternalStore } from "react";
  * on hotel wifi that answers nothing, so this also asks the server.
  */
 let answered = true;
+/** Whether the server runs a newer release than the page that is open. */
+let outdated = false;
 const listeners = new Set<() => void>();
 
-function set(next: boolean) {
-  if (next === answered) return;
+function set(next: boolean, newer = outdated) {
+  if (next === answered && newer === outdated) return;
   answered = next;
+  outdated = newer;
   for (const notify of listeners) notify();
 }
 
 /** Asks the server for the smallest thing it has. Never throws. */
 export async function checkConnection(): Promise<boolean> {
   let ok = false;
+  let newer = outdated;
   if (navigator.onLine) {
     try {
       const reply = await fetch("/sw.js", {
@@ -25,11 +29,13 @@ export async function checkConnection(): Promise<boolean> {
         signal: AbortSignal.timeout(4000),
       });
       ok = reply.ok;
+      const running = reply.headers.get("X-App-Version");
+      if (running) newer = running !== process.env.NEXT_PUBLIC_APP_VERSION;
     } catch {
       // No answer in time.
     }
   }
-  set(ok);
+  set(ok, newer);
   return ok;
 }
 
@@ -56,3 +62,15 @@ export function useConnected(): boolean {
     () => true,
   );
 }
+
+/** Whether a newer release is waiting. Known after the next check. */
+export function useOutdated(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => outdated,
+    () => false,
+  );
+}
+
+/** The same, to ask once instead of following it. */
+export const isOutdated = () => outdated;

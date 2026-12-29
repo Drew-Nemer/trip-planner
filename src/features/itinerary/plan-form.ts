@@ -11,6 +11,11 @@ type Filled = Omit<
   | "lon"
   | "located_as"
   | "entry_ready"
+  | "goers"
+  | "on_shelf"
+  | "place_at"
+  | "arrives_at"
+  | "skipped_from"
 >;
 
 const time = (value: string | null) => value?.slice(0, 5) ?? "";

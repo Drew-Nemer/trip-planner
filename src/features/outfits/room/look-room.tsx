@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { Keep } from "@/features/navigation/trip-place";
 import { listPackingItems } from "@/features/packing/queries";
 import { setAvatar } from "@/features/spaces/actions";
 import { FigurePicker } from "@/features/spaces/figure-picker";
@@ -10,6 +11,7 @@ import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { shownChoice, wornInEach } from "../choices";
+import { wornElsewhere } from "../find";
 import { slotFor } from "../garments";
 import { OutfitWeather } from "../outfit-weather";
 import { buildOutfitViews, getOutfitLinks } from "../queries";
@@ -74,6 +76,9 @@ export async function LookRoom({
   if (!outfit) notFound();
 
   const wearer = people.find((person) => person.id === outfit.person_id);
+  const worn = outfit.plans.map((plan) => plan.day);
+  // Whose it is matters once there are more people to dress.
+  const whose = people.length > 1 ? wearer?.name : undefined;
   const at = looks.indexOf(outfit.id);
   const nextTo = (id: string | undefined, which: string) => {
     const look = id && all.find((candidate) => candidate.id === id);
@@ -98,12 +103,26 @@ export async function LookRoom({
       plans: outfit.plans,
       activities,
     }),
+    elsewhere: wornElsewhere(
+      outfit,
+      looks.flatMap(
+        (id) =>
+          all.find(
+            (each) => each.id === id && each.person_id === outfit.person_id,
+          ) ?? [],
+      ),
+    ),
   });
   // The weather is about what she would go out in: the choice that counts.
   const goesOut = wornInEach(dressing.look)[shownChoice(outfit) - 1];
 
   return (
     <Room wardrobe={wardrobe && <Suspense>{wardrobe}</Suspense>}>
+      <Keep
+        tripId={tripId}
+        who={wearer?.id}
+        days={(worn.length > 0 ? worn : [outfit.day ?? ""]).join(" ")}
+      />
       <Dressing
         // A look next door is dressed afresh, not this one with new clothes.
         key={outfit.id}
@@ -136,8 +155,10 @@ export async function LookRoom({
               spaceKey={spaceKey}
               tripId={tripId}
               title={outfit.name}
+              whose={whose}
               line={
-                wornLine(outfit, outfit.plans) ?? wearer?.name ?? "For anyone"
+                wornLine(outfit, outfit.plans) ??
+                (wearer ? undefined : "For anyone")
               }
               one={{
                 name: outfit.name,

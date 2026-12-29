@@ -9,18 +9,22 @@ import { Sheet } from "@/components/sheet";
 export function AddButton({
   adds,
   title,
+  id,
   children,
 }: {
   /** One word, for a small screen: "Plan", "Outfit". */
   adds: string;
   /** The panel's title, and the button's own words on a wide screen. */
   title: string;
+  /** Lets another control open the panel by clicking this button. */
+  id?: string;
   children: ReactNode;
 }) {
   return (
     <Sheet
       title={title}
       triggerLabel={title}
+      triggerId={id}
       triggerClassName="strip-tool strip-add"
       trigger={
         <>

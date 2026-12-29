@@ -7,6 +7,7 @@ import {
   ListChecks,
   PawPrint,
   Settings2,
+  UserPlus,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,7 +25,7 @@ import { routes } from "@/lib/routes";
 import { nearTrips } from "./near-trips";
 import type { TripLink } from "./queries";
 import { OpenTrip } from "./trip-place";
-import { openTripSettings } from "./trip-settings";
+import { openTripPeople, openTripSettings } from "./trip-settings";
 
 type Props = {
   spaceKey: string;
@@ -88,6 +89,9 @@ function MenuRows({ hasPets, ...props }: MenuProps) {
           </Link>
         </DropdownMenuItem>
       )}
+      <DropdownMenuItem className={ROW} onSelect={openTripPeople}>
+        <UserPlus /> Invite someone
+      </DropdownMenuItem>
       <DropdownMenuItem asChild className={ROW}>
         <Link href={routes.profile(spaceKey, { tripId })}>
           <Users /> Profile

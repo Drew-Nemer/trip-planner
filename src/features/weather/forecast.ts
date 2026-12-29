@@ -18,6 +18,11 @@ export type Forecast = {
   days: Record<string, DayWeather>;
   /** Temperature by hour, keyed "2027-01-02T19". */
   hours: Record<string, number>;
+  /**
+   * What may fall in the hour up to each one, keyed like `hours`. Missing on
+   * an older saved copy.
+   */
+  falling?: Record<string, { chance: number | null; code: number }>;
   /** Whether temperatures are in Fahrenheit. Unknown on an older saved copy. */
   fahrenheit?: boolean;
 };
@@ -148,7 +153,12 @@ type ForecastResponse = {
     temperature_2m_min: number[];
     precipitation_probability_max: (number | null)[];
   };
-  hourly: { time: string[]; temperature_2m: number[] };
+  hourly: {
+    time: string[];
+    temperature_2m: number[];
+    precipitation_probability: (number | null)[];
+    weather_code: number[];
+  };
 };
 
 async function fetchForecast(
@@ -166,7 +176,7 @@ async function fetchForecast(
     longitude: String(place.longitude),
     daily:
       "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-    hourly: "temperature_2m",
+    hourly: "temperature_2m,precipitation_probability,weather_code",
     // The United States is the one large place that plans in Fahrenheit.
     temperature_unit: place.country_code === "US" ? "fahrenheit" : "celsius",
     timezone: "auto",
@@ -192,6 +202,15 @@ async function fetchForecast(
       hourly.time.map((time, i) => [
         time.slice(0, 13),
         Math.round(hourly.temperature_2m[i]),
+      ]),
+    ),
+    falling: Object.fromEntries(
+      hourly.time.map((time, i) => [
+        time.slice(0, 13),
+        {
+          chance: hourly.precipitation_probability[i],
+          code: hourly.weather_code[i],
+        },
       ]),
     ),
   };
@@ -237,5 +256,6 @@ export async function getRouteForecast(
     fahrenheit: parts[0].fahrenheit,
     days: Object.assign({}, ...parts.map((part) => part.days)),
     hours: Object.assign({}, ...parts.map((part) => part.hours)),
+    falling: Object.assign({}, ...parts.map((part) => part.falling)),
   };
 }

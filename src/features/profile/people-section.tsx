@@ -8,23 +8,17 @@ import { Empty } from "@/components/empty";
 import { Field } from "@/components/field";
 import { Sheet } from "@/components/sheet";
 import { setMe } from "@/features/accounts/actions";
-import { lookFor } from "@/features/outfits/croquis/croquis";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { addPerson, removePerson, setAvatar } from "@/features/spaces/actions";
 import { figureOf } from "@/features/spaces/avatar";
 import { FigurePicker } from "@/features/spaces/figure-picker";
+import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
 import type { Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { updatePerson } from "./actions";
 import { detailFacts } from "./details";
 import { PersonForm } from "./person-form";
-
-/** Plain clothes, so the figure's shape and hair are what you look at. */
-const BASICS = [
-  lookFor("white tee", "top"),
-  lookFor("blue jeans", "bottom"),
-].filter((look) => look !== null);
 
 function AddPerson({
   spaceKey,
@@ -225,7 +219,7 @@ function PersonBlock({
         triggerClassName="press shrink-0 cursor-pointer self-start rounded-2xl"
         trigger={
           <CroquisFigure
-            looks={BASICS}
+            looks={PLAIN_CLOTHES}
             label=""
             className="stage h-52 w-auto rounded-2xl sm:h-64"
             {...figureOf(person.avatar)}

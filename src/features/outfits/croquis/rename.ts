@@ -10,6 +10,7 @@
 import { brandSpan } from "./brands";
 import { COLORS, type CroquisSlot, type Look, lookFor } from "./croquis";
 import { changesBetween, detailsFor, PALETTE, withChanges } from "./details";
+import { type AccessoryStyle, EXTRAS } from "./extras";
 
 /** How one detail is written in a name. */
 type Wording = {
@@ -36,10 +37,11 @@ const COLOR: RegExp = words(
 const PRINT: Wording = {
   rank: 20,
   find: words(
-    "argyle|houndstooth|dogtooth|gingham|checkerboard|checkered|checked|pin ?striped?|breton( stripes?)?|strip(ed?|es|y)|plaid|tartan|polka[- ]dots?|polka[- ]dotted|dott(ed|y)|dots|spott(ed|y)|floral|flowery|botanical|ditsy|((zebra|tiger|snake|cow|leopard|cheetah|jaguar|animal|python|dalmatian|camo|camouflage)([- ]?(print|skin))?)",
+    "argyle|houndstooth|dogtooth|gingham|checkerboard|checkered|checked|(pin|chalk|banker)[- ]?strip(ed?|es)|breton( stripes?)?|strip(ed?|es|y)|plaid|tartan|polka[- ]dots?|polka[- ]dotted|dott(ed|y)|dots|spott(ed|y)|floral|flowery|botanical|ditsy|((zebra|tiger|snake|cow|leopard|cheetah|jaguar|animal|python|dalmatian|camo|camouflage)([- ]?(print|skin))?)",
   ),
   say: {
     stripes: "striped",
+    pinstripe: "pinstripe",
     plaid: "plaid",
     gingham: "gingham",
     houndstooth: "houndstooth",
@@ -58,14 +60,15 @@ const PRINT: Wording = {
 const MATERIAL: Wording = {
   rank: 30,
   find: words(
-    "(chunky )?cable([- ]?knit)?|fisherman|aran|rib(bed)?([- ]?knit)?|waffle([- ]?knit)?|pointelle|sequin(s|ed)?|sparkly|glitter(y)?|beaded|rhinestone|embellished|lace(?![- ]?up)|lacy|crochet|eyelet|sheer|mesh|chiffon|tulle|organza|velvet|velour|satin|silk(y)?|corduroy|tweed|boucl[eé]|herringbone|(faux |vegan |patent )?leather|vinyl|patent|latex|suede|sherpa|teddy|fleece|(faux )?fur|furry|fuzzy|shearling|mohair|angora|fluffy|plush|quilted|padded|denim|jean|knit(ted)?|cashmere|merino|wool(en)?|felt|cotton|linen",
+    "(chunky )?cable([- ]?knit)?|fisherman|aran|rib(bed)?([- ]?knit)?|waffle([- ]?knit)?|pointelle|sequin(s|ed)?|sparkly|glitter(y)?|beaded|rhinestone|embellished|lace(?![- ]?up)|lacy|crochet|eyelet|sheer|mesh|chiffon|tulle|organza|fishnet|velvet|velour|satin|silk(y)?|corduroy|tweed|boucl[eé]|herringbone|(faux |vegan |patent )?leather|vinyl|patent|latex|suede|sherpa|teddy|fleece|(faux )?fur|furry|fuzzy|shearling|mohair|angora|fluffy|plush|quilted|padded|denim|jean|knit(ted)?|cashmere|merino|wool(en)?|felt|cotton|linen",
   ),
   say: {
     knit: "knit",
     cable: "cable knit",
     ribbed: "ribbed",
     wool: "wool",
-    fuzzy: "fuzzy",
+    fuzzy: "fleece",
+    fur: "fur",
     denim: "denim",
     leather: "leather",
     satin: "satin",
@@ -76,13 +79,14 @@ const MATERIAL: Wording = {
     corduroy: "corduroy",
     tweed: "tweed",
     sheer: "sheer",
+    net: "fishnet",
   },
 };
 
 const NECK: Wording = {
   rank: 38,
   find: words(
-    "turtle[- ]?necks?|(mock|roll|high|funnel)[- ]?necks?|cowl([- ]?necks?)?|off[- ](the[- ])?shoulder|bardot|cold[- ]shoulder|halter([- ]?neck)?|sweetheart([- ]?neck(line)?)?|v[- ]?necks?|plunge|plunging|strapless|tube|bandeau|spaghetti[- ]straps?|strappy|square([- ]?neck)?|boat[- ]?neck|bateau|scoop([- ]?neck)?|crew[- ]?necks?|collared",
+    "turtle[- ]?necks?|(mock|roll|high|funnel)[- ]?necks?|cowl([- ]?necks?)?|off[- ](the[- ])?shoulder|bardot|cold[- ]shoulder|(one|single)[- ]shoulder|halter([- ]?neck)?|sweetheart([- ]?neck(line)?)?|v[- ]?necks?|plunge|plunging|strapless|tube|bandeau|spaghetti[- ]straps?|strappy|square([- ]?neck)?|boat[- ]?neck|bateau|scoop([- ]?neck)?|crew[- ]?necks?|collared",
   ),
   say: {
     crew: "crewneck",
@@ -97,6 +101,7 @@ const NECK: Wording = {
     straps: "strappy",
     halter: "halter",
     offshoulder: "off-the-shoulder",
+    oneshoulder: "one-shoulder",
     strapless: "strapless",
   },
 };
@@ -172,6 +177,11 @@ const HOOD: Wording = {
   find: words("hooded"),
   say: { yes: "hooded" },
 };
+const BOW: Wording = {
+  rank: 37,
+  find: words("(pussy[- ])?bow([- ]neck)?|tie[- ]neck"),
+  say: { yes: "bow" },
+};
 const TOP_LENGTH: Wording = {
   rank: 12,
   find: words("cropped|crop|longline|(un)?tucked( in)?"),
@@ -191,10 +201,23 @@ function wordingsFor(look: Look): Record<string, Wording> {
         length: TOP_LENGTH,
         boned: BONED,
         hood: HOOD,
-        buttons: {
+        closure: {
           rank: 36,
-          find: words("button[- ](up|down|front)|buttoned"),
-          say: { yes: "button-up" },
+          find: words(
+            "button[- ](up|down|front)|buttoned|((quarter|half|full|1\\/4|1\\/2)[- ])?zip([- ](up|front))?|henley",
+          ),
+          say: {
+            buttons: "button-up",
+            placket: "henley",
+            halfzip: "quarter-zip",
+            zip: "zip-up",
+          },
+        },
+        bow: BOW,
+        contrast: {
+          rank: 21,
+          find: words("(white|contrast)[- ]collar(ed)?"),
+          say: { yes: "white-collar" },
         },
       };
     case "pants":
@@ -204,9 +227,27 @@ function wordingsFor(look: Look): Record<string, Wording> {
         length: {
           rank: 42,
           find: words(
-            "cropped|capri|ankle([- ]length)?|bermuda|full[- ]length",
+            "cropped|capri|ankle([- ]length)?|bermuda|full[- ]length|micro|mid[- ]thigh|short(?=[- ]shorts)",
           ),
-          say: { cropped: "cropped", capri: "capri", bermuda: "Bermuda" },
+          say: {
+            micro: "micro",
+            mid: "mid-thigh",
+            cropped: "cropped",
+            capri: "capri",
+            bermuda: "Bermuda",
+          },
+        },
+        finish: {
+          rank: 41,
+          find: words(
+            "tailored|pleated|cargo|track|board|cut[- ]?offs?|raw[- ]hem|frayed|distressed|ripped",
+          ),
+          say: {
+            tailored: "tailored",
+            cargo: "cargo",
+            sport: "track",
+            raw: "raw-hem",
+          },
         },
       };
     case "skirt":
@@ -218,6 +259,7 @@ function wordingsFor(look: Look): Record<string, Wording> {
         sleeve: SLEEVE,
         fit: FIT,
         boned: BONED,
+        bow: BOW,
         shape: shapeSays("sheath"),
         length: SKIRT_LENGTH,
       };
@@ -271,6 +313,27 @@ function wordingsFor(look: Look): Record<string, Wording> {
           find: words("belted"),
           say: { yes: "belted" },
         },
+        trim: {
+          rank: 11,
+          find: words("(faux )?(fur|shearling|sherpa)[- ](trim(med)?|lined)"),
+          say: { yes: "fur-trimmed" },
+        },
+      };
+    case "tights":
+    case "socks":
+      return {
+        ...cloth,
+        height: {
+          rank: 40,
+          find: words(
+            "(thigh|knee)[- ]high|over[- ]the[- ]knee|ankle|no[- ]show|crew",
+          ),
+          say: {
+            ankle: "ankle",
+            knee: "knee-high",
+            thigh: look.draw === "socks" ? "over-the-knee" : "thigh-high",
+          },
+        },
       };
     default:
       return cloth;
@@ -288,12 +351,20 @@ const SHOE_KINDS: Record<string, string> = {
   sandals: "sandals",
   strappy: "strappy heels",
   heels: "heels",
+  kitten: "kitten heels",
+  block: "block heels",
+  slingbacks: "slingbacks",
   platforms: "platforms",
+  wedges: "wedges",
+  flipflops: "flip-flops",
+  oxfords: "oxfords",
   ankle: "ankle boots",
   chelsea: "Chelsea boots",
   chunky: "combat boots",
   cowboy: "cowboy boots",
   snow: "snow boots",
+  ski: "ski boots",
+  skates: "ice skates",
   rain: "rain boots",
   knee: "knee-high boots",
   otk: "over-the-knee boots",
@@ -310,24 +381,13 @@ const BAG_KINDS: Record<string, string> = {
   backpack: "backpack",
   duffel: "weekender",
 };
-const HAT_KINDS: Record<string, string> = {
-  beanie: "beanie",
-  "pom-beanie": "pom-pom beanie",
-  trapper: "trapper hat",
-  earmuffs: "earmuffs",
-  beret: "beret",
-  cap: "baseball cap",
-  hat: "hat",
-  "wide-brim": "wide-brim hat",
-  headscarf: "headscarf",
-  hijab: "hijab",
-};
 const OUTER_KINDS: Record<string, string> = {
   jacket: "jacket",
   blazer: "blazer",
   coat: "coat",
   puffer: "puffer jacket",
   cardigan: "cardigan",
+  waistcoat: "waistcoat",
   cape: "cape",
 };
 
@@ -336,6 +396,8 @@ const NOUNS: Partial<Record<Look["draw"], RegExp>> = {
   top: words(
     "t-?shirts?|tees?|shirt|sweater|pullover|jumper|blouse|top|tank( top)?|cami(sole)?|bodysuit|hoodie|sweatshirt|polo|henley|tunic|flannel|thermal",
   ),
+  tights: words("tights|stockings?|panty ?hose|hosiery|nylons|hold[- ]ups"),
+  socks: words("socks?"),
   pants: words(
     "jeans|pants|trousers|slacks|chinos?|khakis|cords|leggings|jeggings|joggers|sweatpants|sweats|shorts|jorts|capris|culottes|skirt|skort",
   ),
@@ -343,13 +405,13 @@ const NOUNS: Partial<Record<Look["draw"], RegExp>> = {
     "dress|(night)?gown|nightie|nightdress|nightshirt|cover-?up|[ck]aftan|jumpsuit|romper|playsuit|overalls|dungarees|catsuit|onesie|((two|one)[- ]piece )?(swim ?suit|bathing suit)|one[- ]piece|swimwear|bikini|tankini|monokini|((pajama|pyjama|pj|track|sweat|lounge|matching|two[- ]piece)[- ])?set|pajamas?|pyjamas?|pjs?|sleepwear|loungewear|(track|sweat|pant)?suit",
   ),
   outer: words(
-    "((puffer|bomber|moto|trench|pea|over|top|rain|suit|sport)[- ]?)*(jacket|coat|vest)|blazer|trench|duster|puffer|cardigan|cape|poncho|shawl|kimono|parka|bomber|anorak|windbreaker|gilet|shacket|hoodie|robe",
+    "((puffer|bomber|moto|trench|pea|over|top|rain|suit|sport|sweater)[- ]?)*(jacket|coat|vest)|waistcoat|blazer|trench|duster|puffer|cardigan|cape|poncho|shawl|kimono|parka|bomber|anorak|windbreaker|gilet|shacket|hoodie|robe",
   ),
   shoes: words(
-    "((over[- ]the[- ]knee|otk|thigh[- ]high|knee[- ]high|tall|riding|cowboy|cowgirl|western|rain|rubber|snow|winter|hiking|combat|work|chelsea|ankle([- ]strap)?|lace[- ]up|strappy|heeled|platform|wedge|ballet|running|tennis|high[- ]top|stiletto|slingback|kitten|block)[- ]+)*(boots?|booties|heels?|pumps?|stilettos?|slingbacks?|sneakers?|trainers|runners|high[- ]tops?|flats?|loafers?|oxfords?|brogues?|moccasins?|mules?|clogs?|slippers?|slides?|sandals?|flip[- ]?flops?|platforms?|wedges?|espadrilles?|mary[- ]?janes?|wellies|shoes?)",
+    "((over[- ]the[- ]knee|otk|thigh[- ]high|knee[- ]high|tall|riding|cowboy|cowgirl|western|rain|rubber|snow|winter|hiking|combat|work|chelsea|ankle([- ]strap)?|lace[- ]up|strappy|heeled|platform|wedge|ballet|running|tennis|high[- ]top|stiletto|slingback|kitten|block|ski|ice|dress)[- ]+)*(boots?|booties|heels?|pumps?|stilettos?|slingbacks?|sneakers?|trainers|runners|high[- ]tops?|flats?|loafers?|oxfords?|brogues?|moccasins?|mules?|clogs?|slippers?|slides?|sandals?|flip[- ]?flops?|platforms?|wedges?|espadrilles?|mary[- ]?janes?|wellies|skates|derbies|shoes?)",
   ),
   accessory: words(
-    "(((wide|small)[- ]brim(med)?|trapper|bobble|pom([- ]?pom)?s?|sun|bucket|ski|winter|baseball|ball|aviator|bomber|floppy|panama)[- ]+)*(hats?|beanies?|toques?|caps?)|berets?|head[- ]?scar(f|ves)|hijab|ear[- ]?muffs|fedora|ushanka|snapback|scarf|scarves|bandana|gloves?|mittens?|belts?|sunglasses|necklace|earrings?|hoops|bracelet|headband|tie",
+    "(((wide|small)[- ]brim(med)?|trapper|bobble|pom([- ]?pom)?s?|sun|bucket|ski|winter|baseball|ball|aviator|bomber|floppy|panama|fur|cowboy|cowgirl|swim|shower)[- ]+)*(hats?|beanies?|toques?|caps?|helmets?)|berets?|head[- ]?scar(f|ves)|hijab|ear[- ]?muffs|fedora|ushanka|snapback|balaclava|((neck|silk)[- ])?(scarf|scarves)|bandana|neckerchief|(neck )?gaiter|snood|((opera|evening|ski|fingerless|leather)[- ]+)*gloves?|mittens?|belts?|((ski|snow|swim|swimming)[- ])?goggles|((cat[- ]?eye|round|over-?sized|sports?|aviator|reading|eye)[- ]?)*(sun)?glasses|aviators?|shades|readers|((pearl|pendant)[- ])*necklace|choker|pearls|pendant|((drop|pearl|stud|hoop)[- ])*earrings?|hoops|studs|bracelet|bangles?|cuff ?links|cuff|watch|headband|hair[- ](bow|clip|ribbon)|scrunchie|barrette|tiara|crown|((bow|neck|skinny)[- ]?)?tie|anklet|ring|brooch|leg ?warmers|suspenders|pocket square",
   ),
   bag: words(
     "((cross-?body|shoulder|mini|micro|bucket|tote|top[- ]handle|belt|fanny|bum|waist|duffel|duffle|gym|weekender|overnight|evening|messenger|saddle|sling|camera|hobo)[- ]+)*(bag|pack|tote|clutch|wristlet|pouch|backpack|rucksack|daypack|weekender|duffel|duffle|purse|handbag|satchel|cross-?body|hobo|messenger|shopper)",
@@ -362,6 +424,12 @@ NOUNS.swim = NOUNS.dress;
 const NOUN_RANK = 60;
 
 const KNITTED = new Set(["knit", "cable", "ribbed", "wool", "fuzzy"]);
+
+/** What an accessory is called. Clear glass is not for the sun. */
+const glassesNoun = (style: AccessoryStyle, clear?: boolean) =>
+  clear
+    ? EXTRAS[style].noun.replace("sunglasses", "glasses")
+    : EXTRAS[style].noun;
 
 /** What the piece should be called now, or null when its word still fits. */
 function nounFor(from: Look, to: Look, now: string): string | null {
@@ -395,6 +463,7 @@ function nounFor(from: Look, to: Look, now: string): string | null {
       return to.style === "bikini" ? "bikini" : "swimsuit";
     case "top":
       if (was === "hoodie" && !to.hood) return "sweatshirt";
+      if (was === "polo" && to.closure !== "placket") return "shirt";
       if (
         /sweater|pullover|jumper/.test(was) &&
         to.material &&
@@ -421,9 +490,17 @@ function nounFor(from: Look, to: Look, now: string): string | null {
         ? null
         : BAG_KINDS[to.style];
     case "accessory":
-      return from.draw === "accessory" && from.style === to.style
+      return from.draw === "accessory" &&
+        from.style === to.style &&
+        from.clear === to.clear
         ? null
-        : HAT_KINDS[to.style];
+        : glassesNoun(to.style, to.clear);
+    case "tights":
+      return from.draw === "tights" && from.height === to.height
+        ? null
+        : to.height === "waist"
+          ? "tights"
+          : "stockings";
     default:
       return null;
   }
