@@ -1,6 +1,7 @@
 import "server-only";
 import { buildItinerary } from "@/features/itinerary/days";
 import { placeQuery } from "@/features/itinerary/maps";
+import { refreshReminders } from "@/features/reminders/refresh";
 import { homePoint } from "@/features/spaces/home";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import type { Activity, Space } from "@/lib/database.types";
@@ -35,6 +36,8 @@ export async function locateTrip(spaceKey: string, tripId: string) {
   } catch (error) {
     console.error("Travel times could not be updated", error);
   }
+  // Reminders go by these times, so they are written again after them.
+  await refreshReminders(spaceKey, tripId);
 }
 
 /** Every plan of a trip, with the ideas on the shelf. */

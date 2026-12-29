@@ -4,6 +4,8 @@ import { ActionForm } from "@/components/action-form";
 import { AnchorSheet } from "@/components/anchor-sheet";
 import { Field } from "@/components/field";
 import { SavedAccounts } from "@/features/accounts/saved-accounts";
+import { pushKeys } from "@/features/reminders/keys";
+import { RemindersPanel } from "@/features/reminders/reminders-panel";
 import { ShareLink } from "@/features/spaces/share-link";
 import { SupportLinks } from "@/features/support/support-links";
 import type { Space } from "@/lib/database.types";
@@ -49,8 +51,9 @@ function Setting({
 
 /**
  * What belongs to the household as a whole, a line for each: its name, the
- * link that opens it and the Google accounts it is saved to, the trips that
- * are over, and a word with whoever made this. Nothing here needs signing in.
+ * link that opens it and the Google accounts it is saved to, reminders on this
+ * phone, the trips that are over, and a word with whoever made this. Nothing
+ * here needs signing in.
  */
 export function SettingsSection({
   spaceKey,
@@ -61,6 +64,7 @@ export function SettingsSection({
   space: Space;
   pastTrips: ReactNode;
 }) {
+  const reminderKeys = pushKeys();
   return (
     <ul
       id="settings"
@@ -102,6 +106,16 @@ export function SettingsSection({
           />
         </Suspense>
       </Setting>
+
+      {/* Off until someone turns them on, for the phone it is open on. */}
+      {reminderKeys && (
+        <Setting id="reminders" title="Reminders">
+          <RemindersPanel
+            spaceKey={spaceKey}
+            publicKey={reminderKeys.publicKey}
+          />
+        </Setting>
+      )}
 
       <Setting id="trips" title="Past trips">
         {pastTrips}
