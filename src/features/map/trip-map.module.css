@@ -46,9 +46,10 @@
 .night {
   position: absolute;
   inset: 0;
-  background: #2b2c66;
+  /* Blue above and the last light below, not one gray over all of it. */
+  background: linear-gradient(#3a3f9c, #6a68b8 55%, #c495ac);
   mix-blend-mode: multiply;
-  opacity: calc(var(--dark) * 0.62);
+  opacity: calc(var(--dark) * 0.72);
 }
 
 .at {
