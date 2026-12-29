@@ -187,6 +187,17 @@ const ACCESSORIES: Partial<Record<AccessoryStyle, Drawing>> = {
     lines: ["M20 48C21 42 25 39 30 39", "M64 48C65 42 69 39 74 39"],
   },
   bracelet: { parts: [[ring(51, 50, 42, 26, 9), "own"]] },
+  cufflinks: {
+    parts: [
+      ["M28 46L36 46L36 74L28 74Z", "own"],
+      ["M18 72L46 72L46 82L18 82Z", "own"],
+      [disc(32, 34, 17), "own"],
+      ["M66 46L74 46L74 74L66 74Z", "own"],
+      ["M56 72L84 72L84 82L56 82Z", "own"],
+      [disc(70, 34, 17), "own"],
+    ],
+    lines: [disc(32, 34, 11), disc(70, 34, 11)],
+  },
   watch: {
     parts: [
       ["M37 4L65 4L68 34L34 34Z", "own"],

@@ -6,7 +6,7 @@ import { SCENE_CORNER, SceneTop } from "@/features/first-look/scene-page";
 import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
-import { startFirstTrip } from "@/features/welcome/actions";
+import { startTrip } from "@/features/welcome/actions";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "New trip" };
@@ -39,7 +39,7 @@ export default async function NewTripPage({
         />
       }
       figure={figureOf((me ?? people[0])?.avatar ?? null)}
-      onStart={startFirstTrip.bind(null, spaceKey)}
+      onStart={startTrip.bind(null, spaceKey)}
     />
   );
 }

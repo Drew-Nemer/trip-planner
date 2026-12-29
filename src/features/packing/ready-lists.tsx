@@ -25,7 +25,7 @@ import {
   Tent,
   Umbrella,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { saved } from "@/components/save-failed";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { type Offer, type ReadyList, readyLists, typedAs } from "./starters";
@@ -206,6 +206,7 @@ export function ReadyLists({
   opensOn,
   onAdd,
   onAll,
+  back,
 }: {
   /** How long the trip is, which decides how many socks. */
   days: number;
@@ -217,6 +218,8 @@ export function ReadyLists({
   onAdd: AddFor;
   /** A whole list was added at once, and is on its way. */
   onAll: (ids: Promise<string[]>) => void;
+  /** The way back to where this was opened from, while no list is open. */
+  back?: ReactNode;
 }) {
   const { groups, kits } = useMemo(() => readyLists(days), [days]);
   const listed = new Set(names.map(nameKey));
@@ -248,6 +251,7 @@ export function ReadyLists({
   }
   return (
     <div className="space-y-5">
+      {back}
       {[
         { title: "By kind of trip", lists: kits },
         { title: "Easy to forget", lists: groups },

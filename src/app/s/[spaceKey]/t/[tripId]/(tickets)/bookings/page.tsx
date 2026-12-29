@@ -12,9 +12,7 @@ import {
 } from "@/features/bookings/bookings";
 import { BookingsList } from "@/features/bookings/bookings-list";
 import { KindPicture } from "@/features/bookings/kind-picture";
-import { addReadPlans } from "@/features/confirmations/actions";
 import { nightScene } from "@/features/day-list/night";
-import { CheckGmail } from "@/features/gmail/check-gmail";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { goersByName } from "@/features/itinerary/goers-by-name";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
@@ -152,19 +150,11 @@ export default async function BookingsPage({
         >
           <BookingsList
             spaceKey={spaceKey}
-            trip={{
-              id: trip.id,
-              start_date: trip.start_date,
-              end_date: trip.end_date,
-            }}
+            tripId={tripId}
             tickets={tickets}
             gaps={gaps}
             only={only}
             everything={everything}
-            adding={{
-              onPaste: addReadPlans.bind(null, spaceKey, tripId),
-              mail: <CheckGmail spaceKey={spaceKey} tripId={tripId} />,
-            }}
             nowOnServer={now}
           />
         </section>

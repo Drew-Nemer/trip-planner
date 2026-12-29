@@ -72,6 +72,13 @@
   max-width: calc(100% + 8px);
   translate: -50% 0;
 }
+/* Two pets share the width of one, so a long name takes a second line. */
+.beside .petPlate {
+  padding: 2px 6px;
+  font-size: 13px;
+  line-height: 15px;
+  text-align: center;
+}
 /* 16px text keeps iOS from zooming in on the field. */
 .petName {
   field-sizing: content;
@@ -110,6 +117,10 @@
 
 /* ---- The shelves -------------------------------------------------------- */
 
+.shelves {
+  min-width: 0;
+  margin-top: 48px;
+}
 .shelf {
   display: flex;
   gap: 4px;
@@ -141,4 +152,18 @@
   height: 56px;
   object-fit: contain;
   object-position: bottom;
+}
+
+/* With the address bar showing on a small phone, Next stays in sight. */
+@media (max-height: 620px) {
+  .shelves {
+    margin-top: 42px;
+  }
+  .shelf {
+    min-height: 66px;
+  }
+  .onShelf > img {
+    width: 42px;
+    height: 38px;
+  }
 }

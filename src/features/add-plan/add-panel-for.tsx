@@ -3,7 +3,9 @@ import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { canWearFor } from "@/features/outfits/wardrobe/one-day";
+import { sortBags } from "@/features/packing/bags";
 import { listBags, listPackingItems } from "@/features/packing/queries";
+import { readTripFacts } from "@/features/packing/suggest/read";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
@@ -45,9 +47,23 @@ export async function AddPanelFor({
           }),
         ),
       )}
-      people={people.map(({ id, name }) => ({ id, name }))}
-      bags={bags.onTrip.map(({ id, name }) => ({ id, name }))}
-      listed={items.map(({ name }) => name)}
+      people={people.map(({ id, name, sex }) => ({ id, name, sex }))}
+      bags={sortBags(bags.onTrip, people).map(
+        ({ id, name, kind, person_id, inside }) => ({
+          id,
+          name,
+          kind,
+          person_id,
+          inside,
+        }),
+      )}
+      listed={items.map(({ name, quantity, person_id }) => ({
+        name,
+        quantity,
+        person_id,
+      }))}
+      // Not awaited: no page waits for the weather to show its plus.
+      facts={readTripFacts(spaceKey, tripId)}
       nowOnServer={now}
       mail={<CheckGmail spaceKey={spaceKey} tripId={tripId} />}
     />

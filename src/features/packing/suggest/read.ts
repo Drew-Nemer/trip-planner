@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { listActivities } from "@/features/itinerary/queries";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { sceneryFor } from "@/features/pictures/scenery";
@@ -27,19 +28,19 @@ import {
 /**
  * Gathers what suggestions are made from. They are a nicety: when something
  * can't be read there are none, and the page never waits for them. Hand the
- * promise to `SuggestedThings` without awaiting it.
+ * promise to `SuggestedThings` without awaiting it. The packing page and the
+ * panel behind the plus ask for the same trip, and it is read once.
  */
-export async function readTripFacts(
-  spaceKey: string,
-  tripId: string,
-): Promise<TripFacts | null> {
-  try {
-    return await gather(spaceKey, tripId);
-  } catch (error) {
-    console.error("No packing suggestions:", error);
-    return null;
-  }
-}
+export const readTripFacts = cache(
+  async (spaceKey: string, tripId: string): Promise<TripFacts | null> => {
+    try {
+      return await gather(spaceKey, tripId);
+    } catch (error) {
+      console.error("No packing suggestions:", error);
+      return null;
+    }
+  },
+);
 
 async function gather(spaceKey: string, tripId: string): Promise<TripFacts> {
   const [trip, stops, activities, { outfits }, people] = await Promise.all([

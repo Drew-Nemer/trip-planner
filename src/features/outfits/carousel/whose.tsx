@@ -15,7 +15,7 @@ import { EVERYONE } from "../wardrobe/hrefs";
 
 export type Face = { id: string; name: string; figure: Figure };
 
-const FaceOf = ({ figure }: { figure: Figure }) => (
+export const FaceOf = ({ figure }: { figure: Figure }) => (
   <CroquisFigure
     looks={[]}
     label=""

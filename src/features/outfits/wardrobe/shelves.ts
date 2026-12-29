@@ -1,3 +1,4 @@
+import { byTime } from "@/features/itinerary/days";
 import { planKind, wantsOutfit } from "@/features/itinerary/kinds";
 import type { Activity, Person } from "@/lib/database.types";
 import { undressedPlans } from "../looks";
@@ -25,9 +26,6 @@ export type Shelf = {
 };
 
 const isOn = (plan: Activity) => plan.status !== "skipped";
-
-const byTime = (a: Activity, b: Activity) =>
-  (a.start_time ?? "99").localeCompare(b.start_time ?? "99");
 
 /**
  * What a day is about: the thing to do, over the meals and the driving around

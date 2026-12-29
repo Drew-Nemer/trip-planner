@@ -28,6 +28,11 @@ const NOT_HALF =
 // Each word is a pattern, so it can say what must not follow it: "dress"
 // is not the start of "dress shirt".
 const KEYWORDS: [Slot, string[]][] = [
+  // Bags that go in the suitcase, not over her shoulder.
+  [
+    "extra",
+    ["(?:toiletry|toiletries|wash|laundry|garment|shoe|dry|zip-?lock) bag"],
+  ],
   [
     "bag",
     [
@@ -37,7 +42,8 @@ const KEYWORDS: [Slot, string[]][] = [
       "tote",
       "crossbody",
       "backpack",
-      "bag",
+      "(?<!(?:make-?up|cosmetics?) )bag",
+      "briefcase",
       "satchel",
       "wristlet",
       "duffel",
@@ -81,6 +87,7 @@ const KEYWORDS: [Slot, string[]][] = [
       "slingback",
       "cleat",
       "(?:ice |roller )?skate",
+      "slip[- ]?on",
       "galoshes",
     ],
   ],
@@ -137,7 +144,8 @@ const KEYWORDS: [Slot, string[]][] = [
       "panties",
       "thong",
       "shapewear",
-      "slip",
+      "slip(?!.* (?:skirt|shorts?))",
+      "slip shorts?",
       "tights",
       "stocking",
       "pantyhose",
@@ -161,7 +169,8 @@ const KEYWORDS: [Slot, string[]][] = [
       "fishnets",
       "petticoat",
       "chemise",
-      "teddy(?! (?:coat|jacket|bear|fleece|vest))",
+      // The lingerie, not the cloth: a "teddy coat" is a layer.
+      "teddy(?!.* (?:coat|jacket|bear|fleece|vest|hoodie|sweatshirt|pullover))",
       "bodystocking",
       "pasties",
       "boob tape",

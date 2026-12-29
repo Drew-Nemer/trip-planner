@@ -1,20 +1,15 @@
 "use client";
 
-import { ChevronDown, UserRound } from "lucide-react";
-import Link from "next/link";
+import { UserRound } from "lucide-react";
 import type { ReactNode } from "react";
-import { Hanger } from "@/components/icons";
-import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
+import { MENU_ROW } from "@/components/kit/menu-style";
 import { Sheet } from "@/components/sheet";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ViewButton, type ViewChoice } from "@/features/schedule/view-button";
 import { ABOUT_ID } from "./about-panel";
-import { MenuChoice } from "./menu-choice";
 
 const FIGURE_ID = "dress-figure";
 
@@ -31,22 +26,19 @@ export function OpenAbout({ name }: { name: string }) {
 }
 
 /**
- * The strip's View button while one look is open: back to all of them, and
- * how she is drawn. The look's own details open from its name.
+ * The strip's View button while one look is open: the other ways to see them,
+ * and how she is drawn. The look's own details open from its name.
  */
 export function LookMenu({
-  everyHref,
   views,
   others,
   about,
   person,
   children,
 }: {
-  /** Every look on its shelf. */
-  everyHref: string;
-  /** Other ways to look at them: lines for this menu. */
-  views?: ReactNode;
-  /** The other people's looks: lines after "One look". */
+  /** The ways to look at them, this one among them as "look". */
+  views: ViewChoice[];
+  /** The other people's looks: lines under the pictures. */
   others?: ReactNode;
   /** The panel with the look's name, plans and note. */
   about: ReactNode;
@@ -57,37 +49,21 @@ export function LookMenu({
 }) {
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className="strip-tool px-2.5"
-          aria-label="View: one look"
-        >
-          <Hanger className="size-5" aria-hidden />
-          <span className="max-lg:hidden">One look</span>
-          <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={10} className={MENU_PANEL}>
-          <DropdownMenuItem className={MENU_ROW} asChild>
-            <Link href={everyHref}>Every day</Link>
+      <ViewButton tour="outfits-view" current="look" choices={views}>
+        {(others || person) && <DropdownMenuSeparator />}
+        {others}
+        {person && (
+          <DropdownMenuItem
+            className={MENU_ROW}
+            onSelect={() => document.getElementById(FIGURE_ID)?.click()}
+          >
+            <span aria-hidden className="grid h-6 w-8 place-items-center">
+              <UserRound />
+            </span>
+            {person}’s figure
           </DropdownMenuItem>
-          {views}
-          <MenuChoice on onSelect={() => {}}>
-            One look
-          </MenuChoice>
-          {others}
-          {person && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className={MENU_ROW}
-                onSelect={() => document.getElementById(FIGURE_ID)?.click()}
-              >
-                <UserRound aria-hidden /> {person}’s figure
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        )}
+      </ViewButton>
       {about}
       {person && (
         <Sheet
