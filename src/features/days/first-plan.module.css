@@ -89,6 +89,14 @@
   background: rgb(255 255 255 / 0.85);
 }
 
+@media (min-width: 768px) {
+  .page {
+    --she: min(22rem, 34cqh);
+  }
+  .ground {
+    width: calc(var(--she) * 1.75);
+  }
+}
 /* A computer has the words on the ground at the left and her at the right. */
 @media (min-width: 768px) and (min-aspect-ratio: 1 / 1) {
   .page {
@@ -110,6 +118,5 @@
   }
   .ground {
     inset: auto 5cqw 11cqh auto;
-    width: calc(var(--she) * 1.75);
   }
 }
