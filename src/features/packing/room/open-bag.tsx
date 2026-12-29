@@ -24,8 +24,9 @@ import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import {
   type BagOnTrip,
+  goesInBag,
   insideOf,
-  isOrganizer,
+  isGarmentBag,
   standing,
   withInside,
 } from "../bags";
@@ -38,6 +39,7 @@ import { Piles, Spread } from "./bag-inside";
 import { BagPicture } from "./bag-picture";
 import { Drawn } from "./drawn";
 import { SlideGhost, useFirstTime } from "./first-time";
+import { InGarmentBag } from "./garment-bag";
 import { HoldToEdit } from "./hold-to-edit";
 import { LookFigure } from "./look-figure";
 import { openSmall } from "./opened";
@@ -51,7 +53,7 @@ import {
   packedOf,
   pileIn,
 } from "./packed";
-import { openCase } from "./pictures";
+import { openBag } from "./pictures";
 import { isPiled, pileNamed, pileOf, pilesOf } from "./piles";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
@@ -103,6 +105,7 @@ export function OpenBag({
   const scene = useRef<HTMLDivElement>(null);
 
   const small = openSmall(bag);
+  const hangs = isGarmentBag(bag);
   const around = bags.find((one) => one.id === bag.inside) ?? null;
   const organizers = insideOf(bags, bag.id);
   const within = withInside(bags, bag.id);
@@ -121,7 +124,8 @@ export function OpenBag({
     () => new Set(packedAnywhere.map((item) => item.id)),
   );
 
-  const looks = small ? [] : looksInBag(within, all, links);
+  // Only the lid of a case has room for them.
+  const looks = small || hangs ? [] : looksInBag(within, all, links);
   // Adding is about the whole bag.
   const look = typing.open ? undefined : looks.find(({ id }) => id === lookId);
   const inLook = new Set(
@@ -135,11 +139,11 @@ export function OpenBag({
   const { finding } = typing;
   const found = new Set(typing.found.map(({ id }) => id));
   const isMeant = (item: PackingItem) => !finding || found.has(item.id);
-  const piles = pilesOf(packed, mostPiles(organizers.length));
+  const piles = hangs ? [] : pilesOf(packed, mostPiles(organizers.length));
   const [piled, setPiled] = useState(() => isPiled(piles));
   if (isPiled(piles, piled) !== piled) setPiled(!piled);
   // A chosen look or what is typed is looked for in the whole bag.
-  const pile = look || finding ? null : pileNamed(state.pile, piles);
+  const pile = look || finding || hangs ? null : pileNamed(state.pile, piles);
   const isOnPile = (item: PackingItem) =>
     !pile || (item.bag_id === bag.id && pile.kinds.includes(pileOf(item)));
   // What was typed or bought since the bag was opened comes first, where it
@@ -279,9 +283,9 @@ export function OpenBag({
       className={styles.scene}
       data-foot={typing.open ? "typing" : "shelf"}
       // With room for the small bags on offer: see `AddMore`.
-      data-sorts={isOrganizer(bag) || leg === "home" ? undefined : ""}
+      data-sorts={goesInBag(bag) || leg === "home" ? undefined : ""}
     >
-      {around ? <Behind color={around.color} /> : <RoomPicture />}
+      {around ? <Behind bag={around} /> : <RoomPicture />}
       <div className={styles.stage} {...pull}>
         {around && (
           // Beside the small bag. The strip has the same way back.
@@ -295,7 +299,11 @@ export function OpenBag({
           />
         )}
         <div
-          className={cn(styles.case, small && styles.small)}
+          className={cn(
+            styles.case,
+            small && styles.small,
+            hangs && styles.garmentBag,
+          )}
           style={
             small
               ? ({
@@ -324,7 +332,7 @@ export function OpenBag({
               />
             </>
           ) : (
-            <OpenCase color={bag.color} />
+            <OpenCase bag={bag} />
           )}
           {looks.length > 0 && (
             <LookRow className={styles.lid}>
@@ -396,7 +404,15 @@ export function OpenBag({
               </p>
             )}
           </DropTarget>
-          {isInPiles ? (
+          {hangs ? (
+            <InGarmentBag
+              things={lying}
+              there={there}
+              marks={marks}
+              onEdit={onEdit}
+              onMore={() => go({ view: "list" })}
+            />
+          ) : isInPiles ? (
             <Piles
               piles={piles}
               floors={floors}
@@ -558,9 +574,9 @@ function Tile({ first, children }: { first: boolean; children: ReactNode }) {
   );
 }
 
-/** The open case, in its own color. */
-function OpenCase({ color }: { color: string | null }) {
-  const { tall, wide } = openCase(color);
+/** The open bag itself, in its own color. */
+function OpenCase({ bag }: { bag: BagOnTrip }) {
+  const { tall, wide } = openBag(bag);
   return (
     <picture>
       <source media="(min-width: 64rem)" srcSet={wide.src} />
@@ -570,13 +586,13 @@ function OpenCase({ color }: { color: string | null }) {
 }
 
 /** The bag that an open small one lies in, out of focus. */
-function Behind({ color }: { color: string | null }) {
+function Behind({ bag }: { bag: BagOnTrip }) {
   return (
     <div className={styles.behind} aria-hidden>
       <RoomPicture />
       <div className={styles.stage}>
         <div className={styles.case}>
-          <OpenCase color={color} />
+          <OpenCase bag={bag} />
         </div>
       </div>
     </div>

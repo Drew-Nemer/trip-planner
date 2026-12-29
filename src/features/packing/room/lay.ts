@@ -19,6 +19,9 @@ export type Inside = {
   width: number;
   height: number;
   scale: number;
+  /** Where it starts in the drawing, when that is not the usual corner. */
+  x?: number;
+  y?: number;
 };
 
 export type Spot = {
@@ -145,6 +148,56 @@ export function layOut(things: Lying[], inside: Inside): Laid {
     { ...inside, height: strip.top - BETWEEN },
   );
   return { spots: [...spots, ...strip.spots], hidden };
+}
+
+/** The least of it that a thumb still finds. */
+const STRIPE = 28;
+/**
+ * How large clothes hang, and how much of each the next one leaves in sight:
+ * a little smaller and a little closer by turns, until they fit.
+ */
+const HUNG = [
+  [1, 0.67],
+  [0.9, 0.6],
+  [0.85, 0.5],
+  [0.8, 0.42],
+  [0.75, 0.36],
+  [0.7, 0.3],
+  [0.6, 0.3],
+  [0.5, 0.25],
+];
+
+/**
+ * Clothes on a rail: the longest at the back and at the left, each overlapping
+ * the one before it. More than fit are counted, and the newest stay in sight.
+ */
+export function hangUp(things: Lying[], inside: Inside): Laid {
+  for (let from = 0; from < things.length; from++) {
+    const shown = things
+      .slice(from)
+      .map((thing, order) => ({ ...thing, order }))
+      .sort((a, b) => b.h - a.h || a.order - b.order);
+    const last = shown[shown.length - 1];
+    const largest = Math.min(inside.height / shown[0].h, inside.scale);
+    for (const [size, next] of HUNG) {
+      const by = largest * size;
+      const steps = shown
+        .slice(0, -1)
+        .map(({ w }) => Math.max(w * by * next, Math.min(w * by, STRIPE)));
+      const across = steps.reduce((sum, one) => sum + one, last.w * by);
+      if (across > inside.width) continue;
+      let x = (inside.width - across) / 2;
+      return {
+        spots: shown.map(({ id, w, h }, row) => {
+          const spot = { id, x, y: 0, w: w * by, h: h * by, turn: 0, row };
+          x += steps[row] ?? 0;
+          return spot;
+        }),
+        hidden: things.slice(0, from).map(({ id }) => id),
+      };
+    }
+  }
+  return { spots: [], hidden: [] };
 }
 
 const BETWEEN = 5;
