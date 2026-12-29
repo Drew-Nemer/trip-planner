@@ -87,7 +87,7 @@ export function AddMore({
   got: string[];
   className?: string;
 }) {
-  const { items, bags, leg } = usePacking();
+  const { spaceKey, items, bags, leg, say } = usePacking();
   const { state } = useRoom();
   const typing = useAdding();
   const begun = useBegun(starts);
@@ -162,6 +162,14 @@ export function AddMore({
             ]}
             opensOn={madeFor === WASHING ? "toiletries" : undefined}
             onAdd={typing.put}
+            onAll={async (adding) => {
+              setOpen(null);
+              const ids = await adding;
+              if (ids.length === 0) return;
+              say(`Added ${ids.length} things`, () =>
+                removeItems(spaceKey, ids),
+              );
+            }}
           />
         </SheetPanel>
       )}

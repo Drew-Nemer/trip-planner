@@ -42,6 +42,8 @@ export function PackingRoom({
   const bag = bags.find((one) => one.id === state.bag) ?? null;
   const item = items.find((one) => one.id === editing);
   const typing = useAdding();
+  // Deleted: the panel stays closed when Undo brings the thing back.
+  if (editing && !item) setEditing(null);
   const asList = state.view !== "open" || selecting;
   const behind = new Set(leftBehind);
   // On the way home the dinners are over: everything goes back, look or not.

@@ -2,7 +2,11 @@ import { isMoment } from "@/features/itinerary/kinds";
 import type { ByAMeal, LooseTime } from "@/features/itinerary/loose-time";
 import type { QuickActivity } from "@/features/itinerary/quick-add";
 import { DAY_MINUTES, toMinutes } from "@/features/itinerary/slots";
-import type { ActivityCategory, ActivityStatus } from "@/lib/database.types";
+import type {
+  Activity,
+  ActivityCategory,
+  ActivityStatus,
+} from "@/lib/database.types";
 import type { Around } from "./day-in-line";
 import { readLine } from "./line";
 
@@ -50,6 +54,8 @@ export type Draft = {
   until: string | null;
   /** How it is reached, when the line says so. */
   travelMode: QuickActivity["travel_mode"];
+  /** Where they are staying, or home, when the line says no more than that. */
+  goesTo: Activity["goes_to"];
   /** A day the line names that is not on the trip: "Wednesday". */
   outside: string | null;
 };
@@ -128,7 +134,7 @@ export function readDraft(
   from: Gap | null = null,
 ): Draft {
   const read = readLine(text, around);
-  const title = read?.title ?? "";
+  const name = read?.title ?? "";
   const category = categoryFor(picks.kind, read?.category ?? "activity");
   const kind = picks.kind ?? (read ? kindOf(category) : null);
   const day =
@@ -140,7 +146,7 @@ export function readDraft(
 
   const inGap = (): When | null => {
     if (!gap) return null;
-    const usual = MEALS.find(([words]) => words.test(title))?.[1];
+    const usual = MEALS.find(([words]) => words.test(name))?.[1];
     const fits =
       usual !== undefined && usual >= gap.at && usual < (gap.until ?? 1440);
     return { at: fits ? usual : roundUp(gap.at) };
@@ -156,7 +162,13 @@ export function readDraft(
   const when =
     day === null ? null : picks.when !== undefined ? picks.when : only;
 
+  const isTimed = when !== null && "at" in when;
+  // "Hike 3 hours" is a hike once there is an hour it starts at.
+  const long = isTimed ? read?.long : null;
+  const title = long?.title ?? name;
+
   const typedLength = (): number | null => {
+    if (long) return long.minutes;
     if (!read?.start_time || !read.end_time) return null;
     const length = toMinutes(read.end_time) - toMinutes(read.start_time);
     return length > 0 ? length : length + DAY_MINUTES;
@@ -170,7 +182,7 @@ export function readDraft(
     return Math.min(usual, room);
   };
   const length =
-    when === null || !("at" in when) || category === "lodging"
+    !isTimed || category === "lodging"
       ? null
       : picks.length !== undefined
         ? picks.length
@@ -195,6 +207,7 @@ export function readDraft(
     length,
     until,
     travelMode: read?.travel_mode ?? null,
+    goesTo: category === "lodging" ? null : (read?.goes_to ?? null),
     outside: picks.day === undefined ? (read?.outside ?? null) : null,
   };
 }

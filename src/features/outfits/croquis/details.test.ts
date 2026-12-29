@@ -103,23 +103,23 @@ describe("changing a piece", () => {
       }
   });
 
-  it("draws every choice, and can be kept and read back", () => {
-    for (const [name, slot] of PIECES) {
-      const read = look(name, slot);
-      for (const detail of detailsFor(read))
-        for (const choice of detail.choices) {
-          const label = `${name}: ${detail.key} ${choice.value}`;
-          const edited = change(read, detail.key, choice.value);
-          const now = detailsFor(edited).find((d) => d.key === detail.key);
-          expect(now?.value, label).toBe(choice.value);
-          expect(drawPiece(edited).shapes.length, label).toBeGreaterThan(0);
-          const kept = JSON.parse(JSON.stringify(changesBetween(read, edited)));
-          expect(
-            detailsFor(withChanges(read, readChanges(kept))),
-            label,
-          ).toEqual(detailsFor(edited));
-        }
-    }
+  // One test for each piece: all of them in one takes seconds on a busy machine.
+  it.each(
+    PIECES,
+  )("draws every choice of “%s”, and reads it back", (name, slot) => {
+    const read = look(name, slot);
+    for (const detail of detailsFor(read))
+      for (const choice of detail.choices) {
+        const label = `${detail.key} ${choice.value}`;
+        const edited = change(read, detail.key, choice.value);
+        const now = detailsFor(edited).find((d) => d.key === detail.key);
+        expect(now?.value, label).toBe(choice.value);
+        expect(drawPiece(edited).shapes.length, label).toBeGreaterThan(0);
+        const kept = JSON.parse(JSON.stringify(changesBetween(read, edited)));
+        expect(detailsFor(withChanges(read, readChanges(kept))), label).toEqual(
+          detailsFor(edited),
+        );
+      }
   });
 
   it("keeps choices that go together", () => {

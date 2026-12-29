@@ -166,15 +166,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
                 starts={trip.start_date}
               />
             }
-            add={
-              <AddItem
-                starts={trip.start_date}
-                who={
-                  bag?.person_id ??
-                  people.find((person) => person.id === state.who)?.id
-                }
-              />
-            }
+            add={<AddItem />}
           />
           <PackingRoom
             people={people}

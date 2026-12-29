@@ -489,6 +489,10 @@ html[data-keyboard] .sortLink {
   display: none;
 }
 @media (min-width: 64rem) {
+  /* In the corner of the picture, clear of the thing's name. */
+  :has(> .goesIn) {
+    position: relative;
+  }
   .goesIn {
     position: absolute;
     right: 3px;
