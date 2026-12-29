@@ -183,19 +183,24 @@ export const HOW_TOS: Guide[] = [
   {
     id: "tell-it",
     title: "Say several things at once",
-    summary: "Plans, changes, packing and to-dos",
+    summary: "Plans, looks, packing, or a question",
     group: "trip",
     steps: [
       {
         target: "plan-paste",
         area: "trip",
         title: "Tap here and just tell it",
-        body: "Type it, or use your keyboard’s microphone: “Dinner Friday at 7, move the ski lesson to Saturday, pack my wool hat”.",
+        body: "Type it, or use your keyboard’s microphone: “Dinner Friday at 7, wearing the black dress. Move the ski lesson to Saturday. Pack my wool hat.”",
       },
       {
         area: "trip",
         title: "Look it over, then save",
         body: "You get a short list, and nothing is saved yet. Tap an answer where it asks, and leave out what’s wrong. One Undo takes all of it back.",
+      },
+      {
+        area: "trip",
+        title: "Or ask it something",
+        body: "“What’s left to pack?” “When do we leave for dinner?” “What’s the plan for Saturday?” The answer comes from what’s on your trip.",
       },
     ],
   },
@@ -209,7 +214,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-paste",
         area: "trip",
         title: "Copy it, then tap here and Paste",
-        body: "Copy the whole email or page for a train, flight, hotel, lift ticket or table. It goes in the same line you type in.",
+        body: "Copy the whole email or page for a train, flight, hotel or table. Only have a screenshot? The picture button beside Paste reads it, right on your phone.",
       },
       {
         area: "trip",
@@ -762,7 +767,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfits-view",
         area: "outfits",
         title: "Choose Carousel here",
-        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn.",
+        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn, or a face at the top for someone else’s looks.",
       },
     ],
   },
