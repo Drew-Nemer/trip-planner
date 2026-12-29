@@ -2,14 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "@/components/kit/toast-store";
 import { CoachMark, type Note, StepActions } from "./coach-mark";
-import {
-  type Guide as GuideWords,
-  HELP_IS_HERE,
-  type Step,
-  TOUR,
-  WELCOME,
-} from "./guides";
+import { type Guide as GuideWords, type Step, TOUR, WELCOME } from "./guides";
 import { onHelpAsked } from "./help-button";
 import { HelpPanel } from "./help-panel";
 import { isIn, placeOf, stepHref } from "./place";
@@ -154,7 +149,10 @@ export function Guide() {
           <button
             type="button"
             className="btn btn-quiet"
-            onClick={() => start(HELP_IS_HERE)}
+            onClick={() => {
+              stop();
+              toast(WELCOME.declined);
+            }}
           >
             {WELCOME.decline}
           </button>

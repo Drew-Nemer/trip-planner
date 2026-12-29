@@ -56,6 +56,8 @@ export const MARKERS = [
   "plan-zoom",
   /** The strip of little pictures under the path: the trip in order. */
   "path-strip",
+  /** "Ideas" at the foot of the day list: things to do without a day yet. */
+  "ideas",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -100,9 +102,11 @@ export const WELCOME = {
   body: "Five pointers, about 30 seconds. Stop whenever you like.",
   accept: "Show me",
   decline: "Not now",
+  /** Said for a moment after no, so it still teaches where Help is. */
+  declined: "The tour stays in the menu at the top",
 };
 
-/** The walk-through itself: the three places, the first thing to do in each, then Help. */
+/** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
 export const TOUR: Guide = {
   id: "tour",
   title: "Take the tour",
@@ -135,23 +139,9 @@ export const TOUR: Guide = {
     },
     {
       target: "help",
+      area: "trip",
       title: "Help is in this menu",
       body: "Tap here, then Help and how-tos, for every how-to and this tour again. To-dos and settings are in there too.",
-    },
-  ],
-};
-
-/** Shown once after "Not now", so saying no still teaches where Help is. */
-export const HELP_IS_HERE: Guide = {
-  id: "help-is-here",
-  title: "Where Help is",
-  summary: "",
-  group: "anywhere",
-  steps: [
-    {
-      target: "help",
-      title: "No problem",
-      body: "The tour and the how-tos are in this menu whenever you want them.",
     },
   ],
 };
@@ -218,6 +208,30 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap it, then Pick this",
         body: "The one you pick becomes a plan in the day. The others stay as backups.",
+      },
+    ],
+  },
+  {
+    id: "ideas",
+    title: "Keep ideas until you know when",
+    summary: "A place for “we should do that”",
+    group: "trip",
+    steps: [
+      {
+        target: "ideas",
+        area: "plan",
+        title: "Tap Ideas",
+        body: "Type anything you’d like to do, like ice skating. It waits there without a day.",
+      },
+      {
+        area: "plan",
+        title: "Tap an idea to see where it fits",
+        body: "The first places are free time in your days. Tap one, or pick a day yourself. You can also drag the idea onto a day.",
+      },
+      {
+        area: "plan",
+        title: "Changed your mind?",
+        body: "Drag the plan down to where Ideas was, and it goes back. Every move can be undone.",
       },
     ],
   },
