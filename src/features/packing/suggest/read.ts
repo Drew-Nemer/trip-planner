@@ -12,6 +12,7 @@ import {
   getRouteForecast,
   getUsualWeather,
 } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import { saidGoers } from "@/features/who-goes/who-goes";
 import type { Trip } from "@/lib/database.types";
 import { eachDay } from "@/lib/dates";
@@ -57,7 +58,7 @@ async function gather(spaceKey: string, tripId: string): Promise<TripFacts> {
   const [skies, abroad, earlier] = await Promise.all([
     Promise.all(
       layOutRoute(stops, days).map(({ stop, from, to }) =>
-        skyOver(stop.place, from, to),
+        skyOver(townFor(stop.place, plans), from, to),
       ),
     ),
     Promise.all([...new Set(places)].map(ifAbroad)),

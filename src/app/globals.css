@@ -927,6 +927,10 @@ dialog.plan-panel::backdrop {
   body:has(dialog[data-beside-list][open]) [data-day-list] {
     --aside: min(0px, max(50vw - 45.125rem, 19.375rem - 50vw));
   }
+  /* The to-dos, on a card of 42rem. */
+  body:has(dialog[data-beside-list][open]) [data-todo-list] {
+    --aside: min(0px, max(50vw - 46.75rem, 22.25rem - 50vw));
+  }
 }
 @keyframes plan-panel-in {
   from {
