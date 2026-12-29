@@ -17,15 +17,16 @@ import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getConditions } from "@/features/travel/conditions";
-import { getPlanTimings } from "@/features/travel/queries";
+import { getGround, getPlanTimings } from "@/features/travel/queries";
 import { departsBy, slowedBySnow, usualSpare } from "@/features/travel/spare";
 import { isTheJourney, ownGetReady } from "@/features/travel/timing";
+import { endOf, wayToBed } from "@/features/travel/ways";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
 import { visitorNow } from "@/lib/visitor-clock";
 import { PanelHost } from "./panel-host";
 import { problemOf } from "./problems";
-import type { OpenableLook, OpenablePlan } from "./types";
+import type { OpenableLook, OpenablePlan, SetsOff } from "./types";
 
 /** False for a drive that is the plan itself, and for time spent in. */
 const isReached = (plan: Activity) => !isTheJourney(plan) && !isTimeIn(plan);
@@ -59,6 +60,7 @@ export async function PlanPanels({
     nowOnServer,
     conditions,
     { findings },
+    { ground, known },
   ] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
@@ -73,6 +75,7 @@ export async function PlanPanels({
     visitorNow(),
     getConditions(spaceKey, tripId),
     getTripChecks(spaceKey, tripId),
+    getGround(spaceKey, tripId),
   ]);
   const itinerary = buildItinerary(trip, activities);
   const days = itinerary.map(({ day }) => day);
@@ -85,17 +88,27 @@ export async function PlanPanels({
       const slept = itinerary[at - 1]?.staying.find(
         (stay) => stay.status !== "idea" && stay.status !== "skipped",
       );
+      const setsOff = (before: Activity): SetsOff => {
+        const end = endOf(before, ground);
+        // A train's place on the map is where it left from.
+        const plan = end.point ? before : { ...before, lat: null, lon: null };
+        return { plan, findOnMap: end.findOnMap };
+      };
       return onDay.map((activity, index) => {
         const before =
           onDay
             .slice(0, index)
             .findLast(
               (other) =>
-                other.location &&
+                (other.location || other.arrives_at) &&
                 other.status !== "idea" &&
                 other.status !== "skipped",
             ) ?? slept;
-        const from = before && mapQuery(before, town);
+        const later = itinerary.filter(
+          (night) =>
+            night.day > day &&
+            night.staying.some(({ id }) => id === activity.id),
+        );
         return {
           activity,
           timing: timings.get(activity.id),
@@ -111,7 +124,22 @@ export async function PlanPanels({
             : null,
           readyAt: ownGetReady(activity, onDay)?.start_time ?? null,
           findOnMap: mapQuery(activity, town),
-          from: before && from ? { plan: before, findOnMap: from } : null,
+          from: before ? setsOff(before) : null,
+          nights: Object.fromEntries(
+            later.map((night) => {
+              const last = wayToBed(ground, night.day, known);
+              const from = night.activities.find(
+                ({ id }) => id === last?.planId,
+              );
+              return [
+                night.day,
+                {
+                  from: from ? setsOff(from) : null,
+                  minutes: last?.minutes ?? null,
+                },
+              ];
+            }),
+          ),
           problem: problemOf(findings, activity.id),
           worn: links.activities
             .filter((link) => link.activity_id === activity.id)

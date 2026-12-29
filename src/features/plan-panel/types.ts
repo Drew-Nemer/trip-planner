@@ -12,6 +12,9 @@ import type {
 } from "@/lib/database.types";
 import type { PlanProblem } from "./problems";
 
+/** Where a way starts. Without words to search for, wherever they are then. */
+export type SetsOff = { plan: Activity; findOnMap: string | null };
+
 /** A plan with what the app has worked out about it. */
 export type OpenablePlan = {
   activity: Activity;
@@ -26,7 +29,12 @@ export type OpenablePlan = {
    * Where they set off from: the day's plan before it, or else where they
    * slept the night before.
    */
-  from: { plan: Activity; findOnMap: string } | null;
+  from: SetsOff | null;
+  /**
+   * For a stay: where they come back to it from on each later night, by day.
+   * The way there on the day they arrive is `from`.
+   */
+  nights: Record<string, { from: SetsOff | null; minutes: number | null }>;
   /** What doesn't work about it, if anything. */
   problem: PlanProblem | null;
   /** The ids of the outfits picked for it. */
