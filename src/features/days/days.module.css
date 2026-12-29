@@ -141,6 +141,9 @@
   display: flex;
   width: calc(var(--col) * var(--count));
   height: 100%;
+  /* With "Reduce motion" on, everything has a very short transition. Half
+     way through it the first jump would land a day too far. */
+  transition-property: none;
 }
 /* Before the page wakes up it cannot scroll, so the day to open on is moved
    into view instead. */
