@@ -18,6 +18,8 @@ import {
 } from "./facts";
 import type { Meaning, Meant } from "./meant";
 import type { Heard, Told, Unread } from "./steps";
+import { byWearer, wear } from "./told-looks";
+import { restyle } from "./told-pieces";
 import { book, change, drop, plan } from "./told-plans";
 import { get, leave, pack, unpack } from "./told-things";
 
@@ -79,6 +81,8 @@ const WAYS: { [Do in Meaning["do"]]: Way<Do> } = {
   unpack,
   leave,
   get,
+  wear,
+  restyle,
   todo,
   reach,
 };
@@ -89,23 +93,49 @@ const work = <Do extends Meaning["do"]>(
   ...rest: [said: string, facts: Facts, before: Heard[]]
 ): Worked => WAYS[meaning.do](meaning, ...rest);
 
+type SoFar = NonNullable<Facts["soFar"]>;
+
+/** The plan that a row is about, if it is about one. */
+function planIn(row: Heard | undefined): SoFar["plan"] {
+  const step = row?.may[0];
+  switch (step?.do) {
+    case "plan":
+      return step;
+    case "change":
+      return step.now;
+    case "reach":
+      return step.plan;
+    default:
+      return null;
+  }
+}
+
 /** Everything she said, held against the trip, in the order she said it. */
 export function workOut(told: Meant[], facts: Facts): Told {
   const heard: Heard[] = [];
   const rest: Unread[] = [];
   let before: Heard[] = [];
-  for (const { said, may, isQuestion } of told) {
+  let plan: SoFar["plan"] = null;
+  const all = told.flatMap((one) => byWearer(one, facts));
+  for (const { said, may, isQuestion } of all) {
     if (isQuestion) {
       rest.push({ said, why: "That is a question, so nothing is saved." });
       before = [];
       continue;
     }
-    const worked = may.map((meaning) => work(meaning, said, facts, before));
+    const told = heard.flatMap(({ may: [step] }) =>
+      step.do === "plan" ? [step] : [],
+    );
+    const known: Facts = { ...facts, soFar: { told, plan } };
+    const worked: Worked[] = may.map((meaning) =>
+      work(meaning, said, known, before),
+    );
     const done = worked.flatMap((one) => ("rows" in one ? one : []));
     if (done.length === 0) {
       const [no] = worked.flatMap((one) => ("why" in one ? one : []));
       rest.push({ said, why: no?.why || null, isSo: no?.isSo });
       before = [];
+      plan = no?.about ?? plan;
       continue;
     }
     // "Cancel the spa" may be a call to make, or off the plan: one question.
@@ -114,6 +144,7 @@ export function workOut(told: Meant[], facts: Facts): Told {
     before = done.length > 1 ? [{ said, may: both }] : rows;
     if (isInstead) heard.pop();
     heard.push(...before);
+    plan = planIn(before.at(-1)) ?? plan;
   }
   return { heard, rest };
 }

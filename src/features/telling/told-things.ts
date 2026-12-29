@@ -40,7 +40,7 @@ type Named = {
 };
 
 /** Each thing in "my boots, two hats and Sam's jacket". */
-function named(things: string, facts: Facts): Named[] {
+export function named(things: string, facts: Facts): Named[] {
   return withCommas(things)
     .split(/[,;\n]+/)
     .flatMap((piece) => {

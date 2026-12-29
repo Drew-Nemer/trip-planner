@@ -28,6 +28,19 @@ export type Meaning =
   /** Bought: a souvenir, once they are there. */
   | { do: "get"; things: string }
   | { do: "todo"; line: string }
+  /**
+   * Worn: "the black dress and heels" to "dinner", for whoever was named. What
+   * is `off` comes off for it, or just comes off.
+   */
+  | {
+      do: "wear";
+      things?: string;
+      off?: string;
+      plan?: string;
+      whom?: string;
+    }
+  /** A piece that looks different: "the black dress", now "red velvet". */
+  | { do: "restyle"; what: string; as: string }
   /** "We checked in", "we've arrived at the spa". */
   | { do: "reach"; step: Reached; what?: string };
 

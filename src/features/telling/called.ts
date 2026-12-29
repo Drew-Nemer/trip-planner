@@ -100,6 +100,19 @@ export function plansCalled(
   return ahead.length > 0 ? ahead : meant;
 }
 
+/** Those a name may mean, today's alone when one of them is today. */
+export function plansMeant(
+  what: string,
+  plans: Activity[],
+  around: Around,
+): Activity[] {
+  const found = plansCalled(what, plans, around);
+  const today = found.filter(({ day }) => day === around.today);
+  if (today.length === 1) return today;
+  const inView = (plan: Activity) => Number(plan.day !== around.near);
+  return [...found].sort((a, b) => inView(a) - inView(b));
+}
+
 /**
  * The things a name may mean: those that are called so, else those that have
  * its words. Whoever's they are comes before the others'.
