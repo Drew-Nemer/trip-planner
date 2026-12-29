@@ -613,13 +613,13 @@
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-5 text-[15px] font-bold transition-[background-color,transform] duration-150 ease-[var(--spring)] active:scale-[0.95] disabled:cursor-default disabled:opacity-60;
   }
   /* The tools at the end of the title strip: small to look at, with the full
-     44 px to touch. */
+     44 px to touch. The area is measured from inside the border. */
   .strip-tool {
     @apply relative inline-flex h-10.5 shrink-0 cursor-pointer items-center gap-1 rounded-[0.875rem] border border-foreground/10 bg-glass-strong px-2 text-sm font-semibold whitespace-nowrap lg:px-2.5;
     &::after {
       content: "";
       position: absolute;
-      inset: -1px 0;
+      inset: -2px 0;
     }
     &:hover {
       @apply border-foreground/25;
