@@ -60,7 +60,7 @@ export function PersonForm({
           defaultValue={person.sex ?? ""}
         />
         <p className="mt-2 text-[13px] text-muted-foreground">
-          Year and sex are kept for packing suggestions. Nothing uses them yet.
+          Packing suggestions go by sex. The year isn’t used yet.
         </p>
       </div>
     </ActionForm>

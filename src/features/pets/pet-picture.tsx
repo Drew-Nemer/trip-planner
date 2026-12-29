@@ -8,11 +8,11 @@ const HEIGHT: Record<PetKind, string> = {
   cat: "h-[95%]",
   dog: "h-full",
   rabbit: "h-[85%]",
-  small: "h-[62%]",
-  bird: "h-[66%]",
+  small: "h-[72%]",
+  bird: "h-[78%]",
   fish: "h-[72%]",
-  reptile: "h-[60%]",
-  other: "h-[72%]",
+  reptile: "h-[56%]",
+  other: "h-[46%]",
 };
 
 /** The pet as its kind of animal. Its name is always written beside it. */
