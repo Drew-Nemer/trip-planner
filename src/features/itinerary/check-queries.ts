@@ -1,0 +1,90 @@
+import "server-only";
+import { cache } from "react";
+import { getOutfitLinks } from "@/features/outfits/queries";
+import { homePoint } from "@/features/spaces/home";
+import { getSpace, listPeople } from "@/features/spaces/queries";
+import { getDrives, getPlanTimings } from "@/features/travel/queries";
+import { getTrip } from "@/features/trips/queries";
+import type { Activity } from "@/lib/database.types";
+import { db, unwrap } from "@/lib/db";
+import { visitorNow } from "@/lib/visitor-clock";
+import { dayContext } from "./day-problems";
+import { openTimes } from "./fits";
+import { apart, goersByLooks } from "./goers";
+import { goersByName } from "./goers-by-name";
+import { isPlanOver } from "./over";
+import { listActivities } from "./queries";
+import { toMinutes } from "./slots";
+import { checkTrip } from "./trip-check";
+
+/** The problems somebody has said are fine, by their key. */
+async function listQuietChecks(
+  spaceKey: string,
+  tripId: string,
+): Promise<ReadonlySet<string>> {
+  const rows = unwrap(
+    await db(spaceKey).from("quiet_checks").select("key").eq("trip_id", tripId),
+  );
+  return new Set(rows.map(({ key }) => key));
+}
+
+/**
+ * A trip read through for mistakes, for any page that shows them: what is
+ * still to look at, what somebody has said is fine, and when each day is
+ * open. Uses everything the app knows: travel times, outfits, home, and the
+ * time it is once the trip is under way.
+ */
+export const getTripChecks = cache(async (spaceKey: string, tripId: string) => {
+  const [trip, activities, timings, drives, space, people, looks, quiet, now] =
+    await Promise.all([
+      getTrip(spaceKey, tripId),
+      listActivities(spaceKey, tripId),
+      getPlanTimings(spaceKey, tripId),
+      getDrives(spaceKey),
+      getSpace(spaceKey),
+      listPeople(spaceKey),
+      getOutfitLinks(spaceKey, tripId),
+      listQuietChecks(spaceKey, tripId),
+      visitorNow(),
+    ]);
+  const today = now?.slice(0, 10);
+  const minute = now ? toMinutes(now.slice(11, 16)) : undefined;
+  const byName = goersByName(people);
+  const byLooks = goersByLooks(
+    looks.outfits.map(({ id, person_id }) => ({
+      person_id,
+      plans: looks.activities
+        .filter((link) => link.outfit_id === id)
+        .map((link) => ({ id: link.activity_id })),
+    })),
+  );
+  const goers = (plan: Activity) => byName(plan) ?? byLooks(plan);
+  const known = {
+    timings,
+    drives,
+    tripMode: trip.travel_mode,
+    apart: (a: Activity, b: Activity) => apart(goers(a), goers(b)),
+  };
+  const findings = checkTrip(trip, activities, {
+    ...known,
+    home: homePoint(space),
+    from: today,
+    minute,
+    isOver: (plan) =>
+      isPlanOver(
+        plan,
+        activities,
+        today && minute !== undefined ? { today, minutes: minute } : null,
+      ),
+  });
+  return {
+    findings: findings.filter(({ key }) => !quiet.has(key)),
+    fine: findings.filter(({ key }) => quiet.has(key)),
+    openTimes: openTimes(
+      activities,
+      trip,
+      dayContext(activities, known),
+      today && minute !== undefined ? { day: today, minute } : undefined,
+    ),
+  };
+});

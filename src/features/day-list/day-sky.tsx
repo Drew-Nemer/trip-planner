@@ -16,6 +16,7 @@ import {
   skyBetween,
 } from "@/features/sky/colors";
 import { Cloud, NightLand, Stars, Sun } from "@/features/sky/decor";
+import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
 import { formatDrive } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
@@ -66,6 +67,7 @@ export function DaySky({
   first,
   saysHow,
   above,
+  night,
   nowOnServer,
   children,
 }: {
@@ -82,6 +84,8 @@ export function DaySky({
   first: boolean;
   saysHow: boolean;
   above?: ReactNode;
+  /** The place they sleep in that night. */
+  night: Night;
   nowOnServer: Stamp | null;
   /** What stands on the land at the end of the day. */
   children?: ReactNode;
@@ -185,7 +189,7 @@ export function DaySky({
       >
         {/* The peaks rise behind the day's last rows. */}
         <Stars className="inset-x-0 -top-17.5 z-1 h-28 w-full" />
-        <NightLand className="inset-x-0 -top-17.5 z-1" />
+        <NightLand night={night} className="inset-x-0 -top-17.5 z-1" />
         <div className="relative z-2 space-y-2 pt-17.5 pb-9">{children}</div>
       </div>
     </section>

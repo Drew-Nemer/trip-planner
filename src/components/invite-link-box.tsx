@@ -3,33 +3,43 @@
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { routes, spaceKeyIn } from "@/lib/routes";
+import { pageIn } from "@/lib/routes";
 
 /**
  * A way back in for someone who has their invite link but not the page: an
  * app saved to the home screen has no address bar to paste a link into.
  */
-export function InviteLinkBox() {
+export function InviteLinkBox({
+  plain = false,
+}: {
+  /** Only the box, for a page that already says what it is for. */
+  plain?: boolean;
+}) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [unreadable, setUnreadable] = useState(false);
 
   return (
     <form
-      className="card p-5"
+      className={plain ? "text-left" : "card p-5"}
       onSubmit={(event) => {
         event.preventDefault();
-        const spaceKey = spaceKeyIn(value);
-        if (spaceKey) router.push(routes.space(spaceKey));
+        const page = pageIn(value);
+        if (page) router.push(page);
         else setUnreadable(true);
       }}
     >
-      <label htmlFor="invite-link" className="font-display text-xl">
-        Already have an invite link?
+      <label
+        htmlFor="invite-link"
+        className={plain ? "sr-only" : "font-display text-xl"}
+      >
+        {plain ? "Paste a newer link" : "Already have an invite link?"}
       </label>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">
-        Paste it here to open your trips.
-      </p>
+      {!plain && (
+        <p className="mt-1 mb-4 text-sm text-muted-foreground">
+          Paste it here to open your trips.
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <input
           id="invite-link"
@@ -39,7 +49,7 @@ export function InviteLinkBox() {
             setUnreadable(false);
           }}
           className="input flex-1"
-          placeholder="Paste your link"
+          placeholder={plain ? "Paste a newer link" : "Paste your link"}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}

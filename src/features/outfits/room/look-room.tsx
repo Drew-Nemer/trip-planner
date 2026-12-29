@@ -11,6 +11,7 @@ import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { shownChoice, wornInEach } from "../choices";
+import { wornElsewhere } from "../find";
 import { slotFor } from "../garments";
 import { OutfitWeather } from "../outfit-weather";
 import { buildOutfitViews, getOutfitLinks } from "../queries";
@@ -102,6 +103,15 @@ export async function LookRoom({
       plans: outfit.plans,
       activities,
     }),
+    elsewhere: wornElsewhere(
+      outfit,
+      looks.flatMap(
+        (id) =>
+          all.find(
+            (each) => each.id === id && each.person_id === outfit.person_id,
+          ) ?? [],
+      ),
+    ),
   });
   // The weather is about what she would go out in: the choice that counts.
   const goesOut = wornInEach(dressing.look)[shownChoice(outfit) - 1];

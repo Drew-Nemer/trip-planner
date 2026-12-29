@@ -1,8 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
-import { frost } from "@/components/kit/day";
-import { cn } from "@/lib/utils";
+import { frost, Padlock } from "@/components/kit/day";
 import { useRoom } from "./dressing";
 import styles from "./look-lock.module.css";
 import { LOCK } from "./pictures";
@@ -40,15 +39,7 @@ export function LookLock({ className }: { className?: string }) {
           className={`press ${styles.lock}`}
           onClick={toggleLock}
         >
-          {/* biome-ignore lint/performance/noImgElement: a small drawing, sized by the room */}
-          <img
-            // A new one each time, so it rattles each time.
-            key={`${locked}-${refused}`}
-            src={locked ? LOCK.closed : LOCK.open}
-            alt=""
-            data-open={locked ? undefined : ""}
-            className={cn(refused > 0 && locked && styles.rattle)}
-          />
+          <Padlock closed={locked} tugs={refused} className={styles.brass} />
         </button>
         {saying && locked && (
           <output className={`${frost("words")} ${styles.why}`}>

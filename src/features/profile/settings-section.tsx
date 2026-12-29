@@ -5,6 +5,7 @@ import { Field } from "@/components/field";
 import { Sheet } from "@/components/sheet";
 import { SavedAccounts } from "@/features/accounts/saved-accounts";
 import { ShareLink } from "@/features/spaces/share-link";
+import { SupportLinks } from "@/features/support/support-links";
 import type { Space } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { renameSpace } from "./actions";
@@ -83,6 +84,7 @@ export function SettingsSection({
           />
         </Suspense>
       </div>
+      <SupportLinks />
     </section>
   );
 }

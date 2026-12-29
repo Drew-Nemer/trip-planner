@@ -15,6 +15,7 @@ const phone: Sizes = {
   gap: 170,
   legGap: 130,
   view: 120,
+  plate: { tall: 58, line: 15, room: 26, most: 128 },
   sign: { day: 60, places: [90, 90], open: 70 },
   shared: false,
 };
@@ -29,6 +30,8 @@ const day = (at: number, plans: number, place = 0, rides: number[] = []) =>
       id: `${at}-${index}`,
       rides: rides.includes(index),
       wide: 80,
+      long: 80,
+      tall: 94,
     })),
   }) satisfies RouteDay;
 
@@ -130,6 +133,26 @@ describe("layRoute", () => {
   it("stays between the edges of the screen", () => {
     const shown = route.cells.map(({ x, wide }) => Math.abs(x) + wide / 2);
     expect(Math.max(...shown)).toBeLessThanOrEqual(phone.reach + 0.001);
+  });
+
+  it("moves a row further off where a name would cover a roof", () => {
+    const days = [day(1, 2), day(2, 2), day(3, 2)];
+    const low = layRoute(days, phone);
+    const taller = (more: Partial<RouteDay["stops"][number]>) =>
+      layRoute(
+        days.map((one) => ({
+          ...one,
+          stops: one.stops.map((stop) => ({ ...stop, tall: 130, ...more })),
+        })),
+        phone,
+      );
+    const high = taller({});
+    expect(low.rows[2] - low.rows[1]).toBe(phone.gap);
+    expect(high.rows[2] - high.rows[1]).toBe(130 + phone.plate.tall);
+    // A long name takes a second line. The first row is no higher for it, as
+    // nothing of the second hangs right above its two plans.
+    const long = taller({ long: 400 });
+    expect(long.rows[2] - high.rows[2]).toBe(phone.plate.line);
   });
 
   it("begins the next place where the last one ends", () => {
