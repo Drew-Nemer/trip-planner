@@ -256,7 +256,7 @@ export function Finds({
           <button
             type="button"
             aria-pressed={item.packed}
-            aria-label={`${item.name}, ${item.packed ? "packed" : "still to pack"}, ${item.bag ? `in ${item.bag}` : "in no bag"}`}
+            aria-label={`${item.name}, ${item.packed ? "packed" : "still to pack"}, ${item.bag ? `in ${item.bag}` : "no bag yet"}`}
             className="block w-full cursor-pointer"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {

@@ -93,7 +93,7 @@ describe("layOutPacking", () => {
       bags: [tote, carryOn],
     });
     expect(blocks.map((b) => [b.label, b.bag?.id, b.left, b.total])).toEqual([
-      ["Not in a bag yet", undefined, 1, 1],
+      ["No bag yet", undefined, 1, 1],
       ["Carry-on", "carry-on", 2, 4],
       ["Tote", "tote", 1, 1],
     ]);
@@ -112,7 +112,7 @@ describe("layOutPacking", () => {
       bags: [tote, carryOn, duffel],
     });
     expect(blocks.map((b) => [b.label, b.total])).toEqual([
-      ["Not in a bag yet", 1],
+      ["No bag yet", 1],
       ["Duffel", 0],
       ["Carry-on", 4],
       ["Tote", 1],

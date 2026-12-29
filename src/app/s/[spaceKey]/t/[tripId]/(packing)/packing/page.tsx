@@ -10,6 +10,7 @@ import { inTripOrder } from "@/features/packing/looks";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { AddItem } from "@/features/packing/room/add-item";
 import { Adding, AddMore } from "@/features/packing/room/adding";
+import { BagName } from "@/features/packing/room/bag-name";
 import { NotComing } from "@/features/packing/room/not-coming";
 import { NothingYet } from "@/features/packing/room/nothing-yet";
 import { pileLabel, pileOf } from "@/features/packing/room/piles";
@@ -94,6 +95,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
       label: `${which}, ${stop.name}`,
       href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, pile: null })}`,
     };
+  const onName = bag && <BagName key={bag.id} bag={bag} people={people} />;
   // On the everyone view the basics are personal: a wallet and an ID each.
   const starterFor =
     people.find((person) => person.id === state.who)?.id ??
@@ -137,6 +139,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
                 : around && bag
                   ? {
                       name: bag.name,
+                      onName,
                       before: {
                         label: `Back to ${around.name}`,
                         href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: around.id, pile: null })}`,
@@ -144,6 +147,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
                     }
                   : {
                       name: stops[at].name,
+                      onName,
                       before: beside("The bag before", stops[at - 1]),
                       after: beside("The next bag", stops[at + 1]),
                     }

@@ -31,10 +31,10 @@ import {
   withInside,
 } from "../bags";
 import { IN_BAG, LEFT, SHELF } from "../drop";
-import { filterByWho, inNoBag, progress } from "../group";
+import { filterByWho, progress } from "../group";
 import { looksInBag, looksWearing } from "../looks";
 import { usePacking } from "../selection";
-import { isDraft } from "../typing";
+import { isDraft, withAmount } from "../typing";
 import { Piles, Spread } from "./bag-inside";
 import { BagPicture } from "./bag-picture";
 import { Drawn } from "./drawn";
@@ -62,7 +62,7 @@ import { Finds, TypeIn } from "./type-in";
 import { useTap } from "./use-tap";
 import { isAimed, type Typing } from "./use-typing";
 import { useRoom } from "./view-state";
-import { guessBag } from "./where";
+import { placeIn, waitsFor } from "./where";
 
 /** From this many things on, one tap can put them all in. */
 const WORTH_ONE_TAP = 3;
@@ -160,22 +160,14 @@ export function OpenBag({
           (item) => !item.packed && (isOnPile(item) || !known.has(item.id)),
         ),
       );
-  /** Where a thing without a bag would go from here. */
-  const placeFor = (item: PackingItem) =>
-    guessBag(item.name, small ? around : bag, bags, item.person_id);
+  const placeFor = placeIn(bag, bags);
   const loose = look
     ? []
-    : inNoBag(items, bags).filter(
-        (item) =>
-          !item.packed &&
-          (!pile || pile.kinds.includes(pileOf(item))) &&
-          // A small bag only asks for what such a bag is for.
-          (small
-            ? placeFor(item)?.id === bag.id
-            : !bag.person_id ||
-              !item.person_id ||
-              item.person_id === bag.person_id),
+    : waitsFor(bag, items, bags).filter(
+        (item) => !pile || pile.kinds.includes(pileOf(item)),
       );
+  // One that is ticked already is no more to pack. It only has no bag.
+  const toPack = loose.filter((item) => !item.packed);
   // Only when it is in here do the others make way for what is typed.
   const seek = finding && packedAnywhere.some(isMeant);
   // What the bag shows on its own, in place of everything in it.
@@ -195,7 +187,7 @@ export function OpenBag({
   const shelfPiece = (item: PackingItem) => {
     // A look's piece can be meant for another bag, and stays with it.
     const meant = bags.find((one) => one.id === item.bag_id) ?? null;
-    const to = meant ?? placeFor(item) ?? bag;
+    const to = meant ?? placeFor(item);
     const goesIn = organizers.find((one) => one.id === to.id);
     return (
       <HoldToEdit
@@ -212,7 +204,7 @@ export function OpenBag({
           }
         >
           <ShelfThing
-            name={item.name}
+            name={withAmount(item)}
             forLook={forLook(item)}
             // Wide enough for "Toothbrush" on one line, and nearly for longer
             // words, which are set a little smaller.
@@ -240,13 +232,12 @@ export function OpenBag({
     );
   };
 
-  // The count is of what is shown: a look's things wherever they are packed.
+  // The count is of what is shown: a look's things wherever they are packed,
+  // and what waits on the shelf for a bag.
   const count = progress(
     look
       ? all.filter((item) => inLook.has(item.id))
-      : pile
-        ? mine.filter(isOnPile)
-        : mine,
+      : [...(pile ? mine.filter(isOnPile) : mine), ...toPack],
   );
   // Over the bag it lies in there is nothing else to look at.
   const others = around
@@ -501,7 +492,7 @@ export function OpenBag({
               >
                 <PackCount
                   {...count}
-                  bagless={loose.length}
+                  bagless={loose.length - toPack.length}
                   where={leg === "home" ? "to go home" : undefined}
                   className="min-w-0 flex-1"
                 />
@@ -530,7 +521,8 @@ export function OpenBag({
             </div>
           }
         >
-          {!typing.open && (
+          {small && !typing.open && (
+            // In a big one the plus in the strip is as near.
             <button
               type="button"
               aria-label={`Add to ${bag.name}`}

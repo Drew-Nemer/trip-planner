@@ -12,7 +12,7 @@ import type { Cell } from "./piles";
 import styles from "./room.module.css";
 
 /** What a phone has room for under four small bags in a row. */
-const shortName = (name: string) =>
+export const shortName = (name: string) =>
   name
     .replace(/^Packing cube/, "Cube")
     .replace(/^Jewelry case/, "Jewelry")
