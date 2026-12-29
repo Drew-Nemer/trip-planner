@@ -1,4 +1,5 @@
 import type { WornPiece } from "@/features/outfits/outfit-figure";
+import type { BagOnTrip } from "@/features/packing/bags";
 import type { Scene } from "@/features/pictures/scenery";
 import type { Reaching } from "@/features/travel/spare";
 import type { PlanTiming } from "@/features/travel/timing";
@@ -57,7 +58,11 @@ export type OpenablePlan = {
   scene: Scene;
 };
 
-export type LookPiece = WornPiece & Pick<PackingItem, "packed" | "packed_at">;
+export type LookPiece = WornPiece &
+  Pick<PackingItem, "packed" | "packed_at"> & {
+    /** Only for one in no bag: all of it, to put it in one when it is packed. */
+    loose?: PackingItem;
+  };
 
 /** An outfit with its pieces, as the panel draws it. */
 export type OpenableLook = { outfit: Outfit; pieces: LookPiece[] };
@@ -73,6 +78,8 @@ export type TripFacts = {
   /** Every day of the plan, for moving to. */
   days: string[];
   looks: OpenableLook[];
+  /** The bags that come along. */
+  bags: BagOnTrip[];
   people: Person[];
   /** The id of whoever uses this device, if they have said. */
   me: string | null;

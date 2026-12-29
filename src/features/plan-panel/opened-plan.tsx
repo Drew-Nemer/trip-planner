@@ -582,7 +582,9 @@ function Front({
         {!settled && front && (
           <Clothes
             pieces={front.pieces}
+            bags={trip.bags}
             spaceKey={trip.spaceKey}
+            tripId={trip.tripId}
             isUrgent={
               now !== null &&
               daysBetween(now.today, trip.start_date) <= PACK_WITHIN
