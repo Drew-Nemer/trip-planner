@@ -5,6 +5,7 @@
 
 import { Popover as PopoverPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
+import { BackCloses } from "@/components/back-closes";
 import { cn } from "@/lib/utils";
 
 function Popover(props: ComponentProps<typeof PopoverPrimitive.Root>) {
@@ -23,6 +24,7 @@ function PopoverAnchor(props: ComponentProps<typeof PopoverPrimitive.Anchor>) {
 
 function PopoverContent({
   className,
+  children,
   align = "center",
   sideOffset = 4,
   ...props
@@ -38,7 +40,10 @@ function PopoverContent({
           className,
         )}
         {...props}
-      />
+      >
+        {children}
+        <BackCloses />
+      </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
   );
 }

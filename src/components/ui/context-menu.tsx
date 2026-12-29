@@ -6,6 +6,7 @@
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 import type * as React from "react";
+import { BackCloses } from "@/components/back-closes";
 import { cn } from "@/lib/utils";
 
 function ContextMenu({
@@ -97,6 +98,7 @@ function ContextMenuSubContent({
 
 function ContextMenuContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   return (
@@ -108,7 +110,10 @@ function ContextMenuContent({
           className,
         )}
         {...props}
-      />
+      >
+        {children}
+        <BackCloses />
+      </ContextMenuPrimitive.Content>
     </ContextMenuPrimitive.Portal>
   );
 }

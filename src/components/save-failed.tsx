@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { begin } from "@/features/support/underway";
 import { checkConnection, isConnected } from "./connection";
 
 const SAVE_FAILED = "save-failed";
@@ -45,6 +46,7 @@ export async function withSignal<Result>(
   save: () => Promise<Result>,
 ): Promise<Result> {
   if (!isConnected() && !(await checkConnection())) throw new NoSignal();
+  const end = begin("saves");
   let timer: ReturnType<typeof setTimeout> | undefined;
   const signalGone = new Promise<never>((_, giveUp) => {
     let missed = 0;
@@ -58,6 +60,7 @@ export async function withSignal<Result>(
   try {
     return await Promise.race([save(), signalGone]);
   } finally {
+    end();
     clearTimeout(timer);
     timer = undefined;
   }

@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { currentToast, dismissToast, subscribeToasts } from "./toast-store";
 
-export { dismissToast, toast } from "./toast-store";
+export { dismissToast, toast, toastUndo } from "./toast-store";
 
 /** The panel in front, or the page when none is open. */
 const inFront = () =>
@@ -25,7 +25,8 @@ const onPanels = (change: () => void) => {
 };
 
 const lift = (list: HTMLElement | null) => {
-  // The panel in front may be on its way out, and then so is this.
+  // A panel that is just being taken away has nothing to stand on: the notice
+  // goes back to the page in a moment, and is lifted there.
   if (!list?.isConnected || !list.showPopover) return;
   if (!list.matches(":popover-open")) list.showPopover();
 };

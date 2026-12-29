@@ -24,3 +24,12 @@ export const listCopies = cache(
     }));
   },
 );
+
+/** Whether copies can be kept here: only once the database knows of them. */
+export async function canKeepCopies(spaceKey: string): Promise<boolean> {
+  const { error } = await db(spaceKey)
+    .from("space_snapshots")
+    .select("id")
+    .limit(1);
+  return !error;
+}

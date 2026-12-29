@@ -3,6 +3,7 @@
 import { ArrowLeft, Ellipsis, type LucideIcon, X } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { BackCloses } from "@/components/back-closes";
 import { cn } from "@/lib/utils";
 import { hasClosed, useModal } from "../use-modal";
 import { MENU_PANEL, MENU_ROW } from "./menu-style";
@@ -128,6 +129,7 @@ export function SmallPanel({
                 sideOffset={6}
                 className={cn(MENU_PANEL, "z-10 border bg-white outline-none")}
               >
+                <BackCloses />
                 {acts.map(({ label: does, icon: Icon, onChoose }) => (
                   <Menu.Item
                     key={does}

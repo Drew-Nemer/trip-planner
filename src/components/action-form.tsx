@@ -55,13 +55,14 @@ export function ActionForm({
           </p>
         )}
         <div
+          data-foot
           className={
             docked
               ? "sticky bottom-0 z-10 bg-linear-to-t from-background from-75% to-transparent pt-6 pb-[calc(1rem+env(safe-area-inset-bottom))]"
-              : "flex items-center justify-between gap-3 pt-1"
+              : "flex items-center justify-between gap-3 pt-1 has-data-asking:[&>button]:hidden"
           }
         >
-          {!docked && <div>{footer}</div>}
+          {!docked && <div className="has-data-asking:flex-1">{footer}</div>}
           <button
             type="submit"
             className={cn("btn btn-primary", docked && "w-full")}

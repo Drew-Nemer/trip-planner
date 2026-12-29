@@ -29,18 +29,12 @@ export function PasteConfirmation({
   around,
   onAdd,
   found,
-  onLeave,
 }: {
   /** The trip's first and last day. */
   around: Around;
   onAdd: (plans: ReadPlan[]) => Promise<unknown>;
   /** Plans already read elsewhere, to open straight on the list to check. */
   found?: Reading;
-  /**
-   * Back to where the pasting was done, once they are added or given up.
-   * Without it, adding closes the dialog this is in.
-   */
-  onLeave?: () => void;
 }) {
   const [text, setText] = useState("");
   // Undefined until something has been read; null when nothing was found.
@@ -60,7 +54,6 @@ export function PasteConfirmation({
   }
 
   function startOver() {
-    if (onLeave) return onLeave();
     setText("");
     setReading(undefined);
     setPlans([]);
@@ -234,8 +227,7 @@ export function PasteConfirmation({
                 const worked = await saved(() => onAdd(plans));
                 setFailed(!worked);
                 if (!worked) return;
-                if (onLeave) onLeave();
-                else dialog?.close();
+                dialog?.close();
               })
             }
           >
