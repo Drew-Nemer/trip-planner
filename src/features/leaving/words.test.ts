@@ -4,6 +4,7 @@ import { lightOutside } from "./light";
 import {
   bareOutBy,
   countdown,
+  forName,
   onTheDay,
   onTheTicket,
   rideAndTime,
@@ -155,4 +156,12 @@ it("shows the light there is outside", () => {
   expect(lightOutside(sun, 7 * 60)).toBe("twilight");
   expect(lightOutside(sun, 12 * 60)).toBe("day");
   expect(lightOutside(sun, 21 * 60)).toBe("night");
+});
+
+describe("who a gift is for", () => {
+  it("is said in a sentence, with names as they are", () => {
+    expect(["Mom", "Us", "A friend", "Ursula", "Melanie"].map(forName)).toEqual(
+      ["for Mom", "for us", "for a friend", "for Ursula", "for Melanie"],
+    );
+  });
 });

@@ -113,6 +113,8 @@ export function QuickAdd({
           }
         }}
         id={id}
+        // What stands in a line is never saved yet, also after a page load.
+        data-before=""
         value={value}
         onChange={(event) => setValue(event.target.value)}
         className={
