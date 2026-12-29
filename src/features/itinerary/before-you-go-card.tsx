@@ -114,7 +114,10 @@ export function BeforeYouGoCard({
         if (!event.currentTarget.open) setSettled([]);
       }}
     >
-      <summary className={`${SUMMARY} min-h-16 px-4 py-3`}>
+      <summary
+        data-tour="before-you-go"
+        className={`${SUMMARY} min-h-16 px-4 py-3`}
+      >
         {icon}
         <span className="min-w-0 flex-1 text-balance font-semibold">
           {line}

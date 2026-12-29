@@ -23,6 +23,7 @@ export const AREAS = [
   "packing",
   "todos",
   "path",
+  "bookings",
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -42,6 +43,8 @@ export const MARKERS = [
   "help",
   /** "Day by day" on Overview. */
   "overview-days",
+  /** "Before you go" on Overview, while there is something to open. */
+  "before-you-go",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
   /** The + on Trip. Bookings are pasted in its panel. */
@@ -56,6 +59,10 @@ export const MARKERS = [
   "plan-zoom",
   /** The strip of little pictures under the path: the trip in order. */
   "path-strip",
+  /** The first ticket on Bookings. */
+  "booking-ticket",
+  /** "Paste a confirmation" there, under the tickets. */
+  "booking-paste",
   /** "Ideas" at the foot of the day list: things to do without a day yet. */
   "ideas",
   /** "Add this trip to my calendar" under the day list. */
@@ -421,9 +428,35 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "bookings",
+    title: "Show a ticket at the desk",
+    summary: "Every booking number in one place",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "trip",
+        title: "Tap here, then Bookings",
+        body: "Tickets, stays and tables, in the order you need them. What isn’t booked yet stands in between.",
+      },
+      {
+        target: "booking-ticket",
+        area: "bookings",
+        title: "Tap a ticket to hold it out",
+        body: "Its number fills the screen, and a tap copies it. Is there a code to scan? Add a picture of the ticket, and that shows too.",
+      },
+      {
+        target: "booking-paste",
+        area: "bookings",
+        title: "Paste a confirmation for a new one",
+        body: "It turns into a ticket. For a plan that’s already here, tap it, type its number and tap It’s booked.",
+      },
+    ],
+  },
+  {
     id: "day-check",
-    title: "Check each day is covered",
-    summary: "Plans, outfits and what’s left to pack",
+    title: "Check nothing is missing",
+    summary: "Day by day, and before you go",
     group: "trip",
     steps: [
       {
@@ -437,6 +470,12 @@ export const HOW_TOS: Guide[] = [
         area: "overview",
         title: "One line for each day",
         body: "The calendar counts its plans, the shirt counts the plans that have an outfit, and the tag says what still needs packing. Tap a day to open it.",
+      },
+      {
+        target: "before-you-go",
+        area: "overview",
+        title: "See what’s missing",
+        body: "A night with no bed, two plans at once, no ticket number. Open this line and tap what to change, or tap It’s fine.",
       },
     ],
   },
@@ -829,6 +868,7 @@ function groupOf(area: Area): Guide["group"] {
     case "calendar":
     case "overview":
     case "path":
+    case "bookings":
       return "trip";
     default:
       return area;
