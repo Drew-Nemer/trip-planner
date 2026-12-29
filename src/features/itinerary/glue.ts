@@ -21,8 +21,6 @@ export type Glue = {
   /** True when that is a change of outfit, not the day's first getting ready. */
   changing: boolean;
   leaveAt: string | null;
-  /** The plan before is still going when it is time to leave. */
-  late: { minutes: number; title: string } | null;
 };
 
 /** Less time to spare than this is not worth a line. */
@@ -36,7 +34,7 @@ function toMinutes(clock: string): number {
  * Works out what goes above each plan of one day: how long is free, when to
  * get ready and when to leave. `plans` are the ones that are happening, so
  * maybes take up no time. Two plans that are for different people can run
- * side by side, so neither is late for the other.
+ * side by side, so neither overlaps the other.
  */
 export function glueFor(
   plans: Activity[],
@@ -54,7 +52,6 @@ export function glueFor(
         readyAt: null,
         changing: false,
         leaveAt: null,
-        late: null,
       };
       glue.set(id, found);
     }
@@ -86,7 +83,7 @@ export function glueFor(
   for (const row of rows) {
     if (row.type !== "plan") continue;
     const own = above(row.id);
-    // Whoever is at something else is not running late for this.
+    // Whoever is at something else is not in the way of this.
     const before = lastToEnd(
       earlier.filter(({ plan }) => !apart(goersOf(plan), goersOf(row.plan))),
     );
@@ -95,13 +92,6 @@ export function glueFor(
       : 0;
     if (before && shared >= 1) {
       own.overlap = { minutes: shared, title: before.plan.title };
-    } else if (before && own.wait === null) {
-      const short = own.leaveAt
-        ? before.endMin - toMinutes(own.leaveAt)
-        : Number.NEGATIVE_INFINITY;
-      if (before.endKnown && short > 0) {
-        own.late = { minutes: short, title: before.plan.title };
-      }
     }
     // Time is only free when nobody is at anything.
     const last = lastToEnd(earlier);

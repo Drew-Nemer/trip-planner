@@ -14,11 +14,7 @@ import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
-import {
-  formatDrive,
-  journeyWords,
-  type PlanTiming,
-} from "@/features/travel/timing";
+import { journeyWords, type PlanTiming } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Trip } from "@/lib/database.types";
 import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
@@ -43,6 +39,8 @@ export type SceneFacts = {
   wornFor: (plan: Activity) => string[];
   /** Pieces of those outfits still to pack; 0 until the plan is near. */
   toPackFor: (plan: Activity) => number;
+  /** What doesn't work about a plan, in a few words, or null. */
+  problemWith: (plan: Activity) => string | null;
   /** Who goes to a plan, so two for different people are no clash. */
   goersOf: GoersOf;
   /** Today where the traveller is, when that is known. */
@@ -78,22 +76,6 @@ function comesBefore(
       : other.start_time <= stay.end_time;
   };
   return !after(plan) && (planBefore === undefined || after(planBefore));
-}
-
-/** What is wrong with when a plan is, in a few words, or null. */
-function problemWith(glue: Glue | undefined): string | null {
-  if (!glue) return null;
-  if (glue.wait !== null && glue.wait < 0) {
-    return `Leaves ${formatDrive(-glue.wait)} before the last one arrives`;
-  }
-  if (glue.wait === 0) return "Leaves just as the last one arrives";
-  if (glue.overlap) {
-    return `Overlaps ${glue.overlap.title} by ${formatDrive(glue.overlap.minutes)}`;
-  }
-  if (glue.late) {
-    return `Time to leave ${formatDrive(glue.late.minutes)} before ${glue.late.title} ends`;
-  }
-  return null;
 }
 
 /** When the last thing of the day is over. */
@@ -180,7 +162,7 @@ export function buildRows(
     if (between && !narrowed) {
       addBetween(activity, between, timings.get(activity.id));
     }
-    addPlan(activity, narrowed ? null : problemWith(between));
+    addPlan(activity, narrowed ? null : facts.problemWith(activity));
   });
   for (const stay of checkingOut) {
     const placed = plans.some((_, index) =>
