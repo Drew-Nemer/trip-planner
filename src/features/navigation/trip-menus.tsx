@@ -5,6 +5,7 @@ import {
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
+  Lightbulb,
   ListChecks,
   Map as MapIcon,
   PawPrint,
@@ -14,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   DropdownMenu,
@@ -25,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToday } from "@/components/use-today";
 import { openHelp } from "@/features/guide/help-button";
+import { bringUpIdeas, IDEAS_UP } from "@/features/shelf/tray";
 import { routes } from "@/lib/routes";
 import { nearTrips } from "./near-trips";
 import type { TripLink } from "./queries";
@@ -83,7 +86,41 @@ function ChecksRow() {
   );
 }
 
-export type MenuProps = Props & { hasPets: boolean };
+/**
+ * The ideas without a day, on every page. They lie on the day list, which is
+ * a zoom away from most of them, so a saved one looked lost.
+ */
+function IdeasRow({
+  spaceKey,
+  tripId,
+  ideas,
+}: Pick<MenuProps, "spaceKey" | "tripId" | "ideas">) {
+  const page = routes.trip(spaceKey, tripId);
+  const isHere = usePathname() === page;
+  if (ideas === 0) return null;
+  const row = (
+    <>
+      <Lightbulb />
+      <span className="flex-1">Ideas</span>
+      <span className="text-muted-foreground tabular-nums">{ideas}</span>
+    </>
+  );
+  return isHere ? (
+    <DropdownMenuItem className={ROW} onSelect={bringUpIdeas}>
+      {row}
+    </DropdownMenuItem>
+  ) : (
+    <DropdownMenuItem asChild className={ROW}>
+      <Link href={`${page}${IDEAS_UP}`}>{row}</Link>
+    </DropdownMenuItem>
+  );
+}
+
+export type MenuProps = Props & {
+  hasPets: boolean;
+  /** How many ideas wait without a day. */
+  ideas: number;
+};
 
 /**
  * Everything that is not one of the areas: the rest of this trip, its
@@ -91,7 +128,7 @@ export type MenuProps = Props & { hasPets: boolean };
  * not in it: it is no place of its own, and opens from the figure or a look
  * wherever one is shown.
  */
-function MenuRows({ hasPets, ...props }: MenuProps) {
+function MenuRows({ hasPets, ideas, ...props }: MenuProps) {
   const { spaceKey, tripId } = props;
   return (
     <DropdownMenuContent
@@ -105,6 +142,7 @@ function MenuRows({ hasPets, ...props }: MenuProps) {
         </Link>
       </DropdownMenuItem>
       <ChecksRow />
+      <IdeasRow spaceKey={spaceKey} tripId={tripId} ideas={ideas} />
       {hasPets && (
         <DropdownMenuItem asChild className={ROW}>
           <Link href={routes.pets(spaceKey, tripId)}>

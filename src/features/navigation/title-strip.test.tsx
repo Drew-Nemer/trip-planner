@@ -2,7 +2,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TitleStrip, type Turn } from "./title-strip";
 
-const menu = { spaceKey: "key", tripId: "trip", trips: [], hasPets: false };
+const menu = {
+  spaceKey: "key",
+  tripId: "trip",
+  trips: [],
+  hasPets: false,
+  ideas: 0,
+};
 
 /** The classes of the link that is read out as `label`, or null without one. */
 function linkIn(turn: Turn, label: string, title = "Maya") {
