@@ -9,6 +9,19 @@ import { PartsOfDay } from "./parts-of-day";
 import type { Spot } from "./place";
 
 /**
+ * A long row of days opens on the chosen one, not on the first. A frame
+ * later, because the panel around it has no size before it is open.
+ */
+function openOnPicked(row: HTMLDivElement) {
+  const frame = requestAnimationFrame(() => {
+    const chip = row.querySelector(":checked")?.parentElement;
+    if (!chip) return;
+    row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
+/**
  * Where an idea goes, without dragging: the best places first, and any day
  * and part of a day under them. One tap puts it there.
  */
@@ -60,7 +73,10 @@ export function WhereSheet({
       <fieldset className="min-w-0">
         <legend className="field-label">Or pick a day</legend>
         {/* Relative, or the hidden radios of later days widen the panel. */}
-        <div className="relative -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        <div
+          ref={openOnPicked}
+          className="relative -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
+        >
           {days.map((one) => (
             <label
               key={one}
