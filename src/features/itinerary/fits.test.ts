@@ -207,6 +207,24 @@ describe("placesFor", () => {
     ).toBe(SUN);
   });
 
+  it("waits until they have left the room on the day of a check-out", () => {
+    const plans = [
+      lodge({ end_day: SUN, end_time: "11:00" }),
+      plan({ title: "Drive on", day: SUN, start_time: "16:00" }),
+    ];
+    const sunday = (idea: Activity) =>
+      places(idea, plans).find(({ day }) => day === SUN);
+    expect(sunday(wish())).toMatchObject({
+      start_time: "11:00",
+      words: "Free from 11 AM to 4 PM",
+    });
+    // Breakfast is over well before that.
+    expect(
+      sunday(wish({ title: "Breakfast at the inn", category: "food" }))
+        ?.start_time,
+    ).toBe("08:00");
+  });
+
   it("leaves out days that are full or behind them", () => {
     const plans = [
       lodge(),

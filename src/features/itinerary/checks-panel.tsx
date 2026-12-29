@@ -38,7 +38,6 @@ export async function ChecksPanel({
     >
       <BeforeYouGoList
         block={block}
-        openTimes={checks.openTimes}
         spaceKey={spaceKey}
         tripId={trip.id}
         planHref={routes.trip(spaceKey, trip.id)}
