@@ -907,12 +907,12 @@ export const HOW_TOS: Guide[] = [
     group: "anywhere",
     steps: [
       {
-        title: "Pages you’ve opened are kept",
-        body: "With no signal you can still read your plan, outfits and packing list on this device.",
+        title: "Your whole trip is saved here",
+        body: "Open it once while you’re connected. After that its days, looks, bags and photos open on this device without a signal.",
       },
       {
-        title: "Changes need a connection",
-        body: "A tick or an edit made with no signal isn’t saved. The app says so, and what you typed stays put.",
+        title: "Packing ticks wait for a signal",
+        body: "Tick as usual: they’re sent once you’re connected. Any other change needs a signal. The app says so, and what you typed stays put.",
       },
     ],
   },
