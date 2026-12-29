@@ -54,6 +54,8 @@ export type Typing = {
   found: PackingItem[];
   /** New things it could mean, the words themselves first. */
   offers: string[];
+  /** Where a thing of this name would go. */
+  placeFor: (name: string) => BagOnTrip | null;
   /** Where it goes, and everywhere it could. */
   into: BagOnTrip | null;
   setInto: (bag: Bag | null) => void;
@@ -249,6 +251,7 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     finding,
     found,
     offers,
+    placeFor,
     into: thing
       ? placeFor(thing.name)
       : sent?.at === place

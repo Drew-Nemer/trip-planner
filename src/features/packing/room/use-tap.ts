@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 
 /** Two taps closer together than this are one double tap. */
 const DOUBLE = 300;
+
+/** When something was last tapped, wherever on the page that was. */
+let last = 0;
 
 /** Everything on the screen that a tap packs or takes out. */
 const THINGS = "[data-thing] button";
@@ -16,11 +19,10 @@ const THINGS = "[data-thing] button";
  * keyboard would start again at the top of the page. It goes to the next one.
  */
 export function useTap() {
-  const last = useRef(0);
   return useCallback((act: () => void) => {
     const now = performance.now();
-    if (now - last.current < DOUBLE) return;
-    last.current = now;
+    if (now - last < DOUBLE) return;
+    last = now;
 
     const from = document.querySelector<HTMLElement>(":focus-visible");
     const things = [...document.querySelectorAll<HTMLElement>(THINGS)];

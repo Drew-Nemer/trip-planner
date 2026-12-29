@@ -226,7 +226,17 @@ describe("needsOf", () => {
     });
     // Set aside at half past five, it comes back.
     expect(late.id).not.toBe(early?.id);
-    expect(titles(facts(SAT, [19, 20])).join()).not.toContain("Leave by");
+  });
+
+  it("keeps the way there at hand once the time to leave is past", () => {
+    const [need] = needsOf(facts(SAT, [19, 20]));
+    expect(need).toMatchObject({
+      id: "leave-Dinner-now",
+      title: "12 min to Harrison's",
+      line: "There at 7:32 PM if you leave now",
+      button: "Directions",
+    });
+    expect(titles(facts(SAT, [19, 30])).join()).not.toContain("Harrison's");
   });
 
   it("speaks of leaving the evening before and on the day", () => {
@@ -441,7 +451,7 @@ describe("the cards before her", () => {
   const card = (id: string) => ({ ...needsOf(facts(SAT, [12]))[0], id });
   const round = (pile: string, begun: readonly string[], aside = {}) => {
     const { cards, begun: next } = roundOf(
-      pile.split("").map(card),
+      pile.split("").map((id) => ({ ...card(id), follows: id !== "x" })),
       begun,
       aside,
       SAT,
@@ -454,6 +464,11 @@ describe("the cards before her", () => {
     expect(round("bcde", ["a", "b", "c"])).toEqual(["bc", "abc"]);
     expect(round("cde", ["a", "b", "c"])).toEqual(["c", "abc"]);
     expect(round("de", ["a", "b", "c"])).toEqual(["de", "de"]);
+  });
+
+  it("keeps the next plan's things back until then, however soon they are", () => {
+    expect(round("fghc", ["a", "b", "c"])).toEqual(["c", "abc"]);
+    expect(round("fgh", ["a", "b", "c"])).toEqual(["fgh", "fgh"]);
   });
 
   it("lets something sooner in, and what is put off out", () => {

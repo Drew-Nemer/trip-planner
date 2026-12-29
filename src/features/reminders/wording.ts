@@ -13,7 +13,8 @@ type Plan = Pick<Activity, "title" | "category" | "start_time">;
 type Journey = Pick<Activity, "end_time" | "travel_minutes" | "location"> &
   Plan;
 
-const PLACE_WORDS = "at|in|to|the|up|down|around|through|along|with|over|out";
+const PLACE_WORDS =
+  "at|in|to|the|up|down|around|through|along|with|over|out|home|back";
 /** Plans written as something to do: "Check in at the lodge", "Drive to Stowe". */
 const DOING = new RegExp(
   `^(check in|check out|check into|visit|see|meet|pick up|drop off|explore|try|watch|get|catch|buy|eat|go|head|(?:ski|walk|drive|hike|shop|ride|swim|skate|stroll|climb|sled|run)(?= (?:${PLACE_WORDS})\\b|$))\\b`,

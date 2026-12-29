@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
 import type { BagOnTrip } from "../bags";
-import { guessBag, onlyBagFor, staysIn, waitsFor } from "./where";
+import { bagsToAsk, guessBag, staysIn, sureBagFor, waitsFor } from "./where";
 
 const bag = (
   id: string,
@@ -89,33 +89,70 @@ describe("guessBag", () => {
   });
 });
 
-describe("onlyBagFor", () => {
+describe("sureBagFor", () => {
   const dress = { name: "Black dress", person_id: "ava" };
 
   it("is the one suitcase there is, or the small bag in it", () => {
     const pouch = bag("pouch", "toiletry", "ava", "suitcase");
-    expect(onlyBagFor(dress, [suitcase, pouch])).toBe(suitcase);
+    expect(sureBagFor(dress, [suitcase, pouch])).toBe(suitcase);
     expect(
-      onlyBagFor({ name: "Toothbrush", person_id: "ava" }, [suitcase, pouch]),
+      sureBagFor({ name: "Toothbrush", person_id: "ava" }, [suitcase, pouch]),
     ).toBe(pouch);
   });
 
   it("never is another person's", () => {
     const bens = bag("bens", "suitcase", "ben");
-    expect(onlyBagFor(dress, [suitcase, bens])).toBe(suitcase);
-    expect(onlyBagFor(dress, [bens])).toBeNull();
+    expect(sureBagFor(dress, [suitcase, bens])).toBe(suitcase);
+    expect(sureBagFor(dress, [bens])).toBeNull();
   });
 
   it("is none where there is a choice, or no bag at all", () => {
     const tote = bag("tote", "tote");
-    expect(onlyBagFor(dress, [suitcase, tote])).toBeNull();
-    expect(onlyBagFor(dress, [])).toBeNull();
+    expect(sureBagFor(dress, [suitcase, tote])).toBeNull();
+    expect(sureBagFor(dress, [])).toBeNull();
     expect(
-      onlyBagFor({ ...dress, person_id: null }, [
+      sureBagFor({ ...dress, person_id: null }, [
         suitcase,
         bag("bens", "suitcase", "ben"),
       ]),
     ).toBeNull();
+  });
+});
+
+describe("a thing that could be in several bags", () => {
+  const tote = bag("tote", "tote");
+  const bens = bag("bens", "suitcase", "ben");
+  const all = [suitcase, hers, bens, his, tote];
+  const thing = (name: string, person_id: string | null = null) => ({
+    name,
+    person_id,
+  });
+
+  it("goes in the small bag made for it without a question", () => {
+    expect(sureBagFor(thing("Toothbrush", "ava"), all)).toBe(hers);
+    expect(sureBagFor(thing("Toothbrush", "ben"), all)).toBe(his);
+    expect(sureBagFor(thing("Toothbrush"), all)).toBeNull();
+    expect(sureBagFor(thing("Board game"), all)).toBeNull();
+  });
+
+  it("is asked about with the bags its owner may use", () => {
+    expect(bagsToAsk([thing("Dress", "ava")], all)).toEqual([suitcase, tote]);
+    expect(bagsToAsk([thing("Board game")], all)).toEqual([
+      suitcase,
+      bens,
+      tote,
+    ]);
+    expect(bagsToAsk([thing("Toothbrush")], all)).toEqual(all);
+  });
+
+  it("is asked about together with others", () => {
+    const both = [thing("Dress", "ava"), thing("Jeans", "ben")];
+    expect(bagsToAsk(both, all)).toEqual([suitcase, bens, tote]);
+  });
+
+  it("can go in any bag where none is its owner's", () => {
+    expect(bagsToAsk([thing("Dress", "ava")], [bens])).toEqual([bens]);
+    expect(bagsToAsk([thing("Dress", "ava")], [hers])).toEqual([hers]);
   });
 });
 

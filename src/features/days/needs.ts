@@ -84,6 +84,11 @@ export type Need = {
   once?: string;
   /** The card that waits for as long as this one is there. */
   insteadOf?: string;
+  /**
+   * It came up because the one before it is done. It waits until the cards
+   * before her are done, however soon it is.
+   */
+  follows?: boolean;
 };
 
 /** A day of leaving, with how the check for it stands. */
@@ -390,12 +395,17 @@ function wayFrom({ here, where, who, townOn }: NeedFacts) {
 
 /** When to set off for the next plan, from two hours before it. */
 function leave(facts: NeedFacts): Need[] {
-  const { where, now, townOn, said } = facts;
-  const { next, step } = where;
+  const { where, now, townOn, said, here } = facts;
+  const { next, step, on } = where;
   if (!next?.leaveAt || next.isCheckOut) return [];
   const way = wayFrom(facts);
-  // By the clock they are on their way. The phone may know that they aren't.
-  if (way?.isThere || (step === "on-the-way" && !way?.isStill)) return [];
+  if (way?.isThere) return [];
+  if (step === "on-the-way") {
+    // The clock can't tell whether they left, so the way there stays at hand.
+    const isRiding = on.some(({ plan }) => plan.category === "travel");
+    const hasLeft = here?.moving || (way && !way.isStill);
+    if (isRiding || hasLeft) return [];
+  }
   const { plan, timing } = next;
   // Early, and already there.
   if (said.some((one) => one.plan_id === plan.id && one.leave_on === plan.day))
@@ -412,6 +422,26 @@ function leave(facts: NeedFacts): Need[] {
   const to = journey
     ? (plan.arrives_at ?? plan.location)
     : mapQuery(plan, townOn(plan.day));
+  const toPlace = `${formatDrive(minutes)} to ${placeOf(plan)}`;
+  const words = () => {
+    if (left < 0 && !way && minutes && !journey) {
+      const there = addMinutes(stampOf(now), minutes).slice(11, 16);
+      return {
+        title: toPlace,
+        line: `There at ${formatTime(there)} if you leave now`,
+      };
+    }
+    const distance = isFarther
+      ? `About ${formatDrive(minutes)} from here to ${placeOf(plan)}`
+      : toPlace;
+    return {
+      title:
+        way?.isStill && left <= 0
+          ? "Time to go"
+          : `Leave by ${formatTime(leaveAt.slice(11, 16))}`,
+      line: journey || !minutes ? plan.title : distance,
+    };
+  };
   return [
     {
       // Set aside an hour before, it still comes back for the last half hour.
@@ -419,14 +449,7 @@ function leave(facts: NeedFacts): Need[] {
       first: pressing,
       // Packing for it comes before going there.
       at: next.at,
-      title:
-        way?.isStill && left <= 0
-          ? "Time to go"
-          : `Leave by ${formatTime(leaveAt.slice(11, 16))}`,
-      line:
-        journey || !minutes
-          ? plan.title
-          : `${isFarther ? `About ${formatDrive(minutes)} from here` : formatDrive(minutes)} to ${placeOf(plan)}`,
+      ...words(),
       picture: { of: "thing", thing: "clock" },
       ...(to
         ? {
@@ -499,6 +522,7 @@ function pack(facts: NeedFacts): Need[] {
       picture: { of: "piece", piece },
       button: "Packed",
       act: { does: "pack", piece },
+      follows: true,
     }));
   }
   return [];
@@ -540,6 +564,7 @@ function pickLook(facts: NeedFacts): Need[] {
       picture: { of: "plan", plan: stop.plan },
       button: "Choose",
       act: { does: "open", plan: stop.plan.id, view: "outfits" },
+      follows: true,
     },
   ];
 }
@@ -641,7 +666,7 @@ const AT_ONCE = 3;
 /**
  * The cards before her, and which ones they were when she began. They count
  * down to none before the next ones come up, or the number would rise for all
- * she does. Only something sooner still slips in front.
+ * she does. Only what time brings, such as "Leave by", slips in front.
  */
 export function roundOf(
   pile: Need[],
@@ -649,11 +674,14 @@ export function roundOf(
   aside: Aside,
   today: string,
 ): { cards: Need[]; begun: readonly string[] } {
-  const last = pile.findLastIndex(
-    ({ id }) => begun.includes(id) && aside[id]?.day !== today,
-  );
+  const isLeft = ({ id }: Need) =>
+    begun.includes(id) && aside[id]?.day !== today;
+  const last = pile.findLastIndex(isLeft);
   if (last >= 0) {
-    return { cards: pile.slice(0, Math.min(last + 1, AT_ONCE)), begun };
+    const cards = pile
+      .slice(0, last + 1)
+      .filter((need) => isLeft(need) || !need.follows);
+    return { cards: cards.slice(0, AT_ONCE), begun };
   }
   const cards = pile.slice(0, AT_ONCE);
   return { cards, begun: cards.map(({ id }) => id) };

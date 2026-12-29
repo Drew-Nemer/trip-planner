@@ -26,6 +26,7 @@ import { ViewMenu } from "@/features/packing/room/view-menu";
 import { RoomView } from "@/features/packing/room/view-state";
 import { PackingSelection } from "@/features/packing/selection";
 import { readTripFacts } from "@/features/packing/suggest/read";
+import { WhichBag } from "@/features/packing/which-bag";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { sceneOfTrip } from "@/features/pictures/trip-scenery";
 import { EACH_PERSON } from "@/features/spaces/by-person";
@@ -202,6 +203,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
             <PetsPackingLink spaceKey={spaceKey} tripId={tripId} />
           </PackingRoom>
         </Adding>
+        <WhichBag people={people} />
       </PackingSelection>
     </RoomView>
   );

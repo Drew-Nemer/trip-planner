@@ -125,7 +125,7 @@ export function leftBehind({
     : name;
 }
 
-const wornPiece = (piece: PackingItem): WornPiece => ({
+export const wornPiece = (piece: PackingItem): WornPiece => ({
   id: piece.id,
   name: piece.name,
   slot: slotFor(piece),

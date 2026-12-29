@@ -125,6 +125,22 @@ describe("what is worn", () => {
       "Dinner Sunday at 7, red dress, gold heels",
       ["plan 07: Dinner at 7", "wear, on red dress, gold heels"],
     ],
+    [
+      "Put the turtleneck and jeans together for the ferry",
+      ["wear, on the turtleneck, jeans, for the ferry"],
+    ],
+    [
+      "Can you put together the turtleneck, jeans and boots for skating?",
+      ["wear, on the turtleneck, jeans, boots, for skating"],
+    ],
+    [
+      "Pair the black dress with the gold heels for dinner Friday",
+      ["wear, on the black dress, the gold heels, for dinner Friday"],
+    ],
+    [
+      "Use the red dress for dinner and pack a hat",
+      ["wear, on the red dress, for dinner", "pack: a hat"],
+    ],
     ["Take off the scarf", ["wear, off the scarf"]],
     ["Take the boots off the dinner look", ["wear, off the boots, for dinner"]],
     ["Add pearls to Saturday's outfit", ["wear, on pearls, for Saturday's"]],
@@ -154,6 +170,14 @@ describe("what is worn", () => {
       ["plan 07: Shopping for boots, a hat"],
     ],
     ["What should I wear to dinner?", ["asked: What should I wear to dinner?"]],
+    [
+      "Put together a playlist for the drive on Sunday",
+      ["plan 07: Put together a playlist for the drive"],
+    ],
+    [
+      "Pick up a dress for dinner Friday",
+      ["plan 05: Pick up a dress for dinner"],
+    ],
   ])("is not: %s", (text, expected) => {
     expect(told(text)).toEqual(expected);
   });
@@ -166,6 +190,17 @@ describe("what is worn", () => {
     expect(isTold("Black dress and gold heels to dinner")).toBe(true);
     expect(isTold("Dinner with Sam")).toBe(false);
     expect(isTold("Dinner with the girls")).toBe(false);
+  });
+
+  it("is told where a plan is added, once it says what for", () => {
+    const isTold = (text: string) => isTelling(text, "plan", around);
+    expect(isTold("Black dress and gold heels for dinner")).toBe(true);
+    expect(isTold("Put the turtleneck and jeans together for lunch")).toBe(
+      true,
+    );
+    expect(isTold("Buy boots and gloves for the hike")).toBe(false);
+    expect(isTold("Dress for dinner Friday")).toBe(false);
+    expect(isTelling("Hat and gloves for skating", "pack", around)).toBe(false);
   });
 });
 
@@ -210,6 +245,24 @@ describe("what is told of plans", () => {
       "we have to leave by 9 on Monday and check out before that",
       ["plan 08: leave by 9", "plan 08: check out before that"],
     ],
+  ])("%s", (text, expected) => {
+    expect(told(text)).toEqual(expected);
+  });
+});
+
+describe("what is wished for", () => {
+  it.each([
+    ["Can we have dinner at 8 on Sunday?", ["plan 07: dinner at 8"]],
+    ["Can we go skating Sunday?", ["plan 07: skating"]],
+    [
+      "We could have lunch at the lodge Sunday",
+      ["plan 07: lunch at the lodge"],
+    ],
+    [
+      "Wait at the hotel for Sam at 3",
+      ["plan 05: Wait at the hotel for Sam at 3"],
+    ],
+    ["Changing of the guard on Sunday", ["plan 07: Changing of the guard"]],
   ])("%s", (text, expected) => {
     expect(told(text)).toEqual(expected);
   });
@@ -268,6 +321,42 @@ describe("what changes", () => {
     ],
     ["change dinner to Prohibition Pig", ["change: dinner > Prohibition Pig"]],
     ["let's do lunch at 1 instead of 12", ["change: lunch > 1"]],
+    ["Can we push dinner to eight?", ["change: dinner > 8"]],
+    ["Can we do dinner at 8 instead of 7", ["change: dinner > 8"]],
+    ["Could we maybe move the spa to Sunday?", ["change: the spa > Sunday"]],
+    ["What if we move the spa to 8?", ["change: the spa > 8"]],
+    ["Is it possible to push dinner to 8?", ["change: dinner > 8"]],
+    ["Maybe push the spa to eight", ["change: the spa > 8"]],
+    ["We might move the spa to 8", ["change: the spa > 8"]],
+    ["I'd like to move the spa to 8", ["change: the spa > 8"]],
+    ["We're moving the spa to Sunday at 3", ["change: the spa > Sunday at 3"]],
+    ["I moved dinner to 8", ["change: dinner > 8"]],
+    ["The spa is at 8 now", ["change: The spa > 8"]],
+    ["Make the spa 8 instead", ["change: the spa > 8"]],
+    ["Can we skip the museum?", ["drop: the museum"]],
+    ["Can you move dinner to 8?", ["change: dinner > 8"]],
+    ["We cancelled the spa", ["drop: the spa"]],
+    [
+      "Museum around ten, wait no make that eleven",
+      ["plan 05: Museum at 10", "change: that > 11"],
+    ],
+    [
+      "Museum around ten wait no make that eleven",
+      ["plan 05: Museum at 10", "change: that > 11"],
+    ],
+    [
+      "Museum Sunday at ten. No, eleven thirty.",
+      ["plan 07: Museum at 10", "change: that > at 11:30"],
+    ],
+    [
+      "Skiing Saturday, sorry, Sunday morning",
+      ["plan 06: Skiing", "change: that > Sunday morning"],
+    ],
+    [
+      "Somebody has to print the tickets by Thursday",
+      ["todo: print the tickets by Thursday"],
+    ],
+    ["We should call the hotel", ["todo: call the hotel"]],
     ["make it 8", ["change: it > 8"]],
     ["cancel the spa", ["drop: the spa"]],
     ["the snowshoe tour got cancelled", ["drop: the snowshoe tour"]],
@@ -291,6 +380,10 @@ describe("what is no news", () => {
     ["I'm so excited for Friday!", []],
     ["That's it, thanks", []],
     ["What do I still need to pack?", ["asked: What do I still need to pack?"]],
+    ["Is dinner at 8?", ["asked: Is dinner at 8?"]],
+    ["Should we bring an umbrella?", ["asked: Should we bring an umbrella?"]],
+    ["Can we check in early?", ["asked: Can we check in early?"]],
+    ["Wait no", []],
     [
       "The weather looks lovely. Dinner at 7",
       ["unread: The weather looks lovely", "plan 05: Dinner at 7"],

@@ -16,7 +16,18 @@ const HEARD: [question: string, ask: Ask][] = [
     { ask: "leave", what: "the spa" },
   ],
   ["What time should we leave?", { ask: "leave" }],
+  [
+    "When do we leave the hotel on Monday?",
+    { ask: "leave", day: "on Monday", from: "the hotel" },
+  ],
+  ["What time are we leaving Sunday?", { ask: "leave", day: "Sunday" }],
+  ["When do we leave the hotel?", { ask: "leave", from: "the hotel" }],
+  [
+    "When does the train leave on Friday?",
+    { ask: "when", what: "the train on Friday" },
+  ],
   ["What time is dinner on Friday?", { ask: "when", what: "dinner on Friday" }],
+  ["Is dinner at 8?", { ask: "when", what: "dinner" }],
   ["When's the spa?", { ask: "when", what: "the spa" }],
   ["when does the ski lesson start", { ask: "when", what: "the ski lesson" }],
   ["When do we check in?", { ask: "when", what: "check in" }],

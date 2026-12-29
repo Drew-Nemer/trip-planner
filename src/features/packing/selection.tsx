@@ -30,8 +30,9 @@ import {
 } from "./actions";
 import type { BagOnTrip } from "./bags";
 import { readDrop } from "./drop";
+import { inNoBag } from "./group";
 import { type Leg, type Place, placeOf } from "./leg";
-import { onlyBagFor } from "./room/where";
+import { bagsToAsk, sureBagFor } from "./room/where";
 
 /**
  * What changes about some things, by id, shown before it is saved. A thing
@@ -73,6 +74,15 @@ type Ticked = {
   moved: Before[];
 };
 
+/** Things that were ticked before anyone said which bag they are in. */
+type Asking = {
+  items: PackingItem[];
+  /** The bags they could be in. */
+  among: BagOnTrip[];
+  /** What was tapped, which the question stands beside. */
+  beside: { on: Element | null; getBoundingClientRect: () => DOMRect };
+};
+
 type Selection = {
   spaceKey: string;
   tripId: string;
@@ -101,10 +111,14 @@ type Selection = {
     action: () => Promise<unknown>,
     undo?: () => Promise<unknown>,
   ) => void;
-  /** Ticks one thing, or unticks it, wherever it is. */
+  /** Ticks one thing, or unticks it. In no bag, it goes in one or she is asked. */
   tick: (id: string, packed: boolean) => void;
-  /** Ticks everything named here, with one Undo. */
+  /** Ticks everything named here, with one Undo, and is done picking. */
   tickAll: (ids: string[], where?: string) => void;
+  /** Which bag it is, while that is asked. See `WhichBag`. */
+  asking: Asking | null;
+  /** Null is no bag yet. Without an answer nothing is ticked. */
+  answer: (bagId?: string | null) => void;
   /** Packs one thing in a bag. */
   putIn: (id: string, bagId: string) => void;
   /**
@@ -136,11 +150,26 @@ const IN_A_ROW_MS = 1200;
 const CARRIED_FAR = 24;
 const things = (count: number) =>
   `${count} ${count === 1 ? "thing" : "things"}`;
+/** "Board game", or "3 things". */
+export const nameOf = (some: PackingItem[]) =>
+  some.length === 1 ? some[0].name : things(some.length);
 const inBag = (bagId: string | null): Destination => ({
   bagId,
   newBag: null,
   pocket: null,
 });
+
+/** What a question about the thing that was just tapped stands beside. */
+function besideOf(tapped: Element | null): Asking["beside"] {
+  const on = tapped?.closest("button, li") ?? tapped;
+  const was = on?.getBoundingClientRect() ?? new DOMRect();
+  return {
+    on,
+    // A find is gone from its line once it is tapped.
+    getBoundingClientRect: () =>
+      on?.isConnected ? on.getBoundingClientRect() : was,
+  };
+}
 
 /** Runs a save that nothing hangs on, and only answers whether it worked. */
 async function tried(save: () => Promise<unknown>): Promise<boolean> {
@@ -209,7 +238,9 @@ export function PackingSelection({
           })),
     });
   }, []);
+  const [asking, setAsking] = useState<Asking | null>(null);
   const pressed = useRef({ x: 0, y: 0 });
+  const tapped = useRef<Element | null>(null);
   const carried = useRef(0);
 
   useOnlyNotice(notice, () => setNotice(null));
@@ -327,7 +358,7 @@ export function PackingSelection({
         to.newBag ??
         [...bags, ...more].find(({ id }) => id === to.bagId)?.name ??
         null;
-      const what = some.length === 1 ? some[0].name : things(some.length);
+      const what = nameOf(some);
       const where = to.pocket ? `${bag}, ${to.pocket}` : bag;
       const text = !bag
         ? `Took ${what} out${packed === undefined ? " of the bag" : ""}`
@@ -374,32 +405,73 @@ export function PackingSelection({
     (id, bagId) => moveThese([id], inBag(bagId), true),
     [moveThese],
   );
+  /**
+   * Packs things. One that is in no bag goes in the bag that is clearly meant,
+   * else in the one she says. That is asked once, before anything is ticked.
+   */
+  const pack = useCallback(
+    (some: PackingItem[], where?: string, said?: string | null) => {
+      const loose = bags.length > 0 ? inNoBag(some, bags) : [];
+      const unsure = loose.filter((item) => !sureBagFor(item, bags));
+      if (unsure.length > 0 && said === undefined) {
+        const beside = besideOf(tapped.current);
+        const among = bagsToAsk(unsure, bags);
+        // A second tap on the same thing takes the question back.
+        setAsking((now) =>
+          now?.beside.on === beside.on ? null : { items: some, among, beside },
+        );
+        return;
+      }
+      const parts = new Map<string | null, PackingItem[]>();
+      for (const item of some) {
+        const to = loose.includes(item)
+          ? (sureBagFor(item, bags)?.id ?? said ?? null)
+          : null;
+        parts.set(to, [...(parts.get(to) ?? []), item]);
+      }
+      for (const [bagId, part] of parts) {
+        if (bagId) {
+          const ids = part.map(({ id }) => id);
+          moveThese(ids, inBag(bagId), true, bagId !== said);
+          continue;
+        }
+        const at = where ?? (part.length === 1 ? part[0].bag : null);
+        const into = part.some((item) => loose.includes(item))
+          ? ", no bag yet"
+          : at
+            ? ` in ${at}`
+            : "";
+        tickThese(part, true, `Packed ${nameOf(part)}${into}`);
+      }
+      if (selecting) stop();
+    },
+    [bags, moveThese, tickThese, selecting, stop],
+  );
+  const answer = useCallback<Selection["answer"]>(
+    (bagId) => {
+      setAsking(null);
+      if (asking && bagId !== undefined) pack(asking.items, undefined, bagId);
+    },
+    [asking, pack],
+  );
   const tick = useCallback<Selection["tick"]>(
     (id, packed) => {
       const item = items.find((one) => one.id === id);
       if (!item || item.packed === packed) return;
-      const only =
-        packed && !bags.some(({ id }) => id === item.bag_id)
-          ? onlyBagFor(item, bags)
-          : null;
-      if (only) return moveThese([id], inBag(only.id), true, true);
-      const text = packed
-        ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : bags.length > 0 ? ", no bag yet" : ""}`
-        : `Took ${item.name} out`;
-      tickThese([item], packed, text);
+      if (packed) pack([item]);
+      else tickThese([item], false, `Took ${item.name} out`);
     },
-    [items, bags, moveThese, tickThese],
+    [items, pack, tickThese],
   );
   const tickAll = useCallback<Selection["tickAll"]>(
     (ids, where) => {
       const some = items.filter(
         ({ id, packed }) => ids.includes(id) && !packed,
       );
-      if (some.length === 0) return;
-      const text = `Packed ${things(some.length)}${where ? ` in ${where}` : ""}`;
-      tickThese(some, true, text);
+      if (some.length > 0) pack(some, where);
+      else stop();
     },
-    [items, tickThese],
+    [items, pack, stop],
   );
 
   /** Something was carried to a bag, or back out of one. */
@@ -445,6 +517,8 @@ export function PackingSelection({
       run,
       tick,
       tickAll,
+      asking,
+      answer,
       putIn,
       move,
       show: showChanges,
@@ -468,6 +542,8 @@ export function PackingSelection({
       run,
       tick,
       tickAll,
+      asking,
+      answer,
       putIn,
       move,
       showChanges,
@@ -481,6 +557,10 @@ export function PackingSelection({
         <div
           onPointerDownCapture={(event) => {
             pressed.current = { x: event.clientX, y: event.clientY };
+            if (event.target instanceof Element) tapped.current = event.target;
+          }}
+          onKeyDownCapture={({ target }) => {
+            if (target instanceof Element) tapped.current = target;
           }}
           onPointerUpCapture={(event) => {
             const { x, y } = pressed.current;
@@ -488,37 +568,37 @@ export function PackingSelection({
           }}
         >
           {children}
-        </div>
-        {/* Above the count at the foot of a list, and at the head of an open
-            bag, whose front is where the thing just landed. */}
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
-          <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
-            {saving && !notice && (
-              <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">
-                Saving…
-              </output>
-            )}
-            {notice && (
-              <output
-                className={`pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-3 rounded-full bg-foreground py-1.5 pl-4 text-sm font-medium text-background shadow-lg ${notice.undo ? "pr-1.5" : "pr-4"}`}
-              >
-                <span className="min-w-0 truncate py-1.5">{notice.text}</span>
-                {notice.undo && (
-                  <button
-                    type="button"
-                    className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
-                    onClick={() => {
-                      const { undo } = notice;
-                      setNotice(null);
-                      undo?.();
-                    }}
-                  >
-                    Undo
-                  </button>
-                )}
-              </output>
-            )}
-            {selecting && <SelectionBar />}
+          {/* Above the count at the foot of a list, and at the head of an open
+              bag, whose front is where the thing just landed. */}
+          <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
+            <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
+              {saving && !notice && (
+                <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">
+                  Saving…
+                </output>
+              )}
+              {notice && (
+                <output
+                  className={`pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-3 rounded-full bg-foreground py-1.5 pl-4 text-sm font-medium text-background shadow-lg ${notice.undo ? "pr-1.5" : "pr-4"}`}
+                >
+                  <span className="min-w-0 truncate py-1.5">{notice.text}</span>
+                  {notice.undo && (
+                    <button
+                      type="button"
+                      className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
+                      onClick={() => {
+                        const { undo } = notice;
+                        setNotice(null);
+                        undo?.();
+                      }}
+                    >
+                      Undo
+                    </button>
+                  )}
+                </output>
+              )}
+              {selecting && <SelectionBar />}
+            </div>
           </div>
         </div>
       </DragArea>
@@ -560,10 +640,7 @@ function SelectionBar() {
           <button
             type="button"
             className="btn btn-quiet min-h-10 px-3.5 whitespace-nowrap"
-            onClick={() => {
-              tickAll(ids);
-              stop();
-            }}
+            onClick={() => tickAll(ids)}
           >
             <PackageCheck className="size-4" aria-hidden />
             Packed
