@@ -1,3 +1,4 @@
+import { Undo2 } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { type CSSProperties, useOptimistic, useTransition } from "react";
@@ -13,12 +14,13 @@ import { planObject } from "@/features/plan-panel/track";
 import type { Figure } from "@/features/spaces/avatar";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
+import { formatTime } from "@/lib/dates";
 import { reachStep } from "./actions";
 import styles from "./leaving.module.css";
 import type { Leaving } from "./leavings";
 import { standingBag } from "./pictures";
 import { hasSetOff, type Said, STEPS, type Step, stepNow } from "./steps";
-import { clock, onTheTicket, outBy } from "./words";
+import { onTheTicket, outBy } from "./words";
 
 /** Someone who is leaving, in what they have on. */
 export type Leaver = {
@@ -47,6 +49,7 @@ export function AllIn({
   word,
   directions,
   onward,
+  onStep,
   back,
   ...outside
 }: Parameters<typeof Outside>[0] & {
@@ -62,6 +65,8 @@ export function AllIn({
   /** The way to where they set off from, and to where they go after it. */
   directions: string | null;
   onward: string | null;
+  /** They have moved on, so what came before is no longer the last tap. */
+  onStep: () => void;
   back: string;
 }) {
   const { bags } = outside;
@@ -88,6 +93,7 @@ export function AllIn({
   function reach(step: Step, isReached: boolean) {
     if (!ride) return;
     const on = { day: leaving.day, planId: ride.id };
+    onStep();
     startTransition(async () => {
       say({ step, reached: isReached });
       const worked = await saved(() =>
@@ -102,7 +108,7 @@ export function AllIn({
     });
   }
 
-  const time = ride?.start_time && clock(ride.start_time);
+  const time = ride?.start_time && formatTime(ride.start_time);
   const ticket = ride && onTheTicket(ride);
   const by = outBy(leaving);
   return (
@@ -138,7 +144,7 @@ export function AllIn({
                 <Image
                   src={planObject(ride)}
                   alt=""
-                  className="h-13 w-16 shrink-0 object-contain"
+                  className="h-13 w-16 shrink-0 object-contain max-[21rem]:hidden"
                 />
               </>
             )}
@@ -149,8 +155,12 @@ export function AllIn({
                 {reached ? STEPS[reached].reached : "On the way"}
               </p>
               {reached && byHand && (
-                <button type="button" onClick={() => reach(reached, false)}>
-                  Undo
+                <button
+                  type="button"
+                  aria-label="Undo"
+                  onClick={() => reach(reached, false)}
+                >
+                  <Undo2 className="size-5" aria-hidden />
                 </button>
               )}
               <button
