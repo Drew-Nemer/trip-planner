@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, Undo2 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { frost, PackCount, PackShelf } from "@/components/kit/day";
 import { DragPiece, SwipeRow } from "@/components/kit/motion";
 import type { OutfitLinks } from "@/features/outfits/queries";
@@ -30,7 +30,7 @@ import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
 import type { RoomGroup } from "./state";
 import { artFor } from "./thing-art";
-import { Offer, TypeIn } from "./type-in";
+import { Finds, TypeIn } from "./type-in";
 import type { Typing } from "./use-typing";
 import { useRoom } from "./view-state";
 
@@ -59,6 +59,9 @@ const NOTHING: Record<PackingShow, string> = {
   loose: "Everything here is in a bag",
 };
 
+/** By then the first row has slid open and shut, in milliseconds. */
+const NUDGED = 2000;
+
 /** How many pictures stand on the line that folds away what is packed. */
 const PEEK = 6;
 
@@ -76,6 +79,7 @@ export function BagList({
   leftBehind,
   onEdit,
   empty,
+  more,
   children,
 }: {
   /** Null is the whole trip. */
@@ -90,6 +94,8 @@ export function BagList({
   onEdit: (id: string) => void;
   /** What stands here while nothing is on the list. */
   empty: ReactNode;
+  /** What to add, under the line while nothing is typed. */
+  more: ReactNode;
   children?: ReactNode;
 }) {
   const { items: all, bags, leg, selecting } = usePacking();
@@ -155,10 +161,24 @@ export function BagList({
     });
   }
   const count = progress(here);
-  const first = blocks
-    .flatMap(({ sections }) => sections.flatMap(({ items }) => items))
-    .find((item) => !item.packed)?.id;
-  const [nudge] = useFirstTime("swipe-to-pack", Boolean(first) && !selecting);
+  // The same thing can be under two looks, but only one row shows the way.
+  const [first] = blocks.flatMap(({ key, sections }) =>
+    sections
+      .flatMap(({ items }) => items)
+      .filter((item) => !item.packed)
+      .map((item) => `${key} ${item.id}`),
+  );
+  const [nudge, endNudge] = useFirstTime(
+    "swipe-to-pack",
+    Boolean(first) && !selecting && !typing.open,
+    { touch: true },
+  );
+  // Once is enough: it does not play again for the next row.
+  useEffect(() => {
+    if (!nudge) return;
+    const over = window.setTimeout(endNudge, NUDGED);
+    return () => window.clearTimeout(over);
+  }, [nudge, endNudge]);
   const nameOf = (lookId: string) =>
     links.outfits.find(({ id }) => id === lookId)?.name;
   /** `under` is the heading, which a row need not say again. */
@@ -182,7 +202,7 @@ export function BagList({
       }
       // A look's pieces can be in other bags than the one being looked at.
       showBag={bag ? item.bag_id !== bag.id : state.group !== "bag"}
-      nudge={nudge && item.id === first}
+      nudge={nudge && `${under} ${item.id}` === first}
       onEdit={() => onEdit(item.id)}
     />
   );
@@ -190,30 +210,21 @@ export function BagList({
   return (
     <div className={styles.list} data-foot={selecting ? "picking" : "count"}>
       <RoomPicture />
-      {all.length === 0 ? (
+      {all.length === 0 && !typing.open ? (
         empty
       ) : (
         <div className={cn(frost("open"), styles.sheet)}>
           {!selecting && (
-            <TypeIn
-              typing={typing}
-              into={bag?.name ?? null}
-              className="pt-3 pb-2"
-            />
-          )}
-          {typing.offers.length > 0 && (
-            <ul
-              aria-label="Add"
-              className="-mx-1 flex gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]"
+            <div
+              data-adding
+              className="grid grid-cols-[minmax(0,1fr)] gap-2 pt-3 pb-2"
             >
-              {typing.offers.map((name) => (
-                <li key={name} className="shrink-0">
-                  <Offer name={name} onAdd={() => typing.add(name)} />
-                </li>
-              ))}
-            </ul>
+              <TypeIn typing={typing} />
+              {typing.open &&
+                (typing.value.trim() ? <Finds typing={typing} listed /> : more)}
+            </div>
           )}
-          {blocks.length === 0 && !finding && (
+          {blocks.length === 0 && !typing.open && (
             <p className="py-6 text-center text-muted-foreground">
               {NOTHING[state.show]}
             </p>
@@ -409,7 +420,7 @@ const IN_HAND =
 
 /** A swipe to the right packs, one to the left takes out, everywhere. */
 const SWIPES = {
-  pack: { label: "Packed", icon: Check },
+  pack: { label: "Pack", icon: Check },
   out: { label: "Take out", icon: Undo2, tone: "plain" as const },
 };
 

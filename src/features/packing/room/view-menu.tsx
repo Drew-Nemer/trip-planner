@@ -231,12 +231,16 @@ export function ViewMenu({
             </button>
           )}
           {bag && (
-            <div className="flex min-h-11 items-center text-[15px] font-semibold">
-              <span className="as-typed min-w-0 flex-1 truncate">
+            <EditBag
+              bag={bag}
+              people={people}
+              className={ACTION}
+              onGone={close}
+            >
+              <span className="as-typed min-w-0 truncate">
                 Change {bag.name}
               </span>
-              <EditBag bag={bag} people={people} />
-            </div>
+            </EditBag>
           )}
           {leg === "home" ? (
             <LegButton to="out" className={ACTION} onDone={close}>

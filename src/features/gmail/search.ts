@@ -1,9 +1,9 @@
 import "server-only";
 import { saysCancelled } from "@/features/confirmations/cancelled";
+import type { Around } from "@/features/confirmations/dates";
 import { bookingLink } from "@/features/confirmations/links";
 import { markedBookings } from "@/features/confirmations/marked";
 import {
-  type Around,
   findConfirmation,
   findPhone,
   plainText,

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
@@ -179,11 +179,11 @@ export function BagFields({ bag, people }: { bag?: Bag; people: Person[] }) {
  * new one. A new bag is saved to the household, ready for the next trip.
  */
 export function AddBag({ people }: { people: Person[] }) {
-  const { spaceKey, tripId, more, run } = usePacking();
+  const { spaceKey, tripId, more, run, say } = usePacking();
   return (
     <Sheet
       title="Add a bag"
-      triggerClassName="chip press cursor-pointer"
+      triggerClassName="chip press min-h-11 cursor-pointer"
       trigger={
         <>
           <Plus className="size-4" aria-hidden />
@@ -224,7 +224,11 @@ export function AddBag({ people }: { people: Person[] }) {
         </div>
       )}
       <ActionForm
-        action={createBag.bind(null, spaceKey, tripId)}
+        action={async (form) => {
+          const made = await createBag(spaceKey, tripId, form);
+          if (made.ok) say(`${form.get("name")} is coming`);
+          return made;
+        }}
         submitLabel="Add bag"
         className="space-y-4"
       >
@@ -235,16 +239,35 @@ export function AddBag({ people }: { people: Person[] }) {
   );
 }
 
-/** The pencil on a bag's heading: change the bag, leave it home, delete it. */
-export function EditBag({ bag, people }: { bag: Bag; people: Person[] }) {
+const PENCIL =
+  "-my-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-foreground/5 hover:text-foreground";
+
+/**
+ * Change a bag, leave it home, or delete it: a pencil on its heading, or
+ * whatever else is given to tap.
+ */
+export function EditBag({
+  bag,
+  people,
+  className = PENCIL,
+  children = <Pencil className="size-4" aria-hidden />,
+  onGone,
+}: {
+  bag: Bag;
+  people: Person[];
+  className?: string;
+  children?: ReactNode;
+  /** Once it is not coming any more. */
+  onGone?: () => void;
+}) {
   const { spaceKey, tripId, items, run } = usePacking();
   const inside = items.filter((item) => item.bag_id === bag.id);
   return (
     <Sheet
       title="Edit bag"
       triggerLabel={`Edit ${bag.name}`}
-      triggerClassName="-my-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-      trigger={<Pencil className="size-4" aria-hidden />}
+      triggerClassName={className}
+      trigger={children}
     >
       <ActionForm
         action={updateBag.bind(null, spaceKey, bag.id)}
@@ -252,8 +275,11 @@ export function EditBag({ bag, people }: { bag: Bag; people: Person[] }) {
         className="space-y-4"
         footer={
           <ConfirmButton
-            action={deleteBag.bind(null, spaceKey, bag.id)}
-            confirmLabel="Tap again to delete for good"
+            action={async () => {
+              await deleteBag(spaceKey, bag.id);
+              onGone?.();
+            }}
+            confirmLabel="Delete, and keep what’s in it"
           >
             Delete
           </ConfirmButton>
@@ -275,6 +301,7 @@ export function EditBag({ bag, people }: { bag: Bag; people: Person[] }) {
               },
             );
             event.currentTarget.closest("dialog")?.close();
+            onGone?.();
           }}
         >
           Leave it home this trip

@@ -1,17 +1,27 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RememberSpace } from "@/components/resume-link";
+import { NewTrip } from "@/features/first-look/new-trip";
+import {
+  SCENE_CORNER,
+  ScenePage,
+  SceneTitle,
+  SceneTop,
+} from "@/features/first-look/scene-page";
+import { Stander } from "@/features/first-look/stander";
 import type { BagKind } from "@/features/packing/bags";
 import { listHouseholdBags } from "@/features/packing/queries";
 import { listPets } from "@/features/pets/queries";
 import { setAvatar } from "@/features/spaces/actions";
+import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
 import { NO_NAME } from "@/features/spaces/names";
+import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
 import { listPeople } from "@/features/spaces/queries";
 import { keepUsual, sayName, startFirstTrip } from "@/features/welcome/actions";
 import { AlongStep } from "@/features/welcome/along-step";
 import { StepFrame } from "@/features/welcome/step-frame";
-import { TripStep } from "@/features/welcome/trip-step";
 import { YouStep } from "@/features/welcome/you-step";
 import type { Person } from "@/lib/database.types";
 import { routes, WELCOME_STEPS } from "@/lib/routes";
@@ -46,16 +56,19 @@ export default async function WelcomePage({
       {step === "along" ? (
         <Along spaceKey={spaceKey} me={me} />
       ) : step === "trip" ? (
-        <StepFrame
-          at={3}
-          of={WELCOME_STEPS.length}
+        <NewTrip
           title="Where to first?"
-          about="A place and rough dates are enough to start. Both can change."
-          back={routes.welcome(spaceKey, "along")}
-          skip={routes.space(spaceKey)}
-        >
-          <TripStep onStart={startFirstTrip.bind(null, spaceKey)} />
-        </StepFrame>
+          top={
+            <SceneTop
+              back={routes.welcome(spaceKey, "along")}
+              at={3}
+              of={WELCOME_STEPS.length}
+              end={<Skip href={routes.space(spaceKey)} />}
+            />
+          }
+          figure={figureOf(me.avatar)}
+          onStart={startFirstTrip.bind(null, spaceKey)}
+        />
       ) : (
         <StepFrame
           at={1}
@@ -82,21 +95,35 @@ async function Along({ spaceKey, me }: { spaceKey: string; me: Person }) {
     listPets(spaceKey),
   ]);
   return (
-    <StepFrame
-      at={2}
-      of={WELCOME_STEPS.length}
-      title="What usually comes along?"
-      about="Tap what you bring on most trips. It’s ready for every one after."
-      back={routes.welcome(spaceKey)}
-      skip={routes.welcome(spaceKey, "trip")}
-    >
+    <ScenePage scene="countryside">
+      <SceneTop
+        back={routes.welcome(spaceKey)}
+        at={2}
+        of={WELCOME_STEPS.length}
+        end={<Skip href={routes.welcome(spaceKey, "trip")} />}
+      />
+      <SceneTitle>What usually comes along?</SceneTitle>
       <AlongStep
         bags={bags
           .filter((bag) => bag.person_id === me.id)
           .map((bag) => bag.kind as BagKind)}
-        pets={pets.map((pet) => pet.kind)}
+        pets={pets.map(({ kind, name }) => ({ kind, name }))}
         onKeep={keepUsual.bind(null, spaceKey, me.id)}
-      />
-    </StepFrame>
+      >
+        <Stander
+          looks={PLAIN_CLOTHES}
+          figure={figureOf(me.avatar)}
+          tall={336}
+        />
+      </AlongStep>
+    </ScenePage>
+  );
+}
+
+function Skip({ href }: { href: string }) {
+  return (
+    <Link href={href} className={SCENE_CORNER}>
+      Skip
+    </Link>
   );
 }

@@ -28,6 +28,7 @@ export function DressingRoom({
   name,
   view = "mountains",
   weather,
+  instead,
   children,
 }: {
   /** The look's name. */
@@ -35,6 +36,8 @@ export function DressingRoom({
   view?: View;
   /** What the weather will be, if it is known. */
   weather?: ReactNode;
+  /** Another way to be dressed, offered for as long as she has nothing on. */
+  instead?: ReactNode;
   /** The strip on top. */
   children?: ReactNode;
 }) {
@@ -79,6 +82,7 @@ export function DressingRoom({
         <LookLock className={styles.lockPlace} />
         <div className={styles.besideHer}>
           <ChoiceStack />
+          {room.bare && !room.locked && instead}
           {weather}
         </div>
         {wide !== true && (

@@ -1,9 +1,18 @@
 import { z } from "zod";
+import { readChanged } from "./changed-fields";
 
 /** What every form action reports back to the form that called it. */
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 export const ok: ActionResult = { ok: true };
+
+/** For a change to something that was deleted on another phone meanwhile. */
+export function deletedMeanwhile(what: string): ActionResult {
+  return {
+    ok: false,
+    error: `This ${what} was deleted on another device, so there is nothing to save to. What you typed is still here to copy.`,
+  };
+}
 
 /** A form field that may be left blank; blank is stored as null. */
 export function blankable<T extends z.ZodType>(schema: T) {
@@ -22,13 +31,36 @@ export const id = z.uuid();
 /**
  * Validates a submitted form against a schema. Returns the parsed values, or
  * a result naming the first field that failed, ready to hand back to the form.
+ *
+ * To add something, use `data`. To edit something, write only `changes`, so
+ * that what someone else changed meanwhile is kept. It is null when nothing
+ * was changed.
  */
-export function parseForm<T extends z.ZodType>(
+export function parseForm<T extends z.ZodObject>(
   schema: T,
   formData: FormData,
-): { data: z.infer<T> } | { failure: ActionResult } {
+):
+  | {
+      data: z.infer<T>;
+      changes: Partial<z.infer<T>> | null;
+      changed: (field: keyof z.infer<T> & string) => boolean;
+    }
+  | { failure: ActionResult } {
   const parsed = schema.safeParse(Object.fromEntries(formData));
-  if (parsed.success) return { data: parsed.data };
+  if (parsed.success) {
+    const changed = readChanged(formData);
+    const changes = Object.entries(parsed.data).filter(([name]) =>
+      changed(name),
+    );
+    return {
+      data: parsed.data,
+      changes:
+        changes.length > 0
+          ? (Object.fromEntries(changes) as Partial<z.infer<T>>)
+          : null,
+      changed,
+    };
+  }
   const issue = parsed.error.issues[0];
   const field = String(issue.path[0] ?? "form").replaceAll("_", " ");
   return {

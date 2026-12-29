@@ -1,14 +1,15 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { frost } from "@/components/kit/day/frost";
 import cafe from "@/features/pictures/buildings/cafe.webp";
 import house from "@/features/pictures/buildings/house.webp";
 import viewpoint from "@/features/pictures/buildings/viewpoint.webp";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import trips from "@/features/trips/trip-pictures.module.css";
 import { useSeenTrip } from "./seen-trip";
 
 const BLOCK = "rounded bg-line";
-const ROWS = ["first", "second"];
 const COLUMNS = ["one", "two", "three"];
 
 /** The calendar on its way: its days side by side, with a few plans in them. */
@@ -39,9 +40,26 @@ function CardsShape() {
   );
 }
 
+/** The to-dos on their way: the trip's scenery, and the panel they stand on. */
+function TodosShape() {
+  const seen = useSeenTrip(usePathname().split("/")[4]);
+  return (
+    <>
+      {seen?.scene && (
+        <SceneryPicture
+          scene={seen.scene}
+          className="scene-arrives fixed inset-0 -z-1 h-lvh w-full"
+        />
+      )}
+      <div className={`${frost("open")} h-39 max-w-2xl rounded-3xl`} />
+    </>
+  );
+}
+
 /** The outline of whichever of the trip's reading pages is on its way. */
 export function TripPageShape() {
   const area = usePathname().split("/")[5];
+  if (area === "todos") return <TodosShape />;
   return (
     <div className="animate-pulse">
       {area === "schedule" ? <CalendarShape /> : <CardsShape />}
@@ -49,29 +67,17 @@ export function TripPageShape() {
   );
 }
 
-/** The list of trips on its way: the next one large, the others a line each. */
+/** Your trips on their way: a piece of sky and snow for each, and its name. */
 export function TripListShape() {
   return (
-    <div className="animate-pulse">
-      <div className="card p-5">
-        <div className="flex justify-between gap-3">
-          <div className={`h-9 w-3/5 ${BLOCK}`} />
-          <div className="h-7 w-20 rounded-full bg-line/70" />
-        </div>
-        <div className={`mt-3 h-4 w-2/5 ${BLOCK}`} />
-        <div className="mt-2 h-4 w-1/3 rounded bg-line/70" />
-        <div className="mt-6 h-1.5 rounded-full bg-line" />
-      </div>
-      {ROWS.map((row) => (
-        <div
-          key={row}
-          className="flex min-h-16 items-center gap-3 border-b border-line px-1 py-3"
-        >
-          <div className="flex-1 space-y-2">
-            <div className={`h-4 w-1/2 ${BLOCK}`} />
-            <div className="h-3.5 w-2/3 rounded bg-line/70" />
+    <div className={trips.trips} aria-hidden>
+      {COLUMNS.map((column) => (
+        <div key={column} className={trips.trip}>
+          <div className="absolute inset-0 bg-linear-to-b from-[#cfe0ea] to-[#eef3f7]" />
+          <div className={`${trips.words} animate-pulse`}>
+            <div className="h-8 w-4/5 rounded-xl bg-white/80" />
+            <div className="mt-2.5 h-4.5 w-1/2 rounded-lg bg-white/70" />
           </div>
-          <div className="h-6 w-16 rounded-full bg-line/70" />
         </div>
       ))}
     </div>
@@ -90,18 +96,40 @@ export function FrameShape() {
   );
 }
 
-/** Where the first places usually stand, as shares of the screen. */
+/**
+ * The road as it usually runs, as shares of the screen: along a row, round
+ * the edge and back along the next. A phone has a row for each day.
+ */
+const ROADS = [
+  {
+    className: "stroke-18 md:hidden",
+    d: "M-5 83H84Q93 83 93 79V66Q93 62 84 62H16Q7 62 7 58V45Q7 41 16 41H84Q93 41 93 37V29",
+  },
+  {
+    className: "stroke-24 max-md:hidden",
+    d: "M100 83H8Q3 83 3 76V62Q3 55 8 55H91Q96 55 96 48V31",
+  },
+];
+
+/** What usually stands along it, with its doorstep on the road. */
 const PLACES = [
-  { of: viewpoint, className: "top-[45%] left-[64%] w-21" },
-  { of: house, className: "top-[51%] left-[17%] w-27" },
-  { of: cafe, className: "top-[63%] left-[53%] w-30" },
-  { of: house, className: "top-[56%] left-[74%] w-30 max-md:hidden" },
-  { of: viewpoint, className: "top-[70%] left-[32%] w-27 max-md:hidden" },
+  { of: cafe, className: "bottom-[60%] left-[20%] w-18 md:hidden" },
+  { of: viewpoint, className: "bottom-[60%] left-[58%] w-15 md:hidden" },
+  { of: house, className: "bottom-[39%] left-[24%] w-17 md:hidden" },
+  { of: cafe, className: "bottom-[39%] left-[60%] w-18 md:hidden" },
+  { of: viewpoint, className: "bottom-[18%] left-[22%] w-15 md:hidden" },
+  { of: house, className: "bottom-[18%] left-[58%] w-17 md:hidden" },
+  { of: cafe, className: "bottom-[46%] left-[22%] w-25 max-md:hidden" },
+  { of: house, className: "bottom-[46%] left-[44%] w-23 max-md:hidden" },
+  { of: viewpoint, className: "bottom-[46%] left-[66%] w-21 max-md:hidden" },
+  { of: house, className: "bottom-[18%] left-[16%] w-25 max-md:hidden" },
+  { of: viewpoint, className: "bottom-[18%] left-[38%] w-23 max-md:hidden" },
+  { of: cafe, className: "bottom-[18%] left-[60%] w-27 max-md:hidden" },
 ];
 
 /**
  * The trip as a path on its way: its own scenery, as last seen here, with
- * the white shapes of the places and of their names.
+ * the white shapes of the road and of the places along it.
  */
 export function PathShape() {
   const seen = useSeenTrip(usePathname().split("/")[4]);
@@ -113,22 +141,34 @@ export function PathShape() {
           className="scene-arrives absolute inset-0 size-full"
         />
       )}
-      {PLACES.map(({ of, className }) => (
-        <div
-          key={className}
-          // White on snow needs an edge.
-          className={`absolute drop-shadow-[0_2px_5px_rgb(40_60_90/0.2)] ${className}`}
+      {/* White on snow needs an edge. */}
+      <div className="absolute inset-0 drop-shadow-[0_2px_4px_rgb(40_60_90/0.22)]">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 size-full fill-none stroke-white/80"
         >
+          {ROADS.map(({ d, className }) => (
+            <path
+              key={d}
+              d={d}
+              vectorEffect="non-scaling-stroke"
+              className={className}
+            />
+          ))}
+        </svg>
+        {PLACES.map(({ of, className }) => (
           <div
-            className="bg-white/72"
+            key={className}
+            className={`absolute bg-white/80 ${className}`}
             style={{
               aspectRatio: `${of.width} / ${of.height}`,
               mask: `url(${of.src}) center / contain no-repeat`,
             }}
           />
-          <div className="-mx-2 mt-1 h-8.5 rounded-xl bg-white/80" />
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

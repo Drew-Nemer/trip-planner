@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import { openedFacts } from "./opened-facts";
 import { plan } from "./plan.fixture";
 
+const NOW = { today: "2026-12-28", minutes: 9 * 60 };
+const facts = (made: Parameters<typeof plan>[0], who: string[] = []) =>
+  openedFacts(plan(made), who, NOW);
 const lines = (made: Parameters<typeof plan>[0], who: string[] = []) =>
-  openedFacts(plan(made), who).map(({ kind, text }) => `${kind}: ${text}`);
+  facts(made, who).map(({ kind, text }) => `${kind}: ${text}`);
 
 describe("openedFacts", () => {
   it("says nothing where nothing is known", () => {
@@ -53,6 +56,27 @@ describe("openedFacts", () => {
       "who: For 2",
       "note: Table for 2 by the window",
     ]);
+  });
+
+  it("says until when it can be cancelled for free, and presses near the end", () => {
+    const until = (cancel_day: string, cancel_time: string | null = null) =>
+      facts({ status: "booked", cancel_day, cancel_time });
+    expect(until("2027-01-15", "16:00:00")).toEqual([
+      {
+        kind: "cancel",
+        text: "Free to cancel until Fri, Jan 15, 4 PM",
+        pressing: false,
+      },
+    ]);
+    expect(until("2026-12-30")[0].pressing).toBe(true);
+    expect(until("2026-12-28", "16:00:00")).toEqual([
+      {
+        kind: "cancel",
+        text: "Free to cancel for 7 more hours",
+        pressing: true,
+      },
+    ]);
+    expect(until("2026-12-27")).toEqual([]);
   });
 
   it("writes cents only when there are any", () => {

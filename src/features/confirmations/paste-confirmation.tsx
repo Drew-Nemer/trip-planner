@@ -3,15 +3,12 @@
 import { ClipboardPaste, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
+import { freeUntil } from "@/features/itinerary/cancel-by";
 import { planKind } from "@/features/itinerary/kinds";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import { saysCancelled } from "./cancelled";
-import {
-  type Around,
-  type Reading,
-  type ReadPlan,
-  readConfirmation,
-} from "./read";
+import type { Around } from "./dates";
+import { type Reading, type ReadPlan, readConfirmation } from "./read";
 
 /** What follows the start: "to 11:35 AM", or when she checks out. */
 function until(plan: ReadPlan): string | null {
@@ -186,6 +183,14 @@ export function PasteConfirmation({
                       <dd>
                         To get in: {plan.entry}
                         {plan.entry_ready ? " (in hand)" : ""}
+                      </dd>
+                    )}
+                    {plan.cancel_day && (
+                      <dd>
+                        {freeUntil({
+                          day: plan.cancel_day,
+                          time: plan.cancel_time,
+                        })}
                       </dd>
                     )}
                     {plan.phone && <dd>{plan.phone}</dd>}

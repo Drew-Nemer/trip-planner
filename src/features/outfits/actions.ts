@@ -6,12 +6,14 @@ import { z } from "zod";
 import { guessCategory } from "@/features/packing/categories";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { getTrip } from "@/features/trips/queries";
+import { readChanged } from "@/lib/changed-fields";
 import type { PackingCategory } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
   day,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -413,14 +415,21 @@ export async function updateOutfit(
   if ("failure" in parsed) return parsed.failure;
   const planIds = z.array(id).parse(formData.getAll("plans"));
   const client = db(spaceKey);
-  const saved = unwrapRow(
-    await client
-      .from("outfits")
-      .update(parsed.data)
-      .eq("id", id.parse(outfitId))
-      .select("id, space_id")
-      .single(),
+  const outfits = client.from("outfits");
+  const which = id.parse(outfitId);
+  const [saved] = unwrap(
+    parsed.changes
+      ? await outfits
+          .update(parsed.changes)
+          .eq("id", which)
+          .select("id, space_id")
+      : await outfits.select("id, space_id").eq("id", which),
   );
+  if (!saved) return deletedMeanwhile("outfit");
+  if (!readChanged(formData)("plans")) {
+    refresh();
+    return ok;
+  }
 
   // Replace the outfit's plans with the ones ticked in the form.
   unwrap(

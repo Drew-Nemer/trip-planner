@@ -57,9 +57,15 @@ describe("packing for the way out and the way home", () => {
       ...tickFor("home", true),
     });
     const [out] = save(both, ["Coat"], tickFor("home", false));
-    expect(out).toMatchObject({ packed: true, home: null, home_at: null });
+    expect(out).toMatchObject({ packed: true, home: null });
     const [home] = save(both, ["Coat"], tickFor("out", false));
     expect(home).toMatchObject({ packed: false, home: "packed" });
+  });
+
+  it("says when a thing was unticked, so an older tick can't come after", () => {
+    const at = "2027-01-01T12:00:00.000Z";
+    expect(tickFor("out", false, at)).toEqual({ packed: false, packed_at: at });
+    expect(tickFor("home", false, at)).toEqual({ home: null, home_at: at });
   });
 
   it("filters and sums up by the way being packed for", () => {

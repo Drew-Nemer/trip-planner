@@ -26,8 +26,6 @@ export type OwnPhoto = {
   /** Adds the picture a pasted link points to. */
   addFrom: (link: string) => void;
   takeOff: () => void;
-  /** Shows the one that was taken off again. */
-  putBack: () => void;
 };
 
 /** The picture that is kept now, so a change can be taken back. */
@@ -40,10 +38,15 @@ async function copyOf(photo: string): Promise<Blob | null> {
   }
 }
 
+/** What each kind is called when something was done with it. */
+const NAMES: Record<PhotoKind, string> = {
+  photo: "Photo",
+  ticket: "Ticket picture",
+};
+
 /**
- * What can be done with a plan's own photo, or with the picture of its
- * ticket. Adding, changing and taking off a photo happen at once and say so,
- * with Undo. An opened ticket has its own place for such a notice.
+ * What can be done with a plan's own photo. Each of the three happens at
+ * once and says so, with Undo: adding, changing and taking off.
  */
 export function usePhoto(
   spaceKey: string,
@@ -82,9 +85,8 @@ export function usePhoto(
   const show = (on: boolean) =>
     saved(() => showPhoto(spaceKey, planId, on, kind));
   /** Says what was done. The plan may be closed by the time Undo is pressed. */
-  const say = (text: string, undo: (() => Promise<unknown>) | null) => {
-    if (kind === "ticket") return;
-    toast(text, {
+  const say = (what: string, undo: (() => Promise<unknown>) | null) =>
+    toast(`${NAMES[kind]} ${what}`, {
       action: undo
         ? {
             label: "Undo",
@@ -95,7 +97,6 @@ export function usePhoto(
           }
         : undefined,
     });
-  };
 
   const put = async (picture: Blob) => {
     const small = await shrink(picture);
@@ -108,8 +109,8 @@ export function usePhoto(
     setOnItsWay(URL.createObjectURL(small));
     const before = photo && (await copyOf(photo));
     if (await keep(small)) {
-      if (!photo) say("Photo added", () => show(false));
-      else say("Photo changed", before ? () => keep(before) : null);
+      if (!photo) say("added", () => show(false));
+      else say("changed", before ? () => keep(before) : null);
     }
   };
 
@@ -128,11 +129,7 @@ export function usePhoto(
       }),
     takeOff: () =>
       start(async () => {
-        if (await show(false)) say("Photo removed", () => show(true));
-      }),
-    putBack: () =>
-      start(async () => {
-        await show(true);
+        if (await show(false)) say("removed", () => show(true));
       }),
   };
 }
