@@ -23,6 +23,7 @@ import {
   settle,
 } from "@/features/itinerary/change-plan";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
+import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
 import type { PanelView, TripFacts } from "./types";
 
@@ -95,7 +96,7 @@ export function usePlanEdits(
     now.current = shown;
   }, [shown]);
 
-  const { spaceKey, start_date, end_date } = trip;
+  const { spaceKey, start_date, end_date, people } = trip;
   const change = useCallback(
     (wanted: PlanChange): Promise<boolean> => {
       const settled = settle(now.current, wanted, { start_date, end_date });
@@ -173,7 +174,7 @@ export function usePlanEdits(
     run(
       () =>
         changedWords(over.was, is, {
-          clash: clashWith(is, plans)?.title ?? null,
+          clash: clashWith(is, plans, apartFor(people))?.title ?? null,
           ended: over.ended,
         }),
       async () => {
@@ -183,7 +184,7 @@ export function usePlanEdits(
       },
       undo(over.before),
     );
-  }, [plans, run, undo]);
+  }, [plans, people, run, undo]);
 
   /** One change made with one tap, with its own words and its own Undo. */
   const act = useCallback(

@@ -19,7 +19,7 @@ import type { SunTimes } from "@/features/sky/sun";
 import { journeyWords, type PlanTiming } from "@/features/travel/timing";
 import type { DayEnds } from "@/features/travel/ways";
 import type { Stamp } from "@/lib/clock";
-import type { Activity, Trip } from "@/lib/database.types";
+import type { Activity, Person, Trip } from "@/lib/database.types";
 import {
   addDays,
   daysBetween,
@@ -64,6 +64,7 @@ export type SceneFacts = {
   endsOf: (day: string) => DayEnds;
   /** The names of the places they stay in on this trip. */
   stays: string[];
+  people: Person[];
   /** Today where the traveller is, when that is known. */
   today: string | null;
 };
@@ -369,6 +370,7 @@ export function buildRows(
     nodes[key] = (
       <PlanBar
         plan={activity}
+        people={facts.people}
         worn={worn}
         withLooks={withLooks}
         toPack={facts.toPackFor(activity)}
