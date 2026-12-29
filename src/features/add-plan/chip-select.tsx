@@ -41,7 +41,7 @@ export function ChipSelect({
       <ChevronDown className="size-4 shrink-0" strokeWidth={2.2} aria-hidden />
       <select
         aria-label={label}
-        className="absolute inset-0 w-full cursor-pointer appearance-none rounded-2xl text-base opacity-0"
+        className="absolute -inset-px w-[calc(100%+2px)] cursor-pointer appearance-none rounded-2xl text-base opacity-0"
         value={value}
         onChange={(event) => onPick(event.target.value)}
       >

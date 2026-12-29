@@ -74,6 +74,11 @@
   font-size: 1.1875rem;
   font-weight: 700;
 }
+/* The picture has room of its own around it. */
+.line button + input {
+  margin-left: -0.5rem;
+  padding-left: 0;
+}
 .line input::placeholder {
   color: var(--muted-foreground);
   font-weight: 500;

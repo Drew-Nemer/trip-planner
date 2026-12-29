@@ -172,6 +172,8 @@ export function AddPanel(to: AddingTo) {
     const typed = text;
     const saving = way.save;
     const bringBack = way.clear();
+    // The next one is most likely for the same day.
+    if (plan.shown && days.includes(plan.shown.day)) setNear(plan.shown.day);
     setText("");
     setNote(null);
     startSaving(async () => {

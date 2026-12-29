@@ -59,7 +59,7 @@ export function SeveralPlans({
       around={{ from: days[0], to: days[days.length - 1] }}
       found={found}
       onAdd={onAdd}
-      onStartOver={onDone}
+      onLeave={onDone}
     />
   );
 }
