@@ -100,16 +100,28 @@ function packed(things: string, facts: Facts): string {
   );
 }
 
-/** A stay is left on its last day. */
+/** A stay is left on its last day. It may be called "Check in at Pine Lodge". */
+function checkOut(stay: Activity): string {
+  const name = stay.title.replace(
+    /^check(?:ing)?[- ]?in\b(?: (?:at|to|into))?\s*/i,
+    "",
+  );
+  const day = formatShortDay(stay.end_day ?? stay.day);
+  const at = stay.end_time ? `, ${formatTime(stay.end_time)}` : "";
+  return `Check out${name && ` of ${name}`}: ${day}${at}.`;
+}
+
 function when(what: string, facts: Facts): string {
   const isOut = /^check(?:ing)?[- ]?out\b/i.test(what);
-  return forEach(what, facts, (plan) => {
-    if (!isOut) return `${plan.title}: ${whenIs(plan)}.`;
-    const day = formatShortDay(plan.end_day ?? plan.day);
-    const at = plan.end_time ? `, ${formatTime(plan.end_time)}` : "";
-    return `Check out of ${plan.title}: ${day}${at}.`;
-  });
+  return forEach(what, facts, (plan) =>
+    isOut ? checkOut(plan) : `${plan.title}: ${whenIs(plan)}.`,
+  );
 }
+
+const byClock = (a: Activity, b: Activity) =>
+  `${a.day}${a.start_time ?? "99"}`.localeCompare(
+    `${b.day}${b.start_time ?? "99"}`,
+  );
 
 /** What is still to come, soonest first. */
 function ahead({ plans, now }: Facts): Activity[] {
@@ -120,11 +132,7 @@ function ahead({ plans, now }: Facts): Activity[] {
       toMinutes(start_time) >= now.minutes);
   return plans
     .filter((plan) => isOn(plan) && plan.status !== "done" && isAhead(plan))
-    .sort((a, b) =>
-      `${a.day}${a.start_time ?? "99"}`.localeCompare(
-        `${b.day}${b.start_time ?? "99"}`,
-      ),
-    );
+    .sort(byClock);
 }
 
 function onDay(said: string, { plans, around }: Facts): string {
@@ -175,25 +183,78 @@ function worn(what: string | undefined, facts: Facts): string {
   );
 }
 
+const isStay = ({ category }: Activity) => category === "lodging";
+
+function leaveFor(plan: Activity, timing: PlanTiming | undefined): string {
+  if (!timing?.leaveBy) {
+    // A drive starts when they leave. For the rest it is worked out.
+    if (plan.category === "travel") return `${plan.title}: ${whenIs(plan)}.`;
+    return `${plan.title} is ${whenIs(plan)}. How long it takes to get there isn’t known yet.`;
+  }
+  const ready = timing.getReadyBy
+    ? ` Start getting ready at ${formatTime(timing.getReadyBy)}.`
+    : "";
+  return `Leave at ${formatTime(timing.leaveBy)} for ${plan.title}, ${formatShortDay(plan.day)}.${ready}`;
+}
+
+type Timings = Awaited<ReturnType<LeaveTimes>>;
+
+/** The first time they set off that day, and the stays that end on it. */
+function leaveOn(day: string, { plans }: Facts, timings: Timings): string {
+  const there = plans
+    .filter((plan) => isOn(plan) && plan.day === day && plan.start_time)
+    .sort(byClock);
+  const first =
+    there.find(
+      ({ id, category }) => timings.get(id)?.leaveBy || category === "travel",
+    ) ?? there.find((plan) => !isStay(plan));
+  const over = plans.filter(
+    (plan) => isOn(plan) && isStay(plan) && plan.end_day === day,
+  );
+  return (
+    lines([
+      first ? leaveFor(first, timings.get(first.id)) : null,
+      ...over.map(checkOut),
+    ]) || `Nothing on ${formatWeekday(day)} says when to leave yet.`
+  );
+}
+
+/** "Home" and "here" are left for whatever is next. */
+const FROM_HERE = /^(?:(?:the|our|my) )?(?:home|house|here|room)$/i;
+
 async function leave(
-  what: string | undefined,
+  { what, day: said, from }: Extract<Ask, { ask: "leave" }>,
   facts: Facts,
   times: LeaveTimes,
 ): Promise<string> {
+  const { plans, around } = facts;
   const timings = await times();
-  const say = (plan: Activity) => {
-    const timing = timings.get(plan.id);
-    if (!timing?.leaveBy) {
-      return `${plan.title} is ${whenIs(plan)}. How long it takes to get there isn’t known yet.`;
-    }
-    const ready = timing.getReadyBy
-      ? ` Start getting ready at ${formatTime(timing.getReadyBy)}.`
-      : "";
-    return `Leave at ${formatTime(timing.leaveBy)} for ${plan.title}, ${formatShortDay(plan.day)}.${ready}`;
-  };
-  if (what) return forEach(what, facts, say);
+  if (what) {
+    return forEach(what, facts, (plan) => leaveFor(plan, timings.get(plan.id)));
+  }
+  if (said) {
+    const { day, outside } = readDay(plainTimes(said), around);
+    if (!day) return `${outside ?? "That day"} isn’t on this trip.`;
+    return leaveOn(day, facts, timings);
+  }
+
+  const left =
+    from && !FROM_HERE.test(from)
+      ? plansMeant(from, plans.filter(isOn), around).slice(0, MOST_PLANS)
+      : null;
+  const lastDay = around.days.at(-1);
+  // "When do we leave Vermont?" is about the way home.
+  if (left?.length === 0 && lastDay) return leaveOn(lastDay, facts, timings);
+  if (left?.length && !left.some(isStay)) {
+    return lines(left.map((plan) => `${plan.title}: ${whenIs(plan)}.`));
+  }
   const next = ahead(facts).find(({ id }) => timings.get(id)?.leaveBy);
-  return next ? say(next) : "There is nothing ahead to leave for yet.";
+  return (
+    lines([
+      next ? leaveFor(next, timings.get(next.id)) : null,
+      ...(left ?? []).filter(isStay).map(checkOut),
+    ]) || "There is nothing ahead to leave for yet."
+  );
 }
 
 function booked({ title, status }: Activity): string {
@@ -230,7 +291,7 @@ async function answer(
     case "booked":
       return forEach(ask.what, facts, booked);
     case "leave":
-      return leave(ask.what, facts, times);
+      return leave(ask, facts, times);
     case "worn":
       return worn(ask.what, facts);
     case "day":

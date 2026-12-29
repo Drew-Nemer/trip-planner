@@ -86,7 +86,7 @@ One item for each thing told, in the order told. "said" is their own words for i
 - change: another day, time or name for a plan. "what" is the title of that plan from the list. Give only what changes: day, startsAt, endsAt, part, or newName. "Move it to 3" and "make it 3" say when it starts.
 - booked, cancel: a plan that is now booked, or is off.
 - pack: things to bring. packed: things already in the bag. unpack: things not in the bag after all. leave-home: things that stay at home. bought: things bought on the trip. "what" is the things in their words, "black boots, 3 sweaters". "bag" is the bag they named.
-- wear: clothes for a look. "what" is the pieces, "black dress, gold heels". "wornFor" is the title of the plan from the list, or their words for it; without a plan give the day and part. "insteadOf" is the piece it replaces. "wearer" is the first name of who wears it, if it is not the one speaking.
+- wear: clothes for a look, as in "put the turtleneck and jeans together for the ferry". "what" is the pieces, "black dress, gold heels". "wornFor" is the title of the plan from the list, or their words for it; without a plan give the day and part. "insteadOf" is the piece it replaces. "wearer" is the first name of who wears it, if it is not the one speaking.
 - take-off: clothes that come off a look, with "wornFor" or the day as for wear.
 - restyle: a piece of clothing that looks different from now on, "make the black dress red velvet". "what" is the piece as it is called now, "newName" only how it looks now: "red velvet", "long sleeves".
 - todo: something to get done, such as a call. "what" is the whole of it, with the day if they said one.

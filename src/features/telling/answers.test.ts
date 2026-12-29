@@ -38,6 +38,19 @@ const ANSWERS: [question: string, answer: string][] = [
     "When do we leave for Doc Ponds?",
     "Leave at 5:35 PM for Dinner at Doc Ponds, Fri, Mar 5. Start getting ready at 4:35 PM.",
   ],
+  [
+    "When do we leave the hotel on Monday?",
+    "Check out of Pine Lodge: Mon, Mar 8, 11 AM.",
+  ],
+  [
+    "When do we leave on Friday?",
+    "Leave at 5:35 PM for Dinner at Doc Ponds, Fri, Mar 5. Start getting ready at 4:35 PM.",
+  ],
+  [
+    "When are we leaving Vermont?",
+    "Check out of Pine Lodge: Mon, Mar 8, 11 AM.",
+  ],
+  ["When do we leave on Wednesday?", "Wednesday isn’t on this trip."],
 ];
 
 describe("what the trip answers", () => {
@@ -51,6 +64,24 @@ describe("what the trip answers", () => {
     );
     const { why } = await ask("What are we doing Saturday morning?", { plans });
     expect(why).toBe("Saturday, Mar 6\n9 AM Ski lesson\n10 AM Spa");
+  });
+
+  it("takes a drive for the time they leave", async () => {
+    const drive = {
+      ...docPonds,
+      id: "drive",
+      title: "Drive home",
+      category: "travel" as const,
+      day: "2027-03-08",
+      start_time: "10:00",
+      end_time: null,
+    };
+    const { why } = await ask("When do we leave the hotel on Monday?", {
+      plans: [...PLANS, drive],
+    });
+    expect(why).toBe(
+      "Drive home: Mon, Mar 8, 10 AM.\nCheck out of Pine Lodge: Mon, Mar 8, 11 AM.",
+    );
   });
 
   it("says in which bag a thing is", async () => {

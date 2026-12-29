@@ -71,7 +71,7 @@ export function plainTimes(text: string): string {
 
 /** What people say before they say something. */
 const FILLERS =
-  /^(?:(?:okay|ok|so|um+|uh+|hmm+|well|oh|hey|and|also|plus|but|please|yeah|yes|alright|all right|then|after that|finally|let's see|i think|i guess|basically|actually|now|can you|could you)\b(?!['’])[\s,.:]*)+/i;
+  /^(?:(?:okay|ok|so|um+|uh+|hmm+|well|oh|hey|and|also|plus|but|please|yeah|yes|alright|all right|then|after that|finally|let's see|i think|i guess|basically|actually|now|(?:can|could|would) you)\b(?!['’])[\s,.:]*)+/i;
 
 export const withoutFillers = (text: string) =>
   text

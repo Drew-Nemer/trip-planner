@@ -22,8 +22,10 @@ import {
   TAKES_BACK,
 } from "./wishes";
 import {
+  asWorn,
   IT_LOOKS,
   isGarment,
+  isLookFor,
   isPiece,
   plansInClothes,
   saysWhatFor,
@@ -243,7 +245,7 @@ const ASKINGS: Asking[] = [
     ],
   ],
   [
-    /^(?:move|push|shift|reschedule|bump|switch|change|slide|put) (.+?)(?: back| forward| up| over)? (?:to|for|until|till|on|into|in) (.+)$/i,
+    /^(?:move|push|shift|reschedule|bump|switch|change|slide|put(?! together\b)) (.+?)(?: back| forward| up| over)? (?:to|for|until|till|on|into|in) (.+)$/i,
     (what, to) => [{ do: "change", what, to }],
   ],
   [
@@ -561,6 +563,12 @@ const inHalf = (line: string, part: LooseTime) =>
 /** "Is dinner at 7?" asks, and tells of no dinner. */
 const YES_OR_NO = /^(?:is|are|was|were|does|do|did|will|have|has)\b.*\?$/i;
 
+/** "Can you put the boots in the tote?" wants it done. */
+const isRequest = (raw: string) =>
+  /^\W*(?:(?:okay|ok|so|hey|and|also|then|now|please)\W+)*(?:can|could|would) you\b/i.test(
+    raw,
+  );
+
 /** What is to be answered, as against what is wished for with a "can we". */
 function isQuestion(sentence: string, around: Around): boolean {
   if (askOf(sentence)) return true;
@@ -582,14 +590,17 @@ export function readTold(text: string, around: Around): Meant[] {
   for (const raw of plainTimes(text).split(SENTENCES)) {
     const sentence = withoutFillers(raw ?? "");
     if (!sentence || CHATTER.test(sentence)) continue;
-    if (isQuestion(sentence, around)) {
+    const theirs = sentence.replace(/\s*\?+$/, "");
+    const words = asWorn(theirs);
+    const isTold = isRequest(raw) && (words !== theirs || asked(words));
+    if (!isTold && isQuestion(sentence, around)) {
       told.push({ said: sentence, may: [], isQuestion: true });
       continue;
     }
-    const words = sentence.replace(/\s*\?+$/, "");
-    for (const { said, may } of clausesOf(words, around, told.at(-1))) {
+    const clauses = clausesOf(words, around, told.at(-1));
+    for (const { said, may } of clauses) {
       if (may) {
-        told.push({ said, may });
+        told.push({ said: clauses.length === 1 ? theirs : said, may });
         continue;
       }
       // "And the scarf", or "Sam the suit to dinner", after what is worn.
@@ -644,11 +655,15 @@ export function readTold(text: string, around: Around): Meant[] {
   return told;
 }
 
-/** "Black dress and heels to dinner", typed as a look, is what is worn. */
-export const inFullFor = (into: "plan" | "pack" | "look", text: string) =>
-  into === "look" && !asked(text.trim()) && wornElsewhere(text.trim())
-    ? `Wearing ${text.trim()}`
-    : text;
+/** "Black dress and heels to dinner" is what is worn, unless it is to pack. */
+export function inFullFor(into: "plan" | "pack" | "look", text: string) {
+  const line = text.trim();
+  const isLook =
+    into === "look"
+      ? wornElsewhere(line)
+      : into === "plan" && isLookFor(line) && !saysHour(line);
+  return isLook && !asked(line) ? `Wearing ${line}` : text;
+}
 
 /**
  * Whether a line tells more than the one plan it is typed as, or something

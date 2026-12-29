@@ -12,8 +12,8 @@ export type Ask =
   | { ask: "when"; what: string }
   | { ask: "where"; what: string }
   | { ask: "booked"; what: string }
-  /** When to set off, for this or for whatever is next. */
-  | { ask: "leave"; what?: string }
+  /** When to set off: for this, on this day, out of this place, or next. */
+  | { ask: "leave"; what?: string; day?: string; from?: string }
   | { ask: "worn"; what?: string }
   /** Everything on a day, "Saturday" or "tomorrow night". */
   | { ask: "day"; day: string }
@@ -61,12 +61,31 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
     (things) => ({ ask: "packed", things: things ?? "" }),
   ],
 
-  // When to go.
+  // When to go. "When does the train leave?" is about the train.
+  [
+    asks(
+      `(?:when|what time)(?: do| does| is| are|'s) (?!(?:i|we|you)\\b)(.+?) (?:leave|leaving|depart|departing|go|going)(?: ${DAY})?`,
+    ),
+    (what, day) => ({
+      ask: "when",
+      what: [what, day].filter(Boolean).join(" "),
+    }),
+  ],
   [
     asks(
       `(?:when|what time|how early|how soon)\\b.*?\\b(?:leave|leaving|head out|heading out|set off|get going|get ready)(?: (?:the \\w+ )?(?:for|to) (.+?))?`,
     ),
     (what) => ({ ask: "leave", ...(what && { what }) }),
+  ],
+  [
+    asks(
+      `(?:when|what time|how early|how soon)\\b.*?\\b(?:leave|leaving|head out|heading out|set off|get going)(?: (?!for\\b|to\\b)(.+?))??(?: ${DAY})?`,
+    ),
+    (from, day) => ({
+      ask: "leave",
+      ...(day && { day }),
+      ...(from && { from }),
+    }),
   ],
 
   // What is worn.
