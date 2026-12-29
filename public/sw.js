@@ -7,6 +7,9 @@
 
 const PAGES = "pages-v1";
 const ASSETS = "assets-v1";
+const PHOTOS = "photos-v1";
+/** A plan's photo or ticket. The number at the end changes when the photo does. */
+const PHOTO = /^\/s\/[\w-]+\/t\/[\w-]+\/photos\/[\w-]+\/[a-z]+\?v=\d+$/;
 /** How long a page may take before the saved copy is shown instead. */
 const SLOW_MS = 5000;
 /** Most pages kept in one go: a trip's tabs and each outfit's screen. */
@@ -18,7 +21,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name !== PAGES && name !== ASSETS) await caches.delete(name);
+        if (![PAGES, ASSETS, PHOTOS].includes(name)) await caches.delete(name);
       }
       await self.clients.claim();
     })(),
@@ -32,6 +35,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(asset(request));
+  } else if (PHOTO.test(url.pathname + url.search)) {
+    event.respondWith(photo(request));
   } else if (request.mode === "navigate") {
     event.respondWith(page(event));
   }
@@ -48,6 +53,20 @@ async function asset(request) {
   if (kept) return kept;
   const response = await fetch(request);
   if (response.ok) cache.put(request, response.clone());
+  return response;
+}
+
+/** A plan's photo, fetched once. A new one takes the old one's place. */
+async function photo(request) {
+  const cache = await caches.open(PHOTOS);
+  const kept = await cache.match(request);
+  if (kept) return kept;
+  const response = await fetch(request);
+  if (response.ok) {
+    const copy = response.clone();
+    await cache.delete(request, { ignoreSearch: true });
+    await cache.put(request, copy);
+  }
   return response;
 }
 
@@ -79,8 +98,8 @@ function notKept() {
 
 /**
  * Saves fresh copies of the given pages, the pages of the same household
- * they link to, and the built files those pages load. Stops quietly when the
- * connection goes.
+ * they link to, the built files those pages load and the photos in them.
+ * Stops quietly when the connection goes.
  */
 async function keep(urls) {
   const pages = await caches.open(PAGES);
@@ -105,6 +124,11 @@ async function keep(urls) {
         if (await assets.match(file)) continue;
         const built = await fetch(file);
         if (built.ok) await assets.put(file, built);
+      }
+      for (const [address] of html.matchAll(
+        /\/s\/[\w-]+\/t\/[\w-]+\/photos\/[\w-]+\/[a-z]+\?v=\d+/g,
+      )) {
+        if (address.startsWith(household)) await photo(new Request(address));
       }
       for (const [, link] of html.matchAll(/href="(\/s\/[^"#?]+)"/g)) {
         if (link.startsWith(household) && !link.endsWith(".ics")) {
