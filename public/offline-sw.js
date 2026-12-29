@@ -166,13 +166,17 @@ async function keepFile(file, { used, later }) {
   }
 }
 
+/** How often something was forgotten, for what was on its way meanwhile. */
+let forgotten = 0;
+
 /** A plan's photo, fetched once. A new one takes the old one's place. */
 async function photo(request, get = fetch) {
+  const before = forgotten;
   const cache = await caches.open(PHOTOS);
   const kept = await cache.match(request);
   if (kept) return kept;
   const response = await get(request);
-  if (response.ok) {
+  if (response.ok && before === forgotten) {
     const copy = response.clone();
     await cache.delete(request, { ignoreSearch: true });
     await cache.put(request, copy);
@@ -191,6 +195,7 @@ const drawingsOf = (scene) =>
 
 /** Everything a page draws with: built files, scenery and photos. */
 async function keepFilesOf(html, household, files) {
+  const before = forgotten;
   const named = new Set();
   for (const [, file] of html.matchAll(
     /["'(](\/_next\/static\/[^"'()\\\s<>]+)/g,
@@ -217,6 +222,7 @@ async function keepFilesOf(html, household, files) {
   for (const file of named) await keepFile(file, files);
   for (const [address] of html.matchAll(PHOTOS_IN)) {
     if (!address.startsWith(`${household}/`)) continue;
+    if (before !== forgotten) return;
     files.used.add(address);
     await photo(new Request(address), fetchToKeep);
   }
@@ -318,6 +324,7 @@ async function keep({ open, pages = [], only = false }) {
           headers: { Accept: "text/html" },
         });
         const html = await response.text();
+        if (mine !== round) return;
         if (response.status === 404 || isGone(html)) {
           delete index.pages[path];
           await cache.delete(path);
@@ -371,9 +378,11 @@ async function tidy(cache, household, used) {
 
 /** Keeps a page that was just opened, so that it isn't fetched twice. */
 async function keepOpened(cache, url, response) {
+  const before = forgotten;
   const path = keptAs(url);
   if (path !== url.pathname + url.search || !isPage(response)) return;
   const html = await response.text();
+  if (before !== forgotten) return;
   if (wentWrong(html) || isGone(html)) return;
   await keepPage(cache, path, html, response);
   const household = HOUSEHOLD.exec(path)?.[0];
@@ -384,5 +393,29 @@ async function keepOpened(cache, url, response) {
   await cache.put(indexOf(household), Response.json(index));
 }
 
+/**
+ * Throws away the pages and photos kept of one household, or everybody's when
+ * someone signs out. Built files and scenery say nothing about a trip.
+ */
+async function forget(household) {
+  // Ends the round that is saving, so that nothing comes back behind this.
+  round += 1;
+  forgotten += 1;
+  fetching.abort();
+  if (!household) {
+    await Promise.all([PAGES, PHOTOS].map((name) => caches.delete(name)));
+    return;
+  }
+  for (const name of [PAGES, PHOTOS]) {
+    const cache = await caches.open(name);
+    for (const request of await cache.keys()) {
+      const { pathname } = new URL(request.url);
+      if (`${pathname}/`.startsWith(`${household}/`)) {
+        await cache.delete(request);
+      }
+    }
+  }
+}
+
 // What `sw.js` calls.
-Object.assign(self, { hold, keep, keepOpened });
+Object.assign(self, { forget, hold, keep, keepOpened });

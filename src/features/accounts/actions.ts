@@ -15,12 +15,7 @@ import { db, unwrap } from "@/lib/db";
 import { id } from "@/lib/forms";
 import { tellAccount } from "./agree-on-me";
 import { saveSpace } from "./save";
-import {
-  PENDING_SPACE,
-  pendingSave,
-  SIGN_IN_PATH,
-  SIGNED_OUT,
-} from "./sign-in";
+import { PENDING_SPACE, pendingSave, SIGN_IN_PATH } from "./sign-in";
 
 /** Where Google sends the person back to: this app, at the address in use. */
 async function returnAddress(): Promise<string> {
@@ -103,9 +98,11 @@ export async function removeAccount(spaceKey: string, userId: string) {
   refresh();
 }
 
-/** Signs out on this device only. Saved spaces stay saved. */
+/**
+ * Signs out on this device only. Saved spaces stay saved. The page itself
+ * clears what the device kept, and then opens the start page afresh.
+ */
 export async function signOut() {
   const client = await accountClient();
   await client.auth.signOut({ scope: "local" });
-  redirect(`/?${SIGNED_OUT}`);
 }

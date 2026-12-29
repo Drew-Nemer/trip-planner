@@ -95,6 +95,12 @@ const SHOE_FRONT: InColors = {
   plum: shoeFrontPlum,
 };
 
+/** What a bag without a color looks like closed, for it to open in. */
+const UNCOLORED: Partial<Record<BagKind, BagColor>> = {
+  toiletry: "olive",
+  cube: "blue",
+};
+
 /** A small bag opened, 390 by 440 pixels of its drawing. */
 type Drawing = {
   back: InColors | StaticImageData;
@@ -141,7 +147,9 @@ export function openSmall(bag: Pick<Bag, "kind" | "color">) {
   if (!(kind in DRAWINGS)) return null;
   const { back, front, body, inside } = DRAWINGS[kind as keyof typeof DRAWINGS];
   const inColor = (one: InColors | StaticImageData) =>
-    "src" in one ? one : (one[bag.color as BagColor] ?? one.plain);
+    "src" in one
+      ? one
+      : (one[bag.color as BagColor] ?? one[UNCOLORED[kind] ?? "plain"]);
   const floor: Floor = {
     width: inside.w,
     height: inside.h,

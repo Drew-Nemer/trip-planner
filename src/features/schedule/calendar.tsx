@@ -27,6 +27,7 @@ import {
   phoneLevels,
   tripHref,
 } from "@/features/navigation/trip-views";
+import { useAskedDay } from "@/features/offline/asked-day";
 import { noteInAddress } from "@/lib/address";
 import type { Stamp } from "@/lib/clock";
 import type { TravelMode } from "@/lib/database.types";
@@ -86,7 +87,7 @@ export function Calendar({
   trip,
   menu,
   span,
-  openOn,
+  openOn: saidOn,
   days: savedDays,
   places,
   hasWeather,
@@ -113,6 +114,7 @@ export function Calendar({
   add: ReactNode;
 }) {
   const router = useRouter();
+  const openOn = useAskedDay(saidOn);
   const now = useNow(nowOnServer);
   const isPhone = useIsPhone(isPhoneOnServer);
   const { width } = useWindowSize(isPhone);
