@@ -1,7 +1,8 @@
 import { frost } from "@/components/kit/day";
-import { RollingNumber } from "@/components/kit/motion";
+import { DragPiece, RollingNumber } from "@/components/kit/motion";
 import type { Bag } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
+import { SMALL_BAG } from "../drop";
 import { BagPicture, standingHeight } from "./bag-picture";
 import styles from "./room.module.css";
 
@@ -16,6 +17,7 @@ export function StandingBag({
   owner,
   height,
   aimed = false,
+  movable = false,
   onClick,
 }: {
   bag: Bag;
@@ -27,6 +29,8 @@ export function StandingBag({
   height: number;
   /** What is being typed goes in here. */
   aimed?: boolean;
+  /** It can be carried into another bag. */
+  movable?: boolean;
   onClick: () => void;
 }) {
   const inside =
@@ -35,16 +39,15 @@ export function StandingBag({
       : packed === total
         ? `all ${total} packed`
         : `${packed} of ${total} packed`;
-  return (
-    <button
-      type="button"
-      // Where packed things fly to: `flyIntoBag`.
-      data-bag
-      data-aimed={aimed ? "" : undefined}
-      className={styles.standingBag}
-      aria-label={[bag.name, owner, inside].filter(Boolean).join(", ")}
-      onClick={onClick}
-    >
+  const shared = {
+    // Where packed things fly to: `flyIntoBag`.
+    "data-bag": "",
+    "data-aimed": aimed ? "" : undefined,
+    className: styles.standingBag,
+    "aria-label": [bag.name, owner, inside].filter(Boolean).join(", "),
+  };
+  const looks = (
+    <>
       <BagPicture bag={bag} height={standingHeight(bag.kind, height)} />
       <span className={cn(frost("words"), styles.standingName)} aria-hidden>
         <span className="as-typed max-w-full truncate">{bag.name}</span>
@@ -59,6 +62,21 @@ export function StandingBag({
           {owner && bag.person_id && ` · ${owner}`}
         </span>
       </span>
+    </>
+  );
+  return movable ? (
+    <DragPiece
+      {...shared}
+      id={bag.id}
+      type={SMALL_BAG}
+      lift="hold"
+      onActivate={onClick}
+    >
+      {looks}
+    </DragPiece>
+  ) : (
+    <button {...shared} type="button" onClick={onClick}>
+      {looks}
     </button>
   );
 }

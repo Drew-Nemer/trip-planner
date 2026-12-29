@@ -2,10 +2,12 @@
 
 import type { CSSProperties } from "react";
 import type { Bag, PackingItem } from "@/lib/database.types";
+import { type BagOnTrip, insideOf, isOrganizer } from "../bags";
 import type { Leg } from "../leg";
 import { StillPiles } from "./bag-inside";
 import { BagPicture } from "./bag-picture";
-import { lieIn, MOST_PILES, packedOf, TALL } from "./packed";
+import { StillOrganizers } from "./organizers";
+import { besideBags, lieIn, mostPiles, packedOf, pileIn, TALL } from "./packed";
 import { openCase } from "./pictures";
 import { isPiled, pilesOf } from "./piles";
 import styles from "./room.module.css";
@@ -14,45 +16,65 @@ import { artFor } from "./thing-art";
 /** A bag open with its things in it, as small as a picture in a menu. */
 export function MiniBag({
   bag,
+  bags,
   items,
   leg,
 }: {
-  bag: Bag;
+  bag: BagOnTrip;
+  /** Every bag of the trip, for the small ones that lie in this one. */
+  bags: BagOnTrip[];
   items: PackingItem[];
   leg: Leg;
 }) {
-  const packed = packedOf(items, bag.id, leg);
-  const piles = pilesOf(packed, MOST_PILES);
+  if (isOrganizer(bag)) return <BagPicture bag={bag} height={52} />;
+  const inFront = insideOf(bags, bag.id);
+  const packed = packedOf(
+    items.filter((item) => item.bag_id === bag.id),
+    leg,
+  );
+  const piles = pilesOf(packed, mostPiles(inFront.length));
+  const piled = isPiled(piles);
+  const beside = besideBags(TALL, packed.length, inFront.length);
   return (
     <span className={styles.mini}>
       {/* biome-ignore lint/performance/noImgElement: a small drawing that ships with the app */}
       <img src={openCase(bag.color).tall.src} alt="" />
-      {isPiled(piles) ? (
-        <StillPiles piles={piles} />
+      <StillOrganizers
+        bags={inFront}
+        cells={
+          piled
+            ? pileIn(TALL, piles, inFront.length).organizers
+            : beside.organizers
+        }
+      />
+      {piled ? (
+        <StillPiles piles={piles} organizers={inFront.length} />
       ) : (
-        lieIn(TALL, packed).spots.map(({ id, x, y, w, h, turn, row }) => {
-          const item = packed.find((one) => one.id === id);
-          return (
-            item && (
-              <span
-                key={id}
-                className={styles.lying}
-                style={
-                  {
-                    "--row": row,
-                    "--x": x,
-                    "--y": y,
-                    "--w": w,
-                    "--h": h,
-                    "--turn": turn,
-                  } as CSSProperties
-                }
-              >
-                <span className={styles.drawn}>{artFor(item).picture}</span>
-              </span>
-            )
-          );
-        })
+        lieIn(beside.floor, packed).spots.map(
+          ({ id, x, y, w, h, turn, row }) => {
+            const item = packed.find((one) => one.id === id);
+            return (
+              item && (
+                <span
+                  key={id}
+                  className={styles.lying}
+                  style={
+                    {
+                      "--row": row,
+                      "--x": x,
+                      "--y": y,
+                      "--w": w,
+                      "--h": h,
+                      "--turn": turn,
+                    } as CSSProperties
+                  }
+                >
+                  <span className={styles.drawn}>{artFor(item).picture}</span>
+                </span>
+              )
+            );
+          },
+        )
       )}
     </span>
   );

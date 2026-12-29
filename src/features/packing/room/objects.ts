@@ -331,6 +331,10 @@ const WORDS: [RegExp, keyof typeof DRAWN][] = [
   [/trimmer|epilator/, "razor"],
   [/\bplug\b|\busb\b|\bbatter(y|ies)\b/, "charger"],
   [/wash ?cloth/, "towel"],
+  [/zip ?-?(lock|top)|zip ?bag|\bliquids\b|travel (bottles?|size)/, "shampoo"],
+  [/(wet|dry) ?bag|bag for wet/, "laundrybag"],
+  [/sleeping ?bag/, "blanket"],
+  [/(fashion|body|boob) tape/, "bandaids"],
 ];
 
 /** For a name that says nothing more: something of its kind. */
