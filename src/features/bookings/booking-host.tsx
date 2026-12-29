@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { hasClosed, useModal } from "@/components/use-modal";
@@ -79,6 +80,8 @@ export function BookingHost({
   children: ReactNode;
 }) {
   const [opened, setOpened] = useState<string | null>(null);
+  // A number typed and not saved is still there when it is opened again.
+  const drafts = useRef(new Map<string, string>());
   const openPlan = useOpenPlan();
   // One that somebody else has just deleted closes with it.
   const ticket = tickets.find(({ plan }) => plan.id === opened);
@@ -96,7 +99,17 @@ export function BookingHost({
           aria-labelledby="opened-booking"
           className="m-0 h-dvh max-h-none w-full max-w-none animate-[plan-panel-in_180ms_ease-out] overflow-x-hidden overflow-y-auto overscroll-contain bg-white p-0 text-foreground motion-reduce:animate-none sm:m-auto sm:h-fit sm:max-h-[calc(100dvh-2rem)] sm:w-95 sm:rounded-3xl sm:shadow-[0_26px_44px_-16px_rgb(34_58_74/0.6)] lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:mb-auto lg:h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:max-h-none backdrop:bg-[rgb(214_226_233/0.55)] backdrop:backdrop-blur-[3px] lg:backdrop:bg-transparent lg:backdrop:backdrop-blur-none"
           onClose={(event) => {
-            if (hasClosed(event)) setOpened(null);
+            if (!hasClosed(event)) return;
+            setOpened(null);
+            // Booking something draws it anew, and the browser then can't
+            // find what the keyboard came from.
+            if (document.activeElement === document.body) {
+              document
+                .querySelector<HTMLElement>(
+                  `[data-open-booking="${ticket.plan.id}"]`,
+                )
+                ?.focus({ preventScroll: true });
+            }
           }}
           onClick={(event) => {
             // A click on the dialog element itself is a click on the backdrop.
@@ -112,6 +125,8 @@ export function BookingHost({
             spaceKey={spaceKey}
             tripId={tripId}
             now={now}
+            draft={drafts.current.get(ticket.plan.id) ?? ""}
+            onDraft={(typed) => drafts.current.set(ticket.plan.id, typed)}
             onClose={close}
             onEdit={() => {
               close();

@@ -58,6 +58,8 @@ export function OpenedBooking({
   spaceKey,
   tripId,
   now,
+  draft,
+  onDraft,
   onClose,
   onEdit,
 }: {
@@ -65,6 +67,9 @@ export function OpenedBooking({
   spaceKey: string;
   tripId: string;
   now: Now | null;
+  /** A booking number typed before and not saved. */
+  draft: string;
+  onDraft: (typed: string) => void;
   onClose: () => void;
   onEdit: () => void;
 }) {
@@ -75,14 +80,18 @@ export function OpenedBooking({
   const [adding, setAdding] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [saving, startSaving] = useTransition();
-  const heading = useRef<HTMLHeadingElement>(null);
+  const top = useRef<HTMLElement>(null);
   const middle = useRef<HTMLDivElement>(null);
   const shown = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
   const passed = usePassed(shown);
 
-  // Whoever reads the page aloud, or uses it by keyboard, starts at the name.
-  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  // Whoever has the page read aloud, or uses it by keyboard, starts at the
+  // top. A dialog that is about to open looks for the attribute instead.
+  useEffect(() => {
+    top.current?.setAttribute("autofocus", "");
+    top.current?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
     if (!done) return;
     const hide = setTimeout(() => setDone(null), DONE_MS);
@@ -104,6 +113,7 @@ export function OpenedBooking({
     });
   // With nothing to hold out there is nothing to give the screen to.
   const holdsOut = Boolean(code || own.shown || !booked);
+  const typing = { draft, onDraft, saving };
   const addPicture = (file: File) => {
     setDone(null);
     middle.current?.scrollIntoView({ block: "center" });
@@ -113,7 +123,12 @@ export function OpenedBooking({
   const facts = openedFacts(plan, who);
 
   return (
-    <article className="relative">
+    <article
+      ref={top}
+      tabIndex={-1}
+      aria-labelledby="opened-booking"
+      className="relative outline-none"
+    >
       <TopBar shown={passed} onClose={onClose}>
         {code ? (
           <BookingNumber code={code} size="line" />
@@ -145,9 +160,9 @@ export function OpenedBooking({
             <>
               <p className="font-display text-3xl leading-9">Not booked yet</p>
               <NumberForm
+                {...typing}
                 button="It’s booked"
                 optional
-                saving={saving}
                 onSave={(confirmation) =>
                   save({ status: "booked", confirmation }, "Booked")
                 }
@@ -156,8 +171,8 @@ export function OpenedBooking({
           )}
           {booked && !code && adding && (
             <NumberForm
+              {...typing}
               button="Save"
-              saving={saving}
               onSave={(confirmation) =>
                 save({ status: plan.status, confirmation }, "Number added")
               }
@@ -171,10 +186,8 @@ export function OpenedBooking({
         </div>
         <header className="px-5">
           <h2
-            ref={heading}
             id="opened-booking"
-            tabIndex={-1}
-            className="as-typed font-display text-4xl leading-10 break-words outline-none sm:text-3xl sm:leading-9"
+            className="as-typed font-display text-4xl leading-10 break-words sm:text-3xl sm:leading-9"
           >
             {bookingName(plan)}
           </h2>

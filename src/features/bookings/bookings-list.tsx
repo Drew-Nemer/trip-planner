@@ -28,6 +28,7 @@ import {
   type Only,
 } from "./bookings";
 import { NoStayRow, NotBookedRow } from "./gap-row";
+import { NothingBooked } from "./nothing-booked";
 
 /** What adding a booking from here needs. */
 export type AddingBookings = {
@@ -99,10 +100,17 @@ function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
 
   if (booked.length === 0 && !only) {
     return (
-      <>
-        <NothingBooked trip={trip} adding={adding} />
-        <Days days={days} facts={facts} />
-      </>
+      <NothingBooked
+        paste={
+          <PasteBooking
+            trip={trip}
+            adding={adding}
+            className="press flex min-h-14.5 w-full max-w-85.5 cursor-pointer items-center justify-center gap-2.5 rounded-[19px] bg-foreground px-7.5 text-lg font-extrabold text-background shadow-[0_10px_18px_-8px_rgb(44_40_60/0.5)] md:w-auto"
+          />
+        }
+      >
+        {days.length > 0 ? <Days days={days} facts={facts} /> : null}
+      </NothingBooked>
     );
   }
   if (days.length === 0 && earlier.length === 0) {
@@ -155,6 +163,11 @@ function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
         }
       />
       {shows && past.length > 0 && <Days days={joined(past)} facts={facts} />}
+      <PasteBooking
+        trip={trip}
+        adding={adding}
+        className="ml-14.25 flex min-h-11.5 cursor-pointer items-center gap-2 text-[15px] font-bold md:ml-23"
+      />
     </div>
   );
 }
@@ -286,40 +299,32 @@ function Paper({ children }: { children: ReactNode }) {
   );
 }
 
-function NothingBooked({
+/** Turns the text of a confirmation, or a mail with one, into a ticket. */
+function PasteBooking({
   trip,
   adding,
+  className,
 }: {
-  trip: Pick<Trip, "start_date" | "end_date">;
+  trip: Facts["trip"];
   adding: AddingBookings;
+  className: string;
 }) {
   return (
-    <Paper>
-      <Empty
-        icon={TicketIcon}
-        title="No bookings yet"
-        action={
-          <Sheet
-            title="Paste a confirmation"
-            triggerClassName="btn btn-primary min-h-11"
-            trigger={
-              <>
-                <ClipboardPaste className="size-4.5" aria-hidden /> Paste a
-                confirmation
-              </>
-            }
-          >
-            <PasteConfirmation
-              around={{ from: trip.start_date, to: trip.end_date }}
-              onAdd={adding.onPaste}
-            />
-            {adding.mail}
-          </Sheet>
-        }
-      >
-        Trains, stays, tables and tickets land here, with their numbers ready to
-        show.
-      </Empty>
-    </Paper>
+    <Sheet
+      title="Paste a confirmation"
+      triggerClassName={className}
+      trigger={
+        <>
+          <ClipboardPaste className="size-4.5" aria-hidden /> Paste a
+          confirmation
+        </>
+      }
+    >
+      <PasteConfirmation
+        around={{ from: trip.start_date, to: trip.end_date }}
+        onAdd={adding.onPaste}
+      />
+      {adding.mail}
+    </Sheet>
   );
 }

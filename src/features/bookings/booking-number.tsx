@@ -4,14 +4,24 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { numberGroups } from "./ticket-facts";
 
-/**
- * How many characters a line of a booking number holds. A long one breaks
- * between its groups, which reads better at a desk than small type does.
- */
-function lineLength(groups: string[]): number {
-  const whole = groups.join(" ").length;
-  if (whole <= 11) return whole;
-  return Math.max(Math.ceil(whole / 2) + 1, ...groups.map((g) => g.length));
+/** As much as fits on one line in type that reads across a desk. */
+const ONE_LINE = 11;
+
+/** A number too long for one line, broken between its groups. */
+function inLines(groups: string[]): string[] {
+  const whole = groups.join(" ");
+  if (whole.length <= ONE_LINE) return [whole];
+  const full = Math.ceil(whole.length / 2) + 1;
+  const lines: string[] = [];
+  for (const group of groups) {
+    const last = lines.at(-1);
+    if (last && last.length + group.length < full) {
+      lines[lines.length - 1] = `${last} ${group}`;
+    } else {
+      lines.push(group);
+    }
+  }
+  return lines;
 }
 
 /** What the copy sign takes beside the number. */
@@ -33,6 +43,8 @@ export function BookingNumber({
 }) {
   const [copied, setCopied] = useState(false);
   const groups = numberGroups(code);
+  const lines = size === "fill" ? inLines(groups) : [groups.join(" ")];
+  const longest = Math.max(...lines.map(({ length }) => length));
   const Sign = copied ? Check : Copy;
   return (
     <button
@@ -46,7 +58,7 @@ export function BookingNumber({
       style={
         size === "fill"
           ? {
-              fontSize: `min(3.875rem, calc((100cqw - ${BESIDE}) / ${(lineLength(groups) * EM_EACH).toFixed(2)}))`,
+              fontSize: `min(3.875rem, calc((100cqw - ${BESIDE}) / ${(longest * EM_EACH).toFixed(2)}))`,
             }
           : undefined
       }
@@ -61,11 +73,11 @@ export function BookingNumber({
         setTimeout(() => setCopied(false), 2000);
       }}
     >
-      <span className="flex min-w-0 flex-wrap justify-center gap-x-[0.3em]">
-        {groups.map((group, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: groups never reorder, and two can be alike
-          <span key={index} className="min-w-0 break-all">
-            {group}
+      <span className="min-w-0 text-center">
+        {lines.map((line, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: lines never reorder, and two can be alike
+          <span key={index} className="block break-words">
+            {line}
           </span>
         ))}
       </span>

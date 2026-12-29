@@ -27,12 +27,17 @@ export function TicketPicture({ src, busy }: { src: string; busy: boolean }) {
 export function NumberForm({
   button,
   optional = false,
+  draft,
+  onDraft,
   saving,
   onSave,
 }: {
   button: string;
   /** Saves without one too. */
   optional?: boolean;
+  /** What was typed before and not saved, and where to keep it. */
+  draft: string;
+  onDraft: (typed: string) => void;
   saving: boolean;
   onSave: (code: string | null) => void;
 }) {
@@ -52,6 +57,8 @@ export function NumberForm({
       <input
         id={id}
         name="code"
+        defaultValue={draft}
+        onChange={(event) => onDraft(event.target.value)}
         required={!optional}
         maxLength={80}
         autoComplete="off"
