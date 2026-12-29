@@ -8,6 +8,7 @@ import { FigurePicker } from "@/features/spaces/figure-picker";
 import { NameOnPlate } from "@/features/spaces/name-on-plate";
 import type { Person } from "@/lib/database.types";
 import type { ActionResult } from "@/lib/forms";
+import styles from "./you.module.css";
 
 /**
  * "This is you". The figure saves itself as it is changed and the name goes
@@ -39,15 +40,16 @@ export function YouStep({
   return (
     <form noValidate onSubmit={next} className="flex flex-1 flex-col">
       <fieldset disabled={pending} className="contents">
-        {/* The figures stand from one edge of the screen to the other. */}
-        <div className="mx-[calc(50%-50vw)] flex w-screen flex-1 flex-col">
+        <div className={styles.across}>
           <FigurePicker
+            className={styles.picker}
             name={name ?? "You"}
             avatar={avatar}
             onChange={onFigure}
             plate={
               <NameOnPlate
                 ref={plate}
+                className={styles.plate}
                 value={name}
                 required
                 autoComplete="given-name"
