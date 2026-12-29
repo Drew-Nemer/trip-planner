@@ -30,7 +30,7 @@ import {
   useStartAdding,
 } from "./adding";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
-import type { Dressable, Named } from "./other-chips";
+import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
 import lookPicture from "./pictures/add-look.webp";
 import planPicture from "./pictures/add-plan.webp";
@@ -38,7 +38,7 @@ import todoPicture from "./pictures/add-to-do.webp";
 import packPicture from "./pictures/add-to-pack.webp";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
-import { usePackWay } from "./use-pack-way";
+import { type PackingTo, usePackWay } from "./use-pack-way";
 import { usePlanWay } from "./use-plan-way";
 import { useTodoWay } from "./use-todo-way";
 import type { Saved, Way } from "./way";
@@ -64,15 +64,11 @@ const NOT_A_BOOKING =
   "Nothing in that looks like a booking. Paste the whole email, or type it in a few words.";
 
 /** Everything about the trip that the panel offers to choose from. */
-export type AddingTo = {
+export type AddingTo = PackingTo & {
   spaceKey: string;
   tripId: string;
   days: string[];
   plans: Dressable[];
-  people: Named[];
-  bags: Named[];
-  /** The names on the packing list. */
-  listed: string[];
   nowOnServer: Stamp | null;
   /** Another way to bring bookings in, where it is set up. */
   mail: ReactNode;
