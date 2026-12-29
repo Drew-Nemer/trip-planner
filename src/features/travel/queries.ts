@@ -3,8 +3,9 @@ import { cache } from "react";
 import { listActivities } from "@/features/itinerary/queries";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { homePoint } from "@/features/spaces/home";
-import { getSpace } from "@/features/spaces/queries";
+import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
+import { apartFor } from "@/features/who-goes/who-goes";
 import { db, unwrap } from "@/lib/db";
 import { getConditions } from "./conditions";
 import { legKey, type PlanTiming, planTimings } from "./timing";
@@ -32,7 +33,7 @@ export const getPlanTimings = cache(
     spaceKey: string,
     tripId: string,
   ): Promise<Map<string, PlanTiming>> => {
-    const [trip, activities, outfitLinks, drives, space, conditions] =
+    const [trip, activities, outfitLinks, drives, space, conditions, people] =
       await Promise.all([
         getTrip(spaceKey, tripId),
         listActivities(spaceKey, tripId),
@@ -40,6 +41,7 @@ export const getPlanTimings = cache(
         getDrives(spaceKey),
         getSpace(spaceKey),
         getConditions(spaceKey, tripId),
+        listPeople(spaceKey),
       ]);
     return planTimings(
       activities,
@@ -56,6 +58,7 @@ export const getPlanTimings = cache(
       trip.travel_mode,
       homePoint(space),
       conditions,
+      apartFor(people),
     );
   },
 );
