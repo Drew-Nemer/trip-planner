@@ -163,24 +163,28 @@ function drawSlabs(
 
 const views = new Map<string, HTMLCanvasElement>();
 
-/** The skyline behind a place, faded into the air above it. */
+/** How much ground a skyline keeps under it, to fade into the real one. */
+const VERGE = { phone: 44, wide: 64 };
+
+/** The skyline behind a place, faded into the air and into the ground. */
 function viewOf(picture: HTMLImageElement, wide: boolean) {
   const kept = views.get(picture.src);
   if (kept) return kept;
   const [w, horizon] = wide ? [1280, 330] : [390, 300];
   const zoom = picture.naturalWidth / w;
-  const [above, below] = wide ? [190, 16] : [138, 8];
+  const [above, below] = wide ? [190, VERGE.wide] : [138, VERGE.phone];
+  const tall = above + below;
   const paper = document.createElement("canvas");
   paper.width = picture.naturalWidth;
-  paper.height = (above + below) * zoom;
+  paper.height = tall * zoom;
   const ctx = paper.getContext("2d");
   if (!ctx) return paper;
   ctx.drawImage(picture, 0, -(horizon - above) * zoom);
   ctx.globalCompositeOperation = "destination-in";
   const fade = ctx.createLinearGradient(0, 0, 0, paper.height);
   fade.addColorStop(0, "rgb(0 0 0 / 0)");
-  fade.addColorStop(0.5, "rgb(0 0 0 / 0.9)");
-  fade.addColorStop(0.92, "#000");
+  fade.addColorStop((above * 0.62) / tall, "rgb(0 0 0 / 0.9)");
+  fade.addColorStop((above - 8) / tall, "#000");
   fade.addColorStop(1, "rgb(0 0 0 / 0)");
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, paper.width, paper.height);
@@ -223,14 +227,23 @@ export function paint(
     const at = see(hill, { x: 0, y }).y;
     return at > horizon - 20 && at < height + 60;
   };
-  for (let place = lands.length - 1; place >= 0; place -= 1) {
-    const { from, to } = route.places[place];
-    const [top, bottom] = [
-      Math.max(horizon, see(hill, { x: 0, y: to }).y),
-      see(hill, { x: 0, y: from }).y,
-    ];
-    if (bottom < horizon || top > height) continue;
-    const { near, far, edge } = lands[place];
+  const borders = route.places.map(({ from, to }) => ({
+    top: Math.max(horizon, see(hill, { x: 0, y: to }).y),
+    bottom: see(hill, { x: 0, y: from }).y,
+  }));
+  const seen = lands
+    .map((_, place) => place)
+    .filter(
+      (place) =>
+        borders[place].bottom >= horizon && borders[place].top <= height,
+    )
+    .reverse();
+
+  // First the ground of each place, the furthest first. Where it ends stands
+  // its own skyline, in front of the place after it.
+  for (const place of seen) {
+    const { top, bottom } = borders[place];
+    const { near, far } = lands[place];
     const sheet = ctx.createLinearGradient(
       0,
       top,
@@ -249,21 +262,35 @@ export function paint(
     if (!sharp) {
       ctx.fillStyle = sheet;
       ctx.fillRect(0, top + 80, width, Math.max(0, bottom - top - 79));
+      continue;
     }
+    const picture = pictures[place];
+    if (!picture?.complete || !picture.naturalWidth) continue;
+    const view = viewOf(picture, big);
+    const zoom = width / view.width;
+    const tall = view.height * zoom;
+    const verge = (VERGE[big ? "wide" : "phone"] * width) / (big ? 1280 : 390);
+    ctx.globalAlpha = share(top, horizon, horizon + 40);
+    ctx.drawImage(view, 0, top + verge - tall, width, tall);
+    ctx.globalAlpha = 1;
+  }
 
+  // Then the road and what stands beside it, so it runs on past a skyline.
+  for (const place of seen) {
+    const { from, to } = route.places[place];
+    const { edge } = lands[place];
     const here = <T extends Point>(all: T[]) =>
       all.filter(({ y }) => y >= from && y < to && shown(y));
     ctx.save();
     // Whatever nears the horizon fades with the ground it stands on.
     const pale = (y: number) =>
-      share(see(hill, { x: 0, y }).y, horizon + 6, horizon + 66);
+      share(see(hill, { x: 0, y }).y, horizon + 14, horizon + 84);
     for (const [slabs, tones, side, deep] of [
       [here(bed), [edge, edge, edge], edge, 0],
       [here(paths), STONES, STONE_SIDE, 2],
       [here(road), PLANKS, PLANK_SIDE, big ? 4.5 : 3.5],
     ] as const) {
-      const order = slabs === undefined ? [] : [...slabs];
-      order.sort((a, b) => b.y - a.y);
+      const order = slabs.toSorted((a, b) => b.y - a.y);
       for (const slab of order) {
         ctx.globalAlpha = pale(slab.y);
         drawSlabs(ctx, hill, [slab], [...tones], side, deep);
@@ -283,16 +310,5 @@ export function paint(
       ctx.drawImage(picture, at.x - box / 2, at.y - box, box, box);
     }
     ctx.restore();
-
-    // The place before this one ends in its own skyline.
-    const picture = pictures[place - 1];
-    if (place > 0 && picture?.complete && picture.naturalWidth) {
-      const view = viewOf(picture, big);
-      const tall = (view.height / view.width) * width;
-      const foot = bottom + tall * 0.06;
-      ctx.globalAlpha = share(bottom, horizon, horizon + 40);
-      ctx.drawImage(view, 0, foot - tall, width, tall);
-      ctx.globalAlpha = 1;
-    }
   }
 }

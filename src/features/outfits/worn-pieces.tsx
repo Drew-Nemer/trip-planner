@@ -1,11 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
-import { DragPiece, useCarried, useDropTarget } from "@/components/kit/motion";
+import {
+  DragPiece,
+  DropSpot,
+  useCarried,
+  useDropTarget,
+} from "@/components/kit/motion";
 import type { Look } from "./croquis/croquis";
 import { FigureDefs, Piece } from "./croquis/croquis-figure";
 import { lookWith } from "./croquis/details";
-import { drawPiece, pieceBox } from "./croquis/piece";
+import { drawPicture, drawPiece, pieceBox } from "./croquis/piece";
 import type { Slot } from "./garments";
 import type { WornPiece } from "./outfit-figure";
 
@@ -70,9 +75,12 @@ export function Hand({
  */
 export function WornPieces({
   pieces,
+  onTug,
   onOpen,
 }: {
   pieces: WornPiece[];
+  /** The look is locked: pulled at, a piece gives a little and this is called. */
+  onTug?: () => void;
   /** A tap on a garment. */
   onOpen: (piece: WornPiece) => void;
 }) {
@@ -88,6 +96,7 @@ export function WornPieces({
                 key={piece.id}
                 piece={piece}
                 look={look}
+                onTug={onTug}
                 onOpen={() => onOpen(piece)}
               />
             )
@@ -97,120 +106,109 @@ export function WornPieces({
   );
 }
 
+type Place = { left: number; top: number; width: number; height: number };
+
+/** A box in the figure's own 240 by 560, in percent of the figure. */
+const onHer = ({ left, top, width, height }: Place): Place => ({
+  left: (left / 240) * 100,
+  top: (top / 560) * 100,
+  width: (width / 240) * 100,
+  height: (height / 560) * 100,
+});
+
 function Handle({
   piece,
   look,
+  onTug,
   onOpen,
 }: {
   piece: WornPiece;
   look: Look;
+  onTug?: () => void;
   onOpen: () => void;
 }) {
-  const { left, top, width, height, viewBox } = pieceBox(look);
-  const id = `lift-${piece.id}`;
-  const { shapes } = drawPiece(look);
+  const box = pieceBox(look);
+  const at = onHer(box);
   return (
     <div
       data-worn={piece.id}
       className="pointer-events-auto absolute"
       style={{
-        left: `${(left / 240) * 100}%`,
-        top: `${(top / 560) * 100}%`,
-        width: `${(width / 240) * 100}%`,
-        height: `${(height / 560) * 100}%`,
+        left: `${at.left}%`,
+        top: `${at.top}%`,
+        width: `${at.width}%`,
+        height: `${at.height}%`,
       }}
     >
       <DragPiece
         id={piece.id}
         type={wornKind(piece.id)}
         axis="none"
+        hangs
+        onTug={onTug}
         tabIndex={-1}
         // Seen only in the hand: on the figure the sketch already shows it.
         className="size-full after:hidden! [&[data-axis]>*]:opacity-0"
         onActivate={onOpen}
       >
-        <svg
-          viewBox={viewBox}
-          className="block size-full overflow-visible"
-          aria-hidden="true"
-        >
-          <defs>
-            <FigureDefs id={id} shapes={shapes} />
-          </defs>
-          {shapes.map((shape, order) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the drawing's own order never changes
-            <Piece key={order} shape={shape} id={id} />
-          ))}
-        </svg>
+        <Worn look={look} viewBox={box.viewBox} id={`lift-${piece.id}`} />
       </DragPiece>
     </div>
   );
 }
 
-/** Where a worn piece is on the screen, before it comes off. */
-export const spotOf = (pieceId: string) =>
-  document.querySelector(`[data-worn="${pieceId}"]`)?.getBoundingClientRect();
-
-type Spot = { left: number; top: number; width: number; height: number };
+/** A piece by itself, exactly as the figure wears it. */
+function Worn({
+  look,
+  viewBox,
+  id,
+}: {
+  look: Look;
+  viewBox: string;
+  id: string;
+}) {
+  const { shapes } = drawPiece(look);
+  return (
+    <svg
+      viewBox={viewBox}
+      className="block size-full overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <FigureDefs id={id} shapes={shapes} />
+      </defs>
+      {shapes.map((shape, order) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the drawing's own order never changes
+        <Piece key={order} shape={shape} id={id} />
+      ))}
+    </svg>
+  );
+}
 
 /**
- * Sends a garment's picture from where it was to its hanger on the rail, so
- * it is clear where it went. When its part of the closet is not open there is
- * no hanger, and it goes to the closet's button instead. Purely for show: a
- * copy flies and is removed. Call it before the piece comes off.
+ * Lights up the place on her where the piece in the hand belongs, which is
+ * also where it lands. Laid over the figure, or over her outline while there
+ * is nothing on her yet.
  */
-export function flyToHanger(pieceId: string, from: Spot) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const worn = document
-    .querySelector(`[data-worn="${pieceId}"] svg`)
-    ?.cloneNode(true);
-  // The tray may be turning to this piece's part; wait for its hanger.
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const hung = document.querySelector(`[data-hanger="${pieceId}"] svg`);
-      const home = hung ?? document.querySelector("[data-closet]");
-      const row = home
-        ?.closest("fieldset, [data-rail], [data-closet]")
-        ?.getBoundingClientRect();
-      const copy = (hung?.cloneNode(true) ?? worn) as SVGSVGElement | undefined;
-      if (!home || !row || !copy) return;
-      const at = home.getBoundingClientRect();
-      const height = hung ? at.height : 24;
-      const width = hung ? at.width : (24 * from.width) / from.height;
-      const left = at.left + (at.width - width) / 2;
-      const top = at.top + (at.height - height) / 2;
-      // Scrolled out of sight: head for the edge it is behind.
-      const x = Math.min(
-        Math.max(left, row.left - width / 2),
-        row.right - width / 2,
-      );
-      Object.assign(copy.style, {
-        position: "fixed",
-        left: `${x}px`,
-        top: `${top}px`,
-        width: `${width}px`,
-        height: `${height}px`,
-        zIndex: "55",
-        pointerEvents: "none",
-      });
-      document.body.append(copy);
-      const dx = from.left + from.width / 2 - (x + width / 2);
-      const dy = from.top + from.height / 2 - (top + height / 2);
-      const big = from.height / height;
-      const flight = copy.animate(
-        [
-          { transform: `translate(${dx}px, ${dy}px) scale(${big})` },
-          {
-            transform: `translate(${dx * 0.3}px, ${dy * 0.35 - 20}px) scale(${1 + (big - 1) * 0.35}) rotate(-6deg)`,
-            opacity: 1,
-            offset: 0.7,
-          },
-          { transform: "none", opacity: hung && x === left ? 1 : 0 },
-        ],
-        { duration: 420, easing: "cubic-bezier(0.3, 0.6, 0.2, 1)" },
-      );
-      flight.onfinish = () => copy.remove();
-      flight.oncancel = () => copy.remove();
-    }),
+export function PlaceForIt({ closet }: { closet: readonly WornPiece[] }) {
+  const carried = useCarried();
+  const piece = closet.find((each) => each.id === carried?.id);
+  const look =
+    piece &&
+    carried?.type !== wornKind(piece.id) &&
+    lookWith(piece.name, piece.slot, piece.look);
+  if (!look) return null;
+  // The picture in the hand is usually the drawing she wears, with its own
+  // margin round it. Shoes and bags have a picture of their own.
+  const { viewBox } = drawPiece(look);
+  const [left, top, width, height] = viewBox.split(" ").map(Number);
+  const box =
+    drawPicture(look).viewBox === viewBox
+      ? { left, top, width, height, viewBox }
+      : pieceBox(look);
+  return (
+    <DropSpot at={onHer(box)}>
+      <Worn look={look} viewBox={box.viewBox} id={`place-${piece.id}`} />
+    </DropSpot>
   );
 }

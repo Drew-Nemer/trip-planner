@@ -1,0 +1,106 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { saveBag } from "@/features/packing/actions";
+import { listHouseholdBags } from "@/features/packing/queries";
+import { addPet } from "@/features/pets/actions";
+import { listPets } from "@/features/pets/queries";
+import { householdName } from "@/features/spaces/names";
+import { getSpace, listPeople } from "@/features/spaces/queries";
+import { createTrip } from "@/features/trips/actions";
+import { db, unwrap } from "@/lib/db";
+import { type ActionResult, id, parseForm, text } from "@/lib/forms";
+import { routes } from "@/lib/routes";
+import { bagNameFor, usualThings } from "./usual";
+
+/** A pet's care notes come later; the form for a pet expects them named. */
+const NO_CARE_NOTES = { feeding: "", medication: "", vet: "", notes: "" };
+
+/** "This is you": keeps the name. The figure saves itself as it is changed. */
+export async function sayName(
+  spaceKey: string,
+  personId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const parsed = parseForm(z.object({ name: text(40) }), formData);
+  if ("failure" in parsed) return parsed.failure;
+  const { name } = parsed.data;
+  const person = id.parse(personId);
+  const [space, people] = await Promise.all([
+    getSpace(spaceKey),
+    listPeople(spaceKey),
+  ]);
+  if (people.some((each) => each.id === person && each.name !== name)) {
+    const client = db(spaceKey);
+    unwrap(await client.from("people").update({ name }).eq("id", person));
+    // The household is named after its people until someone renames it.
+    if (space.name === householdName(people.map((each) => each.name))) {
+      const now = people.map((each) => (each.id === person ? name : each.name));
+      unwrap(
+        await client
+          .from("spaces")
+          .update({ name: householdName(now) })
+          .eq("access_key", spaceKey),
+      );
+    }
+  }
+  redirect(routes.welcome(spaceKey, "along"));
+}
+
+/** "What usually comes along": the bags are this person's, the pets everyone's. */
+export async function keepUsual(
+  spaceKey: string,
+  personId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const picked = usualThings(formData);
+  // Coming back to this step must not make a second suitcase or a second cat.
+  const [bags, pets] = await Promise.all([
+    listHouseholdBags(spaceKey),
+    listPets(spaceKey),
+  ]);
+  const saves = [
+    ...picked.bags
+      .filter(
+        (kind) =>
+          !bags.some((bag) => bag.kind === kind && bag.person_id === personId),
+      )
+      .map((kind) =>
+        saveBag(
+          spaceKey,
+          asForm({
+            name: bagNameFor(kind),
+            kind,
+            color: "",
+            person_id: personId,
+          }),
+        ),
+      ),
+    ...picked.pets
+      .filter((pet) => !pets.some((each) => each.kind === pet.kind))
+      .map((pet) =>
+        addPet(spaceKey, asForm({ ...NO_CARE_NOTES, ...pet, starter: "on" })),
+      ),
+  ];
+  const failed = (await Promise.all(saves)).find((result) => !result.ok);
+  if (failed) return failed;
+  redirect(routes.welcome(spaceKey, "trip"));
+}
+
+/** "Where to first?": the trip goes by its place until someone renames it. */
+export async function startFirstTrip(
+  spaceKey: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const place = formData.get("place");
+  if (typeof place === "string") formData.set("name", place.slice(0, 80));
+  formData.set("notes", "");
+  return createTrip(spaceKey, formData);
+}
+
+function asForm(fields: Record<string, string>): FormData {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return form;
+}

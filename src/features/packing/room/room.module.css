@@ -29,11 +29,18 @@
   position: relative;
   width: 100%;
   height: max(100dvh, 34rem);
+  /* What stands at the foot stands on a phone's keyboard while it is up. */
+  --foot: max(var(--frame-bottom), var(--keyboard, 0px));
+  --shelf: 8.75rem;
+}
+/* The field is a little taller than the count it takes the place of. */
+.scene[data-foot="typing"] {
+  --shelf: 10.5rem;
 }
 .stage {
   position: absolute;
   inset: calc(var(--frame-top) + 0.5rem) 0
-    calc(var(--frame-bottom) + 0.75rem + 8.75rem);
+    calc(var(--foot) + 0.75rem + var(--shelf));
   container-type: size;
 }
 .case {
@@ -135,9 +142,44 @@ div > .nameTag {
 .shelf {
   position: absolute;
   right: 0.625rem;
-  bottom: calc(var(--frame-bottom) + 0.625rem);
+  bottom: calc(var(--foot) + 0.625rem);
   left: 0.625rem;
   min-height: 8.25rem;
+}
+/* The way to add is the first thing on the shelf, in the ink of the one main
+   action. */
+.addTile > :first-child {
+  background: var(--foreground);
+  color: var(--background);
+}
+/* Shows once how a thing goes into the bag. */
+.ghost {
+  position: fixed;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 8px 8px rgb(74 48 28 / 0.4));
+  animation: slide-in 1.3s cubic-bezier(0.3, 0, 0.3, 1) 0.9s 2 both;
+}
+@keyframes slide-in {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  18% {
+    opacity: 1;
+    translate: 0 -4px;
+  }
+  75% {
+    opacity: 0.9;
+    translate: var(--to-x) var(--to-y);
+  }
+  100% {
+    opacity: 0;
+    translate: var(--to-x) var(--to-y);
+  }
 }
 /* Between this bag's things and the ones that are in no bag. */
 .divide {

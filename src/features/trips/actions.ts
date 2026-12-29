@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSpace } from "@/features/spaces/queries";
+import { daysBetween } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
@@ -28,6 +29,11 @@ const trip = z
   .refine((value) => value.end_date >= value.start_date, {
     path: ["end_date"],
     message: "The trip can't end before it starts",
+  })
+  // Every day is drawn, so a slip in the year ("2037") would stall the app.
+  .refine((value) => daysBetween(value.start_date, value.end_date) <= 366, {
+    path: ["end_date"],
+    message: "That is more than a year. Is the year right?",
   });
 
 /** A new trip can name its first stop; more are added from the plan. */

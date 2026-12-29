@@ -83,6 +83,49 @@ export function dropBox<T extends { box: Box }>(
   return best;
 }
 
+/** How far a slide toward a place has to go to count as putting it there. */
+export const SLIDE = 36;
+/** How straight it has to point there: within about 40 degrees. */
+const SLIDE_AIM = Math.cos((40 * Math.PI) / 180);
+
+/**
+ * Where a piece lands when it is let go at `at`, having been picked up at
+ * `from`: on the box under it, or else on a box that draws it in when a short
+ * slide pointed there. So a thing on the shelf is flicked up into the bag
+ * above it, without carrying it all the way.
+ */
+export function landsOn<T extends { box: Box; draws?: boolean }>(
+  boxes: T[],
+  from: { x: number; y: number },
+  at: { x: number; y: number },
+  within = 0,
+): T | null {
+  const on = dropBox(boxes, at.x, at.y, within);
+  if (on) return on;
+  const by = { x: at.x - from.x, y: at.y - from.y };
+  const far = Math.hypot(by.x, by.y);
+  if (far < SLIDE) return null;
+  let best: T | null = null;
+  let aim = SLIDE_AIM;
+  for (const each of boxes) {
+    if (!each.draws) continue;
+    const { left, top, right, bottom } = each.box;
+    const to = {
+      x: Math.min(Math.max(from.x, left), right) - from.x,
+      y: Math.min(Math.max(from.y, top), bottom) - from.y,
+    };
+    const away = Math.hypot(to.x, to.y);
+    // Picked up on that very place, there is no direction toward it.
+    if (away === 0) continue;
+    const straight = (by.x * to.x + by.y * to.y) / (far * away);
+    if (straight >= aim) {
+      best = each;
+      aim = straight;
+    }
+  }
+  return best;
+}
+
 // ── Press and hold, and swiping a row sideways ────────────────────────────
 
 /** How long a finger rests before a hold counts, and how far it may drift. */

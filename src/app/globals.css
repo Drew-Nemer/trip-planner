@@ -367,6 +367,9 @@
   body {
     background: transparent;
     color: var(--foreground);
+    /* A pasted link has no spaces to break at, and would push the page wider
+       than the phone. */
+    overflow-wrap: break-word;
   }
   /* One line weight for every icon, lucide's and the ones drawn for the app.
      A stroke-* class on the icon still wins. */
@@ -950,6 +953,25 @@ dialog.plan-panel .plan-link:hover {
 }
 :root:has([data-offline]) {
   --safe-top: calc(env(safe-area-inset-top) + 2.75rem);
+}
+
+/* The answer to a tap while the next page is on its way: ink running along
+   the top edge. */
+.tap-answer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-ink);
+  transform-origin: left;
+  animation: tap-answer 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+@keyframes tap-answer {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
 }
 
 /* Less motion when the phone asks for it: things change, nothing travels. */
