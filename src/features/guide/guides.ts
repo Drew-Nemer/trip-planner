@@ -526,7 +526,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfits-view",
         area: "outfits",
         title: "Choose Carousel here",
-        body: "Swipe for the next look, or tap one in the row at the bottom. Tap her to change what she wears.",
+        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn.",
       },
     ],
   },
@@ -564,7 +564,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Or type right into an open bag",
-        body: "Open a bag and use its Add or find a thing box. It stays ready for the next one, and shows a thing you already have, in whichever bag it is.",
+        body: "Open one and type in Add or find a thing. On a phone, tap Add first. It’s ready for the next one at once, and finds what you already have in any bag.",
       },
       {
         area: "packing",
@@ -738,17 +738,21 @@ export const HOW_TOS: Guide[] = [
   {
     id: "invite",
     title: "Plan with someone",
-    summary: "Share one private link",
+    summary: "Add them and send one link",
     group: "anywhere",
     steps: [
       {
         target: "help",
-        title: "Open Profile",
+        title: "Tap Invite someone",
         body: "In a trip, it’s in the menu: tap the title at the top of a phone, or the trip’s name on a bigger screen.",
       },
       {
-        title: "Tap Copy invite link",
-        body: "It’s under Settings. Anyone with the link can see and change your trips, so send it only to people you trust.",
+        title: "Add a name, then send the link",
+        body: "Tap Send the link, or Copy the invite on a computer. Whoever opens it taps their own name and is in.",
+      },
+      {
+        title: "Only for people coming along",
+        body: "The link opens all your trips, not just this one, and anyone who has it can change them.",
       },
     ],
   },
