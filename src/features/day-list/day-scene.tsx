@@ -10,6 +10,7 @@ import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
 import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
+import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
 import { TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
@@ -357,6 +358,7 @@ export function DayScene({
   weather,
   above,
   below,
+  night,
   nowOnServer,
 }: {
   plan: ItineraryDay;
@@ -373,6 +375,8 @@ export function DayScene({
   above?: ReactNode;
   /** At the very end of the trip, on the land. */
   below?: ReactNode;
+  /** The place they sleep in that night. */
+  night: Night;
   nowOnServer: Stamp | null;
 }) {
   const { spaceKey, show } = facts;
@@ -402,6 +406,7 @@ export function DayScene({
       first={first}
       saysHow={saysHow}
       above={above}
+      night={night}
       nowOnServer={nowOnServer}
     >
       {withStays && (

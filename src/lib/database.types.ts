@@ -141,6 +141,16 @@ export type Activity = {
   entry: string | null;
   /** Whether that is in hand. */
   entry_ready: boolean;
+  /** Who goes, or null for everyone. Read it with `goersIn`. */
+  goers: string[] | null;
+  /** An idea on the shelf above the days, not on its day yet. */
+  on_shelf: boolean;
+  /** Where a plan with no time stands, in minutes. Only `byTime` reads it. */
+  place_at: number | null;
+  /** Where a journey ends, when `location` is where it leaves from. */
+  arrives_at: string | null;
+  /** What a skipped plan was before. */
+  skipped_from: Exclude<ActivityStatus, "skipped"> | null;
   created_at: string;
 };
 
@@ -360,6 +370,23 @@ export type QuietCheck = {
   created_at: string;
 };
 
+/** One picture kept with a plan. Lists read when it changed, never the picture. */
+export type PlanPhoto = {
+  activity_id: string;
+  /** What the plan looks like, or its ticket. A plan can have one of each. */
+  kind: "photo" | "ticket";
+  space_id: string;
+  trip_id: string;
+  /** The bytes, written the way Postgres does: `\x` and then hex. */
+  picture: string;
+  type: "image/jpeg" | "image/webp" | "image/png";
+  /** One from an email never replaces one that was added. */
+  source: "added" | "email";
+  changed_at: string;
+  /** When it was taken off, or its plan was deleted. */
+  left_at: string | null;
+};
+
 /** Columns the database fills in when an insert leaves them out. */
 type Table<Row, Defaulted extends keyof Row> = {
   Row: Row;
@@ -420,6 +447,11 @@ export type Database = {
         | "leave_at"
         | "entry"
         | "entry_ready"
+        | "goers"
+        | "on_shelf"
+        | "place_at"
+        | "arrives_at"
+        | "skipped_from"
       >;
       travel_legs: Table<TravelLeg, "created_at">;
       quiet_checks: Table<QuietCheck, "created_at">;
@@ -472,6 +504,10 @@ export type Database = {
       pet_items: Table<PetItem, Generated>;
       trip_pets: Table<TripPet, never>;
       trip_pet_checks: Table<TripPetCheck, "checked_at">;
+      plan_photos: Table<
+        PlanPhoto,
+        "kind" | "source" | "changed_at" | "left_at"
+      >;
     };
     Views: Record<never, never>;
     Functions: {
