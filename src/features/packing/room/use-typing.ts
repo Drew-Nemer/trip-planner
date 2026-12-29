@@ -1,38 +1,62 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { flushSync } from "react-dom";
+import { flyIntoBag } from "@/components/kit/motion";
 import { lastPiece } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
 import { EACH_PERSON } from "@/features/spaces/by-person";
-import type { Bag, Person } from "@/lib/database.types";
-import {
-  addFromTrip,
-  addPackingItems,
-  addToBag,
-  restoreItems,
-} from "../actions";
-import { parseQuickAdd } from "../quick-add";
+import type { Bag, PackingItem, Person } from "@/lib/database.types";
+import { addThings, removeItems, restoreItems } from "../actions";
+import { parseQuickAdd, type QuickItem } from "../quick-add";
 import { placeOf, usePacking } from "../selection";
-import { ENOUGH, readTyped } from "../typing";
+import { typedAs } from "../starters";
+import { ENOUGH, findThings, readTyped } from "../typing";
 import { nameKey, suggestPacking } from "../words";
 import { useRoom } from "./view-state";
+import { guessBag } from "./where";
+
+/** What marks the picture that flies into the bag: see `flyIntoBag`. */
+export const TYPED = "typed";
+const NO_BAG = "none";
 
 export type Typing = {
-  /** On a phone the field shows once it is asked for. */
+  /** While it is, there is room for what this trip asks for. */
   open: boolean;
-  setOpen: (open: boolean) => void;
+  /** Opens it with the cursor in the field, or puts it away. */
+  start: () => void;
+  stop: () => void;
+  field: RefObject<HTMLInputElement | null>;
   value: string;
   setValue: (value: string) => void;
+  /** The thing being typed, as it would be listed. */
+  thing: string | null;
+  /** The ones before it on the same line. */
+  before: string[];
   /** Enough is typed to look for it among the things. */
   finding: string | null;
+  /** What is on the list and could be meant, in any bag. */
+  found: PackingItem[];
   /** New things it could mean, the words themselves first. */
   offers: string[];
+  /** Where it goes, and everywhere it could. */
+  into: Bag | null;
+  setInto: (bag: Bag | null) => void;
+  places: Bag[];
   /** Whose it will be, and everyone to choose from while that is open. */
   who: string;
   setWho: (who: string) => void;
   choices: Person[];
   /** Adds what is typed, or this in place of its last piece. */
-  add: (instead?: string) => void;
+  add: (instead?: string, how?: { shared?: boolean }) => void;
+  /** Saves more things for someone, each where such things go. */
+  put: (who: string | null, text: string) => Promise<string[]>;
   /** What was added last, for a screen reader. */
   added: string;
 };
@@ -42,13 +66,15 @@ export type Typing = {
  * and offers to add it at the same time, because "belt" can mean either.
  */
 export function useTyping(bag: Bag | null, people: Person[]): Typing {
-  const { spaceKey, tripId, items, leg, show, say } = usePacking();
+  const { spaceKey, tripId, items, bags, leg, show, say } = usePacking();
   const { state } = useRoom();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [added, setAdded] = useState("");
-  // Whose things go in is chosen for each bag.
+  const field = useRef<HTMLInputElement>(null);
+  // Whose things go in, and where, is chosen for each bag.
   const [picked, setPicked] = useState<{ at: string; who: string }>();
+  const [sent, setSent] = useState<{ at: string; to: string }>();
   const [, startTransition] = useTransition();
   useKeyboard(open);
 
@@ -77,63 +103,140 @@ export function useTyping(bag: Bag | null, people: Person[]): Typing {
       )
     : [];
 
-  function add(instead?: string) {
-    const text = (instead === undefined ? value : before + instead).trim();
-    if (!text) return;
-    setValue("");
-    const reading = readTyped(parseQuickAdd(text), {
-      items,
-      owners: who === EACH_PERSON ? people.map((one) => one.id) : [who || null],
-      bag,
-      leg,
+  /** Where one thing goes: where someone said, else where such things go. */
+  const placeFor = (name: string) => {
+    if (sent?.at === place) {
+      return bags.find((one) => one.id === sent.to) ?? null;
+    }
+    // What was got on the trip lies wherever there was room.
+    return leg === "home" ? bag : guessBag(name, bag, bags, who || null);
+  };
+  const [thing] = parseQuickAdd(words);
+
+  function sorted(things: QuickItem[]) {
+    const parts = new Map<Bag | null, QuickItem[]>();
+    for (const one of things) {
+      const to = placeFor(one.name);
+      parts.set(to, [...(parts.get(to) ?? []), one]);
+    }
+    return [...parts];
+  }
+  const save = (whose: string | null, parts: ReturnType<typeof sorted>) =>
+    addThings(
+      spaceKey,
       tripId,
-    });
+      whose,
+      parts.map(([to, some]) => ({
+        bagId: to?.id ?? null,
+        things: typedAs(some),
+      })),
+      leg,
+    );
+
+  function add(instead?: string, { shared = false } = {}) {
+    const text = (instead === undefined ? value : before + instead).trim();
+    const things = parseQuickAdd(text);
+    if (things.length === 0) return;
+    flyIntoBag(TYPED);
+    setValue("");
+    const whose = shared ? "" : who;
+    const parts = sorted(things);
+    const readings = parts.map(([to, some]) => ({
+      to,
+      ...readTyped(some, {
+        items,
+        owners:
+          whose === EACH_PERSON ? people.map(({ id }) => id) : [whose || null],
+        bag: to,
+        leg,
+        tripId,
+      }),
+    }));
+    const fresh = readings.flatMap((one) => one.fresh);
+    const moved = readings.flatMap((one) => one.moved);
+    const [here] = readings.flatMap((one) => one.here);
     startTransition(async () => {
-      show(reading.changes);
-      const worked = await saved(() =>
-        leg === "home"
-          ? addFromTrip(spaceKey, tripId, who || null, bag?.id ?? null, text)
-          : bag
-            ? addToBag(spaceKey, tripId, who || null, bag.id, text)
-            : addPackingItems(spaceKey, tripId, who || null, text),
-      );
+      show(new Map(readings.flatMap(({ changes }) => [...changes])));
+      let ids: string[] = [];
+      const worked = await saved(async () => {
+        ids = await save(whose || null, parts);
+      });
       // The words come back if they did not save, unless more was typed.
       if (!worked) return setValue((now) => now || text);
-      const [moved] = reading.moved;
-      const [here] = reading.here;
-      if (moved?.bag) {
-        say(`Moved ${moved.name} here from ${moved.bag}`, () =>
-          restoreItems(spaceKey, reading.moved.map(placeOf), leg),
-        );
-      } else if (here && reading.fresh.length === 0) {
-        say(`${here.name} is ${bag ? "in here" : "on the list"} already`);
-      } else if (state.view !== "open") {
-        // It is filed under its kind, which can be out of sight.
-        const [only, ...more] = reading.fresh;
+      const undo = async () => {
+        if (ids.length > 0) await removeItems(spaceKey, ids);
+        if (moved.length > 0) {
+          await restoreItems(spaceKey, moved.map(placeOf), leg);
+        }
+      };
+      const [first] = readings;
+      const to =
+        readings.length === 1 && first.to ? ` to ${first.to.name}` : "";
+      if (fresh.length > 0) {
         say(
-          more.length > 0
-            ? `Added ${more.length + 1} things`
-            : `Added ${only.name}`,
+          `Added ${fresh.length > 1 ? `${fresh.length} things` : fresh[0].name}${to}`,
+          undo,
+        );
+      } else if (moved.length > 0) {
+        say(
+          `Moved ${moved[0].name}${to} from ${moved[0].bag ?? "no bag"}`,
+          undo,
+        );
+      } else if (here) {
+        say(
+          `${here.name} is ${here.bag ? `in ${here.bag}` : "on the list"} already`,
         );
       }
-      setAdded(reading.fresh.map(({ name }) => name).join(", "));
+      setAdded(fresh.map(({ name }) => name).join(", "));
     });
   }
 
+  const found = finding ? findThings(items, finding) : [];
   return {
     open,
-    setOpen,
+    start: () => {
+      // A phone only brings up its keyboard for a field that takes the cursor
+      // while the finger is still tapping.
+      flushSync(() => setOpen(true));
+      field.current?.focus();
+    },
+    stop: () => {
+      // Someone who typed a new thing and taps Done meant to add it.
+      if (value.trim() && found.length === 0) add();
+      setValue("");
+      setSent(undefined);
+      setOpen(false);
+      field.current?.blur();
+    },
+    field,
     value,
     setValue,
+    thing: thing?.name ?? null,
+    before: parseQuickAdd(before.replace(/[^,;\n]*$/, "")).map(
+      ({ name }) => name,
+    ),
     finding,
+    found,
     offers,
+    into: thing
+      ? placeFor(thing.name)
+      : sent?.at === place
+        ? (bags.find((one) => one.id === sent.to) ?? null)
+        : bag,
+    setInto: (to) => setSent({ at: place, to: to?.id ?? NO_BAG }),
+    places: bags,
     who,
     setWho: (next) => setPicked({ at: place, who: next }),
     choices: owner || people.length < 2 ? [] : people,
     add,
+    put: (whose, text) => save(whose, sorted(parseQuickAdd(text))),
     added,
   };
 }
+
+/** What is typed goes in that bag, which stands out for as long as it does. */
+export const isAimed = ({ open, thing, into }: Typing, bag: Bag) =>
+  open && thing !== null && into?.id === bag.id;
 
 /** "jean" is half of "Jeans", and "hat" is not half of "Hat box". */
 function isHalfOf(typed: string, name: string): boolean {
@@ -150,7 +253,10 @@ const KEYBOARD = 120;
 /** What typing keeps going through: tapping a thing in must not end it. */
 function keepField(event: MouseEvent) {
   const on = event.target instanceof Element ? event.target : null;
-  if (on?.closest("[data-foot=typing]") && !on.closest("input, select")) {
+  if (
+    on?.closest("[data-foot=typing], [data-adding]") &&
+    !on.closest("input, select")
+  ) {
     event.preventDefault();
   }
 }
@@ -170,6 +276,7 @@ function useKeyboard(on: boolean) {
       // Zoomed in, the view is small for another reason.
       const up = view.scale < 1.05 && covered > KEYBOARD;
       root.style.setProperty("--keyboard", up ? `${covered}px` : "0px");
+      root.toggleAttribute("data-keyboard", up);
     };
     measure();
     view.addEventListener("resize", measure);
@@ -180,6 +287,7 @@ function useKeyboard(on: boolean) {
       view.removeEventListener("resize", measure);
       view.removeEventListener("scroll", measure);
       root.style.removeProperty("--keyboard");
+      root.removeAttribute("data-keyboard");
     };
   }, [on]);
 }

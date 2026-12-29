@@ -6,6 +6,7 @@ import { db, unwrap } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -50,12 +51,15 @@ export async function updatePerson(
     formData,
   );
   if ("failure" in parsed) return parsed.failure;
-  unwrap(
+  if (!parsed.changes) return ok;
+  const kept = unwrap(
     await db(spaceKey)
       .from("people")
-      .update(parsed.data)
-      .eq("id", id.parse(personId)),
+      .update(parsed.changes)
+      .eq("id", id.parse(personId))
+      .select("id"),
   );
+  if (kept.length === 0) return deletedMeanwhile("person");
   refresh();
   return ok;
 }

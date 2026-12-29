@@ -9,6 +9,7 @@ import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -71,12 +72,15 @@ export async function updatePet(
 ): Promise<ActionResult> {
   const parsed = parseForm(pet, formData);
   if ("failure" in parsed) return parsed.failure;
-  unwrap(
+  if (!parsed.changes) return ok;
+  const kept = unwrap(
     await db(spaceKey)
       .from("pets")
-      .update(parsed.data)
-      .eq("id", id.parse(petId)),
+      .update(parsed.changes)
+      .eq("id", id.parse(petId))
+      .select("id"),
   );
+  if (kept.length === 0) return deletedMeanwhile("pet");
   refresh();
   return ok;
 }

@@ -1,0 +1,202 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { saved } from "@/components/save-failed";
+import { changePlan, putBackPlans } from "@/features/itinerary/change-actions";
+import {
+  changedWords,
+  clashWith,
+  firstOf,
+  type PlanBefore,
+  type PlanChange,
+  type PlanFields,
+  settle,
+} from "@/features/itinerary/change-plan";
+import { usePlanRun } from "@/features/itinerary/plan-notice";
+import type { Activity } from "@/lib/database.types";
+import type { TripFacts } from "./types";
+
+/** Saves what is typed so far. False when that did not work. */
+type Commit = () => Promise<boolean>;
+
+export type PlanEdits = {
+  /** Why the last change was not made, in words to show. */
+  problem: string | null;
+  /** Makes one change at once and saves it. False when it could not be. */
+  change: (change: PlanChange) => Promise<boolean>;
+  /** Registers a field being typed in. Returns how to take it off again. */
+  addDraft: (commit: Commit) => () => void;
+};
+
+/** The changes made since the plan was opened, or since the last notice. */
+type Round = {
+  /** The plan as it was when they began. */
+  was: Activity;
+  before: PlanBefore[];
+  /** Names of the stays that now end sooner. */
+  ended: string[];
+};
+
+const EditsContext = createContext<PlanEdits | null>(null);
+export const EditsProvider = EditsContext.Provider;
+
+export function useEdits(): PlanEdits {
+  const edits = useContext(EditsContext);
+  if (!edits) throw new Error("Used outside an opened plan");
+  return edits;
+}
+
+/**
+ * Changing the opened plan. Every change shows at once and is saved as it is
+ * made, so there is no Save to forget. `finish` says what changed since the
+ * last time, with one Undo for all of it.
+ */
+export function usePlanEdits(
+  activity: Activity,
+  /** Every plan of the trip, to see what a moved one runs into. */
+  plans: Activity[],
+  trip: TripFacts,
+) {
+  const run = usePlanRun();
+  const [shown, show] = useOptimistic(
+    activity,
+    (now, set: Partial<PlanFields>) => ({ ...now, ...set }),
+  );
+  const [, startTransition] = useTransition();
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const now = useRef(shown);
+  const round = useRef<Round | null>(null);
+  const underWay = useRef(new Set<Promise<boolean>>());
+  const drafts = useRef(new Set<Commit>());
+  useEffect(() => {
+    now.current = shown;
+  }, [shown]);
+
+  const { spaceKey, start_date, end_date } = trip;
+  const change = useCallback(
+    (wanted: PlanChange): Promise<boolean> => {
+      const settled = settle(now.current, wanted, { start_date, end_date });
+      if (!settled.ok) {
+        setProblem(settled.error);
+        return Promise.resolve(false);
+      }
+      setProblem(null);
+      if (Object.keys(settled.set).length === 0) return Promise.resolve(true);
+      // A save that ends after the round does still belongs to it.
+      round.current ??= { was: now.current, before: [], ended: [] };
+      const mine = round.current;
+      // The next change may come before this one has been drawn.
+      now.current = { ...now.current, ...settled.set };
+      const saving = new Promise<boolean>((resolve) => {
+        startTransition(async () => {
+          show(settled.set);
+          let kept = false;
+          await saved(async () => {
+            const result = await changePlan(spaceKey, activity.id, wanted);
+            if (result.ok) {
+              mine.before.push(result.before);
+              mine.ended.push(...result.ended);
+              kept = true;
+            } else setProblem(result.error);
+          });
+          resolve(kept);
+        });
+      });
+      underWay.current.add(saving);
+      saving.finally(() => underWay.current.delete(saving));
+      return saving;
+    },
+    [activity.id, spaceKey, start_date, end_date, show],
+  );
+
+  const addDraft = useCallback((commit: Commit) => {
+    drafts.current.add(commit);
+    return () => {
+      drafts.current.delete(commit);
+    };
+  }, []);
+
+  /** Saves whatever is still being typed. False when it could not be kept. */
+  const flush = useCallback(async () => {
+    const kept = await Promise.all([...drafts.current].map((save) => save()));
+    return kept.every(Boolean);
+  }, []);
+
+  // Another app comes to the front, or the phone is put away mid-word.
+  useEffect(() => {
+    const leaving = () => {
+      if (document.visibilityState === "hidden") void flush();
+    };
+    document.addEventListener("visibilitychange", leaving);
+    return () => document.removeEventListener("visibilitychange", leaving);
+  }, [flush]);
+
+  const undo = useCallback(
+    (changes: PlanBefore[]) => async () => {
+      const all = firstOf(changes);
+      if (all.length > 0) await putBackPlans(spaceKey, all);
+    },
+    [spaceKey],
+  );
+
+  /** Ends a round of changes: one notice for all of them, with Undo. */
+  const finish = useCallback(() => {
+    const over = round.current;
+    if (!over) return;
+    round.current = null;
+    setProblem(null);
+    const is = now.current;
+    const waiting = [...underWay.current];
+    run(
+      () =>
+        changedWords(over.was, is, {
+          clash: clashWith(is, plans)?.title ?? null,
+          ended: over.ended,
+        }),
+      async () => {
+        await Promise.all(waiting);
+        // Each failed save has already said so.
+        return over.before.length > 0;
+      },
+      undo(over.before),
+    );
+  }, [plans, run, undo]);
+
+  /** One change made with one tap, with its own words and its own Undo. */
+  const act = useCallback(
+    (words: string, wanted: PlanChange) => {
+      const kept: PlanBefore[] = [];
+      run(
+        words,
+        async () => {
+          const settled = settle(now.current, wanted, { start_date, end_date });
+          if (settled.ok) show(settled.set);
+          const result = await changePlan(spaceKey, activity.id, wanted);
+          if (!result.ok) throw new Error(result.error);
+          kept.push(result.before);
+          return result.before.length > 0;
+        },
+        undo(kept),
+      );
+    },
+    [activity.id, spaceKey, start_date, end_date, run, show, undo],
+  );
+
+  const edits = useMemo<PlanEdits>(
+    () => ({ problem, change, addDraft }),
+    [problem, change, addDraft],
+  );
+  const forget = useCallback(() => setProblem(null), []);
+  return { shown, edits, flush, finish, act, forget };
+}

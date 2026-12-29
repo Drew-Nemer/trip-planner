@@ -2,21 +2,54 @@
 
 import { CircleAlert } from "lucide-react";
 import { Toast } from "radix-ui";
-import { useEffect, useReducer, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { currentToast, dismissToast, subscribeToasts } from "./toast-store";
 
 export { dismissToast, toast } from "./toast-store";
 
-/** An open panel mutes everything behind it, so its notices go inside it. */
-const placeForNotices = () =>
-  [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body;
+/** The panel in front, or the page when none is open. */
+const inFront = () =>
+  [...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1) ??
+  document.body;
 
-/** Puts it above whatever is open, wherever it stands in the document. */
-function raise(notice: HTMLElement | null) {
-  if (!notice?.showPopover || notice.matches(":popover-open")) return;
-  notice.showPopover();
+const onPanels = (change: () => void) => {
+  const watch = new MutationObserver(change);
+  watch.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["open"],
+  });
+  return () => watch.disconnect();
+};
+
+const lift = (list: HTMLElement | null) => {
+  if (list?.showPopover && !list.matches(":popover-open")) list.showPopover();
+};
+
+/**
+ * Where the notice stands. An open panel covers the page and mutes all that
+ * is behind it, so the notice joins the panel in front, and goes back to the
+ * page when that one closes. As a popover it is lifted over the panel and
+ * keeps to the screen, whatever the panel looks like.
+ */
+function Stand({ className }: { className?: string }) {
+  const place = useSyncExternalStore(onPanels, inFront, () => null);
+  return (
+    place &&
+    createPortal(
+      <Toast.Viewport
+        popover="manual"
+        ref={lift}
+        className={cn(
+          "fixed inset-x-4 top-auto bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none md:bottom-[calc(var(--tray,0rem)+1.5rem)]",
+          className,
+        )}
+      />,
+      place,
+    )
+  );
 }
 
 /**
@@ -32,58 +65,38 @@ function raise(notice: HTMLElement | null) {
 export function Toaster({ className }: { className?: string }) {
   const item = useSyncExternalStore(subscribeToasts, currentToast, () => null);
 
-  // A notice in a panel moves out when that panel closes, so Undo stays.
-  const [, moveOut] = useReducer((times: number) => times + 1, 0);
-  const isShowing = item !== null;
-  useEffect(() => {
-    if (!isShowing) return;
-    document.addEventListener("close", moveOut, true);
-    return () => document.removeEventListener("close", moveOut, true);
-  }, [isShowing]);
-
-  if (!item) return null;
   return (
     <Toast.Provider swipeDirection="down" label="Notice">
-      <Toast.Root
-        key={item.id}
-        duration={item.duration}
-        type={item.tone === "problem" ? "foreground" : "background"}
-        onOpenChange={(open) => {
-          if (!open) dismissToast(item.id);
-        }}
-        className="flex animate-in items-center gap-2.5 rounded-2xl bg-primary py-2 pr-2 pl-4 text-sm font-medium text-primary-foreground shadow-(--glass-shadow) duration-200 fade-in-0 slide-in-from-bottom-3 data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=move]:translate-y-(--radix-toast-swipe-move-y)"
-      >
-        {item.tone === "problem" && (
-          <CircleAlert className="size-4 shrink-0" aria-hidden />
-        )}
-        <Toast.Title className="min-w-0 flex-1 py-1.5 pr-2">
-          {item.text}
-        </Toast.Title>
-        {item.action && (
-          <Toast.Action altText={item.action.label} asChild>
-            <button
-              type="button"
-              className="press min-h-9 shrink-0 cursor-pointer rounded-full px-3 font-bold underline underline-offset-4 hover:bg-primary-foreground/15"
-              onClick={() => void item.action?.onClick()}
-            >
-              {item.action.label}
-            </button>
-          </Toast.Action>
-        )}
-      </Toast.Root>
-      {createPortal(
-        <div
-          ref={raise}
-          popover="manual"
-          className={cn(
-            "fixed inset-x-4 top-auto bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-[60] m-0 mx-auto w-auto max-w-md overflow-visible border-0 bg-transparent p-0 md:bottom-[calc(var(--tray,0rem)+1.5rem)]",
-            className,
-          )}
+      {item && (
+        <Toast.Root
+          key={item.id}
+          duration={item.duration}
+          type={item.tone === "problem" ? "foreground" : "background"}
+          onOpenChange={(open) => {
+            if (!open) dismissToast(item.id);
+          }}
+          className="flex animate-in items-center gap-2.5 rounded-2xl bg-primary py-2 pr-2 pl-4 text-sm font-medium text-primary-foreground shadow-(--glass-shadow) duration-200 fade-in-0 slide-in-from-bottom-3 data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=move]:translate-y-(--radix-toast-swipe-move-y)"
         >
-          <Toast.Viewport className="m-0 flex list-none flex-col p-0 outline-none" />
-        </div>,
-        placeForNotices(),
+          {item.tone === "problem" && (
+            <CircleAlert className="size-4 shrink-0" aria-hidden />
+          )}
+          <Toast.Title className="min-w-0 flex-1 py-1.5 pr-2">
+            {item.text}
+          </Toast.Title>
+          {item.action && (
+            <Toast.Action altText={item.action.label} asChild>
+              <button
+                type="button"
+                className="press min-h-9 shrink-0 cursor-pointer rounded-full px-3 font-bold underline underline-offset-4 hover:bg-primary-foreground/15"
+                onClick={() => void item.action?.onClick()}
+              >
+                {item.action.label}
+              </button>
+            </Toast.Action>
+          )}
+        </Toast.Root>
       )}
+      {item && <Stand className={className} />}
     </Toast.Provider>
   );
 }

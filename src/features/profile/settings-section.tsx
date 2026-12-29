@@ -1,3 +1,5 @@
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { AnchorSheet } from "@/components/anchor-sheet";
@@ -110,8 +112,15 @@ export function SettingsSection({
         {pastTrips}
       </Setting>
 
+      <li>
+        <Link href={routes.copies(spaceKey)} className={SETTING_LINE}>
+          <span className="flex-1 font-bold">Deleted trips and copies</span>
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </Link>
+      </li>
+
       <Setting id="about" title="Feedback and privacy">
-        <SupportLinks spaceKey={spaceKey} />
+        <SupportLinks />
       </Setting>
     </ul>
   );

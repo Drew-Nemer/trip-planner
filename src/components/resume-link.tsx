@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { routes } from "@/lib/routes";
@@ -21,15 +20,7 @@ export function useLastSpace(): string | null {
 export function ResumeLink() {
   const spaceKey = useLastSpace();
   if (!spaceKey) return null;
-  return (
-    <Link
-      href={routes.space(spaceKey)}
-      className="card flex items-center justify-between gap-3 p-4 font-medium hover:border-pine/40"
-    >
-      Back to your trips
-      <ArrowRight className="size-5 text-pine" />
-    </Link>
-  );
+  return <Link href={routes.space(spaceKey)}>Back to your trips</Link>;
 }
 
 /** Remembers the open space so the landing page can link back to it. */

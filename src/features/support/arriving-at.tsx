@@ -10,20 +10,22 @@ import type { ReactNode } from "react";
  */
 export function ArrivingAt({
   trips,
-  outfits,
-  packing,
-  board,
+  beside,
   days,
+  areas,
   pages,
-}: Record<
-  "trips" | "outfits" | "packing" | "board" | "days" | "pages",
-  ReactNode
->) {
+}: {
+  trips: ReactNode;
+  /** The pages beside the trips, such as the profile. */
+  beside: Record<string, ReactNode>;
+  days: ReactNode;
+  /** The pages of a trip that look like none of the others. */
+  areas: Record<string, ReactNode>;
+  /** What the rest of a trip's pages have in common. */
+  pages: ReactNode;
+}) {
   const [, , , inside, , area] = usePathname().split("/");
-  if (inside !== "t") return trips;
-  if (area === "outfits") return outfits;
-  if (area === "packing") return packing;
-  if (area === "board") return board;
+  if (inside !== "t") return beside[inside] ?? trips;
   if (!area) return days;
-  return pages;
+  return areas[area] ?? pages;
 }

@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { buildItinerary } from "@/features/itinerary/days";
+import { stampOf } from "@/features/itinerary/over";
+import { whereInDay } from "@/features/now/where";
 import type { Activity, Person } from "@/lib/database.types";
 import {
-  hoursOf,
   isOver,
   type Look,
   leftToPack,
-  nextStop,
   stopNow,
   stopsOf,
-  wearingAt,
   whoWalks,
 } from "./stops";
 
@@ -70,8 +69,12 @@ const days = stopsOf(
 const stops = days.flatMap((day) => day.stops);
 
 describe("stopsOf", () => {
-  it("leaves out what is not a place, and what was called off", () => {
-    expect(days[0].stops.map((stop) => stop.id)).toEqual(["lunch", "lodge"]);
+  it("leaves out what is not a place, but not what was skipped", () => {
+    expect(days[0].stops.map((stop) => stop.id)).toEqual([
+      "lunch",
+      "lodge",
+      "off",
+    ]);
   });
 
   it("makes leaving a stay a stop of its own, at its time", () => {
@@ -86,6 +89,7 @@ describe("stopsOf", () => {
   it("knows only the outfits of the one who walks", () => {
     expect(stops.map((stop) => stop.outfit)).toEqual([
       "cozy",
+      null,
       null,
       null,
       null,
@@ -104,28 +108,15 @@ describe("whoWalks", () => {
   });
 });
 
-describe("wearingAt", () => {
-  it("keeps an outfit on until the next one", () => {
-    expect(wearingAt(stops, "out-lodge")).toBe("cozy");
-    expect(wearingAt(stops, "home")).toBe("coat");
-  });
-
-  it("starts in the first one there is", () => {
-    const [first, ...rest] = stops;
-    expect(wearingAt([{ ...first, outfit: null }, ...rest], first.id)).toBe(
-      "coat",
-    );
-    expect(wearingAt([], "lunch")).toBeNull();
-  });
-});
-
 describe("leftToPack", () => {
   const look = (packed: number) =>
     ({ pieces: [1, 2, 3], packed }) as unknown as Look;
-  it("says nothing about an untouched outfit far ahead", () => {
-    expect(leftToPack(look(0), 9)).toBe(0);
-    expect(leftToPack(look(0), 2)).toBe(3);
-    expect(leftToPack(look(2), 9)).toBe(1);
+  it("stays calm until the last week before leaving", () => {
+    expect(leftToPack(look(0), 8)).toBe(0);
+    expect(leftToPack(look(2), 8)).toBe(0);
+    expect(leftToPack(look(0), 7)).toBe(3);
+    expect(leftToPack(look(2), -1)).toBe(1);
+    expect(leftToPack(look(0), null)).toBe(0);
     expect(leftToPack(undefined, 0)).toBe(0);
   });
 });
@@ -137,56 +128,38 @@ describe("the time", () => {
     if (!stop) throw new Error(id);
     return stop;
   };
+  const over = (id: string, now: ReturnType<typeof at> | null) =>
+    isOver(named(id), plans, now);
+  const whereAt = (now: ReturnType<typeof at>) =>
+    stopNow(
+      stops,
+      whereInDay({ trip, plans, timings: new Map(), now: stampOf(now) }),
+      now,
+    )?.id;
 
   it("puts a stop behind her when it has ended", () => {
-    expect(isOver(named("lunch"), at("2026-12-31", 23))).toBe(false);
-    expect(isOver(named("lunch"), at("2027-01-01", 13.5))).toBe(false);
-    expect(isOver(named("lunch"), at("2027-01-01", 14))).toBe(true);
-    expect(isOver(named("lunch"), at("2027-01-02", 1))).toBe(true);
-    expect(isOver(named("lunch"), null)).toBe(false);
+    expect(over("lunch", at("2026-12-31", 23))).toBe(false);
+    expect(over("lunch", at("2027-01-01", 13.5))).toBe(false);
+    expect(over("lunch", at("2027-01-01", 15))).toBe(true);
+    expect(over("lunch", at("2027-01-02", 1))).toBe(true);
+    expect(over("lunch", null)).toBe(false);
   });
 
   it("counts a check-in as over once it is made", () => {
-    expect(isOver(named("lodge"), at("2027-01-01", 15))).toBe(true);
-    expect(isOver(named("out-lodge"), at("2027-01-02", 10))).toBe(false);
-  });
-
-  it("does not end a late night before it starts", () => {
-    const late = plan("late", { start_time: "22:00:00", end_time: "01:00:00" });
-    const stop = {
-      ...named("lunch"),
-      id: "late",
-      time: late.start_time,
-      plan: late,
-    };
-    expect(isOver(stop, at("2027-01-01", 23))).toBe(false);
+    expect(over("lodge", at("2027-01-01", 15))).toBe(true);
+    expect(over("out-lodge", at("2027-01-02", 10))).toBe(false);
   });
 
   it("finds the stop she is at or on her way to", () => {
-    expect(stopNow(stops, at("2027-01-01", 9))?.id).toBe("lunch");
-    expect(stopNow(stops, at("2027-01-02", 12))?.id).toBe("home");
-    expect(stopNow(stops, at("2027-01-02", 23))?.id).toBe("home");
-    expect(stopNow(stops, at("2026-12-28", 9))).toBeNull();
+    expect(whereAt(at("2027-01-01", 9))).toBe("lunch");
+    expect(whereAt(at("2027-01-01", 13.5))).toBe("lunch");
+    expect(whereAt(at("2027-01-02", 10.5))).toBe("out-lodge");
+    expect(whereAt(at("2027-01-02", 12))).toBe("home");
   });
 
-  it("says from when to when, but not for a stay", () => {
-    const show = {
-      ...named("lunch"),
-      plan: plan("show", { end_time: "14:30:00" }),
-    };
-    expect(hoursOf(show)).toBe("1:00 to 2:30");
-    expect(hoursOf(named("lunch"))).toBe("1:00");
-    expect(hoursOf(named("lodge"))).toBe("3:00");
-    expect(hoursOf(named("out-lodge"))).toBe("11:00");
-    expect(hoursOf({ ...named("lunch"), time: null })).toBeUndefined();
-  });
-
-  it("knows which stop to leave for next", () => {
-    expect(nextStop(stops, at("2026-12-31", 20))?.id).toBe("lunch");
-    expect(nextStop(stops, at("2027-01-01", 13.5))?.id).toBe("lodge");
-    expect(nextStop(stops, at("2027-01-01", 20))?.id).toBe("coffee");
-    expect(nextStop(stops, at("2027-01-02", 14))).toBeNull();
-    expect(nextStop(stops, at("2026-12-28", 9))).toBeNull();
-    expect(nextStop(stops, null)).toBeNull();
+  it("stays at the last stop of a day in the evening, not at tomorrow's", () => {
+    expect(whereAt(at("2027-01-01", 20))).toBe("lodge");
+    expect(whereAt(at("2027-01-02", 23))).toBe("home");
+    expect(whereAt(at("2026-12-28", 9))).toBeUndefined();
   });
 });

@@ -44,25 +44,29 @@ export async function setPlanTimes(
   return moved !== undefined;
 }
 
-/** Remembers that a problem is fine as it is, or brings it back. */
+/** Remembers that problems are fine as they are, or brings them back. */
 export async function setCheckQuiet(
   spaceKey: string,
   tripId: string,
-  checkKey: string,
+  checkKeys: string | string[],
   quiet: boolean,
 ) {
-  const key = z.string().min(1).max(200).parse(checkKey);
+  const keys = z
+    .array(z.string().min(1).max(200))
+    .min(1)
+    .max(200)
+    .parse([checkKeys].flat());
   const trip = await getTrip(spaceKey, id.parse(tripId));
   const table = db(spaceKey).from("quiet_checks");
   if (z.boolean().parse(quiet)) {
     unwrap(
       await table.upsert(
-        { trip_id: trip.id, space_id: trip.space_id, key },
+        keys.map((key) => ({ trip_id: trip.id, space_id: trip.space_id, key })),
         { onConflict: "trip_id,key", ignoreDuplicates: true },
       ),
     );
   } else {
-    unwrap(await table.delete().eq("trip_id", trip.id).eq("key", key));
+    unwrap(await table.delete().eq("trip_id", trip.id).in("key", keys));
   }
   refresh();
 }

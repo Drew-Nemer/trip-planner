@@ -6,6 +6,7 @@ import toiletry from "./pictures/shut-toiletry.webp";
 import backpack from "./pictures/stand-backpack.webp";
 import carryOn from "./pictures/stand-carry-on.webp";
 import duffel from "./pictures/stand-duffel.webp";
+import garment from "./pictures/stand-garment.webp";
 import handbag from "./pictures/stand-handbag.webp";
 import suitcase from "./pictures/stand-suitcase.webp";
 import tote from "./pictures/stand-tote.webp";
@@ -32,9 +33,26 @@ const STANDING: Record<BagKind, StaticImageData> = {
   tote,
   handbag,
   toiletry,
-  garment: duffel,
+  garment,
   other: tote,
 };
+
+/** How high a bag stands beside a suitcase. */
+const HEIGHTS: Record<BagKind, number> = {
+  suitcase: 0.92,
+  carry_on: 1,
+  backpack: 0.9,
+  duffel: 0.78,
+  tote: 0.86,
+  handbag: 0.76,
+  toiletry: 0.48,
+  garment: 1.12,
+  other: 0.86,
+};
+
+/** The height of a bag among others, when a carry-on is this high. */
+export const standingHeight = (kind: string, carryOn: number) =>
+  Math.round(carryOn * (HEIGHTS[kind as BagKind] ?? 1));
 
 /** A closed bag in its own color. */
 export function BagPicture({
