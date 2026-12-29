@@ -164,7 +164,7 @@ export function readDraft(
   /** The free time it was started from, if it was. */
   from: Gap | null = null,
 ): Draft {
-  const read = readLine(text, around);
+  const read = readLine(text, around, picks.kind === "stay");
   const name = read?.title ?? "";
   const category = categoryFor(picks.kind, read?.category ?? "activity");
   const kind = picks.kind ?? (read ? kindOf(category) : null);
