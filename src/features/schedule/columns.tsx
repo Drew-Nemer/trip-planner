@@ -415,6 +415,7 @@ export function Columns({
                     height: ANY_TIME_PX - 4,
                     half: null,
                     isShaded: placed[at].isHeadAbove,
+                    headroom: size.figure,
                   }}
                   at={at}
                   column={column}

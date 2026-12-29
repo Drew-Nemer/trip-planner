@@ -31,6 +31,8 @@ export type PlacedPlan = Box & {
   half: 0 | 1 | null;
   /** The head of whoever stands on a plan below reaches up into this one. */
   isShaded: boolean;
+  /** How tall whoever stands on it can be: to the feet of the one above. */
+  headroom: number;
 };
 export type PlacedLine = { plan: CalendarPlan; top: number };
 export type PlacedStand = { stand: CalendarStand; top: number };
@@ -154,7 +156,7 @@ function halves(plans: Timed[]): { sides: Timed[][]; rest: Timed[] } {
 
 type Tangle = Box & {
   start: number;
-  plans: Omit<PlacedPlan, "isShaded">[];
+  plans: Omit<PlacedPlan, "isShaded" | "headroom">[];
   folded: Folded | null;
 };
 
@@ -265,6 +267,7 @@ export function placeDay(
           ...one,
           top: top + one.top,
           isShaded: false,
+          headroom: figure,
         })),
       );
       if (folded) placed.folded.push({ ...folded, top: top + folded.top });
@@ -282,16 +285,38 @@ export function placeDay(
   const heads = [
     ...placed.plans
       .filter(({ plan }) => plan.changes.length > 0 || plan.isBare)
-      .map(({ top, height, half }) => ({ foot: top + height, half })),
-    ...placed.stands.map(({ top }) => ({ foot: top + least, half: null })),
+      .map(({ plan, top, height, half }) => ({
+        key: plan.key,
+        foot: top + height,
+        half,
+        tall: figure,
+      })),
+    ...placed.stands.map(({ stand, top }) => ({
+      key: stand.key,
+      foot: top + least,
+      half: null,
+      tall: figure,
+    })),
   ];
-  placed.isHeadAbove = heads.some(({ foot }) => foot < figure);
+  // Two of them never stand in each other: the lower one is drawn smaller.
+  for (const one of placed.plans) {
+    const head = heads.find(({ key }) => key === one.plan.key);
+    if (!head) continue;
+    const above = heads.filter(
+      ({ foot, half }) =>
+        foot < head.foot && (half === 0) === (head.half === 0),
+    );
+    const free = head.foot - Math.max(...above.map(({ foot }) => foot));
+    head.tall = Math.min(figure, Math.max(free, least));
+    one.headroom = head.tall;
+  }
+  placed.isHeadAbove = heads.some(({ foot, tall }) => foot < tall);
   for (const one of placed.plans) {
     const foot = one.top + one.height;
     one.isShaded = heads.some(
       (head) =>
         head.foot > foot &&
-        head.foot - figure < foot - 6 &&
+        head.foot - head.tall < foot - 6 &&
         // She stands at the right end of what she stands on.
         (one.half === 0) === (head.half === 0),
     );

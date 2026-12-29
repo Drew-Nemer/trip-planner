@@ -11,6 +11,8 @@ import { placeToSleep } from "@/features/pictures/place-to-sleep";
 import { addWayBack } from "@/features/travel/actions";
 import { TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive } from "@/features/travel/timing";
+import { wayBackTitle } from "@/features/travel/way-back-title";
+import type { Activity } from "@/lib/database.types";
 import type { PlanBack } from "./types";
 
 /**
@@ -19,12 +21,12 @@ import type { PlanBack } from "./types";
  * writes a plan for it.
  */
 export function WayBackLine({
-  planId,
+  plan,
   back,
   spaceKey,
   isToday,
 }: {
-  planId: string;
+  plan: Pick<Activity, "id" | "category">;
   back: PlanBack;
   spaceKey: string;
   /** On the day itself they set off from wherever they are. */
@@ -34,7 +36,7 @@ export function WayBackLine({
   const [busy, setBusy] = useState(false);
   const { to, mode, minutes, guess, directions } = back.way;
   const home = to.kind === "home";
-  const words = home ? "Back home" : `Back to ${to.name}`;
+  const words = wayBackTitle(plan, to);
   const time =
     minutes === null
       ? null
@@ -46,7 +48,7 @@ export function WayBackLine({
       `Added “${words}”`,
       async () => {
         try {
-          added = await addWayBack(spaceKey, planId);
+          added = await addWayBack(spaceKey, plan.id);
         } finally {
           setBusy(false);
         }
@@ -86,7 +88,7 @@ export function WayBackLine({
         <button
           type="button"
           disabled={busy}
-          aria-label={`Add to day: the way ${home ? "home" : `back to ${stayWord(to.name) ?? to.name}`}`}
+          aria-label={`Add to day: the way ${home ? "home" : `to ${stayWord(to.name) ?? to.name}`}`}
           className="press flex min-h-11 shrink-0 cursor-pointer items-center disabled:opacity-60"
           onClick={add}
         >

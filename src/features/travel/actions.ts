@@ -10,6 +10,7 @@ import { locateTrip } from "./locate-trip";
 import { TRAVEL_MODE_VALUES } from "./modes";
 import { getGround } from "./queries";
 import { departsBy } from "./spare";
+import { wayBackTitle } from "./way-back-title";
 import { rightAfter, wayBack } from "./ways";
 
 /** Sets how the travellers usually get around on a trip. */
@@ -54,11 +55,7 @@ export async function addWayBack(
     await client
       .from("activities")
       .insert({
-        title:
-          `Back ${back.to.kind === "home" ? "" : "to "}${back.to.name}`.slice(
-            0,
-            120,
-          ),
+        title: wayBackTitle(plan, back.to).slice(0, 120),
         category: "travel",
         status: "planned",
         day: plan.day,
