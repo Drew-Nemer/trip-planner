@@ -50,6 +50,8 @@ export type TripPlace = {
  * Packing share it, so each opens on the same day and the same person.
  */
 export type Kept = Partial<TripPlace> & {
+  /** The day was today when it was looked at, so nobody chose that date. */
+  wasToday?: true;
   /** Whose clothes or bag it was: a person's id. */
   who?: string;
   /** The bag that was open, or "all" for all of them. */
@@ -146,13 +148,28 @@ export function packingHref(
 }
 
 /** What is kept after a change. Another person's bag is another bag. */
-export function keeping(before: Kept, change: Kept): Kept {
+export function keeping(before: Kept, change: Kept, today: string): Kept {
   const isSomeoneElse = change.who !== undefined && change.who !== before.who;
   return {
     ...before,
     ...(isSomeoneElse && { bag: undefined }),
+    ...("day" in change && {
+      wasToday: change.day === today ? true : undefined,
+    }),
     ...change,
   };
+}
+
+/**
+ * What is still true of what was kept. "Today" is over by the next morning,
+ * and each page then opens on the new one. A day someone chose stays.
+ */
+export function stillKept(
+  { day, wasToday, ...kept }: Kept,
+  today: string,
+): Kept {
+  const isOver = wasToday && day !== today;
+  return isOver ? kept : { ...kept, day, wasToday };
 }
 
 const size = (days: Days) => (days === "all" ? Infinity : days);

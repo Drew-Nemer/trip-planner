@@ -2,14 +2,19 @@
 
 import { useSyncExternalStore } from "react";
 
-function localToday(): string {
+/** Today's date on this device, for code that runs outside of drawing. */
+export function localToday(): string {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-const subscribe = () => () => {};
+// An app left open overnight is about the new day once it is taken up again.
+function subscribe(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
 
 /**
  * Today's date on this device, or null while rendering on the server, which
