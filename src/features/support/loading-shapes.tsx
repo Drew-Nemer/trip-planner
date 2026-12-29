@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { frost } from "@/components/kit/day/frost";
+import { TicketPaper } from "@/features/bookings/ticket-paper";
 import cafe from "@/features/pictures/buildings/cafe.webp";
 import house from "@/features/pictures/buildings/house.webp";
 import viewpoint from "@/features/pictures/buildings/viewpoint.webp";
@@ -84,12 +85,57 @@ export function TripListShape() {
   );
 }
 
+/** Where the tickets usually lie: two days, with the next one the largest. */
+const TICKETS = {
+  today: ["min-h-37.5 md:row-span-2", "min-h-17.5", "min-h-17.5"],
+  tomorrow: ["min-h-17.5"],
+};
+
+/** The bookings on their way: blank tickets on the trip's own scenery. */
+export function BookingsShape() {
+  const seen = useSeenTrip(usePathname().split("/")[4]);
+  return (
+    <div aria-hidden className="flex-1">
+      <div className="fixed inset-0">
+        {seen?.scene && (
+          <SceneryPicture
+            scene={seen.scene}
+            className="scene-arrives size-full"
+          />
+        )}
+        <div className="absolute inset-0 bg-linear-to-r from-white/75 via-white/40 to-white/20" />
+      </div>
+      <div className="relative animate-pulse space-y-3 pt-[calc(var(--frame-top)+0.75rem)] pr-2.5 pl-3.25 md:px-9 md:pt-[calc(var(--frame-top)+1.25rem)] lg:space-y-4.5">
+        {Object.entries(TICKETS).map(([day, tickets]) => (
+          <div
+            key={day}
+            className="grid grid-cols-[3.5625rem_minmax(0,1fr)] md:grid-cols-[5.75rem_minmax(0,1fr)]"
+          >
+            <div className={`mt-2.5 h-5 w-10 ${BLOCK}`} />
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[repeat(2,minmax(0,22.125rem))] md:gap-x-3">
+              {tickets.map((size, at) => (
+                <TicketPaper
+                  key={`${day}-${at + 1}`}
+                  stub={null}
+                  className={size}
+                >
+                  <span className="flex-1" />
+                </TicketPaper>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The bars around every page of a trip, before the trip itself is read. */
 export function FrameShape() {
   return (
     <div aria-hidden>
-      <div className="tab-bar fixed inset-x-0 bottom-0 z-20 md:hidden">
-        <div className="h-11" />
+      <div className="tab-bar z-20 md:hidden">
+        <div className="h-11.5" />
       </div>
       <div className="glass fixed inset-x-3 top-[calc(0.75rem+var(--safe-top))] z-20 hidden h-15 rounded-[1.375rem] md:block" />
     </div>
