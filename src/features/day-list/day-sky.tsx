@@ -3,9 +3,13 @@
 import { Plus } from "lucide-react";
 import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
+import { useDropTarget } from "@/components/kit/motion";
 import { type Now, useNow } from "@/components/use-now";
 import { type ShownDraft, useAdding } from "@/features/add-plan/adding";
 import { stampOf } from "@/features/itinerary/over";
+import { BesideDrop, GapDrop, MovablePlan } from "@/features/shelf/drops";
+import { dropId } from "@/features/shelf/ideas";
+import { type Pending, usePending } from "@/features/shelf/placing";
 import {
   firstLight,
   inkAt,
@@ -37,6 +41,7 @@ import {
   saysFree,
   withDraft,
   withNow,
+  withPlaced,
 } from "./scene";
 import { Stands } from "./stands";
 
@@ -92,7 +97,18 @@ export function DaySky({
 }) {
   const now = useNow(nowOnServer);
   const adding = useAdding();
-  const draft = adding.draft?.day === day ? adding.draft : null;
+  const pending = usePending();
+  const coming = pending && landing(pending, day, rows);
+  const typed = adding.draft?.day === day ? adding.draft : null;
+  const draft = coming
+    ? {
+        ...DROPPED,
+        ...coming,
+        name: pending.title,
+        picture: pending.picture,
+        day,
+      }
+    : typed;
   const today = now?.today === day;
   // How far into the day it is: past days are over, later ones untouched.
   const past = !now
@@ -102,7 +118,14 @@ export function DaySky({
       : now.today > day
         ? Number.POSITIVE_INFINITY
         : Number.NEGATIVE_INFINITY;
-  const sky = laySky(withNow(withDraft(rows, draft), today ? past : null), sun);
+  const shown = coming ? withPlaced(rows, coming) : withDraft(rows, draft);
+  const sky = laySky(withNow(shown, today ? past : null), sun);
+  // Yesterday is no place to put a plan.
+  const open = past !== Number.POSITIVE_INFINITY;
+  const target = useDropTarget(
+    open ? dropId.day(day) : NOWHERE,
+    open ? undefined : [],
+  );
   const opensAt = sky.rows[0]?.from ?? sky.opens;
   const lastAt = sky.rows.at(-1)?.to ?? opensAt;
   // The day's name is read on one color where the light changes too fast.
@@ -114,6 +137,7 @@ export function DaySky({
 
   return (
     <section
+      ref={target.ref}
       aria-label={name}
       // A link to this day, and the strip that names it, look for it here.
       id={`day-${day}`}
@@ -121,6 +145,12 @@ export function DaySky({
       // Its morning is under the strip then, with its name just below.
       className="relative isolate scroll-mt-[calc(var(--frame-top)-3.25rem)] overflow-x-clip [--land:#4c54a3] md:[--land:#545fa9]"
     >
+      {target.over && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-1.5 top-2 bottom-2 z-4 rounded-3xl border-3 border-white/90"
+        />
+      )}
       {!first && (
         // Out of last night's snow and into this morning's first light.
         <div aria-hidden className="h-16" style={dawn(sun, opens)} />
@@ -159,6 +189,8 @@ export function DaySky({
             over={isOver(row, past, now)}
             order={index}
             withSun={row.key === sunIn}
+            leaving={pending ? row.key === `plan-${pending.id}` : false}
+            drop={open ? dropOn(row, day, past) : null}
           >
             {row.type === "now" ? (
               <NowLine row={row} sun={sun} wearing={wearing} />
@@ -174,6 +206,10 @@ export function DaySky({
               />
             ) : row.type === "draft" && draft ? (
               <DraftBar draft={draft} />
+            ) : row.type === "bar" && row.moves && !isOver(row, past, now) ? (
+              <MovablePlan id={row.key.slice("plan-".length)}>
+                {nodes[row.key]}
+              </MovablePlan>
             ) : (
               nodes[row.key]
             )}
@@ -193,6 +229,42 @@ export function DaySky({
         <div className="relative z-2 space-y-2 pt-17.5 pb-9">{children}</div>
       </div>
     </section>
+  );
+}
+
+/** For a day that takes no plans, which still needs an id. */
+const NOWHERE = "past";
+
+/** What is not known yet of a plan that was just let go. */
+const DROPPED = { at: null, until: null, detail: "Saving", outfit: null };
+
+/** Where on this day a plan is going that was just let go, or null. */
+function landing({ spot }: Pending, day: string, rows: SceneRow[]) {
+  if (spot.to === "shelf") return null;
+  if (spot.to === "beside") {
+    return rows.some(({ key }) => key === `plan-${spot.plan}`)
+      ? { beside: spot.plan, side: spot.side }
+      : null;
+  }
+  if (spot.day !== day) return null;
+  const at =
+    spot.to === "gap" ? spot.from : spot.to === "time" ? spot.at : null;
+  return { at, until: null };
+}
+
+/** What letting a plan go on a row means, if it means anything. */
+function dropOn(row: LaidRow, day: string, past: number): ReactNode {
+  if (row.type === "open") {
+    if (row.until !== null && row.until <= past) return null;
+    // A day with nothing at a set time needs no time for this either.
+    if (row.first && row.until === null) return null;
+    return <GapDrop day={day} from={row.at} until={row.until} />;
+  }
+  if (row.from < past && row.type !== "now") return null;
+  const [, kind, plan] = /^(plan|ready|leave)-(.+)$/.exec(row.key) ?? [];
+  if (!plan || (row.type === "bar" && row.maybe)) return null;
+  return (
+    <BesideDrop plan={plan} only={kind === "plan" ? undefined : "before"} />
   );
 }
 
@@ -254,6 +326,8 @@ function Row({
   over,
   order,
   withSun,
+  leaving,
+  drop,
   children,
 }: {
   row: LaidRow;
@@ -263,6 +337,10 @@ function Row({
   over: boolean;
   order: number;
   withSun: boolean;
+  /** It was just picked up and put somewhere else. */
+  leaving: boolean;
+  /** Where in the row something can be let go. */
+  drop: ReactNode;
   children: ReactNode;
 }) {
   const { from, to } = row;
@@ -315,7 +393,8 @@ function Row({
         <Stars className="inset-0 z-1 size-full" few={order} />
       )}
       {withSun && <Sun className="top-3/5 left-3/5 z-1" />}
-      <div className={ROW_COLUMNS}>
+      <div className={`${ROW_COLUMNS} ${leaving ? "opacity-35" : ""}`}>
+        {drop}
         {row.type !== "now" && row.type !== "open" && (
           <TimeLabel row={row} ink={labelInk} />
         )}
@@ -328,6 +407,15 @@ function Row({
     </li>
   );
 }
+
+/** The column is narrow, so the long one may break. */
+const PARTS: Record<string, string> = {
+  Morning: "Morning",
+  Lunch: "Lunch",
+  Afternoon: "After\u00adnoon",
+  Dinner: "Dinner",
+  Evening: "Evening",
+};
 
 /** When a row is, in the ink that reads on the sky beside it. */
 function TimeLabel({ row, ink }: { row: LaidRow; ink: SkyInk }) {
@@ -347,7 +435,7 @@ function TimeLabel({ row, ink }: { row: LaidRow; ink: SkyInk }) {
         maybe ? (
           "Maybe"
         ) : (
-          "Any time"
+          (row.type === "bar" && row.part && PARTS[row.part]) || "Any time"
         )
       ) : (
         <>

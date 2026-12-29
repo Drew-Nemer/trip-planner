@@ -6,8 +6,10 @@ import { type ItineraryDay, stayPhrase } from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
 import type { GoersOf } from "@/features/itinerary/goers";
 import { isMoment, isReturn } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
+import { isFixed } from "@/features/itinerary/slots";
 import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
@@ -156,7 +158,7 @@ export function buildRows(
         aside={
           leavingSoon && (
             <Link
-              href={routes.packing(spaceKey, trip.id)}
+              href={routes.leaving(spaceKey, trip.id, { day: plan.day })}
               className="press relative ml-auto shrink-0 rounded-[0.625rem] border border-white/85 bg-white/86 px-2.5 text-[0.8125rem] leading-7.5 font-bold text-[#302c7c] after:absolute after:-inset-1.5"
             >
               Pack up
@@ -286,6 +288,9 @@ export function buildRows(
               : 24 * 60,
         standing: withLooks ? Math.min(worn.length, MOST_STANDING) : 0,
         maybe,
+        part: maybe ? null : partOfDay(activity),
+        moves:
+          activity.status !== "skipped" && !isFixed(activity, trip.travel_mode),
         overAt: overAt(activity, plan.activities),
         done: activity.status === "done",
       },

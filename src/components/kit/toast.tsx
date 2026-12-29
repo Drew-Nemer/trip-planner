@@ -3,15 +3,60 @@
 import { CircleAlert } from "lucide-react";
 import { Toast } from "radix-ui";
 import { useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { currentToast, dismissToast, subscribeToasts } from "./toast-store";
 
 export { dismissToast, toast } from "./toast-store";
 
+/** The panel in front, or the page when none is open. */
+const inFront = () =>
+  [...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1) ??
+  document.body;
+
+const onPanels = (change: () => void) => {
+  const watch = new MutationObserver(change);
+  watch.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["open"],
+  });
+  return () => watch.disconnect();
+};
+
+const lift = (list: HTMLElement | null) => {
+  if (list?.showPopover && !list.matches(":popover-open")) list.showPopover();
+};
+
+/**
+ * Where the notice stands. An open panel covers the page and mutes all that
+ * is behind it, so the notice joins the panel in front, and goes back to the
+ * page when that one closes. As a popover it is lifted over the panel and
+ * keeps to the screen, whatever the panel looks like.
+ */
+function Stand({ className }: { className?: string }) {
+  const place = useSyncExternalStore(onPanels, inFront, () => null);
+  return (
+    place &&
+    createPortal(
+      <Toast.Viewport
+        popover="manual"
+        ref={lift}
+        className={cn(
+          "fixed inset-x-4 top-auto bottom-[calc(var(--frame-bottom)+var(--tray,0rem)+0.75rem)] z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none md:bottom-[calc(var(--tray,0rem)+1.5rem)]",
+          className,
+        )}
+      />,
+      place,
+    )
+  );
+}
+
 /**
  * Draws the app's notices. Mounted once, near the root of the page. On a
  * phone a notice sits just above the floating bar, on a computer at the
- * bottom of the window, and a swipe down sends it away.
+ * bottom of the window, and a swipe down sends it away. A tray that opens at
+ * the foot of a page sets `--tray` to its height, and notices stand above it.
  *
  * It is built on the Toast piece already inside the radix-ui package, so it
  * adds nothing to install. `toast()` takes the same arguments as Sonner's,
@@ -51,12 +96,7 @@ export function Toaster({ className }: { className?: string }) {
           )}
         </Toast.Root>
       )}
-      <Toast.Viewport
-        className={cn(
-          "fixed inset-x-4 bottom-[calc(var(--frame-bottom)+0.75rem)] z-[60] m-0 mx-auto flex max-w-md list-none flex-col p-0 outline-none md:bottom-6",
-          className,
-        )}
-      />
+      {item && <Stand className={className} />}
     </Toast.Provider>
   );
 }

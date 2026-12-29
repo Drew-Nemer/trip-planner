@@ -37,15 +37,19 @@ import suitcase from "./objects/suitcase.webp";
 import taxi from "./objects/taxi.webp";
 import ticket from "./objects/ticket.webp";
 import train from "./objects/train.webp";
+import beachScene from "./scenes/beach.jpg";
 import bikeScene from "./scenes/bike.jpg";
 import breakfastScene from "./scenes/breakfast.jpg";
 import busScene from "./scenes/bus.jpg";
 import cocktailScene from "./scenes/cocktail.jpg";
+import coffeeScene from "./scenes/coffee.jpg";
 import dancePartyScene from "./scenes/dance-party.jpg";
 import dinnerScene from "./scenes/dinner.jpg";
 import driveScene from "./scenes/drive.jpg";
+import ferryScene from "./scenes/ferry.jpg";
 import hotelScene from "./scenes/hotel.jpg";
 import lunchScene from "./scenes/lunch.jpg";
+import museumScene from "./scenes/museum.jpg";
 import nightClubScene from "./scenes/night-club.jpg";
 import packingScene from "./scenes/packing.jpg";
 import parkScene from "./scenes/park.jpg";
@@ -131,13 +135,14 @@ export const SCENES: Set = {
   train: trainScene,
   bus: busScene,
   car: driveScene,
+  ferry: ferryScene,
   bike: bikeScene,
   stay: stayScene,
   hotel: hotelScene,
   inn: stayScene,
   meal: lunchScene,
   breakfast: breakfastScene,
-  coffee: breakfastScene,
+  coffee: coffeeScene,
   patisserie: patisserieScene,
   dinner: dinnerScene,
   restaurant: restaurantScene,
@@ -145,6 +150,8 @@ export const SCENES: Set = {
   cocktails: cocktailScene,
   dance: dancePartyScene,
   nightclub: nightClubScene,
+  museum: museumScene,
+  beach: beachScene,
   park: parkScene,
   ski: skiScene,
   ready: readyScene,
