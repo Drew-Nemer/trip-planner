@@ -4,32 +4,20 @@ import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS } from "@/components/icons";
 import { frost } from "@/components/kit/day";
-import { AddButton } from "@/features/navigation/add-button";
 import type { DayTurn, OneOf } from "@/features/navigation/title-bar";
 import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import { ViewButton } from "@/features/schedule/view-button";
 import type { Activity, Person } from "@/lib/database.types";
-import {
-  formatMonthDay,
-  formatShortDay,
-  formatTime,
-  formatWeekday,
-} from "@/lib/dates";
+import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DAY_PARTS, type DayPart, placeAtEnd } from "../place";
 import { Bay, Bays, MANY_DAYS } from "./bay";
 import { fitOf } from "./fit";
 import { carouselHref, shelvesHref } from "./hrefs";
 import { MoveLook } from "./move-look";
-import { NewLook, StartLook } from "./new-look";
-import {
-  canWearFor,
-  partShelves,
-  standsBetween,
-  stepOver,
-  timeOfStand,
-} from "./one-day";
+import { StartLook } from "./new-look";
+import { partShelves, standsBetween, stepOver, timeOfStand } from "./one-day";
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
 import { BackToShelf, ShowDressing } from "./show-dressing";
@@ -197,62 +185,6 @@ export const looksInOrder = ({ shelves }: WardrobeProps): string[] => [
     ),
   ),
 ];
-
-/** Where a look without a plan goes in each part of a day: after the rest. */
-const partsOf = (stands: Stand[]) =>
-  DAY_PARTS.map(({ key, label }) => ({
-    label,
-    place: placeAtEnd(
-      key,
-      stands.map(({ place }) => place),
-    ),
-  }));
-
-/** The page's plus: for a plan that has none, for another one, or just for a day. */
-export function AddLook({
-  person,
-  day,
-  activities,
-  outfits,
-  shelves,
-}: WardrobeProps) {
-  const looksFor = (plan: Activity) =>
-    outfits.filter(
-      ({ person_id, pieces, plans }) =>
-        pieces.length > 0 &&
-        (!person || !person_id || person_id === person.id) &&
-        plans.some(({ id }) => id === plan.id),
-    ).length;
-  const days = (day ? looksOn(shelves, day) : shelves).flatMap((shelf) => {
-    const on = shelf.day;
-    if (!on) return [];
-    const plans = activities
-      .filter((plan) => plan.day === on && canWearFor(plan))
-      .map((plan) => ({
-        id: plan.id,
-        title: plan.title,
-        time: plan.start_time && formatTime(plan.start_time),
-        picture: objectFor(plan),
-        looks: looksFor(plan),
-      }));
-    return [
-      {
-        day: on,
-        label: formatShortDay(on),
-        plans,
-        parts: partsOf(shelf.stands),
-      },
-    ];
-  });
-  if (days.length === 0) return null;
-  return (
-    <span data-tour="outfits-add" className="inline-flex">
-      <AddButton title="New look">
-        <NewLook days={days} wearer={person?.id ?? null} />
-      </AddButton>
-    </span>
-  );
-}
 
 export function Wardrobe(props: WardrobeProps) {
   const { shelves, outfits, day } = props;

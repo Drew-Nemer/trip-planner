@@ -202,7 +202,7 @@ export async function LookRoom({
                       <AboutLook
                         spaceKey={spaceKey}
                         outfit={outfit}
-                        people={people}
+                        all={all}
                         activities={activities}
                         days={eachDay(trip.start_date, trip.end_date)}
                         place={place}

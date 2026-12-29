@@ -14,7 +14,6 @@ const AREA_PATHS: Record<Area, (spaceKey: string, tripId: string) => string> = {
   trip: routes.board,
   plan: routes.trip,
   calendar: routes.schedule,
-  overview: routes.overview,
   outfits: routes.outfits,
   packing: routes.packing,
   todos: routes.todos,
