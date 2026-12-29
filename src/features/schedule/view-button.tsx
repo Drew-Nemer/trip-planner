@@ -208,7 +208,7 @@ export function ViewKinds({
           <DropdownMenuItem
             key={value}
             asChild
-            className="press flex min-h-14 cursor-pointer flex-col items-center justify-end gap-1 rounded-[0.9375rem] px-0 py-2 text-center text-xs leading-4 font-semibold aria-[current]:bg-foreground aria-[current]:text-background"
+            className="press flex min-h-14 cursor-pointer flex-col items-center justify-end gap-1 rounded-[0.9375rem] px-0 py-2 text-center text-xs leading-4 font-semibold aria-[current]:bg-foreground aria-[current]:text-background aria-[current]:[&_.icon-ink]:text-current"
           >
             <Link
               href={href}
