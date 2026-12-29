@@ -1,3 +1,5 @@
+import type { ReminderKind } from "@/lib/database.types";
+import { USUAL_KINDS } from "./kinds";
 import type { Subscription } from "./push-service";
 import type { Phone, Test } from "./screens";
 
@@ -9,6 +11,8 @@ const READY_MS = 10_000;
 /** What this phone remembers about its reminders, for each household. */
 export type Kept = {
   on: boolean;
+  /** What this phone wants to hear about. The server is told, never asked. */
+  kinds: ReminderKind[];
   test: Test | null;
   /** The address the server was last given, and when. */
   endpoint: string | null;
@@ -18,6 +22,7 @@ export type Kept = {
 };
 const NOTHING: Kept = {
   on: false,
+  kinds: USUAL_KINDS,
   test: null,
   endpoint: null,
   told: 0,
@@ -71,13 +76,14 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 
 /** Everything the page needs to know about the phone it is open on. */
 export async function lookAtPhone(spaceKey: string): Promise<Phone> {
-  const { on, test } = readKept(spaceKey);
+  const { on, kinds, test } = readKept(spaceKey);
   return {
     isIphone: isIphone(),
     onHomeScreen: onHomeScreen(),
     canNotify: canNotify(),
     permission: canNotify() ? Notification.permission : "default",
     on,
+    kinds,
     // iPhones don't say when they drop a connection, so ask every time.
     connected: on && Boolean(await currentSubscription()),
     test,
@@ -137,5 +143,31 @@ export async function lookAtTest(test: Test): Promise<Test> {
   };
 }
 
-export const timeZoneHere = () =>
+const timeZoneHere = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
+
+/** What the server has to know about this phone, besides where to reach it. */
+export const aboutPhone = (spaceKey: string) => ({
+  timeZone: timeZoneHere(),
+  kinds: readKept(spaceKey).kinds,
+});
+
+/** A tap older than this has been answered, or is no longer what they want. */
+const TAP_LASTS_MS = 60_000;
+
+/**
+ * The page of a reminder that was just tapped, once. An iPhone can open the
+ * app without going there, so the background script leaves the page here too.
+ */
+export async function takeTapped(): Promise<{
+  open: string;
+  at: number;
+} | null> {
+  if (!("caches" in window)) return null;
+  const cache = await caches.open(NOTES);
+  const left = await cache.match("/tapped-last");
+  if (!left) return null;
+  await cache.delete("/tapped-last");
+  const tapped: { open: string; at: number } = await left.json();
+  return Date.now() - tapped.at < TAP_LASTS_MS ? tapped : null;
+}

@@ -1,7 +1,25 @@
+import { checkLeaving, type Tick } from "@/features/leaving/check";
+import { type Leaving, leavingsOf } from "@/features/leaving/leavings";
+import { walksOutIn } from "@/features/leaving/worn";
+import { type OutfitView, shownPieces } from "@/features/outfits/queries";
 import type { PlanTiming } from "@/features/travel/timing";
-import type { Activity, ReminderKind } from "@/lib/database.types";
+import { ownDays } from "@/features/who-goes/own-day";
+import type {
+  Activity,
+  PackingItem,
+  Person,
+  ReminderKind,
+  Stop,
+  Trip,
+} from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
-import { eveningTitle, journeyText, leaveTitle } from "./wording";
+import {
+  eveningWords,
+  journeyText,
+  leaveTitle,
+  readyText,
+  readyTitle,
+} from "./wording";
 import { momentOf } from "./zone";
 
 export type Composed = {
@@ -12,39 +30,70 @@ export type Composed = {
   useless_after: Date;
   title: string;
   body: string;
-  /** The day it is about. */
-  day: string;
+  /** The page a tap opens, inside the household. */
+  path: string;
 };
 
-/** Time to find a coat before the time to leave. */
-const LEAVE_AHEAD_MIN = 10;
+/** A trip as it stands, with all that a reminder speaks of. */
+export type TripFacts = {
+  trip: Pick<Trip, "id" | "start_date" | "end_date">;
+  plans: Activity[];
+  stops: Stop[];
+  timings: ReadonlyMap<string, PlanTiming>;
+  people: Pick<Person, "id" | "name">[];
+  looks: OutfitView[];
+  items: PackingItem[];
+  ticks: Tick[];
+  /** Whose clock to read a day's times by, or null when nobody knows. */
+  zoneOf: (day: string, atHome: boolean) => string | null;
+};
+
+/** Time to find a coat before the time to leave, or to finish something. */
+const AHEAD_MIN = 10;
 /** Past the time to leave, a word about it still helps for this long. */
 const LEAVE_GRACE_MIN = 5;
+const READY_GRACE_MIN = 10;
 const EVENING = "20:00";
 const EVENING_LASTS_MIN = 150;
-/** Leaving before this, the evening is the time to set an alarm. */
-const EARLY = "10:00";
+/** The database keeps no longer text than this, and no phone shows it. */
+const BODY_LENGTH = 300;
 
 const plus = (at: Date, minutes: number) =>
   new Date(at.getTime() + minutes * 60_000);
 
+/** A plan with the time to set off for it. */
+type Outing = {
+  plan: Activity;
+  timing: PlanTiming;
+  leaveBy: string;
+  zone: string;
+};
+
 /**
- * What to remind the travellers of, from the same times their screens show.
- * A plan with no time to leave by gets nothing, and neither does an idea or
- * a plan that is skipped or done.
+ * What to remind one person of, from the same times and ticks their screens
+ * show, or everyone when nobody has said whose phone it is. A plan with no
+ * time to leave by gets nothing, and neither does an idea, or a plan that is
+ * skipped or done.
  */
 export function composeReminders(
-  activities: Activity[],
-  timings: ReadonlyMap<string, PlanTiming>,
-  /** The time zone to read a plan's times in, or null when nobody knows. */
-  zoneOf: (plan: Activity, timing: PlanTiming) => string | null,
+  facts: TripFacts,
+  who: string | null,
 ): Composed[] {
-  const leaving = activities
+  const { trip, people, looks, timings, zoneOf } = facts;
+  const goes = ownDays({ people, looks, plans: facts.plans });
+  const plans = facts.plans.filter((plan) => goes(who, plan));
+  const isTheirs = ({ person_id }: { person_id: string | null }) =>
+    !who || !person_id || person_id === who;
+  const worn = looks.filter(
+    (look) => isTheirs(look) && shownPieces(look).length > 0,
+  );
+
+  const outings: Outing[] = plans
     .flatMap((plan) => {
       const timing = timings.get(plan.id);
       if (!timing?.leaveBy) return [];
       if (plan.status !== "planned" && plan.status !== "booked") return [];
-      const zone = zoneOf(plan, timing);
+      const zone = zoneOf(plan.day, timing.from === "home");
       return zone ? [{ plan, timing, leaveBy: timing.leaveBy, zone }] : [];
     })
     .sort(
@@ -52,38 +101,145 @@ export function composeReminders(
         a.plan.day.localeCompare(b.plan.day) ||
         a.leaveBy.localeCompare(b.leaveBy),
     );
+  const onTheDay = outings.flatMap((outing) => {
+    const look = worn.find((one) =>
+      one.plans.some(({ id }) => id === outing.plan.id),
+    );
+    return [leave(trip.id, outing), look && getReady(trip.id, outing, look)];
+  });
 
-  const composed: Composed[] = [];
-  const daysBegun = new Set<string>();
-  for (const { plan, timing, leaveBy, zone } of leaving) {
-    const about = { activity_id: plan.id, day: plan.day };
-    const leave = momentOf(plan.day, leaveBy, zone);
-    if (!leave) continue;
-    composed.push({
-      ...about,
+  const leavings = leavingsOf(trip, plans, facts.stops, timings);
+  const days = new Set([
+    ...outings.map(({ plan }) => plan.day),
+    ...leavings.map(({ day }) => day),
+  ]);
+  const evenings = [...days].map((day) => {
+    const leaving = leavings.find((one) => one.day === day) ?? null;
+    return evening({
+      trip,
+      day,
+      plans,
+      // The evening before speaks only of the day's first way out.
+      first: outings.find(({ plan }) => plan.day === day) ?? null,
+      leaving,
+      toPack: leaving
+        ? toPack(leaving, trip, facts.items.filter(isTheirs), facts.ticks, worn)
+        : [],
+      zoneOf,
+    });
+  });
+  return [...onTheDay, ...evenings].filter((one) => one != null);
+}
+
+function leave(
+  tripId: string,
+  { plan, timing, leaveBy, zone }: Outing,
+): Composed | null {
+  const at = momentOf(plan.day, leaveBy, zone);
+  return (
+    at && {
+      activity_id: plan.id,
       kind: "leave",
-      send_at: plus(leave, -LEAVE_AHEAD_MIN),
-      useless_after: plus(leave, LEAVE_GRACE_MIN),
+      send_at: plus(at, -AHEAD_MIN),
+      useless_after: plus(at, LEAVE_GRACE_MIN),
       title: leaveTitle(plan, leaveBy),
-      body: journeyText(plan, timing),
-    });
-    // The evening before speaks only of the day's first way out.
-    if (daysBegun.has(plan.day)) continue;
-    daysBegun.add(plan.day);
-    const evening = momentOf(addDays(plan.day, -1), EVENING, zone);
-    if (!evening) continue;
-    const journey = journeyText(plan, timing);
-    composed.push({
-      ...about,
-      kind: "evening",
-      send_at: evening,
-      useless_after: plus(evening, EVENING_LASTS_MIN),
-      title: eveningTitle(plan, leaveBy),
-      body:
-        leaveBy < EARLY
-          ? `Set your wake-up alarm in Clock. ${journey}`
-          : journey,
-    });
-  }
-  return composed;
+      body: journeyText(plan, timing).slice(0, BODY_LENGTH),
+      // The plan itself, for its address and its way there.
+      path: `/t/${tripId}?day=${plan.day}#plan-${plan.id}`,
+    }
+  );
+}
+
+function getReady(
+  tripId: string,
+  { plan, timing, leaveBy, zone }: Outing,
+  look: OutfitView,
+): Composed | null {
+  const { getReadyBy, changing } = timing;
+  const at = getReadyBy && momentOf(plan.day, getReadyBy, zone);
+  if (!at) return null;
+  return {
+    activity_id: plan.id,
+    kind: "ready",
+    send_at: plus(at, -AHEAD_MIN),
+    useless_after: plus(at, READY_GRACE_MIN),
+    title: readyTitle(plan, getReadyBy, changing),
+    body: readyText(look, leaveBy).slice(0, BODY_LENGTH),
+    path: `/t/${tripId}/outfits?look=${look.id}`,
+  };
+}
+
+function evening({
+  trip,
+  day,
+  plans,
+  first,
+  leaving,
+  toPack,
+  zoneOf,
+}: {
+  trip: TripFacts["trip"];
+  day: string;
+  plans: Activity[];
+  first: Outing | null;
+  leaving: Leaving | null;
+  toPack: string[];
+  zoneOf: TripFacts["zoneOf"];
+}): Composed | null {
+  // It hangs on a plan of that day, so that it goes when the plan does.
+  const about =
+    first?.plan.id ??
+    leaving?.ride?.id ??
+    plans.find((plan) => plan.end_day === day || plan.day === day)?.id;
+  const before = addDays(day, -1);
+  // By the clock of the place where they still are that evening.
+  const zone = zoneOf(before, before < trip.start_date);
+  const at = zone && momentOf(before, EVENING, zone);
+  if (!about || !at) return null;
+  const { title, body } = eveningWords({ first, leaving, toPack });
+  // The check for leaving a place is for when there is something left to do.
+  const opensCheck = leaving && (toPack.length > 0 || !first);
+  return {
+    activity_id: about,
+    kind: "evening",
+    send_at: at,
+    useless_after: plus(at, EVENING_LASTS_MIN),
+    title,
+    body: body.slice(0, BODY_LENGTH),
+    path: `/t/${trip.id}${opensCheck ? "/leaving" : ""}?day=${day}`,
+  };
+}
+
+/** What can go in a bag the evening before, clothes for a plan first. */
+function toPack(
+  leaving: Leaving,
+  trip: TripFacts["trip"],
+  items: PackingItem[],
+  ticks: Tick[],
+  looks: OutfitView[],
+): string[] {
+  const { tonight } = checkLeaving({
+    leaving,
+    tripStart: trip.start_date,
+    items,
+    ticks,
+    worn: new Set(
+      walksOutIn(looks, leaving)
+        .flatMap(shownPieces)
+        .map(({ id }) => id),
+    ),
+  });
+  const forLooks = new Set(
+    looks
+      .toSorted((a, b) =>
+        (a.plans[0]?.day ?? "~").localeCompare(b.plans[0]?.day ?? "~"),
+      )
+      .flatMap((look) => shownPieces(look).map(({ id }) => id)),
+  );
+  const order = [...forLooks];
+  const place = (id: string) => (forLooks.has(id) ? order.indexOf(id) : 1e6);
+  return tonight
+    .map(({ item }) => item)
+    .toSorted((a, b) => place(a.id) - place(b.id))
+    .map(({ name }) => name);
 }

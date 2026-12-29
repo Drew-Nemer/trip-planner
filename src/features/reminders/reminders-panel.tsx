@@ -1,9 +1,12 @@
 "use client";
 
 import { Share } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { Switch } from "@/components/ui/switch";
 import { APP_NAME } from "@/lib/app";
+import type { ReminderKind } from "@/lib/database.types";
 import { forgetPhone, keepPhone, sendTest } from "./actions";
+import { KIND_WORDS, REMINDER_KINDS } from "./kinds";
 import {
   countdown,
   type Phone,
@@ -15,12 +18,14 @@ import {
   type Test,
 } from "./screens";
 import {
+  aboutPhone,
+  asData,
   currentSubscription,
   keep,
   lookAtPhone,
   lookAtTest,
+  readKept,
   subscribe,
-  timeZoneHere,
 } from "./this-phone";
 
 const TICK_MS = 1000;
@@ -86,7 +91,7 @@ export function RemindersPanel({
     await attempt(async () => {
       const subscription = await subscribe(publicKey);
       const { endpoint } = subscription;
-      await keepPhone(spaceKey, subscription, timeZoneHere());
+      await keepPhone(spaceKey, subscription, aboutPhone(spaceKey));
       keep(spaceKey, { on: true, endpoint, told: Date.now(), quiet: false });
       const id = await sendTest(spaceKey, endpoint);
       const test: Test = {
@@ -108,6 +113,29 @@ export function RemindersPanel({
       if (subscription) await forgetPhone(spaceKey, subscription.endpoint);
       keep(spaceKey, { on: false, test: null, endpoint: null });
     }, "Reminders are still on. Check your signal and try again.");
+
+  const pick = (kind: ReminderKind, on: boolean) => {
+    const before = readKept(spaceKey).kinds;
+    const kinds = REMINDER_KINDS.filter((one) =>
+      one === kind ? on : before.includes(one),
+    );
+    // Shown at once, and put back if the server never heard of it.
+    const show = (now: ReminderKind[]) => {
+      keep(spaceKey, { kinds: now });
+      setPhone((seen) => seen && { ...seen, kinds: now });
+    };
+    show(kinds);
+    return attempt(async () => {
+      try {
+        const subscription = await currentSubscription();
+        if (!subscription) return;
+        await keepPhone(spaceKey, asData(subscription), aboutPhone(spaceKey));
+      } catch (error) {
+        show(before);
+        throw error;
+      }
+    }, "That didn’t save. Check your signal and try again.");
+  };
 
   const answer = (changes: Partial<Test>) => {
     if (!phone.test) return;
@@ -173,8 +201,8 @@ export function RemindersPanel({
     off: () => (
       <>
         <Said>
-          You’ll hear 10 minutes before it’s time to leave, and at 8 PM when to
-          leave tomorrow. Nothing else.
+          You’ll hear 10 minutes before it’s time to leave, and at 8 PM about
+          tomorrow. Nothing else, and you can switch off either one.
         </Said>
         {main(failed ? "Try again" : "Turn on reminders")}
         <Said>
@@ -338,9 +366,19 @@ export function RemindersPanel({
     ),
     works: () => (
       <>
+        <ul className="mt-2 max-w-prose divide-y divide-border">
+          {REMINDER_KINDS.map((kind) => (
+            <KindSwitch
+              key={kind}
+              {...KIND_WORDS[kind]}
+              on={phone.kinds.includes(kind)}
+              onChange={(on) => pick(kind, on)}
+            />
+          ))}
+        </ul>
         <Said>
-          You’ll hear 10 minutes before it’s time to leave, and at 8 PM when to
-          leave tomorrow. Plans with no travel time get no reminder.
+          A plan needs a time and a way there. Without those there is nothing to
+          remind you of.
         </Said>
         <div className="mt-3 flex flex-wrap gap-x-4">
           {small("Send another test", turnOn)}
@@ -357,7 +395,9 @@ export function RemindersPanel({
         aria-live="polite"
         className={`mt-1 text-[15px] font-semibold ${name === "works" ? "text-pine" : "text-muted-foreground"}`}
       >
-        {STATUS[name]}
+        {name === "works" && phone.kinds.length === 0
+          ? "On, with nothing picked"
+          : STATUS[name]}
       </p>
       {failed && (
         <p role="alert" className="mt-2 text-[15px] text-clay">
@@ -367,6 +407,29 @@ export function RemindersPanel({
       {screens[name]()}
       {canTurnOff && <div>{small("Turn reminders off", turnOff)}</div>}
     </div>
+  );
+}
+
+function KindSwitch({
+  name,
+  when,
+  on,
+  onChange,
+}: {
+  name: string;
+  when: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <li className="flex items-center gap-4 py-3">
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
+        <span className="block font-semibold">{name}</span>
+        <span className="block text-[15px] text-muted-foreground">{when}</span>
+      </label>
+      <Switch id={id} checked={on} onCheckedChange={onChange} />
+    </li>
   );
 }
 
