@@ -189,7 +189,9 @@ function leaving({ leavings, leavingHref, now }: NeedFacts): Need[] {
         id: `leaving-eve-${day}`,
         first: false,
         at: stampAt(day, by ?? "00:00"),
-        title: by ? `You leave tomorrow at ${clockWords(by)}` : "You leave tomorrow",
+        title: by
+          ? `You leave tomorrow at ${clockWords(by)}`
+          : "You leave tomorrow",
         line: words.join(", ") || "A look around before bed",
         picture,
         button: "Get ready",
@@ -413,8 +415,7 @@ const KINDS = [
 export function needsOf(facts: NeedFacts): Need[] {
   if (facts.now.today > facts.trip.end_date) return [];
   return KINDS.flatMap((kind) => kind(facts)).sort(
-    (a, b) =>
-      Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
+    (a, b) => Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
   );
 }
 

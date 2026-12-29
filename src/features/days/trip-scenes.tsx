@@ -34,6 +34,7 @@ export function TripScenes({
   spaceKey,
   menu,
   late,
+  needing,
   ...shared
 }: {
   days: Pick<ComponentProps<typeof Days>, "travellers" | "timings">;
@@ -41,6 +42,7 @@ export function TripScenes({
   spaceKey: string;
   menu: ComponentProps<typeof TitleStrip>["menu"];
   late: ComponentProps<typeof Days>["late"];
+  needing: ComponentProps<typeof Days>["needing"];
 } & Pick<ComponentProps<typeof Days>, Shared>) {
   const { trip, nowOnServer } = shared;
   const search = useSearchParams();
@@ -64,6 +66,7 @@ export function TripScenes({
         spaceKey={spaceKey}
         menu={menu}
         late={late}
+        needing={needing}
         places={path.places}
         asked={day ?? home.day}
         onZoom={show}

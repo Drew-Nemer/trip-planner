@@ -22,7 +22,7 @@
   inset: 0;
 }
 /* Room for the card that says what needs her. */
-.world[data-needs] {
+.world:has(> [data-pile]) {
   --below: calc(var(--frame-bottom) + 10rem);
 }
 @container screen (height < 760px) {
@@ -34,7 +34,7 @@
   .world {
     --size: 0.8;
   }
-  .world[data-needs] {
+  .world:has(> [data-pile]) {
     --below: calc(var(--frame-bottom) + 8rem);
   }
   /* A short screen has room for two cards on a side. */
@@ -54,7 +54,7 @@
     --sky: calc(var(--frame-top) + 6.25rem);
     --she: min(var(--col) * 1.12, var(--feet) - var(--frame-top) - 6rem);
   }
-  .world[data-needs] {
+  .world:has(> [data-pile]) {
     --below: 10.75rem;
   }
 }

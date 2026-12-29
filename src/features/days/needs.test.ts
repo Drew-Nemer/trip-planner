@@ -7,13 +7,7 @@ import { whereInDay } from "@/features/now/where";
 import type { PlanTiming } from "@/features/travel/timing";
 import type { Activity, Todo } from "@/lib/database.types";
 import { momentOf } from "./moments";
-import {
-  type NeedFacts,
-  needsOf,
-  pileOf,
-  setAside,
-  theThing,
-} from "./needs";
+import { type NeedFacts, needsOf, pileOf, setAside, theThing } from "./needs";
 
 const plan = (id: string, day: string, over: Partial<Activity>) =>
   ({
@@ -108,11 +102,9 @@ const timing: PlanTiming = {
 const todo = (id: string, due_date: string | null, over = {}) =>
   ({ id, title: id, due_date, person_id: null, done: false, ...over }) as Todo;
 
-const all = stopsOf(
-  buildItinerary(trip, plans),
-  wornAt,
-  { id: "her" } as never,
-);
+const all = stopsOf(buildItinerary(trip, plans), wornAt, {
+  id: "her",
+} as never);
 
 function facts(
   today: string,
@@ -181,9 +173,9 @@ describe("needsOf", () => {
     expect(titles(facts(SAT, [12], { looks: unticked })).join()).not.toContain(
       "Pack ",
     );
-    expect(
-      titles(facts("2026-12-30", [12], { looks: unticked }))[0],
-    ).toBe("Pack the blue jeans");
+    expect(titles(facts("2026-12-30", [12], { looks: unticked }))[0]).toBe(
+      "Pack the blue jeans",
+    );
   });
 
   it("starts packing seven days before", () => {
@@ -256,9 +248,9 @@ describe("needsOf", () => {
   });
 
   it("counts things to check only before the trip", () => {
-    expect(
-      titles(facts("2026-12-01", [9], { checks: 1 })),
-    ).toEqual(["1 thing to check"]);
+    expect(titles(facts("2026-12-01", [9], { checks: 1 }))).toEqual([
+      "1 thing to check",
+    ]);
     expect(titles(facts(FRI, [6], { checks: 3 })).join()).not.toContain(
       "check",
     );

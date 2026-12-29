@@ -1,0 +1,369 @@
+/* The pile of cards for what needs her. Its foot is right above the menu, and
+   everything on it is measured from there: a card with a long title grows up. */
+.pile {
+  --edge: 13px;
+  position: absolute;
+  z-index: 7;
+  right: 0;
+  bottom: calc(var(--frame-bottom) + 10px);
+  left: 0;
+  width: min(100% - 20px, 26rem);
+  margin-inline: auto;
+}
+.cards {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.slot {
+  position: relative;
+}
+/* The next card lies ready under the top one. It shows as that slides off. */
+.slot:nth-child(2) {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  visibility: hidden;
+}
+.slot:nth-child(2) > * {
+  height: 100%;
+}
+.slot:first-child:has([data-sliding]) + .slot {
+  visibility: visible;
+}
+.slot:nth-child(3) {
+  display: none;
+}
+
+/* How many more there are, as edges behind the top one. */
+.edge {
+  position: absolute;
+  z-index: -1;
+  top: -8px;
+  right: var(--edge);
+  left: var(--edge);
+  display: none;
+  height: 3rem;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.74);
+  box-shadow: 0 8px 18px -14px rgb(34 58 74 / 0.6);
+}
+.edge + .edge {
+  top: -16px;
+  right: calc(var(--edge) * 2);
+  left: calc(var(--edge) * 2);
+  background: rgb(255 255 255 / 0.58);
+}
+.pile[data-pile="2"] > .edge:first-child,
+.pile[data-pile="3"] > .edge {
+  display: block;
+}
+
+.tag {
+  position: absolute;
+  top: -15px;
+  left: 12px;
+  z-index: 1;
+  padding: 0 10px;
+  border: 2px solid #fff;
+  border-radius: 9px;
+  background: #c22e18;
+  color: #fff;
+  font-size: 0.8125rem;
+  line-height: 22px;
+  font-weight: 800;
+  pointer-events: none;
+}
+/* Long before they leave nothing is pressing. */
+.tag[data-calm] {
+  background: #4a4a55;
+}
+
+/* ---- One card ------------------------------------------------------------ */
+
+.card {
+  --glass: rgb(255 255 255 / 0.93);
+  --glass-border: rgb(255 255 255 / 0.95);
+  --glass-shadow: 0 18px 34px -18px rgb(34 58 74 / 0.6);
+  --picture: 88px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--picture) minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+  min-height: 114px;
+  padding: 12px;
+  overflow: hidden;
+  border-radius: 24px;
+  touch-action: pan-y;
+  user-select: none;
+  transform: translateX(var(--dx, 0)) rotate(var(--lean, 0deg));
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.card[data-sliding] {
+  transition: none;
+}
+.picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--picture);
+  height: var(--picture);
+  overflow: hidden;
+  border-radius: 17px;
+  background: #edf2f5;
+  color: #2b3a44;
+}
+.drawing {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+}
+.photo {
+  width: 100%;
+  height: 100%;
+}
+.icon {
+  width: 52%;
+  height: 52%;
+}
+.words {
+  position: relative;
+  min-width: 0;
+  opacity: calc(1 - var(--told, 0));
+}
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 1.0625rem;
+  line-height: 1.3125rem;
+  font-weight: 800;
+  text-wrap: balance;
+}
+.line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #4a4a55;
+  font-size: 0.84375rem;
+  line-height: 1.1875rem;
+  font-weight: 600;
+}
+.buttons {
+  display: flex;
+  gap: 7px;
+  margin-top: 7px;
+}
+.button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: rgb(17 17 20 / 0.07);
+  color: #111114;
+  font-size: 0.90625rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.button:hover {
+  background: rgb(17 17 20 / 0.12);
+}
+/* 44 high for a finger. */
+.button::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  background: #111114;
+  color: #fff;
+}
+.main:hover {
+  background: #2b2b31;
+}
+.main:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.main svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+/* "Where are you going?": Later moves up beside the title, for the box. */
+.card[data-place] .title {
+  padding-right: 4.25rem;
+  text-wrap: wrap;
+}
+.card[data-place] .words > .button {
+  position: absolute;
+  top: -6px;
+  right: 0;
+  height: 32px;
+  padding: 0 10px;
+}
+.card[data-place] .words > .button::after {
+  inset: -6px;
+}
+.card[data-place] .main {
+  flex: none;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgb(17 17 20 / 0.24);
+  border-radius: 13px;
+  background: #fff;
+  /* Smaller, and an iPhone zooms in on it. */
+  font-size: 1rem;
+  font-weight: 600;
+  user-select: text;
+}
+
+/* ---- Sliding ------------------------------------------------------------- */
+
+/* What letting go will do, over the card while it slides. */
+.tint {
+  position: absolute;
+  inset: 0;
+  background: #111114;
+  opacity: var(--told, 0);
+}
+.card[data-does="finish"] .tint {
+  background: #0f766b;
+}
+.card[data-way="left"] .tint {
+  background: #e4e9ec;
+}
+.told {
+  position: absolute;
+  inset: 0 12px 0 calc(var(--picture) + 26px);
+  display: flex;
+  align-items: center;
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 800;
+  opacity: var(--told, 0);
+  pointer-events: none;
+}
+.told > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.told svg {
+  width: 26px;
+  height: 26px;
+}
+.told > span:last-child,
+.card[data-way="left"] .told > span:first-child {
+  display: none;
+}
+.card[data-way="left"] .told > span:last-child {
+  display: flex;
+  color: #111114;
+}
+
+/* The card that was just dealt with, on its way out. */
+.flown {
+  --told: 1;
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  animation: fly 260ms cubic-bezier(0.4, 0, 0.9, 0.6) both;
+}
+.flown[data-way="left"] {
+  --far: -112vw;
+  --tilt: -7deg;
+}
+@keyframes fly {
+  from {
+    transform: translateX(var(--from));
+  }
+  to {
+    transform: translateX(var(--far, 112vw)) rotate(var(--tilt, 7deg));
+  }
+}
+
+/* A short screen keeps more of the day in sight. */
+@media (max-height: 700px) and (max-width: 899px) {
+  .card {
+    --picture: 72px;
+    min-height: 98px;
+    padding: 11px;
+  }
+  .card .title {
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* ---- A computer: side by side -------------------------------------------- */
+
+@media (min-width: 900px) {
+  .pile {
+    bottom: 1.25rem;
+    width: auto;
+    margin: 0;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+  }
+  .slot,
+  .slot:nth-child(2),
+  .slot:nth-child(3) {
+    position: relative;
+    z-index: auto;
+    inset: auto;
+    display: block;
+    visibility: visible;
+    width: calc(100% - 1.5rem);
+    max-width: 30rem;
+    margin-inline: auto;
+    container-type: inline-size;
+  }
+  .slot:nth-child(2) > * {
+    height: auto;
+  }
+  .pile > .edge.edge {
+    display: none;
+  }
+  .tag {
+    left: calc(max(0.75rem, (100% / 3 - 30rem) / 2) + 12px);
+  }
+  .flown {
+    display: none;
+  }
+}
+@container (width < 330px) {
+  .card {
+    --picture: 60px;
+    gap: 10px;
+  }
+  .card .main svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

@@ -85,6 +85,7 @@ export function DayPage({
   fact,
   looks,
   who,
+  bag,
   bagOnWide,
   late,
 }: {
@@ -100,13 +101,15 @@ export function DayPage({
   fact: string;
   looks: Record<string, Look>;
   who: Traveller;
+  /** How much of what they pack is in. */
+  bag: { packed: number; total: number };
   bagOnWide: boolean;
   /** What to do when they are behind, on the day it is today. */
   late: ReactNode;
 }) {
   const openPlan = useOpenPlan();
   const startAdding = useStartAdding();
-  const { bag, links } = who;
+  const { links } = who;
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
   const look = wornOn(moment, looks);

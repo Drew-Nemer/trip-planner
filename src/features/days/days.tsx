@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { DARK_SCENE, frost } from "@/components/kit/day";
@@ -23,14 +24,19 @@ import { TripTools } from "@/features/navigation/trip-tools";
 import type { Days as DaysShown } from "@/features/navigation/trip-views";
 import { tripHref } from "@/features/navigation/trip-views";
 import { whereInDay } from "@/features/now/where";
+import { withTicks } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import type { Leg } from "@/features/packing/leg";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
 import type { Scene } from "@/features/pictures/scenery";
 import type { Figure } from "@/features/spaces/avatar";
 import type { PlanTiming } from "@/features/travel/timing";
+import { weatherSoon } from "@/features/weather/soon";
 import type { Stamp } from "@/lib/clock";
-import type { Activity, Trip } from "@/lib/database.types";
+import type { Activity, PackingItem, Todo, Trip } from "@/lib/database.types";
 import { formatDays, formatMonthDay, formatWeekday } from "@/lib/dates";
+import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { DayPage, showsTonight, wornOn } from "./day-page";
 import { DayPath, drawPath } from "./day-path";
@@ -52,6 +58,8 @@ import {
   shortFactOf,
   type TripDay,
 } from "./moments";
+import { type LeavingNeed, needsOf } from "./needs";
+import { NeedsPile } from "./needs-pile";
 import { GROUND_OF } from "./places";
 import { useDays } from "./use-days";
 
@@ -63,8 +71,24 @@ export type Traveller = {
   days: TripDay[];
   /** The plans they go to. */
   plans: Activity[];
-  bag: { packed: number; total: number };
+  /** What they pack, with whether it is in. */
+  bag: {
+    leg: Leg;
+    things: Pick<PackingItem, "id" | "packed" | "packed_at" | "home_at">[];
+  };
   links: { plan: string; outfits: string; packing: string };
+};
+
+/** What the page knows of all that may need them, for `needsOf`. */
+export type Needing = {
+  leavings: LeavingNeed[];
+  todos: Todo[];
+  /** How many things there are to check, and the list of them. */
+  checks: number;
+  checkList: ReactNode;
+  hasPlace: boolean;
+  /** Not waited for: the page is there before the weather is. */
+  forecast: Promise<Parameters<typeof weatherSoon>[0]>;
 };
 
 /** Days further off than this are drawn once she comes nearer. */
@@ -83,6 +107,22 @@ const useSideBySide = () =>
     () => false,
   );
 
+/** What a promise brings, or null for as long as it takes. */
+function useArrived<Value>(promise: Promise<Value | null>): Value | null {
+  const [value, setValue] = useState<Value | null>(null);
+  useEffect(() => {
+    let isWaiting = true;
+    promise.then(
+      (arrived) => isWaiting && setValue(arrived),
+      () => {},
+    );
+    return () => {
+      isWaiting = false;
+    };
+  }, [promise]);
+  return value;
+}
+
 /** Far away she is smaller, though less than the path is, to stay readable. */
 const sizeAt = (point: PathPoint) => 0.34 + 0.66 * Math.min(1, point.wide / 88);
 
@@ -97,12 +137,13 @@ export function Days({
   trip,
   travellers,
   places,
-  looks,
+  looks: looksOnPage,
   timings,
   nowOnServer,
   asked,
   menu,
   late,
+  needing,
   onZoom,
 }: {
   spaceKey: string;
@@ -119,6 +160,7 @@ export function Days({
   menu: MenuProps;
   /** What to do when they are behind, for the day it is today. */
   late: ReactNode;
+  needing: Needing;
   onZoom: (days: DaysShown) => void;
 }) {
   const now = useNow(nowOnServer);
@@ -128,6 +170,27 @@ export function Days({
   const who = travellers.find(({ id }) => id === kept) ?? travellers[0];
   const { days, plans } = who;
   const count = days.length;
+
+  // As they are on this phone: with ticks the app has not heard of yet.
+  const { ticks, tick } = useTicks(spaceKey);
+  const looks = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(looksOnPage).map(([id, look]) => [
+          id,
+          { ...look, bag: withTicks(look.bag, ticks, "out") },
+        ]),
+      ),
+    [looksOnPage, ticks],
+  );
+  const bag = useMemo(() => {
+    const things = withTicks(who.bag.things, ticks, who.bag.leg);
+    return {
+      packed: things.filter(({ packed }) => packed).length,
+      total: things.length,
+    };
+  }, [who.bag, ticks]);
+
   const opensOn = Math.max(
     0,
     days.findIndex(({ day }) => day === asked),
@@ -146,6 +209,35 @@ export function Days({
     () => days.map((day) => momentOf(day, clock, facts)),
     [days, clock, facts],
   );
+
+  const forecast = useArrived(needing.forecast);
+  const needs = useMemo(() => {
+    if (!clock) return [];
+    return needsOf({
+      ...needing,
+      trip,
+      now: clock.now,
+      where: clock.where,
+      who,
+      looks,
+      today:
+        moments[days.findIndex(({ day }) => day === clock.now.today)] ?? null,
+      leavingHref: (day) => routes.leaving(spaceKey, trip.id, { day }),
+      townOn: (day) => places.find(({ to }) => day <= to)?.name ?? undefined,
+      weather: weatherSoon(forecast, stampOf(clock.now)),
+    });
+  }, [
+    clock,
+    needing,
+    trip,
+    who,
+    looks,
+    moments,
+    days,
+    spaceKey,
+    places,
+    forecast,
+  ]);
 
   /** Which place each day is spent in. */
   const placeOf = useMemo(
@@ -349,6 +441,7 @@ export function Days({
                   .join(" · ")}
                 looks={looks}
                 who={who}
+                bag={bag}
                 bagOnWide={index === opensOn}
                 late={now?.today === each.day && late}
               />
@@ -426,6 +519,18 @@ export function Days({
                 );
               })}
           </div>
+        )}
+        {now && (
+          <NeedsPile
+            key={who.id}
+            spaceKey={spaceKey}
+            trip={trip}
+            needs={needs}
+            today={now.today}
+            sideBySide={wide}
+            checkList={needing.checkList}
+            onPack={(itemId, packed) => tick([itemId], packed, "out")}
+          />
         )}
       </div>
 
