@@ -4,7 +4,7 @@ import type { PlanTiming } from "@/features/travel/timing";
 import { withAnswers } from "./answers";
 import { readTold } from "./by-rules";
 import type { Facts } from "./facts";
-import { dressed, facts, PLANS, SUITCASE, thing } from "./test-trip";
+import { dressed, facts, look, PLANS, SAM, SUITCASE, thing } from "./test-trip";
 import { workOut } from "./work-out";
 
 const [lodge, docPonds] = PLANS;
@@ -122,6 +122,19 @@ describe("what the trip answers", () => {
     expect(why).toBe("Dinner at Doc Ponds: Red dress and Black boots.");
   });
 
+  it("says whose look it is, for the plan that was asked about", async () => {
+    const [, , skating, dinner] = PLANS;
+    const both = [skating, dinner];
+    const looks = [
+      look("Hers", both, [[thing("Red dress")]]),
+      look("His", both, [[thing("Blue suit")]], { person_id: SAM.id }),
+    ];
+    const { why } = await ask("What are we wearing to dinner Saturday?", {
+      looks,
+    });
+    expect(why).toBe("Dinner, Ann: Red dress.\nDinner, Sam Lee: Blue suit.");
+  });
+
   it("names what comes next, from the clock", async () => {
     const [, , , , spa] = PLANS;
     const now = { today: spa.day, minutes: 9 * 60 + 30 };
@@ -162,6 +175,8 @@ describe("what the trip answers", () => {
   it.each([
     "Should I bring a coat?",
     "What's the weather Saturday?",
+    "Where should we eat Saturday?",
+    "What time do we have to get up on Saturday?",
   ])("%s says that it has no answer", async (question) => {
     const one = await ask(question);
     expect(one.isSo).toBeFalsy();
