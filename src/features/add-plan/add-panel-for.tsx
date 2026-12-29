@@ -4,7 +4,6 @@ import { listActivities } from "@/features/itinerary/queries";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { canWearFor } from "@/features/outfits/wardrobe/one-day";
 import { listBags, listPackingItems } from "@/features/packing/queries";
-import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
@@ -20,12 +19,11 @@ export async function AddPanelFor({
   spaceKey: string;
   tripId: string;
 }) {
-  const [trip, plans, links, people, me, bags, items, now] = await Promise.all([
+  const [trip, plans, links, people, bags, items, now] = await Promise.all([
     getTrip(spaceKey, tripId),
     listActivities(spaceKey, tripId),
     getOutfitLinks(spaceKey, tripId),
     listPeople(spaceKey),
-    getMe(spaceKey),
     listBags(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
     visitorNow(),
@@ -48,7 +46,6 @@ export async function AddPanelFor({
         ),
       )}
       people={people.map(({ id, name }) => ({ id, name }))}
-      me={me?.id ?? null}
       bags={bags.onTrip.map(({ id, name }) => ({ id, name }))}
       listed={items.map(({ name }) => name)}
       nowOnServer={now}

@@ -70,8 +70,6 @@ export type AddingTo = {
   days: string[];
   plans: Dressable[];
   people: Named[];
-  /** Who uses this device, where that is known. */
-  me: string | null;
   bags: Named[];
   /** The names on the packing list. */
   listed: string[];
@@ -119,7 +117,7 @@ export function AddPanel(to: AddingTo) {
   });
   const ways: Record<Adds, Way> = {
     plan,
-    look: useLookWay({ ...to, text, near, who: asked?.who ?? to.me }),
+    look: useLookWay({ ...to, text, near, who: asked?.who ?? null }),
     pack,
     todo: useTodoWay({ spaceKey, tripId, text, days, today }),
   };
