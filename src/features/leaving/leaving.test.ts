@@ -3,9 +3,12 @@ import type { Activity, PackingItem, Stop } from "@/lib/database.types";
 import {
   applied,
   clearPlace,
+  clearTonight,
   everythingIn,
   type LeavingState,
+  reopenPlace,
   startsGoingHome,
+  theRestIn,
   undoing,
 } from "./change";
 import { checkLeaving, type LeavingDay } from "./check";
@@ -190,7 +193,10 @@ describe("where a thing is likely to be", () => {
       ["Snacks", "other", "fridge"],
     ] as const;
     for (const [name, category, place] of places) {
-      expect([name, placeOf({ name, category })]).toEqual([name, place]);
+      expect([name, placeOf({ name, category, details: {} })]).toEqual([
+        name,
+        place,
+      ]);
     }
   });
 
@@ -213,6 +219,8 @@ describe("where a thing is likely to be", () => {
       expect([name, last(name)]).toEqual([name, false]);
     }
     expect(last("Sweater", { last: true })).toBe(true);
+    const found = thing("Retainer", { details: { spot: "bathroom" } });
+    expect(placeOf(found)).toBe("bathroom");
   });
 });
 
@@ -252,6 +260,8 @@ function room(kind: LeavingDay["kind"], items = ITEMS) {
     },
   };
 }
+const lit = ({ places }: ReturnType<typeof checkLeaving>) =>
+  places.filter(({ clear }) => !clear).map(({ place }) => place);
 const names = (things: { item: PackingItem }[]) =>
   things.map(({ item }) => item.name);
 
@@ -283,6 +293,26 @@ describe("a move in the middle of a trip", () => {
     expect(hotel.state()).toEqual(start);
   });
 
+  it("lights a dark place again, with its things back in it", () => {
+    const hotel = room("move");
+    const start = hotel.state();
+    hotel.tap(() => ({ answers: [{ id: "Black dress", as: "left" }] }));
+    hotel.tap((check, day) => clearPlace(check, "closet", day));
+    hotel.tap((check, day) => clearPlace(check, "bathroom", day));
+    hotel.tap((check, day) => reopenPlace(check, "bathroom", day));
+    expect(lit(hotel.check())).toEqual([
+      "plug",
+      "bathroom",
+      "bed",
+      "safe",
+      "fridge",
+    ]);
+    expect(names(hotel.check().morning)).toContain("Toothbrush");
+    hotel.tap((check, day) => reopenPlace(check, "closet", day));
+    expect(hotel.state().ticks).toEqual(start.ticks);
+    expect(hotel.state().items[2].home).toBe("left");
+  });
+
   it("leaves the ticks for the way there and back alone", () => {
     const hotel = room("move");
     hotel.tap(everythingIn);
@@ -310,6 +340,45 @@ describe("a move in the middle of a trip", () => {
     expect(names(hotel.check().morning)).toEqual(["Phone charger"]);
     undo();
     expect(hotel.state().items).toEqual(ITEMS);
+  });
+});
+
+describe("the evening before", () => {
+  it("packs what can go in, and leaves the rest and two places lit", () => {
+    const hotel = room("home");
+    const start = hotel.state();
+    const undo = hotel.tap(theRestIn);
+    expect(names(hotel.check().morning)).toEqual([
+      "Phone charger",
+      "Toothbrush",
+    ]);
+    expect(hotel.check().tonight).toEqual([]);
+    expect(lit(hotel.check())).toEqual(["plug", "bathroom", "fridge"]);
+    // Nobody is dressed for tomorrow yet.
+    expect(hotel.state().items[3].home).toBeNull();
+    undo();
+    expect(hotel.state()).toEqual(start);
+  });
+
+  it("keeps a toothbrush out of the first tap on its room", () => {
+    const hotel = room("move", [
+      ...ITEMS,
+      thing("Shampoo", { category: "toiletries" }),
+    ]);
+    const tap = () =>
+      hotel.tap((check, day) => clearTonight(check, "bathroom", day));
+    const answers = () =>
+      hotel
+        .check()
+        .places[1].things.map(({ item, answer }) => [item.name, answer]);
+    tap();
+    expect(answers()).toEqual([
+      ["Toothbrush", "out"],
+      ["Shampoo", "in"],
+    ]);
+    expect(lit(hotel.check())).toContain("bathroom");
+    tap();
+    expect(lit(hotel.check())).not.toContain("bathroom");
   });
 });
 
@@ -364,22 +433,36 @@ describe("going home", () => {
 });
 
 describe("leaving home", () => {
-  it("shows only the places that hold something, and no souvenirs", () => {
+  it("is dark where nothing is listed, and has no souvenirs", () => {
     const home = room(
       "start",
       ITEMS.map((item) => ({ ...item, packed: item.home_only })),
     );
-    expect(home.check().places.map(({ place }) => place)).toEqual([
-      "plug",
-      "bathroom",
-      "closet",
-    ]);
+    expect(lit(home.check())).toEqual(["plug", "bathroom", "closet"]);
     expect(home.check().fromTrip).toEqual([]);
     home.tap(everythingIn);
     expect(home.check().done).toBe(true);
     // What is worn came along too.
     expect(home.state().items.every((item) => item.packed)).toBe(true);
     expect(home.state().ticks).toEqual([]);
+  });
+
+  it("lets something stay at home, and takes that back", () => {
+    const home = room(
+      "start",
+      ITEMS.map((item) => ({ ...item, packed: false })),
+    );
+    const start = home.state();
+    const undo = home.tap(() => ({
+      answers: [{ id: "Black dress", as: "left" }],
+    }));
+    expect(lit(home.check())).toEqual(["plug", "bathroom"]);
+    expect(home.state().items[2]).toMatchObject({
+      packed: false,
+      home: "left",
+    });
+    undo();
+    expect(home.state()).toEqual(start);
   });
 
   it("is not done with an empty list", () => {

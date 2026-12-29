@@ -36,7 +36,10 @@ export function answerOf(
   { day, kind }: LeavingDay,
   ticks: Tick[],
 ): Answer {
-  if (kind === "start") return item.packed ? "in" : "out";
+  if (kind === "start") {
+    // Left at home on purpose, which is also why it won't be looked for later.
+    return item.packed ? "in" : item.home === "left" ? "left" : "out";
+  }
   if (item.home === "used_up" || item.home === "left") return item.home;
   if (kind === "home") {
     return item.home === null ? "out" : item.home === "worn" ? "worn" : "in";
@@ -64,7 +67,7 @@ export type CheckedPlace = {
 };
 
 export type LeavingCheck = {
-  /** The places to look at, in the order of a walk through the room. */
+  /** All six places, in the order of a walk through the room. */
   places: CheckedPlace[];
   /** Got on the trip: souvenirs and gifts, which could be anywhere. */
   fromTrip: CheckedThing[];
@@ -140,7 +143,7 @@ export function checkLeaving({
       // nothing is listed: what gets left is what nobody listed.
       clear: !here.some(isOut) && (kind === "start" || looked.has(place)),
     };
-  }).filter((one) => kind !== "start" || one.things.length > 0);
+  });
 
   const out = things.filter(isOut);
   return {
