@@ -77,8 +77,10 @@ export type Dressing = {
 export const isSamePlan = (one: PlanToAdd, other: PlanToAdd) =>
   one.line === other.line && one.near === other.near;
 
+type Dressed = Pick<Dressing, "for" | "who"> & { look: { id: string } | null };
+
 /** Whether both dress the same person for the same thing. */
-export function isSameLook(one: Dressing, other: Dressing): boolean {
+export function isSameLook(one: Dressed, other: Dressed): boolean {
   if (one.look || other.look) return one.look?.id === other.look?.id;
   const [a, b] = [one.for, other.for];
   if (one.who !== other.who || !a || !b) return false;

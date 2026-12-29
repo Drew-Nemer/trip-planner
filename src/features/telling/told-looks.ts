@@ -17,7 +17,13 @@ import { plansMeant, thingsCalled, wordsOf } from "./called";
 import { type Facts, IT, MOST, soAlready, type Way, why } from "./facts";
 import type { Meant } from "./meant";
 import { plainTimes } from "./spoken";
-import type { Dressing, Heard, LookFor, PlanToAdd } from "./steps";
+import {
+  type Dressing,
+  type Heard,
+  isSameLook,
+  type LookFor,
+  type PlanToAdd,
+} from "./steps";
 import { named } from "./told-things";
 
 /** A piece she has, or the name of one that isn't on her list. */
@@ -210,7 +216,14 @@ function targetsFor(
   );
   const found = plansMeant(said, [...told.keys(), ...plans], around);
   if (found.length > 0) {
-    return found.flatMap((plan) => forPlan(told.get(plan) ?? plan, looks));
+    // "Jazz night", told a moment ago, is not the jazz bar on the plan.
+    const name = nameKey(said.replace(/^(?:the|my|our)\s+/i, ""));
+    const just = found.filter(
+      (plan) => told.has(plan) && nameKey(plan.title) === name,
+    );
+    return (just.length === 1 ? just : found).flatMap((plan) =>
+      forPlan(told.get(plan) ?? plan, looks),
+    );
   }
   const called = findThings(looks, said).map(onto);
   return called.length > 0
@@ -339,6 +352,18 @@ function lastSpokenOf(
   return soFar?.plan ? forPlan(soFar.plan, looks) : [];
 }
 
+/** More for the look of the row before goes into that row. */
+function goingOn(found: Target[], who: string | null, before: Heard[]) {
+  const [so, ...others] = before.at(-1)?.may ?? [];
+  const [target, ...more] = found;
+  if (so?.do !== "wear" || others.length > 0) return found;
+  if (!target || more.length > 0) return found;
+  const { view: look, for: to } = target;
+  return isSameLook(so, { look, for: to, who: look ? look.person_id : who })
+    ? [{ ...target, so }]
+    : found;
+}
+
 const isStep = (one: Dressing | string | null): one is Dressing =>
   one !== null && typeof one !== "string";
 
@@ -362,11 +387,12 @@ export const wear: Way<"wear"> = (
   const looks = facts.looks.filter(
     ({ person_id }) => person_id === who || person_id === null,
   );
-  const found =
+  const meant =
     plan && !IT.test(plan)
       ? targetsFor(plan, looks, facts)
       : lastSpokenOf(off, who, looks, facts, before);
-  if (typeof found === "string") return why(found);
+  if (typeof meant === "string") return why(meant);
+  const found = goingOn(meant, who, before);
   if (found.length === 0) {
     if (pieces.length === 0) return why("No look has that in it.");
     return why("Say what it is for, such as “to dinner on Friday”.");
