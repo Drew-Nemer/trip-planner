@@ -17,7 +17,7 @@ import { type Figure, figureOf } from "@/features/spaces/avatar";
 import { inOrder } from "@/features/stops/route";
 import type { Activity, Person, Stop, Trip } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
-import { firstLook } from "./first-look";
+import { firstLook, whoComes } from "./first-look";
 import { sortTrips } from "./order";
 
 /** Someone in the picture of a trip, in what they wear first. */
@@ -71,7 +71,7 @@ async function withPeople(
     scene: sceneOf(trip, stops, plans),
     left: forLeg(items, legOf(trip)).filter(({ packed }) => !packed).length,
     stay: stay ? planBuilding(stay) : null,
-    going: people.map((person) => {
+    going: whoComes(people, plans).map((person) => {
       const look = firstLook(outfits, person.id, lead);
       const pieces = look ? shownPieces(look) : [];
       return {

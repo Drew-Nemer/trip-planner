@@ -1,4 +1,20 @@
 import type { OutfitView } from "@/features/outfits/queries";
+import type { Activity, Person } from "@/lib/database.types";
+
+/**
+ * Who comes along on a trip. Nobody is asked: it is everyone, unless every
+ * plan there is says who goes to it and someone is never among them.
+ */
+export function whoComes<Someone extends Pick<Person, "id">>(
+  people: Someone[],
+  plans: Pick<Activity, "goers" | "status">[],
+): Someone[] {
+  const firm = plans.filter(({ status }) => status !== "skipped");
+  if (firm.length === 0 || firm.some(({ goers }) => !goers)) return people;
+  const named = new Set(firm.flatMap(({ goers }) => goers ?? []));
+  const coming = people.filter(({ id }) => named.has(id));
+  return coming.length > 0 ? coming : people;
+}
 
 type Worn = Pick<OutfitView, "person_id" | "day" | "day_place" | "plans">;
 

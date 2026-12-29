@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { firstLook } from "./first-look";
+import { firstLook, whoComes } from "./first-look";
 
 const plan = (day: string, start_time: string | null) =>
   ({ day, start_time }) as Activity;
@@ -36,5 +36,27 @@ describe("firstLook", () => {
     const anyones = look("Anyone's", null);
     expect(firstLook([anyones], "nora", "nora")).toBe(anyones);
     expect(firstLook([anyones, dinner], "theo", "nora")).toBeUndefined();
+  });
+});
+
+describe("whoComes", () => {
+  const nora = { id: "nora" };
+  const theo = { id: "theo" };
+  const goes = (...goers: string[]) =>
+    ({ goers: goers.length > 0 ? goers : null, status: "planned" }) as Activity;
+
+  it("is everyone, unless no plan leaves room for someone", () => {
+    expect(whoComes([nora, theo], [])).toEqual([nora, theo]);
+    expect(whoComes([nora, theo], [goes("nora"), goes()])).toEqual([
+      nora,
+      theo,
+    ]);
+    expect(whoComes([nora, theo], [goes("nora"), goes("nora")])).toEqual([
+      nora,
+    ]);
+  });
+
+  it("never leaves a trip without anyone", () => {
+    expect(whoComes([nora], [goes("someone since deleted")])).toEqual([nora]);
   });
 });
