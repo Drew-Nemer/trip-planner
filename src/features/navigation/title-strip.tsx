@@ -128,16 +128,16 @@ export function TitleStrip({
       <div className={`relative min-w-0 ${turn ? "" : "max-md:flex-1"}`}>
         <h1
           className={cn(
-            "font-display text-2xl leading-7",
+            "truncate font-display text-2xl leading-7",
             named && "as-typed italic",
             named && onlyPhone && "max-[359px]:text-lg",
             onlyPhone && "md:sr-only",
             isLong && "md:max-w-40 2xl:max-w-80",
-            // A long name of a trip takes two lines on a phone, in the type
-            // that still reads at that size, rather than lose its end.
-            !turn && letters > LONG_NAME
-              ? "max-md:line-clamp-2 max-md:font-sans max-md:text-[15px] max-md:leading-4.5 max-md:font-bold max-md:not-italic md:truncate"
-              : "truncate",
+            // A trip's long name is set smaller on a phone, so more of it
+            // fits. It stays one line: a taller strip covers the page.
+            !turn &&
+              letters > LONG_NAME &&
+              "max-md:font-sans max-md:text-base max-md:font-bold max-md:not-italic",
           )}
         >
           {title}

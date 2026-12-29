@@ -18,11 +18,31 @@ import {
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import {
+  flungAway,
+  hangsStill,
+  landOn,
+  middleOf,
+  STILL,
+  type Swing,
+  swingOn,
+  tugged,
+} from "./flight-logic";
+import {
+  aspectOf,
+  bagGives,
+  boxOf,
+  endFlight,
+  isCalm,
+  leftAt,
+  pictureIn,
+  sway,
+} from "./flights";
+import {
   type Box,
-  dropBox,
   edgePush,
   HOLD_MS,
   HOLD_SLOP,
+  landsOn,
   type PullAxis,
   pullDecision,
 } from "./logic";
@@ -34,17 +54,85 @@ type Carried = {
   node: ReactNode;
   className?: string;
   hangs: boolean;
+  /** It is held fast where it is: it gives a little and goes back. */
+  fast: boolean;
   width: number;
   height: number;
 };
-type Target = { element: HTMLElement; accepts?: string[] };
+type Target = {
+  element: HTMLElement;
+  accepts?: string[];
+  /** How many pixels around it still count as on it. */
+  near?: number;
+  /** A short slide toward it counts as letting go on it. */
+  draws?: boolean;
+};
 type Point = { x: number; y: number };
+
+/** What is in the hand, and everything about how it moves. */
+type Hand = {
+  piece: Carried;
+  /** What it was lifted off, for a hanger to swing when it is back. */
+  source: HTMLElement;
+  /** Where the copy started, and where the finger took hold of it. */
+  home: Point;
+  press: Point;
+  at: Point;
+  /** How fast the finger goes, in pixels a millisecond, and when it told. */
+  speed: Point;
+  told: number;
+  swing: Swing;
+  swung: number;
+  /** The drawing's place inside the copy, and its shape. */
+  drawing: Box | null;
+  aspect: number;
+  boxes: { id: string; box: Box; draws?: boolean }[];
+  over: string | null;
+  /** The target it has grown to its real size over. */
+  grown: string | null;
+  frame: number;
+  returning: boolean;
+  /** Finishes a landing that is under way. */
+  land: (() => void) | null;
+  edges: { x: boolean; y: boolean };
+};
+
+/** How long a piece takes to glide onto its place, in milliseconds. */
+const LANDING = 200;
+/** How long a finger's speed still counts after it last moved. */
+const FADES = 40;
+
+/** The finger's speed now: a finger at rest has stopped telling. */
+function speedOf(now: Hand, time: number): Point {
+  const left = Math.exp(-Math.max(time - now.told, 0) / FADES);
+  return { x: now.speed.x * left, y: now.speed.y * left };
+}
+
+/** The finger's place on the copy, which it grows and tilts about. */
+const heldAt = (now: Hand): Point => ({
+  x: now.press.x - now.home.x,
+  y: now.press.y - now.home.y,
+});
+
+/** How the copy lies exactly on the `DropSpot` of what it is over, if any. */
+function ontoSpot(now: Hand, target: HTMLElement | undefined) {
+  const spot = target?.querySelector("[data-spot]");
+  if (!spot || !now.drawing) return null;
+  const box = boxOf(spot);
+  if (box.right <= box.left) return null;
+  return { box, ...landOn(box, now.drawing, heldAt(now), now.aspect) };
+}
 
 type Area = {
   carrying: Carried | null;
   over: string | null;
   addTarget: (id: string, target: Target) => () => void;
-  lift: (piece: Carried, home: Point, press: Point) => void;
+  lift: (
+    piece: Carried,
+    home: Point,
+    press: Point,
+    source: HTMLElement,
+  ) => void;
   moveTo: (x: number, y: number) => void;
   release: (x: number, y: number) => void;
   abandon: () => void;
@@ -72,9 +160,9 @@ function sidewaysAt(at: Point): HTMLElement | null {
 
 const AreaContext = createContext<Area | null>(null);
 
-const fits = (target: Target, piece: Carried) =>
-  !target.accepts ||
-  (piece.type !== undefined && target.accepts.includes(piece.type));
+const fits = (accepts: string[] | undefined, piece: Carried) =>
+  !piece.fast &&
+  (!accepts || (piece.type !== undefined && accepts.includes(piece.type)));
 
 /**
  * A piece held near an edge brings along what is past it: the page up and
@@ -119,6 +207,11 @@ function scrollAlong(now: {
  * anywhere else, or press Escape, and it returns to its place. Held near an
  * edge, it scrolls the page, or a sideways row, to places out of sight.
  *
+ * Over a target with a `DropSpot` in it, the piece grows to the size it has
+ * there. Let go, and it glides onto the spot before `onDrop` is called, a
+ * fifth of a second later, or at once when something else is touched first.
+ * Over a target that `takes="in"`, such as a bag, it drops in.
+ *
  * Dragging is never the only way. Each piece has `onActivate` for a tap or
  * the keyboard, and every drop should have a button that does the same.
  * `onDrop` only reports what happened: the screen changes its own state and
@@ -129,28 +222,17 @@ export function DragArea({
   reach = 0,
   children,
   className,
+  ...rest
 }: {
   onDrop: (pieceId: string, targetId: string) => void;
   /** How close, in pixels, counts as "on" a target. For small targets. */
   reach?: number;
-  children: ReactNode;
-  className?: string;
-}) {
+} & Omit<ComponentProps<"div">, "onDrop">) {
   const [carrying, setCarrying] = useState<Carried | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const targets = useRef(new Map<string, Target>());
   const copy = useRef<HTMLDivElement>(null);
-  const hand = useRef<{
-    piece: Carried;
-    home: Point;
-    press: Point;
-    at: Point;
-    boxes: { id: string; box: Box }[];
-    over: string | null;
-    frame: number;
-    returning: boolean;
-    edges: { x: boolean; y: boolean };
-  } | null>(null);
+  const hand = useRef<Hand | null>(null);
   const dropped = useRef(onDrop);
   useEffect(() => {
     dropped.current = onDrop;
@@ -160,10 +242,19 @@ export function DragArea({
     const now = hand.current;
     if (!now) return;
     now.boxes = [...targets.current]
-      .filter(([, target]) => fits(target, now.piece))
-      .map(([id, { element }]) => {
-        const { left, top, right, bottom } = element.getBoundingClientRect();
-        return { id, box: { left, top, right, bottom } };
+      .filter(([, target]) => fits(target.accepts, now.piece))
+      .map(([id, { element, near = 0, draws }]) => {
+        const { left, top, right, bottom } = boxOf(element);
+        return {
+          id,
+          draws,
+          box: {
+            left: left - near,
+            top: top - near,
+            right: right + near,
+            bottom: bottom + near,
+          },
+        };
       })
       // A row inside a day wins over the day around it.
       .sort((a, b) => sizeOf(a.box) - sizeOf(b.box));
@@ -174,10 +265,15 @@ export function DragArea({
     const now = hand.current;
     const element = copy.current;
     if (!now || !element) return;
-    const dx = now.returning ? 0 : now.at.x - now.press.x;
-    const dy = now.returning ? 0 : now.at.y - now.press.y;
-    element.style.setProperty("--x", `${now.home.x + dx}px`);
-    element.style.setProperty("--y", `${now.home.y + dy}px`);
+    const dx = now.at.x - now.press.x;
+    const dy = now.at.y - now.press.y;
+    const by = now.returning
+      ? { x: 0, y: 0 }
+      : now.piece.fast
+        ? tugged(dx, dy)
+        : { x: dx, y: dy };
+    element.style.setProperty("--x", `${now.home.x + by.x}px`);
+    element.style.setProperty("--y", `${now.home.y + by.y}px`);
   }, []);
 
   const end = useCallback(() => {
@@ -189,16 +285,72 @@ export function DragArea({
 
   const abandon = useCallback(() => {
     const now = hand.current;
-    if (!now || now.returning) return;
+    if (!now || now.returning || now.land) return;
     now.returning = true;
     now.over = null;
     setOver(null);
-    copy.current?.setAttribute("data-returning", "");
+    const element = copy.current;
+    element?.setAttribute("data-returning", "");
+    element?.style.setProperty("--grow", "1");
+    element?.style.setProperty("--swing", "0deg");
     place();
     window.setTimeout(() => {
-      if (hand.current === now) end();
+      if (hand.current !== now) return;
+      end();
+      // Back on its hanger, which swings from the weight.
+      if (now.piece.hangs && !now.piece.fast) {
+        requestAnimationFrame(() => sway(pictureIn(now.source)));
+      }
     }, 240);
   }, [end, place]);
+
+  /** Let go over a target: onto its spot, into it, or simply dropped. */
+  const drop = useCallback(
+    (targetId: string) => {
+      const now = hand.current;
+      const element = copy.current;
+      if (!now) return;
+      const target = targets.current.get(targetId)?.element;
+      const finish = () => {
+        window.clearTimeout(timer);
+        if (hand.current !== now) return;
+        const picture = element && pictureIn(element);
+        if (element && picture) {
+          leftAt(now.piece.id, boxOf(picture), Boolean(now.land));
+          if (now.land && !bag) linger(element);
+        }
+        end();
+        dropped.current(now.piece.id, targetId);
+        if (bag) bagGives(bag);
+      };
+      let timer = 0;
+      const speed = speedOf(now, performance.now());
+      const onto = isCalm() ? null : ontoSpot(now, target);
+      const bag =
+        !isCalm() && target?.dataset.takes === "in"
+          ? (target.querySelector("[data-bag]") ?? target)
+          : null;
+      const held = heldAt(now);
+      const way =
+        onto && !flungAway(now.at, middleOf(onto.box), speed)
+          ? onto
+          : bag && {
+              x: middleOf(boxOf(bag)).x - held.x,
+              y: middleOf(boxOf(bag)).y - held.y,
+              scale: 0.2,
+            };
+      if (!element || !way) return finish();
+      cancelAnimationFrame(now.frame);
+      now.land = finish;
+      element.setAttribute("data-landing", bag ? "in" : "on");
+      element.style.setProperty("--x", `${way.x}px`);
+      element.style.setProperty("--y", `${way.y}px`);
+      element.style.setProperty("--grow", `${way.scale}`);
+      element.style.setProperty("--swing", "0deg");
+      timer = window.setTimeout(finish, LANDING);
+    },
+    [end],
+  );
 
   const area = useMemo<Area>(
     () => ({
@@ -206,20 +358,34 @@ export function DragArea({
       over,
       addTarget(id, target) {
         targets.current.set(id, target);
+        // A place that turns up while something is in the hand counts too.
+        measure();
         return () => {
           if (targets.current.get(id) === target) targets.current.delete(id);
         };
       },
-      lift(piece, home, press) {
+      lift(piece, home, press, source) {
+        hand.current?.land?.();
+        endFlight(piece.id);
+        const time = performance.now();
         hand.current = {
           piece,
+          source,
           home,
           press,
           at: press,
+          speed: { x: 0, y: 0 },
+          told: time,
+          swing: STILL,
+          swung: time,
+          drawing: null,
+          aspect: 1,
           boxes: [],
           over: null,
+          grown: null,
           frame: 0,
           returning: false,
+          land: null,
           edges: { x: false, y: false },
         };
         measure();
@@ -227,51 +393,83 @@ export function DragArea({
       },
       moveTo(x, y) {
         const now = hand.current;
-        if (!now || now.returning) return;
+        if (!now || now.returning || now.land) return;
+        const time = performance.now();
+        const ms = Math.max(time - now.told, 1);
+        const before = speedOf(now, time);
+        const news = 1 - Math.exp(-ms / FADES);
+        now.speed = {
+          x: before.x + ((x - now.at.x) / ms) * news,
+          y: before.y + ((y - now.at.y) / ms) * news,
+        };
+        now.told = time;
         now.at = { x, y };
         if (now.frame) return;
         // One update a frame, however often the finger reports in.
-        const follow = () => {
+        const follow = (time: number) => {
           now.frame = 0;
-          if (hand.current !== now || now.returning) return;
+          if (hand.current !== now || now.returning || now.land) return;
           place();
-          const id = dropBox(now.boxes, now.at.x, now.at.y, reach)?.id ?? null;
+          if (now.piece.fast) return;
+          const id = landsOn(now.boxes, now.press, now.at, reach)?.id ?? null;
           if (id !== now.over) {
             now.over = id;
             setOver(id);
           }
-          if (!scrollAlong(now)) return;
-          measure();
-          now.frame = requestAnimationFrame(follow);
+          grow(now, copy.current, id && targets.current.get(id)?.element);
+          const scrolled = scrollAlong(now);
+          if (scrolled) measure();
+          const swinging = swingAlong(now, copy.current, time);
+          if (scrolled || swinging) now.frame = requestAnimationFrame(follow);
         };
         now.frame = requestAnimationFrame(follow);
       },
       release(x, y) {
         const now = hand.current;
-        if (!now || now.returning) return;
-        const target = dropBox(now.boxes, x, y, reach);
-        if (!target) return abandon();
-        end();
-        dropped.current(now.piece.id, target.id);
+        if (!now || now.returning || now.land) return;
+        now.at = { x, y };
+        const target = landsOn(now.boxes, now.press, now.at, reach);
+        if (target) drop(target.id);
+        else abandon();
       },
       abandon,
     }),
-    [carrying, over, measure, place, end, abandon, reach],
+    [carrying, over, measure, place, drop, abandon, reach],
   );
 
   // The copy appears exactly over the piece it was lifted from.
   useLayoutEffect(() => {
-    if (carrying) place();
+    const now = hand.current;
+    const element = copy.current;
+    if (!carrying || !now || !element) return;
+    const held = heldAt(now);
+    element.style.setProperty("--held", `${held.x}px ${held.y}px`);
+    place();
+    const picture = pictureIn(element);
+    if (!picture) return;
+    now.aspect = aspectOf(picture);
+    const { left, top } = boxOf(element);
+    const drawing = boxOf(picture);
+    now.drawing = {
+      left: drawing.left - left,
+      right: drawing.right - left,
+      top: drawing.top - top,
+      bottom: drawing.bottom - top,
+    };
   }, [carrying, place]);
 
   useEffect(() => {
     if (!carrying) return;
     const onKey = (event: KeyboardEvent) => {
+      hand.current?.land?.();
       if (event.key === "Escape") abandon();
     };
+    // Whatever is touched next comes after this piece has landed, not before.
+    const onNext = () => hand.current?.land?.();
     const selectable = document.body.style.userSelect;
     document.body.style.userSelect = "none";
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, { capture: true });
+    window.addEventListener("pointerdown", onNext, { capture: true });
     // Targets move when the page scrolls under a piece held still.
     window.addEventListener("scroll", measure, {
       capture: true,
@@ -279,10 +477,14 @@ export function DragArea({
     });
     return () => {
       document.body.style.userSelect = selectable;
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, { capture: true });
+      window.removeEventListener("pointerdown", onNext, { capture: true });
       window.removeEventListener("scroll", measure, { capture: true });
     };
   }, [carrying, abandon, measure]);
+
+  // The screen is left while a piece is landing: it was let go, so it counts.
+  useEffect(() => () => hand.current?.land?.(), []);
 
   // While a piece is in the hand the page must not scroll under the finger.
   // iPhones only honour this from a listener that was there before the touch
@@ -298,6 +500,7 @@ export function DragArea({
   return (
     <AreaContext value={area}>
       <div
+        {...rest}
         className={cn(styles.dragArea, className)}
         data-carrying={carrying ? "" : undefined}
       >
@@ -311,14 +514,75 @@ export function DragArea({
             className={cn(styles.inHand, carrying.className)}
             data-in-hand=""
             data-hangs={carrying.hangs ? "" : undefined}
-            style={{ width: carrying.width, height: carrying.height }}
+            // Here and not in the style sheet, so that the look the piece
+            // brings along, with a place of its own, can't move it.
+            style={{
+              position: "fixed",
+              inset: "0 auto auto 0",
+              margin: 0,
+              width: carrying.width,
+              height: carrying.height,
+            }}
           >
-            {carrying.node}
+            {carrying.hangs ? (
+              <div className={styles.hanging}>{carrying.node}</div>
+            ) : (
+              carrying.node
+            )}
           </div>,
           document.body,
         )}
     </AreaContext>
   );
+}
+
+/**
+ * Over a place with a `DropSpot`, a piece shows itself at the size it has
+ * there; away from it, it is as small as it was.
+ */
+function grow(
+  now: Hand,
+  element: HTMLElement | null,
+  target: HTMLElement | null | undefined | "",
+) {
+  if (!element || now.grown === now.over) return;
+  const onto = target ? ontoSpot(now, target) : null;
+  // The spot may not be drawn yet; the next move asks again.
+  if (now.over && !onto && now.grown === null) return;
+  now.grown = onto ? now.over : null;
+  element.style.setProperty("--grow", `${onto?.scale ?? 1}`);
+}
+
+/** Lets a piece on a hook swing with the hand. Says whether it still does. */
+function swingAlong(
+  now: Hand,
+  element: HTMLElement | null,
+  time: number,
+): boolean {
+  if (!element || !now.piece.hangs || isCalm()) return false;
+  const across = speedOf(now, time).x;
+  now.swing = swingOn(now.swing, across, Math.max(time - now.swung, 0));
+  now.swung = time;
+  const still = Math.abs(across) < 0.02 && hangsStill(now.swing);
+  if (still) now.swing = STILL;
+  element.style.setProperty("--swing", `${now.swing.angle.toFixed(2)}deg`);
+  return !still;
+}
+
+/**
+ * Leaves the copy lying where it landed for a moment and lets it fade, so
+ * there is no gap before the screen has drawn the piece in its new place.
+ */
+function linger(element: HTMLElement) {
+  const left = element.cloneNode(true) as HTMLElement;
+  left.setAttribute("data-landing", "done");
+  document.body.append(left);
+  const fade = left.animate(
+    { opacity: [1, 1, 0] },
+    { duration: 160, easing: "linear" },
+  );
+  fade.onfinish = () => left.remove();
+  fade.oncancel = () => left.remove();
 }
 
 type Pull = {
@@ -330,8 +594,13 @@ type Pull = {
   lift?: "pull" | "hold";
   /** `false` keeps it what it is: it can be tapped but not carried. */
   movable?: boolean;
-  /** For clothes on a rail: it swings once from its hook when lifted. */
+  /** For clothes: it hangs from its top and swings as the hand moves. */
   hangs?: boolean;
+  /**
+   * It is held fast, as on a look that is locked: pulled at, it gives a
+   * little and goes back, and `onTug` is called for the screen to say why.
+   */
+  onTug?: () => void;
 };
 
 /**
@@ -350,6 +619,7 @@ export function useDragPiece({
   lift = "pull",
   movable = true,
   hangs = false,
+  onTug,
   whole,
   face,
   faceClass,
@@ -388,12 +658,15 @@ export function useDragPiece({
         node: face,
         className: faceClass,
         hangs,
+        fast: Boolean(onTug),
         width: box.width,
         height: box.height,
       },
       { x: box.left, y: box.top },
       { x: now.x, y: now.y },
+      whole?.current ?? now.holder,
     );
+    onTug?.();
   }
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
@@ -514,6 +787,7 @@ export function DragPiece({
   movable = true,
   carries,
   hangs,
+  onTug,
   disabled = false,
   className,
   children,
@@ -531,6 +805,7 @@ export function DragPiece({
     axis,
     lift,
     hangs,
+    onTug,
     movable: movable && !disabled,
     whole: carries?.whole,
     face: carries?.face ?? children,
@@ -571,7 +846,11 @@ export function useCarried(): {
  * element, `armed` while a fitting piece is in the hand, and `over` while
  * that piece is on it. `DropTarget` is the ready-made version.
  */
-export function useDropTarget(id: string, accepts?: string[]) {
+export function useDropTarget(
+  id: string,
+  accepts?: string[],
+  { near = 0, draws = false }: { near?: number; draws?: boolean } = {},
+) {
   const area = use(AreaContext);
   const element = useRef<HTMLElement | null>(null);
   const ref = useCallback((node: HTMLElement | null) => {
@@ -584,14 +863,13 @@ export function useDropTarget(id: string, accepts?: string[]) {
     return add(id, {
       element: element.current,
       accepts: kinds === undefined ? undefined : kinds.split("|"),
+      near,
+      draws,
     });
-  }, [add, id, kinds]);
+  }, [add, id, kinds, near, draws]);
 
   const piece = area?.carrying;
-  const armed = Boolean(
-    piece &&
-      (!accepts || (piece.type !== undefined && accepts.includes(piece.type))),
-  );
+  const armed = Boolean(piece && fits(accepts, piece));
   return { ref, armed, over: armed && area?.over === id };
 }
 
@@ -603,22 +881,69 @@ export function useDropTarget(id: string, accepts?: string[]) {
 export function DropTarget({
   id,
   accepts,
+  near,
+  draws,
+  takes,
   children,
   className,
 }: {
   id: string;
   /** The kinds of piece it takes. Leave out to take any. */
   accepts?: string[];
+  /** How many pixels around it still count as on it. */
+  near?: number;
+  /**
+   * Draws a piece in: a short slide toward it is enough, without carrying the
+   * piece all the way. For the one place that is the obvious way to go.
+   */
+  draws?: boolean;
+  /** "in" for a bag: what is let go shrinks into it, and it gives a little. */
+  takes?: "in";
   children: ReactNode;
   className?: string;
 }) {
-  const { ref, armed, over } = useDropTarget(id, accepts);
+  const { ref, armed, over } = useDropTarget(id, accepts, {
+    near,
+    draws,
+  });
   return (
     <div
       ref={ref}
       className={cn(styles.target, className)}
+      data-takes={takes}
       data-armed={armed ? "" : undefined}
       data-over={over ? "" : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The place on her where the piece in the hand belongs, lit up. Put it in
+ * the `DropTarget` while a piece that fits is carried (`useCarried` says so),
+ * with the piece's own drawing inside: its shape is what lights up, brighter
+ * once the piece is over her. It is also exactly where the piece lands.
+ */
+export function DropSpot({
+  at,
+  children,
+}: {
+  /** Its place in percent of what it lies on, from the top left. */
+  at: { left: number; top: number; width: number; height: number };
+  children: ReactNode;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-spot=""
+      className={styles.spot}
+      style={{
+        left: `${at.left}%`,
+        top: `${at.top}%`,
+        width: `${at.width}%`,
+        height: `${at.height}%`,
+      }}
     >
       {children}
     </div>

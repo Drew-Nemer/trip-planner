@@ -68,6 +68,12 @@ const PRINTS: Record<Print, (id: string, color: string) => ReactNode> = {
       <rect width="8" height="3.1" fill={color} opacity=".78" />
     </Tile>
   ),
+  // Fine and upright: a banker's shirt, a pinstripe suit.
+  pinstripe: (id, color) => (
+    <Tile id={id} width={5} height={8}>
+      <path d="M1.5 0v8" stroke={color} strokeWidth=".9" opacity=".62" />
+    </Tile>
+  ),
   plaid: (id, color) => (
     <Tile id={id} width={15} height={15}>
       <rect width="15" height="4.5" fill={color} opacity=".42" />
@@ -253,6 +259,27 @@ const MATERIALS: Record<
       <path
         d="M1 3q1-.4 1.2-1.8M4.6 4.6q1-.4 1.2-1.8M7.6 2.2q.8-.4 1-1.6M2.6 8q1-.4 1.2-1.8M6.4 8.4q1-.4 1.2-1.8"
         {...line(color, 0.7, 0.42)}
+      />
+    </Tile>
+  ),
+  // A deep pile that falls: long locks, light and dark, one over another.
+  fur: (id, color) => (
+    <Tile id={id} width={13} height={15}>
+      <path
+        d="M2 1q1.6 2.6.6 5.8M5.8 3.4q1.8 2.4.8 6M10.4 0q1.4 3 .2 6.2M3.8 8.6q1.6 2.6.4 5.8M8.6 8q1.8 2.6.6 6M12.2 7.6q1 2.8-.2 5.6"
+        {...line(color, 1, 0.42)}
+      />
+      <path
+        d="M3.4 0q1.4 2.4.8 5M7.8 1.6q1.4 3 .4 6M1.2 7.4q1.4 2.8.4 5.8M6.4 10q1.2 2.2.4 5M11 9q1.2 2.4.4 5.6"
+        {...line(color === PAPER ? INK : PAPER, 0.8, 0.4)}
+      />
+    </Tile>
+  ),
+  net: (id, color) => (
+    <Tile id={id} width={6} height={7}>
+      <path
+        d="M0 0L6 7M6 0L0 7"
+        {...line(color === PAPER ? INK : color, 0.6, 0.85)}
       />
     </Tile>
   ),
