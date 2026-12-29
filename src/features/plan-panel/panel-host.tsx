@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useMemo,
   useState,
 } from "react";
 import { hasClosed, useModal } from "@/components/use-modal";
@@ -14,6 +15,13 @@ import type { OpenablePlan, PanelView, TripFacts } from "./types";
 type Open = (planId: string, view?: PanelView) => void;
 
 const OpenContext = createContext<Open | null>(null);
+const LooksContext = createContext<Pick<TripFacts, "looks" | "people">>({
+  looks: [],
+  people: [],
+});
+
+/** Every outfit of the trip with its pieces, and who the people are. */
+export const useLooks = () => useContext(LooksContext);
 
 /** For opening a plan from code, where the thing tapped does more than that. */
 export function useOpenPlan(): Open {
@@ -87,9 +95,12 @@ export function PanelHost({
     opened && plans.find(({ activity }) => activity.id === opened.id);
   const dialog = useModal(Boolean(plan));
 
+  const { looks, people } = trip;
+  const wardrobe = useMemo(() => ({ looks, people }), [looks, people]);
+
   return (
     <OpenContext value={open}>
-      {children}
+      <LooksContext value={wardrobe}>{children}</LooksContext>
       {opened && plan && (
         // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
         <dialog

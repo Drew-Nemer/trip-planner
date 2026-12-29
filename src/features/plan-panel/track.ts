@@ -71,7 +71,7 @@ export function trackFor(
   if (ready) {
     stops.push({
       at: ready,
-      label: !readyAt && timing?.changing ? "Change" : "Get ready",
+      label: !readyAt && timing?.changing ? "Get changed" : "Get ready",
       picture: OBJECTS.wake,
     });
   }
