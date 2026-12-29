@@ -47,6 +47,9 @@ const CLOTHES = new Set<PileKey>([
   "shoes",
 ]);
 
+/** Always there by name: nobody may have to look for medicine. */
+const NEVER_SHARED = new Set<PileKey>(["health"]);
+
 const KNIT =
   /sweater|cardigan|hoodie|sweatshirt|pullover|jumper|fleece|turtleneck|\bknit|quarter[- ]zip|crewneck/;
 
@@ -112,7 +115,9 @@ export function pilesOf<Item extends Named>(
   const sizeOf = (key: PileKey) => byKind.get(key)?.length ?? 0;
   const shared = new Set(
     kinds.filter(
-      (key) => key === "extras" || (!CLOTHES.has(key) && sizeOf(key) === 1),
+      (key) =>
+        key === "extras" ||
+        (!CLOTHES.has(key) && !NEVER_SHARED.has(key) && sizeOf(key) === 1),
     ),
   );
   // One thing alone is not better off as "Extras".
@@ -120,7 +125,7 @@ export function pilesOf<Item extends Named>(
   const count = () => kinds.length - shared.size + (shared.size > 0 ? 1 : 0);
   // The smallest go first, and of those the ones that lie in front.
   const smallest = kinds
-    .filter((key) => !shared.has(key))
+    .filter((key) => !shared.has(key) && !NEVER_SHARED.has(key))
     .reverse()
     .sort(
       (a, b) =>
@@ -176,10 +181,15 @@ export function pileLabel<Item extends Named>(
 /** From this many things on they lie in piles, until there are far fewer. */
 const PILED = 16;
 const UNPILED = 12;
+/** Two or three piles leave a bag all but empty: a toiletry bag's things lie
+    side by side for as long as a thumb can still hit them. */
+const FEW_PILES = 4;
+const CROWD = 30;
 
 /** Whether the bag shows piles, given that it did or did not until now. */
-export function isPiled(count: number, was: boolean): boolean {
-  return count >= (was ? UNPILED : PILED);
+export function isPiled(piles: { items: unknown[] }[], was = false): boolean {
+  const count = piles.reduce((sum, { items }) => sum + items.length, 0);
+  return count >= (piles.length < FEW_PILES ? CROWD : was ? UNPILED : PILED);
 }
 
 /** The inside of an open bag, and how its rows are made up. */

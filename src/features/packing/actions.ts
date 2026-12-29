@@ -6,7 +6,7 @@ import { SLOT_VALUES } from "@/features/outfits/garments";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
-import type { Bag } from "@/lib/database.types";
+import type { Bag, OutfitItem, PackingItem } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
@@ -130,9 +130,9 @@ async function add(
   input: string,
   where: Placement | null,
   onTrip = false,
-) {
+): Promise<string[]> {
   const lines = parseQuickAdd(input.slice(0, 2000));
-  if (lines.length === 0) return;
+  if (lines.length === 0) return [];
   // "Maple syrup for Dad", got on the trip, is a gift for Dad.
   const typed = onTrip
     ? withWhom(lines)
@@ -187,9 +187,10 @@ async function add(
       }
     }
   }
-  if (fresh.length > 0) {
-    unwrap(await client.from("packing_items").insert(fresh));
-  }
+  const added =
+    fresh.length > 0
+      ? unwrap(await client.from("packing_items").insert(fresh).select("id"))
+      : [];
   await Promise.all(
     changes.map(async (change) =>
       unwrap(
@@ -204,20 +205,49 @@ async function add(
     ),
   );
   refresh();
+  return added.map((row) => row.id);
 }
 
+const places = z
+  .array(z.object({ bagId: id.nullable(), things: z.string().max(2000) }))
+  .max(50);
+
 /**
- * Adds whatever was typed in the add box, filing each item into a category.
- * `who` is a person, nobody (shared), or `EACH_PERSON` to give everyone
- * their own: one line of "wallet, ID" becomes a wallet and an ID each.
+ * Adds what was typed or tapped, each part to the bag it goes in, and gives
+ * back the ids of what is new so it can be undone. `who` is a person, nobody
+ * (shared), or `EACH_PERSON` to give everyone their own: one line of "wallet,
+ * ID" becomes a wallet and an ID each.
+ *
+ * On the way home it was got on the trip, such as a souvenir, and goes only
+ * on the list for going home.
  */
-export async function addPackingItems(
+export async function addThings(
   spaceKey: string,
   tripId: string,
   who: string | null,
-  input: string,
-) {
-  await add(spaceKey, tripId, who, input, null);
+  to: { bagId: string | null; things: string }[],
+  on: Leg = "out",
+): Promise<string[]> {
+  const trip = await getTrip(spaceKey, tripId);
+  const onTrip = leg.parse(on) === "home";
+  const added: string[] = [];
+  // One after another, so a thing named twice is not listed twice.
+  for (const { bagId, things } of places.parse(to)) {
+    const where = bagId ? await placeIn(spaceKey, trip, { bagId }) : null;
+    added.push(...(await add(spaceKey, tripId, who, things, where, onTrip)));
+  }
+  return added;
+}
+
+/** Undo of adding: takes things off the list again. */
+export async function removeItems(spaceKey: string, ids: string[]) {
+  unwrap(
+    await db(spaceKey)
+      .from("packing_items")
+      .delete()
+      .in("id", itemIds.parse(ids)),
+  );
+  refresh();
 }
 
 /** Starts a list with what most people bring, for each person their own. */
@@ -225,57 +255,20 @@ export async function addBasics(
   spaceKey: string,
   tripId: string,
   who: string | null,
-) {
+): Promise<string[]> {
   const people = await listPeople(spaceKey);
   const alone = people.length < 2;
   if (who !== EACH_PERSON) {
     const person = people.find(({ id }) => id === who) ?? (alone && people[0]);
-    await add(
-      spaceKey,
-      tripId,
-      who,
-      basicsFor((person || null)?.sex ?? null, alone),
-      null,
-    );
-    return;
+    const basics = basicsFor((person || null)?.sex ?? null, alone);
+    return add(spaceKey, tripId, who, basics, null);
   }
+  const added: string[] = [];
   for (const { id, sex } of people) {
-    await add(spaceKey, tripId, id, basicsFor(sex, alone), null);
+    const basics = basicsFor(sex, alone);
+    added.push(...(await add(spaceKey, tripId, id, basics, null)));
   }
-}
-
-/** The add row at the end of a bag: what is typed goes straight into it. */
-export async function addToBag(
-  spaceKey: string,
-  tripId: string,
-  who: string | null,
-  bagId: string,
-  input: string,
-) {
-  const trip = await getTrip(spaceKey, tripId);
-  await add(
-    spaceKey,
-    tripId,
-    who,
-    input,
-    await placeIn(spaceKey, trip, { bagId }),
-  );
-}
-
-/**
- * Adds something got on the trip, such as a souvenir. It goes only on the list
- * for going home, and into a bag when one is open.
- */
-export async function addFromTrip(
-  spaceKey: string,
-  tripId: string,
-  who: string | null,
-  bagId: string | null,
-  input: string,
-) {
-  const trip = await getTrip(spaceKey, tripId);
-  const where = bagId ? await placeIn(spaceKey, trip, { bagId }) : null;
-  await add(spaceKey, tripId, who, input, where, true);
+  return added;
 }
 
 /** What the bag and pocket pickers send for "a new one, named beside". */
@@ -458,13 +451,39 @@ export async function restoreItems(
   refresh();
 }
 
-export async function deletePackingItem(spaceKey: string, itemId: string) {
-  unwrap(
-    await db(spaceKey)
+/** A thing that was deleted, with the looks it was part of. */
+type Deleted = { item: PackingItem; looks: OutfitItem[] };
+
+/** Deletes a thing, and gives back what it takes to undo that. */
+export async function deletePackingItem(
+  spaceKey: string,
+  itemId: string,
+): Promise<Deleted> {
+  const client = db(spaceKey);
+  const looks = unwrap(
+    await client
+      .from("outfit_items")
+      .select("*")
+      .eq("packing_item_id", id.parse(itemId)),
+  );
+  const item = unwrapRow(
+    await client
       .from("packing_items")
       .delete()
-      .eq("id", id.parse(itemId)),
+      .eq("id", itemId)
+      .select()
+      .single(),
   );
+  refresh();
+  return { item, looks };
+}
+
+/** Undo of deleting: the same thing again, in the same looks. */
+export async function bringBack(spaceKey: string, { item, looks }: Deleted) {
+  const client = db(spaceKey);
+  // The database checks every value, and only takes this household's own.
+  unwrap(await client.from("packing_items").insert(item));
+  if (looks.length > 0) unwrap(await client.from("outfit_items").insert(looks));
   refresh();
 }
 

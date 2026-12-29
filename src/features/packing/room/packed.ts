@@ -37,8 +37,8 @@ export function packedOf(items: PackingItem[], bagId: string, leg: Leg) {
 
 const sizesOf = (items: PackingItem[]) =>
   items.map((item) => {
-    const { w, h } = artFor(item);
-    return { id: item.id, w, h };
+    const { w, h, isSmall } = artFor(item);
+    return { id: item.id, w, h, isSmall };
   });
 
 /** Where each of them lies. */

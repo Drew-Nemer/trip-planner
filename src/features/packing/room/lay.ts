@@ -10,6 +10,8 @@ export type Lying = {
   /** How big it is drawn when there is room for everything. */
   w: number;
   h: number;
+  /** A small object, which must not lie on top of clothes. */
+  isSmall?: boolean;
 };
 
 /** The inside of the bag, and how much larger than usual things are in it. */
@@ -126,11 +128,64 @@ function placeRows(rows: Sized[][], inside: Inside): Spot[] {
   });
 }
 
-/** `things` from the first packed to the last. */
-export function layOut(
-  things: Lying[],
-  inside: Inside,
-): { spots: Spot[]; hidden: string[] } {
+type Laid = { spots: Spot[]; hidden: string[] };
+
+/**
+ * `things` from the first packed to the last. Small ones among clothes have a
+ * strip of their own along the bottom.
+ */
+export function layOut(things: Lying[], inside: Inside): Laid {
+  const small = things.filter(({ isSmall }) => isSmall);
+  if (small.length === 0 || small.length === things.length) {
+    return layTogether(things, inside);
+  }
+  const strip = stripOf(small, inside);
+  const { spots, hidden } = layTogether(
+    things.filter(({ isSmall }) => !isSmall),
+    { ...inside, height: strip.top - BETWEEN },
+  );
+  return { spots: [...spots, ...strip.spots], hidden };
+}
+
+const BETWEEN = 5;
+
+/**
+ * Small things side by side along the bottom, in one row if they can be. They
+ * never overlap, so when they are many they lie in a second one above it.
+ */
+function stripOf(things: Lying[], { width, height, scale }: Inside) {
+  const full = things.map((thing) => ({
+    ...thing,
+    w: thing.w * scale,
+    h: thing.h * scale,
+  }));
+  const room = (row: Sized[]) => widthOf(row) + BETWEEN * (row.length - 1);
+  const size = SIZES.find((one) => room(sized(full, one)) <= width);
+  const rows: Sized[][] = [[]];
+  for (const thing of sized(full, size ?? SIZES[SIZES.length - 1])) {
+    const row = rows[rows.length - 1];
+    if (row.length > 0 && room([...row, thing]) > width) rows.push([thing]);
+    else row.push(thing);
+  }
+  let bottom = height;
+  const spots = rows.reverse().flatMap((row, up) => {
+    const floor = bottom;
+    bottom -= heightOf(row) + BETWEEN;
+    const gap = Math.min(
+      (width - widthOf(row)) / (row.length + 1),
+      LARGEST_GAP * scale,
+    );
+    let along = (width - widthOf(row) - gap * (row.length - 1)) / 2;
+    return row.map(({ id, w, h }): Spot => {
+      const x = along;
+      along += w + gap;
+      return { id, x, y: floor - h, w, h, turn: 0, row: things.length - up };
+    });
+  });
+  return { top: bottom + BETWEEN, spots };
+}
+
+function layTogether(things: Lying[], inside: Inside): Laid {
   const full = things.map((thing) => ({
     ...thing,
     w: thing.w * inside.scale,
