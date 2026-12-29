@@ -45,6 +45,7 @@ import {
   type LaidRow,
   laySky,
   type OpenRow,
+  offeredAt,
   openHeight,
   type SceneRow,
   saysFree,
@@ -213,7 +214,9 @@ export function DaySky({
                 fromNow={sky.rows[index - 1]?.type === "now"}
                 firstSteps={firstSteps}
                 onAdd={() =>
-                  startAdding({ gap: { day, at: row.at, until: row.until } })
+                  startAdding({
+                    gap: { day, at: offeredAt(row), until: row.until },
+                  })
                 }
               />
             ) : row.type === "draft" && draft ? (
@@ -614,7 +617,7 @@ function Open({
       <button
         type="button"
         data-tour="plan-add"
-        aria-label={`Add a plan ${row.until === null && row.first ? "on this day" : `at ${say(row.at)}`}`}
+        aria-label={`Add a plan ${row.until === null && row.first ? "on this day" : `at ${say(offeredAt(row))}`}`}
         onClick={onAdd}
         className="press grid h-11 w-12 shrink-0 cursor-pointer place-items-center rounded-[0.9375rem] border border-white/90 bg-white/80 text-[#111114]"
       >
