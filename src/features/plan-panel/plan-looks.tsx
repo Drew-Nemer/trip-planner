@@ -2,15 +2,15 @@
 
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useState } from "react";
 import { SLOT_ICONS } from "@/components/icons";
-import { saved } from "@/components/save-failed";
+import { withTicks } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
 import { lookFor } from "@/features/outfits/croquis/croquis";
 import { GarmentPicture } from "@/features/outfits/garment-picture/garment-picture";
 import { garmentShapeFor } from "@/features/outfits/garment-picture/shapes";
 import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
-import { setPacked } from "@/features/packing/actions";
 import backdrop from "@/features/pictures/scenes/look.jpg";
 import { figureOf } from "@/features/spaces/avatar";
 import { routes } from "@/lib/routes";
@@ -134,14 +134,8 @@ function Pieces({
   pieces: LookPiece[];
   spaceKey: string;
 }) {
-  const [shown, flip] = useOptimistic(
-    pieces,
-    (now, changed: { id: string; packed: boolean }) =>
-      now.map((piece) =>
-        piece.id === changed.id ? { ...piece, packed: changed.packed } : piece,
-      ),
-  );
-  const [, startTransition] = useTransition();
+  const { ticks, tick } = useTicks(spaceKey);
+  const shown = withTicks(pieces, ticks, "out");
   if (pieces.length === 0) {
     return (
       <p className="mt-2 text-sm text-muted-foreground">
@@ -165,13 +159,7 @@ function Pieces({
                   ? "ring-1 ring-line"
                   : "ring-[2.5px] ring-destructive"
               }`}
-              onClick={() =>
-                startTransition(async () => {
-                  const packed = !piece.packed;
-                  flip({ id: piece.id, packed });
-                  await saved(() => setPacked(spaceKey, piece.id, packed));
-                })
-              }
+              onClick={() => tick([piece.id], !piece.packed)}
             >
               <PiecePicture piece={piece} />
               {piece.packed && (

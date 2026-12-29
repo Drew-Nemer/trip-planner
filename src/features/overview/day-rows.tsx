@@ -1,14 +1,13 @@
 import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { CheckToggle } from "@/components/check-toggle";
 import { Hanger } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
-import { setPacked } from "@/features/packing/actions";
 import { PersonTag } from "@/features/spaces/person-tag";
 import type { Person } from "@/lib/database.types";
 import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DayName } from "./day-name";
+import { PieceTick } from "./piece-tick";
 import type { DayReadiness } from "./readiness";
 
 /** Where a day stands against the suitcase, as a small tag with a word. */
@@ -139,24 +138,15 @@ export function DayRows({
                                     key={piece.id}
                                     className="flex items-center"
                                   >
-                                    <CheckToggle
-                                      checked={piece.packed}
-                                      onChange={setPacked.bind(
-                                        null,
-                                        spaceKey,
-                                        piece.id,
-                                      )}
-                                      label={`${piece.name} packed`}
+                                    <PieceTick
+                                      spaceKey={spaceKey}
+                                      piece={{
+                                        id: piece.id,
+                                        name: piece.name,
+                                        packed: piece.packed,
+                                        packed_at: piece.packed_at,
+                                      }}
                                     />
-                                    <span
-                                      className={
-                                        piece.packed
-                                          ? "text-muted-foreground line-through"
-                                          : ""
-                                      }
-                                    >
-                                      {piece.name}
-                                    </span>
                                     {piece.bag && (
                                       <span className="ml-2 truncate text-xs text-muted-foreground">
                                         {piece.bag}

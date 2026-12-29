@@ -25,9 +25,16 @@ export function forLeg<
   return items.map((item) => ({ ...item, packed: Boolean(item.home) }));
 }
 
-/** What to save when a thing is ticked, or unticked, for a leg. */
-export function tickFor(leg: Leg, packed: boolean) {
-  const at = packed ? new Date().toISOString() : null;
+/**
+ * What to save when a thing is ticked, or unticked, for a leg. Both leave
+ * their time: a tick made on a phone without signal comes in later, and only
+ * counts if the thing wasn't ticked or unticked since.
+ */
+export function tickFor(
+  leg: Leg,
+  packed: boolean,
+  at = new Date().toISOString(),
+) {
   return leg === "home"
     ? { home: packed ? ("packed" as const) : null, home_at: at }
     : { packed, packed_at: at };

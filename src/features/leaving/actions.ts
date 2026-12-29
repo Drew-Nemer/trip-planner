@@ -125,7 +125,7 @@ export async function saveLeaving(
       saves.push(
         client
           .from("packing_items")
-          .update({ home, home_at: home && now })
+          .update({ home, home_at: now })
           .eq("trip_id", trip.id)
           .in("id", ids)
           .then(unwrap),

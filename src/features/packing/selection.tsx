@@ -16,8 +16,10 @@ import {
 import { DragArea } from "@/components/kit/motion";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
+import { withTicks } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
 import type { Bag, PackingItem } from "@/lib/database.types";
-import { moveItems, packFor, restoreItems, setPackedMany } from "./actions";
+import { moveItems, packFor, restoreItems } from "./actions";
 import { readDrop } from "./drop";
 import type { Leg } from "./leg";
 
@@ -43,10 +45,17 @@ function withChanges(now: PackingItem[], changes: Changes): PackingItem[] {
     (item): item is PackingItem => item.id !== undefined && !known.has(item.id),
   );
   return [
-    ...now.map((item) => ({ ...item, ...changes.get(item.id) })),
+    ...now.map((item) => {
+      const change = changes.get(item.id);
+      if (!change) return item;
+      // Going in now makes it the newest in the bag, not as old as its last tick.
+      const goesIn = change.packed && !item.packed;
+      return { ...item, ...(goesIn && JUST_NOW), ...change };
+    }),
     ...fresh,
   ];
 }
+const JUST_NOW = { packed_at: null, home_at: null };
 
 type Notice = { text: string; undo?: () => void };
 
@@ -76,7 +85,7 @@ type Selection = {
   /** Ticks one thing, or unticks it, wherever it is. */
   tick: (id: string, packed: boolean) => void;
   /** Ticks everything named here, with one Undo. */
-  tickAll: (ids: string[], where: string) => void;
+  tickAll: (ids: string[], where?: string) => void;
   /** Packs one thing in a bag. */
   putIn: (id: string, bagId: string) => void;
   /** Inside a transition: shows changes until what they wait for is saved. */
@@ -131,9 +140,15 @@ export function PackingSelection({
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, startTransition] = useTransition();
-  // A tick or a move shows at once and is saved behind it. If saving fails,
-  // the things go back to where they were.
-  const [items, showChanges] = useOptimistic(savedItems, withChanges);
+  // A tick is kept on this phone and sent when there is signal.
+  const { ticks, tick: keepTick } = useTicks(spaceKey);
+  const ticked = useMemo(
+    () => withTicks(savedItems, ticks, leg),
+    [savedItems, ticks, leg],
+  );
+  // A move shows at once and is saved behind it. If saving fails, the things
+  // go back to where they were.
+  const [items, showChanges] = useOptimistic(ticked, withChanges);
   const say = useCallback<Selection["say"]>((text, undo) => {
     setNotice({
       text,
@@ -206,20 +221,33 @@ export function PackingSelection({
     },
     [spaceKey, leg, showChanges],
   );
+  /** Ticks things, or unticks them, then offers to undo it. */
+  const tickThese = useCallback(
+    (some: PackingItem[], packed: boolean, text: string) => {
+      const ids = some
+        .filter((item) => item.packed !== packed)
+        .map(({ id }) => id);
+      if (ids.length > 0) keepTick(ids, packed, leg);
+      setNotice({
+        text,
+        undo: () => {
+          if (ids.length > 0) keepTick(ids, !packed, leg);
+          setNotice({ text: "Put back" });
+        },
+      });
+    },
+    [keepTick, leg],
+  );
   const tick = useCallback<Selection["tick"]>(
     (id, packed) => {
       const item = items.find((one) => one.id === id);
       if (!item || item.packed === packed) return;
-      place(
-        [item],
-        { packed },
-        packed
-          ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : ""}`
-          : `Took ${item.name} out`,
-        () => setPackedMany(spaceKey, [id], packed, leg),
-      );
+      const text = packed
+        ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : ""}`
+        : `Took ${item.name} out`;
+      tickThese([item], packed, text);
     },
-    [items, spaceKey, leg, place],
+    [items, tickThese],
   );
   const tickAll = useCallback<Selection["tickAll"]>(
     (ids, where) => {
@@ -227,20 +255,10 @@ export function PackingSelection({
         ({ id, packed }) => ids.includes(id) && !packed,
       );
       if (some.length === 0) return;
-      place(
-        some,
-        { packed: true },
-        `Packed ${things(some.length)} in ${where}`,
-        () =>
-          setPackedMany(
-            spaceKey,
-            some.map(({ id }) => id),
-            true,
-            leg,
-          ),
-      );
+      const text = `Packed ${things(some.length)}${where ? ` in ${where}` : ""}`;
+      tickThese(some, true, text);
     },
-    [items, spaceKey, leg, place],
+    [items, tickThese],
   );
   const putIn = useCallback<Selection["putIn"]>(
     (id, bagId) => {
@@ -376,9 +394,8 @@ export function PackingSelection({
 
 /** The actions for what is picked: move, tick, and leave. */
 function SelectionBar() {
-  const { spaceKey, leg, items, chosen, stop, run } = usePacking();
+  const { chosen, stop, tickAll } = usePacking();
   const ids = [...chosen];
-  const before = items.filter((item) => chosen.has(item.id)).map(placeOf);
 
   return (
     <div
@@ -410,11 +427,7 @@ function SelectionBar() {
             type="button"
             className="btn btn-quiet min-h-10 px-3.5 whitespace-nowrap"
             onClick={() => {
-              run(
-                `Packed ${things(ids.length)}`,
-                () => setPackedMany(spaceKey, ids, true, leg),
-                () => restoreItems(spaceKey, before, leg),
-              );
+              tickAll(ids);
               stop();
             }}
           >

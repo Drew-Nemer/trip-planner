@@ -1,7 +1,7 @@
 /** The profile's outline while it loads: a title, the faces, one person. */
 export default function Loading() {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 animate-pulse px-5 pt-4 pb-16 sm:pt-6">
+    <main className="mx-auto w-full max-w-2xl flex-1 animate-pulse px-5 pt-[calc(1rem+var(--safe-top))] pb-16 sm:pt-[calc(1.5rem+var(--safe-top))]">
       <div className="h-9 w-24 rounded-full bg-line/70" />
       <div className="mt-4 h-4 w-32 rounded bg-line" />
       <div className="mt-2 h-10 w-40 rounded bg-line" />

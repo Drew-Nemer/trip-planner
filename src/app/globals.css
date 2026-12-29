@@ -961,7 +961,7 @@ dialog.plan-panel .plan-link:hover {
   }
 }
 :root:has([data-offline]):not(:has([data-no-signal])) {
-  --safe-top: calc(env(safe-area-inset-top) + 2.75rem);
+  --safe-top: calc(env(safe-area-inset-top) + 2.125rem);
 }
 :root:has([data-no-signal]) [data-offline] {
   display: none;

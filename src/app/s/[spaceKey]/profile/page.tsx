@@ -42,7 +42,7 @@ export default async function ProfilePage({
   const cameFrom = trips.find((trip) => trip.id === tripId);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-4 pb-16 sm:pt-6">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(1rem+var(--safe-top))] pb-16 sm:pt-[calc(1.5rem+var(--safe-top))]">
       <RememberSpace spaceKey={spaceKey} />
       {cameFrom ? (
         <BackToTrip

@@ -16,9 +16,9 @@ export default function SpaceLayout({ children }: { children: ReactNode }) {
         <InstallLink />
         <TapAnswer />
         <ReminderKeeper />
+        <AutoRefresh />
       </Suspense>
       {children}
-      <AutoRefresh />
       <NewVersion />
       {/* The tour and Help. It reads the address too. */}
       <Suspense fallback={null}>
