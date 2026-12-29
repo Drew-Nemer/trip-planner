@@ -1,12 +1,13 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/kit/toast-store";
 import { CoachMark, type Note, StepActions } from "./coach-mark";
 import { type Guide as GuideWords, type Step, TOUR, WELCOME } from "./guides";
 import { onHelpAsked } from "./help-button";
 import { HelpPanel } from "./help-panel";
+import { forgetMove, movedHere, noteMove, type Run } from "./move";
 import { isIn, placeOf, stepHref } from "./place";
 import { hasSeen, markSeen } from "./seen";
 import { bringIntoView, canOfferTour, findTarget, isOffScreen } from "./target";
@@ -45,9 +46,7 @@ export function Guide({ without }: { without: string[] }) {
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [offering, setOffering] = useState(false);
-  const [run, setRun] = useState<{ guide: GuideWords; index: number } | null>(
-    null,
-  );
+  const [run, setRun] = useState<Run | null>(null);
   // The step on screen, once its control is found or it has stopped waiting.
   const [shown, setShown] = useState<{
     step: Step;
@@ -55,6 +54,16 @@ export function Guide({ without }: { without: string[] }) {
   } | null>(null);
 
   useEffect(() => onHelpAsked(() => setHelpOpen(true)), []);
+
+  // The step that opened this page, when the page was loaded as a whole. It
+  // has been where it wanted to go, so it is shown here, wherever that is.
+  const landed = useRef<Step>(null);
+  useEffect(() => {
+    const moved = movedHere();
+    if (!moved) return;
+    landed.current = moved.guide.steps[moved.index];
+    setRun(moved);
+  }, []);
 
   // Offer the tour until it is answered once on this device. The line is
   // there only while the page has room for it, so it comes and goes with it.
@@ -74,17 +83,20 @@ export function Guide({ without }: { without: string[] }) {
     markSeen(TOUR.id);
     setOffering(false);
     setHelpOpen(false);
+    landed.current = null;
     setRun({ guide, index: 0 });
   };
   const stop = () => {
     markSeen(TOUR.id);
     setOffering(false);
+    forgetMove();
     setRun(null);
   };
 
   // Each step: go to its area, wait for its control, bring it into view.
   const step = run ? run.guide.steps[run.index] : null;
   useEffect(() => {
+    if (step && step !== landed.current) landed.current = null;
     // A note already up for this step stays up while its screen arrives, so a
     // slow connection never makes it blink off and on again.
     setShown((was) => (step && was?.step === step ? was : null));
@@ -95,21 +107,27 @@ export function Guide({ without }: { without: string[] }) {
     };
 
     const home =
-      step.area && spaceKey && tripId
+      step.area && spaceKey && tripId && !landed.current
         ? stepHref(step.area, spaceKey, tripId)
         : null;
     if (home && step.area && !isIn(step.area, area)) {
+      if (run) noteMove(run);
       router.push(home);
-      // This runs again when the address changes. If it never does, say with
-      // no signal, the step is still shown, just without its pointer.
+      // This runs again when the address changes. If it never does, the step
+      // is still shown, just without its pointer.
       const stuck = setTimeout(() => show(null), PATIENCE_MS);
       return () => clearTimeout(stuck);
     }
 
+    if (!landed.current) forgetMove();
+
     // One look is open, or the looks are a carousel: the shelves are the same
     // page, so this goes on below.
     const showing = new URLSearchParams(window.location.search);
-    if (home && (showing.has("look") || showing.has("view"))) router.push(home);
+    if (run && home && (showing.has("look") || showing.has("view"))) {
+      noteMove(run);
+      router.push(home);
+    }
 
     const marker = step.target;
     if (!marker) {
@@ -137,7 +155,7 @@ export function Guide({ without }: { without: string[] }) {
     check();
     const checking = setInterval(check, CHECK_EVERY_MS);
     return () => clearInterval(checking);
-  }, [step, area, spaceKey, tripId, router]);
+  }, [run, step, area, spaceKey, tripId, router]);
 
   let note: Note | null = null;
   if (run && shown && shown.step === step) {
