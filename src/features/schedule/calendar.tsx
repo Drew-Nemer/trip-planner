@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   type ReactNode,
   startTransition,
@@ -11,8 +11,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "@/components/kit/toast-store";
-import { saved } from "@/components/save-failed";
+import { checkConnection } from "@/components/connection";
+import { dismissToast, toast } from "@/components/kit/toast-store";
+import {
+  announceSaved,
+  saved,
+  whyNotSaved,
+  withSignal,
+} from "@/components/save-failed";
 import { type Now, useNow } from "@/components/use-now";
 import { useStartAdding } from "@/features/add-plan/adding";
 import { setPlanTimes } from "@/features/itinerary/check-actions";
@@ -188,10 +194,35 @@ export function Calendar({
     }
   }, [savedDays, view.span, span, trip.id]);
 
+  const notice = useRef<number>(undefined);
   const move = (plan: CalendarPlan, day: string, at: number) => {
     const from = plan.slot;
     const to = slotAt(plan, day, at);
     if (isSameSlot(from, to)) return;
+    // The Undo of the move before this one would come too late now.
+    dismissToast(notice.current ?? 0);
+    const undo = () =>
+      startTransition(async () => {
+        addMove({ id: plan.key, to: from, was: plan });
+        try {
+          const isBack = await withSignal(() =>
+            setPlanTimes(spaceKey, plan.id, to, from),
+          );
+          announceSaved();
+          if (!isBack) {
+            toast(`${plan.short} has changed since. Here is how it is now.`);
+          }
+        } catch (error) {
+          unstable_rethrow(error);
+          console.error(error);
+          void checkConnection();
+          // It can still be taken back, once there is signal again.
+          notice.current = toast(whyNotSaved(error), {
+            tone: "problem",
+            action: { label: "Undo", onClick: undo },
+          });
+        }
+      });
     startTransition(async () => {
       addMove({ id: plan.key, to });
       let isMoved = false;
@@ -205,11 +236,8 @@ export function Calendar({
       }
       const when = clockWithHalf(toMinutes(to.start_time ?? "0:0"));
       const where = day === from.day ? "" : `${formatWeekday(day)}, `;
-      toast(`${plan.short} moved to ${where}${when}`, {
-        action: {
-          label: "Undo",
-          onClick: () => saved(() => setPlanTimes(spaceKey, plan.id, to, from)),
-        },
+      notice.current = toast(`${plan.short} moved to ${where}${when}`, {
+        action: { label: "Undo", onClick: undo },
       });
     });
   };

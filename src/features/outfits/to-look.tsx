@@ -76,6 +76,8 @@ export function ToLook({
         replace={replace}
         data-look-for={plan.id}
         aria-label={label}
+        // On a plan that a mouse carries, the browser would drag the link.
+        draggable={false}
         className={className}
         style={style}
       >
