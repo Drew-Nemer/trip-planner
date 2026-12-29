@@ -432,6 +432,9 @@ describe("a line that is typed as before", () => {
     "What did I forget?",
     "Who is going surfing",
     "who’s driving at 9",
+    "Do they open at 11?",
+    "Will the lifts open at 9?",
+    "What's the weather in Stowe Saturday at 9",
     "Is it going to rain?",
     "Should I bring an umbrella?",
     "Can you tell me the weather?",
@@ -448,6 +451,11 @@ describe("a line that is typed as before", () => {
     "Will is picking us up at 5",
     "Do my nails Saturday",
     "Can we go skating Sunday?",
+    "Do brunch at 11?",
+    "Have drinks with Sam at 6?",
+    "Will Smith movie at 7?",
+    "Who's Afraid of Virginia Woolf Saturday at 8",
+    "Are You There bar at 9",
   ])("%s, a plan all the same", (line) => {
     expect(isTelling(line, "plan", around)).toBe(false);
   });

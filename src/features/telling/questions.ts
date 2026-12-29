@@ -162,8 +162,30 @@ const PLAINLY = [
   "(?:is|are|was|were|does|do|did|will|have|has)\\b.*\\?$",
 ].map((way) => new RegExp(`^${way}`, "i"));
 
-export const isPlainlyAsked = (words: string) =>
-  PLAINLY.some((way) => way.test(words.replace(/[’‘]/g, "'").trim()));
+const HOUR = /\bat \d|\d ?[ap]\.?m\b/i;
+const DAY_NAME = /^(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i;
+/** "Do brunch at 11?", unlike "Do they open at 11?" and "Is dinner at 7?". */
+const THING_TO_DO = new RegExp(
+  `^(?:do|have|will)\\b(?! (?:${THEM}|the|my|our)\\b)`,
+  "i",
+);
+
+/** "Who's Afraid of Virginia Woolf at 8": a name, by its capitals. */
+function isTitled(words: string): boolean {
+  if (words.endsWith("?")) return false;
+  const [, next = "", ...others] = words.split(/\s+/);
+  const isBig = (word: string) => /^[A-Z]/.test(word) && !DAY_NAME.test(word);
+  return isBig(next) && others.some(isBig);
+}
+
+/** Has an hour and only sounds like a question, so it must not be dropped. */
+const isPlanAllTheSame = (words: string) =>
+  HOUR.test(words) && (THING_TO_DO.test(words) || isTitled(words));
+
+export function isPlainlyAsked(sentence: string): boolean {
+  const words = sentence.replace(/[’‘]/g, "'").trim();
+  return PLAINLY.some((way) => way.test(words)) && !isPlanAllTheSame(words);
+}
 
 /** What is asked, or null when the trip can't answer it. */
 export function askOf(question: string): Ask | null {
