@@ -11,7 +11,7 @@ import {
 import type { OutfitLinks } from "@/features/outfits/queries";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { EditBag } from "../bag-sheet";
+import { TripBagPanel } from "../change-bag";
 import type { PackingShow, PackingSort } from "../group";
 import { LegButton, usePacking } from "../selection";
 import { LookFigure } from "./look-figure";
@@ -66,6 +66,7 @@ export function ViewMenu({
   const begun = useBegun(starts);
   const { state, go } = useRoom();
   const [open, setOpen] = useState(false);
+  const [isChanging, setChanging] = useState(false);
   const close = () => setOpen(false);
   const bag = bags.find((one) => one.id === state.bag);
   const views: { value: RoomView; label: string; picture: ReactNode }[] = [
@@ -126,136 +127,152 @@ export function ViewMenu({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className="strip-tool"
-        data-tour="packing-views"
-        aria-label={`View: ${views.find((view) => view.value === state.view)?.label}${narrowed ? ", some things are hidden" : ""}. Change it.`}
-      >
-        <Icon className="size-5" aria-hidden />
-        <span className="max-xl:hidden">
-          {views.find((view) => view.value === state.view)?.label}
-        </span>
-        <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
-        {narrowed && (
-          <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-hot ring-2 ring-white" />
-        )}
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={14}
-        alignOffset={-86}
-        collisionPadding={10}
-        className="max-h-(--radix-popover-content-available-height) w-78 overflow-y-auto rounded-[22px] p-3.5"
-      >
-        <div className="grid grid-cols-3 gap-2.5 border-b border-foreground/15 pb-3">
-          {views.map(({ value, label, picture }) => {
-            const on = value === state.view;
-            return (
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          className="strip-tool"
+          data-tour="packing-views"
+          aria-label={`View: ${views.find((view) => view.value === state.view)?.label}${narrowed ? ", some things are hidden" : ""}. Change it.`}
+        >
+          <Icon className="size-5" aria-hidden />
+          <span className="max-xl:hidden">
+            {views.find((view) => view.value === state.view)?.label}
+          </span>
+          <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+          {narrowed && (
+            <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-hot ring-2 ring-white" />
+          )}
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          sideOffset={14}
+          alignOffset={-86}
+          collisionPadding={10}
+          className="max-h-(--radix-popover-content-available-height) w-78 overflow-y-auto rounded-[22px] p-3.5"
+        >
+          <div className="grid grid-cols-3 gap-2.5 border-b border-foreground/15 pb-3">
+            {views.map(({ value, label, picture }) => {
+              const on = value === state.view;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={on}
+                  className="group cursor-pointer text-center"
+                  onClick={() => {
+                    go({
+                      view: value,
+                      ...(value === "open" && { show: "all" }),
+                    });
+                    setOpen(false);
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid h-24 place-items-center overflow-hidden rounded-[18px] border bg-white",
+                      on
+                        ? "border-transparent outline-3 outline-foreground"
+                        : "border-foreground/20 group-hover:border-foreground/50",
+                    )}
+                  >
+                    {picture}
+                  </span>
+                  <span
+                    className={`mt-1.5 block text-sm ${on ? "font-bold" : "font-semibold"}`}
+                  >
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <Setting
+            label="Show"
+            value={state.show}
+            options={SHOWS}
+            onPick={(show) => go({ show, view: list })}
+          />
+          {state.view !== "looks" && (
+            <Setting
+              label="Group by"
+              value={state.group}
+              options={GROUPS}
+              onPick={(group) => go({ group, view: "list" })}
+            />
+          )}
+          <Setting
+            label="Order"
+            value={state.sort}
+            options={SORTS}
+            onPick={(sort) => go({ sort, view: list })}
+          />
+          {people.length > 1 && (
+            <Setting
+              label="Whose"
+              value={state.who}
+              options={{
+                all: "Everyone’s",
+                ...Object.fromEntries(
+                  people.map((person) => [person.id, person.name]),
+                ),
+                shared: "Shared",
+              }}
+              onPick={(who) => go({ who })}
+            />
+          )}
+          <div className="mt-1 border-t border-foreground/15 pt-1">
+            {items.length > 0 && (
               <button
-                key={value}
                 type="button"
-                aria-pressed={on}
-                className="group cursor-pointer text-center"
+                className={ACTION}
                 onClick={() => {
-                  go({ view: value, ...(value === "open" && { show: "all" }) });
+                  go({ view: list });
+                  start();
                   setOpen(false);
                 }}
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "grid h-24 place-items-center overflow-hidden rounded-[18px] border bg-white",
-                    on
-                      ? "border-transparent outline-3 outline-foreground"
-                      : "border-foreground/20 group-hover:border-foreground/50",
-                  )}
-                >
-                  {picture}
-                </span>
-                <span
-                  className={`mt-1.5 block text-sm ${on ? "font-bold" : "font-semibold"}`}
-                >
-                  {label}
+                Pick several things
+              </button>
+            )}
+            {bag && (
+              <button
+                type="button"
+                className={ACTION}
+                onClick={() => {
+                  close();
+                  setChanging(true);
+                }}
+              >
+                <span className="as-typed min-w-0 truncate">
+                  Change {bag.name}
                 </span>
               </button>
-            );
-          })}
-        </div>
-        <Setting
-          label="Show"
-          value={state.show}
-          options={SHOWS}
-          onPick={(show) => go({ show, view: list })}
-        />
-        {state.view !== "looks" && (
-          <Setting
-            label="Group by"
-            value={state.group}
-            options={GROUPS}
-            onPick={(group) => go({ group, view: "list" })}
-          />
-        )}
-        <Setting
-          label="Order"
-          value={state.sort}
-          options={SORTS}
-          onPick={(sort) => go({ sort, view: list })}
-        />
-        {people.length > 1 && (
-          <Setting
-            label="Whose"
-            value={state.who}
-            options={{
-              all: "Everyone’s",
-              ...Object.fromEntries(
-                people.map((person) => [person.id, person.name]),
-              ),
-              shared: "Shared",
-            }}
-            onPick={(who) => go({ who })}
-          />
-        )}
-        <div className="mt-1 border-t border-foreground/15 pt-1">
-          {items.length > 0 && (
-            <button
-              type="button"
-              className={ACTION}
-              onClick={() => {
-                go({ view: list });
-                start();
-                setOpen(false);
-              }}
-            >
-              Pick several things
-            </button>
-          )}
-          {bag && (
-            <EditBag
-              bag={bag}
-              people={people}
-              className={ACTION}
-              onGone={close}
-            >
-              <span className="as-typed min-w-0 truncate">
-                Change {bag.name}
-              </span>
-            </EditBag>
-          )}
-          {leg === "home" ? (
-            <LegButton to="out" className={ACTION} onDone={close}>
-              Back to packing for the way there
-            </LegButton>
-          ) : (
-            (begun || items.some((item) => item.packed)) && (
-              <LegButton to="home" className={ACTION} onDone={close}>
-                Pack to go home
+            )}
+            {leg === "home" ? (
+              <LegButton to="out" className={ACTION} onDone={close}>
+                Back to packing for the way there
               </LegButton>
-            )
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+            ) : (
+              (begun || items.some((item) => item.packed)) && (
+                <LegButton to="home" className={ACTION} onDone={close}>
+                  Pack to go home
+                </LegButton>
+              )
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+      {bag && (
+        <TripBagPanel
+          key={bag.id}
+          bag={bag}
+          people={people}
+          isOpen={isChanging}
+          onClose={() => setChanging(false)}
+        />
+      )}
+    </>
   );
 }
 
