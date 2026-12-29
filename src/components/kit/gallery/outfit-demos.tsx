@@ -10,10 +10,9 @@ import {
   ChoiceCard,
   HangerItem,
   HangerRail,
+  Missing,
   NamePlate,
   PieceTile,
-  Tick,
-  ToPack,
 } from "../day";
 import { DragArea, DragPiece, DropTarget } from "../motion";
 import curtain from "./curtain.jpg";
@@ -47,11 +46,12 @@ export function PlateDemo() {
     >
       <Standing name="Ski">
         <GarmentPicture shape="puffer" color="#b3262e" size={92} />
-        <Tick style={{ top: -8, right: -8 }} />
       </Standing>
       <Standing name="Dinner at Harrison’s">
         <GarmentPicture shape="dress" color="#2b2b30" size={92} />
-        <ToPack count={1} style={{ top: -12, right: -14 }} />
+        <Missing style={{ top: -12, right: -14 }}>
+          <GarmentPicture shape="heel" color="#b3262e" size={20} />
+        </Missing>
       </Standing>
       <Standing name="Brunch" empty>
         <span className="mb-6 grid size-9 place-items-center rounded-[12px] bg-foreground font-bold text-background text-xl">
