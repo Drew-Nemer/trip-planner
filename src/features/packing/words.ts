@@ -826,6 +826,7 @@ export const PACKING_KINDS: PackingKind[] = [
       "helmet",
       "backpack",
       "daypack",
+      "rucksack",
       "water bottle",
       "travel mug",
       "hand warmer",
@@ -997,17 +998,23 @@ function bestKind(
   );
   // What clothes are made of or look like comes before what they are, so a
   // "blush pink dress" is no makeup.
-  const worn = found.find(
-    ({ kind, to }) => WORN.has(kind.category) && to === text.length,
-  );
+  const worn = found.find(({ kind, to }) => isWorn(kind) && to === text.length);
   return found
     .filter(
-      ({ kind, to }) => !worn || to > worn.from || WORN.has(kind.category),
+      ({ kind, to }) =>
+        !worn ||
+        to > worn.from ||
+        // "Dress shoes" and a "sweater dress" are said with two of these.
+        (CLOTHES.has(kind.category) && CLOTHES.has(worn.kind.category)),
     )
     .sort((a, b) => b.length - a.length || a.rank - b.rank)
     .at(0)?.kind;
 }
-const WORN = new Set<PackingCategory>(["clothing", "shoes"]);
+const CLOTHES = new Set<PackingCategory>(["clothing", "shoes"]);
+/** Not bags and glasses: a "makeup bag" holds makeup. */
+const WORN_KINDS = new Set(["warm", "jewelry", "extras"]);
+const isWorn = ({ category, key }: PackingKind) =>
+  CLOTHES.has(category) || (category === "accessories" && WORN_KINDS.has(key));
 
 /**
  * Whether a name ends in something the list knows, which is what says what a

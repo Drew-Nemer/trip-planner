@@ -63,6 +63,12 @@
   --foot: max(var(--frame-bottom), var(--keyboard, 0px));
   --shelf: 8.75rem;
 }
+/* Things that stayed at home say so under their name. */
+@media (width < 64rem) {
+  .scene[data-leg="home"] {
+    --shelf: 11.5rem;
+  }
+}
 /* Room for the field and what to add under it, always the same, so the bag
    does not move while someone types. A keyboard leaves room for one row. */
 .scene[data-foot="typing"],
@@ -299,6 +305,41 @@ div > .nameTag {
   display: block;
   filter: drop-shadow(0 3px 3px rgb(74 48 28 / 0.36));
   transition: transform 200ms var(--spring);
+}
+/* How much is missing in it, in the color of everything still to pack. */
+.left {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--to-pack-tag, var(--hot));
+  color: var(--to-pack-ink, #fff);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+.left > span {
+  display: none;
+}
+@media (min-width: 64rem) {
+  .left {
+    --tall: min(21px, calc(20 * var(--u)));
+    top: -8px;
+    right: -6px;
+    height: var(--tall);
+    padding: 0 min(7px, calc(6 * var(--u)));
+    font-size: min(11.5px, calc(11 * var(--u)));
+    line-height: var(--tall);
+  }
+  .left > span {
+    display: inline;
+  }
 }
 .organizer [data-over] .closed,
 .organizer[data-aimed] .closed {
