@@ -8,12 +8,9 @@ import {
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { Empty } from "@/components/empty";
-import { Sheet } from "@/components/sheet";
 import { type Now, useNow } from "@/components/use-now";
-import { PasteConfirmation } from "@/features/confirmations/paste-confirmation";
-import type { ReadPlan } from "@/features/confirmations/read";
+import { useStartAdding } from "@/features/add-plan/adding";
 import type { Stamp } from "@/lib/clock";
-import type { Trip } from "@/lib/database.types";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { BookingHost } from "./booking-host";
 import { BookingTicket, NextTicket, type Ticket } from "./booking-ticket";
@@ -28,17 +25,9 @@ import {
 import { NoStayRow, NotBookedRow } from "./gap-row";
 import { NothingBooked } from "./nothing-booked";
 
-/** What adding a booking from here needs. */
-export type AddingBookings = {
-  onPaste: (plans: ReadPlan[]) => Promise<unknown>;
-  /** Looking through the mail, or nothing while that is not set up. */
-  mail: ReactNode;
-};
-
 type Facts = {
   spaceKey: string;
-  trip: Pick<Trip, "id" | "start_date" | "end_date">;
-  adding: AddingBookings;
+  tripId: string;
   now: Now | null;
   /** Every plan shown here with what its ticket shows, by its id. */
   tickets: Map<string, Ticket>;
@@ -54,9 +43,8 @@ type Shown = {
 /** The bookings of a trip, each of which opens over the list. */
 export function BookingsList({
   spaceKey,
-  trip,
+  tripId,
   tickets,
-  adding,
   nowOnServer,
   ...shown
 }: Omit<Facts, "now" | "tickets"> &
@@ -71,13 +59,10 @@ export function BookingsList({
     <BookingHost
       tickets={tickets}
       spaceKey={spaceKey}
-      tripId={trip.id}
+      tripId={tripId}
       now={now}
     >
-      <Listed
-        facts={{ spaceKey, trip, adding, now, tickets: byPlan }}
-        {...shown}
-      />
+      <Listed facts={{ spaceKey, tripId, now, tickets: byPlan }} {...shown} />
     </BookingHost>
   );
 }
@@ -87,7 +72,7 @@ export function BookingsList({
  * place between. The next one is the largest, and what is over folds away.
  */
 function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
-  const { trip, adding, now } = facts;
+  const { now } = facts;
   const [opened, setOpened] = useState(false);
   const booked = [...facts.tickets.values()]
     .map(({ plan }) => plan)
@@ -98,11 +83,7 @@ function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
     return (
       <NothingBooked
         paste={
-          <PasteBooking
-            trip={trip}
-            adding={adding}
-            className="press flex min-h-14.5 w-full max-w-85.5 cursor-pointer items-center justify-center gap-2.5 rounded-[19px] bg-foreground px-7.5 text-lg font-extrabold text-background shadow-[0_10px_18px_-8px_rgb(44_40_60/0.5)] md:w-auto"
-          />
+          <PasteBooking className="press flex min-h-14.5 w-full max-w-85.5 cursor-pointer items-center justify-center gap-2.5 rounded-[19px] bg-foreground px-7.5 text-lg font-extrabold text-background shadow-[0_10px_18px_-8px_rgb(44_40_60/0.5)] md:w-auto" />
         }
       >
         {days.length > 0 ? <Days days={days} facts={facts} /> : null}
@@ -159,11 +140,7 @@ function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
         }
       />
       {shows && past.length > 0 && <Days days={joined(past)} facts={facts} />}
-      <PasteBooking
-        trip={trip}
-        adding={adding}
-        className="ml-14.25 flex min-h-11.5 cursor-pointer items-center gap-2 text-[15px] font-bold md:ml-23"
-      />
+      <PasteBooking className="ml-14.25 flex min-h-11.5 cursor-pointer items-center gap-2 text-[15px] font-bold md:ml-23" />
     </div>
   );
 }
@@ -233,7 +210,7 @@ function Days({
 }
 
 function EntryRow({ entry, facts }: { entry: Entry; facts: Facts }) {
-  const { spaceKey, trip, now, tickets } = facts;
+  const { spaceKey, tripId, now, tickets } = facts;
   if (entry.type === "booking") {
     const ticket = tickets.get(entry.plan.id);
     if (!ticket) return null;
@@ -250,7 +227,7 @@ function EntryRow({ entry, facts }: { entry: Entry; facts: Facts }) {
         gap={gap}
         planId={gap.planId}
         spaceKey={spaceKey}
-        tripId={trip.id}
+        tripId={tripId}
       />
     );
   }
@@ -283,32 +260,18 @@ function Paper({ children }: { children: ReactNode }) {
   );
 }
 
-/** Turns the text of a confirmation, or a mail with one, into a ticket. */
-function PasteBooking({
-  trip,
-  adding,
-  className,
-}: {
-  trip: Facts["trip"];
-  adding: AddingBookings;
-  className: string;
-}) {
+/** Turns the confirmation she copied into a ticket, in the add panel. */
+function PasteBooking({ className }: { className: string }) {
+  const startAdding = useStartAdding();
   return (
-    <Sheet
-      title="Paste a confirmation"
-      triggerClassName={className}
-      trigger={
-        <span data-tour="booking-paste" className="flex items-center gap-2">
-          <ClipboardPaste className="size-4.5" aria-hidden /> Paste a
-          confirmation
-        </span>
-      }
+    <button
+      type="button"
+      data-tour="booking-paste"
+      aria-haspopup="dialog"
+      onClick={() => startAdding({ adds: "plan", paste: true })}
+      className={className}
     >
-      <PasteConfirmation
-        around={{ from: trip.start_date, to: trip.end_date }}
-        onAdd={adding.onPaste}
-      />
-      {adding.mail}
-    </Sheet>
+      <ClipboardPaste className="size-4.5" aria-hidden /> Paste a confirmation
+    </button>
   );
 }

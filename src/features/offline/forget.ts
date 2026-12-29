@@ -1,4 +1,4 @@
-import { LAST_SPACE } from "@/components/resume-link";
+import { forgetSpaces, WAYS_BACK } from "@/components/resume-link";
 import { householdsWithTicks, sendTicks, ticksAt, ticksOf } from "./tick-store";
 import { waitingIn } from "./ticks";
 
@@ -20,41 +20,38 @@ export const sendWhatWaits = () =>
  * What stays in this browser when someone signs out. Everything else goes, so
  * that whatever the app starts to keep some day is not forgotten here.
  */
-function whatStays(names: string[], spaces: string[]): string[] {
-  const last = localStorage.getItem(LAST_SPACE);
-  return [
-    // Which tips were shown, and the reminders switched on for this phone.
-    // Those have a switch of their own.
-    "guide-seen",
-    ...names.filter((name) => name.startsWith("reminders:")),
-    // The way back into trips that the account doesn't know. Without it they
-    // might be out of reach for good.
-    ...(last && !spaces.includes(last) ? [LAST_SPACE] : []),
-    // Ticks the app never got. They name nothing, and go out once these trips
-    // are opened here again.
-    ...householdsWithTicks()
-      .filter((spaceKey) => waitingIn(ticksOf(spaceKey)).length > 0)
-      .map(ticksAt),
-  ];
-}
+const whatStays = (names: string[]) => [
+  // Which tips were shown, and the reminders switched on for this phone.
+  // Those have a switch of their own.
+  "guide-seen",
+  ...names.filter((name) => name.startsWith("reminders:")),
+  ...WAYS_BACK,
+  // Ticks the app never got. They name nothing, and go out once these trips
+  // are opened here again.
+  ...householdsWithTicks()
+    .filter((spaceKey) => waitingIn(ticksOf(spaceKey)).length > 0)
+    .map(ticksAt),
+];
 
 /**
  * Clears away what this phone keeps of anybody's trips: the pages, the photos,
  * what was half typed and what was open last. `spaces` are the households that
- * signing in again brings back. What the open page still holds in memory only
- * goes with the page, so load another one afterwards.
+ * signing in again brings back. The way into any other one stays: without it
+ * those trips might be out of reach for good. What the open page still holds
+ * in memory only goes with the page, so load another one afterwards.
  */
 export async function forgetTrips(spaces: string[]) {
   try {
     sessionStorage.clear();
     const names = Object.keys(localStorage);
-    const staying = whatStays(names, spaces);
+    const staying = whatStays(names);
     for (const name of names) {
       if (!staying.includes(name)) localStorage.removeItem(name);
     }
   } catch {
     // This browser stores nothing, so there is nothing to clear.
   }
+  forgetSpaces(spaces);
   await forgetPages();
 }
 

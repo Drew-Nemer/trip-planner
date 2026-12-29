@@ -20,7 +20,13 @@ import { noteInAddress } from "@/lib/address";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { CHOICE_LETTERS } from "../choices";
-import { carouselHref, EVERYONE, shelvesHref } from "../wardrobe/hrefs";
+import { inShort } from "../in-short";
+import {
+  carouselHref,
+  EVERYONE,
+  shelvesHref,
+  standId,
+} from "../wardrobe/hrefs";
 import { ToPack } from "../wardrobe/to-pack";
 import { viewChoices } from "../wardrobe/view-choices";
 import styles from "./carousel.module.css";
@@ -30,6 +36,9 @@ import { Scene, type Showing } from "./scene";
 import { placeNamed, type SlideInPlace } from "./slides";
 import { useGlide } from "./use-glide";
 import { type Face, Whose } from "./whose";
+
+/** The names left and right of the title have room for this many letters. */
+const BESIDE_LETTERS = 13;
 
 /**
  * Every look of the trip, one at a time, in the place it is worn. A swipe,
@@ -143,13 +152,19 @@ export function Carousel({
 
   const nextTo = (at: number, which: "before" | "after") =>
     slides[at] && {
-      name: slides[at].title,
+      name: inShort(slides[at].title, BESIDE_LETTERS),
       label: `The look ${which}, ${slides[at].title}, ${slides[at].when}`,
       onPick: () => glide.goTo(at),
     };
   const [first] = slide.dressed;
   const day = slide.day ?? slides.find((one) => one.day)?.day ?? "";
   const person = who === EVERYONE ? null : who;
+  // The other views open where she is.
+  const here = {
+    who: person,
+    at: slide.key,
+    stand: standId({ look: first?.outfitId ?? slide.started, plan: slide.key }),
+  };
   // For the choice that is on her, as the stage counts it too.
   const toPack = slide.dressed.flatMap(
     ({ outfitId, counts, toPack }) => toPack[showing[outfitId] ?? counts],
@@ -196,8 +211,8 @@ export function Carousel({
                   who,
                   at: slide.key,
                 }),
-                all: shelvesHref(spaceKey, tripId, { who: person }),
-                day: shelvesHref(spaceKey, tripId, { who: person, day }),
+                all: shelvesHref(spaceKey, tripId, here),
+                day: shelvesHref(spaceKey, tripId, { ...here, day }),
               })}
             />
           </>
@@ -284,7 +299,9 @@ export function Carousel({
             ))}
           </fieldset>
         )}
-        <LookRow slides={slides} current={near} onPick={glide.goTo} />
+        {slides.length > 1 && (
+          <LookRow slides={slides} current={near} onPick={glide.goTo} />
+        )}
       </section>
     </div>
   );

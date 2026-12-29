@@ -45,11 +45,16 @@ export type Slide = {
 /** The same with what is behind her, as the page draws it. */
 export type SlideInPlace = Omit<Slide, "plan" | "minutes"> &
   Behind & {
-    /** For a plan that nothing is chosen for: whose look a tap starts. */
-    toDress: {
-      plan: Pick<Activity, "id" | "title" | "goers">;
-      wearer: string | null;
-    } | null;
+    /**
+     * Where nothing is chosen: whose look a tap starts, for a plan or, on a
+     * trip without any, for a place in a day.
+     */
+    toDress:
+      | ({ wearer: string | null } & (
+          | { plan: Pick<Activity, "id" | "title" | "goers"> }
+          | { day: string; place: number }
+        ))
+      | null;
   };
 
 const drawn = (pieces: PackingItem[]): WornPiece[] =>
@@ -184,14 +189,18 @@ export function openAt(
   const named = placeNamed(slides, at);
   if (named >= 0) return named;
   // Coming from another day of the trip, "next" is counted from that day on.
-  const isDay = slides.some(({ day }) => day === at);
-  const from =
-    isDay && at && at !== now?.today ? { today: at, minutes: 0 } : now;
+  const isDay = at !== undefined && /^\d{4}-\d\d-\d\d$/.test(at);
+  const from = isDay && at !== now?.today ? { today: at, minutes: 0 } : now;
   const next = slides.findIndex(
     ({ day, minutes }) =>
       from &&
       day &&
       (day > from.today || (day === from.today && minutes >= from.minutes)),
   );
+  // A day after the last look goes back to that one.
+  if (next < 0 && isDay && at !== now?.today) {
+    const last = slides.findLastIndex(({ day }) => day !== null && day < at);
+    return Math.max(0, last);
+  }
   return Math.max(0, next);
 }

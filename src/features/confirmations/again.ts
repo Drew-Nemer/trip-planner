@@ -3,13 +3,14 @@ import type { ReadPlan } from "./read";
 /** A plan as it stands, with everything a confirmation can fill in. */
 export type There = Omit<ReadPlan, "day"> & { day: string };
 
-type Booking = Pick<
+/** What tells one booking from another. */
+export type Booking = Pick<
   ReadPlan,
   "confirmation" | "day" | "category" | "title" | "start_time"
 >;
 
 /** "19:00:00" from the database and "19:00" from an email are one time. */
-const clock = (time: string | null) => time?.slice(0, 5) ?? null;
+export const clock = (time: string | null) => time?.slice(0, 5) ?? null;
 
 /**
  * Whether two plans are one booking. The number alone doesn't say: the way

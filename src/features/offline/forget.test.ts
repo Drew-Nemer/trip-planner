@@ -37,7 +37,7 @@ beforeEach(() => {
     delete: async (name: string) => deleted.push(name),
   };
   vi.stubGlobal("caches", caches);
-  vi.stubGlobal("window", { caches });
+  vi.stubGlobal("window", { caches, localStorage, sessionStorage });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -59,16 +59,28 @@ it("clears what is kept of the trips, and leaves the phone's own switches", asyn
   sessionStorage.setItem("last-save", "1");
   const { forgetTrips } = await import("./forget");
   await forgetTrips(["ours"]);
-  expect(left()).toEqual(["guide-seen", "reminders:ours"]);
+  expect(left()).toEqual([
+    "guide-seen",
+    "known-spaces",
+    "last-space",
+    "reminders:ours",
+  ]);
+  expect(localStorage.getItem("known-spaces")).toBe("[]");
+  expect(localStorage.getItem("last-space")).toBe("");
   expect(Object.keys(sessionStorage)).toEqual([]);
   expect(deleted).toEqual(["pages-v1", "photos-v1"]);
 });
 
 it("leaves the way back into trips that the account doesn't know", async () => {
-  localStorage.setItem("last-space", "by-link-only");
+  const friends = { key: "friends", name: "Ski week", invited: true };
+  const known = [{ key: "ours", name: "Ours", invited: false }, friends];
+  localStorage.setItem("known-spaces", JSON.stringify(known));
+  localStorage.setItem("last-space", "ours");
   const { forgetTrips } = await import("./forget");
   await forgetTrips(["ours"]);
-  expect(left()).toEqual(["last-space"]);
+  const kept = localStorage.getItem("known-spaces") ?? "";
+  expect(JSON.parse(kept)).toEqual([friends]);
+  expect(localStorage.getItem("last-space")).toBe("friends");
 });
 
 it("leaves ticks that the app never got, and only those", async () => {
@@ -77,5 +89,7 @@ it("leaves ticks that the app never got, and only those", async () => {
   localStorage.setItem("ticks-theirs", JSON.stringify({ a: tick(now, false) }));
   const { forgetTrips } = await import("./forget");
   await forgetTrips(["ours", "theirs"]);
-  expect(left()).toEqual(["ticks-theirs"]);
+  expect(left().filter((name) => name.startsWith("ticks-"))).toEqual([
+    "ticks-theirs",
+  ]);
 });

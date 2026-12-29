@@ -1,29 +1,30 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Empty } from "@/components/empty";
-import { AREA_ICONS } from "@/components/icons";
+import { Fragment, type ReactNode } from "react";
 import { frost } from "@/components/kit/day";
 import type { DayTurn, OneOf } from "@/features/navigation/title-bar";
 import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
-import { ViewButton } from "@/features/schedule/view-button";
+import type { ViewChoice } from "@/features/schedule/view-button";
+import { ViewLine } from "@/features/schedule/view-button";
+import { figureOf } from "@/features/spaces/avatar";
 import type { Activity, Person } from "@/lib/database.types";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
+import { FaceOf } from "../carousel/whose";
 import { DAY_PARTS, type DayPart, placeAtEnd } from "../place";
-import { Bay, Bays, MANY_DAYS } from "./bay";
+import { AtFeet, Bay, Bays, MANY_DAYS } from "./bay";
 import { fitOf } from "./fit";
-import { carouselHref, shelvesHref } from "./hrefs";
+import { carouselHref, shelvesHref, standId } from "./hrefs";
 import { MoveLook } from "./move-look";
 import { StartLook } from "./new-look";
 import { partShelves, standsBetween, stepOver, timeOfStand } from "./one-day";
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
+import { ShelvesView } from "./shelves-view";
 import { BackToShelf, ShowDressing } from "./show-dressing";
-import { EmptyStand, LookStand } from "./stand";
+import { EmptyStand, FirstStand, isBare, LookStand } from "./stand";
 import { viewChoices } from "./view-choices";
-import { ViewLines } from "./view-lines";
 import styles from "./wardrobe.module.css";
 
 const hrefFor = (
@@ -63,12 +64,6 @@ export function StepInDay({ spaceKey, shelves, dressing }: WardrobeProps) {
       later={stepOver(stand, shelf.stands, "later")}
     />
   );
-}
-
-/** Back from the stage to the shelf the look stands on. */
-export function closeHref(props: WardrobeProps): string {
-  const { person, day, dressing } = props;
-  return `${hrefFor(props, { person, day })}#outfit-${dressing}`;
 }
 
 const looksOn = (shelves: Shelf[], day: string) =>
@@ -118,63 +113,73 @@ export function wardrobeTitle(props: WardrobeProps): {
 const firstBusy = ({ shelves, days }: WardrobeProps) =>
   shelves.find((shelf) => shelf.day && shelf.stands.length > 0)?.day ?? days[0];
 
+/** What an address names, by its plan or its look, and the day it is on. */
+export function standAt(shelves: Shelf[], at: string | undefined) {
+  const shelf = shelves.find(({ stands }) =>
+    stands.some(({ plan, outfit }) => plan?.id === at || outfit?.id === at),
+  );
+  return at && shelf ? { at, day: shelf.day } : null;
+}
+
 /** One look, one after the other, every day at once, or one day. */
-export function WardrobeView(props: WardrobeProps) {
-  const { spaceKey, trip, day, person } = props;
-  const look = stageHref(props);
+export function WardrobeView({
+  at,
+  ...props
+}: WardrobeProps & { at?: string }) {
+  const { spaceKey, trip, person, shelves, day, days } = props;
   return (
-    <ViewButton
-      tour="outfits-view"
-      current={day ? "day" : "all"}
-      choices={viewChoices({
-        look,
-        carousel: look && carouselHref(spaceKey, trip.id, { who: person?.id }),
-        all: hrefFor(props, { person, day: null }),
-        day: hrefFor(props, { person, day: day ?? firstBusy(props) }),
-      })}
+    <ShelvesView
+      spaceKey={spaceKey}
+      tripId={trip.id}
+      who={person?.id}
+      look={stageHref(props)}
+      day={day}
+      days={days}
+      busy={firstBusy(props)}
+      came={standAt(shelves, at)}
     />
   );
 }
 
-/**
- * The same from the stage, as lines in its menu: this look where it is worn,
- * with the others beside it, and the day it is for.
- */
-export function ViewsFromStage(props: WardrobeProps) {
+/** The same from the stage, for the look that is on it. */
+export function viewsFromStage(props: WardrobeProps): ViewChoice[] {
   const { spaceKey, trip, person, shelves, dressing } = props;
-  const worn = shelves.find(
-    ({ day, stands }) =>
-      day && stands.some(({ outfit }) => outfit?.id === dressing),
-  );
-  const day = worn?.day ?? firstBusy(props);
-  const to = { who: person?.id, at: dressing };
-  return (
-    <ViewLines
-      lines={[
-        { label: "One day", href: hrefFor(props, { person, day }) },
-        { label: "Carousel", href: carouselHref(spaceKey, trip.id, to) },
-      ]}
-    />
-  );
+  const day = standAt(shelves, dressing ?? undefined)?.day;
+  const to = {
+    who: person?.id,
+    at: dressing,
+    stand: standId({ look: dressing }),
+  };
+  return viewChoices({
+    look: dressing && routes.outfit(spaceKey, trip.id, dressing),
+    carousel: carouselHref(spaceKey, trip.id, to),
+    all: shelvesHref(spaceKey, trip.id, to),
+    day: shelvesHref(spaceKey, trip.id, {
+      ...to,
+      day: day ?? firstBusy(props),
+    }),
+  });
 }
 
 /** The other people's looks, one line each, for the menu on the stage. */
 export function OthersLines(props: WardrobeProps) {
   const { spaceKey, trip, people, person, next } = props;
   const others = people.filter(({ id }) => id !== person?.id);
-  return (
-    <ViewLines
-      lines={others.map((one) => {
-        const look = next.get(one.id);
-        return {
-          label: `${one.name}’s looks`,
-          href: look
+  return others.map((one) => {
+    const look = next.get(one.id);
+    return (
+      <ViewLine
+        key={one.id}
+        picture={<FaceOf figure={figureOf(one.avatar)} />}
+        label={`${one.name}’s looks`}
+        href={
+          look
             ? routes.outfit(spaceKey, trip.id, look.id)
-            : hrefFor(props, { person: one, day: null }),
-        };
-      })}
-    />
-  );
+            : hrefFor(props, { person: one, day: null })
+        }
+      />
+    );
+  });
 }
 
 /** Every look on the shelves once, by id, in the order of the trip. */
@@ -187,20 +192,11 @@ export const looksInOrder = ({ shelves }: WardrobeProps): string[] => [
 ];
 
 export function Wardrobe(props: WardrobeProps) {
-  const { shelves, outfits, day } = props;
-  const isEmpty = shelves.every(({ stands }) => stands.length === 0);
+  const { day } = props;
   return (
     <div
       className={`mx-auto w-full max-w-[150rem] px-1.5 pt-[calc(var(--frame-top)+0.75rem)] pb-[calc(var(--frame-bottom)+1.5rem)] md:px-5 md:pt-[calc(var(--frame-top)+1.25rem)]`}
     >
-      {outfits.length === 0 && isEmpty && (
-        <div className={`${frost("open")} mb-5 rounded-3xl`}>
-          <Empty icon={AREA_ICONS.outfits} title="No looks yet">
-            One for the drive, one for dinner, one for the slopes. Tap the + at
-            the top, and what you put on it joins the packing list.
-          </Empty>
-        </div>
-      )}
       {day ? <OneDay {...props} day={day} /> : <EveryDay {...props} />}
       <BackToShelf />
     </div>
@@ -229,13 +225,41 @@ export function ShelvesBeside(props: WardrobeProps) {
   );
 }
 
+/** The look worn for what its day is about, if there is one. */
+const mainStand = ({ main, stands }: Shelf) =>
+  stands.find(
+    ({ plan, outfit }) =>
+      main &&
+      (plan?.id === main.id || outfit?.plans.some(({ id }) => id === main.id)),
+  );
+
+/** Where the picture of what a day is about goes, and which one it is. */
+function pictureOf(shelf: Shelf) {
+  if (!shelf.day) return { object: OBJECTS.suitcase };
+  const worn = mainStand(shelf);
+  // An empty hanger has it under it already.
+  if (worn && isBare(worn)) return { object: null };
+  return {
+    object: objectFor(shelf.main),
+    besideLook: worn && shelf.stands,
+  };
+}
+
+/** The picture beside the look it belongs to. */
+function ForLook({ shelf, stand }: { shelf: Shelf; stand: Stand }) {
+  const object = stand === mainStand(shelf) && pictureOf(shelf).object;
+  return object ? <AtFeet object={object} /> : null;
+}
+
 /** A shelf for each day, with the looks worn then. */
 function EveryDay(props: WardrobeProps) {
-  const { shelves, person } = props;
+  const { shelves, person, outfits } = props;
+  const isEmpty =
+    outfits.length === 0 && shelves.every(({ stands }) => stands.length === 0);
   // Looks with neither a plan nor a day have a shelf of their own, last.
   return (
     <Bays count={shelves.length} fit={fitOf(shelves)}>
-      {shelves.map((shelf) => (
+      {shelves.map((shelf, at) => (
         <Bay
           key={shelf.day ?? "none"}
           id={shelf.day ? `day-${shelf.day}` : undefined}
@@ -253,14 +277,16 @@ function EveryDay(props: WardrobeProps) {
             )
           }
           line={shelf.day ? formatMonthDay(shelf.day) : "No day yet"}
-          object={shelf.day ? objectFor(shelf.main) : OBJECTS.suitcase}
+          {...pictureOf(shelf)}
         >
+          {isEmpty && at === 0 && shelf.day && (
+            <FirstStand day={shelf.day} wearer={person} />
+          )}
           {shelf.stands.map((stand) => (
-            <OnShelf
-              key={`${stand.outfit?.id}${stand.plan?.id}`}
-              {...props}
-              stand={stand}
-            />
+            <Fragment key={`${stand.outfit?.id}${stand.plan?.id}`}>
+              <ForLook shelf={shelf} stand={stand} />
+              <OnShelf {...props} stand={stand} />
+            </Fragment>
           ))}
         </Bay>
       ))}

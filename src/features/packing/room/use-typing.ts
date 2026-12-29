@@ -17,14 +17,13 @@ import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { addThings, removeItems, restoreItems, setComing } from "../actions";
 import type { BagOnTrip } from "../bags";
 import { lastThing } from "../last-thing";
-import { droppedOf } from "../leg";
-import { parseQuickAdd, type QuickItem } from "../quick-add";
-import { placeOf, usePacking } from "../selection";
-import { typedAs } from "../starters";
+import { droppedOf, placeOf } from "../leg";
+import { parseQuickAdd } from "../quick-add";
+import { usePacking } from "../selection";
 import { ENOUGH, findThings, readTyped } from "../typing";
 import { nameKey, suggestPacking } from "../words";
 import { useRoom } from "./view-state";
-import { guessBag } from "./where";
+import { byPlace, guessBag, toSave } from "./where";
 
 /** What marks the picture that flies into the bag: see `flyIntoBag`. */
 export const TYPED = "typed";
@@ -128,37 +127,20 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
   };
   const [thing] = parseQuickAdd(words);
 
-  function sorted(things: QuickItem[]) {
-    const parts = new Map<BagOnTrip | null, QuickItem[]>();
-    for (const one of things) {
-      const to = placeFor(one.name);
-      parts.set(to, [...(parts.get(to) ?? []), one]);
-    }
-    return [...parts];
-  }
   const save = (whose: string | null, parts: ReturnType<typeof sorted>) =>
-    addThings(
-      spaceKey,
-      tripId,
-      whose,
-      parts.map(([to, some]) => ({
-        bagId: to?.id ?? null,
-        things: typedAs(some),
-      })),
-      leg,
-    );
+    addThings(spaceKey, tripId, whose, toSave(parts), leg);
+  const sorted = (text: string) => byPlace(parseQuickAdd(text), placeFor);
 
   function add(instead?: string, { shared = false } = {}) {
     const text = (instead === undefined ? value : before + instead).trim();
-    const things = parseQuickAdd(text);
-    if (things.length === 0) return;
+    const parts = sorted(text);
+    if (parts.length === 0) return;
     flyIntoBag(TYPED);
     setValue("");
     const whose = shared ? "" : who;
-    const parts = sorted(things);
-    const readings = parts.map(([to, some]) => ({
+    const readings = parts.map(({ bag: to, things }) => ({
       to,
-      ...readTyped(some, {
+      ...readTyped(things, {
         items,
         gone,
         owners:
@@ -255,7 +237,7 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     setWho: (next) => setPicked({ at: place, who: next }),
     choices: owner || people.length < 2 ? [] : people,
     add,
-    put: (whose, text) => save(whose, sorted(parseQuickAdd(text))),
+    put: (whose, text) => save(whose, sorted(text)),
     added,
   };
 }

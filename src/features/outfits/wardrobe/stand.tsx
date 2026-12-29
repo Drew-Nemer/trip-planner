@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
@@ -9,10 +10,13 @@ import { CHOICE_LETTERS, shownChoice } from "../choices";
 import { slotFor } from "../garments";
 import { isLocked, packingState } from "../looks";
 import { OutfitFigure } from "../outfit-figure";
+import { placeAtEnd } from "../place";
 import type { OutfitView } from "../queries";
 import lockClosed from "../room/pictures/lock-closed.webp";
 import { ToLook } from "../to-look";
 import { letters } from "./fit";
+import { standId } from "./hrefs";
+import { StartLook } from "./new-look";
 import { timeOfStand } from "./one-day";
 import type { Stand } from "./shelves";
 import { ToPack } from "./to-pack";
@@ -43,7 +47,7 @@ function lookLabel(stand: Stand, outfit: OutfitView): string {
 }
 
 /** Whether there is nothing to wear yet: no look, or one with nothing on. */
-const isBare = ({ outfit }: Stand) => !outfit?.pieces.length;
+export const isBare = ({ outfit }: Stand) => !outfit?.pieces.length;
 
 /** The room its name takes on the plate, in letters: see `fit.ts`. */
 const sizes = (stand: Stand, figures = 1, locked = false) =>
@@ -147,7 +151,7 @@ export function LookStand({
     <li
       className={styles.stand}
       style={sizes(stand, outfit.looks.length, locked)}
-      data-look={`outfit-${outfit.id}`}
+      data-look={standId({ look: outfit.id })}
       data-plan={stand.plan?.id}
       data-choices={several ? "" : undefined}
       data-told={told ? "" : undefined}
@@ -236,6 +240,8 @@ export function EmptyStand({
     <li
       className={styles.stand}
       data-tour="outfit-undressed"
+      data-look={standId({ plan: plan.id })}
+      data-plan={plan.id}
       data-told={told ? "" : undefined}
       style={sizes(stand)}
     >
@@ -254,6 +260,39 @@ export function EmptyStand({
       </ToLook>
       {told && <p className={styles.told}>{told}</p>}
       <Plate name={stand.name} empty />
+    </li>
+  );
+}
+
+/**
+ * In a wardrobe with nothing in it and no plans to dress for: a hanger that
+ * waits on the first shelf, and a plus to start with.
+ */
+export function FirstStand({
+  day,
+  wearer,
+}: {
+  day: string;
+  wearer: Person | null;
+}) {
+  return (
+    <li
+      className={styles.stand}
+      data-first
+      style={{ "--letters": 11 } as CSSProperties}
+    >
+      <StartLook
+        wornFor={{ day, place: placeAtEnd("morning", []) }}
+        wearer={wearer?.id ?? null}
+        label="No looks yet. Dress the first one."
+        className={styles.look}
+      >
+        <Hanger object={null} />
+        <span className={styles.first}>
+          <Plus className="size-6" strokeWidth={2.2} aria-hidden />
+        </span>
+      </StartLook>
+      <Plate name="No looks yet" empty />
     </li>
   );
 }

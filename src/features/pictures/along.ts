@@ -11,10 +11,10 @@ import fish from "./standing/fish.webp";
 import garment from "./standing/garment-bag.webp";
 import hamster from "./standing/hamster.webp";
 import handbag from "./standing/handbag.webp";
-import toiletry from "./standing/perfume.webp";
 import basket from "./standing/pet-basket.webp";
 import rabbit from "./standing/rabbit.webp";
 import suitcase from "./standing/suitcase.webp";
+import toiletry from "./standing/toiletry.webp";
 import tote from "./standing/tote.webp";
 import turtle from "./standing/turtle.webp";
 

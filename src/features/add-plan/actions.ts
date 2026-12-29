@@ -12,7 +12,18 @@ import { readByAMeal } from "@/features/itinerary/loose-time";
 import { addOutfit } from "@/features/outfits/actions";
 import { placeAtEnd } from "@/features/outfits/place";
 import * as packing from "@/features/packing/actions";
-import { legOf } from "@/features/packing/leg";
+import {
+  droppedOf,
+  forLeg,
+  legOf,
+  notComing,
+  placeOf,
+} from "@/features/packing/leg";
+import { listBags, listPackingItems } from "@/features/packing/queries";
+import { parseQuickAdd } from "@/features/packing/quick-add";
+import { readTyped } from "@/features/packing/typing";
+import { EACH_PERSON } from "@/features/spaces/by-person";
+import { listPeople } from "@/features/spaces/queries";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
@@ -113,24 +124,63 @@ export async function startLook(
   return addOutfit(spaceKey, tripId, { day: on, place }, personId, name);
 }
 
+/** What adding things did, for the line that says so and for its Undo. */
+export type Packed = Awaited<ReturnType<typeof addThings>>;
+
 /**
- * Puts what was typed on the packing list, or in a bag, and returns the
- * things that are new, so they can be taken off again. On the way home it is
- * something got on the trip.
+ * Puts things on the packing list, each in its bag. What was on the list
+ * already moves there, and what was not coming comes after all. On the way
+ * home it is something got on the trip.
  */
 export async function addThings(
   spaceKey: string,
   tripId: string,
   who: string | null,
-  bagId: string | null,
-  input: string,
-): Promise<string[]> {
-  const trip = await getTrip(spaceKey, tripId);
-  const to = [{ bagId, things: input }];
-  return packing.addThings(spaceKey, tripId, who, to, legOf(trip));
+  to: { bagId: string | null; things: string }[],
+) {
+  const [trip, items, people, { onTrip }] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    listPeople(spaceKey),
+    listBags(spaceKey, tripId),
+  ]);
+  const leg = legOf(trip);
+  const readings = to.map(({ bagId, things }) =>
+    readTyped(parseQuickAdd(things), {
+      items: forLeg(items, leg),
+      gone: notComing(items, leg),
+      owners: who === EACH_PERSON ? people.map(({ id }) => id) : [who],
+      bag: onTrip.find(({ id }) => id === bagId) ?? null,
+      leg,
+      tripId,
+    }),
+  );
+  const added = await packing.addThings(spaceKey, tripId, who, to, leg);
+  const moved = readings.flatMap((one) => one.moved);
+  const back = readings.flatMap((one) => one.back);
+  return {
+    added,
+    /** The names of what was not new. */
+    moved: moved.map(({ name }) => name),
+    back: back.map(({ name }) => name),
+    before: {
+      leg,
+      places: [...moved, ...back].map(placeOf),
+      dropped: droppedOf(back),
+    },
+  };
 }
 
 /** Undo for `addThings`. */
-export async function takeThingsOut(spaceKey: string, thingIds: string[]) {
-  await packing.removeItems(spaceKey, thingIds);
+export async function takeThingsOut(
+  spaceKey: string,
+  { added, before }: Packed,
+) {
+  if (added.length > 0) await packing.removeItems(spaceKey, added);
+  if (before.places.length > 0) {
+    await packing.restoreItems(spaceKey, before.places, before.leg);
+  }
+  if (before.dropped.length > 0) {
+    await packing.setComing(spaceKey, before.dropped, false);
+  }
 }
