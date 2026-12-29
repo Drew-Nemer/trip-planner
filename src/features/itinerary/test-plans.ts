@@ -51,6 +51,8 @@ export function plan(fields: Partial<Activity> & { title: string }): Activity {
     place_at: null,
     arrives_at: null,
     skipped_from: null,
+    cancel_day: null,
+    cancel_time: null,
     created_at: `2026-12-28T00:00:${String(made % 60).padStart(2, "0")}Z`,
     ...fields,
   };

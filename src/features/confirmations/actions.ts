@@ -8,6 +8,7 @@ import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
 import { day, text, time } from "@/lib/forms";
+import { fillIn, sameBooking } from "./again";
 
 const plan = z.object({
   title: text(120),
@@ -23,12 +24,14 @@ const plan = z.object({
   entry: text(120).nullable(),
   entry_ready: z.boolean(),
   notes: text(2000).nullable(),
+  cancel_day: day.nullable(),
+  cancel_time: time.nullable(),
 });
 
 /**
  * Saves the plans read from a confirmation, as booked. A plan that is
- * already there with the same confirmation number, on the same day, is
- * filled in rather than added a second time, so pasting twice is harmless.
+ * already there is filled in rather than added a second time, and keeps what
+ * she typed, so pasting twice is harmless.
  */
 export async function addReadPlans(
   spaceKey: string,
@@ -41,21 +44,20 @@ export async function addReadPlans(
   const existing = unwrap(
     await client
       .from("activities")
-      .select("id, day, category, confirmation")
+      .select(
+        "id, title, category, day, start_time, end_time, end_day, location, confirmation, phone, url, entry, entry_ready, notes, cancel_day, cancel_time",
+      )
       .eq("trip_id", trip.id)
       .not("confirmation", "is", null),
   );
   for (const found of read) {
-    const already = existing.find(
-      (other) =>
-        found.confirmation !== null &&
-        other.confirmation === found.confirmation &&
-        other.day === found.day &&
-        other.category === found.category,
-    );
+    const already = existing.find((other) => sameBooking(other, found));
     if (already) {
       unwrap(
-        await client.from("activities").update(found).eq("id", already.id),
+        await client
+          .from("activities")
+          .update(fillIn(already, found))
+          .eq("id", already.id),
       );
     } else {
       unwrap(

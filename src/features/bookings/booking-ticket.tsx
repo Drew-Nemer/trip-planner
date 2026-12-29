@@ -132,7 +132,7 @@ export function BookingTicket({
   const { plan, whose } = ticket;
   const line = ticketLine(plan, now);
   return (
-    <OpenBooking id={plan.id} className={OPENS}>
+    <OpenBooking id={plan.id} className={OPENS} tour="booking-ticket">
       <TicketPaper stub={<Stub ticket={ticket} />} className="min-h-17.5">
         <span className="relative flex w-[4.625rem] shrink-0 items-end justify-center pb-1 pl-1.5">
           <PlanStand plan={plan} className="-mt-3 max-h-19 w-[4.125rem]" />
@@ -181,7 +181,7 @@ export function NextTicket({
   const line = ticketLine(plan, now);
   const facts = [placeOf(plan), ...ticketDetails(plan.notes)].filter(Boolean);
   return (
-    <OpenBooking id={plan.id} className={OPENS}>
+    <OpenBooking id={plan.id} className={OPENS} tour="booking-ticket">
       <TicketPaper
         stub={<Stub ticket={ticket} large />}
         className="min-h-37.5 [--stub:4.625rem] lg:[--stub:6.25rem]"

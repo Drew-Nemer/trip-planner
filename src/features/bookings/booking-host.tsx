@@ -23,10 +23,13 @@ const OpenedContext = createContext<{
 export function OpenBooking({
   id,
   className,
+  tour,
   children,
 }: {
   id: string;
   className: string;
+  /** What the guide points at it by. */
+  tour?: string;
   children: ReactNode;
 }) {
   const host = useContext(OpenedContext);
@@ -36,6 +39,7 @@ export function OpenBooking({
       type="button"
       aria-haspopup="dialog"
       data-open-booking={id}
+      data-tour={tour}
       data-opened={host.opened === id || undefined}
       className={`group/ticket ${className}`}
       onClick={() => host.open(id)}

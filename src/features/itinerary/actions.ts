@@ -184,6 +184,8 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     place_at: z.number().int().min(0).max(1439).nullable(),
     arrives_at: z.string().nullable(),
     skipped_from: z.enum(["idea", "planned", "booked", "done"]).nullable(),
+    cancel_day: z.string().nullable(),
+    cancel_time: z.string().nullable(),
     created_at: z.string(),
   }),
   outfits: z.array(id),
