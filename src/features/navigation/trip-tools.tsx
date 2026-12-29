@@ -1,16 +1,15 @@
 "use client";
 
-import {
-  ChevronDown,
-  ChevronRight,
-  LayoutDashboard,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { ChevronDown, LayoutDashboard, ZoomIn, ZoomOut } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { Sheet } from "@/components/sheet";
-import { type KindChoice, ViewKinds } from "@/features/schedule/view-button";
+import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  type KindChoice,
+  ViewKinds,
+  ViewLine,
+  ViewMenu,
+} from "@/features/schedule/view-button";
 import { ViewPicture } from "@/features/schedule/view-pictures";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -47,7 +46,7 @@ export function TripTools({
   days?: Days;
   /** The kinds of plan it can be narrowed to; the first shows everything. */
   kinds?: { current: string; choices: KindChoice[] };
-  /** What else this look can change: `ViewLayer` rows. */
+  /** What else this look can change: `ViewLayer` lines. */
   children?: ReactNode;
 }) {
   const place = useTripPlace(tripId);
@@ -90,11 +89,10 @@ export function TripTools({
           );
         }
         return (
-          <Sheet
+          <ViewMenu
             key={each}
-            title="View"
-            triggerLabel={`${label}${only ? `, only ${only.label}` : ""}. Change what it shows.`}
-            triggerClassName={cn(
+            name={`${label}${only ? `, only ${only.label}` : ""}. Change what it shows.`}
+            className={cn(
               PART,
               "border border-foreground/10 bg-popover pr-1 pl-1.5 shadow-sm lg:pr-1.5 lg:pl-2",
               only && "border-foreground ring-1 ring-foreground",
@@ -116,25 +114,15 @@ export function TripTools({
               </>
             }
           >
-            <div className="[&>*:first-child]:mt-0 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
-              {kinds && <ViewKinds {...kinds} />}
-              {children}
-              <Link
-                href={routes.overview(spaceKey, tripId)}
-                className="mt-5 flex min-h-12 items-center gap-3 border-t border-border pt-3 text-[15px] font-semibold"
-              >
-                <LayoutDashboard
-                  className="size-5 text-muted-foreground"
-                  aria-hidden
-                />
-                <span className="flex-1">Overview</span>
-                <ChevronRight
-                  className="size-4 text-muted-foreground"
-                  aria-hidden
-                />
-              </Link>
-            </div>
-          </Sheet>
+            {kinds && <ViewKinds {...kinds} />}
+            {children}
+            <DropdownMenuSeparator />
+            <ViewLine
+              picture={<LayoutDashboard />}
+              label="Overview"
+              href={routes.overview(spaceKey, tripId)}
+            />
+          </ViewMenu>
         );
       })}
     </span>
