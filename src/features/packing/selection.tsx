@@ -76,6 +76,9 @@ type Ticked = {
 type Selection = {
   spaceKey: string;
   tripId: string;
+  /** The trip's first and last day. */
+  starts: string;
+  ends: string;
   /** Which set of ticks is on screen: the way out, or the way home. */
   leg: Leg;
   /** Every item on the trip, `packed` being its tick for that leg. */
@@ -158,6 +161,8 @@ async function tried(save: () => Promise<unknown>): Promise<boolean> {
 export function PackingSelection({
   spaceKey,
   tripId,
+  starts,
+  ends,
   leg,
   items: savedItems,
   gone,
@@ -167,6 +172,8 @@ export function PackingSelection({
 }: {
   spaceKey: string;
   tripId: string;
+  starts: string;
+  ends: string;
   leg: Leg;
   /** Every item on the trip, so a move can be undone. */
   items: PackingItem[];
@@ -422,6 +429,8 @@ export function PackingSelection({
     () => ({
       spaceKey,
       tripId,
+      starts,
+      ends,
       leg,
       items,
       gone,
@@ -444,6 +453,8 @@ export function PackingSelection({
     [
       spaceKey,
       tripId,
+      starts,
+      ends,
       leg,
       items,
       gone,
@@ -826,7 +837,7 @@ export function LegButton({
 }: {
   to: Leg;
   className: string;
-  onDone: () => void;
+  onDone?: () => void;
   children: ReactNode;
 }) {
   const { spaceKey, tripId, leg, run } = usePacking();
@@ -835,7 +846,7 @@ export function LegButton({
       type="button"
       className={className}
       onClick={() => {
-        onDone();
+        onDone?.();
         run(
           to === "home" ? "Now packing to go home" : "Back to the way there",
           async () => {

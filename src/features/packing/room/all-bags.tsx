@@ -15,6 +15,7 @@ import { useAdding } from "./adding";
 import { HoldToEdit } from "./hold-to-edit";
 import { OwnerLabel } from "./owner-label";
 import { type OwnerMark, ownerMarks } from "./owners";
+import { PackHome } from "./pack-home";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
 import { StandingBag } from "./standing-bag";
@@ -138,11 +139,15 @@ export function AllBags({
                   {typing.value.trim() ? <Finds typing={typing} /> : more}
                 </div>
               ) : (
-                <PackCount
-                  {...progress(items)}
-                  bagless={ready.length}
-                  where={leg === "home" ? "to go home" : undefined}
-                />
+                <div className="flex items-center gap-3 lg:grid lg:gap-1">
+                  <PackCount
+                    {...progress(items)}
+                    bagless={ready.length}
+                    where={leg === "home" ? "to go home" : undefined}
+                    className="min-w-0 flex-1"
+                  />
+                  <PackHome />
+                </div>
               )
             }
           />
