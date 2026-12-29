@@ -70,15 +70,21 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const state = readRoom({ ...query, bag: wanted }, bags);
   const bag = bags.find((one) => one.id === state.bag);
   const owner = bag && bagOwner(bag, people);
+  // A small bag that is open lies over the one it goes in.
+  const around = bags.find((one) => one.id === bag?.inside);
 
   // A pile that is spread out has the strip to itself, with the way back.
   const inBag = items.filter((item) => item.bag_id === bag?.id);
   const pile =
     bag && state.view === "open" ? pileLabel(state.pile, inBag) : null;
+  const inSmall = progress(inBag);
   const onPile = progress(inBag.filter((item) => pileOf(item) === state.pile));
 
   const stops = stopsOf(bags, people);
-  const at = stops.findIndex((stop) => stop.id === state.bag);
+  const at = Math.max(
+    0,
+    stops.findIndex((stop) => stop.id === (around ?? bag)?.id),
+  );
   // Without a short name the strip shows an arrow, as it does for the days.
   const beside = (which: string, stop: (typeof stops)[number] | undefined) =>
     stop && {
@@ -108,7 +114,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
         leg={leg}
         items={items}
         bags={bags}
-        more={saved.filter((one) => !onTrip.includes(one))}
+        more={saved.filter(({ id }) => !onTrip.some((one) => one.id === id))}
       >
         <Adding people={people}>
           <TitleBar
@@ -124,22 +130,34 @@ export default async function PackingPage({ params, searchParams }: Props) {
                       href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null })}`,
                     },
                   }
-                : {
-                    name: stops[at].name,
-                    before: beside("The bag before", stops[at - 1]),
-                    after: beside("The next bag", stops[at + 1]),
-                  }
+                : around && bag
+                  ? {
+                      name: bag.name,
+                      before: {
+                        label: `Back to ${around.name}`,
+                        href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: around.id, pile: null })}`,
+                      },
+                    }
+                  : {
+                      name: stops[at].name,
+                      before: beside("The bag before", stops[at - 1]),
+                      after: beside("The next bag", stops[at + 1]),
+                    }
             }
             line={
               pile
                 ? `${onPile.packed} of ${onPile.total} in`
-                : leg === "home"
-                  ? "To go home"
-                  : bag
-                    ? owner
-                      ? `${owner}'s bag`
-                      : "Shared bag"
-                    : "The whole trip"
+                : around
+                  ? inSmall.total > 0
+                    ? `${inSmall.packed} of ${inSmall.total} in`
+                    : `In ${around.name}`
+                  : leg === "home"
+                    ? "To go home"
+                    : bag
+                      ? owner
+                        ? `${owner}'s bag`
+                        : "Shared bag"
+                      : "The whole trip"
             }
             tools={
               <ViewMenu

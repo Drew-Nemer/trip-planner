@@ -21,6 +21,10 @@ describe("objectNamed", () => {
     ["Dry shampoo", "hairspray"],
     ["Boarding pass", "papers"],
     ["ID", "idcard"],
+    ["Zip bag for liquids", "shampoo"],
+    ["Bag for wet things", "laundrybag"],
+    ["Sleeping bag", "blanket"],
+    ["Fashion tape", "bandaids"],
   ])("%s is drawn as %s", (name, drawing) => {
     expect(drawingOf(name)).toBe(drawing);
   });

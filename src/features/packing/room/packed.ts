@@ -19,16 +19,20 @@ export const WIDE: Floor = {
   piles: 7,
   organizers: 8,
 };
-/** More than this would be too small to tap on a phone. */
-export const MOST_PILES = 12;
+/** The two drawings of the open case. A small bag looks the same in both. */
+export type Floors = { tall: Floor; wide: Floor };
+export const CASE: Floors = { tall: TALL, wide: WIDE };
 
-/** What is in the bag. The last thing in comes last, so it stays in sight. */
-export function packedOf(items: PackingItem[], bagId: string, leg: Leg) {
+/** More would be too small to tap on a phone, sooner with bags in front. */
+export const mostPiles = (organizers: number) => (organizers > 0 ? 8 : 12);
+
+/** What is in there. The last thing in comes last, so it stays in sight. */
+export function packedOf(items: PackingItem[], leg: Leg) {
   // Ticked a moment ago and not saved yet is newer than anything saved.
   const at = (item: PackingItem) =>
     (leg === "home" ? item.home_at : item.packed_at) ?? "9";
   return items
-    .filter((item) => item.bag_id === bagId && item.packed)
+    .filter((item) => item.packed)
     .sort(
       (a, b) =>
         at(a).localeCompare(at(b)) || a.created_at.localeCompare(b.created_at),
@@ -47,9 +51,32 @@ export function lieIn(inside: Inside, packed: PackingItem[]) {
 }
 
 /** Where each pile lies, and the things in sight on it, from its corner. */
-export function pileIn(floor: Floor, piles: Pile[]) {
-  return layPiles(piles.length, 0, floor).piles.map((cell: Cell, at) => ({
-    cell,
-    things: fan(sizesOf(piles[at].items), { ...cell, x: 0, y: 0 }, floor.scale),
-  }));
+export function pileIn(floor: Floor, piles: Pile[], organizers = 0) {
+  const cells = layPiles(piles.length, organizers, floor);
+  return {
+    piles: cells.piles.map((cell: Cell, at) => ({
+      cell,
+      things: fan(
+        sizesOf(piles[at].items),
+        { ...cell, x: 0, y: 0 },
+        floor.scale,
+      ),
+    })),
+    organizers: cells.organizers,
+  };
+}
+
+/**
+ * The same for things that lie side by side: what the small bags in front of
+ * them leave free, and a place for each of those.
+ */
+export function besideBags(floor: Floor, things: number, organizers: number) {
+  if (organizers === 0) return { floor, organizers: [] };
+  const rows = things > floor.piles * 2 ? 2 : 1;
+  const cells = layPiles(rows * floor.piles, organizers, floor);
+  const { y, h } = cells.piles[cells.piles.length - 1];
+  return {
+    floor: { ...floor, height: y + h },
+    organizers: cells.organizers,
+  };
 }

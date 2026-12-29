@@ -36,7 +36,7 @@ const links = {
   ],
 };
 const found = (bagId: string | null) =>
-  looksInBag(bagId, items, links).map((look) => [
+  looksInBag(new Set([bagId]), items, links).map((look) => [
     look.name,
     look.here,
     look.missing,
@@ -98,7 +98,7 @@ describe("a look with choices", () => {
 
   it("still packs for every choice", () => {
     const [dinner] = looksInBag(
-      "roller",
+      new Set(["roller"]),
       [
         thing("dress", "roller", true),
         thing("coat", "roller", true),
