@@ -457,6 +457,20 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "scenery",
+    title: "Change the scenery",
+    summary: "Mountains, a beach, a city",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "path",
+        title: "Tap here, then a postcard",
+        body: "It’s under the pictures, and you see it behind the menu at once. Match my plans lets the app choose again.",
+      },
+    ],
+  },
+  {
     id: "one-kind",
     title: "See only one kind of plan",
     summary: "Just the food, or just the travel",
@@ -635,6 +649,25 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "move-look",
+    title: "Move a look to another day",
+    summary: "Drag it there, and you can undo it",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Drag the look to where it goes",
+        body: "With a finger, hold it a moment first. Drop it on another day, or on a plan’s hanger to wear it there.",
+      },
+      {
+        area: "outfits",
+        title: "Or do it without dragging",
+        body: "Tap the look, then its name at the top. Under Worn to, pick another day, a plan, or a time of day.",
+      },
+    ],
+  },
+  {
     id: "lock-look",
     title: "Keep a finished look as it is",
     summary: "Lock it, so nothing changes by accident",
@@ -715,7 +748,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Or tap what this trip asks for",
-        body: "Under the box are ideas for your weather and plans. Lists, at the end of that row, has ready-made ones, like Snow day. It stays open until you close it.",
+        body: "Under the box are ideas for your weather and plans. Lists, the first in that row, has ready-made ones, like Snow day. It stays open until you close it.",
       },
     ],
   },
@@ -843,7 +876,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Take the souvenirs, too",
-        body: "Tap Souvenir and say who it’s for. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
+        body: "Tap Souvenir and type it in, like “Mug for Mom”. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
       },
     ],
   },
