@@ -1,21 +1,25 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { isShown, shownPart } from "./shown-part";
+import { isAtEnd, isShown, shownPart } from "./shown-part";
 import { keepPlace, keptIn } from "./trip-place";
 
 /** Where a day counts as the one being read: just under the title strip. */
 const LINE_PX = 160;
 
-/** The days now at the reading line: several where they stand side by side. */
+/**
+ * The days now at the reading line: several where they stand side by side.
+ * At the end of the page it is the last ones, which may never get that far.
+ */
 function daysAtLine(): string[] {
+  const line = isAtEnd() ? Infinity : LINE_PX;
   const passed = [...document.querySelectorAll('[id^="day-"]')]
     .filter(isShown)
     .map((part) => ({
       day: part.id.slice("day-".length),
       top: Math.round(part.getBoundingClientRect().top),
     }))
-    .filter(({ top }) => top <= LINE_PX);
+    .filter(({ top }) => top <= line);
   const nearest = Math.max(...passed.map(({ top }) => top));
   return passed.filter(({ top }) => top === nearest).map(({ day }) => day);
 }
