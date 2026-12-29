@@ -14,6 +14,7 @@ import { keepPlace } from "@/features/navigation/trip-place";
 import { useAskedDay } from "@/features/offline/asked-day";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
+import { heightBefore, keepHeight } from "./came-back";
 
 type Strip = ComponentProps<typeof TitleStrip>;
 
@@ -69,7 +70,8 @@ export function DayStrip({
   // The day in the title is the one a plus adds to, also before any scrolling.
   useEffect(() => keepPlace(tripId, { day }), [tripId, day]);
 
-  const height = useOpenOn(openOn, today, (isOpenedDay) =>
+  useEffect(() => keepHeight(tripId), [tripId]);
+  const height = useOpenOn(tripId, openOn, today, (isOpenedDay) =>
     setRead(isOpenedDay ? undefined : dayAtLine(days)),
   );
   useEffect(() => {
@@ -143,6 +145,7 @@ function DayName({ day }: { day: string }) {
  * gives back how far down that is.
  */
 function useOpenOn(
+  tripId: string,
   day: string | undefined,
   today: string | undefined,
   /** Told whether that day was brought up, or the page lay lower already. */
@@ -156,6 +159,8 @@ function useOpenOn(
     const frame = requestAnimationFrame(() => {
       const before = opened.current;
       opened.current = { day };
+      const lower = before ? 0 : heightBefore(tripId);
+      if (lower > 0) window.scrollTo({ top: lower, behavior: "instant" });
       if (before && before.day === day) {
         window.scrollTo({ top: height.current, behavior: "instant" });
         return;
@@ -173,6 +178,6 @@ function useOpenOn(
       onOpen(true);
     });
     return () => cancelAnimationFrame(frame);
-  }, [day]);
+  }, [tripId, day]);
   return height;
 }

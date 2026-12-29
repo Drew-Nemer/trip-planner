@@ -28,6 +28,11 @@ export const SKY_PILL =
 export const SKY_SOFT = "text-[#4a4a55]";
 /** Something wrong, readable on every bar by day and by night. */
 export const SKY_WRONG = "text-[#a3190f]";
+/**
+ * What is still to get for a plan. Months ahead it is only said, in ink; it
+ * turns red in the last week, like what is still to pack (`PackingTone`).
+ */
+export const SKY_TO_GET = "text-[var(--to-pack-ink,#a3190f)]";
 
 /** More people than this on one row would cover the plan's name. */
 export const MOST_STANDING = 2;
