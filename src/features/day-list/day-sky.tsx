@@ -30,6 +30,7 @@ import { formatDrive } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import { formatTime } from "@/lib/dates";
 import {
+  LIST_WIDTH,
   ROW_COLUMNS,
   SKY_BAR,
   SKY_SOFT,
@@ -176,7 +177,7 @@ export function DaySky({
       >
         {/* On a phone the first day's name is in the strip from the start. */}
         <h2
-          className={`relative z-2 mx-auto w-full max-w-155 px-4 font-display text-3xl leading-9 italic ${first ? "max-md:sr-only" : ""}`}
+          className={`${LIST_WIDTH} z-2 px-4 font-display text-3xl leading-9 italic ${first ? "max-md:sr-only" : ""}`}
         >
           {weekday}
           <span className="as-typed ml-2 font-sans text-sm font-bold not-italic">
@@ -185,9 +186,7 @@ export function DaySky({
           </span>
         </h2>
         {above && (
-          <div className="relative z-2 mx-auto w-full max-w-155 px-2.5 pt-1 pb-2.5">
-            {above}
-          </div>
+          <div className={`${LIST_WIDTH} z-2 px-2.5 pt-1 pb-2.5`}>{above}</div>
         )}
       </header>
       <ol>

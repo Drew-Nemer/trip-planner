@@ -33,7 +33,9 @@ type ForWorker =
   /** The next page is wanted from its copy, not from the app. */
   | { type: "slow" }
   /** Save what is out of date, the open page first. */
-  | { type: "keep"; open: string; pages: string[]; only: boolean };
+  | { type: "keep"; open: string; pages: string[]; only: boolean }
+  /** Throw away what is kept of one household. */
+  | { type: "forget"; household: string };
 
 /** Without a `worker` it goes to the one that answers for this page, if any. */
 export function tellWorker(

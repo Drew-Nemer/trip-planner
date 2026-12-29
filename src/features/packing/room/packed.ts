@@ -23,8 +23,12 @@ export const WIDE: Floor = {
 export type Floors = { tall: Floor; wide: Floor };
 export const CASE: Floors = { tall: TALL, wide: WIDE };
 
-/** More would be too small to tap on a phone, sooner with bags in front. */
-export const mostPiles = (organizers: number) => (organizers > 0 ? 8 : 12);
+/**
+ * More would be too small to tap on a phone. One row of small bags in front
+ * leaves room for three rows of piles, and two rows of them for two.
+ */
+export const mostPiles = (organizers: number) =>
+  organizers > TALL.organizers ? 8 : 12;
 
 /** What is in there. The last thing in comes last, so it stays in sight. */
 export function packedOf(items: PackingItem[], leg: Leg) {

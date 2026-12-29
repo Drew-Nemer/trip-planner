@@ -7,6 +7,7 @@ import type {
   ActivityCategory,
   ActivityStatus,
 } from "@/lib/database.types";
+import { addDays } from "@/lib/dates";
 import type { Around } from "./day-in-line";
 import { readLine } from "./line";
 
@@ -35,6 +36,8 @@ export type Picks = {
   length?: number | null;
   /** The day a stay ends. */
   until?: string | null;
+  /** The day the nights without a bed end, unless the words say another. */
+  bareUntil?: string;
   /** Said by where it was started from, not by a button. */
   status?: ActivityStatus;
 };
@@ -46,7 +49,7 @@ export type Picks = {
 export function staying(until: string, picks: Picks): Picks {
   const kind = picks.kind ?? "stay";
   const status = kind === "stay" ? "booked" : undefined;
-  return { until, status, ...picks, kind };
+  return { bareUntil: until, status, ...picks, kind };
 }
 
 /** The plan as it stands while it is being typed. */
@@ -177,7 +180,8 @@ export function readDraft(
   const isTimed = when !== null && "at" in when;
   // "Hike 3 hours" is a hike once there is an hour it starts at.
   const long = isTimed ? read?.long : null;
-  const title = long?.title ?? name;
+  const nights = category === "lodging" ? read?.nights : null;
+  const title = nights?.title ?? long?.title ?? name;
 
   const typedLength = (): number | null => {
     if (long) return long.minutes;
@@ -202,12 +206,17 @@ export function readDraft(
 
   const stays = category === "lodging" && !CHECKING_OUT.test(title);
   const last = around.days.at(-1) ?? null;
+  const usualEnd = (from: string): string | null => {
+    if (nights) return addDays(from, nights.nights);
+    const { bareUntil } = picks;
+    return bareUntil && bareUntil > from ? bareUntil : last;
+  };
   const until =
-    !stays || day === null || last === null || last <= day
+    !stays || day === null || last === null || (last <= day && !nights)
       ? null
       : picks.until !== undefined && (picks.until ?? last) > day
         ? picks.until
-        : last;
+        : usualEnd(day);
 
   return {
     title,

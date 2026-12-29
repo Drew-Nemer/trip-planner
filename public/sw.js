@@ -78,6 +78,10 @@ self.addEventListener("message", (event) => {
   if (data?.type === "keep") event.waitUntil(keep(data));
   if (data?.type === "wait") hold(data.waiting === true);
   if (data?.type === "slow") isCopyWanted = true;
+  if (data?.type === "forget") {
+    const done = () => event.ports[0]?.postMessage("done");
+    event.waitUntil(forget(data.household).then(done));
+  }
 });
 
 /** Built files never change under the same name, so the copy is as good. */
@@ -118,7 +122,7 @@ async function page(event, url) {
       keepThis(response);
       return response;
     } catch {
-      return notKept(await tripsKept(cache, url.pathname));
+      return notKept(HOUSEHOLD.exec(url.pathname)?.[0]);
     }
   }
   if (url.searchParams.has("saved")) return copy;
@@ -167,27 +171,18 @@ async function inTime(request, ms) {
   return new Response(new Blob(pieces), { status, statusText, headers });
 }
 
-/** The list of trips to go back to: the page's own, or the one kept here. */
-async function tripsKept(cache, path) {
-  const own = /^\/s\/[\w-]+/.exec(path)?.[0];
-  if (own) return own;
-  const paths = (await cache.keys()).map(({ url }) => new URL(url).pathname);
-  return paths.find((kept) => /^\/s\/[\w-]+$/.test(kept));
-}
-
-/** Written here in full, because with no signal nothing can be fetched. */
-function notKept(trips) {
-  const words = trips
-    ? "This page isn’t saved here yet. It opens once you’re connected."
-    : "This page opens once you’re connected.";
-  const again = `<a class="${trips ? "quiet" : "big"}" href="">Try again</a>`;
-  const actions = trips
-    ? `<a class="big" href="${trips}">Your saved trips</a>${again}`
-    : again;
+/**
+ * Written here in full, because with no signal nothing can be fetched. On a
+ * page of no household it leads to the trips last opened on this phone, which
+ * only the page itself can look up.
+ */
+function notKept(household) {
+  const actions = `<a class="big" id="trips" href="${household ?? "/"}"${household ? "" : " hidden"}>Your saved trips</a><a class="${household ? "quiet" : "big"}" id="again" href="">Try again</a>`;
   return new Response(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>No signal</title>
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;min-height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:calc(84px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));font:600 16px/22px system-ui,sans-serif;color:#fff;text-align:center;background:url(/offline/night.webp) 0 214px/100% 264px no-repeat,linear-gradient(#15163c,#1f2052 330px,#4c54a3 476px,#7f89c9 540px,#5a62ae)}
 h1{margin:0;font:italic 600 34px/38px "Bodoni 72","Bodoni Moda",Didot,Georgia,serif}
 p{margin:8px auto 0;max-width:320px}
@@ -199,8 +194,12 @@ a{display:flex;align-items:center;justify-content:center;color:inherit;text-deco
 nav{width:100%;max-width:342px;margin:0 auto}
 @media(min-width:768px){body{background:url(/offline/night-wide.webp) 0 calc(50vh - 13rem)/max(100vw,1300px) auto no-repeat,linear-gradient(#15163c,#1f2052 40vh,#545fa9 calc(50vh - 13rem + max(20.3vw,264px)),#7f89c9 calc(50vh - 9rem + max(20.3vw,264px)),#5a62ae)}}
 </style>
-<h1>No signal</h1><p>${words}</p><div><img src="/offline/lodge.webp" alt=""></div><nav>${actions}</nav>
-<script>addEventListener("online",()=>location.reload())</script></html>`,
+<h1>No signal</h1><p>This page isn’t saved here yet. It opens once you’re connected.</p><div><img src="/offline/lodge.webp" alt=""></div><nav>${actions}</nav>
+<script>
+addEventListener("online",()=>location.reload());
+const last=${household ? "null" : `localStorage.getItem("last-space")`};
+if(last)caches.match("/s/"+last,{ignoreVary:true}).then((kept)=>{if(kept){trips.href="/s/"+last;trips.hidden=false;again.className="quiet"}});
+</script></html>`,
     { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
 }

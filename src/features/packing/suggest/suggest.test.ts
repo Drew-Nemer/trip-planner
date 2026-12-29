@@ -314,6 +314,8 @@ describe("a warm week by the sea", () => {
     const { get } = ask(HARBOR, { bags: ["carry_on", "handbag"] });
     expect(get("Zip bag for liquids")?.why).toBe("Carry-on: up to 3.4 oz");
     expect(get("Underwear")?.why).toBe("6 pairs, carry-on");
+    const sorted = ask(HARBOR, { bags: ["carry_on", "zip_bag"] });
+    expect(sorted.names).not.toContain("Zip bag for liquids");
     const checked = ask(HARBOR, { bags: ["carry_on", "suitcase"] });
     expect(checked.get("Underwear")?.why).toBe("8 days, 9 pairs");
     // By car there is room for more.

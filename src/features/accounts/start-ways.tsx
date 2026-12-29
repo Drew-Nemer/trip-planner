@@ -6,11 +6,11 @@ import { ResumeLinks } from "@/components/resume-link";
 import { Sheet } from "@/components/sheet";
 import { startSpaceWith } from "@/features/spaces/actions";
 import { routes } from "@/lib/routes";
-import { signOut } from "./actions";
 import { GoogleWay } from "./google-way";
 import { InviteLine } from "./invite-line";
 import { type Account, getAccount, googleSignInOn } from "./queries";
 import { SignInNotice } from "./sign-in-notice";
+import { SignOut } from "./sign-out";
 import styles from "./start.module.css";
 import { StartPlanning } from "./start-planning";
 
@@ -88,12 +88,7 @@ function SignedIn({ account }: { account: Account }) {
           Signed in as{" "}
           <span className="as-typed break-all">{account.email}</span>
         </span>
-        <ActionButton
-          action={signOut}
-          className="min-h-11 cursor-pointer font-bold underline underline-offset-4"
-        >
-          Sign out
-        </ActionButton>
+        <SignOut spaces={account.spaces.map((space) => space.access_key)} />
       </p>
     </>
   );

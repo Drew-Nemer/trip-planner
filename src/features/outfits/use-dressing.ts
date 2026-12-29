@@ -39,7 +39,7 @@ import { bagForLook, goesInto, type InBag, whereIs } from "./look-bag";
 import { allPacked, isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
 import { typedPieces } from "./sets";
-import { takesPlaceOf } from "./together";
+import { takenOffBy, takesPlaceOf } from "./together";
 import type { InHand } from "./worn-pieces";
 
 /** What there is to dress with, and how each change is kept. */
@@ -337,12 +337,8 @@ export function useDressing({
     if (pieces.length === 0) return;
     const goes = pieces[0].slot;
     const typed = new Set(pieces.map(({ name }) => name.toLowerCase()));
-    const off = wearing
-      .filter(
-        (worn) =>
-          !typed.has(worn.name.toLowerCase()) &&
-          pieces.some((piece) => takesPlaceOf(piece, worn)),
-      )
+    const off = takenOffBy(pieces, wearing)
+      .filter((worn) => !typed.has(worn.name.toLowerCase()))
       .map((worn) => worn.id);
     const before: Step = { worn: on, choice: shown };
     step(before);

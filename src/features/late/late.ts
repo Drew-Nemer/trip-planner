@@ -71,10 +71,19 @@ export type LateTrouble = {
 /** A departure they still make, with less time to spare than planned. */
 export type LateTight = { id: string; title: string; left: number };
 
+/** A plan to leave out for the sake of what won't wait. */
+export type LateSkip = {
+  id: string;
+  title: string;
+  /** What they are on time for without it, or null when only less late. */
+  makes: { title: string; at: string } | null;
+};
+
 export type Late = {
   moves: LateMove[];
   troubles: LateTrouble[];
   tight: LateTight[];
+  skip: LateSkip | null;
 };
 
 /** Free time counts as nearly used up this long before the next plan. */
@@ -234,6 +243,9 @@ const SOMEBODY = "";
  * With nothing under way, they are late for the next plan by all of it. Two
  * people who do different things are each late on their own: only a plan they
  * share makes one wait for the other.
+ *
+ * When something would be missed only for a plan that comes before it, leaving
+ * that plan out is what to do, not moving it on top of the other.
  */
 export function runLate(
   stops: LateStop[],
@@ -242,7 +254,45 @@ export function runLate(
   /** Who is late, or null for everyone. */
   who: string | null = null,
 ): Late {
-  const late: Late = { moves: [], troubles: [], tight: [] };
+  const late = runThrough(stops, now, minutes, who, null);
+  const missed = late.troubles.find(({ why }) => WONT_WAIT.has(why));
+  if (!missed) return late;
+  const wontWait = stops.find((stop) => stop.id === missed.id);
+  if (!wontWait) return late;
+  // The last one before it first: what comes earlier they may be on time for.
+  for (const { id, title, from, to } of late.moves.toReversed()) {
+    const stop = stops.find((one) => one.id === id);
+    if (from.start_time === to.start_time || !stop) continue;
+    if (stop.start >= wontWait.start || !meet(stop, wontWait)) continue;
+    const without = runThrough(stops, now, minutes, who, id);
+    const still = without.troubles.find((one) => one.id === missed.id);
+    if (!still) {
+      const makes = { title: missed.title, at: missed.at };
+      return { ...without, skip: { id, title, makes } };
+    }
+    // A table may be held for a few minutes, but a train is gone.
+    if (missed.why === "booked" && still.arrive < missed.arrive) {
+      return { ...without, skip: { id, title, makes: null } };
+    }
+  }
+  return late;
+}
+
+const WONT_WAIT: ReadonlySet<LateTrouble["why"]> = new Set([
+  "booked",
+  "timetable",
+  "ride",
+]);
+
+function runThrough(
+  stops: LateStop[],
+  now: number,
+  minutes: number,
+  who: string | null,
+  /** The id of a plan that is left out. */
+  leftOut: string | null,
+): Late {
+  const late: Late = { moves: [], troubles: [], tight: [], skip: null };
   const rest = restOfToday(stops, now);
   const named = everyoneIn(rest);
   const people = new Map(
@@ -295,7 +345,13 @@ export function runLate(
       });
     };
 
-    if (behind === 0) {
+    if (id === leftOut) {
+      // They are free from when it would have begun.
+      for (const one of going) {
+        one.behind = behind;
+        one.free = Math.max(one.free ?? 0, stop.begins);
+      }
+    } else if (behind === 0) {
       after(0);
     } else if (isUnderWay) {
       if (slot.end_time && !fixed) {

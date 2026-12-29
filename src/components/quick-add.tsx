@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useId, useRef, useState, useTransition } from "react";
+import { type ReactNode, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
 import { saved } from "./save-failed";
 import { useKeptLine } from "./use-kept";
@@ -34,7 +34,6 @@ export function QuickAdd({
   aside,
   leads = false,
   line = false,
-  suggestions,
   suggest,
   preview,
   empty,
@@ -55,11 +54,10 @@ export function QuickAdd({
   leads?: boolean;
   /** The pale last row of a list, to type the next one without a panel. */
   line?: boolean;
-  /** Offered as autocomplete while typing. */
-  suggestions?: string[];
   /**
    * Guesses for the piece being typed, shown as chips under the box. A tap
-   * on one adds everything typed so far with that guess in place.
+   * on one adds everything typed so far with that guess in place. Not the
+   * browser's own list: Safari keeps Enter for that, and nothing is added.
    */
   suggest?: (typed: string) => string[];
   /** Shown under the box for the piece being typed, such as its picture. */
@@ -77,7 +75,6 @@ export function QuickAdd({
   const [value, setValue] = useKeptLine(part);
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement | null>(null);
-  const listId = useId();
 
   function add(text: string) {
     setValue("");
@@ -127,15 +124,7 @@ export function QuickAdd({
         aria-label={label}
         enterKeyHint="done"
         autoComplete="off"
-        list={suggestions ? listId : undefined}
       />
-      {suggestions && (
-        <datalist id={listId}>
-          {suggestions.map((suggestion) => (
-            <option key={suggestion} value={suggestion} />
-          ))}
-        </datalist>
-      )}
       {aside}
       <button
         type="submit"
@@ -156,7 +145,6 @@ export function QuickAdd({
   return (
     <div>
       {form}
-      {typed.trim() ? preview?.(typed.trim(), value) : empty}
       {guesses.length > 0 && (
         <ul
           aria-label="Suggestions"
@@ -166,7 +154,7 @@ export function QuickAdd({
             <li key={guess} className="shrink-0">
               <button
                 type="button"
-                className="chip press cursor-pointer"
+                className="chip press min-h-11 cursor-pointer"
                 // Keeps the keyboard up: the box never loses the cursor.
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => add(before + guess)}
@@ -178,6 +166,7 @@ export function QuickAdd({
           ))}
         </ul>
       )}
+      {typed.trim() ? preview?.(typed.trim(), value) : empty}
     </div>
   );
 }
