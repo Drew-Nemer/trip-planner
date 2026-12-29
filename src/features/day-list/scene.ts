@@ -83,6 +83,21 @@ export const WORTH_SAYING = 60;
 const LATE_START = 11 * 60;
 /** After this nobody is offered the rest of the evening. */
 const LATE = 21 * 60;
+/** The first hour offered for a plan. It still leaves room for breakfast. */
+const GETTING_GOING = 8 * 60;
+
+/**
+ * The hour a new plan in this free time is offered. A free morning is drawn
+ * from first light on, and nobody plans to begin then.
+ */
+export function offeredAt({
+  at,
+  until,
+  first,
+}: Pick<OpenRow, "at" | "until" | "first">): number {
+  const slow = first && (until === null || until > GETTING_GOING);
+  return slow ? Math.max(at, GETTING_GOING) : at;
+}
 
 /**
  * About when they are done with the plans that have no hour, only a part of

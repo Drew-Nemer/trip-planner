@@ -4,6 +4,7 @@ import {
   type LineRow,
   laySky,
   type OpenRow,
+  offeredAt,
   openHeight,
   type SceneRow,
   saysFree,
@@ -61,6 +62,24 @@ const saturday: SceneRow[] = [
   line("ready", "18:30"),
   bar("dinner", "19:30", "21:30"),
 ];
+
+describe("the hour a plan in free time is offered", () => {
+  const morning = { ...open("morning", "06:28", "11:00"), first: true };
+
+  it("is not first light, on a free morning or a free day", () => {
+    expect(offeredAt(morning)).toBe(at("08:00"));
+    expect(offeredAt({ ...morning, until: null })).toBe(at("08:00"));
+  });
+
+  it("is when the free time begins, once the day is under way", () => {
+    expect(offeredAt(open("free", "07:30", "11:00"))).toBe(at("07:30"));
+    expect(offeredAt({ ...morning, at: at("09:20") })).toBe(at("09:20"));
+  });
+
+  it("stays inside a morning that is over by then", () => {
+    expect(offeredAt({ ...morning, until: at("07:45") })).toBe(morning.at);
+  });
+});
 
 describe("the ends of a day", () => {
   it("offers a whole empty day", () => {
