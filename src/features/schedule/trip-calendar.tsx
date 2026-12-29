@@ -17,7 +17,7 @@ import { listStops } from "@/features/stops/queries";
 import { type Leg, layOutRoute, legOn } from "@/features/stops/route";
 import { getTrip } from "@/features/trips/queries";
 import { getRouteForecast } from "@/features/weather/forecast";
-import { townFor } from "@/features/weather/town-for";
+import { townFor, withoutTown } from "@/features/weather/town-for";
 import { visitorNow } from "@/lib/visitor-clock";
 import { Calendar } from "./calendar";
 import type { CalendarPlace } from "./calendar-plan";
@@ -125,6 +125,10 @@ export async function TripCalendar({
       })}
       places={places}
       weatherFor={forecast?.place ?? null}
+      noTown={withoutTown(
+        legs.map(({ stop }) => stop.place),
+        activities,
+      )}
       nowOnServer={now}
       isPhoneOnServer={/mobile/i.test(sent.get("user-agent") ?? "")}
       withLooks={withLooks}
