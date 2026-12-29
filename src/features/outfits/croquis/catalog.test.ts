@@ -41,6 +41,20 @@ describe("what a name asks for", () => {
     ["Black fascinator", { style: "fascinator" }],
     ["Zip-up hoodie", { hood: true, closed: true }],
     ["Open zip-up hoodie", { hood: true, closed: false }],
+    ["Brown leather briefcase", { draw: "bag", color: "#7a5236" }],
+    ["Satin slip skirt", { draw: "skirt", shape: "pencil" }],
+    ["Black slip", { draw: "dress", under: true }],
+    ["White slip-on sneakers", { draw: "shoes", style: "sneakers" }],
+    ["Black lace teddy", { body: true, neck: "straps", material: "lace" }],
+    ["Teddy coat", { style: "coat", material: "fuzzy" }],
+    ["Floral kimono", { style: "cardigan", closure: "none", sleeves: true }],
+    ["Kilt", { draw: "skirt", shape: "pleated", print: "plaid" }],
+    ["Undershirt", { sleeve: "short", color: "#fbf9f3" }],
+    ["Tuxedo shirt", { neck: "collar", color: "#fbf9f3" }],
+    ["Navy Fair Isle sweater", { print: "fairisle", sleeve: "long" }],
+    ["Hawaiian shirt", { print: "floral", sleeve: "short" }],
+    ["Black blazer dress", { draw: "dress", neck: "v", sleeve: "long" }],
+    ["Harem pants", { leg: "jogger" }],
   ])("%s", (name, asked) => {
     expect(look(name)).toMatchObject(asked);
   });
