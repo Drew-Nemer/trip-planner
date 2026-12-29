@@ -748,7 +748,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Or tap what this trip asks for",
-        body: "Under the box are ideas for your weather and plans. Lists, at the end of that row, has ready-made ones, like Snow day. It stays open until you close it.",
+        body: "Under the box are ideas for your weather and plans. Lists, the first in that row, has ready-made ones, like Snow day. It stays open until you close it.",
       },
     ],
   },
