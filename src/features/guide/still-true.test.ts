@@ -30,6 +30,7 @@ const NAMES = [
   "Way back",
   "Fill in every detail",
   "Path",
+  "Now",
   "Calendar",
   "Overview",
   "Add this trip to my calendar",
@@ -45,9 +46,15 @@ const NAMES = [
   "Add a bag",
   "Left to pack",
   "Pack to go home",
+  "Pack up",
+  "The rest is packed",
+  "Everything’s in",
+  "Souvenir",
+  "Directions",
   "All trips and new trip",
-  "Profile",
-  "Copy invite link",
+  "Invite someone",
+  "Send the link",
+  "Copy the invite",
 ];
 
 const SRC = join(process.cwd(), "src");

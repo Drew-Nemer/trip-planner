@@ -29,6 +29,9 @@ const drive = (
 
 const timing = (fields: Partial<PlanTiming>): PlanTiming => ({
   travelMinutes: 10,
+  guess: false,
+  spareMinutes: 10,
+  departs: null,
   from: "Pine Lodge",
   leaveBy: null,
   getReadyBy: null,

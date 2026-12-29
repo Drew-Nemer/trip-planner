@@ -1,0 +1,879 @@
+/* Leaving a place: a small house cut open, a light on in every room that
+   still needs a look. The numbers are the drawing's, for a 390 px phone. */
+
+.screen {
+  --pad: 0.625rem;
+  /* The house, and on a computer the shelf and the button under it. */
+  --house: min(100vw - 1rem, 34rem);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  /* The eaves stick out over the sides of a phone. */
+  overflow-x: clip;
+  padding: max(var(--pad), var(--safe-top)) 0
+    max(1.5rem, env(safe-area-inset-bottom) + 0.5rem);
+  color: #fff;
+}
+.scenery {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+}
+/* The evening picture with the light taken out of it. */
+.night {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#25235f, #4a49a0 38%, #5a5cb4 60%, #5458ae);
+  mix-blend-mode: multiply;
+}
+
+/* ---- The strip ---------------------------------------------------------- */
+
+.strip {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  width: calc(100% - 2 * var(--pad));
+  min-height: 3.5rem;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 1.375rem;
+  background: rgb(20 18 38 / 0.6);
+  padding: 0.25rem 1rem 0.25rem 0.25rem;
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+}
+.strip[data-pale] {
+  border-color: rgb(255 255 255 / 0.85);
+  background: rgb(255 255 255 / 0.66);
+  color: #111114;
+}
+.strip:has(> .undo) {
+  padding-right: 0.5rem;
+}
+.close {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+}
+.title {
+  overflow: hidden;
+  font-family: var(--font-bodoni), "Bodoni Moda", Didot, serif;
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title[data-long] {
+  font-size: 1.1875rem;
+}
+.line {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.left {
+  flex: none;
+  margin-left: auto;
+  text-align: right;
+  font-size: 1.3125rem;
+  font-weight: 800;
+  line-height: 1.375rem;
+  font-variant-numeric: tabular-nums;
+}
+.left small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1rem;
+}
+.left[data-soon] {
+  margin-right: -0.5rem;
+  border-radius: 0.875rem;
+  background: #c22e18;
+  padding: 0.25rem 0.625rem;
+}
+
+.undo {
+  min-height: 2.75rem;
+  flex: none;
+  cursor: pointer;
+  border-radius: 0.9375rem;
+  background: #fff;
+  color: #111114;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* ---- The house ---------------------------------------------------------- */
+
+.place {
+  position: relative;
+  display: flex;
+  width: var(--house);
+  min-height: 22rem;
+  flex: 1 1 auto;
+  flex-direction: column;
+  max-height: calc(var(--house) * 1.42 + 2.375rem);
+  padding-top: 0.625rem;
+}
+.roof {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 1.875rem;
+  flex: none;
+  margin: 0 -0.75rem -0.125rem;
+  --edge: #b98b52;
+  --top: #d8b47c;
+}
+.roof[data-snow] {
+  --edge: #ccd7f4;
+  --top: #e7ebff;
+}
+.roof svg {
+  display: block;
+  width: 3.5rem;
+  height: 100%;
+  flex: none;
+}
+.roof svg:nth-child(2) {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+  margin: 0 -1px;
+}
+.roof svg:last-child {
+  transform: scaleX(-1);
+}
+.frame {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  grid-template-areas: "plug bathroom" "bed closet" "safe fridge";
+  gap: 0.375rem;
+  border-radius: 4px 4px 10px 10px;
+  background: linear-gradient(
+    120deg,
+    #e9d2aa,
+    #d9b67e 42%,
+    #e6c590 70%,
+    #dcb67d
+  );
+  padding: 0.375rem;
+  box-shadow:
+    0 0 0 1px rgb(50 36 40 / 0.55),
+    0 26px 44px -18px rgb(20 16 50 / 0.7);
+}
+
+/* ---- A room ------------------------------------------------------------- */
+
+.room {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.room[data-lit] {
+  z-index: 1;
+}
+.dark {
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.face,
+.face > button {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.face > button {
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  border-radius: 7px;
+  cursor: pointer;
+  background: #1c1830;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.room[data-lit] .face > button {
+  box-shadow: 0 0 34px 2px rgb(255 196 110 / 0.4);
+}
+.face > button:focus-visible,
+.plate:focus-visible,
+.tile:focus-visible,
+.name:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+/* The whole drawing, as large as it takes to fill the room. */
+.stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, 100cqh * 736 / 672);
+  aspect-ratio: 736 / 672;
+  translate: -50% -50%;
+}
+.stage > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.on {
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+[data-lit] > .face .on,
+[data-lit] > .stage .on {
+  opacity: 1;
+}
+.thing {
+  position: absolute;
+  left: calc(var(--x) / 184 * 100%);
+  top: calc(var(--y) / 168 * 100%);
+  width: calc(var(--w) / 184 * 100%);
+  height: calc(var(--h) / 168 * 100%);
+  --thing-card: rgb(255 253 248 / 0.92);
+  color: #3a3150;
+}
+.thing > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.plate {
+  position: absolute;
+  top: 0.375rem;
+  left: 0.4375rem;
+  z-index: 1;
+  display: flex;
+  max-width: calc(100% - 0.875rem);
+  height: 1.625rem;
+  cursor: pointer;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.5rem;
+  background: rgb(38 30 48 / 0.82);
+  padding: 0 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* 44 px to touch, however small it looks. */
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: -0.375rem -0.4375rem -0.75rem;
+}
+.room:not([data-lit]) .plate {
+  background: rgb(38 32 60 / 0.72);
+  color: #d5d2e6;
+}
+.count {
+  color: #ffd79a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- One room opened ---------------------------------------------------- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: rgb(20 16 50 / 0.5);
+}
+.opened {
+  position: absolute;
+  z-index: 2;
+  top: 2.375rem;
+  left: 0;
+  width: 100%;
+  max-height: calc(100% - 2.375rem);
+  aspect-ratio: 374 / 344;
+  container-type: size;
+  overflow: hidden;
+  border: 6px solid #e2c18b;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px rgb(50 36 40 / 0.55),
+    0 30px 50px -16px rgb(10 8 40 / 0.8);
+  animation: open 200ms ease-out;
+}
+@keyframes open {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+.openedPlate {
+  position: absolute;
+  top: 0.5625rem;
+  left: 0.625rem;
+  z-index: 2;
+  display: flex;
+  height: 2rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.625rem;
+  background: rgb(38 30 48 / 0.86);
+  padding: 0 0.8125rem;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+.shut {
+  position: absolute;
+  top: 0.1875rem;
+  right: 0.25rem;
+  z-index: 2;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  cursor: pointer;
+  place-items: center;
+}
+.shut > span {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(38 30 48 / 0.86);
+}
+.look {
+  position: absolute;
+  inset: auto 0.75rem 0.75rem;
+  z-index: 1;
+  width: fit-content;
+  margin-inline: auto;
+  border-radius: 0.625rem;
+  background: rgb(38 30 48 / 0.86);
+  padding: 0.375rem 0.75rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.pick {
+  cursor: pointer;
+  transition: opacity 150ms ease-out;
+}
+.opened[data-picking] .pick:not([data-picked]) {
+  opacity: 0.45;
+}
+.name {
+  position: absolute;
+  left: calc(var(--x) / 184 * 100%);
+  top: calc(var(--y) / 168 * 100%);
+  max-width: 45%;
+  cursor: pointer;
+  translate: -50% 0;
+  overflow: hidden;
+  border-radius: 0.4375rem;
+  background: rgb(38 30 48 / 0.86);
+  padding: 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name[data-picked],
+.cell[data-picked] .cellName {
+  background: #fff;
+  color: #111114;
+}
+/* More things than have a spot: all of them, side by side. */
+.many {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
+  align-content: start;
+  gap: 0.625rem 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(38 30 48 / 0.34);
+  padding: 3.25rem 0.375rem 4.75rem;
+}
+.cell {
+  display: flex;
+  width: 100%;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  --thing-card: rgb(255 253 248 / 0.92);
+}
+.cellPicture {
+  display: grid;
+  width: 100%;
+  height: 4rem;
+  place-items: center;
+  color: #3a3150;
+}
+.cellPicture > span {
+  width: 4.5rem;
+  height: 4rem;
+}
+.cellPicture > span > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cellName {
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 0.4375rem;
+  background: rgb(38 30 48 / 0.86);
+  padding: 0.0625rem 0.4375rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.pill {
+  position: absolute;
+  bottom: 0.875rem;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  width: max-content;
+  translate: -50% 0;
+  gap: 0.25rem;
+  border-radius: 1.125rem;
+  background: #fff;
+  padding: 0.3125rem;
+  box-shadow: 0 14px 26px -8px rgb(20 16 50 / 0.65);
+  animation: open 140ms ease-out;
+}
+.pill button {
+  min-height: 2.75rem;
+  cursor: pointer;
+  border-radius: 0.875rem;
+  padding: 0 0.875rem;
+  color: #111114;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.pill button:first-child {
+  background: #111114;
+  color: #fff;
+}
+
+/* ---- The shelf and the button ------------------------------------------- */
+
+.foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: calc(100% - 2 * var(--pad));
+  max-width: var(--house);
+  flex: none;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding-top: 0.625rem;
+}
+.shelf {
+  min-width: 0;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 1.375rem;
+  background: rgb(44 45 104 / 0.86);
+  padding: 0.5rem 0.625rem;
+}
+.shelf h2 {
+  padding: 0.125rem 0.25rem 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}
+.tiles {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+.tiles ul {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 0.375rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.tiles li {
+  min-width: 4.75rem;
+  flex: 1 0 auto;
+  max-width: 7.5rem;
+}
+.tile {
+  display: flex;
+  width: 100%;
+  min-height: 5rem;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 0.875rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  --thing-card: rgb(255 253 248 / 0.92);
+}
+button.tile {
+  cursor: pointer;
+}
+.tile small {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1rem;
+  color: #dcdcf0;
+}
+.tilePicture {
+  display: grid;
+  width: 4rem;
+  height: 2.875rem;
+  grid-template: 100% / 100%;
+  margin-bottom: 0.1875rem;
+  place-items: center;
+  color: #3a3150;
+}
+.tilePicture > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* A figure from the head to the waist. */
+.lookPicture {
+  display: flex;
+  width: 4rem;
+  height: 2.875rem;
+  margin-bottom: 0.1875rem;
+  justify-content: center;
+  overflow: hidden;
+}
+.lookPicture > * {
+  height: 8.5rem;
+  flex: none;
+}
+.tile[data-in] .tilePicture {
+  opacity: 0.55;
+}
+.tileName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add {
+  width: 4.5rem;
+  flex: none;
+}
+.dashed {
+  display: grid;
+  width: 3.875rem;
+  height: 2.875rem;
+  margin-bottom: 0.1875rem;
+  place-items: center;
+  border: 1.5px dashed rgb(255 255 255 / 0.75);
+  border-radius: 0.875rem;
+}
+.shelf.none {
+  padding: 0.875rem 1rem;
+}
+.none {
+  align-self: center;
+  flex: 1;
+  padding: 0 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: #dcdcf0;
+}
+.main {
+  display: grid;
+  width: 100%;
+  min-height: 3.875rem;
+  flex: none;
+  cursor: pointer;
+  place-items: center;
+  border-radius: 1.375rem;
+  background: #fff;
+  color: #111114;
+  font-size: 1.125rem;
+  font-weight: 700;
+  box-shadow: 0 14px 30px -14px rgb(20 16 50 / 0.6);
+  transition: scale 150ms var(--spring);
+}
+.main:active {
+  scale: 0.98;
+}
+.main:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+/* ---- All in ------------------------------------------------------------- */
+
+.outside {
+  position: relative;
+  width: 100%;
+  max-width: 34rem;
+  min-height: 19rem;
+  /* From nothing, or the units below do not see how high it becomes. */
+  flex: 1 1 0;
+  container-type: size;
+}
+.building,
+.building img {
+  position: absolute;
+}
+.building {
+  right: -1cqw;
+  bottom: 31cqh;
+  width: min(62cqw, 50cqh);
+}
+.building[data-alone] {
+  right: auto;
+  left: 50%;
+  translate: -50% 0;
+}
+.building img {
+  inset: auto 0 0;
+  width: 100%;
+  height: auto;
+}
+.building img:first-child {
+  position: relative;
+}
+.people {
+  position: absolute;
+  bottom: 24cqh;
+  left: 10cqw;
+  display: flex;
+  height: min(58cqh, 104cqw);
+  gap: 0.25rem;
+}
+.people > * {
+  filter: drop-shadow(0 6px 4px rgb(40 30 70 / 0.25));
+}
+.bags {
+  position: absolute;
+  inset: auto 4cqw 1.5cqh;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-evenly;
+  gap: 0.5rem;
+  --unit: min(24cqh, 30cqw / var(--fit, 1));
+}
+.bag {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  filter: drop-shadow(0 7px 5px rgb(40 30 70 / 0.28));
+}
+.bag img {
+  display: block;
+  width: auto;
+  height: calc(var(--unit) * var(--tall));
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+/* A bag in its own color: its picture without one, and the color laid on. */
+.bag[data-color] img {
+  filter: grayscale(1) brightness(1.55);
+}
+.bag[data-color]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color);
+  mix-blend-mode: multiply;
+  -webkit-mask: var(--shape) bottom / contain no-repeat;
+  mask: var(--shape) bottom / contain no-repeat;
+}
+.ready {
+  position: relative;
+  width: 100%;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 1.375rem;
+  background: rgb(255 255 255 / 0.8);
+  padding: 0.75rem 1rem;
+  color: #111114;
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+.facts {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+/* How far they are, for whoever likes to say so. */
+.steps {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.625rem 0 -0.25rem;
+  border-top: 1px solid rgb(17 17 20 / 0.12);
+  padding-top: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.steps button {
+  display: grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  flex: none;
+  cursor: pointer;
+  place-items: center;
+}
+.steps .say {
+  margin-left: auto;
+  border: 1.5px solid #111114;
+  border-radius: 0.9375rem;
+  padding: 0 0.75rem;
+}
+.facts .title {
+  font-size: 1.875rem;
+  line-height: 2.125rem;
+}
+.buttons {
+  display: flex;
+  gap: 0.625rem;
+}
+.buttons > * {
+  flex: 1;
+}
+.buttons > [data-dark] {
+  flex: 2;
+  background: #111114;
+  color: #fff;
+}
+
+/* ---- Wider than it is tall ---------------------------------------------- */
+
+@media (min-width: 48rem) and (max-aspect-ratio: 1 / 1) {
+  .screen {
+    --house: min(100vw - 3rem, (100dvh - 20rem) * 0.76);
+  }
+}
+@media (min-width: 40rem) and (min-aspect-ratio: 1 / 1) {
+  .screen {
+    --pad: 0.75rem;
+    --house: clamp(34rem, (100dvh - 19.5rem) * 1.755, min(70rem, 100vw - 3rem));
+  }
+  .strip {
+    padding-inline: 0.75rem 1.25rem;
+    min-height: 3.75rem;
+  }
+  .words {
+    display: flex;
+    align-items: baseline;
+    gap: 0.875rem;
+  }
+  .strip .title {
+    font-size: 1.625rem;
+    line-height: 2rem;
+  }
+  .line {
+    font-size: 0.9375rem;
+  }
+  .left,
+  .left small {
+    display: inline;
+    font-size: 1.1875rem;
+    font-weight: 800;
+  }
+  .place {
+    min-height: 21rem;
+    max-height: calc(var(--house) / 1.755 + 4.875rem);
+    padding-top: 2rem;
+  }
+  .roof {
+    height: 2.875rem;
+  }
+  .frame {
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+    grid-template-areas: "bed closet bathroom" "plug safe fridge";
+  }
+  .opened {
+    top: 4.75rem;
+    right: 0;
+    left: 0;
+    width: auto;
+    height: calc(100% - 4.75rem);
+    max-height: none;
+    margin-inline: auto;
+    aspect-ratio: 736 / 672;
+  }
+  .foot {
+    flex-direction: row;
+    align-items: center;
+    gap: 1.25rem;
+    padding-top: 1.875rem;
+  }
+  .foot > .shelf {
+    flex: 3;
+  }
+  .foot > .main {
+    flex: 2;
+  }
+  .outside {
+    max-width: 56rem;
+  }
+  .building {
+    right: 8cqw;
+    width: min(38cqw, 50cqh);
+  }
+  .people {
+    left: 16cqw;
+    height: 66cqh;
+  }
+  .foot[data-out] {
+    max-width: 56rem;
+  }
+  .foot[data-out] > * {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .on,
+  .main,
+  .pick {
+    transition: none;
+  }
+  .opened,
+  .pill {
+    animation: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .strip {
+    background: #1b1930;
+  }
+  .strip[data-pale],
+  .ready {
+    background: #fff;
+  }
+}

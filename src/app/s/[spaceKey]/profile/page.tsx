@@ -62,7 +62,7 @@ export default async function ProfilePage({
             title="Profile"
             line={space.name}
             add={
-              <AddButton adds="Add" title="Add to the household">
+              <AddButton title="Add to the household">
                 <AddChoices
                   choices={[
                     {

@@ -169,7 +169,8 @@ function PartRail({ rod, head }: RailLooks) {
         })}
         {pieces.length === 0 && (
           <p className="grid h-[86px] flex-1 place-items-center px-4 text-center text-sm font-semibold">
-            Nothing here yet. “+ Item” adds something and puts it on her.
+            Nothing here yet. The + at the top adds something and puts it on
+            her.
           </p>
         )}
       </>
@@ -199,13 +200,19 @@ function PartRail({ rod, head }: RailLooks) {
   );
 }
 
-/** Nothing on yet: what suits the plan hangs first, then all the rest. */
+/**
+ * A look dressed from nothing: what suits the plan hangs first, then all the
+ * rest. It stays while piece after piece goes on, so the shoes are as near as
+ * the dress was.
+ */
 function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
   const room = useRoom();
   return (
     <ForThePlan occasion={occasion}>
       {({ first, rest, heading }) => {
-        const pieces = [...first, ...rest];
+        const pieces = [...first, ...rest].filter(
+          (piece) => !room.on.includes(piece.id),
+        );
         const names = shortNames(pieces);
         return (
           <HangerRail
@@ -219,7 +226,7 @@ function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
             head={
               looks.head ?? (
                 <>
-                  {heading}
+                  {room.chosen ? <Chosen /> : heading}
                   <span className="flex-1" />
                   <ClosetMenu />
                 </>

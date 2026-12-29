@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { TitleBarLoading } from "@/features/navigation/title-bar-loading";
+import carousel from "../carousel/carousel.module.css";
 import { EmptyRoom } from "../room/scenery";
 import { Bay, Bays } from "./bay";
 
@@ -18,6 +19,14 @@ const EmptyShelves = () => (
         ))}
       </Bays>
     </div>
+  </>
+);
+
+/** The sky and the ground, before the place is known. */
+const EmptyCarousel = () => (
+  <>
+    <TitleBarLoading />
+    <div className={carousel.stage} aria-busy />
   </>
 );
 
@@ -53,11 +62,14 @@ function At({ children }: { children: ReactNode }) {
   const search = useSearchParams();
   const at = search.has("look")
     ? "stage"
-    : search.has("day") || search.has("days")
-      ? "shelves"
-      : "start";
+    : search.get("view") === "carousel"
+      ? "carousel"
+      : search.has("day") || search.has("days")
+        ? "shelves"
+        : "start";
   const empty = {
     stage: <EmptyRoom />,
+    carousel: <EmptyCarousel />,
     shelves: <EmptyShelves />,
     start: <EmptyOutfits />,
   };

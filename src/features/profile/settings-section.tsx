@@ -111,7 +111,7 @@ export function SettingsSection({
       </Setting>
 
       <Setting id="about" title="Feedback and privacy">
-        <SupportLinks />
+        <SupportLinks spaceKey={spaceKey} />
       </Setting>
     </ul>
   );

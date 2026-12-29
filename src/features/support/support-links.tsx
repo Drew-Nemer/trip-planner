@@ -6,15 +6,20 @@ import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { SendButton } from "@/components/kit/motion";
 import { Sheet } from "@/components/sheet";
+import { routes } from "@/lib/routes";
 import { feedbackText } from "./feedback";
 
 const ROW =
   "flex min-h-12 w-full cursor-pointer items-center gap-3 border-b border-border text-left font-medium";
 
-/** The end of the settings: say what is wrong, who made this, what is kept. */
-export function SupportLinks() {
+/** The end of the settings: get a trip back, say what is wrong, who made this. */
+export function SupportLinks({ spaceKey }: { spaceKey: string }) {
   return (
     <div className="mt-2">
+      <Link href={routes.copies(spaceKey)} className={ROW}>
+        <span className="flex-1">Deleted trips and copies</span>
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </Link>
       <Sheet
         title="Send feedback"
         triggerClassName={ROW}

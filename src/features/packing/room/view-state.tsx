@@ -50,7 +50,8 @@ export function RoomView({
 
   const go = useCallback<Go>(
     (change, { push = false } = {}) => {
-      const next = { ...wanted.current, ...change };
+      // Another bag, or another way to look at this one, starts with it whole.
+      const next = { ...wanted.current, pile: null, ...change };
       wanted.current = next;
       const href = `${pathname}${roomQuery(next)}`;
       startTransition(() => {

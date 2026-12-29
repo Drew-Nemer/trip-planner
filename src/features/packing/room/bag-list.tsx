@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, Undo2 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
-import { BAGS, frost, PackCount, PackShelf } from "@/components/kit/day";
+import { frost, PackCount, PackShelf } from "@/components/kit/day";
 import { DragPiece, SwipeRow } from "@/components/kit/motion";
 import type { OutfitLinks } from "@/features/outfits/queries";
 import { PersonTag } from "@/features/spaces/person-tag";
@@ -23,11 +23,11 @@ import {
 import { looksInBag, looksWearing } from "../looks";
 import { SelectAll, Selectable, usePacking } from "../selection";
 import { findThings, isDraft } from "../typing";
+import { BagPicture } from "./bag-picture";
 import { useFirstTime } from "./first-time";
 import { LookFigure } from "./look-figure";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
-import { standsAs } from "./standing";
 import type { RoomGroup } from "./state";
 import { artFor } from "./thing-art";
 import { Offer, TypeIn } from "./type-in";
@@ -71,6 +71,7 @@ export function BagList({
   bag,
   people,
   links,
+  days,
   typing,
   leftBehind,
   onEdit,
@@ -81,6 +82,8 @@ export function BagList({
   bag: Bag | null;
   people: Person[];
   links: OutfitLinks;
+  /** The day each look is first worn. */
+  days: Record<string, string>;
   typing: Typing;
   /** On the way home: things that were never ticked on the way there. */
   leftBehind: ReadonlySet<string>;
@@ -105,7 +108,16 @@ export function BagList({
       : [];
   const inOrder: Block[] =
     state.view === "looks"
-      ? byLook(shown, all, bag, links, people)
+      ? byLook(
+          shown,
+          // A look needs all of its pieces, whichever bag they go in.
+          bag && !finding ? filterByShow(all, state.show) : shown,
+          all,
+          bag,
+          links,
+          days,
+          people,
+        )
       : layOutPacking(shown, LAYOUTS[state.group], people, {
           bags: bag ? [bag] : bags,
           sort: state.sort,
@@ -147,8 +159,6 @@ export function BagList({
     .flatMap(({ sections }) => sections.flatMap(({ items }) => items))
     .find((item) => !item.packed)?.id;
   const [nudge] = useFirstTime("swipe-to-pack", Boolean(first) && !selecting);
-  const picture = BAGS[bag ? standsAs(bag) : "suitcase"];
-
   const nameOf = (lookId: string) =>
     links.outfits.find(({ id }) => id === lookId)?.name;
   /** `under` is the heading, which a row need not say again. */
@@ -162,9 +172,7 @@ export function BagList({
         .filter(({ id, name }) => id !== under || name !== nameOf(under))
         .map(({ name }) => name)}
       note={
-        leftBehind.has(item.id) && !item.packed
-          ? "Not ticked on the way there"
-          : undefined
+        leftBehind.has(item.id) && !item.packed ? "Left at home?" : undefined
       }
       showOwner={
         state.group !== "person" &&
@@ -172,14 +180,15 @@ export function BagList({
         people.length > 1 &&
         item.person_id !== bag?.person_id
       }
-      showBag={under === "elsewhere" || (!bag && state.group !== "bag")}
+      // A look's pieces can be in other bags than the one being looked at.
+      showBag={bag ? item.bag_id !== bag.id : state.group !== "bag"}
       nudge={nudge && item.id === first}
       onEdit={() => onEdit(item.id)}
     />
   );
 
   return (
-    <div className={styles.list} data-foot="count">
+    <div className={styles.list} data-foot={selecting ? "picking" : "count"}>
       <RoomPicture />
       {all.length === 0 ? (
         empty
@@ -267,11 +276,9 @@ export function BagList({
                   className="-my-2 grid h-11 w-10 shrink-0 cursor-pointer place-items-center"
                   onClick={() => go({ view: "open" })}
                 >
-                  {/* biome-ignore lint/performance/noImgElement: a small drawing that ships with the app */}
-                  <img
-                    src={picture.src}
-                    alt=""
-                    className="max-h-9 w-full object-contain"
+                  <BagPicture
+                    bag={bag ?? { kind: "suitcase", color: null }}
+                    height={32}
                   />
                 </button>
                 <PackCount
@@ -295,9 +302,11 @@ export function BagList({
 /** The looks, each with its own pieces, then what no look needs. */
 function byLook(
   shown: PackingItem[],
+  pieces: PackingItem[],
   all: PackingItem[],
   bag: Bag | null,
   links: OutfitLinks,
+  days: Record<string, string>,
   people: Person[],
 ): Block[] {
   const inBag = bag && new Set(looksInBag(bag.id, all, links).map((l) => l.id));
@@ -328,8 +337,8 @@ function byLook(
       .map((outfit) =>
         block(
           outfit.id,
-          outfit.name,
-          piecesOf(outfit.id, shown),
+          [days[outfit.id], outfit.name].filter(Boolean).join(", "),
+          piecesOf(outfit.id, pieces),
           <span
             aria-hidden
             className="grid h-13 w-14 shrink-0 justify-items-center overflow-hidden rounded-lg bg-[#dfe9ee]"
@@ -344,7 +353,11 @@ function byLook(
           </span>,
         ),
       ),
-    block("none", "Not in a look", rest),
+    block(
+      "none",
+      links.outfits.length > 0 ? "Not in a look" : "All of it",
+      rest,
+    ),
   ].filter(({ sections }) => sections[0].items.length > 0);
 }
 
@@ -374,10 +387,7 @@ function PackedLine({
               </span>
             ))}
         </span>
-        <span className="flex shrink-0 items-center gap-2 text-sm font-bold text-brand">
-          <span className="grid size-5.5 place-items-center rounded-full bg-brand text-brand-foreground">
-            <Check className="size-3.5" strokeWidth={3.5} aria-hidden />
-          </span>
+        <span className="flex shrink-0 items-center gap-2 text-sm font-bold text-muted-foreground">
           {items.length} in
           <ChevronDown
             className={`size-4 text-muted-foreground motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
@@ -424,12 +434,12 @@ function Row({
   nudge: boolean;
   onEdit: () => void;
 }) {
-  const { tick } = usePacking();
+  const { tick, bags } = usePacking();
   const details = [
     note,
     item.size && asksFor(item.category, "size") && `Size ${item.size}`,
     ...detailTags(item),
-    showBag && item.bag,
+    showBag && (item.bag ?? (bags.length > 0 && "No bag yet")),
     item.pocket,
   ]
     .filter(Boolean)
@@ -480,7 +490,7 @@ function Row({
               </span>
               {forLooks && (
                 <span
-                  className={`block truncate text-[13px] font-semibold ${item.packed ? "text-muted-foreground" : "text-hot"}`}
+                  className={`block truncate text-[13px] font-semibold ${item.packed ? "text-muted-foreground" : "text-[var(--to-pack-words,var(--hot))]"}`}
                 >
                   {forLooks}
                 </span>
@@ -506,8 +516,8 @@ function Row({
             <span
               className={`grid size-6.5 place-items-center rounded-[0.5625rem] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${
                 item.packed
-                  ? "border-brand bg-brand text-brand-foreground"
-                  : "border-muted-foreground bg-white"
+                  ? "border-muted-foreground bg-transparent text-muted-foreground"
+                  : "border-foreground bg-white"
               }`}
             >
               {item.packed && <Check className="size-4" strokeWidth={3.5} />}

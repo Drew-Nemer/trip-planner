@@ -46,9 +46,9 @@ export function wordFor(name: string): string {
 }
 
 /**
- * Short names for pieces that hang side by side. Two that would read the
- * same go by the start of their whole names instead, which is where people
- * put the color.
+ * Short names for pieces that hang side by side. Two that would read the same
+ * go by what sets them apart, mostly the color: "Cream" and "Grey", under two
+ * pictures of a sweater.
  */
 export function shortNames(
   pieces: { id: string; name: string }[],
@@ -56,8 +56,26 @@ export function shortNames(
   const short = pieces.map((piece) => shortName(piece.name));
   return new Map(
     pieces.map((piece, place) => {
-      const same = short.filter((each) => each === short[place]).length > 1;
-      return [piece.id, same ? piece.name : short[place]];
+      const alike = pieces.filter(
+        (_, at) => at !== place && short[at] === short[place],
+      );
+      if (alike.length === 0) return [piece.id, short[place]];
+      const own = piece.name
+        .trim()
+        .split(/\s+/)
+        .filter((word) =>
+          alike.some(
+            (other) =>
+              !other.name
+                .toLowerCase()
+                .split(/\s+/)
+                .includes(word.toLowerCase()),
+          ),
+        );
+      const [first, second] = own;
+      if (!first) return [piece.id, short[place]];
+      const both = `${first} ${second}`;
+      return [piece.id, title(second && both.length <= ROOM ? both : first)];
     }),
   );
 }

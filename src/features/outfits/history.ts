@@ -9,7 +9,12 @@ import { type Slot, slotFor } from "./garments";
  * the lock before it was closed or opened.
  */
 export type Step =
-  | { worn: string[]; choice: number }
+  | {
+      worn: string[];
+      choice: number;
+      /** What was typed and is new on the packing list. */
+      made?: string[];
+    }
   | { piece: PackingItem }
   | { look: Choices; shown: number }
   | { lock: Lock };
@@ -19,7 +24,13 @@ export type Lock = { closed: boolean; byHand: boolean; opened: boolean };
 
 /** What undoing a step does. */
 export type Reversal =
-  | { off: PackingItem[]; on: PackingItem[]; choice: number }
+  | {
+      off: PackingItem[];
+      on: PackingItem[];
+      choice: number;
+      /** These go off the packing list too. */
+      made?: string[];
+    }
   | { piece: PackingItem }
   | { look: Choices; shown: number; label: string }
   | { lock: Lock };
@@ -80,7 +91,9 @@ function reverse(
   const on = closet.filter(
     ({ id }) => step.worn.includes(id) && !worn.includes(id),
   );
-  return off.length + on.length > 0 ? { off, on, choice: step.choice } : null;
+  if (off.length + on.length === 0) return null;
+  const { choice, made } = step;
+  return { off, on, choice, ...(made?.length && { made }) };
 }
 
 /**

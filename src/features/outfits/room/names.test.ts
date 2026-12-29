@@ -18,16 +18,25 @@ describe("short names on hangers", () => {
     expect(shortName(name)).toBe(short);
   });
 
-  it("tells two of the same kind apart by their whole names", () => {
-    const names = shortNames([
-      { id: "a", name: "Cream sweater" },
-      { id: "b", name: "Grey sweater" },
-      { id: "c", name: "Silk blouse" },
-    ]);
-    expect([...names.values()]).toEqual([
-      "Cream sweater",
-      "Grey sweater",
+  const side = (...names: string[]) => [
+    ...shortNames(names.map((name, id) => ({ id: `${id}`, name }))).values(),
+  ];
+  it("tells two of the same kind apart by what differs", () => {
+    expect(side("Cream sweater", "Grey sweater", "Silk blouse")).toEqual([
+      "Cream",
+      "Grey",
       "Silk blouse",
+    ]);
+    expect(side("Black snow boots", "Brown snow boots", "Heels")).toEqual([
+      "Black",
+      "Brown",
+      "Heels",
+    ]);
+  });
+  it("leaves two of the same name their short name", () => {
+    expect(side("Black turtleneck", "Black turtleneck")).toEqual([
+      "Turtleneck",
+      "Turtleneck",
     ]);
   });
 });

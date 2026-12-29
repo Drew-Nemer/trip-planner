@@ -22,11 +22,15 @@ function plan(
     end_time: end,
     travel_minutes: null,
     leave_at: null,
+    spare_minutes: null,
     ...more,
   } as Activity;
 }
 const timing = (more: Partial<PlanTiming>): PlanTiming => ({
   travelMinutes: 18,
+  guess: false,
+  spareMinutes: 10,
+  departs: null,
   from: "the lodge",
   leaveBy: null,
   getReadyBy: null,
