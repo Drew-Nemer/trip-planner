@@ -1,6 +1,7 @@
 import "server-only";
 import { listActivities } from "@/features/itinerary/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import type { Stamp } from "@/lib/clock";
@@ -39,20 +40,24 @@ const momentOf = (now: Stamp) => ({
 });
 
 /**
- * Reads the wardrobe an address points at. Without a name in it, it is the
+ * Reads the wardrobe an address points at. Without a name in it, it is that
+ * of whoever uses this device. When nobody has said who that is, it is the
  * first person who has looks here: not every traveller plans what they wear.
  */
 export async function readWardrobe(
   { spaceKey, tripId }: { spaceKey: string; tripId: string },
   search: { look?: string; who?: string; day?: string; at?: string },
 ): Promise<WardrobeProps> {
-  const [trip, links, packingItems, activities, people] = await Promise.all([
-    getTrip(spaceKey, tripId),
-    getOutfitLinks(spaceKey, tripId),
-    listPackingItems(spaceKey, tripId),
-    listActivities(spaceKey, tripId),
-    listPeople(spaceKey),
-  ]);
+  const [trip, links, packingItems, activities, people, me] = await Promise.all(
+    [
+      getTrip(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      listActivities(spaceKey, tripId),
+      listPeople(spaceKey),
+      getMe(spaceKey),
+    ],
+  );
   const outfits = buildOutfitViews(links, packingItems, activities);
   const days = eachDay(trip.start_date, trip.end_date);
   const dressing = outfits.find(({ id }) => id === search.look) ?? null;
@@ -60,6 +65,7 @@ export async function readWardrobe(
   const who = dressing?.person_id ?? search.who;
   const person =
     people.find(({ id }) => id === who) ??
+    me ??
     people.find(({ id }) => outfits.some((look) => look.person_id === id)) ??
     people[0] ??
     null;

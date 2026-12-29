@@ -10,7 +10,7 @@ import { homeHref, keptIn, placeIn } from "./trip-place";
 import { outfitsHref, type TripSpan, tripHref } from "./trip-views";
 
 /** The page that was open last, for when a phone starts the app again. */
-const LEFT_KEY = "page-left";
+export const LEFT_KEY = "page-left";
 /** There as long as the app is open, so only a fresh start goes anywhere. */
 const STARTED_KEY = "app-started";
 

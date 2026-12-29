@@ -23,18 +23,8 @@ import type { Bag, PackingItem } from "@/lib/database.types";
 import { moveItems, packFor, putBagIn, restoreItems } from "./actions";
 import type { BagOnTrip } from "./bags";
 import { readDrop } from "./drop";
-import type { Leg } from "./leg";
+import { type Leg, type Place, placeOf } from "./leg";
 import { onlyBagFor } from "./room/where";
-
-/** What says where a thing is, and all that undoing a move has to send. */
-type Place = Pick<PackingItem, "bag_id" | "bag" | "pocket" | "packed">;
-export const placeOf = ({ id, bag_id, bag, pocket, packed }: PackingItem) => ({
-  id,
-  bag_id,
-  bag,
-  pocket,
-  packed,
-});
 
 /**
  * What changes about some things, by id, shown before it is saved. A thing

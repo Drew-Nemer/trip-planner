@@ -136,6 +136,7 @@ export function PanelHost({
             ref={dialog}
             aria-labelledby="opened-plan"
             className="plan-panel"
+            data-beside-list
             onCancel={(event) => {
               // Escape, or Back on Android.
               if (event.target !== event.currentTarget) return;

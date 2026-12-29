@@ -3,8 +3,8 @@ import { type Look, lookFor } from "@/features/outfits/croquis/croquis";
 import beachHut from "@/features/pictures/buildings/beach.webp";
 import hotel from "@/features/pictures/buildings/hotel.webp";
 import house from "@/features/pictures/buildings/house.webp";
-import snowyHouse from "@/features/pictures/buildings/house-snow.webp";
 import lodge from "@/features/pictures/buildings/lodge.webp";
+import snowyLodge from "@/features/pictures/buildings/lodge-snow.webp";
 import type { Scene } from "@/features/pictures/scenery";
 import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
 
@@ -50,7 +50,7 @@ export function dressedFor(scene: Scene): Dressed {
     case "snowy-mountains":
     case "snowy-forest":
     case "snowy-city":
-      return { looks: SNOW, house: snowyHouse };
+      return { looks: SNOW, house: snowyLodge };
     case "beach":
       return { looks: BEACH, house: beachHut };
     case "desert":

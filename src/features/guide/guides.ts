@@ -58,8 +58,6 @@ export const MARKERS = [
   "booking-ticket",
   /** "Paste a confirmation" there, under the tickets. */
   "booking-paste",
-  /** "Ideas" at the foot of the day list: things to do without a day yet. */
-  "ideas",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -220,9 +218,9 @@ export const HOW_TOS: Guide[] = [
     group: "trip",
     steps: [
       {
-        target: "ideas",
+        target: "plan-view",
         area: "plan",
-        title: "Tap Ideas",
+        title: "Tap here, then Ideas",
         body: "Type anything you’d like to do, like ice skating. It waits there without a day.",
       },
       {
@@ -233,7 +231,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Changed your mind?",
-        body: "Drag the plan down to where Ideas was, and it goes back. Every move can be undone.",
+        body: "Drag the plan down to the foot of the screen, and it goes back to your ideas. Every move can be undone.",
       },
     ],
   },
@@ -700,12 +698,12 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Tap the face beside the box to say whose: “Each of us” gives everyone their own.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. By the box you say whose: “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
         title: "Check where it goes",
-        body: "The bag beside the box is a guess: a toothbrush goes in your toiletry bag. Tap it to choose another one.",
+        body: "The bag named by the box is a guess: a toothbrush goes in your toiletry bag. Tap it to choose another one.",
       },
       {
         area: "packing",

@@ -7,7 +7,7 @@ import { deleteActivity } from "@/features/itinerary/actions";
 import { stayWord } from "@/features/itinerary/days";
 import { directionsLink } from "@/features/itinerary/maps";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
-import { OBJECTS } from "@/features/pictures/set";
+import { placeToSleep } from "@/features/pictures/place-to-sleep";
 import { addWayBack } from "@/features/travel/actions";
 import { TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive } from "@/features/travel/timing";
@@ -70,7 +70,7 @@ export function WayBackLine({
         className="press flex min-h-11 min-w-0 flex-1 items-center gap-2.5"
       >
         <Image
-          src={OBJECTS.house}
+          src={placeToSleep({ title: to.name })}
           alt=""
           unoptimized
           className="-ml-0.5 size-[25px] shrink-0 object-contain"
