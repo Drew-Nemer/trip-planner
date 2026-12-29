@@ -27,7 +27,7 @@ import { PieceEditor } from "../croquis/piece-editor";
 import { PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot } from "../garments";
 import { ONE_AT_A_TIME } from "../together";
-import { wornKind } from "../worn-pieces";
+import { comesOff } from "../worn-pieces";
 import { openAddItem } from "./add-item";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
@@ -37,11 +37,13 @@ import { hairSaid } from "./hair-note";
 import { MenuChoice } from "./menu-choice";
 import { NONE, shortNames } from "./names";
 
-/** A small button beside the name of a piece. */
+/** A small button beside the name of a piece. A finger may land beside it. */
 export const SMALL =
-  "press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-[11px] bg-white/90 px-[11px] text-[13.5px] font-bold";
+  "press relative after:absolute after:-inset-x-0.5 after:-inset-y-1.5 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-[11px] bg-white/90 px-[11px] text-[13.5px] font-bold";
 
-const NAME = "min-w-0 truncate text-base font-extrabold";
+/** On a phone a long name takes a second line, beside what can be done. */
+const NAME =
+  "min-w-0 line-clamp-2 text-base leading-[1.15] font-extrabold max-lg:text-[15px]";
 
 /** Slides the rail along when the piece that is on hangs out of sight. */
 function useInView(value: string | undefined) {
@@ -83,7 +85,7 @@ export function DressingRail({
   return (
     <DropTarget
       id="tray"
-      accepts={room.wearing.map((piece) => wornKind(piece.id))}
+      accepts={comesOff(room.wearing)}
       className={cn(
         "rounded-[22px]",
         room.locked && "[&_label:not(:has(:checked))]:opacity-45",
@@ -461,14 +463,6 @@ export function Chosen({ none = "" }: { none?: string }) {
         triggerLabel={`Change ${piece.name}`}
         triggerClassName={SMALL}
       >
-        <button
-          type="button"
-          className={`btn mb-4 w-full ${isPacked ? "btn-quiet" : "btn-primary"}`}
-          onClick={() => pack([piece.id], !isPacked)}
-        >
-          <Luggage aria-hidden />
-          {isPacked ? "Take it out of the bag" : "Pack it"}
-        </button>
         <PieceEditor
           name={piece.name}
           slot={piece.slot}
@@ -476,6 +470,18 @@ export function Chosen({ none = "" }: { none?: string }) {
           onChange={(restyled) => restyle(piece.id, restyled)}
         />
       </Sheet>
+      {!isPacked && (
+        <button
+          type="button"
+          aria-label={`Pack ${piece.name}`}
+          title={`Pack ${piece.name}`}
+          className={SMALL}
+          onClick={() => pack([piece.id], true)}
+        >
+          <Luggage className="size-4" aria-hidden />
+          <span className="max-lg:hidden">Pack it</span>
+        </button>
+      )}
     </>
   );
 }

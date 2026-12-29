@@ -444,6 +444,11 @@ export const HOW_TOS: Guide[] = [
         title: "Try pieces on",
         body: "Tap a part of the figure, like the legs, to see what else fits there. Swipe across it to flip through. Undo takes back the last change.",
       },
+      {
+        area: "outfits",
+        title: "Pack it from here",
+        body: "The small suitcase by the feet says how much is still to pack. Drag a piece onto it, or tap it and then “Pack all”. The last piece shuts it.",
+      },
     ],
   },
   {

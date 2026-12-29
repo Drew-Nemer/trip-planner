@@ -2,7 +2,6 @@
 
 import {
   type PointerEvent,
-  useEffect,
   useOptimistic,
   useRef,
   useState,
@@ -16,7 +15,7 @@ import {
   slideAcross,
 } from "@/components/kit/motion";
 import { saved } from "@/components/save-failed";
-import type { PackingItem } from "@/lib/database.types";
+import type { Bag, PackingItem } from "@/lib/database.types";
 import {
   type Choices,
   keepBoth,
@@ -35,6 +34,7 @@ import {
   slotTyped,
 } from "./garments";
 import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
+import { bagForLook, goesInto, type InBag, whereIs } from "./look-bag";
 import { isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
 import { apart } from "./sets";
@@ -49,6 +49,9 @@ export type Wardrobe = {
   look: Choices;
   /** She closed the lock on it. With everything packed it is locked anyway. */
   locked: boolean;
+  /** The bags that come on this trip, and who wears this look. */
+  bags: Bag[];
+  wearerId: string | null;
   /** These come off one choice and those go on it, together. */
   onSwap: (off: string[], on: string[], choice: number) => Promise<unknown>;
   /**
@@ -68,9 +71,24 @@ export type Wardrobe = {
   onLock: (locked: boolean) => Promise<unknown>;
   /** Ticks pieces as packed, or unticks them. */
   onPack: (ids: string[], packed: boolean) => Promise<unknown>;
+  /** Puts pieces in a bag, or only means them for it. */
+  onPutIn: (
+    ids: string[],
+    to: { bagId: string },
+    packed: boolean,
+  ) => Promise<unknown>;
+  /** Puts pieces back where they were. */
+  onPutBack: (before: InBag[]) => Promise<unknown>;
   /** Keeps a changed piece: its new name, and what the name leaves out. */
   onLook: (id: string, restyled: Restyled) => Promise<unknown>;
 };
+
+/** What a piece says of the bag it is meant for. */
+const meantFor = (bag: Bag | null) => ({
+  bag_id: bag?.id ?? null,
+  bag: bag?.name ?? null,
+  pocket: null,
+});
 
 /**
  * Everything dressing does, without saying how it looks: what is on, what is
@@ -78,18 +96,20 @@ export type Wardrobe = {
  * A screen lays it out and brings these along for the rest to work:
  *
  * - a `DragArea` with `onDrop={drop}`, `DropTarget`s called "stage" (the
- *   figure), "tray" (which accepts `wornKind` of what is on) and "bag", and
+ *   figure), "tray" (which accepts what `comesOff`) and "bag", and
  *   `Hand` last inside it, with `onChange={setInHand}`;
  * - `standProps` on the box round the figure, to tell a flick from a pull;
  * - `data-hanger={id}` round each closet picture, as `HangerItem` has, and
  *   `data-closet` on what opens the closet, for pieces to fly home to;
  * - `data-tile={id}` on a piece's tile and `data-bag` on the bag, for what is
- *   packed to fly in.
+ *   packed to fly in. A tile can be dragged too: `tileKind(id)`.
  */
 export function useDressing({
   closet: kept,
   look: keptLook,
   locked: keptLocked,
+  bags,
+  wearerId,
   onSwap,
   onAdd,
   onForget,
@@ -99,6 +119,8 @@ export function useDressing({
   onRestore,
   onLock,
   onPack,
+  onPutIn,
+  onPutBack,
   onLook,
 }: Wardrobe) {
   const [look, change] = useOptimistic(
@@ -112,27 +134,23 @@ export function useDressing({
   const shown = Math.min(choice, look.count);
   const looks = wornInEach(look);
   const on = looks[shown - 1];
-  const [closet, showRestyled] = useOptimistic(
+  const [closet, alter] = useOptimistic(
     kept,
-    (current, { id, name, look }: Restyled & { id: string }) =>
-      current.map((piece) =>
-        piece.id === id ? { ...renamedPiece(piece, name), look } : piece,
-      ),
+    (current, change: (piece: PackingItem) => PackingItem) =>
+      current.map(change),
   );
-  const [packed, markPacked] = useOptimistic(
-    kept.filter((piece) => piece.packed).map((piece) => piece.id),
-    (current, { ids, packed }: { ids: string[]; packed: boolean }) =>
-      packed
-        ? [...new Set([...current, ...ids])]
-        : current.filter((id) => !ids.includes(id)),
-  );
+  const packed = closet.flatMap((piece) => (piece.packed ? [piece.id] : []));
   const [, startTransition] = useTransition();
 
-  const inLook = closet
-    .filter((piece) =>
-      look.pieces.some((worn) => worn.packing_item_id === piece.id),
-    )
-    .map((piece) => ({ packed: packed.includes(piece.id) }));
+  /** Everything any of its choices has: all of that has to be packed. */
+  const inLook = closet.filter((piece) =>
+    look.pieces.some((worn) => worn.packing_item_id === piece.id),
+  );
+  const [bagId, setBagId] = useState<string | null>(null);
+  /** The bag that stands beside her. */
+  const bag =
+    bags.find((each) => each.id === bagId) ??
+    bagForLook(inLook, bags, wearerId);
   const [lockedByHand, showLocked] = useOptimistic(keptLocked);
   /**
    * A look that is packed can be opened too, and one she is still dressing is
@@ -200,14 +218,6 @@ export function useDressing({
     hand.current.dy = event.clientY - y;
     hand.current.ms = event.timeStamp - at;
   };
-  const [justPacked, setJustPacked] = useState<string[] | null>(null);
-
-  // The Undo for packing stays for five seconds.
-  useEffect(() => {
-    if (!justPacked) return;
-    const timer = setTimeout(() => setJustPacked(null), 5000);
-    return () => clearTimeout(timer);
-  }, [justPacked]);
 
   /** Turns the tray to one part, without leaving the Wearing view. */
   const turnTo = (next: Slot) => {
@@ -288,11 +298,13 @@ export function useDressing({
     const piece = closet.find((each) => each.id === id);
     if (!piece) return;
     if (target === "bag") {
-      pack([id], true);
+      pack([id], true, { here: true, flown: true });
       return;
     }
     if (!lifted) {
       if (target === "stage") putOn(piece);
+      // Her tile, let go on the closet.
+      else if (on.includes(id)) swap([id], null);
       return;
     }
     const part = slotFor(piece);
@@ -340,10 +352,12 @@ export function useDressing({
     if (goes !== slot) open(goes);
   };
 
-  const keep = (id: string, restyled: Restyled) =>
+  const keep = (id: string, { name, look }: Restyled) =>
     startTransition(async () => {
-      showRestyled({ id, ...restyled });
-      await saved(() => onLook(id, restyled));
+      alter((piece) =>
+        piece.id === id ? { ...renamedPiece(piece, name), look } : piece,
+      );
+      await saved(() => onLook(id, { name, look }));
     });
 
   const restyle = (id: string, restyled: Restyled) => {
@@ -363,6 +377,8 @@ export function useDressing({
     } else if ("piece" in reversal) {
       const { id, name, look } = reversal.piece;
       keep(id, { name, look });
+    } else if ("bagged" in reversal) {
+      putBack(reversal.bagged);
     } else if ("look" in reversal) {
       turnToChoice(reversal.shown);
       rearrange(
@@ -455,14 +471,93 @@ export function useDressing({
     );
   };
 
-  const pack = (ids: string[], nowPacked: boolean) => {
-    if (nowPacked) flyIntoBag(ids.filter((id) => !packed.includes(id)));
-    else for (const id of ids) flyOutOfBag(id);
-    setJustPacked(nowPacked ? ids : null);
+  /**
+   * Packs pieces, or takes them out. A piece that has a bag of its own goes
+   * into that one, unless it is put `here`, into the bag beside her. One that
+   * was dropped there has `flown` already.
+   */
+  const pack = (
+    ids: string[],
+    nowPacked: boolean,
+    { here = false, flown = false } = {},
+  ) => {
+    const pieces = closet.filter((piece) => ids.includes(piece.id));
+    const moves = pieces.filter(
+      (piece) => nowPacked && goesInto(piece, bag, here) !== piece.bag_id,
+    );
+    const ticks = pieces.filter(
+      (piece) => piece.packed !== nowPacked && !moves.includes(piece),
+    );
+    const changed = [...moves, ...ticks];
+    if (changed.length === 0) return;
+    if (!flown) fly(changed, nowPacked);
+    step({ bagged: changed.map(whereIs) });
     if (nowPacked) setOpened(false);
+    const [moving, ticking] = [moves, ticks].map((some) =>
+      some.map((piece) => piece.id),
+    );
     startTransition(async () => {
-      markPacked({ ids, packed: nowPacked });
-      await saved(() => onPack(ids, nowPacked));
+      alter((piece) =>
+        moving.includes(piece.id)
+          ? { ...piece, ...meantFor(bag), packed: true }
+          : ticking.includes(piece.id)
+            ? { ...piece, packed: nowPacked }
+            : piece,
+      );
+      await saved(async () => {
+        if (bag && moving.length > 0) {
+          await onPutIn(moving, { bagId: bag.id }, true);
+        }
+        if (ticking.length > 0) await onPack(ticking, nowPacked);
+      });
+    });
+  };
+
+  const fly = (pieces: { id: string }[], into: boolean) => {
+    if (into) flyIntoBag(pieces.map((piece) => piece.id));
+    else for (const { id } of pieces) flyOutOfBag(id);
+  };
+
+  /** Undo for packing: each piece goes back to where it was. */
+  const putBack = (before: InBag[]) => {
+    for (const into of [true, false]) {
+      fly(
+        before.filter(
+          ({ id, packed: was }) => was === into && packed.includes(id) !== into,
+        ),
+        into,
+      );
+    }
+    // Another bag was chosen: the first one stands there again.
+    if (before.every(({ id, packed: was }) => packed.includes(id) === was)) {
+      setBagId(null);
+    }
+    startTransition(async () => {
+      alter((piece) => ({
+        ...piece,
+        ...before.find((was) => was.id === piece.id),
+      }));
+      await saved(() => onPutBack(before));
+    });
+  };
+
+  /** Another bag for this look: what is still to pack is meant for that one. */
+  const changeBag = (next: Bag) => {
+    const moving = inLook.filter(
+      (piece) =>
+        !piece.packed &&
+        piece.bag_id !== next.id &&
+        (!piece.bag_id || piece.bag_id === bag?.id),
+    );
+    setBagId(next.id);
+    if (moving.length === 0) return;
+    step({ bagged: moving.map(whereIs) });
+    const ids = moving.map((piece) => piece.id);
+    startTransition(async () => {
+      alter((piece) =>
+        ids.includes(piece.id) ? { ...piece, ...meantFor(next) } : piece,
+      );
+      await saved(() => onPutIn(ids, { bagId: next.id }, false));
     });
   };
 
@@ -566,9 +661,9 @@ export function useDressing({
     setCoatOff,
     // Changing a piece, and going back a step.
     restyle,
-    // While it is locked, opening the lock is all there is to do.
+    // While it is locked, all there is to undo is what was packed.
     undo: undoable &&
-      !locked && {
+      (!locked || "bagged" in undoable.reversal) && {
         label: undoLabel(undoable.reversal),
         run: undo,
       },
@@ -585,9 +680,12 @@ export function useDressing({
     keepBoth: swapped && !locked ? keepBothLooks : undefined,
     makeA,
     removeLook,
-    // Packing.
+    // Packing: all that goes in, what is in, and the bag beside her.
+    inLook,
     packed,
     pack,
-    justPacked,
+    bags,
+    bag,
+    changeBag,
   };
 }

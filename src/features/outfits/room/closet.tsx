@@ -5,7 +5,7 @@ import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { frost, Letter } from "@/components/kit/day";
 import { MENU_PANEL } from "@/components/kit/menu-style";
-import { DragPiece } from "@/components/kit/motion";
+import { DragPiece, useDropTarget } from "@/components/kit/motion";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +19,7 @@ import { drawPicture } from "../croquis/piece";
 import { LookPicture, PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot, slotFor } from "../garments";
 import { ONE_AT_A_TIME } from "../together";
+import { comesOff } from "../worn-pieces";
 import { arrange, STANDS, shelve } from "./arrange";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
@@ -43,6 +44,7 @@ export function Closet() {
   const [kind, setKind] = useState<Slot | null>(null);
   const parts = useParts();
   const onlyWorn = room.wearingOnly && !room.atHair;
+  const { ref } = useDropTarget("tray", comesOff(room.wearing));
 
   const inside: Piece[] = onlyWorn
     ? room.wearing
@@ -100,6 +102,7 @@ export function Closet() {
     const rows = rowsOf(forPlan);
     return (
       <section
+        ref={ref}
         aria-label="Closet"
         className={styles.closet}
         // Still there to look at, but not to take from.
@@ -359,7 +362,18 @@ function hairRows(room: ReturnType<typeof useRoom>): ReactNode[] {
 export function PieceBar() {
   const { chosen, atHair, note, figure, undo, swap, locked } = useRoom();
   const hair = stylingFor(note, figure?.hair).hair;
-  if (locked) return <Unlock className={styles.bar} />;
+  const undoIt = undo && (
+    <button
+      type="button"
+      aria-label={undo.label}
+      title={undo.label}
+      className="press inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3 text-[15px] font-bold hover:bg-white/60"
+      onClick={undo.run}
+    >
+      <Undo2 className="size-[18px]" aria-hidden /> Undo
+    </button>
+  );
+  if (locked) return <Unlock className={styles.bar}>{undoIt}</Unlock>;
   if (!chosen && !atHair && !undo) return null;
   return (
     <div className={`${frost("tile")} ${styles.bar}`}>
@@ -381,17 +395,7 @@ export function PieceBar() {
           </>
         )
       )}
-      {undo && (
-        <button
-          type="button"
-          aria-label={undo.label}
-          title={undo.label}
-          className="press inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3 text-[15px] font-bold hover:bg-white/60"
-          onClick={undo.run}
-        >
-          <Undo2 className="size-[18px]" aria-hidden /> Undo
-        </button>
-      )}
+      {undoIt}
     </div>
   );
 }

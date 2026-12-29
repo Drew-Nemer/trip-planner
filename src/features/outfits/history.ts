@@ -1,12 +1,14 @@
 import type { PackingItem } from "@/lib/database.types";
 import { type Choices, MAX_CHOICES, wornInEach } from "./choices";
 import { type Slot, slotFor } from "./garments";
+import type { InBag } from "./look-bag";
 
 /**
  * One thing that can be undone on the dressing screen: what one choice wore
  * before a piece went on or off, a piece as it was before it was changed, or
  * all the choices as they were before one was added, moved or taken away, or
- * the lock before it was closed or opened.
+ * the lock before it was closed or opened, or where pieces were before they
+ * went into a bag or came out.
  */
 export type Step =
   | {
@@ -17,7 +19,8 @@ export type Step =
     }
   | { piece: PackingItem }
   | { look: Choices; shown: number }
-  | { lock: Lock };
+  | { lock: Lock }
+  | { bagged: InBag[] };
 
 /** Whether it was closed, by hand or not, and opened though all is packed. */
 export type Lock = { closed: boolean; byHand: boolean; opened: boolean };
@@ -33,7 +36,8 @@ export type Reversal =
     }
   | { piece: PackingItem }
   | { look: Choices; shown: number; label: string }
-  | { lock: Lock };
+  | { lock: Lock }
+  | { bagged: InBag[]; label: string };
 
 /**
  * Several taps in the Change sheet are one step: back to how it was. A lock
@@ -67,6 +71,7 @@ function reverse(
     return changed ? { piece: step.piece } : null;
   }
   if ("lock" in step) return step;
+  if ("bagged" in step) return rebag(step.bagged, closet);
   const looks = wornInEach(now);
   if ("look" in step) {
     const before = wornInEach(step.look);
@@ -96,6 +101,29 @@ function reverse(
   return { off, on, choice, ...(made?.length && { made }) };
 }
 
+/** Back where they were, for those that are somewhere else now. */
+function rebag(before: InBag[], closet: PackingItem[]): Reversal | null {
+  const moved = before.flatMap((was) => {
+    const piece = closet.find((each) => each.id === was.id);
+    return piece && (piece.packed !== was.packed || piece.bag_id !== was.bag_id)
+      ? [{ was, piece }]
+      : [];
+  });
+  if (moved.length === 0) return null;
+  const what =
+    moved.length > 2
+      ? `${moved.length} pieces`
+      : names(moved.map(({ piece }) => piece));
+  const [{ was, piece }] = moved;
+  return {
+    bagged: moved.map((each) => each.was),
+    label:
+      was.packed === piece.packed
+        ? `Undo, ${what} back to ${was.bag ?? "no bag"}`
+        : `Undo, ${what} ${was.packed ? "back in" : "out of"} the bag`,
+  };
+}
+
 /**
  * The last step that still makes a difference, what undoing it does, and the
  * steps left after it. Steps already undone another way are passed over.
@@ -118,7 +146,7 @@ const names = (pieces: PackingItem[]) =>
 /** What the Undo button will do, in words. */
 export function undoLabel(reversal: Reversal): string {
   if ("piece" in reversal) return `Undo, back to ${reversal.piece.name}`;
-  if ("look" in reversal) return reversal.label;
+  if ("look" in reversal || "bagged" in reversal) return reversal.label;
   if ("lock" in reversal)
     return `Undo, the lock ${reversal.lock.closed ? "closes" : "opens"} again`;
   const { off, on } = reversal;
@@ -165,7 +193,7 @@ export function lastSwap(
   let before = worn;
   let part: string | undefined;
   for (const step of steps.toReversed()) {
-    if ("piece" in step || "lock" in step) continue;
+    if ("piece" in step || "lock" in step || "bagged" in step) continue;
     if ("look" in step || step.choice !== shown) break;
     const touched = [...parts(step.worn, before)];
     if (touched.length === 0) continue;

@@ -36,6 +36,11 @@
     calc((100cqw - 84px) / 258)
   );
   --mid: calc((100cqw - 70px) / 2);
+  --lock: clamp(40px, calc(48 * var(--u)), 84px);
+  /* One pixel of the bag's own drawing, and where the bag starts. */
+  --bag: clamp(0.5px, calc(0.95 * var(--u)), 0.95px);
+  --bag-top: calc(var(--foot) - 16 * var(--u) - 104 * var(--bag));
+  --bag-left: max(7px, calc(var(--mid) - 113 * var(--u) - 46 * var(--bag)));
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -158,53 +163,61 @@
 }
 /* It stands on the podium, beside her feet. */
 .lockPlace {
-  --lock: clamp(40px, calc(48 * var(--u)), 84px);
   position: absolute;
   z-index: 1;
   top: calc(var(--foot) - 30 * var(--u));
   left: calc(var(--mid) + 74 * var(--u));
   transform: translate(-50%, -100%);
 }
-/* The choices of this look, and the weather under them, down the left one. */
+/* The bag, on the rug on her other side. Its feet stand on the drawing's line
+   580, and it never touches the edge of the screen. */
+.bagPlace {
+  --k: var(--bag);
+  top: var(--bag-top);
+  left: var(--bag-left);
+}
+/* The weather, and the choices of this look under it, down the left one. */
 .besideHer {
   position: absolute;
   top: calc(var(--ceiling) + 14px);
-  bottom: calc(var(--floor-gap) + 64px);
   left: 10px;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: flex-start;
-  justify-content: space-between;
+  gap: 18px;
   pointer-events: none;
 }
 .besideHer > * {
   pointer-events: auto;
 }
+/* As large as fits above the bag, or on a small phone beside it, where she
+   stands further from the edge. Under them is the weather's button. */
 .choices {
+  --cards: 256px;
+  --from: calc(var(--ceiling) + 14px + 62px);
+  --above: tan(atan2(calc(var(--bag-top) - var(--from) - 24px), var(--cards)));
+  --down: tan(atan2(calc(var(--foot) - var(--from) - 4px), var(--cards)));
+  --next-to: tan(atan2(calc(var(--bag-left) - 14px), 80px));
   display: flex;
   flex-direction: column;
   gap: 18px;
+  zoom: clamp(0.4, max(var(--above), min(var(--down), var(--next-to))), 1);
 }
-/* On a low screen three cards and the weather still go above Undo. */
-@media (max-height: 760px) and (max-width: 63.99rem) {
-  .choices {
-    zoom: 0.72;
-  }
-}
-@media (max-height: 600px) and (max-width: 63.99rem) {
-  .choices {
-    zoom: 0.52;
-  }
+.choices:has(> :nth-child(3)) {
+  --cards: 393px;
 }
 
+/* Between her and what she wears, clear of the bag and of the lock. */
 .actions {
   position: absolute;
-  right: 10px;
-  bottom: calc(var(--floor-gap) + 10px);
-  left: 10px;
+  top: calc(var(--foot) - 30 * var(--u) - var(--lock) - 10px);
+  right: 74px;
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
   pointer-events: none;
+  transform: translateY(-100%);
 }
 .actions > * {
   pointer-events: auto;
@@ -223,7 +236,6 @@
 .weather {
   position: relative;
   display: grid;
-  margin-top: auto;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -331,6 +343,9 @@
   .stage {
     --u: min(var(--tall), calc((100cqw - var(--side) - var(--wardrobe)) / 400));
     --mid: calc((100cqw - var(--side) + var(--wardrobe)) / 2);
+    --bag: calc(0.9 * var(--u));
+    --bag-top: calc(var(--foot) - 28 * var(--u) - 104 * var(--bag));
+    --bag-left: calc(var(--mid) - 133 * var(--u) - 46 * var(--bag));
   }
   .target {
     right: calc(var(--side) + var(--out));
@@ -350,7 +365,6 @@
   }
   .worn {
     --most: 85px;
-    --beside: 96px;
     right: auto;
     left: calc(var(--mid) + 167.5 * var(--u));
     transform: translateX(-50%);
@@ -361,20 +375,18 @@
     display: none;
   }
   /* In the middle of the other curtain. */
+  .choices {
+    --next-to: 0;
+  }
   .besideHer {
-    top: calc(var(--ceiling) + 14px);
-    bottom: 80px;
     left: max(
       calc(var(--wardrobe) + var(--out) + 50px),
       calc(var(--mid) - 159 * var(--u))
     );
+    flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
     gap: 16px;
     transform: translateX(-50%);
-  }
-  .weather {
-    margin-top: 0;
   }
   .bar {
     position: absolute;
