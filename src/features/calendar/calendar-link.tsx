@@ -2,7 +2,9 @@
 
 import { CalendarPlus } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { frost } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
+import { cn } from "@/lib/utils";
 
 const noop = () => () => {};
 
@@ -21,24 +23,24 @@ export function CalendarLink({ path }: { path: string }) {
   );
   return (
     <Sheet
-      title="Add this trip to my calendar"
-      triggerClassName="btn btn-quiet w-full justify-center"
+      title="In my calendar"
+      triggerClassName={cn(
+        frost("button"),
+        "press flex h-12 w-full items-center justify-center gap-2 rounded-2xl font-semibold",
+      )}
       trigger={
         <>
-          <CalendarPlus className="size-5" aria-hidden /> Add this trip to my
-          calendar
+          <CalendarPlus className="size-5" aria-hidden />
+          <span>Add this trip to my calendar</span>
         </>
       }
     >
-      <ol className="list-decimal space-y-2 pl-5 marker:font-semibold">
-        <li>The Calendar app opens and asks if you want to subscribe.</li>
-        <li>Choose Subscribe. If it asks more, you can leave that as it is.</li>
-        <li>The trip’s plans show in your calendar, beside everything else.</li>
-      </ol>
-      <p className="mt-3 text-sm text-muted-foreground">
-        You do this once. Plans you add or change here later show up there by
-        themselves. How soon is up to the Calendar app: on a Mac, that is
-        Auto-refresh in the calendar’s own settings. Nothing you do there
+      <p>
+        Your Calendar app opens and asks. Choose <b>Subscribe</b>, and every
+        plan of this trip shows there, also what you add or change later.
+      </p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        How soon a change shows is up to the Calendar app. Nothing you do there
         changes the trip.
       </p>
       <a

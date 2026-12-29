@@ -10,6 +10,7 @@ import {
   ViewKinds,
 } from "@/features/schedule/view-button";
 import { ViewPicture } from "@/features/schedule/view-pictures";
+import { daysBetween } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import bookings from "./looks/bookings.webp";
@@ -99,14 +100,26 @@ export type Zoom = {
   onPick?: (days: Days) => void;
 };
 
+/** "8 days", or "1 day": how much of the trip is on screen. */
+export function zoomWords({ days, trip }: Pick<Zoom, "days" | "trip">) {
+  const length = daysBetween(trip.start_date, trip.end_date) + 1;
+  const shown = days === "all" ? length : Math.min(days, length);
+  return `${shown} ${shown === 1 ? "day" : "days"}`;
+}
+
 /**
  * Closer by or further away: one day, a few, or the whole trip. Both looks
  * have the same two buttons, and there are none while a look has one level.
  */
 export function ZoomButtons({
   className,
+  between,
   ...zoom
-}: Zoom & { className?: string }) {
+}: Zoom & {
+  className?: string;
+  /** How much is shown, in words between the two: "8 days". */
+  between?: ReactNode;
+}) {
   const { look, days, trip } = zoom;
   const closer = zoomed(look, days, trip, "in");
   const further = zoomed(look, days, trip, "out");
@@ -122,6 +135,7 @@ export function ZoomButtons({
       <ZoomStep {...zoom} to={further} label="Show more days">
         <ZoomOut className="size-5" aria-hidden />
       </ZoomStep>
+      {between}
       <ZoomStep {...zoom} to={closer} label="Show fewer days, closer by">
         <ZoomIn className="size-5" aria-hidden />
       </ZoomStep>
