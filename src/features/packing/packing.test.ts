@@ -536,6 +536,21 @@ describe("bags in a bag", () => {
     ]);
   });
 
+  it("folds a garment bag into a suitcase, and puts no bag in it", () => {
+    const suits = saved("suits", "garment");
+    const onTrip = (rows: Record<string, string | null>) =>
+      asPacked(
+        [...bags, suits],
+        Object.entries(rows).map(([bag_id, inside]) => ({ bag_id, inside })),
+      );
+    expect(ids(standing(onTrip({ case: null, suits: "case" })))).toEqual([
+      "case",
+    ]);
+    expect(
+      ids(standing(onTrip({ suits: null, wash: "suits" }))).sort(),
+    ).toEqual(["suits", "wash"]);
+  });
+
   it("names a new one after its kind, and tells several apart", () => {
     const first = newBag("cube", []);
     expect(first).toMatchObject({ name: "Packing cube", color: "blue" });

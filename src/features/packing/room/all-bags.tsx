@@ -6,7 +6,7 @@ import { DragPiece, DropTarget } from "@/components/kit/motion";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { AddBag } from "../add-bag";
-import { bagOwner, isOrganizer, standing, withInside } from "../bags";
+import { bagOwner, goesInBag, standing, withInside } from "../bags";
 import { LEFT } from "../drop";
 import { filterByWho, inNoBag, progress } from "../group";
 import { usePacking } from "../selection";
@@ -73,7 +73,7 @@ export function AllBags({
                 key={bag.id}
                 id={bag.id}
                 // Another small bag only goes in a big one.
-                accepts={isOrganizer(bag) ? [LEFT] : undefined}
+                accepts={goesInBag(bag) ? [LEFT] : undefined}
                 className="rounded-2xl"
               >
                 <StandingBag
@@ -87,7 +87,7 @@ export function AllBags({
                   packed={inside.packed}
                   total={inside.total}
                   aimed={isAimed(typing, bag)}
-                  movable={isOrganizer(bag)}
+                  movable={goesInBag(bag)}
                   onClick={() => go({ bag: bag.id }, { push: true })}
                 />
               </DropTarget>

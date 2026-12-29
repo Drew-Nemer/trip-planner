@@ -13,7 +13,7 @@ import { SCENE_BUTTON } from "@/features/support/scene-page";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { addBasics, removeItems } from "../actions";
-import { isOrganizer, readKind } from "../bags";
+import { goesInBag, readKind } from "../bags";
 import { ReadyLists } from "../ready-lists";
 import { usePacking } from "../selection";
 import type { TripFacts } from "../suggest/facts";
@@ -87,7 +87,7 @@ export function AddMore({
   const bag = bags.find((one) => one.id === state.bag);
   const madeFor = bag && MADE_FOR[readKind(bag.kind)];
   // One level only: a small bag holds things, not other bags.
-  const sorts = bag && !isOrganizer(bag) ? bag : null;
+  const sorts = bag && !goesInBag(bag) ? bag : null;
 
   if (leg === "home") {
     const left = GOT.filter((name) => !got.includes(name));

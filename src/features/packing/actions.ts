@@ -29,8 +29,8 @@ import {
   BAG_KIND_VALUES,
   BAG_KINDS,
   type BagKind,
+  goesInBag,
   guessBagKind,
-  isOrganizer,
   MAX_POCKETS,
   newBag,
   parsePockets,
@@ -711,7 +711,7 @@ async function bagAround(
       .eq("bag_id", inside),
   ]);
   const [bag] = unwrap(bags);
-  return bag && !isOrganizer(bag) && unwrap(coming).length > 0 ? bag.id : null;
+  return bag && !goesInBag(bag) && unwrap(coming).length > 0 ? bag.id : null;
 }
 
 /** Brings a saved bag on this trip, on its own or in one that is coming. */
@@ -729,7 +729,7 @@ export async function bringBag(
 
 /**
  * Puts bags in another one, with everything in them, or takes them out again
- * to go by themselves. Only the small bags to sort with go in a bag.
+ * to go by themselves. Only small bags and garment bags go in another one.
  */
 export async function putBagIn(
   spaceKey: string,
@@ -744,7 +744,7 @@ export async function putBagIn(
       .select("id, kind")
       .in("id", z.array(id).min(1).max(50).parse(bagIds)),
   )
-    .filter(isOrganizer)
+    .filter(goesInBag)
     .map((bag) => bag.id);
   const around = await bagAround(spaceKey, id.parse(tripId), inside);
   unwrap(

@@ -32,8 +32,8 @@ import {
   BAG_COLORS,
   BAG_KIND_VALUES,
   type BagOnTrip,
+  goesInBag,
   insideOf,
-  isOrganizer,
   MAX_POCKETS,
   parsePockets,
   readKind,
@@ -143,7 +143,7 @@ export function TripBagPanel({
       isOpen={isOpen}
       onClose={onClose}
     >
-      {isOrganizer(bag) && <GoesIn bag={bag} />}
+      {goesInBag(bag) && <GoesIn bag={bag} />}
       <button
         type="button"
         className={WIDE}
@@ -284,7 +284,7 @@ function BagPanel({
       {!page && (
         <>
           <div className="grid h-42 place-items-center">
-            <Standing bag={bag} carryOn={148} />
+            <Standing bag={{ kind, color: bag.color }} carryOn={148} />
           </div>
           <Colors bag={bag} onPick={(color) => change({ color })} />
           {people.length > 1 && (
@@ -337,7 +337,7 @@ function GoesIn({ bag }: { bag: BagOnTrip }) {
   const { spaceKey, tripId, bags } = usePacking();
   const [inside, show] = useOptimistic(bag.inside);
   const [, startTransition] = useTransition();
-  const big = standing(bags).filter((one) => !isOrganizer(one));
+  const big = standing(bags).filter((one) => !goesInBag(one));
   if (big.length === 0) return null;
 
   const put = (into: string | null, words?: string) =>

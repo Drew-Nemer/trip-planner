@@ -768,7 +768,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Start with all your bags",
-        body: "Drag a thing onto a bag to pack it there. Add a bag saves a new one, with its kind, color and pockets, so you can bring it next time.",
+        body: "Drag a thing onto a bag to pack it there. Add a bag saves one for every trip. A garment bag or a small bag can lie in a suitcase: open it, tap View, then Change.",
       },
       {
         target: "packing-views",

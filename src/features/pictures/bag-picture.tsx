@@ -15,6 +15,7 @@ import cube from "./bags/cube.webp";
 import cubeEmpty from "./bags/cube-empty.webp";
 import duffel from "./bags/duffel.webp";
 import garment from "./bags/garment.webp";
+import garmentFolded from "./bags/garment-folded.webp";
 import handbag from "./bags/handbag.webp";
 import jewelry from "./bags/jewelry.webp";
 import pouch from "./bags/pouch.webp";
@@ -48,15 +49,21 @@ const ROWS: Record<BagKind, StaticImageData> = {
 };
 /** The ones that show what is in them, with nothing in them. */
 const EMPTY: Partial<typeof ROWS> = { zip_bag: zipBagEmpty, cube: cubeEmpty };
+/** Folded over, to lie in another bag. */
+const FOLDED: Partial<typeof ROWS> = { garment: garmentFolded };
 
 /**
  * Where a bag's drawing is: one file for each kind, holding every color side
  * by side. Everything that shows a bag reads this, so a bag looks the same
  * while packing, on the profile and at the door.
  */
-export function bagDrawing(bag: Pick<Bag, "kind" | "color">, isEmpty = false) {
+export function bagDrawing(
+  bag: Pick<Bag, "kind" | "color"> & { inside?: string | null },
+  isEmpty = false,
+) {
   const kind = readKind(bag.kind);
-  const picture = (isEmpty && EMPTY[kind]) || ROWS[kind];
+  const picture =
+    (bag.inside && FOLDED[kind]) || (isEmpty && EMPTY[kind]) || ROWS[kind];
   const cells = ONE_COLOR.has(picture) ? 1 : COLORS_IN_ROW;
   // An unknown color is found nowhere, which lands on plain.
   const cell =
@@ -80,7 +87,8 @@ export function BagPicture({
   bag,
   className,
 }: {
-  bag: Pick<Bag, "kind" | "color">;
+  /** One that lies in another bag is drawn the way it lies there. */
+  bag: Pick<Bag, "kind" | "color"> & { inside?: string | null };
   className?: string;
 }) {
   const { picture, cells, cell, shape } = bagDrawing(bag);
