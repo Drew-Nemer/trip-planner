@@ -260,6 +260,12 @@ describe("layOutPacking", () => {
     // Whatever is stored, an item reads safely.
     expect(detailsOf({ details: { when: "noon", other: 1 } })).toEqual({});
     expect(
+      detailsOf({
+        details: { for: " Theo ", spot: "safe", charge: "yes", last: true },
+      }),
+    ).toEqual({ for: "Theo", spot: "safe", last: true });
+    expect(detailsOf({ details: { for: "x".repeat(41) } })).toEqual({});
+    expect(
       detailTags({ category: "health", details: { when: "both", last: true } }),
     ).toEqual(["Morning and evening", "Last thing"]);
   });
