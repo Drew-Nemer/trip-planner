@@ -26,8 +26,8 @@ export type ToastItem = {
 
 /** Long enough to read a short line. */
 export const TOAST_MS = 4000;
-/** Longer when there is something to press. */
-export const TOAST_WITH_ACTION_MS = 6000;
+/** Longer when there is something to press, and it waits under a pointer. */
+export const TOAST_WITH_ACTION_MS = 10_000;
 
 let current: ToastItem | null = null;
 let lastId = 0;

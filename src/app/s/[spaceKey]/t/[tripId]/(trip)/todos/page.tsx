@@ -3,12 +3,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Empty } from "@/components/empty";
 import { frost } from "@/components/kit/day/frost";
-import { QuickAdd } from "@/components/quick-add";
-import { AddButton } from "@/features/navigation/add-button";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { TripScenery } from "@/features/pictures/trip-scenery";
 import { listPeople } from "@/features/spaces/queries";
-import { addTodo } from "@/features/todos/actions";
 import { listTodos } from "@/features/todos/queries";
 import { TodoRow } from "@/features/todos/todo-row";
 
@@ -30,17 +28,7 @@ export default async function TodosPage(props: Props) {
         spaceKey={spaceKey}
         tripId={tripId}
         title="To-dos"
-        add={
-          <span data-tour="todo-add" className="inline-flex">
-            <AddButton adds="To-do" title="Add a to-do">
-              <QuickAdd
-                onAdd={addTodo.bind(null, spaceKey, tripId)}
-                label="Add a to-do"
-                placeholder="Book the dog sitter"
-              />
-            </AddButton>
-          </span>
-        }
+        add={<AddAnything page="todos" />}
       />
       <Todos {...props} />
     </>

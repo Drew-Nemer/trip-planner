@@ -3,8 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import type { ComponentProps, CSSProperties } from "react";
 import { useNow } from "@/components/use-now";
-import { AddPlanPanel } from "@/features/itinerary/add-plan-panel";
-import { AddButton } from "@/features/navigation/add-button";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { Countdown } from "@/features/navigation/countdown";
 import { TitleStrip } from "@/features/navigation/title-strip";
 import { keptIn } from "@/features/navigation/trip-place";
@@ -20,8 +19,9 @@ import {
 import { TripPath } from "@/features/path/trip-path";
 import { formatDays } from "@/lib/dates";
 import { Days } from "./days";
+import { FirstPlan } from "./first-plan";
 
-type Shared = "trip" | "adding" | "looks" | "nowOnServer";
+type Shared = "trip" | "looks" | "nowOnServer";
 
 /**
  * The trip as a path, from close by or as a whole. Both are drawn from what
@@ -40,7 +40,7 @@ export function TripScenes({
   spaceKey: string;
   menu: ComponentProps<typeof TitleStrip>["menu"];
 } & Pick<ComponentProps<typeof Days>, Shared>) {
-  const { trip, adding, nowOnServer } = shared;
+  const { trip, nowOnServer } = shared;
   const search = useSearchParams();
   const today = useNow(nowOnServer)?.today ?? null;
   const home = homePlace(trip, today, "path");
@@ -52,7 +52,9 @@ export function TripScenes({
     window.history.replaceState(null, "", tripHref(spaceKey, trip.id, place));
   };
 
-  if (shown === 1) {
+  const empty = days.travellers.every(({ plans }) => plans.length === 0);
+
+  if (shown === 1 && !empty) {
     return (
       <Days
         {...shared}
@@ -65,7 +67,6 @@ export function TripScenes({
       />
     );
   }
-  const openOn = adding.days.find((one) => one === today) ?? adding.days[0];
   const countdown = (
     <Countdown
       start={trip.start_date}
@@ -74,9 +75,9 @@ export function TripScenes({
     />
   );
   // The zoom buttons float above the strip of time.
-  const lift = days.travellers[0].plans.length > 0 ? "5.25rem" : "0rem";
+  const lift = { "--zoom-lift": "5.25rem" } as CSSProperties;
   return (
-    <div className="contents" style={{ "--zoom-lift": lift } as CSSProperties}>
+    <div className="contents" style={lift}>
       <TitleStrip
         menu={menu}
         title={trip.name}
@@ -100,20 +101,28 @@ export function TripScenes({
             days="all"
           />
         }
-        zoom={{ spaceKey, trip, look: "path", days: "all", onPick: show }}
-        add={
-          <AddButton adds="Plan" title="Add a plan">
-            <AddPlanPanel {...adding} openOn={openOn} />
-          </AddButton>
+        zoom={
+          empty
+            ? undefined
+            : { spaceKey, trip, look: "path", days: "all", onPick: show }
         }
+        add={<AddAnything page="trip" />}
       />
-      <TripPath
-        {...shared}
-        {...path}
-        timings={days.timings}
-        plans={days.travellers[0].plans}
-        outfits={days.travellers[0].links.outfits}
-      />
+      {empty ? (
+        <FirstPlan
+          who={days.travellers[0]}
+          looks={shared.looks}
+          scene={path.places[0].scene}
+        />
+      ) : (
+        <TripPath
+          {...shared}
+          {...path}
+          timings={days.timings}
+          plans={days.travellers[0].plans}
+          outfits={days.travellers[0].links.outfits}
+        />
+      )}
     </div>
   );
 }

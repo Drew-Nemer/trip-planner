@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { looksOf, stopsOf, whoWalks } from "@/features/board/stops";
 import type { Traveller } from "@/features/days/days";
 import { TripScenes } from "@/features/days/trip-scenes";
-import { addingTo } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { goersByLooks } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
@@ -41,29 +40,18 @@ export default async function BoardPage({ params }: Props) {
 
 async function Scenes({ params }: Props) {
   const { spaceKey, tripId } = await params;
-  const [
-    trip,
-    places,
-    activities,
-    links,
-    items,
-    people,
-    adding,
-    timings,
-    menu,
-    now,
-  ] = await Promise.all([
-    getTrip(spaceKey, tripId),
-    listStops(spaceKey, tripId),
-    listActivities(spaceKey, tripId),
-    getOutfitLinks(spaceKey, tripId),
-    listPackingItems(spaceKey, tripId),
-    listPeople(spaceKey),
-    addingTo(spaceKey, tripId),
-    getPlanTimings(spaceKey, tripId),
-    tripMenu(spaceKey, tripId),
-    visitorNow(),
-  ]);
+  const [trip, places, activities, links, items, people, timings, menu, now] =
+    await Promise.all([
+      getTrip(spaceKey, tripId),
+      listStops(spaceKey, tripId),
+      listActivities(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      listPeople(spaceKey),
+      getPlanTimings(spaceKey, tripId),
+      tripMenu(spaceKey, tripId),
+      visitorNow(),
+    ]);
   const outfits = buildOutfitViews(links, items, activities);
   const itinerary = buildItinerary(trip, activities);
   // Everyone who has something to wear on this trip.
@@ -135,7 +123,6 @@ async function Scenes({ params }: Props) {
         spaceKey={spaceKey}
         trip={trip}
         menu={menu}
-        adding={adding}
         looks={looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id))}
         nowOnServer={now}
         days={{ travellers: everyone.map(traveller), timings }}

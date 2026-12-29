@@ -5,7 +5,13 @@ import { formatDays, formatMonthDay } from "@/lib/dates";
 import { visitorNow } from "@/lib/visitor-clock";
 import { Countdown } from "./countdown";
 import { tripMenu } from "./queries";
-import { besideDay, StripDay, TitleStrip, type Turn } from "./title-strip";
+import {
+  besideDay,
+  type OnlyShown,
+  StripDay,
+  TitleStrip,
+  type Turn,
+} from "./title-strip";
 import type { Days, Look } from "./trip-views";
 
 /** For a page about one day: the day, and the way to the ones beside it. */
@@ -19,7 +25,7 @@ export type DayTurn = {
 export type OneOf = Turn & { name: string };
 
 /** Pages the bar already names on a wide screen, so the strip need not. */
-const AREAS = ["Trip", "Outfits", "Packing"];
+const AREAS = ["Trip", "Bookings", "Outfits", "Packing"];
 
 /**
  * The one strip at the top of every page of a trip: which page or day this
@@ -36,6 +42,8 @@ export async function TitleBar({
   title = "Trip",
   line,
   whose,
+  only,
+  named = false,
   days,
   one,
   tools,
@@ -53,6 +61,10 @@ export async function TitleBar({
    * phone, and beside the title in place of the countdown from tablet up.
    */
   whose?: string;
+  /** While a page is narrowed to some of its things: which, and the way back. */
+  only?: OnlyShown;
+  /** Set in the italic of the trip's own name, for one more look at the trip. */
+  named?: boolean;
   /** Puts a day in the title's place, with its neighbours either side. */
   days?: DayTurn;
   /** The same for a page about one bag, or anything else with neighbours. */
@@ -101,7 +113,7 @@ export async function TitleBar({
           title
         )
       }
-      named={Boolean(one || days || onTrip)}
+      named={Boolean(named || one || days || onTrip)}
       onlyPhone={!one && !days && AREAS.includes(title)}
       turn={
         one ??
@@ -125,15 +137,23 @@ export async function TitleBar({
           </span>
         ) : (
           <>
-            {/* The smallest phones keep the countdown and drop the rest. */}
-            <span
-              className={`as-typed min-w-0 truncate ${onTrip ? "" : "max-[359px]:hidden"}`}
-            >
-              {small}
-            </span>
-            <span aria-hidden className={onTrip ? "" : "max-[359px]:hidden"}>
-              ·
-            </span>
+            {/* The smallest phones keep the countdown and drop the rest, and
+                so does a look at the trip beside its wide switch. */}
+            {!named && (
+              <>
+                <span
+                  className={`as-typed min-w-0 truncate ${onTrip ? "" : "max-[359px]:hidden"}`}
+                >
+                  {small}
+                </span>
+                <span
+                  aria-hidden
+                  className={onTrip ? "" : "max-[359px]:hidden"}
+                >
+                  ·
+                </span>
+              </>
+            )}
             {countdown}
           </>
         )
@@ -142,6 +162,7 @@ export async function TitleBar({
         whose ? <b className="font-bold text-foreground">{whose}</b> : countdown
       }
       isBesideShort={Boolean(whose)}
+      only={only}
       tools={tools}
       zoom={zoom && { spaceKey, trip, ...zoom }}
       add={add}

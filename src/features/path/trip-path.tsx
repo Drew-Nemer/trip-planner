@@ -3,7 +3,6 @@
 import { Plus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  type ComponentProps,
   type CSSProperties,
   type PointerEvent,
   useCallback,
@@ -15,8 +14,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
-import { Sheet } from "@/components/sheet";
 import { useNow } from "@/components/use-now";
+import { useStartAdding } from "@/features/add-plan/adding";
 import {
   BASE_CLOTHES,
   clock,
@@ -26,7 +25,6 @@ import {
   stopFor,
   stopNow,
 } from "@/features/board/stops";
-import { AddPlanPanel } from "@/features/itinerary/add-plan-panel";
 import { stampOf } from "@/features/itinerary/over";
 import { keepPlace } from "@/features/navigation/trip-place";
 import { readDay } from "@/features/navigation/trip-views";
@@ -234,7 +232,6 @@ export function TripPath({
   walkers,
   looks,
   nowOnServer,
-  adding,
   trip,
   plans,
   timings,
@@ -251,7 +248,6 @@ export function TripPath({
   walkers: Walker[];
   looks: Looks;
   nowOnServer: Stamp | null;
-  adding: Omit<ComponentProps<typeof AddPlanPanel>, "openOn">;
 }) {
   const [width, height] = useSize();
   const size = useMemo(() => measures(width, height), [width, height]);
@@ -259,6 +255,7 @@ export function TripPath({
   const now = useNow(nowOnServer);
   const calm = useReducedMotion();
   const openPlan = useOpenPlan();
+  const startAdding = useStartAdding();
   const router = useRouter();
 
   const [floor, setFloor] = useState<number | null>(null);
@@ -943,14 +940,14 @@ export function TripPath({
                     ref={keep(`sign-${index}`)}
                     className={styles.at}
                   >
-                    <Sheet
-                      title="Add a plan"
-                      triggerLabel={`Add a plan on ${formatWeekday(day)}, ${formatMonthDay(day)}`}
-                      triggerClassName={styles.open}
-                      trigger={<Plus className="size-5" aria-hidden />}
+                    <button
+                      type="button"
+                      aria-label={`Add a plan on ${formatWeekday(day)}, ${formatMonthDay(day)}`}
+                      className={styles.open}
+                      onClick={() => startAdding({ day })}
                     >
-                      <AddPlanPanel {...adding} openOn={day} />
-                    </Sheet>
+                      <Plus className="size-5" aria-hidden />
+                    </button>
                   </div>
                 );
               }

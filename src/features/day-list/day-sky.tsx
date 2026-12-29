@@ -5,7 +5,11 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { useDropTarget } from "@/components/kit/motion";
 import { type Now, useNow } from "@/components/use-now";
-import { type ShownDraft, useAdding } from "@/features/add-plan/adding";
+import {
+  type ShownDraft,
+  useShownDraft,
+  useStartAdding,
+} from "@/features/add-plan/adding";
 import { stampOf } from "@/features/itinerary/over";
 import { BesideDrop, GapDrop, MovablePlan } from "@/features/shelf/drops";
 import { dropId } from "@/features/shelf/ideas";
@@ -96,10 +100,11 @@ export function DaySky({
   children?: ReactNode;
 }) {
   const now = useNow(nowOnServer);
-  const adding = useAdding();
+  const startAdding = useStartAdding();
+  const typing = useShownDraft();
   const pending = usePending();
   const coming = pending && landing(pending, day, rows);
-  const typed = adding.draft?.day === day ? adding.draft : null;
+  const typed = typing?.day === day ? typing : null;
   const draft = coming
     ? {
         ...DROPPED,
@@ -201,7 +206,7 @@ export function DaySky({
                 fromNow={sky.rows[index - 1]?.type === "now"}
                 saysHow={saysHow}
                 onAdd={() =>
-                  adding.start({ day, at: row.at, until: row.until })
+                  startAdding({ gap: { day, at: row.at, until: row.until } })
                 }
               />
             ) : row.type === "draft" && draft ? (
@@ -236,7 +241,7 @@ export function DaySky({
 const NOWHERE = "past";
 
 /** What is not known yet of a plan that was just let go. */
-const DROPPED = { at: null, until: null, detail: "Saving", outfit: null };
+const DROPPED = { at: null, until: null, detail: "Saving" };
 
 /** Where on this day a plan is going that was just let go, or null. */
 function landing({ spot }: Pending, day: string, rows: SceneRow[]) {
@@ -563,7 +568,7 @@ function DraftBar({ draft }: { draft: ShownDraft }) {
   return (
     <div
       id="draft"
-      className={`relative flex min-h-14 items-center gap-2.75 py-1.5 pl-2.25 ${SKY_BAR} border-[1.5px] border-dashed border-[#302c7c]! ${draft.outfit ? "min-h-18 pr-16" : "pr-3"}`}
+      className={`relative flex min-h-14 scroll-mt-[calc(var(--frame-top)+5rem)] items-center gap-2.75 py-1.5 pr-3 pl-2.25 ${SKY_BAR} border-[1.5px] border-dashed border-[#302c7c]!`}
     >
       <Image
         src={draft.picture}
@@ -581,11 +586,6 @@ function DraftBar({ draft }: { draft: ShownDraft }) {
           {draft.detail}
         </span>
       </span>
-      {draft.outfit && (
-        <span className="absolute right-2.5 bottom-1.5">
-          <Stands outfits={[draft.outfit]} />
-        </span>
-      )}
     </div>
   );
 }
