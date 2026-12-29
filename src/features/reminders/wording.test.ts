@@ -36,6 +36,7 @@ describe("whatFor", () => {
     ["Ski lesson", "for the ski lesson"],
     ["Ski at Mount Mansfield", "to ski at Mount Mansfield"],
     ["Train to Burlington", "for the train to Burlington"],
+    ["Amtrak train home", "for the Amtrak train home"],
     ["Check in at the Fieldstone Lodge", "to check in at the Fieldstone Lodge"],
     ["Back to the lodge", "to get back to the lodge"],
     ["Heading back", "to get back"],
@@ -133,7 +134,7 @@ describe("eveningWords", () => {
       }),
     ).toEqual({
       title: "Tomorrow: check out of Pine Lodge by 11 AM",
-      body: "Leave by 12 PM for the ski lesson. Starts at 9 AM. 25 min drive from Pine Lodge + 10 min to spare.",
+      body: "Leave by 12 PM for the ski lesson.",
     });
   });
 
@@ -145,7 +146,7 @@ describe("eveningWords", () => {
     });
     expect(title).toBe("Pack tonight: 4 things. Leave by 8:25 AM");
     expect(body).toMatch(
-      /^Still out: Gold necklace, Black boots and 2 more\. Set your wake-up alarm in Clock\. Leave by 8:25 AM for the ski lesson\. Check out by 11 AM\./,
+      /^Still out: Gold necklace, Black boots and 2 more\. Set your wake-up alarm in Clock\. Leave by 8:25 AM for the ski lesson\. Check out by 11 AM\.$/,
     );
     expect(
       eveningWords({ first: null, leaving: lodge, toPack: ["Hat"] }).title,

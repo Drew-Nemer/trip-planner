@@ -18,7 +18,7 @@ export const KIND_WORDS: Record<ReminderKind, { name: string; when: string }> =
     },
     evening: {
       name: "The evening before",
-      when: "At 8 PM: when to leave, and what isn’t packed when you move on",
+      when: "At 8 PM: when to leave tomorrow, and what isn’t packed yet",
     },
     ready: {
       name: "Time to get ready",

@@ -12,6 +12,7 @@ import {
   currentSubscription,
   keep,
   readKept,
+  timeZoneHere,
 } from "./this-phone";
 import { useTapped } from "./use-tapped";
 
@@ -42,10 +43,11 @@ export function ReminderKeeper() {
       setStopped(!working && !kept.quiet);
       if (!working) return;
       const { endpoint } = subscription;
-      const known = endpoint === kept.endpoint;
+      const zone = timeZoneHere();
+      const known = endpoint === kept.endpoint && zone === kept.zone;
       if (known && Date.now() - kept.told < TELL_AGAIN_MS) return;
       await keepPhone(spaceKey, asData(subscription), aboutPhone(spaceKey));
-      keep(spaceKey, { endpoint, told: Date.now() });
+      keep(spaceKey, { endpoint, zone, told: Date.now() });
     };
     // With no signal it is asked again the next time the app opens.
     const lookQuietly = () => void look().catch(() => {});

@@ -17,6 +17,8 @@ export type Kept = {
   /** The address the server was last given, and when. */
   endpoint: string | null;
   told: number;
+  /** The zone it was in then. */
+  zone: string | null;
   /** The "reminders stopped" notice was put away. */
   quiet: boolean;
 };
@@ -26,6 +28,7 @@ const NOTHING: Kept = {
   test: null,
   endpoint: null,
   told: 0,
+  zone: null,
   quiet: false,
 };
 
@@ -143,7 +146,7 @@ export async function lookAtTest(test: Test): Promise<Test> {
   };
 }
 
-const timeZoneHere = () =>
+export const timeZoneHere = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
 
 /** What the server has to know about this phone, besides where to reach it. */

@@ -26,6 +26,7 @@ import {
   lookAtTest,
   readKept,
   subscribe,
+  timeZoneHere,
 } from "./this-phone";
 
 const TICK_MS = 1000;
@@ -92,7 +93,14 @@ export function RemindersPanel({
       const subscription = await subscribe(publicKey);
       const { endpoint } = subscription;
       await keepPhone(spaceKey, subscription, aboutPhone(spaceKey));
-      keep(spaceKey, { on: true, endpoint, told: Date.now(), quiet: false });
+      const zone = timeZoneHere();
+      keep(spaceKey, {
+        on: true,
+        endpoint,
+        zone,
+        told: Date.now(),
+        quiet: false,
+      });
       const id = await sendTest(spaceKey, endpoint);
       const test: Test = {
         id,

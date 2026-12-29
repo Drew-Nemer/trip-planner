@@ -21,7 +21,7 @@ const PLAIN =
 
 /** One of a kind that day, so it reads "for the train", "for the ski lesson". */
 const THE =
-  /^(train|flight|bus|ferry|shuttle|massage|museum|movie|concert|show|party|tour|appointment|spa|(?:\w+ )?(?:lesson|class|tour|show|appointment))\b/i;
+  /^(massage|museum|movie|concert|party|spa|(?:\w+ )?(?:train|flight|bus|ferry|shuttle|lesson|class|tour|show|appointment))\b/i;
 /** The start of "Back to the lodge" or "Heading back". */
 const BACK = /^(?:back|return(?:ing)?|(?:head|go)(?:ing)? back)\b\s*/i;
 
@@ -144,7 +144,6 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
       alarm,
       leave,
       !outFirst && out,
-      journey,
     );
   }
   if (outFirst) {
@@ -155,7 +154,6 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
       from ? `${start}${shorten(from, room)}${by}` : `Tomorrow: check out${by}`,
       alarm,
       leave,
-      journey,
     );
   }
   if (first) {

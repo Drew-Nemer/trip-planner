@@ -1,3 +1,4 @@
+import { kilometres, type Point } from "@/features/travel/distance";
 import { stampIn } from "@/lib/clock";
 
 const MINUTE = 60_000;
@@ -25,4 +26,24 @@ export function momentOf(
     moment += wanted - asUtc(reads);
   }
   return new Date(Math.round(moment / MINUTE) * MINUTE);
+}
+
+/** A day's plans are rarely farther than this from the place it is spent in. */
+const AROUND_KM = 300;
+
+/**
+ * Whether a place that was looked up by its name is the one that is meant, so
+ * that its clock can be trusted. "Vermont" alone is found as a village in
+ * Illinois, an hour behind, and a reminder must not come an hour late. The
+ * plans say where they really are; without any, the name has to be certain.
+ */
+export function isThePlace(
+  name: string,
+  found: Point,
+  { isCertain, plans }: { isCertain: boolean; plans: Point[] },
+): boolean {
+  if (plans.some((plan) => kilometres(plan, found) <= AROUND_KM)) return true;
+  // With its state or country it stands, even if the only plan so far is the
+  // train station back home.
+  return isCertain && (plans.length === 0 || name.includes(","));
 }

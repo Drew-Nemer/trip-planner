@@ -8,10 +8,11 @@ import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
-import { getSkyPlace } from "@/features/weather/forecast";
+import { countryOf, getSkyPlace } from "@/features/weather/forecast";
 import type { Trip } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import type { TripFacts } from "./compose";
+import { isThePlace } from "./zone";
 
 /** Reads what a trip's reminders are made of. Null for a trip that is gone. */
 export async function readTripFacts(
@@ -39,11 +40,24 @@ export async function readTripFacts(
     stops,
     buildItinerary(trip, plans).map(({ day }) => day),
   );
-  const zones = new Map<string, string | null>();
+  const zones = new Map<string, string>();
   await Promise.all(
-    legs.map(async ({ stop }) => {
-      const place = await getSkyPlace(stop.place);
-      zones.set(stop.id, place?.timezone ?? null);
+    legs.map(async ({ stop, from, to }) => {
+      const [place, country] = await Promise.all([
+        getSkyPlace(stop.place),
+        countryOf(stop.place),
+      ]);
+      if (!place) return;
+      const found = { lat: place.latitude, lon: place.longitude };
+      const isMeant = isThePlace(stop.place, found, {
+        isCertain: country !== null,
+        plans: plans.flatMap(({ day, lat, lon }) =>
+          lat !== null && lon !== null && from <= day && day <= to
+            ? [{ lat, lon }]
+            : [],
+        ),
+      });
+      if (isMeant) zones.set(stop.id, place.timezone);
     }),
   );
   return {
@@ -58,7 +72,8 @@ export async function readTripFacts(
     zoneOf: (day, atHome) => {
       const stop = legOn(legs, day)?.stop;
       const there = stop ? (zones.get(stop.id) ?? null) : null;
-      // They set off from home by the clock at home.
+      // They set off from home by the clock at home. A phone sets its own clock
+      // when they travel, so it is next best where the place is uncertain.
       return atHome ? (onPhone ?? there) : (there ?? onPhone);
     },
   };
