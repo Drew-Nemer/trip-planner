@@ -144,6 +144,24 @@ describe("the ways of a day", () => {
     expect(way?.minutes).toBeNull();
   });
 
+  it("lets the map pick when a walk is too far to time", () => {
+    const zoo = plan({
+      title: "Zoo",
+      start_time: "15:00",
+      location: "Zoo, Far City",
+      ...PLACES.city,
+    });
+    const walking: Known = { ...known, tripMode: "walk" };
+    const mode = (one: Activity) =>
+      new URL(
+        wayBack(one, ground([lodge(), one]), walking)?.directions ?? "",
+      ).searchParams.get("travelmode");
+    expect(mode(zoo)).toBeNull();
+    expect(mode(skating({ location: "5 Rink Road, Westford" }))).toBe(
+      "walking",
+    );
+  });
+
   it("does not say the way back twice", () => {
     const out = skating();
     const back = plan({
