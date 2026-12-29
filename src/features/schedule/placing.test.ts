@@ -85,6 +85,22 @@ describe("placeDay", () => {
     expect(plans.map(({ isShaded }) => isShaded)).toEqual([true, false]);
   });
 
+  it("draws someone smaller who stands right under someone else", () => {
+    const { plans } = place([
+      planOf("skating", [11, 12], { changes: ["one"] }),
+      planOf("lunch", [12.25, 13], { changes: ["two"] }),
+      planOf("show", [19, 21], { changes: ["three"] }),
+    ]);
+    const foot = ({ top, height }: { top: number; height: number }) =>
+      top + height;
+    expect(plans.map(({ headroom }) => headroom)).toEqual([
+      SCALE.figure,
+      foot(plans[1]) - foot(plans[0]),
+      SCALE.figure,
+    ]);
+    expect(plans[0].isShaded).toBe(false);
+  });
+
   it("lets a head on the left half shade nothing on the right", () => {
     const { plans } = place([
       planOf("kayaks", [14, 17], { changes: ["look"] }),

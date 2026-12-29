@@ -628,7 +628,7 @@ function Front({
           )}
         {!settled && plan.back && (
           <WayBackLine
-            planId={activity.id}
+            plan={activity}
             back={plan.back}
             spaceKey={trip.spaceKey}
             isToday={activity.day === now?.today}

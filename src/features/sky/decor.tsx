@@ -86,15 +86,18 @@ export function Stars({
  */
 export function NightLand({
   night,
+  low = false,
   className = "",
 }: {
   night: Night;
+  /** Its towers fade into the dusk, for a day with nothing to rise behind. */
+  low?: boolean;
   className?: string;
 }) {
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute flex h-66 items-end md:h-[max(16.5rem,20.3vw)] ${className}`}
+      className={`pointer-events-none absolute flex h-66 items-end md:h-[max(16.5rem,20.3vw)] ${low ? "*:[mask-image:linear-gradient(transparent_38%,#000_72%)]" : ""} ${className}`}
     >
       <Image
         src={night.phone}
