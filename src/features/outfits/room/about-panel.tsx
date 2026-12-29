@@ -33,9 +33,10 @@ import {
   bringBackLook,
   copyLook,
   joinLook,
+  nameLook,
+  noteLook,
   takeApart,
   takeLook,
-  writeLook,
 } from "../about-actions";
 import { placeOutfit, setOutfitWorn } from "../actions";
 import { CHOICE_LETTERS } from "../choices";
@@ -117,7 +118,7 @@ export function AboutPanel({
 
   /** Off its last plan it stays on that day, or it would be hard to find. */
   const wear = (plan: WornTo, on: boolean, isUndo = false) => {
-    const stays = !on && plans.length === 1;
+    const stays = !on && plans.length === 1 && plans[0].id === plan.id;
     startTransition(async () => {
       show({ plan, on });
       const isSaved = await saved(async () => {
@@ -263,9 +264,7 @@ export function AboutPanel({
               name={look.name}
               ownName={look.ownName}
               kept={typed}
-              onSave={(name) =>
-                saved(() => writeLook(spaceKey, look.id, { name }))
-              }
+              onSave={(name) => nameLook(spaceKey, look.id, name)}
             />
           )
         }
@@ -337,9 +336,7 @@ export function AboutPanel({
             <Note
               note={look.note}
               kept={typed}
-              onSave={(notes) =>
-                saved(() => writeLook(spaceKey, look.id, { notes }))
-              }
+              onSave={(note, was) => noteLook(spaceKey, look.id, note, was)}
             />
           </>
         )}
@@ -465,6 +462,8 @@ function PickPlan({
 }
 
 type Save = () => Promise<boolean>;
+/** Saves the words, and gives back what stands there now. */
+type SaveWords = (words: string, was: string) => Promise<string>;
 type Kept = { add: (save: Save) => () => void; keep: Save };
 
 /**
@@ -494,35 +493,51 @@ function useKept(isOpen: boolean): Kept {
   return kept;
 }
 
-/** Words that save themselves on leaving the field, and stay if that fails. */
-function useSavedWords(
-  value: string,
-  onSave: (value: string) => Promise<boolean>,
-  kept: Kept,
-) {
+/**
+ * Words that save themselves on leaving the field, and stay if that fails.
+ * What the other person writes meanwhile shows here too, unless something is
+ * being typed. Then both are kept when it is saved.
+ */
+function useSavedWords(value: string, onSave: SaveWords, kept: Kept) {
   const [words, setWords] = useState(value);
-  const now = useRef({ words: value, saved: value, onSave });
+  const saveNow = useRef(onSave);
   useEffect(() => {
-    now.current.onSave = onSave;
+    saveNow.current = onSave;
   });
-  const [save] = useState<Save>(() => async () => {
-    const { words: next, saved: was } = now.current;
-    if (next.trim() === was.trim()) return true;
-    // Said first, so that Enter and then leaving the field don't save twice.
-    now.current.saved = next;
-    const worked = await now.current.onSave(next);
-    if (!worked) now.current.saved = was;
-    return worked;
-  });
-  useEffect(() => kept.add(save), [kept, save]);
-  return {
-    words,
-    save,
-    type: (next: string) => {
-      now.current.words = next;
+  const [field] = useState(() => {
+    let typed = value;
+    let known = value;
+    const type = (next: string) => {
+      typed = next;
       setWords(next);
-    },
-  };
+    };
+    /** What is saved by now. It never goes over what is being typed. */
+    const arrive = (next: string) => {
+      if (typed.trim() !== known.trim()) return;
+      known = next;
+      type(next);
+    };
+    const save: Save = async () => {
+      const [next, was] = [typed, known];
+      if (next.trim() === was.trim()) return true;
+      // Said first, so that Enter and then leaving the field don't save twice.
+      known = next;
+      let stands = next;
+      const worked = await saved(async () => {
+        stands = await saveNow.current(next, was);
+      });
+      if (!worked) known = was;
+      else if (stands !== next.trim()) {
+        arrive(stands);
+        toast("Both of your notes are kept");
+      }
+      return worked;
+    };
+    return { type, arrive, save };
+  });
+  useEffect(() => kept.add(field.save), [kept, field]);
+  useEffect(() => field.arrive(value), [field, value]);
+  return { words, ...field };
 }
 
 /** The look's name. A tap on it makes it a field to type in. */
@@ -535,7 +550,7 @@ function Name({
   name: string;
   ownName: string | null;
   kept: Kept;
-  onSave: (name: string) => Promise<boolean>;
+  onSave: SaveWords;
 }) {
   const [isTyping, setTyping] = useState(false);
   const field = useSavedWords(ownName ?? "", onSave, kept);
@@ -588,7 +603,7 @@ function Note({
 }: {
   note: string;
   kept: Kept;
-  onSave: (note: string) => Promise<boolean>;
+  onSave: SaveWords;
 }) {
   const field = useSavedWords(note, onSave, kept);
   const links = linksIn(field.words);

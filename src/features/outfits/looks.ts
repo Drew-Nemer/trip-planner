@@ -1,5 +1,13 @@
 import { wantsOutfit } from "@/features/itinerary/kinds";
-import type { Activity, Outfit, Person } from "@/lib/database.types";
+import type {
+  Activity,
+  Outfit,
+  PackingItem,
+  Person,
+} from "@/lib/database.types";
+import { lookWith } from "./croquis/details";
+import { plainFor } from "./croquis/dressed";
+import { slotFor } from "./garments";
 import type { OutfitView } from "./queries";
 
 /** What is left to pack for an outfit, in a word and a colour. */
@@ -17,18 +25,34 @@ export function packingState(outfit: Pick<OutfitView, "pieces">): {
     : { left, text: `${left} to pack`, tone: "text-hot" };
 }
 
+type LookPiece = Pick<PackingItem, "name" | "category" | "packed"> &
+  Partial<Pick<PackingItem, "slot" | "look">>;
+
+export const allPacked = (pieces: readonly { packed: boolean }[]): boolean =>
+  pieces.length > 0 && pieces.every((piece) => piece.packed);
+
+/** She is dressed from her shoulders to her shoes. */
+function isWhole(pieces: readonly LookPiece[]): boolean {
+  const slots = pieces.map(slotFor);
+  const drawn = pieces.flatMap(
+    (piece, at) => lookWith(piece.name, slots[at], piece.look) ?? [],
+  );
+  return slots.includes("shoes") && plainFor(drawn).length === 0;
+}
+
 /**
- * Whether a look is held as it is: she closed the lock, or every piece of
- * every choice is packed. Nothing goes on or comes off until it is opened.
+ * Whether a look is held as it is: she closed the lock, or it is whole and
+ * every piece of every choice is packed. Nothing goes on or comes off until
+ * it is opened. One she has only begun, with a coat that is in the bag for
+ * another day, stays open.
  */
 export const isLocked = ({
   locked,
   pieces,
 }: {
   locked: boolean;
-  pieces: readonly { packed: boolean }[];
-}): boolean =>
-  locked || (pieces.length > 0 && pieces.every((piece) => piece.packed));
+  pieces: readonly LookPiece[];
+}): boolean => locked || (allPacked(pieces) && isWhole(pieces));
 
 /**
  * The plans someone has nothing to wear for yet, in trip order. An outfit

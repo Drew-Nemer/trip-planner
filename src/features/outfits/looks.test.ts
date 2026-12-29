@@ -57,12 +57,31 @@ describe("what is left to pack for a look", () => {
 });
 
 describe("the lock on a look", () => {
-  const packed = { packed: true };
-  const missing = { packed: false };
+  const piece = (name: string, packed = true) => ({
+    name,
+    category: "clothing" as const,
+    packed,
+  });
+  const packed = piece("Navy wrap dress");
+  const boots = piece("Brown ankle boots");
+  const missing = piece("Camel coat", false);
 
   it("is closed once every piece is packed, and opens when one comes out", () => {
-    expect(isLocked({ locked: false, pieces: [packed, packed] })).toBe(true);
-    expect(isLocked({ locked: false, pieces: [packed, missing] })).toBe(false);
+    expect(isLocked({ locked: false, pieces: [packed, boots] })).toBe(true);
+    expect(isLocked({ locked: false, pieces: [packed, boots, missing] })).toBe(
+      false,
+    );
+  });
+
+  it("stays open on a look she has only begun, whatever is in the bag", () => {
+    for (const pieces of [
+      [piece("Camel coat")],
+      [packed],
+      [piece("White tee"), boots],
+    ])
+      expect(isLocked({ locked: false, pieces })).toBe(false);
+    const whole = [piece("White tee"), piece("Blue jeans"), boots];
+    expect(isLocked({ locked: false, pieces: whole })).toBe(true);
   });
 
   it("stays closed when she closed it, whatever is packed", () => {
