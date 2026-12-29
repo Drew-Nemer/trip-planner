@@ -116,7 +116,7 @@ export function BeforeYouGoList({
             {openTimes.map(({ day, words }) => (
               <li key={day}>
                 <Link
-                  href={`${planHref}#day-${day}`}
+                  href={`${planHref}?day=${day}`}
                   onClick={leavePanel}
                   className={`${LINE} py-1.5 text-sm`}
                 >
@@ -178,6 +178,29 @@ export function BeforeYouGoList({
   );
 }
 
+/** The keys to remember when somebody says a row is fine. */
+const keysOf = ({ key, covers }: TripFinding) => covers ?? [key];
+
+/**
+ * What a row is about in bold, and what is up with it below: a list of them
+ * can be looked down, where one sentence after another has to be read.
+ */
+function Says({ finding }: { finding: TripFinding }) {
+  const { title, short, day, detail } = finding;
+  const about = [title && short, detail].filter(Boolean).join(". ");
+  return (
+    <span className="min-w-0 flex-1 text-pretty">
+      <span className="as-typed block leading-5 font-semibold">
+        {title ?? short}
+      </span>
+      <span className="block text-sm text-muted-foreground">
+        {day && !detail && `${formatShortDay(day)}${about ? ": " : ""}`}
+        {about}
+      </span>
+    </span>
+  );
+}
+
 /** One thing to look at: what it is, what would settle it, and "It's fine". */
 function ToSettle({
   finding,
@@ -233,7 +256,7 @@ function ToSettle({
   const quiet = () =>
     startTransition(async () => {
       const said = (is: boolean) =>
-        saved(() => setCheckQuiet(spaceKey, tripId, finding.key, is));
+        saved(() => setCheckQuiet(spaceKey, tripId, keysOf(finding), is));
       if (await said(true)) onSettled("Fine as it is", () => said(false));
     });
 
@@ -244,8 +267,8 @@ function ToSettle({
       >
         <Check className="size-5 shrink-0 text-brand" aria-hidden />
         <span className="min-w-0 flex-1 text-pretty">
-          <span className="block text-sm text-muted-foreground">
-            {finding.text}
+          <span className="as-typed block text-sm text-muted-foreground">
+            {finding.title ?? finding.short}
           </span>
           <span className="as-typed block font-semibold">{settled.words}</span>
         </span>
@@ -274,7 +297,7 @@ function ToSettle({
         onClick={leavePanel}
         className={`${LINE} pt-3 pb-1`}
       >
-        <span className="min-w-0 flex-1 text-pretty">{finding.text}</span>
+        <Says finding={finding} />
         <ChevronRight
           className="size-4 shrink-0 text-muted-foreground"
           aria-hidden
@@ -336,7 +359,7 @@ function SaidFine({
         onClick={() =>
           startTransition(async () => {
             await saved(() =>
-              setCheckQuiet(spaceKey, tripId, finding.key, false),
+              setCheckQuiet(spaceKey, tripId, keysOf(finding), false),
             );
           })
         }

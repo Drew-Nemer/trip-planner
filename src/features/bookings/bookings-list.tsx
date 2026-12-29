@@ -314,10 +314,10 @@ function PasteBooking({
       title="Paste a confirmation"
       triggerClassName={className}
       trigger={
-        <>
+        <span data-tour="booking-paste" className="flex items-center gap-2">
           <ClipboardPaste className="size-4.5" aria-hidden /> Paste a
           confirmation
-        </>
+        </span>
       }
     >
       <PasteConfirmation

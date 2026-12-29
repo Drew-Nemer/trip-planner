@@ -14,6 +14,7 @@ import {
   type ActionResult,
   blankable,
   day,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -24,17 +25,8 @@ import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { byTime, stayName, stayPhrase } from "./days";
 import { insertPlan } from "./insert-plan";
 import { looseTimeStart } from "./loose-time";
+import { link } from "./plan-fields";
 import { timeInName } from "./quick-add";
-
-/** People paste links without the scheme; store them as working https links. */
-const link = z
-  .string()
-  .trim()
-  .max(500)
-  .transform((value) =>
-    /^https?:\/\//i.test(value) ? value : `https://${value}`,
-  )
-  .pipe(z.url());
 
 const activity = z
   .object({
@@ -81,12 +73,20 @@ export async function saveActivity(
   };
   const client = db(spaceKey);
   if (activityId) {
-    unwrap(
+    const { changes } = parsed;
+    if (!changes) return ok;
+    const kept = unwrap(
       await client
         .from("activities")
-        .update(plan)
-        .eq("id", id.parse(activityId)),
+        .update(
+          plan.entry === null && "entry" in changes
+            ? { ...changes, entry_ready: false }
+            : changes,
+        )
+        .eq("id", id.parse(activityId))
+        .select("id"),
     );
+    if (kept.length === 0) return deletedMeanwhile("plan");
   } else {
     const trip = await getTrip(spaceKey, tripId);
     // "Museum 2pm" with the time boxes left empty is a plan at 2 PM. A name
@@ -188,6 +188,8 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     place_at: z.number().int().min(0).max(1439).nullable(),
     arrives_at: z.string().nullable(),
     skipped_from: z.enum(["idea", "planned", "booked", "done"]).nullable(),
+    cancel_day: day.nullable(),
+    cancel_time: time.nullable(),
     created_at: z.string(),
   }),
   outfits: z.array(id),

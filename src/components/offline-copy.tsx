@@ -1,8 +1,10 @@
 "use client";
 
-import { History, type LucideIcon, WifiOff } from "lucide-react";
+import { CloudUpload, History, type LucideIcon, WifiOff } from "lucide-react";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { waitingIn } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
 import {
   keptAs,
   SAVED_PARAM,
@@ -10,7 +12,9 @@ import {
   useSavedAt,
 } from "@/features/support/saved-copy";
 import { routes } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 import { checkConnection, useConnected } from "./connection";
+import { frost } from "./kit/day";
 import { SAVED } from "./save-failed";
 
 /** Wait for a pause in typing before copying the open page again. */
@@ -36,8 +40,10 @@ function keep(paths: string[], changed = false) {
 
 /**
  * Keeps a copy of the household's trips on this device so they open with no
- * signal, and says so when that copy is what is on screen. The copy is taken
- * when a page opens and again shortly after each change.
+ * signal. The copy is taken when a page opens and again shortly after each
+ * change. A small note says when there is no signal, when ticks made here are
+ * still to be sent, and when a saved copy was asked for. Otherwise it says
+ * nothing.
  */
 export function OfflineCopy() {
   const { spaceKey, tripId } = useParams<{
@@ -49,6 +55,8 @@ export function OfflineCopy() {
   const online = useConnected();
   const asked = search.has(SAVED_PARAM);
   const savedAt = useSavedAt(asked ? open : null);
+  const toSend = waitingIn(useTicks(spaceKey).ticks).length;
+  const late = useLasting(toSend > 0);
 
   useEffect(() => {
     navigator.serviceWorker?.register("/sw.js").catch(() => {});
@@ -95,27 +103,51 @@ export function OfflineCopy() {
 
   if (!online) {
     return (
-      <Banner icon={WifiOff}>
-        No signal. This is the copy saved on this device. Changes need a
-        connection.
-      </Banner>
+      <Note icon={WifiOff}>
+        No signal
+        <span className="font-medium">
+          {toSend > 0
+            ? `${ticksToSend(toSend)} later`
+            : "Your trip is saved here"}
+        </span>
+      </Note>
     );
   }
   if (asked) {
     return (
-      <Banner icon={History}>
-        Saved copy{savedAt && ` from ${savedTime(savedAt)}`}.{" "}
+      <Note icon={History}>
+        Saved copy{savedAt && `, ${savedTime(savedAt)}`}
         {/* A full load on purpose: the copy must not be patched up. */}
-        <a href={open} className="underline underline-offset-4">
+        <a href={open} className="-my-2 py-2 underline underline-offset-4">
           Show the latest
         </a>
-      </Banner>
+      </Note>
     );
   }
+  if (late) return <Note icon={CloudUpload}>{ticksToSend(toSend)}</Note>;
   return null;
 }
 
-function Banner({
+const ticksToSend = (count: number) =>
+  `${count} ${count === 1 ? "tick" : "ticks"} to send`;
+
+/** Longer than sending takes on an ordinary line, which needs no word. */
+const LATE_MS = 5000;
+
+/** Whether something has been true for a while. */
+function useLasting(now: boolean): boolean {
+  const [lasted, setLasted] = useState(false);
+  if (lasted && !now) setLasted(false);
+  useEffect(() => {
+    if (!now) return;
+    const timer = setTimeout(() => setLasted(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [now]);
+  return lasted && now;
+}
+
+/** One quiet line at the very top. The page moves down to make room for it. */
+function Note({
   icon: Icon,
   children,
 }: {
@@ -125,10 +157,13 @@ function Banner({
   return (
     <output
       data-offline
-      className="sticky top-0 z-40 flex items-center justify-center gap-2 bg-ink px-4 py-2 text-center text-sm font-medium text-white"
+      className={cn(
+        frost("words"),
+        "fixed top-[calc(env(safe-area-inset-top)+0.3125rem)] left-1/2 z-40 flex h-7 max-w-[calc(100%-1.25rem)] -translate-x-1/2 items-center gap-2 overflow-hidden rounded-full px-3 text-[13px] font-semibold whitespace-nowrap",
+      )}
     >
-      <Icon className="size-4 shrink-0" aria-hidden />
-      <span>{children}</span>
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      {children}
     </output>
   );
 }

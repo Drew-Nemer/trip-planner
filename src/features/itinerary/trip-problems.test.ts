@@ -208,6 +208,32 @@ describe("before arriving and after leaving", () => {
     ).toEqual([]);
   });
 
+  it("does not take a day out by car for the way there or home", () => {
+    const drive = (day: string, fields: Partial<Activity> = {}) =>
+      plan({
+        title: "Drive to the coast",
+        category: "travel",
+        travel_mode: "drive",
+        day,
+        start_time: "10:00",
+        end_time: "12:30",
+        ...fields,
+      });
+    const early = skating({ day: FRI, start_time: "08:00", end_time: "09:00" });
+    const late = skating({ day: MON, start_time: "15:00" });
+    const plans = [lodge(), early, late];
+    const both = (...drives: Activity[]) => [
+      ...found("before-arrival", [...plans, ...drives]),
+      ...found("after-home", [...plans, ...drives], { home: PLACES.home }),
+    ];
+    expect(both(drive(FRI), drive(MON))).toEqual([]);
+    // One that ends at the lodge is the way there, and one home the way home.
+    const { lat, lon } = PLACES.home;
+    expect(
+      both(drive(FRI, { ...PLACES.lodge }), drive(MON, { lat, lon })),
+    ).toMatchObject([{ on: early.id }, { on: late.id }]);
+  });
+
   it("does not take a morning's drive for the way home", () => {
     const hop = plan({
       title: "Drive to the farm",

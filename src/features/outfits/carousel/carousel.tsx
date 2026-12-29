@@ -11,7 +11,6 @@ import {
   useState,
 } from "react";
 import { DARK_SCENE, frost } from "@/components/kit/day";
-import { SheetPanel } from "@/components/sheet";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
@@ -57,8 +56,6 @@ export function Carousel({
   const { spaceKey, tripId } = menu;
   const stage = useRef<HTMLElement>(null);
   const [showing, setShowing] = useState<Showing>({});
-  /** The place whose look is being chosen, by its key. */
-  const [choosing, setChoosing] = useState<string | null>(null);
   // The address says where to be, and is kept up to date below. Coming back
   // here, only the browser knows it: what the server read is from before.
   const search = useSearchParams();
@@ -76,10 +73,6 @@ export function Carousel({
   if (known !== slides) {
     setKnown(slides);
     glide.show(place);
-    // One was just chosen for it.
-    if (!slides.some((one) => one.key === choosing && one.chooser)) {
-      setChoosing(null);
-    }
   }
 
   const slide = slides[near] ?? slides[0];
@@ -155,12 +148,11 @@ export function Carousel({
       label: `The look ${which}, ${slides[at].title}, ${slides[at].when}`,
       onPick: () => glide.goTo(at),
     };
-  const toChoose = slides.find((one) => one.key === choosing);
   const [first] = slide.dressed;
   const day = slide.day ?? slides.find((one) => one.day)?.day ?? "";
   const person = who === EVERYONE ? null : who;
   const toPack = slide.dressed.flatMap((one) => one.toPack);
-  const scene = { slides, showing, spaceKey, tripId, onChoose: setChoosing };
+  const scene = { slides, showing, spaceKey, tripId };
 
   return (
     <div className={slide.light === "evening" ? DARK_SCENE : undefined}>
@@ -292,14 +284,6 @@ export function Carousel({
         )}
         <LookRow slides={slides} current={near} onPick={glide.goTo} />
       </section>
-      {toChoose?.chooser && (
-        <SheetPanel
-          title={`For ${toChoose.title}`}
-          onClose={() => setChoosing(null)}
-        >
-          {toChoose.chooser}
-        </SheetPanel>
-      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import type { Trip } from "@/lib/database.types";
  * A trip's first and last day. The last day comes along when the first one is
  * picked, so its calendar opens in the right month and never ends too early.
  */
-export function TripDates({ trip }: { trip?: Trip }) {
+export function TripDates({ trip }: { trip: Trip }) {
   const last = useRef<HTMLInputElement>(null);
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -18,7 +18,7 @@ export function TripDates({ trip }: { trip?: Trip }) {
           name="start_date"
           className="input"
           required
-          defaultValue={trip?.start_date}
+          defaultValue={trip.start_date}
           onChange={({ target }) => {
             if (last.current && last.current.value < target.value) {
               last.current.value = target.value;
@@ -33,7 +33,7 @@ export function TripDates({ trip }: { trip?: Trip }) {
           name="end_date"
           className="input"
           required
-          defaultValue={trip?.end_date}
+          defaultValue={trip.end_date}
         />
       </Field>
     </div>

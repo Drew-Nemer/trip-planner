@@ -1,18 +1,26 @@
-import { CircleHelp } from "lucide-react";
+import { CircleHelp, Plus } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { RememberSpace } from "@/components/resume-link";
 import { UndoDelete } from "@/features/copies/undo-delete";
+import {
+  Ground,
+  SCENE_BUTTON,
+  SceneTitle,
+} from "@/features/first-look/scene-page";
+import { Stander } from "@/features/first-look/stander";
 import { HelpButton } from "@/features/guide/help-button";
-import { AddButton } from "@/features/navigation/add-button";
 import { ReopenApp } from "@/features/navigation/reopen-app";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { ProfileLink } from "@/features/profile/profile-link";
+import { figureOf } from "@/features/spaces/avatar";
+import { getMe } from "@/features/spaces/me";
+import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
 import { getSpace, listPeople } from "@/features/spaces/queries";
-import { createTrip } from "@/features/trips/actions";
 import { listTripScenes } from "@/features/trips/scenes";
-import { TripForm } from "@/features/trips/trip-form";
 import { TripPictures } from "@/features/trips/trip-pictures";
+import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 
 export const metadata: Metadata = { title: "Trips" };
@@ -25,13 +33,18 @@ export default async function SpacePage({
   const { spaceKey } = await params;
   // A link that opens nothing says so here.
   await getSpace(spaceKey);
-  const [people, now] = await Promise.all([listPeople(spaceKey), visitorNow()]);
+  const [people, me, now] = await Promise.all([
+    listPeople(spaceKey),
+    getMe(spaceKey),
+    visitorNow(),
+  ]);
   const today = now?.slice(0, 10) ?? null;
   const { coming, past } = await listTripScenes(
     spaceKey,
     people,
     today ?? new Date().toISOString().slice(0, 10),
   );
+  const isEmpty = coming.length + past.length === 0;
 
   return (
     <main className="relative flex min-h-dvh flex-1 flex-col">
@@ -60,27 +73,39 @@ export default async function SpacePage({
           <CircleHelp className="size-5" aria-hidden />
         </HelpButton>
         <ProfileLink spaceKey={spaceKey} people={people} />
-        <AddButton title="New trip">
-          <TripForm
-            action={createTrip.bind(null, spaceKey)}
-            submitLabel="Create trip"
-          />
-        </AddButton>
+        {!isEmpty && (
+          <Link
+            href={routes.newTrip(spaceKey)}
+            aria-label="New trip"
+            title="New trip"
+            className="strip-tool strip-add w-11 justify-center px-0 lg:px-0"
+          >
+            <Plus className="size-5.5" strokeWidth={2.4} aria-hidden />
+          </Link>
+        )}
       </header>
 
-      {coming.length + past.length === 0 ? (
+      {isEmpty ? (
         <>
           <SceneryPicture
             scene="countryside"
             className="fixed inset-0 -z-1 h-lvh w-full"
           />
-          <div className="px-6 pt-[calc(6.25rem+var(--safe-top))] lg:px-10 lg:pt-32">
-            <h2 className="font-display text-4xl leading-tight italic lg:text-6xl">
-              Where to first?
-            </h2>
-            <p className="mt-2 max-w-xs font-semibold">
-              Tap + at the top. A name and rough dates are enough to start.
-            </p>
+          <div className="flex flex-1 flex-col items-center px-6 pt-[calc(6.25rem+var(--safe-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pt-32">
+            <SceneTitle>Where to first?</SceneTitle>
+            <Ground className="mt-4 w-full">
+              <Stander
+                looks={PLAIN_CLOTHES}
+                figure={figureOf((me ?? people[0])?.avatar ?? null)}
+                tall={386}
+              />
+            </Ground>
+            <Link
+              href={routes.newTrip(spaceKey)}
+              className={`${SCENE_BUTTON} mt-8 max-w-sm`}
+            >
+              New trip
+            </Link>
           </div>
         </>
       ) : (

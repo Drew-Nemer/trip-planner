@@ -6,10 +6,12 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { useBackCloses } from "@/components/use-back-closes";
 import { hasClosed, useModal } from "@/components/use-modal";
-import { OpenedPlan } from "./opened-plan";
+import { type LeavePlan, OpenedPlan } from "./opened-plan";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
 
 type Open = (planId: string, view?: PanelView) => void;
@@ -95,6 +97,25 @@ export function PanelHost({
     opened && plans.find(({ activity }) => activity.id === opened.id);
   const dialog = useModal(Boolean(plan));
 
+  const activities = useMemo(
+    () => plans.map(({ activity }) => activity),
+    [plans],
+  );
+
+  // What was typed is kept before the panel goes, however it is closed. When
+  // it can't be, the panel stays, with the words still in it.
+  const leaving = useRef<LeavePlan>(null);
+  const leave = useCallback(
+    async () => (await leaving.current?.()) ?? true,
+    [],
+  );
+  const close = useCallback(async () => {
+    const may = await leave();
+    if (may) dialog.current?.close();
+    return may;
+  }, [leave, dialog]);
+  const closed = useBackCloses(Boolean(plan), close);
+
   const { looks, people } = trip;
   const wardrobe = useMemo(() => ({ looks, people }), [looks, people]);
 
@@ -107,23 +128,33 @@ export function PanelHost({
           ref={dialog}
           aria-labelledby="opened-plan"
           className="plan-panel"
-          onClose={(event) => {
-            if (hasClosed(event)) setOpened(null);
+          onCancel={(event) => {
+            // Escape, or Back on Android.
+            if (event.target !== event.currentTarget) return;
+            event.preventDefault();
+            close();
           }}
-          onClick={(event) => {
+          onClose={(event) => {
+            if (!hasClosed(event)) return;
+            closed();
+            setOpened(null);
+          }}
+          onClick={async (event) => {
             // A click on the dialog element itself is a click on the backdrop.
             if (event.target !== dialog.current) return;
             const other = planUnder(event.clientX, event.clientY);
-            if (other) open(other);
-            else dialog.current.close();
+            if (!other) close();
+            else if (await leave()) open(other);
           }}
         >
           <OpenedPlan
             key={opened.id}
             plan={plan}
+            activities={activities}
             trip={trip}
             startsOn={opened.view}
-            onClose={() => dialog.current?.close()}
+            leaving={leaving}
+            onClose={close}
           />
         </dialog>
       )}

@@ -876,18 +876,22 @@ dialog.sheet::backdrop {
 /* One plan, opened: a card between the bars on a phone, a panel down the
    right side of a computer, where the plans beside it stay in view. */
 dialog.plan-panel {
-  @apply mx-auto mt-auto mb-[calc(0.625rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-[23.5rem];
-  background: var(--glass-strong);
-  border: 1px solid rgb(255 255 255 / 0.85);
+  @apply mx-auto mt-auto mb-[calc(var(--frame-bottom)+0.625rem)] max-h-[calc(100dvh-var(--frame-bottom)-1.25rem-env(safe-area-inset-top))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-[28px] p-0 text-foreground md:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-[23.75rem];
+  background: #fbfcfd;
   box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+  scrollbar-width: none;
   animation: plan-panel-in 180ms ease-out;
 }
 dialog.plan-panel::backdrop {
   background: rgb(214 226 233 / 0.55);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
+  /* The menu under the card stays as it is. */
+  mask-image: linear-gradient(
+    to top,
+    transparent var(--frame-bottom),
+    #000 var(--frame-bottom)
+  );
 }
 @media (min-width: 64rem) {
   dialog.plan-panel::backdrop {
@@ -896,17 +900,26 @@ dialog.plan-panel::backdrop {
     backdrop-filter: none;
   }
 }
-/* On the panel's own white, a small button wears the pale blue of the four. */
-dialog.plan-panel .plan-link {
-  background: rgb(228 237 242 / 0.8);
-}
-dialog.plan-panel .plan-link:hover {
-  background: #d7e4eb;
-}
 @keyframes plan-panel-in {
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+/* The card has two sides: one to look at, one to change it. */
+.plan-turn {
+  animation: plan-turn 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes plan-turn {
+  from {
+    opacity: 0.4;
+    transform: perspective(900px) rotateY(-38deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.plan-panel,
+  .plan-turn {
+    animation: none;
   }
 }
 
@@ -936,7 +949,6 @@ dialog.plan-panel .plan-link:hover {
   .glass,
   .glass-strong,
   dialog.sheet,
-  dialog.plan-panel,
   [data-slot="dialog-content"],
   [data-slot="sheet-content"],
   [data-slot="drawer-content"] {
@@ -958,7 +970,6 @@ dialog.plan-panel .plan-link:hover {
   .glass-strong,
   .card,
   dialog.sheet,
-  dialog.plan-panel,
   [data-slot="dialog-content"],
   [data-slot="sheet-content"],
   [data-slot="drawer-content"] {
@@ -988,7 +999,7 @@ dialog.plan-panel .plan-link:hover {
   }
 }
 :root:has([data-offline]):not(:has([data-no-signal])) {
-  --safe-top: calc(env(safe-area-inset-top) + 2.75rem);
+  --safe-top: calc(env(safe-area-inset-top) + 2.125rem);
 }
 :root:has([data-no-signal]) [data-offline] {
   display: none;

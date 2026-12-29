@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { ALL_BAGS, bagFor, type RoomState, readRoom, roomQuery } from "./state";
+import {
+  ALL_BAGS,
+  bagFor,
+  inAddress,
+  type RoomState,
+  readRoom,
+  roomQuery,
+} from "./state";
 
 const BAGS = [{ id: "carry-on" }, { id: "tote" }];
 const PLAIN: RoomState = {
@@ -59,6 +66,36 @@ describe("roomQuery", () => {
     const state = { ...PLAIN, ...change };
     const query = Object.fromEntries(new URLSearchParams(roomQuery(state)));
     expect(readRoom(query, BAGS)).toEqual(state);
+  });
+});
+
+describe("inAddress", () => {
+  const read = (state: RoomState, address: string) =>
+    inAddress(state, new URLSearchParams(address));
+
+  test("changes nothing on the page the address was answered with", () => {
+    const tote = { ...PLAIN, bag: "tote", pile: "coats" };
+    expect(read(PLAIN, "")).toEqual(PLAIN);
+    expect(read(tote, roomQuery(tote))).toEqual(tote);
+    // "for" picked the bag, and only the page knows which.
+    expect(read({ ...PLAIN, bag: "tote" }, "for=ava")).toEqual({
+      ...PLAIN,
+      bag: "tote",
+    });
+  });
+
+  test("shows a saved copy the way that was asked for", () => {
+    expect(read(PLAIN, "view=list&show=left&who=ava")).toEqual({
+      ...PLAIN,
+      view: "list",
+      show: "left",
+      who: "ava",
+    });
+    // The copy is of another bag, so its piles are not the ones meant.
+    expect(read(PLAIN, "bag=tote&pile=coats&view=looks")).toEqual({
+      ...PLAIN,
+      view: "looks",
+    });
   });
 });
 

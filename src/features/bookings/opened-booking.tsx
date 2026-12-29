@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Clock,
   CreditCard,
   DoorClosed,
   IdCard,
@@ -24,10 +25,10 @@ import {
   useState,
   useTransition,
 } from "react";
+import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import type { Now } from "@/components/use-now";
 import { setEntryReady } from "@/features/itinerary/actions";
-import { directionsLink } from "@/features/itinerary/maps";
 import { tripHref } from "@/features/navigation/trip-views";
 import { usePhoto } from "@/features/photos/photo-buttons";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
@@ -41,10 +42,6 @@ import { PlanStand } from "./plan-stand";
 import { AddPicture, NumberForm, TicketPicture } from "./ticket-code";
 import { bookingName, momentLine, placeLine } from "./ticket-facts";
 
-/** What was just done, and the way back. */
-type Done = { text: string; undo: () => void };
-
-const DONE_MS = 7000;
 /** Lines in the deep indigo of the area, on its palest tint. */
 const SOFT = "bg-[#ebe9f7] text-[#2c2a7d] hover:bg-[#e0ddf2]";
 
@@ -78,7 +75,6 @@ export function OpenedBooking({
   const booked = isBooking(plan);
   const own = usePhoto(spaceKey, plan.id, picture, "ticket");
   const [adding, setAdding] = useState(false);
-  const [done, setDone] = useState<Done | null>(null);
   const [saving, startSaving] = useTransition();
   const top = useRef<HTMLElement>(null);
   const middle = useRef<HTMLDivElement>(null);
@@ -92,35 +88,28 @@ export function OpenedBooking({
     top.current?.setAttribute("autofocus", "");
     top.current?.focus({ preventScroll: true });
   }, []);
-  useEffect(() => {
-    if (!done) return;
-    const hide = setTimeout(() => setDone(null), DONE_MS);
-    return () => clearTimeout(hide);
-  }, [done]);
 
   const before: BookingState = { status: plan.status, confirmation: code };
   const save = (change: BookingState, text: string) =>
     startSaving(async () => {
       if (!(await saved(() => saveBooking(spaceKey, plan.id, change)))) return;
       setAdding(false);
-      setDone({
-        text,
-        undo: () =>
-          startSaving(async () => {
-            await saved(() => saveBooking(spaceKey, plan.id, before));
-          }),
+      toast(text, {
+        action: {
+          label: "Undo",
+          onClick: () => saved(() => saveBooking(spaceKey, plan.id, before)),
+        },
       });
     });
   // With nothing to hold out there is nothing to give the screen to.
   const holdsOut = Boolean(code || own.shown || !booked);
   const typing = { draft, onDraft, saving };
   const addPicture = (file: File) => {
-    setDone(null);
     middle.current?.scrollIntoView({ block: "center" });
     own.add(file);
   };
   const place = placeLine(plan, now);
-  const facts = openedFacts(plan, who);
+  const facts = openedFacts(plan, who, now);
 
   return (
     <article
@@ -200,12 +189,12 @@ export function OpenedBooking({
             </p>
           )}
         </header>
-        <WaysThere plan={plan} findOnMap={ticket.findOnMap} />
+        <WaysThere plan={plan} directions={ticket.directions} />
         {holdsOut && (
           <button
             type="button"
             aria-label="Show the rest"
-            className={`mx-auto mt-1 mb-[env(safe-area-inset-bottom)] grid size-11 cursor-pointer place-items-center text-muted-foreground transition-opacity motion-reduce:transition-none sm:hidden ${passed ? "opacity-0" : ""}`}
+            className={`mx-auto mt-1 mb-[calc(1rem+env(safe-area-inset-bottom))] grid size-11 cursor-pointer place-items-center text-muted-foreground transition-opacity motion-reduce:transition-none sm:hidden ${passed ? "opacity-0" : ""}`}
             onClick={() =>
               more.current?.scrollIntoView({ block: "end", behavior: "smooth" })
             }
@@ -220,10 +209,11 @@ export function OpenedBooking({
       >
         {facts.length > 0 && (
           <ul className="mb-4">
-            {facts.map(({ kind, text }) => (
+            {facts.map(({ kind, text, pressing }) => (
               <li
                 key={kind}
-                className="as-typed flex min-h-14.5 items-center gap-4.5 border-b border-line py-3 text-base leading-5.5 font-semibold last:border-b-0"
+                className="as-typed flex min-h-14.5 items-center gap-4.5 border-b border-line py-3 text-base leading-5.5 font-semibold last:border-b-0 data-pressing:-mx-3 data-pressing:rounded-xl data-pressing:border-0 data-pressing:bg-[#fdf0cf] data-pressing:px-3 data-pressing:font-extrabold"
+                data-pressing={pressing || undefined}
               >
                 <FactPicture kind={kind} plan={plan} />
                 <span className="min-w-0 flex-1 break-words whitespace-pre-line select-text">
@@ -260,35 +250,12 @@ export function OpenedBooking({
           {!own.shown ? (
             <AddPicture busy={own.busy} onPick={addPicture} />
           ) : (
-            <Quiet
-              disabled={own.busy}
-              onClick={() => {
-                own.takeOff();
-                setDone({ text: "Picture taken off", undo: own.putBack });
-              }}
-            >
+            <Quiet disabled={own.busy} onClick={own.takeOff}>
               Take the picture off
             </Quiet>
           )}
         </div>
       </div>
-      {done && (
-        <div className="pointer-events-none sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex justify-center px-4">
-          <output className="as-typed pointer-events-auto flex items-center gap-3 rounded-[1.75rem] bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
-            {done.text}
-            <button
-              type="button"
-              className="min-h-9 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
-              onClick={() => {
-                setDone(null);
-                done.undo();
-              }}
-            >
-              Undo
-            </button>
-          </output>
-        </div>
-      )}
     </article>
   );
 }
@@ -376,18 +343,18 @@ const WAY =
 /** Getting there, calling and its page: only what leads somewhere. */
 function WaysThere({
   plan,
-  findOnMap,
+  directions,
 }: {
   plan: Activity;
-  findOnMap: string | null;
+  directions: string | null;
 }) {
   const web = plan.url && /^https?:/i.test(plan.url) ? plan.url : null;
-  if (!findOnMap && !plan.phone && !web) return null;
+  if (!directions && !plan.phone && !web) return null;
   return (
     <div className="mt-6 flex gap-2.25 px-3.5 pb-1 sm:mt-4 sm:px-5 sm:pb-3">
-      {findOnMap && (
+      {directions && (
         <a
-          href={directionsLink(null, findOnMap, plan.travel_mode ?? undefined)}
+          href={directions}
           target="_blank"
           rel="noreferrer"
           className={`${WAY} flex-[1.36] bg-foreground text-background`}
@@ -434,6 +401,7 @@ const TurnSign = () => (
 const PICTURES: Record<FactKind, [LucideIcon, string]> = {
   who: [Users, "For"],
   spot: [Armchair, "Place"],
+  cancel: [Clock, "Cancelling"],
   entry: [IdCard, "To get in"],
   note: [Pencil, "Note"],
   cost: [CreditCard, "Cost"],

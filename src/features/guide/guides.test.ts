@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   AREAS,
   GROUPS,
-  HELP_IS_HERE,
   HOW_TOS,
   helpList,
   MARKERS,
@@ -10,7 +9,7 @@ import {
   TOUR,
 } from "./guides";
 
-const everyGuide = [TOUR, HELP_IS_HERE, ...HOW_TOS];
+const everyGuide = [TOUR, ...HOW_TOS];
 const everyStep = everyGuide.flatMap((guide) =>
   guide.steps.map((step) => ({ guide: guide.id, ...step })),
 );
@@ -68,13 +67,13 @@ describe("the words of the guide", () => {
     }
   });
 
-  it("walks the tour through Trip, Outfits and Packing, then to Help", () => {
+  it("walks the tour through Trip, Outfits and Packing, and ends back on Trip", () => {
     expect(TOUR.steps.map((step) => step.area)).toEqual([
       "trip",
       "trip",
       "outfits",
       "packing",
-      undefined,
+      "trip",
     ]);
     expect(TOUR.steps.at(-1)?.target).toBe("help");
   });

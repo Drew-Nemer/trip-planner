@@ -92,6 +92,17 @@ export function readRoom(query: RoomQuery, bags: Pick<Bag, "id">[]): RoomState {
   };
 }
 
+/**
+ * How the open bag is shown according to the address, which can ask for more
+ * than the page was made for when that is a saved copy.
+ */
+export function inAddress(state: RoomState, address: URLSearchParams) {
+  const query = Object.fromEntries(address);
+  const asked = readRoom(query, [{ id: state.bag }]);
+  const same = asked.bag === state.bag;
+  return { ...asked, bag: state.bag, pile: same ? asked.pile : state.pile };
+}
+
 /** The address of a state. The usual choices are left out of it. */
 export function roomQuery(state: RoomState): string {
   const query = new URLSearchParams();

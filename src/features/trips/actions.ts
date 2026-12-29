@@ -11,13 +11,13 @@ import {
   type ActionResult,
   blankable,
   day,
+  deletedMeanwhile,
   id,
   parseForm,
   text,
 } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 import { countLeftOut } from "./left-out";
-import { getTrip } from "./queries";
 
 const trip = z
   .object({
@@ -80,14 +80,25 @@ export async function updateTrip(
 ): Promise<ActionResult | { ok: true; leftOut: number }> {
   const parsed = parseForm(trip, formData);
   if ("failure" in parsed) return parsed.failure;
-  const before = await getTrip(spaceKey, tripId);
-  const client = db(spaceKey);
-  unwrap(await client.from("trips").update(parsed.data).eq("id", before.id));
+  if (!parsed.changes) return { ok: true, leftOut: 0 };
+  const trips = () => db(spaceKey).from("trips");
+  const days = "id, start_date, end_date";
+  const [before] = unwrap(
+    await trips().select(days).eq("id", id.parse(tripId)),
+  );
+  if (!before) return deletedMeanwhile("trip");
+  const [after] = unwrap(
+    await trips().update(parsed.changes).eq("id", before.id).select(days),
+  );
+  if (!after) return deletedMeanwhile("trip");
   const plans = unwrap(
-    await client.from("activities").select("day").eq("trip_id", before.id),
+    await db(spaceKey)
+      .from("activities")
+      .select("day")
+      .eq("trip_id", before.id),
   );
   refresh();
-  return { ok: true, leftOut: countLeftOut(plans, before, parsed.data) };
+  return { ok: true, leftOut: countLeftOut(plans, before, after) };
 }
 
 const dates = z.object({ start_date: day, end_date: day });
@@ -98,12 +109,14 @@ export async function restoreTripDates(
   tripId: string,
   earlier: z.infer<typeof dates>,
 ) {
-  unwrap(
+  const kept = unwrap(
     await db(spaceKey)
       .from("trips")
       .update(dates.parse(earlier))
-      .eq("id", id.parse(tripId)),
+      .eq("id", id.parse(tripId))
+      .select("id"),
   );
+  if (kept.length === 0) return deletedMeanwhile("trip");
   refresh();
 }
 

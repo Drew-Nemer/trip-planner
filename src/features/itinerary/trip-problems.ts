@@ -23,7 +23,7 @@ import { stayName } from "./days";
 import { finding, type TripFinding } from "./finding";
 import { goesHome } from "./fits";
 import { open } from "./fixes";
-import { isTimeIn, planKind } from "./kinds";
+import { isReturn, isTimeIn, planKind } from "./kinds";
 import {
   DAY_MINUTES,
   endsBeforeItStarts,
@@ -194,24 +194,39 @@ export function inTheWrongTown(
   });
 }
 
-/** The journey there on the first day, and the one home on the last. */
-function theWayThereAndHome(plans: Activity[], trip: Dates) {
+/**
+ * The journey there on the first day, and the one home on the last. A drive
+ * on those days can also be a day out, so it only counts when it ends where
+ * they stay, or at home.
+ */
+function theWayThereAndHome(
+  plans: Activity[],
+  trip: Dates,
+  stay: Point | undefined,
+  home: Point | null,
+) {
   const journeys = plans
     .flatMap((plan) => {
       const span = plan.category === "travel" ? spanOf(plan) : null;
-      if (!span) return [];
-      const long =
-        isLongHaul(plan) ||
-        (span.end !== null && span.end - span.start >= LONG_JOURNEY);
-      return [{ plan, ...span, long }];
+      return span ? [{ plan, ...span }] : [];
     })
     .sort((a, b) => a.start - b.start);
+  const endsAt = (plan: Activity, there: Point | null | undefined) => {
+    const place = pointOf(plan);
+    return Boolean(there && place && kilometres(there, place) <= NEARBY_KM);
+  };
+  const isLongDrive = ({ plan, start, end }: (typeof journeys)[number]) =>
+    end !== null && end - start >= LONG_JOURNEY && !isReturn(plan);
   return {
     there: journeys.findLast(
-      ({ plan, long }) => plan.day <= trip.start_date && long,
+      (one) =>
+        one.plan.day <= trip.start_date &&
+        (isLongHaul(one.plan) || (isLongDrive(one) && endsAt(one.plan, stay))),
     ),
     home: journeys.find(
-      ({ plan, long }) => plan.day >= trip.end_date && (goesHome(plan) || long),
+      ({ plan }) =>
+        plan.day >= trip.end_date &&
+        (goesHome(plan) || isLongHaul(plan) || endsAt(plan, home)),
     ),
   };
 }
@@ -222,10 +237,10 @@ export function whileNotThere(
   trip: Dates,
   home: Point | null,
 ): TripFinding[] {
-  const { there, home: back } = theWayThereAndHome(plans, trip);
   const stays = plans.filter(isStay).sort((a, b) => a.day.localeCompare(b.day));
   const first = stays.map(pointOf).find((point) => point !== null);
   const last = stays.map(pointOf).findLast((point) => point !== null);
+  const { there, home: back } = theWayThereAndHome(plans, trip, first, home);
   /** At the stay's end of the journey, and not back at home's. */
   const isAt = (plan: Activity, stay: Point | undefined) => {
     const place = pointOf(plan);

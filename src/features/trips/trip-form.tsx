@@ -12,7 +12,7 @@ export function TripForm({
   footer,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
-  trip?: Trip;
+  trip: Trip;
   submitLabel: string;
   footer?: ReactNode;
 }) {
@@ -29,50 +29,35 @@ export function TripForm({
           className="input"
           required
           maxLength={80}
-          defaultValue={trip?.name}
+          defaultValue={trip.name}
           placeholder="Vermont weekend"
         />
       </Field>
-      {!trip && (
-        <Field label="Where" hint="optional, add more stops later">
-          <input
-            name="place"
-            className="input"
-            maxLength={120}
-            placeholder="Stowe, VT"
-          />
-        </Field>
-      )}
       <TripDates trip={trip} />
-      {trip && (
-        <Field
-          label="Getting ready takes"
-          hint="minutes, for “get ready from” times"
-        >
-          <input
-            type="number"
-            name="get_ready_minutes"
-            className="input"
-            min={0}
-            max={240}
-            step={5}
-            inputMode="numeric"
-            defaultValue={trip.get_ready_minutes}
-          />
-        </Field>
-      )}
-      {/* Nothing to note about a trip that has just been thought of. */}
-      {trip && (
-        <Field label="Notes" hint="optional">
-          <textarea
-            name="notes"
-            className="input"
-            rows={3}
-            maxLength={2000}
-            defaultValue={trip.notes ?? ""}
-          />
-        </Field>
-      )}
+      <Field
+        label="Getting ready takes"
+        hint="minutes, for “get ready from” times"
+      >
+        <input
+          type="number"
+          name="get_ready_minutes"
+          className="input"
+          min={0}
+          max={240}
+          step={5}
+          inputMode="numeric"
+          defaultValue={trip.get_ready_minutes}
+        />
+      </Field>
+      <Field label="Notes" hint="optional">
+        <textarea
+          name="notes"
+          className="input"
+          rows={3}
+          maxLength={2000}
+          defaultValue={trip.notes ?? ""}
+        />
+      </Field>
     </ActionForm>
   );
 }

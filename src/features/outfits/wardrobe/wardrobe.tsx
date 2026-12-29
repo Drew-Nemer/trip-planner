@@ -8,7 +8,6 @@ import { Sheet } from "@/components/sheet";
 import type { DayTurn, OneOf } from "@/features/navigation/title-bar";
 import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
-import { OutfitPicker } from "@/features/schedule/outfit-picker";
 import { ViewButton } from "@/features/schedule/view-button";
 import type { Activity, Person } from "@/lib/database.types";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
@@ -369,9 +368,7 @@ function AddHere({
 /** A look, or the plan that still needs one, on whichever shelf it stands. */
 function OnShelf({
   spaceKey,
-  people,
   person,
-  outfits,
   day,
   dressing,
   stand,
@@ -385,19 +382,11 @@ function OnShelf({
     return (
       <EmptyStand
         stand={stand}
+        plan={plan as Activity}
         object={objectFor(plan)}
-        who={person?.name ?? null}
+        wearer={person}
         told={told}
-      >
-        <OutfitPicker
-          activity={plan as Activity}
-          outfits={outfits}
-          worn={new Set()}
-          people={people}
-          wearer={person}
-          spaceKey={spaceKey}
-        />
-      </EmptyStand>
+      />
     );
   }
   return (

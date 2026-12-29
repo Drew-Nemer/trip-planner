@@ -287,8 +287,8 @@ export function DayPage({
             type="button"
             aria-label={`Add a plan on ${name}`}
             aria-haspopup="dialog"
-            onClick={() => startAdding({ day: day.day })}
             className={styles.empty}
+            onClick={() => startAdding({ adds: "plan", day: day.day })}
           >
             <Plus className="size-6" aria-hidden />
             <span>Add a plan</span>
