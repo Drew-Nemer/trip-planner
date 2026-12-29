@@ -4,7 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { frost } from "@/components/kit/day";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
-import { Face } from "@/features/spaces/who-picker";
+import { Face } from "@/features/spaces/face";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { giveLook } from "../about-actions";

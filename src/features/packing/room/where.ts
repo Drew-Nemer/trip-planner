@@ -1,5 +1,5 @@
 import type { PackingCategory, PackingItem } from "@/lib/database.types";
-import { type BagKind, type BagOnTrip, isOrganizer, readKind } from "../bags";
+import { type BagKind, type BagOnTrip, goesInBag, readKind } from "../bags";
 import { guessCategory } from "../categories";
 import type { QuickItem } from "../quick-add";
 import { typedAs } from "../starters";
@@ -15,9 +15,17 @@ export const MADE_FOR: Partial<Record<BagKind, readonly string[]>> = {
   jewelry: ["jewelry"],
   cube: ["clothing"],
   pouch: ["electronics", "documents"],
+  garment: ["clothing", "shoes", "accessories"],
 };
 
-/** What a small bag is made for, the best one for it first. */
+/** What is worn to dress up. */
+const DRESSED_UP =
+  /\b(suits?|suit jacket|tux(edo)?s?|gowns?|blazers?|(sport|dinner) (coat|jacket)s?|sportcoats?|dress (shirt|shoe)s?|(cocktail|evening|formal|bridesmaid|wedding) (dress|wear|jacket)(es)?|neck ?ties?|bow ?ties?|ties?|cummerbunds?|pocket squares?|cufflinks?)\b/i;
+/** "Swim suit", "zip ties", "dressing gown". */
+const NOT_THAT =
+  /\b(swim|swimming|bathing|ski|snow|wet|rain|track|sweat|jump|play|cat|body) suits?\b|\b(zip|hair|cable) ties?\b|\btie[- ]?dye|\b(dressing|night|hospital) gown/i;
+
+/** What a small bag or a garment bag is made for, the best one for it first. */
 const HOLDS: [BagKind, (name: string, category: PackingCategory) => boolean][] =
   [
     ["toiletry", (_, category) => WASHING.includes(category)],
@@ -29,6 +37,7 @@ const HOLDS: [BagKind, (name: string, category: PackingCategory) => boolean][] =
         category === "accessories" &&
         kindOf(name, "accessories")?.key === "jewelry",
     ],
+    ["garment", (name) => DRESSED_UP.test(name) && !NOT_THAT.test(name)],
   ];
 
 type Place = Pick<BagOnTrip, "id" | "kind" | "person_id" | "inside">;
@@ -46,7 +55,7 @@ export function guessBag<Some extends Place>(
   who: string | null,
 ) {
   // In a small bag, what is typed is for that bag, whatever it is.
-  if (open && isOrganizer(open)) return open;
+  if (open && goesInBag(open)) return open;
   const category = guessCategory(name);
   const owner = who ?? open?.person_id ?? null;
   const [best] = bags
@@ -98,7 +107,7 @@ export function onlyBagFor<Some extends Place>(
 ): Some | null {
   const [bag, ...others] = bags.filter(
     (one) =>
-      !isOrganizer(one) &&
+      !goesInBag(one) &&
       (!one.person_id || !person_id || one.person_id === person_id),
   );
   return bag && others.length === 0

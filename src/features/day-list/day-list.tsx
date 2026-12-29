@@ -14,6 +14,7 @@ import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { landOn, landsOf } from "@/features/pictures/lands";
 import { problemOf, rowWords } from "@/features/plan-panel/problems";
 import { NIGHTS } from "@/features/sky/nights";
 import { type SunTimes, sunTimes } from "@/features/sky/sun";
@@ -36,7 +37,6 @@ import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { buildRows, DayScene, type SceneFacts } from "./day-scene";
 import { DayStrip } from "./day-strip";
-import { nightScene } from "./night";
 import { LIST_WIDTH } from "./row-style";
 import { townIn } from "./town";
 
@@ -124,10 +124,8 @@ export async function DayList({
     return sunTimes(place ? found[places.indexOf(place)] : null, day);
   };
 
-  const nightOn = (day: string) =>
-    NIGHTS[
-      nightScene(legOn(legs, day), [trip.name, somewhere ?? ""], activities)
-    ];
+  const lands = landsOf({ trip, stops, plans: activities });
+  const nightOn = (day: string) => NIGHTS[landOn(lands, day).scene];
 
   const outfits = buildOutfitViews(links, items, activities);
   const looks = looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id));

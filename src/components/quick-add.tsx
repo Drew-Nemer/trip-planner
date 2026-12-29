@@ -88,7 +88,7 @@ export function QuickAdd({
   const form = (
     <form
       className={
-        line ? "flex min-h-14 items-center" : "flex items-center gap-2"
+        line ? "group flex min-h-14 items-center" : "flex items-center gap-2"
       }
       onSubmit={(event) => {
         event.preventDefault();
@@ -100,7 +100,7 @@ export function QuickAdd({
       {line && (
         <span
           aria-hidden
-          className="mx-2.5 grid size-6 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/40 border-dashed text-muted-foreground"
+          className="mx-2.5 grid size-6 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/40 border-dashed text-muted-foreground group-focus-within:border-foreground group-focus-within:border-solid group-focus-within:text-foreground"
         >
           {!value.trim() && <Plus className="size-3.5" strokeWidth={2.6} />}
         </span>
@@ -113,6 +113,8 @@ export function QuickAdd({
           }
         }}
         id={id}
+        // What stands in a line is never saved yet, also after a page load.
+        data-before=""
         value={value}
         onChange={(event) => setValue(event.target.value)}
         className={

@@ -5,6 +5,7 @@ import { type MouseEvent, useState, useTransition } from "react";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { SCENE_QUIET } from "@/features/support/scene-page";
 import type { Bag, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { bringBag, deleteBag, leaveBagBehind, makeBag } from "./actions";
@@ -27,17 +28,24 @@ const HEADING = "mt-3.5 pl-1.5 text-[15px] font-bold";
 const SMALL = ORGANIZERS.filter((kind) => kind !== "toiletry");
 
 /** "Add a bag" on the packing page: one of theirs, or a new one. */
-export function AddBag({ people }: { people: Person[] }) {
+export function AddBag({
+  people,
+  quiet = false,
+}: {
+  people: Person[];
+  /** Plain text, as the second choice under a large button. */
+  quiet?: boolean;
+}) {
   const { spaceKey, tripId, more } = usePacking();
   const [isOpen, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        className="chip press min-h-11 cursor-pointer"
+        className={quiet ? SCENE_QUIET : "chip press min-h-11 cursor-pointer"}
         onClick={() => setOpen(true)}
       >
-        <Plus className="size-4" aria-hidden />
+        {!quiet && <Plus className="size-4" aria-hidden />}
         Add a bag
       </button>
       <SmallPanel

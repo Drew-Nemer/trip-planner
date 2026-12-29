@@ -5,6 +5,7 @@ import { artFor } from "@/features/packing/room/thing-art";
 import { type Answer, type CheckedThing, isGone } from "./check";
 import styles from "./leaving.module.css";
 import { type Pile, pilesOf } from "./piles";
+import { forName } from "./words";
 
 /** "in the bag", for a thing that needs no more looking for. */
 function whereItIs(answer: Answer): string | null {
@@ -13,15 +14,12 @@ function whereItIs(answer: Answer): string | null {
   return isGone(answer) ? "not coming" : "in the bag";
 }
 
-/** "for Mom", as it is said. */
-const whom = (name: string | undefined) =>
-  name && `for ${/^(us|me)$/i.test(name) ? name.toLowerCase() : name}`;
-
 /** What a tile says under its name. */
 function under({ things }: Pile): string | undefined {
   const [{ item, answer }] = things;
   if (things.length === 1) {
-    return whereItIs(answer) ?? whom(detailsOf(item).for);
+    const whom = detailsOf(item).for;
+    return whereItIs(answer) ?? (whom && forName(whom));
   }
   const out = things.filter((thing) => thing.answer === "out").length;
   if (out === 0) return "in the bag";

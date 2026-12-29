@@ -1,10 +1,11 @@
 import { Check, ChevronRight } from "lucide-react";
 import Image from "next/image";
-import { shortClock } from "@/features/day-list/row-style";
 import { cancelBy } from "@/features/itinerary/cancel-by";
+import { gotWords } from "@/features/itinerary/in-hand";
 import { OBJECTS } from "@/features/pictures/set";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
+import { formatTime } from "@/lib/dates";
 
 const PAPER = "#fdf6e6";
 /** Paper with a bite out of its two corners on one side, where it tears. */
@@ -42,7 +43,7 @@ export function ticketWords(
       (plan.end_time &&
       plan.category !== "travel" &&
       plan.category !== "lodging"
-        ? `until ${shortClock(plan.end_time)}`
+        ? `until ${formatTime(plan.end_time)}`
         : null),
   ].filter(Boolean) as string[];
   return {
@@ -105,7 +106,11 @@ export function PlanTicket({
       />
       <button
         type="button"
-        aria-label={toGet ? `Have it: ${words.title}` : "Open the booking"}
+        aria-label={
+          toGet
+            ? `${gotWords(words.title)}: ${words.title}`
+            : "Open the booking"
+        }
         // The whole ticket already opens it, for anyone not using a finger.
         tabIndex={toGet ? 0 : -1}
         aria-hidden={!toGet || undefined}
@@ -115,7 +120,8 @@ export function PlanTicket({
       >
         {toGet ? (
           <span className="flex items-center gap-1 text-sm font-extrabold text-[#0f5e57]">
-            <Check className="size-4" strokeWidth={3} aria-hidden /> Have it
+            <Check className="size-4" strokeWidth={3} aria-hidden />{" "}
+            {gotWords(words.title)}
           </span>
         ) : (
           <ChevronRight className="size-5" strokeWidth={2.4} aria-hidden />

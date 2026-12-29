@@ -1,10 +1,11 @@
 import "server-only";
+import { sceneOfPlan } from "@/features/pictures/lands";
 import { sceneFiles } from "@/features/pictures/scene-files";
 import { listStops } from "@/features/stops/queries";
 import type { Activity, Trip } from "@/lib/database.types";
 import { eachDay } from "@/lib/dates";
 import { daysOf } from "../carousel/days-of";
-import { lightOf, sceneOf } from "../carousel/place-behind";
+import { lightOf } from "../carousel/place-behind";
 import { placeInDay } from "../place";
 import type { OutfitView } from "../queries";
 import styles from "./room.module.css";
@@ -32,9 +33,9 @@ export async function WindowView({
     stops,
   );
   const plan = outfit.plans[0] ?? null;
-  const { scenes, sun } = placeOn(plan?.day ?? outfit.day);
+  const { land, sun } = placeOn(plan?.day ?? outfit.day);
   const { phone } = sceneFiles(
-    sceneOf(plan, scenes),
+    sceneOfPlan(plan, land),
     lightOf(placeInDay(outfit, plan), sun),
   );
   // The window is as narrow as a phone on every screen.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GARMENT_SUGGESTIONS, slotTyped } from "../garments";
 import {
   BUILDS_OFFERED,
   type CroquisSlot,
@@ -146,8 +147,22 @@ describe("lookFor", () => {
     });
   });
 
-  it("keeps a piece uncoloured when no colour is named", () => {
-    expect(look("sweater", "top").colorKnown).toBe(false);
+  it("draws a piece in its usual colour when none is named", () => {
+    const color = (name: string, slot: CroquisSlot) => look(name, slot).color;
+    expect(color("boots", "shoes")).toBe(color("brown boots", "shoes"));
+    expect(color("coat", "layer")).toBe(color("camel coat", "layer"));
+    expect(color("sweater", "top")).toBe(color("grey sweater", "top"));
+    expect(color("trousers", "bottom")).toBe(color("black trousers", "bottom"));
+    expect(color("jeans", "bottom")).toBe(color("blue jeans", "bottom"));
+  });
+
+  it("leaves nothing half coloured that can be suggested", () => {
+    // These bring a colour of their own where the drawing needs one.
+    const own = /glasses|goggles|pearl/i;
+    for (const name of GARMENT_SUGGESTIONS) {
+      const read = lookFor(name, slotTyped(name, "top"));
+      if (read && !own.test(name)) expect(read.colorKnown, name).toBe(true);
+    }
   });
 
   it("leaves out what is never drawn", () => {

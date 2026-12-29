@@ -1,7 +1,6 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { ToPack } from "@/components/kit/day";
 import { DropTarget } from "@/components/kit/motion";
 import { bagDrawing } from "@/features/pictures/bag-picture";
 import type { Bag } from "@/lib/database.types";
@@ -12,14 +11,12 @@ import { BagPicture } from "./bag-picture";
 import type { Cell } from "./piles";
 import styles from "./room.module.css";
 
-/** The red tag gets smaller with the bag, so it never covers the next one. */
-const HIGH = "min(21px, calc(20 * var(--u)))";
-const TAG: CSSProperties = {
-  height: HIGH,
-  lineHeight: HIGH,
-  padding: "0 min(7px, calc(6 * var(--u)))",
-  fontSize: "min(11.5px, calc(11 * var(--u)))",
-};
+/** What a phone has room for under four small bags in a row. */
+const shortName = (name: string) =>
+  name
+    .replace(/^Packing cube/, "Cube")
+    .replace(/^Jewelry case/, "Jewelry")
+    .replace(/^Toiletry bag/, "Toiletries");
 
 /**
  * A small bag lying in the open one, with its name and how much is in it. It
@@ -68,10 +65,18 @@ export function Organizer({
           onClick={onOpen}
         >
           <ClosedBag bag={bag} isEmpty={packed === 0}>
-            {left > 0 && <ToPack count={left} style={TAG} />}
+            {left > 0 && (
+              // On a phone only the number, and the shelf says what it counts.
+              <span className={styles.left} aria-hidden>
+                {left}
+                <span> to pack</span>
+              </span>
+            )}
           </ClosedBag>
           <span className={cn(styles.plate, "as-typed")} aria-hidden>
-            {bag.name} {packed > 0 && <span>{packed}</span>}
+            <b className="font-[inherit] max-lg:hidden">{bag.name}</b>
+            <b className="font-[inherit] lg:hidden">{shortName(bag.name)}</b>{" "}
+            {packed > 0 && <span>{packed}</span>}
           </span>
         </button>
       </DropTarget>

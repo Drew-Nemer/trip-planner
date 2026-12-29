@@ -122,6 +122,32 @@ describe("beforeYouGo", () => {
     ]);
   });
 
+  it("says in one line which plans may need booking", () => {
+    const plans = ["Spa", "Ski lesson", "Brewery tour", "Sleigh ride", "Show"];
+    const block = beforeYouGo(
+      trip,
+      [
+        ...settled(),
+        ...plans.map((title, index) =>
+          dinner({
+            id: `plan-${index}`,
+            title,
+            status: "planned",
+            start_time: `${10 + index * 2}:00`,
+            confirmation: null,
+            entry: null,
+            end_time: null,
+          }),
+        ),
+      ],
+      "2026-12-28",
+    );
+    const said = block?.notes.filter(({ kind }) => kind === "may-need-booking");
+    expect(said?.map(({ text }) => text)).toEqual([
+      "5 plans may need booking: Spa, Ski lesson, Brewery tour, and 2 more.",
+    ]);
+  });
+
   it("drops the days behind and the words 'before you go' on the trip", () => {
     const plans = [
       ...settled(),

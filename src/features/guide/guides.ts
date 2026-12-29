@@ -340,7 +340,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "One plan is different?",
-        body: "Tap it, then the three dots, then Add, then Getting there. There you can also say how long it takes and when to leave.",
+        body: "Tap it, then the three dots, then Edit, then Add, then Getting there. There you can also say how long it takes and when to leave.",
       },
     ],
   },
@@ -359,7 +359,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Going back in between?",
-        body: "Tap the plan you come from. It says how far back it is, and Add puts the way back right after it.",
+        body: "Tap the plan you come from. It says how far back it is, and Add to day puts the way back right after it.",
       },
       {
         area: "plan",
@@ -770,7 +770,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Start with all your bags",
-        body: "Drag a thing onto a bag to pack it there. Add a bag saves a new one, with its kind, color and pockets, so you can bring it next time.",
+        body: "Drag a thing onto a bag to pack it there. Add a bag saves one for every trip. A garment bag or a small bag can lie in a suitcase: open it, tap View, then Change.",
       },
       {
         target: "packing-views",
@@ -893,7 +893,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "help",
         title: "Open your trips page in Safari",
-        body: "In a trip, tap the title at the top, then All trips and new trip. Save that page, so the icon always opens on your trips.",
+        body: "In a trip, tap the title at the top, then All trips. Save that page, so the icon always opens on your trips.",
       },
       {
         title: "Tap Share",

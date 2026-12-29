@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type Lying, layOut, steady } from "./lay";
+import { hangUp, type Lying, layOut, steady } from "./lay";
 
 const PHONE = { width: 298, height: 176, scale: 1 };
 const coat = (id: string): Lying => ({ id, w: 58, h: 125 });
@@ -85,5 +85,42 @@ describe("layOut", () => {
   test("a wider bag draws them larger", () => {
     const wide = { width: 578, height: 235, scale: 1.55 };
     expect(layOut([hat("a")], wide).spots[0].w).toBeCloseTo(52 * 1.55 * 1.3);
+  });
+});
+
+describe("hanging clothes", () => {
+  const rail = { width: 227, height: 290, scale: 2.4 };
+  const clothes = (count: number) =>
+    Array.from({ length: count }, (_, at) => ({
+      id: `${at}`,
+      w: 40 + (at % 3) * 15,
+      h: 70 + (at % 4) * 18,
+    }));
+
+  test("the longest is at the back and at the left", () => {
+    const { spots, hidden } = hangUp(clothes(4), rail);
+    expect(hidden).toEqual([]);
+    expect(spots.map(({ h }) => h)).toEqual(
+      spots.map(({ h }) => h).sort((a, b) => b - a),
+    );
+    expect(spots.map(({ row }) => row)).toEqual([0, 1, 2, 3]);
+  });
+
+  test("every one is on the rail, and a thumb finds a piece of it", () => {
+    for (let count = 1; count <= 12; count++) {
+      const { spots, hidden } = hangUp(clothes(count), rail);
+      expect(spots.length + hidden.length).toBe(count);
+      spots.forEach(({ x, w, h }, at) => {
+        expect(x).toBeGreaterThanOrEqual(-0.01);
+        expect(x + w).toBeLessThanOrEqual(rail.width + 0.01);
+        expect(h).toBeLessThanOrEqual(rail.height);
+        const next = spots[at + 1];
+        if (next) expect(next.x - x).toBeGreaterThanOrEqual(24);
+      });
+    }
+  });
+
+  test("five hang without one being left out", () => {
+    expect(hangUp(clothes(5), rail).hidden).toEqual([]);
   });
 });
