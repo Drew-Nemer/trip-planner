@@ -147,11 +147,7 @@ export function usePlaces({
             />
           ))}
         {isNew && !isAsked && !mapLinkIn(words) && (
-          <PlaceRow
-            icon={Search}
-            name={`Find “${words}” on the map`}
-            onPick={() => look(words)}
-          />
+          <FindOnMap words={words} onFind={() => look(words)} />
         )}
       </ul>
       <output className="block text-[15px] font-semibold text-muted-foreground not-empty:pt-2">
@@ -196,6 +192,23 @@ function saidOf(
   return isLink
     ? "That link has no place in it. The name or the address works too."
     : "Not found on the map. The street and the town usually help.";
+}
+
+/** The row that looks words up on the map. */
+export function FindOnMap({
+  words,
+  onFind,
+}: {
+  words: string;
+  onFind: () => void;
+}) {
+  return (
+    <PlaceRow
+      icon={Search}
+      name={`Find “${words}” on the map`}
+      onPick={onFind}
+    />
+  );
 }
 
 function PlaceRow({

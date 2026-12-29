@@ -2,6 +2,7 @@ import { isMoment } from "@/features/itinerary/kinds";
 import type { ByAMeal, LooseTime } from "@/features/itinerary/loose-time";
 import type { QuickActivity } from "@/features/itinerary/quick-add";
 import { DAY_MINUTES, toMinutes } from "@/features/itinerary/slots";
+import type { PickedPlace } from "@/features/places/use-places";
 import type {
   Activity,
   ActivityCategory,
@@ -36,17 +37,30 @@ export type Picks = {
   length?: number | null;
   /** The day a stay ends. */
   until?: string | null;
+  place?: PickedPlace | null;
   /** The day the nights without a bed end, unless the words say another. */
   bareUntil?: string;
   /** Said by where it was started from, not by a button. */
   status?: ActivityStatus;
 };
 
+/** Nights without a bed that a plan is started from. */
+export type BareNights = {
+  /** The day they end. */
+  until: string;
+  /** False while the line still has words that were typed for something else. */
+  isMeant: boolean;
+};
+
 /**
  * What is picked for nights without a bed, before she picks anything else: a
  * booked stay until they end. Turned into another kind, it is no booking.
  */
-export function staying(until: string, picks: Picks): Picks {
+export function inBareNights(
+  { until, isMeant }: BareNights,
+  picks: Picks,
+): Picks {
+  if (!isMeant) return { bareUntil: until, ...picks };
   const kind = picks.kind ?? "stay";
   const status = kind === "stay" ? "booked" : undefined;
   return { bareUntil: until, status, ...picks, kind };
@@ -69,8 +83,10 @@ export type Draft = {
   until: string | null;
   /** How it is reached, when the line says so. */
   travelMode: QuickActivity["travel_mode"];
-  /** Where they are staying, or home, when the line says no more than that. */
+  /** Where they are staying, or home, which have no address of their own. */
   goesTo: Activity["goes_to"];
+  /** Where it is, picked or typed. */
+  place: PickedPlace | null;
   /** A day the line names that is not on the trip: "Wednesday". */
   outside: string | null;
 };
@@ -218,6 +234,17 @@ export function readDraft(
         ? picks.until
         : usualEnd(day);
 
+  const address = read?.address ?? null;
+  const typedPlace = address && {
+    choice: { goes_to: null, location: address },
+    says: address,
+  };
+  const picked = picks.place ?? (typedPlace || null);
+  // A stay is itself where they stay.
+  const place =
+    category === "lodging" && picked?.choice.goes_to ? null : picked;
+  const saidToGo = picks.place === undefined ? (read?.goes_to ?? null) : null;
+
   return {
     title,
     kind,
@@ -228,7 +255,8 @@ export function readDraft(
     length,
     until,
     travelMode: read?.travel_mode ?? null,
-    goesTo: category === "lodging" ? null : (read?.goes_to ?? null),
+    goesTo: category === "lodging" ? null : (place?.choice.goes_to ?? saidToGo),
+    place,
     outside: picks.day === undefined ? (read?.outside ?? null) : null,
   };
 }
