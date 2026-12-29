@@ -47,6 +47,8 @@ describe("whatFor", () => {
     ["Check in at the Fieldstone Lodge", "to check in at the Fieldstone Lodge"],
     ["Back to the lodge", "to get back to the lodge"],
     ["Heading back", "to get back"],
+    ["Drive home", "to drive home"],
+    ["Drive to the mountains", "to drive to the mountains"],
     ["Trapp Family tour", "for Trapp Family tour"],
     ["Cheese tour", "for the Cheese tour"],
     ["Visit the cheese cave", "to visit the cheese cave"],
