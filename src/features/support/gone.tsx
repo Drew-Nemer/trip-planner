@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { InviteLinkBox } from "@/components/invite-link-box";
 import { ForgetSpace } from "@/components/resume-link";
 import { routes } from "@/lib/routes";
 import { key, suitcase } from "./objects";
-import { ScenePage } from "./scene-page";
+import { SCENE_BUTTON, SCENE_QUIET, ScenePage } from "./scene-page";
+import { useSeenTrip } from "./seen-trip";
 
 /**
  * Two things end here: a trip that was deleted, often by the other person
@@ -20,46 +20,46 @@ export function Gone({ signIn }: { signIn: ReactNode }) {
     spaceKey: string;
     tripId?: string;
   }>();
+  const seen = useSeenTrip(tripId);
 
   if (tripId) {
     return (
       <ScenePage
-        object={suitcase}
-        title="This trip isn’t here any more"
+        scene={seen?.scene}
+        objects={[{ picture: suitcase, width: 230 }]}
+        // A trip that was open here once was deleted. Any other address may
+        // as well have been cut short.
+        title={seen ? `${seen.name} was deleted` : "This trip isn’t here"}
         actions={
-          <Link href={routes.space(spaceKey)} className="btn btn-primary">
-            All your trips
+          <Link href={routes.space(spaceKey)} className={SCENE_BUTTON}>
+            Your trips
           </Link>
         }
       >
-        <p>
-          Someone who shares it with you may have deleted it, or the link is
-          missing a few characters.
-        </p>
+        {seen
+          ? "Your other trips are where you left them."
+          : "It may have been deleted, or the link was cut short."}
       </ScenePage>
     );
   }
 
   return (
     <ScenePage
-      light="evening"
-      object={key}
-      title="This link doesn’t open anything"
+      night
+      objects={[{ picture: key, width: 198 }]}
+      title="This link has stopped working"
       actions={
         <>
           <ForgetSpace spaceKey={spaceKey} />
-          <InviteLinkBox label="Paste a newer link" />
           {signIn}
-          <Link href="/" className="btn btn-quiet">
-            Go to the start page
+          {/* The start page has the box for a newer link. */}
+          <Link href="/" className={signIn ? SCENE_QUIET : SCENE_BUTTON}>
+            Start page
           </Link>
         </>
       }
     >
-      <p>
-        It may have been replaced by a newer one, or lost a few characters on
-        the way. Ask whoever sent it for the link again.
-      </p>
+      Ask whoever sent it for a new one.
     </ScenePage>
   );
 }

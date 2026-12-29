@@ -7,7 +7,7 @@ import { InviteLinkBox } from "@/components/invite-link-box";
 export function InviteLine() {
   const [open, setOpen] = useState(false);
   return open ? (
-    <InviteLinkBox label="Paste your link" focus />
+    <InviteLinkBox />
   ) : (
     <button type="button" onClick={() => setOpen(true)}>
       I have an invite link

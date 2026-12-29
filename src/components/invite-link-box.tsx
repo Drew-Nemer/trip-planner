@@ -9,15 +9,7 @@ import { pageIn } from "@/lib/routes";
  * A way back in for someone who has their invite link but not the page: an
  * app saved to the home screen has no address bar to paste a link into.
  */
-export function InviteLinkBox({
-  label,
-  focus = false,
-}: {
-  /** What to paste: the words in the empty line. */
-  label: string;
-  /** For a line that was just asked for. */
-  focus?: boolean;
-}) {
+export function InviteLinkBox() {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [unreadable, setUnreadable] = useState(false);
@@ -33,7 +25,7 @@ export function InviteLinkBox({
       }}
     >
       <label htmlFor="invite-link" className="sr-only">
-        {label}
+        Paste your link
       </label>
       <div className="flex items-center gap-2">
         <input
@@ -44,9 +36,9 @@ export function InviteLinkBox({
             setUnreadable(false);
           }}
           className="input flex-1"
-          placeholder={label}
+          placeholder="Paste your link"
           // biome-ignore lint/a11y/noAutofocus: only where a tap has just asked for this line
-          autoFocus={focus}
+          autoFocus
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
