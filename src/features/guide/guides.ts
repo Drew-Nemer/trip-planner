@@ -593,7 +593,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "outfits",
         title: "Tap the plus on a shelf",
-        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap the hanger at the top, then “Name, plans and notes”.",
+        body: "The look goes there, with no plan needed. To move it earlier or later, open it, tap the button beside the plus, then “Name, plans and notes”.",
       },
     ],
   },

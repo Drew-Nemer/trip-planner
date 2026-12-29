@@ -1,3 +1,4 @@
+import { byTime } from "@/features/itinerary/days";
 import { wantsOutfit } from "@/features/itinerary/kinds";
 import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type { Activity, Outfit, Person } from "@/lib/database.types";
@@ -65,9 +66,5 @@ export function undressedPlans(
         (!person || goesTo(goersOf(plan), person.id)) &&
         !covered.has(plan.id),
     )
-    .sort(
-      (a, b) =>
-        a.day.localeCompare(b.day) ||
-        (a.start_time ?? "99").localeCompare(b.start_time ?? "99"),
-    );
+    .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b));
 }

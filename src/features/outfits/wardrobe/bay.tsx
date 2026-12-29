@@ -1,7 +1,8 @@
 import Image, { type StaticImageData } from "next/image";
 import type { CSSProperties, ReactNode } from "react";
-import { type Fit, shelvesAcross } from "./fit";
+import { type Fit, needs, shelvesAcross } from "./fit";
 import { Row } from "./row";
+import type { Stand } from "./shelves";
 import styles from "./wardrobe.module.css";
 
 /** Three widths a wardrobe comes in, in pixels: the style sheet has them too. */
@@ -58,6 +59,7 @@ export function Bay({
   name,
   line,
   object,
+  besideLook,
   add,
   children,
 }: {
@@ -67,20 +69,43 @@ export function Bay({
   line?: ReactNode;
   /** The picture at the side, of what the day is about. */
   object: StaticImageData | null;
+  /**
+   * The looks on this shelf, when `AtFeet` has the picture by one of them.
+   * It is only at the side where there is no room for that.
+   */
+  besideLook?: Stand[];
   /** The button that puts another look here. */
   add?: ReactNode;
   /** `LookStand`s and `EmptyStand`s. */
   children: ReactNode;
 }) {
   return (
-    <section id={id} className={styles.bay}>
+    <section
+      id={id}
+      className={styles.bay}
+      style={besideLook && ({ "--needs": needs(besideLook) } as CSSProperties)}
+    >
       <header className={styles.day}>
         <h2 className={styles.dayName}>{name}</h2>
         {line && <p className={styles.dayLine}>{line}</p>}
       </header>
-      {object && <Image src={object} alt="" className={styles.object} />}
+      {object && (
+        <Image
+          src={object}
+          alt=""
+          className={styles.object}
+          data-spare={besideLook && ""}
+        />
+      )}
       <Row>{children}</Row>
       {add && <div className={styles.add}>{add}</div>}
     </section>
   );
 }
+
+/** The picture of what a look is for, on the shelf right before that look. */
+export const AtFeet = ({ object }: { object: StaticImageData }) => (
+  <li className={styles.atFeet} aria-hidden>
+    <Image src={object} alt="" />
+  </li>
+);

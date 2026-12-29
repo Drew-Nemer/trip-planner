@@ -146,7 +146,7 @@ export function TripMenu({
         data-tour="help"
         className="flex h-11 min-w-0 cursor-pointer items-center gap-1 rounded-[0.875rem] pr-2 pl-3 text-[15px] font-bold hover:bg-accent"
       >
-        <span className="as-typed max-w-24 truncate min-[820px]:max-w-28 lg:max-w-44 xl:max-w-64 group-has-[[data-days]:not([style*='display:_none']_*)]/trip:xl:max-w-44">
+        <span className="as-typed max-w-24 truncate min-[820px]:max-w-28 lg:max-w-44 xl:max-w-64 group-has-[[data-days]:not([style*='display:_none']_*)]/trip:xl:max-w-44 group-has-[[data-days=named]:not([style*='display:_none']_*)]/trip:xl:max-2xl:max-w-32">
           {tripName}
         </span>
         <ChevronDown

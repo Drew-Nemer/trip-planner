@@ -7,16 +7,17 @@ import { LooksInPlace } from "@/features/outfits/carousel/looks-in-place";
 import { LookRoom } from "@/features/outfits/room/look-room";
 import { EmptyRoom } from "@/features/outfits/room/scenery";
 import { Arriving } from "@/features/outfits/wardrobe/arriving";
+import { GoneLook } from "@/features/outfits/wardrobe/gone-look";
 import { OpenOnWide } from "@/features/outfits/wardrobe/open-on-wide";
 import { readWardrobe } from "@/features/outfits/wardrobe/read";
 import {
-  closeHref,
   looksInOrder,
   OthersLines,
   ShelvesBeside,
   StepInDay,
   stageHref,
-  ViewsFromStage,
+  standAt,
+  viewsFromStage,
   Wardrobe,
   WardrobeView,
   wardrobeTitle,
@@ -69,9 +70,8 @@ async function Outfits({ params, searchParams }: Props) {
         tripId={tripId}
         outfitId={dressing}
         wardrobe={<ShelvesBeside {...wardrobe} />}
-        closeHref={closeHref(wardrobe)}
         looks={looksInOrder(wardrobe)}
-        views={<ViewsFromStage {...wardrobe} />}
+        views={viewsFromStage(wardrobe)}
         others={<OthersLines {...wardrobe} />}
         place={<StepInDay {...wardrobe} />}
       />
@@ -83,10 +83,16 @@ async function Outfits({ params, searchParams }: Props) {
   }
 
   // Opened from the menu, a wide screen goes on to the next look she wears.
-  const isPlain = !search.day && !search.days;
+  const isPlain = !search.day && !search.days && !search.look;
   const next = isPlain ? stageHref(wardrobe) : null;
+  const { shelves, days } = wardrobe;
+  const from =
+    standAt(shelves, search.at)?.day ??
+    days.find((one) => one === search.at) ??
+    today;
   return (
     <>
+      {search.look && <GoneLook />}
       <Keep
         tripId={tripId}
         // Only someone who was asked for: the first person is just a guess.
@@ -94,18 +100,14 @@ async function Outfits({ params, searchParams }: Props) {
         days={day ?? undefined}
       />
       {!day && (
-        <DayKeeper
-          key={person?.id}
-          tripId={tripId}
-          day={search.at ?? today ?? undefined}
-        />
+        <DayKeeper key={person?.id} tripId={tripId} day={from ?? undefined} />
       )}
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
         title="Outfits"
         {...wardrobeTitle(wardrobe)}
-        tools={<WardrobeView {...wardrobe} />}
+        tools={<WardrobeView {...wardrobe} at={search.at} />}
         add={
           <AddAnything page="outfits" day={day ?? undefined} who={person?.id} />
         }

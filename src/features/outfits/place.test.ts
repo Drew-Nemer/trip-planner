@@ -10,6 +10,12 @@ describe("an outfit's place in its day", () => {
     expect(placeInDay(outfit, { start_time: null })).toBe(600);
   });
 
+  it("goes by where a plan without a time was put in its day", () => {
+    const outfit = { day_place: 600, time_of_day: null };
+    expect(placeInDay(outfit, { start_time: null, place_at: 1080 })).toBe(1080);
+    expect(placeInDay(bare, { start_time: null, place_at: 0 })).toBe(0);
+  });
+
   it("uses the words it was given before places existed", () => {
     const evening = placeInDay({ ...bare, time_of_day: "evening" });
     expect(partOf(evening)).toBe("evening");

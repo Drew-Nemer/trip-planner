@@ -6,6 +6,7 @@ import { routes } from "@/lib/routes";
 import { GhostFigure } from "../ghost-figure";
 import { OutfitFigure } from "../outfit-figure";
 import { ToLook } from "../to-look";
+import { StartLook } from "../wardrobe/new-look";
 import styles from "./carousel.module.css";
 import { Place } from "./place";
 import type { SlideInPlace } from "./slides";
@@ -109,6 +110,18 @@ function NobodyYet({
   const outline = <GhostFigure className={styles.outline} />;
   if (!isMiddle || !toDress) {
     return <span className={styles.person}>{outline}</span>;
+  }
+  if (!("plan" in toDress)) {
+    return (
+      <StartLook
+        wornFor={{ day: toDress.day, place: toDress.place }}
+        wearer={toDress.wearer}
+        label="Dress the first look"
+        className={styles.person}
+      >
+        {outline}
+      </StartLook>
+    );
   }
   return (
     <ToLook

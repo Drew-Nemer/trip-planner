@@ -1,40 +1,54 @@
 "use client";
 
-import { ChevronDown, NotebookPen, UserRound } from "lucide-react";
-import Link from "next/link";
+import { NotebookPen, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
-import { Hanger } from "@/components/icons";
-import { MENU_PANEL, MENU_ROW } from "@/components/kit/menu-style";
+import { MENU_ROW } from "@/components/kit/menu-style";
 import { Sheet } from "@/components/sheet";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ViewButton, type ViewChoice } from "@/features/schedule/view-button";
 import { ABOUT_ID } from "./about-panel";
-import { MenuChoice } from "./menu-choice";
 
 const FIGURE_ID = "dress-figure";
 
+/** The panel's own row, for something that opens here instead of a page. */
+const Line = ({
+  picture,
+  opens,
+  children,
+}: {
+  picture: ReactNode;
+  /** The id of the button that opens it. */
+  opens: string;
+  children: ReactNode;
+}) => (
+  <DropdownMenuItem
+    className={MENU_ROW}
+    onSelect={() => document.getElementById(opens)?.click()}
+  >
+    <span aria-hidden className="grid h-6 w-8 place-items-center">
+      {picture}
+    </span>
+    {children}
+  </DropdownMenuItem>
+);
+
 /**
- * The strip's View button while one look is open: back to all of them, and
- * what is not about clothes, the look's own details and how she is drawn.
+ * The strip's View button while one look is open: the other ways to see them,
+ * and what is not about clothes, the look's own details and how she is drawn.
  */
 export function LookMenu({
-  everyHref,
   views,
   others,
   about,
   person,
   children,
 }: {
-  /** Every look on its shelf. */
-  everyHref: string;
-  /** Other ways to look at them: lines for this menu. */
-  views?: ReactNode;
-  /** The other people's looks: lines after "One look". */
+  /** The ways to look at them, this one among them as "look". */
+  views: ViewChoice[];
+  /** The other people's looks: lines under the pictures. */
   others?: ReactNode;
   /** The panel with the look's name, plans and note. */
   about: ReactNode;
@@ -45,41 +59,18 @@ export function LookMenu({
 }) {
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className="strip-tool px-2.5"
-          aria-label="View: one look"
-        >
-          <Hanger className="size-5" aria-hidden />
-          <span className="max-lg:hidden">One look</span>
-          <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={10} className={MENU_PANEL}>
-          <DropdownMenuItem className={MENU_ROW} asChild>
-            <Link href={everyHref}>Every day</Link>
-          </DropdownMenuItem>
-          {views}
-          <MenuChoice on onSelect={() => {}}>
-            One look
-          </MenuChoice>
-          {others}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className={MENU_ROW}
-            onSelect={() => document.getElementById(ABOUT_ID)?.click()}
-          >
-            <NotebookPen aria-hidden /> Name, plans and notes
-          </DropdownMenuItem>
-          {person && (
-            <DropdownMenuItem
-              className={MENU_ROW}
-              onSelect={() => document.getElementById(FIGURE_ID)?.click()}
-            >
-              <UserRound aria-hidden /> {person}’s figure
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ViewButton tour="outfits-view" current="look" choices={views}>
+        <DropdownMenuSeparator />
+        {others}
+        <Line opens={ABOUT_ID} picture={<NotebookPen />}>
+          Name, plans and notes
+        </Line>
+        {person && (
+          <Line opens={FIGURE_ID} picture={<UserRound />}>
+            {person}’s figure
+          </Line>
+        )}
+      </ViewButton>
       {about}
       {person && (
         <Sheet
