@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { removeItems } from "@/features/packing/actions";
 import type { Asked } from "@/features/packing/suggest/suggest";
 import { EACH_PERSON } from "@/features/spaces/by-person";
-import type { Bag, Person } from "@/lib/database.types";
+import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { addThings, type Packed, takeThingsOut } from "./actions";
 import { BagChip, type Named, WhoChip } from "./other-chips";
 import type * as Places from "./pack-places";
@@ -43,7 +43,7 @@ export type PackingTo = {
   people: Pick<Person, "id" | "name" | "sex">[];
   bags: PackBag[];
   /** Everything on the packing list, and what is not coming after all. */
-  listed: Asked["items"];
+  listed: (Asked["items"][number] & Pick<PackingItem, "bag_id">)[];
   /** From `readTripFacts`, not awaited. */
   facts: Promise<Asked["facts"] | null>;
 };
@@ -93,6 +93,7 @@ export function usePackWay({
   const where = {
     bags,
     who,
+    listed,
     open: find(at),
     picked: pick === undefined ? undefined : find(pick),
   };
@@ -175,14 +176,16 @@ export function usePackWay({
 }
 
 const isNothing = ({ added, before }: Packed) =>
-  added.length === 0 && before.places.length === 0;
+  added.length === 0 &&
+  before.places.length === 0 &&
+  before.amounts.length === 0;
 
 const listing = new Intl.ListFormat("en", { type: "conjunction" });
 
 function sayPacked(
   text: string,
   parts: { bag: PackBag | null }[],
-  { added, moved, back }: Packed,
+  { added, moved, back, more }: Packed,
 ): string {
   const what = text.trim().replace(/\s*[,;]\s*$/, "");
   const said = what[0].toUpperCase() + what.slice(1);
@@ -194,7 +197,11 @@ function sayPacked(
   if (moved.length > 0) {
     return `${listing.format(moved)} moved to ${listing.format(names)}`;
   }
-  return back.length > 0
-    ? `${listing.format(back)} ${back.length > 1 ? "are" : "is"} coming after all`
+  if (back.length > 0) {
+    return `${listing.format(back)} ${back.length > 1 ? "are" : "is"} coming after all`;
+  }
+  // As the packing page's own line says it.
+  return more.length > 0
+    ? listing.format(more.map(({ name, now }) => `${name}, now ×${now}`))
     : `${said}: on your list already`;
 }

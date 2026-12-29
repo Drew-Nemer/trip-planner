@@ -110,7 +110,17 @@ export function readScenery({ places, plans, snow = "could" }: SceneryOf): {
     if (land === "city") count += places.filter(isCity).length;
     if (count > (best?.count ?? 0)) best = { land, words, count };
   }
-  if (!best) return { scenes: ["countryside"], because: [] };
+  if (!best) {
+    // "Vermont" in January, before anyone wrote down what they do there. A
+    // plan by itself, such as a dinner, names no place and says nothing.
+    const isWhite = snow === "lies" && places.length > 0;
+    return {
+      scenes: isWhite
+        ? ["snowy-mountains", ...FALLBACK.mountains]
+        : ["countryside"],
+      because: [],
+    };
+  }
   const { land, words } = best;
 
   // Where it could lie, it is drawn when the plans speak of it.

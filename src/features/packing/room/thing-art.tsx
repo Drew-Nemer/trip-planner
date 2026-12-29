@@ -24,6 +24,8 @@ export type ThingArt = {
   h: number;
   /** A small object, which never lies on top of clothes. */
   isSmall?: true;
+  /** The same for things that are drawn the same: three kinds of pills. */
+  alike?: string;
   /** Only an icon, for want of a drawing. */
   isIcon?: true;
 };
@@ -77,6 +79,7 @@ const drawObject = (drawing: ObjectDrawing): ThingArt => ({
   w: drawing.w,
   h: drawing.h,
   isSmall: true,
+  alike: drawing.image.src ?? String(drawing.image),
 });
 
 /**
@@ -133,6 +136,7 @@ export function artFor(
     w: 46,
     h: 46,
     isSmall: true,
+    alike: Icon.displayName ?? item.category,
     isIcon: true,
   };
 }

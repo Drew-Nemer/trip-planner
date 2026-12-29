@@ -1,5 +1,6 @@
 import type { Leg } from "@/features/packing/leg";
 import {
+  inOrder,
   MOST_TICKS,
   readTicks,
   stillOfUse,
@@ -113,6 +114,10 @@ async function send(spaceKey: string, message: TickMessage): Promise<boolean> {
     body,
     keepalive: body.length < SMALL,
     signal: AbortSignal.timeout(SEND_MS),
+  }).finally(() => {
+    // The app may have them even if its answer never came.
+    const took = Date.now() - message.sentAt;
+    keep(spaceKey, inOrder(ticksOf(spaceKey), message.ticks, took));
   });
   // A hotel's own sign-in page answers too, and it isn't this.
   const answer: Partial<TickAnswer & { refused: boolean }> = await reply.json();

@@ -20,7 +20,7 @@ import type { TripFacts } from "../suggest/facts";
 import { HeadingLink, SuggestedThings } from "../suggest/suggested-things";
 import { FromTrip } from "./from-trip";
 import styles from "./room.module.css";
-import { SortBags } from "./sort-bags";
+import { SORT_WITH, SortBags } from "./sort-bags";
 import { Offer, Whose } from "./type-in";
 import { useBegun } from "./use-begun";
 import { type Typing, useTyping } from "./use-typing";
@@ -52,7 +52,6 @@ export function Adding({
   );
 }
 
-const SORT_WITH = "A bag to sort with";
 /** What people mostly bring back, for one tap. */
 const GOT = ["Souvenir", "Gift", "New clothes", "Food or drink"];
 
