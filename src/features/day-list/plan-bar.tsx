@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
-import Image from "next/image";
 import { isReturn, wantsOutfit } from "@/features/itinerary/kinds";
 import { ToLook } from "@/features/outfits/to-look";
+import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
 import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
@@ -108,11 +108,10 @@ export function PlanBar({
           tall ? "min-h-18" : "min-h-13.5"
         } ${maybe ? "border-[1.5px] border-dashed border-[#302c7c]/60" : ""}`}
       >
-        <Image
-          src={planObject(plan)}
-          alt=""
-          unoptimized
-          className={`shrink-0 object-contain ${tall ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
+        <PlanImage
+          planId={plan.id}
+          drawing={planObject(plan)}
+          className={`shrink-0 ${tall ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
         />
         {/* The guide points at the plan itself: Move is inside it. */}
         <span className="min-w-0 flex-1" data-tour="plan-move">

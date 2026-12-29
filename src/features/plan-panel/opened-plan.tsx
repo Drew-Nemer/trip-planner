@@ -32,6 +32,7 @@ import {
   settle,
 } from "@/features/itinerary/change-plan";
 import { isTimeIn, wantsOutfit } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
@@ -478,7 +479,7 @@ function Front({
           )
         ) : (
           <QuietLine onOpen={settled ? undefined : () => onView("when")}>
-            {day}, no time yet
+            {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
           </QuietLine>
         )}
         {!settled && front && (

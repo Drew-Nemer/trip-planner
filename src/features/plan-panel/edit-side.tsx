@@ -29,8 +29,10 @@ import {
 import { addGetReady } from "@/features/itinerary/change-actions";
 import type { PlanChange } from "@/features/itinerary/change-plan";
 import { planKind } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { mapLink } from "@/features/itinerary/maps";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
+import { PastePhoto } from "@/features/photos/paste-photo";
 import type { OwnPhoto } from "@/features/photos/photo-buttons";
 import {
   modeOf,
@@ -73,7 +75,7 @@ function whenWords(activity: Activity): string {
   if (activity.category === "lodging" && checkOut) {
     return `${formatShortDay(activity.day)} to ${formatShortDay(checkOut)}`;
   }
-  if (!start) return "No time yet";
+  if (!start) return partOfDay(activity) ?? "No time yet";
   if (!end) return formatTime(start);
   const half = (clock: string) => clock.slice(0, 2) < "12";
   // The half of the day once, when both times are in the same one.
@@ -762,11 +764,6 @@ export function PicturePart({
             Our picture
           </WideButton>
         )}
-        {photo.takenOff && (
-          <WideButton icon={Undo} onClick={photo.putBack}>
-            My photo
-          </WideButton>
-        )}
         <WideButton icon={Camera} onClick={() => picker.current?.click()}>
           {photo.busy
             ? "Saving…"
@@ -775,11 +772,7 @@ export function PicturePart({
               : "Your own photo"}
         </WideButton>
       </div>
-      {photo.problem && (
-        <p role="alert" className="text-sm font-semibold text-destructive">
-          {photo.problem}
-        </p>
-      )}
+      <PastePhoto own={photo} />
       <input
         ref={picker}
         type="file"

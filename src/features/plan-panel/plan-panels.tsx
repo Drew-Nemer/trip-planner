@@ -8,6 +8,7 @@ import { isWornIn, shownChoice } from "@/features/outfits/choices";
 import { slotFor } from "@/features/outfits/garments";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { OwnPhotos } from "@/features/photos/own-photos";
 import { listPhotos } from "@/features/photos/store";
 import { sceneryFor } from "@/features/pictures/scenery";
 import { getMe } from "@/features/spaces/me";
@@ -136,28 +137,30 @@ export async function PlanPanels({
   }));
 
   return (
-    <PlanNotices>
-      <PanelHost
-        spaceKey={spaceKey}
-        tripId={tripId}
-        tripMode={trip.travel_mode}
-        start_date={trip.start_date}
-        end_date={trip.end_date}
-        days={days}
-        plans={plans}
-        looks={looks}
-        people={people}
-        me={me?.id ?? null}
-        scene={
-          sceneryFor({
-            places: [trip.name, ...stops.map((stop) => stop.place)],
-            plans: activities,
-          })[0]
-        }
-        nowOnServer={nowOnServer}
-      >
-        {children}
-      </PanelHost>
-    </PlanNotices>
+    <OwnPhotos photos={Object.fromEntries(photos)}>
+      <PlanNotices>
+        <PanelHost
+          spaceKey={spaceKey}
+          tripId={tripId}
+          tripMode={trip.travel_mode}
+          start_date={trip.start_date}
+          end_date={trip.end_date}
+          days={days}
+          plans={plans}
+          looks={looks}
+          people={people}
+          me={me?.id ?? null}
+          scene={
+            sceneryFor({
+              places: [trip.name, ...stops.map((stop) => stop.place)],
+              plans: activities,
+            })[0]
+          }
+          nowOnServer={nowOnServer}
+        >
+          {children}
+        </PanelHost>
+      </PlanNotices>
+    </OwnPhotos>
   );
 }
