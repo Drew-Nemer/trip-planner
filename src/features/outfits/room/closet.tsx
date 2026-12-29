@@ -173,7 +173,7 @@ export function Closet() {
               ? onlyWorn
                 ? "She has nothing on yet."
                 : "Everything is on her."
-              : "Nothing here yet. “Add an item” puts something on her."}
+              : "Nothing here yet. The plus at the top puts something on her."}
           </p>
         )}
       </section>

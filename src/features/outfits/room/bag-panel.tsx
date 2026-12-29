@@ -3,7 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
-import { BAGS, frost, Letter, PieceTile } from "@/components/kit/day";
+import { frost, Letter, PieceTile } from "@/components/kit/day";
 import { MENU_PANEL } from "@/components/kit/menu-style";
 import { DropTarget } from "@/components/kit/motion";
 import {
@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { bagKind } from "@/features/packing/bags";
-import { standsAs } from "@/features/packing/room/standing";
+import { BagPicture } from "@/features/packing/room/bag-picture";
 import type { Bag, PackingItem } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { CHOICE_LETTERS } from "../choices";
@@ -234,16 +234,5 @@ function BagName() {
 }
 
 function InOther({ bag }: { bag: Bag }) {
-  const picture = BAGS[standsAs(bag)];
-  return (
-    // biome-ignore lint/performance/noImgElement: small drawings that ship with the app
-    <img
-      src={picture.src}
-      alt=""
-      width={picture.width}
-      height={picture.height}
-      draggable={false}
-      className={styles.other}
-    />
-  );
+  return <BagPicture bag={bag} height={26} className={styles.other} />;
 }

@@ -472,11 +472,6 @@ export const HOW_TOS: Guide[] = [
         title: "Try pieces on",
         body: "Tap a part of the figure, like the legs, to see what else fits there. Swipe across it to flip through. Undo takes back the last change.",
       },
-      {
-        area: "outfits",
-        title: "Pack it from here",
-        body: "The small suitcase by the feet says how much is still to pack. Drag a piece onto it, or tap it and then “Pack all”. The last piece shuts it.",
-      },
     ],
   },
   {
@@ -532,6 +527,20 @@ export const HOW_TOS: Guide[] = [
         area: "outfits",
         title: "Choose Carousel here",
         body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn.",
+      },
+    ],
+  },
+  {
+    id: "pack-look",
+    title: "Pack a look while you dress",
+    summary: "Into the small suitcase beside the figure",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Tap the suitcase in the look",
+        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the look.",
       },
     ],
   },
