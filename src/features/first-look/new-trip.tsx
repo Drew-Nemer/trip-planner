@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { frost } from "@/components/kit/day/frost";
+import { useCursorHere } from "@/components/use-cursor-here";
 import { useFormSave } from "@/components/use-form-save";
 import { sceneryFor } from "@/features/pictures/scenery";
 import { snowAt } from "@/features/pictures/season";
@@ -43,6 +44,7 @@ export function NewTrip({
 }) {
   const { pending, error, setError, onSubmit } = useFormSave(onStart);
   const where = useRef<HTMLInputElement>(null);
+  useCursorHere(where);
   const [place, setPlace] = useState("");
   const [span, setSpan] = useState<Span>({ from: null, to: null });
   const [picking, setPicking] = useState(false);
@@ -83,6 +85,7 @@ export function NewTrip({
             required
             maxLength={80}
             autoComplete="off"
+            autoCapitalize="words"
             enterKeyHint="next"
             style={{ "--letters": place.length || 1 } as CSSProperties}
             value={place}
