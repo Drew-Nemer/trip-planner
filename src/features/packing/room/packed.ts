@@ -1,6 +1,6 @@
 import type { PackingItem } from "@/lib/database.types";
 import type { Leg } from "../leg";
-import { type Inside, layOut } from "./lay";
+import { hangUp, type Inside, layOut, type Spot } from "./lay";
 import { type Cell, type Floor, fan, layPiles, type Pile } from "./piles";
 import { artFor } from "./thing-art";
 
@@ -49,9 +49,19 @@ const sizesOf = (items: PackingItem[]) =>
     return { id: item.id, w, h, isSmall };
   });
 
+const shifted = (spots: Spot[], { x = 0, y = 0 }: Inside) =>
+  spots.map((spot) => ({ ...spot, x: spot.x + x, y: spot.y + y }));
+
 /** Where each of them lies. */
 export function lieIn(inside: Inside, packed: PackingItem[]) {
-  return layOut(sizesOf(packed), inside);
+  const { spots, hidden } = layOut(sizesOf(packed), inside);
+  return { spots: shifted(spots, inside), hidden };
+}
+
+/** Where each of them hangs. */
+export function hangIn(inside: Inside, packed: PackingItem[]) {
+  const { spots, hidden } = hangUp(sizesOf(packed), inside);
+  return { spots: shifted(spots, inside), hidden };
 }
 
 /** Where each pile lies, and the things in sight on it, from its corner. */

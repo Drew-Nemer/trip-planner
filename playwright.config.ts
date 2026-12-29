@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 // Not 3000, so the walk can never land in a dev server that is open on the
 // hosted database.
 const PORT = 3100;
+const HTTPS_PORT = 3143;
 
 export default defineConfig({
   testDir: "e2e",
@@ -28,7 +29,15 @@ export default defineConfig({
       use: { ...devices["iPhone 14"], browserName: "chromium" },
     },
     // The engine inside Safari, the closest a test gets to a real iPhone.
-    { name: "iphone", use: devices["iPhone 14"] },
+    // It gets https, like the real app: it keeps no secure cookie without.
+    {
+      name: "iphone",
+      use: {
+        ...devices["iPhone 14"],
+        baseURL: `https://localhost:${HTTPS_PORT}`,
+        ignoreHTTPSErrors: true,
+      },
+    },
     {
       name: "computer",
       use: {
@@ -39,7 +48,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "e2e/serve.sh",
-    env: { PORT: String(PORT) },
+    env: { PORT: String(PORT), HTTPS_PORT: String(HTTPS_PORT) },
     url: `http://localhost:${PORT}`,
     timeout: 120_000,
   },

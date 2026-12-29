@@ -29,11 +29,13 @@ import {
 import { addGetReady } from "@/features/itinerary/change-actions";
 import type { PlanChange } from "@/features/itinerary/change-plan";
 import { goersIn } from "@/features/itinerary/goers";
+import { gotWords } from "@/features/itinerary/in-hand";
 import { planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { PastePhoto } from "@/features/photos/paste-photo";
-import type { OwnPhoto } from "@/features/photos/photo-buttons";
+import { PhotoPicker } from "@/features/photos/photo-picker";
+import type { OwnPhoto } from "@/features/photos/use-photo";
 import type { KnownPlace } from "@/features/places/known";
 import {
   modeOf,
@@ -136,16 +138,13 @@ export function EditSide({
   onDone,
   places,
   photo,
-  adding,
 }: Part & {
   onDone: () => void;
   /** The places it can point to, from `knownPlaces`. */
   places: KnownPlace[];
   photo: OwnPhoto;
-  /** Opened to add something. */
-  adding: boolean;
 }) {
-  const [unfolded, setUnfolded] = useState(adding);
+  const [unfolded, setUnfolded] = useState(false);
   const run = usePlanRun();
   const { timing, readyAt } = plan;
   const goes = activity.category === "travel";
@@ -249,7 +248,7 @@ export function EditSide({
           className="press absolute top-3.5 left-3 flex h-[42px] cursor-pointer items-center gap-2 rounded-[14px] bg-white/86 pr-4 pl-2.75 text-[14.5px] font-extrabold text-[#111114] shadow-[0_0_0_1px_rgb(255_255_255/0.7),0_8px_16px_-8px_rgb(34_58_74/0.5)] backdrop-blur-md before:absolute before:-inset-1"
           onClick={() => onView("picture")}
         >
-          <Camera className="size-5" strokeWidth={2} aria-hidden /> Picture
+          <Camera className="size-5" strokeWidth={2} aria-hidden /> Photo
         </button>
         <DoneButton onDone={onDone} />
       </div>
@@ -359,12 +358,23 @@ export function EditSide({
   );
 }
 
-/** Large for a short name, and a little less so for a long one. */
-export function PlanName({ title, pale }: { title: string; pale?: boolean }) {
+/** Large for a short name, and less so the longer it gets. */
+export function PlanName({
+  title,
+  pale,
+  short,
+}: {
+  title: string;
+  pale?: boolean;
+  /** Over one part of the plan, where two lines of it say which plan it is. */
+  short?: boolean;
+}) {
+  const [fontSize, lineHeight] =
+    title.length > 40 ? [24, "28px"] : [title.length > 16 ? 28 : 32, "35px"];
   return (
     <span
-      className={`as-typed min-w-0 flex-1 font-display text-3xl leading-[35px] break-words ${pale ? "text-muted-foreground" : ""}`}
-      style={{ fontSize: title.length > 16 ? 28 : 32, lineHeight: "35px" }}
+      className={`as-typed min-w-0 flex-1 font-display text-3xl break-words ${short ? "line-clamp-2" : ""} ${pale ? "text-muted-foreground" : ""}`}
+      style={{ fontSize, lineHeight }}
     >
       {title}
     </span>
@@ -388,6 +398,7 @@ function CopyAddress({ address }: { address: string }) {
   return (
     <button
       type="button"
+      aria-label={copied ? undefined : "Copy the address"}
       className="press flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[14px] px-2 text-sm font-bold text-[#302c7c]"
       onClick={async () => {
         await navigator.clipboard.writeText(address);
@@ -395,11 +406,7 @@ function CopyAddress({ address }: { address: string }) {
         setTimeout(() => setCopied(false), 2000);
       }}
     >
-      {copied ? (
-        "Copied"
-      ) : (
-        <Copy className="size-[19px]" aria-label="Copy the address" />
-      )}
+      {copied ? "Copied" : <Copy className="size-[19px]" aria-hidden />}
     </button>
   );
 }
@@ -420,13 +427,17 @@ export function PartHead({
         tabIndex={-1}
         className="flex min-h-10 items-center pr-25 outline-none"
       >
-        <PlanName title={title} />
+        <PlanName title={title} short />
       </h2>
     </>
   );
 }
 
-export function NamePart({ activity }: Pick<Part, "activity">) {
+/** One line, so Enter is as good as Done. */
+export function NamePart({
+  activity,
+  onDone,
+}: Pick<Part, "activity"> & { onDone: () => void }) {
   const { change } = useEdits();
   return (
     <SavedText
@@ -434,6 +445,10 @@ export function NamePart({ activity }: Pick<Part, "activity">) {
       value={activity.title}
       maxLength={120}
       leads
+      onEnter={() => {
+        onDone();
+        return true;
+      }}
       onSave={(title) => change({ title: title ?? "" })}
     />
   );
@@ -607,7 +622,7 @@ export function BookingPart({
             on={activity.entry_ready}
             onClick={() => change({ entry_ready: !activity.entry_ready })}
           >
-            Have it
+            {gotWords(entry)}
           </Pick>
         )}
       </div>
@@ -761,20 +776,7 @@ export function PicturePart({
         </WideButton>
       </div>
       <PastePhoto own={photo} />
-      <input
-        ref={picker}
-        type="file"
-        accept="image/*"
-        aria-label="Photo"
-        tabIndex={-1}
-        className="sr-only"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          // So choosing the same photo again counts as choosing.
-          event.target.value = "";
-          if (file) photo.add(file);
-        }}
-      />
+      <PhotoPicker ref={picker} own={photo} />
     </div>
   );
 }

@@ -48,6 +48,32 @@ describe("guessBag", () => {
     expect(into("Belt")).toBe(suitcase);
   });
 
+  it("hangs what is worn to dress up in the garment bag", () => {
+    const suits = bag("suits", "garment", "ava");
+    const bags = [suitcase, suits];
+    const into = (name: string) => guessBag(name, suitcase, bags, "ava");
+    for (const name of [
+      "Black suit",
+      "Tuxedo",
+      "Silk tie",
+      "White dress shirt",
+      "Evening gown",
+      "Dress shoes",
+    ]) {
+      expect(into(name), name).toBe(suits);
+    }
+    for (const name of [
+      "Swim suit",
+      "Bathing suit",
+      "Zip ties",
+      "Dressing gown",
+      "Wool sweater",
+      "Jeans",
+    ]) {
+      expect(into(name), name).toBe(suitcase);
+    }
+  });
+
   it("takes the small bag in the open bag, not one in another suitcase", () => {
     const other = bag("other", "suitcase", "ava");
     const there = bag("there", "toiletry", "ava", "other");

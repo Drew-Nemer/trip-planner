@@ -31,7 +31,7 @@ import { saved } from "@/components/save-failed";
 import type { Now } from "@/components/use-now";
 import { setEntryReady } from "@/features/itinerary/actions";
 import { tripHref } from "@/features/navigation/trip-views";
-import { usePhoto } from "@/features/photos/photo-buttons";
+import { usePhoto } from "@/features/photos/use-photo";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
 import type { Activity } from "@/lib/database.types";
 import { type BookingState, saveBooking } from "./actions";

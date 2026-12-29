@@ -1,5 +1,6 @@
 import "server-only";
 import { placeByAMeal } from "@/features/shelf/place";
+import type { Point } from "@/features/travel/distance";
 import type { Activity, Trip } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { byTime } from "./days";
@@ -20,6 +21,9 @@ export type TypedPlan = Pick<
 > & {
   /** "At the lodge", "back home": no address of its own. */
   goes_to?: Activity["goes_to"];
+  location?: string | null;
+  /** Where the map has that address, when it was picked from the map. */
+  point?: Point | null;
   on_shelf?: boolean;
   /** "after lunch": it stands beside that day's lunch. */
   beside?: Pick<ByAMeal, "meal" | "side" | "otherwise"> | null;
@@ -37,7 +41,7 @@ const CHECKING_OUT = /\bcheck(ing)?[\s-]*out\b/i;
 export async function insertPlan(
   spaceKey: string,
   trip: Pick<Trip, "id" | "space_id" | "end_date">,
-  { beside, ...plan }: TypedPlan,
+  { beside, point, ...plan }: TypedPlan,
 ): Promise<Inserted> {
   const client = db(spaceKey);
   const checkingOut = CHECKING_OUT.test(plan.title);
@@ -76,6 +80,7 @@ export async function insertPlan(
       .from("activities")
       .insert({
         ...plan,
+        ...(point && plan.location && { ...point, located_as: plan.location }),
         place_at,
         end_day: stays ? plan.end_day : null,
         trip_id: trip.id,

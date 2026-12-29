@@ -15,6 +15,20 @@ export const NONE: Record<Slot, string> = {
   extra: "None",
 };
 
+/** For a part with nothing in it: what its button says, and an example. */
+export const FIRST: Record<Slot, { add: string; like: string }> = {
+  beauty: { add: "Add makeup or hair", like: "Red lipstick" },
+  layer: { add: "Add a coat", like: "Camel coat" },
+  dress: { add: "Add a dress", like: "Black dress" },
+  top: { add: "Add a top", like: "Black turtleneck" },
+  bottom: { add: "Add pants or a skirt", like: "Blue jeans" },
+  under: { add: "Add underwear or tights", like: "Black tights" },
+  shoes: { add: "Add shoes", like: "Ankle boots" },
+  bag: { add: "Add a bag", like: "Black crossbody bag" },
+  accessory: { add: "Add an accessory", like: "Gold earrings" },
+  extra: { add: "Add something else", like: "Phone charger" },
+};
+
 // Words that say too little on their own: a "puffer jacket" is a "Puffer".
 const PLAIN =
   /^(jackets?|tops?|shirts?|pants|trousers|boots?|shoes?|bags?|hats?|heels|sneakers|set|suit|outfit)$/i;

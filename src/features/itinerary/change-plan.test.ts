@@ -344,6 +344,15 @@ describe("changedWords", () => {
     );
   });
 
+  it("says only the time when the day stays", () => {
+    const loose = { ...dinner, start_time: null };
+    expect(changedWords(loose, dinner, none)).toBe("Now at 7:30 PM");
+    expect(changedWords(dinner, loose, none)).toBe("No set time now");
+    expect(changedWords(dinner, { ...dinner, start_time: "20:00" }, none)).toBe(
+      "Moved to 8 PM",
+    );
+  });
+
   it("names the plan for anything else", () => {
     expect(changedWords(dinner, { ...dinner, notes: "Window" }, none)).toBe(
       "Changed Harrison's",

@@ -72,18 +72,29 @@ export const ORGANIZERS = [
   "toiletry",
 ] as const satisfies BagKind[];
 
-/** Whether it is a bag to sort with, which holds things and never bags. */
+/** Whether it is a bag to sort with. */
 export function isOrganizer(bag: Pick<Bag, "kind">): boolean {
   const kind = readKind(bag.kind);
   return ORGANIZERS.some((one) => one === kind);
 }
+
+/** Clothes hang in it, on hangers. */
+export const isGarmentBag = (bag: Pick<Bag, "kind">) =>
+  readKind(bag.kind) === "garment";
+
+/**
+ * Whether it can lie in another bag. A garment bag can, folded over, or it is
+ * carried by its hanger. Such a bag holds things and never bags.
+ */
+export const goesInBag = (bag: Pick<Bag, "kind">) =>
+  isOrganizer(bag) || isGarmentBag(bag);
 
 /** A bag that is coming, and the one it lies in when it does. */
 export type BagOnTrip = Bag & { inside: string | null };
 
 /**
  * The bags of a trip, each with the bag it lies in. That goes one deep: only
- * a small bag lies in another, and never in a small one. A bag whose kind was
+ * a small bag lies in another, and never in one like it. A bag whose kind was
  * changed since goes by itself, so its things are always in sight.
  */
 export function asPacked(
@@ -94,7 +105,7 @@ export function asPacked(
   const here = bags.filter((bag) => around.has(bag.id));
   return here.map((bag) => {
     const inside = here.find((one) => one.id === around.get(bag.id));
-    const fits = inside && isOrganizer(bag) && !isOrganizer(inside);
+    const fits = inside && goesInBag(bag) && !goesInBag(inside);
     return { ...bag, inside: fits ? inside.id : null };
   });
 }
