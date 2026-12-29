@@ -40,7 +40,7 @@
   --shelf: 15rem;
 }
 .scene[data-foot="typing"][data-sorts] {
-  --shelf: 20.5rem;
+  --shelf: 21.5rem;
 }
 html[data-keyboard] :is(.scene, .bed)[data-foot="typing"] {
   --shelf: 12.25rem;
