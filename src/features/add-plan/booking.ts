@@ -38,6 +38,8 @@ export function bookedDraft(
     length: when && "at" in when ? (picks.length ?? null) : null,
     until: until && day && until > day ? until : null,
     travelMode: null,
+    // It has an address of its own, or none that is known.
+    goesTo: null,
     outside: null,
   };
 }

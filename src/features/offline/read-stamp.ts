@@ -41,7 +41,10 @@ const SEEN: Record<Exclude<Tables, Unseen>, string> = {
   plan_photos: "activity_id, kind, changed_at, left_at",
 };
 
-/** Tables that hang on a trip, not on the household itself. */
+/**
+ * Tables that hang on a trip, not on the household itself. Photos do not: they
+ * outlive a deleted trip, so that it can come back with them.
+ */
 const ON_TRIP = new Set<string>([
   "stops",
   "activities",
@@ -53,7 +56,6 @@ const ON_TRIP = new Set<string>([
   "outfits",
   "trip_pets",
   "trip_pet_checks",
-  "plan_photos",
 ]);
 
 const parts = (onTrip: boolean) =>

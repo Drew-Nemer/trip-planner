@@ -6,14 +6,48 @@ import { afterTap, goesTo, saidGoers } from "./who-goes";
 /** Said when the last one going is tapped. */
 const LAST = "Someone has to go. If nobody does, skip or delete the plan.";
 
+type Someone = Pick<Person, "id" | "name" | "avatar">;
+
 /**
- * Who goes to a plan, as small faces. Everyone does until a tap takes someone
- * off, and the next tap puts them back. Nobody is ever asked. Somebody who
- * stays away is pale inside a dashed line, so it shows without color too.
+ * Who goes to a plan, where a day or a calendar lists it. It says nothing
+ * while everyone does, which is nearly always. Small enough to sit in a line
+ * of words.
+ */
+export function Goers({
+  plan,
+  people,
+  size = "size-[1.125rem]",
+  className = "",
+}: {
+  plan: Pick<Activity, "id" | "title" | "goers">;
+  people: Someone[];
+  size?: string;
+  className?: string;
+}) {
+  const goers = saidGoers(people)(plan);
+  const going = people.filter(({ id }) => goesTo(goers, id));
+  if (going.length === people.length) return null;
+  return (
+    <span
+      className={`inline-flex shrink-0 -space-x-1 align-[-0.2em] ${className}`}
+    >
+      {going.map((person) => (
+        <span key={person.id} title={person.name}>
+          <span className="sr-only">For {person.name}. </span>
+          <Face person={person} className={`block ${size}`} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Who goes to a plan, as small faces to tap. Everyone does until a tap takes
+ * someone off, and the next tap puts them back. Nobody is ever asked. Somebody
+ * who stays away is pale inside a dashed line, so it shows without color too.
  *
  * With nobody or one person on the trip there is nothing to pick, so nothing
- * is drawn. Without `onChange` it only shows who goes, and only when that is
- * not everyone.
+ * is drawn. Without `onChange` it only shows who went, if that wasn't everyone.
  */
 export function WhoGoes({
   plan,
@@ -24,7 +58,7 @@ export function WhoGoes({
   className = "",
 }: {
   plan: Pick<Activity, "id" | "title" | "goers">;
-  people: Pick<Person, "id" | "name" | "avatar">[];
+  people: Someone[];
   /** From `goersIn`, as the checks use it. */
   goersOf: GoersOf;
   /** Keeps the new answer. `words` say what happened, for the notice. */
@@ -34,25 +68,12 @@ export function WhoGoes({
   className?: string;
 }) {
   if (people.length < 2) return null;
-  const goes = saidGoers(people)(plan);
-
   if (!onChange) {
-    const going = people.filter(({ id }) => goesTo(goes, id));
-    if (going.length === people.length) return null;
     return (
-      <ul
-        aria-label="Who goes"
-        className={`flex flex-wrap justify-end gap-1 ${className}`}
-      >
-        {going.map((person) => (
-          <li key={person.id} title={person.name}>
-            <span className="sr-only">{person.name}</span>
-            <Face person={person} className="block size-8" />
-          </li>
-        ))}
-      </ul>
+      <Goers plan={plan} people={people} size="size-8" className={className} />
     );
   }
+  const goes = saidGoers(people)(plan);
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: these are buttons, not fields

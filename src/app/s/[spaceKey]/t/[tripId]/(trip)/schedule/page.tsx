@@ -24,6 +24,7 @@ import { OutfitsLayer, ViewLayer } from "@/features/schedule/view-button";
 import { listPeople } from "@/features/spaces/queries";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
+import { wornAt } from "@/features/who-goes/who-goes";
 import {
   addDays,
   formatDays,
@@ -136,8 +137,13 @@ export default async function SchedulePage({
   const later =
     span !== "all" && last < lastDay ? link({ day: addDays(last, 1) }) : null;
 
+  const planById = new Map(activities.map((plan) => [plan.id, plan]));
+  const outfitById = new Map(outfits.map((outfit) => [outfit.id, outfit]));
+  const isWorn = wornAt(people);
   const wornFor = new Map<string, string[]>();
   for (const { activity_id, outfit_id } of links.activities) {
+    const plan = planById.get(activity_id);
+    if (!plan || !isWorn(plan, outfitById.get(outfit_id))) continue;
     wornFor.set(activity_id, [...(wornFor.get(activity_id) ?? []), outfit_id]);
   }
 
@@ -260,7 +266,7 @@ export default async function SchedulePage({
             })
           }
           lanes={lanes}
-          outfits={new Map(outfits.map((outfit) => [outfit.id, outfit]))}
+          outfits={outfitById}
           wornFor={wornFor}
           people={people}
           spaceKey={spaceKey}
