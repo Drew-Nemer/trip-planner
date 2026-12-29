@@ -6,6 +6,7 @@ import {
   darkness,
   momentNow,
   paceOf,
+  placedAt,
   routeOf,
   whereAt,
 } from "./journey";
@@ -70,6 +71,22 @@ describe("on the way", () => {
     const crab = plan("crab", { day: NEXT, start_time: "09:30:00" });
     const [, day] = daysFrom([hotel, breakfast, crab, garden]);
     expect(whereAt(routeOf(day, {}), 2)).toMatchObject(onWorld(MARKET));
+  });
+});
+
+describe("a plan without a place", () => {
+  const flight = plan("flight", { start_time: "08:00:00" });
+  const [first] = daysFrom([flight, hotel, dinner]);
+  const { halts } = first;
+
+  it("is where the first known place is, when nothing comes before it", () => {
+    expect(halts[0].point).toBeNull();
+    expect(placedAt(halts, 0)?.stop?.id).toBe("hotel");
+    expect(whereAt(routeOf(first, {}), 0)).toMatchObject(onWorld(HOTEL));
+  });
+
+  it("is nowhere when no plan has a place", () => {
+    expect(placedAt(halts.slice(0, 1), 0)).toBeUndefined();
   });
 });
 

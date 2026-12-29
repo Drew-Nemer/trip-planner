@@ -3,10 +3,12 @@ import {
   fit,
   flight,
   inSight,
+  isInside,
   onWorld,
   pointAt,
   toScreen,
   underFinger,
+  widen,
   within,
   zoomAround,
 } from "./project";
@@ -60,6 +62,52 @@ describe("fit", () => {
   it("shows the streets around a single place, and nothing without any", () => {
     expect(fit([SPOTS[0]], BOX, EDGES)?.zoom).toBe(14.5);
     expect(fit([], BOX, EDGES)).toBeNull();
+  });
+});
+
+describe("isInside", () => {
+  it("tells what lies under the bars or off the screen", () => {
+    const camera = { x: 0.5, y: 0.5, zoom: 10 };
+    const at = (x: number, y: number) =>
+      isInside(camera, BOX, underFinger(camera, BOX, { x, y }), EDGES);
+    expect(at(BOX.width / 2, BOX.height / 2)).toBe(true);
+    expect(at(EDGES.left + 1, EDGES.top + 1)).toBe(true);
+    expect(at(EDGES.left - 1, BOX.height / 2)).toBe(false);
+    expect(at(BOX.width / 2, BOX.height - EDGES.bottom + 1)).toBe(false);
+    expect(at(BOX.width + 50, BOX.height / 2)).toBe(false);
+  });
+});
+
+describe("widen", () => {
+  const camera = { x: 0.5, y: 0.5, zoom: 10 };
+  const near = { top: 12, right: 12, bottom: 12, left: 12 };
+  const at = (x: number, y: number) => underFinger(camera, BOX, { x, y });
+  const pins = { spots: [at(100, 300), at(300, 500)], edges: EDGES };
+
+  it("only moves where that is enough", () => {
+    const road = { spots: [at(200, 400), at(380, 400)], edges: near };
+    const next = widen(camera, BOX, [pins, road], 0.8);
+    expect(next?.zoom).toBe(10);
+    expect(toScreen(next ?? camera, BOX, at(380, 400)).x).toBeCloseTo(378, 6);
+  });
+
+  it("goes no further off than it takes, and not too far", () => {
+    const road = { spots: [at(-60, 400), at(440, 400)], edges: near };
+    const next = widen(camera, BOX, [pins, road], 0.8);
+    expect(next?.zoom).toBeLessThan(10);
+    expect(next?.zoom).toBeGreaterThan(9.4);
+    for (const { spots, edges } of [pins, road]) {
+      for (const spot of spots) {
+        expect(isInside(next ?? camera, BOX, spot, edges)).toBe(true);
+      }
+    }
+    expect(widen(camera, BOX, [pins, road], 0.2)).toBeNull();
+  });
+
+  it("asks nothing of a list without spots", () => {
+    expect(widen(camera, BOX, [pins, { spots: [], edges: near }], 0.8)).toEqual(
+      camera,
+    );
   });
 });
 

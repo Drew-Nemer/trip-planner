@@ -102,6 +102,19 @@ export function zoomAround(
   );
 }
 
+/** Whether a camera shows a spot clear of the edges. */
+export function isInside(
+  camera: Camera,
+  box: Box,
+  spot: Spot,
+  { top, right, bottom, left }: Edges,
+): boolean {
+  const { x, y } = toScreen(camera, box, spot);
+  return (
+    x > left && x < box.width - right && y > top && y < box.height - bottom
+  );
+}
+
 /** The camera that shows every spot, as near as it can, clear of the edges. */
 export function fit(
   spots: Spot[],
@@ -160,6 +173,48 @@ export function inSight(
     },
     box,
   );
+}
+
+/** Spots, and how far from the edges they should be. */
+export type Framed = { spots: Spot[]; edges: Edges };
+
+/**
+ * The camera moved, and lifted by as little as it takes, until it shows all of
+ * these too. Null where that takes more than `most` steps.
+ */
+export function widen(
+  camera: Camera,
+  box: Box,
+  all: Framed[],
+  most: number,
+): Camera | null {
+  const shown = all.filter(({ spots }) => spots.length > 0);
+  for (let lifted = 0; lifted <= most; lifted += 0.05) {
+    const zoom = camera.zoom - lifted;
+    const world = worldAt(zoom);
+    /** From where to where the middle can be, along one axis. */
+    const reach = (
+      along: "x" | "y",
+      size: number,
+      sides: (edges: Edges) => [before: number, after: number],
+    ) => {
+      const ends = shown.map(({ spots, edges }) => {
+        const at = spots.map((spot) => spot[along]);
+        const [before, after] = sides(edges);
+        return {
+          low: Math.max(...at) - (size / 2 - after) / world,
+          high: Math.min(...at) + (size / 2 - before) / world,
+        };
+      });
+      const low = Math.max(...ends.map((one) => one.low));
+      const high = Math.min(...ends.map((one) => one.high));
+      return low <= high ? clamp(camera[along], low, high) : null;
+    };
+    const x = reach("x", box.width, ({ left, right }) => [left, right]);
+    const y = reach("y", box.height, ({ top, bottom }) => [top, bottom]);
+    if (x !== null && y !== null) return within({ x, y, zoom }, box);
+  }
+  return null;
 }
 
 /**
