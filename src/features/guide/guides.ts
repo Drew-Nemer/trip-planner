@@ -526,7 +526,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfits-view",
         area: "outfits",
         title: "Choose Carousel here",
-        body: "Swipe for the next look, or tap one in the row at the bottom. Tap her to change what she wears.",
+        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn.",
       },
     ],
   },

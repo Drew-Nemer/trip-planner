@@ -110,10 +110,10 @@ export function Guide() {
       return () => clearTimeout(stuck);
     }
 
-    // One look is open: the shelves are the same page, so this goes on below.
-    if (home && new URLSearchParams(window.location.search).has("look")) {
-      router.push(home);
-    }
+    // One look is open, or the looks are a carousel: the shelves are the same
+    // page, so this goes on below.
+    const showing = new URLSearchParams(window.location.search);
+    if (home && (showing.has("look") || showing.has("view"))) router.push(home);
 
     const marker = step.target;
     if (!marker) {
