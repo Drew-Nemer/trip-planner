@@ -57,6 +57,11 @@ const USUAL_CODE: Record<WetKind, number> = {
 
 const FREEZING_CODES = [56, 57, 66, 67];
 const SNOW_CODES = [71, 73, 75, 77, 85, 86];
+/** True for a weather code that makes the roads slow: snow, or rain that freezes. */
+export function isSnowOrIce(code: number): boolean {
+  return SNOW_CODES.includes(code) || FREEZING_CODES.includes(code);
+}
+
 /** From here up, the weather codes are for something falling. */
 const FALLING = 51;
 const THUNDER = 95;
