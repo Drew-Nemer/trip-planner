@@ -17,6 +17,7 @@ import { listStops } from "@/features/stops/queries";
 import { type Leg, layOutRoute, legOn } from "@/features/stops/route";
 import { getTrip } from "@/features/trips/queries";
 import { getRouteForecast } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import { visitorNow } from "@/lib/visitor-clock";
 import { Calendar } from "./calendar";
 import type { CalendarPlace } from "./calendar-plan";
@@ -66,7 +67,11 @@ export async function TripCalendar({
     activities.map((plan) => townIn(plan.location)).find(Boolean) ?? null;
   const forecast = await getRouteForecast(
     legs.length > 0
-      ? legs.map(({ stop, from, to }) => ({ place: stop.place, from, to }))
+      ? legs.map(({ stop, from, to }) => ({
+          place: townFor(stop.place, activities),
+          from,
+          to,
+        }))
       : somewhere
         ? [{ place: somewhere, from: trip.start_date, to: trip.end_date }]
         : [],
@@ -119,7 +124,7 @@ export async function TripCalendar({
         isSnowyOn: (on) => sceneOf(legOn(legs, on)).startsWith("snowy"),
       })}
       places={places}
-      hasWeather={forecast !== null}
+      weatherFor={forecast?.place ?? null}
       nowOnServer={now}
       isPhoneOnServer={/mobile/i.test(sent.get("user-agent") ?? "")}
       withLooks={withLooks}

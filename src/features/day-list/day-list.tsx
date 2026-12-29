@@ -29,6 +29,7 @@ import {
   getRouteForecast,
   getSkyPlace,
 } from "@/features/weather/forecast";
+import { townFor, withoutTown } from "@/features/weather/town-for";
 import { wornAt } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
 import { daysBetween, formatDays } from "@/lib/dates";
@@ -105,14 +106,21 @@ export async function DayList({
   // With no stops named, the first address that says its town will do.
   const somewhere =
     activities.map((plan) => townIn(plan.location)).find(Boolean) ?? null;
-  const placeOn = (day: string) => legOn(legs, day)?.stop.place ?? somewhere;
+  const placeOn = (day: string) => {
+    const leg = legOn(legs, day);
+    return leg ? townFor(leg.stop.place, activities) : somewhere;
+  };
   const places = [
     ...new Set(itinerary.flatMap(({ day }) => placeOn(day) ?? [])),
   ];
   const [forecast, ...found] = await Promise.all([
     getRouteForecast(
       legs.length > 0
-        ? legs.map(({ stop, from, to }) => ({ place: stop.place, from, to }))
+        ? legs.map(({ stop, from, to }) => ({
+            place: townFor(stop.place, activities),
+            from,
+            to,
+          }))
         : somewhere
           ? [{ place: somewhere, from: trip.start_date, to: trip.end_date }]
           : [],
@@ -262,7 +270,11 @@ export async function DayList({
               index === drawn.length - 1 && (
                 <TripEnd
                   calendar={routes.calendar(spaceKey, tripId)}
-                  weather={forecast !== null}
+                  weather={forecast?.place ?? null}
+                  noTown={withoutTown(
+                    legs.map(({ stop }) => stop.place),
+                    activities,
+                  )}
                   roads={timings.size > 0}
                 />
               )
@@ -278,10 +290,14 @@ export async function DayList({
 function TripEnd({
   calendar,
   weather,
+  noTown,
   roads,
 }: {
   calendar: string;
-  weather: boolean;
+  /** The place the forecast is for. */
+  weather: string | null;
+  /** A state named as the place, with no town known in it. */
+  noTown: string | null;
   roads: boolean;
 }) {
   return (
@@ -293,10 +309,18 @@ function TripEnd({
       >
         <CalendarLink path={calendar} />
       </div>
+      {noTown && (
+        <p className="pt-3 text-center text-sm font-medium text-white">
+          Weather needs a town in {noTown}. Add where you’re staying, and it
+          shows up here.
+        </p>
+      )}
       {(weather || roads) && (
         <p className="pt-3 text-center text-xs font-medium text-white">
           {weather && (
-            <Credit href="https://open-meteo.com/">Weather: Open-Meteo</Credit>
+            <Credit href="https://open-meteo.com/">
+              {`Weather for ${weather}: Open-Meteo`}
+            </Credit>
           )}
           {weather && roads && " · "}
           {roads && (

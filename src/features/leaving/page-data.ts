@@ -21,6 +21,7 @@ import { layOutRoute, legOn } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
 import { getSkyPlace } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import type { Stamp } from "@/lib/clock";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -142,7 +143,10 @@ export async function getCheckout(
       places: town && legs.length > 1 ? [town] : [trip.name, town ?? ""],
       plans: plans.filter(({ category }) => category !== "travel"),
     })[0],
-    sun: sunTimes(town ? await getSkyPlace(town) : null, leaving.day),
+    sun: sunTimes(
+      town ? await getSkyPlace(townFor(town, plans)) : null,
+      leaving.day,
+    ),
     building:
       (leaving.kind !== "start" && stay && planBuilding(stay)) || "house",
     directions: goingTo && directionsTo(goingTo),

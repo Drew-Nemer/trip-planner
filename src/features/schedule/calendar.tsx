@@ -90,7 +90,7 @@ export function Calendar({
   openOn: saidOn,
   days: savedDays,
   places,
-  hasWeather,
+  weatherFor,
   nowOnServer,
   isPhoneOnServer,
   withLooks,
@@ -106,7 +106,8 @@ export function Calendar({
   openOn: string | undefined;
   days: CalendarDay[];
   places: CalendarPlace[];
-  hasWeather: boolean;
+  /** The place the forecast is for. */
+  weatherFor: string | null;
   nowOnServer: Stamp | null;
   isPhoneOnServer: boolean;
   withLooks: boolean;
@@ -235,10 +236,10 @@ export function Calendar({
         gap: { day, at, until: next?.length ? Math.min(...next) : null },
       });
     },
-    credits: hasWeather && (
+    credits: weatherFor && (
       <p className={styles.credits}>
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-          Weather: Open-Meteo
+          Weather for {weatherFor}: Open-Meteo
         </a>
       </p>
     ),
