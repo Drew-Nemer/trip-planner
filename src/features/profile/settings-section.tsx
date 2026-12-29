@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { AnchorSheet } from "@/components/anchor-sheet";
+import { AnchorPanel } from "@/components/anchor-panel";
 import { SavedAccounts } from "@/features/accounts/saved-accounts";
 import { pushKeys } from "@/features/reminders/keys";
 import { RemindersPanel } from "@/features/reminders/reminders-panel";
@@ -23,14 +23,14 @@ function Setting({
 }) {
   return (
     <li>
-      <AnchorSheet
+      <AnchorPanel
         id={id}
         title={title}
         triggerClassName={SETTING_LINE}
         trigger={<SettingLine title={title} />}
       >
         {children}
-      </AnchorSheet>
+      </AnchorPanel>
     </li>
   );
 }
@@ -65,13 +65,10 @@ export function SettingsSection({
       </li>
 
       <Setting id="sharing" title="Sharing and sign-in">
-        <p className="text-[15px] text-muted-foreground">
-          Anyone with the invite link can see and edit everything here. Share it
-          only with the people coming along.
+        <p className="mb-3 text-[15px] font-semibold text-muted-foreground">
+          Whoever has the link sees everything here and can change it.
         </p>
-        <div className="mt-3">
-          <ShareLink spaceKey={spaceKey} />
-        </div>
+        <ShareLink spaceKey={spaceKey} />
         {/* Reads nothing about who is signed in while the page is drawn. */}
         <Suspense fallback={null}>
           <SavedAccounts
