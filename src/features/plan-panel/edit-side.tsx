@@ -240,7 +240,7 @@ export function EditSide({
           {photo.shown ? (
             <OwnPicture src={photo.shown} />
           ) : (
-            <PlanScene plan={activity} scene={trip.scene} withRoom={false} />
+            <PlanScene plan={activity} scene={plan.scene} withRoom={false} />
           )}
         </div>
         <button

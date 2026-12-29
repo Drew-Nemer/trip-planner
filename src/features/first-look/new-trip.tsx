@@ -12,6 +12,7 @@ import {
 import { frost } from "@/components/kit/day/frost";
 import { useFormSave } from "@/components/use-form-save";
 import { sceneryFor } from "@/features/pictures/scenery";
+import { snowAt } from "@/features/pictures/season";
 import type { Figure } from "@/features/spaces/avatar";
 import type { ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,13 @@ export function NewTrip({
   const [place, setPlace] = useState("");
   const [span, setSpan] = useState<Span>({ from: null, to: null });
   const [picking, setPicking] = useState(false);
-  const [scene] = sceneryFor({ places: [useDeferredValue(place)], plans: [] });
+  const places = [useDeferredValue(place)];
+  const { from, to } = span;
+  const [scene] = sceneryFor({
+    places,
+    plans: [],
+    snow: from ? snowAt(places, { from, to: to ?? from }) : undefined,
+  });
   const { looks, house } = dressedFor(scene);
 
   function start(event: FormEvent<HTMLFormElement>) {

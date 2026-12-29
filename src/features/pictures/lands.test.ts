@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity, Stop } from "@/lib/database.types";
-import { landOn, landsOf, sceneOfPlan } from "./lands";
+import { landOn, landsOf, sceneOfPlan, sceneOfWhole } from "./lands";
 
 const trip = {
   name: "Eight days away",
@@ -127,6 +127,24 @@ describe("the land of a day", () => {
   });
 });
 
+describe("one picture for a whole trip", () => {
+  it("is the place they are in longest, or the one picked there", () => {
+    const whole = (picked: string | null) =>
+      sceneOfWhole(
+        landsOf({
+          trip,
+          stops: [
+            stop("Seattle", "2027-06-12"),
+            stop("Rome", "2027-06-14", picked),
+          ],
+          plans: [],
+        }),
+      );
+    expect(whole(null)).toBe("old-town");
+    expect(whole("lake")).toBe("lake");
+  });
+});
+
 describe("the scenery of a plan", () => {
   const inRome = (title: string, picked = false) =>
     sceneOfPlan(plan(title, "2027-06-16"), {
@@ -146,5 +164,15 @@ describe("the scenery of a plan", () => {
 
   it("is the one picked by hand, whatever the plan is", () => {
     expect(inRome("Beach day", true)).toBe("old-town");
+  });
+
+  it("keeps the snow of the place for a plan that does not speak of it", () => {
+    const walk = plan("Walk in the forest", "2027-04-10");
+    const april = { name: "Stowe", from: "2027-04-09", to: "2027-04-11" };
+    const land = { ...april, suits: [], picked: false };
+    expect(sceneOfPlan(walk, { ...land, scene: "snowy-mountains" })).toBe(
+      "snowy-forest",
+    );
+    expect(sceneOfPlan(walk, { ...land, scene: "mountains" })).toBe("forest");
   });
 });

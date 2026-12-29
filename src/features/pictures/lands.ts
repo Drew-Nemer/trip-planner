@@ -1,3 +1,4 @@
+import { townIn } from "@/features/day-list/town";
 import { layOutRoute } from "@/features/stops/route";
 import type { Activity, Stop, Trip } from "@/lib/database.types";
 import { eachDay } from "@/lib/dates";
@@ -63,10 +64,13 @@ export function landsOf({
   if (legs.length < 2) {
     const { start_date: from, end_date: to, name } = trip;
     const [stop] = legs.map((leg) => leg.stop);
+    const places = stop ? [name, stop.place] : [name];
+    // With no stops named, the addresses that say their town will do.
+    const towns = stop ? [] : told.flatMap((one) => townIn(one.location) ?? []);
     const whole = readScenery({
-      places: stop ? [name, stop.place] : [name],
+      places,
       plans: told,
-      snow: snowAt([name, stop?.place ?? ""], { from, to }),
+      snow: snowAt([...places, ...towns], { from, to }),
     });
     return [land(whole, { from, to, stop })];
   }
@@ -94,6 +98,13 @@ export const landOn = <Part extends Pick<Land, "to">>(
   lands: Part[],
   day: string | null,
 ): Part => lands.find(({ to }) => !day || day <= to) ?? lands[lands.length - 1];
+
+/** One picture for the whole trip: the land they are in longest. */
+export function sceneOfWhole(lands: Land[]): Scene {
+  const days = ({ from, to }: Land) => eachDay(from, to).length;
+  return lands.reduce((most, land) => (days(land) > days(most) ? land : most))
+    .scene;
+}
 
 /**
  * The scenery of one plan's place. The plan's own words come first: a beach

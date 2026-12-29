@@ -1,7 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
-import { nightScene } from "@/features/day-list/night";
 import { townIn } from "@/features/day-list/town";
 import { saveActivity } from "@/features/itinerary/actions";
 import { buildItinerary } from "@/features/itinerary/days";
@@ -11,11 +10,12 @@ import { tripMenu } from "@/features/navigation/queries";
 import type { Days } from "@/features/navigation/trip-views";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { landOn, landsOf } from "@/features/pictures/lands";
 import { sceneFiles } from "@/features/pictures/scene-files";
 import { NIGHTS } from "@/features/sky/nights";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
-import { type Leg, layOutRoute, legOn } from "@/features/stops/route";
+import { type Leg, layOutRoute } from "@/features/stops/route";
 import { getTrip } from "@/features/trips/queries";
 import { getRouteForecast } from "@/features/weather/forecast";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -73,14 +73,13 @@ export async function TripCalendar({
         : [],
   );
 
-  const sceneOf = (leg: Leg | undefined) =>
-    nightScene(leg, [trip.name, somewhere ?? ""], activities);
+  const lands = landsOf({ trip, stops, plans: activities });
   const placeOf = (
     leg: Leg | undefined,
     from: string,
     to: string,
   ): CalendarPlace => {
-    const scene = sceneOf(leg);
+    const { scene } = landOn(lands, from);
     return {
       // "Seattle" of "Seattle, WA": the sign is small.
       name: leg?.stop.place.split(",")[0].trim() || null,
@@ -117,7 +116,7 @@ export async function TripCalendar({
         withLooks,
         nights: nightsOf(trip, now?.slice(0, 10)),
         highOn: (on) => forecast?.days[on]?.high ?? null,
-        isSnowyOn: (on) => sceneOf(legOn(legs, on)).startsWith("snowy"),
+        isSnowyOn: (on) => landOn(lands, on).scene.startsWith("snowy"),
       })}
       places={places}
       hasWeather={forecast !== null}

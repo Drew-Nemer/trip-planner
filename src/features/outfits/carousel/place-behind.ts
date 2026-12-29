@@ -4,7 +4,7 @@ import {
 } from "@/features/pictures/building-files";
 import { planBuilding } from "@/features/pictures/buildings";
 import type { Light } from "@/features/pictures/scene-files";
-import { type Scene, sceneryFor } from "@/features/pictures/scenery";
+import type { Scene } from "@/features/pictures/scenery";
 import type { SunTimes } from "@/features/sky/sun";
 import type { Activity } from "@/lib/database.types";
 
@@ -30,27 +30,6 @@ const IN_SCENERY: Partial<Record<BuildingName, Scene[]>> = {
   trail: ["mountains", "snowy-mountains", "forest", "snowy-forest", "desert"],
   viewpoint: ["mountains", "snowy-mountains", "desert"],
 };
-
-/**
- * The scenery of one plan's place. The plan's own words come first: a beach
- * on a city trip is a beach. One that names no land, such as a dinner, is in
- * the scenery of wherever the trip is that day.
- */
-export function sceneOf(
-  plan: Pick<Activity, "title" | "location" | "status"> | null,
-  there: Scene[],
-): Scene {
-  const around = there[0] ?? "countryside";
-  if (!plan) return around;
-  const own = sceneryFor({
-    places: [],
-    plans: [plan],
-    snow: around.startsWith("snowy-") ? "lies" : "could",
-  });
-  if (own[0] === "countryside") return around;
-  // The town the trip is in says better which kind of city it is.
-  return own.includes("city") && there.includes("city") ? around : own[0];
-}
 
 /** Evening from sunset until the sun is up again. */
 export const lightOf = (minutes: number, sun: SunTimes): Light =>

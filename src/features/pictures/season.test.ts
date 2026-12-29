@@ -47,4 +47,25 @@ describe("the scenery of a season", () => {
     expect(sceneOn("Montreal", "2027-01-04", "Dinner")).toBe("snowy-city");
     expect(sceneOn("New York", "2027-01-04", "Dinner")).not.toBe("snowy-city");
   });
+
+  it("goes by the town in an address for a trip without places", () => {
+    const [{ scene }] = landsOf({
+      trip: {
+        name: "New Year",
+        start_date: "2027-01-01",
+        end_date: "2027-01-03",
+        scenery: null,
+      },
+      stops: [],
+      plans: [
+        {
+          title: "Mountain lodge",
+          location: "7 Hill Road, Stowe, VT 05672",
+          status: "planned",
+          category: "lodging",
+        },
+      ],
+    });
+    expect(scene).toBe("snowy-mountains");
+  });
 });
