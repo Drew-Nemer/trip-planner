@@ -24,6 +24,8 @@ export type ViewChoice = {
   href: string;
   /** The page is another one, so Back should return here. */
   push: boolean;
+  /** Told that it was picked, for a page that remembers it. */
+  onPick?: () => void;
 };
 
 export type KindChoice = {
@@ -121,6 +123,7 @@ function ViewTile({
   isOn,
   href,
   push,
+  onPick,
 }: ViewChoice & { isOn: boolean }) {
   const inside = (
     <>
@@ -147,7 +150,7 @@ function ViewTile({
   return isOn ? (
     <DropdownMenuItem {...shared}>{inside}</DropdownMenuItem>
   ) : (
-    <DropdownMenuItem asChild {...shared}>
+    <DropdownMenuItem asChild onSelect={onPick} {...shared}>
       <Link href={href} replace={!push} scroll={false}>
         {inside}
       </Link>

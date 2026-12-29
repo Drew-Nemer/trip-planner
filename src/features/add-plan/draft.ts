@@ -35,7 +35,19 @@ export type Picks = {
   length?: number | null;
   /** The day a stay ends. */
   until?: string | null;
+  /** Said by where it was started from, not by a button. */
+  status?: ActivityStatus;
 };
+
+/**
+ * What is picked for nights without a bed, before she picks anything else: a
+ * booked stay until they end. Turned into another kind, it is no booking.
+ */
+export function staying(until: string, picks: Picks): Picks {
+  const kind = picks.kind ?? "stay";
+  const status = kind === "stay" ? "booked" : undefined;
+  return { until, status, ...picks, kind };
+}
 
 /** The plan as it stands while it is being typed. */
 export type Draft = {
@@ -201,7 +213,7 @@ export function readDraft(
     title,
     kind,
     category,
-    status: day === null ? "idea" : (read?.status ?? "planned"),
+    status: day === null ? "idea" : (picks.status ?? read?.status ?? "planned"),
     day,
     when,
     length,

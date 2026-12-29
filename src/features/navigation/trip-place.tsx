@@ -26,8 +26,8 @@ import {
  * opened afresh, a trip shows what fits the moment.
  */
 const placeKey = (tripId: string) => `trip-place:${tripId}`;
-/** The look used last, for every trip, kept on this device. */
-const LOOK_KEY = "trip-look";
+/** The look picked last, for every trip, kept on this device. */
+const LOOK_KEY = "trip-look-picked";
 
 const listeners = new Set<() => void>();
 
@@ -59,7 +59,15 @@ export function keepPlace(tripId: string, change: Kept) {
   const text = JSON.stringify(keeping(parseKept(before), change));
   if (text === before) return;
   store("sessionStorage", key, text);
-  if (change.look) store("localStorage", LOOK_KEY, change.look);
+  for (const listener of listeners) listener();
+}
+
+/**
+ * Remembers a look someone picked, so that trips open on it from then on.
+ * Ending up on one by a link to a day, say, is not picking it.
+ */
+export function pickLook(look: Look) {
+  store("localStorage", LOOK_KEY, look);
   for (const listener of listeners) listener();
 }
 
@@ -90,7 +98,7 @@ export function useTripPlace(tripId: string): TripPlace | null {
   return placeIn(useKept(tripId));
 }
 
-const lastLook = (): Look => {
+const pickedLook = (): Look => {
   const last = readStored("localStorage", LOOK_KEY);
   return isLook(last) ? last : "path";
 };
@@ -100,7 +108,7 @@ export function homeHref(
   spaceKey: string,
   trip: TripSpan,
   today: string | null,
-  look: Look = lastLook(),
+  look: Look = pickedLook(),
 ): string {
   return tripHref(spaceKey, trip.id, homePlace(trip, today, look));
 }
@@ -108,7 +116,11 @@ export function homeHref(
 /** The address of what a trip opens on. */
 export function useTripHome(spaceKey: string, trip: TripSpan): string {
   const today = useToday();
-  const look = useSyncExternalStore(subscribe, lastLook, () => "path" as const);
+  const look = useSyncExternalStore(
+    subscribe,
+    pickedLook,
+    () => "path" as const,
+  );
   return homeHref(spaceKey, trip, today, look);
 }
 
