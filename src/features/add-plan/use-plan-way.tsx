@@ -17,6 +17,7 @@ import {
   lengthWords,
   type Picks,
   readDraft,
+  staying,
   type When,
 } from "./draft";
 import { BookedChip, KindRow, PlanChips } from "./plan-chips";
@@ -71,9 +72,7 @@ export function usePlanWay({
     ? bookedDraft(booking, text, picks)
     : readDraft(
         text,
-        stayUntil
-          ? { kind: "stay", until: stayUntil, status: "booked", ...picks }
-          : picks,
+        stayUntil ? staying(stayUntil, picks) : picks,
         around,
         from,
       );
