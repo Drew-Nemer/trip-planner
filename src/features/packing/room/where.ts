@@ -1,9 +1,21 @@
 import type { PackingCategory, PackingItem } from "@/lib/database.types";
 import { type BagKind, type BagOnTrip, isOrganizer, readKind } from "../bags";
 import { guessCategory } from "../categories";
+import type { QuickItem } from "../quick-add";
+import { typedAs } from "../starters";
 import { kindOf } from "../words";
 
 const WASHING: readonly PackingCategory[] = ["toiletries", "beauty", "health"];
+
+/** What is suggested for a small bag, by what it is made for; see `suggest`. */
+export const MADE_FOR: Partial<Record<BagKind, readonly string[]>> = {
+  toiletry: WASHING,
+  zip_bag: WASHING,
+  shoe_bag: ["shoes"],
+  jewelry: ["jewelry"],
+  cube: ["clothing"],
+  pouch: ["electronics", "documents"],
+};
 
 /** What a small bag is made for, the best one for it first. */
 const HOLDS: [BagKind, (name: string, category: PackingCategory) => boolean][] =
@@ -56,6 +68,25 @@ export function guessBag<Some extends Place>(
     );
   return best?.bag ?? open;
 }
+
+/** The things of one line by the bag each goes in, ready to be saved. */
+export function byPlace<Some extends { id: string }>(
+  things: QuickItem[],
+  placeFor: (name: string) => Some | null,
+): { bag: Some | null; things: QuickItem[] }[] {
+  const parts = new Map<Some | null, QuickItem[]>();
+  for (const one of things) {
+    const bag = placeFor(one.name);
+    parts.set(bag, [...(parts.get(bag) ?? []), one]);
+  }
+  return [...parts].map(([bag, some]) => ({ bag, things: some }));
+}
+/** What `addThings` is told to put where. */
+export const toSave = (parts: ReturnType<typeof byPlace>) =>
+  parts.map(({ bag, things }) => ({
+    bagId: bag?.id ?? null,
+    things: typedAs(things),
+  }));
 
 /**
  * Where a thing in no bag goes when it is ticked: in the one bag it can be in,

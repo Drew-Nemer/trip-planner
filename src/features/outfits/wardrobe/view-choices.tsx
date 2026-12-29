@@ -9,7 +9,7 @@ import {
 /** The ways to look at what she wears. One without an address is left out. */
 export function viewChoices(hrefs: {
   look: string | null;
-  carousel: string | null;
+  carousel: string;
   all: string;
   day: string;
 }): ViewChoice[] {

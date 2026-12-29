@@ -2,7 +2,7 @@ import "server-only";
 import type { Todo } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 
-/** Open tasks first, the ones due soonest at the top. */
+/** The ones due soonest at the top, done or not. */
 export async function listTodos(
   spaceKey: string,
   tripId: string,
@@ -12,7 +12,6 @@ export async function listTodos(
       .from("todos")
       .select("*")
       .eq("trip_id", tripId)
-      .order("done")
       .order("due_date", { nullsFirst: false })
       .order("created_at"),
   );

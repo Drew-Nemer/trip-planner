@@ -110,6 +110,19 @@ const PRINTS: Record<Print, (id: string, color: string) => ReactNode> = {
       />
     </Tile>
   ),
+  // Bands of a winter sweater: teeth, stars and dots, row over row.
+  fairisle: (id, color) => (
+    <Tile id={id} width={12} height={26}>
+      <g fill={color} opacity=".85">
+        <path d="M0 3.4L3 .4L6 3.4L9 .4L12 3.4V5L9 2L6 5L3 2L0 5Z" />
+        <path d="M1.5 7h1.4v1.4h-1.4zM5.3 7h1.4v1.4h-1.4zM9.1 7h1.4v1.4h-1.4z" />
+        <path d="M6 10.4L7.3 13L10 14.3L7.3 15.6L6 18.2L4.7 15.6L2 14.3L4.7 13Z" />
+        <path d="M0 12.8L1.5 14.3L0 15.8ZM12 12.8L10.5 14.3L12 15.8Z" />
+        <path d="M1.5 20.2h1.4v1.4h-1.4zM5.3 20.2h1.4v1.4h-1.4zM9.1 20.2h1.4v1.4h-1.4z" />
+        <path d="M0 23.4h12v1.2h-12z" />
+      </g>
+    </Tile>
+  ),
   dots: (id, color) => (
     <Tile id={id} width={9} height={9}>
       <circle cx="2.5" cy="2.5" r="1.5" fill={color} opacity=".85" />

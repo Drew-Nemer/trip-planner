@@ -168,7 +168,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
                 starts={trip.start_date}
               />
             }
-            add={<AddItem />}
+            add={<AddItem starts={trip.start_date} />}
           />
           <PackingRoom
             people={people}

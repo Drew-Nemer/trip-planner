@@ -60,6 +60,11 @@ export function useFormSave(
       }
       formData.set(CHANGED_FIELDS, [...changed.current].join(" "));
     }
+    // Which of its buttons was pressed, where a form has more than one.
+    const button = (event.nativeEvent as SubmitEvent).submitter;
+    if (button instanceof HTMLButtonElement && button.name) {
+      formData.set(button.name, button.value);
+    }
     startTransition(async () => {
       let result: ActionResult;
       try {

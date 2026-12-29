@@ -1,0 +1,18 @@
+/* The figures stand from one edge of the screen to the other. */
+.across {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+}
+/* A long name stays off the edges, like the panel under it. */
+.across label.plate {
+  max-width: min(100% - 1.25rem, 22rem);
+}
+/* On a low screen the figures give up some height, so Next stays in sight. */
+@media (max-height: 620px) {
+  .across .picker > :first-child {
+    min-height: 8.5rem;
+  }
+}

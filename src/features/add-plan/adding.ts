@@ -17,6 +17,8 @@ export type Start = {
   gap?: Gap;
   /** For nights without a bed: the day they end. Then it is a booked stay. */
   stayUntil?: string;
+  /** Pastes what was copied as it opens, for a button that says so. */
+  paste?: true;
   /** Whose thing or look it will be, by id. */
   who?: string;
   /** The bag things go in, by id. */

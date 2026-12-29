@@ -60,6 +60,19 @@ const PLACE_TOLD = 0.45;
 /** Each further choice stands this much to the side of the one before. */
 const STEP = 0.145;
 
+/** The width its looks take on a shelf, side by side, for the style sheet. */
+export function needs(stands: Stand[]): string {
+  const widths = stands.map(({ name, outfit }) => {
+    const more = (outfit?.looks.length ?? 1) - 1;
+    const place =
+      more > 0
+        ? `var(--figure) * ${PLACE + more * STEP} + 18px`
+        : "var(--figure) * var(--place)";
+    return `max(${place}, ${letters(name)} * var(--letter) + var(--around))`;
+  });
+  return `calc(${widths.join(" + var(--between) + ")})`;
+}
+
 export type Fit = {
   /** The most looks on any one shelf. */
   looks: number;
