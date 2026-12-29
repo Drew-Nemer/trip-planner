@@ -10,7 +10,7 @@ import { guessCategory } from "../categories";
 import { inNoBag } from "../group";
 import type { QuickItem } from "../quick-add";
 import { typedAs } from "../starters";
-import { kindOf } from "../words";
+import { kindOf, nameKey } from "../words";
 
 const WASHING: readonly PackingCategory[] = ["toiletries", "beauty", "health"];
 
@@ -118,6 +118,27 @@ function guessIn(bag: BagOnTrip, bags: BagOnTrip[]) {
 export function placeIn(bag: BagOnTrip, bags: BagOnTrip[]) {
   const guess = guessIn(bag, bags);
   return (item: Named) => guess(item) ?? bag;
+}
+
+/**
+ * The bag a thing is in already, when it is typed once more to make it two.
+ * It is only moved for a bag that was opened or picked, never by a guess.
+ */
+export function staysIn<Some extends Place>(
+  name: string,
+  open: Some | null,
+  bags: Some[],
+  items: Pick<PackingItem, "name" | "person_id" | "bag_id">[],
+  who: string | null,
+): Some | undefined {
+  const same = items.find(
+    (item) =>
+      item.bag_id !== null &&
+      item.person_id === who &&
+      nameKey(item.name) === nameKey(name) &&
+      (!open || item.bag_id === open.id),
+  );
+  return same && bags.find((one) => one.id === same.bag_id);
 }
 
 /** The things of one line by the bag each goes in, ready to be saved. */

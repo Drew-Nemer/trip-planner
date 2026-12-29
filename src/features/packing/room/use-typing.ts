@@ -23,7 +23,7 @@ import { usePacking } from "../selection";
 import { ENOUGH, findThings, readTyped } from "../typing";
 import { nameKey, suggestPacking } from "../words";
 import { useRoom } from "./view-state";
-import { byPlace, guessBag, toSave } from "./where";
+import { byPlace, guessBag, staysIn, toSave } from "./where";
 
 /** What marks the picture that flies into the bag: see `flyIntoBag`. */
 export const TYPED = "typed";
@@ -123,7 +123,11 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
       return bags.find((one) => one.id === sent.to) ?? null;
     }
     // What was got on the trip lies wherever there was room.
-    return leg === "home" ? bag : guessBag(name, bag, bags, who || null);
+    if (leg === "home") return bag;
+    return (
+      staysIn(name, bag, bags, items, who || null) ??
+      guessBag(name, bag, bags, who || null)
+    );
   };
   const [thing] = parseQuickAdd(words);
 

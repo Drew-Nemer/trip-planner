@@ -156,7 +156,7 @@ async function add(
   const listed = unwrap(
     await client
       .from("packing_items")
-      .select("id, name, quantity, person_id, details, packed, home")
+      .select("id, name, quantity, person_id, details, packed, home, bag_id")
       .eq("trip_id", trip.id)
       .eq("home_only", onTrip),
   );
@@ -169,16 +169,28 @@ async function add(
   const have = new Map(
     listed.map((row) => [
       keyOf(row.name, row.person_id, detailsOf(row).for),
-      { id: row.id, quantity: row.quantity, gone: gone.has(row.id) },
+      {
+        id: row.id,
+        quantity: row.quantity,
+        gone: gone.has(row.id),
+        bag_id: row.bag_id,
+      },
     ]),
   );
 
   const fresh = [];
-  const changes: { id: string; quantity?: number; gone: boolean }[] = [];
+  const changes: {
+    id: string;
+    quantity?: number;
+    gone: boolean;
+    moves: boolean;
+  }[] = [];
   for (const person_id of owners) {
     for (const { for: whom, ...item } of typed) {
       const key = keyOf(item.name, person_id, whom);
       const match = have.get(key);
+      // One that is in that bag already keeps its pocket.
+      const moves = where !== null && match?.bag_id !== where.bag_id;
       if (!match) {
         fresh.push({
           ...item,
@@ -191,15 +203,21 @@ async function add(
           space_id: trip.space_id,
         });
         // "Socks, socks" on one line is still one item.
-        have.set(key, { id: "", quantity: item.quantity, gone: false });
+        have.set(key, {
+          id: "",
+          quantity: item.quantity,
+          gone: false,
+          bag_id: null,
+        });
       } else if (
         match.id &&
-        (where || match.gone || item.quantity > match.quantity)
+        (moves || match.gone || item.quantity > match.quantity)
       ) {
         changes.push({
           id: match.id,
           // Adding what was not coming says that it is.
           gone: match.gone,
+          moves,
           quantity: item.quantity > match.quantity ? item.quantity : undefined,
         });
       }
@@ -215,7 +233,7 @@ async function add(
         await client
           .from("packing_items")
           .update({
-            ...where,
+            ...(change.moves ? where : {}),
             ...(change.quantity ? { quantity: change.quantity } : {}),
             ...(change.gone ? { home: null } : {}),
           })
