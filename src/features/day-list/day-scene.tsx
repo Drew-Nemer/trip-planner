@@ -20,7 +20,7 @@ import {
   type PlanTiming,
 } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
-import type { Activity, Trip } from "@/lib/database.types";
+import type { Activity, Person, Trip } from "@/lib/database.types";
 import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DaySky } from "./day-sky";
@@ -45,6 +45,7 @@ export type SceneFacts = {
   toPackFor: (plan: Activity) => number;
   /** Who goes to a plan, so two for different people are no clash. */
   goersOf: GoersOf;
+  people: Person[];
   /** Today where the traveller is, when that is known. */
   today: string | null;
 };
@@ -305,6 +306,7 @@ export function buildRows(
       },
       <PlanBar
         plan={activity}
+        people={facts.people}
         worn={worn}
         withLooks={withLooks}
         toPack={facts.toPackFor(activity)}

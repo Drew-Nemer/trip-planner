@@ -13,6 +13,7 @@ import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { type OutfitView, shownPieces } from "@/features/outfits/queries";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { figureOf } from "@/features/spaces/avatar";
+import { Goers } from "@/features/who-goes/faces";
 import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type {
   Activity,
@@ -340,11 +341,13 @@ const CLAMP = {
 /** What a plan shows on the calendar, in a block or a row. */
 function PlanFace({
   activity,
+  people,
   leaving = false,
   time,
   lines,
 }: {
   activity: Activity;
+  people: Person[];
   leaving?: boolean;
   time?: { from: string; to?: string } | null;
   /** How many lines of the name fit. */
@@ -368,6 +371,12 @@ function PlanFace({
             className="mr-1 inline size-3.5 align-[-0.15em] @min-[7.5rem]:hidden"
           />
           {planTitle(activity, leaving)}
+          <Goers
+            plan={activity}
+            people={people}
+            size="size-4"
+            className="ml-1"
+          />
         </span>
         {time && (
           <span className="label-tiny block truncate text-muted-foreground tabular-nums">
@@ -559,6 +568,7 @@ function PlanLane({
                     <span className={`min-w-0 flex-1 ${splits?.split ?? ""}`}>
                       <PlanFace
                         activity={block.activity}
+                        people={shared.people}
                         leaving={block.leaving}
                         time={height >= 44 ? planTime(block) : null}
                         lines={linesIn(height - 24)}
@@ -595,6 +605,7 @@ function PlanLane({
                   >
                     <PlanFace
                       activity={block.activity}
+                      people={shared.people}
                       leaving={block.leaving}
                       time={planTime(block)}
                       lines={2}
@@ -719,6 +730,7 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
             >
               <PlanFace
                 activity={activity}
+                people={shared.people}
                 time={activity.status === "idea" ? { from: "Maybe" } : null}
                 lines={2}
               />

@@ -4,7 +4,8 @@ import { ToLook } from "@/features/outfits/to-look";
 import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
-import type { Activity } from "@/lib/database.types";
+import { Goers } from "@/features/who-goes/faces";
+import type { Activity, Person } from "@/lib/database.types";
 import { detailOf } from "./detail";
 import {
   MOST_STANDING,
@@ -26,12 +27,15 @@ const GONE = "group-data-over/row:hidden";
  */
 export function PlanBar({
   plan,
+  people,
   worn,
   withLooks,
   toPack = 0,
   problem,
 }: {
   plan: Activity;
+  /** Everyone on the trip. */
+  people: Person[];
   /** Ids of the outfits picked for it. */
   worn: string[];
   /** False while looks are hidden. */
@@ -74,6 +78,7 @@ export function PlanBar({
             className={`as-typed line-clamp-2 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : ""}`}
           >
             {plan.title}
+            <Goers plan={plan} people={people} className="ml-1.5" />
             {booked && (
               <>
                 {" "}
