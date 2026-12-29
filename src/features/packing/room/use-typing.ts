@@ -8,6 +8,7 @@ import {
   useTransition,
 } from "react";
 import { flushSync } from "react-dom";
+import { closeOnBack } from "@/components/back-closes";
 import { flyIntoBag } from "@/components/kit/motion";
 import { lastPiece } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
@@ -78,6 +79,14 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
   const [sent, setSent] = useState<{ at: string; to: string }>();
   const [, startTransition] = useTransition();
   useKeyboard(open);
+  // Back puts the line away first. What was typed waits in it.
+  useEffect(() => {
+    if (!open) return;
+    return closeOnBack(() => {
+      setOpen(false);
+      field.current?.blur();
+    });
+  }, [open]);
 
   const place = bag?.id ?? "";
   const person = people.find((one) => one.id === state.who);
@@ -86,7 +95,7 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
 
   const { before, typed } = lastPiece(value);
   const words = typed.trim();
-  const finding = words.length >= ENOUGH ? words : null;
+  const finding = open && words.length >= ENOUGH ? words : null;
   const listed = new Set(items.map((item) => nameKey(item.name)));
   const known = finding ? suggestPacking(finding) : [];
   const offers = finding

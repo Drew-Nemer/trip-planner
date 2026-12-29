@@ -25,13 +25,14 @@ import {
   Tent,
   Umbrella,
 } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { saved } from "@/components/save-failed";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { type Offer, type ReadyList, readyLists, typedAs } from "./starters";
 import { nameKey } from "./words";
 
-type AddFor = (personId: string | null, input: string) => Promise<unknown>;
+/** Adds the things and returns their ids. */
+type AddFor = (personId: string | null, input: string) => Promise<string[]>;
 
 /** A picture per list, so the panel can be scanned instead of read. */
 const PICTURES: Record<string, LucideIcon> = {
@@ -101,6 +102,7 @@ function ReadyListPanel({
   personId,
   listed,
   onAdd,
+  onAll,
 }: {
   list: ReadyList;
   /** Whose things are being added, as the add box has it. */
@@ -108,39 +110,45 @@ function ReadyListPanel({
   /** Names already on the list, as `nameKey` has them. */
   listed: Set<string>;
   onAdd: AddFor;
+  onAll: (ids: Promise<string[]>) => void;
 }) {
   const [added, setAdded] = useState<string[]>([]);
   const [extras, setExtras] = useState(false);
-  const [, startTransition] = useTransition();
   const have = (offer: Offer) =>
     listed.has(nameKey(offer.name)) || added.includes(offer.name);
   const shown = list.offers.filter((offer) => extras || !offer.extra);
   const hidden = list.offers.length - shown.length;
   const missing = shown.filter((offer) => !have(offer));
 
-  function send(owner: string | null, offers: Offer[]) {
-    if (offers.length === 0) return;
+  async function send(owner: string | null, offers: Offer[]) {
+    if (offers.length === 0) return [];
     const names = offers.map((offer) => offer.name);
     setAdded((now) => [...now, ...names]);
-    startTransition(async () => {
-      // A thing that did not save goes back to being offered.
-      if (!(await saved(() => onAdd(owner, typedAs(offers))))) {
-        setAdded((now) => now.filter((name) => !names.includes(name)));
-      }
+    let ids: string[] = [];
+    const worked = await saved(async () => {
+      ids = await onAdd(owner, typedAs(offers));
     });
+    // A thing that did not save goes back to being offered.
+    if (!worked) {
+      setAdded((now) => now.filter((name) => !names.includes(name)));
+    }
+    return ids;
   }
 
-  function add(offers: Offer[]) {
+  async function add(offers: Offer[]) {
     if (personId !== EACH_PERSON) return send(personId, offers);
     // "Each of us" gives everyone their own socks, but one toothpaste.
-    send(
-      null,
-      offers.filter((offer) => offer.shared),
-    );
-    send(
-      EACH_PERSON,
-      offers.filter((offer) => !offer.shared),
-    );
+    const ids = await Promise.all([
+      send(
+        null,
+        offers.filter((offer) => offer.shared),
+      ),
+      send(
+        EACH_PERSON,
+        offers.filter((offer) => !offer.shared),
+      ),
+    ]);
+    return ids.flat();
   }
 
   return (
@@ -168,7 +176,7 @@ function ReadyListPanel({
           <button
             type="button"
             className="btn btn-quiet"
-            onClick={() => add(missing)}
+            onClick={() => onAll(add(missing))}
           >
             Add all {missing.length}
           </button>
@@ -197,6 +205,7 @@ export function ReadyLists({
   listed: names,
   opensOn,
   onAdd,
+  onAll,
 }: {
   /** How long the trip is, which decides how many socks. */
   days: number;
@@ -206,6 +215,8 @@ export function ReadyLists({
   /** The list to start on, by its key. */
   opensOn?: string;
   onAdd: AddFor;
+  /** A whole list was added at once, and is on its way. */
+  onAll: (ids: Promise<string[]>) => void;
 }) {
   const { groups, kits } = useMemo(() => readyLists(days), [days]);
   const listed = new Set(names.map(nameKey));
@@ -230,6 +241,7 @@ export function ReadyLists({
           personId={personId}
           listed={listed}
           onAdd={onAdd}
+          onAll={onAll}
         />
       </div>
     );
@@ -242,7 +254,7 @@ export function ReadyLists({
       ].map(({ title, lists }) => (
         <section key={title} aria-label={title}>
           <h3 className="eyebrow pb-1">{title}</h3>
-          <ul className="grid grid-cols-2 gap-x-5 sm:grid-cols-3 lg:grid-cols-2">
+          <ul className="grid grid-cols-2 gap-x-4 sm:grid-cols-3 lg:grid-cols-2">
             {lists.map((list) => {
               const on = list.offers.filter((offer) =>
                 listed.has(nameKey(offer.name)),
@@ -263,8 +275,7 @@ export function ReadyLists({
                       {list.label}
                     </span>
                     {on > 0 && (
-                      <span className="inline-flex shrink-0 items-center gap-1 text-sm text-brand">
-                        <Check className="size-3.5" aria-hidden />
+                      <span className="shrink-0 text-sm font-bold text-brand">
                         {on}
                         <span className="sr-only">on the list</span>
                       </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { frost, PackCount, PackShelf } from "@/components/kit/day";
 import { DragPiece, DropTarget } from "@/components/kit/motion";
 import type { PackingItem, Person } from "@/lib/database.types";
@@ -48,7 +48,13 @@ export function AllBags({
   const typing = useAdding();
   const tap = useTap();
   const items = filterByWho(all, state.who);
-  const loose = inNoBag(items, bags);
+  // What was typed since comes first, clear of the panel it was typed in.
+  const [known] = useState(() => new Set(all.map((item) => item.id)));
+  const lying = inNoBag(items, bags);
+  const loose = [
+    ...lying.filter((item) => !known.has(item.id)).reverse(),
+    ...lying.filter((item) => known.has(item.id)),
+  ];
   const marks =
     people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
 
