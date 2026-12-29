@@ -8,6 +8,7 @@ import { Goers } from "@/features/who-goes/faces";
 import type { Activity, Person } from "@/lib/database.types";
 import { detailOf } from "./detail";
 import {
+  HALF_STANDING_ROOM,
   MOST_STANDING,
   SKY_BAR,
   SKY_SOFT,
@@ -32,6 +33,7 @@ export function PlanBar({
   withLooks,
   toPack = 0,
   problem,
+  half,
 }: {
   plan: Activity;
   /** Everyone on the trip. */
@@ -44,6 +46,13 @@ export function PlanBar({
   toPack?: number;
   /** What is wrong with its time, said in a few words. */
   problem?: string | null;
+  /** Set when it shares its row with somebody else's plan. */
+  half?: {
+    /** The two don't start together, so each says when it does. */
+    withStart: boolean;
+    /** Whose it is, when its name doesn't say so. */
+    who: string | null;
+  };
 }) {
   const maybe = plan.status === "idea";
   const skipped = plan.status === "skipped";
@@ -51,16 +60,26 @@ export function PlanBar({
   const toDress = withLooks && !dressed && !skipped && wantsOutfit(plan);
   const booked = plan.status === "booked";
   const toGet = Boolean(plan.entry) && !plan.entry_ready;
-  const { where, when } = detailOf(plan);
-  // Room at the end of the bar for whoever stands there.
-  const room = dressed
-    ? STANDING_ROOM[Math.min(worn.length, MOST_STANDING)]
-    : toDress
-      ? "pr-21 group-data-over/row:pr-3"
-      : "pr-3";
+  const { where, when } = detailOf(plan, half?.withStart);
+  // Room at the end of the bar for whoever stands there. In half a row on a
+  // phone they stand beside the picture, with the words below them both.
+  const standing = Math.min(worn.length, MOST_STANDING);
+  const room = half
+    ? `h-full max-md:flex-col max-md:items-start max-md:gap-1 max-md:pr-2 ${
+        dressed
+          ? HALF_STANDING_ROOM[standing]
+          : toDress
+            ? "md:pr-21 md:group-data-over/row:pr-3"
+            : "md:pr-3"
+      }`
+    : dressed
+      ? STANDING_ROOM[standing]
+      : toDress
+        ? "pr-21 group-data-over/row:pr-3"
+        : "pr-3";
 
   return (
-    <div className="relative">
+    <div className="relative h-full">
       <OpenPlan
         id={plan.id}
         className={`press flex w-full cursor-pointer items-center gap-2.5 py-1.5 pl-2.25 text-left ${SKY_BAR} ${room} ${
@@ -70,12 +89,25 @@ export function PlanBar({
         <PlanImage
           planId={plan.id}
           drawing={planObject(plan)}
-          className={`shrink-0 ${dressed ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
+          className={`shrink-0 ${dressed || half ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
         />
         {/* The guide points at the plan itself: Move is inside it. */}
-        <span className="min-w-0 flex-1" data-tour="plan-move">
+        <span
+          className={`min-w-0 ${half ? "max-md:w-full md:flex-1" : "flex-1"}`}
+          data-tour="plan-move"
+        >
+          {half?.who && (
+            <span
+              className={`as-typed block truncate text-[0.845rem] leading-[1.125rem] font-bold ${SKY_SOFT}`}
+            >
+              <span aria-hidden>
+                <Goers plan={plan} people={people} className="mr-1.5" />
+              </span>
+              {half.who}
+            </span>
+          )}
           <span
-            className={`as-typed line-clamp-2 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : ""}`}
+            className={`as-typed ${half ? "line-clamp-3" : "line-clamp-2"} text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : ""}`}
           >
             {plan.title}
             {booked && (
@@ -87,13 +119,17 @@ export function PlanBar({
             {skipped && <span className="sr-only">, skipped</span>}
           </span>
           <span
-            className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT}`}
+            className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT} ${half ? "max-md:flex-col" : ""}`}
           >
-            <Goers plan={plan} people={people} className="mr-1.5" />
+            {!half && <Goers plan={plan} people={people} className="mr-1.5" />}
             {where && <span className="min-w-0 truncate">{where}</span>}
             {when && (
-              <span className="shrink-0 whitespace-pre">
-                {where && ", "}
+              <span
+                className={`shrink-0 whitespace-pre ${half ? "max-md:first-letter:uppercase" : ""}`}
+              >
+                {where && (
+                  <span className={half ? "max-md:sr-only" : ""}>, </span>
+                )}
                 {when}
               </span>
             )}
@@ -120,9 +156,9 @@ export function PlanBar({
           plan={plan}
           worn={worn}
           label={`Change the look for ${plan.title}`}
-          className="press absolute right-2.5 bottom-1.5 min-w-11 cursor-pointer"
+          className={`press absolute right-2.5 bottom-1.5 min-w-11 cursor-pointer ${half ? "max-md:-top-3.5 max-md:right-1.5 max-md:bottom-auto max-md:flex max-md:justify-end" : ""}`}
         >
-          <Stands outfits={worn} />
+          <Stands outfits={worn} className={half ? "h-19 md:h-24" : "h-24"} />
         </ToLook>
       )}
       {toDress && (
@@ -130,7 +166,7 @@ export function PlanBar({
           plan={plan}
           worn={worn}
           label={`Choose a look for ${plan.title}`}
-          className={`press absolute top-1/2 right-2 flex min-h-11 -translate-y-1/2 cursor-pointer items-center ${GONE}`}
+          className={`press absolute top-1/2 right-2 flex min-h-11 -translate-y-1/2 cursor-pointer items-center ${GONE} ${half ? "max-md:top-1.5 max-md:translate-y-0" : ""}`}
         >
           <span className="flex h-8.5 items-center gap-0.5 rounded-[0.75rem] border-[1.5px] border-dashed border-[#302c7c] bg-white/70 pr-2.5 pl-1.5 text-[0.8125rem] font-extrabold text-[#111114]">
             <Plus className="size-3.75" strokeWidth={2.4} aria-hidden />
@@ -140,7 +176,7 @@ export function PlanBar({
       )}
       {dressed && toPack > 0 && (
         <span
-          className={`pointer-events-none absolute -top-2 rounded-lg bg-[#c22e18] ${GONE} px-1.75 text-xs leading-5 font-extrabold text-white ${worn.length > 1 ? "right-20" : "right-14.5"}`}
+          className={`pointer-events-none absolute -top-2 rounded-lg bg-[#c22e18] ${GONE} px-1.75 text-xs leading-5 font-extrabold text-white ${worn.length > 1 ? "right-20" : half ? "right-10.5 md:right-14.5" : "right-14.5"}`}
         >
           {toPack} to pack
         </span>

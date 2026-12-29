@@ -10,6 +10,7 @@ import type {
   Person,
   TravelMode,
 } from "@/lib/database.types";
+import type { PlanProblem } from "./problems";
 
 /** Where a way starts. Without words to search for, wherever they are then. */
 export type SetsOff = { plan: Activity; findOnMap: string | null };
@@ -34,6 +35,8 @@ export type OpenablePlan = {
    * The way there on the day they arrive is `from`.
    */
   nights: Record<string, { from: SetsOff | null; minutes: number | null }>;
+  /** What doesn't work about it, if anything. */
+  problem: PlanProblem | null;
   /** The ids of the outfits picked for it. */
   worn: string[];
   /** The address of their own photo of it. */

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary } from "@/features/itinerary/days";
 import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { mapQuery } from "@/features/itinerary/maps";
@@ -24,6 +25,7 @@ import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
 import { visitorNow } from "@/lib/visitor-clock";
 import { PanelHost } from "./panel-host";
+import { problemOf } from "./problems";
 import type { OpenableLook, OpenablePlan, SetsOff } from "./types";
 
 /** False for a drive that is the plan itself, and for time spent in. */
@@ -58,6 +60,7 @@ export async function PlanPanels({
     nowOnServer,
     conditions,
     { ground, known },
+    { findings },
   ] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
@@ -72,6 +75,7 @@ export async function PlanPanels({
     visitorNow(),
     getConditions(spaceKey, tripId),
     getGround(spaceKey, tripId),
+    getTripChecks(spaceKey, tripId),
   ]);
   const itinerary = buildItinerary(trip, activities);
   const days = itinerary.map(({ day }) => day);
@@ -136,6 +140,7 @@ export async function PlanPanels({
               ];
             }),
           ),
+          problem: problemOf(findings, activity.id),
           worn: links.activities
             .filter((link) => link.activity_id === activity.id)
             .map((link) => link.outfit_id),
