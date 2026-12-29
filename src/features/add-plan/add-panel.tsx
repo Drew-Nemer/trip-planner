@@ -94,7 +94,7 @@ export type AddingTo = PackingTo & {
 };
 
 /** What went wrong, something to look at, or the answer to what was asked. */
-type Note = string | { hint: string } | { answer: string };
+type Note = string | { hint: string } | { asked: string; answer: string };
 
 type Done = Saved & {
   adds: Adds;
@@ -170,6 +170,10 @@ export function AddPanel(to: AddingTo) {
     () => isTold && isAsking(text, around),
     [isTold, text, around],
   );
+  /** The question that is answered, until the next thing is typed. */
+  const answered =
+    note && typeof note !== "string" && "asked" in note ? note.asked : null;
+  const isTalk = isTold || answered !== null;
   const canAdd = way.needsNoWords || text.trim() !== "";
 
   // Set up afresh each time it is opened, before it is drawn.
@@ -279,7 +283,11 @@ export function AddPanel(to: AddingTo) {
         const said = [...why].join("\n") || NOTHING_HEARD;
         const isAnswer =
           why.size > 0 && heard.rest.every((one) => one.isQuestion && one.isSo);
-        setNote(isAnswer ? { answer: said } : said);
+        if (!isAnswer) return setNote(said);
+        // It leaves the line, or the next one is typed on the end of it.
+        setNote({ asked: typedLine, answer: said });
+        setText("");
+        line.current?.focus();
       } catch (error) {
         unstable_rethrow(error);
         setNote(whyNotSaved(error));
@@ -565,13 +573,14 @@ export function AddPanel(to: AddingTo) {
                 )
               )}
             </form>
-            {isTold ? (
+            {isTalk ? (
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {isListening
                   ? "Reading…"
-                  : isAsked
-                    ? "Answered from what is on this trip."
-                    : "You look it over before anything is saved."}
+                  : (answered ??
+                    (isAsked
+                      ? "Answered from what is on this trip."
+                      : "You look it over before anything is saved."))}
               </p>
             ) : (
               <div className="flex flex-wrap gap-1.5">{way.chips}</div>
@@ -585,7 +594,7 @@ export function AddPanel(to: AddingTo) {
               </p>
             )}
             {note && <NoteLine note={note} />}
-            {!isTold && way.below}
+            {!isTalk && way.below}
             <AddsRow
               legend="What to add"
               adds={adds}
@@ -595,7 +604,7 @@ export function AddPanel(to: AddingTo) {
                 line.current?.focus();
               }}
             />
-            {adds === "plan" && !text && to.mail}
+            {adds === "plan" && !text && !isTalk && to.mail}
           </>
         )}
         <button
