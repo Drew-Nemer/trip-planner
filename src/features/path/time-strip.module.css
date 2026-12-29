@@ -101,7 +101,7 @@
   position: absolute;
   z-index: 1;
   top: 1.25rem;
-  left: calc(50cqw + var(--at) * var(--cell));
+  left: calc(50cqw + var(--at, 0px));
   width: 2px;
   height: calc(var(--tile) + 0.125rem);
   border-radius: 2px;

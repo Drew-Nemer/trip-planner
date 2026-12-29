@@ -1,6 +1,7 @@
 import "server-only";
 import { buildItinerary } from "@/features/itinerary/days";
 import { placeQuery } from "@/features/itinerary/maps";
+import { refreshReminders } from "@/features/reminders/refresh";
 import { homePoint } from "@/features/spaces/home";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import type { Activity, Space } from "@/lib/database.types";
@@ -35,8 +36,11 @@ export async function locateTrip(spaceKey: string, tripId: string) {
   } catch (error) {
     console.error("Travel times could not be updated", error);
   }
+  // Reminders go by these times, so they are written again after them.
+  await refreshReminders(spaceKey, tripId);
 }
 
+/** Every plan of a trip, with the ideas on the shelf. */
 async function readActivities(spaceKey: string, tripId: string) {
   return unwrap(
     await db(spaceKey).from("activities").select("*").eq("trip_id", tripId),
@@ -73,7 +77,9 @@ async function findPlans(spaceKey: string, tripId: string) {
   ]);
   const trip = trips[0];
   if (!trip) return;
-  const days = buildItinerary(trip, activities).map(({ day }) => day);
+  // An idea on the shelf is found on the map too, but its day isn't real yet.
+  const placed = activities.filter((activity) => !activity.on_shelf);
+  const days = buildItinerary(trip, placed).map(({ day }) => day);
   const legs = layOutRoute(stops, days);
   const wanted = (activity: Activity) =>
     placeQuery(activity, legOn(legs, activity.day)?.stop.place);
@@ -132,7 +138,7 @@ async function fetchDrives(spaceKey: string, tripId: string) {
   if (!space_id) return;
   const have = new Set(legs.map((leg) => legKey(leg.origin, leg.destination)));
   const missing = drivesNeeded(
-    activities,
+    activities.filter((activity) => !activity.on_shelf),
     trips[0]?.travel_mode,
     space && homePoint(space),
   )

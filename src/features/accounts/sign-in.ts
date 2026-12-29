@@ -9,6 +9,9 @@ export const PENDING_SPACE = "space-to-save";
 /** Added to an address when signing in did not finish, so the page can say. */
 export const SIGN_IN_FAILED = "sign-in";
 
+/** Added to the start page's address after signing out, so it can say so. */
+export const SIGNED_OUT = "signed-out";
+
 /** What is remembered while someone is away at Google. */
 export type PendingSave = { spaceKey: string; back: string };
 

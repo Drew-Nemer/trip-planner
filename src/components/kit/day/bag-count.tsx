@@ -11,8 +11,8 @@ import { BAGS } from "./pictures";
  * A bag standing on the scene, with how much is in it. The count rolls
  * when something goes in, and turns teal when everything has.
  *
- * Put it in a `DropTarget` to drop pieces on it: the bag rises while one
- * is above it. A tap on the bag opens the packing list, so nothing depends on
+ * Put it in a `DropTarget takes="in"` to drop pieces on it: the bag rises
+ * while one is above it, and gives when it goes in. A tap on the bag opens the packing list, so nothing depends on
  * dragging.
  */
 export function BagCount({
@@ -65,6 +65,8 @@ export function BagCount({
   );
   const shared = {
     className: cn(styles.bag, className),
+    // Where packed pieces fly to: `flyIntoBag`.
+    "data-bag": "",
     "aria-label": bagLabel(packed, total, name),
   };
   if (href) {

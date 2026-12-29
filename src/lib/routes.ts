@@ -1,3 +1,4 @@
+import type { PlanPhoto } from "./database.types";
 /** The first-time steps, in order. */
 export const WELCOME_STEPS = ["you", "along", "trip"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
@@ -50,6 +51,17 @@ export const routes = {
     `/s/${spaceKey}/t/${tripId}/outfits?look=${outfitId}`,
   calendar: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/calendar.ics`,
+  /**
+   * One plan's photo, or the picture of its ticket. `version` changes with the picture, so a browser can
+   * keep each one for good.
+   */
+  photo: (
+    spaceKey: string,
+    tripId: string,
+    planId: string,
+    kind: PlanPhoto["kind"],
+    version: number,
+  ) => `/s/${spaceKey}/t/${tripId}/photos/${planId}/${kind}?v=${version}`,
   todos: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/todos`,
   /** Who looks after the pets, and what they need, for this trip. */

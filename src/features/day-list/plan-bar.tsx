@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import Image from "next/image";
 import { isReturn } from "@/features/itinerary/kinds";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
@@ -86,7 +85,8 @@ export function PlanBar({
   const skipped = plan.status === "skipped";
   const dressed = withLooks && worn.length > 0;
   const booked = plan.status === "booked";
-  const tall = dressed || booked || Boolean(plan.entry);
+  const toGet = Boolean(plan.entry) && !plan.entry_ready;
+  const tall = dressed || booked || toGet;
   const detail = detailOf(plan);
   // Room at the end of the bar for whoever stands there.
   const room = dressed
@@ -113,7 +113,7 @@ export function PlanBar({
         <span className="min-w-0 flex-1" data-tour="plan-move">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span
-              className={`as-typed line-clamp-3 min-w-0 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "line-through" : ""}`}
+              className={`as-typed line-clamp-2 min-w-0 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "line-through" : ""}`}
             >
               {plan.title}
             </span>
@@ -126,7 +126,14 @@ export function PlanBar({
               {detail}
             </span>
           )}
-          {plan.entry && <Entry entry={plan.entry} ready={plan.entry_ready} />}
+          {/* A ticket in hand needs nothing more, so only a missing one shows. */}
+          {toGet && (
+            <span
+              className={`as-typed mt-0.5 block text-[0.845rem] leading-[1.125rem] font-bold break-words ${SKY_WRONG} ${GONE}`}
+            >
+              {plan.entry} to get
+            </span>
+          )}
           {problem && (
             <span
               className={`as-typed mt-0.5 block text-[0.845rem] leading-[1.125rem] font-bold ${SKY_WRONG} ${GONE}`}
@@ -162,26 +169,6 @@ function Settled({ children }: { children: string }) {
   return (
     <span className="rounded-[0.4375rem] bg-[#0f766e]/13 px-1.75 text-xs leading-5 font-extrabold text-[#094d48]">
       {children}
-    </span>
-  );
-}
-
-/** The ticket or pass to get in: in hand, or still to get. */
-function Entry({ entry, ready }: { entry: string; ready: boolean }) {
-  return (
-    <span
-      className={`as-typed mt-0.5 flex items-start gap-1 text-[0.845rem] leading-[1.125rem] font-bold ${ready ? "text-[#094d48]" : `${SKY_WRONG} ${GONE}`}`}
-    >
-      {ready && (
-        <Check
-          className="mt-0.5 size-3.5 shrink-0"
-          strokeWidth={3}
-          aria-hidden
-        />
-      )}
-      <span className="min-w-0 break-words">
-        {entry} {ready ? "in hand" : "to get"}
-      </span>
     </span>
   );
 }

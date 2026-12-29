@@ -40,9 +40,9 @@ export const MARKERS = [
   "help",
   /** "Day by day" on Overview. */
   "overview-days",
-  /** The plus in a day's free time on Plan. */
+  /** The plus in a day's free time, in the day list. */
   "plan-add",
-  /** "+ Plan" at the top, whose panel has "Paste a confirmation" folded in it. */
+  /** "+ Plan" at the top of Trip. Bookings and stops are added in its panel. */
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
@@ -58,7 +58,7 @@ export const MARKERS = [
   "outfits-add",
   /** The View button there: every day, or one. */
   "outfits-view",
-  /** A look on its shelf, which a tap puts on her. */
+  /** A look on its shelf, which a tap puts on the figure. */
   "outfit-figure",
   /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
@@ -169,8 +169,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-add",
         area: "plan",
-        title: "Tap the plus in free time",
-        body: "The day is picked for you. “Dinner 7pm” is enough: the time and the kind of plan are read from your words.",
+        title: "Or tap the plus in free time",
+        body: "You see it when Calendar is zoomed all the way in to one day. The day is picked for you.",
       },
       {
         area: "plan",
@@ -350,7 +350,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-view",
         area: "plan",
         title: "Tap the one with the arrow",
-        body: "Then pick a kind under Show, like Food. The button changes to remind you, and All there brings every plan back.",
+        body: "Then pick a kind, like Food. The button changes to remind you, and All there brings every plan back.",
       },
       {
         area: "plan",
@@ -436,13 +436,13 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap a look to dress her in it",
-        body: "Pick a part, like Top or Shoes, and type what goes there. It’s on her and the packing list at once.",
+        title: "Tap a look to dress it",
+        body: "Then tap the black plus at the top and type, like “black turtleneck”. It’s on the figure and the packing list at once.",
       },
       {
         area: "outfits",
         title: "Try pieces on",
-        body: "While dressing, tap a piece to wear it and again to take it off. Swipe across the figure to flip through the others.",
+        body: "Tap a part of the figure, like the legs, to see what else fits there. Swipe across it to flip through. Undo takes back the last change.",
       },
     ],
   },
@@ -470,7 +470,21 @@ export const HOW_TOS: Guide[] = [
         target: "outfit-figure",
         area: "outfits",
         title: "Tap the look",
-        body: "Tap or drag clothes on and off. The hanger at the top has its name, plans and notes, and Delete.",
+        body: "Tap or drag clothes on and off. The hanger button at the top has its name, plans and notes, and Delete.",
+      },
+    ],
+  },
+  {
+    id: "lock-look",
+    title: "Keep a finished look as it is",
+    summary: "Lock it, so nothing changes by accident",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Open the look, then close its lock",
+        body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap Unlock. Once everything is packed, it locks by itself.",
       },
     ],
   },
@@ -503,12 +517,12 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Beside the box, “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
-        title: "Say whose it is",
-        body: "Beside the box, pick who it’s for. “Each of us” gives everyone their own.",
+        title: "Or type right into an open bag",
+        body: "Open a bag and use its Add or find a thing box. It stays ready for the next one, and shows a thing you already have, in whichever bag it is.",
       },
       {
         area: "packing",
@@ -519,7 +533,7 @@ export const HOW_TOS: Guide[] = [
   },
   {
     id: "swipe-to-pack",
-    title: "Tap or drag to pack",
+    title: "Tap or slide to pack",
     summary: "Into the bag, and out again",
     group: "packing",
     steps: [
@@ -531,7 +545,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap a thing to pack it",
-        body: "It goes into the bag. Tap it there to take it out again. You can drag it both ways, too, or onto another bag.",
+        body: "Or slide it a little toward the bag. Tap it there to take it out again, or slide it back. You can carry it onto another bag, too. Undo puts it back.",
       },
       {
         area: "packing",
@@ -554,8 +568,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "packing",
-        title: "Swipe a row to the right",
-        body: "On a phone or tablet, that packs it. Its box does the same. What’s packed folds up under a green tick: tap that to see it or take something out.",
+        title: "Swipe right to pack",
+        body: "Swipe left to take it out. That’s for a phone or tablet. Tapping its box does the same everywhere.",
       },
     ],
   },

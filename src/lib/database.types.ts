@@ -141,6 +141,16 @@ export type Activity = {
   entry: string | null;
   /** Whether that is in hand. */
   entry_ready: boolean;
+  /** Who goes, or null for everyone. Read it with `goersIn`. */
+  goers: string[] | null;
+  /** An idea on the shelf above the days, not on its day yet. */
+  on_shelf: boolean;
+  /** Where a plan with no time stands, in minutes. Only `byTime` reads it. */
+  place_at: number | null;
+  /** Where a journey ends, when `location` is where it leaves from. */
+  arrives_at: string | null;
+  /** What a skipped plan was before. */
+  skipped_from: Exclude<ActivityStatus, "skipped"> | null;
   created_at: string;
 };
 
@@ -351,6 +361,32 @@ export type TripPetCheck = {
   checked_at: string;
 };
 
+/** A problem with the plan that somebody has looked at and is happy with. */
+export type QuietCheck = {
+  trip_id: string;
+  space_id: string;
+  /** The finding's `key`. */
+  key: string;
+  created_at: string;
+};
+
+/** One picture kept with a plan. Lists read when it changed, never the picture. */
+export type PlanPhoto = {
+  activity_id: string;
+  /** What the plan looks like, or its ticket. A plan can have one of each. */
+  kind: "photo" | "ticket";
+  space_id: string;
+  trip_id: string;
+  /** The bytes, written the way Postgres does: `\x` and then hex. */
+  picture: string;
+  type: "image/jpeg" | "image/webp" | "image/png";
+  /** One from an email never replaces one that was added. */
+  source: "added" | "email";
+  changed_at: string;
+  /** When it was taken off, or its plan was deleted. */
+  left_at: string | null;
+};
+
 /** Columns the database fills in when an insert leaves them out. */
 type Table<Row, Defaulted extends keyof Row> = {
   Row: Row;
@@ -360,6 +396,48 @@ type Table<Row, Defaulted extends keyof Row> = {
 };
 
 type Generated = "id" | "created_at";
+
+/** A phone that asked for reminders, in one household. */
+export type PushDevice = {
+  id: string;
+  space_id: string;
+  /** Where its browser takes messages, and the keys that seal them. */
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  kinds: ReminderKind[];
+  /** The zone it was in when last opened. */
+  time_zone: string | null;
+  tested_at: string | null;
+  seen_at: string;
+  /** When its browser said the address no longer works. */
+  gone_at: string | null;
+  created_at: string;
+};
+
+/** "leave": ten minutes before leaving. "evening": the evening before. */
+export type ReminderKind = "leave" | "evening";
+
+/** One thing to say at one moment. The database sends it when it is due. */
+export type Reminder = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  activity_id: string;
+  kind: ReminderKind;
+  send_at: string;
+  useless_after: string;
+  title: string;
+  body: string;
+  /** The page a tap opens, inside the household. */
+  path: string;
+  claimed_at: string | null;
+  claimed_by: string | null;
+  tries: number;
+  sent_at: string | null;
+  failed_at: string | null;
+  created_at: string;
+};
 
 export type Database = {
   public: {
@@ -411,8 +489,14 @@ export type Database = {
         | "leave_at"
         | "entry"
         | "entry_ready"
+        | "goers"
+        | "on_shelf"
+        | "place_at"
+        | "arrives_at"
+        | "skipped_from"
       >;
       travel_legs: Table<TravelLeg, "created_at">;
+      quiet_checks: Table<QuietCheck, "created_at">;
       packing_items: Table<
         PackingItem,
         | Generated
@@ -462,6 +546,24 @@ export type Database = {
       pet_items: Table<PetItem, Generated>;
       trip_pets: Table<TripPet, never>;
       trip_pet_checks: Table<TripPetCheck, "checked_at">;
+      plan_photos: Table<
+        PlanPhoto,
+        "kind" | "source" | "changed_at" | "left_at"
+      >;
+      push_devices: Table<
+        PushDevice,
+        Generated | "kinds" | "time_zone" | "tested_at" | "seen_at" | "gone_at"
+      >;
+      reminders: Table<
+        Reminder,
+        | Generated
+        | "body"
+        | "claimed_at"
+        | "claimed_by"
+        | "tries"
+        | "sent_at"
+        | "failed_at"
+      >;
     };
     Views: Record<never, never>;
     Functions: {
@@ -475,6 +577,18 @@ export type Database = {
           gone: string[];
         };
         Returns: boolean;
+      };
+      /** What to send, against a code that works once. Null without one. */
+      claim_reminders: { Args: { batch: string }; Returns: unknown };
+      settle_reminders: {
+        Args: {
+          batch: string;
+          sent: string[];
+          again: string[];
+          failed: string[];
+          gone: string[];
+        };
+        Returns: undefined;
       };
     };
     Enums: Record<never, never>;

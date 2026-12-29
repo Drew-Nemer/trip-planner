@@ -11,6 +11,7 @@ import { SHOWS, type Show } from "@/features/itinerary/show";
 import { tripMenu } from "@/features/navigation/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { NIGHTS } from "@/features/sky/nights";
 import { type SunTimes, sunTimes } from "@/features/sky/sun";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
@@ -28,6 +29,7 @@ import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { buildRows, DayScene, type SceneFacts } from "./day-scene";
 import { DayStrip } from "./day-strip";
+import { nightScene } from "./night";
 import { townIn } from "./town";
 
 /** A plan says what is still to pack for it from this many days before. */
@@ -99,6 +101,11 @@ export async function DayList({
     const place = placeOn(day);
     return sunTimes(place ? found[places.indexOf(place)] : null, day);
   };
+
+  const nightOn = (day: string) =>
+    NIGHTS[
+      nightScene(legOn(legs, day), [trip.name, somewhere ?? ""], activities)
+    ];
 
   const outfits = buildOutfitViews(links, items, activities);
   const looks = looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id));
@@ -197,6 +204,7 @@ export async function DayList({
             facts={facts}
             sun={sun}
             first={index === 0}
+            night={nightOn(plan.day)}
             saysHow={activities.length === 0 && index === 0}
             weather={inWords(forecast?.days[plan.day])}
             nowOnServer={now}
