@@ -3,10 +3,11 @@ import { stayName } from "@/features/itinerary/days";
 import { isTimeIn } from "@/features/itinerary/kinds";
 import { isPlanOver } from "@/features/itinerary/over";
 import type { Where } from "@/features/now/where";
+import { shownChoice } from "@/features/outfits/choices";
 import { slotFor } from "@/features/outfits/garments";
 import type { WornPiece } from "@/features/outfits/outfit-figure";
 import type { OutfitView } from "@/features/outfits/queries";
-import type { Activity, Person } from "@/lib/database.types";
+import type { Activity, PackingItem, Person } from "@/lib/database.types";
 
 /** One card on the path: a plan, or the end of a stay. */
 export type Stop = {
@@ -21,14 +22,19 @@ export type Stop = {
   outfit: string | null;
 };
 
+/** A piece of an outfit, with its packing tick for the way out. */
+export type ToPack = WornPiece & { packed: boolean; packed_at: string | null };
+
 /** What she can be seen in: an outfit, and how far along its packing is. */
 export type Look = {
   name: string;
   /** Where she is dressed in it. */
   href: string;
+  /** What she has on. */
   pieces: WornPiece[];
   styling: string | null;
-  packed: number;
+  /** All that has to come along, the pieces of its other choices too. */
+  bag: ToPack[];
 };
 
 /** What she stands in before any outfit is chosen. */
@@ -116,6 +122,13 @@ function leftBehind({ title, location }: Activity): string {
     : name;
 }
 
+const wornPiece = (piece: PackingItem): WornPiece => ({
+  id: piece.id,
+  name: piece.name,
+  slot: slotFor(piece),
+  look: piece.look,
+});
+
 export function looksOf(
   outfits: OutfitView[],
   hrefOf: (outfitId: string) => string,
@@ -126,33 +139,32 @@ export function looksOf(
       {
         name: outfit.name,
         href: hrefOf(outfit.id),
-        pieces: outfit.pieces.map((piece) => ({
-          id: piece.id,
-          name: piece.name,
-          slot: slotFor(piece),
-          look: piece.look,
-        })),
+        pieces: outfit.looks[shownChoice(outfit) - 1].map(wornPiece),
         styling: outfit.styling,
-        packed: outfit.pieces.filter((piece) => piece.packed).length,
+        bag: outfit.pieces.map((piece) => ({
+          ...wornPiece(piece),
+          packed: piece.packed,
+          packed_at: piece.packed_at,
+        })),
       },
     ]),
   );
 }
 
 /** Packing starts to matter this many days before leaving. */
-const PACK_WITHIN = 7;
+export const PACK_WITHIN = 7;
 
 /**
  * How many pieces to show as still to pack. Nothing until the last week
  * before leaving: a board full of red a month ahead helps nobody.
  */
 export function leftToPack(
-  look: Pick<Look, "pieces" | "packed"> | undefined,
+  look: Pick<Look, "bag"> | undefined,
   /** Days until leaving, or until the day the look is for. */
   daysAway: number | null,
 ): number {
   if (!look || daysAway === null || daysAway > PACK_WITHIN) return 0;
-  return look.pieces.length - look.packed;
+  return look.bag.filter(({ packed }) => !packed).length;
 }
 
 /** "7:30", the way a card has room for. */

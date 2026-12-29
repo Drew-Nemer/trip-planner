@@ -110,7 +110,9 @@ describe("whoWalks", () => {
 
 describe("leftToPack", () => {
   const look = (packed: number) =>
-    ({ pieces: [1, 2, 3], packed }) as unknown as Look;
+    ({
+      bag: [0, 1, 2].map((at) => ({ packed: at < packed })),
+    }) as unknown as Look;
   it("stays calm until the last week before leaving", () => {
     expect(leftToPack(look(0), 8)).toBe(0);
     expect(leftToPack(look(2), 8)).toBe(0);

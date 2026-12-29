@@ -1,0 +1,452 @@
+import {
+  clock as clockWords,
+  isOver,
+  type Look,
+  minutesOf,
+  type Now,
+  PACK_WITHIN,
+  type Stop,
+  type ToPack,
+} from "@/features/board/stops";
+import { isTimeIn } from "@/features/itinerary/kinds";
+import { directionsLink, mapQuery } from "@/features/itinerary/maps";
+import { stampOf } from "@/features/itinerary/over";
+import { type Leaving, leavingAt } from "@/features/leaving/leavings";
+import type { Where } from "@/features/now/where";
+import { paintFor } from "@/features/outfits/croquis/croquis";
+import { slotByName } from "@/features/outfits/garments";
+import { whatFor } from "@/features/reminders/wording";
+import { formatDrive, isTheJourney } from "@/features/travel/timing";
+import type { WeatherSoon } from "@/features/weather/soon";
+import { minutesTo, type Stamp, stampAt } from "@/lib/clock";
+import type { Activity, Todo, Trip } from "@/lib/database.types";
+import {
+  addDays,
+  daysBetween,
+  formatMonthDay,
+  formatWeekday,
+} from "@/lib/dates";
+import type { Moment, TripDay } from "./moments";
+
+/** What a card shows beside its words. */
+export type NeedPicture =
+  | { of: "piece"; piece: ToPack }
+  | { of: "plan"; plan: Activity }
+  | { of: "thing"; thing: "clock" | "suitcase" | "signpost" }
+  | { of: "todo"; title: string }
+  | { of: "weather"; code: number };
+
+/** What the black button does. */
+export type NeedAct =
+  | { does: "place" }
+  | { does: "pack"; piece: ToPack }
+  | { does: "todo"; id: string }
+  /** These open something. The card goes once that settles it. */
+  | { does: "go"; href: string }
+  | { does: "map"; href: string }
+  | { does: "open"; plan: string; view?: "outfits" }
+  | { does: "check" };
+
+/** One thing that needs her: a card in the pile. */
+export type Need = {
+  /** Stays the same for as long as it is the same thing to do. */
+  id: string;
+  /** It cannot wait behind the others. */
+  first: boolean;
+  /** When it matters. The soonest is on top. */
+  at: Stamp;
+  title: string;
+  line: string | null;
+  picture: NeedPicture;
+  /** The word on the black button. */
+  button: string;
+  act: NeedAct;
+};
+
+/** A day of leaving, with how the check for it stands. */
+export type LeavingNeed = Leaving & {
+  done: boolean;
+  /** How many things can go in the evening before, and how many go in last. */
+  tonight: number;
+  last: number;
+};
+
+export type NeedFacts = {
+  trip: Pick<Trip, "id" | "start_date" | "end_date" | "repacking_since">;
+  now: Now;
+  where: Where;
+  /** The person whose days are on screen. */
+  who: {
+    id: string;
+    days: TripDay[];
+    plans: Activity[];
+    links: { outfits: string };
+  };
+  looks: Record<string, Look>;
+  /** What the day is about right now, for the clothes the weather asks after. */
+  today: Moment | null;
+  leavings: LeavingNeed[];
+  /** Where the check for a day of leaving opens. */
+  leavingHref: (day: string) => string;
+  /** The town each day is spent in, for the map. */
+  townOn: (day: string) => string | undefined;
+  todos: Todo[];
+  /** How many things there are to check before they go. */
+  checks: number;
+  hasPlace: boolean;
+  weather: WeatherSoon | null;
+};
+
+/** "Leave by" shows up this long before, and goes in front from here on. */
+const LEAVE_WITHIN = 120;
+const LEAVE_FIRST = 30;
+/** Time to be out of a room, once it is this close, is as pressing. */
+const OUT_FIRST = 60;
+/** To-dos due this many days ahead, or sooner. */
+const DUE_WITHIN = 2;
+/** Nobody has to know what to wear longer ahead than this. */
+const LOOKS_WITHIN = 14;
+/** From here on today is "tonight". */
+const NIGHT = 17 * 60;
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** "tonight", "tomorrow", "Sunday", "May 14". */
+function dayWords(day: string, today: string, minutes?: number): string {
+  const away = daysBetween(today, day);
+  if (away === 0) {
+    return minutes !== undefined && minutes >= NIGHT ? "tonight" : "today";
+  }
+  if (away === 1) return "tomorrow";
+  return away > 0 && away < 7 ? formatWeekday(day) : formatMonthDay(day);
+}
+
+/** Words for clothes that are no name, so they lose their capital. */
+const PLAIN =
+  /^(long|short|warm|big|small|mini|midi|maxi|high|low|ankle|knee|chunky|fitted|wool|silk|satin|lace|velvet|leather|suede|denim|cotton|linen|cashmere|knit|fleece|thermal|quilted|puffer|striped|plaid|floral|leopard|zebra|statement|everyday|evening|winter|summer|rain|snow|ski|running|sports|strapless|seamless)\b/i;
+
+/** "the gold necklace" for "Gold necklace", and "the Levi's" as it is. */
+export function theThing(name: string): string {
+  const [first] = name.split(" ");
+  const plain =
+    PLAIN.test(name) ||
+    paintFor(first.toLowerCase()).colorKnown ||
+    slotByName(first) !== null;
+  const words = plain ? name.charAt(0).toLowerCase() + name.slice(1) : name;
+  return /^(\d|the |my |her |his |our )/i.test(name) ? words : `the ${words}`;
+}
+
+/** The name of a plan's place, as short as it was given. */
+const placeOf = ({ location, title }: Activity) => {
+  const said = location?.split(",")[0].trim();
+  return said && !/^\d/.test(said) ? said : title;
+};
+
+const isAhead = ({ plan }: Stop) =>
+  plan.status !== "idea" && plan.status !== "skipped" && plan.status !== "done";
+
+/** Which plans are still to come, soonest first. */
+const stopsAhead = ({ who, now }: NeedFacts) =>
+  who.days
+    .filter(({ day }) => day >= now.today)
+    .flatMap(({ stops }) => stops)
+    .filter((stop) => isAhead(stop) && !isOver(stop, who.plans, now));
+
+const stampOfStop = ({ day, time }: Stop) => stampAt(day, time ?? "23:59");
+
+/** "Where are you going?", for as long as the trip has no place at all. */
+const place = ({ hasPlace, now }: NeedFacts): Need[] =>
+  hasPlace
+    ? []
+    : [
+        {
+          id: "place",
+          first: true,
+          at: stampAt(now.today, "00:00"),
+          title: "Where are you going?",
+          line: null,
+          picture: { of: "thing", thing: "signpost" },
+          button: "Save",
+          act: { does: "place" },
+        },
+      ];
+
+/** The check before leaving a place, and what goes in the evening before. */
+function leaving({ leavings, leavingHref, now }: NeedFacts): Need[] {
+  const known = leavingAt(leavings, stampOf(now));
+  const found = leavings.find(({ day }) => day === known?.leaving.day);
+  if (!known || !found || found.done) return [];
+  const { day, by, from, kind, tonight, last } = found;
+  const act = { does: "go", href: leavingHref(day) } as const;
+  const picture = { of: "thing", thing: "suitcase" } as const;
+  if (known.when === "evening") {
+    const words = [
+      tonight > 0 && `${tonight} to pack tonight`,
+      last > 0 && `${last} ${last === 1 ? "goes" : "go"} in last`,
+    ].filter(Boolean);
+    return [
+      {
+        id: `leaving-eve-${day}`,
+        first: false,
+        at: stampAt(day, by ?? "00:00"),
+        title: by ? `You leave tomorrow at ${clockWords(by)}` : "You leave tomorrow",
+        line: words.join(", ") || "A look around before bed",
+        picture,
+        button: "Get ready",
+        act,
+      },
+    ];
+  }
+  const at = stampAt(day, by ?? "12:00");
+  return [
+    {
+      id: `leaving-${day}`,
+      first: by !== null && minutesTo(stampOf(now), at) <= OUT_FIRST,
+      at,
+      title: from ? `Leaving ${from}` : "Time to pack up",
+      line: by
+        ? `${kind === "start" ? "Leave" : "Out"} by ${clockWords(by)}`
+        : null,
+      picture,
+      button: "Last look",
+      act,
+    },
+  ];
+}
+
+/** When to set off for the next plan, from two hours before it. */
+function leave({ where, now, townOn }: NeedFacts): Need[] {
+  const { next, step } = where;
+  if (!next?.leaveAt || next.isCheckOut || step === "on-the-way") return [];
+  const { plan, leaveAt, timing } = next;
+  const left = minutesTo(stampOf(now), leaveAt);
+  if (left > LEAVE_WITHIN) return [];
+  const pressing = left <= LEAVE_FIRST;
+  const journey = isTheJourney(plan);
+  const to = journey
+    ? (plan.arrives_at ?? plan.location)
+    : mapQuery(plan, townOn(plan.day));
+  return [
+    {
+      // Set aside an hour before, it still comes back for the last half hour.
+      id: `leave-${plan.id}${pressing ? "-now" : ""}`,
+      first: pressing,
+      // Packing for it comes before going there.
+      at: next.at,
+      title: `Leave by ${clockWords(leaveAt.slice(11))}`,
+      line:
+        journey || !timing?.travelMinutes
+          ? plan.title
+          : `${formatDrive(timing.travelMinutes)} to ${placeOf(plan)}`,
+      picture: { of: "thing", thing: "clock" },
+      ...(to
+        ? {
+            button: "Directions",
+            act: { does: "map", href: directionsLink(null, to, timing?.mode) },
+          }
+        : { button: "Open", act: { does: "open", plan: plan.id } }),
+    },
+  ];
+}
+
+/** Rain, snow or ice on its way, while there is still time to dress for it. */
+function weatherAhead({
+  weather,
+  now,
+  trip,
+  today,
+  looks,
+  who,
+}: NeedFacts): Need[] {
+  if (!weather?.likely || now.today < trip.start_date) return [];
+  const worn = today?.heading?.outfit ? looks[today.heading.outfit] : undefined;
+  return [
+    {
+      id: `weather-${now.today}-${weather.kind}`,
+      first: false,
+      at: stampOf(now),
+      title: weather.text,
+      line: weather.detail ?? (worn ? `Is ${worn.name} right for it?` : null),
+      picture: { of: "weather", code: weather.code },
+      button: "See outfit",
+      act: { does: "go", href: worn?.href ?? who.links.outfits },
+    },
+  ];
+}
+
+/**
+ * What the next look still misses. One look at a time, so a long trip never
+ * reads as a mountain of things. On the trip only what can still be worn
+ * counts, and only if the list was used at all.
+ */
+function pack(facts: NeedFacts): Need[] {
+  const { trip, now, looks } = facts;
+  if (trip.repacking_since) return [];
+  if (daysBetween(now.today, trip.start_date) > PACK_WITHIN) return [];
+  const onTrip = now.today >= trip.start_date;
+  const used = Object.values(looks).some(({ bag }) =>
+    bag.some(({ packed }) => packed),
+  );
+  if (onTrip && !used) return [];
+  for (const stop of stopsAhead(facts)) {
+    const missing = stop.outfit
+      ? looks[stop.outfit]?.bag.filter(({ packed }) => !packed)
+      : undefined;
+    if (!missing?.length) continue;
+    const minutes = stop.time ? minutesOf(stop.time) : undefined;
+    const when = dayWords(stop.day, now.today, minutes);
+    // "For dinner tonight", but "For dinner, May 14".
+    const line = `${capital(whatFor(stop.plan))}${/\d/.test(when) ? "," : ""} ${when}`;
+    return missing.map((piece) => ({
+      id: `pack-${piece.id}`,
+      first: false,
+      at: stampOfStop(stop),
+      title: `Pack ${theThing(piece.name)}`,
+      line,
+      picture: { of: "piece", piece },
+      button: "Packed",
+      act: { does: "pack", piece },
+    }));
+  }
+  return [];
+}
+
+/**
+ * The first day with nothing chosen to wear, for whoever chooses looks at
+ * all. A day with one look is left alone: she may well keep it on.
+ */
+function pickLook(facts: NeedFacts): Need[] {
+  const { trip, now, who } = facts;
+  if (daysBetween(now.today, trip.start_date) > LOOKS_WITHIN) return [];
+  const bare = new Set(
+    who.days
+      .filter(({ stops }) => stops.every(({ outfit }) => !outfit))
+      .map(({ day }) => day),
+  );
+  if (bare.size === who.days.length) return [];
+  const stop = stopsAhead(facts).find(
+    ({ day, checkOut, plan }) =>
+      bare.has(day) &&
+      !checkOut &&
+      plan.category !== "lodging" &&
+      !isTimeIn(plan),
+  );
+  if (!stop) return [];
+  return [
+    {
+      id: `look-${stop.plan.id}`,
+      first: false,
+      at: stampOfStop(stop),
+      title: `Pick a look ${whatFor(stop.plan)}`,
+      line: [
+        capital(dayWords(stop.day, now.today)),
+        stop.time && clockWords(stop.time),
+      ]
+        .filter(Boolean)
+        .join(", "),
+      picture: { of: "plan", plan: stop.plan },
+      button: "Choose",
+      act: { does: "open", plan: stop.plan.id, view: "outfits" },
+    },
+  ];
+}
+
+/** To-dos that are due, but on the trip none that were for before it. */
+function toDo({ todos, now, trip, who }: NeedFacts): Need[] {
+  const until = addDays(now.today, DUE_WITHIN);
+  const onTrip = now.today >= trip.start_date;
+  return todos.flatMap(({ id, title, done, due_date: due, person_id }) => {
+    if (done || !due || due > until) return [];
+    if (onTrip && due < trip.start_date) return [];
+    if (person_id && who.id && person_id !== who.id) return [];
+    const late = due < now.today;
+    return {
+      id: `todo-${id}`,
+      first: false,
+      at: stampAt(due, "12:00"),
+      title,
+      line: late
+        ? `Was for ${dayWords(due, now.today)}`
+        : due === now.today
+          ? "Today"
+          : `By ${dayWords(due, now.today)}`,
+      picture: { of: "todo" as const, title },
+      button: "Done",
+      act: { does: "todo" as const, id },
+    };
+  });
+}
+
+/** What the trip itself still misses, for as long as it has not begun. */
+const check = ({ checks, now, trip }: NeedFacts): Need[] =>
+  checks === 0 || now.today >= trip.start_date
+    ? []
+    : [
+        {
+          id: "check",
+          first: false,
+          at: stampAt(trip.start_date, "00:00"),
+          title: `${checks} ${checks === 1 ? "thing" : "things"} to check`,
+          line: "Before you go",
+          picture: { of: "thing", thing: "signpost" },
+          button: "Look",
+          act: { does: "check" },
+        },
+      ];
+
+/** Two for the same moment keep this order: pack for it, then go there. */
+const KINDS = [
+  place,
+  leaving,
+  weatherAhead,
+  pack,
+  leave,
+  pickLook,
+  toDo,
+  check,
+];
+
+/**
+ * Everything that needs her now, the soonest first. Nothing once the trip is
+ * over: what was not done then no longer matters.
+ */
+export function needsOf(facts: NeedFacts): Need[] {
+  if (facts.now.today > facts.trip.end_date) return [];
+  return KINDS.flatMap((kind) => kind(facts)).sort(
+    (a, b) =>
+      Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
+  );
+}
+
+/** What was set aside: on which day, in which order, and how far. */
+export type Aside = Readonly<
+  Record<string, { day: string; turn: number; gone: boolean }>
+>;
+
+/**
+ * The pile as she left it. What was set aside today went to the back, or out
+ * of sight if it was the only card. Tomorrow it starts over.
+ */
+export function pileOf(needs: Need[], aside: Aside, today: string): Need[] {
+  const turnOf = ({ id }: Need) => {
+    const one = aside[id];
+    return one?.day === today ? one : null;
+  };
+  return needs
+    .filter((need) => !turnOf(need)?.gone)
+    .sort((a, b) => (turnOf(a)?.turn ?? 0) - (turnOf(b)?.turn ?? 0));
+}
+
+/** Sets the top card aside. Yesterday's are forgotten on the way. */
+export function setAside(
+  aside: Aside,
+  id: string,
+  { today, alone }: { today: string; alone: boolean },
+): Aside {
+  const kept = Object.entries(aside).filter(([, { day }]) => day === today);
+  const turn = Math.max(0, ...kept.map(([, one]) => one.turn)) + 1;
+  return {
+    ...Object.fromEntries(kept),
+    [id]: { day: today, turn, gone: alone },
+  };
+}

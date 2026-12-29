@@ -1,0 +1,335 @@
+import { describe, expect, it } from "vitest";
+import { type Look, stopsOf } from "@/features/board/stops";
+import { buildItinerary } from "@/features/itinerary/days";
+import { stampOf } from "@/features/itinerary/over";
+import { leavingsOf } from "@/features/leaving/leavings";
+import { whereInDay } from "@/features/now/where";
+import type { PlanTiming } from "@/features/travel/timing";
+import type { Activity, Todo } from "@/lib/database.types";
+import { momentOf } from "./moments";
+import {
+  type NeedFacts,
+  needsOf,
+  pileOf,
+  setAside,
+  theThing,
+} from "./needs";
+
+const plan = (id: string, day: string, over: Partial<Activity>) =>
+  ({
+    id,
+    title: id,
+    category: "activity",
+    status: "planned",
+    day,
+    start_time: null,
+    end_time: null,
+    end_day: null,
+    leave_at: null,
+    location: null,
+    arrives_at: null,
+    travel_mode: null,
+    created_at: "2026-12-01T00:00:00Z",
+    ...over,
+  }) as Activity;
+
+const FRI = "2027-01-01";
+const SAT = "2027-01-02";
+const SUN = "2027-01-03";
+const trip = {
+  id: "trip",
+  start_date: FRI,
+  end_date: SUN,
+  repacking_since: null,
+};
+const drive = plan("Drive up", FRI, {
+  category: "travel",
+  travel_mode: "drive",
+  start_time: "09:00:00",
+});
+const lodge = plan("Check in at Pine Lodge", FRI, {
+  category: "lodging",
+  start_time: "15:00:00",
+  end_day: SUN,
+  end_time: "11:00:00",
+});
+const dinner = plan("Dinner", SAT, {
+  category: "food",
+  start_time: "19:30:00",
+  location: "Harrison's, Stowe",
+});
+const brunch = plan("Brunch", SUN, {
+  category: "food",
+  start_time: "13:00:00",
+});
+const plans = [drive, lodge, dinner, brunch];
+
+const piece = (id: string, name: string, packed: boolean) => ({
+  id,
+  name,
+  slot: "accessory" as const,
+  packed,
+  packed_at: null,
+});
+const look = (id: string, over: Partial<Look> = {}): Look => ({
+  name: id,
+  href: `/looks/${id}`,
+  pieces: [],
+  styling: null,
+  bag: [],
+  ...over,
+});
+const looks = {
+  drive: look("drive", { bag: [piece("jeans", "Blue jeans", true)] }),
+  dinner: look("dinner", {
+    bag: [
+      piece("dress", "Black dress", true),
+      piece("necklace", "Gold necklace", false),
+      piece("clutch", "Clutch", false),
+    ],
+  }),
+};
+const wornAt = [
+  { id: "drive", person_id: "her", plans: [drive] },
+  { id: "dinner", person_id: "her", plans: [dinner] },
+];
+const timing: PlanTiming = {
+  travelMinutes: 12,
+  guess: false,
+  spareMinutes: 8,
+  departs: null,
+  from: "Pine Lodge",
+  leaveBy: "19:10",
+  getReadyBy: "18:20",
+  changing: false,
+  mode: "drive",
+  locked: false,
+};
+const todo = (id: string, due_date: string | null, over = {}) =>
+  ({ id, title: id, due_date, person_id: null, done: false, ...over }) as Todo;
+
+const all = stopsOf(
+  buildItinerary(trip, plans),
+  wornAt,
+  { id: "her" } as never,
+);
+
+function facts(
+  today: string,
+  time: [number, number?],
+  over: Partial<NeedFacts> = {},
+): NeedFacts {
+  const now = { today, minutes: time[0] * 60 + (time[1] ?? 0) };
+  const day = { trip, plans, timings: new Map([["Dinner", timing]]) };
+  const where = whereInDay({ ...day, now: stampOf(now) });
+  const days = all.map((one) => ({ ...one, tonight: null }));
+  const shown = days.find((one) => one.day === today);
+  return {
+    trip,
+    now,
+    where,
+    who: { id: "her", days, plans, links: { outfits: "/outfits" } },
+    looks,
+    today: shown ? momentOf(shown, { now, where }, day) : null,
+    leavings: leavingsOf(trip, plans).map((leaving) => ({
+      ...leaving,
+      done: false,
+      tonight: 2,
+      last: 5,
+    })),
+    leavingHref: (on) => `/leaving/${on}`,
+    townOn: () => "Stowe",
+    todos: [],
+    checks: 0,
+    hasPlace: true,
+    weather: null,
+    ...over,
+  };
+}
+const titles = (given: NeedFacts) => needsOf(given).map(({ title }) => title);
+
+describe("needsOf", () => {
+  it("asks for what the next look still misses, for tonight", () => {
+    const [first, second] = needsOf(facts(SAT, [12]));
+    expect(first).toMatchObject({
+      title: "Pack the gold necklace",
+      line: "For dinner tonight",
+      button: "Packed",
+    });
+    expect(second.title).toBe("Pack the clutch");
+  });
+
+  it("then for a look on the first day without one", () => {
+    expect(needsOf(facts(SAT, [12])).at(-1)).toMatchObject({
+      title: "Pick a look for brunch",
+      line: "Tomorrow, 1:00",
+      act: { does: "open", plan: "Brunch", view: "outfits" },
+    });
+  });
+
+  it("says nothing of packing for a look that was already worn", () => {
+    expect(titles(facts(SUN, [0, 30])).join()).not.toContain("Pack ");
+  });
+
+  it("says nothing of packing on a trip where nobody ticked anything", () => {
+    const unticked = Object.fromEntries(
+      Object.entries(looks).map(([id, one]) => [
+        id,
+        { ...one, bag: one.bag.map((thing) => ({ ...thing, packed: false })) },
+      ]),
+    );
+    expect(titles(facts(SAT, [12], { looks: unticked })).join()).not.toContain(
+      "Pack ",
+    );
+    expect(
+      titles(facts("2026-12-30", [12], { looks: unticked }))[0],
+    ).toBe("Pack the blue jeans");
+  });
+
+  it("starts packing seven days before", () => {
+    expect(titles(facts("2026-12-25", [12]))[0]).toBe("Pack the gold necklace");
+    expect(titles(facts("2026-12-24", [12]))).toEqual([
+      "Pick a look for brunch",
+    ]);
+    expect(titles(facts("2026-12-01", [12]))).toEqual([]);
+  });
+
+  it("brings up leaving two hours before, and in front for the last half hour", () => {
+    expect(titles(facts(SAT, [17])).join()).not.toContain("Leave by");
+    expect(titles(facts(SAT, [17, 10]))).toEqual([
+      "Pack the gold necklace",
+      "Pack the clutch",
+      "Leave by 7:10",
+      "Pick a look for brunch",
+    ]);
+    const early = needsOf(facts(SAT, [17, 30])).find(
+      ({ picture }) => picture.of === "thing",
+    );
+    const late = needsOf(facts(SAT, [18, 45]))[0];
+    expect(early?.first).toBe(false);
+    expect(late).toMatchObject({
+      first: true,
+      line: "12 min to Harrison's",
+      button: "Directions",
+    });
+    // Set aside at half past five, it comes back.
+    expect(late.id).not.toBe(early?.id);
+    expect(titles(facts(SAT, [19, 20])).join()).not.toContain("Leave by");
+  });
+
+  it("speaks of leaving the evening before and on the day", () => {
+    expect(titles(facts(SAT, [19, 40]))[0]).not.toContain("You leave");
+    expect(
+      needsOf(facts(SAT, [22])).find(({ title }) => title.startsWith("You")),
+    ).toMatchObject({
+      title: "You leave tomorrow at 11:00",
+      line: "2 to pack tonight, 5 go in last",
+      button: "Get ready",
+    });
+    expect(needsOf(facts(SUN, [10, 30]))[0]).toMatchObject({
+      title: "Leaving Pine Lodge",
+      line: "Out by 11:00",
+      button: "Last look",
+      first: true,
+    });
+    const done = facts(SUN, [10, 30]);
+    done.leavings = done.leavings.map((one) => ({ ...one, done: true }));
+    expect(titles(done)).toEqual(["Pick a look for brunch"]);
+  });
+
+  it("shows to-dos due soon, and on the trip none from before it", () => {
+    const todos = [
+      todo("Book the spa", SAT),
+      todo("Buy ski wax", "2026-12-31"),
+      todo("Some day", null),
+      todo("Theirs", SAT, { person_id: "them" }),
+      todo("Did it", SAT, { done: true }),
+    ];
+    expect(titles(facts("2026-12-31", [9], { todos, looks: {} }))).toEqual([
+      "Buy ski wax",
+      "Book the spa",
+      "Pick a look for brunch",
+    ]);
+    const onTrip = titles(facts(SAT, [9], { todos, looks: {} }));
+    expect(onTrip).toContain("Book the spa");
+    expect(onTrip).not.toContain("Buy ski wax");
+  });
+
+  it("counts things to check only before the trip", () => {
+    expect(
+      titles(facts("2026-12-01", [9], { checks: 1 })),
+    ).toEqual(["1 thing to check"]);
+    expect(titles(facts(FRI, [6], { checks: 3 })).join()).not.toContain(
+      "check",
+    );
+  });
+
+  it("asks for a place before everything else", () => {
+    expect(titles(facts(SAT, [19], { hasPlace: false }))[0]).toBe(
+      "Where are you going?",
+    );
+  });
+
+  it("warns of weather only when it is likely and the trip is on", () => {
+    const weather = {
+      kind: "snow" as const,
+      likely: true,
+      code: 73,
+      text: "Snow likely from 4 PM",
+      detail: null,
+    };
+    expect(titles(facts(SAT, [15], { weather }))[0]).toBe(weather.text);
+    expect(
+      titles(facts(SAT, [15], { weather: { ...weather, likely: false } })),
+    ).not.toContain(weather.text);
+    expect(titles(facts("2026-12-30", [15], { weather }))).not.toContain(
+      weather.text,
+    );
+  });
+
+  it("has nothing after the trip", () => {
+    expect(
+      needsOf(facts("2027-01-04", [9], { hasPlace: false, checks: 2 })),
+    ).toEqual([]);
+  });
+});
+
+describe("the pile", () => {
+  const needs = needsOf(facts(SAT, [12]));
+  const ids = needs.map(({ id }) => id);
+
+  it("puts a card set aside at the back, until tomorrow", () => {
+    let aside = setAside({}, ids[0], { today: SAT, alone: false });
+    expect(pileOf(needs, aside, SAT).map(({ id }) => id)).toEqual([
+      ids[1],
+      ids[2],
+      ids[0],
+    ]);
+    aside = setAside(aside, ids[1], { today: SAT, alone: false });
+    expect(pileOf(needs, aside, SAT).map(({ id }) => id)).toEqual([
+      ids[2],
+      ids[0],
+      ids[1],
+    ]);
+    expect(pileOf(needs, aside, SUN)).toEqual(needs);
+    expect(
+      Object.keys(setAside(aside, "x", { today: SUN, alone: false })),
+    ).toEqual(["x"]);
+  });
+
+  it("hides the only card until tomorrow", () => {
+    const aside = setAside({}, ids[0], { today: SAT, alone: true });
+    expect(pileOf(needs.slice(0, 1), aside, SAT)).toEqual([]);
+    expect(pileOf(needs.slice(0, 1), aside, SUN)).toHaveLength(1);
+  });
+});
+
+describe("theThing", () => {
+  it("lowers the first letter of a plain word and leaves a name alone", () => {
+    expect(theThing("Gold necklace")).toBe("the gold necklace");
+    expect(theThing("Long wool coat")).toBe("the long wool coat");
+    expect(theThing("Boots")).toBe("the boots");
+    expect(theThing("Levi's 501")).toBe("the Levi's 501");
+    expect(theThing("3 pairs of socks")).toBe("3 pairs of socks");
+  });
+});
