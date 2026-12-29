@@ -769,7 +769,7 @@ function CoachMarkDemo() {
         <CoachMark
           onClose={close}
           note={{
-            eyebrow: "Packing",
+            guide: "Packing",
             ...STEPS[step],
             target: step === 0 ? row : add,
             actions:

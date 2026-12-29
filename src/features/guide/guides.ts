@@ -46,6 +46,8 @@ export const MARKERS = [
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
+  /** "+ Look" on a plan, or whoever stands on it. */
+  "plan-look",
   /** How far it is to bed, at the end of a day. */
   "plan-back",
   /** The view button at the top of Trip: Path, Calendar and Bookings. */
@@ -98,8 +100,8 @@ export type Guide = {
 
 /** The question asked once, the first time a trip is opened on a device. */
 export const WELCOME = {
-  title: "Want a quick look around?",
-  body: "Five pointers, about 30 seconds. Stop whenever you like.",
+  title: "Want a quick tour?",
+  body: "Five steps, about 30 seconds.",
   accept: "Show me",
   decline: "Not now",
   /** Said for a moment after no, so it still teaches where Help is. */
@@ -116,32 +118,32 @@ export const TOUR: Guide = {
     {
       target: "nav-areas",
       area: "trip",
-      title: "Three places, one tap apart",
-      body: "The house is your trip, the hanger what you’ll wear and the suitcase what you’ll bring. Tap one, or slide along them.",
+      title: "Your three places",
+      body: "The house is your trip, the hanger what you’ll wear, the suitcase what you’ll bring.",
     },
     {
       target: "plan-paste",
       area: "trip",
       title: "Say it, and it’s planned",
-      body: "Tap here and type “Fri dinner 7pm”. Not sure yet? End with a question mark and it waits as a maybe.",
+      body: "Type “Fri dinner 7pm” here. Not sure yet? End it with a question mark.",
     },
     {
       target: "outfits-add",
       area: "outfits",
       title: "Add a look",
-      body: "Pick what it’s for and dress the figure. A name is optional. Anything new joins the packing list by itself.",
+      body: "Dress the figure for a plan. What you put on goes on the packing list by itself.",
     },
     {
       target: "packing-add",
       area: "packing",
       title: "Empty your head here",
-      body: "Tap here and type several things at once: “3 socks, charger, toothbrush”. Each one is sorted for you.",
+      body: "Type several things at once, like “3 socks, charger, toothbrush”. They’re sorted for you.",
     },
     {
       target: "help",
       area: "trip",
       title: "Help is in this menu",
-      body: "Tap here, then Help and how-tos, for every how-to and this tour again. To-dos and settings are in there too.",
+      body: "Help and how-tos shows how to do anything, whenever you want. To-dos and settings are here, too.",
     },
   ],
 };
@@ -374,6 +376,7 @@ export const HOW_TOS: Guide[] = [
     group: "trip",
     steps: [
       {
+        target: "plan-look",
         area: "plan",
         title: "Tap “+ Look” on a plan",
         body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. Tap whoever stands on a plan to change it.",
