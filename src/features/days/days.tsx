@@ -16,9 +16,13 @@ import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
 import { useNow } from "@/components/use-now";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { BASE_CLOTHES, type Look } from "@/features/board/stops";
+import { useCanOffer } from "@/features/here/choice";
+import { type FoundFacts, wantsHere } from "@/features/here/found";
+import { useHere } from "@/features/here/use-here";
 import { stampOf } from "@/features/itinerary/over";
 import { sayReached } from "@/features/leaving/kept-taps";
 import type { Said } from "@/features/leaving/steps";
+import type { Reach } from "@/features/leaving/taps";
 import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
@@ -69,6 +73,7 @@ import { NeedsPile } from "./needs-pile";
 import { GROUND_OF } from "./places";
 import { useDays } from "./use-days";
 import { useDresser, type Wardrobe } from "./use-dresser";
+import { useFound } from "./use-found";
 
 /** One person's trip: what they go to, what they wear, what they pack. */
 export type Traveller = {
@@ -243,6 +248,33 @@ export function Days({
     readAt: needing.readAt,
     said: needing.said,
   });
+  const onSay = useCallback(
+    (reach: Reach) => sayReached(spaceKey, trip.id, reach),
+    [spaceKey, trip.id],
+  );
+  const townOn = useCallback(
+    (day: string) => places.find(({ to }) => day <= to)?.name ?? undefined,
+    [places],
+  );
+  // Where this phone is stays in here: it is only compared, never kept.
+  const findable = useMemo(
+    (): FoundFacts | null =>
+      clock && {
+        plans,
+        leavings: needing.leavings,
+        said,
+        now: stampOf(clock.now),
+        where: clock.where,
+        townOn,
+      },
+    [clock, plans, needing.leavings, said, townOn],
+  );
+  const here = useHere(
+    useMemo(() => findable !== null && wantsHere(findable), [findable]),
+  );
+  useFound({ tripId: trip.id, here, facts: findable, onSay });
+  const canOffer = useCanOffer();
+
   const needs = useMemo(() => {
     if (!clock) return [];
     return needsOf({
@@ -256,8 +288,10 @@ export function Days({
       today:
         moments[days.findIndex(({ day }) => day === clock.now.today)] ?? null,
       leavingHref: (day) => routes.leaving(spaceKey, trip.id, { day }),
-      townOn: (day) => places.find(({ to }) => day <= to)?.name ?? undefined,
+      townOn,
       weather: weatherSoon(forecast, stampOf(clock.now)),
+      here,
+      canLocate: canOffer && !wide,
     });
   }, [
     clock,
@@ -269,8 +303,11 @@ export function Days({
     moments,
     days,
     spaceKey,
-    places,
+    townOn,
     forecast,
+    here,
+    canOffer,
+    wide,
   ]);
 
   /** Which place each day is spent in. */
@@ -604,7 +641,7 @@ export function Days({
             sideBySide={wide}
             isAway={isAway}
             onPack={(itemId, packed) => tick([itemId], packed, "out")}
-            onSay={(reach) => sayReached(spaceKey, trip.id, reach)}
+            onSay={onSay}
           />
         )}
         {inPlace && (

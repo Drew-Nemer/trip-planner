@@ -21,6 +21,8 @@ const plan = (id: string, day: string, over: Partial<Activity>) =>
     end_day: null,
     leave_at: null,
     location: null,
+    lat: null,
+    lon: null,
     arrives_at: null,
     travel_mode: null,
     created_at: "2026-12-01T00:00:00Z",
@@ -267,6 +269,67 @@ describe("needsOf", () => {
       title: "Your note for Pine Lodge",
       line: "Room 12, Wi-Fi: snowday",
       once: "Got it",
+    });
+  });
+
+  describe("with location on", () => {
+    // Ten kilometres apart, twelve minutes by the road that was looked up.
+    const inn = { ...lodge, lat: 44, lon: -72.7, located_as: "Pine Lodge" };
+    const table = { ...dinner, lat: 44.09, lon: -72.7, located_as: "Dinner" };
+    const at = (lat: number, moving = false) => ({
+      lat,
+      lon: -72.7,
+      accuracy: 30,
+      moving,
+    });
+    const given = (time: [number, number?], here: NeedFacts["here"]) => {
+      const today = facts(SAT, time, { here, looks: {} });
+      const { next } = today.where;
+      return {
+        ...today,
+        where: { ...today.where, next: next && { ...next, plan: table } },
+        who: { ...today.who, plans: [drive, inn, table, brunch] },
+      };
+    };
+
+    it("says it is time to go while they are still at the hotel", () => {
+      expect(titles(given([19, 20], null))[0]).not.toBe("Time to go");
+      expect(needsOf(given([19, 20], at(44)))[0]).toMatchObject({
+        title: "Time to go",
+        line: "12 min to Harrison's",
+        first: true,
+      });
+      // On the road, or most of the way there.
+      expect(titles(given([19, 20], at(44, true)))[0]).not.toBe("Time to go");
+      expect(titles(given([19, 20], at(44.05)))[0]).not.toBe("Time to go");
+    });
+    it("says to leave sooner when they are farther away than planned", () => {
+      const [need] = needsOf(given([18], at(43.6)));
+      expect(need.title).toBe("Leave by 6:10 PM");
+      expect(need.line).toBe("About 1 hr 12 min from here to Harrison's");
+    });
+    it("is silent about the way once they are there", () => {
+      expect(titles(given([19], at(44))).join()).toContain("Leave by");
+      expect(titles(given([19], at(44.09))).join()).not.toContain("Leave by");
+    });
+    it("doesn't send them back to a room they left", () => {
+      const said = [{ leave_on: SUN, plan_id: lodge.id, step: "check-out" }];
+      const today = facts(SUN, [11, 10], { said });
+      const who = { ...today.who, plans: [drive, inn, table, brunch] };
+      expect(titles({ ...today, who, here: at(44) })).toContain(
+        "Nothing left behind?",
+      );
+      expect(titles({ ...today, who, here: at(44.09) })).not.toContain(
+        "Nothing left behind?",
+      );
+    });
+    it("is offered once they answered a question, never before", () => {
+      const said = [{ leave_on: FRI, plan_id: lodge.id, step: "check-in" }];
+      const canLocate = true;
+      const offered = "Mark arrivals by itself?";
+      expect(titles(facts(FRI, [16], { canLocate }))).not.toContain(offered);
+      expect(titles(facts(FRI, [16], { said }))).not.toContain(offered);
+      expect(titles(facts(FRI, [16], { said, canLocate }))).toContain(offered);
     });
   });
 

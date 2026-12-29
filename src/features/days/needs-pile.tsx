@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Check,
   ListChecks,
+  LocateFixed,
   type LucideIcon,
   Map as MapIcon,
   MapPin,
@@ -27,6 +28,7 @@ import {
 } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { PACK_WITHIN } from "@/features/board/stops";
+import { choose, REFUSED_WORDS, turnOn } from "@/features/here/choice";
 import { openRunningLate } from "@/features/late/open";
 import type { Reach } from "@/features/leaving/taps";
 import { openTripChecks } from "@/features/navigation/trip-settings";
@@ -52,6 +54,7 @@ const ICONS: Record<NeedAct["does"], LucideIcon> = {
   pack: Check,
   todo: Check,
   say: Check,
+  locate: LocateFixed,
   map: MapIcon,
   open: ArrowUpRight,
   go: Suitcase,
@@ -151,6 +154,14 @@ export function NeedsPile({
 
   function later(need: Need, dx = 0) {
     const { act, id, once } = need;
+    if (act.does === "locate") {
+      choose("off");
+      fly(need, "left", dx);
+      toast("Stays off. It’s in Settings on your profile", {
+        action: { label: "Undo", onClick: () => choose(null) },
+      });
+      return;
+    }
     const gone = !!once || pile.length <= (sideBySide ? SHOWN : 1);
     keepAside(trip.id, setAside(aside, id, { today, gone }));
     fly(need, "left", dx);
@@ -215,8 +226,18 @@ export function NeedsPile({
       if (need.once) {
         keepAside(trip.id, setAside(aside, need.id, { today, gone: true }));
       }
-    } else if (need.act.does === "check") openTripChecks();
+    } else if (need.act.does === "locate") void locate();
+    else if (need.act.does === "check") openTripChecks();
     else finish(need, dx);
+  }
+
+  /** The phone asks now, and the card stays until it has an answer. */
+  async function locate() {
+    if (await turnOn()) {
+      toast("Location is on", {
+        action: { label: "Undo", onClick: () => choose("off") },
+      });
+    } else toast(REFUSED_WORDS);
   }
 
   async function addPlace(need: Need, place: string) {
