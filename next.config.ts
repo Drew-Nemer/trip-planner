@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     return [
       {
         // Always the newest worker, so a fix to it reaches every phone.
-        source: "/sw.js",
+        source: "/:worker(sw.js|reminders-sw.js)",
         headers: [{ key: "Cache-Control", value: "no-cache" }],
       },
       {

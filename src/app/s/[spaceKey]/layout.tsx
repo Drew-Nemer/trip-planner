@@ -3,6 +3,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { InstallLink } from "@/components/install-link";
 import { OfflineCopy } from "@/components/offline-copy";
 import { Guide } from "@/features/guide/guide";
+import { ReminderKeeper } from "@/features/reminders/reminder-keeper";
 
 export default function SpaceLayout({ children }: { children: ReactNode }) {
   return (
@@ -11,6 +12,7 @@ export default function SpaceLayout({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         <OfflineCopy />
         <InstallLink />
+        <ReminderKeeper />
       </Suspense>
       {children}
       <AutoRefresh />
