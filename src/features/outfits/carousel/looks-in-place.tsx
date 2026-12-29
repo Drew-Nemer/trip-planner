@@ -6,7 +6,6 @@ import { tripMenu } from "@/features/navigation/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { sceneryFor } from "@/features/pictures/scenery";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
-import { OutfitPicker } from "@/features/schedule/outfit-picker";
 import { figureOf } from "@/features/spaces/avatar";
 import { listStops } from "@/features/stops/queries";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -14,6 +13,7 @@ import { minutesOf } from "../place";
 import { EVERYONE } from "../wardrobe/hrefs";
 import type { WardrobeProps } from "../wardrobe/read";
 import { AddLook, WardrobeView } from "../wardrobe/wardrobe";
+import { whoseLook } from "../whose-look";
 import { Carousel } from "./carousel";
 import { daysOf } from "./days-of";
 import { behind, lightOf, sceneOf } from "./place-behind";
@@ -74,16 +74,18 @@ export async function LooksInPlace({
             scene: sceneOf(plan, scenes),
             light: lightOf(minutes, sun),
           }),
-          chooser: plan && slide.dressed.length === 0 && !slide.started && (
-            <OutfitPicker
-              activity={plan}
-              outfits={outfits}
-              worn={new Set()}
-              people={people}
-              wearer={everyone ? undefined : person}
-              spaceKey={spaceKey}
-            />
-          ),
+          toDress:
+            plan && slide.dressed.length === 0
+              ? {
+                  plan: { id: plan.id, title: plan.title, goers: plan.goers },
+                  wearer: whoseLook({
+                    plan,
+                    people: shown.flatMap((one) => one ?? []),
+                    looks: outfits,
+                    worn: [],
+                  }),
+                }
+              : null,
         };
       })}
       opensOn={openAt(slides, search.at, now || null)}

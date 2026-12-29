@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { type ReactNode, useId, useRef, useState, useTransition } from "react";
+import { cn } from "@/lib/utils";
 import { saved } from "./save-failed";
 
 /**
@@ -30,6 +31,7 @@ export function QuickAdd({
   label,
   aside,
   leads = false,
+  line = false,
   suggestions,
   suggest,
   preview,
@@ -37,7 +39,8 @@ export function QuickAdd({
   id,
 }: {
   onAdd: (text: string) => Promise<unknown>;
-  placeholder: string;
+  /** An example. A `line` shows its label there instead. */
+  placeholder?: string;
   /** Accessible name for the input. */
   label: string;
   /** An extra control shown beside the input, such as who an item is for. */
@@ -47,6 +50,8 @@ export function QuickAdd({
    * panel opens. A phone's keyboard would cover the rest, so it waits there.
    */
   leads?: boolean;
+  /** The pale last row of a list, to type the next one without a panel. */
+  line?: boolean;
   /** Offered as autocomplete while typing. */
   suggestions?: string[];
   /**
@@ -77,13 +82,21 @@ export function QuickAdd({
 
   const form = (
     <form
-      className="flex items-center gap-2"
+      className={
+        line ? "flex min-h-14 items-center" : "flex items-center gap-2"
+      }
       onSubmit={(event) => {
         event.preventDefault();
         const text = value.trim();
         if (text) add(text);
       }}
     >
+      {line && (
+        <span
+          aria-hidden
+          className="mx-2.5 size-6 shrink-0 rounded-full border-2 border-muted-foreground/40 border-dashed"
+        />
+      )}
       <input
         ref={(element) => {
           input.current = element;
@@ -94,8 +107,12 @@ export function QuickAdd({
         id={id}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        className="input min-w-0 flex-1"
-        placeholder={placeholder}
+        className={
+          line
+            ? "min-h-11 min-w-0 flex-1 bg-transparent font-semibold outline-none placeholder:font-medium placeholder:text-muted-foreground"
+            : "input min-w-0 flex-1"
+        }
+        placeholder={line ? label : placeholder}
         aria-label={label}
         enterKeyHint="done"
         autoComplete="off"
@@ -113,7 +130,9 @@ export function QuickAdd({
         type="submit"
         aria-label="Add"
         disabled={pending && !value}
-        className="btn-icon btn-primary size-12"
+        // Nothing to add yet: the line is for typing in, not another plus.
+        hidden={line && !value.trim()}
+        className={cn("btn-icon btn-primary", line ? "size-11" : "size-12")}
       >
         <Plus className="size-5" />
       </button>

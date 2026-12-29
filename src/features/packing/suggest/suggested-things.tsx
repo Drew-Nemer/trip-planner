@@ -34,6 +34,8 @@ type Props = {
   keep?: readonly string[];
   /** Adds one line as someone would type it, such as "9 Socks". */
   onAdd: (line: string, how: { shared: boolean }) => void;
+  /** Other ways to add, on the heading's line, also with nothing to suggest. */
+  children?: ReactNode;
   className?: string;
 };
 
@@ -43,7 +45,7 @@ type Props = {
  */
 export function SuggestedThings(props: Props) {
   return (
-    <Suspense>
+    <Suspense fallback={<Heading>{props.children}</Heading>}>
       <Suggestions {...props} />
     </Suspense>
   );
@@ -63,6 +65,7 @@ function Suggestions({
   who,
   keep,
   onAdd,
+  children,
   className,
 }: Props) {
   const facts = use(reading);
@@ -102,21 +105,15 @@ function Suggestions({
     .slice(0, IN_ROW - ticked.length);
   for (const { one, at } of ticked) row.splice(at, 0, one);
 
-  if (!facts || (row.length === 0 && !open)) return null;
+  if (!facts || (row.length === 0 && !open)) {
+    return <Heading>{children}</Heading>;
+  }
   return (
     <section aria-label="Suggestions" className={cn("min-w-0", className)}>
-      <header className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-muted-foreground">
-          {headingFor(facts)}
-        </h3>
-        <button
-          type="button"
-          className="-my-2 min-h-11 shrink-0 cursor-pointer text-sm font-semibold underline-offset-4 hover:underline"
-          onClick={() => setOpen(true)}
-        >
-          See all
-        </button>
-      </header>
+      <Heading title={headingFor(facts)}>
+        {children}
+        <HeadingLink onClick={() => setOpen(true)}>See all</HeadingLink>
+      </Heading>
       <ul
         data-offers
         className="-mx-3 flex gap-2 overflow-x-auto overscroll-x-contain px-3 pt-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-y-3 lg:overflow-visible lg:px-0"
@@ -124,7 +121,7 @@ function Suggestions({
         {row.map((one, at) => (
           <li
             key={one.name}
-            className={cn(TILE, "w-19 lg:w-auto lg:nth-[n+9]:hidden")}
+            className={cn(TILE, "w-19 lg:w-auto lg:nth-[n+5]:hidden")}
           >
             {isIn(ticked, one.name) ? (
               <Quiet one={one} badge={<Check strokeWidth={3} />} />
@@ -161,6 +158,36 @@ function Suggestions({
         </SheetPanel>
       )}
     </section>
+  );
+}
+
+function Heading({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <header className="-my-2 flex min-h-11 items-center gap-4">
+      <h3 className="mr-auto min-w-0 truncate text-sm font-semibold text-muted-foreground">
+        {title}
+      </h3>
+      {children}
+    </header>
+  );
+}
+
+/** A way to add more, as words on the heading's line. */
+export function HeadingLink({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="min-h-11 shrink-0 cursor-pointer text-sm font-semibold underline-offset-4 hover:underline"
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -314,7 +341,7 @@ function Quiet({
       </span>
       <span
         aria-hidden
-        className="absolute top-1 left-1 grid size-4 place-items-center rounded-[5px] bg-brand text-white [&>svg]:size-3"
+        className="absolute top-1 left-1 grid size-4 place-items-center rounded-[5px] bg-foreground text-background [&>svg]:size-3"
       >
         {badge}
       </span>

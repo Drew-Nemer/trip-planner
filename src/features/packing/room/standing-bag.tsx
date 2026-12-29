@@ -2,7 +2,7 @@ import { frost } from "@/components/kit/day";
 import { RollingNumber } from "@/components/kit/motion";
 import type { Bag } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { BagPicture } from "./bag-picture";
+import { BagPicture, standingHeight } from "./bag-picture";
 import styles from "./room.module.css";
 
 /**
@@ -15,6 +15,7 @@ export function StandingBag({
   total,
   owner,
   height,
+  aimed = false,
   onClick,
 }: {
   bag: Bag;
@@ -22,7 +23,10 @@ export function StandingBag({
   total: number;
   /** Whose it is, where bags of several people stand together. */
   owner?: string;
+  /** How high a carry-on stands here, in pixels. */
   height: number;
+  /** What is being typed goes in here. */
+  aimed?: boolean;
   onClick: () => void;
 }) {
   const inside =
@@ -36,25 +40,24 @@ export function StandingBag({
       type="button"
       // Where packed things fly to: `flyIntoBag`.
       data-bag
+      data-aimed={aimed ? "" : undefined}
       className={styles.standingBag}
       aria-label={[bag.name, owner, inside].filter(Boolean).join(", ")}
       onClick={onClick}
     >
-      <BagPicture bag={bag} height={height} />
+      <BagPicture bag={bag} height={standingHeight(bag.kind, height)} />
       <span className={cn(frost("words"), styles.standingName)} aria-hidden>
-        <span className="flex max-w-full items-baseline gap-1.5">
-          <span className="as-typed min-w-0 truncate">{bag.name}</span>
-          <span className="shrink-0 text-muted-foreground">
-            {total === 0 ? (
-              "Empty"
-            ) : (
-              <>
-                <RollingNumber value={packed} /> of {total}
-              </>
-            )}
-          </span>
+        <span className="as-typed max-w-full truncate">{bag.name}</span>
+        <span className={styles.standingCount}>
+          {total === 0 ? (
+            "Empty"
+          ) : (
+            <>
+              <RollingNumber value={packed} /> of {total}
+            </>
+          )}
+          {owner && bag.person_id && ` · ${owner}`}
         </span>
-        {owner && <span className={styles.standingOwner}>{owner}</span>}
       </span>
     </button>
   );

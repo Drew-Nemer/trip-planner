@@ -13,17 +13,22 @@ import type { PackingItem } from "@/lib/database.types";
 import { Drawn } from "./drawn";
 import styles from "./room.module.css";
 
-/** True the first time this is ready to be shown on this device, until ended. */
+/**
+ * True the first time this is ready to be shown on this device, until ended.
+ * What only a finger does is not shown to a mouse.
+ */
 export function useFirstTime(
   id: string,
   ready: boolean,
+  { touch = false } = {},
 ): [first: boolean, end: () => void] {
   const [first, setFirst] = useState(false);
   useEffect(() => {
     if (!ready || hasSeen(id)) return;
+    if (touch && !window.matchMedia("(pointer: coarse)").matches) return;
     markSeen(id);
     setFirst(true);
-  }, [id, ready]);
+  }, [id, ready, touch]);
   return [first, useCallback(() => setFirst(false), [])];
 }
 

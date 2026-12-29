@@ -46,8 +46,10 @@ export type TripFinding = {
   planIds: string[];
   /** The plan that carries the mark, or null when it is not about one plan. */
   on: string | null;
-  /** The whole thing in a sentence, clear on its own in a list. */
+  /** The whole thing in a sentence, clear on its own. */
   text: string;
+  /** The name of the plan that carries the mark, which `short` is about. */
+  title: string | null;
   /** A few words for a line under the plan itself, 45 characters at most. */
   short: string;
   /**
@@ -57,6 +59,10 @@ export type TripFinding = {
   key: string;
   /** One thing to do about it, or null when there is nothing to suggest. */
   fix: TripFix | null;
+  /** The days or dates it comes down to, where `short` leaves them out. */
+  detail?: string;
+  /** The keys of the problems this row stands for, when it is several in one. */
+  covers?: string[];
 };
 
 const WEIGHT: Record<TripCheckKind, TripCheckWeight> = {
@@ -74,7 +80,7 @@ const WEIGHT: Record<TripCheckKind, TripCheckWeight> = {
   "two-stays": "look",
   "no-way": "look",
   "not-booked": "look",
-  "no-code": "look",
+  "no-code": "note",
   "may-need-booking": "note",
   entry: "look",
   "no-time": "look",
@@ -93,13 +99,14 @@ export function finding(
     on?: Activity | null;
     text: string;
     short: string;
+    detail?: string;
     weight?: TripCheckWeight;
     /** What tells this one apart, when its day and plans don't. */
     key?: string;
     fix?: TripFix | null;
   },
 ): TripFinding {
-  const { day, plans = [], text, short, weight, fix = null } = about;
+  const { day, plans = [], text, short, detail, weight, fix = null } = about;
   const planIds = plans.map((plan) => plan.id);
   const on = about.on === undefined ? plans.at(-1) : about.on;
   // In one order, so that swapping two plans' times is not a new problem.
@@ -111,20 +118,22 @@ export function finding(
     planIds,
     on: on?.id ?? null,
     text,
+    title: on?.title.trim() ?? null,
     short,
+    detail,
     key: `${kind}:${what}`,
     fix,
   };
 }
 
 /**
- * Where a finding opens on the Plan page: its plan, or else its day. The page
- * opens at the top when it has no such spot.
+ * Where a finding leads: the trip on its day, with the plan opened when it is
+ * about one. See `OpenAsked`, which reads what comes after the #.
  */
 export function findingHref(planHref: string, finding: TripFinding): string {
   // The plan to change, or else the later one, which is more easily moved.
   const { fix } = finding;
   const plan = fix && fix.do !== "add" ? fix.planId : finding.planIds.at(-1);
-  if (plan) return `${planHref}#plan-${plan}`;
-  return finding.day ? `${planHref}#day-${finding.day}` : planHref;
+  const day = finding.day ? `?day=${finding.day}` : "";
+  return `${planHref}${day}${plan && !finding.covers ? `#plan-${plan}` : ""}`;
 }

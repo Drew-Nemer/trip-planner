@@ -5,8 +5,16 @@ import { after } from "next/server";
 import { z } from "zod";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
-import { db, unwrap, unwrapRow } from "@/lib/db";
-import { type ActionResult, day, id, ok, parseForm, text } from "@/lib/forms";
+import { db, unwrap } from "@/lib/db";
+import {
+  type ActionResult,
+  day,
+  deletedMeanwhile,
+  id,
+  ok,
+  parseForm,
+  text,
+} from "@/lib/forms";
 
 const stop = z.object({ place: text(120), arrive_on: day });
 
@@ -55,14 +63,15 @@ export async function updateStop(
 ): Promise<ActionResult> {
   const parsed = parseForm(stop, formData);
   if ("failure" in parsed) return parsed.failure;
-  const saved = unwrapRow(
+  if (!parsed.changes) return ok;
+  const [saved] = unwrap(
     await db(spaceKey)
       .from("stops")
-      .update(parsed.data)
+      .update(parsed.changes)
       .eq("id", id.parse(stopId))
-      .select("trip_id")
-      .single(),
+      .select("trip_id"),
   );
+  if (!saved) return deletedMeanwhile("stop");
   await stretchTrip(spaceKey, saved.trip_id, parsed.data.arrive_on);
   after(() => locateTrip(spaceKey, saved.trip_id));
   refresh();

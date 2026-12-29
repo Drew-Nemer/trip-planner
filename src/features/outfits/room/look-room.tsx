@@ -25,6 +25,7 @@ import { dressingFor } from "./dressing-for";
 import { DressingRoom } from "./dressing-room";
 import { LookMenu } from "./look-menu";
 import { occasionOf } from "./occasion";
+import { OneYouHave } from "./one-you-have";
 import { Room } from "./scenery";
 import { WindowView } from "./window-view";
 
@@ -149,6 +150,14 @@ export async function LookRoom({
                   activities={activities}
                 />
               </Suspense>
+            }
+            instead={
+              <OneYouHave
+                spaceKey={spaceKey}
+                outfit={outfit}
+                others={all}
+                people={people}
+              />
             }
             weather={
               <Suspense>

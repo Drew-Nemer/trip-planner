@@ -7,6 +7,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { isConnected } from "@/components/connection";
 import {
   flyHome,
   flyIntoBag,
@@ -69,19 +70,19 @@ export type Wardrobe = {
   onRestore: (before: Choices) => Promise<unknown>;
   /** Closes or opens the lock. */
   onLock: (locked: boolean) => Promise<unknown>;
-  /** Ticks pieces as packed, or unticks them. */
-  onPack: (ids: string[], packed: boolean) => Promise<unknown>;
-  /** Puts pieces in a bag, or only means them for it. */
+  /** Ticks pieces as packed, or unticks them. Kept at once, sent later. */
+  onPack: (ids: string[], packed: boolean) => void;
+  /** Says which bag pieces are meant for, packed or not. */
   onPutIn: (
     ids: string[],
-    to: { bagId: string },
-    packed: boolean,
+    to: { bagId: string | null; pocket?: string | null },
+    alsoPacked: false,
   ) => Promise<unknown>;
-  /** Puts pieces back where they were. */
-  onPutBack: (before: InBag[]) => Promise<unknown>;
   /** Keeps a changed piece: its new name, and what the name leaves out. */
   onLook: (id: string, restyled: Restyled) => Promise<unknown>;
 };
+
+const idsOf = (pieces: { id: string }[]) => pieces.map(({ id }) => id);
 
 /** What a piece says of the bag it is meant for. */
 const meantFor = (bag: Bag | null) => ({
@@ -120,7 +121,6 @@ export function useDressing({
   onLock,
   onPack,
   onPutIn,
-  onPutBack,
   onLook,
 }: Wardrobe) {
   const [look, change] = useOptimistic(
@@ -474,7 +474,8 @@ export function useDressing({
   /**
    * Packs pieces, or takes them out. A piece that has a bag of its own goes
    * into that one, unless it is put `here`, into the bag beside her. One that
-   * was dropped there has `flown` already.
+   * was dropped there has `flown` already. The tick is kept on this phone; only
+   * which bag it was needs signal, so without any that is left for later.
    */
   const pack = (
     ids: string[],
@@ -485,60 +486,69 @@ export function useDressing({
     const moves = pieces.filter(
       (piece) => nowPacked && goesInto(piece, bag, here) !== piece.bag_id,
     );
-    const ticks = pieces.filter(
-      (piece) => piece.packed !== nowPacked && !moves.includes(piece),
+    const ticks = pieces.filter((piece) => piece.packed !== nowPacked);
+    const changed = pieces.filter(
+      (piece) => moves.includes(piece) || ticks.includes(piece),
     );
-    const changed = [...moves, ...ticks];
     if (changed.length === 0) return;
     if (!flown) fly(changed, nowPacked);
     step({ bagged: changed.map(whereIs) });
     if (nowPacked) setOpened(false);
-    const [moving, ticking] = [moves, ticks].map((some) =>
-      some.map((piece) => piece.id),
-    );
-    startTransition(async () => {
-      alter((piece) =>
-        moving.includes(piece.id)
-          ? { ...piece, ...meantFor(bag), packed: true }
-          : ticking.includes(piece.id)
-            ? { ...piece, packed: nowPacked }
-            : piece,
-      );
-      await saved(async () => {
-        if (bag && moving.length > 0) {
-          await onPutIn(moving, { bagId: bag.id }, true);
-        }
-        if (ticking.length > 0) await onPack(ticking, nowPacked);
-      });
-    });
+    if (ticks.length > 0) onPack(idsOf(ticks), nowPacked);
+    if (bag && moves.length > 0 && (here || isConnected())) {
+      putInto(moves.map((piece) => ({ id: piece.id, ...meantFor(bag) })));
+    }
   };
 
+  /** Says of each piece which bag it is meant for. */
+  const putInto = (places: Omit<InBag, "packed">[]) =>
+    startTransition(async () => {
+      alter((piece) => ({
+        ...piece,
+        ...places.find(({ id }) => id === piece.id),
+      }));
+      // Pieces that go to the same place are saved together.
+      const together = Map.groupBy(places, ({ bag_id, pocket }) =>
+        JSON.stringify([bag_id, pocket]),
+      );
+      await saved(() =>
+        Promise.all(
+          [...together.values()].map((some) =>
+            onPutIn(
+              idsOf(some),
+              { bagId: some[0].bag_id, pocket: some[0].pocket },
+              false,
+            ),
+          ),
+        ),
+      );
+    });
+
   const fly = (pieces: { id: string }[], into: boolean) => {
-    if (into) flyIntoBag(pieces.map((piece) => piece.id));
+    if (into) flyIntoBag(idsOf(pieces));
     else for (const { id } of pieces) flyOutOfBag(id);
   };
 
   /** Undo for packing: each piece goes back to where it was. */
   const putBack = (before: InBag[]) => {
+    const now = new Map(closet.map((piece) => [piece.id, piece]));
+    const ticks = before.filter(
+      (was) => now.get(was.id)?.packed !== was.packed,
+    );
     for (const into of [true, false]) {
-      fly(
-        before.filter(
-          ({ id, packed: was }) => was === into && packed.includes(id) !== into,
-        ),
-        into,
-      );
+      const some = ticks.filter((was) => was.packed === into);
+      if (some.length === 0) continue;
+      fly(some, into);
+      onPack(idsOf(some), into);
     }
     // Another bag was chosen: the first one stands there again.
-    if (before.every(({ id, packed: was }) => packed.includes(id) === was)) {
-      setBagId(null);
+    if (ticks.length === 0) setBagId(null);
+    const moves = before.filter(
+      (was) => now.get(was.id)?.bag_id !== was.bag_id,
+    );
+    if (moves.length > 0) {
+      putInto(moves.map(({ packed: _, ...place }) => place));
     }
-    startTransition(async () => {
-      alter((piece) => ({
-        ...piece,
-        ...before.find((was) => was.id === piece.id),
-      }));
-      await saved(() => onPutBack(before));
-    });
   };
 
   /** Another bag for this look: what is still to pack is meant for that one. */
@@ -552,13 +562,7 @@ export function useDressing({
     setBagId(next.id);
     if (moving.length === 0) return;
     step({ bagged: moving.map(whereIs) });
-    const ids = moving.map((piece) => piece.id);
-    startTransition(async () => {
-      alter((piece) =>
-        ids.includes(piece.id) ? { ...piece, ...meantFor(next) } : piece,
-      );
-      await saved(() => onPutIn(ids, { bagId: next.id }, false));
-    });
+    putInto(moving.map(({ id }) => ({ id, ...meantFor(next) })));
   };
 
   /** Which part a touch on the figure means; a coat that is off is skipped. */

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { PersonQuickAdd } from "@/components/person-quick-add";
 import { saved } from "@/components/save-failed";
 import type { Person } from "@/lib/database.types";
-import { addFromTrip } from "../actions";
+import { addThings } from "../actions";
 import { OfferChip } from "../ready-lists";
 import { usePacking } from "../selection";
 import { useRoom } from "./view-state";
@@ -32,7 +32,13 @@ export function FromTrip({
   const [added, setAdded] = useState<string[]>([]);
   const [, startTransition] = useTransition();
   const add = (who: string | null, input: string) =>
-    addFromTrip(spaceKey, tripId, who, bag?.id ?? null, input);
+    addThings(
+      spaceKey,
+      tripId,
+      who,
+      [{ bagId: bag?.id ?? null, things: input }],
+      "home",
+    );
   const have = [...new Set([...got, ...added])];
 
   function tap(who: string | null, name: string) {

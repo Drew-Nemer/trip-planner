@@ -45,6 +45,10 @@ export function fillIn(there: There, found: ReadPlan): There {
     entry: there.entry ?? found.entry,
     entry_ready: there.entry_ready || found.entry_ready,
     notes: there.notes ?? found.notes,
+    // The seller's to change as well, and a day and its hour go together.
+    ...(found.cancel_day
+      ? { cancel_day: found.cancel_day, cancel_time: found.cancel_time }
+      : { cancel_day: there.cancel_day, cancel_time: there.cancel_time }),
   };
 }
 

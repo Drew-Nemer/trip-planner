@@ -1,12 +1,16 @@
-import { Suspense } from "react";
+import { type ComponentType, type ReactNode, Suspense } from "react";
 import { ArrivingAt } from "@/features/support/arriving-at";
 import { FrameShape, TripListShape } from "@/features/support/loading-shapes";
+import CopiesLoading from "./copies/loading";
+import ProfileLoading from "./profile/loading";
 import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
 import DaysLayout from "./t/[tripId]/(days)/layout";
 import DaysLoading from "./t/[tripId]/(days)/loading";
 import PackingLayout from "./t/[tripId]/(packing)/layout";
 import PackingLoading from "./t/[tripId]/(packing)/loading";
+import PetsLayout from "./t/[tripId]/(pets)/layout";
+import PetsLoading from "./t/[tripId]/(pets)/loading";
 import PagesLayout from "./t/[tripId]/(trip)/layout";
 import PagesLoading from "./t/[tripId]/(trip)/loading";
 import WardrobeLayout from "./t/[tripId]/(wardrobe)/layout";
@@ -19,58 +23,43 @@ const AnyPage = () => (
   </main>
 );
 
+/** A trip's page while it loads, with the bars around it. */
+const inFrame = (
+  Layout: ComponentType<{ children: ReactNode }>,
+  Shape: ComponentType,
+) => (
+  <>
+    <FrameShape />
+    <Layout>
+      <Shape />
+    </Layout>
+  </>
+);
+
 export default function Loading() {
   return (
     <Suspense fallback={<AnyPage />}>
       <ArrivingAt
         trips={
-          <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))]">
-            <header className="glass -mx-2.5 mb-5 flex min-h-14 items-center rounded-[1.25rem] px-4">
-              <h1 className="font-display text-2xl leading-7">Your trips</h1>
+          <main className="relative flex min-h-dvh flex-1 flex-col">
+            <header className="glass fixed inset-x-2.5 top-[calc(0.625rem+var(--safe-top))] z-20 flex min-h-14 items-center rounded-[1.25rem] py-1 pl-5 lg:inset-x-3 lg:top-[calc(0.75rem+var(--safe-top))] lg:min-h-15 lg:pl-7">
+              <h1 className="font-display text-2xl leading-7 italic">
+                <span className="max-[359px]:hidden">Your trips</span>
+                <span className="min-[360px]:hidden">Trips</span>
+              </h1>
             </header>
             <TripListShape />
           </main>
         }
-        outfits={
-          <>
-            <FrameShape />
-            <WardrobeLayout>
-              <WardrobeLoading />
-            </WardrobeLayout>
-          </>
-        }
-        packing={
-          <>
-            <FrameShape />
-            <PackingLayout>
-              <PackingLoading />
-            </PackingLayout>
-          </>
-        }
-        board={
-          <>
-            <FrameShape />
-            <BoardLayout>
-              <BoardLoading />
-            </BoardLayout>
-          </>
-        }
-        days={
-          <>
-            <FrameShape />
-            <DaysLayout>
-              <DaysLoading />
-            </DaysLayout>
-          </>
-        }
-        pages={
-          <>
-            <FrameShape />
-            <PagesLayout>
-              <PagesLoading />
-            </PagesLayout>
-          </>
-        }
+        beside={{ profile: <ProfileLoading />, copies: <CopiesLoading /> }}
+        days={inFrame(DaysLayout, DaysLoading)}
+        areas={{
+          board: inFrame(BoardLayout, BoardLoading),
+          outfits: inFrame(WardrobeLayout, WardrobeLoading),
+          packing: inFrame(PackingLayout, PackingLoading),
+          pets: inFrame(PetsLayout, PetsLoading),
+        }}
+        pages={inFrame(PagesLayout, PagesLoading)}
       />
     </Suspense>
   );
