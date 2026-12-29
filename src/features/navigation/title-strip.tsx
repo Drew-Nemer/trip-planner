@@ -16,6 +16,8 @@ export type Beside = {
   name?: string;
   /** The whole of it, read out: "The day after, Sunday". */
   label: string;
+  /** Drawn in place of the name and the arrow, such as two people's faces. */
+  picture?: ReactNode;
 } & (
   | { href: string; onPick?: undefined }
   | { onPick: () => void; href?: undefined }
@@ -343,10 +345,11 @@ function Neighbour({
       arrows !== "small" &&
         "relative z-1 max-md:w-7 max-md:min-w-7 max-md:px-0 max-md:after:absolute max-md:after:-inset-x-2 max-md:after:inset-y-0",
       gives && "max-[359px]:hidden md:hidden",
+      to.picture && "relative h-11 w-13 px-0 md:px-0",
       className,
     ),
   };
-  const inside = (
+  const inside = to.picture ?? (
     <>
       {to.name && (
         <span className={cn("max-w-20 truncate", ARROWS[arrows].name)}>

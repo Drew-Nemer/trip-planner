@@ -9,7 +9,7 @@ import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import type { OpenableLook } from "@/features/plan-panel/types";
 import { figureOf } from "@/features/spaces/avatar";
-import { Face } from "@/features/spaces/who-picker";
+import { TwoFaces } from "@/features/spaces/who-picker";
 import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type { Activity, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
@@ -226,14 +226,7 @@ function NextPerson({
       className="press relative -my-0.5 -ml-1 h-11 w-13 shrink-0 cursor-pointer"
       onClick={() => onTurn(next.id)}
     >
-      <Face
-        person={next}
-        className="absolute top-2 right-0 size-7 opacity-80"
-      />
-      <Face
-        person={wearer}
-        className="absolute top-1 left-0 size-9 ring-2 ring-white"
-      />
+      <TwoFaces front={wearer} behind={next} />
     </button>
   );
 }

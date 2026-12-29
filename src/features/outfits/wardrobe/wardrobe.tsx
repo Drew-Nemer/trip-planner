@@ -8,6 +8,7 @@ import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import type { ViewChoice } from "@/features/schedule/view-button";
 import { ViewLine } from "@/features/schedule/view-button";
 import { figureOf } from "@/features/spaces/avatar";
+import { TwoFaces } from "@/features/spaces/who-picker";
 import type { Activity, Person } from "@/lib/database.types";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -93,19 +94,16 @@ export function wardrobeTitle(props: WardrobeProps): {
   }
   const line = countLooks(shelves);
   if (!person || people.length < 2) return { line };
-  const at = people.indexOf(person);
-  const to = (other: Person | undefined) =>
-    other && {
-      name: other.name,
-      label: `${other.name}’s outfits`,
-      href: hrefFor(props, { person: other, day: null }),
-    };
+  const next = people[(people.indexOf(person) + 1) % people.length];
   return {
     line,
     one: {
       name: person.name,
-      before: to(people[at - 1]),
-      after: to(people[at + 1]),
+      before: {
+        label: `Show ${next.name}’s looks`,
+        href: hrefFor(props, { person: next, day: null }),
+        picture: <TwoFaces front={person} behind={next} />,
+      },
     },
   };
 }
