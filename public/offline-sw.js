@@ -41,9 +41,9 @@ const OLD_MS = 6 * 60 * 60 * 1000;
 const OLD_VIEW_MS = 24 * 60 * 60 * 1000;
 const OLD_OTHER_MS = 3 * 24 * 60 * 60 * 1000;
 /** A change is brought to every look and view at most this often. */
-const VIEWS_MS = 30 * 60 * 1000;
-/** The same when the phone is put away, which may be the last chance. */
-const LAST_CHANCE_MS = 10 * 60 * 1000;
+const VIEWS_MS = 60 * 60 * 1000;
+/** Those that follow every change: each bag, the calendar, the wardrobe. */
+const MAIN_VIEW = /\/(packing\?|schedule\?|outfits\?(who=[^&]+&)?days=all$)/;
 /** Pictures that keep their name when they change are fetched again after this. */
 const PICTURE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Files of older releases are thrown away after this. */
@@ -137,7 +137,7 @@ async function keepPage(cache, path, html, response) {
 }
 
 /** What the household looked like when a page was read, as the page has it. */
-const stampIn = (html) => /\\"stamp\\":\\"(\w+)\\"/.exec(html)?.[1] ?? "";
+const stampIn = (html) => /\\"stamp\\":\\"([\w-]+)\\"/.exec(html)?.[1] ?? "";
 
 const isOld = (response, ms) =>
   Date.now() - Date.parse(response.headers.get("Date") ?? "") > ms;
@@ -343,10 +343,8 @@ async function keep({ open, pages = [], when = "settled" }) {
       }
       const oldMs = isView ? OLD_VIEW_MS : OLD_MS;
       if (much === "opened") return !isGood(path, oldMs, oldMs);
-      // What is in each bag changes most, and is wanted most.
-      const isPlain = !isView || path.includes("/packing?");
-      const viewsMs = much === "leaving" ? LAST_CHANCE_MS : VIEWS_MS;
-      return !isGood(path, oldMs, isPlain ? 0 : viewsMs);
+      const isMain = !isView || MAIN_VIEW.test(path);
+      return !isGood(path, oldMs, isMain ? 0 : VIEWS_MS);
     };
     const next = () => {
       const known = Object.keys(index.pages)

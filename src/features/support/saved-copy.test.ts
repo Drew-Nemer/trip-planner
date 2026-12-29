@@ -4,6 +4,14 @@ import { describe, expect, test } from "vitest";
 import { copiesOf, latestHref, savedHref } from "./saved-copy";
 
 const TRIP = "/s/k/t/1";
+/** The half of the service worker that saves pages, without a browser. */
+function theWorker() {
+  const worker = createContext({ setTimeout, AbortController });
+  runInContext("var self = globalThis", worker);
+  runInContext(readFileSync("public/offline-sw.js", "utf8"), worker);
+  return worker;
+}
+
 const copies = (path: string, search = "") =>
   copiesOf(path, new URLSearchParams(search));
 
@@ -42,9 +50,7 @@ describe("what is looked for when a page is asked for", () => {
   });
 
   test("the worker looks for the same", () => {
-    const worker = createContext({ setTimeout, AbortController });
-    runInContext("var self = globalThis", worker);
-    runInContext(readFileSync("public/offline-sw.js", "utf8"), worker);
+    const worker = theWorker();
     worker.URLSearchParams = URLSearchParams;
     for (const [path, search] of [
       [`${TRIP}/packing`, "view=open&bag=b1"],
@@ -77,4 +83,10 @@ test("asking for the copy keeps the day in the address, there and back", () => {
   const { searchParams } = new URL(asked, "https://trip.test");
   expect(latestHref(page, searchParams)).toBe(`${page}?days=3&day=2027-01-02`);
   expect(latestHref(page, new URLSearchParams("saved"))).toBe(page);
+});
+
+test("the worker reads every stamp there can be from a page", () => {
+  const worker = theWorker();
+  worker.html = String.raw`self.x.push([1,"[\"$\",{\"stamp\":\"a-B_9\"}]"])`;
+  expect(runInContext("stampIn(html)", worker)).toBe("a-B_9");
 });
