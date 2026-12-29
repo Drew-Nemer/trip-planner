@@ -22,7 +22,7 @@ export type Days = number | "all";
  * what a trip opens on all follow.
  */
 export const LEVELS: Record<Look, Days[]> = {
-  path: ["all"],
+  path: [1, "all"],
   calendar: [1, 3, 7, "all"],
 };
 
@@ -88,9 +88,7 @@ export function tripHref(
 ): string {
   const list = look === "calendar" && nearestLevel(look, days) === 1;
   const query = new URLSearchParams();
-  if (!list && !(look === "path" && days === "all")) {
-    query.set("days", String(days));
-  }
+  if (!list) query.set("days", String(days));
   if (day) query.set("day", day);
   if (show) query.set("show", show);
   if (outfits) query.set("outfits", outfits);
