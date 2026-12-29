@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
 import type { BagOnTrip } from "../bags";
-import { guessBag, onlyBagFor, waitsFor } from "./where";
+import { guessBag, onlyBagFor, staysIn, waitsFor } from "./where";
 
 const bag = (
   id: string,
@@ -155,5 +155,21 @@ describe("waitsFor", () => {
   it("offers a small bag only what it is for", () => {
     const items = [thing("Toothbrush"), thing("Wool sweater")];
     expect(names(hers, items, [suitcase, hers])).toEqual(["Toothbrush"]);
+  });
+});
+
+describe("staysIn", () => {
+  const items = [{ name: "Shampoo", person_id: "ava", bag_id: "suitcase" }];
+  const bags = [suitcase, hers];
+
+  it("does not move what is typed once more to the bag made for it", () => {
+    expect(guessBag("Shampoo", suitcase, bags, "ava")).toBe(hers);
+    expect(staysIn("shampoo", suitcase, bags, items, "ava")).toBe(suitcase);
+    expect(staysIn("shampoo", null, bags, items, "ava")).toBe(suitcase);
+  });
+
+  it("lets an open bag have it, and says nothing about other people's", () => {
+    expect(staysIn("Shampoo", hers, bags, items, "ava")).toBeUndefined();
+    expect(staysIn("Shampoo", null, bags, items, "ben")).toBeUndefined();
   });
 });
