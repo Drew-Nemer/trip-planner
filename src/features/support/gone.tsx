@@ -48,7 +48,7 @@ export function Gone({ signIn }: { signIn: ReactNode }) {
       actions={
         <>
           <ForgetSpace spaceKey={spaceKey} />
-          <InviteLinkBox plain />
+          <InviteLinkBox label="Paste a newer link" />
           {signIn}
           <Link href="/" className="btn btn-quiet">
             Go to the start page

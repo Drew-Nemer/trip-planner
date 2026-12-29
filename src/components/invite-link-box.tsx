@@ -10,10 +10,13 @@ import { pageIn } from "@/lib/routes";
  * app saved to the home screen has no address bar to paste a link into.
  */
 export function InviteLinkBox({
-  plain = false,
+  label,
+  focus = false,
 }: {
-  /** Only the box, for a page that already says what it is for. */
-  plain?: boolean;
+  /** What to paste: the words in the empty line. */
+  label: string;
+  /** For a line that was just asked for. */
+  focus?: boolean;
 }) {
   const router = useRouter();
   const [value, setValue] = useState("");
@@ -21,7 +24,7 @@ export function InviteLinkBox({
 
   return (
     <form
-      className={plain ? "text-left" : "card p-5"}
+      className="text-left"
       onSubmit={(event) => {
         event.preventDefault();
         const page = pageIn(value);
@@ -29,17 +32,9 @@ export function InviteLinkBox({
         else setUnreadable(true);
       }}
     >
-      <label
-        htmlFor="invite-link"
-        className={plain ? "sr-only" : "font-display text-xl"}
-      >
-        {plain ? "Paste a newer link" : "Already have an invite link?"}
+      <label htmlFor="invite-link" className="sr-only">
+        {label}
       </label>
-      {!plain && (
-        <p className="mt-1 mb-4 text-sm text-muted-foreground">
-          Paste it here to open your trips.
-        </p>
-      )}
       <div className="flex items-center gap-2">
         <input
           id="invite-link"
@@ -49,7 +44,9 @@ export function InviteLinkBox({
             setUnreadable(false);
           }}
           className="input flex-1"
-          placeholder={plain ? "Paste a newer link" : "Paste your link"}
+          placeholder={label}
+          // biome-ignore lint/a11y/noAutofocus: only where a tap has just asked for this line
+          autoFocus={focus}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -64,7 +61,7 @@ export function InviteLinkBox({
         </button>
       </div>
       {unreadable && (
-        <p role="alert" className="mt-2 text-sm text-clay">
+        <p role="alert" className="mt-2 text-sm font-semibold text-clay">
           That doesn’t look like an invite link. Copy the whole link and paste
           it again.
         </p>

@@ -2,12 +2,16 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { frost } from "@/components/kit/day/frost";
 import { SIGN_IN_FAILED, SIGNED_OUT } from "./sign-in";
 
 function Notice() {
   if (!useSearchParams().has(SIGN_IN_FAILED)) return null;
   return (
-    <p role="alert" className="mt-2 text-sm text-clay">
+    <p
+      role="alert"
+      className={`${frost("words")} mt-4 rounded-2xl px-4 py-3 text-sm font-semibold text-clay`}
+    >
       Signing in didn’t finish, so nothing changed. Your invite link works as
       before, and you can try again.
     </p>
@@ -27,7 +31,7 @@ export function SignInNotice() {
 function SignedOut() {
   if (!useSearchParams().has(SIGNED_OUT)) return null;
   return (
-    <output className="card block p-4">
+    <output className={`${frost("words")} mb-4 block rounded-2xl px-4 py-3`}>
       <span className="block font-semibold">You’re signed out</span>
       <span className="block text-sm text-muted-foreground">
         Your trips are safe. Sign in again to see them here, or open your
