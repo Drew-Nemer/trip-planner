@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readLeft, whereToReopen } from "./reopen";
+import { readLeft, tripToOpen, whereToReopen } from "./reopen";
 
 const HOME = "/s/our-key";
 const DAY = `${HOME}/t/vermont/board?days=1&day=2027-01-02`;
@@ -46,5 +46,30 @@ describe("starting the app again", () => {
     for (const text of [null, "", "null", "{", '{"href":1,"at":2}', '"x"']) {
       expect(readLeft(text)).toBeNull();
     }
+  });
+});
+
+describe("starting the app afresh", () => {
+  const trip = (id: string, start_date: string, end_date: string) => ({
+    id,
+    start_date,
+    end_date,
+  });
+  const past = trip("past", "2026-10-02", "2026-10-05");
+  const winter = trip("winter", "2027-01-01", "2027-01-03");
+  const summer = trip("summer", "2027-06-12", "2027-06-19");
+
+  it("opens the trip under way, whatever else is planned", () => {
+    expect(tripToOpen([past, winter, summer], "2027-01-03")).toBe(winter);
+  });
+
+  it("opens the only trip still to come", () => {
+    expect(tripToOpen([past, winter], "2026-12-28")).toBe(winter);
+  });
+
+  it("leaves the choice to the list when there is one", () => {
+    expect(tripToOpen([winter, summer], "2026-12-28")).toBeNull();
+    expect(tripToOpen([past], "2026-12-28")).toBeNull();
+    expect(tripToOpen([], "2026-12-28")).toBeNull();
   });
 });

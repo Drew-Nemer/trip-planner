@@ -6,6 +6,9 @@
 // Nothing is ever saved from here: changes need a connection, and the app
 // says so when one fails.
 
+// What a reminder does when it arrives, and when it is tapped.
+importScripts("/reminders-sw.js");
+
 const PAGES = "pages-v1";
 const ASSETS = "assets-v1";
 const PHOTOS = "photos-v1";
