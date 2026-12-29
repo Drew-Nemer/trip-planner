@@ -11,6 +11,7 @@ import {
   readKnown,
   remember,
 } from "@/features/spaces/known";
+import { tellWorker } from "@/features/support/underway";
 import { routes } from "@/lib/routes";
 
 /** The household last opened on this device, and every one it has opened. */
@@ -82,14 +83,26 @@ export function RememberSpace({
   return null;
 }
 
-/** Stops offering a space whose link no longer opens anything. */
+/** Where the way back into every household is kept on this device. */
+export const WAYS_BACK = [LAST, KNOWN];
+
+/** Stops offering these households. The others stay as they are. */
+export function forgetSpaces(keys: string[]) {
+  const left = keys.reduce(forget, stored());
+  keep(left);
+  if (keys.includes(readStored("localStorage", LAST) ?? "")) {
+    store("localStorage", LAST, left[0]?.key ?? "");
+  }
+}
+
+/**
+ * Stops offering a space whose link no longer opens anything, and throws away
+ * the pages of it that were kept here.
+ */
 export function ForgetSpace({ spaceKey }: { spaceKey: string }) {
   useEffect(() => {
-    const left = forget(stored(), spaceKey);
-    keep(left);
-    if (readStored("localStorage", LAST) === spaceKey) {
-      store("localStorage", LAST, left[0]?.key ?? "");
-    }
+    forgetSpaces([spaceKey]);
+    tellWorker({ type: "forget", household: routes.space(spaceKey) });
   }, [spaceKey]);
   return null;
 }
