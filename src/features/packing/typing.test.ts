@@ -135,6 +135,18 @@ describe("typing things into a bag", () => {
     expect(fresh[0].home_only).toBe(true);
   });
 
+  it("brings back what was not coming instead of listing it twice", () => {
+    const boots = thing("Boots", { home: "left" });
+    const { fresh, back, changes } = type("boots", [], { gone: [boots] });
+    expect(fresh).toEqual([]);
+    expect(back).toEqual([boots]);
+    // Whole, because it is not among the things on screen.
+    expect(changes.get("Boots")).toMatchObject({
+      name: "Boots",
+      bag_id: "suitcase",
+    });
+  });
+
   it("without a bag it only goes on the list", () => {
     const belt = thing("Belt", { bag_id: TOTE.id, bag: TOTE.name });
     const { fresh, here, moved } = type("belt, hat", [belt], { bag: null });
