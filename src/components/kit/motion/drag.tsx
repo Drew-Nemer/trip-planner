@@ -684,8 +684,11 @@ export function useDragPiece({
       press.current.timer = window.setTimeout(liftNow, HOLD_MS);
     }
     if (!finger) {
+      // A quick mouse has left a small piece before it counts as pulled. What
+      // was pressed holds on to it, not the piece around that: whatever holds
+      // the mouse is also what gets its click.
       try {
-        event.currentTarget.setPointerCapture(event.pointerId);
+        (event.target as Element).setPointerCapture(event.pointerId);
       } catch {
         // Nothing to hold on to; moves over the piece itself still count.
       }

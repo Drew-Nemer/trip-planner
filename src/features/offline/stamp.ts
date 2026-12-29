@@ -1,12 +1,5 @@
 export type StampAnswer = { stamp: string };
 
-/** Everything in a household's file but the moment the file was made. */
-export function stampedPart(household: unknown): string {
-  return JSON.stringify(household, (name, value) =>
-    name === "exported_at" ? undefined : value,
-  );
-}
-
 /** How long a phone waits for the few letters of a stamp. */
 const PATIENCE_MS = 10_000;
 

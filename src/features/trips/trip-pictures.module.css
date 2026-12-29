@@ -42,15 +42,15 @@
   inset: 0;
   background: linear-gradient(
     96deg,
-    rgb(246 250 252 / 0.92) 8%,
-    rgb(246 250 252 / 0.72) 34%,
-    rgb(246 250 252 / 0) 62%
+    rgb(246 250 252 / 0.92) 12%,
+    rgb(246 250 252 / 0.84) 40%,
+    rgb(246 250 252 / 0) 70%
   );
 }
 
 .words {
   position: relative;
-  max-width: 62%;
+  max-width: 54%;
   padding: 1.75rem 0 0 1.25rem;
   pointer-events: none;
 }

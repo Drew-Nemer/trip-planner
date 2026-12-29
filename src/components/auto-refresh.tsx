@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { askStamp, isBehind } from "@/features/offline/stamp";
 import { sendTicks, TICKS_SENT } from "@/features/offline/tick-store";
@@ -21,9 +21,19 @@ const TYPED_IN = "input:not([type=checkbox]), textarea, select";
  * has been open for some minutes. The same beat sends the packing ticks that
  * were made without signal.
  */
-export function AutoRefresh() {
+export function AutoRefresh({
+  spaceKey,
+  stamp,
+}: {
+  spaceKey: string;
+  /** What the household looked like when the page on screen was read. */
+  stamp: string | null;
+}) {
   const router = useRouter();
-  const { spaceKey } = useParams<{ spaceKey: string }>();
+  const screen = useRef({ stamp, at: 0 });
+  useEffect(() => {
+    screen.current = { stamp, at: Date.now() };
+  }, [stamp]);
   const [reading, startReading] = useTransition();
   const isReading = useRef(false);
   useEffect(() => {
@@ -31,8 +41,6 @@ export function AutoRefresh() {
   }, [reading]);
 
   useEffect(() => {
-    /** What the household looked like when this page was read, and when. */
-    const screen = { stamp: null as string | null, at: Date.now() };
     let asking = false;
     let askedAt = 0;
     /** Something was sent from here that the page doesn't show yet. */
@@ -65,14 +73,12 @@ export function AutoRefresh() {
         // After a new release a reading reloads the page too, so that waits
         // for a tap on the note that says so (see `NewVersion`).
         if (!(await checkConnection()) || isOutdated()) return;
-        const stamp = await askStamp(spaceKey);
-        const isFirst = screen.stamp === null;
-        if (isFirst) screen.stamp = stamp;
+        const latest = await askStamp(spaceKey);
         const now = Date.now();
-        if (!(owed || isBehind(screen, stamp, now)) || !idle()) return;
+        if (!(owed || isBehind(screen.current, latest, now)) || !idle()) return;
         owed = false;
-        screen.stamp = stamp;
-        screen.at = now;
+        // Even if it turns out the same, it is as good as new.
+        screen.current.at = now;
         startReading(() => router.refresh());
       } finally {
         asking = false;

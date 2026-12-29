@@ -1,13 +1,5 @@
 import { expect, test } from "vitest";
-import { isBehind, stampedPart } from "./stamp";
-
-test("the moment a file was made is no change", () => {
-  const plans = [{ id: "1", title: "Sleigh ride" }];
-  const file = (exported_at: string, tables: unknown = { plans }) =>
-    stampedPart({ version: 1, tables, exported_at });
-  expect(file("10:00")).toBe(file("10:01"));
-  expect(file("10:00", { plans: [] })).not.toBe(file("10:00"));
-});
+import { isBehind } from "./stamp";
 
 test("a page is read again when something changed, or after a while", () => {
   const screen = { stamp: "a", at: 0 };

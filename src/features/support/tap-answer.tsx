@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 import { frost } from "@/components/kit/day";
 import { cn } from "@/lib/utils";
 import { keptAs, savedHref, useSavedAt } from "./saved-copy";
-import { begin } from "./underway";
+import { begin, isOutline } from "./underway";
 
 /** A page that opens sooner than this needs no answer of its own. */
 const AT_ONCE_MS = 150;
 /** After this long, say so and offer the copy on this device. */
 const SLOW_MS = 5000;
+/** How often it looks whether the page has taken its outline's place. */
+const LOOK_MS = 250;
 
 /**
  * Shows at once that a tap on a link was felt. The next page appears when the
@@ -18,16 +20,21 @@ const SLOW_MS = 5000;
  * which on a slow line looks as if the tap did nothing.
  *
  * It listens to every link in the household's pages, so no screen has to
- * think of it.
+ * think of it. The outline of a page is not the page: as long as that is all
+ * there is, the wait goes on, and so does the offer of the saved copy.
  */
 export function TapAnswer() {
-  const address = `${usePathname()}?${useSearchParams()}`;
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const address = `${pathname}?${search}`;
   const [going, setGoing] = useState<{ to: string; from: string } | null>(null);
   const [wait, setWait] = useState<"none" | "moving" | "slow">("none");
-  // The new page is here, whichever it turned out to be.
+  // The tap led somewhere: the page is here now, or its outline is.
   if (going && going.from !== address) setGoing(null);
-  const waiting = going !== null;
-  const saved = useSavedAt(waiting && wait === "slow" ? going.to : null);
+  const isComing = useComing(address);
+  const waiting = going !== null || isComing;
+  const to = going?.to ?? keptAs(pathname, search);
+  const saved = useSavedAt(waiting && wait === "slow" ? to : null);
 
   useEffect(() => {
     const tapped = (event: MouseEvent) => {
@@ -42,22 +49,32 @@ export function TapAnswer() {
       if (to.pathname + to.search === location.pathname + location.search) {
         return;
       }
-      setWait("none");
       setGoing({ to: keptAs(to.pathname, to.searchParams), from: address });
     };
     document.addEventListener("click", tapped);
     return () => document.removeEventListener("click", tapped);
   }, [address]);
 
+  // Before the address changes, which sets the worker to saving that page too.
+  const isGoing = going !== null;
+  useEffect(() => {
+    if (isGoing) tellWorker(true);
+  }, [isGoing]);
+
   useEffect(() => {
     if (!waiting) return;
     const end = begin("taps");
-    const moving = setTimeout(() => setWait("moving"), AT_ONCE_MS);
+    const moving = setTimeout(() => {
+      setWait("moving");
+      tellWorker(true);
+    }, AT_ONCE_MS);
     const slow = setTimeout(() => setWait("slow"), SLOW_MS);
     return () => {
       end();
+      tellWorker(false);
       clearTimeout(moving);
       clearTimeout(slow);
+      setWait("none");
     };
   }, [waiting]);
 
@@ -80,7 +97,7 @@ export function TapAnswer() {
           {saved && (
             // A full load on purpose: only that asks for the saved copy.
             <a
-              href={savedHref(going.to)}
+              href={savedHref(to)}
               className="strip-add inline-flex min-h-11 shrink-0 items-center rounded-[0.8125rem] px-4"
             >
               Show the saved copy
@@ -90,4 +107,25 @@ export function TapAnswer() {
       )}
     </>
   );
+}
+
+/** Whether the page at this address is still on its way, or only an outline. */
+function useComing(address: string): boolean {
+  const [there, setThere] = useState<string | null>(null);
+  useEffect(() => {
+    const look = () => {
+      if (isOutline()) return;
+      setThere(address);
+      clearInterval(timer);
+    };
+    const timer = setInterval(look, LOOK_MS);
+    look();
+    return () => clearInterval(timer);
+  }, [address]);
+  return there !== address;
+}
+
+/** The worker saves the other pages meanwhile. Not on a line she waits for. */
+function tellWorker(waiting: boolean) {
+  navigator.serviceWorker?.controller?.postMessage({ type: "wait", waiting });
 }

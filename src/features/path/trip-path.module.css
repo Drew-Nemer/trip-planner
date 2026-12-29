@@ -73,6 +73,9 @@
 .thing[data-over] img {
   filter: saturate(0.5) contrast(0.6) brightness(1.24);
 }
+.thing[data-skipped] img {
+  filter: grayscale(1) contrast(0.55) brightness(1.3);
+}
 .shadow {
   position: absolute;
   bottom: 0;
@@ -144,7 +147,7 @@
     0 2.5px 0 #d9ccb6,
     0 7px 10px -5px rgb(34 58 74 / 0.4);
   text-align: center;
-  pointer-events: none;
+  cursor: pointer;
   transition: translate 180ms ease-out;
 }
 .plate[data-here] {
@@ -279,7 +282,7 @@
 /* The way back to where she is, after looking around. */
 .back {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: calc(100% + 0.625rem);
   height: 2.5rem;
   padding: 0 1rem;
