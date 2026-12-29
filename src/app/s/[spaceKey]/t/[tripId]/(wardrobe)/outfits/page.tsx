@@ -61,7 +61,7 @@ async function Outfits({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const search = await searchParams;
   const wardrobe = await readWardrobe({ spaceKey, tripId }, search);
-  const { dressing, person, day } = wardrobe;
+  const { dressing, person, day, today } = wardrobe;
   if (dressing) {
     return (
       <LookRoom
@@ -93,7 +93,13 @@ async function Outfits({ params, searchParams }: Props) {
         who={person?.id === search.who ? search.who : null}
         days={day ?? undefined}
       />
-      {!day && <DayKeeper key={person?.id} tripId={tripId} day={search.at} />}
+      {!day && (
+        <DayKeeper
+          key={person?.id}
+          tripId={tripId}
+          day={search.at ?? today ?? undefined}
+        />
+      )}
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}

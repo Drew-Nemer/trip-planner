@@ -20,8 +20,8 @@ export type Dressed = {
   choices: WornPiece[][];
   /** The choice that counts, from 0. */
   counts: number;
-  /** What is not in a bag yet, over all the choices. */
-  toPack: WornPiece[];
+  /** What is not in a bag yet, for each choice. */
+  toPack: WornPiece[][];
 };
 
 /** One place in the carousel: a plan or a part of a day, and who goes. */
@@ -67,9 +67,9 @@ const dress = (outfit: OutfitView, wearer: Person | null): Dressed => ({
   styling: outfit.styling,
   choices: outfit.looks.map(drawn),
   counts: shownChoice(outfit) - 1,
-  toPack: isLocked(outfit)
-    ? []
-    : drawn(outfit.pieces.filter((piece) => !piece.packed)),
+  toPack: outfit.looks.map((pieces) =>
+    isLocked(outfit) ? [] : drawn(pieces.filter((piece) => !piece.packed)),
+  ),
 });
 
 function whenOf(day: string | null, plan: Activity | null): string {
