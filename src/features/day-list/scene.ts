@@ -38,7 +38,11 @@ export type BarRow = Base &
     beside?: Bar;
   };
 /** A moment, straight on the sky: get up, leave, check in. */
-export type LineRow = Base & { type: "line" };
+export type LineRow = Base & {
+  type: "line";
+  /** The stay it is about, when all it needs is the time to be out by. */
+  addsTimeTo?: string;
+};
 /** Time to spare. */
 export type OpenRow = {
   key: string;

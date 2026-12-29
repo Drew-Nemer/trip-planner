@@ -222,7 +222,7 @@ export function OpenedPlan({
               plan={shown}
               days={trip.days}
               trip={trip}
-              // The day's "Check out, add the time" opens straight here.
+              // The day's "+ Time" beside a check-out opens straight here.
               startsOnEnd={startsOn === "when" && !shown.end_time}
               onChange={edits.change}
               leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
