@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { Bag, PackingItem, Person } from "@/lib/database.types";
-import { guessBagKind, parsePockets, readKind } from "./bags";
+import type { PackingItem, Person } from "@/lib/database.types";
+import {
+  asPacked,
+  type BagOnTrip,
+  guessBagKind,
+  insideOf,
+  newBag,
+  parsePockets,
+  readKind,
+  sortBags,
+  standing,
+} from "./bags";
 import { guessCategory } from "./categories";
 import { detailsFor, detailsOf, detailTags } from "./details";
 import { OUT, PACKED, readDrop, SHELF } from "./drop";
@@ -53,15 +63,16 @@ describe("layOutPacking", () => {
       ...rest,
     }) as PackingItem;
   const maya = { id: "maya", name: "Maya" } as Person;
-  const bag = (id: string, name: string, rest: Partial<Bag> = {}): Bag =>
+  const bag = (id: string, name: string, rest: Partial<BagOnTrip> = {}) =>
     ({
       id,
       name,
       person_id: null,
       kind: "suitcase",
       pockets: [],
+      inside: null,
       ...rest,
-    }) as Bag;
+    }) as BagOnTrip;
   const carryOn = bag("carry-on", "Carry-on", {
     pockets: ["Garment sleeve", "Front pocket"],
   });
@@ -221,6 +232,9 @@ describe("layOutPacking", () => {
     expect(guessBagKind("carry-on")).toBe("carry_on");
     expect(guessBagKind("Makeup bag")).toBe("toiletry");
     expect(guessBagKind("Big one")).toBe("suitcase");
+    expect(guessBagKind("Ziploc for liquids")).toBe("zip_bag");
+    expect(guessBagKind("Blue packing cube")).toBe("cube");
+    expect(guessBagKind("Shoe bag")).toBe("shoe_bag");
     // However a kind was written down, the bag keeps its own picture.
     expect(readKind("carry-on")).toBe("carry_on");
     expect(readKind("hatbox")).toBe("other");
@@ -472,6 +486,71 @@ describe("readyLists", () => {
   });
 });
 
+describe("bags in a bag", () => {
+  const saved = (id: string, kind: string, name = id) =>
+    ({ id, kind, name, person_id: null, color: null }) as BagOnTrip;
+  const bags = [
+    saved("a-cube", "cube"),
+    saved("case", "suitcase"),
+    saved("duffel", "duffel"),
+    saved("wash", "toiletry"),
+  ];
+  const coming = (rows: Record<string, string | null>) =>
+    asPacked(
+      bags,
+      Object.entries(rows).map(([bag_id, inside]) => ({ bag_id, inside })),
+    );
+  const ids = (some: { id: string }[]) => some.map(({ id }) => id);
+
+  it("lists the small bags right after the one they lie in", () => {
+    const onTrip = coming({
+      case: null,
+      duffel: null,
+      wash: "duffel",
+      "a-cube": "case",
+    });
+    expect(ids(sortBags(onTrip, []))).toEqual([
+      "case",
+      "a-cube",
+      "duffel",
+      "wash",
+    ]);
+    expect(ids(standing(onTrip))).toEqual(["case", "duffel"]);
+    expect(ids(insideOf(onTrip, "duffel"))).toEqual(["wash"]);
+  });
+
+  it("lets one go by itself when it cannot lie where it is said to", () => {
+    // A bag that stays home, a small bag, and a suitcase in a duffel.
+    expect(ids(standing(coming({ wash: "case" })))).toEqual(["wash"]);
+    expect(ids(standing(coming({ wash: "a-cube", "a-cube": null })))).toEqual([
+      "a-cube",
+      "wash",
+    ]);
+    expect(ids(standing(coming({ case: "duffel", duffel: null })))).toEqual([
+      "case",
+      "duffel",
+    ]);
+  });
+
+  it("names a new one after its kind, and tells several apart", () => {
+    const first = newBag("cube", []);
+    expect(first).toMatchObject({ name: "Packing cube", color: "blue" });
+    const second = newBag("cube", [first]);
+    expect(second.name).toBe("Packing cube 2");
+    expect(second.color).not.toBe(first.color);
+  });
+
+  it("tells a second carry-on apart from the first", () => {
+    const first = newBag("carry_on", []);
+    expect(first).toMatchObject({ name: "Carry-on", color: null });
+    // A list brought over from elsewhere may write the kind with a dash.
+    expect(newBag("carry_on", [{ ...first, kind: "carry-on" }])).toMatchObject({
+      name: "Carry-on 2",
+      color: "blue",
+    });
+  });
+});
+
 describe("readDrop", () => {
   const loose = { bag_id: null, packed: false };
   const planned = { bag_id: "duffel", packed: false };
@@ -486,6 +565,15 @@ describe("readDrop", () => {
   it("ticks a thing carried to the bag it was planned for", () => {
     expect(readDrop(planned, "duffel")).toEqual({ does: "tick" });
     expect(readDrop(loose, PACKED)).toEqual({ does: "tick" });
+    // The duffel lies in the suitcase, and that is where it was dropped.
+    expect(readDrop(planned, "suitcase", "duffel")).not.toEqual({
+      does: "tick",
+    });
+    expect(readDrop(planned, "suitcase", "suitcase")).toEqual({ does: "tick" });
+    expect(readDrop(packed, "suitcase", "suitcase")).toEqual({
+      does: "bag",
+      bagId: "suitcase",
+    });
   });
 
   it("does nothing when a thing is put back down where it was", () => {

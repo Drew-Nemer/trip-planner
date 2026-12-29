@@ -28,7 +28,6 @@ const NAMES = [
   "Getting there",
   "Reschedule",
   "Skipped it",
-  "Way back",
   "Dress it",
   "Path",
   "Now",

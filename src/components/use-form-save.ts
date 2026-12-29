@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import {
   type FormEvent,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -10,15 +11,16 @@ import {
 } from "react";
 import { CHANGED_FIELDS, differing } from "@/lib/changed-fields";
 import type { ActionResult } from "@/lib/forms";
+import { dropForm, keepForm, refillForm } from "./kept-form";
 import { announceSaved, whyNotSaved, withSignal } from "./save-failed";
 
 /**
  * What every form here does with a save: it is `pending` while it runs, and
  * `error` says why when it did not work. What was typed stays, also when the
- * save never reached the server, such as on a dropped signal. It says which
- * fields were changed, so that two people editing one thing keep both: spread
- * `form` on a form that edits. One that only makes something new needs just
- * `onSubmit`.
+ * save never reached the server, such as on a dropped signal, and when the
+ * page was loaded afresh before it was saved. It says which fields were
+ * changed, so that two people editing one thing keep both. Spread `form` on
+ * the form for these; `onSubmit` alone only saves.
  */
 export function useFormSave(
   action: (formData: FormData) => Promise<ActionResult>,
@@ -32,12 +34,21 @@ export function useFormSave(
   /** Changed once is changed: setting it back to how it was counts too. */
   const changed = useRef(new Set<string>());
 
-  const remember = () => {
+  const remember = useCallback(() => {
     if (!opened.current && ref.current) {
       opened.current = new FormData(ref.current);
     }
+  }, []);
+  useEffect(() => {
+    remember();
+    if (ref.current && opened.current) {
+      refillForm(ref.current, opened.current);
+    }
+  }, [remember]);
+  /** Does something with what is kept of the form on this phone. */
+  const kept = (what: typeof keepForm) => {
+    if (ref.current && opened.current) what(ref.current, opened.current);
   };
-  useEffect(remember, []);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,7 +71,12 @@ export function useFormSave(
         result = await withSignal(() => action(formData));
       } catch (failure) {
         // Some saves finish by moving to another page; let those through.
-        unstable_rethrow(failure);
+        try {
+          unstable_rethrow(failure);
+        } catch (move) {
+          kept(dropForm);
+          throw move;
+        }
         console.error(failure);
         setError(`${whyNotSaved(failure)} What you typed is still here.`);
         return;
@@ -68,6 +84,7 @@ export function useFormSave(
       if (result.ok) {
         announceSaved();
         setError(null);
+        kept(dropForm);
         // The next edit starts from what is there when it is touched.
         opened.current = null;
         changed.current.clear();
@@ -86,6 +103,9 @@ export function useFormSave(
     form: {
       ref,
       onSubmit,
+      onInput: () => kept(keepForm),
+      // Closed without saving, and sure of it.
+      onReset: () => kept(dropForm),
       onFocusCapture: remember,
       onPointerDownCapture: remember,
       onKeyDownCapture: remember,

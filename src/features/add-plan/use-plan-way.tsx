@@ -90,6 +90,7 @@ export function usePlanWay({
       category: draft.category,
       status: draft.status,
       travel_mode: draft.travelMode,
+      goes_to: draft.goesTo,
       day,
       ...clockOf(draft),
       end_day: draft.until,

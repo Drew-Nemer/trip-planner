@@ -6,10 +6,11 @@ import { frost, PackCount, PackShelf } from "@/components/kit/day";
 import { DragPiece, SwipeRow } from "@/components/kit/motion";
 import type { OutfitLinks } from "@/features/outfits/queries";
 import { PersonTag } from "@/features/spaces/person-tag";
-import type { Bag, PackingItem, Person } from "@/lib/database.types";
+import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { EditBag } from "../bag-sheet";
 import { BagTray } from "../bag-tray";
+import { type BagOnTrip, insideOf, withInside } from "../bags";
+import { EditBag } from "../change-bag";
 import { asksFor, detailTags } from "../details";
 import { OUT } from "../drop";
 import {
@@ -41,7 +42,7 @@ type Block = {
   /** Beside the heading: a look's figure. */
   picture?: ReactNode;
   /** The bag it stands for, with its pencil. */
-  bag?: Bag | null;
+  bag?: BagOnTrip | null;
   sections: { key: string; label: string | null; items: PackingItem[] }[];
 };
 
@@ -83,7 +84,7 @@ export function BagList({
   children,
 }: {
   /** Null is the whole trip. */
-  bag: Bag | null;
+  bag: BagOnTrip | null;
   people: Person[];
   links: OutfitLinks;
   /** The day each look is first worn. */
@@ -100,9 +101,11 @@ export function BagList({
 }) {
   const { items: all, bags, leg, selecting } = usePacking();
   const { state, go } = useRoom();
-  const here = filterByWho(all, state.who).filter(
-    (item) => !bag || item.bag_id === bag.id,
-  );
+  // A bag's list has what is in the small bags in it, too.
+  const within = bag && withInside(bags, bag.id);
+  const isHere = (item: PackingItem) =>
+    !within || within.has(item.bag_id ?? "");
+  const here = filterByWho(all, state.who).filter(isHere);
   const { finding } = typing;
   // What is typed is looked for everywhere, whatever else is hidden.
   const shown = finding
@@ -110,7 +113,7 @@ export function BagList({
     : filterByShow(here, state.show);
   const elsewhere =
     finding && bag
-      ? findThings(all, finding).filter((item) => item.bag_id !== bag.id)
+      ? findThings(all, finding).filter((item) => !isHere(item))
       : [];
   const inOrder: Block[] =
     state.view === "looks"
@@ -119,13 +122,13 @@ export function BagList({
           // A look needs all of its pieces, whichever bag they go in.
           bag && !finding ? filterByShow(all, state.show) : shown,
           all,
-          bag,
+          within,
           links,
           days,
           people,
         )
       : layOutPacking(shown, LAYOUTS[state.group], people, {
-          bags: bag ? [bag] : bags,
+          bags: bag ? [bag, ...insideOf(bags, bag.id)] : bags,
           sort: state.sort,
         });
   // Folding only makes sense where what is packed comes last anyway.
@@ -201,7 +204,7 @@ export function BagList({
         item.person_id !== bag?.person_id
       }
       // A look's pieces can be in other bags than the one being looked at.
-      showBag={bag ? item.bag_id !== bag.id : state.group !== "bag"}
+      showBag={state.group !== "bag" && (!bag || item.bag_id !== bag.id)}
       nudge={nudge && `${under} ${item.id}` === first}
       onEdit={() => onEdit(item.id)}
     />
@@ -315,12 +318,13 @@ function byLook(
   shown: PackingItem[],
   pieces: PackingItem[],
   all: PackingItem[],
-  bag: Bag | null,
+  within: ReadonlySet<string | null> | null,
   links: OutfitLinks,
   days: Record<string, string>,
   people: Person[],
 ): Block[] {
-  const inBag = bag && new Set(looksInBag(bag.id, all, links).map((l) => l.id));
+  const inBag =
+    within && new Set(looksInBag(within, all, links).map((look) => look.id));
   const piecesOf = (outfitId: string, from: PackingItem[]) => {
     const ids = new Set(
       links.items

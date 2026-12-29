@@ -55,7 +55,10 @@ export function ActivityForm({
   day?: string;
   /** What is already known about a new plan. */
   start?: Partial<
-    Pick<Activity, "title" | "category" | "status" | "start_time" | "end_time">
+    Pick<
+      Activity,
+      "title" | "category" | "status" | "start_time" | "end_time" | "end_day"
+    >
   >;
   /** How the travellers usually get around on this trip. */
   tripMode?: TravelMode;
@@ -168,7 +171,7 @@ export function ActivityForm({
             type="date"
             name="end_day"
             className="input"
-            defaultValue={activity?.end_day ?? ""}
+            defaultValue={known?.end_day ?? ""}
           />
         </Field>
       </div>

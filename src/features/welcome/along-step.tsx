@@ -23,7 +23,11 @@ import {
   type BagKind,
 } from "@/features/packing/bags";
 import { PET_KIND_VALUES, PET_KINDS } from "@/features/pets/kinds";
-import { BAG_PICTURES, PET_PICTURES } from "@/features/pictures/along";
+import {
+  BAG_PICTURES,
+  isPictured,
+  PET_PICTURES,
+} from "@/features/pictures/along";
 import type { PetKind } from "@/lib/database.types";
 import type { ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
@@ -57,18 +61,14 @@ const SIZES: Partial<Record<BagKind | PetKind, number>> = {
 const PICTURED = "120px";
 
 /** The bags offered here. "Something else" needs words, so it is in Profile. */
-const BAGS: Thing[] = BAG_KIND_VALUES.flatMap((kind) =>
-  kind === "other"
-    ? []
-    : {
-        id: `bag-${kind}`,
-        field: "bag",
-        kind,
-        label: BAG_KINDS[kind].label,
-        picture: BAG_PICTURES[kind],
-        size: SIZES[kind] ?? 1,
-      },
-);
+const BAGS: Thing[] = BAG_KIND_VALUES.filter(isPictured).map((kind) => ({
+  id: `bag-${kind}`,
+  field: "bag",
+  kind,
+  label: BAG_KINDS[kind].label,
+  picture: BAG_PICTURES[kind],
+  size: SIZES[kind] ?? 1,
+}));
 const PETS: Thing[] = PET_KIND_VALUES.map((kind) => ({
   id: `pet-${kind}`,
   field: "pet",

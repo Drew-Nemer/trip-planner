@@ -1,4 +1,5 @@
 import { wantsOutfit } from "@/features/itinerary/kinds";
+import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type { Activity, Outfit, Person } from "@/lib/database.types";
 import type { OutfitView } from "./queries";
 
@@ -33,7 +34,8 @@ export const isLocked = ({
 /**
  * The plans someone has nothing to wear for yet, in trip order. An outfit
  * that belongs to nobody in particular dresses everyone. Maybes, skipped
- * plans and kinds that never need an outfit are not counted as missing one.
+ * plans, kinds that never need an outfit and plans someone doesn't go to are
+ * not counted as missing one.
  */
 export function undressedPlans(
   activities: Activity[],
@@ -53,12 +55,14 @@ export function undressedPlans(
       .filter(dresses)
       .flatMap((outfit) => outfit.plans.map((plan) => plan.id)),
   );
+  const goersOf = saidGoers(people);
   return activities
     .filter(
       (plan) =>
         plan.status !== "skipped" &&
         plan.status !== "idea" &&
         wantsOutfit(plan) &&
+        (!person || goesTo(goersOf(plan), person.id)) &&
         !covered.has(plan.id),
     )
     .sort(

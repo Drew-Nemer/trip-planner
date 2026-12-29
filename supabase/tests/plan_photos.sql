@@ -1,7 +1,8 @@
 -- Rules for photos on plans (migration 20261229110000_plan_photos). Proves
 -- that another household's link can't read, replace or delete a photo, that
 -- the limits hold, that one from an email never replaces one that was added,
--- and that a photo comes back with a plan that was deleted.
+-- and that photos come back with a plan or a whole trip that was deleted
+-- (20261229151000_photos_wait_with_trip).
 --
 -- Run against a scratch database that has every migration applied and the
 -- Supabase roles (anon, authenticated) in place:
@@ -137,8 +138,35 @@ update public.plan_photos set left_at = now() - interval '2 days' where activity
 insert into public.plan_photos (activity_id, space_id, trip_id, picture, type) values ('00000000-0000-0000-0003-000000000199', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0001-00000000000a', '\x01', 'image/jpeg');
 select pg_temp.check('one set aside for over a day makes room', (select count(*) = 200 and count(*) filter (where activity_id = '00000000-0000-0000-0003-000000000001') = 0 from public.plan_photos));
 
+-- Deleting the whole trip and putting it back.
+create table pg_temp.trip_gone as select * from public.trips where id = '00000000-0000-0000-0001-00000000000a';
+create table pg_temp.plans_gone as select * from public.activities where trip_id = '00000000-0000-0000-0001-00000000000a';
 delete from public.trips where id = '00000000-0000-0000-0001-00000000000a';
-select pg_temp.check('a deleted trip takes its photos along', (select count(*) = 0 from public.plan_photos));
+select pg_temp.check('a deleted trip sets its photos aside', (select count(*) = 200 and count(*) filter (where left_at is null) = 0 from public.plan_photos));
+insert into public.trips (id, space_id, name, start_date, end_date) values ('00000000-0000-0000-0001-00000000000d', '00000000-0000-0000-0000-00000000000a', 'Trip D', '2027-02-01', '2027-02-03');
+insert into public.activities (id, space_id, trip_id, title, day) values ('00000000-0000-0000-0002-00000000000d', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0001-00000000000d', 'Brunch', '2027-02-02');
+insert into public.plan_photos (activity_id, space_id, trip_id, picture, type) values ('00000000-0000-0000-0002-00000000000d', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0001-00000000000d', '\x06', 'image/jpeg');
+select pg_temp.check('they do not use up the room of another trip', (select count(*) = 201 from public.plan_photos));
+reset role;
+update public.plan_photos set left_at = now() - interval '29 days' where trip_id = '00000000-0000-0000-0001-00000000000a';
+select pg_temp.be(:keyA);
+insert into public.space_snapshots (space_id, data) values ('00000000-0000-0000-0000-00000000000a', '{}');
+select pg_temp.check('they are still there after 29 days', (select count(*) = 201 from public.plan_photos));
+insert into public.trips select * from pg_temp.trip_gone;
+insert into public.activities select * from pg_temp.plans_gone;
+select pg_temp.check('and come back with the trip', (select count(*) = 200 and count(*) filter (where left_at is not null) = 0 and count(*) filter (where picture = '\x05') = 1 from public.plan_photos where trip_id = '00000000-0000-0000-0001-00000000000a'));
+
+-- For good.
+delete from public.trips where id = '00000000-0000-0000-0001-00000000000a';
+reset role;
+update public.plan_photos set left_at = now() - interval '31 days' where trip_id = '00000000-0000-0000-0001-00000000000a';
+select pg_temp.be(:keyA);
+insert into public.space_snapshots (space_id, data) values ('00000000-0000-0000-0000-00000000000a', '{}');
+select pg_temp.check('after 30 days the next copy clears them', (select count(*) = 1 from public.plan_photos));
+reset role;
+select pg_temp.check('nobody can call the clearing themselves', not has_function_privilege('anon', 'private.clear_plan_photos(uuid)', 'execute'));
+delete from public.spaces where id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.check('a deleted household leaves none behind', (select count(*) = 0 from public.plan_photos where space_id = '00000000-0000-0000-0000-00000000000a'));
 
 reset role;
 select case when pass then 'ok   ' else 'FAIL ' end || test from pg_temp.results order by n;

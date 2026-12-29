@@ -1,7 +1,8 @@
 import type { WornPiece } from "@/features/outfits/outfit-figure";
 import type { Scene } from "@/features/pictures/scenery";
-import type { Reaching } from "@/features/travel/getting-there";
+import type { Reaching } from "@/features/travel/spare";
 import type { PlanTiming } from "@/features/travel/timing";
+import type { WayBack } from "@/features/travel/ways";
 import type { Stamp } from "@/lib/clock";
 import type {
   Activity,
@@ -10,9 +11,17 @@ import type {
   Person,
   TravelMode,
 } from "@/lib/database.types";
+import type { PlanProblem } from "./problems";
 
 /** Where a way starts. Without words to search for, wherever they are then. */
 export type SetsOff = { plan: Activity; findOnMap: string | null };
+
+/** The way back from a plan to where they are staying then, or home. */
+export type PlanBack = {
+  way: WayBack;
+  /** Nothing comes after the plan, so the day ends there by itself. */
+  ends: boolean;
+};
 
 /** A plan with what the app has worked out about it. */
 export type OpenablePlan = {
@@ -34,6 +43,10 @@ export type OpenablePlan = {
    * The way there on the day they arrive is `from`.
    */
   nights: Record<string, { from: SetsOff | null; minutes: number | null }>;
+  /** Null when there is nowhere to go back to, or the way is planned. */
+  back: PlanBack | null;
+  /** What doesn't work about it, if anything. */
+  problem: PlanProblem | null;
   /** The ids of the outfits picked for it. */
   worn: string[];
   /** The address of their own photo of it. */

@@ -1,9 +1,11 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { type ReactNode, useId, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
 import { saved } from "./save-failed";
+import { useKeptLine } from "./use-kept";
 
 /**
  * The piece being typed: what follows the last comma, without its number,
@@ -66,7 +68,10 @@ export function QuickAdd({
   /** For the input, so a button elsewhere can put the cursor in it. */
   id?: string;
 }) {
-  const [value, setValue] = useState("");
+  const pathname = usePathname();
+  // The label may change while someone types, and the words stay.
+  const [part] = useState(`line-${pathname} ${label}`);
+  const [value, setValue] = useKeptLine(part);
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement | null>(null);
   const listId = useId();
@@ -90,6 +95,7 @@ export function QuickAdd({
         const text = value.trim();
         if (text) add(text);
       }}
+      onReset={() => setValue("")}
     >
       {line && (
         <span

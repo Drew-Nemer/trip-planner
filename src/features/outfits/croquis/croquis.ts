@@ -646,7 +646,7 @@ function fitFor(text: string, fallback: Fit): Fit {
 
 function legFor(text: string): Leg {
   if (/flare|bootcut|boot[- ]cut|\bbell/.test(text)) return "flare";
-  if (/wide|palazzo|culotte|baggy|barrel|balloon|cargo|snow|\bski\b/.test(text))
+  if (/wide|palazzo|culotte|baggy|barrel|balloon|cargo|snow/.test(text))
     return "wide";
   if (
     /legging|skinny|jegging|yoga|tights|slim|bike|biker|cycling|spandex|compression|thermal|base layer|long johns/.test(
@@ -1948,6 +1948,10 @@ function topShapes(
   return shapes;
 }
 
+/**
+ * Daylight between the legs, or trousers read as a long skirt from afar. At
+ * the hem it closes, so the shaft of a boot does not show through.
+ */
 const LEG_EDGES: Record<Leg, { outer: Pt[]; inner: Pt[] }> = {
   skinny: {
     outer: [
@@ -1975,8 +1979,10 @@ const LEG_EDGES: Record<Leg, { outer: Pt[]; inner: Pt[] }> = {
     ],
     inner: [
       [256, 0.5],
-      [362, 2],
-      [488, 1.5],
+      [300, 2.5],
+      [362, 4.5],
+      [420, 3.8],
+      [488, 1.2],
     ],
   },
   wide: {
@@ -1987,8 +1993,10 @@ const LEG_EDGES: Record<Leg, { outer: Pt[]; inner: Pt[] }> = {
     ],
     inner: [
       [256, 0.5],
-      [362, 1],
-      [488, 0.8],
+      [300, 3],
+      [362, 5.5],
+      [420, 4.8],
+      [488, 1.5],
     ],
   },
   flare: {
@@ -2000,9 +2008,10 @@ const LEG_EDGES: Record<Leg, { outer: Pt[]; inner: Pt[] }> = {
     ],
     inner: [
       [256, 0.5],
-      [362, 3.5],
-      [420, 3],
-      [488, 0.8],
+      [300, 2.5],
+      [362, 4.5],
+      [420, 4.5],
+      [488, 1.2],
     ],
   },
   jogger: {
@@ -2014,9 +2023,10 @@ const LEG_EDGES: Record<Leg, { outer: Pt[]; inner: Pt[] }> = {
     ],
     inner: [
       [256, 0.5],
-      [362, 1.5],
-      [466, 2],
-      [488, 5],
+      [300, 2],
+      [362, 3],
+      [466, 4],
+      [488, 6],
     ],
   },
 };
@@ -3846,6 +3856,21 @@ function shapewearShapes(
 // Putting it together
 // ---------------------------------------------------------------------------
 
+/** What can be seen of shoes under a hem: nothing shows between the legs. */
+function below(hemY: number, shapes: Shape[]): Shape[] {
+  return shapes.flatMap((shape) => {
+    let lowest = 0;
+    const d = shape.d.replace(
+      /(-?[\d.]+)([ ,])(-?[\d.]+)/g,
+      (_, x, between, y) => {
+        lowest = Math.max(lowest, Number(y));
+        return `${x}${between}${Math.max(Number(y), hemY)}`;
+      },
+    );
+    return lowest > hemY ? [{ ...shape, d }] : [];
+  });
+}
+
 const TALL_BOOTS = new Set([
   "ski",
   "skates",
@@ -3978,7 +4003,7 @@ export function drawFigure(
     tucked && tops.length + of("dress").length + of("set").length === 0;
   const shoes = of("shoes");
   // Boots go over slim trousers and under loose ones.
-  const looseHem = bottoms.some(
+  const looseHem = bottoms.find(
     (look) =>
       look.leg !== "skinny" &&
       (look.length === "full" || look.length === "cropped"),
@@ -4026,7 +4051,10 @@ export function drawFigure(
     ...drawn(of("swim"), (look) => swimShapes(look, look)),
     ...drawn(
       shoes.filter((look) => !over(look)),
-      (look) => shoeShapes(look, look),
+      (look) =>
+        looseHem
+          ? below(PANT_HEM[looseHem.length], shoeShapes(look, look))
+          : shoeShapes(look, look),
     ),
     ...drawn(
       next.filter((look) => look.length === "waist"),
