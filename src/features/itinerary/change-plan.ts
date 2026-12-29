@@ -290,6 +290,9 @@ function stretch(plan: Clashing): [number, number] | null {
 export function clashWith<Plan extends Clashing>(
   plan: Clashing,
   plans: Plan[],
+  /** Whether two plans are for different people: see `apartFor`. */
+  forOthers: (one: Clashing, other: Clashing) => boolean = (one, other) =>
+    apart(one.goers, other.goers),
 ): Plan | null {
   const mine = stretch(plan);
   if (!mine) return null;
@@ -297,7 +300,7 @@ export function clashWith<Plan extends Clashing>(
     plans.find((other) => {
       if (other.id === plan.id || other.day !== plan.day) return false;
       const theirs = stretch(other);
-      if (!theirs || apart(plan.goers, other.goers)) return false;
+      if (!theirs || forOthers(plan, other)) return false;
       return mine[0] < theirs[1] && theirs[0] < mine[1];
     }) ?? null
   );

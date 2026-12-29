@@ -3,7 +3,6 @@ import { looksOf, stopsOf, whoWalks } from "@/features/board/stops";
 import type { Traveller } from "@/features/days/days";
 import { TripScenes } from "@/features/days/trip-scenes";
 import { buildItinerary } from "@/features/itinerary/days";
-import { goersByLooks } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
 import { tripMenu } from "@/features/navigation/queries";
 import { outfitsHref, packingHref } from "@/features/navigation/trip-views";
@@ -21,6 +20,7 @@ import { layOutRoute } from "@/features/stops/route";
 import { RememberTrip } from "@/features/support/seen-trip";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
+import { ownDays } from "@/features/who-goes/own-day";
 import type { Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -85,11 +85,9 @@ async function Scenes({ params }: Props) {
   const paths = seen.map((days) => pathDays(days, parts));
   const [days] = paths;
 
-  const goersOf = goersByLooks(outfits);
+  const goes = ownDays({ people, looks: outfits, plans: activities });
   const list = forLeg(items, legOf(trip));
   const traveller = (person: Person | null, index: number): Traveller => {
-    const goes = (plan: { id: string }) =>
-      !person || (goersOf(plan)?.includes(person.id) ?? true);
     const own = list.filter(
       ({ person_id }) => !person || !person_id || person_id === person.id,
     );
@@ -98,10 +96,10 @@ async function Scenes({ params }: Props) {
       id: who ?? "",
       name: person?.name ?? null,
       figure: person ? figureOf(person.avatar) : undefined,
-      plans: activities.filter(goes),
+      plans: activities.filter((plan) => goes(who, plan)),
       days: seen[index].map(({ day, stops }, at) => ({
         day,
-        stops: stops.filter(({ plan }) => goes(plan)),
+        stops: stops.filter(({ plan }) => goes(who, plan)),
         tonight: itinerary[at].staying.find((stay) => stay.day < day) ?? null,
       })),
       bag: {
@@ -144,6 +142,7 @@ async function Scenes({ params }: Props) {
                 ),
               ]),
             ),
+            goes,
           ),
         }}
       />

@@ -4,6 +4,7 @@ import { placeQuery } from "@/features/itinerary/maps";
 import { refreshReminders } from "@/features/reminders/refresh";
 import { homePoint } from "@/features/spaces/home";
 import { layOutRoute, legOn } from "@/features/stops/route";
+import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity, Space } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { drive, locate, type Point } from "./services";
@@ -128,11 +129,12 @@ async function findPlans(spaceKey: string, tripId: string) {
 
 async function fetchDrives(spaceKey: string, tripId: string) {
   const client = db(spaceKey);
-  const [activities, legs, trips, space] = await Promise.all([
+  const [activities, legs, trips, space, people] = await Promise.all([
     readActivities(spaceKey, tripId),
     client.from("travel_legs").select("origin, destination").then(unwrap),
     client.from("trips").select("travel_mode").eq("id", tripId).then(unwrap),
     client.from("spaces").select("*").maybeSingle().then(unwrap),
+    client.from("people").select("id, name").then(unwrap),
   ]);
   const space_id = activities[0]?.space_id;
   if (!space_id) return;
@@ -141,6 +143,7 @@ async function fetchDrives(spaceKey: string, tripId: string) {
     activities.filter((activity) => !activity.on_shelf),
     trips[0]?.travel_mode,
     space && homePoint(space),
+    apartFor(people),
   )
     .filter((leg) => !have.has(legKey(leg.origin, leg.destination)))
     .slice(0, MOST_AT_ONCE);

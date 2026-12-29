@@ -28,6 +28,7 @@ import {
 } from "@/features/itinerary/categories";
 import { addGetReady } from "@/features/itinerary/change-actions";
 import type { PlanChange } from "@/features/itinerary/change-plan";
+import { goersIn } from "@/features/itinerary/goers";
 import { planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { mapLink } from "@/features/itinerary/maps";
@@ -41,6 +42,7 @@ import {
 } from "@/features/travel/modes";
 import { spareAt } from "@/features/travel/spare";
 import { formatDrive, journeyWords } from "@/features/travel/timing";
+import { afterTap, goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import {
   addDays,
@@ -69,6 +71,18 @@ export const hasTwoPlaces = (activity: Activity) => {
   const mode = activity.category === "travel" ? modeOf(activity) : null;
   return mode !== null && !TRAVEL_MODES[mode].ownPace;
 };
+
+/** Who goes to the opened plan, its looks included. */
+export const goersOfPlan = (
+  { activity, worn }: OpenablePlan,
+  trip: TripFacts,
+) =>
+  goersIn(
+    trip.people,
+    trip.looks
+      .filter(({ outfit }) => worn.includes(outfit.id))
+      .map(({ outfit }) => ({ ...outfit, plans: [activity] })),
+  );
 
 function whenWords(activity: Activity): string {
   const { start_time: start, end_time: end, end_day: checkOut } = activity;
@@ -130,10 +144,9 @@ export function EditSide({
   const { timing, readyAt } = plan;
   const goes = activity.category === "travel";
   const booking = bookingWords(activity);
-  const goers = activity.goers
-    ? trip.people.filter(({ id }) => activity.goers?.includes(id))
-    : [];
-  const someGo = goers.length > 0 && goers.length < trip.people.length;
+  const said = saidGoers(trip.people)(activity);
+  const goers = trip.people.filter(({ id }) => goesTo(said, id));
+  const someGo = goers.length < trip.people.length;
   const mode = goes ? modeOf(activity) : (activity.travel_mode ?? null);
   // Only what was typed about the way there. An estimate is under the times.
   const wayKnown =
@@ -689,27 +702,29 @@ function CancelBy({
 }
 
 /** Everyone, until someone is tapped off. Never nobody. */
-export function WhoPart({ activity, trip }: Pick<Part, "activity" | "trip">) {
+export function WhoPart({
+  plan,
+  activity,
+  trip,
+}: Pick<Part, "plan" | "activity" | "trip">) {
   const { change } = useEdits();
-  const everyone = trip.people.map((person) => person.id);
-  const going = activity.goers
-    ? everyone.filter((id) => activity.goers?.includes(id))
-    : everyone;
+  const said = saidGoers(trip.people)(activity);
   return (
     // biome-ignore lint/a11y/useSemanticElements: these are buttons, not fields
     <div role="group" aria-label="Who’s going" className="flex flex-wrap gap-2">
       {trip.people.map((person) => {
-        const on = going.includes(person.id);
         return (
           <Pick
             key={person.id}
-            on={on}
+            on={goesTo(said, person.id)}
             onClick={() => {
-              const next = on
-                ? going.filter((id) => id !== person.id)
-                : [...going, person.id];
-              if (next.length === 0) return;
-              change({ goers: next.length === everyone.length ? null : next });
+              const goers = afterTap(
+                activity,
+                trip.people,
+                goersOfPlan(plan, trip),
+                person.id,
+              );
+              if (goers !== undefined) change({ goers });
             }}
           >
             {person.name}

@@ -29,7 +29,10 @@ export type TripFacts = {
 export type PlanFact = Pick<
   Activity,
   "title" | "category" | "location" | "travel_mode"
->;
+> & {
+  /** The people who go, by id, or null for everyone. */
+  goers: readonly string[] | null;
+};
 
 export type Earlier = Pick<PackingItem, "name" | "person_id"> & {
   /** Where that trip went: "Stowe". */

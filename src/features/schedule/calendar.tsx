@@ -13,6 +13,7 @@ import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { type OutfitView, shownPieces } from "@/features/outfits/queries";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { figureOf } from "@/features/spaces/avatar";
+import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type {
   Activity,
   Outfit,
@@ -97,6 +98,17 @@ function dressed(activityId: string, lane: Lane, shared: Shared): boolean {
         !shared.people.some((person) => person.id === outfit.person_id))
     );
   });
+}
+
+/** Whether a lane shows an empty slot for a plan nobody is dressed for. */
+function missesOutfit(activity: Activity, lane: Lane, shared: Shared) {
+  return (
+    lane.offers &&
+    wantsOutfit(activity) &&
+    (!lane.person ||
+      goesTo(saidGoers(shared.people)(activity), lane.person.id)) &&
+    !dressed(activity.id, lane, shared)
+  );
 }
 
 function place(
@@ -654,15 +666,12 @@ function Worn({
     laneOutfits(activityId, lane, shared).map((outfit) => outfit.id),
   );
   const bare = sideBySide(
-    lane.offers
-      ? blocks.filter(
-          (block) =>
-            !block.leaving &&
-            wantsOutfit(block.activity) &&
-            !dressed(block.activity.id, lane, shared) &&
-            !covered(block, worn),
-        )
-      : [],
+    blocks.filter(
+      (block) =>
+        !block.leaving &&
+        missesOutfit(block.activity, lane, shared) &&
+        !covered(block, worn),
+    ),
   );
   return (
     <>
@@ -718,10 +727,7 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
           {shared.lanes.map((lane) => {
             const outfits = laneOutfits(activity.id, lane, shared);
             const offer =
-              outfits.length === 0 &&
-              lane.offers &&
-              wantsOutfit(activity) &&
-              !dressed(activity.id, lane, shared);
+              outfits.length === 0 && missesOutfit(activity, lane, shared);
             return (
               <div
                 key={lane.key}
