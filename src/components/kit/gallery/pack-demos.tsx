@@ -119,12 +119,25 @@ const LOOKS: {
   name: string;
   shape: GarmentShape;
   color: string;
-  toPack: number;
+  missing?: [GarmentShape, string][];
 }[] = [
-  { name: "Drive up", shape: "coat", color: "#b98a52", toPack: 0 },
-  { name: "Ski", shape: "puffer", color: "#b3262e", toPack: 0 },
-  { name: "Dinner", shape: "dress", color: "#2b2b30", toPack: 1 },
-  { name: "Slow morning", shape: "pajamas", color: "#8fa3c4", toPack: 3 },
+  { name: "Drive up", shape: "coat", color: "#b98a52" },
+  { name: "Ski", shape: "puffer", color: "#b3262e" },
+  {
+    name: "Dinner",
+    shape: "dress",
+    color: "#2b2b30",
+    missing: [["heel", "#b3262e"]],
+  },
+  {
+    name: "Slow morning",
+    shape: "pajamas",
+    color: "#8fa3c4",
+    missing: [
+      ["socks", "#8f8f98"],
+      ["scarf", "#b3262e"],
+    ],
+  },
 ];
 
 export function LookDemo() {
@@ -136,7 +149,15 @@ export function LookDemo() {
           <LookCard
             key={look.name}
             name={look.name}
-            toPack={look.toPack}
+            toPack={look.missing?.length ?? 0}
+            missing={look.missing?.map(([shape, color]) => (
+              <GarmentPicture
+                key={shape}
+                shape={shape}
+                color={color}
+                size={20}
+              />
+            ))}
             chosen={chosen === look.name}
             onClick={() => setChosen(chosen === look.name ? null : look.name)}
           >

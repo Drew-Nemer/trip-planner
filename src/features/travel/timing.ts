@@ -6,7 +6,7 @@ import {
   returnsTo,
 } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { TRAVEL_MODES } from "./modes";
+import { modeOf, TRAVEL_MODES } from "./modes";
 
 /** What the app can say about getting to a plan. Clock times are "HH:MM". */
 export type PlanTiming = {
@@ -148,16 +148,19 @@ function reachedFrom<Usable extends Activity>(
 }
 
 /**
- * True for a plan that is the drive itself, such as "Drive up". It has no
- * place of its own: it ends wherever the next plan is.
+ * True for a plan that is the journey itself, made at the traveller's own
+ * pace: "Drive to the coast" at ten sets off at ten. Its place, if it has
+ * one, is where it ends, so there is no journey to it. A train is different:
+ * its place is the station, which has to be reached first.
  */
-function isTheDrive(activity: Activity): boolean {
+function isTheJourney(activity: Activity): boolean {
+  const mode = modeOf(activity);
   return (
     activity.category === "travel" &&
-    !isLocated(activity) &&
-    (activity.travel_mode === "drive" ||
-      (activity.travel_mode === null &&
-        /\b(?:driv(?:e|ing)|road trip)\b/i.test(activity.title)))
+    activity.start_time !== null &&
+    !isReturn(activity) &&
+    mode !== null &&
+    TRAVEL_MODES[mode].ownPace
   );
 }
 
@@ -173,7 +176,7 @@ function firstOutOfHome(activities: Activity[]): Activity | undefined {
         activity.start_time !== null &&
         !isTimeIn(activity) &&
         !isReturn(activity) &&
-        !isTheDrive(activity),
+        !isTheJourney(activity),
     )
     .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b))
     .at(0);
@@ -222,6 +225,7 @@ export function drivesNeeded(
   for (const [planId, from] of origins(activities, home)) {
     const plan = byId.get(planId) as Located;
     if (plan.travel_minutes !== null || !goesByRoad(plan, tripMode)) continue;
+    if (isTheJourney(plan)) continue;
     const origin = pointKey(from);
     const destination = pointKey(plan);
     drives.set(legKey(origin, destination), { origin, destination });
@@ -237,7 +241,8 @@ export function drivesNeeded(
  * or both. Without those, a plan reached by road gets the road estimate, and
  * a "leave by" too when it is reached at the traveller's own pace (a car or
  * a ride, not a shuttle that runs to a timetable). Plans the app knows
- * nothing about are left out, so nothing is shown rather than a guess.
+ * nothing about are left out, so nothing is shown rather than a guess, and so
+ * is a plan that is the drive itself.
  */
 export function planTimings(
   activities: Activity[],
@@ -267,6 +272,8 @@ export function planTimings(
       plan.leave_at && (start === null || toMinutes(plan.leave_at) <= start)
         ? toMinutes(plan.leave_at)
         : null;
+    // It leaves when it starts, and its own row says when it arrives.
+    if (isTheJourney(plan) && lockedLeave === null) continue;
     const origin = measured.get(plan.id);
     const road =
       origin && isLocated(plan) && goesByRoad(plan, tripMode)

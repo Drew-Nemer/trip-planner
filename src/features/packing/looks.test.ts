@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
-import { dressedIn, looksInBag, looksWearing } from "./looks";
+import { dressedIn, everyPiecePacked, looksInBag, looksWearing } from "./looks";
 
 const thing = (id: string, bag_id: string | null, packed: boolean) => ({
   id,
@@ -101,5 +101,16 @@ describe("a look with choices", () => {
       links,
     );
     expect(dinner.missing).toEqual(["cape"]);
+  });
+});
+
+describe("everyPiecePacked", () => {
+  it("wants every piece in, whichever bag it is in", () => {
+    expect(everyPiecePacked("drive", items, links)).toBe(true);
+    expect(everyPiecePacked("dinner", items, links)).toBe(false);
+  });
+
+  it("does not call a look without pieces packed", () => {
+    expect(everyPiecePacked("empty", items, links)).toBe(false);
   });
 });

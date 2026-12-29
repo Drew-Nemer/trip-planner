@@ -8,7 +8,7 @@ import {
   Ship,
   TrainFront,
 } from "lucide-react";
-import type { TravelMode } from "@/lib/database.types";
+import type { Activity, TravelMode } from "@/lib/database.types";
 
 /**
  * The ways of getting to a plan. The app can estimate a journey by road, so
@@ -79,7 +79,7 @@ export const TRAVEL_MODES: Record<
 export const TRAVEL_MODE_VALUES = Object.keys(TRAVEL_MODES) as TravelMode[];
 
 const WORDS: [TravelMode, RegExp][] = [
-  ["plane", /\b(flight|fly|flying|plane|airport)\b/i],
+  ["plane", /\b(flight|fly|flying|plane)\b/i],
   ["train", /\b(train|amtrak|rail|subway|metro|tram)\b/i],
   ["shuttle", /\bshuttle\b/i],
   ["bus", /\b(bus|coach|greyhound)\b/i],
@@ -89,7 +89,23 @@ const WORDS: [TravelMode, RegExp][] = [
   ["drive", /\b(drive|driving|rental car|road trip)\b/i],
 ];
 
-/** The way of travelling a line of text names, if it names one. */
+/**
+ * The way of travelling a line of text names, if it names one. The first one
+ * named is how it goes and a later one is where to: "Drive to the train" is
+ * a drive. An airport on its own means a plane.
+ */
 export function travelModeIn(text: string): TravelMode | null {
-  return WORDS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+  const [first] = WORDS.flatMap(([mode, pattern]) => {
+    const at = text.search(pattern);
+    return at === -1 ? [] : { mode, at };
+  }).sort((a, b) => a.at - b.at);
+  if (first) return first.mode;
+  return /\bairport\b/i.test(text) ? "plane" : null;
+}
+
+/** How a journey goes: as it was set, or as its name says. */
+export function modeOf(
+  plan: Pick<Activity, "title" | "travel_mode">,
+): TravelMode | null {
+  return plan.travel_mode ?? travelModeIn(plan.title);
 }

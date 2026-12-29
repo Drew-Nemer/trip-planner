@@ -2,6 +2,7 @@ import "server-only";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS } from "@/components/icons";
 import { frost } from "@/components/kit/day";
+import { townIn } from "@/features/day-list/town";
 import { tripMenu } from "@/features/navigation/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { sceneryFor } from "@/features/pictures/scenery";
@@ -30,9 +31,14 @@ async function daysOf(
   stops: Stop[],
 ) {
   const legs = layOutRoute(stops, days);
-  const found = await Promise.all(
-    legs.map(({ stop }) => getSkyPlace(stop.place)),
-  );
+  // With no stops named, the first address that says its town will do.
+  const somewhere =
+    legs.length === 0 &&
+    activities.map(({ location }) => townIn(location)).find(Boolean);
+  const [sky, ...found] = await Promise.all([
+    somewhere ? getSkyPlace(somewhere) : null,
+    ...legs.map(({ stop }) => getSkyPlace(stop.place)),
+  ]);
   const whole = sceneryFor({
     places: [trip.name, ...stops.map(({ place }) => place)],
     plans: activities,
@@ -45,7 +51,7 @@ async function daysOf(
   });
   return (day: string | null) => {
     const leg = day && legOn(legs, day);
-    if (!leg) return { scenes: whole, sun: sunTimes(null, days[0]) };
+    if (!leg) return { scenes: whole, sun: sunTimes(sky, day ?? days[0]) };
     const at = legs.indexOf(leg);
     return { scenes: lands[at], sun: sunTimes(found[at], day) };
   };
