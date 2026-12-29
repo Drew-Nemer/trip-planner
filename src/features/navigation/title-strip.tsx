@@ -340,10 +340,10 @@ function Neighbour({
   const shared = {
     "aria-label": to.label,
     className: cn(
-      "grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground md:px-1.5",
       // Narrow, so the title fits, but as wide as a thumb needs to the touch.
+      "relative z-1 grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground after:absolute after:-inset-x-1.5 after:inset-y-0 hover:bg-accent hover:text-foreground md:px-1.5",
       arrows !== "small" &&
-        "relative z-1 max-md:w-7 max-md:min-w-7 max-md:px-0 max-md:after:absolute max-md:after:-inset-x-2 max-md:after:inset-y-0",
+        "max-md:w-7 max-md:min-w-7 max-md:px-0 max-md:after:-inset-x-2",
       gives && "max-[359px]:hidden md:hidden",
       to.picture && "relative h-11 w-13 px-0 md:px-0",
       className,
