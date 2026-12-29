@@ -6,13 +6,40 @@ const PAGES = "pages-v1";
 export const SAVED_PARAM = "saved";
 
 /**
- * What a page is kept under: its path, and for a look on the stage that look.
- * Same rule as `keptAs` in `public/sw.js`.
+ * What after the "?" makes a page of its own, by the area of a trip. The rest
+ * is only a way of showing the same page. Same list as in
+ * `public/offline-sw.js`.
  */
-export function keptAs(pathname: string, search: URLSearchParams): string {
-  const look = search.get("look");
-  return look ? `${pathname}?look=${encodeURIComponent(look)}` : pathname;
+const VIEWS: Partial<Record<string, string[]>> = {
+  schedule: ["days", "day"],
+  packing: ["bag"],
+  leaving: ["day"],
+  outfits: ["view", "who", "days", "day"],
+};
+
+/**
+ * What to look for when a page is asked for: the page exactly as asked, then
+ * ever plainer ones. A look fills the page, whichever day it was opened from.
+ * Same rule as `copiesOf` in `public/offline-sw.js`.
+ */
+export function copiesOf(pathname: string, search: URLSearchParams): string[] {
+  const area = pathname.split("/")[5];
+  const names = search.get("look") ? ["look"] : (VIEWS[area] ?? []);
+  const said = names.flatMap((name) => {
+    const value = search.get(name);
+    return value ? [`${name}=${encodeURIComponent(value)}`] : [];
+  });
+  return [
+    ...said.map(
+      (_, at) => `${pathname}?${said.slice(0, said.length - at).join("&")}`,
+    ),
+    pathname,
+  ];
 }
+
+/** What a page is kept under. */
+export const keptAs = (pathname: string, search: URLSearchParams): string =>
+  copiesOf(pathname, search)[0];
 
 /** Asks for the copy of a page, named as `keptAs` names it. */
 export const savedHref = (kept: string) =>
@@ -23,18 +50,29 @@ export const isSavedCopy = () =>
   typeof location !== "undefined" &&
   new URLSearchParams(location.search).has(SAVED_PARAM);
 
-/** When this device last kept a copy of a page, or null when it has none. */
-export async function savedAt(path: string): Promise<Date | null> {
+/**
+ * When this device last kept a copy of a page, or null when it has none.
+ * Takes the first there is of `copiesOf`, as the worker does, or only the
+ * page exactly as asked.
+ */
+export async function savedAt(
+  path: string,
+  { exactly = false } = {},
+): Promise<Date | null> {
   // Only there on a secure address, and refused in some private windows.
   if (typeof caches === "undefined" || !navigator.serviceWorker?.controller) {
     return null;
   }
   try {
-    const copy = await (await caches.open(PAGES)).match(path, {
-      ignoreVary: true,
-    });
-    const date = copy?.headers.get("Date");
-    return date ? new Date(date) : null;
+    const pages = await caches.open(PAGES);
+    const [pathname, search] = path.split("?");
+    const paths = copiesOf(pathname, new URLSearchParams(search));
+    for (const one of exactly ? paths.slice(0, 1) : paths) {
+      const copy = await pages.match(one, { ignoreVary: true });
+      const date = copy?.headers.get("Date");
+      if (date) return new Date(date);
+    }
+    return null;
   } catch {
     return null;
   }

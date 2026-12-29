@@ -694,7 +694,7 @@ button.stop:active {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 46px;
+  min-height: var(--head, 46px);
   padding: 0 8px 0 14px;
 }
 .rod {

@@ -2,17 +2,24 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
-import { askStamp, isBehind } from "@/features/offline/stamp";
+import { copyShown, endCopy } from "@/features/offline/shown-copy";
+import { askStamp, isBehind, readAt } from "@/features/offline/stamp";
 import { sendTicks, TICKS_SENT } from "@/features/offline/tick-store";
 import { isSavedCopy } from "@/features/support/saved-copy";
-import { isUnderway } from "@/features/support/underway";
+import { begin, isUnderway } from "@/features/support/underway";
+import { wouldLoad } from "@/features/support/would-load";
 import { checkConnection, isOutdated } from "./connection";
-import { announceSaved } from "./save-failed";
+import { SAVED } from "./save-failed";
+
+/** Fired on the window when the other phone's changes came in. */
+export const CAUGHT_UP = "trip-caught-up";
 
 /** How often waiting ticks are sent, and a reading that was held up is tried. */
 const BEAT_MS = 10_000;
 /** How often it asks whether anything changed. */
 const ASK_MS = 30_000;
+/** How soon it looks again whether the way is free. */
+const AGAIN_MS = 500;
 const TYPED_IN = "input:not([type=checkbox]), textarea, select";
 
 /**
@@ -32,12 +39,17 @@ export function AutoRefresh({
   const router = useRouter();
   const screen = useRef({ stamp, at: 0 });
   useEffect(() => {
-    screen.current = { stamp, at: Date.now() };
+    screen.current = { stamp, at: readAt(copyShown(), Date.now()) };
   }, [stamp]);
   const [reading, startReading] = useTransition();
-  const isReading = useRef(false);
   useEffect(() => {
-    isReading.current = reading;
+    if (!reading) return;
+    const end = begin("readings");
+    return () => {
+      end();
+      endCopy();
+      window.dispatchEvent(new Event(CAUGHT_UP));
+    };
   }, [reading]);
 
   useEffect(() => {
@@ -46,14 +58,11 @@ export function AutoRefresh({
     /** Something was sent from here that the page doesn't show yet. */
     let owed = false;
 
-    // Not on a saved copy, which was asked for because the latest would not
-    // load. Nor while a page, a save or the last reading is on its way: that
-    // would start it all over, and on a weak signal it would never arrive.
+    // Not on a copy that was asked for because the latest would not load. Nor
+    // while a page, a save or the last reading is on its way: that would
+    // start it all over, and on a weak signal it would never arrive.
     const free = () =>
-      document.visibilityState === "visible" &&
-      !isSavedCopy() &&
-      !isReading.current &&
-      !isUnderway();
+      document.visibilityState === "visible" && !isSavedCopy() && !isUnderway();
     // A reading never lands in the middle of an edit. What was just ticked is
     // counted in places behind an open sheet too.
     const idle = () =>
@@ -62,8 +71,17 @@ export function AutoRefresh({
         ? !document.activeElement?.matches(TYPED_IN)
         : !document.querySelector("dialog[open]"));
 
+    /** The page lacks something for certain, so this can't wait for long. */
+    const isLate = () => owed || copyShown() !== null;
+    let again: ReturnType<typeof setTimeout> | undefined;
+
     const ask = async () => {
-      if (asking || !idle()) return;
+      clearTimeout(again);
+      if (asking) return;
+      if (!idle()) {
+        if (isLate()) again = setTimeout(ask, AGAIN_MS);
+        return;
+      }
       asking = true;
       askedAt = Date.now();
       try {
@@ -74,8 +92,14 @@ export function AutoRefresh({
         // for a tap on the note that says so (see `NewVersion`).
         if (!(await checkConnection()) || isOutdated()) return;
         const latest = await askStamp(spaceKey);
+        // Shown because nothing answered in time, but nothing changed since.
+        if (latest !== null && latest === screen.current.stamp) endCopy();
         const now = Date.now();
-        if (!(owed || isBehind(screen.current, latest, now)) || !idle()) return;
+        if (!owed && !isBehind(screen.current, latest, now)) return;
+        // It may be the database that doesn't answer. What is on screen is
+        // worth more than an error in its place.
+        if (latest === null && !(await wouldLoad())) return;
+        if (!idle()) return;
         owed = false;
         // Even if it turns out the same, it is as good as new.
         screen.current.at = now;
@@ -88,14 +112,14 @@ export function AutoRefresh({
       // Whatever is on screen, ticks that wait may go. Phones say when they
       // join a network, not when it starts to answer, so this keeps trying.
       void sendTicks(spaceKey);
-      if (owed || Date.now() - askedAt >= ASK_MS) void ask();
+      if (isLate() || Date.now() - askedAt >= ASK_MS) void ask();
     };
     const back = () => {
       void sendTicks(spaceKey);
       void ask();
     };
     const sent = () => {
-      announceSaved();
+      window.dispatchEvent(new Event(SAVED));
       owed = true;
       void ask();
     };
@@ -106,6 +130,7 @@ export function AutoRefresh({
     window.addEventListener(TICKS_SENT, sent);
     return () => {
       clearInterval(timer);
+      clearTimeout(again);
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", back);
       window.removeEventListener(TICKS_SENT, sent);
