@@ -5,7 +5,7 @@ import { Empty } from "@/components/empty";
 import { leftToPack, looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { getTripChecks } from "@/features/itinerary/check-queries";
-import { buildItinerary } from "@/features/itinerary/days";
+import { buildItinerary, stayName } from "@/features/itinerary/days";
 import { goersIn } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
 import { SHOWS, type Show } from "@/features/itinerary/show";
@@ -19,7 +19,8 @@ import { type SunTimes, sunTimes } from "@/features/sky/sun";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
-import { getPlanTimings } from "@/features/travel/queries";
+import { getGround, getPlanTimings } from "@/features/travel/queries";
+import { dayEnds } from "@/features/travel/ways";
 import { getTrip } from "@/features/trips/queries";
 import { conditionFor } from "@/features/weather/conditions";
 import {
@@ -80,6 +81,7 @@ export async function DayList({
     now,
     menu,
     { findings },
+    { ground, known },
   ] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
@@ -91,6 +93,7 @@ export async function DayList({
     visitorNow(),
     tripMenu(spaceKey, tripId),
     getTripChecks(spaceKey, tripId),
+    getGround(spaceKey, tripId),
   ]);
   const itinerary = buildItinerary(trip, activities);
   const legs = layOutRoute(
@@ -167,6 +170,10 @@ export async function DayList({
         .filter(({ id }) => goers?.includes(id))
         .map(({ name }) => name);
     },
+    endsOf: (day) => dayEnds(ground, day, known),
+    stays: activities
+      .filter(({ category }) => category === "lodging")
+      .map(({ title }) => stayName(title)),
     people,
     today,
   };
@@ -276,7 +283,11 @@ function TripEnd({
 }) {
   return (
     <footer className="mx-auto max-w-155 px-4 pt-6">
-      <div data-tour="plan-calendar">
+      {/* Some nights are too dark for its words. */}
+      <div
+        data-tour="plan-calendar"
+        className="rounded-2xl border border-white/85 bg-white/86"
+      >
         <CalendarLink path={calendar} />
       </div>
       {(weather || roads) && (

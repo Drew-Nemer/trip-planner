@@ -72,6 +72,15 @@ export function stayPhrase(title: string): string {
   return /^place to stay$/i.test(name.trim()) ? "where you’re staying" : name;
 }
 
+/** "the lodge", "the hotel", or null when the name says neither. */
+export function stayWord(name: string): string | null {
+  const kind =
+    /\b(lodge|hotel|inn|cabin|chalet|cottage|resort|hostel|motel|house|apartment|condo)\b/i.exec(
+      name,
+    )?.[1];
+  return kind ? `the ${kind.toLowerCase()}` : null;
+}
+
 /** A stay's name without the verb: "Check in at Green Mountain Inn" is "Green Mountain Inn". */
 export function stayName(title: string): string {
   return (

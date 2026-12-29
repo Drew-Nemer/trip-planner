@@ -20,7 +20,7 @@ import { getConditions } from "@/features/travel/conditions";
 import { getGround, getPlanTimings } from "@/features/travel/queries";
 import { departsBy, slowedBySnow, usualSpare } from "@/features/travel/spare";
 import { isTheJourney, ownGetReady } from "@/features/travel/timing";
-import { endOf, wayToBed } from "@/features/travel/ways";
+import { endOf, wayBack, wayToBed } from "@/features/travel/ways";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -94,6 +94,18 @@ export async function PlanPanels({
         const plan = end.point ? before : { ...before, lat: null, lon: null };
         return { plan, findOnMap: end.findOnMap };
       };
+      const backOf = (activity: Activity, after: Activity[]) => {
+        const way = wayBack(activity, ground, known);
+        const goesOn = after.some(
+          (next) =>
+            next.status !== "idea" &&
+            next.status !== "skipped" &&
+            next.category !== "lodging" &&
+            !isTimeIn(next) &&
+            !ground.apart?.(activity, next),
+        );
+        return way && { way, ends: !goesOn };
+      };
       return onDay.map((activity, index) => {
         const before =
           onDay
@@ -140,6 +152,7 @@ export async function PlanPanels({
               ];
             }),
           ),
+          back: backOf(activity, onDay.slice(index + 1)),
           problem: problemOf(findings, activity.id),
           worn: links.activities
             .filter((link) => link.activity_id === activity.id)
