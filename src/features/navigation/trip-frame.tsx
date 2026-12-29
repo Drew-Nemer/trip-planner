@@ -1,6 +1,8 @@
 import { type ReactNode, Suspense } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
+import { PackingTone } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
+import { PeoplePanel } from "@/features/invite/people-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
@@ -42,57 +44,63 @@ export async function TripFrame({
   const toPack = forLeg(ticks, legOf(trip)).filter(({ packed }) => !packed);
 
   return (
-    <div className="group/trip flex min-w-0 flex-1 flex-col">
-      <TripNav trip={trip} toPack={toPack.length} {...menu} />
-      <Suspense fallback={null}>
-        <RememberPage spaceKey={spaceKey} tripId={tripId} />
-      </Suspense>
-      {/* Opened from the menus; the trip is renamed here and nowhere else. */}
-      <Sheet
-        title="Trip settings"
-        triggerId={TRIP_SETTINGS_ID}
-        triggerLabel="Trip settings"
-        triggerClassName="hidden"
-        trigger={null}
-      >
-        {/* Set once for a trip, and saved on the pick, so they stand apart
+    <PackingTone trip={trip}>
+      <div className="group/trip flex min-w-0 flex-1 flex-col">
+        <TripNav trip={trip} toPack={toPack.length} {...menu} />
+        <Suspense fallback={null}>
+          <RememberPage spaceKey={spaceKey} tripId={tripId} />
+        </Suspense>
+        {/* Opened from the menus; the trip is renamed here and nowhere else. */}
+        <Sheet
+          title="Trip settings"
+          triggerId={TRIP_SETTINGS_ID}
+          triggerLabel="Trip settings"
+          triggerClassName="hidden"
+          trigger={null}
+        >
+          {/* Set once for a trip, and saved on the pick, so they stand apart
             from the form and its Save button. */}
-        <div className="mb-5 space-y-4 border-b border-border pb-5">
-          <div>
-            <h3 className="field-label">Stops</h3>
-            <StopsStrip
-              trip={trip}
-              stops={stops}
-              legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
-              spaceKey={spaceKey}
-            />
+          <div className="mb-5 space-y-4 border-b border-border pb-5">
+            <div>
+              <h3 className="field-label">Stops</h3>
+              <StopsStrip
+                trip={trip}
+                stops={stops}
+                legs={layOutRoute(
+                  stops,
+                  eachDay(trip.start_date, trip.end_date),
+                )}
+                spaceKey={spaceKey}
+              />
+            </div>
+            <div>
+              <h3 className="field-label">Getting around</h3>
+              <TripModeSelect
+                mode={trip.travel_mode}
+                onChange={setTripTravelMode.bind(null, spaceKey, trip.id)}
+              />
+            </div>
           </div>
-          <div>
-            <h3 className="field-label">Getting around</h3>
-            <TripModeSelect
-              mode={trip.travel_mode}
-              onChange={setTripTravelMode.bind(null, spaceKey, trip.id)}
-            />
-          </div>
-        </div>
-        <TripForm
-          action={updateTrip.bind(null, spaceKey, trip.id)}
-          trip={trip}
-          submitLabel="Save"
-          footer={
-            <ConfirmButton
-              action={deleteTrip.bind(null, spaceKey, trip.id)}
-              confirmLabel="Delete everything in it"
-              pendingLabel="Deleting…"
-              careful
-            >
-              Delete trip
-            </ConfirmButton>
-          }
-        />
-      </Sheet>
-      {children}
-    </div>
+          <TripForm
+            action={updateTrip.bind(null, spaceKey, trip.id)}
+            trip={trip}
+            submitLabel="Save"
+            footer={
+              <ConfirmButton
+                action={deleteTrip.bind(null, spaceKey, trip.id)}
+                confirmLabel="Delete everything in it"
+                pendingLabel="Deleting…"
+                careful
+              >
+                Delete trip
+              </ConfirmButton>
+            }
+          />
+        </Sheet>
+        <PeoplePanel spaceKey={spaceKey} trip={trip} />
+        {children}
+      </div>
+    </PackingTone>
   );
 }
 

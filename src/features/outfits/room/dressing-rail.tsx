@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronDown, Luggage, PersonStanding } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  Luggage,
+  PersonStanding,
+  Search,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { HangerItem, HangerRail } from "@/components/kit/day";
@@ -19,9 +25,10 @@ import { HAIR_STYLES, hairName, stylingFor } from "../croquis/croquis";
 import { CroquisFigure } from "../croquis/croquis-figure";
 import { PieceEditor } from "../croquis/piece-editor";
 import { PiecePicture } from "../croquis/piece-picture";
-import { SLOTS } from "../garments";
-import { ONE_AT_A_TIME } from "../use-dressing";
+import { SLOTS, type Slot } from "../garments";
+import { ONE_AT_A_TIME } from "../together";
 import { wornKind } from "../worn-pieces";
+import { openAddItem } from "./add-item";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
 import { ForThePlan } from "./first-pieces";
@@ -85,6 +92,8 @@ export function DressingRail({
     >
       {room.occasion && room.closet.length > 0 ? (
         <FirstRail {...looks} occasion={room.occasion} />
+      ) : room.atOtherDays ? (
+        <OtherDaysRail {...looks} />
       ) : room.atHair ? (
         <HairRail {...looks} />
       ) : room.wearingOnly ? (
@@ -111,6 +120,7 @@ function PartRail({ rod, head }: RailLooks) {
   const names = shortNames(pieces);
   const rail = useInView(chosen?.id);
   const wornIds = wornHere.map((piece) => piece.id);
+  const onTug = room.locked ? room.refuse : undefined;
 
   const takeOff = (ids: string[]) => ids.length > 0 && room.swap(ids, null);
   const putOn = (id: string) => {
@@ -144,9 +154,7 @@ function PartRail({ rod, head }: RailLooks) {
               letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
               // What is on is picked up from the figure, not from its hanger.
               drag={
-                wornIds.includes(piece.id) || room.locked
-                  ? undefined
-                  : { id: piece.id }
+                wornIds.includes(piece.id) ? undefined : { id: piece.id, onTug }
               }
             >
               <PiecePicture
@@ -207,10 +215,7 @@ function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
             value={null}
             onChange={(id) => {
               const piece = pieces.find((each) => each.id === id);
-              if (!piece) return;
-              room.open(piece.slot);
-              room.putOn(piece);
-              room.setPicked(piece.id);
+              if (piece) room.start(piece);
             }}
             head={
               looks.head ?? (
@@ -222,30 +227,90 @@ function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
               )
             }
           >
-            {pieces.map((piece) => {
-              const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
-              return (
-                <HangerItem
-                  key={piece.id}
-                  value={piece.id}
-                  name={names.get(piece.id) ?? piece.name}
-                  label={piece.name}
-                  drag={{ id: piece.id }}
-                >
-                  <PiecePicture
-                    name={piece.name}
-                    slot={piece.slot}
-                    changes={piece.look}
-                    size={56}
-                    fallback={<Icon className="size-7" />}
-                  />
-                </HangerItem>
-              );
-            })}
+            {pieces.map((piece) => (
+              <Hung
+                key={piece.id}
+                piece={piece}
+                name={names.get(piece.id) ?? piece.name}
+                movable
+              />
+            ))}
           </HangerRail>
         );
       }}
     </ForThePlan>
+  );
+}
+
+/** What she wears on other days, each under the day it is worn. */
+function OtherDaysRail({ rod, head }: RailLooks) {
+  const room = useRoom();
+  return (
+    <HangerRail
+      rod={rod}
+      label="Worn on other days"
+      value={room.on}
+      onChange={(ids) => {
+        const added = room.otherDays.find(
+          ({ id }) => ids.includes(id) && !room.on.includes(id),
+        );
+        const removed = room.on.filter((id) => !ids.includes(id));
+        if (added) {
+          room.putOn(added);
+          room.setPicked(added.id);
+        } else if (removed.length > 0) room.swap(removed, null);
+      }}
+      head={
+        head ?? (
+          <>
+            <Chosen none="On other days" />
+            <span className="flex-1" />
+            <ClosetMenu />
+          </>
+        )
+      }
+    >
+      {room.otherDays.map((piece) => (
+        <Hung
+          key={piece.id}
+          piece={piece}
+          name={piece.when.join(", ")}
+          label={`${piece.name}, also ${piece.when.join(" and ")}`}
+          movable={!room.on.includes(piece.id)}
+        />
+      ))}
+    </HangerRail>
+  );
+}
+
+/** A piece on a rail that holds more than one part. */
+function Hung({
+  piece,
+  name,
+  label = piece.name,
+  movable = false,
+}: {
+  piece: { id: string; name: string; slot: Slot; look?: unknown };
+  name: string;
+  label?: string;
+  movable?: boolean;
+}) {
+  const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
+  return (
+    <HangerItem
+      value={piece.id}
+      name={name}
+      label={label}
+      drag={movable ? { id: piece.id } : undefined}
+    >
+      <PiecePicture
+        name={piece.name}
+        slot={piece.slot}
+        changes={piece.look}
+        size={56}
+        fallback={<Icon className="size-7" />}
+      />
+    </HangerItem>
   );
 }
 
@@ -276,25 +341,13 @@ function WearingRail({ rod, head }: RailLooks) {
         )
       }
     >
-      {room.wearing.map((piece) => {
-        const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
-        return (
-          <HangerItem
-            key={piece.id}
-            value={piece.id}
-            name={names.get(piece.id) ?? piece.name}
-            label={piece.name}
-          >
-            <PiecePicture
-              name={piece.name}
-              slot={piece.slot}
-              changes={piece.look}
-              size={56}
-              fallback={<Icon className="size-7" />}
-            />
-          </HangerItem>
-        );
-      })}
+      {room.wearing.map((piece) => (
+        <Hung
+          key={piece.id}
+          piece={piece}
+          name={names.get(piece.id) ?? piece.name}
+        />
+      ))}
     </HangerRail>
   );
 }
@@ -429,9 +482,11 @@ function ClosetMenu() {
   const onlyWorn = room.wearingOnly && !room.atHair;
   const showing = room.atHair
     ? "her hair"
-    : onlyWorn
-      ? "what’s on"
-      : SLOTS[room.slot].toLowerCase();
+    : room.atOtherDays
+      ? "what she wears on other days"
+      : onlyWorn
+        ? "what’s on"
+        : SLOTS[room.slot].toLowerCase();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -439,10 +494,13 @@ function ClosetMenu() {
         aria-label={`Showing ${showing}. Show something else`}
         className="-mr-1 inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 px-1.5 text-sm font-bold"
       >
-        {onlyWorn ? "What’s on" : "Closet"}
+        {room.atOtherDays ? "Other days" : onlyWorn ? "What’s on" : "Closet"}
         <ChevronDown className="size-[15px]" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={MENU_PANEL}>
+        <MenuChoice icon={Search} on={false} onSelect={openAddItem}>
+          Find a piece
+        </MenuChoice>
         <MenuChoice
           icon={PersonStanding}
           on={onlyWorn}
@@ -450,13 +508,28 @@ function ClosetMenu() {
         >
           Only what’s on
         </MenuChoice>
+        {room.otherDays.length > 0 && (
+          <MenuChoice
+            icon={CalendarDays}
+            count={room.otherDays.length}
+            on={room.atOtherDays}
+            onSelect={room.showOtherDays}
+          >
+            Worn on other days
+          </MenuChoice>
+        )}
         <DropdownMenuSeparator />
         {parts.map(({ slot, count }) => (
           <MenuChoice
             key={slot}
             icon={SLOT_ICONS[slot]}
             count={count}
-            on={!room.wearingOnly && !room.atHair && room.slot === slot}
+            on={
+              !room.wearingOnly &&
+              !room.atHair &&
+              !room.atOtherDays &&
+              room.slot === slot
+            }
             onSelect={() => room.open(slot)}
           >
             {SLOTS[slot]}

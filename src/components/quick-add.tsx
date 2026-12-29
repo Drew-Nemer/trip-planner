@@ -8,7 +8,7 @@ import { saved } from "./save-failed";
  * The piece being typed: what follows the last comma, without its number,
  * so "3 socks, 2 pan" is completing "pan".
  */
-function lastPiece(value: string) {
+export function lastPiece(value: string) {
   const at =
     Math.max(
       value.lastIndexOf(","),
@@ -33,6 +33,7 @@ export function QuickAdd({
   suggestions,
   suggest,
   preview,
+  empty,
   id,
 }: {
   onAdd: (text: string) => Promise<unknown>;
@@ -55,6 +56,8 @@ export function QuickAdd({
   suggest?: (typed: string) => string[];
   /** Shown under the box for the piece being typed, such as its picture. */
   preview?: (typed: string) => ReactNode;
+  /** Shown there instead while nothing is being typed. */
+  empty?: ReactNode;
   /** For the input, so a button elsewhere can put the cursor in it. */
   id?: string;
 }) {
@@ -116,14 +119,14 @@ export function QuickAdd({
       </button>
     </form>
   );
-  if (!suggest && !preview) return form;
+  if (!suggest && !preview && !empty) return form;
 
   const { before, typed } = lastPiece(value);
   const guesses = suggest?.(typed) ?? [];
   return (
     <div>
       {form}
-      {typed.trim() && preview?.(typed.trim())}
+      {typed.trim() ? preview?.(typed.trim()) : empty}
       {guesses.length > 0 && (
         <ul
           aria-label="Suggestions"

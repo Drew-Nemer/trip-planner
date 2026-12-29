@@ -1,4 +1,6 @@
+import { ListChecks } from "lucide-react";
 import type { Metadata } from "next";
+import { Empty } from "@/components/empty";
 import { QuickAdd } from "@/components/quick-add";
 import { AddButton } from "@/features/navigation/add-button";
 import { TitleBar } from "@/features/navigation/title-bar";
@@ -50,10 +52,10 @@ async function Todos({ params }: Props) {
   return (
     <div className="space-y-6">
       {todos.length === 0 && (
-        <p className="card p-6 text-muted-foreground">
-          Things to sort out before you leave: bookings, errands, who is
-          watering the plants.
-        </p>
+        <Empty icon={ListChecks} title="No to-dos yet">
+          Things to sort out before you leave: bookings, errands, who waters the
+          plants.
+        </Empty>
       )}
       {open.length > 0 && (
         <ul className="card px-1 py-1">

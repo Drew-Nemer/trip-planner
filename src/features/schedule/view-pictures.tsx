@@ -1,4 +1,4 @@
-import type { Look } from "@/features/navigation/trip-views";
+import type { View } from "@/features/navigation/trip-views";
 
 const HOURS = [9, 17, 25, 33];
 
@@ -25,7 +25,7 @@ function Columns({ blocks }: { blocks: [number, number, number, number][] }) {
   );
 }
 
-const PICTURES: Record<Look, React.ReactNode> = {
+const PICTURES: Record<View, React.ReactNode> = {
   path: (
     <>
       <path
@@ -58,6 +58,20 @@ const PICTURES: Record<Look, React.ReactNode> = {
       ]}
     />
   ),
+  bookings: (
+    <>
+      <path
+        d="M9 5H47a4 4 0 0 1 4 4v4a5 5 0 0 0 0 10v10a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V23a5 5 0 0 0 0-10V9a4 4 0 0 1 4-4Z"
+        transform="translate(0 3)"
+        fill="currentColor"
+        opacity={0.28}
+      />
+      <g stroke="currentColor" strokeLinecap="round" fill="none">
+        <path d="M14 16H29M14 24H25M14 31H27" strokeWidth={3.5} />
+        <path d="M38 12V36" strokeWidth={2.5} strokeDasharray="1 5" />
+      </g>
+    </>
+  ),
 };
 
 /** A tiny drawing of a layout, so a view is picked by what it looks like. */
@@ -65,7 +79,7 @@ export function ViewPicture({
   view,
   className,
 }: {
-  view: Look;
+  view: View;
   className?: string;
 }) {
   return (

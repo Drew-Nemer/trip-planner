@@ -23,7 +23,7 @@ import type { Leg } from "./leg";
 
 /** What says where a thing is, and all that undoing a move has to send. */
 type Place = Pick<PackingItem, "bag_id" | "bag" | "pocket" | "packed">;
-const placeOf = ({ id, bag_id, bag, pocket, packed }: PackingItem) => ({
+export const placeOf = ({ id, bag_id, bag, pocket, packed }: PackingItem) => ({
   id,
   bag_id,
   bag,
@@ -31,8 +31,22 @@ const placeOf = ({ id, bag_id, bag, pocket, packed }: PackingItem) => ({
   packed,
 });
 
-/** What changes about some things, by id, shown before it is saved. */
-type Changes = Map<string, Partial<Place>>;
+/**
+ * What changes about some things, by id, shown before it is saved. A thing
+ * that is not on the list yet is given whole, and shows at its end.
+ */
+export type Changes = Map<string, Partial<PackingItem>>;
+
+function withChanges(now: PackingItem[], changes: Changes): PackingItem[] {
+  const known = new Set(now.map((item) => item.id));
+  const fresh = [...changes.values()].filter(
+    (item): item is PackingItem => item.id !== undefined && !known.has(item.id),
+  );
+  return [
+    ...now.map((item) => ({ ...item, ...changes.get(item.id) })),
+    ...fresh,
+  ];
+}
 
 type Notice = { text: string; undo?: () => void };
 
@@ -63,6 +77,10 @@ type Selection = {
   tick: (id: string, packed: boolean) => void;
   /** Packs one thing in a bag. */
   putIn: (id: string, bagId: string) => void;
+  /** Inside a transition: shows changes until what they wait for is saved. */
+  show: (changes: Changes) => void;
+  /** Says something in the notice at the foot, and can offer to undo it. */
+  say: (text: string, undo?: () => Promise<unknown>) => void;
 };
 
 const SelectionContext = createContext<Selection | null>(null);
@@ -113,11 +131,18 @@ export function PackingSelection({
   const [saving, startTransition] = useTransition();
   // A tick or a move shows at once and is saved behind it. If saving fails,
   // the things go back to where they were.
-  const [items, showChanges] = useOptimistic(
-    savedItems,
-    (now, changes: Changes) =>
-      now.map((item) => ({ ...item, ...changes.get(item.id) })),
-  );
+  const [items, showChanges] = useOptimistic(savedItems, withChanges);
+  const say = useCallback<Selection["say"]>((text, undo) => {
+    setNotice({
+      text,
+      undo:
+        undo &&
+        (() =>
+          startTransition(async () => {
+            if (await saved(undo)) setNotice({ text: "Put back" });
+          })),
+    });
+  }, []);
   const pressed = useRef({ x: 0, y: 0 });
   const carried = useRef(0);
 
@@ -145,18 +170,14 @@ export function PackingSelection({
       return next;
     });
   }, []);
-  const run = useCallback<Selection["run"]>((text, action, undo) => {
-    startTransition(async () => {
-      if (!(await saved(action))) return;
-      setNotice({
-        text,
-        undo: undo && (() => startTransition(() => putBack(undo))),
+  const run = useCallback<Selection["run"]>(
+    (text, action, undo) => {
+      startTransition(async () => {
+        if (await saved(action)) say(text, undo);
       });
-    });
-    async function putBack(undo: () => Promise<unknown>) {
-      if (await saved(undo)) setNotice({ text: "Put back" });
-    }
-  }, []);
+    },
+    [say],
+  );
 
   /** Changes one thing: on screen first, then saved, then offered to undo. */
   const place = useCallback(
@@ -254,6 +275,8 @@ export function PackingSelection({
       run,
       tick,
       putIn,
+      show: showChanges,
+      say,
     }),
     [
       spaceKey,
@@ -270,6 +293,8 @@ export function PackingSelection({
       run,
       tick,
       putIn,
+      showChanges,
+      say,
     ],
   );
 
@@ -288,7 +313,7 @@ export function PackingSelection({
           {children}
         </div>
         {/* It stands above the shelf or the count at the foot of a phone. */}
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=shelf]/tray:bottom-[calc(var(--frame-bottom)+9.75rem)]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=shelf]/tray:bottom-[calc(max(var(--frame-bottom),var(--keyboard,0px))+9.75rem)] max-lg:group-has-data-[foot=typing]/tray:bottom-[calc(max(var(--frame-bottom),var(--keyboard,0px))+11.25rem)]">
           <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
             {saving && !notice && (
               <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">

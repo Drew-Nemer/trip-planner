@@ -9,13 +9,12 @@ import { useToday } from "@/components/use-today";
 import type { Trip } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { type MenuProps, TripMenu } from "./trip-menus";
-import { useKept, useTripHome, useTripPlace } from "./trip-place";
+import { useKept, useTripBack, useTripHome } from "./trip-place";
 import {
   isTripView,
   outfitsHref,
   packingHref,
   type TripSpan,
-  tripHref,
 } from "./trip-views";
 import { useSlide } from "./use-slide";
 
@@ -37,9 +36,9 @@ type Area = {
  * will wear and what you bring. Each opens on the day and the person you were
  * looking at. A tap on the one you are in goes back to its beginning.
  * The highlight sets off on the tap, without waiting for the page.
- * On a phone they are pictures on dark glass along the bottom edge, so it
- * reads as its own thing over any scenery. A finger can also slide along it:
- * the highlight goes with it, says where it is, and opens that on letting go.
+ * On a phone they are three pictures in a box of dark glass that floats at the
+ * bottom, so it reads as its own thing over any scenery. A finger can also
+ * slide along it: the highlight goes with it, and letting go opens where it is.
  * From tablet width up they join the title in one bar at the top: this draws its surface and
  * its left end, and each page's `TitleBar` lies over its right end. There is
  * no side menu; the trip's name opens everything else.
@@ -58,7 +57,7 @@ export function TripNav({
   const at = (href: string) => pathname === href;
   const within = (href: string) => at(href) || pathname.startsWith(`${href}/`);
   const home = useTripHome(spaceKey, trip);
-  const place = useTripPlace(tripId);
+  const back = useTripBack(spaceKey, trip);
   const kept = useKept(tripId);
   const outfits = routes.outfits(spaceKey, tripId);
   const packing = routes.packing(spaceKey, tripId);
@@ -69,7 +68,7 @@ export function TripNav({
 
   const areas: Area[] = [
     {
-      href: here || !place ? home : tripHref(spaceKey, tripId, place),
+      href: here ? home : back,
       label: "Trip",
       icon: House,
       color: "var(--color-indigo-600)",
@@ -141,38 +140,23 @@ export function TripNav({
 
   return (
     <>
-      <nav
-        aria-label="Trip areas"
-        className="tab-bar fixed inset-x-0 bottom-0 z-20 md:hidden"
-      >
-        {slide !== null && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-full bg-[#111114] px-3.5 py-1.5 text-sm font-semibold text-white"
-          >
-            {areas[near].label}
-          </span>
-        )}
+      <nav aria-label="Trip areas" className="tab-bar z-20 md:hidden">
         <ul
           {...bar("onDark")}
           {...finger}
           data-sliding={slide === null ? undefined : ""}
           data-tour="nav-areas"
-          className="area-bar mx-auto max-w-sm"
+          className="area-bar"
         >
           {areas.map(({ label, icon: Icon, left }, index) => (
             <li key={label}>
-              <Link
-                {...link(index)}
-                draggable={false}
-                className="area-link h-11"
-              >
+              <Link {...link(index)} draggable={false} className="area-link">
                 <span className="relative">
-                  <Icon className="size-6.5" aria-hidden />
+                  <Icon className="size-6.25" strokeWidth={1.9} aria-hidden />
                   {Boolean(left) && (
                     <span
                       aria-hidden
-                      className="absolute -top-1.5 left-[calc(100%-0.5rem)] grid h-4.5 min-w-4.5 place-items-center rounded-full bg-[#c22e18] px-1 text-[11px] leading-none font-bold text-white tabular-nums"
+                      className="absolute -top-2 left-[calc(100%-0.625rem)] grid h-4.5 min-w-4.5 place-items-center rounded-[7px] bg-(--to-pack-tag,#c22e18) px-1 text-[11px] leading-none font-bold text-(--to-pack-ink,#fff) tabular-nums"
                     >
                       {left}
                     </span>
@@ -206,7 +190,7 @@ export function TripNav({
                   {/* A page about one day needs the room for its days. Pages
                       you came from stay in the document, hidden, and must not
                       count. */}
-                  <span className="group-has-[[data-days]:not([style*=none]_*)]/trip:max-[87.5rem]:sr-only">
+                  <span className="group-has-[[data-days]:not([style*=none]_*)]/trip:max-xl:sr-only">
                     {label}
                   </span>
                 </Link>

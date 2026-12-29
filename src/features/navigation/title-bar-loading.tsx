@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { TITLE_BAR } from "./title-bar-style";
 
 const TITLES: Record<string, string> = {
+  bookings: "Bookings",
   outfits: "Outfits",
   packing: "Packing",
   pets: "Pets",

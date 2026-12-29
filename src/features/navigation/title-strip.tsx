@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatWeekday } from "@/lib/dates";
@@ -22,6 +22,9 @@ export type Beside = {
 );
 
 export type Turn = { before?: Beside; after?: Beside };
+
+/** What a page is narrowed to, "Food only", and the address of all of it. */
+export type OnlyShown = { label: string; all: string };
 
 /** The day next door, named short and read out in full. */
 export function besideDay(which: "before" | "after", day: string) {
@@ -54,6 +57,7 @@ export function TitleStrip({
   below,
   beside,
   isBesideShort = false,
+  only,
   turn,
   scrolls = false,
   onlyPhone = scrolls,
@@ -74,6 +78,8 @@ export function TitleStrip({
   beside?: ReactNode;
   /** It is one word, such as a name, so it fits where a sentence would not. */
   isBesideShort?: boolean;
+  /** Takes the place of the small line and fact, with an X to show it all. */
+  only?: OnlyShown;
   /** What lies on either side of the title, if it is one of several. */
   turn?: Turn;
   /**
@@ -128,6 +134,7 @@ export function TitleStrip({
           className={cn(
             "truncate font-display text-2xl leading-7",
             named && "as-typed italic",
+            named && onlyPhone && "max-[359px]:text-lg",
             onlyPhone && "md:sr-only",
             isLong && "md:max-w-40 2xl:max-w-80",
             // A trip's long name is set smaller on a phone, so more of it
@@ -140,9 +147,9 @@ export function TitleStrip({
           {title}
         </h1>
         <p className="flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground md:hidden">
-          {below}
+          {only ? <ShowAll {...only} /> : below}
           {/* Says the title opens: the menu's button lies over all of it. */}
-          <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+          {!only && <ChevronDown className="size-3.5 shrink-0" aria-hidden />}
         </p>
         <TitleMenu {...menu} />
       </div>
@@ -161,7 +168,7 @@ export function TitleStrip({
         <span
           className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
         >
-          {beside}
+          {only ? <ShowAll {...only} /> : beside}
         </span>
       )}
       {(tools || zoom || add) && (
@@ -183,6 +190,25 @@ export function TitleStrip({
     </>
   ) : (
     strip
+  );
+}
+
+/**
+ * "Food only" with an X, which shows everything again. It lies on top of the
+ * menu's button, so a tap on it is never a tap on the title.
+ */
+function ShowAll({ label, all }: OnlyShown) {
+  return (
+    <Link
+      href={all}
+      replace
+      scroll={false}
+      aria-label={`${label}. Show all.`}
+      className="relative z-10 flex items-center gap-1 font-bold whitespace-nowrap text-foreground before:absolute before:-inset-x-2 before:-top-1 before:-bottom-3"
+    >
+      {label}
+      <X className="size-3.5" strokeWidth={3} aria-hidden />
+    </Link>
   );
 }
 

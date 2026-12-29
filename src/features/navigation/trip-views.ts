@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "@/lib/dates";
+import { addDays, daysBetween, isDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 /**
@@ -12,6 +12,11 @@ export const LOOKS = {
 } as const;
 
 export type Look = keyof typeof LOOKS;
+
+/** What the switch in the title strip offers: both looks, and the bookings. */
+export const VIEWS = { ...LOOKS, bookings: { label: "Bookings" } } as const;
+
+export type View = keyof typeof VIEWS;
 
 /** How many days there are across the screen. */
 export type Days = number | "all";
@@ -47,15 +52,16 @@ export type Kept = Partial<TripPlace> & {
   who?: string;
   /** The bag that was open, or "all" for all of them. */
   bag?: string;
+  /** Trip was left on its bookings, not on one of the looks. */
+  bookings?: true;
 };
 
 /** Just enough of a trip to know how far it stretches. */
 export type TripSpan = { id: string; start_date: string; end_date: string };
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
+/** A day from an address, or nothing when there is no such day. */
 export function readDay(value: string | null | undefined): string | undefined {
-  return value && DAY.test(value) ? value : undefined;
+  return value && isDay(value) ? value : undefined;
 }
 
 /** What links said before both looks counted their days. */
@@ -213,7 +219,11 @@ export function isTripView(
   spaceKey: string,
   tripId: string,
 ): boolean {
-  return [routes.trip, routes.schedule, routes.board, routes.overview].some(
-    (page) => page(spaceKey, tripId) === pathname,
-  );
+  return [
+    routes.trip,
+    routes.schedule,
+    routes.board,
+    routes.bookings,
+    routes.overview,
+  ].some((page) => page(spaceKey, tripId) === pathname);
 }

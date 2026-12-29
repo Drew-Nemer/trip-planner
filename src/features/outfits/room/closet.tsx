@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, Undo2 } from "lucide-react";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { frost, Letter } from "@/components/kit/day";
 import { MENU_PANEL } from "@/components/kit/menu-style";
@@ -15,10 +15,10 @@ import { CHOICE_LETTERS } from "../choices";
 import { HAIR_STYLES, hairName, stylingFor } from "../croquis/croquis";
 import { CroquisFigure } from "../croquis/croquis-figure";
 import { lookWith } from "../croquis/details";
-import { drawPiece } from "../croquis/piece";
+import { drawPicture } from "../croquis/piece";
 import { LookPicture, PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot, slotFor } from "../garments";
-import { ONE_AT_A_TIME } from "../use-dressing";
+import { ONE_AT_A_TIME } from "../together";
 import { arrange, STANDS } from "./arrange";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
@@ -79,7 +79,8 @@ export function Closet() {
               key={piece.id}
               piece={piece}
               letter={choice ? CHOICE_LETTERS[choice - 1] : undefined}
-              movable={!onlyWorn && !room.locked}
+              movable={!onlyWorn}
+              onTug={room.locked ? room.refuse : undefined}
               onUse={() => use(piece)}
             />
           );
@@ -205,26 +206,47 @@ function Garment({
   piece,
   letter,
   movable,
+  onTug,
   onUse,
 }: {
   piece: Piece;
   /** The choice of the look it belongs to, when not all have it. */
   letter?: string;
   movable: boolean;
+  /** The look is locked: pulled at, it gives a little and this is called. */
+  onTug?: () => void;
   onUse: () => void;
 }) {
   const look = lookWith(piece.name, piece.slot, piece.look);
   const stands = STANDS.has(piece.slot);
   const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
   const [, , width, height] = look
-    ? drawPiece(look).viewBox.split(" ").map(Number)
+    ? drawPicture(look).viewBox.split(" ").map(Number)
     : [0, 0, 60, 60];
+  const cloth = useRef<HTMLSpanElement>(null);
+  const picture =
+    look && !stands ? (
+      <LookPicture look={look} size={width} className="size-full" />
+    ) : (
+      <PiecePicture
+        name={piece.name}
+        slot={piece.slot}
+        changes={piece.look}
+        size={68}
+        className="size-full"
+        fallback={<Icon className="size-2/3" />}
+      />
+    );
   return (
     <DragPiece
       id={piece.id}
       movable={movable}
       axis="none"
-      aria-label={`${movable ? "Put on " : ""}${piece.name}${letter ? `, choice ${letter}` : ""}`}
+      hangs={!stands}
+      // The hand takes the piece, and its hanger stays on the rod.
+      carries={{ whole: cloth, face: picture }}
+      onTug={onTug}
+      aria-label={`${movable && !onTug ? "Put on " : ""}${piece.name}${letter ? `, choice ${letter}` : ""}`}
       title={piece.name}
       onActivate={onUse}
       className={styles.garment}
@@ -242,19 +264,8 @@ function Garment({
           <Letter letter={letter} />
         </span>
       )}
-      <span data-hanger={piece.id} className={styles.cloth}>
-        {look && !stands ? (
-          <LookPicture look={look} size={width} className="size-full" />
-        ) : (
-          <PiecePicture
-            name={piece.name}
-            slot={piece.slot}
-            changes={piece.look}
-            size={68}
-            className="size-full"
-            fallback={<Icon className="size-2/3" />}
-          />
-        )}
+      <span ref={cloth} data-hanger={piece.id} className={styles.cloth}>
+        {picture}
       </span>
     </DragPiece>
   );

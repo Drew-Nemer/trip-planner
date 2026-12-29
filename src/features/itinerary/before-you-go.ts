@@ -12,6 +12,8 @@ export type BeforeYouGo = {
   pressing: TripFinding[];
   /** Good to know, and fine to leave as they are. */
   notes: TripFinding[];
+  /** What somebody has looked at and said is fine. */
+  fine: TripFinding[];
 };
 
 /**
@@ -24,6 +26,11 @@ export function beforeYouGo(
   trip: Pick<Trip, "start_date" | "end_date">,
   activities: Activity[],
   today: string | null,
+  /** The trip read through already, with all that the app knows about it. */
+  checks: { findings: TripFinding[]; fine: TripFinding[] } = {
+    findings: checkTrip(trip, activities, { from: today ?? undefined }),
+    fine: [],
+  },
 ): BeforeYouGo | null {
   if (today !== null && today > trip.end_date) return null;
   const firm = activities.some(
@@ -31,7 +38,7 @@ export function beforeYouGo(
   );
   if (!firm) return null;
 
-  const findings = checkTrip(trip, activities, { from: today ?? undefined });
+  const { findings, fine } = checks;
   const pressing = findings.filter((finding) => finding.weight !== "note");
   const notes = findings.filter((finding) => finding.weight === "note");
 
@@ -42,16 +49,5 @@ export function beforeYouGo(
     pressing.length === 0
       ? "Nothing needs fixing"
       : `${pressing.length} ${pressing.length === 1 ? "thing" : "things"} to check${when}`;
-  return { line, pressing, notes };
-}
-
-/**
- * Where a finding opens on the Plan page: its plan, or else its day. The page
- * opens at the top when it has no such spot.
- */
-export function findingHref(planHref: string, finding: TripFinding): string {
-  // Of two plans that clash, the later one is the one more easily moved.
-  const plan = finding.planIds.at(-1);
-  if (plan) return `${planHref}#plan-${plan}`;
-  return finding.day ? `${planHref}#day-${finding.day}` : planHref;
+  return { line, pressing, notes, fine };
 }
