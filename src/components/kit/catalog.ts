@@ -497,6 +497,24 @@ export const KIT: KitEntry[] = [
     note: "The tile shows the garment’s own drawing. The first hanger takes the piece off. Pull a piece up off the rail to carry it; accessories can be worn together.",
   },
   {
+    id: "packing-tone",
+    asked: "Still to pack, calm or urgent",
+    name: "PackingTone",
+    verdict: "new",
+    purpose:
+      "Keeps “to pack” gray while a trip is far off, and turns it red from seven days before it starts. The words and the number stay the same.",
+    usedIn: [
+      "Once around a trip, so Packing, Outfits, the path and the day agree",
+    ],
+    instead:
+      "Red for a mistake or for deleting is always red. Never decide the color on a single page.",
+    files: [
+      "src/components/kit/day/packing-tone.tsx",
+      "src/lib/packing-urgent.ts",
+    ],
+    note: "It stays red through the trip, for packing to go home, and is gray again when the trip is over. A screen’s own mark follows with var(--to-pack, var(--hot)).",
+  },
+  {
     id: "name-plate",
     asked: "Name on a shelf",
     name: "NamePlate",

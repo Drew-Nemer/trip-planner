@@ -66,6 +66,20 @@
   height: 62%;
 }
 
+/* How loud "to pack" is. Red, unless something around it says that the trip is
+   still far off: then a gray ring, a gray tag with dark words, and no edge on
+   a card. The words and the number stay the same. */
+.tone {
+  display: contents;
+}
+.calm {
+  --to-pack: color-mix(in srgb, var(--foreground) 46%, #fff);
+  --to-pack-tag: color-mix(in srgb, var(--foreground) 12%, #fff);
+  --to-pack-ink: var(--foreground);
+  --to-pack-words: var(--muted-foreground);
+  --to-pack-edge: transparent;
+}
+
 /* How much is still to pack, on the corner of a card. */
 .tag {
   position: absolute;
@@ -75,8 +89,8 @@
   height: 21px;
   padding: 0 7px;
   border-radius: 7px;
-  background: var(--hot);
-  color: #fff;
+  background: var(--to-pack-tag, var(--hot));
+  color: var(--to-pack-ink, #fff);
   font-size: 11.5px;
   line-height: 21px;
   font-weight: 800;
@@ -147,7 +161,7 @@ button.stop:active {
   outline-offset: -1px;
 }
 .stop[data-to-pack]:not([data-maybe]) {
-  outline: 2px solid var(--hot);
+  outline: 2px solid var(--to-pack-edge, var(--hot));
   outline-offset: 0;
 }
 .stop[data-open] {
@@ -245,7 +259,7 @@ button.stop:active {
   }
 }
 .piece[data-to-pack] {
-  outline: 2.5px solid var(--hot);
+  outline: 2.5px solid var(--to-pack, var(--hot));
 }
 .piece[data-chosen] {
   outline: 2.5px solid var(--foreground);
@@ -271,8 +285,8 @@ button.stop:active {
   z-index: 1;
   padding: 1px 6px;
   border-radius: 8px;
-  background: var(--hot);
-  color: #fff;
+  background: var(--to-pack-tag, var(--hot));
+  color: var(--to-pack-ink, #fff);
   font-size: 11.5px;
   line-height: 15px;
   font-weight: 800;
@@ -540,7 +554,7 @@ button.stop:active {
 /* Said aloud everywhere; written only where there is room. */
 .forLook {
   display: none;
-  color: var(--hot);
+  color: var(--to-pack-words, var(--hot));
   font-size: 12px;
   line-height: 15px;
   font-weight: 800;
@@ -865,7 +879,7 @@ button.stop:active {
 .missing > svg {
   box-sizing: content-box;
   padding: 3px;
-  border: 2.5px solid var(--hot);
+  border: 2.5px solid var(--to-pack, var(--hot));
   border-radius: 50%;
   background: #fff;
 }

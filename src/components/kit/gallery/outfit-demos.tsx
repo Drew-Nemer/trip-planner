@@ -291,7 +291,7 @@ export function DressingRoom() {
                     on="curtain"
                     name={on.whole}
                     packed={packed.includes(on.id)}
-                    onClick={() => {}}
+                    onClick={() => pack(on.id, !packed.includes(on.id))}
                   >
                     <GarmentPicture
                       shape={on.shape}
@@ -308,7 +308,7 @@ export function DressingRoom() {
                   on="curtain"
                   name="Pearl necklace"
                   packed={packed.includes("necklace")}
-                  onClick={() => {}}
+                  onClick={() => pack("necklace", !packed.includes("necklace"))}
                 >
                   <GarmentPicture shape="jewellery" color="#c9a13b" size={42} />
                 </PieceTile>
