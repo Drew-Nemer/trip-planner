@@ -22,11 +22,14 @@ const STILL_MS = 140;
 export function useDays({
   count,
   opensOn,
+  holds,
   calm,
   move,
 }: {
   count: number;
   opensOn: number;
+  /** Something lies over the day in view: it stays until that is done. */
+  holds: boolean;
   /** Turns the page at once instead of sliding there. */
   calm: boolean;
   move: (at: number, column: number) => void;
@@ -82,11 +85,11 @@ export function useDays({
   useBrowserLayoutEffect(() => {
     if (awake) jumpTo(now.current);
   }, [awake, jumpTo]);
-  // Another day was asked for: today, once the phone has said which that is,
-  // or the day the calendar was left on.
+  // Another day was asked for: today, once the phone has said which that is or
+  // a night has passed, or the day the calendar was left on.
   useBrowserLayoutEffect(() => {
-    if (awake && opensOn !== now.current) jumpTo(opensOn);
-  }, [awake, opensOn, jumpTo]);
+    if (awake && !holds && opensOn !== now.current) jumpTo(opensOn);
+  }, [awake, holds, opensOn, jumpTo]);
 
   useEffect(() => {
     const box = days.current;
