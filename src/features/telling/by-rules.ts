@@ -120,6 +120,11 @@ const ASKINGS: Asking[] = [
     (things, bag) => [isIn(things, bag)],
   ],
   [
+    // "Put the boots in the tote" says where they go, not that they are there.
+    new RegExp(`^put (.+?) in(?:to)? ${OUR} (.+)$`, "i"),
+    (things, bag) => [packs(things, bag)],
+  ],
+  [
     on(`(?:put|threw|stuck|tossed) (.+?) in(?:to)? ${OUR} (.+)`),
     (things, bag) => [isIn(things, bag)],
   ],

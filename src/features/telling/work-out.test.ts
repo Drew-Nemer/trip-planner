@@ -154,6 +154,14 @@ describe("things", () => {
       ["pack Gloves, sam", "pack Snacks, shared"],
     ],
     ["pack the red dress in the carry-on", ["Red dress to Carry-on"]],
+    ["put Sam's wool hat in the carry-on", ["Wool hat to Carry-on"]],
+    ["put the wool hat in the carry-on", ["Wool hat to Carry-on"]],
+    [
+      "put the boots in the carry-on",
+      [
+        "Black boots to Carry-on | Snow boots to Carry-on | pack Boots, ann, Carry-on",
+      ],
+    ],
     ["I packed the red dress", ["in Red dress"]],
     [
       "I packed my boots",

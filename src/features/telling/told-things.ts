@@ -113,18 +113,32 @@ export const pack: Way<"pack"> = (
     });
     const found = thingsCalled(thing.name, facts.things, owner);
     if (!isPacked) {
-      const same = found.find(
-        (item) =>
-          nameKey(item.name) === nameKey(thing.name) &&
-          item.person_id === owner,
+      const named = found.filter(
+        ({ name }) => nameKey(name) === nameKey(thing.name),
       );
-      if (!same) rows.push({ said: thing.said, may: [make()] });
-      else if (inBag && same.bag_id !== inBag.id) {
-        rows.push({
-          said: thing.said,
-          may: [{ do: "place", items: [same], bag: inBag }],
-        });
-      } else there.push(same.name);
+      const same = named.filter(({ person_id }) => person_id === owner);
+      if (!inBag) {
+        if (same.length > 0) there.push(same[0].name);
+        else rows.push({ said: thing.said, may: [make()] });
+        continue;
+      }
+      // Into a bag goes what is on the list, whoever it belongs to. Only what
+      // isn't there is new.
+      const place = (items: PackingItem[]): Step => ({
+        do: "place",
+        items,
+        bag: inBag,
+      });
+      const known = same.length > 0 ? same : named;
+      const elsewhere = (known.length > 0 ? known : found).filter(
+        ({ bag_id }) => bag_id !== inBag.id,
+      );
+      if (known.length === 0) {
+        const like = elsewhere.slice(0, MOST - 1).map((item) => place([item]));
+        rows.push({ said: thing.said, may: [...like, make()] });
+      } else if (elsewhere.length > 0) {
+        rows.push(whichOf(thing.said, elsewhere, place));
+      } else there.push(known[0].name);
       continue;
     }
     const tick = (items: PackingItem[]): Step => ({

@@ -111,6 +111,10 @@ describe("what is told of things", () => {
       ["packed in blue suitcase: the toothbrush"],
     ],
     [
+      "put the toothbrush in the blue suitcase",
+      ["pack in blue suitcase: the toothbrush"],
+    ],
+    [
       "pack sunscreen in the carry-on and a hat",
       ["pack in carry-on: sunscreen", "pack: a hat"],
     ],
