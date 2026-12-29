@@ -153,6 +153,26 @@ describe("what a model reads", () => {
     `);
   });
 
+  it("keeps one plan of two when the first hour was taken back", async () => {
+    const museum = (startsAt: string) =>
+      item("museum", {
+        do: "plan",
+        what: "Museum",
+        day: "2027-03-06",
+        startsAt,
+      });
+    const both = [museum("10:00"), museum("11:00")];
+    expect(
+      await rowsFor(
+        "museum saturday at ten, wait no make that eleven",
+        ...both,
+      ),
+    ).toEqual(["Museum, Sat, Mar 6, 11 AM"]);
+    expect(
+      await rowsFor("museum saturday at ten and again at eleven", ...both),
+    ).toHaveLength(2);
+  });
+
   it("leaves out what was never said", async () => {
     expect(
       await rowsFor(
