@@ -4,7 +4,12 @@ import Image from "next/image";
 import { LOOSE_TIMES, type LooseTime } from "@/features/itinerary/loose-time";
 import { toClock } from "@/features/itinerary/slots";
 import { OBJECTS } from "@/features/pictures/set";
-import { daysBetween, formatShortDay, formatTime, formatWeekday } from "@/lib/dates";
+import {
+  daysBetween,
+  formatShortDay,
+  formatTime,
+  formatWeekday,
+} from "@/lib/dates";
 import { ChipSelect } from "./chip-select";
 import {
   type Draft,
@@ -77,7 +82,7 @@ export function DayChip({
 }
 
 /** What the time button's choice is called in its list. */
-function valueOf(when: When | null): string {
+function choiceOf(when: When | null): string {
   if (when === null) return NONE;
   if ("at" in when) return String(when.at);
   return "part" in when ? when.part : when.by.says;
@@ -116,8 +121,12 @@ export function PlanChips({
       {day !== null && (
         <ChipSelect
           label="Time"
-          says={whenWords(when)}
-          value={valueOf(when)}
+          says={
+            isBooked && at !== null && length
+              ? fromTo(at, at + length)
+              : whenWords(when)
+          }
+          value={choiceOf(when)}
           groups={[
             {
               choices: [
@@ -142,7 +151,7 @@ export function PlanChips({
           onPick={(value) => onPick({ when: whenFrom(value, when) })}
         />
       )}
-      {at !== null && category !== "lodging" && (
+      {at !== null && category !== "lodging" && !isBooked && (
         <ChipSelect
           label="How long"
           says={length === null ? "How long?" : undefined}
@@ -192,6 +201,13 @@ export function PlanChips({
   );
 }
 
+/** "8:10 to 11:35 AM", or "11:10 AM to 1:35 PM" across noon. */
+function fromTo(from: number, to: number) {
+  const [start, end] = [from, to].map((at) => formatTime(toClock(at)));
+  const [clock, half] = start.split(" ");
+  return `${end.endsWith(half) ? clock : start} to ${end}`;
+}
+
 function nights(from: string, until: string) {
   const count = daysBetween(from, until);
   return count === 1 ? "1 night" : `${count} nights`;
@@ -214,7 +230,7 @@ export function KindRow({
           type="button"
           aria-pressed={one === kind}
           onClick={() => onPick(one)}
-          className="press flex min-h-14 cursor-pointer flex-col items-center gap-0.5 rounded-2xl border border-foreground/12 bg-white/70 py-1.5 text-[0.8125rem] font-bold hover:border-foreground/30 aria-pressed:border-2 aria-pressed:border-foreground aria-pressed:bg-white"
+          className="press flex min-h-14 cursor-pointer flex-col items-center gap-0.5 rounded-2xl border border-foreground/12 bg-glass-strong py-1.5 text-[0.8125rem] font-bold hover:border-foreground/30 aria-pressed:border-2 aria-pressed:border-foreground aria-pressed:bg-card"
         >
           <Image
             src={KIND_PICTURES[one]}

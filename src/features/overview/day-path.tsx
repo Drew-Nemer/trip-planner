@@ -2,9 +2,10 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Hanger } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
+import { useStartAdding } from "@/features/add-plan/adding";
 import { ACTIVITY_CATEGORIES } from "@/features/itinerary/categories";
 import { formatDrive } from "@/features/travel/timing";
 import { formatShortDay, formatTime } from "@/lib/dates";
@@ -78,7 +79,7 @@ export function DayPath({
   tones,
   today,
   planHref,
-  addPanel,
+  withSpaces,
 }: {
   day: string;
   /** The day's plans in the order they happen, maybes included. */
@@ -87,10 +88,11 @@ export function DayPath({
   /** Whether the day is today, when directions start from here. */
   today: boolean;
   planHref: string;
-  /** What a space opens to fill it. Without it the road has no spaces. */
-  addPanel?: ReactNode;
+  /** Free places on the road, which open the add panel. */
+  withSpaces: boolean;
 }) {
-  const spaces = !addPanel ? [] : plans.length === 0 ? OPEN_DAY : ["Add"];
+  const startAdding = useStartAdding();
+  const spaces = !withSpaces ? [] : plans.length === 0 ? OPEN_DAY : ["Add"];
   const columns = plans.length + spaces.length;
   const road = roadPath(columns);
   // A long day scrolls sideways, and opens on what is on now or next.
@@ -239,18 +241,16 @@ export function DayPath({
                 paddingTop: stopPoint(plans.length + index).y - SLOT / 2,
               }}
             >
-              <Sheet
-                title="Add a plan"
-                triggerLabel={`Add a plan for ${formatShortDay(day)}${plans.length === 0 ? `, ${label.toLowerCase()}` : ""}`}
-                triggerClassName="press grid size-16 shrink-0 cursor-pointer place-items-center rounded-full"
-                trigger={
-                  <span className="stop stop-maybe text-muted-foreground">
-                    <Plus className="size-5" aria-hidden />
-                  </span>
-                }
+              <button
+                type="button"
+                aria-label={`Add a plan for ${formatShortDay(day)}${plans.length === 0 ? `, ${label.toLowerCase()}` : ""}`}
+                className="press grid size-16 shrink-0 cursor-pointer place-items-center rounded-full"
+                onClick={() => startAdding({ day })}
               >
-                {addPanel}
-              </Sheet>
+                <span className="stop stop-maybe text-muted-foreground">
+                  <Plus className="size-5" aria-hidden />
+                </span>
+              </button>
               <p className="label-tiny w-full px-1 text-center text-muted-foreground">
                 {label}
               </p>

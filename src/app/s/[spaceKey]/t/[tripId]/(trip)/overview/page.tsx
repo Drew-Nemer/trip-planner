@@ -4,9 +4,9 @@ import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS, AREA_TINTS } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { PeopleRow } from "@/features/invite/people-panel";
 import { saveActivity } from "@/features/itinerary/actions";
-import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { beforeYouGo } from "@/features/itinerary/before-you-go";
 import { BeforeYouGoCard } from "@/features/itinerary/before-you-go-card";
 import { getTripChecks } from "@/features/itinerary/check-queries";
@@ -65,7 +65,7 @@ export default async function OverviewPage({ params }: Props) {
         spaceKey={spaceKey}
         tripId={tripId}
         tools={<TripTools spaceKey={spaceKey} tripId={tripId} />}
-        add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
+        add={<AddAnything page="trip" />}
       />
       <Overview params={params} />
     </>
@@ -208,7 +208,6 @@ async function Overview({ params }: Props) {
             goingHome ? `${packing.packed} of ${packing.total} packed` : null
           }
           onRepack={packFor.bind(null, spaceKey, tripId, "home")}
-          adding={await addingTo(spaceKey, tripId)}
           onAddPlace={
             stops.length === 0 && !over
               ? addPlace.bind(null, spaceKey, tripId)

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { looksOf, stopsOf, whoWalks } from "@/features/board/stops";
-import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
@@ -34,7 +34,7 @@ export default async function BoardPage({ params }: Props) {
         tripId={tripId}
         tools={<TripTools spaceKey={spaceKey} tripId={tripId} look="path" />}
         zoom={{ look: "path", days: "all" }}
-        add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
+        add={<AddAnything page="trip" />}
       />
       <PlanPanels spaceKey={spaceKey} tripId={tripId}>
         <WholeTrip params={params} />
@@ -45,7 +45,7 @@ export default async function BoardPage({ params }: Props) {
 
 async function WholeTrip({ params }: Props) {
   const { spaceKey, tripId } = await params;
-  const [trip, places, activities, links, items, people, adding, timings, now] =
+  const [trip, places, activities, links, items, people, timings, now] =
     await Promise.all([
       getTrip(spaceKey, tripId),
       listStops(spaceKey, tripId),
@@ -53,7 +53,6 @@ async function WholeTrip({ params }: Props) {
       getOutfitLinks(spaceKey, tripId),
       listPackingItems(spaceKey, tripId),
       listPeople(spaceKey),
-      addingTo(spaceKey, tripId),
       getPlanTimings(spaceKey, tripId),
       visitorNow(),
     ]);
@@ -80,7 +79,6 @@ async function WholeTrip({ params }: Props) {
   return (
     <TripPath
       tripId={tripId}
-      adding={adding}
       days={days}
       places={parts.map(({ name, from, to }) => ({
         name,

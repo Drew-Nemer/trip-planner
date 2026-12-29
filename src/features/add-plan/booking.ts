@@ -1,9 +1,5 @@
-import {
-  DAY_MINUTES,
-  toClock,
-  toMinutes,
-} from "@/features/itinerary/slots";
 import type { ReadPlan } from "@/features/confirmations/read";
+import { DAY_MINUTES, toClock, toMinutes } from "@/features/itinerary/slots";
 import { categoryFor, type Draft, kindOf, type Picks } from "./draft";
 
 /** What a booking says, as if it had been picked by hand. */

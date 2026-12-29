@@ -11,6 +11,13 @@ import { type Inserted, insertPlan } from "@/features/itinerary/insert-plan";
 import { readByAMeal } from "@/features/itinerary/loose-time";
 import { addOutfit } from "@/features/outfits/actions";
 import { placeAtEnd } from "@/features/outfits/place";
+import {
+  addFromTrip,
+  addPackingItems,
+  addToBag,
+} from "@/features/packing/actions";
+import { legOf } from "@/features/packing/leg";
+import { parseQuickAdd } from "@/features/packing/quick-add";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
@@ -108,4 +115,49 @@ export async function startLook(
     that.flatMap(({ day_place }) => day_place ?? []),
   );
   return addOutfit(spaceKey, tripId, { day: on, place }, personId, name);
+}
+
+/**
+ * Puts what was typed on the packing list, or in a bag, and returns the
+ * things that are new, so they can be taken off again. On the way home it is
+ * something got on the trip.
+ */
+export async function addThings(
+  spaceKey: string,
+  tripId: string,
+  who: string | null,
+  bagId: string | null,
+  input: string,
+): Promise<string[]> {
+  const trip = await getTrip(spaceKey, tripId);
+  const listed = async () =>
+    unwrap(
+      await db(spaceKey)
+        .from("packing_items")
+        .select("id, name")
+        .eq("trip_id", trip.id),
+    );
+  const before = new Set((await listed()).map((thing) => thing.id));
+  if (legOf(trip) === "home") {
+    await addFromTrip(spaceKey, tripId, who, bagId, input);
+  } else if (bagId) {
+    await addToBag(spaceKey, tripId, who, bagId, input);
+  } else {
+    await addPackingItems(spaceKey, tripId, who, input);
+  }
+  // By name as well, in case someone else added something just now.
+  const typed = parseQuickAdd(input).map(({ name }) => name.toLowerCase());
+  return (await listed())
+    .filter((thing) => !before.has(thing.id))
+    .filter(({ name }) =>
+      typed.some((one) => one.startsWith(name.toLowerCase())),
+    )
+    .map((thing) => thing.id);
+}
+
+/** Undo for `addThings`. */
+export async function takeThingsOut(spaceKey: string, thingIds: string[]) {
+  const ids = z.array(id).min(1).max(200).parse(thingIds);
+  unwrap(await db(spaceKey).from("packing_items").delete().in("id", ids));
+  refresh();
 }

@@ -147,8 +147,7 @@ export function DueChip({
   const last = days.at(-1) ?? today;
   const far = addDays(today, FAR);
   const before = addDays(days[0], -1);
-  const near =
-    last < today ? [today] : eachDay(today, last < far ? last : far);
+  const near = last < today ? [today] : eachDay(today, last < far ? last : far);
   const choices = [...new Set([...near, ...(due ? [due] : [])])].sort();
   const words = (day: string) =>
     day === today
@@ -167,7 +166,10 @@ export function DueChip({
           ? [
               {
                 choices: [
-                  { value: `before ${before}`, label: "The day before the trip" },
+                  {
+                    value: `before ${before}`,
+                    label: "The day before the trip",
+                  },
                 ],
               },
             ]

@@ -1,6 +1,5 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   type ReactNode,
@@ -10,14 +9,14 @@ import {
   useState,
 } from "react";
 import { shownPart } from "@/features/navigation/shown-part";
+import { keptIn } from "@/features/navigation/trip-place";
 import {
-  type Adds,
+  type Asked,
   DraftContext,
   HostContext,
   type ShownDraft,
   type Start,
   StartContext,
-  useStartAdding,
 } from "./adding";
 
 /**
@@ -26,16 +25,29 @@ import {
  * on the next one.
  */
 export function AddHost({
+  tripId,
   panel,
   children,
 }: {
+  tripId: string;
   /** The `AddPanel`, which may arrive after the page. */
   panel: ReactNode;
   children: ReactNode;
 }) {
-  const [asked, setAsked] = useState<Start | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
   const [draft, show] = useState<ShownDraft | null>(null);
-  const start = useCallback((to: Start = {}) => setAsked({ ...to }), []);
+  const start = useCallback(
+    (to: Start = {}) => {
+      const kept = keptIn(tripId);
+      setAsked({
+        adds: "plan",
+        near: to.gap?.day ?? to.day ?? kept.day,
+        who: kept.who,
+        ...to,
+      });
+    },
+    [tripId],
+  );
   const close = useCallback(() => setAsked(null), []);
   const hosting = useMemo(() => ({ asked, close, show }), [asked, close]);
 
@@ -44,12 +56,16 @@ export function AddHost({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the path says when
   useEffect(() => close, [pathname, close]);
 
-  // The panel covers the foot of the page, so the plan being typed is brought
-  // up beside it.
+  // The panel covers a good part of the page, so the plan being typed is
+  // brought up to where it can be seen.
   const at = draft && `${draft.day} ${draft.at}`;
   useEffect(() => {
     if (!at) return;
-    shownPart("draft")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    shownPart("draft")?.scrollIntoView({
+      block: "start",
+      behavior: calm ? "auto" : "smooth",
+    });
   }, [at]);
 
   return (
@@ -57,21 +73,5 @@ export function AddHost({
       <DraftContext value={draft}>{children}</DraftContext>
       <HostContext value={hosting}>{panel}</HostContext>
     </StartContext>
-  );
-}
-
-/** The one button that adds, at the end of the title strip. */
-export function AddPlus({ adds = "plan" }: { adds?: Adds }) {
-  const start = useStartAdding();
-  return (
-    <button
-      type="button"
-      aria-label="Add"
-      aria-haspopup="dialog"
-      className="strip-tool strip-add w-11 justify-center rounded-[0.875rem] px-0"
-      onClick={() => start({ adds })}
-    >
-      <Plus className="size-5.5" strokeWidth={2.4} aria-hidden />
-    </button>
   );
 }

@@ -1,0 +1,200 @@
+/* The panel behind the plus. On a phone it stands at the foot of the screen,
+   on the keyboard while that is up; on a computer it hangs under the plus. */
+.panel {
+  --edge: 0.625rem;
+  position: fixed;
+  inset: auto 0 calc(var(--edge) + max(var(--keyboard, 0px), var(--foot))) 0;
+  --foot: env(safe-area-inset-bottom, 0px);
+  width: min(100% - 2 * var(--edge), 26rem);
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: var(--foreground);
+}
+.panel[open] {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5rem;
+  animation: rise 200ms cubic-bezier(0.2, 0.8, 0.3, 1.05);
+}
+.panel::backdrop {
+  background: rgb(17 17 20 / 0.12);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  max-height: calc(
+    var(--seen, 100dvh) -
+    5rem -
+    env(safe-area-inset-top, 0px) -
+    var(--foot)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.75rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 1.625rem;
+  background: color-mix(in srgb, var(--glass-solid) 88%, transparent);
+  box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+}
+
+.line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.625rem;
+  padding: 0.375rem 0.4375rem;
+  border: 2.5px solid var(--foreground);
+  border-radius: 1.1875rem;
+  background: var(--card);
+}
+.line input {
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.375rem;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.line input::placeholder {
+  color: var(--muted-foreground);
+  font-weight: 500;
+  opacity: 1;
+}
+.add,
+.paste {
+  flex: none;
+  min-width: 4rem;
+  height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.875rem;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.add {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.add:disabled {
+  opacity: 0.6;
+}
+.paste {
+  background: var(--secondary);
+}
+.add:focus-visible,
+.paste:focus-visible,
+.adds button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.adds {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+.adds button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 5rem;
+  border: 2.5px solid transparent;
+  border-radius: 1.1875rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.adds button:hover {
+  background: var(--accent);
+}
+.adds button[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--card);
+}
+.adds img {
+  width: auto;
+  height: 2.75rem;
+}
+
+.done p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-left: 1rem;
+  border-radius: 1rem;
+  background: #111114;
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.done span {
+  flex: 1;
+  min-width: 0;
+  padding-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.done button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 1rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.done button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+
+@media (width >= 64rem) {
+  .panel {
+    inset: calc(var(--frame-top) + 0.625rem) 0.75rem auto auto;
+    margin: 0;
+  }
+  .panel[open] {
+    flex-direction: column;
+  }
+  .panel::backdrop {
+    background: rgb(14 16 32 / 0.06);
+  }
+  .card {
+    max-height: calc(100dvh - var(--frame-top) - 5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel[open] {
+    animation: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .card {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

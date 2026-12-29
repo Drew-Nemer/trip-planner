@@ -34,7 +34,7 @@ export function ChipSelect({
       </option>
     ));
   return (
-    <span className="relative inline-flex h-11 max-w-full items-center gap-1.5 rounded-2xl border border-foreground/12 bg-white/70 pr-2.5 pl-3.5 text-[0.95rem] font-bold whitespace-nowrap has-hover:border-foreground/30 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+    <span className="relative inline-flex h-11 max-w-full items-center gap-1.5 rounded-2xl border border-foreground/12 bg-glass-strong pr-2.5 pl-3.5 text-[0.95rem] font-bold whitespace-nowrap has-hover:border-foreground/30 has-focus-visible:ring-2 has-focus-visible:ring-ring">
       <span className="as-typed truncate" aria-hidden>
         {says ?? all.find((one) => one.value === value)?.label}
       </span>
