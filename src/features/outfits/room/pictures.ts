@@ -8,7 +8,6 @@ import floor from "./pictures/floor.webp";
 import lockClosed from "./pictures/lock-closed.webp";
 import lockOpen from "./pictures/lock-open.webp";
 import podium from "./pictures/podium.webp";
-import mountains from "./pictures/view-mountains.webp";
 import wall from "./pictures/wall.png";
 import frame from "./pictures/window.webp";
 
@@ -29,6 +28,3 @@ export const ROOM = {
 
 /** The brass padlock: a look that is ready, and one that can be changed. */
 export const LOCK = { closed: lockClosed.src, open: lockOpen.src } as const;
-
-/** What can be seen through the window. */
-export const VIEWS = { mountains: mountains.src } as const;

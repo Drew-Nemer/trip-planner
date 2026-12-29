@@ -224,6 +224,76 @@ describe("undo for the lock", () => {
   });
 });
 
+describe("undo of packing", () => {
+  const out = { bag_id: null, bag: null, pocket: null, packed: false };
+  const inIt = { bag_id: "teal", bag: "Suitcase", pocket: null, packed: true };
+  const put = (each: PackingItem, where: typeof out | typeof inIt) => ({
+    ...each,
+    ...where,
+  });
+
+  it("takes out what was put in, and puts back what was taken out", () => {
+    const before = [{ id: "top", ...out }];
+    const last = lastStep(
+      [{ bagged: before }],
+      [put(top, inIt)],
+      wearing("top"),
+    );
+    expect(last?.reversal).toMatchObject({ bagged: before });
+    expect(last && undoLabel(last.reversal)).toBe(
+      "Undo, Black turtleneck out of the bag",
+    );
+    const again = lastStep(
+      [{ bagged: [{ id: "top", ...inIt }] }],
+      [put(top, out)],
+      wearing("top"),
+    );
+    expect(again && undoLabel(again.reversal)).toBe(
+      "Undo, Black turtleneck back in the bag",
+    );
+  });
+
+  it("is one step for a whole look, and only for what moved", () => {
+    const all = closet.map((each) => put(each, inIt));
+    const steps: Step[] = [
+      { bagged: closet.map(({ id }) => ({ id, ...out })) },
+    ];
+    const last = lastStep(steps, all, wearing("top", "coat"));
+    expect(last?.rest).toEqual([]);
+    expect(last && undoLabel(last.reversal)).toBe(
+      "Undo, 3 pieces out of the bag",
+    );
+    const one = lastStep(
+      steps,
+      [put(top, out), put(other, out), put(coat, inIt)],
+      wearing("top"),
+    );
+    expect(one?.reversal).toMatchObject({ bagged: [{ id: "coat" }] });
+  });
+
+  it("names the bag when a packed piece only changed bags", () => {
+    const last = lastStep(
+      [{ bagged: [{ id: "top", ...inIt }] }],
+      [{ ...put(top, inIt), bag_id: "tote", bag: "Tote" }],
+      wearing("top"),
+    );
+    expect(last && undoLabel(last.reversal)).toBe(
+      "Undo, Black turtleneck back to Suitcase",
+    );
+  });
+
+  it("doesn't stand in the way of keeping both", () => {
+    const steps: Step[] = [
+      wore(["top"]),
+      { bagged: [{ id: "other", ...out }] },
+    ];
+    expect(lastSwap(steps, closet, wearing("other"), 1)).toEqual({
+      off: ["top"],
+      on: ["other"],
+    });
+  });
+});
+
 describe("undo of something typed", () => {
   it("says which new pieces go off the packing list too", () => {
     const steps: Step[] = [{ worn: ["top"], choice: 1, made: ["coat"] }];
