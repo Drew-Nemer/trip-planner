@@ -101,7 +101,12 @@ describe("running late", () => {
       "11:10",
       15,
     );
-    expect(result).toEqual({ moves: [], troubles: [], tight: [] });
+    expect(result).toEqual({
+      moves: [],
+      troubles: [],
+      tight: [],
+      skip: null,
+    });
   });
 
   it("stops as soon as the rest of the day fits again", () => {
@@ -135,6 +140,7 @@ describe("running late", () => {
     expect(result).toEqual({
       moves: [],
       tight: [],
+      skip: null,
       troubles: [
         {
           why: "booked",
@@ -156,6 +162,61 @@ describe("running late", () => {
     expect(late(dinner, "18:30", 15, known).troubles).toMatchObject([
       { arrive: "19:05" },
     ]);
+  });
+
+  it("leaves out a walk rather than moving it on top of a booking", () => {
+    const morning = [
+      plan("walk", "09:40", { end_time: "10:20" }),
+      plan("museum", "10:30", { status: "booked" }),
+      plan("lunch", "13:00"),
+    ];
+    expect(late(morning, "09:30", 45)).toEqual({
+      moves: [],
+      troubles: [],
+      tight: [],
+      skip: {
+        id: "walk",
+        title: "walk",
+        makes: { title: "museum", at: "10:30" },
+      },
+    });
+    // Ten minutes late, the walk just begins later.
+    expect(late(morning, "09:30", 10)).toMatchObject({ skip: null });
+    // Late either way, but by ten minutes rather than fifty.
+    expect(late(morning, "09:30", 60)).toMatchObject({
+      moves: [],
+      troubles: [{ id: "museum", arrive: "10:40" }],
+      skip: { id: "walk", makes: null },
+    });
+  });
+
+  it("keeps the walk when the train is gone without it, too", () => {
+    const train = { category: "travel", travel_mode: "train" } as const;
+    const result = late(
+      [
+        plan("walk", "09:40", { end_time: "10:20" }),
+        plan("Train", "10:30", train),
+      ],
+      "09:30",
+      60,
+    );
+    expect(result.skip).toBe(null);
+    expect(starts(result)).toEqual(["walk 10:40"]);
+  });
+
+  it("leaves out only the last one before it, and moves the others", () => {
+    const result = late(
+      [
+        plan("coffee", "09:40", { end_time: "10:00" }),
+        plan("walk", "10:00", { end_time: "11:00" }),
+        plan("museum", "11:00", { status: "booked" }),
+      ],
+      "09:30",
+      30,
+    );
+    expect(result.skip?.id).toBe("walk");
+    expect(starts(result)).toEqual(["coffee 10:10"]);
+    expect(result.troubles).toEqual([]);
   });
 
   it("does not run a booked plan on when it is under way", () => {
@@ -337,7 +398,12 @@ describe("running late", () => {
       "18:00",
       30,
     );
-    expect(result).toEqual({ moves: [], troubles: [], tight: [] });
+    expect(result).toEqual({
+      moves: [],
+      troubles: [],
+      tight: [],
+      skip: null,
+    });
   });
 });
 

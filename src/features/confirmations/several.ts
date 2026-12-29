@@ -1,16 +1,18 @@
 import type { ActivityCategory } from "@/lib/database.types";
 import type { Around } from "./dates";
-import { type ReadPlan, readConfirmation } from "./read";
+import { isTable, OUTING, type ReadPlan, readConfirmation } from "./read";
 
 /** More pieces than this are read as fewer, longer ones. */
 const MOST_PIECES = 60;
 
-const TABLE =
-  /\b(?:table for|party of(?! \d+ or)|your table|dinner reservation|opentable|resy)\b/i;
+/** What a hotel's letter says as well, which is no table that was booked. */
+const HOUSE =
+  /\b(?:party of \d+ or|nights?|rooms?|suites?|check-?(?:in|out))\b/i;
+const SELLS_TABLES = /\b(?:opentable|resy|your table)\b/i;
 
 /** How a letter begins, which is where the next one starts. */
 const OPENING =
-  /^.{0,60}\b(?:subject:|from:|thank you|thanks|welcome|your|confirm(?:ed|ation)|reservation|booking|itinerary|receipt|e-?ticket|opentable|resy)(?![a-z])/i;
+  /^(?:.{0,60}\n)?.{0,60}\b(?:subject:|from:|thank you|thanks|welcome|your|confirm(?:ed|ation)|reservation|booking|itinerary|receipt|e-?ticket|opentable|resy)(?![a-z])/i;
 
 /**
  * Whether a piece of a paste is surely a booking by itself. The small print of
@@ -24,9 +26,12 @@ const SURELY: Partial<
     /^(?:Flight|Train) to /.test(title) || start_time !== null,
   lodging: ({ title, end_day }) =>
     end_day !== null && title !== "Place to stay",
-  food: ({ start_time }, text) => start_time !== null && TABLE.test(text),
-  activity: ({ confirmation, entry }) =>
-    confirmation !== null && entry !== null,
+  food: ({ start_time }, text) =>
+    start_time !== null &&
+    (SELLS_TABLES.test(text) || (isTable(text) && !HOUSE.test(text))),
+  activity: ({ confirmation, entry, start_time }, text) =>
+    confirmation !== null &&
+    (entry !== null || (start_time !== null && OUTING.test(text))),
 };
 
 const isSure = (plan: ReadPlan, text: string) =>
@@ -63,19 +68,26 @@ function readPieces(pieces: string[], gap: string, around: Around): ReadPlan[] {
     const plans = readConfirmation(text, around)?.plans ?? [];
     return plans.some((plan) => isSure(plan, text)) ? plans : [];
   };
-  let best: { at: number; score: number } | null = null;
+  let best: { at: number; score: number; opens: boolean } | null = null;
   // From the end, so what stands between two bookings goes with the first,
-  // unless the second would miss its number, its hours or its opening.
+  // unless the second would miss its number, its hours or its opening. An
+  // opening can be two pieces: the seller's name, and then the thanks.
   for (let at = pieces.length - 1; at > 0; at--) {
     const second = read(at, pieces.length);
     if (second.length === 0) continue;
     const first = read(0, at);
     if (!first.some((one) => second.every((two) => areTwo(one, two)))) continue;
-    const score =
-      detailsIn(first) +
-      detailsIn(second) +
-      (OPENING.test(pieces[at].trim()) ? 1.5 : 0);
-    if (!best || score > best.score) best = { at, score };
+    const opens = OPENING.test(pieces[at].trim());
+    const score = detailsIn(first) + detailsIn(second) + (opens ? 1.5 : 0);
+    const isSameOpening: boolean =
+      opens && best?.opens === true && best.at === at + 1;
+    if (
+      !best ||
+      score > best.score ||
+      (isSameOpening && score === best.score)
+    ) {
+      best = { at, score, opens };
+    }
   }
   if (!best) {
     return readConfirmation(pieces.join(gap), around)?.plans ?? [];
