@@ -96,20 +96,22 @@ export function AllBags({
         </div>
       )}
 
-      <div className="mt-8 mb-4 flex min-h-11 items-center justify-between gap-3">
-        <h2 className="min-w-0 font-display text-3xl leading-9">
-          {bags.length === 0
-            ? "No bags yet"
-            : loose.length > 0
-              ? `${loose.length} in no bag`
-              : all.length > 0
-                ? "Everything has a bag"
-                : "Nothing to pack yet"}
-        </h2>
-        <AddBag people={people} />
-      </div>
-
-      {all.length === 0 && !typing.open && empty}
+      {all.length === 0 && !typing.open ? (
+        empty
+      ) : (
+        <div className="mt-8 mb-4 flex min-h-11 items-center justify-between gap-3">
+          <h2 className="min-w-0 font-display text-3xl leading-9">
+            {bags.length === 0
+              ? "No bags yet"
+              : loose.length > 0
+                ? `${loose.length} in no bag`
+                : all.length > 0
+                  ? "Everything has a bag"
+                  : "Nothing to pack yet"}
+          </h2>
+          <AddBag people={people} />
+        </div>
+      )}
       <ul className={styles.quilt}>
         {loose.map((item) => (
           <li key={item.id}>
