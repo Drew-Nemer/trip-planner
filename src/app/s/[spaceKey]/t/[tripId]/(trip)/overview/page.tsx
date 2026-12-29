@@ -11,7 +11,7 @@ import { beforeYouGo } from "@/features/itinerary/before-you-go";
 import { BeforeYouGoCard } from "@/features/itinerary/before-you-go-card";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary, byTime, stayName } from "@/features/itinerary/days";
-import { mapLink, mapQuery } from "@/features/itinerary/maps";
+import { directionsLink, mapLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { TripTools } from "@/features/navigation/trip-tools";
@@ -19,10 +19,7 @@ import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { addPlace } from "@/features/overview/actions";
 import { AreaRow } from "@/features/overview/area-row";
 import { DayRows } from "@/features/overview/day-rows";
-import {
-  directionsFromHere,
-  type PlanView,
-} from "@/features/overview/plan-view";
+import type { PlanView } from "@/features/overview/plan-view";
 import { dayReadiness } from "@/features/overview/readiness";
 import { tripStage } from "@/features/overview/timeline";
 import { TripStanding } from "@/features/overview/trip-standing";
@@ -38,6 +35,8 @@ import { addTodo } from "@/features/todos/actions";
 import { listTodos } from "@/features/todos/queries";
 import { TodoRow } from "@/features/todos/todo-row";
 import { getPlanTimings } from "@/features/travel/queries";
+import { reachedBy } from "@/features/travel/spare";
+import { journeyWords } from "@/features/travel/timing";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -151,11 +150,12 @@ async function Overview({ params }: Props) {
         status: activity.status,
         category: activity.category,
         mapHref: place && mapLink(place),
-        directionsHref: place && directionsFromHere(place),
+        directionsHref:
+          place &&
+          directionsLink(null, place, reachedBy(activity, trip.travel_mode)),
         drive: timing
           ? {
-              minutes: timing.travelMinutes,
-              from: timing.from,
+              words: journeyWords(timing, timing.from),
               leaveBy: timing.leaveBy,
               getReadyBy: timing.getReadyBy,
             }
