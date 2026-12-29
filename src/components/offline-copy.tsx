@@ -87,13 +87,14 @@ export function OfflineCopy() {
   );
   const asked = isTakenOver && search.has(SAVED_PARAM);
   const savedAt = useSavedAt(asked ? open : null);
-  const ticks = waitingIn(useTicks(spaceKey).ticks).length;
+  const ticks = waitingIn(useTicks(spaceKey).ticks);
+  const ticked = new Set(ticks.map(({ itemId }) => itemId));
   const others = useSyncExternalStore(
     followOutboxes,
-    () => countWaiting(spaceKey),
+    () => countWaiting(spaceKey, ticked),
     () => 0,
   );
-  const toSend = ticks + others;
+  const toSend = ticks.length + others;
   const late = useLasting(toSend > 0, LATE_MS);
   const copy = useCopyShown(open);
   const isCopy = useLasting(copy !== null, COPY_SHOWN_MS);

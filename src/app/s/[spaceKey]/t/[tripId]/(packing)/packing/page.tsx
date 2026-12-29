@@ -45,6 +45,8 @@ type Props = {
 export default async function PackingPage({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const query = await searchParams;
+  // Taken before anything is read, so what is saved meanwhile counts as newer.
+  const readAt = new Date().toISOString();
   const [trip, listed, people, linked, { saved, onTrip }, plans, scene] =
     await Promise.all([
       getTrip(spaceKey, tripId),
@@ -129,6 +131,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
         starts={trip.start_date}
         ends={trip.end_date}
         leg={leg}
+        readAt={readAt}
         items={items}
         gone={notComing(listed, leg)}
         bags={bags}
