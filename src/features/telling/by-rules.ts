@@ -1,0 +1,488 @@
+/**
+ * Reads what was typed or dictated without asking anyone: which plans it
+ * tells of, what is to be packed, what is packed, and what changes. It runs on
+ * the phone and costs nothing. What it can't make out it says so, and it never
+ * guesses past the words.
+ */
+import { readAddress } from "@/features/add-plan/address-in-line";
+import { type Around, readDay } from "@/features/add-plan/day-in-line";
+import { readLine } from "@/features/add-plan/line";
+import type { LooseTime } from "@/features/itinerary/loose-time";
+import { guessActivityCategory } from "@/features/itinerary/quick-add";
+import type { Meaning, Meant } from "./meant";
+import { asLine, plainTimes, withoutFillers } from "./spoken";
+
+/** Between sentences, and where "then" starts the next thing. */
+const SENTENCES =
+  /(?<!\b(?:st|mt|dr|mr|mrs|ms|rd|ave|vs|no))(?:[.!]+|(?<=\?))(?=\s|$)|[;\n]+|,?\s+(?:and\s+)?then,?\s+/i;
+/** Between things in one sentence, which may still be one thing. */
+const PARTS =
+  /(\s*,\s*(?:(?:and|but|plus|also)\s+)*|\s+(?:and|but|plus)\s+(?:also\s+)?)/i;
+
+const I = "(?:(?:i|we)(?:'ve|'m|'re|'ll| have| am| are| had| will)?\\s+)?";
+const JUST = "(?:(?:already|also|just|both|finally|still|now)\\s+)*";
+const OUR = "(?:the|my|our)";
+
+const on = (words: string) => new RegExp(`^${I}${JUST}${words}$`, "i");
+
+/** What needs doing before a trip, as against what is a plan. */
+const CHORES =
+  "call|email|text|phone|message|book|reserve|order|buy|print|charge|pay|ask|find|renew|confirm|return|mail|ship|send|schedule|wash|clean|water|download|check (?!in\\b|out\\b)|look up|look into|figure out|tell|sign up|fill (?:out|up|in)|set up|update|cancel|pick up|drop off|refill|make sure|let \\w+ know";
+
+type Asking = [RegExp, (...found: string[]) => Meaning[]];
+
+const packs = (things: string, bag?: string): Meaning => ({
+  do: "pack",
+  things,
+  ...(bag && { bag }),
+});
+const isIn = (things: string, bag?: string): Meaning => ({
+  ...packs(things, bag),
+  do: "pack",
+  things,
+  isPacked: true,
+});
+
+/** Tried in this order, so "don't forget" is packing and not forgetting. */
+const ASKINGS: Asking[] = [
+  // To pack.
+  [
+    on(
+      `(?:need|have|want|got|going|remember|don't (?:let me )?forget|do not forget|make sure|remind me)(?: me)? (?:to )?(?:pack|bring) (.+?)(?: in(?:to)? ${OUR} (.+))?`,
+    ),
+    (things, bag) => [packs(things, bag)],
+  ],
+  [
+    on(`(?:pack|packing|bring|bringing) (.+?)(?: in(?:to)? ${OUR} (.+))?`),
+    (things, bag) => [packs(things, bag)],
+  ],
+  [
+    /^(?:don't (?:let me )?forget|do not forget|remember)(?: about)? (?!to\b)(.+)$/i,
+    (things) => [packs(things)],
+  ],
+  [
+    new RegExp(`^(?:add|put) (.+?) (?:to|on) ${OUR} (?:packing )?list$`, "i"),
+    (things) => [packs(things)],
+  ],
+  [
+    /^(?:(?:things )?to pack|packing list)\s*:?\s+(.+)$/i,
+    (things) => [packs(things)],
+  ],
+  [on("need (?!to\\b)(.+)"), (things) => [packs(things)]],
+
+  // Reached. "Check in at 4" is a plan, "checked in" is done.
+  [
+    on("checked in(?: (?:to|at|into) (.+?))?(?: (?:now|already))?"),
+    (what) => [{ do: "reach", step: "check-in", ...(what && { what }) }],
+  ],
+  [
+    on("checked out(?: (?:of|from) (.+?))?(?: (?:now|already))?"),
+    (what) => [{ do: "reach", step: "check-out", ...(what && { what }) }],
+  ],
+  [
+    on(
+      "(?:arrived|got here|got there|made it|landed|here|there)(?: safely)?(?: (?:here|there))?(?: (?:at|in|to) (.+?))?(?: (?:now|already|finally))?",
+    ),
+    (what) => [{ do: "reach", step: "here", ...(what && { what }) }],
+  ],
+
+  // Not in the bag yet, or not any more.
+  [
+    /^(.+?) (?:isn't|aren't|is not|are not|hasn't been|haven't been|still (?:isn't|aren't)) (?:packed|in the bag)(?: yet)?$/i,
+    (things) => [{ do: "unpack", things }],
+  ],
+  [
+    /^(?:i|we)(?: still)? (?:haven't|have not|didn't|did not)(?: yet)? pack(?:ed)? (.+?)(?: yet)?$/i,
+    (things) => [{ do: "unpack", things }],
+  ],
+  [on("unpack(?:ed)? (.+)"), (things) => [{ do: "unpack", things }]],
+  [
+    on(
+      `(?:took|take) (.+?) (?:back )?out(?: of ${OUR} (?:bag|suitcase|carry-on|backpack))?`,
+    ),
+    (things) => [{ do: "unpack", things }],
+  ],
+
+  // In the bag.
+  [
+    on(`packed (?:up )?(?!lunch|dinner)(.+?)(?: in(?:to)? ${OUR} (.+))?`),
+    (things, bag) => [isIn(things, bag)],
+  ],
+  [
+    /^(.+?)(?: is| are|'s|'re| has been| have been| got)(?: all| already| now)* packed(?: up| already| now)*$/i,
+    (things) => [isIn(things)],
+  ],
+  [
+    new RegExp(
+      `^(.+?)(?: is| are|'s)(?: all| already| now)* in ${OUR} ((?:[\\w'-]+ ){0,3}(?:bag|suitcase|carry-on|backpack|tote|cooler|duffel|purse|pouch|kit))$`,
+      "i",
+    ),
+    (things, bag) => [isIn(things, bag)],
+  ],
+  [
+    on(`(?:put|threw|stuck|tossed) (.+?) in(?:to)? ${OUR} (.+)`),
+    (things, bag) => [isIn(things, bag)],
+  ],
+
+  // Stays at home.
+  [
+    on(
+      "(?:not (?:bringing|taking|packing)|(?:won't|don't|do not|will not) (?:bring|take|pack|need(?! to)|need to (?:bring|take|pack)))(?: to)? (.+?)(?: anymore| any more| after all| this time)?",
+    ),
+    (things) => [{ do: "leave", things }],
+  ],
+  [
+    on("(?:leave|leaving|left) (.+?) (?:at home|behind|home)"),
+    (things) => [{ do: "leave", things }],
+  ],
+
+  // Bought.
+  [
+    on(
+      "(?:bought|picked up|got(?! to\\b| back\\b| there\\b| here\\b| in\\b| home\\b| up\\b)) (?!(?:a |an |the |our )?(?:\\w+ )?(?:reservations?|tables?|tickets?|bookings?|appointments?|rooms?)\\b)(.+)",
+    ),
+    (things) => [{ do: "get", things }],
+  ],
+
+  // To do. "Cancel the spa" may be a call to make as well.
+  [
+    /^(?:remind me|don't (?:let me )?forget|do not forget|remember) (?:to |about )(.+)$/i,
+    (line) => [{ do: "todo", line }],
+  ],
+  [/^(?:to-?dos?|task)\s*:?\s+(.+)$/i, (line) => [{ do: "todo", line }]],
+  [
+    on("(?:need|have|got|want) to cancel (.+)"),
+    (what) => [
+      { do: "todo", line: `Cancel ${what}` },
+      { do: "drop", what },
+    ],
+  ],
+  [
+    on(`(?:need|have|got|want) to ((?:${CHORES}).*)`),
+    (line) => [{ do: "todo", line }],
+  ],
+
+  // Off the plan.
+  [
+    on(
+      `(?:cancel|remove|delete|skip|scratch|drop(?! off)|forget(?: about)?|get rid of)\\s+(.+?)(?: (?:from|off) ${OUR} (?:plans?|list|trip|calendar))?`,
+    ),
+    (what) => [{ do: "drop", what }],
+  ],
+  [
+    new RegExp(
+      `^take (.+?) off(?: ${OUR} (?:plans?|list|trip|calendar))?$`,
+      "i",
+    ),
+    (what) => [{ do: "drop", what }],
+  ],
+  [
+    on(
+      "(?:not (?:doing|having|going to)|no longer (?:doing|having|going to)|no more) (.+?)(?: anymore| any more| after all)?",
+    ),
+    (what) => [{ do: "drop", what }],
+  ],
+  [
+    /^(.+?)(?: is| got| was| has been|'s) (?:cancell?ed|called off|off)$/i,
+    (what) => [{ do: "drop", what }],
+  ],
+
+  // Another time, or another name.
+  [
+    /^(?:move|push|shift|reschedule|bump|switch|change|slide) (.+?) from .+? to (.+)$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
+  [
+    /^(?:move|push|shift|bump|slide|make) (.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
+    (what, by) => [
+      { do: "change", what, to: / later$/i.test(by) ? by : `${by} later` },
+    ],
+  ],
+  [
+    /^(?:move|push|shift|bump|slide|make) (.+?)(?: (?:up|forward))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: earlier| sooner)?)$/i,
+    (what, by) => [
+      {
+        do: "change",
+        what,
+        to: `${by.replace(/ (?:earlier|sooner)$/i, "")} earlier`,
+      },
+    ],
+  ],
+  [
+    /^(?:move|push|shift|reschedule|bump|switch|change|slide|put) (.+?)(?: back| forward| up| over)? (?:to|for|until|till|on|into|in) (.+)$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
+  [
+    /^(.+?)(?: is| are|'s| got| was| has been)(?: now| actually)*(?: moved| pushed| rescheduled| changed)(?: back)? (?:to|for|until) (.+)$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
+  [
+    /^(.+?)(?: is| are|'s) (?:now|actually) (?:at |on )?(.+)$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
+  [
+    /^(?:make |do |have )?(.+?)(?: is| are|'s)? (?:at|on) (.+?) instead(?: of .+)?$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
+  [
+    /^make (it|that|this|.+?) ((?:at )?\d.*|noon|midnight|(?:on )?\w+day.*)$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
+
+  // Booked.
+  [
+    /^(.+?)(?: is| are|'s|'re| has been)(?: all| now| already)* (?:booked|confirmed|reserved)(?: (?:for|at|on) (.+))?$/i,
+    (what, to) => [{ do: "book", what, ...(to && { to }) }],
+  ],
+  [
+    on("(?:booked|confirmed|reserved) (.+?)(?: (?:for|at|on) (.+))?"),
+    (what, to) => [{ do: "book", what, ...(to && { to }) }],
+  ],
+];
+
+const CHATTER =
+  /^(?:that's (?:it|all|everything)|that is (?:it|all)|thanks?(?: you)?|(?:i'm|we're) (?:so |really |very )?(?:excited|happy|tired|ready|done)|(?:i |we )?can't wait|sounds good|yay|perfect|great|good)\b/i;
+const QUESTION =
+  /\?$|^(?:what|when|where|who|how|which|why|do (?:i|we)|did (?:i|we)|is there|are there|should (?:i|we))\b/i;
+/** The rest of the plan before it. */
+const GOES_ON =
+  /^(?:arriv|land|until|till|to\b|ends?\b|back by|for\b|with\b|at\b|in\b|near\b|from\b|by\b|around\b)/i;
+/** "Leaving around 8" says when the drive before it is. */
+const STARTS =
+  /^(?:we're |we |i'm )?(?:leaving|leave|starting|starts?|departing|departs)\s+(?:at )?(?=\d|noon)/i;
+/** What people do on a trip, beside what the app files as food or travel. */
+const KNOWN_DOING =
+  /\b(?:ski|snowboard|sled|skat|hik|spa\b|massage|tour|swim|visit|shop|tubing|snowshoe|museum|galler|show\b|concert|movie|party|hot tub|pool\b|walk|yoga|gym|sauna|game|church|hair|nails|facial|fireworks|sightsee|explor|market|theat|beach|bike|biking|kayak|zoo|aquarium|wedding|brunch)/i;
+
+const isKnownPlan = (text: string) =>
+  KNOWN_DOING.test(text) || guessActivityCategory(text) !== "activity";
+
+/** A verb only counts where no hour makes a plan of it: "Pack at 9". */
+const LISTS = new Set<Meaning["do"]>(["pack", "unpack", "leave", "get"]);
+
+/** "Let's move dinner to 8" asks no more than "move dinner to 8". */
+const LETS =
+  /^(?:let's|(?:i|we) (?:should|could|(?:want|need|have) to(?= (?:move|push|change|switch|shift|bump|reschedule|skip|drop|remove)\b)))\s+/i;
+
+function asked(words: string): Meaning[] | null {
+  const text = words.replace(LETS, "");
+  for (const [pattern, means] of ASKINGS) {
+    const found = text.match(pattern);
+    if (!found) continue;
+    const may = means(...found.slice(1).map((one) => one?.trim()));
+    const [first] = may;
+    if (LISTS.has(first.do) && saysHour(text)) continue;
+    return may;
+  }
+  return null;
+}
+
+const saysHour = (text: string) =>
+  /\b\d{1,2}(?::\d\d| ?[ap]m\b)|\b(?:at|by) \d{1,2}\b(?!\w)|\bnoon\b/i.test(
+    text,
+  );
+
+/** Something she said, as it grows while the parts of it are put together. */
+type Clause = { said: string; may: Meaning[] | null };
+
+const isList = ({ may }: Clause) => may !== null && LISTS.has(may[0].do);
+
+/** What one part of a sentence says of when it is. */
+function signsIn(part: string, around: Around) {
+  const read = readLine(asLine(part, true), around);
+  const day = readDay(part, around).day;
+  const words = part.split(/\s+/);
+  return {
+    hour: Boolean(read?.start_time),
+    day: day !== null || Boolean(read?.outside),
+    part: Boolean(read?.part && !read.byName) || Boolean(read?.meal),
+    isStretch: Boolean(read?.nights),
+    startsWithDay: [1, 2].some((count) => {
+      const start = readDay(words.slice(0, count).join(" "), around);
+      return start.day !== null && start.rest === "";
+    }),
+  };
+}
+const saysWhen = (signs: ReturnType<typeof signsIn>) =>
+  signs.hour || signs.day || signs.part;
+
+/** Whether a part belongs to what came right before it. */
+function belongs(
+  before: Clause,
+  joint: string,
+  part: string,
+  around: Around,
+): boolean {
+  const now = signsIn(part, around);
+  if (isList(before)) return !now.hour && !now.startsWithDay;
+  if (before.may && before.may[0].do !== "todo") return false;
+  const was = signsIn(before.said, around);
+  if (GOES_ON.test(part)) return !(now.hour && was.hour) || /^arr/i.test(part);
+  if (now.hour && was.hour) return false;
+  if (now.startsWithDay) return false;
+  const isAnd = !joint.includes(",");
+  const endsAtPlace = /\b(?:at|in|near|from|to) (?:the )?\S+( \S+){0,3}$/i.test(
+    before.said,
+  );
+  if (now.hour) {
+    if (isKnownPlan(part)) return false;
+    return isAnd || (endsAtPlace && /^[A-Z]/.test(part));
+  }
+  if (isKnownPlan(part)) {
+    // "Skiing and shopping" is one afternoon. "Spa at 2 and dinner" is not.
+    return (
+      isAnd &&
+      (!saysWhen(was) ||
+        guessActivityCategory(part) === guessActivityCategory(before.said))
+    );
+  }
+  return isAnd || endsAtPlace;
+}
+
+/** Keeps the commas of an address out of the way while a line is parted. */
+const HELD = "\u0001";
+function holdAddress(sentence: string): string {
+  const address = readAddress(sentence)?.address;
+  return address
+    ? sentence.replace(address, address.replaceAll(",", HELD))
+    : sentence;
+}
+
+/** The clauses of one sentence, each with what it asks for. */
+function clausesOf(sentence: string, around: Around): Clause[] {
+  const pieces = holdAddress(sentence).split(PARTS);
+  const clauses: Clause[] = [];
+  let joint = "";
+  for (const [at, piece] of pieces.entries()) {
+    if (at % 2 === 1) {
+      joint = piece;
+      continue;
+    }
+    const part = withoutFillers(piece.replaceAll(HELD, ","));
+    if (!part) continue;
+    const last = clauses.at(-1);
+    const may = asked(part);
+    if (last && !may && STARTS.test(part) && !signsIn(last.said, around).hour) {
+      last.said += ` at ${part.replace(STARTS, "")}`;
+    } else if (last && !may && belongs(last, joint, part, around)) {
+      const [list] = last.may ?? [];
+      // "In the carry-on, and a hat": the hat is not in the bag's name.
+      if (list?.do === "pack" && list.bag) {
+        clauses.push({
+          said: part,
+          may: [{ ...list, bag: undefined, things: part }],
+        });
+        continue;
+      }
+      last.said += joint + part;
+      // With the whole of it, "pack my boots" is "pack my boots and hat".
+      last.may = last.may && (asked(last.said) ?? last.may);
+    } else {
+      clauses.push({ said: part, may });
+    }
+  }
+  return clauses;
+}
+
+/** "Saturday morning at 9" is 9 AM, and "that evening at 9" is 9 PM. */
+const inHalf = (line: string, part: LooseTime) =>
+  line.replace(
+    /\b((?:at|from) \d{1,2}(?::\d\d)?)(?![\d:]|\s?[ap]m\b)/i,
+    `$1${part === "morning" ? "am" : "pm"}`,
+  );
+
+/** Each thing that was told, in the order it was said. */
+export function readTold(text: string, around: Around): Meant[] {
+  const told: Meant[] = [];
+  let near = around.near;
+  for (const raw of plainTimes(text).split(SENTENCES)) {
+    const sentence = withoutFillers(raw ?? "");
+    if (!sentence || CHATTER.test(sentence)) continue;
+    if (QUESTION.test(sentence) && !signsIn(sentence, around).hour) {
+      told.push({ said: sentence, may: [], isQuestion: true });
+      continue;
+    }
+    for (const { said, may } of clausesOf(sentence, around)) {
+      if (may) {
+        told.push({ said, may });
+        continue;
+      }
+      const from = { ...around, near };
+      const { day, rest, part } = readDay(said, from);
+      const last = told.at(-1);
+      // "Saturday." on its own says when for what comes after it.
+      if (day && !/[a-z]{2}/i.test(rest.replace(/\b(?:on|so|and)\b/gi, ""))) {
+        near = day;
+        continue;
+      }
+      near = day ?? near;
+      const signs = signsIn(said, from);
+      // "From Friday to Sunday" is one stretch, not a day in the line.
+      const bare = asLine(signs.isStretch ? said : rest, true);
+      const line = !part
+        ? bare
+        : signs.hour
+          ? inHalf(bare, part)
+          : `${bare} ${part}`;
+      const isPlan =
+        signs.hour ||
+        signs.day ||
+        signs.part ||
+        isKnownPlan(line) ||
+        (last?.may[0]?.do === "plan" && line.split(/\s+/).length <= 5);
+      told.push({
+        said,
+        may: isPlan
+          ? [
+              {
+                do: "plan",
+                line,
+                near,
+                ...(/\b(?:reservations?|booked|reserved|tickets? (?:for|to))\b/i.test(
+                  said,
+                ) && { isBooked: true }),
+              },
+            ]
+          : [],
+      });
+    }
+  }
+  return told;
+}
+
+/**
+ * Whether a line tells more than the one plan it is typed as, or something
+ * other than what it is typed into. Everything else stays one Enter.
+ */
+export function isTelling(
+  text: string,
+  into: "plan" | "pack",
+  around: Around,
+): boolean {
+  if (!/\s/.test(text.trim())) return false;
+  const told = readTold(text, around);
+  const [first] = told;
+  if (!first) return false;
+  // "Black boots, 3 sweaters" is what the line for things is for.
+  if (into === "pack") {
+    return first.may.length > 0 && first.may[0].do !== "plan";
+  }
+  if (told.length > 1) return told.some(({ may }) => may.length > 0);
+  return first.may.length > 0 && first.may[0].do !== "plan";
+}
+
+/** What a seller writes, and nobody says to their own calendar. */
+const LETTER =
+  /\b(?:your|you're|dear|hello|unsubscribe|receipt|invoice|e-?ticket)\b|https?:|\S@\S/i;
+const MINE = /\b(?:i|i'm|i've|i'll|we|we're|we've|we'll|my|our|let's|us)\b/i;
+/** A letter is in many short lines, and what was said is in one or a few. */
+const LINES = 6;
+
+/**
+ * True for a paragraph somebody said about their own trip, as a dictation app
+ * pastes it. It can name a hotel, a date and an hour like a booking does.
+ */
+export const isInOwnWords = (text: string) =>
+  MINE.test(text.replace(/[’‘]/g, "'")) &&
+  !LETTER.test(text) &&
+  text.trim().split(/\n+/).length <= LINES;

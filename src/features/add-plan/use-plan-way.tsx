@@ -8,10 +8,11 @@ import { looseTimeStart, readByAMeal } from "@/features/itinerary/loose-time";
 import { type KnownPlace, knownPlaces } from "@/features/places/known";
 import { useSuggestedPlaces } from "@/features/places/use-suggested";
 import { planObject } from "@/features/plan-panel/track";
+import { asLine } from "@/features/telling/spoken";
 import type { Activity } from "@/lib/database.types";
 import { addPlan, takeBack } from "./actions";
 import type { ShownDraft, Start } from "./adding";
-import { bookedDraft, bookingFrom, clockOf, picksFrom } from "./booking";
+import { bookedDraft, bookingFrom, picksFrom } from "./booking";
 import type { Around } from "./day-in-line";
 import {
   type BareNights,
@@ -24,6 +25,7 @@ import {
   readDraft,
   type When,
 } from "./draft";
+import { newPlanFrom } from "./new-plan";
 import { PlaceLine } from "./place-line";
 import {
   BookedChip,
@@ -97,7 +99,12 @@ export function usePlanWay({
 
   const draft: Draft = booking
     ? bookedDraft(booking, text, picks)
-    : readDraft(text, bare ? inBareNights(bare, picks) : picks, around, from);
+    : readDraft(
+        asLine(text),
+        bare ? inBareNights(bare, picks) : picks,
+        around,
+        from,
+      );
   const { day, when, length } = draft;
   const hasWords = draft.title !== "";
   const at = standsAt(when);
@@ -143,20 +150,7 @@ export function usePlanWay({
           }
         : { words: `${draft.title} was on your plan already` };
     }
-    const added = await addPlan(spaceKey, tripId, {
-      title: draft.title,
-      category: draft.category,
-      status: draft.status,
-      travel_mode: draft.travelMode,
-      goes_to: draft.goesTo,
-      location: draft.place?.choice.location ?? null,
-      point: draft.place?.point ?? null,
-      day,
-      ...clockOf(draft),
-      end_day: draft.until,
-      place_at: when && "part" in when ? looseTimeStart(when.part) : null,
-      beside: when && "by" in when ? when.by.says : null,
-    });
+    const added = await addPlan(spaceKey, tripId, newPlanFrom(draft));
     return {
       words: addedWords(draft),
       undo: () => takeBack(spaceKey, tripId, added),

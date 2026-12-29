@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import { unstable_rethrow } from "next/navigation";
 import {
   type ReactNode,
   startTransition,
@@ -15,12 +16,14 @@ import {
 } from "react";
 import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
-import { saved } from "@/components/save-failed";
+import { saved, whyNotSaved, withSignal } from "@/components/save-failed";
 import { useGoOn } from "@/components/use-kept";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
 import { mapLinkIn } from "@/features/places/map-link";
+import { type Hearing, hear } from "@/features/telling/actions";
+import { isInOwnWords, isTelling } from "@/features/telling/by-rules";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { takeBack } from "./actions";
@@ -51,6 +54,11 @@ const SeveralBookings = dynamic(() =>
   import("./several-bookings").then((module) => module.SeveralBookings),
 );
 
+/** So is the list of what was told, with the drawings of things on it. */
+const CheckList = dynamic(() =>
+  import("@/features/telling/check-list").then((module) => module.CheckList),
+);
+
 const PICTURES: Record<Adds, { name: string; picture: typeof planPicture }> = {
   plan: { name: "Plan", picture: planPicture },
   look: { name: "Look", picture: lookPicture },
@@ -63,8 +71,15 @@ const UNDO_MS = 10_000;
 const LONG_LINE = 18;
 /** More than this in one paste is a booking or a list, not a name. */
 const LONG_PASTE = 60;
+/** A paragraph said out loud, or a long list. `hear` takes as much. */
+const MOST_LETTERS = 4000;
 const NOT_A_BOOKING =
   "Nothing in that looks like a booking. Paste the whole email, or type it in a few words.";
+const NOTHING_HEARD = "None of that was clear. Try it in other words.";
+
+/** The four things are added from one line, however it was typed or said. */
+const oneLine = (text: string) =>
+  text.replace(/\s*\n\s*$/, "").replace(/\s*\n\s*/g, ", ");
 
 /** Everything about the trip that the panel offers to choose from. */
 export type AddingTo = PackingTo & {
@@ -80,7 +95,13 @@ export type AddingTo = PackingTo & {
   mail: ReactNode;
 };
 
-type Done = Saved & { adds: Adds; typed: string; bringBack: () => void };
+type Done = Saved & {
+  adds: Adds;
+  typed: string;
+  /** What stayed in the line, which Undo may write over. */
+  left?: string;
+  bringBack: () => void;
+};
 
 /**
  * The one panel behind every plus: a line to type or paste in, what was
@@ -90,7 +111,8 @@ type Done = Saved & { adds: Adds; typed: string; bringBack: () => void };
 export function AddPanel(to: AddingTo) {
   const { spaceKey, tripId, days } = to;
   const { asked, close, show } = useContext(HostContext);
-  const today = useNow(to.nowOnServer)?.today ?? days[0];
+  const now = useNow(to.nowOnServer);
+  const today = now?.today ?? days[0];
 
   const [adds, setAdds] = useState<Adds>("plan");
   const [text, setText] = useState("");
@@ -102,29 +124,44 @@ export function AddPanel(to: AddingTo) {
   const [near, setNear] = useState(days[0]);
   const [note, setNote] = useState<string | null>(null);
   const [several, setSeveral] = useState<Pasted | null>(null);
+  const [hearing, setHearing] = useState<Hearing | null>(null);
   const [holdToPaste, setHoldToPaste] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const [isListening, startListening] = useTransition();
   const line = useRef<HTMLTextAreaElement>(null);
 
   const around = useMemo(
     () => ({ days, near, today: days.includes(today) ? today : null }),
     [days, near, today],
   );
-  const plan = usePlanWay({ ...to, text, around, onName: setText });
+  // The line itself keeps every letter as it came in: changing it under a
+  // phone that is taking dictation makes it stop, or say things twice.
+  const typedLine = oneLine(text);
+  const plan = usePlanWay({
+    ...to,
+    text: typedLine,
+    around,
+    onName: setText,
+  });
   const pack = usePackWay({
     ...to,
-    text,
+    text: typedLine,
     onSuggested: (words) => add(words),
     onText: setText,
   });
   const ways: Record<Adds, Way> = {
     plan,
-    look: useLookWay({ ...to, text, near, who: asked?.who ?? null }),
+    look: useLookWay({ ...to, text: typedLine, near, who: asked?.who ?? null }),
     pack,
-    todo: useTodoWay({ spaceKey, tripId, text, days, today }),
+    todo: useTodoWay({ spaceKey, tripId, text: typedLine, days, today }),
   };
   const way = ways[adds];
+  /** More than one plan, or something to change or tick: a list comes first. */
+  const isTold = useMemo(
+    () => (adds === "plan" || adds === "pack") && isTelling(text, adds, around),
+    [adds, text, around],
+  );
   const canAdd = way.needsNoWords || text.trim() !== "";
 
   // Set up afresh each time it is opened, before it is drawn.
@@ -142,6 +179,8 @@ export function AddPanel(to: AddingTo) {
       setAdds(asked.adds);
       setNear(on ?? days[0]);
       setNote(null);
+      // The trip may be another by now, and the words are still in the line.
+      setHearing(null);
       setHoldToPaste(false);
       plan.open(asked, words === "");
       pack.open(asked);
@@ -157,6 +196,8 @@ export function AddPanel(to: AddingTo) {
   }, [tripId, left, adds, text, isOpen]);
   const startAdding = useStartAdding();
   useGoOn(linesOf(tripId), (_, kept) => {
+    // Open, the words are in plain sight.
+    if (isOpen) return null;
     const { adds } = unpackLines(kept);
     return () => startAdding({ adds });
   });
@@ -178,7 +219,7 @@ export function AddPanel(to: AddingTo) {
   const { day, at, until, name, detail, picture } = plan.shown ?? {};
   const shown = useMemo(
     () =>
-      isOpen && adds === "plan" && !several && day && name && picture
+      isOpen && adds === "plan" && !several && !isTold && day && name && picture
         ? {
             day,
             at: at ?? null,
@@ -188,7 +229,7 @@ export function AddPanel(to: AddingTo) {
             picture,
           }
         : null,
-    [isOpen, adds, several, day, at, until, name, detail, picture],
+    [isOpen, adds, several, isTold, day, at, until, name, detail, picture],
   );
   useEffect(() => {
     // The days behind can follow a letter later than the line.
@@ -211,7 +252,31 @@ export function AddPanel(to: AddingTo) {
     send();
   });
 
+  /** Holds what was told against the trip, and shows it to be looked over. */
+  function listen() {
+    startListening(async () => {
+      try {
+        const heard = await withSignal(() =>
+          hear(spaceKey, tripId, text, {
+            near,
+            now: { today, minutes: now?.minutes ?? 0 },
+            who: pack.who,
+          }),
+        );
+        // More was said in the meantime, so Next is for all of it.
+        if (line.current && line.current.value !== text) return;
+        if (heard.heard.length > 0) return setHearing(heard);
+        const why = new Set(heard.rest.flatMap((one) => one.why ?? []));
+        setNote([...why].join(" ") || NOTHING_HEARD);
+      } catch (error) {
+        unstable_rethrow(error);
+        setNote(whyNotSaved(error));
+      }
+    });
+  }
+
   function send() {
+    if (isTold) return listen();
     const typed = text;
     const saving = way.save;
     const bringBack = way.clear();
@@ -246,14 +311,30 @@ export function AddPanel(to: AddingTo) {
     startSaving(async () => {
       if (!back) return;
       if (!(await saved(back))) return setDone({ undo: back, ...it });
-      if (!isPanelOpen || line.current?.value) return;
+      const there = line.current?.value;
+      if (!isPanelOpen || (there && there !== it.left)) return;
       setAdds(it.adds);
       setText(it.typed);
       it.bringBack();
     });
   }
 
+  /** Puts it in the line where she was typing: dictation comes in pieces. */
+  function typeIn(raw: string) {
+    const { value, selectionStart, selectionEnd } = line.current ?? {
+      value: text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    };
+    const before = value.slice(0, selectionStart);
+    const gap = /\S$/.test(before) ? " " : "";
+    setText(`${before}${gap}${raw.trim()}${value.slice(selectionEnd)}`);
+    line.current?.focus();
+  }
+
   async function paste(raw: string) {
+    const isDictated = isInOwnWords(raw) && isTelling(raw, "plan", around);
+    if (isDictated) return typeIn(raw);
     const read = await readPasted(raw, days);
     if (read.several) {
       setAdds("plan");
@@ -265,10 +346,14 @@ export function AddPanel(to: AddingTo) {
       setNote(read.note);
     } else if (mapLinkIn(raw)) {
       setAdds("plan");
-      return plan.askWhere(raw.trim().replace(/\s*\n\s*/g, ", "));
-    } else if (adds !== "plan" || raw.trim().length <= LONG_PASTE) {
+      return plan.askWhere(oneLine(raw.trim()));
+    } else if (
+      adds !== "plan" ||
+      raw.trim().length <= LONG_PASTE ||
+      isTelling(raw, "plan", around)
+    ) {
       // A list from her notes: every line is one more thing.
-      setText(raw.trim().replace(/\s*\n+\s*/g, ", "));
+      return typeIn(raw);
     } else {
       setNote(NOT_A_BOOKING);
     }
@@ -333,6 +418,29 @@ export function AddPanel(to: AddingTo) {
             }}
             onLeave={() => setSeveral(null)}
           />
+        ) : hearing ? (
+          <CheckList
+            hearing={hearing}
+            around={around}
+            people={to.people}
+            bags={to.bags}
+            spaceKey={spaceKey}
+            tripId={tripId}
+            placed={to.placed}
+            home={to.home}
+            onSaved={(did, left) => {
+              setDone({
+                ...did,
+                adds,
+                typed: text,
+                left,
+                bringBack: () => {},
+              });
+              setHearing(null);
+              setText(left);
+            }}
+            onLeave={() => setHearing(null)}
+          />
         ) : adds === "plan" && plan.where ? (
           plan.where
         ) : (
@@ -344,7 +452,7 @@ export function AddPanel(to: AddingTo) {
                 add();
               }}
             >
-              {way.picture}
+              {!isTold && way.picture}
               {/* Grows with what is typed: the same words behind it, unseen,
                   give it its height. */}
               <div
@@ -361,7 +469,7 @@ export function AddPanel(to: AddingTo) {
                   }
                   autoComplete="off"
                   enterKeyHint="done"
-                  maxLength={2000}
+                  maxLength={MOST_LETTERS}
                   onKeyDown={(event) => {
                     // The Enter that ends a word in Japanese is not a Done.
                     if (event.key !== "Enter" || event.nativeEvent.isComposing)
@@ -370,10 +478,7 @@ export function AddPanel(to: AddingTo) {
                     if (!event.repeat) add();
                   }}
                   onChange={(event) => {
-                    // It is one line still, only a long one.
-                    const value = event.target.value
-                      .replace(/\s*\n\s*$/, "")
-                      .replace(/\s*\n\s*/g, ", ");
+                    const { value } = event.target;
                     setText(value);
                     if (value === "") plan.forget();
                     setNote(null);
@@ -393,9 +498,9 @@ export function AddPanel(to: AddingTo) {
                   type="submit"
                   className={styles.add}
                   // Nothing is left in the line to stop a second tap here.
-                  disabled={way.needsNoWords && isSaving}
+                  disabled={isTold ? isListening : way.needsNoWords && isSaving}
                 >
-                  {way.button}
+                  {isTold ? "Next" : way.button}
                 </button>
               ) : (
                 adds === "plan" && (
@@ -409,13 +514,21 @@ export function AddPanel(to: AddingTo) {
                 )
               )}
             </form>
-            <div className="flex flex-wrap gap-1.5">{way.chips}</div>
+            {isTold ? (
+              <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
+                {isListening
+                  ? "Reading…"
+                  : "You look it over before anything is saved."}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">{way.chips}</div>
+            )}
             {note && (
               <p aria-live="polite" className="as-typed px-1 text-sm text-clay">
                 {note}
               </p>
             )}
-            {way.below}
+            {!isTold && way.below}
             <fieldset className={styles.adds}>
               <legend className="sr-only">What to add</legend>
               {ADDS.map((one) => (
