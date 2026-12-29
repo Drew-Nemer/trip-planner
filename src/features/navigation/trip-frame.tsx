@@ -53,18 +53,14 @@ export async function TripFrame({
       >
         {/* Set once for a trip, and saved on the pick, so they stand apart
             from the form and its Save button. */}
-        <div className="mb-5 space-y-4 border-b border-border pb-5">
-          <div>
-            <h3 className="field-label">Stops</h3>
-            <StopsStrip
-              trip={trip}
-              stops={stops}
-              legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
-              spaceKey={spaceKey}
-            />
-          </div>
-          <div>
-            <h3 className="field-label">Getting around</h3>
+        <div className="mb-4 -mt-2 border-b border-border">
+          <StopsStrip
+            trip={trip}
+            stops={stops}
+            legs={layOutRoute(stops, eachDay(trip.start_date, trip.end_date))}
+            spaceKey={spaceKey}
+          />
+          <div className="border-t border-border">
             <TripModeSelect
               mode={trip.travel_mode}
               onChange={setTripTravelMode.bind(null, spaceKey, trip.id)}

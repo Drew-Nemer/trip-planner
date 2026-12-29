@@ -33,14 +33,17 @@ type Props = {
 };
 
 /** Tall enough for a thumb, which the menu's stock rows are not. */
-const ROW = "min-h-11 cursor-pointer px-3 text-[15px]";
+const ROW =
+  "min-h-11 cursor-pointer gap-3 rounded-lg px-3 text-[15px] font-semibold [&_svg:not([class*=size-])]:size-5";
 
 /** The nearest trips, with a tick on the open one, and the way to them all. */
 function TripRows({ spaceKey, tripId, trips }: Props) {
   const today = useToday();
   return (
     <>
-      <DropdownMenuLabel className="eyebrow px-3 pt-2">Trips</DropdownMenuLabel>
+      <DropdownMenuLabel className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">
+        Trips
+      </DropdownMenuLabel>
       {nearTrips(trips, tripId, today).map((trip) => (
         <DropdownMenuItem key={trip.id} asChild className={ROW}>
           <OpenTrip spaceKey={spaceKey} trip={trip}>
@@ -71,7 +74,7 @@ function MenuRows({ hasPets, ...props }: MenuProps) {
     <DropdownMenuContent
       align="start"
       sideOffset={10}
-      className="w-64 rounded-2xl p-1.5"
+      className="w-68 rounded-3xl p-2"
     >
       <DropdownMenuItem asChild className={ROW}>
         <Link href={routes.todos(spaceKey, tripId)}>

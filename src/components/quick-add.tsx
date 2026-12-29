@@ -110,7 +110,7 @@ export function QuickAdd({
         type="submit"
         aria-label="Add"
         disabled={pending && !value}
-        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-pine text-white hover:bg-pine-deep disabled:opacity-60"
+        className="btn-icon btn-primary size-12"
       >
         <Plus className="size-5" />
       </button>

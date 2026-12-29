@@ -48,7 +48,7 @@ export function InviteLinkBox() {
         <button
           type="submit"
           aria-label="Open my trips"
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-pine text-white hover:bg-pine-deep"
+          className="btn-icon btn-primary size-12"
         >
           <ArrowRight className="size-5" />
         </button>
