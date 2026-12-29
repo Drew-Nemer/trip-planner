@@ -34,7 +34,7 @@ import styles from "./leaving.module.css";
 import type { Leaving } from "./leavings";
 import { hourOf, lightOutside } from "./light";
 import { OpenedRoom } from "./opened-room";
-import { PLACES, type Place } from "./places";
+import { isClear, PLACES, type Place } from "./places";
 import { Shelf } from "./shelf";
 import { namesOf } from "./things";
 import { onTheDay, theDayBefore, timeLeft, whereAndWhen } from "./words";
@@ -348,7 +348,7 @@ export function Checkout(props: CheckoutProps) {
   }
 
   function roomFoot(at: LeavingCheck["places"][number]) {
-    const { place, things, clear: isClear } = at;
+    const { place, things, clear: isDark } = at;
     const put = things.filter((thing) => thing.answer !== "out");
     const out = things.filter((thing) => thing.answer === "out");
     const partly =
@@ -368,15 +368,11 @@ export function Checkout(props: CheckoutProps) {
           type="button"
           className={styles.main}
           onClick={() => {
-            if (!isClear) clear(place);
+            if (!isDark) clear(place);
             setOpened(null);
           }}
         >
-          {isClear
-            ? "Done"
-            : partly
-              ? "The rest is packed"
-              : `${PLACES[place].label} is clear`}
+          {isDark ? "Done" : partly ? "The rest is packed" : isClear(place)}
         </button>
       </>
     );

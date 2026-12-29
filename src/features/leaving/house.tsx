@@ -6,7 +6,7 @@ import { HoldToEdit } from "@/features/packing/room/hold-to-edit";
 import type { CheckedPlace, CheckedThing } from "./check";
 import styles from "./leaving.module.css";
 import { ROOMS } from "./pictures";
-import { PLACES, type Place } from "./places";
+import { isClear, PLACES, type Place } from "./places";
 import { layThings } from "./things";
 
 /** The two pictures of a room, the lit one over the dark one. */
@@ -71,7 +71,7 @@ function Room({
         <button
           type="button"
           aria-pressed={clear}
-          aria-label={`${label} is clear${howMany(out.length)}`}
+          aria-label={`${isClear(place)}${howMany(out.length)}`}
           onClick={onTap}
         >
           <span className={styles.stage}>

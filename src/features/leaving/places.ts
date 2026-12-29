@@ -20,6 +20,10 @@ export const PLACES: Record<Place, { label: string; look: string }> = {
   fridge: { label: "Fridge", look: "Leftovers, drinks, medicine" },
 };
 
+/** "Bathroom is clear", what the tap that puts its light out says. */
+export const isClear = (place: Place) =>
+  `${place === "plug" ? "The wall" : PLACES[place].label} is clear`;
+
 type Thing = Pick<PackingItem, "name" | "category" | "details">;
 
 const COLD = /\binsulin\b|\bice packs?\b|\bbreast milk\b/i;
