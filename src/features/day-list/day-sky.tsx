@@ -1,0 +1,514 @@
+"use client";
+
+import { Plus } from "lucide-react";
+import Image from "next/image";
+import type { CSSProperties, ReactNode } from "react";
+import { type Now, useNow } from "@/components/use-now";
+import { type ShownDraft, useAdding } from "@/features/add-plan/adding";
+import { stampOf } from "@/features/itinerary/over";
+import {
+  firstLight,
+  inkAt,
+  inkOn,
+  isDark,
+  type SkyInk,
+  skyAt,
+  skyBetween,
+} from "@/features/sky/colors";
+import { Cloud, NightLand, Stars, Sun } from "@/features/sky/decor";
+import type { SunTimes } from "@/features/sky/sun";
+import { formatDrive } from "@/features/travel/timing";
+import type { Stamp } from "@/lib/clock";
+import { formatTime } from "@/lib/dates";
+import {
+  ROW_COLUMNS,
+  SKY_BAR,
+  SKY_SOFT,
+  shortClock,
+  toClock,
+} from "./row-style";
+import {
+  type LaidRow,
+  laySky,
+  type OpenRow,
+  openHeight,
+  type SceneRow,
+  saysFree,
+  withDraft,
+  withNow,
+} from "./scene";
+import { Stands } from "./stands";
+
+const INK = "#111114";
+
+/** How far down the words of open sky reach, in pixels. */
+const WORDS = 62;
+
+/** Which part of a row's sky its time label is on: the top of it. */
+const LABEL = 0.5;
+
+const say = (minutes: number) => formatTime(toClock(minutes));
+const short = (minutes: number) => shortClock(toClock(minutes));
+
+/**
+ * One day drawn under its own sky. It takes the rows as they were worked out
+ * on the server and adds the two things only this device knows: what time it
+ * is, and the plan being typed.
+ */
+export function DaySky({
+  day,
+  name,
+  weather,
+  sun,
+  rows,
+  nodes,
+  worn,
+  first,
+  saysHow,
+  above,
+  nowOnServer,
+  children,
+}: {
+  day: string;
+  /** "Saturday, Jan 2". */
+  name: string;
+  weather: string | null;
+  sun: SunTimes;
+  rows: SceneRow[];
+  /** What each plan and line shows, by its row's key. */
+  nodes: Record<string, ReactNode>;
+  /** The outfits worn for each plan, by its row's key. */
+  worn: Record<string, string[]>;
+  first: boolean;
+  saysHow: boolean;
+  above?: ReactNode;
+  nowOnServer: Stamp | null;
+  /** What stands on the land at the end of the day. */
+  children?: ReactNode;
+}) {
+  const now = useNow(nowOnServer);
+  const adding = useAdding();
+  const draft = adding.draft?.day === day ? adding.draft : null;
+  const today = now?.today === day;
+  // How far into the day it is: past days are over, later ones untouched.
+  const past = !now
+    ? Number.NEGATIVE_INFINITY
+    : today
+      ? now.minutes
+      : now.today > day
+        ? Number.POSITIVE_INFINITY
+        : Number.NEGATIVE_INFINITY;
+  const sky = laySky(withNow(withDraft(rows, draft), today ? past : null), sun);
+  const opensAt = sky.rows[0]?.from ?? sky.opens;
+  const lastAt = sky.rows.at(-1)?.to ?? opensAt;
+  // The day's name is read on one color where the light changes too fast.
+  const opens =
+    inkOn(sun, sky.opens, opensAt) === "frost" ? opensAt : sky.opens;
+  const wearing = lookWornBy(sky.rows, worn);
+  const sunIn = today ? null : sunRow(sky.rows, sun);
+  const [weekday, date] = name.split(", ");
+
+  return (
+    <section
+      aria-label={name}
+      // A link to this day, and the strip that names it, look for it here.
+      id={`day-${day}`}
+      data-day={day}
+      // Its morning is under the strip then, with its name just below.
+      className="relative isolate scroll-mt-[calc(var(--frame-top)-3.25rem)] overflow-x-clip [--land:#4c54a3] md:[--land:#545fa9]"
+    >
+      {!first && (
+        // Out of last night's snow and into this morning's first light.
+        <div aria-hidden className="h-16" style={dawn(sun, opens)} />
+      )}
+      <header
+        className={`pb-3 ${first ? "pt-[calc(var(--frame-top)+0.75rem)]" : "pt-1"}`}
+        style={{
+          background: skyBetween(sun, opens, opensAt),
+          color: inkColor(inkAt(sun, opens)),
+        }}
+      >
+        {/* On a phone the first day's name is in the strip from the start. */}
+        <h2
+          className={`relative z-2 mx-auto w-full max-w-2xl px-4 font-display text-3xl leading-9 italic ${first ? "max-md:sr-only" : ""}`}
+        >
+          {weekday}
+          <span className="as-typed ml-2 font-sans text-sm font-bold not-italic">
+            {date}
+            {weather && `, ${weather}`}
+          </span>
+        </h2>
+        {above && (
+          <div className="relative z-2 mx-auto w-full max-w-2xl px-2.5 pt-1 pb-2.5">
+            {above}
+          </div>
+        )}
+      </header>
+      <ol>
+        {sky.rows.map((row, index) => (
+          <Row
+            key={row.key}
+            row={row}
+            before={sky.rows[index - 1]}
+            after={sky.rows[index + 1]}
+            sun={sun}
+            over={isOver(row, past, now)}
+            order={index}
+            withSun={row.key === sunIn}
+          >
+            {row.type === "now" ? (
+              <NowLine row={row} sun={sun} wearing={wearing} />
+            ) : row.type === "open" ? (
+              <Open
+                row={row}
+                over={row.until !== null && row.until <= past}
+                fromNow={sky.rows[index - 1]?.type === "now"}
+                saysHow={saysHow}
+                onAdd={() =>
+                  adding.start({ day, at: row.at, until: row.until })
+                }
+              />
+            ) : row.type === "draft" && draft ? (
+              <DraftBar draft={draft} />
+            ) : (
+              nodes[row.key]
+            )}
+          </Row>
+        ))}
+      </ol>
+      <Dusk sun={sun} from={lastAt} to={sky.ends} />
+      <div
+        className="relative min-h-48.5 md:min-h-[calc(max(16.5rem,20.3vw)-4.375rem)]"
+        style={{
+          background: `linear-gradient(${skyAt(sun, sky.ends)} 7rem, var(--land) 7rem)`,
+        }}
+      >
+        {/* The peaks rise behind the day's last rows. */}
+        <Stars className="inset-x-0 -top-17.5 z-1 h-28 w-full" />
+        <NightLand className="inset-x-0 -top-17.5 z-1" />
+        <div className="relative z-2 space-y-2 pt-17.5 pb-9">{children}</div>
+      </div>
+    </section>
+  );
+}
+
+const inkColor = (ink: SkyInk) => (ink === "white" ? "#fff" : INK);
+
+/** The sky between two days: the land's blue, then the colors before dawn. */
+function dawn(sun: SunTimes, opens: number): CSSProperties {
+  const from = Math.min(opens, firstLight(sun));
+  return {
+    background: `linear-gradient(var(--land), ${skyAt(sun, from - 35)} 35%, ${skyAt(sun, from - 18)} 65%, ${skyAt(sun, opens)})`,
+  };
+}
+
+/** The day's length in clouds: where each drifts, over and over. */
+const CLOUDS = [
+  "-top-5 right-5 w-26 opacity-80 md:right-[16%]",
+  "top-7 -left-3.5 w-19 opacity-65 md:left-[9%]",
+  "-top-4 -right-2 w-21 opacity-60 md:right-[7%]",
+];
+
+function isOver(row: LaidRow, past: number, now: Now | null): boolean {
+  if (row.type !== "bar") return past === Number.POSITIVE_INFINITY;
+  if (row.done) return true;
+  return now !== null && row.overAt !== null && row.overAt <= stampOf(now);
+}
+
+/** What she wears by now: for the last plan with a look, up to the line. */
+function lookWornBy(rows: LaidRow[], worn: Record<string, string[]>): string[] {
+  const now = rows.findIndex((row) => row.type === "now");
+  const last = rows
+    .slice(0, Math.max(now, 0))
+    .findLast((row) => worn[row.key]?.length);
+  return last ? worn[last.key] : [];
+}
+
+/** On a day that is not today the sun stands in its first open stretch. */
+function sunRow(rows: LaidRow[], sun: SunTimes): string | null {
+  return (
+    rows.find(
+      (row) =>
+        row.type === "open" &&
+        openHeight(row) >= 110 &&
+        row.from >= sun.rise &&
+        row.from < sun.set - 60,
+    )?.key ?? null
+  );
+}
+
+/**
+ * One row and the stretch of sky behind it. What is written straight on the
+ * sky takes ink or white, whichever can be read on that stretch, and stands
+ * on something frosted in the short while after sunset when neither can.
+ */
+function Row({
+  row,
+  before,
+  after,
+  sun,
+  over,
+  order,
+  withSun,
+  children,
+}: {
+  row: LaidRow;
+  before: LaidRow | undefined;
+  after: LaidRow | undefined;
+  sun: SunTimes;
+  over: boolean;
+  order: number;
+  withSun: boolean;
+  children: ReactNode;
+}) {
+  const { from, to } = row;
+  const span = to - from;
+  // The words of open sky are at the top of it; a line's fill the row.
+  const reach = row.type === "open" ? Math.min(1, WORDS / openHeight(row)) : 1;
+  const readable = inkOn(sun, from, from + span * reach);
+  // Free time that starts just before sunset keeps the last light behind its
+  // words, and the sun goes down below them.
+  const held =
+    row.type === "open" && readable === "frost" && openHeight(row) > 2 * WORDS;
+  const ink = held ? inkOn(sun, from, from) : readable;
+  const labelInk = inkOn(sun, from, from + span * LABEL);
+  const middle = from + span / 2;
+  const light = from >= sun.rise - 20 && to <= sun.set - 30;
+  // A figure stands taller than her bar, so the bar above needs the room.
+  const crowded =
+    row.type === "bar" &&
+    row.standing > 0 &&
+    (before?.type === "bar" || before?.type === "draft");
+
+  // The words of a line stop short of whoever stands on the bar under it.
+  const under = row.type === "line" && after?.type === "bar" && after.standing;
+
+  return (
+    <li
+      id={row.key.startsWith("plan-") ? row.key : undefined}
+      data-row={row.type}
+      data-over={over ? "" : undefined}
+      data-dark={isDark(sun, middle) ? "" : undefined}
+      data-frost={ink === "frost" ? "" : undefined}
+      className={`group/row relative scroll-mt-[calc(var(--frame-top)+3rem)] ${
+        row.type === "bar" || row.type === "draft"
+          ? `py-1.25 ${crowded ? "pt-9" : ""}`
+          : ""
+      }`}
+      style={{
+        background: held
+          ? `${skyBetween(sun, from, to)} 0 ${WORDS}px / 100% calc(100% - ${WORDS}px) no-repeat ${skyAt(sun, from)}`
+          : skyBetween(sun, from, to),
+        // Closes the hairline a fraction of a pixel can leave between rows.
+        boxShadow: `0 1px 0 ${skyAt(sun, to)}`,
+        color: inkColor(ink),
+      }}
+    >
+      {light && order % 2 === 1 && (
+        <Cloud className={`z-1 ${CLOUDS[((order - 1) / 2) % CLOUDS.length]}`} />
+      )}
+      {isDark(sun, from) && order % 2 === 0 && (
+        <Stars className="inset-0 z-1 size-full" few={order} />
+      )}
+      {withSun && <Sun className="top-3/5 left-3/5 z-1" />}
+      <div className={ROW_COLUMNS}>
+        {row.type !== "now" && row.type !== "open" && (
+          <TimeLabel row={row} ink={labelInk} />
+        )}
+        <div
+          className={`col-start-2 min-w-0 ${under ? (under > 1 ? "pr-26" : "pr-14") : ""}`}
+        >
+          {children}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** When a row is, in the ink that reads on the sky beside it. */
+function TimeLabel({ row, ink }: { row: LaidRow; ink: SkyInk }) {
+  const tall = row.type !== "line";
+  const maybe = row.type === "bar" && row.maybe;
+  if (row.at === null && row.type === "line") return <span />;
+  return (
+    <span
+      className={`justify-self-end text-right leading-5 font-extrabold tabular-nums ${
+        row.at === null ? "text-xs" : "text-[0.905rem]"
+      } ${tall ? "mt-2" : "self-center"} ${
+        ink === "frost" ? "h-fit rounded-lg bg-white/80 px-1" : ""
+      }`}
+      style={{ color: inkColor(ink) }}
+    >
+      {row.at === null ? (
+        maybe ? (
+          "Maybe"
+        ) : (
+          "Any time"
+        )
+      ) : (
+        <>
+          <span aria-hidden>{short(row.at)}</span>
+          <span className="sr-only">{say(row.at)}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** Time to spare, which is only more sky, with a way to put a plan in it. */
+function Open({
+  row,
+  over,
+  fromNow,
+  saysHow,
+  onAdd,
+}: {
+  row: LaidRow & OpenRow;
+  /** It has gone by, so there is nothing left to say about it. */
+  over: boolean;
+  /** It starts at the line that marks now. */
+  fromNow: boolean;
+  saysHow: boolean;
+  onAdd: () => void;
+}) {
+  const height = openHeight(row);
+  if (over || !saysFree(row)) {
+    return (
+      <div
+        aria-hidden
+        style={{ height: over ? Math.min(height, 44) : height }}
+      />
+    );
+  }
+  // The day has no hour it begins at, so a first stretch has no length.
+  const minutes = row.until === null || row.first ? null : row.until - row.at;
+  const words =
+    row.until !== null
+      ? `${row.waiting ? "Wait" : "Free"} until ${short(row.until)}`
+      : row.first
+        ? "Free all day"
+        : fromNow
+          ? "Nothing else planned"
+          : `${row.known ? "Free after" : "Free from about"} ${short(row.at)}`;
+  return (
+    <div
+      className="flex items-start justify-between gap-3 pt-2.5"
+      style={{ minHeight: height }}
+    >
+      <div className="as-typed min-w-0 pl-2.5 group-data-frost/row:rounded-2xl group-data-frost/row:bg-white/80 group-data-frost/row:px-3 group-data-frost/row:py-1.5 group-data-frost/row:text-[#111114]">
+        <p className="text-base leading-5 font-extrabold">{words}</p>
+        {minutes !== null && (
+          <p className="text-sm leading-5 font-bold">
+            {row.known ? "" : "about "}
+            {formatDrive(minutes)}
+          </p>
+        )}
+        {saysHow && (
+          <p className="max-w-64 text-sm leading-5 font-semibold">
+            The train up, dinner, the ski day. Tap the plus and type it.
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        data-tour="plan-add"
+        aria-label={`Add a plan ${row.until === null && row.first ? "on this day" : `at ${say(row.at)}`}`}
+        onClick={onAdd}
+        className="press grid h-11 w-12 shrink-0 cursor-pointer place-items-center rounded-[0.9375rem] border border-white/90 bg-white/80 text-[#111114]"
+      >
+        <Plus className="size-4.5" strokeWidth={2.6} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** The present: her, in what she has on, standing on the line of now. */
+function NowLine({
+  row,
+  sun,
+  wearing,
+}: {
+  row: LaidRow & Extract<SceneRow, { type: "now" }>;
+  sun: SunTimes;
+  wearing: string[];
+}) {
+  const bright = row.at >= sun.rise && row.at < sun.set - 30;
+  const teal = bright ? "#0f766e" : "#5eead4";
+  const stands = !row.close && wearing.length > 0;
+  return (
+    <div
+      id="now"
+      className={`relative ${stands ? "h-29" : bright ? "h-16" : "h-9"} mb-3 scroll-mt-(--frame-top)`}
+    >
+      {bright && (
+        <Sun className={`left-[27%] ${stands ? "top-14" : "top-7"}`} />
+      )}
+      {stands && (
+        <span className="absolute bottom-0 left-[45%]">
+          <Stands outfits={wearing} className="h-22" />
+        </span>
+      )}
+      <span className="absolute right-0 bottom-1.5 text-sm leading-5 font-extrabold group-data-frost/row:rounded-lg group-data-frost/row:bg-white/80 group-data-frost/row:px-1.5 group-data-frost/row:text-[#111114]">
+        Now{row.left !== null && `, ${formatDrive(row.left)} left here`}
+      </span>
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-0.75 rounded-full"
+        style={{ background: teal }}
+      />
+      <span
+        className={`absolute -bottom-2 right-full mr-2 text-[0.905rem] leading-5 font-extrabold tabular-nums ${bright ? "" : "rounded-lg bg-white/86 px-1"} text-[#0b5c56]`}
+      >
+        <span aria-hidden>{short(row.at)}</span>
+        <span className="sr-only">{say(row.at)}</span>
+      </span>
+    </div>
+  );
+}
+
+/** The plan being typed, where it would go. Solid once it is added. */
+function DraftBar({ draft }: { draft: ShownDraft }) {
+  return (
+    <div
+      id="draft"
+      className={`relative flex min-h-14 items-center gap-2.75 py-1.5 pl-2.25 ${SKY_BAR} border-[1.5px] border-dashed border-[#302c7c]! ${draft.outfit ? "min-h-18 pr-16" : "pr-3"}`}
+    >
+      <Image
+        src={draft.picture}
+        alt=""
+        unoptimized
+        className="size-10.5 shrink-0 object-contain"
+      />
+      <span className="as-typed min-w-0">
+        <span className="block text-[1.03rem] leading-[1.3125rem] font-extrabold break-words">
+          {draft.name}
+        </span>
+        <span
+          className={`block text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT}`}
+        >
+          {draft.detail}
+        </span>
+      </span>
+      {draft.outfit && (
+        <span className="absolute right-2.5 bottom-1.5">
+          <Stands outfits={[draft.outfit]} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** From the day's last row into the dark. */
+function Dusk({ sun, from, to }: { sun: SunTimes; from: number; to: number }) {
+  const height = Math.round(Math.min(110, 20 + (to - from) * 0.3));
+  return (
+    <div
+      aria-hidden
+      style={{
+        background: skyBetween(sun, from, to),
+        boxShadow: `0 1px 0 ${skyAt(sun, to)}`,
+        height,
+      }}
+    />
+  );
+}

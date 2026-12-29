@@ -103,6 +103,12 @@ export function StopDemo() {
           time="7:30"
           scene={SCENES.dinner}
           toPack={2}
+          missing={
+            <>
+              <GarmentPicture shape="heel" color="#b3262e" size={20} />
+              <GarmentPicture shape="jewellery" color="#c79a3b" size={20} />
+            </>
+          }
           size="near"
         />
         <StopCard

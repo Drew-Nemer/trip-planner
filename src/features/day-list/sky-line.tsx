@@ -1,0 +1,72 @@
+import Image, { type StaticImageData } from "next/image";
+import type { ReactNode } from "react";
+import { OpenPlan } from "@/features/plan-panel/panel-host";
+import type { PanelView } from "@/features/plan-panel/types";
+import { SKY_PILL } from "./row-style";
+
+/**
+ * A moment, straight on the sky with no box: a small picture and a few
+ * words. The words take the row's ink, white at night. Tapping it opens the
+ * plan it belongs to.
+ */
+export function SkyLine({
+  picture,
+  opens,
+  view,
+  tour,
+  aside,
+  children,
+}: {
+  picture: StaticImageData;
+  /** The plan it opens. */
+  opens: string;
+  view?: PanelView;
+  /** The guide's name for it. */
+  tour?: string;
+  /** A tag or a way on, after the words. */
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-9 items-center gap-2 pl-2.25">
+      <OpenPlan
+        id={opens}
+        view={view}
+        // The line is slim; the finger's target is not.
+        className="press relative flex min-w-0 cursor-pointer items-center gap-2.75 text-left after:absolute after:-inset-y-1.5 after:inset-x-0"
+      >
+        <Image
+          src={picture}
+          alt=""
+          unoptimized
+          className="mx-1.5 size-7.5 shrink-0 object-contain"
+        />
+        <span
+          data-tour={tour}
+          className={`as-typed min-w-0 py-1 text-sm leading-[1.125rem] font-bold break-words group-data-frost/row:px-2 ${SKY_PILL}`}
+        >
+          {children}
+        </span>
+      </OpenPlan>
+      {aside}
+    </div>
+  );
+}
+
+/** A word that stands out on a line: frosted, so its color reads anywhere. */
+export function LineTag({
+  tone,
+  children,
+}: {
+  /** Teal is settled, red is still to do. */
+  tone: "settled" | "to-do";
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`as-typed max-w-36 shrink-0 truncate rounded-[0.4375rem] bg-white/86 px-1.75 text-xs leading-5 font-extrabold ${tone === "settled" ? "text-[#094d48]" : "text-[#a3190f]"}`}
+    >
+      {children}
+    </span>
+  );
+}

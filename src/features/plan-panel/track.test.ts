@@ -41,7 +41,7 @@ describe("trackFor", () => {
 
   it("calls a change of outfit a change", () => {
     expect(words(plan({}), { ...timing, changing: true })[0]).toBe(
-      "18:50 Change",
+      "18:50 Get changed",
     );
   });
 
