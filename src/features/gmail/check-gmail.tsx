@@ -1,11 +1,12 @@
-import { Mail } from "lucide-react";
+import Image from "next/image";
 import { ActionButton } from "@/components/action-button";
+import { ticket } from "@/features/support/objects";
 import { checkGmail } from "./actions";
 import { gmailClient } from "./google";
 
 /**
- * Beside pasting a confirmation: have the app look through her Gmail for
- * bookings instead. Shows nothing until reading Gmail is set up.
+ * In the add panel: have the app look through her Gmail for bookings instead
+ * of typing or pasting them. Shows nothing until reading Gmail is set up.
  */
 export function CheckGmail({
   spaceKey,
@@ -16,19 +17,23 @@ export function CheckGmail({
 }) {
   if (!gmailClient()) return null;
   return (
-    <div className="mt-6 border-t border-line pt-5">
-      <h3 className="font-medium">Or let the app find them</h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        It looks through your Gmail for booking emails on this trip’s days and
-        shows what it found before adding anything. Google asks you first, each
-        time, and nothing from your mail is kept.
-      </p>
-      <ActionButton
-        action={checkGmail.bind(null, spaceKey, tripId)}
-        className="btn btn-quiet mt-3"
-      >
-        <Mail className="size-4" aria-hidden /> Check my Gmail
-      </ActionButton>
-    </div>
+    <ActionButton
+      action={checkGmail.bind(null, spaceKey, tripId)}
+      className="press flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-[1.1875rem] bg-card p-2 pr-3.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-60"
+    >
+      <Image
+        src={ticket}
+        alt=""
+        unoptimized
+        className="size-11 shrink-0 object-contain"
+      />
+      <span className="min-w-0">
+        <span className="block font-bold">Check my Gmail</span>
+        <span className="as-typed block text-sm leading-4.5 font-medium text-muted-foreground">
+          Finds this trip’s booking emails. You look before anything is added,
+          and the emails aren’t kept.
+        </span>
+      </span>
+    </ActionButton>
   );
 }

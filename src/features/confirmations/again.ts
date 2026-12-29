@@ -3,6 +3,9 @@ import type { ReadPlan } from "./read";
 /** A plan as it stands, with everything a confirmation can fill in. */
 export type There = Omit<ReadPlan, "day"> & { day: string };
 
+/** A booking read, with the time it has on the plan when the email moves it. */
+export type Found = ReadPlan & { was?: string };
+
 /** What tells one booking from another. */
 export type Booking = Pick<
   ReadPlan,
