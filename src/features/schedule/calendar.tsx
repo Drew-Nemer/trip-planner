@@ -90,7 +90,8 @@ export function Calendar({
   openOn: saidOn,
   days: savedDays,
   places,
-  hasWeather,
+  weatherFor,
+  noTown,
   nowOnServer,
   isPhoneOnServer,
   withLooks,
@@ -106,7 +107,10 @@ export function Calendar({
   openOn: string | undefined;
   days: CalendarDay[];
   places: CalendarPlace[];
-  hasWeather: boolean;
+  /** The place the forecast is for. */
+  weatherFor: string | null;
+  /** A state named as the place, with no town known in it. */
+  noTown: string | null;
   nowOnServer: Stamp | null;
   isPhoneOnServer: boolean;
   withLooks: boolean;
@@ -235,11 +239,15 @@ export function Calendar({
         gap: { day, at, until: next?.length ? Math.min(...next) : null },
       });
     },
-    credits: hasWeather && (
+    credits: (weatherFor || noTown) && (
       <p className={styles.credits}>
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-          Weather: Open-Meteo
-        </a>
+        {noTown &&
+          `Weather needs a town in ${noTown}. Add where you’re staying. `}
+        {weatherFor && (
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Weather for {weatherFor}: Open-Meteo
+          </a>
+        )}
       </p>
     ),
   };

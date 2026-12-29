@@ -2,7 +2,8 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import type { SkyPlace } from "@/features/sky/sun";
 import { addDays } from "@/lib/dates";
-import { isWithin } from "./regions";
+import { areaAround, readDestination } from "./areas";
+import { isStateOrProvince, isWithin } from "./regions";
 import {
   type DailyRecords,
   sameTimeBefore,
@@ -46,6 +47,7 @@ type Place = {
   admin1?: string;
   timezone?: string;
   population?: number;
+  feature_code?: string;
 };
 
 async function getJson<T>(url: URL): Promise<T> {
@@ -54,27 +56,67 @@ async function getJson<T>(url: URL): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-/** "Lisbon, Portugal" is the place "Lisbon" in "portugal". */
-function readPlace(destination: string): { name: string; within: string } {
-  const [name, ...rest] = destination.split(",").map((part) => part.trim());
-  return { name, within: rest.join(" ").toLowerCase() };
-}
-
-/** Finds a typed destination such as "Stowe, VT" or "Lisbon, Portugal". */
-async function findPlace(destination: string): Promise<Place | null> {
-  "use cache";
-  cacheLife("max");
-  const { name, within } = readPlace(destination);
+async function search(name: string, count: number): Promise<Place[]> {
   const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
   url.search = new URLSearchParams({
     name,
-    count: "10",
+    count: String(count),
     language: "en",
     format: "json",
   }).toString();
   const { results = [] } = await getJson<{ results?: Place[] }>(url);
-  if (!within) return results[0] ?? null;
-  return results.find((place) => isWithin(place, within)) ?? results[0] ?? null;
+  return results;
+}
+
+/**
+ * Finds a typed destination such as "Stowe, VT" or "Lisbon, Portugal". Null
+ * for a whole state or region, and for a town that isn't in the state it was
+ * said to be in: a town of the same name elsewhere has other weather.
+ */
+async function findPlace(destination: string): Promise<Place | null> {
+  "use cache";
+  cacheLife("max");
+  const { name, within, area } = readDestination(destination);
+  if (!name || area) return null;
+  if (!within) {
+    const results = await search(name, 10);
+    const [first] = results;
+    if (!first || !isCountry(first)) return first ?? null;
+    // Luxembourg and Singapore are also towns, and the town says more.
+    return (
+      results.find(
+        (place) =>
+          !isCountry(place) &&
+          place.feature_code?.startsWith("PPL") &&
+          place.name === first.name &&
+          place.country_code === first.country_code,
+      ) ?? first
+    );
+  }
+  const results = await search(name, 100);
+  const inside = results.find((place) => isWithin(place, within));
+  if (inside) return inside;
+  if (isStateOrProvince(within)) return null;
+  const around = areaAround(within);
+  return (
+    (around
+      ? results.find(({ country_code }) => country_code === around.country)
+      : results[0]) ?? null
+  );
+}
+
+const isCountry = (place: Place) => !!place.feature_code?.startsWith("PCL");
+
+/** The place a forecast can be made for: a town, never a whole country. */
+async function findTown(destination: string): Promise<Place | null> {
+  const place = await findPlace(destination);
+  return place && !isCountry(place) ? place : null;
+}
+
+/** The state or region that was typed, or that the town was said to be in. */
+function areaOf(destination: string) {
+  const { within, area } = readDestination(destination);
+  return area ?? (within ? areaAround(within) : null);
 }
 
 /** A town this big is the one that is meant when only its name is typed. */
@@ -85,10 +127,12 @@ const WELL_KNOWN = 100_000;
  * be a guess: "Stowe" alone could be the one in England.
  */
 export async function countryOf(destination: string): Promise<string | null> {
+  const area = areaOf(destination);
+  if (area) return area.country;
   try {
     const place = await findPlace(destination.trim());
     if (!place?.country_code) return null;
-    const { within } = readPlace(destination);
+    const { within } = readDestination(destination);
     const isSure = within
       ? isWithin(place, within)
       : (place.population ?? 0) >= WELL_KNOWN;
@@ -99,19 +143,26 @@ export async function countryOf(destination: string): Promise<string | null> {
 }
 
 /**
- * Where a typed destination is, for working out its sunrise and sunset. Null
- * when it cannot be found or the service does not answer.
+ * Where a typed destination is, for its time zone, sunrise and sunset. For a
+ * whole state that is its middle. Null when it cannot be found or the service
+ * does not answer.
  */
 export async function getSkyPlace(
   destination: string,
 ): Promise<SkyPlace | null> {
+  const area = areaOf(destination);
+  const middle = area && {
+    latitude: area.latitude,
+    longitude: area.longitude,
+    timezone: area.timezone,
+  };
   try {
     const place = await findPlace(destination.trim());
-    if (!place?.timezone) return null;
+    if (!place?.timezone) return middle;
     const { latitude, longitude, timezone } = place;
     return { latitude, longitude, timezone };
   } catch {
-    return null;
+    return middle;
   }
 }
 
@@ -119,6 +170,14 @@ export async function getSkyPlace(
 export async function getCountry(
   destination: string,
 ): Promise<{ code: string; name: string } | null> {
+  const area = areaOf(destination);
+  if (area)
+    return {
+      code: area.country,
+      name:
+        new Intl.DisplayNames("en", { type: "region" }).of(area.country) ??
+        area.country,
+    };
   try {
     const place = await findPlace(destination.trim());
     return place?.country_code
@@ -152,7 +211,7 @@ async function fetchForecast(
 ): Promise<Forecast | null> {
   "use cache";
   cacheLife("hours");
-  const place = await findPlace(destination);
+  const place = await findTown(destination);
   if (!place) return null;
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.search = new URLSearchParams({
@@ -252,7 +311,7 @@ async function fetchUsual(
   "use cache";
   // These days are over, so what they were like doesn't change.
   cacheLife("max");
-  const place = await findPlace(destination);
+  const place = await findTown(destination);
   if (!place) return null;
   const fahrenheit = place.country_code === "US";
   const url = new URL("https://archive-api.open-meteo.com/v1/archive");
