@@ -5,7 +5,7 @@ import type { Said } from "@/features/leaving/steps";
 import { whereInDay } from "@/features/now/where";
 import type { PlanTiming } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
-import { foundAt, wantsHere } from "./found";
+import { answeredOn, foundAt, wantsHere } from "./found";
 
 const plan = (id: string, day: string, over: Partial<Activity>) =>
   ({
@@ -114,11 +114,16 @@ describe("what the phone finds out by itself", () => {
     const plans = [{ ...lodge, located_as: "Stowe, Vermont" }];
     expect(finds(`${FRI}T15:20`, lodge, { plans })).toBe(null);
   });
-  it("is nothing again once they took it back", () => {
-    const now = facts(`${FRI}T15:20`);
+  it("is nothing again once it was said and taken back, on any phone", () => {
+    const said: Said[] = [
+      { leave_on: FRI, plan_id: lodge.id, step: "check-in" },
+    ];
+    const past = answeredOn(FRI, facts(`${FRI}T15:20`, { said }));
+    const now = facts(`${FRI}T15:21`);
     const found = foundAt(near(lodge), now);
-    const id = found && idOf(found);
-    expect(foundAt(near(lodge), now, (one) => one === id)).toBe(null);
+    expect(past).toEqual([found && idOf(found)]);
+    expect(foundAt(near(lodge), now, (id) => past.includes(id))).toBe(null);
+    expect(answeredOn(FRI, now)).toEqual([]);
     expect(foundAt(null, now)).toBe(null);
   });
 });
@@ -131,6 +136,18 @@ describe("asking the phone where it is", () => {
       { leave_on: FRI, plan_id: lodge.id, step: "check-in" },
     ];
     expect(wantsHere(facts(`${FRI}T14:30`, { said }))).toBe(false);
+  });
+  it("goes on after checking out, until the last look is over", () => {
+    const said: Said[] = [
+      { leave_on: SAT, plan_id: lodge.id, step: "check-out" },
+    ];
+    const plans = [lodge];
+    expect(wantsHere(facts(`${SAT}T11:20`, { plans, said }))).toBe(true);
+    expect(wantsHere(facts(`${SAT}T13:00`, { plans, said }))).toBe(false);
+    const nowhere = [{ ...lodge, located_as: "Stowe, Vermont" }];
+    expect(wantsHere(facts(`${SAT}T11:20`, { plans: nowhere, said }))).toBe(
+      false,
+    );
   });
   it("starts some hours before they have to set off", () => {
     const timings = new Map([

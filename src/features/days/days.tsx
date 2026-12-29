@@ -23,7 +23,6 @@ import { stampOf } from "@/features/itinerary/over";
 import { sayReached } from "@/features/leaving/kept-taps";
 import type { Said } from "@/features/leaving/steps";
 import type { Reach } from "@/features/leaving/taps";
-import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
@@ -94,7 +93,7 @@ export type Traveller = {
 /** What the page knows of all that may need them, for `needsOf`. */
 export type Needing = {
   leavings: LeavingNeed[];
-  /** What was said already, such as "checked in", and when that was read. */
+  /** What was said so far, such as "checked in", and when the page read that. */
   said: Said[];
   readAt: string;
   todos: Todo[];
@@ -231,10 +230,11 @@ export function Days({
     () => ({ trip, plans, timings }),
     [trip, plans, timings],
   );
+  const { said } = needing;
   const clock = useMemo(
     (): Clock =>
-      now && { now, where: whereInDay({ ...facts, now: stampOf(now) }) },
-    [now, facts],
+      now && { now, where: whereInDay({ ...facts, said, now: stampOf(now) }) },
+    [now, facts, said],
   );
   const moments = useMemo(
     () => days.map((day) => momentOf(day, clock, facts)),
@@ -242,12 +242,6 @@ export function Days({
   );
 
   const forecast = useArrived(needing.forecast);
-  const said = useSaid({
-    spaceKey,
-    tripId: trip.id,
-    readAt: needing.readAt,
-    said: needing.said,
-  });
   const onSay = useCallback(
     (reach: Reach) => sayReached(spaceKey, trip.id, reach),
     [spaceKey, trip.id],
@@ -279,7 +273,6 @@ export function Days({
     if (!clock) return [];
     return needsOf({
       ...needing,
-      said,
       trip,
       now: clock.now,
       where: clock.where,
@@ -296,7 +289,6 @@ export function Days({
   }, [
     clock,
     needing,
-    said,
     trip,
     who,
     looks,
