@@ -21,6 +21,9 @@ function publicKeyFor(privateKey: string): string {
  * reminders anywhere in the app.
  */
 export function pushKeys(): PushKeys | null {
+  // Only in this release: the key is set, but the app's address isn't, so
+  // nothing could be sent yet. The next release takes this out again.
+  if (process.env.VERCEL_ENV === "production") return null;
   // A pasted key can bring a space or a line end along.
   const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
   if (!privateKey) return null;
