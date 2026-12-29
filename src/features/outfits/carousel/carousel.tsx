@@ -16,6 +16,7 @@ import { TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
 import { Keep } from "@/features/navigation/trip-place";
 import { ViewButton } from "@/features/schedule/view-button";
+import { noteInAddress } from "@/lib/address";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { CHOICE_LETTERS } from "../choices";
@@ -56,14 +57,13 @@ export function Carousel({
   const { spaceKey, tripId } = menu;
   const stage = useRef<HTMLElement>(null);
   const [showing, setShowing] = useState<Showing>({});
-  // The address says where to be, and is kept up to date below. Coming back
-  // here, only the browser knows it: what the server read is from before.
+  // Coming back here, the address knows where she was (see below), and what
+  // the server read is from before.
   const search = useSearchParams();
   const named = placeNamed(slides, search.get("at"));
-  const place = named >= 0 ? named : opensOn;
   const glide = useGlide(stage, {
     of: slides,
-    opensOn: place,
+    opensOn: named >= 0 ? named : opensOn,
     onTurn: (by) => turn(by),
   });
   const { rest, near, leaving } = glide;
@@ -72,7 +72,8 @@ export function Carousel({
   const [known, setKnown] = useState(slides);
   if (known !== slides) {
     setKnown(slides);
-    glide.show(place);
+    const same = placeNamed(slides, known[rest]?.key);
+    glide.show(same >= 0 ? same : opensOn);
   }
 
   const slide = slides[near] ?? slides[0];
@@ -87,13 +88,11 @@ export function Carousel({
 
   // The address says where she is, so that going back returns here.
   const { key } = slides[rest] ?? slides[0];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again when the page was read again
   useEffect(() => {
-    const isHere = search.get("view") === "carousel";
-    if (!isHere || search.get("at") === key) return;
-    const query = new URLSearchParams(search);
-    query.set("at", key);
-    window.history.replaceState(null, "", `?${query}`);
-  }, [key, search]);
+    const isHere = window.location.search.includes("view=carousel");
+    if (isHere) noteInAddress({ at: key });
+  }, [key, slides]);
 
   // Whoever got to her by the keyboard stays on the one in the middle.
   useLayoutEffect(() => {
@@ -151,7 +150,10 @@ export function Carousel({
   const [first] = slide.dressed;
   const day = slide.day ?? slides.find((one) => one.day)?.day ?? "";
   const person = who === EVERYONE ? null : who;
-  const toPack = slide.dressed.flatMap((one) => one.toPack);
+  // For the choice that is on her, as the stage counts it too.
+  const toPack = slide.dressed.flatMap(
+    ({ outfitId, counts, toPack }) => toPack[showing[outfitId] ?? counts],
+  );
   const scene = { slides, showing, spaceKey, tripId };
 
   return (

@@ -560,6 +560,20 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "pack-look",
+    title: "Pack a look while you dress",
+    summary: "Into the small suitcase beside the figure",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Tap the suitcase in the look",
+        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the look.",
+      },
+    ],
+  },
+  {
     id: "look-without-plan",
     title: "Add a look with no plan",
     summary: "Anywhere between getting up and bed",

@@ -27,7 +27,7 @@ export async function OutfitWeather({
 }: {
   spaceKey: string;
   tripId: string;
-  outfit: Pick<Outfit, "id" | "day" | "time_of_day">;
+  outfit: Pick<Outfit, "id" | "day" | "time_of_day" | "day_place">;
   /** The plans this outfit is worn for. */
   wornFor: Activity[];
   activities: Activity[];

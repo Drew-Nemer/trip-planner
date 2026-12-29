@@ -54,6 +54,8 @@ export function StopsStrip({
               }
             >
               <StopForm
+                spaceKey={spaceKey}
+                tripId={trip.id}
                 action={updateStop.bind(null, spaceKey, stop.id)}
                 stop={stop}
                 submitLabel="Save"
@@ -83,6 +85,8 @@ export function StopsStrip({
           }
         >
           <StopForm
+            spaceKey={spaceKey}
+            tripId={trip.id}
             action={addStop.bind(null, spaceKey, trip.id)}
             arriveOn={stops.length === 0 ? trip.start_date : undefined}
             submitLabel="Add"

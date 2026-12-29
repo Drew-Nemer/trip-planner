@@ -45,10 +45,10 @@ export function TimesLine({
         return (
           <span
             key={`${label}${at}`}
-            className={`flex items-start ${last ? "min-w-0" : "min-w-0 flex-1"}`}
+            className={`flex min-w-min items-start ${last ? "" : "flex-1"}`}
           >
             <span
-              className={`flex min-w-0 shrink flex-col text-[13.5px] leading-[18px] font-semibold text-muted-foreground ${
+              className={`flex min-w-min shrink flex-col text-[13.5px] leading-[18px] font-semibold text-muted-foreground ${
                 index === 0
                   ? "items-start text-left"
                   : last
@@ -63,7 +63,9 @@ export function TimesLine({
               <span className="as-typed line-clamp-2 break-words">{label}</span>
             </span>
             {!last && (
-              <span className="relative mx-[9px] mt-3 flex min-w-3.5 flex-1 items-center border-t-[3px] border-[#d9cdb4]">
+              <span
+                className={`relative mx-[9px] mt-3 flex flex-1 items-center border-t-[3px] border-[#d9cdb4] ${gap ? "min-w-23" : "min-w-3.5"}`}
+              >
                 {gap && (
                   <span className="absolute left-1/2 -top-[12px] -translate-x-1/2 bg-[#fbfcfd] px-2 text-[13.5px] leading-5 font-bold whitespace-nowrap text-muted-foreground">
                     {gap}

@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS } from "@/components/icons";
 import { frost } from "@/components/kit/day";
-import { Sheet } from "@/components/sheet";
 import type { DayTurn, OneOf } from "@/features/navigation/title-bar";
 import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
@@ -17,7 +16,7 @@ import { Bay, Bays, MANY_DAYS } from "./bay";
 import { fitOf } from "./fit";
 import { carouselHref, shelvesHref } from "./hrefs";
 import { MoveLook } from "./move-look";
-import { NewLook } from "./new-look";
+import { StartLook } from "./new-look";
 import { partShelves, standsBetween, stepOver, timeOfStand } from "./one-day";
 import type { WardrobeProps } from "./read";
 import { countLooks, type Shelf, type Stand } from "./shelves";
@@ -281,7 +280,7 @@ function OneDay(props: WardrobeProps & { day: string }) {
   const plans = activities.filter((plan) => plan.day === day);
   const parts = partShelves(stands, plans);
   return (
-    <Bays count={parts.length} fit={fitOf(parts)}>
+    <Bays count={parts.length} fit={fitOf(parts, { told: true })}>
       {parts.map(({ part, label, line, stands: here }) => (
         <Bay
           key={part}
@@ -327,41 +326,22 @@ function Told({ stand, all }: { stand: Stand; all: Stand[] }) {
 
 /** The plus on a part of the day: a look there, with no plan needed. */
 function AddHere({
-  spaceKey,
-  trip,
-  people,
   person,
   day,
   part,
   stands,
 }: WardrobeProps & { day: string; part: DayPart; stands: Stand[] }) {
   const label = DAY_PARTS.find(({ key }) => key === part)?.label ?? "";
-  const when = `${formatWeekday(day)} ${label.toLowerCase()}`;
+  const places = stands.map(({ place }) => place);
   return (
-    <Sheet
-      title={when}
-      triggerLabel={`Add a look for ${when}`}
-      triggerClassName={`${frost("button")} ${styles.addButton} press`}
-      trigger={<Plus className="size-5.5" strokeWidth={2.2} aria-hidden />}
+    <StartLook
+      wornFor={{ day, place: placeAtEnd(part, places) }}
+      wearer={person?.id ?? null}
+      label={`Add a look for ${formatWeekday(day)} ${label.toLowerCase()}`}
+      className={`${frost("button")} ${styles.addButton} press`}
     >
-      <NewLook
-        spaceKey={spaceKey}
-        tripId={trip.id}
-        people={people}
-        personId={person?.id ?? null}
-        start={{
-          value: part,
-          label: when,
-          is: {
-            day,
-            place: placeAtEnd(
-              part,
-              stands.map(({ place }) => place),
-            ),
-          },
-        }}
-      />
-    </Sheet>
+      <Plus className="size-5.5" strokeWidth={2.2} aria-hidden />
+    </StartLook>
   );
 }
 

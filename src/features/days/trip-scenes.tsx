@@ -19,6 +19,7 @@ import {
 import { TripPath } from "@/features/path/trip-path";
 import { formatDays } from "@/lib/dates";
 import { Days } from "./days";
+import { FirstPlan } from "./first-plan";
 
 type Shared = "trip" | "looks" | "nowOnServer";
 
@@ -51,7 +52,9 @@ export function TripScenes({
     window.history.replaceState(null, "", tripHref(spaceKey, trip.id, place));
   };
 
-  if (shown === 1) {
+  const empty = days.travellers.every(({ plans }) => plans.length === 0);
+
+  if (shown === 1 && !empty) {
     return (
       <Days
         {...shared}
@@ -95,16 +98,28 @@ export function TripScenes({
             days="all"
           />
         }
-        zoom={{ spaceKey, trip, look: "path", days: "all", onPick: show }}
+        zoom={
+          empty
+            ? undefined
+            : { spaceKey, trip, look: "path", days: "all", onPick: show }
+        }
         add={<AddAnything page="trip" />}
       />
-      <TripPath
-        {...shared}
-        {...path}
-        timings={days.timings}
-        plans={days.travellers[0].plans}
-        outfits={days.travellers[0].links.outfits}
-      />
+      {empty ? (
+        <FirstPlan
+          who={days.travellers[0]}
+          looks={shared.looks}
+          scene={path.places[0].scene}
+        />
+      ) : (
+        <TripPath
+          {...shared}
+          {...path}
+          timings={days.timings}
+          plans={days.travellers[0].plans}
+          outfits={days.travellers[0].links.outfits}
+        />
+      )}
     </>
   );
 }

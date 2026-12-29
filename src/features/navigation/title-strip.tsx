@@ -67,7 +67,7 @@ export function TitleStrip({
   beside,
   isBesideShort = false,
   only,
-  turn: sides,
+  turn,
   scrolls = false,
   onlyPhone = scrolls,
   tools,
@@ -110,23 +110,24 @@ export function TitleStrip({
   /** The page's `AddButton`. */
   add?: ReactNode;
 }) {
-  const isCut = [sides?.before, sides?.after].some(
+  const isCut = [turn?.before, turn?.after].some(
     (next) => next?.name && next.name.length > BESIDE_LETTERS,
   );
-  // On a page that turns by itself the title may be anything someone typed.
-  // One without room for its neighbours stands there without their names.
-  const isAlone = sides?.onlyNames && (isCut || letters > LONG_NAME);
-  const turn = isAlone ? undefined : sides;
-  const isLong = turn !== undefined && letters > LONG_NAME;
+  // On a page that turns by itself the names may be anything someone typed.
+  // Long ones share the room of a wide screen, each cut off with dots.
+  const isCrowded = turn?.onlyNames && (isCut || letters > LONG_NAME);
+  const isLong = turn !== undefined && !isCrowded && letters > LONG_NAME;
   // Nothing stands beside the title on a phone.
   const hasRoom = !turn || turn.onlyNames;
-  const arrows =
-    isLong || isCut
+  const arrows = isCrowded
+    ? "never"
+    : isLong || isCut
       ? "always"
       : scrolls ||
           (turn && isTooWide(letters, turn, zoom ? ROOM_BY_SWITCH : ROOM))
         ? "narrow"
         : "small";
+  const besideName = isCrowded ? "max-xl:hidden" : "max-md:hidden";
   // On a phone every bit counts once the way next door is an arrow.
   const isTight = arrows !== "small";
   // Says the title opens: the menu's button lies over all of it.
@@ -145,7 +146,7 @@ export function TitleStrip({
           to={turn.before}
           arrows={arrows}
           gives={scrolls}
-          className={turn.onlyNames ? "max-md:hidden" : undefined}
+          className={turn.onlyNames ? besideName : undefined}
         />
       )}
       <div className={`relative min-w-0 ${hasRoom ? "max-md:flex-1" : ""}`}>
@@ -158,13 +159,13 @@ export function TitleStrip({
             onlyPhone && "max-[359px]:text-lg",
             onlyPhone && "md:sr-only",
             isLong && "md:max-w-40 2xl:max-w-80",
-            isAlone && "md:max-w-24 lg:max-w-40 xl:max-w-60 2xl:max-w-96",
+            isCrowded && "md:max-w-28 lg:max-w-44 xl:max-w-60 2xl:max-w-96",
           )}
         >
           {title}
         </h1>
         <p
-          className={`flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground ${isAlone ? "xl:hidden" : "md:hidden"}`}
+          className={`flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground ${isCrowded ? "xl:hidden" : "md:hidden"}`}
         >
           {only ? (
             <ShowAll {...only} />
@@ -190,7 +191,7 @@ export function TitleStrip({
           to={turn.after}
           arrows={arrows}
           gives={scrolls}
-          className={turn.onlyNames ? "max-md:hidden" : undefined}
+          className={turn.onlyNames ? besideName : undefined}
         />
       )}
       {/* Pages outside the areas say their name here, and on a tablet the
@@ -198,7 +199,7 @@ export function TitleStrip({
           buttons in the same bar. */}
       {beside && (
         <span
-          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom || isAlone ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
+          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom || isCrowded ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
         >
           {only ? <ShowAll {...only} /> : beside}
         </span>
@@ -265,6 +266,7 @@ const ARROWS = {
   small: { name: "max-[389px]:hidden", arrow: "min-[390px]:hidden" },
   narrow: { name: "max-lg:hidden", arrow: "lg:hidden" },
   always: { name: "hidden", arrow: "" },
+  never: { name: "xl:max-2xl:max-w-24 2xl:max-w-36", arrow: "hidden" },
 };
 
 /**
@@ -300,7 +302,7 @@ function Neighbour({
   const inside = (
     <>
       {to.name && (
-        <span className={`max-w-20 truncate ${ARROWS[arrows].name}`}>
+        <span className={cn("max-w-20 truncate", ARROWS[arrows].name)}>
           {to.name}
         </span>
       )}

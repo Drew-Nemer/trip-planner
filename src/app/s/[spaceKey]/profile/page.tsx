@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RememberSpace } from "@/components/resume-link";
+import { canKeepCopies } from "@/features/copies/queries";
 import { AddButton } from "@/features/navigation/add-button";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { PetPicture } from "@/features/pets/pet-picture";
@@ -38,10 +39,11 @@ export default async function ProfilePage({
   const { spaceKey } = await params;
   const { trip: tripId } = await searchParams;
   const space = await getSpace(spaceKey);
-  const [people, trips, me] = await Promise.all([
+  const [people, trips, me, hasCopies] = await Promise.all([
     listPeople(spaceKey),
     listTrips(spaceKey),
     getMe(spaceKey),
+    canKeepCopies(spaceKey),
   ]);
 
   return (
@@ -103,6 +105,7 @@ export default async function ProfilePage({
         <SettingsSection
           spaceKey={spaceKey}
           space={space}
+          hasCopies={hasCopies}
           pastTrips={
             <PastTrips
               spaceKey={spaceKey}

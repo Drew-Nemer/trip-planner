@@ -1,34 +1,50 @@
 "use server";
 
 import { RedirectType, redirect } from "next/navigation";
-import { db, unwrap } from "@/lib/db";
+import type { Outfit } from "@/lib/database.types";
 import { id } from "@/lib/forms";
 import { routes } from "@/lib/routes";
-import { addOutfit, deleteOutfit, setOutfitWorn } from "./actions";
+import {
+  addOutfit,
+  deleteOutfit,
+  type OutfitFor,
+  setOutfitWorn,
+} from "./actions";
+import { partOf } from "./place";
+import { getOutfitLinks } from "./queries";
 
 /**
- * A look to dress for a plan. One that was started for it earlier and has
- * nothing on yet is used again, so that looking in twice leaves one behind.
+ * A look to dress for a plan, or for a place in a day. One that was started
+ * for it earlier and has nothing on yet is used again, so that looking in
+ * twice leaves one behind.
  */
 export async function startLook(
   spaceKey: string,
   tripId: string,
-  activityId: string,
+  wornFor: NonNullable<OutfitFor>,
   personId: string | null,
 ): Promise<string> {
-  const started = unwrap(
-    await db(spaceKey)
-      .from("outfits")
-      .select(
-        "id, person_id, outfit_items(outfit_id), outfit_activities!inner()",
-      )
-      .eq("trip_id", id.parse(tripId))
-      .eq("outfit_activities.activity_id", id.parse(activityId)),
+  const { outfits, items, activities } = await getOutfitLinks(
+    spaceKey,
+    id.parse(tripId),
   );
-  const bare = started?.find(
-    (look) => look.person_id === personId && look.outfit_items.length === 0,
+  const isBare = ({ id }: { id: string }) =>
+    !items.some((worn) => worn.outfit_id === id);
+  const plansOf = (outfitId: string) =>
+    activities
+      .filter((link) => link.outfit_id === outfitId)
+      .map((link) => link.activity_id);
+  const isForIt = (look: Outfit) =>
+    typeof wornFor === "string"
+      ? plansOf(look.id).includes(wornFor)
+      : plansOf(look.id).length === 0 &&
+        look.day === wornFor.day &&
+        look.day_place !== null &&
+        partOf(look.day_place) === partOf(wornFor.place);
+  const bare = outfits.find(
+    (look) => look.person_id === personId && isBare(look) && isForIt(look),
   );
-  return bare?.id ?? addOutfit(spaceKey, tripId, activityId, personId, "");
+  return bare?.id ?? addOutfit(spaceKey, tripId, wornFor, personId, "");
 }
 
 /**
