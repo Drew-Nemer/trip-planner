@@ -1,0 +1,909 @@
+"use client";
+
+import { Pause, Play, Scan } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { frost } from "@/components/kit/day";
+import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
+import type { Now } from "@/components/use-now";
+import { BASE_CLOTHES, isOver, type Look } from "@/features/board/stops";
+import { useHere } from "@/features/here/use-here";
+import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import { type StripHandle, TimeStrip } from "@/features/path/time-strip";
+import { PhotoInstead } from "@/features/photos/own-photos";
+import { useOpenPlan } from "@/features/plan-panel/panel-host";
+import type { SunTimes } from "@/features/sky/sun";
+import type { TravelMode } from "@/lib/database.types";
+import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { drawRoute } from "./draw-route";
+import {
+  clockAt,
+  clockWords,
+  darkAt,
+  momentNow,
+  type Route,
+  whereAt,
+} from "./journey";
+import type { MapTraveller } from "./load-map";
+import { buildingAt, rideOf, SIZES, stampAt } from "./look-of-pins";
+import { MapCredit } from "./map-credit";
+import { MapPin } from "./map-pin";
+import {
+  comesApart,
+  gather,
+  numbersOf,
+  type Pin,
+  placesOf,
+  withWords,
+} from "./pins";
+import {
+  type Box,
+  type Camera,
+  type Edges,
+  fit,
+  NEAREST,
+  onWorld,
+  type Spot,
+  toScreen,
+  within,
+  worldAt,
+} from "./project";
+import type { Halt } from "./track";
+import styles from "./trip-map.module.css";
+import { useBackground } from "./use-background";
+import { useCamera } from "./use-camera";
+import { type Beat, usePlay } from "./use-play";
+import { plateSize, wordsOf } from "./words";
+
+/** What to look at while no plan has a place: all of North America. */
+const NOWHERE: Camera = { x: 0.24, y: 0.385, zoom: 3 };
+/**
+ * While playing, a way is watched from no further off than this many steps.
+ * On a whole trip the map moves less, and passes over the small ways.
+ */
+const TOO_FAR = { day: 2, trip: 3.5 };
+/** How many steps further off the map goes to show the airport too. */
+const SMALLER = 0.8;
+/** A way that is shorter than this from close by, in pixels, is none. */
+const NEXT_DOOR = 60;
+/** For how much of a way they come away from, and up to, a building. */
+const DOORSTEP = 0.12;
+/** Pins are sorted anew at most this often while the map flies. */
+const SORT_EVERY = 120;
+
+type Seen = { box: Box; edges: Edges };
+/** What there is to draw of them: at which halt, and in what. */
+type Seat = { here: number; by: TravelMode | null; isWest: boolean };
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** How large the map is, and how much of it the bars leave free. */
+function useSeen(
+  stage: { current: HTMLElement | null },
+  sight: { current: HTMLElement | null },
+): Seen | null {
+  const [seen, setSeen] = useState<Seen | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: both are there from the start
+  useLayoutEffect(() => {
+    const [whole, free] = [stage.current, sight.current];
+    if (!whole || !free) return;
+    const measure = () => {
+      const [all, clear] = [whole, free].map((one) =>
+        one.getBoundingClientRect(),
+      );
+      // On a page that is put away nothing has a size.
+      if (all.width === 0) return;
+      const next: Seen = {
+        box: { width: all.width, height: all.height },
+        edges: {
+          top: clear.top - all.top,
+          right: 0,
+          bottom: all.bottom - clear.bottom,
+          left: 0,
+        },
+      };
+      setSeen((before) =>
+        JSON.stringify(before) === JSON.stringify(next) ? before : next,
+      );
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(whole);
+    watch.observe(free);
+    return () => watch.disconnect();
+  }, []);
+  return seen;
+}
+
+/**
+ * The map itself: the land, the way across it, a pin for each place, and them
+ * going along it. The strip of time below moves them, by hand or by playing.
+ * One camera moves the land, the way and the pins together, in one frame.
+ */
+export function MapStage({
+  view,
+  label,
+  route,
+  ideas,
+  frameOn,
+  frameAlso,
+  opensAt,
+  isTrip,
+  who,
+  looks,
+  suns,
+  now,
+  townOn,
+  chips,
+  empty,
+  onSame,
+  onDay,
+}: {
+  /** Whose, and which days: when it changes, they start anew. */
+  view: string;
+  label: string;
+  route: Route;
+  ideas: Halt[];
+  /** What the map shows when it opens. */
+  frameOn: Spot[];
+  /** And this as well, where that does not make the rest much smaller. */
+  frameAlso: Spot[];
+  /** The halt they stand at when it opens. */
+  opensAt: number;
+  isTrip: boolean;
+  who: MapTraveller;
+  looks: Record<string, Look>;
+  suns: Record<string, SunTimes>;
+  now: Now | null;
+  townOn: (day: string) => string | null;
+  /** On top of the strip of time, at its left end. */
+  chips: ReactNode;
+  /** In place of the strip, when there is nowhere to go. */
+  empty: ReactNode;
+  /** Several plans at one address: which of them? */
+  onSame: (planIds: string[]) => void;
+  /** They came to a plan of this day. */
+  onDay: (day: string) => void;
+}) {
+  const { halts } = route;
+  const { plans, wears, figure, name } = who;
+  const calm = useReducedMotion();
+  const openPlan = useOpenPlan();
+  // Only for who turned it on. The map never goes there by itself: what it
+  // asks the map service for would tell where they are.
+  const phone = useHere(true);
+  const router = useRouter();
+
+  const stage = useRef<HTMLDivElement>(null);
+  const ground = useRef<HTMLElement>(null);
+  const world = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLCanvasElement>(null);
+  const sight = useRef<HTMLDivElement>(null);
+  const clock = useRef<HTMLSpanElement>(null);
+  const strip = useRef<StripHandle>(null);
+  const nodes = useRef(new Map<string, HTMLElement>());
+  const keep = (key: string) => (node: HTMLElement | null) => {
+    if (node) nodes.current.set(key, node);
+    else nodes.current.delete(key);
+  };
+
+  const seen = useSeen(stage, sight);
+  const isWide = (seen?.box.width ?? 0) >= 768;
+  const sizes = isWide ? SIZES.wide : SIZES.phone;
+  /** Clear of the bars, with room for a building above and a name below. */
+  const edges = useMemo(
+    (): Edges => ({
+      top: (seen?.edges.top ?? 0) + sizes.man,
+      right: isWide ? 120 : 84,
+      bottom: (seen?.edges.bottom ?? 0) + 100,
+      left: isWide ? 120 : 84,
+    }),
+    [seen, sizes, isWide],
+  );
+  /** All of the days that are shown. */
+  const frame = useMemo(() => {
+    if (!seen) return null;
+    const near = fit(frameOn, seen.box, edges);
+    const far = fit([...frameOn, ...frameAlso], seen.box, edges);
+    if (near && far && near.zoom - far.zoom <= SMALLER) return far;
+    return near ?? far ?? within(NOWHERE, seen.box);
+  }, [seen, frameOn, frameAlso, edges]);
+
+  /** Where they are along the way, and how long they have been there. */
+  const beat = useRef<Beat>({ moment: opensAt, stayed: 0 });
+  const [seat, setSeat] = useState<Seat>({
+    here: opensAt,
+    by: null,
+    isWest: false,
+  });
+  /** How close the map is, in steps, to know which pins share one. */
+  const [step, setStep] = useState(10);
+  const sorted = useRef({ step: 10, at: 0, timer: 0 });
+  /** Somebody moved the map away from what it showed by itself. */
+  const [isAway, setIsAway] = useState(false);
+  const isFollowing = useRef(true);
+
+  const places = useMemo(() => placesOf(halts, ideas), [halts, ideas]);
+  const numbers = useMemo(() => numbersOf(halts), [halts]);
+  const pins = useMemo(
+    () => gather(places, step, sizes.room),
+    [places, step, sizes],
+  );
+  const drawn = useMemo(
+    () =>
+      pins.map((pin) => {
+        // The hotel stands for the town it is in.
+        const main =
+          pin.halts.find(
+            ({ base, stop }) => base || stop?.plan.category === "lodging",
+          ) ?? pin.halts[0];
+        const building = buildingAt(pin.isBase ? main : pin.halts[0], plans);
+        const words = wordsOf(pin, { numbers, isTrip, townOn });
+        const size = plateSize(words, sizes.name);
+        return {
+          pin,
+          words,
+          building,
+          widest: size.text,
+          photoOf: (pin.isBase ? main : pin.halts[0]).stop?.plan.id ?? "",
+          shape: {
+            tall: building.day.height * sizes.shrink,
+            wide: building.day.width * sizes.shrink,
+            plate: size.wide,
+            small: size.small,
+            low: size.low,
+          },
+        };
+      }),
+    [pins, numbers, isTrip, townOn, plans, sizes],
+  );
+  const pinAt = useCallback(
+    (index: number): Pin | undefined => {
+      // At a plan without a place they are still at the one before.
+      const known = halts.findLastIndex(
+        ({ point }, at) => at <= index && point !== null,
+      );
+      return pins.find(({ halts: own }) =>
+        own.some(({ index: at }) => at === known),
+      );
+    },
+    [pins, halts],
+  );
+  const hereKey = pinAt(seat.here)?.key ?? null;
+  const named = useMemo(
+    () =>
+      withWords(
+        pins,
+        drawn.map(({ shape }) => shape),
+        step,
+        hereKey,
+      ),
+    [pins, drawn, step, hereKey],
+  );
+
+  const sunOn = useCallback((day: string) => suns[day], [suns]);
+  const latest = useRef(() => {});
+  const waiting = useRef(0);
+  const redraw = useCallback(() => {
+    if (waiting.current) return;
+    waiting.current = requestAnimationFrame(() => {
+      waiting.current = 0;
+      latest.current();
+    });
+  }, []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(waiting.current);
+      waiting.current = 0;
+      clearTimeout(sorted.current.timer);
+      sorted.current.timer = 0;
+    },
+    [],
+  );
+
+  const { camera, flyTo, follow } = useCamera({
+    stage: ground,
+    box: seen?.box ?? null,
+    onMove: redraw,
+    onHand: () => {
+      isFollowing.current = false;
+      setIsAway(true);
+    },
+  });
+  const show = useBackground(world, camera, seen !== null);
+
+  /** Beside the building they are at, on the screen. */
+  const standsAt = useCallback(
+    (index: number, looksAt: Camera, box: Box): Spot | null => {
+      const pin = pinAt(index);
+      const one = drawn.find((each) => each.pin === pin);
+      if (!pin || !one) return null;
+      const { x, y } = toScreen(looksAt, box, pin.spot);
+      return { x: x + one.shape.wide / 2 + sizes.man * 0.16, y: y + 2 };
+    },
+    [pinAt, drawn, sizes],
+  );
+
+  const draw = useCallback(() => {
+    const looksAt = camera.current;
+    const sheet = paper.current;
+    const ctx = sheet?.getContext("2d");
+    if (!seen || !looksAt || !sheet || !ctx) return;
+    const { box } = seen;
+    const { moment, stayed } = beat.current;
+
+    // Which pins share one is thought over again when the height changes,
+    // though not with each frame of a flight.
+    const near = Math.round(looksAt.zoom * 5) / 5;
+    if (near !== sorted.current.step) {
+      const wait = sorted.current.at + SORT_EVERY - performance.now();
+      if (wait <= 0) {
+        sorted.current.step = near;
+        sorted.current.at = performance.now();
+        setStep(near);
+      } else if (!sorted.current.timer) {
+        sorted.current.timer = window.setTimeout(() => {
+          sorted.current.timer = 0;
+          redraw();
+        }, wait);
+      }
+    }
+
+    const dots = Math.min(2, window.devicePixelRatio || 1);
+    const [across, down] = [box.width * dots, box.height * dots].map(
+      Math.round,
+    );
+    if (sheet.width !== across || sheet.height !== down) {
+      sheet.width = across;
+      sheet.height = down;
+    }
+    ctx.setTransform(dots, 0, 0, dots, 0, 0);
+    ctx.clearRect(0, 0, box.width, box.height);
+    const at = whereAt(route, moment);
+    drawRoute(ctx, {
+      route,
+      camera: looksAt,
+      box,
+      here: { moment, stretch: at?.stretch ?? 0, part: at?.part ?? 0 },
+      withGrid: !world.current?.hasAttribute("data-seen"),
+    });
+    show(looksAt);
+
+    const put = (key: string, { x, y }: Spot, front: number) => {
+      const node = nodes.current.get(key);
+      if (!node) return;
+      node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      node.style.zIndex = String(Math.max(1, Math.round(y) + front));
+      node.style.visibility = "visible";
+    };
+    for (const { pin } of drawn) {
+      put(
+        pin.key,
+        toScreen(looksAt, box, pin.spot),
+        // The one they are at lies on top, and what stands south is in front.
+        pin.key === hereKey ? 4000 : 1000,
+      );
+    }
+
+    if (phone) put("phone", toScreen(looksAt, box, onWorld(phone)), 4500);
+
+    if (at) {
+      const index = Math.floor(moment);
+      const part = moment - index;
+      const on = toScreen(looksAt, box, at);
+      const [before, after] = [index, index + 1].map((stop) =>
+        standsAt(Math.min(stop, halts.length - 1), looksAt, box),
+      );
+      const isOff = at.by !== null;
+      const leaves = isOff ? Math.max(0, 1 - part / DOORSTEP) : 1;
+      const comes = isOff ? Math.max(0, 1 - (1 - part) / DOORSTEP) : 0;
+      const [beside, weight] = leaves > 0 ? [before, leaves] : [after, comes];
+      const feet = beside
+        ? { x: mix(on.x, beside.x, weight), y: mix(on.y, beside.y, weight) }
+        : on;
+      put("her", feet, 5000);
+      // On the last steps to a door they are out of the car.
+      const by = at.by && weight === 0 ? at.by : null;
+      const next = { here: Math.round(moment), by, isWest: at.isWest };
+      setSeat((was) =>
+        was.here === next.here &&
+        was.by === next.by &&
+        (by === null || was.isWest === next.isWest)
+          ? was
+          : next,
+      );
+    }
+
+    const dark = darkAt(route, moment, stayed, sunOn).toFixed(2);
+    if (stage.current && stage.current.dataset.dark !== dark) {
+      stage.current.dataset.dark = dark;
+      stage.current.style.setProperty("--dark", dark);
+    }
+    if (clock.current) {
+      const minutes = clockAt(route, moment, stayed);
+      clock.current.textContent =
+        minutes === null ? "Play" : clockWords(minutes);
+    }
+  }, [
+    seen,
+    route,
+    halts,
+    drawn,
+    hereKey,
+    phone,
+    standsAt,
+    sunOn,
+    camera,
+    show,
+    redraw,
+  ]);
+  useLayoutEffect(() => {
+    latest.current = draw;
+    draw();
+  });
+
+  // ---- The camera ----
+
+  // It opens on all of the days it shows, and flies there when those change.
+  // Where somebody looks at something else, a new plan does not take it away.
+  const framed = useRef<{ view: string; box: Box; frame: Camera } | null>(null);
+  useLayoutEffect(() => {
+    if (!frame || !seen) return;
+    const last = framed.current;
+    if (last?.frame === frame) return;
+    const isSameLook = last?.view === view && last.box === seen.box;
+    framed.current = { view, box: seen.box, frame };
+    if (isSameLook && !isFollowing.current) return;
+    isFollowing.current = true;
+    setIsAway(false);
+    const isJump = !last || last.box !== seen.box || calm;
+    flyTo(frame, isJump ? 0 : 900);
+  }, [frame, seen, view, calm, flyTo]);
+
+  const farOf = useCallback(
+    (index: number) =>
+      (route.stretches[index] ?? []).reduce(
+        (sum, { length }) => sum + length,
+        0,
+      ),
+    [route],
+  );
+  /** What to show while they go from a halt to the next. */
+  const watch = useCallback(
+    (index: number): Camera | null => {
+      if (!seen || !frame) return null;
+      const spots = [
+        ...(route.stretches[index] ?? []).flatMap((line) => line.spots),
+        ...[route.at[index], route.at[index + 1]].flatMap((spot) => spot ?? []),
+      ];
+      const close = fit(spots, seen.box, edges, 14.5);
+      // To the house next door the map stays as it is.
+      if (!close || farOf(index) * worldAt(close.zoom) < NEXT_DOOR) return null;
+      const day = halts[Math.min(index + 1, halts.length - 1)].day;
+      const ofDay = fit(
+        [
+          ...spots,
+          ...halts.flatMap((halt) =>
+            halt.day === day && halt.point ? [onWorld(halt.point)] : [],
+          ),
+        ],
+        seen.box,
+        edges,
+      );
+      const tooFar = isTrip ? TOO_FAR.trip : TOO_FAR.day;
+      const holds = (one: Camera) =>
+        spots.every((spot) => {
+          const { x, y } = toScreen(one, seen.box, spot);
+          return (
+            x > edges.left - 9 &&
+            x < seen.box.width - edges.right + 9 &&
+            y > edges.top - 9 &&
+            y < seen.box.height - edges.bottom + 9
+          );
+        });
+      // As still as it can be: only a way too small to see is looked at from
+      // closer by.
+      return (
+        [frame, ofDay].find(
+          (one) => one && close.zoom - one.zoom <= tooFar && holds(one),
+        ) ?? close
+      );
+    },
+    [seen, frame, edges, route, halts, isTrip, farOf],
+  );
+
+  // ---- Going along ----
+
+  const { isPlaying, play, pause } = usePlay({
+    count: halts.length,
+    isQuick: isTrip,
+    calm,
+    farOf: (index) => {
+      const from = watch(index);
+      return from && seen
+        ? (farOf(index) * worldAt(from.zoom)) / seen.box.width
+        : 0;
+    },
+    onBeat: (next) => {
+      const day = halts[Math.round(next.moment)]?.day;
+      if (day && day !== halts[Math.round(beat.current.moment)]?.day) {
+        onDay(day);
+      }
+      beat.current = next;
+      redraw();
+    },
+    onLeave: (index, ms) => {
+      strip.current?.slideTo(
+        Math.min(index + 1, halts.length - 1),
+        calm ? "instant" : "smooth",
+      );
+      const to = isFollowing.current && watch(index);
+      if (to) flyTo(to, calm ? 0 : Math.min(1000, ms * 0.8));
+    },
+    onDone: () => {
+      if (isFollowing.current && frame) flyTo(frame, calm ? 0 : 1000);
+    },
+  });
+  const playing = useRef(false);
+  useLayoutEffect(() => {
+    playing.current = isPlaying;
+  });
+
+  const startPlaying = () => {
+    const { moment } = beat.current;
+    const from = moment > halts.length - 1.02 ? 0 : moment;
+    isFollowing.current = true;
+    setIsAway(false);
+    if (from !== moment) strip.current?.slideTo(0, "instant");
+    const to = watch(Math.floor(from));
+    if (to) flyTo(to, calm ? 0 : 700);
+    // From here on, what the strip says does not move them.
+    playing.current = true;
+    play(from);
+  };
+
+  const slid = useCallback(
+    (at: number) => {
+      if (playing.current || Math.abs(at - beat.current.moment) < 0.002) return;
+      beat.current = { moment: at, stayed: 0 };
+      const near = halts[Math.round(at)];
+      if (near) onDay(near.day);
+      redraw();
+      if (seen) {
+        follow(
+          () => whereAt(route, beat.current.moment),
+          { ...edges, left: 48, right: 72 },
+          calm,
+        );
+      }
+    },
+    [halts, route, seen, edges, calm, follow, redraw, onDay],
+  );
+
+  // They stand where they are now, also once the browser knows the time. When
+  // a plan is added or moved they stay at the one they were at.
+  const settled = useRef({ view, opensAt, halts });
+  useLayoutEffect(() => {
+    const last = settled.current;
+    settled.current = { view, opensAt, halts };
+    if (last.halts === halts && last.view === view && last.opensAt === opensAt)
+      return;
+    let to = opensAt;
+    if (last.view === view && last.opensAt === opensAt) {
+      const was = last.halts[Math.round(beat.current.moment)]?.key;
+      const again = halts.findIndex(({ key }) => key === was);
+      if (again === Math.round(beat.current.moment)) return;
+      if (again !== -1) to = again;
+    }
+    pause();
+    playing.current = false;
+    beat.current = { moment: to, stayed: 0 };
+    strip.current?.slideTo(to, "instant");
+    draw();
+  }, [view, opensAt, halts, pause, draw]);
+
+  const goTo = (index: number) => {
+    pause();
+    playing.current = false;
+    if (index === beat.current.moment) return;
+    strip.current?.slideTo(index, calm ? "instant" : "smooth");
+  };
+
+  const pick = (pin: Pin) => {
+    if (comesApart(pin)) {
+      const spots = pin.halts.flatMap(({ point }) =>
+        point ? [onWorld(point)] : [],
+      );
+      const to = seen && fit(spots, seen.box, edges, NEAREST);
+      pause();
+      isFollowing.current = false;
+      setIsAway(true);
+      if (to) flyTo(to, calm ? 0 : 800);
+      return;
+    }
+    const own = pin.halts.flatMap(({ index }) => index ?? []);
+    if (own.length > 0 && !own.includes(seat.here)) goTo(own[0]);
+    else pause();
+    const ids = new Set(pin.halts.flatMap(({ stop: at }) => at?.plan.id ?? []));
+    if (ids.size > 1) onSame([...ids]);
+    else {
+      const [id = pin.halts[0].base?.planId] = ids;
+      if (id) openPlan(id);
+    }
+  };
+
+  /** A pin reached with the Tab key is brought into sight. */
+  const focused = (event: FocusEvent) => {
+    if (!event.target.matches(":focus-visible")) return;
+    const key = [...nodes.current].find(([, node]) =>
+      node.contains(event.target),
+    )?.[0];
+    const pin = pins.find((one) => one.key === key);
+    if (pin) follow(() => pin.spot, edges, calm);
+  };
+
+  // ---- What is drawn of them ----
+
+  const stood = halts[seat.here];
+  const look = looks[lookAt(halts, seat.here, wears) ?? ""];
+  const ride = rideOf(seat.by);
+  const nowAt = useMemo(() => now && momentNow(halts, now), [halts, now]);
+  const canGo = halts.some(({ point }) => point);
+  const days = [...new Set(halts.map(({ day }) => day))];
+
+  return (
+    <div ref={stage} className={styles.stage}>
+      <section
+        ref={ground}
+        aria-label={label}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the map is moved with the arrow keys
+        tabIndex={0}
+        className={styles.ground}
+        onFocus={focused}
+      >
+        <div ref={world} aria-hidden className={styles.world} />
+        <canvas ref={paper} aria-hidden className={styles.lines} />
+        <div aria-hidden className={styles.night} />
+        {drawn.map(({ pin, words, widest, building, photoOf, shape }) => (
+          <MapPin
+            key={pin.key}
+            ref={keep(pin.key)}
+            words={words}
+            label={readOut(pin, words)}
+            building={building}
+            photoOf={photoOf}
+            tall={shape.tall}
+            widest={widest}
+            hasWords={named.has(pin.key)}
+            isHere={pin.key === hereKey && seat.by === null}
+            isMaybe={pin.isMaybe}
+            isOver={
+              !pin.isBase &&
+              pin.halts.every(
+                ({ stop: at }) => at !== null && isOver(at, plans, now),
+              )
+            }
+            onPick={() => pick(pin)}
+          />
+        ))}
+        {phone && (
+          <div ref={keep("phone")} className={styles.at}>
+            <span role="img" aria-label="You are here" className={styles.dot} />
+          </div>
+        )}
+        {canGo && (
+          <div ref={keep("her")} className={styles.at}>
+            <button
+              type="button"
+              className={styles.her}
+              data-riding={ride ? "" : undefined}
+              tabIndex={ride ? -1 : undefined}
+              aria-label={`${name ?? "You"}${stood?.stop ? ` at ${stood.stop.name}` : ""}${look ? `, wearing ${look.name}` : ""}`}
+              style={
+                {
+                  height: ride ? ride.tall * sizes.man * 1.12 : sizes.man,
+                } as CSSProperties
+              }
+              onClick={() => {
+                pause();
+                if (look) router.push(look.href);
+                else if (stood?.stop) openPlan(stood.stop.plan.id, "outfits");
+              }}
+            >
+              <span className={styles.shadow} aria-hidden />
+              {ride ? (
+                // biome-ignore lint/performance/noImgElement: a small picture that is already the right size
+                <img
+                  src={ride.image.src}
+                  width={ride.image.width}
+                  height={ride.image.height}
+                  alt=""
+                  draggable={false}
+                  className={cn(seat.isWest && "-scale-x-100")}
+                />
+              ) : (
+                <OutfitFigure
+                  pieces={look?.pieces.length ? look.pieces : BASE_CLOTHES}
+                  styling={look?.styling}
+                  figure={figure}
+                  label=""
+                />
+              )}
+            </button>
+          </div>
+        )}
+      </section>
+      <div ref={sight} aria-hidden className={styles.sight} />
+
+      <div className={styles.dock}>
+        <div className={styles.chips}>
+          <div className="flex items-center gap-2">
+            {chips}
+            {isAway && (
+              <button
+                type="button"
+                aria-label={
+                  isTrip ? "Show the whole trip" : "Show all of the day"
+                }
+                className={cn(frost("bar"), "press", styles.chip)}
+                onClick={() => {
+                  isFollowing.current = true;
+                  setIsAway(false);
+                  if (frame) flyTo(frame, calm ? 0 : 700);
+                }}
+              >
+                <Scan className="size-5" aria-hidden />
+              </button>
+            )}
+          </div>
+          <MapCredit />
+        </div>
+        {canGo ? (
+          <div
+            className={cn(frost("bar"), styles.bar)}
+            onKeyDownCapture={({ target }) => {
+              if (!(target as Element).closest(`.${styles.play}`)) pause();
+            }}
+          >
+            {halts.length > 1 && (
+              <button
+                type="button"
+                className={styles.play}
+                aria-label={
+                  isPlaying
+                    ? "Pause"
+                    : isTrip
+                      ? "Play the trip"
+                      : "Play the day"
+                }
+                onClick={isPlaying ? pause : startPlaying}
+              >
+                <span>
+                  {isPlaying ? (
+                    <Pause className="size-5" fill="currentColor" aria-hidden />
+                  ) : (
+                    <Play className="size-5" fill="currentColor" aria-hidden />
+                  )}
+                </span>
+                <span ref={clock} />
+              </button>
+            )}
+            {/* A hand on the strip takes over from playing. */}
+            <div
+              className="min-w-0 flex-1"
+              onPointerDownCapture={pause}
+              onWheelCapture={pause}
+            >
+              <TimeStrip
+                key={view}
+                handle={strip}
+                className={styles.strip}
+                startAt={opensAt}
+                now={nowAt}
+                onSlide={slid}
+                onPick={(id) => {
+                  const index = halts.findIndex(({ key }) => key === id);
+                  const planId =
+                    halts[index].stop?.plan.id ?? halts[index].base?.planId;
+                  if (index === seat.here && planId) openPlan(planId);
+                  else goTo(index);
+                }}
+                days={days.map((day) => ({
+                  day,
+                  name: isTrip
+                    ? `${formatWeekday(day).slice(0, 3)} ${Number(day.slice(8))}`
+                    : formatMonthDay(day),
+                  today: day === now?.today,
+                  items: halts.flatMap((halt, index) =>
+                    halt.day === day
+                      ? [stripItem(halt, index, halts, who, now)]
+                      : [],
+                  ),
+                }))}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className={cn(frost("open"), styles.note)}>{empty}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** At the hotel they have on what they leave in, or came back in. */
+function lookAt(
+  halts: Halt[],
+  index: number,
+  wears: Record<string, string | null>,
+): string | null {
+  const own = (halt: Halt | undefined) =>
+    (halt?.stop && wears[halt.stop.id]) ?? null;
+  const here = halts[index];
+  if (!here) return null;
+  if (here.stop) return own(here);
+  const isStart = halts[index + 1]?.day === here.day;
+  return own(halts[index + (isStart ? 1 : -1)]);
+}
+
+/** A pin in words: "2, lunch, 12:30 PM". */
+const readOut = (
+  { isBase, isMaybe, halts }: Pin,
+  { number, when, name }: ReturnType<typeof wordsOf>,
+) =>
+  [
+    number,
+    // An idea has a question mark behind its name already.
+    isMaybe ? `Idea: ${name.replace(/\?$/, "")}` : name,
+    when,
+    isBase && halts.some(({ base }) => base?.kind !== "home") && "the stay",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+function stripItem(
+  halt: Halt,
+  index: number,
+  halts: Halt[],
+  { plans }: MapTraveller,
+  now: Now | null,
+) {
+  const { stop, base, key } = halt;
+  const image = stampAt(halt, plans);
+  const isStart = halts[index + 1]?.day === halt.day;
+  return {
+    id: key,
+    name: stop?.name ?? base?.name ?? "",
+    hour: stop
+      ? stop.checkOut && halt.from === null
+        ? "Check out"
+        : stop.time && formatTime(stop.time)
+      : isStart
+        ? "Start"
+        : "Back",
+    over: stop ? isOver(stop, plans, now) : false,
+    picture: (
+      <PhotoInstead planId={stop?.plan.id ?? ""} className={styles.stamp}>
+        {/* biome-ignore lint/performance/noImgElement: a small picture that is already the right size */}
+        <img
+          src={image.src}
+          width={image.width}
+          height={image.height}
+          alt=""
+          draggable={false}
+        />
+      </PhotoInstead>
+    ),
+  };
+}

@@ -15,6 +15,7 @@ import {
   minutesLeft,
   pinOf,
 } from "@/features/here/fix";
+import { roomLeftOn } from "@/features/here/found";
 import { isTimeIn } from "@/features/itinerary/kinds";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import { stampOf } from "@/features/itinerary/over";
@@ -361,10 +362,7 @@ function leaving(facts: NeedFacts): Need[] {
 }
 
 function isFarFromRoom({ here, who, townOn }: NeedFacts, day: string) {
-  const room = who.plans.find(
-    ({ category, end_day }) => category === "lodging" && end_day === day,
-  );
-  const pin = room && pinOf(room, townOn(room.day));
+  const pin = roomLeftOn(day, { plans: who.plans, townOn });
   return Boolean(here && pin && isAway(here, pin));
 }
 

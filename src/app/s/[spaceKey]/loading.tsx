@@ -16,6 +16,8 @@ import DaysLayout from "./t/[tripId]/(days)/layout";
 import DaysLoading from "./t/[tripId]/(days)/loading";
 import LeavingLayout from "./t/[tripId]/(leaving)/layout";
 import LeavingLoading from "./t/[tripId]/(leaving)/loading";
+import MapLayout from "./t/[tripId]/(map)/layout";
+import MapLoading from "./t/[tripId]/(map)/loading";
 import PackingLayout from "./t/[tripId]/(packing)/layout";
 import PackingLoading from "./t/[tripId]/(packing)/loading";
 import PetsLayout from "./t/[tripId]/(pets)/layout";
@@ -71,6 +73,7 @@ export default function Loading() {
               <LeavingLoading />
             </LeavingLayout>
           ),
+          map: inFrame(MapLayout, MapLoading),
           outfits: inFrame(WardrobeLayout, WardrobeLoading),
           packing: inFrame(PackingLayout, PackingLoading),
           pets: inFrame(PetsLayout, PetsLoading),

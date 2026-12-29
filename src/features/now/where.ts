@@ -1,4 +1,5 @@
 import { isMoment, isReturn, isTimeIn } from "@/features/itinerary/kinds";
+import type { Said } from "@/features/leaving/steps";
 import {
   isTheJourney,
   ownGetReady,
@@ -9,8 +10,8 @@ import type { Activity, Trip } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
 
 /**
- * Where someone is in their day. The clock moves it on by itself: nobody is
- * asked what happened, and nothing has to be tapped.
+ * Where someone is in their day. The clock moves it on by itself, so nothing
+ * has to be tapped. What they did say, such as "checked in", counts for more.
  */
 export type Step =
   /** The trip has not begun, and it is not the evening before. */
@@ -206,6 +207,21 @@ function stepTo({ readyAt, leaveAt }: Ahead, now: Stamp): Step | null {
   return readyAt && now >= readyAt ? "get-ready" : null;
 }
 
+/** Whether they said so: that they are there, checked in, or checked out. */
+const reachedIn =
+  (said: Said[]) =>
+  ({ plan, isCheckOut, at }: Ahead) => {
+    const stay = isCheckOut ? "check-out" : "check-in";
+    const step = plan.category === "lodging" ? stay : "here";
+    return said.some(
+      (one) =>
+        one.step === step &&
+        one.leave_on === at.slice(0, 10) &&
+        // Two rooms are one answer.
+        (step !== "here" || one.plan_id === plan.id),
+    );
+  };
+
 /**
  * The one answer to where we are in the day: what is on, what is next, and
  * whether it is time to get ready or to leave. The day page, running late,
@@ -213,8 +229,13 @@ function stepTo({ readyAt, leaveAt }: Ahead, now: Stamp): Step | null {
  */
 export function whereInDay({
   now,
+  said = [],
   ...facts
-}: DayFacts & { now: Stamp }): Where {
+}: DayFacts & {
+  now: Stamp;
+  /** What was said on the way, from `useSaid`. */
+  said?: Said[];
+}): Where {
   const { plans, timings } = facts;
   const today = now.slice(0, 10);
   const tomorrow = addDays(today, 1);
@@ -222,10 +243,18 @@ export function whereInDay({
 
   const times = timesOn(today, plans, timings);
   const lastNight = timesOn(addDays(today, -1), plans, timings);
+  const isReached = reachedIn(said);
+  const reached = [...lastNight, ...times].filter(
+    (one) => isReached(one) && !one.isCheckOut,
+  );
+  // Whoever is there is off the train, whatever its timetable says.
+  const isRidden = ({ plan, at }: Ahead) =>
+    plan.category === "travel" && reached.some((one) => one.at >= at);
   const on = [lastNight, times]
     .flatMap((dayTimes) =>
       dayTimes
-        .filter((one) => lasts(one) && one.at <= now)
+        .filter((one) => lasts(one) && !isRidden(one))
+        .filter((one) => one.at <= now || isReached(one))
         .map((one) => ({
           plan: one.plan,
           at: one.at,
@@ -236,7 +265,7 @@ export function whereInDay({
     .sort((a, b) => b.at.localeCompare(a.at))
     .map(({ at, ...one }) => one);
 
-  const toCome = times.filter(({ at }) => at > now);
+  const toCome = times.filter((one) => one.at > now && !isReached(one));
   const place = toCome.find(isPlace);
   const anytime = plans.filter(
     (plan) => plan.day === today && isGoing(plan) && !plan.start_time,

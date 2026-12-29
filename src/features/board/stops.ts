@@ -72,6 +72,8 @@ export function stopsOf(
   days: ItineraryDay[],
   outfits: Pick<OutfitView, "id" | "person_id" | "plans">[],
   who: Person | null,
+  /** The map also shows a time in with a place of its own: the hairdresser. */
+  isPlace: (plan: Activity) => boolean = (plan) => !isTimeIn(plan),
 ): { day: string; stops: Stop[] }[] {
   const chosen = new Map<string, string>();
   for (const outfit of outfits) {
@@ -82,17 +84,15 @@ export function stopsOf(
     }
   }
   return days.map(({ day, activities, checkingOut }) => {
-    const stops: Stop[] = activities
-      .filter((plan) => !isTimeIn(plan))
-      .map((plan) => ({
-        id: plan.id,
-        day,
-        name: plan.title,
-        time: plan.start_time,
-        plan,
-        checkOut: false,
-        outfit: chosen.get(plan.id) ?? null,
-      }));
+    const stops: Stop[] = activities.filter(isPlace).map((plan) => ({
+      id: plan.id,
+      day,
+      name: plan.title,
+      time: plan.start_time,
+      plan,
+      checkOut: false,
+      outfit: chosen.get(plan.id) ?? null,
+    }));
     for (const stay of checkingOut) {
       const out: Stop = {
         id: `out-${stay.id}`,

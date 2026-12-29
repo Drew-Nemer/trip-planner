@@ -2,18 +2,19 @@ import { addDays, daysBetween, isDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 
 /**
- * The two ways of looking at a trip: walking its path, or its days as a
- * calendar. They are one area. Both can be closer by or further away, and
- * show the same days when you switch.
+ * The three ways of looking at a trip: walking its path, its days as a
+ * calendar, or its places on a map. They are one area. Each can be closer by
+ * or further away, and shows the same days when you switch.
  */
 export const LOOKS = {
   path: { label: "Path" },
   calendar: { label: "Calendar" },
+  map: { label: "Map" },
 } as const;
 
 export type Look = keyof typeof LOOKS;
 
-/** What the switch in the title strip offers: both looks, and the bookings. */
+/** What the switch in the title strip offers: the looks, and the bookings. */
 export const VIEWS = { ...LOOKS, bookings: { label: "Bookings" } } as const;
 
 export type View = keyof typeof VIEWS;
@@ -29,6 +30,7 @@ export type Days = number | "all";
 export const LEVELS: Record<Look, Days[]> = {
   path: [1, "all"],
   calendar: [1, 3, 5, "all"],
+  map: [1, "all"],
 };
 
 /** What someone is looking at. It is also what the address says. */
@@ -64,7 +66,7 @@ export function readDay(value: string | null | undefined): string | undefined {
   return value && isDay(value) ? value : undefined;
 }
 
-/** What links said before both looks counted their days. */
+/** What links said before the looks counted their days. */
 const OLD_VIEWS: Record<string, Days> = {
   day: 1,
   "3days": 3,
@@ -84,6 +86,12 @@ export function readDays(
     : undefined;
 }
 
+const PAGES: Record<Look, (spaceKey: string, tripId: string) => string> = {
+  path: routes.board,
+  calendar: routes.schedule,
+  map: routes.map,
+};
+
 /**
  * The address that shows a trip in a certain way. The calendar at one day is
  * the day list, which has a page of its own.
@@ -99,11 +107,7 @@ export function tripHref(
   if (day) query.set("day", day);
   if (show) query.set("show", show);
   if (outfits) query.set("outfits", outfits);
-  const page = list
-    ? routes.trip
-    : look === "path"
-      ? routes.board
-      : routes.schedule;
+  const page = list ? routes.trip : PAGES[look];
   const text = query.toString();
   return `${page(spaceKey, tripId)}${text && `?${text}`}`;
 }
@@ -230,7 +234,7 @@ export function isTripView(
   spaceKey: string,
   tripId: string,
 ): boolean {
-  return [routes.trip, routes.schedule, routes.board, routes.bookings].some(
+  return [routes.trip, ...Object.values(PAGES), routes.bookings].some(
     (page) => page(spaceKey, tripId) === pathname,
   );
 }

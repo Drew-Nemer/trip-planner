@@ -15,11 +15,12 @@ import { drivesBack } from "./ways";
 /** The services ask for no more than one request a second. */
 const PAUSE_MS = 1100;
 /** Most lookups in one go, so a pasted itinerary cannot become heavy use. */
-const MOST_AT_ONCE = 8;
+export const MOST_AT_ONCE = 8;
 
-const pause = () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+export const pause = () =>
+  new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
 
-function toPoint(key: string): Point {
+export function toPoint(key: string): Point {
   const [lat, lon] = key.split(",").map(Number);
   return { lat, lon };
 }

@@ -175,6 +175,11 @@ export type TravelLeg = {
   destination: string;
   minutes: number;
   meters: number;
+  /**
+   * The shape of the road, for drawing it on the map: an encoded polyline
+   * with five decimals. Null until somebody looked at it there.
+   */
+  path: string | null;
   created_at: string;
 };
 
@@ -551,7 +556,7 @@ export type Database = {
         | "cancel_day"
         | "cancel_time"
       >;
-      travel_legs: Table<TravelLeg, "created_at">;
+      travel_legs: Table<TravelLeg, "created_at" | "path">;
       quiet_checks: Table<QuietCheck, "created_at">;
       packing_items: Table<
         PackingItem,

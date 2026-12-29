@@ -14,7 +14,14 @@ const plan = (
   title: string,
   category: ActivityCategory = "activity",
   start_time: string | null = "18:45:00",
-) => ({ title, category, start_time });
+) => ({
+  title,
+  category,
+  start_time,
+  end_time: null,
+  travel_minutes: null,
+  location: null,
+});
 
 const timing: PlanTiming = {
   travelMinutes: 25,
