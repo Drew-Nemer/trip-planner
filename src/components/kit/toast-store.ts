@@ -30,11 +30,14 @@ export const TOAST_MS = 4000;
 export const TOAST_WITH_ACTION_MS = 10_000;
 
 let current: ToastItem | null = null;
+/** Whether anything else was tapped or typed since it came. */
+let isPast = false;
 let lastId = 0;
 const listeners = new Set<() => void>();
 
 function set(next: ToastItem | null) {
   current = next;
+  isPast = false;
   for (const listener of listeners) listener();
 }
 
@@ -99,6 +102,20 @@ export function dismissToast(id?: number) {
   if (current === null) return;
   if (id !== undefined && current.id !== id) return;
   set(null);
+}
+
+/** Something else on the page was tapped or typed in. */
+export function wentOn() {
+  isPast = true;
+}
+
+/**
+ * Another page or panel opens. A notice about something before that would only
+ * cover what is new there, so it goes. One that came with it, such as "This is
+ * the copy" on the way to that copy, stays.
+ */
+export function leaveToastBehind() {
+  if (isPast) dismissToast();
 }
 
 export function currentToast(): ToastItem | null {
