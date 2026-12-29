@@ -34,7 +34,9 @@ export function TripForm({
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="From">
+          {/* Keyed by its day, because adding a stop can move it meanwhile. */}
           <input
+            key={trip?.start_date}
             type="date"
             name="start_date"
             className="input"
@@ -44,6 +46,7 @@ export function TripForm({
         </Field>
         <Field label="To">
           <input
+            key={trip?.end_date}
             type="date"
             name="end_date"
             className="input"

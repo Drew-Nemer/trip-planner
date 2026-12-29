@@ -27,6 +27,8 @@ export type WardrobeProps = {
   shelves: Shelf[];
   /** The look that is on the stage, being dressed. */
   dressing: string | null;
+  /** The day to open on when nothing else says: today, during the trip. */
+  today: string | null;
   /** Everyone's next look: the one a stage opens with. */
   next: Map<string | null, OutfitView>;
 };
@@ -87,6 +89,7 @@ export async function readWardrobe(
     outfits,
     shelves: shelves(person),
     dressing: dressing?.id ?? null,
+    today: days.find((day) => day === clock?.today) ?? null,
     next,
   };
 }

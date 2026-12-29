@@ -8,9 +8,8 @@
   gap: calc(var(--step) * 0.22);
   max-height: calc(var(--room) + 14px);
   overflow: hidden auto;
-  /* Room for a tile to slide in, to pack it or to take it out. Between the
-     tiles, touches go to what is under the column. */
-  padding: 14px var(--beside, 12px) 10px 96px;
+  /* Between the tiles, touches go to what is under the column. */
+  padding: 14px 12px 10px;
   pointer-events: none;
   scrollbar-width: none;
 }
@@ -27,7 +26,7 @@
   width: calc(var(--size) - 10px);
   height: calc(var(--size) - 10px);
 }
-/* The words lie over the tile's lower edge, so several in a row stay clear. */
-.tiles [data-side="below"] {
-  top: calc(100% - 9px);
+/* The bag beside her says how much is still to pack. */
+.tiles [data-side] {
+  display: none;
 }

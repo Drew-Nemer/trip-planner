@@ -1,6 +1,7 @@
 import "server-only";
+import { moveItems } from "@/features/packing/actions";
 import { figureOf } from "@/features/spaces/avatar";
-import type { Outfit, PackingItem, Person } from "@/lib/database.types";
+import type { Bag, Outfit, PackingItem, Person } from "@/lib/database.types";
 import {
   addPieces,
   forgetPieces,
@@ -27,6 +28,7 @@ export function dressingFor({
   outfit,
   links,
   packingItems,
+  bags,
   people,
   occasion,
   elsewhere,
@@ -35,6 +37,8 @@ export function dressingFor({
   outfit: Outfit;
   links: Pick<OutfitLinks, "items">;
   packingItems: PackingItem[];
+  /** The bags that come on the trip, in the order they are offered. */
+  bags: Bag[];
   people: Person[];
   /** What the look is for, where an empty one should begin with that. */
   occasion?: Occasion | null;
@@ -62,6 +66,8 @@ export function dressingFor({
       })),
     },
     locked: outfit.locked,
+    bags,
+    wearerId: wearer?.id ?? null,
     styling: outfit.styling,
     figure: wearer && figureOf(wearer.avatar),
     occasion,
@@ -74,6 +80,7 @@ export function dressingFor({
     onRemoveChoice: removeOutfitChoice.bind(null, spaceKey, outfit.id),
     onRestore: restoreChoices.bind(null, spaceKey, outfit.id),
     onLock: setLocked.bind(null, spaceKey, outfit.id),
+    onPutIn: moveItems.bind(null, spaceKey, outfit.trip_id),
     onStyling: setStyling.bind(null, spaceKey, outfit.id),
     onLook: setPieceLook.bind(null, spaceKey),
   };

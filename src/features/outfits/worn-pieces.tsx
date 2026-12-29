@@ -16,6 +16,11 @@ import type { WornPiece } from "./outfit-figure";
 
 /** The kind a piece has while it is worn, so it can only come off. */
 export const wornKind = (id: string) => `worn:${id}`;
+/** And its small picture beside her, which can go off her or into the bag. */
+export const tileKind = (id: string) => `tile:${id}`;
+/** What can be let go on the closet, to take it off. */
+export const comesOff = (worn: readonly { id: string }[]) =>
+  worn.flatMap(({ id }) => [wornKind(id), tileKind(id)]);
 
 // What lies on top of what, so the coat comes off before the top under it.
 const OVER: Record<Slot, number> = {
@@ -195,7 +200,9 @@ export function PlaceForIt({ closet }: { closet: readonly WornPiece[] }) {
   const piece = closet.find((each) => each.id === carried?.id);
   const look =
     piece &&
+    // What is on her already has no place to go to.
     carried?.type !== wornKind(piece.id) &&
+    carried?.type !== tileKind(piece.id) &&
     lookWith(piece.name, piece.slot, piece.look);
   if (!look) return null;
   // The picture in the hand is usually the drawing she wears, with its own

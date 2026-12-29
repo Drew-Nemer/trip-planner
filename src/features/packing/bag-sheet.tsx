@@ -25,6 +25,7 @@ import {
   bagKind,
   bagOwner,
   guessBagKind,
+  readKind,
 } from "./bags";
 import { usePacking } from "./selection";
 
@@ -53,7 +54,7 @@ export function BagIcon({
  */
 export function BagFields({ bag, people }: { bag?: Bag; people: Person[] }) {
   const [kind, setKind] = useState<BagKind>(
-    bag && bag.kind in BAG_KINDS ? (bag.kind as BagKind) : "suitcase",
+    bag ? readKind(bag.kind) : "suitcase",
   );
   const [color, setColor] = useState(bag?.color ?? "");
   const [pockets, setPockets] = useState(
