@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import bookings from "./looks/bookings.webp";
 import calendar from "./looks/calendar.webp";
 import path from "./looks/path.webp";
-import { KeepBookings, KeepPlace, useTripPlace } from "./trip-place";
+import { KeepBookings, KeepPlace, pickLook, useTripPlace } from "./trip-place";
 import {
   type Days,
   type Look,
@@ -80,6 +80,7 @@ export function TripTools({
           page: <Image src={PAGES[view]} alt="" unoptimized />,
           href: hrefOf(view),
           push: true,
+          onPick: view === "bookings" ? undefined : () => pickLook(view),
         }))}
       >
         {kinds && <ViewKinds {...kinds} />}
