@@ -6,6 +6,7 @@ import cafe from "@/features/pictures/buildings/cafe.webp";
 import house from "@/features/pictures/buildings/house.webp";
 import viewpoint from "@/features/pictures/buildings/viewpoint.webp";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import { TODO_COLUMN } from "@/features/todos/column";
 import trips from "@/features/trips/trip-pictures.module.css";
 import { useSeenTrip } from "./seen-trip";
 
@@ -41,7 +42,7 @@ function CardsShape() {
 }
 
 /** The to-dos on their way: the trip's scenery, and the panel they stand on. */
-function TodosShape() {
+export function TodosShape() {
   const seen = useSeenTrip(usePathname().split("/")[4]);
   return (
     <>
@@ -51,7 +52,9 @@ function TodosShape() {
           className="scene-arrives fixed inset-0 -z-1 h-lvh w-full"
         />
       )}
-      <div className={`${frost("open")} h-39 max-w-2xl rounded-3xl`} />
+      <div className={TODO_COLUMN}>
+        <div className={`${frost("open")} h-39 rounded-3xl`} />
+      </div>
     </>
   );
 }
@@ -59,7 +62,6 @@ function TodosShape() {
 /** The outline of whichever of the trip's reading pages is on its way. */
 export function TripPageShape() {
   const area = usePathname().split("/")[5];
-  if (area === "todos") return <TodosShape />;
   return (
     <div className="animate-pulse">
       {area === "schedule" ? <CalendarShape /> : <CardsShape />}

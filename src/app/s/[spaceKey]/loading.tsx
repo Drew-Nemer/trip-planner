@@ -2,6 +2,7 @@ import { type ComponentType, type ReactNode, Suspense } from "react";
 import { ArrivingAt } from "@/features/support/arriving-at";
 import { FrameShape, TripListShape } from "@/features/support/loading-shapes";
 import CopiesLoading from "./copies/loading";
+import NewTripLoading from "./new/loading";
 import ProfileLoading from "./profile/loading";
 import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
@@ -11,6 +12,8 @@ import PackingLayout from "./t/[tripId]/(packing)/layout";
 import PackingLoading from "./t/[tripId]/(packing)/loading";
 import PetsLayout from "./t/[tripId]/(pets)/layout";
 import PetsLoading from "./t/[tripId]/(pets)/loading";
+import TodosLayout from "./t/[tripId]/(todos)/layout";
+import TodosLoading from "./t/[tripId]/(todos)/loading";
 import PagesLayout from "./t/[tripId]/(trip)/layout";
 import PagesLoading from "./t/[tripId]/(trip)/loading";
 import WardrobeLayout from "./t/[tripId]/(wardrobe)/layout";
@@ -51,13 +54,18 @@ export default function Loading() {
             <TripListShape />
           </main>
         }
-        beside={{ profile: <ProfileLoading />, copies: <CopiesLoading /> }}
+        beside={{
+          copies: <CopiesLoading />,
+          new: <NewTripLoading />,
+          profile: <ProfileLoading />,
+        }}
         days={inFrame(DaysLayout, DaysLoading)}
         areas={{
           board: inFrame(BoardLayout, BoardLoading),
           outfits: inFrame(WardrobeLayout, WardrobeLoading),
           packing: inFrame(PackingLayout, PackingLoading),
           pets: inFrame(PetsLayout, PetsLoading),
+          todos: inFrame(TodosLayout, TodosLoading),
         }}
         pages={inFrame(PagesLayout, PagesLoading)}
       />
