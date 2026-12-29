@@ -69,8 +69,8 @@ export function PageTrouble({
   }, []);
 
   useEffect(() => {
-    // The lodge has to be here before it is needed.
-    new Image().src = lodge.src;
+    // The night has to be here before it is needed.
+    for (const src of [lodge.src, "/offline/night.webp"]) new Image().src = src;
     console.error(error);
     void checkConnection();
   }, [error]);

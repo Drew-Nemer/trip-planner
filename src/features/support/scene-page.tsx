@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { TITLE_BAR } from "@/features/navigation/title-bar-style";
 import type { Scene } from "@/features/pictures/scenery";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
-import { NightLand, Stars } from "@/features/sky/decor";
+import { Stars } from "@/features/sky/decor";
 import { cn } from "@/lib/utils";
 
 /** The one button of a scene page. White at night, black by day. */
@@ -123,7 +123,11 @@ function DayScene({ scene }: { scene: Scene }) {
   );
 }
 
-/** The mountains at night. The ground takes over in the color they end in. */
+/**
+ * The mountains at night. The ground takes over in the color they end in. The
+ * two pictures are the ones the offline script keeps on the phone, so this
+ * page is whole without a connection too.
+ */
 function NightScene() {
   return (
     <div
@@ -132,7 +136,8 @@ function NightScene() {
     >
       <Stars className="inset-x-0 top-48 h-40 w-full md:top-24 md:h-52" />
       <div className="absolute inset-x-0 top-[29.8rem] bottom-0 bg-linear-to-b from-[#4c54a3] via-[#7f89c9] via-15% to-[#5a62ae] md:top-[calc(50vh-13rem+max(16.5rem,20.3vw)-1px)] md:from-[#545fa9]" />
-      <NightLand className="inset-x-0 top-53.5 md:top-[calc(50vh-13rem)]" />
+      {/* Drawn as a background, so a picture that didn't come leaves plain sky. */}
+      <div className="absolute inset-x-0 top-53.5 h-66 bg-[url(/offline/night.webp)] bg-size-[100%_100%] md:top-[calc(50vh-13rem)] md:h-[max(16.5rem,20.3vw)] md:bg-[url(/offline/night-wide.webp)] md:bg-cover md:bg-center" />
     </div>
   );
 }
