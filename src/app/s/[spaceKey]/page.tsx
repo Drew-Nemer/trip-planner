@@ -78,7 +78,7 @@ export default async function SpacePage({
             href={routes.newTrip(spaceKey)}
             aria-label="New trip"
             title="New trip"
-            className="strip-tool strip-add"
+            className="strip-tool strip-add w-11 justify-center px-0 lg:px-0"
           >
             <Plus className="size-5.5" strokeWidth={2.4} aria-hidden />
           </Link>

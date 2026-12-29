@@ -1,5 +1,4 @@
 import { type ReactNode, Suspense } from "react";
-import { listStops } from "@/features/stops/queries";
 import { getTrip } from "@/features/trips/queries";
 import { formatDays, formatMonthDay } from "@/lib/dates";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -43,7 +42,6 @@ export async function TitleBar({
   line,
   whose,
   only,
-  named = false,
   days,
   one,
   tools,
@@ -63,8 +61,6 @@ export async function TitleBar({
   whose?: string;
   /** While a page is narrowed to some of its things: which, and the way back. */
   only?: OnlyShown;
-  /** Set in the italic of the trip's own name, for one more look at the trip. */
-  named?: boolean;
   /** Puts a day in the title's place, with its neighbours either side. */
   days?: DayTurn;
   /** The same for a page about one bag, or anything else with neighbours. */
@@ -76,14 +72,11 @@ export async function TitleBar({
   /** An `AddButton` that names what it adds here. */
   add?: ReactNode;
 }) {
-  const [trip, stops, menu] = await Promise.all([
+  const [trip, menu] = await Promise.all([
     getTrip(spaceKey, tripId),
-    listStops(spaceKey, tripId),
     tripMenu(spaceKey, tripId),
   ]);
   const onTrip = title === "Trip" && !one && !days;
-  const places = stops.map((stop) => stop.place).join(", ");
-  const dates = formatDays(trip.start_date, trip.end_date);
   // The one part that needs the clock, so the rest can be ready before a tap.
   const countdown = (
     <Suspense fallback={null}>
@@ -96,7 +89,7 @@ export async function TitleBar({
   const small = days
     ? formatMonthDay(days.day)
     : onTrip
-      ? `${dates}${places && ` · ${places}`}`
+      ? formatDays(trip.start_date, trip.end_date)
       : trip.name;
 
   return (
@@ -113,7 +106,6 @@ export async function TitleBar({
           title
         )
       }
-      named={Boolean(named || one || days || onTrip)}
       onlyPhone={!one && !days && AREAS.includes(title)}
       turn={
         one ??
@@ -136,27 +128,11 @@ export async function TitleBar({
             {line}
           </span>
         ) : (
-          <>
-            {/* The smallest phones keep the countdown and drop the rest, and
-                so does a look at the trip beside its wide switch. */}
-            {!named && (
-              <>
-                <span
-                  className={`as-typed min-w-0 truncate ${onTrip ? "" : "max-[359px]:hidden"}`}
-                >
-                  {small}
-                </span>
-                <span
-                  aria-hidden
-                  className={onTrip ? "" : "max-[359px]:hidden"}
-                >
-                  ·
-                </span>
-              </>
-            )}
-            {countdown}
-          </>
+          countdown
         )
+      }
+      belowFirst={
+        !line && !whose && <span className="as-typed">{small} ·</span>
       }
       beside={
         whose ? <b className="font-bold text-foreground">{whose}</b> : countdown

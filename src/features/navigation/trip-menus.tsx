@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   CircleHelp,
+  ClipboardCheck,
   ListChecks,
   PawPrint,
   Settings2,
@@ -11,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +27,12 @@ import { routes } from "@/lib/routes";
 import { nearTrips } from "./near-trips";
 import type { TripLink } from "./queries";
 import { OpenTrip } from "./trip-place";
-import { openTripPeople, openTripSettings } from "./trip-settings";
+import {
+  openTripChecks,
+  openTripPeople,
+  openTripSettings,
+  thingsToCheck,
+} from "./trip-settings";
 
 type Props = {
   spaceKey: string;
@@ -61,6 +68,21 @@ function TripRows({ spaceKey, tripId, trips }: Props) {
   );
 }
 
+/** What to check before the trip, and how many. Counted as the menu opens. */
+function ChecksRow() {
+  const [count] = useState(thingsToCheck);
+  if (count === null) return null;
+  return (
+    <DropdownMenuItem className={ROW} onSelect={openTripChecks}>
+      <ClipboardCheck />
+      <span className="flex-1">Things to check</span>
+      {count > 0 && (
+        <span className="text-muted-foreground tabular-nums">{count}</span>
+      )}
+    </DropdownMenuItem>
+  );
+}
+
 export type MenuProps = Props & { hasPets: boolean };
 
 /**
@@ -82,6 +104,7 @@ function MenuRows({ hasPets, ...props }: MenuProps) {
           <ListChecks /> To-dos
         </Link>
       </DropdownMenuItem>
+      <ChecksRow />
       {hasPets && (
         <DropdownMenuItem asChild className={ROW}>
           <Link href={routes.pets(spaceKey, tripId)}>
