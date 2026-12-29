@@ -3,6 +3,7 @@ import { CheckToggle } from "@/components/check-toggle";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { Sheet } from "@/components/sheet";
+import { Face, WhoPicker } from "@/features/spaces/who-picker";
 import type { Person, Todo } from "@/lib/database.types";
 import { formatShortDay } from "@/lib/dates";
 import { deleteTodo, setTodoDone, updateTodo } from "./actions";
@@ -16,10 +17,7 @@ export function TodoRow({
   people: Person[];
   spaceKey: string;
 }) {
-  const owner = people.find((person) => person.id === todo.person_id)?.name;
-  const meta = [owner, todo.due_date ? formatShortDay(todo.due_date) : null]
-    .filter(Boolean)
-    .join(" · ");
+  const owner = people.find((person) => person.id === todo.person_id);
 
   return (
     <li className="flex items-center">
@@ -30,16 +28,26 @@ export function TodoRow({
       />
       <Sheet
         title="Edit to-do"
-        triggerClassName="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center py-2 pr-3 text-left"
+        triggerClassName="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pr-2 text-left"
         trigger={
           <>
-            <span
-              className={todo.done ? "text-muted-foreground line-through" : ""}
-            >
-              {todo.title}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span
+                className={`as-typed ${todo.done ? "text-muted-foreground line-through" : "font-semibold"}`}
+              >
+                {todo.title}
+              </span>
+              {todo.due_date && (
+                <span className="text-xs text-muted-foreground">
+                  By {formatShortDay(todo.due_date)}
+                </span>
+              )}
             </span>
-            {meta && (
-              <span className="text-xs text-muted-foreground">{meta}</span>
+            {owner && (
+              <>
+                <span className="sr-only">for {owner.name}</span>
+                <Face person={owner} className="size-8" />
+              </>
             )}
           </>
         }
@@ -66,35 +74,20 @@ export function TodoRow({
               defaultValue={todo.title}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Who">
-              <select
-                name="person_id"
-                className="input"
-                defaultValue={todo.person_id ?? ""}
-              >
-                <option value="">Anyone</option>
-                {people.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="By" hint="optional">
-              <input
-                type="date"
-                name="due_date"
-                className="input"
-                defaultValue={todo.due_date ?? ""}
-              />
-            </Field>
-          </div>
+          <WhoPicker people={people} value={todo.person_id} nobody="Anyone" />
+          <Field label="By" hint="optional">
+            <input
+              type="date"
+              name="due_date"
+              className="input"
+              defaultValue={todo.due_date ?? ""}
+            />
+          </Field>
           <Field label="Notes" hint="optional">
             <textarea
               name="notes"
               className="input"
-              rows={3}
+              rows={2}
               maxLength={2000}
               defaultValue={todo.notes ?? ""}
             />
