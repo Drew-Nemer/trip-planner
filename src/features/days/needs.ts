@@ -486,8 +486,12 @@ function pack(facts: NeedFacts): Need[] {
     if (!missing?.length) continue;
     const minutes = stop.time ? minutesOf(stop.time) : undefined;
     const when = dayWords(stop.day, now.today, minutes);
-    // "For dinner tonight", but "For dinner, May 14".
-    const line = `${capital(whatFor(stop.plan))}${/\d/.test(when) ? "," : ""} ${when}`;
+    const what = whatFor(stop.plan);
+    // "To drive up Friday" would read like one more thing to do.
+    const line = what.startsWith("to ")
+      ? `${stop.plan.title}, ${when}`
+      : // "For dinner tonight", but "For dinner, May 14".
+        `${capital(what)}${/\d/.test(when) ? "," : ""} ${when}`;
     return missing.map((piece) => ({
       id: `pack-${piece.id}`,
       first: false,
@@ -631,6 +635,30 @@ export function pileOf(needs: Need[], aside: Aside, today: string): Need[] {
   return left
     .filter(({ id }) => !waits.has(id))
     .sort((a, b) => (turnOf(a)?.turn ?? 0) - (turnOf(b)?.turn ?? 0));
+}
+
+/** So many she has before her at once. */
+const AT_ONCE = 3;
+
+/**
+ * The cards before her, and which ones they were when she began. They count
+ * down to none before the next ones come up, or the number would rise for all
+ * she does. Only something sooner still slips in front.
+ */
+export function roundOf(
+  pile: Need[],
+  begun: readonly string[],
+  aside: Aside,
+  today: string,
+): { cards: Need[]; begun: readonly string[] } {
+  const last = pile.findLastIndex(
+    ({ id }) => begun.includes(id) && aside[id]?.day !== today,
+  );
+  if (last >= 0) {
+    return { cards: pile.slice(0, Math.min(last + 1, AT_ONCE)), begun };
+  }
+  const cards = pile.slice(0, AT_ONCE);
+  return { cards, begun: cards.map(({ id }) => id) };
 }
 
 /** Sets the top card aside. Yesterday's are forgotten on the way. */

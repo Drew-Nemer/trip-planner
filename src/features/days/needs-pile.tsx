@@ -39,13 +39,11 @@ import type { Trip } from "@/lib/database.types";
 import { daysBetween } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { NeedPicture } from "./need-picture";
-import { type Need, type NeedAct, pileOf, setAside } from "./needs";
+import { type Need, type NeedAct, pileOf, roundOf, setAside } from "./needs";
 import styles from "./needs.module.css";
 import { keepAside, useAside } from "./use-aside";
 import { useCardSwipe, type Way } from "./use-card-swipe";
 
-/** So many are counted, shown as edges on a phone and as cards on a computer. */
-const SHOWN = 3;
 /** What the pile takes of the foot of the page, so notices stand above it. */
 const ROOM = "9rem";
 
@@ -112,7 +110,11 @@ export function NeedsPile({
     aside,
     today,
   );
-  const shown = pile.slice(0, SHOWN);
+  // Edges on a phone, side by side on a computer.
+  const [begun, setBegun] = useState<readonly string[]>([]);
+  const round = roundOf(pile, begun, aside, today);
+  if (round.begun.join() !== begun.join()) setBegun(round.begun);
+  const shown = round.cards;
   const top = pile[0]?.id;
   const isThere = shown.length > 0;
   // A question can be left alone, so it is nothing to do.
@@ -162,7 +164,7 @@ export function NeedsPile({
       });
       return;
     }
-    const gone = !!once || pile.length <= (sideBySide ? SHOWN : 1);
+    const gone = !!once || pile.length === 1;
     keepAside(trip.id, setAside(aside, id, { today, gone }));
     fly(need, "left", dx);
     // Not there yet: what does that do to the rest of the day?
