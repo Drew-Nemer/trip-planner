@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   type ReactNode,
@@ -16,13 +17,12 @@ import { saved } from "@/components/save-failed";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
-import type { Reading } from "@/features/confirmations/read";
 import type { Stamp } from "@/lib/clock";
 import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
 import { ADDS, type Adds, type Asked, HostContext } from "./adding";
 import type { Dressable, Named } from "./other-chips";
-import { readPasted, SeveralPlans } from "./pasted";
+import { type Pasted, readPasted } from "./pasted";
 import lookPicture from "./pictures/add-look.webp";
 import planPicture from "./pictures/add-plan.webp";
 import todoPicture from "./pictures/add-to-do.webp";
@@ -34,6 +34,11 @@ import { usePlanWay } from "./use-plan-way";
 import { useTodoWay } from "./use-todo-way";
 import type { Saved, Way } from "./way";
 
+/** The tickets are only fetched once a journey of several is pasted. */
+const SeveralBookings = dynamic(() =>
+  import("./several-bookings").then((module) => module.SeveralBookings),
+);
+
 const PICTURES: Record<Adds, { name: string; picture: typeof planPicture }> = {
   plan: { name: "Plan", picture: planPicture },
   look: { name: "Look", picture: lookPicture },
@@ -42,6 +47,8 @@ const PICTURES: Record<Adds, { name: string; picture: typeof planPicture }> = {
 };
 /** How long something can be taken back. */
 const UNDO_MS = 10_000;
+/** From this many letters on, the line needs a smaller size to show them. */
+const LONG_LINE = 18;
 /** More than this in one paste is a booking or a list, not a name. */
 const LONG_PASTE = 60;
 const NOT_A_BOOKING =
@@ -80,7 +87,7 @@ export function AddPanel(to: AddingTo) {
   const [left, setLeft] = useState<Partial<Record<Adds, string>>>({});
   const [near, setNear] = useState(days[0]);
   const [note, setNote] = useState<string | null>(null);
-  const [several, setSeveral] = useState<Reading | null>(null);
+  const [several, setSeveral] = useState<Pasted | null>(null);
   const [holdToPaste, setHoldToPaste] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [isSaving, startSaving] = useTransition();
@@ -207,7 +214,10 @@ export function AddPanel(to: AddingTo) {
 
   async function paste(raw: string) {
     const read = await readPasted(raw, days);
-    if (read.several) return setSeveral(read.several);
+    if (read.several) {
+      setAdds("plan");
+      return setSeveral(read);
+    }
     if (read.booking) {
       setAdds("plan");
       setText(plan.fill(read.booking));
@@ -241,7 +251,6 @@ export function AddPanel(to: AddingTo) {
       onClose={(event) => {
         if (!hasClosed(event)) return;
         close();
-        setSeveral(null);
         if (done?.undo) {
           toast(done.words, {
             action: { label: "Undo", onClick: () => undo(done, false) },
@@ -256,9 +265,10 @@ export function AddPanel(to: AddingTo) {
       }}
     >
       <div className={styles.card}>
-        {several ? (
-          <SeveralPlans
-            found={several}
+        {several?.several && adds === "plan" ? (
+          <SeveralBookings
+            bookings={several.several}
+            note={several.note}
             days={days}
             onAdd={async (plans) => {
               const { added } = await addReadPlans(spaceKey, tripId, plans);
@@ -276,7 +286,7 @@ export function AddPanel(to: AddingTo) {
                 bringBack: () => {},
               });
             }}
-            onDone={() => setSeveral(null)}
+            onLeave={() => setSeveral(null)}
           />
         ) : (
           <>
@@ -296,7 +306,7 @@ export function AddPanel(to: AddingTo) {
                 autoComplete="off"
                 enterKeyHint="done"
                 maxLength={2000}
-                className="as-typed"
+                className={`as-typed ${text.length >= LONG_LINE ? styles.long : ""}`}
                 onChange={(event) => {
                   const { value } = event.target;
                   setText(value);
