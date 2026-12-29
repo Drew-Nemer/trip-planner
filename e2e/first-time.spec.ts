@@ -55,7 +55,7 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
     await ann.tap("Choose what Ann wears for Dinner");
     await ann.tap("Add an item");
     await ann.type(
-      page.getByRole("combobox", { name: /^Add an item/ }),
+      page.getByRole("textbox", { name: /^Add an item/ }),
       "black dress, tights and ankle boots",
     );
     await ann.tap(
@@ -147,7 +147,7 @@ test("clothes go on with the keyboard's own Enter too", async ({ page }) => {
   );
   await dee.tap("Add an item");
   await dee.type(
-    page.getByRole("combobox", { name: /^Add an item/ }),
+    page.getByRole("textbox", { name: /^Add an item/ }),
     "blue jeans",
   );
   await page.keyboard.press("Enter");
