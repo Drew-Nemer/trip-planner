@@ -4,6 +4,7 @@ import type { Traveller } from "@/features/days/days";
 import { TripScenes } from "@/features/days/trip-scenes";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
+import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { outfitsHref, packingHref } from "@/features/navigation/trip-views";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
@@ -123,6 +124,7 @@ async function Scenes({ params }: Props) {
         menu={menu}
         looks={looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id))}
         nowOnServer={now}
+        late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} />}
         days={{ travellers: everyone.map(traveller), timings }}
         path={{
           days,
