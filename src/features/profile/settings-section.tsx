@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { ActionForm } from "@/components/action-form";
 import { AnchorSheet } from "@/components/anchor-sheet";
-import { Field } from "@/components/field";
 import { SavedAccounts } from "@/features/accounts/saved-accounts";
 import { pushKeys } from "@/features/reminders/keys";
 import { RemindersPanel } from "@/features/reminders/reminders-panel";
@@ -10,19 +8,17 @@ import { ShareLink } from "@/features/spaces/share-link";
 import { SupportLinks } from "@/features/support/support-links";
 import type { Space } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
-import { renameSpace } from "./actions";
+import { HouseholdName } from "./household-name";
 import { SETTING_LINE, SettingLine } from "./setting-line";
 
-/** One line that says what a setting is now, and opens it. */
+/** One line that names a setting, and opens it. */
 function Setting({
   id,
   title,
-  value,
   children,
 }: {
   id: string;
   title: string;
-  value?: string;
   children: ReactNode;
 }) {
   return (
@@ -31,7 +27,7 @@ function Setting({
         id={id}
         title={title}
         triggerClassName={SETTING_LINE}
-        trigger={<SettingLine title={title} value={value} />}
+        trigger={<SettingLine title={title} />}
       >
         {children}
       </AnchorSheet>
@@ -64,24 +60,9 @@ export function SettingsSection({
       aria-label="Settings"
       className="scroll-mt-24 border-t border-border py-1.5"
     >
-      <Setting id="household" title="Household name" value={space.name}>
-        <ActionForm
-          action={renameSpace.bind(null, spaceKey)}
-          submitLabel="Save"
-          className="space-y-4"
-        >
-          <Field label="Name">
-            <input
-              name="name"
-              className="input"
-              required
-              maxLength={80}
-              defaultValue={space.name}
-              autoComplete="off"
-            />
-          </Field>
-        </ActionForm>
-      </Setting>
+      <li>
+        <HouseholdName spaceKey={spaceKey} name={space.name} />
+      </li>
 
       <Setting id="sharing" title="Sharing and sign-in">
         <p className="text-[15px] text-muted-foreground">

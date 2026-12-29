@@ -4,7 +4,7 @@ import { canKeepCopies } from "@/features/copies/queries";
 import { AddButton } from "@/features/navigation/add-button";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { BagChoices } from "@/features/packing/add-bag";
-import { NewPetForm } from "@/features/pets/new-pet-form";
+import { NewPet } from "@/features/pets/pet-kinds";
 import { PetPicture } from "@/features/pets/pet-picture";
 import { PetsSection } from "@/features/pets/pets-section";
 import { BagPicture } from "@/features/pictures/bag-picture";
@@ -91,7 +91,7 @@ export default async function ProfilePage({
                     {
                       name: "Pet",
                       picture: <PetPicture kind="dog" className="h-18" />,
-                      form: <NewPetForm spaceKey={spaceKey} />,
+                      form: <NewPet spaceKey={spaceKey} />,
                     },
                   ]}
                 />
