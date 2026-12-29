@@ -157,8 +157,8 @@ export function headingFor(
 const DOING = {
   winter: "snowshoe|snowshoeing|ice fishing|dog ?sled|dog ?sledding|snowmobile",
   water:
-    "swim|swimming|pool|hot tub|jacuzzi|sauna|spa|surf|surfing|snorkel|snorkeling|paddleboard|water ?park|hot spring",
-  boat: "boat|cruise|sail|sailing|whale watch|whale watching|kayak|kayaking|canoe|canoeing|raft|rafting",
+    "swim|swimming|pool|hot tub|jacuzzi|sauna|spa|surf|surfing|snorkel|snorkeling|paddleboard|kayak|kayaking|canoe|canoeing|raft|rafting|water ?park|hot spring",
+  boat: "boat|cruise|sail|sailing|whale watch|whale watching",
   riding: "horse|horseback|ranch|stable|trail ride|sleigh",
   dressy:
     "wedding|gala|cocktail|cocktails|fine dining|tasting menu|opera|ballet|theater|theatre|broadway|symphony|jazz|speakeasy|anniversary|new year'?s eve|nye|rehearsal dinner|black tie|formal",

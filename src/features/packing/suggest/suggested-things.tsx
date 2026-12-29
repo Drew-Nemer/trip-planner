@@ -117,7 +117,10 @@ function Suggestions({
           See all
         </button>
       </header>
-      <ul className="-mx-3 flex gap-2 overflow-x-auto overscroll-x-contain px-3 pt-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-y-3 lg:overflow-visible lg:px-0">
+      <ul
+        data-offers
+        className="-mx-3 flex gap-2 overflow-x-auto overscroll-x-contain px-3 pt-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-y-3 lg:overflow-visible lg:px-0"
+      >
         {row.map((one, at) => (
           <li
             key={one.name}
@@ -131,14 +134,15 @@ function Suggestions({
                 why={one.why ?? undefined}
                 className="w-full!"
                 onAdd={() => {
+                  focusNext();
                   setTicked((now) => [...now, { one, at }]);
                   add(one);
                 }}
                 onTurnDown={() => {
+                  focusNext();
                   turn(one.name, true);
-                  say(
-                    `${one.name} won’t be suggested for this trip`,
-                    async () => turn(one.name, false),
+                  say(`${one.name}: not this trip`, async () =>
+                    turn(one.name, false),
                   );
                 }}
               />
@@ -158,6 +162,21 @@ function Suggestions({
       )}
     </section>
   );
+}
+
+/**
+ * For someone on a keyboard: what they chose is about to go, so the next offer
+ * takes the focus. After a tap the focus is still in the field, and stays.
+ */
+function focusNext() {
+  const here = document.activeElement?.closest("[data-offers] li");
+  const list = here?.closest("[data-offers]");
+  if (!here || !list) return;
+  const offers = [...list.querySelectorAll("li")].filter(
+    (li) => li.checkVisibility() && li.querySelector("button"),
+  );
+  const at = offers.indexOf(here as HTMLLIElement);
+  (offers[at + 1] ?? offers[at - 1])?.querySelector("button")?.focus();
 }
 
 const isIn = (ticked: { one: Suggestion }[], name: string) =>
@@ -210,7 +229,7 @@ function All({
   const [groups] = useState(() => groupsOf(found));
   const [added, setAdded] = useState<string[]>([]);
   return (
-    <>
+    <div data-offers>
       {groups.map(([label, some]) => (
         <section key={label} aria-label={label} className="mb-6">
           <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
@@ -241,10 +260,14 @@ function All({
                     why={one.why ?? undefined}
                     className="w-full!"
                     onAdd={() => {
+                      focusNext();
                       setAdded((now) => [...now, one.name]);
                       onAdd(one);
                     }}
-                    onTurnDown={() => onTurn(one.name, true)}
+                    onTurnDown={() => {
+                      focusNext();
+                      onTurn(one.name, true);
+                    }}
                   />
                 )}
               </li>
@@ -263,7 +286,7 @@ function All({
           Open-Meteo
         </a>
       </p>
-    </>
+    </div>
   );
 }
 

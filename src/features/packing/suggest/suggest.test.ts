@@ -137,6 +137,22 @@ describe("a winter weekend in the snow", () => {
     expect(names).toContain("Pants");
   });
 
+  it("still brings a coat when the weather can't be read", () => {
+    const { get } = ask({ ...VERMONT, sky: null });
+    expect(get("Winter coat")?.why).toBe("For the snow");
+    expect(get("Snow boots")?.why).toBe("For the snow");
+    // Mountains without snow in the plans could be any time of year.
+    const hills = ask({ ...VERMONT, sky: null, scene: "mountains", plans: [] });
+    expect(hills.names).not.toContain("Winter coat");
+  });
+
+  it("keeps a reason short when a name is a whole sentence", () => {
+    const { get } = ask(VERMONT, {
+      items: [listed("Curling iron with the extra long cord")],
+    });
+    expect(get("Heat protectant")?.why).toBe("For the curling iron");
+  });
+
   it("counts by the days", () => {
     expect(get("Underwear")?.why).toBe("3 days, 4 pairs");
     expect(get("Bras")?.why).toBe("2 for 3 days");
@@ -277,7 +293,7 @@ describe("a warm week by the sea", () => {
   it("packs light when only a carry-on comes along", () => {
     const { get } = ask(HARBOR, { bags: ["carry_on", "handbag"] });
     expect(get("Zip bag for liquids")?.why).toBe("Carry-on: up to 3.4 oz");
-    expect(get("Underwear")?.why).toBe("6 pairs, carry-on only");
+    expect(get("Underwear")?.why).toBe("6 pairs, carry-on");
     const checked = ask(HARBOR, { bags: ["carry_on", "suitcase"] });
     expect(checked.get("Underwear")?.why).toBe("8 days, 9 pairs");
     // By car there is room for more.

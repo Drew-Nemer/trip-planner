@@ -105,7 +105,7 @@ function reasonFor(
   const trip = days === 1 ? "1 day" : `${days} days`;
   if (more > 0) return `${more} more for ${trip}`;
   const packsLight = thing.daily && washEvery && days > washEvery;
-  const why = thing.clue?.why ?? (packsLight ? "Carry-on only" : null);
+  const why = thing.clue?.why ?? (packsLight ? "Carry-on" : null);
   if (quantity === 1) return why;
   if (thing.pairs) {
     return why

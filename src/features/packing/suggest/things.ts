@@ -449,7 +449,7 @@ const THINGS_BY_REASON: Thing[] = [
     level: 3,
     name: "Lint roller",
     shared: true,
-    when: (trip) => trip.plan("photo") ?? trip.doing("photos", "dressy"),
+    when: (trip) => trip.doing("dressy"),
   },
   {
     level: 1,

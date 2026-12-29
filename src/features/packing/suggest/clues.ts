@@ -49,6 +49,9 @@ const SCENES: Partial<Record<Scene, string>> = {
   downtown: "For walking around",
 };
 
+/** The most letters of a name that a reason has room for. */
+const LONG = 24;
+
 const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1);
 const says = (words: string[]) =>
   new RegExp(`\\b(?:${words.join("|")})s?\\b`, "i");
@@ -74,7 +77,11 @@ export function cluesFor(
     sky !== null && sky.low > from && sky.low <= to;
   const warm = (from: number) => sky !== null && sky.high >= from;
 
-  const snow = clue("weather", sky?.snow);
+  // With no weather to go by, plans that speak of snow still say enough.
+  const snow = clue(
+    "weather",
+    sky ? sky.snow : scene.startsWith("snowy") ? "For the snow" : null,
+  );
   const freezing = cold(Number.NEGATIVE_INFINITY, FREEZING)
     ? clue("weather", sky?.coldest)
     : snow;
@@ -128,7 +135,11 @@ export function cluesFor(
     /** Is there something on the list that this goes with? */
     with: (...words: string[]) => {
       const name = own.names.find((one) => says(words).test(one));
-      return clue("goes-with", name && `For the ${lowerFirst(name)}`);
+      if (!name) return null;
+      // "The black heels" says which. A whole sentence of a name doesn't fit.
+      const which =
+        name.length > LONG ? (name.match(says(words))?.[0] ?? name) : name;
+      return clue("goes-with", `For the ${lowerFirst(which)}`);
     },
     /** Does a look say its hair or makeup is done like this? */
     styled: (...words: string[]) => {
