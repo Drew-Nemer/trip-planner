@@ -237,6 +237,25 @@ export type TripBag = {
   created_at: string;
 };
 
+/**
+ * Something ticked off on a day of leaving a place. Exactly one of `place`,
+ * `item_id` and `plan_id` (with its `step`) is set; see the leaving feature.
+ */
+export type LeavingTick = {
+  id: string;
+  space_id: string;
+  trip_id: string;
+  leave_on: string;
+  /** A spot in the room that was looked at. */
+  place: string | null;
+  /** A thing that is back in the bag, on a move in the middle of a trip. */
+  item_id: string | null;
+  plan_id: string | null;
+  /** How far along that plan's journey they are. */
+  step: string | null;
+  created_at: string;
+};
+
 export type Todo = {
   id: string;
   space_id: string;
@@ -518,6 +537,10 @@ export type Database = {
       >;
       bags: Table<Bag, Generated | "person_id" | "kind" | "color" | "pockets">;
       trip_bags: Table<TripBag, "created_at">;
+      leaving_ticks: Table<
+        LeavingTick,
+        Generated | "place" | "item_id" | "plan_id" | "step"
+      >;
       todos: Table<
         Todo,
         Generated | "person_id" | "due_date" | "done" | "done_at" | "notes"
