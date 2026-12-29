@@ -1,5 +1,6 @@
 import type { Draft, Picks } from "@/features/add-plan/draft";
 import type { PlanChange } from "@/features/itinerary/change-plan";
+import type { Restyled } from "@/features/outfits/croquis/restyle";
 import type { Activity, Bag, PackingItem } from "@/lib/database.types";
 import type { Reached } from "./meant";
 
@@ -22,6 +23,9 @@ export type Step =
   | { do: "place"; items: PackingItem[]; bag: BagNamed }
   /** Not coming along. */
   | { do: "leave"; items: PackingItem[] }
+  | Dressing
+  /** The same piece, drawn and called another way. */
+  | ({ do: "restyle"; item: PackingItem } & Restyled)
   | { do: "todo"; title: string; due: string | null }
   /** Checked in, checked out, or there. */
   | { do: "reach"; plan: Activity; step: Reached; day: string };
@@ -48,6 +52,40 @@ export type ThingToPack = {
   /** Got on the trip, so it is only on the list for going home. */
   isGot: boolean;
 };
+
+/** What a look is for: a plan, one that was only just told, or part of a day. */
+export type LookFor =
+  | { plan: Activity }
+  | { told: PlanToAdd }
+  | { day: string; place: number };
+
+/** Pieces that go on, and what comes off for them. */
+export type Dressing = {
+  do: "wear";
+  /** The look that changes, and which of its choices. Null for a new one. */
+  look: { id: string; name: string; choice: number | null } | null;
+  /** Null only for a look that is there and is for nothing yet. */
+  for: LookFor | null;
+  who: string | null;
+  on: PackingItem[];
+  /** Pieces that are not on the packing list yet, and go on it. */
+  made: string[];
+  off: PackingItem[];
+};
+
+/** Whether both are the one new plan, whatever was picked for it since. */
+export const isSamePlan = (one: PlanToAdd, other: PlanToAdd) =>
+  one.line === other.line && one.near === other.near;
+
+/** Whether both dress the same person for the same thing. */
+export function isSameLook(one: Dressing, other: Dressing): boolean {
+  if (one.look || other.look) return one.look?.id === other.look?.id;
+  const [a, b] = [one.for, other.for];
+  if (one.who !== other.who || !a || !b) return false;
+  if ("plan" in a) return "plan" in b && a.plan.id === b.plan.id;
+  if ("told" in a) return "told" in b && isSamePlan(a.told, b.told);
+  return "day" in b && a.day === b.day && a.place === b.place;
+}
 
 /** One thing she said. More than one step in it is a question to her. */
 export type Heard = { said: string; may: Step[] };

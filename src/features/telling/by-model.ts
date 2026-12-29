@@ -34,6 +34,9 @@ const KINDS = [
   "unpack",
   "leave-home",
   "bought",
+  "wear",
+  "take-off",
+  "restyle",
   "todo",
   "checked-in",
   "checked-out",
@@ -62,6 +65,9 @@ const reading = z.object({
           part: z.enum(["morning", "lunch", "afternoon", "evening"]).nullable(),
           newName: z.string().nullable(),
           bag: z.string().nullable(),
+          wornFor: z.string().nullable(),
+          insteadOf: z.string().nullable(),
+          wearer: z.string().nullable(),
           isBooked: z.boolean(),
         }),
       ),
@@ -79,10 +85,13 @@ One item for each thing told, in the order told. "said" is their own words for i
 - change: another day, time or name for a plan. "what" is the title of that plan from the list. Give only what changes: day, startsAt, endsAt, part, or newName. "Move it to 3" and "make it 3" say when it starts.
 - booked, cancel: a plan that is now booked, or is off.
 - pack: things to bring. packed: things already in the bag. unpack: things not in the bag after all. leave-home: things that stay at home. bought: things bought on the trip. "what" is the things in their words, "black boots, 3 sweaters". "bag" is the bag they named.
+- wear: clothes for a look. "what" is the pieces, "black dress, gold heels". "wornFor" is the title of the plan from the list, or their words for it; without a plan give the day and part. "insteadOf" is the piece it replaces. "wearer" is the first name of who wears it, if it is not the one speaking.
+- take-off: clothes that come off a look, with "wornFor" or the day as for wear.
+- restyle: a piece of clothing that looks different from now on, "make the black dress red velvet". "what" is the piece as it is called now, "newName" only how it looks now: "red velvet", "long sleeves".
 - todo: something to get done, such as a call. "what" is the whole of it, with the day if they said one.
 - checked-in, checked-out, arrived: they did so just now. "what" is the place, or empty.
 
-Something told about a plan in the list is a change of it, not a new plan. If their words fit several plans, use their own words as "what" and they will be asked. A thing said later that corrects an earlier one, "no, make that 8", belongs into the earlier item. Give days and times only if they said them. Work out "the day after" or "an hour later" from the list. An hour without AM or PM is what makes sense for that activity.`;
+Something told about a plan in the list is a change of it, not a new plan. If their words fit several plans, use their own words as "what" and they will be asked. Clothes told right after a plan are worn to that plan. A thing said later that corrects an earlier one, "no, make that 8", belongs into the earlier item. Give days and times only if they said them. Work out "the day after" or "an hour later" from the list. An hour without AM or PM is what makes sense for that activity.`;
 
 const clock = (at: string | null) =>
   at && /^([01]\d|2[0-3]):[0-5]\d$/.test(at) ? formatTime(at) : null;
@@ -143,6 +152,23 @@ function meaningOf(read: Reading): Meaning | null {
       return { do: "leave", things: what };
     case "bought":
       return { do: "get", things: what };
+    case "wear":
+    case "take-off": {
+      const plan = [read.wornFor?.trim(), when].filter(Boolean).join(" ");
+      const off = read.insteadOf?.trim();
+      return {
+        do: "wear",
+        ...(read.do === "wear"
+          ? { things: what, ...(off && { off }) }
+          : { off: what }),
+        ...(plan && { plan }),
+        ...(read.wearer?.trim() && { whom: read.wearer.trim() }),
+      };
+    }
+    case "restyle": {
+      const as = read.newName?.trim();
+      return as ? { do: "restyle", what, as } : null;
+    }
     case "todo":
       return { do: "todo", line: what };
     default:

@@ -1,11 +1,12 @@
 /** What the list says about each thing that was told. */
 import { addedWords, whenWords } from "@/features/add-plan/words";
 import { partOfDay } from "@/features/itinerary/loose-time";
+import { partOf } from "@/features/outfits/place";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Activity, Person } from "@/lib/database.types";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import type { Reached } from "./meant";
-import type { Step } from "./steps";
+import { type Dressing, isSameLook, type LookFor, type Step } from "./steps";
 
 export type Said = {
   title: string;
@@ -13,6 +14,8 @@ export type Said = {
   detail: string;
   /** How it was, for something that changes. */
   was?: string;
+  /** What else comes of it. */
+  note?: string;
   /** What has to be looked at before it can be saved. */
   problem?: string;
 };
@@ -43,18 +46,44 @@ export function namesOf(items: { name: string }[], most = 3): string {
   ]);
 }
 
+/** A whole outfit is read at a glance, not counted. */
+const MOST_WORN = 6;
+
 const REACHED: Record<Reached, string> = {
   "check-in": "Checked in",
   "check-out": "Checked out",
   here: "You’re there",
 };
 
+/** Which of them it is, where there is more than one. */
+function nameIn(who: string | null, people: People): string | undefined {
+  if (people.length < 2) return undefined;
+  return people.find(({ id }) => id === who)?.name.split(" ")[0];
+}
+
 function whoseWords(who: string | null, people: People): string | null {
   if (people.length < 2) return null;
   if (who === EACH_PERSON) return "one each";
-  const person = people.find(({ id }) => id === who);
-  return person ? `for ${person.name.split(" ")[0]}` : "shared";
+  const name = nameIn(who, people);
+  return name ? `for ${name}` : "shared";
 }
+
+/** "Dinner, Fri, Mar 5", or "Fri, Mar 5, evening" where there is no plan. */
+function targetOf(to: LookFor): string {
+  if ("plan" in to) return joined([to.plan.title, formatShortDay(to.plan.day)]);
+  if ("told" in to) {
+    const { title, day } = to.told.draft;
+    return joined([title, day && formatShortDay(day)]);
+  }
+  // A day alone begins in the morning, which nobody said.
+  const part = partOf(to.place);
+  return joined([formatShortDay(to.day), part !== "morning" && part]);
+}
+
+const goingOn = ({ on, made }: Dressing) => [
+  ...on,
+  ...made.map((name) => ({ name })),
+];
 
 /** What one step does, in words. */
 export function wordsFor(step: Step, people: People): Said {
@@ -128,6 +157,29 @@ export function wordsFor(step: Step, people: People): Said {
       return { title: namesOf(step.items), detail: `Goes in ${step.bag.name}` };
     case "leave":
       return { title: namesOf(step.items), detail: "Stays at home" };
+    case "wear": {
+      const { look, off, made } = step;
+      const on = goingOn(step);
+      const to = step.for ? targetOf(step.for) : look?.name;
+      const whose = nameIn(step.who, people);
+      const its = `${whose ? `${whose}’s` : "the"} look for ${to}`;
+      return {
+        title: namesOf(on.length > 0 ? on : off, MOST_WORN),
+        was: on.length > 0 ? namesOf(off, MOST_WORN) : "",
+        detail: look
+          ? `${on.length > 0 ? "On" : "Off"} ${its}`
+          : `${whose ? `${whose}’s new` : "New"} look for ${to}`,
+        ...(made.length > 0 && {
+          note: `New on the packing list: ${list.format(made)}`,
+        }),
+      };
+    }
+    case "restyle":
+      return {
+        title: step.name,
+        was: step.item.name === step.name ? "" : step.item.name,
+        detail: "Looks like this from now on",
+      };
     case "todo":
       return {
         title: step.title,
@@ -136,6 +188,32 @@ export function wordsFor(step: Step, people: People): Said {
     case "reach":
       return { title: step.plan.title, detail: REACHED[step.step] };
   }
+}
+
+/** What tells this look from the others it may be. */
+function answerForLook(step: Dressing, among: Step[]): string {
+  const others = among.filter((one) => one.do === "wear");
+  const isEverywhere = (name: string) =>
+    others.every((one) => goingOn(one).some((piece) => piece.name === name));
+  const pieces = [
+    ...step.on.map(({ name }) => ({ name, says: name })),
+    ...step.made.map((name) => ({ name, says: `New: ${name}` })),
+  ].filter(({ name }) => !isEverywhere(name));
+  const to = (one: Dressing) => (one.for ? targetOf(one.for) : one.look?.name);
+  const isElsewhere = others.some((one) => to(one) !== to(step));
+  // The one she has for it, or a second beside it.
+  const isEither = others.some(
+    (one) => !one.look !== !step.look && to(one) === to(step),
+  );
+  if (isEither) {
+    const what = step.look ? "Change the look you have" : "Make another look";
+    return isElsewhere ? `${what} for ${to(step)}` : what;
+  }
+  const words = [
+    list.format(pieces.map(({ says }) => says)),
+    isElsewhere && to(step),
+  ].filter(Boolean);
+  return words.join(", for ") || namesOf(goingOn(step));
 }
 
 /** What an answer to "this or that?" is called on its button. */
@@ -161,6 +239,12 @@ export function answerFor(step: Step, among: Step[]): string {
     case "place":
       if (step.items.length === 1) return step.items[0].name;
       return step.items.length === 2 ? "Both" : `All ${step.items.length}`;
+    case "wear":
+      return isMixed
+        ? `Wear ${namesOf(goingOn(step))} instead`
+        : answerForLook(step, among);
+    case "restyle":
+      return isMixed ? `Change it to ${step.name}` : step.item.name;
     case "reach":
       return step.plan.title;
   }
@@ -174,6 +258,8 @@ const COUNTED: Record<Step["do"], [one: string, more: string]> = {
   tick: ["1 thing ticked", "# things ticked"],
   place: ["1 thing moved", "# things moved"],
   leave: ["1 thing left at home", "# things left at home"],
+  wear: ["1 look dressed", "# looks dressed"],
+  restyle: ["1 piece changed", "# pieces changed"],
   todo: ["1 to-do added", "# to-dos added"],
   reach: ["checked off", "checked off"],
 };
@@ -183,14 +269,24 @@ function savedOne(step: Step, people: People): string {
   if (step.do === "plan") return addedWords(step.draft);
   if (step.do === "change") return `${title}: now ${detail}`;
   if (step.do === "drop") return `${title} is off your plan`;
-  return `${title}: ${detail[0].toLowerCase()}${detail.slice(1)}`;
+  // A name keeps its capital: "Ann’s new look".
+  const says = /^\S+’s\b/.test(detail)
+    ? detail
+    : `${detail[0].toLowerCase()}${detail.slice(1)}`;
+  return `${title}: ${says}`;
 }
 
 /** What was saved, for the line that offers Undo. */
 export function savedWords(steps: Step[], people: People): string {
   if (steps.length === 1) return savedOne(steps[0], people);
   const counts = new Map<Step["do"], number>();
-  for (const step of steps) {
+  for (const [at, step] of steps.entries()) {
+    const isCounted =
+      step.do === "wear" &&
+      steps
+        .slice(0, at)
+        .some((one) => one.do === "wear" && isSameLook(one, step));
+    if (isCounted) continue;
     const more = "items" in step ? step.items.length : 1;
     counts.set(step.do, (counts.get(step.do) ?? 0) + more);
   }

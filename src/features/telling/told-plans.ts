@@ -14,10 +14,11 @@ import {
   parseQuickActivity,
 } from "@/features/itinerary/quick-add";
 import { toMinutes } from "@/features/itinerary/slots";
+import { partOf } from "@/features/outfits/place";
 import { nameKey } from "@/features/packing/words";
 import { knownPlaces } from "@/features/places/known";
 import type { Activity } from "@/lib/database.types";
-import { bagCalled, plansCalled, wordsOf } from "./called";
+import { bagCalled, plansCalled, plansMeant, wordsOf } from "./called";
 import {
   capital,
   type Facts,
@@ -33,6 +34,7 @@ import {
 import { newTime } from "./new-time";
 import { plainTimes } from "./spoken";
 import type { Heard, PlanToAdd, Step } from "./steps";
+import { changeLook } from "./told-pieces";
 import { leave, meantThings } from "./told-things";
 
 const RESERVED =
@@ -98,9 +100,12 @@ export const draftOf = (
 ): Draft => readDraft(line, picks, { ...around, near });
 
 /** What a draft says of when it is, as a change to a plan there already. */
-function whenOf(draft: Draft): PlanChange {
+function whenOf(draft: Draft, was: Activity): PlanChange {
   const { when } = draft;
   if (when && "part" in when) {
+    // "Then dinner" says nothing new of a dinner at 7.
+    const at = was.start_time && partOf(toMinutes(was.start_time));
+    if (at === partOf(looseTimeStart(when.part))) return {};
     return { start_time: null, place_at: looseTimeStart(when.part) };
   }
   const { start_time, end_time } = clockOf(draft);
@@ -132,15 +137,6 @@ function pick(said: string, steps: (Step | string)[]): Worked {
       .at(0)
       ?.toString() ?? "",
   );
-}
-
-/** The plans meant, today's alone when one of them is today. */
-function meantPlans(what: string, { plans, around }: Facts): Activity[] {
-  const found = plansCalled(what, plans, around);
-  const today = found.filter(({ day }) => day === around.today);
-  if (today.length === 1) return today;
-  const inView = (plan: Activity) => Number(plan.day !== around.near);
-  return [...found].sort((a, b) => inView(a) - inView(b));
 }
 
 /** "Dinner at Doc Ponds" changed to "Hen of the Wood" is dinner there. */
@@ -234,7 +230,7 @@ export const plan: Way<"plan"> = (meaning, said, facts) => {
     ...(nameKey(there.title) !== nameKey(draft.title) &&
       // "Dinner" says less than "Dinner at Doc Ponds".
       wordsOf(draft.title).length > 1 && { title: draft.title }),
-    ...whenOf(draft),
+    ...whenOf(draft, there),
     ...(meaning.isBooked && { status: "booked" as const }),
     ...(draft.place?.choice.location && {
       location: draft.place.choice.location,
@@ -247,7 +243,7 @@ export const plan: Way<"plan"> = (meaning, said, facts) => {
       ? was.startsWith(value) || value.startsWith(was)
       : was === value;
   });
-  if (isSame) return soAlready("On your plan already.");
+  if (isSame) return soAlready("On your plan already.", there);
   const changed = changeStep(there, change, facts);
   return row(said, ...(isStep(changed) ? [changed] : []), step);
 };
@@ -269,6 +265,9 @@ export const change: Way<"change"> = ({ what, to }, said, facts, before) => {
         changeStep(last.was, { ...last.change, ...now }, facts),
       );
     }
+    if (last?.do === "wear" || last?.do === "restyle") {
+      return changeLook(what, to, said, facts, before) ?? why("");
+    }
     if (last?.do !== "pack" && last?.do !== "tick") return why("");
   }
 
@@ -282,13 +281,15 @@ export const change: Way<"change"> = ({ what, to }, said, facts, before) => {
     if (items.length > 0) return row(said, { do: "place", items, bag });
   }
 
-  const found = meantPlans(what, facts);
+  const found = plansMeant(what, plans, around);
   if (found.length > 0) {
     return pick(
       said,
       found.map((was) => changeStep(was, changeTo(to, was, around), facts)),
     );
   }
+  const look = changeLook(what, to, said, facts, before);
+  if (look) return look;
   // "Lunch is now at 1", and there was no lunch yet.
   const asNew = { title: what, day: around.near, start_time: null };
   const time = IT.test(what) ? null : newTime(to, asNew, around);
@@ -319,7 +320,7 @@ export const book: Way<"book"> = ({ what, to }, said, facts, before) => {
     }
     return why("");
   }
-  const found = meantPlans(what, facts);
+  const found = plansMeant(what, facts.plans, facts.around);
   if (found.length === 0) {
     if (!to) return noPlan(what);
     const line = `${what.replace(/^(?:the|our|my|a|an)\s+/i, "")} ${/^\d/.test(to) ? "at " : ""}${to}`;
@@ -350,7 +351,7 @@ export const drop: Way<"drop"> = ({ what }, said, facts, before) => {
     }
     return why("");
   }
-  const found = meantPlans(what, facts);
+  const found = plansMeant(what, facts.plans, facts.around);
   if (found.length > 0) {
     return pick(
       said,
