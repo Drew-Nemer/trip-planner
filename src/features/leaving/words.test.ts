@@ -51,6 +51,9 @@ describe("the strip", () => {
     expect(theDayBefore(lodge, "train", "2026-12-30").title).toBe(
       "Saturday, 8:05 AM",
     );
+    // Only the departure is known, and the line under it says that.
+    const flight = { ...lodge, by: "08:42" };
+    expect(theDayBefore(flight, "flight", "2027-01-01").title).toBe("Tomorrow");
   });
 
   it("goes by the check-out time when nothing leaves before it", () => {
@@ -110,9 +113,10 @@ it("keeps a time on one line beside the bags", () => {
     rideAndTime({ ...train, category: "food" }, "Breakfast at the diner"),
   ).toBe("Breakfast at the diner 4:55\u00a0PM");
   expect(bareOutBy(lodge)).toBe("Leave\u00a0by\u00a08:05\u00a0AM");
-  expect(bareOutBy({ ...lodge, by: "11:00" })).toBe(
-    "Out\u00a0by\u00a011\u00a0AM",
-  );
+  const later = { ...lodge, by: "11:00" };
+  expect(bareOutBy(later)).toBe("Out\u00a0by\u00a011\u00a0AM");
+  // When the train leaves is not when to be out of the door.
+  expect(bareOutBy({ ...lodge, by: "08:42" })).toBeNull();
 });
 
 it("counts down in one number", () => {
@@ -137,6 +141,12 @@ it("counts to being out, then to the departure", () => {
   expect(at(15, 0, { ...ride, ride: late })).toBe("Time to go");
   expect(at(16, 25, { ...ride, ride: late })).toBe("30 min");
   expect(at(12, 0, { ...ride, ride: null })).toBeNull();
+  // Nothing known but when the train leaves.
+  const train = (hour: number) =>
+    countdown({ ...ride, ride: late, by: "16:55" }, hour * 60, true);
+  expect(train(15)).toEqual({ text: "1 h 55", isLeft: true, soon: false });
+  expect(train(16)?.soon).toBe(true);
+  expect(train(17)).toBeNull();
 });
 
 it("shows the light there is outside", () => {
