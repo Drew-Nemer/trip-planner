@@ -12,6 +12,7 @@ import { closeOnBack } from "@/components/back-closes";
 import { flyIntoBag } from "@/components/kit/motion";
 import { lastPiece } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
+import { useGoOn, useKeptLine } from "@/components/use-kept";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { addThings, removeItems, restoreItems } from "../actions";
@@ -71,7 +72,8 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
   const { spaceKey, tripId, items, bags, leg, show, say } = usePacking();
   const { state } = useRoom();
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState("");
+  const line = `pack-${tripId}-${leg}`;
+  const [value, setValue] = useKeptLine(line);
   const [added, setAdded] = useState("");
   const field = useRef<HTMLInputElement>(null);
   // Whose things go in, and where, is chosen for each bag.
@@ -201,15 +203,18 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     });
   }
 
+  const start = () => {
+    // A phone only brings up its keyboard for a field that takes the cursor
+    // while the finger is still tapping.
+    flushSync(() => setOpen(true));
+    field.current?.focus();
+  };
+  useGoOn(line, () => start);
+
   const found = finding ? findThings(items, finding) : [];
   return {
     open,
-    start: () => {
-      // A phone only brings up its keyboard for a field that takes the cursor
-      // while the finger is still tapping.
-      flushSync(() => setOpen(true));
-      field.current?.focus();
-    },
+    start,
     stop: () => {
       // Someone who typed a new thing and taps Done meant to add it.
       if (value.trim() && found.length === 0) add();
