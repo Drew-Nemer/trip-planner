@@ -51,6 +51,20 @@ describe("buildItinerary", () => {
       days.filter((day) => day.staying.length > 0).map((d) => d.day),
     ).toEqual(["2027-01-02", "2027-01-03"]);
   });
+
+  it("has nobody sleep in a stay that was skipped", () => {
+    const stay = plan({
+      category: "lodging",
+      day: "2027-01-01",
+      end_day: "2027-01-03",
+      status: "skipped",
+    });
+    const days = buildItinerary(trip, [stay]);
+    expect(days[0].activities).toEqual([stay]);
+    expect(
+      days.flatMap(({ staying, checkingOut }) => [...staying, ...checkingOut]),
+    ).toEqual([]);
+  });
 });
 
 describe("byTime", () => {

@@ -7,11 +7,12 @@ import {
 import { type Glue, glueFor } from "@/features/itinerary/glue";
 import type { GoersOf } from "@/features/itinerary/goers";
 import { isMoment, isReturn, isWayBack } from "@/features/itinerary/kinds";
-import { partOfDay } from "@/features/itinerary/loose-time";
+import { looseEnd, partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
 import { isFixed } from "@/features/itinerary/slots";
 import key from "@/features/pictures/objects/key.webp";
+import { placeToSleep } from "@/features/pictures/place-to-sleep";
 import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
@@ -29,10 +30,11 @@ import {
 import { routes } from "@/lib/routes";
 import { DaySky } from "./day-sky";
 import { PlanBar } from "./plan-bar";
-import { MOST_STANDING, toMinutes } from "./row-style";
+import { MOST_STANDING, shortClock, toClock, toMinutes } from "./row-style";
 import {
   type Bar,
   isEarlier,
+  looseUntil,
   type SceneRow,
   withEnds,
   withLine,
@@ -51,6 +53,8 @@ export type SceneFacts = {
   /** False while looks are hidden. */
   withLooks: boolean;
   /** Ids of the outfits picked for a plan. */
+  pickedFor: (plan: Activity) => string[];
+  /** Those of them with clothes in them. */
   wornFor: (plan: Activity) => string[];
   /** Pieces of those outfits still to pack; 0 until the plan is near. */
   toPackFor: (plan: Activity) => number;
@@ -178,8 +182,9 @@ export function buildRows(
         href={packUp}
         aside={packUp && <PackUp />}
       >
-        Check out of {inSentence(stay)}
-        {!stay.end_time && ", add the time"}
+        <Cut after={!stay.end_time && ", add the time"}>
+          Check out, {inSentence(stay)}
+        </Cut>
       </SkyLine>,
     );
 
@@ -241,15 +246,22 @@ export function buildRows(
       });
     } else if (free && opens) {
       const until = toMinutes(opens);
-      add({
-        key: `free-${activity.id}`,
-        type: "open",
-        at: until - free.minutes,
-        until,
-        known: free.known,
-        waiting: false,
-        first: false,
-      });
+      const ends = until - free.minutes;
+      // What has no hour, only a part of the day, takes some of it.
+      const last = rows.findLastIndex((row) => row.at !== null);
+      const loose = looseUntil(rows.slice(last + 1)) ?? ends;
+      const at = Math.max(ends, loose);
+      if (at < until) {
+        add({
+          key: `free-${activity.id}`,
+          type: "open",
+          at,
+          until,
+          known: free.known && at === ends,
+          waiting: false,
+          first: false,
+        });
+      }
     }
     const line = (kind: string, clock: string | null, node: ReactNode) => {
       const key = `${kind}-${activity.id}`;
@@ -291,6 +303,8 @@ export function buildRows(
       const base = baseIn(timing);
       const packs = first && base === "home" && leaveAt ? packUp : undefined;
       if (packs) leftHome = true;
+      // Said when they get there late, which is let off or called fine.
+      const there = leaveAt ? toMinutes(leaveAt) + timing.travelMinutes : null;
       line(
         "leave",
         leaveAt,
@@ -317,6 +331,11 @@ export function buildRows(
             {journeyWords({ ...timing, spareMinutes: null, guess: false })}
           </span>
           {!leaveAt && ` from ${timing.from}`}
+          {there !== null && start !== null && there > start && (
+            <span className="whitespace-nowrap">
+              , there {shortClock(toClock(there))}
+            </span>
+          )}
           {named("to")}
         </SkyLine>,
       );
@@ -359,6 +378,7 @@ export function buildRows(
       ),
       maybe,
       part: maybe ? null : partOfDay(activity),
+      partUntil: maybe ? null : looseEnd(activity),
       beside: other && addBar(other, { withStart }),
     });
   }
@@ -371,6 +391,7 @@ export function buildRows(
       <PlanBar
         plan={activity}
         people={facts.people}
+        picked={facts.pickedFor(activity)}
         worn={worn}
         withLooks={withLooks}
         toPack={facts.toPackFor(activity)}
@@ -402,7 +423,11 @@ export function buildRows(
     const row: SceneRow = { key: "leaving-home", type: "line", at: null };
     rows.unshift(row);
     nodes[row.key] = (
-      <SkyLine picture={OBJECTS.house} href={packUp} aside={<PackUp />}>
+      <SkyLine
+        picture={placeToSleep({ title: "Home" })}
+        href={packUp}
+        aside={<PackUp />}
+      >
         Leaving home
       </SkyLine>
     );
@@ -429,6 +454,16 @@ export function buildRows(
 const inSentence = (stay: Activity) =>
   stayPhrase(stay.title).replace(/^The /, "the ");
 
+/** One line: a long name is cut, and what comes after it never is. */
+function Cut({ after, children }: { after?: ReactNode; children: ReactNode }) {
+  return (
+    <span className="flex">
+      <span className="truncate">{children}</span>
+      {after && <span className="shrink-0 whitespace-pre">{after}</span>}
+    </span>
+  );
+}
+
 /** On a line that goes to the bags and the last look around. */
 function PackUp() {
   return (
@@ -448,17 +483,20 @@ function WayBackLine({
 }) {
   const skipped = plan.status === "skipped";
   return (
-    <SkyLine picture={OBJECTS.house} opens={plan.id} tour="plan-move">
+    <SkyLine
+      picture={placeToSleep({ title: plan.title })}
+      opens={plan.id}
+      tour="plan-move"
+    >
       <span className={skipped ? "opacity-70" : ""}>
-        {plan.title}
-        {timing && (
-          <>
-            ,{" "}
-            <span className="whitespace-nowrap">
-              {journeyWords({ ...timing, spareMinutes: null, guess: false })}
-            </span>
-          </>
-        )}
+        <Cut
+          after={
+            timing &&
+            `, ${journeyWords({ ...timing, spareMinutes: null, guess: false })}`
+          }
+        >
+          {plan.title}
+        </Cut>
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>
@@ -485,7 +523,7 @@ function Moment({ plan }: { plan: Activity }) {
       }
     >
       <span className={skipped ? "opacity-70" : ""}>
-        {checkIn ? `Check in at ${inSentence(plan)}` : plan.title}
+        {checkIn ? <Cut>Check in, {inSentence(plan)}</Cut> : plan.title}
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>

@@ -9,6 +9,7 @@ import { useNow } from "@/components/use-now";
 import { setTimesTogether } from "@/features/itinerary/check-actions";
 import { dayStart } from "@/features/itinerary/slots";
 import { useKept } from "@/features/navigation/trip-place";
+import { type Placed, placePlan, putBack } from "@/features/shelf/actions";
 import { formatDrive } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import {
@@ -19,7 +20,14 @@ import {
   peopleApart,
   runLate,
 } from "./late";
-import { movedWords, moveWords, tightWords, troubleWords } from "./late-words";
+import {
+  doWords,
+  movedWords,
+  moveWords,
+  skipWords,
+  tightWords,
+  troubleWords,
+} from "./late-words";
 
 const MINUTES = [10, 15, 20, 30, 45, 60];
 const USUAL = 15;
@@ -90,33 +98,39 @@ function HowLate({
       ? []
       : choices.filter(({ id }) => goers?.includes(id)).map((one) => one.name);
   const [isSaving, startSaving] = useTransition();
-  const { moves, troubles, tight } = runLate(
+  const { moves, troubles, tight, skip } = runLate(
     stops,
     now,
     minutes,
     who?.id ?? null,
   );
 
-  const move = () =>
+  const apply = () =>
     startSaving(async () => {
       let moved: string[] = [];
+      let left: Placed | null = null;
       const worked = await saved(async () => {
-        moved = await setTimesTogether(spaceKey, moves);
+        if (moves.length > 0) moved = await setTimesTogether(spaceKey, moves);
+        if (skip) left = await placePlan(spaceKey, skip.id, { to: "shelf" });
       });
       if (!worked) return;
       onDone();
       const back = moves
         .filter(({ id }) => moved.includes(id))
         .map(({ id, from, to }) => ({ id, from: to, to: from }));
+      const was = (left as Placed | null)?.undo ?? [];
+      const says = [
+        skip && `${skip.title} waits with your ideas.`,
+        moves.length > 0 && movedWords(moves, moved),
+      ];
+      const undo = async () => {
+        if (was.length > 0) await putBack(spaceKey, tripId, was);
+        if (back.length > 0) await setTimesTogether(spaceKey, back);
+      };
       toast(
-        movedWords(moves, moved),
-        back.length > 0
-          ? {
-              action: {
-                label: "Undo",
-                onClick: () => saved(() => setTimesTogether(spaceKey, back)),
-              },
-            }
+        says.filter(Boolean).join(" "),
+        back.length + was.length > 0
+          ? { action: { label: "Undo", onClick: () => saved(undo) } }
           : undefined,
       );
     });
@@ -166,6 +180,11 @@ function HowLate({
             {tightWords(one)}
           </p>
         ))}
+        {skip && (
+          <p className="rounded-2xl bg-card px-3.5 py-2.5 font-semibold break-words">
+            {skipWords(skip)}
+          </p>
+        )}
         {moves.length > 0 && (
           <ul>
             {moves.map((one) => (
@@ -173,24 +192,20 @@ function HowLate({
             ))}
           </ul>
         )}
-        {moves.length + troubles.length + tight.length === 0 && (
+        {!skip && moves.length + troubles.length + tight.length === 0 && (
           <p className="px-0.5">You have time. Nothing has to move.</p>
         )}
       </div>
-      {moves.length > 0 && (
+      {(skip || moves.length > 0) && (
         <button
           type="button"
           className="btn btn-primary min-h-12 w-full"
           aria-disabled={isSaving}
           onClick={() => {
-            if (!isSaving) move();
+            if (!isSaving) apply();
           }}
         >
-          {isSaving
-            ? "Moving…"
-            : moves.length === 1
-              ? "Move it"
-              : `Move these ${moves.length}`}
+          {isSaving ? "Moving…" : doWords(moves, skip)}
         </button>
       )}
     </div>

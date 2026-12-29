@@ -22,6 +22,17 @@ const sectionOf = (day: string) => shownPart(`day-${day}`);
 /** How far below the strip a day's name counts as being read, in pixels. */
 const LINE_PX = 160;
 
+type ListedDay = { day: string; high: number | null };
+
+/** The day whose name was last to pass the line, or nothing above the first. */
+const dayAtLine = (days: ListedDay[]) =>
+  isAtEnd()
+    ? days.at(-1)?.day
+    : days.findLast(
+        ({ day }) =>
+          (sectionOf(day)?.getBoundingClientRect().top ?? Infinity) <= LINE_PX,
+      )?.day;
+
 /**
  * The strip above the day list. It names the day being read, changes as the
  * list is scrolled, and goes to the day before or after with a tap.
@@ -38,7 +49,7 @@ export function DayStrip({
   menu: Strip["menu"];
   zoom: NonNullable<Strip["zoom"]>;
   /** The days on the page, in order. */
-  days: { day: string; high: number | null }[];
+  days: ListedDay[];
   /** The day in the address, if any. */
   openOn: string | undefined;
   nowOnServer: Stamp | null;
@@ -47,20 +58,18 @@ export function DayStrip({
 }) {
   const today = useNow(nowOnServer)?.today;
   const openOn = useAskedDay(saidOn);
-  const [read, setRead] = useState(openOn ?? today);
-  const [asked, setAsked] = useState(openOn);
-  if (asked !== openOn) {
-    setAsked(openOn);
-    if (openOn) setRead(openOn);
-  }
+  // Until the page has been scrolled, it is on the day it opened on.
+  const [read, setRead] = useState<string>();
   const at = Math.max(
     0,
-    days.findIndex(({ day }) => day === read),
+    days.findIndex(({ day }) => day === (read ?? openOn ?? today)),
   );
   const { day, high } = days[at];
   const tripId = zoom.trip.id;
 
-  const height = useOpenOn(openOn, today);
+  const height = useOpenOn(openOn, today, (isOpenedDay) =>
+    setRead(isOpenedDay ? undefined : dayAtLine(days)),
+  );
   useEffect(() => {
     let frame = 0;
     const look = () => {
@@ -69,16 +78,10 @@ export function DayStrip({
       // lie too low to ever reach the line.
       if (window.scrollY === height.current) return;
       height.current = window.scrollY;
-      const passed = isAtEnd()
-        ? days.at(-1)
-        : days.findLast(
-            (one) =>
-              (sectionOf(one.day)?.getBoundingClientRect().top ?? Infinity) <=
-              LINE_PX,
-          );
+      const passed = dayAtLine(days);
       if (!passed) return;
-      setRead(passed.day);
-      keepPlace(tripId, { day: passed.day });
+      setRead(passed);
+      keepPlace(tripId, { day: passed });
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(look);
@@ -139,7 +142,12 @@ function DayName({ day }: { day: string }) {
  * with the line of now in view. A page come back to is put where it was. It
  * gives back how far down that is.
  */
-function useOpenOn(day: string | undefined, today: string | undefined) {
+function useOpenOn(
+  day: string | undefined,
+  today: string | undefined,
+  /** Told whether that day was brought up, or the page lay lower already. */
+  onOpen: (isOpenedDay: boolean) => void,
+) {
   const opened = useRef<{ day?: string }>(undefined);
   const height = useRef(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: midnight passing must not move the page
@@ -152,13 +160,17 @@ function useOpenOn(day: string | undefined, today: string | undefined) {
         window.scrollTo({ top: height.current, behavior: "instant" });
         return;
       }
-      if (!before && (window.scrollY > 0 || window.location.hash)) return;
+      if (!before && (window.scrollY > 0 || window.location.hash)) {
+        onOpen(false);
+        return;
+      }
       const line = day === undefined || day === today ? shownPart("now") : null;
       if (line) line.scrollIntoView({ block: "center", behavior: "instant" });
       else if (day ?? today) {
         sectionOf(day ?? today ?? "")?.scrollIntoView({ behavior: "instant" });
       }
       height.current = window.scrollY;
+      onOpen(true);
     });
     return () => cancelAnimationFrame(frame);
   }, [day]);

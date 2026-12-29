@@ -9,7 +9,7 @@ import { AddButton } from "@/features/navigation/add-button";
 import { lastThing } from "@/features/packing/last-thing";
 import { PiecePicture } from "../croquis/piece-picture";
 import { finds } from "../find";
-import { GARMENT_SUGGESTIONS, slotFor } from "../garments";
+import { guessGarments, slotFor } from "../garments";
 import { useRoom } from "./dressing";
 import { shortNames } from "./names";
 import { TypedPieces } from "./typed-pieces";
@@ -46,7 +46,7 @@ export function AddItem() {
           }}
           label="Add an item, or find one in her closet"
           placeholder="Black turtleneck"
-          suggestions={GARMENT_SUGGESTIONS}
+          suggest={guessGarments}
           last={lastThing}
           empty={<InCloset onPick={close} />}
           preview={(typed, line) => (
