@@ -103,15 +103,15 @@ export function AboutPerson({
         </div>
         <p
           aria-live="polite"
-          // Two lines either way: nothing moves under a finger about to tap.
+          // One line either way: nothing moves under a finger about to tap.
           className={cn(
-            "mt-2 min-h-10 px-1.5 text-sm",
+            "mt-2 min-h-5 px-1.5 text-sm",
             isOddYear ? "text-clay" : "text-muted-foreground",
           )}
         >
           {isOddYear
             ? `Not saved: use a year from ${EARLIEST_BIRTH_YEAR} to ${thisYear}.`
-            : "Both are optional. Packing suggestions go by sex. The year isn’t used yet."}
+            : "Optional. Packing suggestions go by sex."}
         </p>
         <div className="mt-3">
           <ConfirmButton
