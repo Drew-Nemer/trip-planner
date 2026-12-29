@@ -464,12 +464,21 @@ function linesIn(px: number): 1 | 2 | 3 | 4 {
  * A plan in a pile: its time first, since it may have slid down from its
  * hour, then its name across the full width.
  */
-function PiledFace({ block, height }: { block: PlanBlock; height: number }) {
+function PiledFace({
+  block,
+  height,
+  people,
+}: {
+  block: PlanBlock;
+  height: number;
+  people: Person[];
+}) {
   return (
     <>
       <span className="label-tiny flex items-center gap-1 text-muted-foreground tabular-nums">
         <KindIcon activity={block.activity} className="size-3.5 shrink-0" />
         <span className="truncate">{planTime(block)?.from}</span>
+        <Goers plan={block.activity} people={people} size="size-4" />
       </span>
       <span
         className={`as-typed text-left text-[13px] leading-[1.2] font-semibold ${CLAMP[linesIn(height - 26)]}`}
@@ -562,7 +571,11 @@ function PlanLane({
                   <>
                     {splits && (
                       <span className={`min-w-0 flex-1 ${splits.piled}`}>
-                        <PiledFace block={block} height={toPx(block.inSight)} />
+                        <PiledFace
+                          block={block}
+                          height={toPx(block.inSight)}
+                          people={shared.people}
+                        />
                       </span>
                     )}
                     <span className={`min-w-0 flex-1 ${splits?.split ?? ""}`}>

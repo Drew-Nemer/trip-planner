@@ -25,7 +25,7 @@ import {
   getRouteForecast,
   getSkyPlace,
 } from "@/features/weather/forecast";
-import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
+import { wornAt } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
 import { daysBetween, formatDays } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -114,14 +114,13 @@ export async function DayList({
   const outfits = buildOutfitViews(links, items, activities);
   const looks = looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id));
   const today = now?.slice(0, 10) ?? null;
-  const wearerOf = new Map(outfits.map(({ id, person_id }) => [id, person_id]));
-  const said = saidGoers(people);
-  // A look picked for someone who isn't going waits until they are again.
+  const outfitById = new Map(outfits.map((outfit) => [outfit.id, outfit]));
+  const isWorn = wornAt(people);
   const pickedFor = (plan: Activity) =>
     links.activities
       .filter((link) => link.activity_id === plan.id)
       .map((link) => link.outfit_id)
-      .filter((id) => goesTo(said(plan), wearerOf.get(id)));
+      .filter((id) => isWorn(plan, outfitById.get(id)));
   // An outfit with no clothes in it yet stands there only on its own.
   const wornFor = (plan: Activity) => {
     const picked = pickedFor(plan);

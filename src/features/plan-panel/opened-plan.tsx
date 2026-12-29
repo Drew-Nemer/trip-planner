@@ -42,7 +42,7 @@ import { usePhoto } from "@/features/photos/photo-buttons";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
 import { WhoGoes } from "@/features/who-goes/faces";
-import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
+import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
@@ -281,11 +281,9 @@ function Front({
   const over = past && !skipped;
   const settled = past || skipped;
 
-  // A look picked for someone who isn't going waits until they are again.
-  const goers = saidGoers(trip.people)(activity);
+  const isWorn = wornAt(trip.people);
   const worn = trip.looks.filter(
-    ({ outfit }) =>
-      plan.worn.includes(outfit.id) && goesTo(goers, outfit.person_id),
+    ({ outfit }) => plan.worn.includes(outfit.id) && isWorn(activity, outfit),
   );
   const mine = worn.find((look) => look.outfit.person_id === trip.me);
   const [picked, setPicked] = useState<string | null>(null);
