@@ -1,4 +1,10 @@
-import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatWeekday } from "@/lib/dates";
@@ -24,6 +30,14 @@ export type Beside = {
 export type Turn = {
   before?: Beside;
   after?: Beside;
+  /**
+   * For a page about one thing, such as a look or a bag. On a phone an arrow
+   * beside its name reads as the way back, so there it is one: it leads to
+   * `back`, and the things next door are named from tablet width up.
+   */
+  isOne?: boolean;
+  /** All the looks, all the bags. The one that holds them all has none. */
+  back?: { label: string; href: string };
   /**
    * For a page that is swiped and has arrows of its own. The names stand
    * beside the title only where all of them fit, which a phone is too small
@@ -124,7 +138,7 @@ export function TitleStrip({
   const isCrowded = turn?.onlyNames && (isCut || letters > LONG_NAME);
   const isLong = turn !== undefined && !isCrowded && letters > LONG_NAME;
   // Nothing stands beside the title on a phone.
-  const hasRoom = !turn || turn.onlyNames;
+  const hasRoom = !turn || turn.onlyNames || turn.isOne;
   const arrows = isCrowded
     ? "never"
     : isLong || isCut
@@ -134,6 +148,7 @@ export function TitleStrip({
         ? "narrow"
         : "small";
   const besideName = isCrowded ? "max-xl:hidden" : "max-md:hidden";
+  const hides = turn?.onlyNames || turn?.isOne ? besideName : undefined;
   // On a phone every bit counts once the way next door is an arrow.
   const isTight = arrows !== "small";
   // The calendar says how many days it shows, in the corner of a wide screen.
@@ -144,13 +159,22 @@ export function TitleStrip({
   );
   const titled = (
     <>
+      {turn?.back && (
+        <Link
+          href={turn.back.href}
+          aria-label={turn.back.label}
+          className={cn(BESIDE_TITLE, NARROW, "md:hidden")}
+        >
+          <ArrowLeft className="size-5" aria-hidden />
+        </Link>
+      )}
       {turn?.before && (
         <Neighbour
           side="before"
           to={turn.before}
           arrows={arrows}
           gives={scrolls}
-          className={turn.onlyNames ? besideName : undefined}
+          className={hides}
         />
       )}
       <div className={`relative min-w-0 ${hasRoom ? "max-md:flex-1" : ""}`}>
@@ -201,7 +225,7 @@ export function TitleStrip({
           to={turn.after}
           arrows={arrows}
           gives={scrolls}
-          className={turn.onlyNames ? besideName : undefined}
+          className={hides}
         />
       )}
     </>
@@ -221,7 +245,7 @@ export function TitleStrip({
       data-wide
       data-days={turn && !scrolls ? (turn.onlyNames ? "named" : "") : undefined}
       data-corner={isCornered ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
+      className={`${TITLE_BAR} ${turn?.back || (turn?.before && !hasRoom) ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
     >
       {turn?.onlyNames ? (
         // On a wide screen the fact at the end goes first where the names
@@ -316,6 +340,12 @@ const ARROWS = {
   never: { name: "xl:max-w-28 2xl:max-w-36", arrow: "hidden" },
 };
 
+/** Narrow, so the title fits, but as wide as a thumb needs to the touch. */
+const BESIDE_TITLE =
+  "relative z-1 grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground after:absolute after:-inset-x-1.5 after:inset-y-0 hover:bg-accent hover:text-foreground md:px-1.5";
+/** Narrower still on a phone, where the name is an arrow. */
+const NARROW = "max-md:w-7 max-md:min-w-7 max-md:px-0 max-md:after:-inset-x-2";
+
 /**
  * The day or bag next door, by a short name. On a small phone, or beside a
  * long name that needs the room, it is an arrow.
@@ -338,10 +368,8 @@ function Neighbour({
   const shared = {
     "aria-label": to.label,
     className: cn(
-      // Narrow, so the title fits, but as wide as a thumb needs to the touch.
-      "relative z-1 grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground after:absolute after:-inset-x-1.5 after:inset-y-0 hover:bg-accent hover:text-foreground md:px-1.5",
-      arrows !== "small" &&
-        "max-md:w-7 max-md:min-w-7 max-md:px-0 max-md:after:-inset-x-2",
+      BESIDE_TITLE,
+      arrows !== "small" && NARROW,
       gives && "max-[359px]:hidden md:hidden",
       className,
     ),
