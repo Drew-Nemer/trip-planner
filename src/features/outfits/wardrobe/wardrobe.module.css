@@ -532,6 +532,17 @@ a.look {
 .look:hover .hanger {
   rotate: 4deg;
 }
+/* The same plus as on "New look", for someone who has no looks yet. */
+.plus {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 5px auto 0;
+  border-radius: 13px;
+  background: var(--foreground);
+  color: var(--background);
+}
 .subject {
   position: absolute;
   bottom: calc(var(--under) - 14px);

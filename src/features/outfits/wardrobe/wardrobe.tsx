@@ -385,6 +385,7 @@ function AddHere({
 /** A look, or the plan that still needs one, on whichever shelf it stands. */
 function OnShelf({
   spaceKey,
+  shelves,
   person,
   day,
   dressing,
@@ -402,6 +403,7 @@ function OnShelf({
         plan={plan as Activity}
         object={objectFor(plan)}
         wearer={person}
+        isFirst={shelves.every(({ stands }) => stands.every(isBare))}
         told={told}
       />
     );
