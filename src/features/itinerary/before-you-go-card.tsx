@@ -259,6 +259,15 @@ function ToSettle({
   const [pending, startTransition] = useTransition();
   const { fix } = finding;
   const undoing = useRef<HTMLButtonElement>(null);
+  const row = useRef<HTMLLIElement>(null);
+  const [height, setHeight] = useState<number>();
+
+  // It stays as tall as it was, so a second tap in the same spot doesn't
+  // land on the line below.
+  const settleWith: typeof onSettled = (words, undo) => {
+    setHeight(row.current?.offsetHeight);
+    onSettled(words, undo);
+  };
 
   // The button that was tapped makes way for Undo, and so does the focus.
   const isSettled = settled !== undefined;
@@ -278,7 +287,7 @@ function ToSettle({
         toast("That plan has changed since. Here is how it is now.");
         return;
       }
-      onSettled(change.done, () =>
+      settleWith(change.done, () =>
         saved(() => setPlanTimes(spaceKey, planId, to, from)),
       );
     });
@@ -287,19 +296,20 @@ function ToSettle({
     startTransition(async () => {
       const inHand = (is: boolean) =>
         saved(() => setEntryReady(spaceKey, planId, is));
-      if (await inHand(true)) onSettled(done, () => inHand(false));
+      if (await inHand(true)) settleWith(done, () => inHand(false));
     });
 
   const quiet = () =>
     startTransition(async () => {
       const said = (is: boolean) =>
         saved(() => setCheckQuiet(spaceKey, tripId, keysOf(finding), is));
-      if (await said(true)) onSettled("Fine as it is", () => said(false));
+      if (await said(true)) settleWith("Fine as it is", () => said(false));
     });
 
   if (settled) {
     return (
       <li
+        style={{ minHeight: height }}
         className={`flex min-h-24 items-center gap-3 py-2 pr-2 pl-4 ${pending ? "opacity-60" : ""}`}
       >
         <Check className="size-5 shrink-0 text-brand" aria-hidden />
@@ -328,7 +338,7 @@ function ToSettle({
   }
 
   return (
-    <li className={pending ? "opacity-60" : undefined}>
+    <li ref={row} className={pending ? "opacity-60" : undefined}>
       <Link
         href={findingHref(planHref, finding)}
         className={`${LINE} pt-3 pb-1`}
