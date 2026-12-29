@@ -276,6 +276,7 @@ export function AddPanel(to: AddingTo) {
       ref={dialog}
       aria-label="Add"
       className={styles.panel}
+      data-beside-list
       onClose={(event) => {
         if (!hasClosed(event)) return;
         close();

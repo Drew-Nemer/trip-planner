@@ -23,6 +23,7 @@ import {
   useState,
 } from "react";
 import { useNow } from "@/components/use-now";
+import { PACK_WITHIN } from "@/features/board/stops";
 import {
   type RemovedPlan,
   removePlan,
@@ -47,7 +48,7 @@ import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { formatWeekday } from "@/lib/dates";
+import { daysBetween, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { Clothes } from "./clothes";
 import {
@@ -557,6 +558,10 @@ function Front({
           <Clothes
             pieces={front.pieces}
             spaceKey={trip.spaceKey}
+            isUrgent={
+              now !== null &&
+              daysBetween(now.today, trip.start_date) <= PACK_WITHIN
+            }
             look={routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id)}
           />
         )}

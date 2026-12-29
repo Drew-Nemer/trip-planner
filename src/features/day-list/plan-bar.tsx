@@ -29,6 +29,7 @@ const GONE = "group-data-over/row:hidden";
 export function PlanBar({
   plan,
   people,
+  picked,
   worn,
   withLooks,
   toPack = 0,
@@ -39,6 +40,8 @@ export function PlanBar({
   /** Everyone on the trip. */
   people: Person[];
   /** Ids of the outfits picked for it. */
+  picked: string[];
+  /** Those of them with clothes in them, which are the ones to see. */
   worn: string[];
   /** False while looks are hidden. */
   withLooks: boolean;
@@ -106,31 +109,42 @@ export function PlanBar({
               {half.who}
             </span>
           )}
+          {/* "Booked" stands behind the name where it fits, and else in front
+              of the words under it. */}
           <span
-            className={`as-typed ${half ? "line-clamp-3" : "line-clamp-2"} text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : ""}`}
+            className={
+              booked ? "flex flex-wrap items-center gap-x-1.5" : "block"
+            }
           >
-            {plan.title}
-            {booked && (
-              <>
-                {" "}
-                <Settled>Booked</Settled>
-              </>
-            )}
-            {skipped && <span className="sr-only">, skipped</span>}
-          </span>
-          <span
-            className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT} ${half ? "flex-col" : ""}`}
-          >
-            {!half && <Goers plan={plan} people={people} className="mr-1.5" />}
-            {where && <span className="min-w-0 truncate">{where}</span>}
-            {when && (
-              <span
-                className={`shrink-0 whitespace-pre ${half ? "first-letter:uppercase" : ""}`}
-              >
-                {where && <span className={half ? "sr-only" : ""}>, </span>}
-                {when}
-              </span>
-            )}
+            <span
+              className={`as-typed min-w-0 ${half ? "line-clamp-3" : "line-clamp-2"} text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : ""}`}
+            >
+              {plan.title}
+              {skipped && <span className="sr-only">, skipped</span>}
+            </span>
+            {booked && <Settled>Booked</Settled>}
+            <span
+              className={`as-typed flex min-w-0 text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT} ${
+                half
+                  ? "basis-full flex-col"
+                  : booked
+                    ? "grow basis-[calc(100%-4.5rem)]"
+                    : ""
+              }`}
+            >
+              {!half && (
+                <Goers plan={plan} people={people} className="mr-1.5" />
+              )}
+              {where && <span className="min-w-0 truncate">{where}</span>}
+              {when && (
+                <span
+                  className={`shrink-0 whitespace-pre ${half ? "first-letter:uppercase" : ""}`}
+                >
+                  {where && <span className={half ? "sr-only" : ""}>, </span>}
+                  {when}
+                </span>
+              )}
+            </span>
           </span>
           {/* A ticket in hand needs nothing more, so only a missing one shows. */}
           {toGet && (
@@ -154,7 +168,7 @@ export function PlanBar({
           plan={plan}
           worn={worn}
           label={`Change the look for ${plan.title}`}
-          className={`press absolute right-2.5 bottom-1.5 min-w-11 cursor-pointer ${half ? "max-md:-top-3.5 max-md:right-1.5 max-md:bottom-auto max-md:flex max-md:justify-end" : ""}`}
+          className={`press absolute right-1.5 bottom-1.5 min-w-11 cursor-pointer ${half ? "max-md:-top-3.5 max-md:right-1.5 max-md:bottom-auto max-md:flex max-md:justify-end" : ""}`}
         >
           <Stands outfits={worn} className={half ? "h-19 md:h-24" : "h-24"} />
         </ToLook>
@@ -162,7 +176,7 @@ export function PlanBar({
       {toDress && (
         <ToLook
           plan={plan}
-          worn={worn}
+          worn={picked}
           label={`Choose a look for ${plan.title}`}
           className={`press absolute top-1/2 right-2 flex min-h-11 -translate-y-1/2 cursor-pointer items-center ${GONE} ${half ? "max-md:top-1.5 max-md:translate-y-0" : ""}`}
         >
@@ -186,7 +200,7 @@ export function PlanBar({
 /** Teal: this much is settled. */
 function Settled({ children }: { children: string }) {
   return (
-    <span className="ml-0.5 inline-block rounded-[0.4375rem] bg-[#0f766e]/13 px-1.75 align-[0.0625rem] text-xs leading-4.75 font-extrabold text-[#094d48]">
+    <span className="shrink-0 rounded-[0.4375rem] bg-[#0f766e]/13 px-1.75 text-xs leading-4.75 font-extrabold text-[#094d48]">
       {children}
     </span>
   );

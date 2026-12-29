@@ -5,6 +5,7 @@ import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { mapQuery } from "@/features/itinerary/maps";
 import { PlanNotices } from "@/features/itinerary/plan-notice";
 import { listActivities } from "@/features/itinerary/queries";
+import { getShownTimings } from "@/features/itinerary/shown-timings";
 import { isWornIn, shownChoice } from "@/features/outfits/choices";
 import { slotFor } from "@/features/outfits/garments";
 import { getOutfitLinks } from "@/features/outfits/queries";
@@ -17,7 +18,7 @@ import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getConditions } from "@/features/travel/conditions";
-import { getGround, getPlanTimings } from "@/features/travel/queries";
+import { getGround } from "@/features/travel/queries";
 import { departsBy, slowedBySnow, usualSpare } from "@/features/travel/spare";
 import { isTheJourney, ownGetReady } from "@/features/travel/timing";
 import { endOf, wayBack, wayToBed } from "@/features/travel/ways";
@@ -68,7 +69,7 @@ export async function PlanPanels({
     getOutfitLinks(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
     listPeople(spaceKey),
-    getPlanTimings(spaceKey, tripId),
+    getShownTimings(spaceKey, tripId),
     listPhotos(spaceKey, tripId),
     listPhotos(spaceKey, tripId, "ticket"),
     getMe(spaceKey),

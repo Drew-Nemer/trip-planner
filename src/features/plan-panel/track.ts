@@ -4,7 +4,7 @@ import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
-import type { Activity } from "@/lib/database.types";
+import type { Activity, TravelMode } from "@/lib/database.types";
 import { addDays, daysBetween, formatWeekday } from "@/lib/dates";
 
 export type TrackStop = {
@@ -66,6 +66,12 @@ function minutesBetween(start: string, end: string): number {
 }
 
 /**
+ * A flight's two times are each the clock where it is then, so what lies
+ * between them is not how long it flies.
+ */
+const crossesZones = (mode: TravelMode | null) => mode === "plane";
+
+/**
  * The times worth knowing about a plan, in order. Before it: when to get
  * ready, when to leave, when it starts. A journey runs from where it leaves
  * to where it arrives, and a stay from check-in to check-out. Once it is
@@ -104,11 +110,12 @@ export function trackFor(
       : ((intoIt ? null : shortPlace(plan.location)) ?? "Departs");
     const to = shortPlace(intoIt ? plan.location : plan.arrives_at);
     if (!end) return [...before, { at: start, label: from }];
+    const gap = formatDrive(minutesBetween(start, end));
     return [
       // Getting ready and leaving for the train, and its two ends, are more
       // than a phone's width holds. When to leave is the one to know.
       ...before.slice(-1),
-      { at: start, label: from, gap: formatDrive(minutesBetween(start, end)) },
+      { at: start, label: from, ...(crossesZones(mode) ? {} : { gap }) },
       { at: end, day: nextDay(plan), label: to ?? "Arrives" },
     ];
   }

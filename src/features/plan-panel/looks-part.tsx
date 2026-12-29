@@ -9,6 +9,7 @@ import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { ToLook } from "@/features/outfits/to-look";
 import { figureOf } from "@/features/spaces/avatar";
 import type { Activity } from "@/lib/database.types";
+import { lookName } from "./look-name";
 import type { TripFacts } from "./types";
 
 const TILE =
@@ -88,7 +89,7 @@ export function LooksPart({
                 )}
               </span>
               <span className="as-typed line-clamp-2 w-full text-center break-words">
-                {outfit.name}
+                {lookName(outfit, activity)}
               </span>
             </button>
           </li>
