@@ -27,6 +27,7 @@ import {
 } from "./bags";
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
 import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
+import { withWhom } from "./gift";
 import { gotOnTrip, LEGS, type Leg, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
 
@@ -128,8 +129,12 @@ async function add(
   where: Placement | null,
   onTrip = false,
 ) {
-  const typed = parseQuickAdd(input.slice(0, 2000));
-  if (typed.length === 0) return;
+  const lines = parseQuickAdd(input.slice(0, 2000));
+  if (lines.length === 0) return;
+  // "Maple syrup for Dad", got on the trip, is a gift for Dad.
+  const typed = onTrip
+    ? withWhom(lines)
+    : lines.map((line) => ({ ...line, for: null }));
   const trip = await getTrip(spaceKey, tripId);
   const owners =
     who === EACH_PERSON
@@ -139,21 +144,25 @@ async function add(
   const listed = unwrap(
     await client
       .from("packing_items")
-      .select("id, name, quantity, person_id")
+      .select("id, name, quantity, person_id, details")
       .eq("trip_id", trip.id)
       .eq("home_only", onTrip),
   );
-  const keyOf = (name: string, personId: string | null) =>
-    `${personId ?? ""}|${name.trim().toLowerCase()}`;
+  // A mug for Mom and a mug for Dad are two things.
+  const keyOf = (name: string, personId: string | null, whom?: string | null) =>
+    `${personId ?? ""}|${name.trim()}|${whom ?? ""}`.toLowerCase();
   const have = new Map(
-    listed.map((row) => [keyOf(row.name, row.person_id), row]),
+    listed.map((row) => [
+      keyOf(row.name, row.person_id, detailsOf(row).for),
+      { id: row.id, quantity: row.quantity },
+    ]),
   );
 
   const fresh = [];
   const changes: { id: string; quantity?: number }[] = [];
   for (const person_id of owners) {
-    for (const item of typed) {
-      const key = keyOf(item.name, person_id);
+    for (const { for: whom, ...item } of typed) {
+      const key = keyOf(item.name, person_id, whom);
       const match = have.get(key);
       if (!match) {
         fresh.push({
@@ -161,12 +170,13 @@ async function add(
           ...where,
           ...(onTrip ? gotOnTrip() : {}),
           category: guessCategory(item.name),
+          details: whom ? { for: whom } : {},
           person_id,
           trip_id: trip.id,
           space_id: trip.space_id,
         });
         // "Socks, socks" on one line is still one item.
-        have.set(key, { id: "", person_id, ...item });
+        have.set(key, { id: "", quantity: item.quantity });
       } else if (match.id && (where || item.quantity > match.quantity)) {
         changes.push({
           id: match.id,
@@ -262,6 +272,7 @@ const item = z.object({
   keep_close: z.literal("on").optional(),
   charge: z.literal("on").optional(),
   last: z.literal("on").optional(),
+  gift_for: blankable(text(40)).optional(),
 });
 
 export async function updatePackingItem(
@@ -280,6 +291,7 @@ export async function updatePackingItem(
     keep_close,
     charge,
     last,
+    gift_for,
     ...fields
   } = parsed.data;
   if (bag_id === NEW && !bag_name) {
@@ -315,6 +327,7 @@ export async function updatePackingItem(
           keep_close: keep_close ? true : undefined,
           charge: charge ? true : undefined,
           last: last ? true : undefined,
+          for: gift_for ?? undefined,
         }),
       })
       .eq("id", id.parse(itemId)),
