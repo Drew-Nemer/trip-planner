@@ -83,7 +83,6 @@ export function SeveralBookings({
     const at = bookings.findIndex(({ day }) => day === null);
     return at < 0 ? null : at;
   });
-  const [hasFailed, setFailed] = useState(false);
   const [isSaving, startSaving] = useTransition();
 
   const kept = rows.filter(({ isLeftOut }) => !isLeftOut);
@@ -205,13 +204,6 @@ export function SeveralBookings({
           );
         })}
       </ul>
-      {hasFailed && (
-        // Said here as well, since the app's own notice sits under a panel.
-        <p role="alert" className="as-typed px-1.5 text-sm text-clay">
-          That didn’t save. Check your connection and tap Add again. What was
-          read is still here.
-        </p>
-      )}
       <button
         type="button"
         disabled={isSaving || !canAdd}
@@ -220,7 +212,6 @@ export function SeveralBookings({
             const worked = await saved(() =>
               onAdd(kept.map(({ read, draft }) => bookingFrom(read, draft))),
             );
-            setFailed(!worked);
             if (worked) onLeave();
           })
         }
