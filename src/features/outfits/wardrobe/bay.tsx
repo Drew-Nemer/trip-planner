@@ -1,5 +1,7 @@
 import Image, { type StaticImageData } from "next/image";
 import type { CSSProperties, ReactNode } from "react";
+import type { CarryShelf } from "./carry";
+import { CarryLooks, ShelfBox } from "./carry-looks";
 import { type Fit, needs, shelvesAcross } from "./fit";
 import { Row } from "./row";
 import type { Stand } from "./shelves";
@@ -18,10 +20,13 @@ export const MANY_DAYS = 4;
 export function Bays({
   count,
   fit,
+  carry,
   children,
 }: {
   count: number;
   fit: Fit;
+  /** What stands where, for looks to be carried from one to another. */
+  carry?: { spaceKey: string; shelves: CarryShelf[] };
   children: ReactNode;
 }) {
   const sizes = Object.entries(WIDTHS).flatMap(([size, width]) => {
@@ -31,24 +36,27 @@ export function Bays({
       [`--rows-${size}`, Math.ceil(count / across)],
     ];
   });
+  const bays = {
+    className: styles.bays,
+    "data-long": fit.isLong ? "" : undefined,
+    "data-days": count >= MANY_DAYS ? "many" : undefined,
+    style: {
+      "--count": count,
+      "--looks": fit.looks,
+      "--wide-looks": fit.wide,
+      "--rows-two": Math.ceil(count / 2),
+      ...Object.fromEntries(sizes),
+    } as CSSProperties,
+  };
   return (
     <div className={styles.wardrobe}>
-      <div
-        className={styles.bays}
-        data-long={fit.isLong ? "" : undefined}
-        data-days={count >= MANY_DAYS ? "many" : undefined}
-        style={
-          {
-            "--count": count,
-            "--looks": fit.looks,
-            "--wide-looks": fit.wide,
-            "--rows-two": Math.ceil(count / 2),
-            ...Object.fromEntries(sizes),
-          } as CSSProperties
-        }
-      >
-        {children}
-      </div>
+      {carry ? (
+        <CarryLooks {...carry} {...bays}>
+          {children}
+        </CarryLooks>
+      ) : (
+        <div {...bays}>{children}</div>
+      )}
     </div>
   );
 }
@@ -60,6 +68,7 @@ export function Bay({
   line,
   object,
   besideLook,
+  shelf,
   add,
   children,
 }: {
@@ -74,13 +83,17 @@ export function Bay({
    * It is only at the side where there is no room for that.
    */
   besideLook?: Stand[];
+  /** What it is for a look that is carried to it. */
+  shelf?: CarryShelf;
   /** The button that puts another look here. */
   add?: ReactNode;
   /** `LookStand`s and `EmptyStand`s. */
   children: ReactNode;
 }) {
   return (
-    <section
+    <ShelfBox
+      shelf={shelf?.id ?? ""}
+      takes={shelf?.takes ?? []}
       id={id}
       className={styles.bay}
       style={besideLook && ({ "--needs": needs(besideLook) } as CSSProperties)}
@@ -99,7 +112,7 @@ export function Bay({
       )}
       <Row>{children}</Row>
       {add && <div className={styles.add}>{add}</div>}
-    </section>
+    </ShelfBox>
   );
 }
 

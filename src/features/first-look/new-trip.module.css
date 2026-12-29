@@ -24,7 +24,7 @@
   text-align: center;
 }
 .place::placeholder {
-  color: rgb(17 17 20 / 0.42);
+  color: rgb(17 17 20 / 0.62);
 }
 .place:focus {
   outline: none;

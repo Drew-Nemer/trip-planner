@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { frost } from "@/components/kit/day";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
@@ -10,8 +9,9 @@ import { forLeg, legOf, mayBeAtHome, notComing } from "@/features/packing/leg";
 import { inTripOrder } from "@/features/packing/looks";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { AddItem } from "@/features/packing/room/add-item";
-import { Adding, AddMore, StartBasics } from "@/features/packing/room/adding";
+import { Adding, AddMore } from "@/features/packing/room/adding";
 import { NotComing } from "@/features/packing/room/not-coming";
+import { NothingYet } from "@/features/packing/room/nothing-yet";
 import { pileLabel, pileOf } from "@/features/packing/room/piles";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
@@ -26,6 +26,7 @@ import { RoomView } from "@/features/packing/room/view-state";
 import { PackingSelection } from "@/features/packing/selection";
 import { readTripFacts } from "@/features/packing/suggest/read";
 import { PetsPackingLink } from "@/features/pets/pet-links";
+import { sceneOfTrip } from "@/features/pictures/trip-scenery";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
@@ -42,7 +43,7 @@ type Props = {
 export default async function PackingPage({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const query = await searchParams;
-  const [trip, listed, people, linked, { saved, onTrip }, plans] =
+  const [trip, listed, people, linked, { saved, onTrip }, plans, scene] =
     await Promise.all([
       getTrip(spaceKey, tripId),
       listPackingItems(spaceKey, tripId),
@@ -50,6 +51,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
       getOutfitLinks(spaceKey, tripId),
       listBags(spaceKey, tripId),
       listActivities(spaceKey, tripId),
+      sceneOfTrip(spaceKey, tripId),
     ]);
   const length = daysBetween(trip.start_date, trip.end_date) + 1;
   const { outfits, days } = inTripOrder(
@@ -92,6 +94,15 @@ export default async function PackingPage({ params, searchParams }: Props) {
       label: `${which}, ${stop.name}`,
       href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, pile: null })}`,
     };
+  const upTo = (name: string, to: Partial<typeof state>) => ({
+    label: `Back to ${name}`,
+    href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null, ...to })}`,
+  });
+  // The way back from a spread out pile or a small bag; from a bag it is all.
+  const up =
+    pile && bag
+      ? upTo(`all of ${bag.name}`, {})
+      : around && upTo(around.name, { bag: around.id });
   // On the everyone view the basics are personal: a wallet and an ID each.
   const starterFor =
     people.find((person) => person.id === state.who)?.id ??
@@ -101,7 +112,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const facts = readTripFacts(spaceKey, tripId);
 
   return (
-    <RoomView state={state}>
+    <RoomView state={state} scene={scene}>
       <Keep
         tripId={tripId}
         bag={state.bag}
@@ -125,23 +136,15 @@ export default async function PackingPage({ params, searchParams }: Props) {
             title="Packing"
             one={
               pile && bag
-                ? {
-                    name: pile,
-                    before: {
-                      label: `Back to all of ${bag.name}`,
-                      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null })}`,
-                    },
-                  }
+                ? { name: pile, before: up, back: up }
                 : around && bag
-                  ? {
-                      name: bag.name,
-                      before: {
-                        label: `Back to ${around.name}`,
-                        href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: around.id, pile: null })}`,
-                      },
-                    }
+                  ? { name: bag.name, before: up, back: up }
                   : {
                       name: stops[at].name,
+                      back:
+                        at > 0
+                          ? upTo("all bags", { bag: stops[0].id })
+                          : undefined,
                       before: beside("The bag before", stops[at - 1]),
                       after: beside("The next bag", stops[at + 1]),
                     }
@@ -188,21 +191,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
                   .map((item) => item.name)}
               />
             }
-            empty={
-              <div
-                className={`${frost("open")} mx-auto max-w-md space-y-3 rounded-[22px] p-5`}
-              >
-                <p>
-                  Nothing on the list yet. Add things one by one with the + at
-                  the top, or start from what most people bring.
-                </p>
-                <StartBasics who={starterFor}>
-                  {starterFor === EACH_PERSON
-                    ? "Start each of you with the basics"
-                    : "Start with the basics"}
-                </StartBasics>
-              </div>
-            }
+            empty={<NothingYet people={people} who={starterFor} />}
           >
             <NotComing />
             <PetsPackingLink spaceKey={spaceKey} tripId={tripId} />

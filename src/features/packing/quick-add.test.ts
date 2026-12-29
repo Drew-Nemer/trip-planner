@@ -22,6 +22,10 @@ describe("guessCategory", () => {
     ["Ice scraper", "gear"],
     ["Tissues", "toiletries"],
     ["Dress shoes", "shoes"],
+    ["Powder blue scarf", "accessories"],
+    ["Blush belt", "accessories"],
+    ["Hair tie", "beauty"],
+    ["Makeup bag", "beauty"],
   ])("files %s", (name, category) => {
     expect(guessCategory(name)).toBe(category);
   });

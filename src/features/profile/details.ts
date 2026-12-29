@@ -3,6 +3,23 @@ import type { Person, PersonSex } from "@/lib/database.types";
 /** No one alive was born before this, and a typo like 192 is caught. */
 export const EARLIEST_BIRTH_YEAR = 1900;
 
+/**
+ * A year of birth as it was typed: null when left empty, and undefined when
+ * it can't be right.
+ */
+export function readBirthYear(
+  words: string,
+  thisYear: number,
+): number | null | undefined {
+  if (!words.trim()) return null;
+  const year = Number(words);
+  return Number.isInteger(year) &&
+    year >= EARLIEST_BIRTH_YEAR &&
+    year <= thisYear
+    ? year
+    : undefined;
+}
+
 /** In the order they are offered. The empty value means "not set". */
 export const SEX_CHOICES: { value: PersonSex | ""; label: string }[] = [
   { value: "", label: "Not set" },

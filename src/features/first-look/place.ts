@@ -20,3 +20,9 @@ export function placeIn(typed: string): string {
     ...more.filter((part) => !DOING.test(part)),
   ].join(", ");
 }
+
+/** The typed line as the trip's name. It stands there as large as a title. */
+export function asName(typed: string): string {
+  const name = typed.trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}

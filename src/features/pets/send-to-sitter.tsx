@@ -1,10 +1,9 @@
 "use client";
 
 import { Send } from "lucide-react";
-import { useEffect, useState } from "react";
-import { CopyButton } from "@/components/copy-button";
-import { SendButton } from "@/components/kit/motion";
-import { Sheet } from "@/components/sheet";
+import { useState } from "react";
+import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
+import { SendOrCopy } from "@/components/send-or-copy";
 
 /**
  * Hands the sitter what they need as plain words, through the phone's own
@@ -12,39 +11,33 @@ import { Sheet } from "@/components/sheet";
  * every trip, so it is never part of what is sent.
  */
 export function SendToSitter({ message }: { message: string }) {
-  // Known only in the browser: a phone can share, most computers cannot.
-  const [canShare, setCanShare] = useState(false);
-  useEffect(() => setCanShare(typeof navigator.share === "function"), []);
-
+  const [isOpen, setOpen] = useState(false);
   return (
-    <Sheet
-      title="For the sitter"
-      triggerLabel="Send to sitter"
-      triggerClassName="strip-tool w-11 justify-center lg:px-0"
-      trigger={<Send className="size-5" aria-hidden />}
-    >
-      <p className="text-sm text-muted-foreground">
-        Only these words are sent. Your invite link stays out of it, so the
-        sitter cannot see or change your trips.
-      </p>
-      <pre className="as-typed mt-3 max-h-[45dvh] overflow-y-auto rounded-xl border border-border bg-card p-3.5 font-sans text-sm whitespace-pre-wrap">
-        {message}
-      </pre>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <CopyButton text={message} label="Copy" />
-        {canShare && (
-          <SendButton
-            onSend={() =>
-              // Closing the share sheet without sending is not a failure, but
-              // it is not "Sent" either.
-              navigator.share({ text: message }).then(
-                () => true,
-                () => false,
-              )
-            }
-          />
-        )}
-      </div>
-    </Sheet>
+    <>
+      <button
+        type="button"
+        aria-label="Send to sitter"
+        className="strip-tool w-11 justify-center lg:px-0"
+        onClick={() => setOpen(true)}
+      >
+        <Send className="size-5" aria-hidden />
+      </button>
+      <SmallPanel
+        label="For the sitter"
+        title={<h2 className={PANEL_TITLE}>For the sitter</h2>}
+        fact={
+          <p className="text-[15px] leading-5 font-semibold text-muted-foreground">
+            Only these words, never your trips
+          </p>
+        }
+        isOpen={isOpen}
+        onClose={() => setOpen(false)}
+      >
+        <pre className="as-typed my-3 max-h-[45dvh] overflow-y-auto rounded-2xl bg-white px-3.5 py-2.5 font-sans text-[15px] leading-6 whitespace-pre-wrap">
+          {message}
+        </pre>
+        <SendOrCopy what="this" words={() => message} />
+      </SmallPanel>
+    </>
   );
 }

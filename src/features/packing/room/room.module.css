@@ -11,15 +11,45 @@
   position: fixed;
   z-index: -1;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  background: #f3e7d2;
+  container-type: size;
+  background: #dcc8a6;
 }
-.room img {
+.room picture img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: bottom;
+}
+/* What is outside the window, down to the sill. The drawing of the room covers
+   the screen from its foot up, so the sill is counted from there. */
+.outside {
+  --px: max(100cqw / 390, 100cqh / 844);
+  position: absolute;
+  inset: 0 0 calc(544 * var(--px));
+  overflow: hidden;
+  background: linear-gradient(#cfe0ea, #eef3f7);
+}
+.room[data-low] .outside {
+  bottom: calc(654 * var(--px));
+}
+.outside img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+@media (min-width: 64rem) {
+  .room .outside,
+  .room[data-low] .outside {
+    --px: max(100cqw / 1280, 100cqh / 800);
+    bottom: calc(460 * var(--px));
+  }
+  /* Its land lies lower than this window ends, so the sky gives way. */
+  .outside img {
+    object-position: 50% 30%;
+  }
 }
 
 /* ---- One open bag -------------------------------------------------------- */
@@ -32,6 +62,12 @@
   /* What stands at the foot stands on a phone's keyboard while it is up. */
   --foot: max(var(--frame-bottom), var(--keyboard, 0px));
   --shelf: 8.75rem;
+}
+/* Things that stayed at home say so under their name. */
+@media (width < 64rem) {
+  .scene[data-leg="home"] {
+    --shelf: 11.5rem;
+  }
 }
 /* Room for the field and what to add under it, always the same, so the bag
    does not move while someone types. A keyboard leaves room for one row. */
@@ -158,6 +194,7 @@ div > .nameTag {
   display: block;
   width: 100%;
   height: 100%;
+  opacity: var(--seen, 1);
   rotate: calc(var(--turn) * 1deg);
   filter: drop-shadow(0 3px 3px rgb(74 48 28 / 0.42));
 }
@@ -165,6 +202,54 @@ div > .nameTag {
   position: absolute;
   right: calc(44 * var(--u));
   bottom: calc(62 * var(--u));
+}
+
+/* ---- An open garment bag -------------------------------------------------- */
+
+/* Places in it are counted from the corner of the drawing. */
+.garmentBag {
+  --floor-x: 0;
+  --floor-y: 0;
+  --floor-w: 390;
+}
+.garmentBag > .inside {
+  top: calc(26 * var(--u));
+  left: calc(70 * var(--u));
+  width: calc(252 * var(--u));
+  height: calc(464 * var(--u));
+}
+.garmentBag > .more {
+  right: calc(76 * var(--u));
+  bottom: calc(166 * var(--u));
+}
+/* Its hook is on the rail, and its shoulders are where a piece begins. */
+.hanger {
+  position: absolute;
+  z-index: -1;
+  top: calc(-23 * var(--u));
+  left: 50%;
+  width: calc(76 * var(--u));
+  max-width: none;
+  translate: -50% 0;
+}
+/* What is in a pocket is seen through its mesh. */
+.pocket {
+  --seen: 0.85;
+  display: contents;
+}
+.pocket > .more {
+  display: none;
+}
+.mesh {
+  position: absolute;
+  z-index: 15;
+  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  border-radius: calc(6 * var(--u));
+  background: rgb(150 124 100 / 0.25);
+  pointer-events: none;
 }
 
 /* A pile: its top things, one behind the other, and a plate with its name. */
@@ -221,6 +306,41 @@ div > .nameTag {
   filter: drop-shadow(0 3px 3px rgb(74 48 28 / 0.36));
   transition: transform 200ms var(--spring);
 }
+/* How much is missing in it, in the color of everything still to pack. */
+.left {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--to-pack-tag, var(--hot));
+  color: var(--to-pack-ink, #fff);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+.left > span {
+  display: none;
+}
+@media (min-width: 64rem) {
+  .left {
+    --tall: min(21px, calc(20 * var(--u)));
+    top: -8px;
+    right: -6px;
+    height: var(--tall);
+    padding: 0 min(7px, calc(6 * var(--u)));
+    font-size: min(11.5px, calc(11 * var(--u)));
+    line-height: var(--tall);
+  }
+  .left > span {
+    display: inline;
+  }
+}
 .organizer [data-over] .closed,
 .organizer[data-aimed] .closed {
   transform: scale(1.06);
@@ -235,14 +355,14 @@ div > .nameTag {
   position: absolute;
   bottom: 0;
   left: 50%;
-  min-width: 16px;
-  height: 14px;
-  padding-inline: 3px;
+  min-width: 18px;
+  height: 16px;
+  padding-inline: 4px;
   border-radius: 3px;
   box-shadow: 0 1px 2px rgb(74 48 28 / 0.4);
   color: #fff;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 800;
   text-align: center;
   translate: -50% 0;
@@ -371,6 +491,29 @@ html[data-keyboard] .sortLink {
   }
   .lying > button {
     --along: calc((var(--wide-x) + var(--wide-w) / 2) / var(--floor-w, 620));
+  }
+  .garmentBag {
+    --floor-w: 760;
+  }
+  .garmentBag > .inside {
+    top: calc(66 * var(--u));
+    left: calc(116 * var(--u));
+    width: calc(508 * var(--u));
+    height: calc(584 * var(--u));
+  }
+  .garmentBag > .more {
+    right: calc(150 * var(--u));
+    bottom: calc(250 * var(--u));
+  }
+  .hanger {
+    top: calc(-34 * var(--u));
+    width: calc(110 * var(--u));
+  }
+  .mesh {
+    top: calc(var(--wide-y) * var(--u));
+    left: calc(var(--wide-x) * var(--u));
+    width: calc(var(--wide-w) * var(--u));
+    height: calc(var(--wide-h) * var(--u));
   }
   .fanned {
     top: calc(var(--wide-y) * var(--u));
@@ -542,6 +685,35 @@ html[data-keyboard] .sortLink {
 .bed:not(:has(> .standing)) {
   padding-top: max(var(--frame-top) + 3.5rem, 24dvh);
 }
+/* A trip without things: two lines under the window, the way on above the
+   menu, and a suitcase waiting between them. */
+:is(.bed, .list):has(> .nothing) {
+  --edge: max(var(--frame-top) + 3.5rem, 24dvh);
+  padding: var(--edge) 1.25rem calc(var(--frame-bottom) + 1.25rem);
+}
+.nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100dvh - var(--edge) - var(--frame-bottom) - 1.25rem);
+  padding-top: 1.25rem;
+}
+.bed > .standing + .nothing {
+  min-height: 0;
+  gap: 2rem;
+}
+.waiting {
+  width: min(12.5rem, 100dvh - 30rem);
+  height: auto;
+  margin-block: auto;
+}
+.ways {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  max-width: 21.375rem;
+  margin-top: auto;
+}
 /* The bags stand on the edge of the bed, three by three on a phone. */
 .standing {
   display: grid;
@@ -667,6 +839,27 @@ html[data-keyboard] .sortLink {
   }
   .bed:not(:has(> .standing)) {
     padding-top: 42dvh;
+  }
+  :is(.bed, .list):has(> .nothing) {
+    --edge: 42dvh;
+    max-width: 60rem;
+    margin-inline: auto;
+  }
+  .nothing:has(> .waiting) {
+    display: grid;
+    grid-template: auto auto / 1fr 1fr;
+    align-content: center;
+    align-items: center;
+    column-gap: 2.5rem;
+  }
+  .nothing > .waiting {
+    grid-area: 1 / 2 / 3 / 3;
+    justify-self: center;
+    width: 15rem;
+  }
+  .nothing > .ways {
+    justify-self: center;
+    margin-top: 1.75rem;
   }
   .standing {
     display: flex;

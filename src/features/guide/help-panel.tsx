@@ -1,7 +1,9 @@
 "use client";
 
-import { ChevronRight, Compass, X } from "lucide-react";
+import { ChevronRight, Compass } from "lucide-react";
+import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { hasClosed, useModal } from "@/components/use-modal";
+import { CloseButton } from "./close-button";
 import { type Area, type Guide, helpList, TOUR } from "./guides";
 
 /**
@@ -40,17 +42,10 @@ export function HelpPanel({
     >
       <div className="p-5 sm:p-6">
         <header className="mb-2 flex items-center justify-between gap-4">
-          <h2 id="help-title" className="font-display text-2xl">
+          <h2 id="help-title" className={PANEL_TITLE}>
             Help
           </h2>
-          <button
-            type="button"
-            aria-label="Close"
-            className="btn-icon btn-quiet -mr-1 sm:-mr-2"
-            onClick={() => dialog.current?.close()}
-          >
-            <X className="size-5" />
-          </button>
+          <CloseButton onClick={() => dialog.current?.close()} />
         </header>
 
         {tripOpen ? (

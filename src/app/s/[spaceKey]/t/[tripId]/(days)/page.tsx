@@ -1,4 +1,4 @@
-import { Lightbulb, type LucideIcon } from "lucide-react";
+import { LayoutGrid, Lightbulb, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
 import { AddAnything } from "@/features/add-plan/add-anything";
@@ -21,7 +21,8 @@ import { routes } from "@/lib/routes";
 export const metadata: Metadata = { title: "Plan" };
 
 /** The colour of a kind is worn by its icon, in the View panel as on its plans. */
-const SHOW_ICONS: Partial<Record<Show, { icon: LucideIcon; tint: string }>> = {
+const SHOW_ICONS: Record<Show, { icon: LucideIcon; tint?: string }> = {
+  all: { icon: LayoutGrid },
   stays: { icon: PLAN_ICONS.lodging, tint: PLAN_TINTS.lodging },
   travel: { icon: PLAN_ICONS.travel, tint: PLAN_TINTS.travel },
   food: { icon: PLAN_ICONS.food, tint: PLAN_TINTS.food },
@@ -30,10 +31,12 @@ const SHOW_ICONS: Partial<Record<Show, { icon: LucideIcon; tint: string }>> = {
 };
 
 function ShowIcon({ show }: { show: Show }) {
-  const found = SHOW_ICONS[show];
-  if (!found) return null;
-  const { icon: Icon, tint } = found;
-  return <Icon className={`size-4 icon-ink ${tint}`} aria-hidden />;
+  const { icon: Icon, tint } = SHOW_ICONS[show];
+  return (
+    <span className={tint && `icon-ink ${tint}`} aria-hidden>
+      <Icon className="size-5 text-current" />
+    </span>
+  );
 }
 
 /** The trip's calendar at its closest: its days one below the other. */

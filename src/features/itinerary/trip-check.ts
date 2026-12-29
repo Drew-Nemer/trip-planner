@@ -21,6 +21,7 @@ import { type DayContext, dayContext } from "./day-problems";
 import { byTime } from "./days";
 import { finding, type TripCheckWeight, type TripFinding } from "./finding";
 import { brief, open, type TripFix } from "./fixes";
+import { gotWords, isMany } from "./in-hand";
 import { isTimeIn } from "./kinds";
 import { pairFindings } from "./pair-findings";
 import { isFirm, isStay, toMinutes } from "./slots";
@@ -164,15 +165,14 @@ function bookings(plans: Activity[]): TripFinding[] {
     }
     const entry = plan.entry?.trim();
     if (entry && !plan.entry_ready) {
-      // "Passports are", "Lift ticket is", and "Boarding pass is" too.
-      const many = /[^s]s$/i.test(entry);
+      const many = isMany(entry);
       say(
         "entry",
         `${entry} for ${plan.title} ${many ? "are" : "is"} not in hand yet.`,
         `${brief(entry, 26)} not in hand yet`,
         {
           do: "ready",
-          words: many ? "Got them" : "Got it",
+          words: gotWords(entry),
           done: `${entry} in hand`,
           planId: plan.id,
         },

@@ -1,7 +1,7 @@
 "use client";
 
-import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { PANEL_TITLE } from "@/components/kit/small-panel";
 import {
   Popover,
   PopoverAnchor,
@@ -10,11 +10,12 @@ import {
   PopoverDescription,
   PopoverTitle,
 } from "@/components/ui/popover";
+import { CloseButton } from "./close-button";
 
 /** What one note says. */
 export type Note = {
-  /** The small line on top: which guide this is. */
-  eyebrow: string;
+  /** Which guide this is. Read aloud only: whoever sees it just picked it. */
+  guide: string;
   title: string;
   body: string;
   /** The control it points at. Null: the note stands by itself. */
@@ -109,7 +110,7 @@ export function CoachMark({
   // Every new note hands the keyboard its main button. Opening the bubble
   // does that too (below); this is for a note that follows another on the
   // same screen, where the bubble never closes in between.
-  const noteKey = note ? `${note.eyebrow}\n${note.title}` : null;
+  const noteKey = note ? `${note.guide}\n${note.title}` : null;
   useEffect(() => {
     if (noteKey === null) return;
     const frame = requestAnimationFrame(() =>
@@ -151,9 +152,9 @@ export function CoachMark({
             ref={content}
             side={side}
             sideOffset={target ? HALO + 10 : 0}
-            collisionPadding={12}
+            collisionPadding={10}
             arrowPadding={20}
-            className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-3xl p-5"
+            className="z-[70] w-[min(23.125rem,calc(100vw-1.25rem))] rounded-[26px] border-glass-border bg-glass-strong px-3.5 pt-3.5 pb-3 shadow-[0_26px_44px_-16px_rgb(34_58_74/0.6)]"
             // A tap on the dimmed screen is a miss, not a goodbye.
             onInteractOutside={(event) => event.preventDefault()}
             onOpenAutoFocus={(event) => {
@@ -163,21 +164,16 @@ export function CoachMark({
                 ?.focus({ preventScroll: true });
             }}
           >
-            <div className="flex items-start justify-between gap-3">
-              <p className="eyebrow pt-1">{shown.eyebrow}</p>
-              <button
-                type="button"
-                aria-label="Close"
-                className="-mt-2.5 -mr-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent"
-                onClick={onClose}
+            <header className="flex items-start gap-1">
+              <PopoverTitle
+                className={`${PANEL_TITLE} flex min-h-10 min-w-0 flex-1 items-center pl-1.5`}
               >
-                <X className="size-5" aria-hidden />
-              </button>
-            </div>
-            <PopoverTitle className="font-display text-2xl leading-tight font-normal">
-              {shown.title}
-            </PopoverTitle>
-            <PopoverDescription className="mt-1.5 text-foreground">
+                <span className="sr-only">{shown.guide}: </span>
+                {shown.title}
+              </PopoverTitle>
+              <CloseButton onClick={onClose} />
+            </header>
+            <PopoverDescription className="px-1.5 text-[0.9375rem]/[1.375rem] font-medium text-foreground">
               {shown.body}
             </PopoverDescription>
             {shown.actions}
@@ -203,9 +199,9 @@ export function StepActions({
 }) {
   const last = index === count - 1;
   return (
-    <div className="mt-4 flex min-h-11 items-center justify-between gap-3">
+    <div className="mt-3 flex min-h-11 items-center justify-between gap-3">
       {count > 1 ? (
-        <p className="flex items-center gap-2.5">
+        <p className="pl-1.5">
           <span aria-hidden className="flex items-center gap-1">
             {Array.from({ length: count }, (_, step) => (
               <span
@@ -221,7 +217,7 @@ export function StepActions({
               />
             ))}
           </span>
-          <span className="label-tiny text-muted-foreground">
+          <span className="sr-only">
             {index + 1} of {count}
           </span>
         </p>
