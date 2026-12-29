@@ -7,6 +7,12 @@ export const OUT = "out";
 /** The shelf of things still to pack, beside an open bag. */
 export const SHELF = "shelf";
 
+/** The kinds of thing in the hand: one still to pack, and one from the bag. */
+export const LEFT = "left";
+export const IN_BAG = "in";
+/** A small bag, with everything in it, on its way into a big one. */
+export const SMALL_BAG = "small";
+
 export type Drop =
   /** Goes into this bag, packed. */
   | { does: "bag"; bagId: string }
@@ -21,6 +27,8 @@ export type Drop =
 export function readDrop(
   item: { bag_id: string | null; packed: boolean },
   place: string,
+  /** The bag that the one it is meant for lies in. */
+  around: string | null = null,
 ): Drop {
   if (place === OUT) {
     return { does: item.bag_id || item.packed ? "out" : "nothing" };
@@ -29,5 +37,7 @@ export function readDrop(
   if (place === PACKED || place === item.bag_id) {
     return { does: item.packed ? "nothing" : "tick" };
   }
+  // The toothbrush goes in the suitcase by way of the toiletry bag in it.
+  if (place === around && !item.packed) return { does: "tick" };
   return { does: "bag", bagId: place };
 }

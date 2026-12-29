@@ -11,14 +11,21 @@ import { cn } from "@/lib/utils";
 import backpack from "./bags/backpack.webp";
 import carryOn from "./bags/carry-on.webp";
 import carton from "./bags/carton.webp";
+import cube from "./bags/cube.webp";
 import duffel from "./bags/duffel.webp";
 import garment from "./bags/garment.webp";
 import handbag from "./bags/handbag.webp";
+import jewelry from "./bags/jewelry.webp";
+import pouch from "./bags/pouch.webp";
+import shoeBag from "./bags/shoe-bag.webp";
 import suitcase from "./bags/suitcase.webp";
 import toiletry from "./bags/toiletry.webp";
 import tote from "./bags/tote.webp";
+import zipBag from "./bags/zip-bag.webp";
 
-/** Each file but the carton is a row: plain first, then the colors in order. */
+/** A carton is a carton, and a zip bag is clear. */
+const ONE_COLOR = new Set([carton, zipBag]);
+/** Every other file is a row: plain first, then the colors in order. */
 const COLORS_IN_ROW = 1 + BAG_COLOR_VALUES.length;
 
 const ROWS: Record<BagKind, StaticImageData> = {
@@ -30,6 +37,11 @@ const ROWS: Record<BagKind, StaticImageData> = {
   handbag,
   toiletry,
   garment,
+  zip_bag: zipBag,
+  cube,
+  pouch,
+  shoe_bag: shoeBag,
+  jewelry,
   other: carton,
 };
 
@@ -40,7 +52,7 @@ const ROWS: Record<BagKind, StaticImageData> = {
  */
 export function bagDrawing(bag: Pick<Bag, "kind" | "color">) {
   const picture = ROWS[readKind(bag.kind)];
-  const cells = picture === carton ? 1 : COLORS_IN_ROW;
+  const cells = ONE_COLOR.has(picture) ? 1 : COLORS_IN_ROW;
   // An unknown color is found nowhere, which lands on plain.
   const cell =
     cells > 1 ? BAG_COLOR_VALUES.indexOf(bag.color as BagColor) + 1 : 0;

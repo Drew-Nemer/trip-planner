@@ -12,11 +12,14 @@ import { SheetPanel } from "@/components/sheet";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { addBasics, removeItems } from "../actions";
+import { type BagKind, isOrganizer, readKind } from "../bags";
 import { ReadyLists } from "../ready-lists";
 import { usePacking } from "../selection";
 import type { TripFacts } from "../suggest/facts";
 import { HeadingLink, SuggestedThings } from "../suggest/suggested-things";
 import { FromTrip } from "./from-trip";
+import styles from "./room.module.css";
+import { SortBags } from "./sort-bags";
 import { Offer, Whose } from "./type-in";
 import { useBegun } from "./use-begun";
 import { type Typing, useTyping } from "./use-typing";
@@ -47,10 +50,19 @@ export function Adding({
   );
 }
 
+const SORT_WITH = "A bag to sort with";
 /** What people mostly bring back, for one tap. */
 const GOT = ["Souvenir", "Gift", "New clothes", "Food or drink"];
-/** What a toiletry bag is offered. */
-const FOR_TOILETRIES = ["toiletries", "beauty", "health"] as const;
+/** What a small bag is offered, by what it is made for. */
+const WASHING = ["toiletries", "beauty", "health"];
+const MADE_FOR: Partial<Record<BagKind, readonly string[]>> = {
+  toiletry: WASHING,
+  zip_bag: WASHING,
+  shoe_bag: ["shoes"],
+  jewelry: ["jewelry"],
+  cube: ["clothing"],
+  pouch: ["electronics", "documents"],
+};
 
 /**
  * Under the line while nothing is typed: what this trip asks for, and the ways
@@ -75,12 +87,15 @@ export function AddMore({
   got: string[];
   className?: string;
 }) {
-  const { items, bags, leg } = usePacking();
+  const { spaceKey, items, bags, leg, say } = usePacking();
   const { state } = useRoom();
   const typing = useAdding();
   const begun = useBegun(starts);
-  const [open, setOpen] = useState<"lists" | "got" | null>(null);
+  const [open, setOpen] = useState<"lists" | "got" | "bags" | null>(null);
   const bag = bags.find((one) => one.id === state.bag);
+  const madeFor = bag && MADE_FOR[readKind(bag.kind)];
+  // One level only: a small bag holds things, not other bags.
+  const sorts = bag && !isOrganizer(bag) ? bag : null;
 
   if (leg === "home") {
     const left = GOT.filter((name) => !got.includes(name));
@@ -102,14 +117,32 @@ export function AddMore({
         items={items}
         people={people}
         who={typing.who || null}
-        keep={bag?.kind === "toiletry" ? FOR_TOILETRIES : undefined}
+        keep={madeFor}
         onAdd={(line, how) => typing.add(line, how)}
       >
         {begun && (
           <HeadingLink onClick={() => setOpen("got")}>Got here</HeadingLink>
         )}
+        {sorts && (
+          <span className={styles.sortLink}>
+            <HeadingLink onClick={() => setOpen("bags")}>Bags</HeadingLink>
+          </span>
+        )}
         <HeadingLink onClick={() => setOpen("lists")}>Lists</HeadingLink>
       </SuggestedThings>
+      {sorts && (
+        <section className={styles.sortRow} aria-label={SORT_WITH}>
+          <h3 className="text-sm font-semibold text-muted-foreground">
+            {SORT_WITH}
+          </h3>
+          <SortBags bag={sorts} />
+        </section>
+      )}
+      {sorts && open === "bags" && (
+        <SheetPanel title={SORT_WITH} onClose={() => setOpen(null)}>
+          <SortBags bag={sorts} named onDone={() => setOpen(null)} />
+        </SheetPanel>
+      )}
       {open === "lists" && (
         <SheetPanel title="Ready-made lists" onClose={() => setOpen(null)}>
           {typing.choices.length > 0 && (
@@ -127,8 +160,16 @@ export function AddMore({
                 kind === "toiletry" ? [name, "Toiletry bag"] : name,
               ),
             ]}
-            opensOn={bag?.kind === "toiletry" ? "toiletries" : undefined}
+            opensOn={madeFor === WASHING ? "toiletries" : undefined}
             onAdd={typing.put}
+            onAll={async (adding) => {
+              setOpen(null);
+              const ids = await adding;
+              if (ids.length === 0) return;
+              say(`Added ${ids.length} things`, () =>
+                removeItems(spaceKey, ids),
+              );
+            }}
           />
         </SheetPanel>
       )}

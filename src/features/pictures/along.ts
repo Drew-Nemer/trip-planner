@@ -19,11 +19,9 @@ import tote from "./standing/tote.webp";
 import turtle from "./standing/turtle.webp";
 
 // What can stand beside someone, its foot on the lower edge of the picture.
+// The small bags that go inside another one don't stand there.
 
-export const BAG_PICTURES: Record<
-  Exclude<BagKind, "other">,
-  StaticImageData
-> = {
+export const BAG_PICTURES = {
   suitcase,
   carry_on: carryOn,
   backpack,
@@ -32,7 +30,10 @@ export const BAG_PICTURES: Record<
   handbag,
   toiletry,
   garment,
-};
+} satisfies Partial<Record<BagKind, StaticImageData>>;
+
+export const isPictured = (kind: BagKind): kind is keyof typeof BAG_PICTURES =>
+  kind in BAG_PICTURES;
 
 /** An animal of a kind not listed is shown by its basket. */
 export const PET_PICTURES: Record<PetKind, StaticImageData> = {
