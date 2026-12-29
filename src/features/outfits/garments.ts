@@ -550,6 +550,21 @@ export const GARMENT_SUGGESTIONS = [
   "Reading glasses",
 ];
 
+/** Common pieces for the few letters typed so far, first the ones named so. */
+export function guessGarments(typed: string, limit = 5): string[] {
+  const letters = typed.trim().toLowerCase();
+  if (letters.length < 2) return [];
+  const names = GARMENT_SUGGESTIONS.map((name) => ` ${name.toLowerCase()}`);
+  const guesses = GARMENT_SUGGESTIONS.filter(
+    (_, at) => names[at] !== ` ${letters}` && names[at].includes(` ${letters}`),
+  );
+  const isFirst = (name: string) => name.toLowerCase().startsWith(letters);
+  return [
+    ...guesses.filter(isFirst),
+    ...guesses.filter((name) => !isFirst(name)),
+  ].slice(0, limit);
+}
+
 /**
  * A piece under a new name. It stays on the part of the body it was on: a
  * name that would read as something else has its old part written down.

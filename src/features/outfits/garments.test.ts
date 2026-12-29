@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PACKING_KINDS } from "@/features/packing/words";
-import { slotByName, slotFor } from "./garments";
+import { guessGarments, slotByName, slotFor } from "./garments";
 
 /** Packing knows these, but nothing about them says where they are worn. */
 const NOT_WORN = new Set([
@@ -47,5 +47,23 @@ describe("one word for a whole piece", () => {
     expect(slotByName("Feather headdress")).toBeNull();
     expect(slotByName("Address labels")).toBeNull();
     expect(slotByName("Dress shirt")).toBe("top");
+  });
+});
+
+describe("guesses while typing a piece", () => {
+  it("offers names that start so first, then a later word", () => {
+    expect(guessGarments("tur")).toEqual(["Turtleneck"]);
+    expect(guessGarments("Leather")).toEqual([
+      "Leather jacket",
+      "Leather pants",
+      "Leather gloves",
+    ]);
+    expect(guessGarments("skirt").at(0)).toBe("Skirt set");
+    expect(guessGarments("skirt")).toContain("Mini skirt");
+  });
+
+  it("stays quiet for one letter, and once the whole name is there", () => {
+    expect(guessGarments("t")).toEqual([]);
+    expect(guessGarments("Turtleneck ")).toEqual([]);
   });
 });

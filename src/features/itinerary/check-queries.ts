@@ -8,8 +8,6 @@ import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { visitorNow } from "@/lib/visitor-clock";
-import { dayContext } from "./day-problems";
-import { openTimes } from "./fits";
 import { apart, goersIn } from "./goers";
 import { isPlanOver } from "./over";
 import { listActivities } from "./queries";
@@ -72,8 +70,7 @@ export const getTripTimes = cache(async (spaceKey: string, tripId: string) => {
 
 /**
  * A trip read through for mistakes, for any page that shows them: what is
- * still to look at, what somebody has said is fine, and when each day is
- * open. Uses everything the app knows: travel times, outfits, home, and the
+ * still to look at, and what somebody has said is fine. Uses everything the app knows: travel times, outfits, home, and the
  * time it is once the trip is under way.
  */
 export const getTripChecks = cache(async (spaceKey: string, tripId: string) => {
@@ -97,6 +94,5 @@ export const getTripChecks = cache(async (spaceKey: string, tripId: string) => {
   return {
     findings: findings.filter(({ key }) => !quiet.has(key)),
     fine: findings.filter(({ key }) => quiet.has(key)),
-    openTimes: openTimes(activities, trip, dayContext(activities, known), now),
   };
 });

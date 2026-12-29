@@ -1,7 +1,7 @@
 /**
- * Where a plan fits. Answers three questions: what is the nearest time this
- * plan could move to, when is a day still open, and where in the trip could
- * something nobody has placed yet go. Every answer passes the same rules
+ * Where a plan fits. Answers two questions: what is the nearest time this
+ * plan could move to, and where in the trip could something nobody has placed
+ * yet go. Every answer passes the same rules
  * that look for mistakes, so moving a plan never trades one for another.
  */
 import { kilometres, type Point, pointOf } from "@/features/travel/between";
@@ -53,7 +53,19 @@ const FAR = 240;
 /** An opening shorter than this is a pause, not free time. */
 const WORTH_NAMING = 120;
 
+/** To get the last things and hand in the key. */
+const LEAVING_A_ROOM = 30;
+
 const label = (plan: Activity) => planKind(plan).label;
+
+/** The last minutes in a room that has to be left this day. */
+const leavingRooms = (day: string, plans: Activity[]): Stretch[] =>
+  plans.flatMap((plan) => {
+    if (!isStay(plan) || !isFirm(plan)) return [];
+    if (plan.end_day !== day || !plan.end_time) return [];
+    const to = toMinutes(plan.end_time);
+    return [{ from: to - LEAVING_A_ROOM, to }];
+  });
 
 /** The plans at a set time on a day, or on the night before or after it. */
 function timedAround(day: string, plans: Activity[]): Activity[] {
@@ -66,12 +78,28 @@ function timedAround(day: string, plans: Activity[]): Activity[] {
   );
 }
 
+/** True when somebody would be out while a room has to be left. */
+function missesCheckOut(plan: Activity, plans: Activity[]): boolean {
+  // Setting off for home is what they leave the room for.
+  if (plan.category === "travel" || isStay(plan) || isMoment(plan))
+    return false;
+  const span = spanOf(plan, true);
+  if (!span) return false;
+  const midnight = dayStart(plan.day);
+  const from = span.start - midnight;
+  const to = (span.end ?? span.start) - midnight;
+  return leavingRooms(plan.day, plans).some(
+    (room) => from < room.to && to > room.from,
+  );
+}
+
 /** True when a plan would sit well with every other plan. */
 export function sitsWell(
   plan: Activity,
   plans: Activity[],
   context: DayContext,
 ): boolean {
+  if (missesCheckOut(plan, plans)) return false;
   return timedAround(plan.day, plans).every(
     (other) =>
       other.id === plan.id ||
@@ -199,6 +227,7 @@ export function freeStretches(
         setOff && plan.day === day ? Math.min(toMinutes(setOff), start) : start;
       return [{ from, to: (span.end ?? span.start) - midnight }];
     })
+    .concat(leavingRooms(day, plans))
     .filter((span) => span.to >= 0 && span.from < DAY_MINUTES)
     .sort((a, b) => a.from - b.from);
 
@@ -212,39 +241,6 @@ export function freeStretches(
   }
   if (bounds.to - at >= WORTH_NAMING) free.push({ from: at, to: bounds.to });
   return free.filter((span) => span.to - span.from >= WORTH_NAMING);
-}
-
-export type OpenDay = {
-  day: string;
-  stretches: Stretch[];
-  /** "1 PM to 7 PM", or "8 AM to 11 AM, from 3 PM". */
-  words: string;
-};
-
-/**
- * When each day of the trip is open, for the days that have a plan at a set
- * time. The others are open all day, which goes without saying.
- */
-export function openTimes(
-  plans: Activity[],
-  trip: Pick<Trip, "start_date" | "end_date">,
-  context: Pick<DayContext, "timings">,
-  now?: { day: string; minute: number },
-): OpenDay[] {
-  return eachDay(trip.start_date, trip.end_date).flatMap((day) => {
-    if (now && day < now.day) return [];
-    const timed = plans.some(
-      (plan) =>
-        plan.day === day && plan.start_time && isFirm(plan) && !isStay(plan),
-    );
-    if (!timed) return [];
-    const earliest = now?.day === day ? Math.ceil(now.minute / STEP) * STEP : 0;
-    const stretches = freeStretches(day, plans, trip, context)
-      .map(({ from, to }) => ({ from: Math.max(from, earliest), to }))
-      .filter(({ from, to }) => to - from >= WORTH_NAMING);
-    if (stretches.length === 0) return [];
-    return [{ day, stretches, words: stretches.map(sayStretch).join(", ") }];
-  });
 }
 
 /** "2 PM to 6:30 PM", "from 7 PM" when nothing comes after, or "all day". */
