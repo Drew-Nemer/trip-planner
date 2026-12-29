@@ -15,6 +15,13 @@ export function nextMonth() {
 }
 
 /**
+ * How Safari's engine words it when someone leaves while the app is still
+ * fetching its next pages ahead of time. Nothing broke: the pages it names are
+ * the app's own, and one that really fails answers 500, which counts below.
+ */
+const CUT_OFF = /[?&]_rsc=\S* due to access control checks\.$/;
+
+/**
  * Someone who has never seen the app. They find things by the words and
  * names on the screen, never by how the page is built, and count their taps:
  * a first evening that slowly gets longer is a fault too.
@@ -25,7 +32,9 @@ export class Newcomer {
   readonly faults: string[] = [];
 
   constructor(readonly page: Page) {
-    page.on("pageerror", (error) => this.faults.push(error.message));
+    page.on("pageerror", ({ message }) => {
+      if (!CUT_OFF.test(message)) this.faults.push(message);
+    });
     page.on("response", (answer) => {
       if (answer.status() >= 500)
         this.faults.push(`${answer.status()} from ${answer.url()}`);
