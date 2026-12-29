@@ -1,9 +1,10 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useMemo } from "react";
 import { useNow } from "@/components/use-now";
 import { AddAnything } from "@/features/add-plan/add-anything";
+import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
 import { TitleStrip } from "@/features/navigation/title-strip";
 import { keptIn } from "@/features/navigation/trip-place";
@@ -65,6 +66,15 @@ export function TripScenes({
     window.history.replaceState(null, "", tripHref(spaceKey, trip.id, place));
   };
 
+  // With what was said on this phone since the page was read.
+  const said = useSaid({
+    spaceKey,
+    tripId: trip.id,
+    readAt: needing.readAt,
+    said: needing.said,
+  });
+  const needingNow = useMemo(() => ({ ...needing, said }), [needing, said]);
+
   const empty = days.travellers.every(({ plans }) => plans.length === 0);
 
   if (shown === 1 && !empty) {
@@ -75,7 +85,7 @@ export function TripScenes({
         spaceKey={spaceKey}
         menu={menu}
         late={late}
-        needing={needing}
+        needing={needingNow}
         wardrobe={wardrobe}
         places={lands}
         onScenery={pickScenery}
@@ -143,6 +153,7 @@ export function TripScenes({
           places={lands}
           timings={days.timings}
           plans={days.travellers[0].plans}
+          said={said}
           outfits={days.travellers[0].links.outfits}
         />
       )}

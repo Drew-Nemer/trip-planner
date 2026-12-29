@@ -5,6 +5,7 @@ import {
   type Question,
   questionsOn,
 } from "@/features/leaving/asking";
+import { leavingAt } from "@/features/leaving/leavings";
 import type { Where } from "@/features/now/where";
 import { TRAVEL_MODES } from "@/features/travel/modes";
 import { addMinutes } from "@/lib/clock";
@@ -33,13 +34,44 @@ function seen(facts: FoundFacts): Question[] {
   );
 }
 
+/** What was answered today already, by anyone, on any phone. */
+export function answeredOn(day: string, facts: FoundFacts): string[] {
+  return questionsOn(day, facts)
+    .filter((one) => isAnswered(one, facts))
+    .map(idOf);
+}
+
+/** Where the room is that they leave on a day, where the map knows it. */
+export function roomLeftOn(
+  day: string,
+  { plans, townOn }: Pick<FoundFacts, "plans" | "townOn">,
+) {
+  const room = plans.find(
+    ({ category, end_day }) => category === "lodging" && end_day === day,
+  );
+  return room ? pinOf(room, townOn(room.day)) : null;
+}
+
+/** Checked out, the last look is on their screen until they are far away. */
+function isLookingBack(facts: FoundFacts): boolean {
+  const { now, leavings, said } = facts;
+  const shown = leavingAt(leavings, now);
+  if (shown?.when !== "day") return false;
+  const { day } = shown.leaving;
+  return (
+    leavings.some((one) => one.day === day && !one.done) &&
+    said.some((one) => one.step === "check-out" && one.leave_on === day) &&
+    roomLeftOn(day, facts) !== null
+  );
+}
+
 /**
  * Whether knowing where they are is any use now. The rest of the time the
  * phone isn't asked at all, which spares its battery.
  */
 export function wantsHere(facts: FoundFacts): boolean {
   const { now, where, townOn } = facts;
-  if (seen(facts).length > 0) return true;
+  if (seen(facts).length > 0 || isLookingBack(facts)) return true;
   const { next } = where;
   return Boolean(
     next?.leaveAt &&
@@ -53,7 +85,7 @@ export function wantsHere(facts: FoundFacts): boolean {
 /**
  * What being where they are says: at the hotel around check-in, away from it
  * once they have to be out, at a booked place around its time. `isPast` tells
- * what they took back or put away before, which stays theirs to say.
+ * what was said today and taken back since, which stays theirs to say.
  */
 export function foundAt(
   here: Fix | null,

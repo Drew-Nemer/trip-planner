@@ -18,6 +18,9 @@ const plan = (id: string, fields: Partial<Activity>) =>
     start_time: null,
     end_time: null,
     leave_at: null,
+    travel_mode: null,
+    travel_minutes: null,
+    location: null,
     goers: null,
     ...fields,
   }) as Activity;
@@ -139,6 +142,17 @@ describe("composeReminders", () => {
     );
   });
 
+  it("says what is first when nobody knows the way there", () => {
+    const [one, ...more] = compose(
+      facts([dinner, lesson], { dinner: leaving("18:15") }),
+    ).filter(({ kind }) => kind === "evening");
+    expect(more).toEqual([]);
+    expect(one.title).toBe("Tomorrow: ski lesson at 9 AM");
+    expect(one.body).toBe(
+      "Set your wake-up alarm in Clock. If it isn’t close by, check the way there tonight.",
+    );
+  });
+
   it("says nothing where there is nothing to say", () => {
     const plans = (["idea", "skipped", "done"] as const).map((status) =>
       plan(status, { ...dinner, id: status, status }),
@@ -149,7 +163,9 @@ describe("composeReminders", () => {
       done: leaving("18:15"),
       dinner: leaving(null),
     };
-    expect(said(facts([...plans, dinner, lesson], timings))).toEqual([]);
+    const untimed = plan("walk", { title: "Walk around town" });
+    const early = plan("up", { title: "Wake up", start_time: "07:00:00" });
+    expect(said(facts([...plans, untimed, early], timings))).toEqual([]);
     expect(
       said(
         facts([dinner], { dinner: leaving("18:15") }, { zoneOf: () => null }),
@@ -275,5 +291,76 @@ describe("the evening before leaving a place", () => {
     ).filter(({ kind }) => kind === "evening");
     expect(one.title).toBe("Pack tonight: 1 thing. You leave tomorrow");
     expect(one.body).toBe("Still out: Ski socks.");
+  });
+});
+
+describe("a trip that starts with a drive", () => {
+  const drive = plan("drive", {
+    title: "Drive to the mountains",
+    category: "travel",
+    travel_mode: "drive",
+    start_time: "09:30:00",
+    day: "2026-12-28",
+  });
+  const inn = plan("inn", {
+    title: "Mountain inn",
+    category: "lodging",
+    start_time: "15:00:00",
+    day: "2026-12-28",
+    end_day: "2027-01-10",
+  });
+  const lunch = plan("lunch", {
+    title: "Lunch",
+    category: "food",
+    start_time: "11:30:00",
+    day: "2026-12-28",
+  });
+  const fromDrive = { from: "Drive to the mountains", travelMinutes: 5 };
+  const timings = {
+    inn: leaving("14:35", fromDrive),
+    lunch: leaving("11:15", fromDrive),
+  };
+
+  it("goes by the drive, before it and the evening before", () => {
+    const trip = facts([drive, inn], timings, { items: [thing("Ski socks")] });
+    expect(said(trip)).toEqual([
+      "leave 2026-12-28T14:20 Leave at 9:30 AM to drive to the mountains",
+    ]);
+    const evening = composeReminders(trip, null).find(
+      ({ kind }) => kind === "evening",
+    );
+    expect(evening?.title).toBe("Pack tonight: 1 thing. Leave at 9:30 AM");
+    expect(evening?.body).toBe(
+      "Still out: Ski socks. Set your wake-up alarm in Clock. Leave at 9:30 AM to drive to the mountains.",
+    );
+    expect(evening?.activity_id).toBe("drive");
+  });
+
+  it("says when they are there, once that is known", () => {
+    const long = { ...drive, travel_minutes: 200, location: "Stowe, VT" };
+    const [leave] = compose(facts([long], {}));
+    expect(leave.body).toBe("You get there around 12:50 PM. To Stowe, VT.");
+  });
+
+  it("does not speak of the next plan while they are still driving", () => {
+    const leaves = (one: Activity) =>
+      said(facts([one, lunch], timings)).filter((line) =>
+        line.includes("lunch"),
+      );
+    expect(leaves(drive)).toEqual([]);
+    expect(leaves({ ...drive, end_time: "12:00:00" })).toEqual([]);
+    expect(leaves({ ...drive, end_time: "10:30:00" })).toEqual([
+      "leave 2026-12-28T16:05 Leave by 11:15 AM for lunch",
+    ]);
+  });
+
+  it("does not call the drive a place to come from", () => {
+    const short = { ...drive, end_time: "10:30:00" };
+    const one = compose(facts([short, lunch], timings)).find(
+      ({ activity_id }) => activity_id === "lunch",
+    );
+    expect(one?.body).toBe(
+      "Starts at 11:30 AM. 5 min drive + 10 min to spare.",
+    );
   });
 });
