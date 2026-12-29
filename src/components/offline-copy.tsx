@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { countWaiting, followOutboxes } from "@/features/offline/outboxes";
 import { endCopy, useCopyShown } from "@/features/offline/shown-copy";
 import { waitingIn } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
@@ -65,7 +66,7 @@ const inTheMenu = () =>
 /**
  * Keeps a copy of the household's trips on this device so they open with no
  * signal, and at once where it is slow. A small note says when there is no
- * signal, when ticks made here are still to be sent, and when a copy is on
+ * signal, when what was done here is still to be sent, and when a copy is on
  * screen. Otherwise it says nothing.
  */
 export function OfflineCopy() {
@@ -85,7 +86,13 @@ export function OfflineCopy() {
   );
   const asked = isTakenOver && search.has(SAVED_PARAM);
   const savedAt = useSavedAt(asked ? open : null);
-  const toSend = waitingIn(useTicks(spaceKey).ticks).length;
+  const ticks = waitingIn(useTicks(spaceKey).ticks).length;
+  const others = useSyncExternalStore(
+    followOutboxes,
+    () => countWaiting(spaceKey),
+    () => 0,
+  );
+  const toSend = ticks + others;
   const late = useLasting(toSend > 0, LATE_MS);
   const copy = useCopyShown();
   const isCopy = useLasting(copy !== null, COPY_SHOWN_MS);
@@ -115,7 +122,7 @@ export function OfflineCopy() {
         No signal
         <span className="font-medium">
           {toSend > 0
-            ? `${ticksToSend(toSend)} later`
+            ? `${changesToSend(toSend)} later`
             : "Your trip is saved here"}
         </span>
       </Note>
@@ -143,7 +150,7 @@ export function OfflineCopy() {
       </Note>
     );
   }
-  if (late) return <Note icon={CloudUpload}>{ticksToSend(toSend)}</Note>;
+  if (late) return <Note icon={CloudUpload}>{changesToSend(toSend)}</Note>;
   return null;
 }
 
@@ -233,8 +240,8 @@ function useKeeping({
   }, [mayKeep, spaceKey]);
 }
 
-const ticksToSend = (count: number) =>
-  `${count} ${count === 1 ? "tick" : "ticks"} to send`;
+const changesToSend = (count: number) =>
+  `${count} ${count === 1 ? "change" : "changes"} to send`;
 
 /** Longer than sending takes on an ordinary line, which needs no word. */
 const LATE_MS = 5000;
