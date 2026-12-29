@@ -6,7 +6,14 @@ import { z } from "zod";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap, unwrapRow } from "@/lib/db";
-import { day, id, parseForm, text } from "@/lib/forms";
+import {
+  day,
+  deletedMeanwhile,
+  type Failure,
+  id,
+  parseForm,
+  text,
+} from "@/lib/forms";
 
 const stop = z.object({ place: text(120), arrive_on: day });
 
@@ -21,7 +28,7 @@ export type StopSaved =
       /** The stop, and what it was before. Null when it is new. */
       stop: { id: string; was: { place: string; arrive_on: string } | null };
     }
-  | { ok: false; error: string };
+  | Failure;
 
 /**
  * Stretches the trip to take in a stop's arrival day, so adding "Paris, from
@@ -74,26 +81,20 @@ export async function updateStop(
       .select("trip_id, place, arrive_on")
       .eq("id", id.parse(stopId)),
   );
-  if (!was) {
-    return {
-      ok: false,
-      error: "Someone removed this stop, so it can’t be changed.",
-    };
-  }
-  unwrap(await client.from("stops").update(parsed.data).eq("id", stopId));
-  const longer = await stretchTrip(
-    spaceKey,
-    was.trip_id,
-    parsed.data.arrive_on,
-  );
-  after(() => locateTrip(spaceKey, was.trip_id));
-  refresh();
-  const { place, arrive_on } = was;
-  return {
+  if (!was) return deletedMeanwhile("stop");
+  const { trip_id, ...before } = was;
+  const changed: StopSaved = {
     ok: true,
-    longer,
-    stop: { id: stopId, was: { place, arrive_on } },
+    longer: null,
+    stop: { id: stopId, was: before },
   };
+  if (!parsed.changes) return changed;
+  unwrap(await client.from("stops").update(parsed.changes).eq("id", stopId));
+  const { arrive_on } = { ...before, ...parsed.changes };
+  changed.longer = await stretchTrip(spaceKey, trip_id, arrive_on);
+  after(() => locateTrip(spaceKey, trip_id));
+  refresh();
+  return changed;
 }
 
 const saved = z.object({

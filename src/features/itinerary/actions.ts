@@ -14,6 +14,7 @@ import {
   type ActionResult,
   blankable,
   day,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -72,12 +73,20 @@ export async function saveActivity(
   };
   const client = db(spaceKey);
   if (activityId) {
-    unwrap(
+    const { changes } = parsed;
+    if (!changes) return ok;
+    const kept = unwrap(
       await client
         .from("activities")
-        .update(plan)
-        .eq("id", id.parse(activityId)),
+        .update(
+          plan.entry === null && "entry" in changes
+            ? { ...changes, entry_ready: false }
+            : changes,
+        )
+        .eq("id", id.parse(activityId))
+        .select("id"),
     );
+    if (kept.length === 0) return deletedMeanwhile("plan");
   } else {
     const trip = await getTrip(spaceKey, tripId);
     // "Museum 2pm" with the time boxes left empty is a plan at 2 PM. A name
