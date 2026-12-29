@@ -364,6 +364,8 @@ export type Pet = {
   medication: string | null;
   vet: string | null;
   notes: string | null;
+  /** On a trip where nobody has said. Empty is with a sitter. */
+  usual_care?: PetCare | null;
   created_at: string;
 };
 

@@ -3,14 +3,24 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { frost } from "@/components/kit/day";
+import { lastSave } from "@/components/save-failed";
+import { copyShown, wasSlow } from "@/features/offline/shown-copy";
 import { cn } from "@/lib/utils";
-import { keptAs, savedHref, useSavedAt } from "./saved-copy";
-import { begin, isOutline } from "./underway";
+import { followGoing } from "./going";
+import { keptAs, savedAt, useSavedAt } from "./saved-copy";
+import { begin, isOutline, tellWorker } from "./underway";
 
 /** A page that opens sooner than this needs no answer of its own. */
 const AT_ONCE_MS = 150;
-/** After this long, say so and offer the copy on this device. */
+/** After this long the copy on this device opens instead. */
+const COPY_MS = 2500;
+/** The same where the page before was too slow as well. */
+const COPY_AGAIN_MS = 1000;
+/** After this long, say that the line is slow, where there is no copy. */
 const SLOW_MS = 5000;
+/** Where a tap leads, and the address it was made on. */
+type Going = { to: string; from: string; replaces?: boolean };
+
 /** How often it looks whether the page has taken its outline's place. */
 const LOOK_MS = 250;
 
@@ -19,22 +29,23 @@ const LOOK_MS = 250;
  * server first answers, and until then the old one stands there unchanged,
  * which on a slow line looks as if the tap did nothing.
  *
- * It listens to every link in the household's pages, so no screen has to
- * think of it. The outline of a page is not the page: as long as that is all
- * there is, the wait goes on, and so does the offer of the saved copy.
+ * It listens to every link in the household's pages, and to every page the
+ * app opens by itself, so no screen has to think of it. The outline of a page is not the page: as long as that is all
+ * there is, the wait goes on.
+ *
+ * On a weak signal nobody waits long: the saved copy opens by itself, and
+ * then brings itself up to date.
  */
 export function TapAnswer() {
-  const pathname = usePathname();
-  const search = useSearchParams();
-  const address = `${pathname}?${search}`;
-  const [going, setGoing] = useState<{ to: string; from: string } | null>(null);
-  const [wait, setWait] = useState<"none" | "moving" | "slow">("none");
+  const address = `${usePathname()}?${useSearchParams()}`;
+  const [going, setGoing] = useState<Going | null>(null);
+  const [wait, setWait] = useState<"none" | "moving" | "copy" | "slow">("none");
   // The tap led somewhere: the page is here now, or its outline is.
   if (going && going.from !== address) setGoing(null);
   const isComing = useComing(address);
   const waiting = going !== null || isComing;
-  const to = going?.to ?? keptAs(pathname, search);
-  const saved = useSavedAt(waiting && wait === "slow" ? to : null);
+  const wanted = going?.to ?? address;
+  const saved = useSavedAt(waiting && wait === "slow" ? wanted : null);
 
   useEffect(() => {
     const tapped = (event: MouseEvent) => {
@@ -49,34 +60,55 @@ export function TapAnswer() {
       if (to.pathname + to.search === location.pathname + location.search) {
         return;
       }
-      setGoing({ to: keptAs(to.pathname, to.searchParams), from: address });
+      setGoing({ to: to.pathname + to.search, from: address });
     };
     document.addEventListener("click", tapped);
     return () => document.removeEventListener("click", tapped);
   }, [address]);
 
-  // Before the address changes, which sets the worker to saving that page too.
-  const isGoing = going !== null;
-  useEffect(() => {
-    if (isGoing) tellWorker(true);
-  }, [isGoing]);
+  useEffect(
+    () =>
+      followGoing((to, way) => {
+        const next = to.pathname + to.search;
+        if (next === location.pathname + location.search) setGoing(null);
+        // Another way to look at this page is on screen already.
+        else if (keptIn(to) !== keptIn(new URL(location.href))) {
+          setGoing({ to: next, from: address, replaces: way === "replace" });
+        }
+      }),
+    [address],
+  );
 
   useEffect(() => {
     if (!waiting) return;
     const end = begin("taps");
-    const moving = setTimeout(() => {
-      setWait("moving");
-      tellWorker(true);
-    }, AT_ONCE_MS);
+    const moving = setTimeout(() => setWait("moving"), AT_ONCE_MS);
+    const copy = setTimeout(
+      () => setWait("copy"),
+      wasSlow() ? COPY_AGAIN_MS : COPY_MS,
+    );
     const slow = setTimeout(() => setWait("slow"), SLOW_MS);
     return () => {
       end();
-      tellWorker(false);
       clearTimeout(moving);
+      clearTimeout(copy);
       clearTimeout(slow);
       setWait("none");
     };
   }, [waiting]);
+
+  useEffect(() => {
+    // A copy that is only an outline would open itself for ever.
+    if (wait !== "copy" || (!going && copyShown())) return;
+    let current = true;
+    savedAt(wanted, { exactly: true }).then((at) => {
+      // Without what was just saved it would look as if that were lost.
+      if (current && at && at.getTime() > lastSave()) openCopy(going);
+    });
+    return () => {
+      current = false;
+    };
+  }, [wait, going, wanted]);
 
   if (!waiting || wait === "none") return null;
   return (
@@ -95,13 +127,13 @@ export function TapAnswer() {
         >
           Slow line
           {saved && (
-            // A full load on purpose: only that asks for the saved copy.
-            <a
-              href={savedHref(to)}
-              className="strip-add inline-flex min-h-11 shrink-0 items-center rounded-[0.8125rem] px-4"
+            <button
+              type="button"
+              onClick={() => openCopy(going)}
+              className="strip-add inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-[0.8125rem] px-4"
             >
               Show the saved copy
-            </a>
+            </button>
           )}
         </div>
       )}
@@ -125,7 +157,14 @@ function useComing(address: string): boolean {
   return there !== address;
 }
 
-/** The worker saves the other pages meanwhile. Not on a line she waits for. */
-function tellWorker(waiting: boolean) {
-  navigator.serviceWorker?.controller?.postMessage({ type: "wait", waiting });
+/** Loads the page in full, because only then can the worker give its copy. */
+function openCopy(going: Going | null) {
+  tellWorker({ type: "slow" });
+  // Already there: the address is right, but it shows an outline.
+  if (!going) location.reload();
+  else if (going.replaces) location.replace(going.to);
+  else location.assign(going.to);
 }
+
+const keptIn = ({ pathname, searchParams }: URL) =>
+  keptAs(pathname, searchParams);
