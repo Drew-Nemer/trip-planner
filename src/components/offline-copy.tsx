@@ -2,7 +2,12 @@
 
 import { CloudUpload, History, type LucideIcon, WifiOff } from "lucide-react";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { endCopy, useCopyShown } from "@/features/offline/shown-copy";
 import { waitingIn } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
@@ -39,6 +44,8 @@ const TRIP_PAGES = [
   routes.pets,
 ];
 
+const still = () => () => {};
+
 /**
  * Where the menu leads right now. It remembers which day and whose clothes
  * were looked at last, so the server doesn't know these addresses.
@@ -66,7 +73,13 @@ export function OfflineCopy() {
   const search = useSearchParams();
   const open = keptAs(usePathname(), search);
   const online = useConnected();
-  const asked = search.has(SAVED_PARAM);
+  // The copy was drawn before anybody asked for it, so it starts without this.
+  const isTakenOver = useSyncExternalStore(
+    still,
+    () => true,
+    () => false,
+  );
+  const asked = isTakenOver && search.has(SAVED_PARAM);
   const savedAt = useSavedAt(asked ? open : null);
   const toSend = waitingIn(useTicks(spaceKey).ticks).length;
   const late = useLasting(toSend > 0, LATE_MS);

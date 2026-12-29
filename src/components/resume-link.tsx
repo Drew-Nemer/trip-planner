@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
+import { tellWorker } from "@/features/support/underway";
 import { routes } from "@/lib/routes";
 
-const STORAGE_KEY = "last-space";
+export const LAST_SPACE = "last-space";
 const subscribe = () => () => {};
 
 /** The space last opened on this device, or null. */
 export function useLastSpace(): string | null {
   return useSyncExternalStore(
     subscribe,
-    () => localStorage.getItem(STORAGE_KEY),
+    () => localStorage.getItem(LAST_SPACE),
     () => null,
   );
 }
@@ -26,17 +27,21 @@ export function ResumeLink() {
 /** Remembers the open space so the landing page can link back to it. */
 export function RememberSpace({ spaceKey }: { spaceKey: string }) {
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, spaceKey);
+    localStorage.setItem(LAST_SPACE, spaceKey);
   }, [spaceKey]);
   return null;
 }
 
-/** Stops offering a space whose link no longer opens anything. */
+/**
+ * Stops offering a space whose link no longer opens anything, and throws away
+ * the pages of it that were kept here.
+ */
 export function ForgetSpace({ spaceKey }: { spaceKey: string }) {
   useEffect(() => {
-    if (localStorage.getItem(STORAGE_KEY) === spaceKey) {
-      localStorage.removeItem(STORAGE_KEY);
+    if (localStorage.getItem(LAST_SPACE) === spaceKey) {
+      localStorage.removeItem(LAST_SPACE);
     }
+    tellWorker({ type: "forget", household: routes.space(spaceKey) });
   }, [spaceKey]);
   return null;
 }
