@@ -35,6 +35,9 @@ import { OUTING, readOuting } from "./outing";
  * read from a connected mailbox later. HTML is accepted and stripped.
  */
 
+/** What a stay is called while its letter doesn't say. */
+export const NO_NAME = "Place to stay";
+
 /** One plan found in a confirmation, in the shape a plan is saved in. */
 export type ReadPlan = {
   title: string;
@@ -566,7 +569,7 @@ function readStay(text: string, around: Around): Reading {
         "m",
       ),
     ]) ??
-    "Place to stay";
+    NO_NAME;
 
   return {
     source: "a place to stay",

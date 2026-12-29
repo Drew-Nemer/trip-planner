@@ -2,6 +2,7 @@
 
 import { MapPin } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
+import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { findPlaces } from "@/features/places/find-actions";
 import type { KnownPlace } from "@/features/places/known";
 import type { PlaceValue } from "@/features/places/picking";
@@ -101,9 +102,7 @@ export function PlaceLine({
 
   return (
     <>
-      <p className="as-typed truncate px-1 text-[0.95rem] font-bold">
-        Where is {name}?
-      </p>
+      <h2 className={`${PANEL_TITLE} px-1`}>Where?</h2>
       <form
         className={styles.line}
         onSubmit={(event) => {
