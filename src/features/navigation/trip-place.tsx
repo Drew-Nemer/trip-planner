@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ComponentProps, useEffect, useSyncExternalStore } from "react";
 import { useToday } from "@/components/use-today";
+import { readStored, store } from "./storage";
 import {
   type Days,
   homePlace,
@@ -34,27 +35,6 @@ function subscribe(onChange: () => void) {
   return () => listeners.delete(onChange);
 }
 
-/** Reads and writes that shrug when a browser allows no storage. */
-function read(area: "localStorage" | "sessionStorage", key: string) {
-  try {
-    return window[area].getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(
-  area: "localStorage" | "sessionStorage",
-  key: string,
-  value: string,
-) {
-  try {
-    window[area].setItem(key, value);
-  } catch {
-    // Trips then open on what fits the moment every time.
-  }
-}
-
 const isLook = (value: unknown): value is Look =>
   typeof value === "string" && Object.hasOwn(LOOKS, value);
 
@@ -74,17 +54,17 @@ function parseKept(text: string | null): Kept {
  */
 export function keepPlace(tripId: string, change: Kept) {
   const key = placeKey(tripId);
-  const before = read("sessionStorage", key);
+  const before = readStored("sessionStorage", key);
   const text = JSON.stringify(keeping(parseKept(before), change));
   if (text === before) return;
-  write("sessionStorage", key, text);
-  if (change.look) write("localStorage", LOOK_KEY, change.look);
+  store("sessionStorage", key, text);
+  if (change.look) store("localStorage", LOOK_KEY, change.look);
   for (const listener of listeners) listener();
 }
 
 /** What is kept right now, for code that runs outside of drawing. */
 export function keptIn(tripId: string): Kept {
-  return parseKept(read("sessionStorage", placeKey(tripId)));
+  return parseKept(readStored("sessionStorage", placeKey(tripId)));
 }
 
 /** What someone was last looking at in this trip, on any of its pages. */
@@ -92,30 +72,43 @@ export function useKept(tripId: string): Kept {
   return parseKept(
     useSyncExternalStore(
       subscribe,
-      () => read("sessionStorage", placeKey(tripId)),
+      () => readStored("sessionStorage", placeKey(tripId)),
       () => null,
     ),
   );
 }
 
 /** How Trip itself was left, or null when it was not open yet. */
-export function useTripPlace(tripId: string): TripPlace | null {
-  const { look, days, ...kept } = useKept(tripId);
+export function placeIn({ look, days, ...kept }: Kept): TripPlace | null {
   return isLook(look) && days && readDays(String(days))
     ? { ...kept, look, days }
     : null;
 }
 
+export function useTripPlace(tripId: string): TripPlace | null {
+  return placeIn(useKept(tripId));
+}
+
+const lastLook = (): Look => {
+  const last = readStored("localStorage", LOOK_KEY);
+  return isLook(last) ? last : "path";
+};
+
+/** The address of what a trip opens on, for code that runs outside of drawing. */
+export function homeHref(
+  spaceKey: string,
+  trip: TripSpan,
+  today: string | null,
+  look: Look = lastLook(),
+): string {
+  return tripHref(spaceKey, trip.id, homePlace(trip, today, look));
+}
+
 /** The address of what a trip opens on. */
 export function useTripHome(spaceKey: string, trip: TripSpan): string {
   const today = useToday();
-  const last = useSyncExternalStore(
-    subscribe,
-    () => read("localStorage", LOOK_KEY),
-    () => null,
-  );
-  const look = isLook(last) ? last : "path";
-  return tripHref(spaceKey, trip.id, homePlace(trip, today, look));
+  const look = useSyncExternalStore(subscribe, lastLook, () => "path" as const);
+  return homeHref(spaceKey, trip, today, look);
 }
 
 /**
