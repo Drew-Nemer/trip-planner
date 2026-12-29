@@ -150,7 +150,7 @@ describe("isTripView", () => {
 describe("what the other areas open on", () => {
   it("takes the person and the day to Outfits", () => {
     expect(outfitsHref("key", "trip", { who: "sam", day: DAY })).toBe(
-      "/s/key/t/trip/outfits?who=sam#day-2027-01-02",
+      "/s/key/t/trip/outfits?who=sam&at=2027-01-02",
     );
     expect(outfitsHref("key", "trip", {})).toBe("/s/key/t/trip/outfits");
   });

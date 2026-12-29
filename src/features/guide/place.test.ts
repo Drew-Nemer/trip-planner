@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaHref, placeOf } from "./place";
+import { areaHref, isIn, placeOf } from "./place";
 
 const KEY = "k".repeat(32);
 const TRIP = "8e22aeb9-dcc4-4712-845d-fdb77f4ef3d2";
@@ -7,9 +7,10 @@ const TRIP = "8e22aeb9-dcc4-4712-845d-fdb77f4ef3d2";
 describe("placeOf", () => {
   it("knows each area of a trip from its address", () => {
     for (const area of [
-      "overview",
+      "trip",
       "plan",
       "calendar",
+      "overview",
       "outfits",
       "packing",
       "todos",
@@ -40,5 +41,22 @@ describe("placeOf", () => {
 
   it("is nowhere outside a household", () => {
     expect(placeOf("/")).toBeNull();
+  });
+});
+
+describe("isIn", () => {
+  it("lets a step about the trip stay on the look someone chose", () => {
+    for (const look of ["trip", "plan", "calendar"] as const) {
+      expect(isIn("trip", look)).toBe(true);
+    }
+    expect(isIn("trip", "overview")).toBe(false);
+    expect(isIn("trip", "packing")).toBe(false);
+    expect(isIn("trip", null)).toBe(false);
+  });
+
+  it("goes to the one screen every other step names", () => {
+    expect(isIn("plan", "plan")).toBe(true);
+    expect(isIn("plan", "calendar")).toBe(false);
+    expect(isIn("calendar", "trip")).toBe(false);
   });
 });

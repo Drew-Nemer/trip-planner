@@ -7,7 +7,7 @@ export { ChoiceCard } from "./choice-card";
 export { DARK_SCENE, type Frost, frost } from "./frost";
 export { HangerItem, HangerRail } from "./hanger-rail";
 export { LookCard, LookRow } from "./look-card";
-export { Letter, Tick, ToPack } from "./marks";
+export { Letter, Missing, Tick, ToPack } from "./marks";
 export { NamePlate } from "./name-plate";
 export { PackCount } from "./pack-count";
 export { PackShelf, ShelfThing } from "./pack-shelf";

@@ -104,14 +104,20 @@ export function tripHref(
   return `${page(spaceKey, tripId)}${text && `?${text}`}`;
 }
 
-/** Outfits, open on the same person's and at the shelf of the same day. */
+/**
+ * Outfits, open on the same person's and at the shelf of the same day. A wide
+ * screen puts what they wear that day on the stage.
+ */
 export function outfitsHref(
   spaceKey: string,
   tripId: string,
   { who, day }: Kept,
 ): string {
-  const query = who ? `?${new URLSearchParams({ who })}` : "";
-  return `${routes.outfits(spaceKey, tripId)}${query}${day ? `#day-${day}` : ""}`;
+  const query = new URLSearchParams();
+  if (who) query.set("who", who);
+  if (day) query.set("at", day);
+  const text = query.toString();
+  return `${routes.outfits(spaceKey, tripId)}${text && `?${text}`}`;
 }
 
 /**

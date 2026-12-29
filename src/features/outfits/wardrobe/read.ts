@@ -3,10 +3,13 @@ import { listActivities } from "@/features/itinerary/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
+import type { Stamp } from "@/lib/clock";
 import type { Activity, PackingItem, Person, Trip } from "@/lib/database.types";
 import { eachDay } from "@/lib/dates";
+import { visitorNow } from "@/lib/visitor-clock";
+import { minutesOf } from "../place";
 import { buildOutfitViews, getOutfitLinks, type OutfitView } from "../queries";
-import { type Shelf, shelvesFor } from "./shelves";
+import { nextLook, type Shelf, shelvesFor } from "./shelves";
 
 /** Everything the wardrobe draws, for one person at a time. */
 export type WardrobeProps = {
@@ -22,9 +25,16 @@ export type WardrobeProps = {
   packingItems: PackingItem[];
   outfits: OutfitView[];
   shelves: Shelf[];
-  /** The look in the dressing room next to it, when they stand together. */
-  dressing?: string;
+  /** The look that is on the stage, being dressed. */
+  dressing: string | null;
+  /** Everyone's next look: the one a stage opens with. */
+  next: Map<string | null, OutfitView>;
 };
+
+const momentOf = (now: Stamp) => ({
+  today: now.slice(0, 10),
+  minutes: minutesOf(now.slice(11)),
+});
 
 /**
  * Reads the wardrobe an address points at. Without a name in it, it is the
@@ -32,7 +42,7 @@ export type WardrobeProps = {
  */
 export async function readWardrobe(
   { spaceKey, tripId }: { spaceKey: string; tripId: string },
-  search: { who?: string; day?: string },
+  search: { look?: string; who?: string; day?: string; at?: string },
 ): Promise<WardrobeProps> {
   const [trip, links, packingItems, activities, people] = await Promise.all([
     getTrip(spaceKey, tripId),
@@ -43,11 +53,28 @@ export async function readWardrobe(
   ]);
   const outfits = buildOutfitViews(links, packingItems, activities);
   const days = eachDay(trip.start_date, trip.end_date);
+  const dressing = outfits.find(({ id }) => id === search.look) ?? null;
+  // A look on the stage hangs in the wardrobe of whoever wears it.
+  const who = dressing?.person_id ?? search.who;
   const person =
-    people.find(({ id }) => id === search.who) ??
+    people.find(({ id }) => id === who) ??
     people.find(({ id }) => outfits.some((look) => look.person_id === id)) ??
     people[0] ??
     null;
+  const shelves = (whose: Person | null) =>
+    shelvesFor({ days, outfits, activities, person: whose, people });
+  const stamp = await visitorNow();
+  const clock = stamp ? momentOf(stamp) : null;
+  // Coming from another day of the trip, "next" is counted from that day on.
+  const now =
+    search.at && days.includes(search.at) && search.at !== clock?.today
+      ? { today: search.at, minutes: 0 }
+      : clock;
+  const next = new Map<string | null, OutfitView>();
+  for (const one of people.length > 0 ? people : [null]) {
+    const look = nextLook(shelves(one), now);
+    if (look) next.set(one?.id ?? null, look);
+  }
   return {
     spaceKey,
     trip,
@@ -58,6 +85,8 @@ export async function readWardrobe(
     activities,
     packingItems,
     outfits,
-    shelves: shelvesFor({ days, outfits, activities, person, people }),
+    shelves: shelves(person),
+    dressing: dressing?.id ?? null,
+    next,
   };
 }

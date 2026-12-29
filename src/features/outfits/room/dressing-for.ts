@@ -14,6 +14,7 @@ import {
 } from "../actions";
 import { setPieceLook } from "../look-actions";
 import type { OutfitLinks } from "../queries";
+import type { Occasion } from "./for-plan";
 
 /**
  * Everything `<Dressing>` needs for one outfit, from what a trip's pages read
@@ -26,12 +27,15 @@ export function dressingFor({
   links,
   packingItems,
   people,
+  occasion,
 }: {
   spaceKey: string;
   outfit: Outfit;
   links: Pick<OutfitLinks, "items">;
   packingItems: PackingItem[];
   people: Person[];
+  /** What the look is for, where an empty one should begin with that. */
+  occasion?: Occasion | null;
 }) {
   const wearer = people.find((person) => person.id === outfit.person_id);
   return {
@@ -50,6 +54,7 @@ export function dressingFor({
     locked: outfit.locked,
     styling: outfit.styling,
     figure: wearer && figureOf(wearer.avatar),
+    occasion,
     onSwap: swapPieces.bind(null, spaceKey, outfit.id),
     onAdd: addPieces.bind(null, spaceKey, outfit.id),
     onKeepBoth: keepBothChoices.bind(null, spaceKey, outfit.id),

@@ -370,6 +370,7 @@ export function useDressing({
   /** Closes the lock when the look is ready, or opens it to change something. */
   const toggleLock = () => {
     step({ lock: { closed: locked, byHand: lockedByHand, opened } });
+    setPicked(null);
     setOpened(locked);
     keepLock(!locked);
   };
@@ -525,9 +526,9 @@ export function useDressing({
     setCoatOff,
     // Changing a piece, and going back a step.
     restyle,
-    // While it is locked, the lock itself is all there is to undo.
+    // While it is locked, opening the lock is all there is to do.
     undo: undoable &&
-      (!locked || "lock" in undoable.reversal) && {
+      !locked && {
         label: undoLabel(undoable.reversal),
         run: undo,
       },

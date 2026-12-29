@@ -95,12 +95,16 @@ export function TitleStrip({
   add?: ReactNode;
 }) {
   const isLong = turn !== undefined && letters > LONG_NAME;
-  const arrows = isLong
-    ? "always"
-    : scrolls ||
-        (turn && isTooWide(letters, turn, zoom ? ROOM_BY_SWITCH : ROOM))
-      ? "narrow"
-      : "small";
+  const isCut = [turn?.before, turn?.after].some(
+    (next) => next?.name && next.name.length > BESIDE_LETTERS,
+  );
+  const arrows =
+    isLong || isCut
+      ? "always"
+      : scrolls ||
+          (turn && isTooWide(letters, turn, zoom ? ROOM_BY_SWITCH : ROOM))
+        ? "narrow"
+        : "small";
   const strip = (
     <header
       data-wide
@@ -187,6 +191,8 @@ const ROOM = 175;
 const ROOM_BY_SWITCH = 140;
 /** Longer than this, a name needs its neighbours' room on a computer too. */
 const LONG_NAME = 14;
+/** Longer than this, the name next door would be cut off: an arrow says it. */
+const BESIDE_LETTERS = 9;
 
 /** Whether the names beside a long one would leave it cut off on a phone. */
 function isTooWide(letters: number, { before, after }: Turn, room: number) {

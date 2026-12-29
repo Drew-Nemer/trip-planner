@@ -12,13 +12,14 @@ import { ChoiceStack, KeepBoth } from "./choice-stack";
 import { Closet, PieceBar } from "./closet";
 import { useRoom } from "./dressing";
 import { DressingRail } from "./dressing-rail";
-import { LookLock } from "./look-lock";
+import { LookLock, Unlock } from "./look-lock";
+import { Nobody } from "./nobody";
 import styles from "./room.module.css";
 import { Scenery, type View } from "./scenery";
 import { WornTiles } from "./worn-tiles";
 
 /**
- * The dressing room: she stands on the podium in front of the window, what
+ * What happens in a `Room`: she stands on the podium in front of the window, what
  * she wears hangs as small pictures on the curtain beside her, and the rail
  * below holds what she could wear instead. Tapping always works. Pieces can
  * also be dragged: from the rail onto her, and off her to anywhere else.
@@ -27,7 +28,6 @@ export function DressingRoom({
   name,
   view = "mountains",
   weather,
-  wardrobe,
   children,
 }: {
   /** The look's name. */
@@ -35,8 +35,6 @@ export function DressingRoom({
   view?: View;
   /** What the weather will be, if it is known. */
   weather?: ReactNode;
-  /** The trip's looks, to stand beside her where there is room. */
-  wardrobe?: ReactNode;
   /** The strip on top. */
   children?: ReactNode;
 }) {
@@ -45,82 +43,106 @@ export function DressingRoom({
   const wide = useWide();
 
   return (
-    <DragArea onDrop={room.drop} className={styles.room}>
-      <div
-        className={styles.stage}
-        data-choices={room.looks.length > 1 ? "" : undefined}
-      >
-        <Scenery view={view} />
-        <DropTarget id="stage" className={`${styles.target} after:hidden!`}>
-          <div {...room.standProps} className={styles.figure}>
-            <OutfitFigure
-              pieces={room.onFigure}
-              label={`${name} look`}
-              styling={room.note}
-              figure={room.figure}
-            >
-              <FigureZones
-                onTap={(zone) => room.open(room.partAt(zone, "tap"))}
-                onSwipe={(zone, step) =>
-                  room.flipRack(room.partAt(zone, "swipe"), step)
-                }
-              />
-              <WornPieces
-                pieces={room.liftable}
-                onOpen={(piece) => room.pick(piece.id)}
-              />
-            </OutfitFigure>
+    <div className={styles.inside} data-locked={room.locked ? "" : undefined}>
+      <DragArea onDrop={room.drop} className={styles.inside}>
+        <div
+          className={styles.stage}
+          data-choices={room.looks.length > 1 ? "" : undefined}
+        >
+          <Scenery view={view} />
+          <DropTarget id="stage" className={`${styles.target} after:hidden!`}>
+            <div {...room.standProps} className={styles.figure}>
+              <Her name={name}>
+                <FigureZones
+                  onTap={(zone) => room.open(room.partAt(zone, "tap"))}
+                  onSwipe={(zone, step) =>
+                    room.flipRack(room.partAt(zone, "swipe"), step)
+                  }
+                />
+                <WornPieces
+                  pieces={room.liftable}
+                  onOpen={(piece) => room.pick(piece.id)}
+                />
+              </Her>
+            </div>
+          </DropTarget>
+          {!room.bare && <WornTiles on="curtain" className={styles.worn} />}
+          <LookLock className={styles.lockPlace} />
+          <div className={styles.besideHer}>
+            <ChoiceStack />
+            {weather}
           </div>
-        </DropTarget>
-        <WornTiles on="curtain" className={styles.worn} />
-        <LookLock className={styles.lockPlace} />
-        <div className={styles.besideHer}>
-          <ChoiceStack />
-          {weather}
+          {wide !== true && (
+            <div className={styles.actions}>
+              {room.undo && (
+                <button
+                  type="button"
+                  aria-label={room.undo.label}
+                  title={room.undo.label}
+                  className={`press ${frost("button")} ${styles.action}`}
+                  onClick={room.undo.run}
+                >
+                  <Undo2 className="size-[19px]" aria-hidden /> Undo
+                </button>
+              )}
+              {/* On the other side of the lock. */}
+              <KeepBoth className="ml-auto" />
+            </div>
+          )}
+          {wide !== false && (
+            <>
+              <KeepBoth className={styles.keepBoth} />
+              <PieceBar />
+            </>
+          )}
         </div>
+        {children}
         {wide !== true && (
-          <div className={styles.actions}>
-            {room.undo && (
-              <button
-                type="button"
-                aria-label={room.undo.label}
-                title={room.undo.label}
-                className={`press ${frost("button")} ${styles.action}`}
-                onClick={room.undo.run}
-              >
-                <Undo2 className="size-[19px]" aria-hidden /> Undo
-              </button>
-            )}
-            <KeepBoth />
-          </div>
-        )}
-        {wide !== false && (
           <>
-            <KeepBoth className={styles.keepBoth} />
-            <PieceBar />
+            <div className={styles.railPlace} inert={room.locked}>
+              <DressingRail rod="brass" />
+            </div>
+            <Unlock className={styles.unlock} />
           </>
         )}
+        {wide !== false && <Closet />}
+        <ol aria-label="Wearing" className="sr-only">
+          {SLOT_VALUES.flatMap((slot) => {
+            const here = wearing.filter((piece) => piece.slot === slot);
+            return here.length > 0
+              ? [
+                  <li key={slot}>
+                    {SLOTS[slot]}: {here.map((piece) => piece.name).join(", ")}
+                  </li>,
+                ]
+              : [];
+          })}
+        </ol>
+        <Hand worn={room.on} onChange={room.setInHand} />
+      </DragArea>
+    </div>
+  );
+}
+
+/** Her in the look, or her outline while there is none. */
+function Her({ name, children }: { name: string; children: ReactNode }) {
+  const { bare, onFigure, note, figure } = useRoom();
+  if (bare)
+    return (
+      <div className="relative aspect-[240/560] h-full">
+        <Nobody label={`${name}: nothing on yet`} />
+        {children}
       </div>
+    );
+  return (
+    <OutfitFigure
+      pieces={onFigure}
+      label={`${name} look`}
+      styling={note}
+      figure={figure}
+    >
       {children}
-      {wide !== true && (
-        <DressingRail rod="brass" className={styles.railPlace} />
-      )}
-      {wide !== false && <Closet />}
-      {wardrobe && <div className={styles.beside}>{wardrobe}</div>}
-      <ol aria-label="Wearing" className="sr-only">
-        {SLOT_VALUES.flatMap((slot) => {
-          const here = wearing.filter((piece) => piece.slot === slot);
-          return here.length > 0
-            ? [
-                <li key={slot}>
-                  {SLOTS[slot]}: {here.map((piece) => piece.name).join(", ")}
-                </li>,
-              ]
-            : [];
-        })}
-      </ol>
-      <Hand worn={room.on} onChange={room.setInHand} />
-    </DragArea>
+    </OutfitFigure>
   );
 }
 
