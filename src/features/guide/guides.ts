@@ -195,7 +195,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "trip",
         title: "Check the name and the day",
-        body: "It reads the booking for you. Fix anything it got wrong, then tap Add.",
+        body: "It reads the booking for you. Fix anything it got wrong, then tap Add. Several in one email? Each gets its own ticket, and the X leaves one out.",
       },
     ],
   },
@@ -296,6 +296,24 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap the plan, then its times",
         body: "Pick the day, turn the wheel for the time, and tap Done. Move, behind the three dots, does the same. You can undo it.",
+      },
+    ],
+  },
+  {
+    id: "running-late",
+    title: "Running late",
+    summary: "See what still works, and move the rest",
+    group: "trip",
+    steps: [
+      {
+        area: "plan",
+        title: "Tap Running late? on the day itself",
+        body: "It’s there while you’re at a plan, or nearly due at one, with more still to come. Say how late you are.",
+      },
+      {
+        area: "plan",
+        title: "See what still works",
+        body: "One tap moves the rest of the day, and you can undo it. Anything booked stays put: you see when you’d be there, and can call them.",
       },
     ],
   },
