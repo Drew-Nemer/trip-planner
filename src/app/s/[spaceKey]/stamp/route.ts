@@ -1,5 +1,4 @@
-import { readStamp } from "@/features/offline/read-stamp";
-import type { StampAnswer } from "@/features/offline/stamp";
+import { readStamps } from "@/features/offline/read-stamp";
 
 /** A few letters that change when anything in the household does. */
 export async function GET(
@@ -7,6 +6,7 @@ export async function GET(
   { params }: { params: Promise<{ spaceKey: string }> },
 ) {
   const { spaceKey } = await params;
-  const answer: StampAnswer = { stamp: await readStamp(spaceKey) };
-  return Response.json(answer, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(await readStamps(spaceKey), {
+    headers: { "Cache-Control": "no-store" },
+  });
 }

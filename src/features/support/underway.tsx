@@ -26,6 +26,9 @@ export function begin(what: keyof typeof underway) {
   };
 }
 
+/** How much is saved now. What each means is in `public/offline-sw.js`. */
+export type KeepWhen = "saved" | "opened" | "settled" | "leaving";
+
 /** What the worker in `public/sw.js` listens to. */
 type ForWorker =
   /** Somebody waits, so saving pages waits too. */
@@ -33,7 +36,7 @@ type ForWorker =
   /** The next page is wanted from its copy, not from the app. */
   | { type: "slow" }
   /** Save what is out of date, the open page first. */
-  | { type: "keep"; open: string; pages: string[]; only: boolean }
+  | { type: "keep"; open: string; pages: string[]; when: KeepWhen }
   /** Throw away what is kept of one household. */
   | { type: "forget"; household: string };
 
