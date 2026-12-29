@@ -180,7 +180,7 @@ function onDay(said: string, { plans, around }: Facts): string {
 }
 
 function worn(what: string | undefined, facts: Facts): string {
-  const { looks, around } = facts;
+  const { looks, around, people } = facts;
   const found = targetsFor(what ?? formatWeekday(around.near), looks, facts);
   if (typeof found === "string") return found;
   const dressed = found.flatMap((target) => {
@@ -190,9 +190,14 @@ function worn(what: string | undefined, facts: Facts): string {
   if (dressed.length === 0) {
     return `No look for ${what?.replace(/^(?:my|our) /i, "the ") ?? "that day"} yet.`;
   }
+  const isOfTwo = new Set(dressed.map(({ view }) => view.person_id)).size > 1;
   return inLines(dressed, ({ view, on }) => {
-    const [plan] = view.plans;
-    const to = plan?.title ?? view.name;
+    // One look may be for a whole evening: the plan asked about comes first.
+    const [asked] = what ? plansMeant(what, view.plans, around) : [];
+    const whose = people.find(({ id }) => id === view.person_id)?.name;
+    const to = [(asked ?? view.plans[0])?.title ?? view.name, isOfTwo && whose]
+      .filter(Boolean)
+      .join(", ");
     const pieces = on.map((piece) =>
       typeof piece === "string" ? { name: piece } : piece,
     );
