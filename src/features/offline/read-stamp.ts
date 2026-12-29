@@ -23,7 +23,8 @@ const SEEN: Record<Exclude<Tables, Unseen>, string> = {
   trips: "*",
   stops: "*",
   activities: "*",
-  travel_legs: "*",
+  // The shapes of roads are for the map alone, and they add up.
+  travel_legs: "origin, destination, minutes, meters",
   quiet_checks: "*",
   packing_items: "*",
   bags: "*",

@@ -75,6 +75,12 @@ export default function PrivacyPage() {
           . Your name, your link and your email address never do. Google Maps
           opens only when you tap a map or directions.
         </p>
+        <p>
+          When you open the map of a trip, your device asks{" "}
+          <Out href="https://openfreemap.org">OpenFreeMap</Out> for the piece of
+          the world you are looking at. It learns which area that is, and not
+          your plans or your name.
+        </p>
       </ReadingSection>
 
       <ReadingSection title="What stays on your phone">

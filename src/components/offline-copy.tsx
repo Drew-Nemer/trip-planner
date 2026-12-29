@@ -35,6 +35,7 @@ const AFTER_THE_LAST_SAVE_MS = 45_000;
 const TRIP_PAGES = [
   routes.trip,
   routes.board,
+  routes.map,
   routes.schedule,
   routes.outfits,
   routes.packing,

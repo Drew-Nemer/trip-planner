@@ -23,6 +23,7 @@ export const AREAS = [
   "todos",
   "path",
   "bookings",
+  "map",
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -50,7 +51,7 @@ export const MARKERS = [
   "plan-look",
   /** How far it is to bed, at the end of a day. */
   "plan-back",
-  /** The view button at the top of Trip: Path, Calendar and Bookings. */
+  /** The view button at the top of Trip: Path, Calendar, Map and Bookings. */
   "plan-view",
   /** The two magnifiers beside them, or at the bottom of a phone. */
   "plan-zoom",
@@ -960,6 +961,7 @@ function groupOf(area: Area): Guide["group"] {
     case "calendar":
     case "path":
     case "bookings":
+    case "map":
       return "trip";
     default:
       return area;
