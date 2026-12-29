@@ -1,12 +1,17 @@
 import {
   Backpack,
+  Box,
   Briefcase,
+  Footprints,
+  Gem,
   Handbag,
   type LucideIcon,
   Luggage,
   Package,
   ShoppingBag,
   Sparkles,
+  SquareDashed,
+  WalletMinimal,
 } from "lucide-react";
 import { Hanger } from "@/components/icons";
 import type { Bag, Person } from "@/lib/database.types";
@@ -28,6 +33,11 @@ export const BAG_KINDS = {
   handbag: { label: "Purse", icon: Handbag, pockets: [] },
   toiletry: { label: "Toiletry bag", icon: Sparkles, pockets: [] },
   garment: { label: "Garment bag", icon: Hanger, pockets: [] },
+  zip_bag: { label: "Zip bag", icon: SquareDashed, pockets: [] },
+  cube: { label: "Packing cube", icon: Box, pockets: [] },
+  pouch: { label: "Pouch", icon: WalletMinimal, pockets: [] },
+  shoe_bag: { label: "Shoe bag", icon: Footprints, pockets: [] },
+  jewelry: { label: "Jewelry case", icon: Gem, pockets: [] },
   other: { label: "Something else", icon: Package, pockets: [] },
 } satisfies Record<
   string,
@@ -39,6 +49,55 @@ export const BAG_KIND_VALUES = Object.keys(BAG_KINDS) as [
   BagKind,
   ...BagKind[],
 ];
+
+/** The small bags that go inside a big one, in the order they are offered. */
+export const ORGANIZERS = [
+  "zip_bag",
+  "cube",
+  "pouch",
+  "shoe_bag",
+  "jewelry",
+  "toiletry",
+] as const satisfies BagKind[];
+
+/** Whether it is a bag to sort with, which holds things and never bags. */
+export function isOrganizer(bag: Pick<Bag, "kind">): boolean {
+  const kind = readKind(bag.kind);
+  return ORGANIZERS.some((one) => one === kind);
+}
+
+/** A bag that is coming, and the one it lies in when it does. */
+export type BagOnTrip = Bag & { inside: string | null };
+
+/**
+ * The bags of a trip, each with the bag it lies in. That goes one deep: only
+ * a small bag lies in another, and never in a small one. A bag whose kind was
+ * changed since goes by itself, so its things are always in sight.
+ */
+export function asPacked(
+  bags: Bag[],
+  coming: { bag_id: string; inside: string | null }[],
+): BagOnTrip[] {
+  const around = new Map(coming.map((row) => [row.bag_id, row.inside]));
+  const here = bags.filter((bag) => around.has(bag.id));
+  return here.map((bag) => {
+    const inside = here.find((one) => one.id === around.get(bag.id));
+    const fits = inside && isOrganizer(bag) && !isOrganizer(inside);
+    return { ...bag, inside: fits ? inside.id : null };
+  });
+}
+
+/** The bags that go by themselves. */
+export const standing = (bags: BagOnTrip[]) =>
+  bags.filter((bag) => !bag.inside);
+
+/** The bags that lie in this one. */
+export const insideOf = (bags: BagOnTrip[], id: string) =>
+  bags.filter((bag) => bag.inside === id);
+
+/** A bag and the ones in it: what is in those is in the bag. */
+export const withInside = (bags: BagOnTrip[], id: string) =>
+  new Set([id, ...insideOf(bags, id).map((bag) => bag.id)]);
 
 /**
  * A bag's own colour, so two suitcases can be told apart. These are colours
@@ -71,6 +130,11 @@ const KIND_WORDS: [BagKind, RegExp][] = [
   ["tote", /tote|beach bag/],
   ["handbag", /purse|handbag|clutch|crossbody|shoulder bag/],
   ["toiletry", /toiletr|dopp|wash ?bag|make-?up|cosmetic/],
+  ["zip_bag", /zip[- ]?(lock|loc\b|bag)|liquids/],
+  ["cube", /\bcubes?\b/],
+  ["shoe_bag", /shoe ?(bag|pouch)/],
+  ["jewelry", /jewel/],
+  ["pouch", /pouch/],
   ["garment", /garment|suit bag|dress bag/],
   ["suitcase", /suitcase|luggage|checked|case\b/],
 ];
@@ -79,14 +143,6 @@ const KIND_WORDS: [BagKind, RegExp][] = [
 export function guessBagKind(name: string): BagKind {
   const text = name.toLowerCase();
   return KIND_WORDS.find(([, words]) => words.test(text))?.[0] ?? "suitcase";
-}
-
-/** "Carry-on", or "Carry-on 2" when there is one by that name already. */
-export function freeName(name: string, taken: readonly string[]): string {
-  const known = new Set(taken.map((one) => one.trim().toLowerCase()));
-  let free = name;
-  for (let n = 2; known.has(free.toLowerCase()); n++) free = `${name} ${n}`;
-  return free;
 }
 
 /**
@@ -103,6 +159,36 @@ export function readKind(kind: string): BagKind {
 
 export function bagKind(bag: Pick<Bag, "kind">) {
   return BAG_KINDS[readKind(bag.kind)];
+}
+
+/** What a new one is made in, so that a few of them can be told apart. */
+const NEW_COLORS: Partial<Record<BagKind, (BagColor | null)[]>> = {
+  cube: ["blue", "rose", "teal", "olive", "plum", "grey", "brown", "black"],
+  toiletry: ["olive", "rose", "blue", "plum", "teal", "brown", "grey"],
+  pouch: ["brown", "teal", "rose", "olive", "blue", "plum", "grey"],
+  jewelry: ["plum", "blue", "rose", "teal", "black"],
+};
+
+/**
+ * A new bag made with one tap: named after its kind, "Packing cube 2" when
+ * there is one already, in a colour none of that kind has yet.
+ */
+export function newBag(
+  kind: BagKind,
+  saved: Pick<Bag, "name" | "kind" | "color">[],
+) {
+  const { label, pockets } = BAG_KINDS[kind];
+  const names = new Set(saved.map((bag) => bag.name.toLowerCase()));
+  let name: string = label;
+  for (let at = 2; names.has(name.toLowerCase()); at++) name = `${label} ${at}`;
+  const colors = NEW_COLORS[kind] ?? [null];
+  const used = new Set(
+    saved
+      .filter((bag) => readKind(bag.kind) === kind)
+      .map((bag) => bag.color as BagColor | null),
+  );
+  const color = colors.find((one) => !used.has(one)) ?? colors[0];
+  return { name, kind, color, pockets: [...pockets] };
 }
 
 /** The colour to draw a bag's picture in; plain ink when none is chosen. */
@@ -131,13 +217,23 @@ export function bagOwner(bag: Bag, people: Person[]): string | null {
   return people.find((person) => person.id === bag.person_id)?.name ?? null;
 }
 
-/** Bags in the order they are shown: each person's, then shared, by name. */
-export function sortBags(bags: Bag[], people: Person[]): Bag[] {
+/**
+ * Bags in the order they are shown: each person's, then shared, by name, and
+ * right after a bag the ones that lie in it.
+ */
+export function sortBags<Some extends Bag & { inside?: string | null }>(
+  bags: Some[],
+  people: Person[],
+): Some[] {
   const rank = (bag: Bag) => {
     const index = people.findIndex((person) => person.id === bag.person_id);
     return index === -1 ? people.length : index;
   };
-  return [...bags].sort(
+  const sorted = [...bags].sort(
     (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name),
   );
+  const isIn = (bag: Some, around: Some) => bag.inside === around.id;
+  return sorted
+    .filter((bag) => !sorted.some((around) => isIn(bag, around)))
+    .flatMap((bag) => [bag, ...sorted.filter((one) => isIn(one, bag))]);
 }

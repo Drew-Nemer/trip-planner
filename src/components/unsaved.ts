@@ -1,7 +1,6 @@
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-/** One with `data-saves-itself` is never waiting to be saved. */
-const FIELDS = ":is(input, textarea, select):not([data-saves-itself])";
+const FIELDS = "input, textarea, select";
 /** Boxes that are ticked. What they stand for never changes, only the tick. */
 const TICKED = new Set(["checkbox", "radio"]);
 /** Dictated and pasted words come without a key or a tap in the field. */

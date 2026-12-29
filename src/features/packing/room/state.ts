@@ -1,5 +1,5 @@
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
-import { sortBags } from "../bags";
+import { type BagOnTrip, sortBags, standing } from "../bags";
 import {
   type PackingShow,
   type PackingSort,
@@ -53,13 +53,17 @@ export type RoomQuery = Partial<
  */
 export function bagFor(
   personId: string,
-  bags: Pick<Bag, "id" | "person_id">[],
+  bags: Pick<BagOnTrip, "id" | "person_id" | "inside">[],
   items: Pick<PackingItem, "bag_id">[],
 ): string {
   const inside = (id: string) =>
-    items.filter((item) => item.bag_id === id).length;
+    items.filter(
+      ({ bag_id }) =>
+        bag_id === id ||
+        bags.some((bag) => bag.inside === id && bag.id === bag_id),
+    ).length;
   const [fullest] = bags
-    .filter((bag) => bag.person_id === personId)
+    .filter((bag) => bag.person_id === personId && !bag.inside)
     .sort((a, b) => inside(b.id) - inside(a.id));
   return fullest?.id ?? ALL_BAGS;
 }
@@ -119,13 +123,13 @@ export function roomQuery(state: RoomState): string {
   return text ? `?${text}` : "";
 }
 
-/** All bags first, then each bag that is coming, in the order they stand. */
+/** All bags first, then each one that goes by itself, in the order they stand. */
 export function stopsOf(
-  bags: Bag[],
+  bags: BagOnTrip[],
   people: Person[],
 ): { id: string; name: string }[] {
   return [
     { id: ALL_BAGS, name: "All bags" },
-    ...sortBags(bags, people).map(({ id, name }) => ({ id, name })),
+    ...sortBags(standing(bags), people).map(({ id, name }) => ({ id, name })),
   ];
 }

@@ -14,6 +14,7 @@ import { saved } from "@/components/save-failed";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { addThings, removeItems, restoreItems } from "../actions";
+import type { BagOnTrip } from "../bags";
 import { parseQuickAdd, type QuickItem } from "../quick-add";
 import { placeOf, usePacking } from "../selection";
 import { typedAs } from "../starters";
@@ -46,9 +47,9 @@ export type Typing = {
   /** New things it could mean, the words themselves first. */
   offers: string[];
   /** Where it goes, and everywhere it could. */
-  into: Bag | null;
+  into: BagOnTrip | null;
   setInto: (bag: Bag | null) => void;
-  places: Bag[];
+  places: BagOnTrip[];
   /** Whose it will be, and everyone to choose from while that is open. */
   who: string;
   setWho: (who: string) => void;
@@ -65,7 +66,7 @@ export type Typing = {
  * Typing things into a bag, or onto the whole list. It looks for what is typed
  * and offers to add it at the same time, because "belt" can mean either.
  */
-export function useTyping(bag: Bag | null, people: Person[]): Typing {
+export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
   const { spaceKey, tripId, items, bags, leg, show, say } = usePacking();
   const { state } = useRoom();
   const [open, setOpen] = useState(false);
@@ -114,7 +115,7 @@ export function useTyping(bag: Bag | null, people: Person[]): Typing {
   const [thing] = parseQuickAdd(words);
 
   function sorted(things: QuickItem[]) {
-    const parts = new Map<Bag | null, QuickItem[]>();
+    const parts = new Map<BagOnTrip | null, QuickItem[]>();
     for (const one of things) {
       const to = placeFor(one.name);
       parts.set(to, [...(parts.get(to) ?? []), one]);

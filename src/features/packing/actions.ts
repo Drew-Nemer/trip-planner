@@ -29,9 +29,10 @@ import {
   BAG_KIND_VALUES,
   BAG_KINDS,
   type BagKind,
-  freeName,
   guessBagKind,
+  isOrganizer,
   MAX_POCKETS,
+  newBag,
   parsePockets,
 } from "./bags";
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
@@ -538,47 +539,6 @@ export async function saveBag(
   return ok;
 }
 
-/**
- * A new bag with one tap: named after its kind, "Carry-on" and then
- * "Carry-on 2", with that kind's pockets, and belonging to whoever holds this
- * device. With a trip it comes along at once.
- */
-export async function addBagOfKind(
-  spaceKey: string,
-  kind: BagKind,
-  tripId: string | null,
-): Promise<Pick<Bag, "id" | "name">> {
-  const { label, pockets } = BAG_KINDS[z.enum(BAG_KIND_VALUES).parse(kind)];
-  const client = db(spaceKey);
-  const [space, trip, me, people, bags] = await Promise.all([
-    getSpace(spaceKey),
-    tripId ? getTrip(spaceKey, tripId) : null,
-    getMe(spaceKey),
-    listPeople(spaceKey),
-    client.from("bags").select("name").then(unwrap),
-  ]);
-  const owner = me ?? (people.length === 1 ? people[0] : null);
-  const bag = unwrapRow(
-    await client
-      .from("bags")
-      .insert({
-        space_id: space.id,
-        person_id: owner?.id ?? null,
-        name: freeName(
-          label,
-          bags.map((one) => one.name),
-        ),
-        kind,
-        pockets,
-      })
-      .select("id, name")
-      .single(),
-  );
-  if (trip) await placeIn(spaceKey, trip, { bagId: bag.id });
-  refresh();
-  return bag;
-}
-
 const bagChanges = z
   .object({
     name: text(40),
@@ -642,20 +602,120 @@ export async function changeBag(
   refresh();
 }
 
-/** Brings a saved bag on this trip. */
+/**
+ * Makes a bag with one tap, named after its kind. With a trip it comes along:
+ * on its own, or in a bag that is coming. It belongs to whoever holds this
+ * device, unless an owner is given.
+ */
+export async function makeBag(
+  spaceKey: string,
+  tripId: string | null,
+  kind: BagKind,
+  { inside = null, owner }: { inside?: string | null; owner?: string | null } = {},
+): Promise<Pick<Bag, "id" | "name">> {
+  const client = db(spaceKey);
+  const [space, trip, me, people, saved] = await Promise.all([
+    getSpace(spaceKey),
+    tripId ? getTrip(spaceKey, tripId) : null,
+    getMe(spaceKey),
+    listPeople(spaceKey),
+    client.from("bags").select("name, kind, color").then(unwrap),
+  ]);
+  const holder = me ?? (people.length === 1 ? people[0] : null);
+  const bag = unwrapRow(
+    await client
+      .from("bags")
+      .insert({
+        ...newBag(z.enum(BAG_KIND_VALUES).parse(kind), saved),
+        person_id: id
+          .nullable()
+          .parse(owner === undefined ? (holder?.id ?? null) : owner),
+        space_id: space.id,
+      })
+      .select("id, name")
+      .single(),
+  );
+  if (trip) {
+    unwrap(
+      await client.from("trip_bags").insert({
+        trip_id: trip.id,
+        bag_id: bag.id,
+        space_id: trip.space_id,
+        inside: await bagAround(spaceKey, trip.id, inside),
+      }),
+    );
+  }
+  refresh();
+  return bag;
+}
+
+/** The bag small ones can go in: a big one that is coming on this trip. */
+async function bagAround(
+  spaceKey: string,
+  tripId: string,
+  inside: string | null,
+): Promise<string | null> {
+  if (!inside) return null;
+  const client = db(spaceKey);
+  const [bags, coming] = await Promise.all([
+    client.from("bags").select("id, kind").eq("id", id.parse(inside)),
+    client
+      .from("trip_bags")
+      .select("bag_id")
+      .eq("trip_id", tripId)
+      .eq("bag_id", inside),
+  ]);
+  const [bag] = unwrap(bags);
+  return bag && !isOrganizer(bag) && unwrap(coming).length > 0 ? bag.id : null;
+}
+
+/** Brings a saved bag on this trip, on its own or in one that is coming. */
 export async function bringBag(
   spaceKey: string,
   tripId: string,
   bagId: string,
+  inside: string | null = null,
 ) {
   const trip = await getTrip(spaceKey, tripId);
   await placeIn(spaceKey, trip, { bagId: id.parse(bagId) });
+  if (inside) await putBagIn(spaceKey, tripId, [bagId], inside);
+  else refresh();
+}
+
+/**
+ * Puts bags in another one, with everything in them, or takes them out again
+ * to go by themselves. Only the small bags to sort with go in a bag.
+ */
+export async function putBagIn(
+  spaceKey: string,
+  tripId: string,
+  bagIds: string[],
+  inside: string | null,
+) {
+  const client = db(spaceKey);
+  const small = unwrap(
+    await client
+      .from("bags")
+      .select("id, kind")
+      .in("id", z.array(id).min(1).max(50).parse(bagIds)),
+  )
+    .filter(isOrganizer)
+    .map((bag) => bag.id);
+  const around = await bagAround(spaceKey, id.parse(tripId), inside);
+  unwrap(
+    await client
+      .from("trip_bags")
+      .update({ inside: around })
+      .eq("trip_id", tripId)
+      .in("bag_id", small),
+  );
   refresh();
 }
 
 /**
- * Leaves a bag at home for this trip. The bag stays saved, and what was in
- * it for this trip goes back to "not in a bag yet".
+ * Leaves a bag at home for this trip. The bag stays saved. What was in it for
+ * this trip goes in the bag it was lying in, or else back to "not in a bag
+ * yet", and the small bags that lay in it go by themselves.
  */
 export async function leaveBagBehind(
   spaceKey: string,
@@ -663,13 +723,7 @@ export async function leaveBagBehind(
   bagId: string,
 ) {
   const client = db(spaceKey);
-  unwrap(
-    await client
-      .from("packing_items")
-      .update(NO_BAG)
-      .eq("trip_id", id.parse(tripId))
-      .eq("bag_id", id.parse(bagId)),
-  );
+  await emptyBag(spaceKey, id.parse(bagId), [id.parse(tripId)]);
   unwrap(
     await client
       .from("trip_bags")
@@ -678,6 +732,37 @@ export async function leaveBagBehind(
       .eq("bag_id", bagId),
   );
   refresh();
+}
+
+/** Puts what is in a bag on these trips in the one around it, or in none. */
+async function emptyBag(spaceKey: string, bagId: string, tripIds: string[]) {
+  const client = db(spaceKey);
+  const packed = unwrap(
+    await client
+      .from("trip_bags")
+      .select("trip_id, inside")
+      .eq("bag_id", bagId)
+      .in("trip_id", tripIds),
+  );
+  const around = new Map(packed.map((row) => [row.trip_id, row.inside]));
+  const into = [...new Set(packed.flatMap((row) => row.inside ?? []))];
+  const bags =
+    into.length > 0
+      ? unwrap(await client.from("bags").select("id, name").in("id", into))
+      : [];
+  for (const bag of [...bags, null]) {
+    const trips = tripIds.filter(
+      (trip) => (around.get(trip) ?? null) === (bag?.id ?? null),
+    );
+    if (trips.length === 0) continue;
+    unwrap(
+      await client
+        .from("packing_items")
+        .update(bag ? { bag_id: bag.id, bag: bag.name, pocket: null } : NO_BAG)
+        .eq("bag_id", bagId)
+        .in("trip_id", trips),
+    );
+  }
 }
 
 /** A deleted bag, with the trips it was on and what was in it. */
@@ -691,8 +776,9 @@ type DeletedBag = {
 
 /**
  * Deletes a bag, and gives back what it takes to undo that. On trips still to
- * come its things go back to "not in a bag"; trips that are over keep the
- * bag's name as words, so an old list still reads the way it was packed.
+ * come its things go in the bag around it or back to "not in a bag"; trips
+ * that are over keep the bag's name as words, so an old list still reads the
+ * way it was packed.
  */
 export async function deleteBag(
   spaceKey: string,
@@ -719,15 +805,10 @@ export async function deleteBag(
     client.from("trips").select("id").gte("end_date", yesterday).then(unwrap),
   ]);
   if (current.length > 0) {
-    unwrap(
-      await client
-        .from("packing_items")
-        .update(NO_BAG)
-        .eq("bag_id", bagId)
-        .in(
-          "trip_id",
-          current.map((trip) => trip.id),
-        ),
+    await emptyBag(
+      spaceKey,
+      bagId,
+      current.map((trip) => trip.id),
     );
   }
   // The link on the remaining items empties itself when the bag goes.
