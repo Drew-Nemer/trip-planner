@@ -46,6 +46,8 @@ export const MARKERS = [
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
+  /** "+ Look" on a plan, or whoever stands on it. */
+  "plan-look",
   /** How far it is to bed, at the end of a day. */
   "plan-back",
   /** The view button at the top of Trip: Path, Calendar and Bookings. */
@@ -374,6 +376,7 @@ export const HOW_TOS: Guide[] = [
     group: "trip",
     steps: [
       {
+        target: "plan-look",
         area: "plan",
         title: "Tap “+ Look” on a plan",
         body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. Tap whoever stands on a plan to change it.",
