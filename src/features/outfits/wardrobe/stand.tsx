@@ -86,12 +86,26 @@ const Rod = () => <span className={styles.rod} />;
 const Subject = ({ object }: { object: StaticImageData | null }) =>
   object && <Image src={object} alt="" className={styles.subject} />;
 
-/** Nothing to wear yet: an empty hanger on a short rail. */
-const Hanger = ({ object }: { object: StaticImageData | null }) => (
+/**
+ * Nothing to wear yet: an empty hanger on a short rail. For someone who has
+ * no looks at all, a plus on it says that a tap starts one.
+ */
+const Hanger = ({
+  object,
+  plus = false,
+}: {
+  object: StaticImageData | null;
+  plus?: boolean;
+}) => (
   <>
     <Rod />
     <span className={styles.hanger}>
       <HangerDrawing />
+      {plus && (
+        <span className={styles.plus}>
+          <Plus className="size-5" strokeWidth={2.4} aria-hidden />
+        </span>
+      )}
     </span>
     <Subject object={object} />
   </>
@@ -243,6 +257,7 @@ export function EmptyStand({
   plan,
   object,
   wearer,
+  isFirst = false,
   told,
 }: {
   stand: Stand;
@@ -251,6 +266,8 @@ export function EmptyStand({
   object: StaticImageData | null;
   /** Whose shelf it is. */
   wearer: Person | null;
+  /** They have no looks yet, so this may be the first hanger they see. */
+  isFirst?: boolean;
   told?: ReactNode;
 }) {
   return (
@@ -273,7 +290,7 @@ export function EmptyStand({
         }
         className={styles.look}
       >
-        <Hanger object={object} />
+        <Hanger object={object} plus={isFirst} />
       </ToLook>
       {told && <p className={styles.told}>{told}</p>}
       <Plate name={stand.name} empty />
