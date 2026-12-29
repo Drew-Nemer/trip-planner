@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { keepCopy } from "@/features/copies/keep";
 import { getSpace } from "@/features/spaces/queries";
 import { daysBetween } from "@/lib/dates";
 import { db, unwrap, unwrapRow } from "@/lib/db";
@@ -86,7 +87,9 @@ export async function updateTrip(
   return ok;
 }
 
+/** Deletes a trip. A copy is kept first, so the list can offer Undo. */
 export async function deleteTrip(spaceKey: string, tripId: string) {
+  const kept = await keepCopy(spaceKey, "before deleting a trip");
   unwrap(await db(spaceKey).from("trips").delete().eq("id", id.parse(tripId)));
-  redirect(routes.space(spaceKey));
+  redirect(kept ? routes.deleted(spaceKey, tripId) : routes.space(spaceKey));
 }

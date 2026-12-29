@@ -176,8 +176,8 @@ export default async function PackingPage({ params, searchParams }: Props) {
               className={`${frost("open")} mx-auto max-w-md space-y-3 rounded-[22px] p-5`}
             >
               <p>
-                Nothing on the list yet. Add things one by one, or start from
-                what most people bring.
+                Nothing on the list yet. Add things one by one with the + at the
+                top, or start from what most people bring.
               </p>
               <ActionButton
                 action={addBasics.bind(null, spaceKey, tripId, starterFor)}

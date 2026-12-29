@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ACTIVITY_CATEGORY_VALUES } from "@/features/itinerary/categories";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
-import { db, unwrap } from "@/lib/db";
+import { db, unwrap, unwrapRow } from "@/lib/db";
 import { day, text, time } from "@/lib/forms";
 
 const plan = z.object({
@@ -29,12 +29,13 @@ const plan = z.object({
  * Saves the plans read from a confirmation, as booked. A plan that is
  * already there with the same confirmation number, on the same day, is
  * filled in rather than added a second time, so pasting twice is harmless.
+ * Returns the plans that are new, so they can be taken back.
  */
 export async function addReadPlans(
   spaceKey: string,
   tripId: string,
   plans: unknown,
-) {
+): Promise<{ added: string[] }> {
   const read = z.array(plan).min(1).max(8).parse(plans);
   const trip = await getTrip(spaceKey, tripId);
   const client = db(spaceKey);
@@ -45,6 +46,7 @@ export async function addReadPlans(
       .eq("trip_id", trip.id)
       .not("confirmation", "is", null),
   );
+  const added: string[] = [];
   for (const found of read) {
     const already = existing.find(
       (other) =>
@@ -58,16 +60,22 @@ export async function addReadPlans(
         await client.from("activities").update(found).eq("id", already.id),
       );
     } else {
-      unwrap(
-        await client.from("activities").insert({
-          ...found,
-          status: "booked",
-          trip_id: trip.id,
-          space_id: trip.space_id,
-        }),
+      const { id } = unwrapRow(
+        await client
+          .from("activities")
+          .insert({
+            ...found,
+            status: "booked",
+            trip_id: trip.id,
+            space_id: trip.space_id,
+          })
+          .select("id")
+          .single(),
       );
+      added.push(id);
     }
   }
   after(() => locateTrip(spaceKey, trip.id));
   refresh();
+  return { added };
 }
