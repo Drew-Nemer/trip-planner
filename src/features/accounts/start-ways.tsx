@@ -26,6 +26,7 @@ export async function StartWays() {
     <>
       <SignInNotice />
       <div className={styles.ways}>
+        {google && <GoogleWay again />}
         <ResumeLinks />
         {google && <GoogleWay />}
         <StartPlanning>

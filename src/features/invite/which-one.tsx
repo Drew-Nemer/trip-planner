@@ -23,6 +23,7 @@ export function WhichOne({
   people,
   guest,
   google,
+  failed,
   onJoin,
 }: {
   /** Everyone there, with their figure already drawn. */
@@ -31,6 +32,8 @@ export function WhichOne({
   guest: string | null;
   /** Whether signing in with Google can be offered. */
   google: boolean;
+  /** They tried to, and it did not finish. */
+  failed: boolean;
   onJoin: (formData: FormData) => Promise<ActionResult>;
 }) {
   const { pending, error, setError, onSubmit } = useFormSave(onJoin);
@@ -104,7 +107,7 @@ export function WhichOne({
           />
         </CrowdRow>
         <div className="px-3.5 pb-2">
-          {error && (
+          {(error || failed) && (
             <p
               role="alert"
               className={cn(
@@ -112,7 +115,8 @@ export function WhichOne({
                 "mb-3 rounded-xl px-3.5 py-2 text-sm font-semibold text-clay",
               )}
             >
-              {error}
+              {error ??
+                "Signing in didn’t finish. You can try again, or just open the trip."}
             </p>
           )}
           {google ? (
@@ -123,7 +127,11 @@ export function WhichOne({
                 value="google"
                 className={SCENE_BUTTON}
               >
-                {pending ? "One moment…" : "Continue with Google"}
+                {pending
+                  ? "One moment…"
+                  : failed
+                    ? "Try again"
+                    : "Continue with Google"}
               </button>
               <button
                 type="submit"

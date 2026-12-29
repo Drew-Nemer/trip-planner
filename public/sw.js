@@ -54,6 +54,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Coming back from Google. Asked for by a page's helper such as this one,
+  // Safari may leave out the cookies, and without them nobody is signed in.
+  if (url.pathname.startsWith("/auth/")) return;
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/scenery/") ||

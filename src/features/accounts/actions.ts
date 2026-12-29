@@ -16,6 +16,7 @@ import { id } from "@/lib/forms";
 import { tellAccount } from "./agree-on-me";
 import { saveSpace } from "./save";
 import {
+  forReturn,
   OWN_SPACES,
   ownSpaces,
   PENDING_SPACE,
@@ -41,14 +42,17 @@ async function goToGoogle(client: AccountClient): Promise<never> {
   redirect(data.url);
 }
 
-/** For a cookie that is needed only until Google sends the person back. */
-const whileAway = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: SIGN_IN_PATH,
-  maxAge: 10 * 60,
-});
+/**
+ * Keeps what the return page needs once Google sends the person back. Only
+ * the newest sign-in counts, so what one before it left behind goes.
+ */
+async function rememberWhileAway(name: string, value: string) {
+  const jar = await cookies();
+  for (const old of [PENDING_SPACE, OWN_SPACES]) {
+    if (old !== name) jar.delete({ name: old, path: SIGN_IN_PATH });
+  }
+  jar.set(name, value, forReturn(10 * 60));
+}
 
 /**
  * Signs in from the start page, to get back to trips saved earlier. `own`
@@ -56,7 +60,7 @@ const whileAway = () => ({
  * has none saved yet.
  */
 export async function continueWithGoogle(own?: unknown) {
-  (await cookies()).set(OWN_SPACES, ownSpaces(own), whileAway());
+  await rememberWhileAway(OWN_SPACES, ownSpaces(own));
   await goToGoogle(await accountClient());
 }
 
@@ -73,11 +77,7 @@ export async function saveSpaceToAccount(spaceKey: string, backTo?: unknown) {
     refresh();
     return;
   }
-  (await cookies()).set(
-    PENDING_SPACE,
-    pendingSave(spaceKey, backTo),
-    whileAway(),
-  );
+  await rememberWhileAway(PENDING_SPACE, pendingSave(spaceKey, backTo));
   await goToGoogle(client);
 }
 
