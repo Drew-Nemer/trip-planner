@@ -537,7 +537,7 @@ export function DayScene({
   facts,
   sun,
   first,
-  saysHow,
+  firstSteps,
   weather,
   above,
   below,
@@ -551,8 +551,8 @@ export function DayScene({
   sun: SunTimes;
   /** The day the page starts with, which opens under the title strip. */
   first: boolean;
-  /** Says how to add a plan: on the first day of a trip with none. */
-  saysHow: boolean;
+  /** What to begin with, on the first day of a trip with no plans. */
+  firstSteps: ReactNode;
   /** "24° and snow". */
   weather: string | null;
   /** Under the day's name, such as the stops of the trip or a new town. */
@@ -582,7 +582,7 @@ export function DayScene({
           : [],
       )}
       first={first}
-      saysHow={saysHow}
+      firstSteps={firstSteps}
       above={above}
       night={night}
       late={late}

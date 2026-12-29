@@ -79,7 +79,7 @@ export function DaySky({
   nodes,
   worn,
   first,
-  saysHow,
+  firstSteps,
   above,
   night,
   late,
@@ -97,7 +97,7 @@ export function DaySky({
   /** The outfits worn for each plan, by its row's key. */
   worn: Record<string, string[]>;
   first: boolean;
-  saysHow: boolean;
+  firstSteps: ReactNode;
   above?: ReactNode;
   /** The place they sleep in that night. */
   night: Night;
@@ -211,7 +211,7 @@ export function DaySky({
                 row={row}
                 over={row.until !== null && row.until <= past}
                 fromNow={sky.rows[index - 1]?.type === "now"}
-                saysHow={saysHow}
+                firstSteps={firstSteps}
                 onAdd={() =>
                   startAdding({ gap: { day, at: row.at, until: row.until } })
                 }
@@ -550,7 +550,7 @@ function Open({
   row,
   over,
   fromNow,
-  saysHow,
+  firstSteps,
   onAdd,
 }: {
   row: LaidRow & OpenRow;
@@ -558,7 +558,7 @@ function Open({
   over: boolean;
   /** It starts at the line that marks now. */
   fromNow: boolean;
-  saysHow: boolean;
+  firstSteps: ReactNode;
   onAdd: () => void;
 }) {
   const height = openHeight(row);
@@ -568,6 +568,16 @@ function Open({
         aria-hidden
         style={{ height: over ? Math.min(height, 44) : height }}
       />
+    );
+  }
+  if (firstSteps) {
+    return (
+      <div className="pt-2.5" style={{ minHeight: height }}>
+        <h3 className="pb-2 pl-0.5 text-base leading-6 font-extrabold">
+          Pick one to start
+        </h3>
+        {firstSteps}
+      </div>
     );
   }
   // The day has no hour it begins at, so a first stretch has no length.
@@ -595,11 +605,6 @@ function Open({
             </span>
           )}
         </p>
-        {saysHow && (
-          <p className="max-w-64 text-sm leading-5 font-semibold">
-            Tap the plus and type what you plan.
-          </p>
-        )}
       </div>
       <button
         type="button"

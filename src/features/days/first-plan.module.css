@@ -6,7 +6,7 @@
     100cqh -
     var(--frame-top) -
     var(--frame-bottom) -
-    15rem
+    16.375rem
   );
   position: relative;
   height: 100dvh;
@@ -27,7 +27,7 @@
 }
 .ground {
   position: absolute;
-  inset: auto 0 calc(var(--frame-bottom) + 7.875rem);
+  inset: auto 0 calc(var(--frame-bottom) + 9.25rem);
   width: min(100%, 27rem);
   margin-inline: auto;
 }
@@ -71,22 +71,12 @@
 .her::before {
   inset-inline: 10%;
 }
-.add {
+.steps {
   position: absolute;
-  bottom: calc(var(--frame-bottom) + 1.8125rem);
+  bottom: calc(var(--frame-bottom) + 1rem);
   left: 50%;
-  display: grid;
-  place-content: center;
-  width: 4.75rem;
-  height: 4.0625rem;
+  width: min(100% - 2rem, 23rem);
   transform: translateX(-50%);
-  border: 2px dashed #111114;
-  border-radius: 1.25rem;
-  background: rgb(255 255 255 / 0.6);
-  cursor: pointer;
-}
-.add:hover {
-  background: rgb(255 255 255 / 0.85);
 }
 
 @media (min-width: 768px) {
@@ -108,10 +98,10 @@
     background: linear-gradient(transparent, rgb(246 250 252 / 0.72));
   }
   .words {
-    inset: auto auto calc(12cqh + 5.5rem) 9.4cqw;
+    inset: auto auto calc(12cqh + 7.5rem) 9.4cqw;
     text-align: left;
   }
-  .add {
+  .steps {
     bottom: 12cqh;
     left: 9.4cqw;
     transform: none;
