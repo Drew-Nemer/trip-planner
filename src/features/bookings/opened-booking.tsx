@@ -263,8 +263,9 @@ export function OpenedBooking({
             <Quiet
               disabled={own.busy}
               onClick={() => {
+                // Says so itself, with Undo.
+                setDone(null);
                 own.takeOff();
-                setDone({ text: "Picture taken off", undo: own.putBack });
               }}
             >
               Take the picture off

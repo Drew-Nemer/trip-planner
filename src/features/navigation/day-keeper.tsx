@@ -25,6 +25,13 @@ function daysAtLine(): string[] {
 }
 
 /**
+ * How far down each address was when it was left. A page that is drawn afresh
+ * on the way back, like the shelves after a look was on the stage, has no
+ * other way to know.
+ */
+const leftAt = new Map<string, number>();
+
+/**
  * For a page that lists the days below each other, each with the id
  * `day-2027-01-02`. It opens on the day it is given and tells the frame which
  * day has been scrolled to. Coming back to it finds the page where it was.
@@ -33,13 +40,20 @@ export function DayKeeper({ tripId, day }: { tripId: string; day?: string }) {
   /** What it opened on, and how far down it was when it was last on screen. */
   const opened = useRef<{ day?: string }>(undefined);
   const height = useRef(0);
+  const address = useRef("");
 
   useEffect(() => {
-    if (opened.current?.day === day) {
-      window.scrollTo(0, height.current);
+    const { pathname, search, hash } = window.location;
+    address.current = pathname + search;
+    const before = opened.current
+      ? opened.current.day === day && height.current
+      : !hash && leftAt.get(address.current);
+    opened.current = { day };
+    if (typeof before === "number") {
+      height.current = before;
+      window.scrollTo(0, before);
       return;
     }
-    opened.current = { day };
     // A look named after the # is found by the page itself.
     if (day && !window.location.hash) shownPart(`day-${day}`)?.scrollIntoView();
     height.current = window.scrollY;
@@ -53,6 +67,7 @@ export function DayKeeper({ tripId, day }: { tripId: string; day?: string }) {
       // lie too low to ever reach the line.
       if (window.scrollY === height.current) return;
       height.current = window.scrollY;
+      leftAt.set(address.current, height.current);
       const days = daysAtLine();
       if (days.length === 0 || days.includes(keptIn(tripId).day ?? "")) return;
       keepPlace(tripId, { day: days[0] });

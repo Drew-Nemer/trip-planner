@@ -1,8 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { db, unwrap } from "@/lib/db";
+import { z } from "zod";
+import { db, unwrap, unwrapRow } from "@/lib/db";
 import { type ActionResult, id } from "@/lib/forms";
+import { type LinkedPicture, pictureFrom } from "./from-link";
 import { type PhotoKind, photoKind } from "./kinds";
 import { keepPhoto } from "./store";
 
@@ -26,6 +28,26 @@ export async function savePhoto(
   );
   if (result.ok) refresh();
   return result;
+}
+
+/**
+ * The picture a pasted link points to, sent to the phone, which makes it
+ * small and then adds it like any other photo. Only for a plan of the
+ * household's own, so the app fetches nothing for anyone else.
+ */
+export async function fetchPicture(
+  spaceKey: string,
+  planId: string,
+  link: string,
+): Promise<LinkedPicture> {
+  unwrapRow(
+    await db(spaceKey)
+      .from("activities")
+      .select("id")
+      .eq("id", id.parse(planId))
+      .single(),
+  );
+  return pictureFrom(z.string().max(4000).parse(link));
 }
 
 /** Takes a plan's photo off, or puts it back. It is kept for a day. */

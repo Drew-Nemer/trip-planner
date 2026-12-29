@@ -23,17 +23,8 @@ import {
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { byTime, stayName, stayPhrase } from "./days";
 import { looseTimeStart, readByAMeal, readLooseTime } from "./loose-time";
+import { link } from "./plan-fields";
 import { parseQuickActivity, timeInName } from "./quick-add";
-
-/** People paste links without the scheme; store them as working https links. */
-const link = z
-  .string()
-  .trim()
-  .max(500)
-  .transform((value) =>
-    /^https?:\/\//i.test(value) ? value : `https://${value}`,
-  )
-  .pipe(z.url());
 
 const activity = z
   .object({
@@ -187,6 +178,8 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     place_at: z.number().int().min(0).max(1439).nullable(),
     arrives_at: z.string().nullable(),
     skipped_from: z.enum(["idea", "planned", "booked", "done"]).nullable(),
+    cancel_day: day.nullable(),
+    cancel_time: time.nullable(),
     created_at: z.string(),
   }),
   outfits: z.array(id),
