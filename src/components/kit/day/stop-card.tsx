@@ -2,12 +2,12 @@
 
 import { type LucideIcon, MapPin } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
 import { fitName } from "./fit";
 import { stopLabel } from "./labels";
-import { Tick, ToPack } from "./marks";
+import { Missing, ToPack } from "./marks";
 
 /**
  * One stop of the day as a picture card standing on the path: a small scene,
@@ -32,6 +32,7 @@ export function StopCard({
   maybe = false,
   done = false,
   toPack = 0,
+  missing,
   open,
   href,
   onClick,
@@ -52,10 +53,12 @@ export function StopCard({
   size?: "far" | "middle" | "near";
   /** Not decided yet: a dashed edge, a fainter picture and a question mark. */
   maybe?: boolean;
-  /** It has happened. */
+  /** It has happened. Only said aloud: where she stands shows it. */
   done?: boolean;
   /** How many pieces of its outfit are not in the bag yet. */
   toPack?: number;
+  /** Drawings of those pieces, for `Missing`. Without them it says how many. */
+  missing?: ReactNode;
   /** This is the stop that is open now. Leave out where nothing opens. */
   open?: boolean;
   href?: string;
@@ -74,8 +77,8 @@ export function StopCard({
       <span className={styles.name} style={fitName(shown)}>
         {shown}
       </span>
-      {done && <Tick />}
-      {left > 0 && <ToPack count={left} />}
+      {left > 0 &&
+        (missing ? <Missing>{missing}</Missing> : <ToPack count={left} />)}
     </>
   );
   const shared = {

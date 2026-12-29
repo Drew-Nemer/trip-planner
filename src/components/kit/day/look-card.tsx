@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./day.module.css";
 import { lookLabel } from "./labels";
-import { Tick, ToPack } from "./marks";
+import { Missing, ToPack } from "./marks";
 
 /** The looks a bag holds, side by side. More than fit slide sideways. */
 export function LookRow({
@@ -31,12 +31,14 @@ export function LookRow({
 }
 
 /**
- * One look, small: the figure in it and its name. A teal tick when every piece
- * is packed, a red tag with how many are not. A tap shows only its things.
+ * One look, small: the figure in it and its name. What is
+ * still to pack hangs on its corner; a look that is all in has no mark. A tap
+ * shows only its things.
  */
 export function LookCard({
   name,
   toPack,
+  missing,
   chosen,
   href,
   onClick,
@@ -47,6 +49,8 @@ export function LookCard({
   name: string;
   /** Pieces of this look not packed yet, whichever bag they go in. */
   toPack: number;
+  /** Drawings of those pieces, for `Missing`. Without them it says how many. */
+  missing?: ReactNode;
   /** Only this look's things are showing. */
   chosen?: boolean;
   href?: string;
@@ -61,7 +65,8 @@ export function LookCard({
         {children}
       </span>
       <span className={styles.lookName}>{name}</span>
-      {toPack > 0 ? <ToPack count={toPack} /> : <Tick />}
+      {toPack > 0 &&
+        (missing ? <Missing>{missing}</Missing> : <ToPack count={toPack} />)}
     </>
   );
   const shared = {

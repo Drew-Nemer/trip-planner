@@ -5,6 +5,7 @@ import type {
   PackingCategory,
   TravelMode,
 } from "@/lib/database.types";
+import { plain } from "./city-kinds";
 
 /**
  * Says what a picture should show, from what a person typed. It knows no
@@ -26,11 +27,13 @@ const WIDER = {
   car: "travel",
   taxi: "car",
   ferry: "travel",
+  bike: "travel",
   walk: "travel",
   gondola: "travel",
 
   stay: null,
   hotel: "stay",
+  inn: "hotel",
   house: "stay",
   cabin: "house",
   camping: "stay",
@@ -38,9 +41,12 @@ const WIDER = {
   meal: null,
   breakfast: "meal",
   coffee: "meal",
+  patisserie: "coffee",
   lunch: "meal",
   dinner: "meal",
+  restaurant: "meal",
   drinks: "meal",
+  cocktails: "drinks",
 
   outing: null,
   snow: "outing",
@@ -51,9 +57,12 @@ const WIDER = {
   spa: "outing",
   museum: "outing",
   show: "outing",
+  dance: "outing",
+  nightclub: "dance",
   shopping: "outing",
   tour: "outing",
   outdoors: "outing",
+  park: "outdoors",
   hike: "outdoors",
   water: "outing",
   beach: "water",
@@ -144,14 +153,21 @@ const CLOSER: Partial<Record<PlanSubject, [RegExp, PlanSubject][]>> = {
     [says("cabin|chalet|lodge|hut"), "cabin"],
     [says("camping|campsite|campground|tent|rv"), "camping"],
     [
+      says(
+        "hotel|motel|holiday inn|marriott|hilton|hyatt|sheraton|westin|ritz|four seasons|fairmont|wyndham|radisson",
+      ),
+      "hotel",
+    ],
+    [says("inn|b&b|bed and breakfast|guest ?house"), "inn"],
+    [
       says("house|home|apartment|condo|airbnb|vrbo|rental|cottage|villa"),
       "house",
     ],
-    [says("hotel|inn|motel|resort|hostel|suite"), "hotel"],
+    [says("resort|hostel|suite"), "hotel"],
   ],
   snow: [
     [says("snowboard|snowboarding"), "snowboard"],
-    [says("skate|skating"), "skate"],
+    [says("skate|skating|rink"), "skate"],
     [says("sled|sledding|sleigh|tubing|toboggan"), "sled"],
     [says("ski|skiing|slope|lift|lift ticket"), "ski"],
   ],
@@ -171,6 +187,146 @@ const CLOSER: Partial<Record<PlanSubject, [RegExp, PlanSubject][]>> = {
   ],
 };
 
+/** Words that look like a place and are not one. */
+const NOT_A_PLACE = new RegExp(
+  [
+    "party of \\w+",
+    "bar harbor",
+    "ba[rt] mitzvah",
+    "parking",
+    "park (the|your|our|and ride|at|ave|avenue|st|street|place|row|city)",
+    "club (sandwich|soda|car)",
+    "(gas|service|charging) station",
+    "station wagon",
+  ]
+    .map((words) => `\\b(?:${words})\\b`)
+    .join("|"),
+  "gi",
+);
+
+const OUT: Activity["category"][] = ["activity", "other", "downtime"];
+const EATING: Activity["category"][] = ["food", ...OUT];
+const GOING: Activity["category"][] = ["travel"];
+
+/**
+ * Places and ways of travelling said in the name itself, for the categories
+ * on the left. A night club or a patisserie is often filed as an activity,
+ * so a word counts in every category where it can only mean the place.
+ *
+ * The word that comes first in the name wins: "Drinks before dinner" is
+ * drinks, "Taxi to the ferry" is a taxi. Where two start together ("Beach
+ * club") the higher line wins.
+ */
+const NAMED: [Activity["category"][], RegExp, PlanSubject][] = [
+  [GOING, says("gondola|cable car|chairlift|funicular"), "gondola"],
+  [GOING, says("ferry|car ferry|water taxi|boat|sail|sailing|cruise"), "ferry"],
+  [GOING, says("bike|e-?bike|bicycle|biking|cycle|cycling"), "bike"],
+  [GOING, says("flight|fly|flying|plane|airport"), "plane"],
+  [
+    GOING,
+    says("train|amtrak|acela|eurostar|subway|metro|tram|light rail|station"),
+    "train",
+  ],
+  [GOING, says("shuttle"), "shuttle"],
+  [GOING, says("bus|buses|coach|greyhound"), "bus"],
+  [GOING, says("uber|lyft|taxi|cab"), "taxi"],
+  [GOING, says("drive|driving|car|rental car|road trip"), "car"],
+  [GOING, says("walk|walking|on foot|stroll"), "walk"],
+
+  [EATING, says("breakfast|brunch"), "breakfast"],
+  [EATING, says("lunch|lunches"), "lunch"],
+  [EATING, says("dinner|supper"), "dinner"],
+  [
+    EATING,
+    says(
+      "patiss?er(ie|y)|boulangerie|bakery|bakeries|pastry|pastries|croissant|macaron|cupcake|dessert|donut|doughnut|gelato|ice cream",
+    ),
+    "patisserie",
+  ],
+  [
+    EATING,
+    says("cafe|coffee|espresso|tea ?(room|house)|cocoa|hot chocolate"),
+    "coffee",
+  ],
+  [
+    EATING,
+    says(
+      "restaurant|ristorante|bistro|brasserie|trattoria|osteria|pizzeria|taqueria|steakhouse|chophouse|eatery|diner|grille?|tavern|(sushi|oyster|raw|noodle|salad|snack|tapas) bar",
+    ),
+    "restaurant",
+  ],
+  [
+    EATING,
+    says(
+      "wine|winery|wineries|vineyard|brewery|breweries|beer|beer garden|pub|drink",
+    ),
+    "drinks",
+  ],
+
+  // Clubs that are not for dancing come before the ones that are.
+  [EATING, says("(comedy|jazz) club"), "show"],
+  [EATING, says("beach club"), "beach"],
+  [
+    EATING,
+    says("(golf|country|tennis|yacht|book|health|sports?|ski|kids) club"),
+    "outing",
+  ],
+  [
+    EATING,
+    says("night[ -]?club|dance club|club|clubbing|discotheque"),
+    "nightclub",
+  ],
+  [OUT, says("dance (class|recital|show|performance)"), "show"],
+  [OUT, says("pool party|pool parties|water park"), "swim"],
+  [
+    EATING,
+    says("dance|dancing|disco|rave|dj|after ?party|party|parties"),
+    "dance",
+  ],
+  [
+    EATING,
+    says(
+      "cocktail|speakeasy|speakeasies|martini|margarita|happy hour|nightcap|aperitif|aperitivo|(rooftop|hotel|tiki|piano) bar|bar",
+    ),
+    "cocktails",
+  ],
+
+  [
+    OUT,
+    says(
+      "(art )?museum|(art )?galler(y|ie)|musee|museo|moma|louvre|guggenheim|art (walk|fair|show)|exhibit|exhibition",
+    ),
+    "museum",
+  ],
+  [OUT, says("beach|beaches|seaside|boardwalk"), "beach"],
+  [OUT, says("bike|e-?bike|bicycle|biking|cycle|cycling"), "bike"],
+  [OUT, says("ferry|boat|sailing|cruise|catamaran"), "ferry"],
+  [OUT, says("(national|state) park"), "outdoors"],
+  [OUT, says("(theme|amusement|skate|terrain) park"), "outing"],
+  [
+    OUT,
+    says("park|picnic|playground|(public |botanic(al)? |rose )?garden"),
+    "park",
+  ],
+];
+
+/** The place or way of travelling the name says first, if it says one. */
+function namedIn({
+  title,
+  category,
+}: Pick<Activity, "title" | "category">): PlanSubject | null {
+  const text = plain(title).replace(NOT_A_PLACE, (words) =>
+    " ".repeat(words.length),
+  );
+  let first: { at: number; subject: PlanSubject } | null = null;
+  for (const [within, words, subject] of NAMED) {
+    if (!within.includes(category)) continue;
+    const at = text.search(words);
+    if (at >= 0 && (!first || at < first.at)) first = { at, subject };
+  }
+  return first?.subject ?? null;
+}
+
 /** The meal a clock time suggests, for a restaurant typed by name alone. */
 function mealAt(time: string): PlanSubject {
   if (time < "10:30") return "breakfast";
@@ -183,7 +339,11 @@ type PicturedPlan = Pick<Activity, "title" | "category"> &
 
 /** What a plan's picture should show, closest first. Never empty. */
 export function planPictures(plan: PicturedPlan): PlanSubject[] {
-  const broad = BY_KIND[planKind(plan).label] ?? BY_CATEGORY[plan.category];
+  const kind = planKind(plan);
+  const broad = BY_KIND[kind.label] ?? BY_CATEGORY[plan.category];
+  // "Get ready for the club" and "Pack for the beach" are not at the place.
+  const named = kind.moment ? null : namedIn(plan);
+  if (named) return widening(named);
   // A stay is often typed "Check in", with the hotel's name as its place.
   const text =
     broad === "stay" ? `${plan.title} ${plan.location ?? ""}` : plan.title;
