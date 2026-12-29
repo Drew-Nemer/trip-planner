@@ -507,8 +507,7 @@ function Open({
         </p>
         {saysHow && (
           <p className="max-w-64 text-sm leading-5 font-semibold">
-            Dinner, a train, anything you know already. Tap the plus and type
-            it.
+            Tap the plus and type what you plan.
           </p>
         )}
       </div>

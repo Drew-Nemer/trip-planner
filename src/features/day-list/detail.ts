@@ -5,7 +5,7 @@ import { shortClock } from "./row-style";
 
 /** "85 Pike St", which tells nobody at a glance where that is. */
 const STREET =
-  /^\d+\S*\s.*\b(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|hwy|highway|rte|route|ct|court|pl|place|pkwy|parkway|sq|square|ter|terrace|cir|circle|pike|row|wharf)\b\.?/i;
+  /^\d+\S*\s.*\b(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|hwy|highway|rte|route|ct|court|pl|place|pkwy|parkway|sq|square|ter|terrace|cir|circle|pike)\b\.?(\s+([ns][ew]?|[ew]|#.*|\d.*|(apt|suite|ste|unit|floor)\b.*))?$/i;
 
 /**
  * The part of an address worth a glance: "Doc Ponds", not its street. Null

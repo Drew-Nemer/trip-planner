@@ -16,6 +16,8 @@ describe("the place under a plan's name", () => {
     expect(placeName("85 Pike St, Seattle, WA")).toBeNull();
     expect(placeName("1200 Ocean Avenue")).toBeNull();
     expect(placeName("44B West 10th Street, New York")).toBeNull();
+    expect(placeName("4000 Mountain Road Unit 6, Stowe")).toBeNull();
+    expect(placeName("612 Route 100 N, Ludlow")).toBeNull();
   });
 });
 
