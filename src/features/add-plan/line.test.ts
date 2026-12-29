@@ -22,6 +22,12 @@ describe("the day in a line", () => {
     ["Tuesday Jan 5 spa 4pm", "Spa", "2027-01-05", "16:00"],
     ["Spa on the 6th", "Spa", "2027-01-06", null],
     ["Drinks Fri night at 9", "Drinks", "2027-01-01", "21:00"],
+    [
+      "Spa Sat 5pm, table by the window",
+      "Spa, table by the window",
+      "2027-01-02",
+      "17:00",
+    ],
     ["Hike Sat morning at 6", "Hike", "2027-01-02", "06:00"],
     ["Ski Mon 9am-3pm", "Ski", "2027-01-04", "09:00"],
   ])("reads %s", (text, title, day, start_time) => {

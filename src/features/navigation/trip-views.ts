@@ -153,9 +153,21 @@ export function keeping(before: Kept, change: Kept): Kept {
 
 const size = (days: Days) => (days === "all" ? Infinity : days);
 
+/**
+ * How close the calendar can come on a phone, where three days fill the
+ * screen: five would look the same as three, and so would a trip that short.
+ */
+export function phoneLevels(length: number): Days[] {
+  return length > 5 ? [1, 3, "all"] : [1, "all"];
+}
+
 /** The closest level a look can draw that leaves none of the days out. */
-export function nearestLevel(look: Look, days: Days): Days {
-  return LEVELS[look].find((level) => size(level) >= size(days)) ?? "all";
+export function nearestLevel(
+  look: Look,
+  days: Days,
+  levels: Days[] = LEVELS[look],
+): Days {
+  return levels.find((level) => size(level) >= size(days)) ?? "all";
 }
 
 /**
@@ -167,10 +179,11 @@ export function zoomed(
   days: Days,
   trip: TripSpan,
   way: "in" | "out",
+  among: Days[] = LEVELS[look],
 ): Days | null {
   const length = daysBetween(trip.start_date, trip.end_date) + 1;
-  const now = size(nearestLevel(look, days));
-  const levels = LEVELS[look].filter(
+  const now = size(nearestLevel(look, days, among));
+  const levels = among.filter(
     (level) => level === "all" || level === 1 || level < length,
   );
   const next =

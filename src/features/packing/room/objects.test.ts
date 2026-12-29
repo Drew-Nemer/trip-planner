@@ -25,6 +25,14 @@ describe("objectNamed", () => {
     ["Bag for wet things", "laundrybag"],
     ["Sleeping bag", "blanket"],
     ["Fashion tape", "bandaids"],
+    ["Jumper cables", "charger"],
+    ["Charger for watch", "charger"],
+    ["Panty liners", "period"],
+    ["Key ring", "key"],
+    ["Makeup bag", "makeup"],
+    ["Makeup brush set", "makeup"],
+    ["Hair ties", "hairties"],
+    ["Gift wrap", "gift"],
   ])("%s is drawn as %s", (name, drawing) => {
     expect(drawingOf(name)).toBe(drawing);
   });
@@ -38,6 +46,34 @@ describe("objectNamed", () => {
     "Ski jacket",
     "Lucky stone",
   ])("%s has no small drawing", (name) => {
+    expect(drawingOf(name)).toBeUndefined();
+  });
+});
+
+describe("clothes keep their own drawing", () => {
+  test.each([
+    "Cable knit sweater",
+    "Cable-knit cardigan",
+    "White cotton t-shirt",
+    "Cotton socks",
+    "Cotton-linen shorts",
+    "Organic cotton bra",
+    "Chocolate suede boots",
+    "Candy pink sweater",
+    "Blush silk blouse",
+    "Powder blue scarf",
+    "Black Watch plaid skirt",
+    "Blanket scarf",
+    "Bandage dress",
+    "Torch red dress",
+    "Pillbox hat",
+    "Ring belt",
+    "Stud leather jacket",
+    "Boots in chocolate",
+    "Sweater, cable knit",
+    "Camera bag",
+    "Phone crossbody",
+  ])("%s", (name) => {
     expect(drawingOf(name)).toBeUndefined();
   });
 });

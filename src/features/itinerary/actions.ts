@@ -289,21 +289,28 @@ export async function quickAddActivity(
   const start_time = read.start_time ?? (said ? null : given);
   // "Hike 3 hours" added at 8 ends at 11.
   const long = start_time && !read.start_time ? read.long : null;
+  const nights = read.category === "lodging" ? read.nights : null;
+  const starts = read.day ?? on;
   const added = await insertPlan(spaceKey, trip, {
-    title: long?.title ?? read.title,
+    title: nights?.title ?? long?.title ?? read.title,
     category: read.category,
     status: read.status,
     travel_mode: read.travel_mode,
     goes_to: read.goes_to,
-    day: read.day ?? on,
+    day: starts,
     start_time,
     end_time:
       long && start_time
         ? toClock((toMinutes(start_time) + long.minutes) % DAY_MINUTES)
         : read.end_time,
     // "Check in at the lodge" is a stay, and a stay with no check-out day
-    // covers no nights. Assume the rest of the trip; it is easy to shorten.
-    end_day: read.category === "lodging" ? trip.end_date : null,
+    // covers no nights. Assume the rest of the trip, unless the line says
+    // "3 nights"; it is easy to shorten.
+    end_day: nights
+      ? addDays(starts, nights.nights)
+      : read.category === "lodging"
+        ? trip.end_date
+        : null,
     place_at: start_time || !read.part ? null : looseTimeStart(read.part),
     beside: start_time ? null : read.meal,
   });

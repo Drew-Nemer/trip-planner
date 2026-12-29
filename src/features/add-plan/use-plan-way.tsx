@@ -117,6 +117,10 @@ export function usePlanWay({
     day &&
       !days.includes(day) &&
       "That day is outside the trip, so it won’t show on the plan.",
+    !booking &&
+      draft.until &&
+      draft.until > days[days.length - 1] &&
+      "That is longer than the trip.",
   ].filter(Boolean);
 
   return {

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { LateMove, LateTrouble } from "./late";
-import { movedWords, tightWords, troubleWords } from "./late-words";
+import {
+  doWords,
+  movedWords,
+  skipWords,
+  tightWords,
+  troubleWords,
+} from "./late-words";
 
 const slot = (start_time: string, end_time: string | null = null) => ({
   day: "2027-03-06",
@@ -35,6 +41,24 @@ describe("saying what running late does", () => {
     expect(troubleWords(trouble("ride"))).toBe(
       "The ride to Juniper leaves at 7 PM. You’d be there at 7:20 PM.",
     );
+  });
+
+  it("says what leaving a plan out is good for", () => {
+    const walk = {
+      id: "x",
+      title: "Walk",
+      makes: { title: "Museum", at: "10:30" },
+    };
+    expect(skipWords(walk)).toBe(
+      "Leave out Walk, and you’re on time for Museum at 10:30 AM.",
+    );
+    expect(skipWords({ ...walk, makes: null })).toBe(
+      "There’s no time for Walk before that.",
+    );
+    const lunch = move("Lunch", "12:30:00", "12:45");
+    expect(doWords([], walk)).toBe("Leave it out");
+    expect(doWords([lunch], walk)).toBe("Do that");
+    expect(doWords([lunch], null)).toBe("Move it");
   });
 
   it("says how much is left to spare", () => {

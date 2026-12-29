@@ -334,6 +334,10 @@ describe("fileItem", () => {
     ["Reading glasses", "accessories", "glasses"],
     ["Glasses case", "accessories", "glasses"],
     ["Sunglasses", "accessories", "glasses"],
+    // What it is made of or looks like is not what it is.
+    ["Blush pink dress", "clothing", "dresses"],
+    ["Black Watch plaid skirt", "clothing", "bottoms"],
+    ["Blanket coat", "clothing", "layers"],
     // The words that fit most of the name win.
     ["Prescription glasses", "accessories", "glasses"],
     ["Prescription sunglasses", "accessories", "glasses"],

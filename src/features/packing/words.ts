@@ -984,22 +984,30 @@ function bestKind(
   within?: PackingCategory,
 ): PackingKind | undefined {
   const text = plain(name);
-  let best: { kind: PackingKind; length: number; rank: number } | undefined;
-  for (const { kind, rank, pattern } of MATCHERS) {
-    if (within && kind.category !== within) continue;
-    for (const match of text.matchAll(pattern)) {
-      const length = match[1].length;
-      if (
-        !best ||
-        length > best.length ||
-        (length === best.length && rank < best.rank)
-      ) {
-        best = { kind, length, rank };
-      }
-    }
-  }
-  return best?.kind;
+  const found = MATCHERS.flatMap(({ kind, rank, pattern }) =>
+    within && kind.category !== within
+      ? []
+      : [...text.matchAll(pattern)].map((match) => ({
+          kind,
+          rank,
+          length: match[1].length,
+          from: match.index,
+          to: match.index + match[0].length,
+        })),
+  );
+  // What clothes are made of or look like comes before what they are, so a
+  // "blush pink dress" is no makeup.
+  const worn = found.find(
+    ({ kind, to }) => WORN.has(kind.category) && to === text.length,
+  );
+  return found
+    .filter(
+      ({ kind, to }) => !worn || to > worn.from || WORN.has(kind.category),
+    )
+    .sort((a, b) => b.length - a.length || a.rank - b.rank)
+    .at(0)?.kind;
 }
+const WORN = new Set<PackingCategory>(["clothing", "shoes"]);
 
 /**
  * Whether a name ends in something the list knows, which is what says what a

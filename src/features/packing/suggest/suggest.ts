@@ -206,6 +206,7 @@ export function suggest({
   for (const thing of offers) {
     if (who === null && !alone && !thing.shared) continue;
     if (down.has(plain(thing.name))) continue;
+    if (thing.bag && bags.includes(thing.bag)) continue;
     const { category, kind } = filedUnder(thing.name);
     if (keep && !keep.includes(category) && !keep.includes(kind)) continue;
     // What is offered first stands for its kind: after ski gloves, no gloves.

@@ -11,6 +11,7 @@ import { useNow } from "@/components/use-now";
 import { isAtEnd, shownPart } from "@/features/navigation/shown-part";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
 import { keepPlace } from "@/features/navigation/trip-place";
+import { useAskedDay } from "@/features/offline/asked-day";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 
@@ -40,7 +41,7 @@ export function DayStrip({
   menu,
   zoom,
   days,
-  openOn,
+  openOn: saidOn,
   nowOnServer,
   tools,
   add,
@@ -56,6 +57,7 @@ export function DayStrip({
   add: ReactNode;
 }) {
   const today = useNow(nowOnServer)?.today;
+  const openOn = useAskedDay(saidOn);
   // Until the page has been scrolled, it is on the day it opened on.
   const [read, setRead] = useState<string>();
   const at = Math.max(

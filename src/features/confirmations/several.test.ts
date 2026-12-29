@@ -52,6 +52,16 @@ Dining Room
 Stowe, VT 05672`;
 const DINNER = "Dinner at Doc Ponds 2027-01-02 20:00  ";
 
+const TOUR = `Lake Sample Boat Tours
+Your tour is confirmed
+
+Sunset boat tour
+Saturday, January 2, 2027 at 3:30 PM
+2 adults
+Booking reference: LS-48213
+
+Meet us at the dock 15 minutes before.`;
+
 describe("a paste with bookings of several sellers", () => {
   it("reads a flight and a hotel, whichever comes first", () => {
     expect(read(FLIGHT, HOTEL)).toEqual([...FLIGHTS, STAY]);
@@ -61,6 +71,35 @@ describe("a paste with bookings of several sellers", () => {
   it("reads three", () => {
     expect(read(FLIGHT, HOTEL, TABLE)).toEqual([...FLIGHTS, STAY, DINNER]);
     expect(read(TABLE, FLIGHT, HOTEL)).toEqual([DINNER, ...FLIGHTS, STAY]);
+  });
+
+  it("reads a restaurant and a tour", () => {
+    const boat = "Lake Sample Boat Tours 2027-01-02 15:30  LS-48213";
+    expect(read(TABLE, TOUR)).toEqual([DINNER, boat]);
+    expect(read(TOUR, TABLE)).toEqual([boat, DINNER]);
+    expect(read(HOTEL, TOUR)).toEqual([STAY, boat]);
+    expect(read(TOUR)).toEqual([boat]);
+  });
+
+  it("keeps the seller's name with the thanks under it", () => {
+    const ticket = `Stowe Mountain Resort
+Thanks for your order, Maya!
+
+Order Confirmation #W48213377
+
+1 x Adult 1-Day Lift Ticket
+Valid: Saturday, January 2, 2027`;
+    const day = "Ski at Stowe Mountain Resort 2027-01-02   W48213377";
+    expect(read(HOTEL, ticket)).toEqual([STAY, day]);
+    expect(read(FLIGHT, ticket)).toEqual([...FLIGHTS, day]);
+  });
+
+  it("knows a table by its guests", () => {
+    const table = `Auberge Example
+We are pleased to confirm your reservation for Saturday 2 January 2027 at 8:00 PM (2 people). See you soon!`;
+    const dinner = "Dinner at Auberge Example 2027-01-02 20:00  ";
+    expect(read(HOTEL, table)).toEqual([STAY, dinner]);
+    expect(read(table, HOTEL)).toEqual([dinner, STAY]);
   });
 
   it("reads two hotels, one after the other", () => {

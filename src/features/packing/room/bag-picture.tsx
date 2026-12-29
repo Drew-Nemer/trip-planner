@@ -29,14 +29,17 @@ export const standingHeight = (kind: string, carryOn: number) =>
 export function BagPicture({
   bag,
   height,
+  isEmpty,
   className,
 }: {
   bag: Pick<Bag, "kind" | "color">;
   /** In pixels, or any CSS length. Its width follows from its own shape. */
   height: number | string;
+  /** Nothing is in it, which a bag that can be seen through shows. */
+  isEmpty?: boolean;
   className?: string;
 }) {
-  const { picture, cell, shape } = bagDrawing(bag);
+  const { picture, cell, shape } = bagDrawing(bag, isEmpty);
   const tall = typeof height === "number" ? `${height}px` : height;
   return (
     <span

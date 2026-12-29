@@ -71,3 +71,9 @@ silence. No email and no pass is stored. While the Google app is in
 "Testing", only the test users listed in Google Cloud can use it.
 
 Checks: `npm run typecheck`, `npx biome check .`, `npm run build`.
+
+`npm run test:e2e` sets up a first trip in real browsers, from the start page
+to an invite that a second person opens, and fails when that takes more taps
+than it should. It needs a build, Docker, the browsers
+(`npx playwright install chromium webkit`) and `DATABASE_URL` set to an empty
+scratch database that asks for no password. See `e2e/serve.sh`.

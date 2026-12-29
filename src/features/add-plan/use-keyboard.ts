@@ -3,12 +3,17 @@ import { type RefObject, useEffect } from "react";
 /**
  * Keeps a panel at the foot of the screen above the phone's keyboard, which
  * covers the page without making it any smaller. Sets `--keyboard` to what it
- * takes, and `--seen` to the height that is left.
+ * takes, and `--seen` to the height that is left. It measures as the panel
+ * opens: while a page loads it can be wider than the screen for a moment, and
+ * what is out of sight then is no keyboard.
  */
-export function useAboveKeyboard(panel: RefObject<HTMLElement | null>) {
+export function useAboveKeyboard(
+  panel: RefObject<HTMLElement | null>,
+  isOpen: boolean,
+) {
   useEffect(() => {
     const seen = window.visualViewport;
-    if (!seen) return;
+    if (!seen || !isOpen) return;
     const measure = () => {
       const { innerHeight } = window;
       // Zooming in with two fingers makes it smaller too, and is no keyboard.
@@ -21,11 +26,13 @@ export function useAboveKeyboard(panel: RefObject<HTMLElement | null>) {
       style?.setProperty("--seen", `${Math.round(innerHeight - covered)}px`);
     };
     measure();
+    window.addEventListener("resize", measure);
     seen.addEventListener("resize", measure);
     seen.addEventListener("scroll", measure);
     return () => {
+      window.removeEventListener("resize", measure);
       seen.removeEventListener("resize", measure);
       seen.removeEventListener("scroll", measure);
     };
-  }, [panel]);
+  }, [panel, isOpen]);
 }

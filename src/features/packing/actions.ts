@@ -404,15 +404,13 @@ export async function moveItems(
   tripId: string,
   ids: string[],
   to: Destination,
-  alsoPacked: boolean,
-  on: Leg = "out",
 ) {
   const trip = await getTrip(spaceKey, tripId);
   const where = await placeIn(spaceKey, trip, to);
   unwrap(
     await db(spaceKey)
       .from("packing_items")
-      .update({ ...where, ...(alsoPacked ? tickFor(leg.parse(on), true) : {}) })
+      .update(where)
       .in("id", itemIds.parse(ids)),
   );
   refresh();

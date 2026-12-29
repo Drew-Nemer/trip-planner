@@ -18,6 +18,7 @@ import {
  * second household opened on this phone never sees them.
  */
 const PREFIX = "ticks-";
+export const ticksAt = (spaceKey: string) => PREFIX + spaceKey;
 const NONE: Ticks = {};
 
 /** Fired on the window when the app has some ticks it didn't have before. */
@@ -39,7 +40,7 @@ function stored(name: string): string | null {
 }
 
 export function ticksOf(spaceKey: string): Ticks {
-  const text = stored(PREFIX + spaceKey);
+  const text = stored(ticksAt(spaceKey));
   const known = read.get(spaceKey);
   if (known && known.text === text) return known.ticks;
   const ticks = text ? readTicks(text) : NONE;
@@ -49,7 +50,7 @@ export function ticksOf(spaceKey: string): Ticks {
 export const noTicks = () => NONE;
 
 function keep(spaceKey: string, ticks: Ticks) {
-  const name = PREFIX + spaceKey;
+  const name = ticksAt(spaceKey);
   const text = JSON.stringify(stillOfUse(ticks, Date.now()));
   try {
     localStorage.setItem(name, text);
@@ -59,6 +60,17 @@ function keep(spaceKey: string, ticks: Ticks) {
     unstored.set(name, text);
   }
   for (const notify of listeners) notify();
+}
+
+/** The keys of the households with a list of ticks on this phone. */
+export function householdsWithTicks(): string[] {
+  try {
+    return Object.keys(localStorage)
+      .filter((name) => name.startsWith(PREFIX))
+      .map((name) => name.slice(PREFIX.length));
+  } catch {
+    return [];
+  }
 }
 
 export function followTicks(notify: () => void) {
