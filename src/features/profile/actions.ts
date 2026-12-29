@@ -14,7 +14,22 @@ import {
 } from "@/lib/forms";
 import { EARLIEST_BIRTH_YEAR } from "./details";
 
-/** Saves a person's name and their two optional details. */
+/** Renames a person. Their things and looks stay theirs. */
+export async function renamePerson(
+  spaceKey: string,
+  personId: string,
+  name: string,
+) {
+  unwrap(
+    await db(spaceKey)
+      .from("people")
+      .update({ name: text(40).parse(name) })
+      .eq("id", id.parse(personId)),
+  );
+  refresh();
+}
+
+/** Saves a person's two optional details. */
 export async function updatePerson(
   spaceKey: string,
   personId: string,
@@ -24,7 +39,6 @@ export async function updatePerson(
   const yearHint = `use a year from ${EARLIEST_BIRTH_YEAR} to ${thisYear}, or leave it empty`;
   const parsed = parseForm(
     z.object({
-      name: text(40),
       birth_year: blankable(
         z.coerce
           .number(yearHint)

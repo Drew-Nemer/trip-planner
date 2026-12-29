@@ -1,18 +1,19 @@
 import { Pencil, Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { ActionButton } from "@/components/action-button";
 import { NamePlate } from "@/components/kit/day";
 import { AddButton } from "@/features/navigation/add-button";
 import { TitleBar } from "@/features/navigation/title-bar";
-import { setPetCare, setTripPetsOn } from "@/features/pets/actions";
+import { bringPetsBack, setPetCare } from "@/features/pets/actions";
 import { petProgress, petsStanding, sitterMessage } from "@/features/pets/care";
 import { HouseNotes } from "@/features/pets/house-notes";
 import { PetCareList } from "@/features/pets/pet-care-list";
 import { PetPicture } from "@/features/pets/pet-picture";
 import { AddPet, EditPet, NewPetForm } from "@/features/pets/pet-sheets";
 import { PetsStage } from "@/features/pets/pets-stage";
-import { PetsSwitch } from "@/features/pets/pets-switch";
 import { getPetCare } from "@/features/pets/queries";
 import { SendToSitter } from "@/features/pets/send-to-sitter";
+import { STRIP_WORDS } from "@/features/pets/strip-words";
 import {
   SceneAndPanel,
   SHADOW,
@@ -74,24 +75,20 @@ export default async function PetsPage({
         tripId={tripId}
         title="Pets"
         line={line}
-        tools={
-          pets.length > 0 && (
-            <PetsSwitch
-              on={on}
-              name="Pets on this trip"
-              onChange={setTripPetsOn.bind(null, spaceKey, trip.id)}
-            />
-          )
-        }
         add={
           message ? (
             <SendToSitter message={message} />
+          ) : on || pets.length === 0 ? (
+            <AddButton title="Add a pet">
+              <NewPetForm spaceKey={spaceKey} />
+            </AddButton>
           ) : (
-            (on || pets.length === 0) && (
-              <AddButton title="Add a pet">
-                <NewPetForm spaceKey={spaceKey} />
-              </AddButton>
-            )
+            <ActionButton
+              action={bringPetsBack.bind(null, spaceKey, trip.id)}
+              className={STRIP_WORDS}
+            >
+              Turn on
+            </ActionButton>
           )
         }
       />
