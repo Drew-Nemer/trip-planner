@@ -23,6 +23,7 @@ import {
   useState,
 } from "react";
 import { useNow } from "@/components/use-now";
+import { SuggestedPlaceChip } from "@/features/add-plan/plan-chips";
 import { PACK_WITHIN } from "@/features/board/stops";
 import {
   type RemovedPlan,
@@ -43,6 +44,7 @@ import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { PhotoPicker } from "@/features/photos/photo-picker";
 import { usePhoto } from "@/features/photos/use-photo";
 import { knownPlaces } from "@/features/places/known";
+import { placesOnTrip } from "@/features/places/suggest";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
 import { WhoGoes } from "@/features/who-goes/faces";
@@ -69,6 +71,7 @@ import { LooksPart } from "./looks-part";
 import { WideButton } from "./parts";
 import { PeopleIn } from "./people-in";
 import { PlacePart } from "./place-part";
+import { placedBeside, placelessOf } from "./placeless";
 import { hasMap, PlanMap } from "./plan-map";
 import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
 import { PlanTicket, ticketWords } from "./plan-ticket";
@@ -222,7 +225,7 @@ export function OpenedPlan({
               plan={shown}
               days={trip.days}
               trip={trip}
-              // The day's "Check out, add the time" opens straight here.
+              // The day's "+ Time" beside a check-out opens straight here.
               startsOnEnd={startsOn === "when" && !shown.end_time}
               onChange={edits.change}
               leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
@@ -244,6 +247,7 @@ export function OpenedPlan({
               plan={current}
               activity={shown}
               trip={trip}
+              plans={activities}
               places={places}
               onPicked={back}
             />
@@ -615,7 +619,12 @@ function Front({
         {!activity.location &&
           !settled &&
           HAPPENS_SOMEWHERE.test(activity.category) && (
-            <QuietLine onOpen={() => onView("place")}>No place yet</QuietLine>
+            <NoPlace
+              activity={activity}
+              plans={activities}
+              onTake={act}
+              onOpen={() => onView("place")}
+            />
           )}
         {!settled && plan.back && (
           <WayBackLine
@@ -679,6 +688,37 @@ function Front({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * A plan without a place, with where it may well be when the trip knows one.
+ * The map is only asked once somebody opens the list of places.
+ */
+function NoPlace({
+  activity,
+  plans,
+  onTake,
+  onOpen,
+}: {
+  activity: Activity;
+  plans: Activity[];
+  onTake: (words: string, change: PlanChange) => void;
+  onOpen: () => void;
+}) {
+  const [likely] = useMemo(() => {
+    const open = placelessOf(activity);
+    return open ? placesOnTrip(open, placedBeside(plans, activity.id)) : [];
+  }, [activity, plans]);
+  if (!likely) return <QuietLine onOpen={onOpen}>No place yet</QuietLine>;
+  return (
+    <div className="mt-3">
+      <SuggestedPlaceChip
+        place={likely}
+        onTake={() => onTake(`At ${likely.name}`, likely.pick.choice)}
+        onOpen={onOpen}
+      />
+    </div>
   );
 }
 

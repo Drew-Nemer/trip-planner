@@ -11,6 +11,7 @@ import {
   useStartAdding,
 } from "@/features/add-plan/adding";
 import { stampOf } from "@/features/itinerary/over";
+import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { BesideDrop, GapDrop, MovablePlan } from "@/features/shelf/drops";
 import { dropId } from "@/features/shelf/ideas";
 import { type Pending, usePending } from "@/features/shelf/placing";
@@ -502,7 +503,9 @@ const PARTS: Record<string, string> = {
 function TimeLabel({ row, ink }: { row: LaidRow; ink: SkyInk }) {
   const tall = row.type !== "line";
   const maybe = row.type === "bar" && row.maybe;
-  if (row.at === null && row.type === "line") return <span />;
+  if (row.at === null && row.type === "line") {
+    return row.addsTimeTo ? <AddTime to={row.addsTimeTo} /> : <span />;
+  }
   return (
     <span
       className={`justify-self-end text-right leading-5 font-extrabold tabular-nums ${
@@ -525,6 +528,20 @@ function TimeLabel({ row, ink }: { row: LaidRow; ink: SkyInk }) {
         </>
       )}
     </span>
+  );
+}
+
+/** Where the hour of a check-out will stand, once someone knows it. */
+function AddTime({ to }: { to: string }) {
+  return (
+    <OpenPlan
+      id={to}
+      view="when"
+      label="Add the time to check out"
+      className="press relative h-6 cursor-pointer self-center justify-self-end rounded-lg border-[1.5px] border-dashed border-[#302c7c] bg-white/86 px-1 text-xs font-extrabold whitespace-nowrap text-[#111114] after:absolute after:-inset-y-2.5 after:inset-x-0"
+    >
+      + Time
+    </OpenPlan>
   );
 }
 
@@ -626,7 +643,9 @@ function NowLine({
         </span>
       )}
       <span className="absolute bottom-7 left-0 z-1">{late}</span>
-      <span className="absolute right-0 bottom-1.5 text-sm leading-5 font-extrabold group-data-frost/row:rounded-lg group-data-frost/row:bg-white/80 group-data-frost/row:px-1.5 group-data-frost/row:text-[#111114]">
+      <span
+        className={`absolute right-0 bottom-1.5 text-sm leading-5 font-extrabold ${bright ? "group-data-frost/row:rounded-lg group-data-frost/row:bg-white/80 group-data-frost/row:px-1.5 group-data-frost/row:text-[#111114]" : "rounded-lg bg-white/86 px-1.5 text-[#111114]"}`}
+      >
         Now{row.left !== null && `, ${formatDrive(row.left)} left here`}
       </span>
       <span

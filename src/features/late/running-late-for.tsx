@@ -9,9 +9,14 @@ import { RunningLate } from "./running-late";
 /**
  * "Running late?" for a page that shows today. It is only there while being
  * late can be about something: at a plan or on the way to one, with more to
- * come. Draws nothing on any other day, so a page can always hold it.
+ * come. Draws nothing on any other day, so a page can always hold it. `short`
+ * is for a page with little room beside it on a phone.
  */
-export function RunningLateFor(page: { spaceKey: string; tripId: string }) {
+export function RunningLateFor(page: {
+  spaceKey: string;
+  tripId: string;
+  short?: boolean;
+}) {
   return (
     <Suspense>
       <Loaded {...page} />
@@ -22,9 +27,11 @@ export function RunningLateFor(page: { spaceKey: string; tripId: string }) {
 async function Loaded({
   spaceKey,
   tripId,
+  short,
 }: {
   spaceKey: string;
   tripId: string;
+  short?: boolean;
 }) {
   const [{ activities, known, goers, people }, now] = await Promise.all([
     getTripTimes(spaceKey, tripId),
@@ -42,6 +49,7 @@ async function Loaded({
     <RunningLate
       spaceKey={spaceKey}
       tripId={tripId}
+      short={short}
       stops={stops}
       people={people.map(({ id, name }) => ({ id, name }))}
       nowOnServer={now}
