@@ -3,37 +3,8 @@
 import { usePathname } from "next/navigation";
 
 const BLOCK = "rounded bg-line";
-const DAYS = ["first", "second"];
-const PLANS = ["morning", "noon", "evening"];
+const ROWS = ["first", "second"];
 const COLUMNS = ["one", "two", "three"];
-
-/** The day list on its way: a day, then plans with their time and picture. */
-function DayListShape() {
-  return (
-    <div className="space-y-10">
-      {DAYS.map((day) => (
-        <div key={day}>
-          <div className="flex items-baseline gap-2">
-            <div className={`h-7 w-28 ${BLOCK}`} />
-            <div className={`h-4 w-14 ${BLOCK}`} />
-          </div>
-          <div className="mt-5 space-y-6">
-            {PLANS.map((plan) => (
-              <div key={plan} className="flex gap-3">
-                <div className={`h-4 w-12 shrink-0 ${BLOCK}`} />
-                <div className="size-8 shrink-0 rounded-lg bg-line" />
-                <div className="flex-1 space-y-2">
-                  <div className={`h-5 w-2/3 ${BLOCK}`} />
-                  <div className="h-4 w-2/5 rounded bg-line/70" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** The calendar on its way: its days side by side, with a few plans in them. */
 function CalendarShape() {
@@ -68,13 +39,7 @@ export function TripPageShape() {
   const area = usePathname().split("/")[5];
   return (
     <div className="animate-pulse">
-      {area === undefined ? (
-        <DayListShape />
-      ) : area === "schedule" ? (
-        <CalendarShape />
-      ) : (
-        <CardsShape />
-      )}
+      {area === "schedule" ? <CalendarShape /> : <CardsShape />}
     </div>
   );
 }
@@ -92,7 +57,7 @@ export function TripListShape() {
         <div className="mt-2 h-4 w-1/3 rounded bg-line/70" />
         <div className="mt-6 h-1.5 rounded-full bg-line" />
       </div>
-      {DAYS.map((row) => (
+      {ROWS.map((row) => (
         <div
           key={row}
           className="flex min-h-16 items-center gap-3 border-b border-line px-1 py-3"

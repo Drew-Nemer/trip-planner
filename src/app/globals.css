@@ -369,7 +369,7 @@
     color: var(--foreground);
     /* A pasted link has no spaces to break at, and would push the page wider
        than the phone. */
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   /* One line weight for every icon, lucide's and the ones drawn for the app.
      A stroke-* class on the icon still wins. */

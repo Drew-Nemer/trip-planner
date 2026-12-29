@@ -3,6 +3,8 @@ import { ArrivingAt } from "@/features/support/arriving-at";
 import { FrameShape, TripListShape } from "@/features/support/loading-shapes";
 import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
+import DaysLayout from "./t/[tripId]/(days)/layout";
+import DaysLoading from "./t/[tripId]/(days)/loading";
 import PackingLayout from "./t/[tripId]/(packing)/layout";
 import PackingLoading from "./t/[tripId]/(packing)/loading";
 import PagesLayout from "./t/[tripId]/(trip)/layout";
@@ -53,7 +55,15 @@ export default function Loading() {
             </BoardLayout>
           </>
         }
-        trip={
+        days={
+          <>
+            <FrameShape />
+            <DaysLayout>
+              <DaysLoading />
+            </DaysLayout>
+          </>
+        }
+        pages={
           <>
             <FrameShape />
             <PagesLayout>

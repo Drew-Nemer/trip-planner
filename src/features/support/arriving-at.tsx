@@ -13,12 +13,17 @@ export function ArrivingAt({
   outfits,
   packing,
   board,
-  trip,
-}: Record<"trips" | "outfits" | "packing" | "board" | "trip", ReactNode>) {
+  days,
+  pages,
+}: Record<
+  "trips" | "outfits" | "packing" | "board" | "days" | "pages",
+  ReactNode
+>) {
   const [, , , inside, , area] = usePathname().split("/");
   if (inside !== "t") return trips;
   if (area === "outfits") return outfits;
   if (area === "packing") return packing;
   if (area === "board") return board;
-  return trip;
+  if (!area) return days;
+  return pages;
 }
