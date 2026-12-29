@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ActionButton } from "@/components/action-button";
 import { frost } from "@/components/kit/day";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { Keep } from "@/features/navigation/trip-place";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { addPackingItems } from "@/features/packing/actions";
 import { bagOwner, sortBags } from "@/features/packing/bags";
@@ -12,6 +13,7 @@ import { AddItem } from "@/features/packing/room/add-item";
 import { ColdWeather } from "@/features/packing/room/cold-weather";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
+  bagFor,
   type RoomQuery,
   readRoom,
   roomQuery,
@@ -49,7 +51,14 @@ export default async function PackingPage({ params, searchParams }: Props) {
   ]);
   const leg = legOf(trip);
   const bags = sortBags(onTrip, people);
-  const state = readRoom(query, bags);
+  const here = forLeg(listed, leg);
+  // Someone alone has no use for a bag picked by whose it is.
+  const wanted =
+    query.bag ??
+    (query.for && people.length > 1
+      ? bagFor(query.for, bags, here)
+      : undefined);
+  const state = readRoom({ ...query, bag: wanted }, bags);
   const bag = bags.find((one) => one.id === state.bag);
   const owner = bag && bagOwner(bag, people);
 
@@ -68,11 +77,18 @@ export default async function PackingPage({ params, searchParams }: Props) {
 
   return (
     <RoomView state={state}>
+      <Keep
+        tripId={tripId}
+        bag={state.bag}
+        who={
+          bag?.person_id ?? people.find((person) => person.id === state.who)?.id
+        }
+      />
       <PackingSelection
         spaceKey={spaceKey}
         tripId={tripId}
         leg={leg}
-        items={forLeg(listed, leg)}
+        items={here}
         bags={bags}
         more={saved.filter((one) => !onTrip.includes(one))}
       >

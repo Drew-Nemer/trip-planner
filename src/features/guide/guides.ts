@@ -350,7 +350,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-view",
         area: "plan",
         title: "Tap the one with the arrow",
-        body: "Then pick a kind under Show, like Food. The button changes to remind you, and All there brings every plan back.",
+        body: "Then pick a kind, like Food. The button changes to remind you, and All there brings every plan back.",
       },
       {
         area: "plan",

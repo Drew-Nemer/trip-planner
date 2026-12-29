@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ALL_BAGS, type RoomState, readRoom, roomQuery } from "./state";
+import { ALL_BAGS, bagFor, type RoomState, readRoom, roomQuery } from "./state";
 
 const BAGS = [{ id: "carry-on" }, { id: "tote" }];
 const PLAIN: RoomState = {
@@ -58,5 +58,29 @@ describe("roomQuery", () => {
     const state = { ...PLAIN, ...change };
     const query = Object.fromEntries(new URLSearchParams(roomQuery(state)));
     expect(readRoom(query, BAGS)).toEqual(state);
+  });
+});
+
+describe("bagFor", () => {
+  const bags = [
+    { id: "backpack", person_id: "sam" },
+    { id: "suitcase", person_id: "sam" },
+    { id: "tote", person_id: "maya" },
+    { id: "cooler", person_id: null },
+  ];
+  const items = [
+    { bag_id: "suitcase" },
+    { bag_id: "suitcase" },
+    { bag_id: "backpack" },
+    { bag_id: null },
+  ];
+
+  test("opens the fullest of someone's own bags", () => {
+    expect(bagFor("sam", bags, items)).toBe("suitcase");
+    expect(bagFor("maya", bags, items)).toBe("tote");
+  });
+
+  test("opens all the bags for someone without one", () => {
+    expect(bagFor("ava", bags, items)).toBe(ALL_BAGS);
   });
 });

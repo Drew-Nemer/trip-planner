@@ -125,6 +125,13 @@ describe("openAt", () => {
     expect(openAt(all, "Ski jacket", null)).toBe(0);
   });
 
+  it("opens at the first look of the day she came from", () => {
+    const now = { today: DAYS[0], minutes: 720 };
+    expect(openAt(all, DAYS[1], now)).toBe(2);
+    expect(openAt(all, DAYS[1], null)).toBe(2);
+    expect(openAt(all, DAYS[0], now)).toBe(1);
+  });
+
   it("opens at the next look from now, and else at the first", () => {
     expect(openAt(all, undefined, { today: DAYS[0], minutes: 720 })).toBe(1);
     expect(openAt(all, "gone", { today: "2027-02-01", minutes: 0 })).toBe(0);

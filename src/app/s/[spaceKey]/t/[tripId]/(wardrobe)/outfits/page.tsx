@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { DayKeeper } from "@/features/navigation/day-keeper";
 import { TitleBar } from "@/features/navigation/title-bar";
+import { Keep } from "@/features/navigation/trip-place";
 import { LooksInPlace } from "@/features/outfits/carousel/looks-in-place";
 import { LookRoom } from "@/features/outfits/room/look-room";
 import { EmptyRoom } from "@/features/outfits/room/scenery";
@@ -33,7 +35,10 @@ type Props = {
     days?: string;
     /** "carousel" shows one look at a time, in the place it is worn. */
     view?: string;
-    /** The plan or the look the carousel is at. */
+    /**
+     * The day that was on screen in Trip or Packing: it opens there. The
+     * carousel also takes a plan or a look, to come back to the same one.
+     */
     at?: string;
   }>;
 };
@@ -56,7 +61,7 @@ async function Outfits({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const search = await searchParams;
   const wardrobe = await readWardrobe({ spaceKey, tripId }, search);
-  const { dressing } = wardrobe;
+  const { dressing, person, day } = wardrobe;
   if (dressing) {
     return (
       <LookRoom
@@ -78,10 +83,17 @@ async function Outfits({ params, searchParams }: Props) {
   }
 
   // Opened from the menu, a wide screen goes on to the next look she wears.
-  const isPlain = !search.day && !search.days && !search.who;
+  const isPlain = !search.day && !search.days;
   const next = isPlain ? stageHref(wardrobe) : null;
   return (
     <>
+      <Keep
+        tripId={tripId}
+        // Only someone who was asked for: the first person is just a guess.
+        who={person?.id === search.who ? search.who : null}
+        days={day ?? undefined}
+      />
+      {!day && <DayKeeper key={person?.id} tripId={tripId} day={search.at} />}
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
