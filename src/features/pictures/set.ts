@@ -31,6 +31,7 @@ import plane from "./objects/plane.webp";
 import restaurant from "./objects/restaurant.webp";
 import ship from "./objects/ship.webp";
 import signpost from "./objects/signpost.webp";
+import skates from "./objects/skates.webp";
 import skis from "./objects/skis.webp";
 import stones from "./objects/stones.webp";
 import suitcase from "./objects/suitcase.webp";
@@ -105,6 +106,7 @@ export const OBJECTS = {
   snow: mountain,
   ski: skis,
   snowboard: skis,
+  skate: skates,
   spa: stones,
   museum,
   show: ticket,
