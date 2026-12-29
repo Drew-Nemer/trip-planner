@@ -1,65 +1,32 @@
-"use client";
+import type { ReadPlan } from "@/features/confirmations/read";
 
-import dynamic from "next/dynamic";
-import type { Reading, ReadPlan } from "@/features/confirmations/read";
-
-const PasteConfirmation = dynamic(() =>
-  import("@/features/confirmations/paste-confirmation").then(
-    (module) => module.PasteConfirmation,
-  ),
-);
-
-type Pasted = {
+/** What a paste turned out to be: one booking, a journey of several, neither. */
+export type Pasted = {
   booking: ReadPlan | null;
-  several: Reading | null;
+  several: ReadPlan[] | null;
   note: string | null;
 };
 
 /**
  * Reads what was pasted, on the phone. One booking goes into the line like a
- * typed plan; a journey of several is a list to look over. The reader is
- * large, so it is only fetched once something is pasted.
+ * typed plan; a journey of several is a stack of tickets to look over. The
+ * reader is large, so it is only fetched once something is pasted.
  */
 export async function readPasted(raw: string, days: string[]): Promise<Pasted> {
   const [{ readConfirmation }, { saysCancelled }] = await Promise.all([
     import("@/features/confirmations/read"),
     import("@/features/confirmations/cancelled"),
   ]);
-  const found = readConfirmation(raw, {
-    from: days[0],
-    to: days[days.length - 1],
-  });
-  const plans = found?.plans ?? [];
-  if (plans.length > 1) return { booking: null, several: found, note: null };
-  const [booking = null] = plans;
+  const plans =
+    readConfirmation(raw, { from: days[0], to: days[days.length - 1] })
+      ?.plans ?? [];
+  const isOne = plans.length === 1;
   return {
-    booking,
-    several: null,
+    booking: isOne ? plans[0] : null,
+    several: plans.length > 1 ? plans : null,
     note:
-      booking && saysCancelled(raw)
-        ? "What you pasted says this booking is cancelled. Only add it if that’s wrong."
+      plans.length > 0 && saysCancelled(raw)
+        ? `What you pasted says ${isOne ? "this booking is" : "these bookings are"} cancelled. Only add ${isOne ? "it" : "them"} if that’s wrong.`
         : null,
   };
-}
-
-/** Several plans out of one paste, to look over before they are added. */
-export function SeveralPlans({
-  found,
-  days,
-  onAdd,
-  onDone,
-}: {
-  found: Reading;
-  days: string[];
-  onAdd: (plans: ReadPlan[]) => Promise<unknown>;
-  onDone: () => void;
-}) {
-  return (
-    <PasteConfirmation
-      around={{ from: days[0], to: days[days.length - 1] }}
-      found={found}
-      onAdd={onAdd}
-      onLeave={onDone}
-    />
-  );
 }
