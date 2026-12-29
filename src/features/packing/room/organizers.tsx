@@ -67,7 +67,7 @@ export function Organizer({
           }. Open it`}
           onClick={onOpen}
         >
-          <ClosedBag bag={bag}>
+          <ClosedBag bag={bag} isEmpty={packed === 0}>
             {left > 0 && <ToPack count={left} style={TAG} />}
           </ClosedBag>
           <span className={cn(styles.plate, "as-typed")} aria-hidden>
@@ -80,7 +80,15 @@ export function Organizer({
 }
 
 /** The closed bag, as large as its place and its own size allow. */
-function ClosedBag({ bag, children }: { bag: Bag; children?: ReactNode }) {
+function ClosedBag({
+  bag,
+  isEmpty,
+  children,
+}: {
+  bag: Bag;
+  isEmpty?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <span
       className={styles.closed}
@@ -88,6 +96,7 @@ function ClosedBag({ bag, children }: { bag: Bag; children?: ReactNode }) {
     >
       <BagPicture
         bag={bag}
+        isEmpty={isEmpty}
         height="min(var(--high), calc(var(--across) / var(--shape)))"
       />
       {children}
