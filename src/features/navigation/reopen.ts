@@ -1,3 +1,5 @@
+import type { TripSpan } from "./trip-views";
+
 /** The page that was open last on this device, and when, in milliseconds. */
 export type LeftAt = { href: string; at: number };
 
@@ -38,4 +40,19 @@ export function whereToReopen(
   const sameDate =
     new Date(left.at).toDateString() === new Date(now).toDateString();
   return sameDate ? left.href : null;
+}
+
+/**
+ * The trip the app starts in when no page was left open: the one under way,
+ * or the only one still to come. With more to choose from, or none, it is
+ * null and the list of trips says so.
+ */
+export function tripToOpen<Trip extends TripSpan>(
+  trips: Trip[],
+  today: string,
+): Trip | null {
+  const ahead = trips.filter(({ end_date }) => end_date >= today);
+  const now = ahead.filter(({ start_date }) => start_date <= today);
+  const [trip, ...more] = now.length > 0 ? now : ahead;
+  return trip && more.length === 0 ? trip : null;
 }

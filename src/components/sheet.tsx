@@ -1,8 +1,15 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import {
+  type ReactNode,
+  type SyntheticEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { DragPiece } from "@/components/kit/motion";
+import { watchTyping } from "./unsaved";
 import { hasClosed, useModal } from "./use-modal";
 
 /**
@@ -72,6 +79,9 @@ export function Sheet({
 /**
  * The panel itself, open for as long as it is rendered. For a screen where
  * many things open the same panel, so none of them has to hold it.
+ *
+ * It closes at once when nothing would be lost. With something typed and not
+ * saved, a tap beside it, Escape or the cross asks first.
  */
 export function SheetPanel({
   title,
@@ -83,6 +93,24 @@ export function SheetPanel({
   children: ReactNode;
 }) {
   const dialog = useModal();
+  const typing = useRef<ReturnType<typeof watchTyping>>(null);
+  const [asking, setAsking] = useState(false);
+
+  useEffect(() => {
+    if (!dialog.current) return;
+    const watch = watchTyping(dialog.current);
+    typing.current = watch;
+    return watch.stop;
+  }, [dialog]);
+
+  function leave(event?: SyntheticEvent) {
+    if (typing.current?.changed()) {
+      event?.preventDefault();
+      setAsking(true);
+    } else {
+      dialog.current?.close();
+    }
+  }
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
@@ -92,9 +120,13 @@ export function SheetPanel({
       onClose={(event) => {
         if (hasClosed(event)) onClose();
       }}
+      // Escape, and the back gesture where a phone has one.
+      onCancel={(event) => {
+        if (event.target === event.currentTarget) leave(event);
+      }}
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
-        if (event.target === dialog.current) dialog.current.close();
+        if (event.target === dialog.current) leave();
       }}
     >
       <div className="p-5 sm:p-6">
@@ -103,13 +135,40 @@ export function SheetPanel({
           <button
             type="button"
             aria-label="Close"
-            className="-mr-2 grid size-11 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-line/50"
-            onClick={() => dialog.current?.close()}
+            className="btn-icon btn-quiet -mr-1 sm:-mr-2"
+            onClick={() => leave()}
           >
             <X className="size-5" />
           </button>
         </header>
         {children}
+        {asking && (
+          <div
+            role="alertdialog"
+            aria-label="Close without saving?"
+            className="sticky bottom-0 -mx-5 mt-5 -mb-5 border-t border-border bg-card p-5 sm:-mx-6 sm:-mb-6 sm:px-6"
+          >
+            <p className="font-semibold">What you typed isn’t saved yet.</p>
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => dialog.current?.close()}
+              >
+                Close anyway
+              </button>
+              <button
+                type="button"
+                // biome-ignore lint/a11y/noAutofocus: the safe answer, right after the question
+                autoFocus
+                className="btn btn-primary"
+                onClick={() => setAsking(false)}
+              >
+                Keep editing
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </dialog>
   );
