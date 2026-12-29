@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { glide } from "@/components/kit/motion/flights";
 import { cn } from "@/lib/utils";
 
 /**
@@ -60,7 +61,7 @@ export function Rail({
   const slide = (direction: 1 | -1) => {
     const el = track.current;
     if (!el) return;
-    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: "smooth" });
+    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: glide() });
   };
   const arrow =
     "press absolute top-1/2 z-10 hidden size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-glass-border bg-card text-foreground shadow-(--glass-shadow) [@media(hover:hover)]:grid";

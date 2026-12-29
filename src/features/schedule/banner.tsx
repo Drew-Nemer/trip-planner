@@ -4,7 +4,7 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import type { Now } from "@/components/use-now";
 import { Stands } from "@/features/day-list/stands";
-import { useLooks } from "@/features/plan-panel/panel-host";
+import { useLooks } from "@/features/outfits/pick-look/looks-here";
 import styles from "./calendar.module.css";
 import type { CalendarDay, CalendarPlace, CalendarPlan } from "./calendar-plan";
 

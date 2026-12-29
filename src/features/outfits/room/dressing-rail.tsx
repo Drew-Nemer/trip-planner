@@ -12,6 +12,7 @@ import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { HangerItem, HangerRail } from "@/components/kit/day";
 import { MENU_PANEL } from "@/components/kit/menu-style";
 import { DropTarget } from "@/components/kit/motion";
+import { glide } from "@/components/kit/motion/flights";
 import { Sheet } from "@/components/sheet";
 import {
   DropdownMenu,
@@ -57,7 +58,7 @@ function useInView(value: string | undefined) {
     if (at >= 0 && at + hanger.offsetWidth <= row.clientWidth) return;
     row.scrollTo({
       left: hanger.offsetLeft - (row.clientWidth - hanger.offsetWidth) / 2,
-      behavior: "smooth",
+      behavior: glide(),
     });
   }, [value]);
   return rail;
