@@ -42,13 +42,18 @@ export function StandingBag({
   const shared = {
     // Where packed things fly to: `flyIntoBag`.
     "data-bag": "",
+    "data-tour": "bag",
     "data-aimed": aimed ? "" : undefined,
     className: styles.standingBag,
     "aria-label": [bag.name, owner, inside].filter(Boolean).join(", "),
   };
   const looks = (
     <>
-      <BagPicture bag={bag} height={standingHeight(bag.kind, height)} />
+      <BagPicture
+        bag={bag}
+        height={standingHeight(bag.kind, height)}
+        isEmpty={packed === 0}
+      />
       <span className={cn(frost("words"), styles.standingName)} aria-hidden>
         <span className="as-typed max-w-full truncate">{bag.name}</span>
         <span className={styles.standingCount}>
