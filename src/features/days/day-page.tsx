@@ -4,11 +4,10 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
-import { BagCount, frost, SCENES, StopCard } from "@/components/kit/day";
+import { BagCount, frost, StopCard } from "@/components/kit/day";
 import { useStartAdding } from "@/features/add-plan/adding";
-import { CHECK_OUT, sceneOf } from "@/features/board/scene-pictures";
+import { CHECK_IN, CHECK_OUT, sceneOf } from "@/features/board/scene-pictures";
 import {
-  clock,
   isOver,
   type Look,
   leftToPack,
@@ -16,10 +15,17 @@ import {
   type Stop,
 } from "@/features/board/stops";
 import { stayName } from "@/features/itinerary/days";
+import { wantsOutfit } from "@/features/itinerary/kinds";
+import { ToLook } from "@/features/outfits/to-look";
 import { useOwnPhoto } from "@/features/photos/own-photos";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Activity } from "@/lib/database.types";
-import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
+import {
+  daysBetween,
+  formatMonthDay,
+  formatTime,
+  formatWeekday,
+} from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { PATH_HEIGHT } from "./day-path";
 import type { Traveller } from "./days";
@@ -85,6 +91,7 @@ export function DayPage({
   path,
   now,
   leaving,
+  hasSnow,
   fact,
   looks,
   who,
@@ -104,6 +111,7 @@ export function DayPage({
   now: Now | null;
   /** The day the trip begins. */
   leaving: string;
+  hasSnow: boolean;
   fact: string;
   looks: Record<string, Look>;
   who: Traveller;
@@ -137,6 +145,7 @@ export function DayPage({
   const card = (stop: Stop, spot: Spot) => (
     <PlanCard
       stop={stop}
+      hasSnow={hasSnow}
       size={spot.size}
       done={isOver(stop, who.plans, now)}
       toPack={leftToPack(
@@ -265,7 +274,7 @@ export function DayPage({
               <StopCard
                 name={bedOf(day.tonight)}
                 time="Tonight"
-                scene={sceneOf(day.tonight) ?? SCENES.stay}
+                scene={sceneOf(day.tonight, hasSnow)}
                 size={spot.size}
                 onClick={() => day.tonight && openPlan(day.tonight.id)}
                 className={styles.card}
@@ -286,8 +295,8 @@ export function DayPage({
           {card(heading, shape.own.spot)}
         </div>
       )}
-      {!heading && after.length === 0 && (
-        <div className={styles.place} data-size="near" style={at(82, 600)}>
+      {!heading && later.length === 0 && (
+        <div className={styles.place} data-size="near" style={at(322, 600)}>
           <button
             type="button"
             aria-label={`Add a plan on ${name}`}
@@ -323,13 +332,21 @@ export function DayPage({
           }}
         />
       ) : (
-        <button
-          type="button"
-          aria-label={`Choose an outfit for ${heading.name}`}
-          onClick={() => openPlan(heading.plan.id, "outfits")}
+        <ToLook
+          plan={heading.plan}
+          worn={heading.outfit ? [heading.outfit] : []}
+          wearer={who.id || undefined}
+          label={`Choose a look for ${heading.name}`}
           className={styles.touch}
           style={at(spare.x, spare.y)}
-        />
+        >
+          {wantsOutfit(heading.plan) && !isOver(heading, who.plans, now) && (
+            <span className={styles.toChoose}>
+              <Plus className="size-3.75" strokeWidth={2.4} aria-hidden />
+              Look
+            </span>
+          )}
+        </ToLook>
       )}
 
       {shape.bag && (
@@ -356,8 +373,9 @@ export function DayPage({
 /** A plan as a card on the path, with her own photo of it if there is one. */
 function PlanCard({
   stop,
+  hasSnow,
   ...card
-}: { stop: Stop } & Pick<
+}: { stop: Stop; hasSnow: boolean } & Pick<
   ComponentProps<typeof StopCard>,
   "size" | "done" | "toPack"
 >) {
@@ -370,9 +388,15 @@ function PlanCard({
       <StopCard
         {...card}
         name={nameOf(stop)}
-        time={time ? clock(time) : "Any time"}
+        time={time ? formatTime(time) : "Any time"}
         photo={photo}
-        scene={checkOut ? CHECK_OUT : sceneOf(plan)}
+        scene={
+          checkOut
+            ? CHECK_OUT
+            : plan.category === "lodging"
+              ? CHECK_IN
+              : sceneOf(plan, hasSnow)
+        }
         icon={PLAN_ICONS[plan.category]}
         tint={PLAN_TINTS[plan.category]}
         maybe={plan.status === "idea"}

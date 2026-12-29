@@ -455,6 +455,7 @@ export function Days({
                 }
                 now={now}
                 leaving={trip.start_date}
+                hasSnow={places[placeOf[index]].scene.startsWith("snowy")}
                 fact={[
                   placeName(index),
                   factOf(each, clock) ?? formatMonthDay(each.day),

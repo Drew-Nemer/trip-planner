@@ -18,7 +18,6 @@ import { useNow } from "@/components/use-now";
 import { useStartAdding } from "@/features/add-plan/adding";
 import {
   BASE_CLOTHES,
-  clock,
   isOver,
   minutesOf,
   type Stop,
@@ -39,7 +38,7 @@ import { RIDES } from "@/features/pictures/standing";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Stamp } from "@/lib/clock";
-import { formatMonthDay, formatWeekday } from "@/lib/dates";
+import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { besideOf, makeRoom } from "./beside";
 import { clamp, type Hill, mix, see, share, under } from "./hill";
@@ -187,20 +186,15 @@ function heightOf(stops: Stop[], index: number, size: Measures) {
   return Math.max(size.man, size.setback + day.height * size.shrink);
 }
 
-const half = (time: string) => (Number(time.slice(0, 2)) < 12 ? "AM" : "PM");
-const short = (time: string) => clock(time).replace(":00", "");
-
-/** "7:30 PM". */
-const starts = ({ time }: Stop) => time && `${short(time)} ${half(time)}`;
-
 /** "7:30 to 10 PM", or only when it starts, where no end is known. */
 function hours({ time, plan, checkOut }: Stop) {
   if (!time) return null;
-  const from = `${short(time)} ${half(time)}`;
+  const from = formatTime(time);
   const end = checkOut || plan.category === "lodging" ? null : plan.end_time;
   if (!end || end === time) return from;
-  const start = half(time) === half(end) ? short(time) : from;
-  return `${start} to ${short(end)} ${half(end)}`;
+  const to = formatTime(end);
+  const sameHalf = from.slice(-2) === to.slice(-2);
+  return `${sameHalf ? from.slice(0, -3) : from} to ${to}`;
 }
 
 /**
@@ -260,7 +254,7 @@ export function TripPath({
   const router = useRouter();
 
   const [floor, setFloor] = useState<number | null>(null);
-  const foot = (floor ?? height - 140) - size.plate - size.road / 2 - 8;
+  const foot = (floor ?? height - 140) - size.plate - size.road / 2 - 16;
   const shape = JSON.stringify(
     days.map(
       ({ day, place, stops: plans }): RouteDay => ({
@@ -998,7 +992,7 @@ export function TripPath({
               const stop = stops[index];
               const maybe = stop.plan.status === "idea";
               const room = Math.min(wide - 4, size.widest);
-              const when = starts(stop);
+              const when = stop.time && formatTime(stop.time);
               const leave = leaving?.stop === stop && leaving.at;
               const skipped = stop.plan.status === "skipped";
               return (
@@ -1085,7 +1079,7 @@ export function TripPath({
                     >
                       {leave ? (
                         <span className={styles.leave}>
-                          Leave {clock(leave)}
+                          Leave {formatTime(leave)}
                         </span>
                       ) : (
                         when && <span className={styles.when}>{when}</span>
@@ -1213,7 +1207,7 @@ export function TripPath({
                 return {
                   id: stop.id,
                   name: stop.name,
-                  hour: starts(stop),
+                  hour: stop.time && formatTime(stop.time),
                   maybe: stop.plan.status === "idea",
                   over: isOver(stop, plans, now),
                   picture: image && (
