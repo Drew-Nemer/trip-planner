@@ -7,26 +7,28 @@ export const SAVED_PARAM = "saved";
 
 /**
  * What after the "?" makes a page of its own, by the area of a trip. The rest
- * is only a way of showing the same page. Same list as in
- * `public/offline-sw.js`.
+ * is only a way of showing the same page: the calendar goes to its day by
+ * itself. Same list as in `public/offline-sw.js`.
  */
 const VIEWS: Partial<Record<string, string[]>> = {
-  schedule: ["days", "day"],
+  schedule: ["days"],
   packing: ["bag"],
   leaving: ["day"],
-  outfits: ["view", "who", "days", "day"],
+  outfits: ["view", "who", "days"],
 };
 
 /**
  * What to look for when a page is asked for: the page exactly as asked, then
  * ever plainer ones. A look fills the page, whichever day it was opened from.
+ * For one day of the wardrobe all days stand in, which go to that day.
  * Same rule as `copiesOf` in `public/offline-sw.js`.
  */
 export function copiesOf(pathname: string, search: URLSearchParams): string[] {
   const area = pathname.split("/")[5];
   const names = search.get("look") ? ["look"] : (VIEWS[area] ?? []);
+  const isOneDay = area === "outfits" && search.get("day");
   const said = names.flatMap((name) => {
-    const value = search.get(name);
+    const value = name === "days" && isOneDay ? "all" : search.get(name);
     return value ? [`${name}=${encodeURIComponent(value)}`] : [];
   });
   return [
@@ -41,9 +43,22 @@ export function copiesOf(pathname: string, search: URLSearchParams): string[] {
 export const keptAs = (pathname: string, search: URLSearchParams): string =>
   copiesOf(pathname, search)[0];
 
-/** Asks for the copy of a page, named as `keptAs` names it. */
-export const savedHref = (kept: string) =>
-  `${kept}${kept.includes("?") ? "&" : "?"}${SAVED_PARAM}`;
+/**
+ * Asks for the copy of a page. The rest of the address stays: the copy goes
+ * to the day in it.
+ */
+export function savedHref(pathname: string, search: URLSearchParams): string {
+  const query = new URLSearchParams(search);
+  query.set(SAVED_PARAM, "1");
+  return `${pathname}?${query}`;
+}
+
+/** The way back from there, to the page itself. */
+export function latestHref(pathname: string, search: URLSearchParams): string {
+  const query = new URLSearchParams(search);
+  query.delete(SAVED_PARAM);
+  return query.size > 0 ? `${pathname}?${query}` : pathname;
+}
 
 /** Whether what is on screen is a saved copy somebody asked for. */
 export const isSavedCopy = () =>

@@ -67,6 +67,23 @@ export function withSent(ticks: Ticks, sent: Tick[], ahead: number): Ticks {
   return next;
 }
 
+/**
+ * The ticks after a message with some of them, whatever became of it. One that
+ * took three seconds makes the app's clock look three seconds further ahead,
+ * so what it brought may count from that much later. A thing ticked again
+ * meanwhile counts from later still, or the app would take it for the older.
+ */
+export function inOrder(ticks: Ticks, sent: Tick[], took: number): Ticks {
+  const next = { ...ticks };
+  for (const { at, ...tick } of sent) {
+    const key = tickKey(tick);
+    const now = next[key];
+    if (!now || now.at === at) continue;
+    next[key] = { ...now, at: Math.max(now.at, at + took + 1) };
+  }
+  return next;
+}
+
 /** The ticks without these, unless they were changed since. */
 export function without(ticks: Ticks, some: Tick[]): Ticks {
   const gone = new Map(some.map((tick) => [tickKey(tick), tick.at]));
