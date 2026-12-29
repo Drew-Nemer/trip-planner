@@ -51,6 +51,15 @@ export function reachedBy(
   return departsBy(plan) ? tripMode : (plan.travel_mode ?? tripMode);
 }
 
+/**
+ * The way of going to ask the map for. A walk of unknown length may cross the
+ * country, so there the map picks.
+ */
+export const onMap = (
+  mode: TravelMode,
+  minutes: number | null | undefined,
+): TravelMode | undefined => (mode === "walk" && !minutes ? undefined : mode);
+
 /** Whether snow or ice slows the way to a plan down. */
 export function slowedBySnow(
   plan: Reached,
@@ -94,3 +103,13 @@ export function spareFor(
 export function spareAt(departs: TravelMode | null): string {
   return departs ? TRAVEL_MODES[departs].waitAt : "to spare";
 }
+
+/** What the app knows about reaching a plan before anyone says more. */
+export type Reaching = {
+  /** What they are catching, if it is a train, a flight or the like. */
+  departs: TravelMode | null;
+  /** The time to spare the app would pick, or null when none is called for. */
+  usualSpare: number | null;
+  /** True when that includes extra time for snow or ice on the road. */
+  snow: boolean;
+};
