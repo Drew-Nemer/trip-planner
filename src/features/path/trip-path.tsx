@@ -91,7 +91,7 @@ function measures(width: number, height: number) {
         tree: 40,
         letter: 7,
         least: 64,
-        most: 110,
+        most: 114,
         sign: { day: 56 * small, letter: 11.6, most: 196 * small, open: 84 },
         route: {
           reach: width / 2 - 32,
@@ -143,7 +143,7 @@ export type Place = {
 const PLATE = { tall: 38 + 12, line: 16 };
 
 /** Between one plate and the next, or their names read as one line. */
-const BETWEEN = 8;
+const BETWEEN = 12;
 
 /** What a plate says: its building shows which place she checks out of. */
 const nameOn = ({ name, checkOut, plan }: Stop) =>
@@ -1121,9 +1121,7 @@ export function TripPath({
                       ) : (
                         when && <span className={styles.when}>{when}</span>
                       )}
-                      <span className={styles.name}>
-                        {nameOn(stop)}
-                      </span>
+                      <span className={styles.name}>{nameOn(stop)}</span>
                     </button>
                   </div>
                 </div>

@@ -192,7 +192,11 @@ export function DayPage({
               className="block cursor-pointer text-left"
             >
               {moment.meanwhile && (
-                <p className={styles.lines}>{moment.meanwhile}</p>
+                <p className={cn(styles.lines, "flex whitespace-pre")}>
+                  {!moment.meanwhile.until && "Now: "}
+                  <span className="truncate">{moment.meanwhile.name}</span>
+                  {moment.meanwhile.until && ` until ${moment.meanwhile.until}`}
+                </p>
               )}
               <h2 className={cn(styles.name, "as-typed font-display text-4xl")}>
                 {heading.name}
