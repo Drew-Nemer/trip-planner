@@ -3,12 +3,13 @@ import { RememberSpace } from "@/components/resume-link";
 import { canKeepCopies } from "@/features/copies/queries";
 import { AddButton } from "@/features/navigation/add-button";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
+import { BagChoices } from "@/features/packing/add-bag";
 import { NewPetForm } from "@/features/pets/new-pet-form";
 import { PetPicture } from "@/features/pets/pet-picture";
 import { PetsSection } from "@/features/pets/pets-section";
 import { BagPicture } from "@/features/pictures/bag-picture";
 import { AddChoices } from "@/features/profile/add-choices";
-import { BagsSection, NewBagForm } from "@/features/profile/bags-section";
+import { BagsSection } from "@/features/profile/bags-section";
 import { PastTrips } from "@/features/profile/past-trips";
 import {
   NewPersonForm,
@@ -85,7 +86,7 @@ export default async function ProfilePage({
                       picture: (
                         <BagPicture bag={{ kind: "suitcase", color: null }} />
                       ),
-                      form: <NewBagForm spaceKey={spaceKey} people={people} />,
+                      form: <BagChoices spaceKey={spaceKey} />,
                     },
                     {
                       name: "Pet",

@@ -49,8 +49,9 @@ describe("tripHref", () => {
 describe("zoomed", () => {
   it("steps through what the calendar can draw", () => {
     expect(zoomed("calendar", 1, TRIP, "out")).toBe(3);
-    expect(zoomed("calendar", 7, TRIP, "out")).toBe("all");
-    expect(zoomed("calendar", "all", TRIP, "in")).toBe(7);
+    expect(zoomed("calendar", 3, TRIP, "out")).toBe(5);
+    expect(zoomed("calendar", 5, TRIP, "out")).toBe("all");
+    expect(zoomed("calendar", "all", TRIP, "in")).toBe(5);
     expect(zoomed("calendar", 3, TRIP, "in")).toBe(1);
   });
 
@@ -73,7 +74,8 @@ describe("zoomed", () => {
 describe("nearestLevel", () => {
   it("never leaves a day out", () => {
     expect(nearestLevel("calendar", 2)).toBe(3);
-    expect(nearestLevel("calendar", 5)).toBe(7);
+    expect(nearestLevel("calendar", 4)).toBe(5);
+    expect(nearestLevel("calendar", 7)).toBe("all");
     expect(nearestLevel("calendar", 12)).toBe("all");
   });
 });
