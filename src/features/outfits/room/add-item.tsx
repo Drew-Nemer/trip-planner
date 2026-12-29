@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useRef } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { PieceTile } from "@/components/kit/day";
@@ -9,9 +10,9 @@ import { AddButton } from "@/features/navigation/add-button";
 import { lastThing } from "@/features/packing/last-thing";
 import { PiecePicture } from "../croquis/piece-picture";
 import { finds } from "../find";
-import { guessGarments, slotFor } from "../garments";
+import { guessGarments, type Slot, slotFor } from "../garments";
 import { useRoom } from "./dressing";
-import { shortNames } from "./names";
+import { FIRST, shortNames } from "./names";
 import { TypedPieces } from "./typed-pieces";
 
 const ID = "add-item";
@@ -20,11 +21,31 @@ const ID = "add-item";
 export const openAddItem = () => document.getElementById(ID)?.click();
 
 /**
+ * Where a part of the closet has nothing in it yet: "Add a top" opens the
+ * same panel as the plus, for that part.
+ */
+export function AddFirst({ slot }: { slot: Slot }) {
+  const { open } = useRoom();
+  return (
+    <button
+      type="button"
+      className="btn bg-white/90"
+      onClick={() => {
+        open(slot);
+        openAddItem();
+      }}
+    >
+      <Plus className="size-5" aria-hidden /> {FIRST[slot].add}
+    </button>
+  );
+}
+
+/**
  * The plus in the strip: type a piece and it is drawn, packed for and on.
  * What she types also finds what is in her closet already.
  */
 export function AddItem() {
-  const { addTyped, locked } = useRoom();
+  const { addTyped, locked, slot } = useRoom();
   const panel = useRef<HTMLDivElement>(null);
   // A locked look takes no pieces, so it adds what any page can.
   if (locked) return <AddAnything page="outfits" />;
@@ -48,7 +69,7 @@ export function AddItem() {
             await saving;
           }}
           label="Add an item, or find one in her closet"
-          placeholder="Black turtleneck"
+          placeholder={FIRST[slot].like}
           suggest={guessGarments}
           last={lastThing}
           empty={<InCloset onPick={close} />}
