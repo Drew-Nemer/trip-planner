@@ -187,7 +187,38 @@ describe("the small pictures of small things", () => {
   });
 });
 
+describe("the small picture of trousers", () => {
+  it("has the legs apart, so a wide pair is not taken for a skirt", () => {
+    const width = (viewBox: string) => Number(viewBox.split(" ")[2]);
+    for (const name of ["Black snow pants", "Wide-leg jeans"]) {
+      const pants = look(name, "bottom");
+      const [small, worn] = [drawPicture(pants), drawPiece(pants)];
+      expect(small.shapes, name).toHaveLength(worn.shapes.length);
+      expect(width(small.viewBox), name).toBeGreaterThan(
+        width(worn.viewBox) + 10,
+      );
+    }
+  });
+
+  it("leaves a skirt as it is worn", () => {
+    const skirt = look("Black maxi skirt", "bottom");
+    expect(drawPicture(skirt)).toEqual(drawPiece(skirt));
+  });
+});
+
 describe("the small picture of a shoe", () => {
+  it("is a pair", () => {
+    const { shapes } = drawPicture(look("Brown cowboy boots", "shoes"));
+    const [other, front] = [
+      shapes.slice(0, shapes.length / 2),
+      shapes.slice(shapes.length / 2),
+    ];
+    expect(other.map(({ fill }) => fill)).toEqual(
+      front.map(({ fill }) => fill),
+    );
+    expect(other[0].d).not.toBe(front[0].d);
+  });
+
   it("is drawn from the side, in the shoe's own color", () => {
     const heels = look("Red heels", "shoes");
     const { shapes, viewBox } = drawPicture(heels);
