@@ -50,11 +50,14 @@ export default async function PetsPage({
         ? "All ready"
         : `${total - ready} to get ready`
       : undefined;
-  const line = {
-    on: progress,
-    "trip-off": "Off for this trip",
-    "household-off": "Off for every trip",
-  }[standing];
+  const line =
+    pets.length > 0
+      ? {
+          on: progress,
+          "trip-off": "Off for this trip",
+          "household-off": "Off for every trip",
+        }[standing]
+      : undefined;
   const message = on
     ? sitterMessage({
         start: trip.start_date,

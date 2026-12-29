@@ -40,7 +40,7 @@ export function SceneAndPanel({
         className={cn(
           "fixed inset-x-0 h-lvh",
           low && children
-            ? "-top-[17lvh] h-[117lvh] lg:top-0 lg:h-lvh"
+            ? "-top-[17lvh] h-[117lvh] sm:-top-[25lvh] sm:h-[125lvh] lg:top-0 lg:h-lvh"
             : "top-0",
         )}
       >
