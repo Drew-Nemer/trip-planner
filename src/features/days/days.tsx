@@ -83,9 +83,8 @@ export type Traveller = {
 export type Needing = {
   leavings: LeavingNeed[];
   todos: Todo[];
-  /** How many things there are to check, and the list of them. */
+  /** How many things there are to check before they go. */
   checks: number;
-  checkList: ReactNode;
   hasPlace: boolean;
   /** Not waited for: the page is there before the weather is. */
   forecast: Promise<Parameters<typeof weatherSoon>[0]>;
@@ -328,17 +327,19 @@ export function Days({
   const at = Math.min(pager.at, count - 1);
   const { day } = days[at];
 
+  // Until then it stands on the first day, which nobody asked for.
+  const knowsToday = now !== null;
   // The day in the address follows, for a page opened again, and the other
   // pages of the trip open on the same day.
   useEffect(() => {
-    if (!pager.still) return;
+    if (!pager.still || !knowsToday) return;
     const place = { look: "path", days: 1, day } as const;
     keepPlace(trip.id, place);
     const url = tripHref(spaceKey, trip.id, place);
     if (`${location.pathname}${location.search}` !== url) {
       window.history.replaceState(null, "", url);
     }
-  }, [pager.still, day, spaceKey, trip.id]);
+  }, [pager.still, knowsToday, day, spaceKey, trip.id]);
 
   useEffect(() => {
     const turn = (event: KeyboardEvent) => {
@@ -528,7 +529,6 @@ export function Days({
             needs={needs}
             today={now.today}
             sideBySide={wide}
-            checkList={needing.checkList}
             onPack={(itemId, packed) => tick([itemId], packed, "out")}
           />
         )}

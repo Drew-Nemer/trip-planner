@@ -18,6 +18,7 @@
 }
 .slot {
   position: relative;
+  container-type: inline-size;
 }
 /* The next card lies ready under the top one. It shows as that slides off. */
 .slot:nth-child(2) {
@@ -273,6 +274,9 @@
 .card[data-way="left"] .told > span:first-child {
   display: none;
 }
+.card[data-way="left"] .told {
+  justify-content: flex-end;
+}
 .card[data-way="left"] .told > span:last-child {
   display: flex;
   color: #111114;
@@ -302,6 +306,13 @@
   }
 }
 
+/* The zoom buttons stand at the right here, one above the other. */
+@media (max-width: 349px) {
+  .pile {
+    width: calc(100% - 74px);
+    margin-left: 10px;
+  }
+}
 /* A short screen keeps more of the day in sight. */
 @media (max-height: 700px) and (max-width: 899px) {
   .card {
@@ -338,7 +349,6 @@
     width: calc(100% - 1.5rem);
     max-width: 30rem;
     margin-inline: auto;
-    container-type: inline-size;
   }
   .slot:nth-child(2) > * {
     height: auto;

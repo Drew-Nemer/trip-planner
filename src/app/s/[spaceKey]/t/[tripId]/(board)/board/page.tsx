@@ -142,7 +142,6 @@ async function Scenes({ params }: Props) {
         looks={looksOf(outfits, (id) => routes.outfit(spaceKey, tripId, id))}
         nowOnServer={now}
         needing={needingOf({
-          spaceKey,
           trip,
           places,
           activities,

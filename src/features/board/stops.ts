@@ -115,7 +115,10 @@ export function stopsOf(
 }
 
 /** A stay's name, or its address when all it is called is "Check in". */
-function leftBehind({ title, location }: Activity): string {
+export function leftBehind({
+  title,
+  location,
+}: Pick<Activity, "title" | "location">): string {
   const name = stayName(title);
   return name === title && /^check/i.test(title)
     ? (location ?? "the stay")

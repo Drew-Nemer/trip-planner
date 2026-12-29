@@ -387,7 +387,7 @@ const check = ({ checks, now, trip }: NeedFacts): Need[] =>
         {
           id: "check",
           first: false,
-          at: stampAt(trip.start_date, "00:00"),
+          at: stampAt(trip.start_date, "12:00"),
           title: `${checks} ${checks === 1 ? "thing" : "things"} to check`,
           line: "Before you go",
           picture: { of: "thing", thing: "signpost" },

@@ -1,7 +1,6 @@
 import "server-only";
-import { saveActivity } from "@/features/itinerary/actions";
+import { leftBehind } from "@/features/board/stops";
 import { beforeYouGo } from "@/features/itinerary/before-you-go";
-import { BeforeYouGoCard } from "@/features/itinerary/before-you-go-card";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { checkLeaving } from "@/features/leaving/check";
 import { leavingsOf } from "@/features/leaving/leavings";
@@ -15,7 +14,6 @@ import { getRouteForecast } from "@/features/weather/forecast";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, PackingItem, Stop, Trip } from "@/lib/database.types";
 import { addDays, eachDay } from "@/lib/dates";
-import { routes } from "@/lib/routes";
 import type { Needing } from "./days";
 
 /** What only the cards for what needs them ask for. */
@@ -30,7 +28,6 @@ export async function loadNeeding(spaceKey: string, tripId: string) {
 
 /** All that may need them. `needsOf` picks what shows, and when. */
 export function needingOf({
-  spaceKey,
   trip,
   places,
   activities,
@@ -40,7 +37,6 @@ export function needingOf({
   now,
   loaded: { todos, checks, ticks },
 }: {
-  spaceKey: string;
   trip: Trip;
   places: Stop[];
   activities: Activity[];
@@ -62,8 +58,14 @@ export function needingOf({
         ticks,
         worn: new Set(worn.map(({ id }) => id)),
       });
+      const left = activities.find(
+        ({ category, end_day }) =>
+          category === "lodging" && end_day === leaving.day,
+      );
       return {
         ...leaving,
+        // By the same name as the check-out in the day.
+        from: leaving.from && left ? leftBehind(left) : leaving.from,
         done,
         tonight: tonight.length,
         last: morning.length,
@@ -71,18 +73,6 @@ export function needingOf({
     }),
     todos: todos.filter(({ done, due_date }) => !done && due_date !== null),
     checks: block?.pressing.length ?? 0,
-    checkList: block && (
-      <BeforeYouGoCard
-        unfolded
-        block={block}
-        openTimes={checks.openTimes}
-        spaceKey={spaceKey}
-        tripId={trip.id}
-        planHref={routes.trip(spaceKey, trip.id)}
-        onAdd={saveActivity.bind(null, spaceKey, trip.id, null)}
-        tripMode={trip.travel_mode}
-      />
-    ),
     hasPlace: places.length > 0,
     forecast: comingHours(trip, places, today),
   };
@@ -101,7 +91,7 @@ async function comingHours(
   const known = await getRouteForecast([{ place, from: leg.from, to: leg.to }]);
   if (!known) return null;
   const until = addDays(today, 2);
-  const soon = <Value,>(hours: Record<string, Value> = {}) =>
+  const soon = <Value>(hours: Record<string, Value> = {}) =>
     Object.fromEntries(
       Object.entries(hours).filter(([hour]) => today <= hour && hour < until),
     );

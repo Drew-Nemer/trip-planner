@@ -21,13 +21,38 @@
   position: absolute;
   inset: 0;
 }
-/* Room for the card that says what needs her. */
+/* Room for the card that says what needs her. What it takes, the plans' cards
+   give: their pictures are a little lower, so no name lies under the next. */
 .world:has(> [data-pile]) {
   --below: calc(var(--frame-bottom) + 10rem);
+  --sky: calc(var(--frame-top) + 5.6rem);
+  --photo: 10 / 6;
+  --words: 12px;
+  --lift: -6px;
 }
 @container screen (height < 760px) {
   .world {
     --size: 0.88;
+  }
+}
+/* A short screen has room for two cards on a side. The back row is gone, so
+   the middle one has its place. */
+@container screen (height < 740px) {
+  .world {
+    --back: none;
+    --more-tall: none;
+    --more-short: block;
+    --middle-lift: -2.25rem;
+    --bag-lift: -1rem;
+  }
+}
+@container screen (height < 830px) {
+  .world:has(> [data-pile]) {
+    --back: none;
+    --more-tall: none;
+    --more-short: block;
+    --middle-lift: -2.25rem;
+    --bag-lift: -1rem;
   }
 }
 @container screen (height < 700px) {
@@ -36,14 +61,6 @@
   }
   .world:has(> [data-pile]) {
     --below: calc(var(--frame-bottom) + 8rem);
-  }
-  /* A short screen has room for two cards on a side. */
-  .place[data-size="far"],
-  .more[data-more="tall"] {
-    display: none;
-  }
-  .place .more[data-more="short"] {
-    display: block;
   }
 }
 /* A computer shows three days side by side. */
@@ -56,6 +73,8 @@
   }
   .world:has(> [data-pile]) {
     --below: 10.75rem;
+    --sky: calc(var(--frame-top) + 5.75rem);
+    --words: 14px;
   }
 }
 
@@ -152,30 +171,19 @@
   top: calc(var(--sky) + var(--tall) * var(--y));
   transform: translate(-50%, -100%);
 }
+.place[data-size="far"] {
+  display: var(--back, block);
+  margin-top: var(--lift, 0);
+}
 .place[data-size="middle"] {
   z-index: 4;
+  margin-top: var(--middle-lift, 0);
 }
 .place[data-size="near"] {
   z-index: 5;
 }
-/* Keeps its name clear of the zoom buttons, which float there on a phone. */
-.place[data-by-zoom] {
-  @media (max-width: 767px) {
-    margin-top: -2rem;
-  }
-}
-/* On a short screen the back row is gone, so the middle one has its room. */
-@container screen (height < 700px) {
-  .place[data-size="middle"] {
-    margin-top: -1.5rem;
-  }
-  .place[data-size="middle"]:has(~ [data-by-zoom]),
-  [data-by-zoom] ~ .place[data-size="middle"] {
-    margin-top: -3.25rem;
-  }
-  .bagPhone {
-    margin-top: -1rem;
-  }
+.bagPhone {
+  margin-top: var(--bag-lift, 0);
 }
 .card {
   --w: max(84px, clamp(60px, var(--col) * 0.215, 96px) * var(--size));
@@ -186,11 +194,18 @@
 .card[data-size="near"] {
   --w: max(80px, clamp(66px, var(--col) * 0.236, 108px) * var(--size));
 }
+.card > :first-child {
+  aspect-ratio: var(--photo, 10 / 7);
+}
+.card[data-size="middle"] {
+  --name: var(--words, 13px);
+}
 /* The name: three lines rather than one that is cut off. */
 .day:not([data-tight]) .card > :nth-child(3) {
   -webkit-line-clamp: 3;
 }
 .more {
+  display: var(--more-tall, block);
   position: absolute;
   left: 0;
   bottom: calc(100% + 0.375rem);
@@ -207,7 +222,7 @@
   inset: -0.75rem;
 }
 .more[data-more="short"] {
-  display: none;
+  display: var(--more-short, none);
 }
 
 /* ---- Her ----------------------------------------------------------------- */
@@ -342,6 +357,10 @@
   }
   .bagWide {
     display: block;
+  }
+  /* No room behind the cards: the Packing tab still counts what is left. */
+  .bagWide[data-back] {
+    display: var(--back, block);
   }
   .heading {
     left: calc(var(--col) * 0.07);

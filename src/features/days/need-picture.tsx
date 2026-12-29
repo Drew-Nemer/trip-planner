@@ -1,3 +1,4 @@
+import { ListTodo } from "lucide-react";
 import Image from "next/image";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { PiecePicture } from "@/features/outfits/croquis/piece-picture";
@@ -15,8 +16,11 @@ const THINGS = {
   signpost: OBJECTS.tour,
 };
 
-const drawingOf = (plan: Pick<Activity, "title" | "category">) =>
-  pickPicture(planPictures(plan), OBJECTS) ?? OBJECTS.place;
+const drawingOf = (plan: Pick<Activity, "title" | "category">) => {
+  // A pin only says that nobody knows what it is about.
+  const subjects = planPictures(plan).filter((one) => one !== "place");
+  return pickPicture(subjects, OBJECTS);
+};
 
 function Drawing({ of }: { of: typeof OBJECTS.place }) {
   return (
@@ -50,15 +54,19 @@ export function NeedPicture({ picture }: { picture: Picture }) {
     case "plan":
       return (
         <PhotoInstead planId={picture.plan.id} className={styles.photo}>
-          <Drawing of={drawingOf(picture.plan)} />
+          <Drawing of={drawingOf(picture.plan) ?? OBJECTS.place} />
         </PhotoInstead>
       );
     case "thing":
       return <Drawing of={THINGS[picture.thing]} />;
-    case "todo":
-      return (
-        <Drawing of={drawingOf({ title: picture.title, category: "other" })} />
+    case "todo": {
+      const drawing = drawingOf({ title: picture.title, category: "other" });
+      return drawing ? (
+        <Drawing of={drawing} />
+      ) : (
+        <ListTodo className={styles.icon} strokeWidth={1.5} />
       );
+    }
     case "weather": {
       const { icon: Icon } = conditionFor(picture.code);
       return <Icon className={styles.icon} strokeWidth={1.5} />;

@@ -12,7 +12,6 @@ import Link from "next/link";
 import {
   type CSSProperties,
   type MouseEvent,
-  type ReactNode,
   useEffect,
   useRef,
   useState,
@@ -20,10 +19,15 @@ import {
 } from "react";
 import { Hanger, Suitcase } from "@/components/icons";
 import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
-import { toast, toastUndo } from "@/components/kit/toast-store";
+import {
+  currentToast,
+  dismissToast,
+  toast,
+  toastUndo,
+} from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
-import { SheetPanel } from "@/components/sheet";
 import { PACK_WITHIN } from "@/features/board/stops";
+import { openTripChecks } from "@/features/navigation/trip-settings";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import { addStop, deleteStop } from "@/features/stops/actions";
 import { setTodoDone } from "@/features/todos/actions";
@@ -71,7 +75,6 @@ export function NeedsPile({
   needs,
   today,
   sideBySide,
-  checkList,
   onPack,
 }: {
   spaceKey: string;
@@ -80,19 +83,17 @@ export function NeedsPile({
   needs: Need[];
   today: string;
   sideBySide: boolean;
-  /** Everything there is to check before they go, for the card about it. */
-  checkList: ReactNode;
   onPack: (itemId: string, packed: boolean) => void;
 }) {
   const aside = useAside(trip.id);
   // Settled here, until the page has heard of it.
   const [settled, setSettled] = useState<readonly string[]>([]);
   const [flown, setFlown] = useState<{ need: Need; way: Way; dx: number }>();
-  const [checking, setChecking] = useState(false);
   const calm = useReducedMotion();
   const openPlan = useOpenPlan();
   const section = useRef<HTMLElement>(null);
   const refocus = useRef(false);
+  const putOff = useRef<number>(undefined);
 
   const pile = pileOf(
     needs.filter(({ id }) => !settled.includes(id)),
@@ -141,9 +142,10 @@ export function NeedsPile({
     const alone = pile.length <= (sideBySide ? SHOWN : 1);
     keepAside(trip.id, setAside(aside, need.id, { today, alone }));
     fly(need, "left", dx);
-    toast(alone ? "Put off until tomorrow" : "Put at the back of the pile", {
-      action: { label: "Undo", onClick: () => keepAside(trip.id, aside) },
-    });
+    putOff.current = toast(
+      alone ? "Put off until tomorrow" : "Put at the back of the pile",
+      { action: { label: "Undo", onClick: () => keepAside(trip.id, aside) } },
+    );
   }
 
   function finish(need: Need, dx = 0) {
@@ -161,7 +163,6 @@ export function NeedsPile({
       settle(id);
       const setDone = (done: boolean) =>
         saved(() => setTodoDone(spaceKey, act.id, done));
-      void setDone(true).then((worked) => !worked && bringBack(id));
       toastUndo({
         kind: "todo-done",
         words: (count) => (count === 1 ? `${title}: done` : `${count} done`),
@@ -169,6 +170,12 @@ export function NeedsPile({
           bringBack(id);
           return setDone(false);
         },
+      });
+      const notice = currentToast()?.id;
+      void setDone(true).then((worked) => {
+        if (worked) return;
+        bringBack(id);
+        dismissToast(notice);
       });
     } else {
       return;
@@ -178,8 +185,10 @@ export function NeedsPile({
 
   /** What the black button does, for the ones that are not a link. */
   function act(need: Need, dx = 0) {
+    // Not over what opens now.
+    if (!finishes(need) && putOff.current) dismissToast(putOff.current);
     if (need.act.does === "open") openPlan(need.act.plan, need.act.view);
-    else if (need.act.does === "check") setChecking(true);
+    else if (need.act.does === "check") openTripChecks();
     else finish(need, dx);
   }
 
@@ -208,70 +217,62 @@ export function NeedsPile({
   }
 
   const farOff = daysBetween(today, trip.start_date) > PACK_WITHIN;
+  if (!isThere && !flown) return null;
   return (
-    <>
-      {(isThere || flown) && (
-        <section
-          ref={section}
-          aria-label={`${shown.length} to do`}
-          data-pile={isThere ? shown.length : undefined}
-          className={styles.pile}
-          onClickCapture={({ detail }) => {
-            // Pressed with a key, not with a finger or a mouse.
-            refocus.current = detail === 0;
-          }}
-        >
-          {isThere && (
-            <>
-              <span className={styles.edge} />
-              <span className={styles.edge} />
-              <ul className={styles.cards}>
-                {shown.map((need, index) => (
-                  <li
-                    key={need.id}
-                    className={styles.slot}
-                    inert={index > 0 && !sideBySide}
-                  >
-                    <Card
-                      need={need}
-                      canSwipe={!sideBySide}
-                      onAct={(dx) => act(need, dx)}
-                      onLater={(dx) => later(need, dx)}
-                      onPlace={(place) => addPlace(need, place)}
-                    />
-                  </li>
-                ))}
-              </ul>
-              <span
-                aria-hidden
-                className={styles.tag}
-                data-calm={farOff ? "" : undefined}
+    <section
+      ref={section}
+      aria-label={`${shown.length} to do`}
+      data-pile={isThere ? shown.length : undefined}
+      className={styles.pile}
+      onClickCapture={({ detail }) => {
+        // Pressed with a key, not with a finger or a mouse.
+        refocus.current = detail === 0;
+      }}
+    >
+      {isThere && (
+        <>
+          <span className={styles.edge} />
+          <span className={styles.edge} />
+          <ul className={styles.cards}>
+            {shown.map((need, index) => (
+              <li
+                key={need.id}
+                className={styles.slot}
+                inert={index > 0 && !sideBySide}
               >
-                {shown.length} to do
-              </span>
-            </>
-          )}
-          {flown && (
-            <div
-              key={`${flown.need.id}-${flown.way}`}
-              aria-hidden
-              inert
-              className={styles.flown}
-              data-way={flown.way}
-              style={{ "--from": `${flown.dx}px` } as CSSProperties}
-              onAnimationEnd={() => setFlown(undefined)}
-            >
-              <Card need={flown.need} way={flown.way} />
-            </div>
-          )}
-        </section>
+                <Card
+                  need={need}
+                  canSwipe={!sideBySide}
+                  onAct={(dx) => act(need, dx)}
+                  onLater={(dx) => later(need, dx)}
+                  onPlace={(place) => addPlace(need, place)}
+                />
+              </li>
+            ))}
+          </ul>
+          <span
+            aria-hidden
+            className={styles.tag}
+            data-calm={farOff ? "" : undefined}
+          >
+            {shown.length} to do
+          </span>
+        </>
       )}
-      {checking && (
-        <SheetPanel title="Before you go" onClose={() => setChecking(false)}>
-          {checkList}
-        </SheetPanel>
+      {flown && (
+        <div
+          key={`${flown.need.id}-${flown.way}`}
+          aria-hidden
+          inert
+          className={styles.flown}
+          data-way={flown.way}
+          style={{ "--from": `${flown.dx}px` } as CSSProperties}
+          onAnimationEnd={() => setFlown(undefined)}
+        >
+          <Card need={flown.need} way={flown.way} />
+        </div>
       )}
-    </>
+    </section>
   );
 }
 
