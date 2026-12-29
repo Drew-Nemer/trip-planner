@@ -2,10 +2,8 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { guessCategory } from "@/features/packing/categories";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { getTrip } from "@/features/trips/queries";
-import type { PackingCategory } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { day, id } from "@/lib/forms";
 import {
@@ -16,10 +14,11 @@ import {
   removeChoice,
   swapIn,
 } from "./choices";
-import { SLOT_VALUES, type Slot, slotByName, slotTyped } from "./garments";
+import { SLOT_VALUES } from "./garments";
 import { partOf } from "./place";
 import { changeChoices } from "./save-choices";
 import { apart } from "./sets";
+import { filedAs, packedAs, sameName } from "./typed";
 
 /**
  * The choice a change is for, as the screen sends it. None means all of them,
@@ -27,6 +26,8 @@ import { apart } from "./sets";
  */
 const choiceNumber = z.number().int().min(1).max(MAX_CHOICES);
 const pieceIds = z.array(id).max(50);
+const newPieces = z.array(z.object({ name: z.string(), id })).max(50);
+type NewPiece = z.infer<typeof newPieces>[number];
 
 /** What a new outfit is for: a plan, a place in a day, or nothing yet. */
 export type OutfitFor = string | { day: string; place: number } | null;
@@ -118,7 +119,9 @@ export async function setOutfitWorn(
  * list first, so an outfit can never hold something that is not being packed.
  * `typedUnder` is the part of the outfit the line was typed under, used for a
  * new piece whose name does not say where it is worn. With a choice named,
- * only that one gets them. Returns the pieces that are new, for Undo.
+ * only that one gets them, and `off` comes off it in the same step. `made` has
+ * the ids the page gave to what it shows already. Returns the pieces that are
+ * new, for Undo.
  */
 export async function addPieces(
   spaceKey: string,
@@ -126,8 +129,11 @@ export async function addPieces(
   input: string,
   typedUnder?: string,
   choice: number | null = null,
+  { off = [], made = [] }: { off?: string[]; made?: NewPiece[] } = {},
 ): Promise<string[]> {
   const under = typedUnder ? z.enum(SLOT_VALUES).parse(typedUnder) : null;
+  const taken = pieceIds.parse(off);
+  const shown = newPieces.parse(made);
   const typed = parseQuickAdd(input.slice(0, 500));
   if (typed.length === 0) return [];
   const client = db(spaceKey);
@@ -145,57 +151,49 @@ export async function addPieces(
       .eq("trip_id", outfit.trip_id),
   );
 
-  // The wearer's own item, or else a shared one.
-  const packedAs = (name: string) => {
-    const sameName = packed.filter(
-      (item) => item.name.toLowerCase() === name.toLowerCase(),
-    );
-    return (
-      sameName.find((item) => item.person_id === outfit.person_id) ??
-      sameName.find((item) => item.person_id === null)
-    );
-  };
   // A new suit is packed as its jacket and trousers. One that is on the list
   // as a suit stays one.
   const pieces = typed.flatMap((piece) =>
-    packedAs(piece.name)
+    packedAs(piece.name, packed, outfit.person_id)
       ? [piece]
       : apart(piece.name).map((name) => ({ ...piece, name })),
   );
 
   const wearing: string[] = [];
-  const made: string[] = [];
+  const added: string[] = [];
   for (const piece of pieces) {
-    const existing = packedAs(piece.name);
+    const existing = packedAs(piece.name, packed, outfit.person_id);
     if (existing) {
       wearing.push(existing.id);
       continue;
     }
-    const goes = under && slotTyped(piece.name, under);
+    const known = shown.find(({ name }) => sameName(name, piece.name));
     const created = unwrapRow(
       await client
         .from("packing_items")
         .insert({
+          ...(known && { id: known.id }),
           ...piece,
-          category: categoryUnder(guessCategory(piece.name), goes),
-          slot: slotByName(piece.name) ? null : goes,
+          ...filedAs(piece.name, under),
           person_id: outfit.person_id,
           trip_id: outfit.trip_id,
           space_id: outfit.space_id,
         })
-        .select("id")
+        .select("id, name, person_id")
         .single(),
     );
     wearing.push(created.id);
-    made.push(created.id);
+    added.push(created.id);
+    // Typed twice in one line, it is still one piece.
+    packed.push(created);
   }
 
   const where = choiceNumber.nullable().parse(choice);
   await changeChoices(client, outfit.id, (now) =>
-    swapIn(now, where, [], wearing),
+    swapIn(now, where, taken, wearing),
   );
   refresh();
-  return made;
+  return added;
 }
 
 /**
@@ -227,20 +225,6 @@ export async function forgetPieces(
     );
   }
   refresh();
-}
-
-/**
- * The packing group for a piece typed under a part of the outfit. When its
- * name gives nothing away ("Docs"), the part does: shoes go with the shoes.
- */
-function categoryUnder(
-  guess: PackingCategory,
-  under: Slot | null,
-): PackingCategory {
-  if (guess !== "other" || !under || under === "extra") return guess;
-  if (under === "shoes" || under === "beauty") return under;
-  if (under === "bag" || under === "accessory") return "accessories";
-  return "clothing";
 }
 
 /** Puts a piece that is already being packed on an outfit, or takes it off. */
