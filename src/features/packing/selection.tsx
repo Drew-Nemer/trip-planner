@@ -57,7 +57,12 @@ function withChanges(now: PackingItem[], changes: Changes): PackingItem[] {
 }
 const JUST_NOW = { packed_at: null, home_at: null };
 
-type Notice = { text: string; undo?: () => void };
+type Notice = {
+  text: string;
+  undo?: () => void;
+  /** What was ticked just now, for the next tap to be added to. */
+  ticked?: { ids: string[]; packed: boolean; at: number };
+};
 
 type Selection = {
   spaceKey: string;
@@ -106,6 +111,8 @@ export function usePacking(): Selection {
 /** Moving things into a bag ticks them, unless this was switched off. */
 const PLAN_ONLY = "move-without-packing";
 const NOTICE_MS = 7000;
+/** Taps this close together are one thing done, with one Undo. */
+const IN_A_ROW_MS = 1200;
 /** A hold that never went anywhere is not a drop, even if a bag is under it. */
 const CARRIED_FAR = 24;
 const things = (count: number) =>
@@ -228,12 +235,25 @@ export function PackingSelection({
         .filter((item) => item.packed !== packed)
         .map(({ id }) => id);
       if (ids.length > 0) keepTick(ids, packed, leg);
-      setNotice({
-        text,
-        undo: () => {
-          if (ids.length > 0) keepTick(ids, !packed, leg);
-          setNotice({ text: "Put back" });
-        },
+      const at = Date.now();
+      setNotice((now) => {
+        const last = now?.ticked;
+        const goesOn =
+          last?.packed === packed && at - last.at < IN_A_ROW_MS ? last.ids : [];
+        const all = [...new Set([...goesOn, ...ids])];
+        return {
+          text:
+            goesOn.length === 0
+              ? text
+              : packed
+                ? `Packed ${things(all.length)}`
+                : `Took ${things(all.length)} out`,
+          ticked: { ids: all, packed, at },
+          undo: () => {
+            if (all.length > 0) keepTick(all, !packed, leg);
+            setNotice({ text: "Put back" });
+          },
+        };
       });
     },
     [keepTick, leg],
