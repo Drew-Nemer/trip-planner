@@ -1,25 +1,33 @@
 import beach from "./pictures/beach.jpg";
 import bed from "./pictures/bed.jpg";
+import bike from "./pictures/bike.jpg";
 import boat from "./pictures/boat.jpg";
 import breakfast from "./pictures/breakfast.jpg";
 import bus from "./pictures/bus.jpg";
+import cocktail from "./pictures/cocktail.jpg";
 import coffee from "./pictures/coffee.jpg";
+import danceParty from "./pictures/dance-party.jpg";
 import dinner from "./pictures/dinner.jpg";
 import drinks from "./pictures/drinks.jpg";
 import drive from "./pictures/drive.jpg";
 import fire from "./pictures/fire.jpg";
 import gondola from "./pictures/gondola.jpg";
+import hotel from "./pictures/hotel.jpg";
 import inn from "./pictures/inn.jpg";
 import key from "./pictures/key.jpg";
 import lunch from "./pictures/lunch.jpg";
 import museum from "./pictures/museum.jpg";
+import nightClub from "./pictures/night-club.jpg";
 import outdoors from "./pictures/outdoors.jpg";
 import packing from "./pictures/packing.jpg";
+import park from "./pictures/park.jpg";
+import patisserie from "./pictures/patisserie.jpg";
 import photo from "./pictures/photo.jpg";
 import plane from "./pictures/plane.jpg";
 import purse from "./pictures/purse.png";
 import ready from "./pictures/ready.jpg";
 import rest from "./pictures/rest.jpg";
+import restaurant from "./pictures/restaurant.jpg";
 import shopping from "./pictures/shopping.jpg";
 import show from "./pictures/show.jpg";
 import ski from "./pictures/ski.jpg";
@@ -38,25 +46,33 @@ import walk from "./pictures/walk.jpg";
 export const SCENES = {
   beach: beach.src,
   bed: bed.src,
+  bike: bike.src,
   boat: boat.src,
   breakfast: breakfast.src,
   bus: bus.src,
+  cocktail: cocktail.src,
   coffee: coffee.src,
+  danceParty: danceParty.src,
   dinner: dinner.src,
   drinks: drinks.src,
   drive: drive.src,
   fire: fire.src,
   gondola: gondola.src,
+  hotel: hotel.src,
   inn: inn.src,
   key: key.src,
   lunch: lunch.src,
   museum: museum.src,
+  nightClub: nightClub.src,
   outdoors: outdoors.src,
   packing: packing.src,
+  park: park.src,
+  patisserie: patisserie.src,
   photo: photo.src,
   plane: plane.src,
   ready: ready.src,
   rest: rest.src,
+  restaurant: restaurant.src,
   shopping: shopping.src,
   show: show.src,
   ski: ski.src,
