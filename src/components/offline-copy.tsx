@@ -40,6 +40,7 @@ const AT_LATEST_MS = 10 * 60_000;
 const TRIP_PAGES = [
   routes.trip,
   routes.board,
+  routes.map,
   routes.schedule,
   routes.outfits,
   routes.packing,

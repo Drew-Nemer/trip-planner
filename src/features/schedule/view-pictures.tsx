@@ -58,6 +58,40 @@ const PICTURES: Record<View, React.ReactNode> = {
       ]}
     />
   ),
+  map: (
+    <>
+      <path
+        d="M5 10 20 5l16 5 15-5v27l-15 5-16-5-15 5Z"
+        fill="currentColor"
+        opacity={0.2}
+      />
+      <path
+        d="M20 5v27M36 10v27"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        opacity={0.35}
+      />
+      <path
+        d="M12 30c6 0 6-9 13-9s6 6 13 1"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2.5}
+        strokeLinecap="round"
+      />
+      <path
+        d="M40 6.5a6 6 0 0 1 6 6c0 4.2-6 10-6 10s-6-5.8-6-10a6 6 0 0 1 6-6Z"
+        fill="currentColor"
+      />
+      <rect
+        x={9.5}
+        y={27.5}
+        width={5}
+        height={5}
+        rx={1.5}
+        fill="currentColor"
+      />
+    </>
+  ),
   bookings: (
     <>
       <path
