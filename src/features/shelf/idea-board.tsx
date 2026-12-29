@@ -4,6 +4,7 @@ import {
   type ReactNode,
   startTransition,
   useCallback,
+  useMemo,
   useOptimistic,
   useRef,
   useState,
@@ -18,11 +19,12 @@ import { IdeaTray } from "./idea-tray";
 import { type Idea, type Piece, spotOf } from "./ideas";
 import type { Spot, Where } from "./place";
 import { type Pending, PlacingContext } from "./placing";
+import { TrayContext } from "./tray";
 import { WhereSheet } from "./where-sheet";
 
 /**
- * The days of a trip with a shelf of ideas under them. Anything on the shelf
- * can be dragged onto a day, and a plan can be dragged to another place or
+ * The days of a trip with a tray of ideas, which the view menu brings up.
+ * Anything in it can be dragged onto a day, and a plan can be dragged to another place or
  * back. Tapping an idea asks where it goes, which does all the same.
  */
 export function IdeaBoard({
@@ -50,6 +52,7 @@ export function IdeaBoard({
   const [asking, setAsking] = useState<string | null>(null);
   const [pending, setPending] = useOptimistic<Pending | null>(null);
   const [gone, setGone] = useOptimistic<string | null>(null);
+  const [isOpen, setOpen] = useState(false);
   const tray = useRef<HTMLButtonElement>(null);
   const asked = ideas.find(({ id }) => id === asking);
 
@@ -98,6 +101,12 @@ export function IdeaBoard({
   }
 
   const away = pending?.id ?? gone;
+  const waiting = ideas.filter(({ id }) => id !== away);
+  const count = waiting.length;
+  const line = useMemo(
+    () => ({ count, isOpen, toggle: () => setOpen((was) => !was) }),
+    [count, isOpen],
+  );
   return (
     <PlacingContext value={pending}>
       <DragArea
@@ -106,9 +115,17 @@ export function IdeaBoard({
           if (spot) place(id, spot);
         }}
       >
-        {children}
+        <TrayContext value={line}>{children}</TrayContext>
         <IdeaTray
-          ideas={ideas.filter(({ id }) => id !== away)}
+          ideas={waiting}
+          isOpen={isOpen}
+          onClose={() => {
+            setOpen(false);
+            // Back to the button whose menu brought it up.
+            document
+              .querySelector<HTMLElement>('[data-tour="plan-view"] button')
+              ?.focus({ preventScroll: true });
+          }}
           handle={tray}
           onAdd={onAdd}
           onAsk={setAsking}

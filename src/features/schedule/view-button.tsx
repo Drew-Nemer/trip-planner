@@ -198,6 +198,8 @@ export function ViewKinds({
   current: string;
   choices: KindChoice[];
 }) {
+  // "All" by itself is no choice, as on a trip with nothing booked.
+  if (choices.length < 2) return null;
   return (
     <>
       <DropdownMenuSeparator />
@@ -219,7 +221,9 @@ export function ViewKinds({
                 className={cn(
                   "grid flex-1 place-items-center",
                   // With a number to say, each is a picture of what it holds.
-                  count === undefined ? "[&>svg]:size-5" : "h-11",
+                  count === undefined
+                    ? "[&>svg]:size-5"
+                    : "w-full flex-none grid-rows-[2.75rem]",
                 )}
               >
                 {icon}

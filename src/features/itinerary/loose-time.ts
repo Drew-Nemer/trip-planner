@@ -53,6 +53,23 @@ export function partOfDay(
   return looseTimeLabel(day);
 }
 
+/** One put between two others takes about this long. */
+const A_WHILE = 60;
+
+/**
+ * About when a plan with no time is over, in minutes after midnight: with the
+ * part of the day it is for. Null for one that has no place in the day.
+ */
+export function looseEnd(
+  plan: Pick<Activity, "start_time" | "place_at">,
+): number | null {
+  const { start_time, place_at } = plan;
+  if (start_time || place_at === null) return null;
+  return (
+    LOOSE_TIMES.find(({ at }) => at === place_at)?.until ?? place_at + A_WHILE
+  );
+}
+
 /** Where a plan for a part of the day stands, for its `place_at`. */
 export function looseTimeStart(key: LooseTime): number {
   return LOOSE_TIMES.find((part) => part.key === key)?.at ?? DAY_STARTS;
