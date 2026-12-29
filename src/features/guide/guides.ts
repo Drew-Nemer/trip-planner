@@ -341,7 +341,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "One plan is different?",
-        body: "Tap it, then the three dots, then Add, then Getting there. There you can also say how long it takes and when to leave.",
+        body: "Tap it, then the three dots, then Edit, then Add, then Getting there. There you can also say how long it takes and when to leave.",
       },
     ],
   },
@@ -360,7 +360,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Going back in between?",
-        body: "Tap the plan you come from. It says how far back it is, and Add puts the way back right after it.",
+        body: "Tap the plan you come from. It says how far back it is, and Add to day puts the way back right after it.",
       },
       {
         area: "plan",

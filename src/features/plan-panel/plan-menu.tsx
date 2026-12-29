@@ -82,6 +82,7 @@ export function PlanMenu({ choices }: { choices: MenuChoice[] }) {
               tabIndex={-1}
               className="flex h-[46px] w-full cursor-pointer items-center gap-[13px] rounded-[14px] px-3 text-left text-[15.5px] font-bold outline-none hover:bg-[#302c7c]/8 focus-visible:bg-[#302c7c]/8"
               onClick={() => {
+                button.current?.focus();
                 setOpen(false);
                 onChoose();
               }}
