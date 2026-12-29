@@ -12,6 +12,14 @@ export function homePoint(space: Home): { lat: number; lon: number } | null {
     : { lat: space.home_lat, lon: space.home_lon };
 }
 
+/** Home as the days of a trip need it: its address, and its point if found. */
+export const homeOf = (
+  space: Home,
+): { home: string | null; point: { lat: number; lon: number } | null } => ({
+  home: space.home ?? null,
+  point: homePoint(space),
+});
+
 /** True when the address was looked up and the map had nothing for it. */
 export function homeNotFound(space: Home): boolean {
   return (

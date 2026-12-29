@@ -15,6 +15,7 @@ type Filled = Omit<
   | "on_shelf"
   | "place_at"
   | "arrives_at"
+  | "goes_to"
   | "skipped_from"
   | "cancel_day"
   | "cancel_time"
