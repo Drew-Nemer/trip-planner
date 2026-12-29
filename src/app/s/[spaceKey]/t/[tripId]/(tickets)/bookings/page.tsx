@@ -11,9 +11,11 @@ import {
 } from "@/features/bookings/bookings";
 import { BookingsList } from "@/features/bookings/bookings-list";
 import { KindPicture } from "@/features/bookings/kind-picture";
+import { nightScene } from "@/features/day-list/night";
 import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { goersByName } from "@/features/itinerary/goers-by-name";
+import { mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { TripTools } from "@/features/navigation/trip-tools";
@@ -23,7 +25,9 @@ import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
+import { layOutRoute, legOn } from "@/features/stops/route";
 import { getTrip } from "@/features/trips/queries";
+import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 
@@ -66,17 +70,24 @@ export default async function BookingsPage({
   );
   const { counts } = listBookings(plans, gaps, null);
   const byName = goersByName(people);
-  const tickets = plans.filter(isBooking).map((plan): Ticket => {
-    const goers = plan.goers ?? byName(plan);
-    const [first] = goers ?? [];
-    const whose =
-      goers?.length === 1 && people.length > 1
-        ? people.find(({ id }) => id === first)
-        : null;
+  const legs = layOutRoute(stops, eachDay(trip.start_date, trip.end_date));
+  const missing = new Set(gaps.map(({ planId }) => planId));
+  const shown = plans.filter((plan) => isBooking(plan) || missing.has(plan.id));
+  const tickets = shown.map((plan): Ticket => {
+    const goers = plan.goers ?? byName(plan) ?? [];
+    // Alone on a trip there is nobody to tell apart.
+    const who =
+      people.length > 1 ? people.filter(({ id }) => goers.includes(id)) : [];
+    const [first] = who;
+    const leg = legOn(legs, plan.day);
     return {
       plan,
       picture: pictures.get(plan.id) ?? null,
-      whose: whose ? { name: whose.name, avatar: whose.avatar } : null,
+      whose:
+        who.length === 1 ? { name: first.name, avatar: first.avatar } : null,
+      who: who.map(({ name }) => name),
+      scene: nightScene(leg, [trip.name], plans),
+      findOnMap: mapQuery(plan, leg?.stop.place),
     };
   });
   const [scene] = sceneryFor({

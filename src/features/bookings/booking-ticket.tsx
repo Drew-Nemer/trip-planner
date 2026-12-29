@@ -1,9 +1,10 @@
 import { ArrowRight } from "lucide-react";
 import type { Now } from "@/components/use-now";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
-import { OpenPlan } from "@/features/plan-panel/panel-host";
+import type { Scene } from "@/features/pictures/scenery";
 import { figureOf } from "@/features/spaces/avatar";
 import type { Activity, Person } from "@/lib/database.types";
+import { OpenBooking } from "./booking-host";
 import { PlanStand } from "./plan-stand";
 import {
   bookingName,
@@ -21,6 +22,12 @@ export type Ticket = {
   picture: string | null;
   /** Whose it is, when it is for one of several people. */
   whose: Pick<Person, "name" | "avatar"> | null;
+  /** Everyone it is for, by name. Empty when that isn't known. */
+  who: string[];
+  /** What the place it is at looks like. */
+  scene: Scene;
+  /** What to search the map for to find it, if anything. */
+  findOnMap: string | null;
 };
 
 const OPENS =
@@ -125,7 +132,7 @@ export function BookingTicket({
   const { plan, whose } = ticket;
   const line = ticketLine(plan, now);
   return (
-    <OpenPlan id={plan.id} className={OPENS}>
+    <OpenBooking id={plan.id} className={OPENS}>
       <TicketPaper stub={<Stub ticket={ticket} />} className="min-h-17.5">
         <span className="relative flex w-[4.625rem] shrink-0 items-end justify-center pb-1 pl-1.5">
           <PlanStand plan={plan} className="-mt-3 max-h-19 w-[4.125rem]" />
@@ -142,7 +149,7 @@ export function BookingTicket({
           </span>
         </span>
       </TicketPaper>
-    </OpenPlan>
+    </OpenBooking>
   );
 }
 
@@ -174,7 +181,7 @@ export function NextTicket({
   const line = ticketLine(plan, now);
   const facts = [placeOf(plan), ...ticketDetails(plan.notes)].filter(Boolean);
   return (
-    <OpenPlan id={plan.id} className={OPENS}>
+    <OpenBooking id={plan.id} className={OPENS}>
       <TicketPaper
         stub={<Stub ticket={ticket} large />}
         className="min-h-37.5 [--stub:4.625rem] lg:[--stub:6.25rem]"
@@ -221,6 +228,6 @@ export function NextTicket({
           )}
         </span>
       </TicketPaper>
-    </OpenPlan>
+    </OpenBooking>
   );
 }

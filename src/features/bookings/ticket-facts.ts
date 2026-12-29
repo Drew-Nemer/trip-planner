@@ -117,6 +117,28 @@ export function momentLine(plan: Activity, now: Now | null): string {
     : `Check in ${lower(at(plan.day, plan.start_time))}`;
 }
 
+/**
+ * Where it is and when it ends, under that moment: "1200 Front Street, until
+ * Tue, 11 AM", "King Street Station, arrives 8:08 PM".
+ */
+export function placeLine(plan: Activity, now: Now | null): string | null {
+  const { day, category, end_time: end } = plan;
+  const travel = category === "travel";
+  const last = travel ? arrivalDay(plan) : (plan.end_day ?? day);
+  const ends = [last > day ? weekday(last) : null, end && formatTime(end)]
+    .filter(Boolean)
+    .join(", ");
+  // A stay that has begun leads with its check-out already.
+  const said = category === "lodging" && hasBegun(plan, now);
+  const line = [
+    plan.location?.trim(),
+    ends && !said && `${travel ? "arrives" : "until"} ${ends}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return line ? capital(line) : null;
+}
+
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 /**
