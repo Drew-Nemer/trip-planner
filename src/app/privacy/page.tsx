@@ -92,6 +92,12 @@ export default function PrivacyPage() {
           had tapped it, so everyone who shares the trip can see it. You can
           turn location off under Settings on your profile.
         </p>
+        <p>
+          When you open the map of a trip, your device asks{" "}
+          <Out href="https://openfreemap.org">OpenFreeMap</Out> for the piece of
+          the world you are looking at. It learns which area that is, and not
+          your plans or your name.
+        </p>
       </ReadingSection>
 
       <ReadingSection title="What stays on your phone">

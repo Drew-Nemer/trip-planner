@@ -27,7 +27,11 @@ export default function AboutPage() {
           <Out href="https://www.openstreetmap.org/copyright">
             © OpenStreetMap contributors
           </Out>
-          . Icons by <Out href="https://lucide.dev/license">Lucide</Out>.
+          . The map is drawn by <Out href="https://maplibre.org/">MapLibre</Out>
+          , with map data from{" "}
+          <Out href="https://openfreemap.org">OpenFreeMap</Out> and{" "}
+          <Out href="https://www.openmaptiles.org/">© OpenMapTiles</Out>. Icons
+          by <Out href="https://lucide.dev/license">Lucide</Out>.
         </p>
         <p>
           Some drawings and pieces of code come from other people’s open
