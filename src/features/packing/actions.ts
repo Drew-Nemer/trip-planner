@@ -12,6 +12,7 @@ import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
+  deletedMeanwhile,
   id,
   ok,
   parseForm,
@@ -308,53 +309,55 @@ export async function updatePackingItem(
 ): Promise<ActionResult> {
   const parsed = parseForm(item, formData);
   if ("failure" in parsed) return parsed.failure;
-  const {
-    bag_id,
-    bag_name,
-    pocket,
-    pocket_name,
-    when,
-    keep_close,
-    charge,
-    last,
-    gift_for,
-    ...fields
-  } = parsed.data;
+  const { changed } = parsed;
+  const { bag_id, bag_name, pocket, pocket_name } = parsed.data;
+  const { when, keep_close, charge, last, gift_for } = parsed.data;
   if (bag_id === NEW && !bag_name) {
     return { ok: false, error: "Give the new bag a name." };
   }
   const client = db(spaceKey);
-  const before = unwrapRow(
+  const [before] = unwrap(
     await client
       .from("packing_items")
-      .select("trip_id, space_id, details")
-      .eq("id", id.parse(itemId))
-      .single(),
+      .select("trip_id, space_id, category, details")
+      .eq("id", id.parse(itemId)),
   );
-  const where = await placeIn(
-    spaceKey,
-    { id: before.trip_id, space_id: before.space_id },
-    {
-      bagId: bag_id === NEW ? null : bag_id,
-      newBag: bag_id === NEW ? bag_name : null,
-      pocket: pocket === NEW ? pocket_name : pocket,
-    },
+  if (!before) return deletedMeanwhile("item");
+  const moved = (["bag_id", "bag_name", "pocket", "pocket_name"] as const).some(
+    changed,
   );
+  const where = moved
+    ? await placeIn(
+        spaceKey,
+        { id: before.trip_id, space_id: before.space_id },
+        {
+          bagId: bag_id === NEW ? null : bag_id,
+          newBag: bag_id === NEW ? bag_name : null,
+          pocket: pocket === NEW ? pocket_name : pocket,
+        },
+      )
+    : null;
+  const plain = (
+    ["name", "quantity", "category", "person_id", "size", "slot"] as const
+  ).filter(changed);
   unwrap(
     await client
       .from("packing_items")
       .update({
-        ...fields,
+        ...Object.fromEntries(plain.map((name) => [name, parsed.data[name]])),
         ...where,
         // What this kind of thing is asked, as answered; the rest is dropped.
-        details: detailsFor(fields.category, {
-          ...detailsOf(before),
-          when: when ?? undefined,
-          keep_close: keep_close ? true : undefined,
-          charge: charge ? true : undefined,
-          last: last ? true : undefined,
-          for: gift_for ?? undefined,
-        }),
+        details: detailsFor(
+          changed("category") ? parsed.data.category : before.category,
+          {
+            ...detailsOf(before),
+            ...(changed("when") && { when: when ?? undefined }),
+            ...(changed("keep_close") && { keep_close: keep_close && true }),
+            ...(changed("charge") && { charge: charge && true }),
+            ...(changed("last") && { last: last && true }),
+            ...(changed("gift_for") && { for: gift_for ?? undefined }),
+          },
+        ),
       })
       .eq("id", id.parse(itemId)),
   );
@@ -563,26 +566,37 @@ export async function updateBag(
 ): Promise<ActionResult> {
   const parsed = parseForm(bagForm, formData);
   if ("failure" in parsed) return parsed.failure;
+  if (!parsed.changes) return ok;
+  const { pockets: _, ...changes } = parsed.changes;
   const pockets = parsePockets(parsed.data.pockets);
   const client = db(spaceKey);
-  unwrap(
+  const kept = unwrap(
     await client
       .from("bags")
-      .update({ ...parsed.data, pockets })
-      .eq("id", id.parse(bagId)),
+      .update(parsed.changed("pockets") ? { ...changes, pockets } : changes)
+      .eq("id", id.parse(bagId))
+      .select("id"),
   );
-  const inside = unwrap(
-    await client.from("packing_items").select("id, pocket").eq("bag_id", bagId),
-  );
+  if (kept.length === 0) return deletedMeanwhile("bag");
+  const inside = parsed.changed("pockets")
+    ? unwrap(
+        await client
+          .from("packing_items")
+          .select("id, pocket")
+          .eq("bag_id", bagId),
+      )
+    : [];
   const loose = inside
     .filter((row) => row.pocket && !pockets.includes(row.pocket))
     .map((row) => row.id);
-  unwrap(
-    await client
-      .from("packing_items")
-      .update({ bag: parsed.data.name })
-      .eq("bag_id", bagId),
-  );
+  if (parsed.changed("name")) {
+    unwrap(
+      await client
+        .from("packing_items")
+        .update({ bag: parsed.data.name })
+        .eq("bag_id", bagId),
+    );
+  }
   if (loose.length > 0) {
     unwrap(
       await client
