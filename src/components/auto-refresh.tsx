@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
+import { sendOutboxes } from "@/features/offline/outboxes";
 import { copyShown, endCopy } from "@/features/offline/shown-copy";
 import { askStamp, isBehind, readAt } from "@/features/offline/stamp";
 import { sendTicks, TICKS_SENT } from "@/features/offline/tick-store";
@@ -25,8 +26,8 @@ const TYPED_IN = "input:not([type=checkbox]), textarea, select";
 /**
  * Keeps two people's screens in step. It asks for a few letters that change
  * when the household does, and reads the page again only then, or when it
- * has been open for some minutes. The same beat sends the packing ticks that
- * were made without signal.
+ * has been open for some minutes. The same beat sends the packing ticks and
+ * the taps at checkout that were made without signal.
  */
 export function AutoRefresh({
   spaceKey,
@@ -112,10 +113,12 @@ export function AutoRefresh({
       // Whatever is on screen, ticks that wait may go. Phones say when they
       // join a network, not when it starts to answer, so this keeps trying.
       void sendTicks(spaceKey);
+      void sendOutboxes(spaceKey);
       if (isLate() || Date.now() - askedAt >= ASK_MS) void ask();
     };
     const back = () => {
       void sendTicks(spaceKey);
+      void sendOutboxes(spaceKey);
       void ask();
     };
     const sent = () => {

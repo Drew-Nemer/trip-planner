@@ -17,6 +17,9 @@ import { useNow } from "@/components/use-now";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { BASE_CLOTHES, type Look } from "@/features/board/stops";
 import { stampOf } from "@/features/itinerary/over";
+import { sayReached } from "@/features/leaving/kept-taps";
+import type { Said } from "@/features/leaving/steps";
+import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
@@ -86,6 +89,9 @@ export type Traveller = {
 /** What the page knows of all that may need them, for `needsOf`. */
 export type Needing = {
   leavings: LeavingNeed[];
+  /** What was said already, such as "checked in", and when that was read. */
+  said: Said[];
+  readAt: string;
   todos: Todo[];
   /** How many things there are to check before they go. */
   checks: number;
@@ -231,10 +237,17 @@ export function Days({
   );
 
   const forecast = useArrived(needing.forecast);
+  const said = useSaid({
+    spaceKey,
+    tripId: trip.id,
+    readAt: needing.readAt,
+    said: needing.said,
+  });
   const needs = useMemo(() => {
     if (!clock) return [];
     return needsOf({
       ...needing,
+      said,
       trip,
       now: clock.now,
       where: clock.where,
@@ -249,6 +262,7 @@ export function Days({
   }, [
     clock,
     needing,
+    said,
     trip,
     who,
     looks,
@@ -590,6 +604,7 @@ export function Days({
             sideBySide={wide}
             isAway={isAway}
             onPack={(itemId, packed) => tick([itemId], packed, "out")}
+            onSay={(reach) => sayReached(spaceKey, trip.id, reach)}
           />
         )}
         {inPlace && (

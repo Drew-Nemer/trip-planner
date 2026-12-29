@@ -28,6 +28,7 @@ import {
   tightWords,
   troubleWords,
 } from "./late-words";
+import { RUNNING_LATE_ID } from "./open";
 
 const MINUTES = [10, 15, 20, 30, 45, 60];
 const USUAL = 15;
@@ -54,6 +55,7 @@ export function RunningLate({
   return (
     <>
       <button
+        id={RUNNING_LATE_ID}
         type="button"
         onClick={open}
         className="glass-strong press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-bold whitespace-nowrap text-foreground"
