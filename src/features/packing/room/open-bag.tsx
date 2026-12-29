@@ -338,10 +338,11 @@ export function OpenBag({
         <PackShelf
           className="h-full"
           count={
-            <div className="grid gap-3.5">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
               <div
                 className={cn(
-                  "flex items-center gap-3",
+                  // Under the count on a computer, where the count is a heading.
+                  "flex items-center gap-3 lg:grid lg:gap-1",
                   typing.open && "max-lg:hidden",
                 )}
               >
@@ -354,7 +355,7 @@ export function OpenBag({
                   <button
                     type="button"
                     aria-label={`Pack all ${left.length} in ${bag.name}`}
-                    className="-my-3 min-h-11 shrink-0 cursor-pointer rounded-full px-1 text-sm font-bold underline underline-offset-4 hover:bg-foreground/5"
+                    className="-my-3 min-h-11 shrink-0 cursor-pointer lg:my-0 lg:-mb-3 lg:justify-self-end rounded-full px-1 text-sm font-bold underline underline-offset-4 hover:bg-foreground/5"
                     onClick={() =>
                       tickAll(
                         left.map((item) => item.id),
