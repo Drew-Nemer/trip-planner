@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lengthWords, type Picks, readDraft } from "./draft";
+import { lengthWords, type Picks, readDraft, staying } from "./draft";
 
 const FRI = "2027-01-01";
 const SAT = "2027-01-02";
@@ -98,15 +98,19 @@ describe("reading what is typed", () => {
   });
 
   it("is a booked stay when it was started from nights without a bed", () => {
-    const nights: Picks = { kind: "stay", until: SUN, status: "booked" };
-    expect(draft("Harbor Hotel 3pm", { ...nights, day: SAT })).toMatchObject({
+    const nights = (picks: Picks) => staying(SUN, picks);
+    expect(draft("Harbor Hotel 3pm", nights({ day: SAT }))).toMatchObject({
       title: "Harbor Hotel",
       kind: "stay",
       day: SAT,
       until: SUN,
       status: "booked",
     });
-    expect(draft("Harbor Hotel", { ...nights, day: null }).status).toBe("idea");
+    expect(draft("Harbor Hotel", nights({ day: null })).status).toBe("idea");
+    expect(draft("Harbor Grill", nights({ kind: "meal" }))).toMatchObject({
+      status: "planned",
+      until: null,
+    });
   });
 });
 

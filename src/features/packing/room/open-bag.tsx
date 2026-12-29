@@ -481,6 +481,7 @@ export function OpenBag({
               >
                 <PackCount
                   {...count}
+                  bagless={loose.length}
                   where={leg === "home" ? "to go home" : undefined}
                   className="min-w-0 flex-1"
                 />
@@ -527,7 +528,7 @@ export function OpenBag({
                 {shelfPiece(item)}
               </Tile>
             ))}
-          {!finding && loose.length > 0 && (
+          {!finding && left.length > 0 && loose.length > 0 && (
             <span className={styles.divide}>No bag yet</span>
           )}
           {!finding &&

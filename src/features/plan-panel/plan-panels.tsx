@@ -197,6 +197,7 @@ export async function PlanPanels({
           looks={looks}
           people={people}
           me={me?.id ?? null}
+          home={ground.home?.home ?? null}
           scene={
             sceneryFor({
               places: [trip.name, ...stops.map((stop) => stop.place)],

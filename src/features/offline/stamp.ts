@@ -8,6 +8,7 @@ export async function askStamp(spaceKey: string): Promise<string | null> {
   try {
     const reply = await fetch(`/s/${spaceKey}/stamp`, {
       cache: "no-store",
+      priority: "high",
       signal: AbortSignal.timeout(PATIENCE_MS),
     });
     if (!reply.ok) return null;
@@ -22,6 +23,13 @@ export async function askStamp(spaceKey: string): Promise<string | null> {
 const UNKNOWN_MS = 60_000;
 /** The weather and the travel times change without anybody touching a plan. */
 const OLD_MS = 5 * 60_000;
+
+/** Nothing on a copy younger than this has moved on by itself. */
+const COPY_MS = 60 * 60_000;
+
+/** When what is on screen counts as read. An old copy is due at once. */
+export const readAt = (copy: Date | null, now: number) =>
+  copy && now - copy.getTime() > COPY_MS ? copy.getTime() : now;
 
 /** Whether what is on screen has to be read again. */
 export function isBehind(

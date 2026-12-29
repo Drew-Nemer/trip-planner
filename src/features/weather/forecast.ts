@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import type { SkyPlace } from "@/features/sky/sun";
 import { addDays } from "@/lib/dates";
+import { isWithin } from "./regions";
 import {
   type DailyRecords,
   sameTimeBefore,
@@ -36,60 +37,6 @@ export type Forecast = {
 /** Forecasts reach about two weeks ahead. */
 const HORIZON_DAYS = 15;
 
-const US_STATES: Record<string, string> = {
-  AL: "Alabama",
-  AK: "Alaska",
-  AZ: "Arizona",
-  AR: "Arkansas",
-  CA: "California",
-  CO: "Colorado",
-  CT: "Connecticut",
-  DE: "Delaware",
-  FL: "Florida",
-  GA: "Georgia",
-  HI: "Hawaii",
-  ID: "Idaho",
-  IL: "Illinois",
-  IN: "Indiana",
-  IA: "Iowa",
-  KS: "Kansas",
-  KY: "Kentucky",
-  LA: "Louisiana",
-  ME: "Maine",
-  MD: "Maryland",
-  MA: "Massachusetts",
-  MI: "Michigan",
-  MN: "Minnesota",
-  MS: "Mississippi",
-  MO: "Missouri",
-  MT: "Montana",
-  NE: "Nebraska",
-  NV: "Nevada",
-  NH: "New Hampshire",
-  NJ: "New Jersey",
-  NM: "New Mexico",
-  NY: "New York",
-  NC: "North Carolina",
-  ND: "North Dakota",
-  OH: "Ohio",
-  OK: "Oklahoma",
-  OR: "Oregon",
-  PA: "Pennsylvania",
-  RI: "Rhode Island",
-  SC: "South Carolina",
-  SD: "South Dakota",
-  TN: "Tennessee",
-  TX: "Texas",
-  UT: "Utah",
-  VT: "Vermont",
-  VA: "Virginia",
-  WA: "Washington",
-  WV: "West Virginia",
-  WI: "Wisconsin",
-  WY: "Wyoming",
-  DC: "District of Columbia",
-};
-
 type Place = {
   name: string;
   latitude: number;
@@ -111,14 +58,6 @@ async function getJson<T>(url: URL): Promise<T> {
 function readPlace(destination: string): { name: string; within: string } {
   const [name, ...rest] = destination.split(",").map((part) => part.trim());
   return { name, within: rest.join(" ").toLowerCase() };
-}
-
-function isWithin(place: Place, within: string): boolean {
-  const state = US_STATES[within.toUpperCase()]?.toLowerCase();
-  return [place.admin1, place.country, place.country_code].some((value) => {
-    const text = value?.toLowerCase();
-    return text !== undefined && (text === within || text === state);
-  });
 }
 
 /** Finds a typed destination such as "Stowe, VT" or "Lisbon, Portugal". */
