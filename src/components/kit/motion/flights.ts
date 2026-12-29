@@ -69,6 +69,9 @@ export function useFlying(): ReadonlySet<string> {
 export const isCalm = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** For `scrollTo` and its kin: a glide, or straight there with less motion. */
+export const glide = (): ScrollBehavior => (isCalm() ? "instant" : "smooth");
+
 export function boxOf(element: Element): Box {
   const { left, top, right, bottom } = element.getBoundingClientRect();
   return { left, top, right, bottom };

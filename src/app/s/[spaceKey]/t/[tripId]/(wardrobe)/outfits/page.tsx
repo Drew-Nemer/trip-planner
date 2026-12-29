@@ -4,11 +4,15 @@ import { DayKeeper } from "@/features/navigation/day-keeper";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
 import { LooksInPlace } from "@/features/outfits/carousel/looks-in-place";
+import { LooksOf } from "@/features/outfits/pick-look/looks-of";
 import { LookRoom } from "@/features/outfits/room/look-room";
 import { EmptyRoom } from "@/features/outfits/room/scenery";
 import { Arriving } from "@/features/outfits/wardrobe/arriving";
 import { OpenOnWide } from "@/features/outfits/wardrobe/open-on-wide";
-import { readWardrobe } from "@/features/outfits/wardrobe/read";
+import {
+  readWardrobe,
+  type WardrobeProps,
+} from "@/features/outfits/wardrobe/read";
 import {
   closeHref,
   looksInOrder,
@@ -61,6 +65,22 @@ async function Outfits({ params, searchParams }: Props) {
   const { spaceKey, tripId } = await params;
   const search = await searchParams;
   const wardrobe = await readWardrobe({ spaceKey, tripId }, search);
+  return (
+    <LooksOf {...wardrobe}>
+      <Shown wardrobe={wardrobe} search={search} />
+    </LooksOf>
+  );
+}
+
+function Shown({
+  wardrobe,
+  search,
+}: {
+  wardrobe: WardrobeProps;
+  search: Awaited<Props["searchParams"]>;
+}) {
+  const { spaceKey } = wardrobe;
+  const tripId = wardrobe.trip.id;
   const { dressing, person, day, today } = wardrobe;
   if (dressing) {
     return (
