@@ -64,6 +64,10 @@ export function Guide({ without }: { without: string[] }) {
     landed.current = moved.guide.steps[moved.index];
     setRun(moved);
   }, []);
+  // The step that is on its way to another page. The address can change a
+  // moment before the page is loaded as a whole, so what it noted down stays
+  // until the next step.
+  const moving = useRef<Step>(null);
 
   // Offer the tour until it is answered once on this device. The line is
   // there only while the page has room for it, so it comes and goes with it.
@@ -112,6 +116,7 @@ export function Guide({ without }: { without: string[] }) {
         : null;
     if (home && step.area && !isIn(step.area, area)) {
       if (run) noteMove(run);
+      moving.current = step;
       router.push(home);
       // This runs again when the address changes. If it never does, the step
       // is still shown, just without its pointer.
@@ -119,13 +124,14 @@ export function Guide({ without }: { without: string[] }) {
       return () => clearTimeout(stuck);
     }
 
-    if (!landed.current) forgetMove();
+    if (!landed.current && step !== moving.current) forgetMove();
 
     // One look is open, or the looks are a carousel: the shelves are the same
     // page, so this goes on below.
     const showing = new URLSearchParams(window.location.search);
     if (run && home && (showing.has("look") || showing.has("view"))) {
       noteMove(run);
+      moving.current = step;
       router.push(home);
     }
 
