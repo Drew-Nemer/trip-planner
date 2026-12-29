@@ -447,7 +447,8 @@ export function TripPath({
   const asked = readDay(useSearchParams().get("day"));
   // Of two plans at the same time, the one she goes to.
   const hers = (at: number) => walkers[0]?.at[at] ?? at;
-  const start = hers(openingAt(stops, asked, current, now?.today));
+  const today = now?.today;
+  const start = hers(openingAt(stops, asked, current, today));
   /** Where the clock is, on one of the trip's days. */
   const present =
     now && days.some(({ day }) => day === now.today)
@@ -682,7 +683,7 @@ export function TripPath({
 
   // It opens on where she is, also once the browser knows the time.
   // Coming back to the page finds everyone where they were.
-  const settled = useRef<string | null>(null);
+  const settled = useRef<{ key: string; road: string; stops: Stop[] }>(null);
   const awake = useRef(false);
   useLayoutEffect(
     () => () => {
@@ -691,21 +692,53 @@ export function TripPath({
     [],
   );
   useLayoutEffect(() => {
-    const key = `${start}|${width}x${height}|${reach}`;
-    const known = settled.current === key;
-    if (known && awake.current) return;
-    settled.current = key;
+    const key = `${asked}|${current?.id}|${today}|${width}x${height}`;
+    const road = `${reach}|${stops.map(({ id }) => id)}`;
+    const last = settled.current;
+    if (last?.key === key && last.road === road && awake.current) return;
+    settled.current = { key, road, stops };
     awake.current = true;
-    if (!known) {
+    let added: Stop[] = [];
+    if (last?.key !== key) {
       time.current = start;
+    } else if (last.road !== road) {
+      // A change made the road longer or shorter: they stay at their plan.
+      const stood = last.stops[Math.round(time.current)];
+      const again = stops.findIndex(({ id }) => id === stood?.id);
+      const onDay = stops.findIndex(({ day }) => stood && day >= stood.day);
+      time.current =
+        again !== -1 ? again : onDay !== -1 ? onDay : stops.length - 1;
+      added = stops.filter(({ id }) => !last.stops.some((s) => s.id === id));
+    }
+    if (last?.key !== key || last.road !== road) {
       own.current = {};
-      setHere(start);
+      setHere(time.current);
     }
     strip.current?.slideTo(time.current, "instant");
     follow(time.current, "jump");
     dress();
     draw();
-  }, [start, width, height, reach, follow, dress, draw]);
+    // They walk to a plan that was just added.
+    if (added.length && added.every(({ plan }) => plan === added[0].plan)) {
+      strip.current?.slideTo(
+        stops.indexOf(added[0]),
+        calm ? "instant" : "smooth",
+      );
+    }
+  }, [
+    start,
+    asked,
+    current?.id,
+    today,
+    width,
+    height,
+    reach,
+    stops,
+    follow,
+    dress,
+    draw,
+    calm,
+  ]);
 
   const carrying = useRef(false);
   const slid = useCallback(

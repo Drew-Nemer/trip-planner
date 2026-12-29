@@ -147,11 +147,6 @@
      way through it the first jump would land a day too far. */
   transition-property: none;
 }
-/* Before the page wakes up it cannot scroll, so the day to open on is moved
-   into view instead. */
-.track[data-asleep] {
-  transform: translateX(calc(var(--col) * var(--opens-on) * -1));
-}
 .day {
   position: relative;
   flex: none;

@@ -16,6 +16,7 @@ import {
 } from "@/features/board/stops";
 import { stayName } from "@/features/itinerary/days";
 import { wantsOutfit } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { ToLook } from "@/features/outfits/to-look";
 import { useOwnPhoto } from "@/features/photos/own-photos";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
@@ -388,7 +389,7 @@ function PlanCard({
       <StopCard
         {...card}
         name={nameOf(stop)}
-        time={time ? formatTime(time) : "Any time"}
+        time={time ? formatTime(time) : (partOfDay(plan) ?? "Any time")}
         photo={photo}
         scene={
           checkOut
