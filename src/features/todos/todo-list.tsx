@@ -22,6 +22,7 @@ export function TodoList({
   tripId,
   todos,
   people,
+  days,
   scene,
   children,
 }: {
@@ -29,6 +30,8 @@ export function TodoList({
   tripId: string;
   todos: Todo[];
   people: Person[];
+  /** The trip's. */
+  days: string[];
   scene: Scene;
   /** What the list lies on. */
   children: ReactNode;
@@ -38,7 +41,13 @@ export function TodoList({
 
   const rows = (list: Todo[]) =>
     list.map((todo) => (
-      <TodoRow key={todo.id} todo={todo} people={people} spaceKey={spaceKey} />
+      <TodoRow
+        key={todo.id}
+        todo={todo}
+        people={people}
+        days={days}
+        spaceKey={spaceKey}
+      />
     ));
 
   /** "Buy sunscreen by June 1" says by when by itself. */
