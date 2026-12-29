@@ -16,6 +16,8 @@ type Filled = Omit<
   | "place_at"
   | "arrives_at"
   | "skipped_from"
+  | "cancel_day"
+  | "cancel_time"
 >;
 
 const time = (value: string | null) => value?.slice(0, 5) ?? "";

@@ -2,9 +2,8 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Letter, NamePlate } from "@/components/kit/day";
-import { Sheet } from "@/components/sheet";
 import { figureOf } from "@/features/spaces/avatar";
-import type { PackingItem, Person } from "@/lib/database.types";
+import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { CHOICE_LETTERS, shownChoice } from "../choices";
 import { slotFor } from "../garments";
@@ -12,6 +11,7 @@ import { isLocked, packingState } from "../looks";
 import { OutfitFigure } from "../outfit-figure";
 import type { OutfitView } from "../queries";
 import lockClosed from "../room/pictures/lock-closed.webp";
+import { ToLook } from "../to-look";
 import { letters } from "./fit";
 import { timeOfStand } from "./one-day";
 import type { Stand } from "./shelves";
@@ -219,18 +219,18 @@ export function LookStand({
 /** A plan with nothing to wear for it yet. */
 export function EmptyStand({
   stand,
+  plan,
   object,
-  who,
+  wearer,
   told,
-  children,
 }: {
   stand: Stand;
+  plan: Activity;
   /** The plan's picture. */
   object: StaticImageData | null;
-  who: string | null;
+  /** Whose shelf it is. */
+  wearer: Person | null;
   told?: ReactNode;
-  /** What a tap opens: a new look, or one she already has. */
-  children: ReactNode;
 }) {
   return (
     <li
@@ -239,18 +239,19 @@ export function EmptyStand({
       data-told={told ? "" : undefined}
       style={sizes(stand)}
     >
-      <Sheet
-        title={who ? `${who}, for ${stand.name}` : `For ${stand.name}`}
-        triggerLabel={
-          who
-            ? `Choose what ${who} wears for ${stand.name}`
+      <ToLook
+        plan={plan}
+        worn={[]}
+        wearer={wearer?.id ?? null}
+        label={
+          wearer
+            ? `Choose what ${wearer.name} wears for ${stand.name}`
             : `Choose a look for ${stand.name}`
         }
-        triggerClassName={styles.look}
-        trigger={<Hanger object={object} />}
+        className={styles.look}
       >
-        {children}
-      </Sheet>
+        <Hanger object={object} />
+      </ToLook>
       {told && <p className={styles.told}>{told}</p>}
       <Plate name={stand.name} empty />
     </li>

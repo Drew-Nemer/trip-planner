@@ -23,6 +23,8 @@ const plan = (over: Partial<ReadPlan>): ReadPlan => ({
   entry: null,
   entry_ready: false,
   notes: null,
+  cancel_day: null,
+  cancel_time: null,
   ...over,
 });
 
