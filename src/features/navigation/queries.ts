@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { countShelf } from "@/features/itinerary/queries";
 import { petsInUse } from "@/features/pets/queries";
 import { db, unwrap } from "@/lib/db";
 import type { MenuProps } from "./trip-menus";
@@ -27,9 +28,10 @@ export async function tripMenu(
   spaceKey: string,
   tripId: string,
 ): Promise<MenuProps> {
-  const [trips, hasPets] = await Promise.all([
+  const [trips, hasPets, ideas] = await Promise.all([
     listTripLinks(spaceKey),
     petsInUse(spaceKey),
+    countShelf(spaceKey, tripId),
   ]);
-  return { spaceKey, tripId, trips, hasPets };
+  return { spaceKey, tripId, trips, hasPets, ideas };
 }

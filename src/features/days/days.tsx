@@ -29,7 +29,6 @@ import type { MenuProps } from "@/features/navigation/trip-menus";
 import { keepPlace, useKept } from "@/features/navigation/trip-place";
 import { TripTools } from "@/features/navigation/trip-tools";
 import type { Days as DaysShown } from "@/features/navigation/trip-views";
-import { tripHref } from "@/features/navigation/trip-views";
 import { whereInDay } from "@/features/now/where";
 import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
@@ -167,6 +166,7 @@ export function Days({
   needing,
   wardrobe,
   onZoom,
+  onRest,
 }: {
   spaceKey: string;
   trip: Trip;
@@ -188,6 +188,8 @@ export function Days({
   needing: Needing;
   wardrobe: Wardrobe;
   onZoom: (days: DaysShown) => void;
+  /** Puts the day it came to rest on in the address. */
+  onRest: (days: DaysShown, day: string) => void;
 }) {
   const now = useNow(nowOnServer);
   const calm = useReducedMotion();
@@ -416,7 +418,8 @@ export function Days({
     },
     [calm, count, land, placeOf],
   );
-  const pager = useDays({ count, opensOn, calm, move });
+  const isDressing = inPlace !== null;
+  const pager = useDays({ count, opensOn, holds: isDressing, calm, move });
   const { goTo } = pager;
   const at = Math.min(pager.at, count - 1);
   const { day } = days[at];
@@ -432,15 +435,10 @@ export function Days({
   // pages of the trip open on the same day.
   useEffect(() => {
     if (pager.restsOn !== at || !knowsDay) return;
-    const place = { look: "path", days: 1, day } as const;
-    keepPlace(trip.id, place);
-    const url = tripHref(spaceKey, trip.id, place);
-    if (`${location.pathname}${location.search}` !== url) {
-      window.history.replaceState(null, "", url);
-    }
-  }, [pager.restsOn, at, knowsDay, day, spaceKey, trip.id]);
+    keepPlace(trip.id, { look: "path", days: 1, day });
+    onRest(1, day);
+  }, [pager.restsOn, at, knowsDay, day, onRest, trip.id]);
 
-  const isDressing = inPlace !== null;
   const isAway = inPlace !== null && !inPlace.leaving;
   useEffect(() => {
     const turn = (event: KeyboardEvent) => {

@@ -6,7 +6,6 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
-  useState,
   useSyncExternalStore,
 } from "react";
 import { countWaiting, followOutboxes } from "@/features/offline/outboxes";
@@ -27,6 +26,7 @@ import { CAUGHT_UP } from "./auto-refresh";
 import { checkConnection, useConnected, useOutdated } from "./connection";
 import { frost } from "./kit/day";
 import { lastSave, SAVED } from "./save-failed";
+import { useLasting } from "./use-lasting";
 
 /** The page itself goes first, and its menu has to be complete. */
 const AFTER_OPENING_MS = 1000;
@@ -249,18 +249,6 @@ const changesToSend = (count: number) =>
 const LATE_MS = 5000;
 /** The same for bringing a copy up to date. */
 const COPY_SHOWN_MS = 2000;
-
-/** Whether something has been true for a while. */
-function useLasting(now: boolean, ms: number): boolean {
-  const [lasted, setLasted] = useState(false);
-  if (lasted && !now) setLasted(false);
-  useEffect(() => {
-    if (!now) return;
-    const timer = setTimeout(() => setLasted(true), ms);
-    return () => clearTimeout(timer);
-  }, [now, ms]);
-  return lasted && now;
-}
 
 /** One quiet line at the very top. The page moves down to make room for it. */
 function Note({

@@ -17,7 +17,8 @@ import {
 import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { saved, whyNotSaved, withSignal } from "@/components/save-failed";
-import { useGoOn } from "@/components/use-kept";
+import { useGoOn, useSending } from "@/components/use-kept";
+import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
@@ -129,6 +130,7 @@ export function AddPanel(to: AddingTo) {
   const [holdToPaste, setHoldToPaste] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const isSlow = useLasting(isSaving, SLOW_MS);
   const [isListening, startListening] = useTransition();
   const line = useRef<HTMLTextAreaElement>(null);
   const seen = usePicture((words) => void readOff(words));
@@ -213,6 +215,26 @@ export function AddPanel(to: AddingTo) {
     const { adds } = unpackLines(kept);
     return () => startAdding({ adds });
   });
+  const sendLine = useSending(linesOf(tripId), (sent) => {
+    const { adds: on, lines, day } = unpackLines({ text: sent });
+    const words = lines[on] ?? "";
+    const open = () => startAdding({ adds: on, day });
+    const back = { says: words, open: isOpen ? undefined : open };
+    if (left) {
+      if (text.trim()) return null;
+      setAdds(on);
+      setText(words);
+      if (day) setNear(day);
+      return back;
+    }
+    // Not opened yet, so they join what it takes up when it is.
+    const kept = unpackLines(readTyped(linesOf(tripId))).lines;
+    if (kept[on]?.trim()) return null;
+    keepTyped(linesOf(tripId), packLines(on, { ...kept, [on]: words }), {
+      told: true,
+    });
+    return back;
+  });
 
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog, isOpen);
@@ -267,6 +289,8 @@ export function AddPanel(to: AddingTo) {
   /** Holds what was told against the trip, and shows it to be looked over. */
   function listen() {
     const words = adds === "todo" ? text : inFullFor(adds, text);
+    // "No signal" was about the last try.
+    setNote(null);
     startListening(async () => {
       try {
         const heard = await withSignal(() =>
@@ -309,15 +333,22 @@ export function AddPanel(to: AddingTo) {
     setNote(null);
     startSaving(async () => {
       const made: { did: Saved | null } = { did: null };
-      const worked = await saved(async () => {
-        made.did = await saving();
-      });
-      if (!worked) {
-        // The words come back, unless the next one is being typed.
-        if (line.current?.value) return;
-        setText(typed);
-        bringBack();
-      } else if (made.did) {
+      const worked = await sendLine(
+        packLines(adds, { [adds]: typed }, plan.shown?.day ?? near),
+        async () => {
+          made.did = await saving();
+        },
+        () => {
+          // Not while the next one is being typed or looked over.
+          if (line.current?.value !== "") return null;
+          setAdds(adds);
+          setText(typed);
+          bringBack();
+          return { says: typed };
+        },
+      );
+      if (!worked) return;
+      if (made.did) {
         setDone({ ...made.did, adds, typed, bringBack });
       } else {
         // It went on to a look, which may be on this very page.
@@ -360,6 +391,7 @@ export function AddPanel(to: AddingTo) {
     if (!read.booking && !read.several) return false;
     setAdds("plan");
     if (read.several) {
+      setNote(null);
       const several = { ...read, note: read.note ?? hint ?? null };
       startTransition(() => setSeveral(several));
     }
@@ -505,7 +537,11 @@ export function AddPanel(to: AddingTo) {
                   value={text}
                   aria-label={way.label}
                   placeholder={
-                    holdToPaste ? "Hold here and paste" : way.example
+                    holdToPaste
+                      ? "Hold here and paste"
+                      : isSlow
+                        ? "Saving…"
+                        : way.example
                   }
                   autoComplete="off"
                   enterKeyHint="done"

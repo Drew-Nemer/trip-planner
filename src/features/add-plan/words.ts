@@ -16,7 +16,8 @@ export function whenWords(when: When | null): string {
 export function addedWords(
   plan: Pick<Draft, "title" | "day" | "when" | "status">,
 ): string {
-  if (plan.day === null) return `${plan.title} is with your ideas`;
+  if (plan.day === null)
+    return `${plan.title} is with your ideas, in the trip’s menu`;
   const on = `${plan.title} is ${plan.status === "idea" ? "a maybe " : ""}on ${formatWeekday(plan.day)}`;
   if (plan.when === null) return on;
   if ("at" in plan.when) return `${on} at ${whenWords(plan.when)}`;

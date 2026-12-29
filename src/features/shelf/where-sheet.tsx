@@ -56,9 +56,11 @@ export function WhereSheet({
           </ul>
         </div>
       )}
-      <fieldset>
+      {/* A fieldset grows with a long row of days unless it is told not to. */}
+      <fieldset className="min-w-0">
         <legend className="field-label">Or pick a day</legend>
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        {/* Relative, or the hidden radios of later days widen the panel. */}
+        <div className="relative -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
           {days.map((one) => (
             <label
               key={one}

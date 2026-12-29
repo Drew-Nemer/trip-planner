@@ -19,7 +19,7 @@ import { IdeaTray } from "./idea-tray";
 import { type Idea, type Piece, spotOf } from "./ideas";
 import type { Spot, Where } from "./place";
 import { type Pending, PlacingContext } from "./placing";
-import { TrayContext } from "./tray";
+import { TrayContext, useIdeasAsked } from "./tray";
 import { WhereSheet } from "./where-sheet";
 
 /**
@@ -55,6 +55,7 @@ export function IdeaBoard({
   const [isOpen, setOpen] = useState(false);
   const tray = useRef<HTMLButtonElement>(null);
   const asked = ideas.find(({ id }) => id === asking);
+  useIdeasAsked(useCallback(() => setOpen(true), []));
 
   const place = useCallback(
     (id: string, spot: Spot) => {

@@ -78,7 +78,13 @@ export function TypeIn({
         // 16px or more, or an iPhone zooms in on it.
         className="as-typed h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         aria-label="Add or find a thing"
-        placeholder={leg === "home" ? "Got there: mug…" : "Add or find"}
+        placeholder={
+          typing.isSlow
+            ? "Saving…"
+            : leg === "home"
+              ? "Got there: mug…"
+              : "Add or find"
+        }
         enterKeyHint="enter"
         autoComplete="off"
       />
