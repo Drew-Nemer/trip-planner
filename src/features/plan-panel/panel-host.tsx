@@ -25,6 +25,23 @@ const LooksContext = createContext<Pick<TripFacts, "looks" | "people">>({
 /** Every outfit of the trip with its pieces, and who the people are. */
 export const useLooks = () => useContext(LooksContext);
 
+/** What the page's plans need, and the opened one just as much. */
+function Around({
+  open,
+  wardrobe,
+  children,
+}: {
+  open: Open;
+  wardrobe: Pick<TripFacts, "looks" | "people">;
+  children: ReactNode;
+}) {
+  return (
+    <OpenContext value={open}>
+      <LooksContext value={wardrobe}>{children}</LooksContext>
+    </OpenContext>
+  );
+}
+
 /** For opening a plan from code, where the thing tapped does more than that. */
 export function useOpenPlan(): Open {
   const open = useContext(OpenContext);
@@ -120,8 +137,8 @@ export function PanelHost({
   const wardrobe = useMemo(() => ({ looks, people }), [looks, people]);
 
   return (
-    <OpenContext value={open}>
-      <LooksContext value={wardrobe}>{children}</LooksContext>
+    <Around open={open} wardrobe={wardrobe}>
+      {children}
       {opened && plan && (
         // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
         <dialog
@@ -158,6 +175,6 @@ export function PanelHost({
           />
         </dialog>
       )}
-    </OpenContext>
+    </Around>
   );
 }
