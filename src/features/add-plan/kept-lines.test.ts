@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { packLines, unpackLines } from "./kept-lines";
 
-const kept = (text: string) => ({ text, was: "", at: 0, told: false });
+const kept = (text: string) => ({ text });
 
 describe("the lines typed in the add panel", () => {
   it("come back each under its own picture, on the one that was open", () => {
@@ -14,6 +14,11 @@ describe("the lines typed in the add panel", () => {
       adds: "todo",
       lines: { plan: "Dinner at 7", todo: "Call" },
     });
+  });
+
+  it("know the day they were sent for", () => {
+    const text = packLines("plan", { plan: "Dinner at 7" }, "2027-06-14");
+    expect(unpackLines({ text }).day).toBe("2027-06-14");
   });
 
   it("are nothing to keep while nothing is typed", () => {

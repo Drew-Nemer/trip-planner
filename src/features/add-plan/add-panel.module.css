@@ -5,6 +5,13 @@
   position: fixed;
   inset: auto 0 calc(var(--edge) + max(var(--keyboard, 0px), var(--foot))) 0;
   --foot: env(safe-area-inset-bottom, 0px);
+  /* A notice stands above the panel, never over the line it is about. */
+  --tray: calc(
+    var(--panel-height, 0px) +
+    var(--edge) +
+    max(var(--keyboard, 0px), var(--foot)) -
+    var(--frame-bottom)
+  );
   width: min(100% - 2 * var(--edge), 26rem);
   max-width: none;
   max-height: none;
@@ -232,6 +239,7 @@
   .panel {
     inset: calc(var(--frame-top) + 0.625rem) 0.75rem auto auto;
     margin: 0;
+    --tray: 0rem;
   }
   .panel[open] {
     flex-direction: column;

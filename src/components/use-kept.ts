@@ -5,8 +5,16 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { type Kept, keepTyped, offerTyped, readTyped } from "./kept-typing";
-import { toast } from "./kit/toast-store";
+import {
+  holdSent,
+  type Kept,
+  keepTyped,
+  offerTyped,
+  readTyped,
+  takeSent,
+} from "./kept-typing";
+import { dismissToast, TOAST_WITH_ACTION_MS, toast } from "./kit/toast-store";
+import { saved } from "./save-failed";
 
 const lines = new Map<string, string>();
 const listeners = new Set<() => void>();
@@ -26,10 +34,24 @@ function lineOf(part: string): string {
   return line;
 }
 
+function setLine(part: string, line: string) {
+  lines.set(part, line);
+  keepTyped(part, line);
+  for (const notify of listeners) notify();
+}
+
+/** Puts words back in a kept line, unless there are others in it by now. */
+export function backInLine(part: string, words: string): boolean {
+  if (lineOf(part).trim()) return false;
+  setLine(part, words);
+  return true;
+}
+
 /**
  * The words in a line that is typed in, like `useState("")`, but they are
  * still there after the page was loaded afresh. Empty it as soon as what it
- * says is sent, or a reload in between would add it twice.
+ * says is sent, or a reload in between would add it twice. `useSending` holds
+ * the words from then on.
  *
  *     const [value, setValue] = useKeptLine(`pack-${tripId}`);
  */
@@ -42,10 +64,7 @@ export function useKeptLine(part: string) {
   );
   const setValue = useCallback(
     (next: SetStateAction<string>) => {
-      const line = typeof next === "function" ? next(lineOf(part)) : next;
-      lines.set(part, line);
-      keepTyped(part, line);
-      for (const notify of listeners) notify();
+      setLine(part, typeof next === "function" ? next(lineOf(part)) : next);
     },
     [part],
   );
@@ -73,4 +92,84 @@ export function useGoOn(
       return true;
     });
   }, [start]);
+}
+
+/** Words that are in their line again, and what opens it if it is closed. */
+type Back = { says: string; open?: () => void };
+/** As much of a long line as a notice has room for. */
+const MOST_SAID = 40;
+
+/**
+ * Sends what a line says, which is emptied right away. The words are held on
+ * this phone until they are saved, so they are not lost with an app that is
+ * closed while a slow line still gives no answer. What did not save goes back
+ * in the line at once, and what never got an answer when the line is next
+ * here, with a notice: it may have been saved after all.
+ *
+ * `bringBack` puts words in the line. While it holds others it returns null,
+ * and they come after the next save.
+ *
+ *     const send = useSending(part, (words) =>
+ *       backInLine(part, words) ? { says: words } : null,
+ *     );
+ *     setValue("");
+ *     const worked = await send(words, () => addTodo(words));
+ */
+export function useSending(
+  part: string,
+  bringBack: (words: string) => Back | null,
+) {
+  const latest = useRef(bringBack);
+  useEffect(() => {
+    latest.current = bringBack;
+  });
+  const notice = useRef(0);
+  const takeUp = useCallback(() => {
+    const back = takeSent(part, (words) => latest.current(words));
+    if (!back) return;
+    const { says, open } = back;
+    const words =
+      says.length > MOST_SAID ? `${says.slice(0, MOST_SAID).trim()}…` : says;
+    notice.current = toast(
+      `“${words}” may not be saved. Look before you add it again.`,
+      {
+        action: open && { label: "Go on", onClick: open },
+        duration: TOAST_WITH_ACTION_MS,
+      },
+    );
+  }, [part]);
+  useEffect(takeUp, [takeUp]);
+
+  return useCallback(
+    async (
+      words: string,
+      save: () => Promise<unknown>,
+      /** For when more than the words has to come back. */
+      bringAllBack?: () => Back | null,
+    ): Promise<boolean> => {
+      const held = holdSent(part, words);
+      // They have looked, and add it again.
+      dismissToast(notice.current);
+      const arrive = async () => {
+        await save();
+        // Also when that was so late that nobody waited for it any more.
+        held.drop();
+      };
+      try {
+        if (await saved(arrive)) {
+          // Once whoever sent this has said that it is saved.
+          setTimeout(takeUp);
+          return true;
+        }
+      } catch (move) {
+        // Going on to another page is how some saves finish.
+        held.drop();
+        throw move;
+      }
+      if ((bringAllBack ?? latest.current)(words)) held.drop();
+      else held.leave();
+      return false;
+    },
+    [part, takeUp],
+  );
 }

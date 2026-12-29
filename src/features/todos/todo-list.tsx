@@ -96,6 +96,7 @@ export function TodoList({
               <li>
                 <QuickAdd
                   line
+                  keptAs="a to-do"
                   onAdd={add}
                   label={
                     openRows.length === 0 ? "Type a to-do" : "Type the next one"

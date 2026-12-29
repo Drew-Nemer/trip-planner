@@ -111,3 +111,78 @@ describe("offering it after a page load", () => {
     expect(found).toEqual(["Ask"]);
   });
 });
+
+describe("what is sent and not known to be saved", () => {
+  const back: string[] = [];
+  /** Takes one up in a line that has room for it, or has not. */
+  const take = (part = "todo", hasRoom = true) =>
+    typing.takeSent(part, (text) => (hasRoom ? back.push(text) : null));
+  beforeEach(() => void back.splice(0));
+
+  it("comes back once when the app was closed before the answer", async () => {
+    typing.holdSent("todo", "Buy sunscreen");
+    await load();
+    take();
+    take();
+    expect(back).toEqual(["Buy sunscreen"]);
+    expect(stored.size).toBe(0);
+  });
+
+  it("is let go once it is saved", async () => {
+    typing.holdSent("todo", "Buy sunscreen").drop();
+    await load();
+    expect(take()).toBeNull();
+    expect(stored.size).toBe(0);
+  });
+
+  it("is not offered while this page still waits for the answer", () => {
+    const held = typing.holdSent("todo", "Buy sunscreen");
+    expect(take()).toBeNull();
+    held.leave();
+    expect(take()).not.toBeNull();
+  });
+
+  it("comes back one by one, in the order it was sent", async () => {
+    typing.holdSent("todo", "Socks");
+    typing.holdSent("todo", "Hat");
+    await load();
+    take();
+    take();
+    expect(back).toEqual(["Socks", "Hat"]);
+  });
+
+  it("stays held while there is no room for it", async () => {
+    typing.holdSent("todo", "Buy sunscreen");
+    await load();
+    expect(take("todo", false)).toBeNull();
+    expect(take()).not.toBeNull();
+  });
+
+  it("only comes back in its own line, in its own household", async () => {
+    typing.holdSent("line Type a to-do", "Buy sunscreen");
+    await load("theirs");
+    expect(take("line Type a to-do")).toBeNull();
+    await load();
+    expect(take("line Type a")).toBeNull();
+    expect(take("line Type a to-do")).not.toBeNull();
+  });
+
+  it("does not stand in for what is being typed", () => {
+    typing.keepTyped("add-trip", "Dinner");
+    typing.holdSent("add-trip", "Sleigh ride");
+    expect(typing.readTyped("add-trip")?.text).toBe("Dinner");
+    const parts: string[] = [];
+    typing.offerTyped("add-", (part) => parts.push(part) > 0);
+    expect(parts).toEqual(["add-trip"]);
+  });
+
+  it("is under a name that signing out clears", () => {
+    typing.holdSent("todo", "Buy sunscreen");
+    expect([...stored.keys()][0]).toMatch(/^typed-/);
+  });
+
+  it("holds nothing for what is added without a word", () => {
+    typing.holdSent("add-trip", "").leave();
+    expect(stored.size).toBe(0);
+  });
+});

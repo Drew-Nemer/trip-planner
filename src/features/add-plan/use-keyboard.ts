@@ -5,7 +5,8 @@ import { type RefObject, useEffect } from "react";
  * covers the page without making it any smaller. Sets `--keyboard` to what it
  * takes, and `--seen` to the height that is left. It measures as the panel
  * opens: while a page loads it can be wider than the screen for a moment, and
- * what is out of sight then is no keyboard.
+ * what is out of sight then is no keyboard. `--panel-height` is its own, for
+ * the notices that stand above it.
  */
 export function useAboveKeyboard(
   panel: RefObject<HTMLElement | null>,
@@ -29,7 +30,13 @@ export function useAboveKeyboard(
     window.addEventListener("resize", measure);
     seen.addEventListener("resize", measure);
     seen.addEventListener("scroll", measure);
+    const sized = new ResizeObserver(([{ target }]) => {
+      if (!(target instanceof HTMLElement)) return;
+      target.style.setProperty("--panel-height", `${target.offsetHeight}px`);
+    });
+    if (panel.current) sized.observe(panel.current);
     return () => {
+      sized.disconnect();
       window.removeEventListener("resize", measure);
       seen.removeEventListener("resize", measure);
       seen.removeEventListener("scroll", measure);
