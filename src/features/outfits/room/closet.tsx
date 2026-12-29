@@ -22,6 +22,7 @@ import { finds } from "../find";
 import { SLOTS, type Slot, slotFor } from "../garments";
 import { ONE_AT_A_TIME } from "../together";
 import { comesOff } from "../worn-pieces";
+import { AddFirst } from "./add-item";
 import { arrange, STANDS, shelve } from "./arrange";
 import { letteredChoice } from "./choice-names";
 import { SearchBox, SearchButton } from "./closet-search";
@@ -263,13 +264,17 @@ export function Closet() {
           </div>
         )}
         {!room.atHair && !typed?.trim() && shown.length === 0 && (
-          <p className="absolute inset-x-10 top-[33%] text-center font-semibold">
-            {inside.length === 0 && room.closet.length > 0
-              ? onlyWorn
-                ? "She has nothing on yet."
-                : "Everything is on her."
-              : "Nothing here yet. The plus at the top puts something on her."}
-          </p>
+          <div className="absolute inset-x-10 top-[33%] text-center font-semibold">
+            {inside.length === 0 && room.closet.length > 0 ? (
+              onlyWorn ? (
+                "She has nothing on yet."
+              ) : (
+                "Everything is on her."
+              )
+            ) : (
+              <AddFirst slot={kind ?? room.slot} />
+            )}
+          </div>
         )}
       </section>
     );

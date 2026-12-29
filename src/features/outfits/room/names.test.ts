@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { HAIR_STYLES } from "../croquis/croquis";
+import { SLOT_VALUES, slotFor } from "../garments";
+import { newPiece } from "../typed";
 import { hairSaid, withHair } from "./hair-note";
-import { shortName, shortNames } from "./names";
+import { FIRST, shortName, shortNames } from "./names";
 
 describe("short names on hangers", () => {
   it.each([
@@ -56,5 +58,11 @@ describe("hair in the styling note", () => {
     );
     expect(withHair("Top knot, red lip", null)).toBe("Red lip");
     expect(withHair("Top knot", null)).toBe("");
+  });
+});
+
+describe("the first piece of a part", () => {
+  it.each(SLOT_VALUES)("the example for %s goes in that part", (slot) => {
+    expect(slotFor(newPiece(FIRST[slot].like, slot, null))).toBe(slot);
   });
 });

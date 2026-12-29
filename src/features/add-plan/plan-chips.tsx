@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import { LOOSE_TIMES, type LooseTime } from "@/features/itinerary/loose-time";
 import { toClock } from "@/features/itinerary/slots";
@@ -193,6 +194,27 @@ export function PlanChips({
         />
       )}
     </>
+  );
+}
+
+/** Opens the places to pick from. Says "Where?" until there is one. */
+export function PlaceChip({
+  name,
+  onOpen,
+}: {
+  name: string | null;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={name ? `Where: ${name}` : "Where?"}
+      onClick={onOpen}
+      className="press inline-flex h-11 max-w-60 cursor-pointer items-center gap-1.5 rounded-2xl border border-foreground/12 bg-glass-strong pr-2.5 pl-3.5 text-[0.95rem] font-bold whitespace-nowrap hover:border-foreground/30"
+    >
+      <span className="as-typed truncate">{name ?? "Where?"}</span>
+      <ChevronDown className="size-4 shrink-0" strokeWidth={2.2} aria-hidden />
+    </button>
   );
 }
 

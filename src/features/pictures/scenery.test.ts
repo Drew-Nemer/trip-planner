@@ -103,7 +103,7 @@ describe("sceneryFor", () => {
 
   it("draws snow where it lies, though the plans do not speak of it", () => {
     expect(
-      sceneryFor({ places: [], plans: plans("Forest walk"), snowy: true })[0],
+      sceneryFor({ places: [], plans: plans("Forest walk"), snow: "lies" })[0],
     ).toBe("snowy-forest");
   });
 

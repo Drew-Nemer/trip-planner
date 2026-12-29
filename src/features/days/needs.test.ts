@@ -154,7 +154,7 @@ describe("needsOf", () => {
   it("then for a look on the first day without one", () => {
     expect(needsOf(facts(SAT, [12])).at(-1)).toMatchObject({
       title: "Pick a look for brunch",
-      line: "Tomorrow, 1:00",
+      line: "Tomorrow, 1 PM",
       act: { does: "open", plan: "Brunch", view: "outfits" },
     });
   });
@@ -191,7 +191,7 @@ describe("needsOf", () => {
     expect(titles(facts(SAT, [17, 10]))).toEqual([
       "Pack the gold necklace",
       "Pack the clutch",
-      "Leave by 7:10",
+      "Leave by 7:10 PM",
       "Pick a look for brunch",
     ]);
     const early = needsOf(facts(SAT, [17, 30])).find(
@@ -214,13 +214,13 @@ describe("needsOf", () => {
     expect(
       needsOf(facts(SAT, [22])).find(({ title }) => title.startsWith("You")),
     ).toMatchObject({
-      title: "You leave tomorrow at 11:00",
+      title: "You leave tomorrow at 11 AM",
       line: "2 to pack tonight, 5 go in last",
       button: "Get ready",
     });
     expect(needsOf(facts(SUN, [10, 30]))[0]).toMatchObject({
       title: "Leaving Pine Lodge",
-      line: "Out by 11:00",
+      line: "Out by 11 AM",
       button: "Last look",
       first: true,
     });

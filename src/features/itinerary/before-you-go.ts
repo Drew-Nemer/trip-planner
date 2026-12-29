@@ -61,6 +61,38 @@ function together(
   }, findings);
 }
 
+const NAMED = 3;
+const listing = new Intl.ListFormat("en", { type: "conjunction" });
+
+/** Five plans that may need booking are one line, not five. */
+function bookingsInOne(
+  notes: TripFinding[],
+  activities: Activity[],
+): TripFinding[] {
+  const same = notes.filter(({ kind }) => kind === "may-need-booking");
+  if (same.length < 2) return notes;
+  const covers = same.map(({ key }) => key);
+  const planIds = same.flatMap(({ planIds }) => planIds);
+  const names = planIds.flatMap(
+    (id) => activities.find((plan) => plan.id === id)?.title.trim() ?? [],
+  );
+  const more = names.length - NAMED;
+  const said = more > 1 ? [...names.slice(0, NAMED), `${more} more`] : names;
+  const one: TripFinding = {
+    ...finding("may-need-booking", {
+      day: null,
+      text: `${same.length} plans may need booking: ${listing.format(said)}.`,
+      short: `${same.length} plans may need booking`,
+      key: covers.join(),
+    }),
+    planIds,
+    covers,
+  };
+  return notes.flatMap((note) =>
+    note === same[0] ? [one] : same.includes(note) ? [] : [note],
+  );
+}
+
 /**
  * The block for a trip on a given day, or null when there is nothing to say:
  * no firm plans yet, or the trip is over. `today` is null while the page is
@@ -86,7 +118,10 @@ export function beforeYouGo(
   const findings = together(checks.findings, trip);
   const fine = together(checks.fine, trip);
   const pressing = findings.filter((finding) => finding.weight !== "note");
-  const notes = findings.filter((finding) => finding.weight === "note");
+  const notes = bookingsInOne(
+    findings.filter((finding) => finding.weight === "note"),
+    activities,
+  );
 
   // Once the trip has started, "before you go" is behind them.
   const underWay = today !== null && today >= trip.start_date;

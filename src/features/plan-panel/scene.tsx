@@ -28,7 +28,7 @@ export function PlanScene({
   withRoom,
 }: {
   plan: Activity;
-  /** The scenery the trip is drawn in. */
+  /** The scenery the plan is in. */
   scene: Scene;
   /** Leaves the right of the picture free for whoever goes. */
   withRoom: boolean;

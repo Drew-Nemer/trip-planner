@@ -15,6 +15,7 @@ export function SavedField({
   max,
   oneLine = false,
   numeric = false,
+  isOnly = false,
   startsTyping = false,
   kept,
   onSave,
@@ -29,6 +30,8 @@ export function SavedField({
   oneLine?: boolean;
   /** Brings up the keys for a number. */
   numeric?: boolean;
+  /** The panel is only this one line, so Enter closes it as well. */
+  isOnly?: boolean;
   /** Has the keyboard as soon as the panel opens. */
   startsTyping?: boolean;
   kept: Kept;
@@ -56,8 +59,10 @@ export function SavedField({
     <input
       {...props}
       enterKeyHint="done"
-      onKeyDown={({ key, currentTarget }) => {
-        if (key === "Enter") currentTarget.blur();
+      onKeyDown={async ({ key, currentTarget }) => {
+        if (key !== "Enter") return;
+        if (!isOnly) currentTarget.blur();
+        else if (await field.save()) currentTarget.closest("dialog")?.close();
       }}
     />
   ) : (

@@ -544,6 +544,7 @@ export const GARMENT_SUGGESTIONS = [
   "Neck gaiter",
   "Balaclava",
   "Beanie",
+  "Knit hat",
   "Fur hat",
   "Earmuffs",
   "Baseball cap",

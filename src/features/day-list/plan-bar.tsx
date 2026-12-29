@@ -157,7 +157,7 @@ export function PlanBar({
           {/* A ticket in hand needs nothing more, so only a missing one shows. */}
           {toGet && (
             <span
-              className={`as-typed block truncate text-[0.845rem] leading-[1.125rem] font-bold ${SKY_WRONG} ${GONE}`}
+              className={`as-typed line-clamp-2 text-[0.845rem] leading-[1.125rem] font-bold ${SKY_WRONG} ${GONE}`}
             >
               {plan.entry} to get
             </span>

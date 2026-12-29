@@ -237,7 +237,7 @@ const MEAL_HOUR = MEAL_HOURS.flatMap(([meal, hours]) => [
 ]);
 /** Before a number that counts people or places, not hours. */
 const COUNTED =
-  /\b(for|of|table|party|day|no|number|studio|bar|cafe|level)\s*$/i;
+  /\b(for|of|table|party|day|no|number|studio|bar|cafe|level|group|part|stage|zone|area|section|hall|building|stop|tickets?|passes)\s*$/i;
 /** "Meet Lee at 7" is after the day's plans; "Meet the guide at 8" before. */
 const MEETING =
   /\bmeet(?:ing)?\s+(?:up\s+)?(?:with\s+)?(?!(?:up|with|the|our|at|in|by|for|on|guide|group|driver|instructor)\b)[a-z]/i;
@@ -246,6 +246,24 @@ const EVENING =
 const MORNING = /\bmorning\b|breakfast|sunrise|\bwake up\b|\bget up\b/i;
 
 const TRANSPORT = /flight|fly|train|amtrak|bus|ferry|shuttle|depart|airport/i;
+
+/** What is nearly always for an hour, so that a bare number after it is one. */
+const HAS_AN_HOUR =
+  /\b(?:lesson|class|shuttle|train|bus|ferry|flight|tour|spa|massage|facial|concert|show|sleigh ride|pick ?up|drop ?off|check[- ]?(?:in|out))\b/i;
+const LAST_NUMBER = /^(.*\S)\s+(?:1[0-2]|[1-9])\s*$/;
+
+/**
+ * Whether the number a line ends with is its hour: "Ski lesson 10", and
+ * "Museum Sat 2" where the day is known already. "Gate 2" and "Table for 4"
+ * are names.
+ */
+export function endsWithAnHour(line: string, hasDay: boolean): boolean {
+  const before = line.match(LAST_NUMBER)?.[1];
+  if (!before || NUMBERED.test(before) || COUNTED.test(before)) return false;
+  // "at 7" is read as an hour already.
+  if (/(?:\b(?:at|by|from|to)|@)$/i.test(before)) return false;
+  return hasDay || HAS_AN_HOUR.test(before);
+}
 
 type Typed = { hour: string; minute?: string; meridiem?: string };
 

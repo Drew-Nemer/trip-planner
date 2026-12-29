@@ -49,6 +49,7 @@ import {
   type ExtraHairStyle,
   HEAD_COVERINGS,
 } from "./hair-extra";
+import { usualColor } from "./usual";
 
 export const VIEW_BOX = "0 0 240 560";
 /** The head alone, for a person's avatar. */
@@ -478,7 +479,8 @@ const TEDDY_CLOTH =
 
 // What a piece usually looks like when no colour is named.
 const USUAL_COLORS: [RegExp, string][] = [
-  [/tuxedo shirt|undershirt/, "#fbf9f3"],
+  [/tuxedo shirt|undershirt|\brobe\b/, "#fbf9f3"],
+  [/nightgown|nightie|night ?(shirt|dress)/, "#a8c6e2"],
   [/kilt/, "#1f5a41"],
   [/dark[- ]wash/, "#34496b"],
   [/light[- ]wash/, "#93aecb"],
@@ -567,7 +569,8 @@ const MATERIALS: [RegExp, Material][] = [
 
 /**
  * The colour and print a name asks for, such as "navy striped". Give it the
- * name in lower case. `colorKnown` is false when no colour was named.
+ * name in lower case. `colorKnown` is false when no word gives a colour; the
+ * kind of piece then does, in `usualColor`.
  */
 export function paintFor(text: string): Paint {
   const print = PRINTS.find(([words]) => words.test(text))?.[1];
@@ -1298,10 +1301,13 @@ export function lookFor(name: string, slot: CroquisSlot): Look | null {
   const cut = cutFor(text, slot);
   if (!cut) return null;
   const closure = cut.draw === "outer" ? closureFor(text) : undefined;
+  const paint = paintFor(text);
+  const usual = paint.colorKnown ? undefined : usualColor(cut);
   const look = {
     name,
     ...(brand ? { brand } : {}),
-    ...paintFor(text),
+    ...paint,
+    ...(usual ? { color: usual, colorKnown: true } : {}),
     ...cut,
     ...(closure ? { closure } : {}),
     ...(cut.draw === "outer" && trimmed(text) ? { trim: true } : {}),

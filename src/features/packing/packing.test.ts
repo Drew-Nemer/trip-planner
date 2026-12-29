@@ -22,7 +22,7 @@ import {
   whatIsLeft,
 } from "./group";
 import { parseQuickAdd } from "./quick-add";
-import { readyLists, STARTERS, typedAs } from "./starters";
+import { listNamed, readyLists, STARTERS, typedAs } from "./starters";
 import { fileItem, PACKING_KINDS, suggestPacking } from "./words";
 
 describe("parseQuickAdd", () => {
@@ -459,6 +459,21 @@ describe("starter sets", () => {
   });
 });
 
+describe("listNamed", () => {
+  it("finds the list whose name is being typed", () => {
+    const named = (typed: string) => listNamed(typed, 4)?.label;
+    expect(named("toiletries")).toBe("Toiletries");
+    expect(named("Toil")).toBe("Toiletries");
+    expect(named("makeup")).toBe("Hair and makeup");
+    expect(named("road trip")).toBe("Road trip");
+  });
+
+  it("leaves things to pack alone", () => {
+    for (const typed of ["to", "the", "and", "toiletry bag", "beach towel"])
+      expect(listNamed(typed, 4), typed).toBeNull();
+  });
+});
+
 describe("readyLists", () => {
   const all = (days: number) => {
     const { groups, kits } = readyLists(days);
@@ -534,6 +549,21 @@ describe("bags in a bag", () => {
       "case",
       "duffel",
     ]);
+  });
+
+  it("folds a garment bag into a suitcase, and puts no bag in it", () => {
+    const suits = saved("suits", "garment");
+    const onTrip = (rows: Record<string, string | null>) =>
+      asPacked(
+        [...bags, suits],
+        Object.entries(rows).map(([bag_id, inside]) => ({ bag_id, inside })),
+      );
+    expect(ids(standing(onTrip({ case: null, suits: "case" })))).toEqual([
+      "case",
+    ]);
+    expect(
+      ids(standing(onTrip({ suits: null, wash: "suits" }))).sort(),
+    ).toEqual(["suits", "wash"]);
   });
 
   it("names a new one after its kind, and tells several apart", () => {

@@ -2,13 +2,13 @@
 
 import type { CSSProperties } from "react";
 import type { Bag, PackingItem } from "@/lib/database.types";
-import { type BagOnTrip, insideOf, isOrganizer } from "../bags";
+import { type BagOnTrip, goesInBag, insideOf } from "../bags";
 import type { Leg } from "../leg";
 import { StillPiles } from "./bag-inside";
 import { BagPicture } from "./bag-picture";
 import { StillOrganizers } from "./organizers";
 import { besideBags, lieIn, mostPiles, packedOf, pileIn, TALL } from "./packed";
-import { openCase } from "./pictures";
+import { openBag } from "./pictures";
 import { isPiled, pilesOf } from "./piles";
 import styles from "./room.module.css";
 import { artFor } from "./thing-art";
@@ -26,7 +26,7 @@ export function MiniBag({
   items: PackingItem[];
   leg: Leg;
 }) {
-  if (isOrganizer(bag)) return <BagPicture bag={bag} height={52} />;
+  if (goesInBag(bag)) return <BagPicture bag={bag} height={52} />;
   const inFront = insideOf(bags, bag.id);
   const packed = packedOf(
     items.filter((item) => item.bag_id === bag.id),
@@ -38,7 +38,7 @@ export function MiniBag({
   return (
     <span className={styles.mini}>
       {/* biome-ignore lint/performance/noImgElement: a small drawing that ships with the app */}
-      <img src={openCase(bag.color).tall.src} alt="" />
+      <img src={openBag(bag).tall.src} alt="" />
       <StillOrganizers
         bags={inFront}
         cells={
