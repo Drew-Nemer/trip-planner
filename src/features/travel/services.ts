@@ -13,7 +13,7 @@ const headers = {
   "User-Agent": process.env.APP_USER_AGENT ?? "Tripkit/1.0 (trip planner)",
 };
 
-async function getJson(url: URL): Promise<unknown> {
+export async function getJson(url: URL): Promise<unknown> {
   const response = await fetch(url, {
     headers,
     cache: "no-store",

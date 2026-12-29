@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MapPin } from "lucide-react";
 import Image from "next/image";
 import { LOOSE_TIMES, type LooseTime } from "@/features/itinerary/loose-time";
 import { toClock } from "@/features/itinerary/slots";
 import { OBJECTS } from "@/features/pictures/set";
+import type { SuggestedPlace } from "@/features/places/suggest";
 import {
   daysBetween,
   formatShortDay,
@@ -215,6 +216,58 @@ export function PlaceChip({
       <span className="as-typed truncate">{name ?? "Where?"}</span>
       <ChevronDown className="size-4 shrink-0" strokeWidth={2.2} aria-hidden />
     </button>
+  );
+}
+
+/**
+ * "Where?" with an answer to it, in a dashed line because it is a guess: a
+ * tap on the place takes it, and the arrow opens the others. It keeps its
+ * size while it looks, so nothing moves when the place comes in.
+ */
+export function SuggestedPlaceChip({
+  place,
+  onTake,
+  onOpen,
+}: {
+  /** Null while it looks. */
+  place: SuggestedPlace | null;
+  onTake: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <span className="inline-flex h-11 w-72 max-w-full items-stretch rounded-2xl border-[1.5px] border-foreground/35 border-dashed bg-glass-strong">
+      {place ? (
+        <button
+          type="button"
+          aria-label={`Is it at ${place.name}? ${place.detail}. Tap to set it`}
+          onClick={onTake}
+          className="press flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-l-2xl pl-3 text-left"
+        >
+          <MapPin className="size-5 shrink-0" strokeWidth={2} aria-hidden />
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="as-typed block truncate text-[0.95rem] font-bold">
+              {place.name}?
+            </span>
+            <span className="as-typed block truncate text-[0.8125rem] font-medium text-muted-foreground">
+              {place.detail}
+            </span>
+          </span>
+        </button>
+      ) : (
+        <span className="flex flex-1 items-center gap-2 pl-3 text-[0.95rem] font-medium text-muted-foreground">
+          <MapPin className="size-5 shrink-0" strokeWidth={2} aria-hidden />
+          Looking nearby…
+        </span>
+      )}
+      <button
+        type="button"
+        aria-label="Another place"
+        onClick={onOpen}
+        className="press grid w-11 shrink-0 cursor-pointer place-items-center rounded-r-2xl"
+      >
+        <ChevronDown className="size-4" strokeWidth={2.2} aria-hidden />
+      </button>
+    </span>
   );
 }
 
