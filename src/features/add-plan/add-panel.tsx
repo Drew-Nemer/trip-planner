@@ -267,6 +267,8 @@ export function AddPanel(to: AddingTo) {
   /** Holds what was told against the trip, and shows it to be looked over. */
   function listen() {
     const words = adds === "todo" ? text : inFullFor(adds, text);
+    // "No signal" was about the last try.
+    setNote(null);
     startListening(async () => {
       try {
         const heard = await withSignal(() =>
@@ -360,6 +362,7 @@ export function AddPanel(to: AddingTo) {
     if (!read.booking && !read.several) return false;
     setAdds("plan");
     if (read.several) {
+      setNote(null);
       const several = { ...read, note: read.note ?? hint ?? null };
       startTransition(() => setSeveral(several));
     }
