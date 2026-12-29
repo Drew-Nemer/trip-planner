@@ -368,8 +368,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "trip",
-        title: "Tap the one with the arrow",
-        body: "Path or Calendar, whichever you’re in. Overview is at the bottom of what opens.",
+        title: "Tap Calendar, then tap it again",
+        body: "Overview is at the bottom of what opens.",
       },
       {
         target: "overview-days",

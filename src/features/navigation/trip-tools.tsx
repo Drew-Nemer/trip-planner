@@ -28,7 +28,7 @@ const PART =
 
 /**
  * Path and Calendar, one tap apart in the title strip. The one you are in
- * lies on top, and a tap on it opens what else can be changed about it.
+ * lies on top, and opens what else can be changed about it, if anything.
  */
 export function TripTools({
   spaceKey,
@@ -88,13 +88,31 @@ export function TripTools({
             </Link>
           );
         }
+        const words = (
+          <span className="max-lg:hidden">{only?.label ?? label}</span>
+        );
+        const top = "border border-foreground/10 bg-popover shadow-sm";
+        if (!kinds && !children) {
+          return (
+            <span
+              key={each}
+              aria-current="page"
+              className={cn(PART, top, "cursor-default px-1.5 lg:px-2.5")}
+            >
+              <span className="sr-only lg:hidden">{label}</span>
+              {picture}
+              {words}
+            </span>
+          );
+        }
         return (
           <ViewMenu
             key={each}
             name={`${label}${only ? `, only ${only.label}` : ""}. Change what it shows.`}
             className={cn(
               PART,
-              "border border-foreground/10 bg-popover pr-1 pl-1.5 shadow-sm lg:pr-1.5 lg:pl-2",
+              top,
+              "pr-1 pl-1.5 lg:pr-1.5 lg:pl-2",
               only && "border-foreground ring-1 ring-foreground",
             )}
             trigger={
@@ -106,7 +124,7 @@ export function TripTools({
                 ) : (
                   picture
                 )}
-                <span className="max-lg:hidden">{only?.label ?? label}</span>
+                {words}
                 <ChevronDown
                   className="size-3.5 text-muted-foreground"
                   aria-hidden
