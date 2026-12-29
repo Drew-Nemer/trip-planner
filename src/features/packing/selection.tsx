@@ -14,12 +14,14 @@ import {
   useTransition,
 } from "react";
 import { DragArea } from "@/components/kit/motion";
+import { useOnlyNotice } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
 import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import type { Bag, PackingItem } from "@/lib/database.types";
-import { moveItems, packFor, restoreItems } from "./actions";
+import { moveItems, packFor, putBagIn, restoreItems } from "./actions";
+import type { BagOnTrip } from "./bags";
 import { readDrop } from "./drop";
 import type { Leg } from "./leg";
 
@@ -71,8 +73,8 @@ type Selection = {
   leg: Leg;
   /** Every item on the trip, `packed` being its tick for that leg. */
   items: PackingItem[];
-  /** The bags coming on this trip. */
-  bags: Bag[];
+  /** The bags coming on this trip, and which lies in which. */
+  bags: BagOnTrip[];
   /** Saved bags that are not coming yet. */
   more: Bag[];
   selecting: boolean;
@@ -137,8 +139,8 @@ export function PackingSelection({
   leg: Leg;
   /** Every item on the trip, so a move can be undone. */
   items: PackingItem[];
-  /** The bags coming on this trip. */
-  bags: Bag[];
+  /** The bags coming on this trip, and which lies in which. */
+  bags: BagOnTrip[];
   /** Saved bags that are not coming yet. */
   more: Bag[];
   children: ReactNode;
@@ -170,6 +172,7 @@ export function PackingSelection({
   const pressed = useRef({ x: 0, y: 0 });
   const carried = useRef(0);
 
+  useOnlyNotice(notice, () => setNotice(null));
   useEffect(() => {
     if (!notice) return;
     const hide = setTimeout(() => setNotice(null), NOTICE_MS);
@@ -305,9 +308,21 @@ export function PackingSelection({
 
   /** Something was carried to a bag, or back out of one. */
   function letGo(itemId: string, target: string) {
+    if (carried.current < CARRIED_FAR) return;
+    const small = bags.find((bag) => bag.id === itemId);
+    const into = bags.find((bag) => bag.id === target);
+    if (small && into) {
+      run(
+        `${small.name} is in ${into.name}`,
+        () => putBagIn(spaceKey, tripId, [small.id], into.id),
+        () => putBagIn(spaceKey, tripId, [small.id], small.inside),
+      );
+      return;
+    }
     const item = items.find((one) => one.id === itemId);
-    if (!item || carried.current < CARRIED_FAR) return;
-    const drop = readDrop(item, target);
+    if (!item) return;
+    const around = bags.find((bag) => bag.id === item.bag_id)?.inside;
+    const drop = readDrop(item, target, around);
     if (drop.does === "tick") tick(item.id, true);
     if (drop.does === "untick") tick(item.id, false);
     if (drop.does === "bag") putIn(item.id, drop.bagId);

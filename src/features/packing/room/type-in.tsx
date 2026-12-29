@@ -166,7 +166,14 @@ function Where({ typing }: { typing: Typing }) {
       className={typing.value ? "max-w-[38%]" : "max-w-[46%]"}
     >
       {into && <BagPicture bag={into} height={24} />}
-      <span className="as-typed min-w-0 truncate" aria-hidden>
+      <span
+        className={cn(
+          "as-typed min-w-0 truncate",
+          // On a phone the words need the room, and the bag itself stands out.
+          typing.value && into && "max-lg:hidden",
+        )}
+        aria-hidden
+      >
         {into?.name ?? "No bag"}
       </span>
     </Pick>

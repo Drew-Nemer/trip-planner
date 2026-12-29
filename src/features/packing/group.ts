@@ -5,7 +5,7 @@ import type {
   PackingItem,
   Person,
 } from "@/lib/database.types";
-import { sortBags } from "./bags";
+import { type BagOnTrip, sortBags } from "./bags";
 import { PACKING_CATEGORIES, PACKING_CATEGORY_VALUES } from "./categories";
 import { kindOf, kindsOf } from "./words";
 
@@ -89,7 +89,7 @@ export type PackingBlock = {
   key: string;
   label: string;
   /** The bag this block stands for in the bags view; null is "not in a bag". */
-  bag?: Bag | null;
+  bag?: BagOnTrip | null;
   sections: PackingSection[];
   total: number;
   /** How many are still to pack. */
@@ -100,7 +100,7 @@ function block(
   key: string,
   label: string,
   sections: PackingSection[],
-  bag?: Bag | null,
+  bag?: BagOnTrip | null,
 ): PackingBlock {
   const items = sections.flatMap((section) => section.items);
   return {
@@ -161,7 +161,7 @@ export function layOutPacking(
     sort = "left",
   }: {
     /** The bags coming on the trip. */
-    bags?: Bag[];
+    bags?: BagOnTrip[];
     sort?: PackingSort;
   } = {},
 ): PackingBlock[] {

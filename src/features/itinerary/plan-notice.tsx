@@ -11,6 +11,7 @@ import {
   useTransition,
 } from "react";
 import { createPortal } from "react-dom";
+import { useOnlyNotice } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 
 type Notice = { text: string; undo?: () => Promise<unknown> };
@@ -57,6 +58,7 @@ export function PlanNotices({ children }: { children: ReactNode }) {
   const [, startTransition] = useTransition();
   const undoButton = useRef<HTMLButtonElement>(null);
 
+  useOnlyNotice(notice, () => setNotice(null));
   useEffect(() => {
     if (!notice) return;
     const hide = setTimeout(() => setNotice(null), NOTICE_MS);

@@ -28,7 +28,7 @@ export type Days = number | "all";
  */
 export const LEVELS: Record<Look, Days[]> = {
   path: [1, "all"],
-  calendar: [1, 3, 7, "all"],
+  calendar: [1, 3, 5, "all"],
 };
 
 /** What someone is looking at. It is also what the address says. */
@@ -182,7 +182,7 @@ export function zoomed(
 
 /**
  * What fits the moment: the whole trip before leaving, today during it, and
- * its last day once it is over. It keeps the look used last, unless that one
+ * its last day once it is over. It keeps the look picked last, unless that one
  * cannot come so close yet.
  */
 export function homePlace(

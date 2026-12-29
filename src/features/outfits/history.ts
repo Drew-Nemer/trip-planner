@@ -23,7 +23,12 @@ export type Step =
   | { bagged: InBag[] };
 
 /** Whether it was closed, by hand or not, and opened though all is packed. */
-export type Lock = { closed: boolean; byHand: boolean; opened: boolean };
+export type Lock = {
+  closed: boolean;
+  byHand: boolean;
+  /** Null while she has done neither. */
+  opened: boolean | null;
+};
 
 /** What undoing a step does. */
 export type Reversal =
