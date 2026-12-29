@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
 import { leftToPack, looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
+import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary } from "@/features/itinerary/days";
 import { goersIn } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
@@ -12,6 +13,7 @@ import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { problemOf, rowWords } from "@/features/plan-panel/problems";
 import { NIGHTS } from "@/features/sky/nights";
 import { type SunTimes, sunTimes } from "@/features/sky/sun";
 import { listPeople } from "@/features/spaces/queries";
@@ -66,18 +68,29 @@ export async function DayList({
   tools: ReactNode;
   add: ReactNode;
 }) {
-  const [trip, stops, activities, links, items, timings, people, now, menu] =
-    await Promise.all([
-      getTrip(spaceKey, tripId),
-      listStops(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      getOutfitLinks(spaceKey, tripId),
-      listPackingItems(spaceKey, tripId),
-      getPlanTimings(spaceKey, tripId),
-      listPeople(spaceKey),
-      visitorNow(),
-      tripMenu(spaceKey, tripId),
-    ]);
+  const [
+    trip,
+    stops,
+    activities,
+    links,
+    items,
+    timings,
+    people,
+    now,
+    menu,
+    { findings },
+  ] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    getPlanTimings(spaceKey, tripId),
+    listPeople(spaceKey),
+    visitorNow(),
+    tripMenu(spaceKey, tripId),
+    getTripChecks(spaceKey, tripId),
+  ]);
   const itinerary = buildItinerary(trip, activities);
   const legs = layOutRoute(
     stops,
@@ -133,6 +146,7 @@ export async function DayList({
       0,
     );
   };
+  const goersOf = goersIn(people, outfits);
   const facts: SceneFacts = {
     spaceKey,
     trip,
@@ -141,7 +155,14 @@ export async function DayList({
     withLooks,
     wornFor,
     toPackFor,
-    goersOf: goersIn(people, outfits),
+    problemWith: (plan) => rowWords(problemOf(findings, plan.id)),
+    goersOf,
+    namesOf: (plan) => {
+      const goers = goersOf(plan);
+      return people
+        .filter(({ id }) => goers?.includes(id))
+        .map(({ name }) => name);
+    },
     today,
   };
 

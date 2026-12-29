@@ -51,7 +51,6 @@ describe("glueFor", () => {
     expect(glue.get(dinner.id)).toMatchObject({
       free: { minutes: 125, known: true },
       leaveAt: "17:35",
-      late: null,
     });
     expect(glue.get(ski.id)?.free).toBeNull();
   });
@@ -92,7 +91,7 @@ describe("glueFor", () => {
     });
   });
 
-  it("says when it is time to leave before the last plan is over", () => {
+  it("offers no free time when they have to leave before the last plan is over", () => {
     const ski = plan("Skiing", "09:00", "17:45");
     const dinner = plan("Dinner", "18:00");
     const glue = glueFor(
@@ -101,7 +100,6 @@ describe("glueFor", () => {
     );
     expect(glue.get(dinner.id)).toMatchObject({
       free: null,
-      late: { minutes: 10, title: "Skiing" },
     });
   });
 
@@ -115,7 +113,6 @@ describe("glueFor", () => {
     expect(glue.get(lunch.id)).toMatchObject({
       overlap: { minutes: 30, title: "Spa" },
       free: null,
-      late: null,
     });
   });
 
