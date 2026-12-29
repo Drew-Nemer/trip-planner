@@ -1,0 +1,59 @@
+/* One line to type in, the size of a title. A long place gets smaller. */
+.place {
+  width: calc(100% - 28px);
+  margin: 6px 0 14px;
+  padding: 2px 4px 6px;
+  border-bottom: 2px solid var(--foreground);
+  background: none;
+  color: var(--foreground);
+  caret-color: #4c46c9;
+  font-family: var(--display-family);
+  font-size: 40px;
+  font-style: italic;
+  font-weight: 600;
+  font-variation-settings: "opsz" var(--display-opsz);
+  line-height: 48px;
+  text-align: center;
+}
+.place::placeholder {
+  color: rgb(17 17 20 / 0.42);
+}
+.place:focus {
+  outline: none;
+  border-bottom-width: 3px;
+  padding-bottom: 5px;
+}
+.place:not(:placeholder-shown):invalid {
+  border-color: var(--clay);
+}
+.house {
+  position: absolute;
+  bottom: 13%;
+  left: 2%;
+  width: 44%;
+  max-width: 200px;
+  height: 58%;
+  object-fit: contain;
+  object-position: bottom;
+  animation: settle 400ms ease-out;
+}
+.traveler {
+  transition: translate 400ms var(--spring);
+}
+.aside {
+  translate: 24% 0;
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .house {
+    animation: none;
+  }
+  .traveler {
+    transition: none;
+  }
+}

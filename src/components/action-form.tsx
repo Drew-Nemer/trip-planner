@@ -1,18 +1,9 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
-import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
-import { CHANGED_FIELDS, differing } from "@/lib/changed-fields";
+import type { ReactNode } from "react";
 import type { ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
-import { announceSaved, whyNotSaved, withSignal } from "./save-failed";
+import { useFormSave } from "./use-form-save";
 
 /**
  * A form wired to a server action. While the action runs the fields lock and
@@ -47,65 +38,14 @@ export function ActionForm({
   docked?: boolean;
   onSaved?: () => void;
 }) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const form = useRef<HTMLFormElement>(null);
-  /** What the form said when it opened, or after its last save. */
-  const opened = useRef<FormData | null>(null);
-  /** Changed once is changed: setting it back to how it was counts too. */
-  const changed = useRef(new Set<string>());
-
-  const remember = () => {
-    if (!opened.current && form.current) {
-      opened.current = new FormData(form.current);
-    }
-  };
-  useEffect(remember, []);
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const sent = event.currentTarget;
-    const formData = new FormData(sent);
-    if (opened.current) {
-      for (const name of differing(opened.current, formData)) {
-        changed.current.add(name);
-      }
-      formData.set(CHANGED_FIELDS, [...changed.current].join(" "));
-    }
-    startTransition(async () => {
-      let result: ActionResult;
-      try {
-        result = await withSignal(() => action(formData));
-      } catch (failure) {
-        // Some saves finish by moving to another page; let those through.
-        unstable_rethrow(failure);
-        console.error(failure);
-        setError(`${whyNotSaved(failure)} What you typed is still here.`);
-        return;
-      }
-      if (result.ok) {
-        announceSaved();
-        setError(null);
-        sent.reset();
-        // The next edit starts from what is there when it is touched.
-        opened.current = null;
-        changed.current.clear();
-        if (onSaved) onSaved();
-        else sent.closest("dialog")?.close();
-      } else {
-        setError(result.error);
-      }
-    });
-  }
+  const { pending, error, form } = useFormSave(action, (sent) => {
+    sent.reset();
+    if (onSaved) onSaved();
+    else sent.closest("dialog")?.close();
+  });
 
   return (
-    <form
-      ref={form}
-      onSubmit={handleSubmit}
-      onFocusCapture={remember}
-      onPointerDownCapture={remember}
-      onKeyDownCapture={remember}
-    >
+    <form {...form}>
       {/* The fieldset holds the fields, so the spacing goes on it. */}
       <fieldset disabled={pending} className={cn("min-w-0", className)}>
         {children}
