@@ -6,8 +6,8 @@ import { ResumeLinks } from "@/components/resume-link";
 import { Sheet } from "@/components/sheet";
 import { startSpaceWith } from "@/features/spaces/actions";
 import { routes } from "@/lib/routes";
-import { continueWithGoogle, signOut } from "./actions";
-import { GoogleG } from "./google-g";
+import { signOut } from "./actions";
+import { GoogleWay } from "./google-way";
 import { InviteLine } from "./invite-line";
 import { type Account, getAccount, googleSignInOn } from "./queries";
 import { SignInNotice } from "./sign-in-notice";
@@ -28,12 +28,7 @@ export async function StartWays() {
       <SignInNotice />
       <div className={styles.ways}>
         <ResumeLinks />
-        {google && (
-          <ActionButton action={continueWithGoogle} className="">
-            <GoogleG />
-            Continue with Google
-          </ActionButton>
-        )}
+        {google && <GoogleWay />}
         <StartPlanning>
           {google ? "Start without an account" : "Start planning"}
         </StartPlanning>

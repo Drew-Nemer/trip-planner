@@ -16,6 +16,8 @@ import { id } from "@/lib/forms";
 import { tellAccount } from "./agree-on-me";
 import { saveSpace } from "./save";
 import {
+  OWN_SPACES,
+  ownSpaces,
   PENDING_SPACE,
   pendingSave,
   SIGN_IN_PATH,
@@ -40,8 +42,22 @@ async function goToGoogle(client: AccountClient): Promise<never> {
   redirect(data.url);
 }
 
-/** Signs in from the start page, to get back to trips saved earlier. */
-export async function continueWithGoogle() {
+/** For a cookie that is needed only until Google sends the person back. */
+const whileAway = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: SIGN_IN_PATH,
+  maxAge: 10 * 60,
+});
+
+/**
+ * Signs in from the start page, to get back to trips saved earlier. `own`
+ * are the households this device started without an account, for someone who
+ * has none saved yet.
+ */
+export async function continueWithGoogle(own?: unknown) {
+  (await cookies()).set(OWN_SPACES, ownSpaces(own), whileAway());
   await goToGoogle(await accountClient());
 }
 
@@ -58,13 +74,11 @@ export async function saveSpaceToAccount(spaceKey: string, backTo?: unknown) {
     refresh();
     return;
   }
-  (await cookies()).set(PENDING_SPACE, pendingSave(spaceKey, backTo), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: SIGN_IN_PATH,
-    maxAge: 10 * 60,
-  });
+  (await cookies()).set(
+    PENDING_SPACE,
+    pendingSave(spaceKey, backTo),
+    whileAway(),
+  );
   await goToGoogle(client);
 }
 
