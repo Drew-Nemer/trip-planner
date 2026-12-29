@@ -644,7 +644,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfit-figure",
         area: "outfits",
         title: "Open the look, then close its lock",
-        body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap Unlock. Once everything is packed, it locks by itself.",
+        body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap it again. Once everything is packed, it locks by itself.",
       },
     ],
   },
