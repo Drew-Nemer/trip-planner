@@ -8,27 +8,10 @@ import { lodge, signpost } from "./objects";
 import { keptAs, savedHref, savedTime, useSavedAt } from "./saved-copy";
 import { SCENE_BUTTON, SCENE_QUIET, ScenePage } from "./scene-page";
 import { useSeenTrip } from "./seen-trip";
+import { wouldLoad } from "./would-load";
 
 /** How often it tries again by itself while somebody is looking. */
 const AGAIN_MS = 10_000;
-
-/**
- * Whether the page would come out whole now. `retry` alone can't tell: when
- * the page fails again it leaves the gray outline up for a good ten seconds.
- * A page that fails halfway has already answered "OK", so its text decides.
- */
-async function wouldLoad(): Promise<boolean> {
-  try {
-    const reply = await fetch(location.href, {
-      cache: "no-store",
-      headers: { Accept: "text/html" },
-      signal: AbortSignal.timeout(AGAIN_MS),
-    });
-    return reply.ok && !/:E\{\\"digest\\":\\"\d/.test(await reply.text());
-  } catch {
-    return false;
-  }
-}
 
 /**
  * What a page shows when it could not be put together, most often because the
