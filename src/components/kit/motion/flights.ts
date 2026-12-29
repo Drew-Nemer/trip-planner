@@ -285,11 +285,17 @@ export function sway(element: Element | null) {
   );
 }
 
-/** A bag that something has just dropped into gives, and stands up again. */
+/**
+ * A bag that something has just dropped into gives, and stands up again. One
+ * with things lying in its picture marks both together with `data-gives`.
+ */
 export function bagGives(bag: Element | null) {
   if (!bag || isCalm()) return;
   const transformOrigin = "50% 100%";
-  (pictureIn(bag) ?? bag).animate(
+  const whole = bag.matches("[data-gives]")
+    ? bag
+    : bag.querySelector("[data-gives]");
+  (whole ?? pictureIn(bag) ?? bag).animate(
     ["1 1", "1.08 0.9", "0.97 1.06", "1 1"].map((scale) => ({
       scale,
       transformOrigin,
