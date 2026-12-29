@@ -391,7 +391,7 @@ const check = ({ checks, now, trip }: NeedFacts): Need[] =>
           title: `${checks} ${checks === 1 ? "thing" : "things"} to check`,
           line: "Before you go",
           picture: { of: "thing", thing: "signpost" },
-          button: "Look",
+          button: checks === 1 ? "See it" : "See them",
           act: { does: "check" },
         },
       ];

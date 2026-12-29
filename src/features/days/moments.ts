@@ -1,4 +1,5 @@
 import { isOver, type Now, type Stop } from "@/features/board/stops";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import type { On, Where } from "@/features/now/where";
 import { aheadOf, type DayFacts } from "@/features/now/where";
 import { isTheJourney } from "@/features/travel/timing";
@@ -117,7 +118,12 @@ export function momentOf(
         ? untilWhen(during.stop.name, during.on)
         : null,
     lines: [
-      [placeName(heading), heading.time ? formatTime(heading.time) : "Any time"]
+      [
+        placeName(heading),
+        heading.time
+          ? formatTime(heading.time)
+          : (partOfDay(heading.plan) ?? "Any time"),
+      ]
         .filter(Boolean)
         .join(", "),
       over ? "Done" : whatToDo(heading, clockNow, facts),
