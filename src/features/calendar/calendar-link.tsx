@@ -30,8 +30,8 @@ export function CalendarLink({ path }: { path: string }) {
       )}
       trigger={
         <>
-          <CalendarPlus className="size-5" aria-hidden /> Add this trip to my
-          calendar
+          <CalendarPlus className="size-5" aria-hidden />
+          <span>Add this trip to my calendar</span>
         </>
       }
     >
