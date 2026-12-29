@@ -30,6 +30,7 @@ import { keepPlace } from "@/features/navigation/trip-place";
 import { readDay } from "@/features/navigation/trip-views";
 import { type DayFacts, whereInDay } from "@/features/now/where";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import { PhotoInstead } from "@/features/photos/own-photos";
 import { BUILDINGS } from "@/features/pictures/building-files";
 import { planBuilding } from "@/features/pictures/buildings";
 import { horizonAt, sceneFiles } from "@/features/pictures/scene-files";
@@ -283,6 +284,8 @@ export function TripPath({
     const trip: RouteDay[] = JSON.parse(shape);
     const sizes: Sizes = {
       ...size.route,
+      // The drawing has some air above the hair.
+      man: size.man * 0.97,
       sign: { ...size.sign, places: boards.map(({ wide }) => wide) },
       plate: {
         tall: PLATE.tall + size.road / 2 + 3,
@@ -1036,20 +1039,29 @@ export function TripPath({
                               .join(", ")}
                           >
                             <span className={styles.shadow} aria-hidden />
-                            {/* biome-ignore lint/performance/noImgElement: a small picture that is already the right size */}
-                            <img
-                              src={drawn.image.src}
-                              width={drawn.image.width}
-                              height={drawn.image.height}
-                              alt=""
-                              draggable={false}
-                              // A ride faces the way the road goes.
-                              className={cn(
-                                drawn.kind === "ride" &&
-                                  dir === -1 &&
-                                  "-scale-x-100",
-                              )}
-                            />
+                            <PhotoInstead
+                              planId={
+                                drawn.kind === "ride" && building
+                                  ? ""
+                                  : stop.plan.id
+                              }
+                              className={styles.print}
+                            >
+                              {/* biome-ignore lint/performance/noImgElement: a small picture that is already the right size */}
+                              <img
+                                src={drawn.image.src}
+                                width={drawn.image.width}
+                                height={drawn.image.height}
+                                alt=""
+                                draggable={false}
+                                // A ride faces the way the road goes.
+                                className={cn(
+                                  drawn.kind === "ride" &&
+                                    dir === -1 &&
+                                    "-scale-x-100",
+                                )}
+                              />
+                            </PhotoInstead>
                           </button>
                         </div>
                       ),
@@ -1203,14 +1215,19 @@ export function TripPath({
                   maybe: stop.plan.status === "idea",
                   over: isOver(stop, plans, now),
                   picture: image && (
-                    // biome-ignore lint/performance/noImgElement: a small picture that is already the right size
-                    <img
-                      src={image.src}
-                      width={image.width}
-                      height={image.height}
-                      alt=""
-                      draggable={false}
-                    />
+                    <PhotoInstead
+                      planId={stop.plan.id}
+                      className={styles.stamp}
+                    >
+                      {/* biome-ignore lint/performance/noImgElement: a small picture that is already the right size */}
+                      <img
+                        src={image.src}
+                        width={image.width}
+                        height={image.height}
+                        alt=""
+                        draggable={false}
+                      />
+                    </PhotoInstead>
                   ),
                 };
               }),

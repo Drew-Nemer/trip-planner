@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Leaving } from "./leavings";
 import { lightOutside } from "./light";
 import {
+  bareOutBy,
   countdown,
   onTheDay,
   onTheTicket,
+  rideAndTime,
   rideWord,
   theDayBefore,
   timeLeft,
@@ -99,6 +101,18 @@ describe("a journey in words", () => {
     expect(seats("Quiet car")).toBe("Code TRN519");
     expect(onTheTicket({ notes: null, confirmation: null })).toBeNull();
   });
+});
+
+it("keeps a time on one line beside the bags", () => {
+  const train = { start_time: "16:55:00", category: "travel" as const };
+  expect(rideAndTime(train, "train")).toBe("train\u00a04:55\u00a0PM");
+  expect(
+    rideAndTime({ ...train, category: "food" }, "Breakfast at the diner"),
+  ).toBe("Breakfast at the diner 4:55\u00a0PM");
+  expect(bareOutBy(lodge)).toBe("Leave\u00a0by\u00a08:05\u00a0AM");
+  expect(bareOutBy({ ...lodge, by: "11:00" })).toBe(
+    "Out\u00a0by\u00a011\u00a0AM",
+  );
 });
 
 it("counts down in one number", () => {

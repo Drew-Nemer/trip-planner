@@ -7,12 +7,13 @@ import { OutlineMark } from "@/features/support/underway";
 import carousel from "../carousel/carousel.module.css";
 import { EmptyRoom } from "../room/scenery";
 import { Bay, Bays } from "./bay";
+import { fitOf } from "./fit";
 
 const EmptyShelves = () => (
   <>
     <TitleBarLoading />
     <div className="px-1.5 pt-[calc(var(--frame-top)+0.75rem)] md:px-5 md:pt-[calc(var(--frame-top)+1.25rem)]">
-      <Bays count={3} fit={{ looks: 2, isLong: false }}>
+      <Bays count={3} fit={fitOf([])}>
         {["first", "second", "third"].map((key) => (
           <Bay key={key} name="" object={null}>
             {null}

@@ -2,7 +2,7 @@ import { Shirt } from "lucide-react";
 import Link from "next/link";
 import { ToggleChip } from "@/components/toggle-chip";
 import { setOutfitWorn } from "@/features/outfits/actions";
-import { NewLook } from "@/features/outfits/wardrobe/new-look";
+import { ToLook } from "@/features/outfits/to-look";
 import { groupByPerson } from "@/features/spaces/by-person";
 import type { Activity, Outfit, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
@@ -39,15 +39,15 @@ export function OutfitPicker({
   const wearing = offered.filter((outfit) => worn.has(outfit.id));
 
   const newLook = (
-    <NewLook
-      spaceKey={spaceKey}
-      tripId={activity.trip_id}
-      people={people}
-      personId={wearer?.id ?? null}
-      askWho={!wearer}
-      offerName={false}
-      start={{ value: activity.id, label: activity.title, is: activity.id }}
-    />
+    <ToLook
+      plan={activity}
+      worn={[]}
+      wearer={wearer?.id}
+      label={`Dress a new look for ${activity.title}`}
+      className="btn btn-primary w-full"
+    >
+      Dress a new look
+    </ToLook>
   );
 
   return (

@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
 import { BagCount, frost, SCENES, StopCard } from "@/components/kit/day";
 import { useStartAdding } from "@/features/add-plan/adding";
@@ -16,6 +16,7 @@ import {
   type Stop,
 } from "@/features/board/stops";
 import { stayName } from "@/features/itinerary/days";
+import { useOwnPhoto } from "@/features/photos/own-photos";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Activity } from "@/lib/database.types";
 import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
@@ -116,30 +117,15 @@ export function DayPage({
     : after.filter(({ plan }) => plan.status === "idea").length;
 
   const card = (stop: Stop, spot: Spot) => (
-    <>
-      {stop.plan.status === "skipped" && (
-        <span className="sr-only">Skipped:</span>
+    <PlanCard
+      stop={stop}
+      size={spot.size}
+      done={isOver(stop, who.plans, now)}
+      toPack={leftToPack(
+        stop.outfit ? looks[stop.outfit] : undefined,
+        now && daysBetween(now.today, leaving),
       )}
-      <StopCard
-        name={nameOf(stop)}
-        time={stop.time ? clock(stop.time) : "Any time"}
-        scene={stop.checkOut ? CHECK_OUT : sceneOf(stop.plan)}
-        icon={PLAN_ICONS[stop.plan.category]}
-        tint={PLAN_TINTS[stop.plan.category]}
-        size={spot.size}
-        maybe={stop.plan.status === "idea"}
-        done={isOver(stop, who.plans, now)}
-        toPack={leftToPack(
-          stop.outfit ? looks[stop.outfit] : undefined,
-          now && daysBetween(now.today, leaving),
-        )}
-        onClick={() => openPlan(stop.plan.id)}
-        className={cn(
-          styles.card,
-          stop.plan.status === "skipped" && styles.skipped,
-        )}
-      />
-    </>
+    />
   );
 
   return (
@@ -290,7 +276,6 @@ export function DayPage({
             onClick={() => startAdding({ adds: "plan", day: day.day })}
           >
             <Plus className="size-6" aria-hidden />
-            <span>Add a plan</span>
           </button>
         </div>
       )}
@@ -333,6 +318,36 @@ export function DayPage({
         </div>
       )}
     </section>
+  );
+}
+
+/** A plan as a card on the path, with her own photo of it if there is one. */
+function PlanCard({
+  stop,
+  ...card
+}: { stop: Stop } & Pick<
+  ComponentProps<typeof StopCard>,
+  "size" | "done" | "toPack"
+>) {
+  const { plan, time, checkOut } = stop;
+  const openPlan = useOpenPlan();
+  const photo = useOwnPhoto(plan.id);
+  return (
+    <>
+      {plan.status === "skipped" && <span className="sr-only">Skipped:</span>}
+      <StopCard
+        {...card}
+        name={nameOf(stop)}
+        time={time ? clock(time) : "Any time"}
+        photo={photo}
+        scene={checkOut ? CHECK_OUT : sceneOf(plan)}
+        icon={PLAN_ICONS[plan.category]}
+        tint={PLAN_TINTS[plan.category]}
+        maybe={plan.status === "idea"}
+        onClick={() => openPlan(plan.id)}
+        className={cn(styles.card, plan.status === "skipped" && styles.skipped)}
+      />
+    </>
   );
 }
 

@@ -4,6 +4,7 @@ import {
   BAG_COLOR_VALUES,
   type BagColor,
   type BagKind,
+  readKind,
 } from "@/features/packing/bags";
 import type { Bag } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,7 @@ import tote from "./bags/tote.webp";
 /** Each file but the carton is a row: plain first, then the colors in order. */
 const COLORS_IN_ROW = 1 + BAG_COLOR_VALUES.length;
 
-const ROWS: Partial<Record<BagKind, StaticImageData>> = {
+const ROWS: Record<BagKind, StaticImageData> = {
   suitcase,
   carry_on: carryOn,
   backpack,
@@ -29,7 +30,28 @@ const ROWS: Partial<Record<BagKind, StaticImageData>> = {
   handbag,
   toiletry,
   garment,
+  other: carton,
 };
+
+/**
+ * Where a bag's drawing is: one file for each kind, holding every color side
+ * by side. Everything that shows a bag reads this, so a bag looks the same
+ * while packing, on the profile and at the door.
+ */
+export function bagDrawing(bag: Pick<Bag, "kind" | "color">) {
+  const picture = ROWS[readKind(bag.kind)];
+  const cells = picture === carton ? 1 : COLORS_IN_ROW;
+  // An unknown color is found nowhere, which lands on plain.
+  const cell =
+    cells > 1 ? BAG_COLOR_VALUES.indexOf(bag.color as BagColor) + 1 : 0;
+  return {
+    picture,
+    cells,
+    cell,
+    /** Its width for each pixel of height. */
+    shape: picture.width / cells / picture.height,
+  };
+}
 
 /**
  * A bag standing up, drawn as its kind and in its own color, so two
@@ -44,11 +66,7 @@ export function BagPicture({
   bag: Pick<Bag, "kind" | "color">;
   className?: string;
 }) {
-  const row = ROWS[bag.kind as BagKind];
-  const picture = row ?? carton;
-  const cells = row ? COLORS_IN_ROW : 1;
-  // An unknown color is found nowhere, which lands on plain.
-  const cell = row ? BAG_COLOR_VALUES.indexOf(bag.color as BagColor) + 1 : 0;
+  const { picture, cells, cell, shape } = bagDrawing(bag);
   return (
     <span
       aria-hidden
@@ -58,7 +76,7 @@ export function BagPicture({
       )}
       style={
         {
-          "--shape": picture.width / cells / picture.height,
+          "--shape": shape,
           aspectRatio: "var(--shape)",
           backgroundImage: `url(${picture.src})`,
           backgroundSize: `${cells * 100}% 100%`,
