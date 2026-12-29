@@ -1,6 +1,8 @@
 "use client";
 
 import { Lightbulb } from "lucide-react";
+import { addedWords } from "@/features/add-plan/words";
+import { LOOSE_TIMES } from "@/features/itinerary/loose-time";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
@@ -42,13 +44,11 @@ export function LooseTimes({
         current={
           plan.start_time || plan.day !== day ? undefined : plan.place_at
         }
-        onPick={(at) =>
-          move(`${plan.title} is on ${formatWeekday(day)}, no set time`, {
-            to: "part",
-            day,
-            at,
-          })
-        }
+        onPick={(at) => {
+          const part = LOOSE_TIMES.find((one) => one.at === at);
+          const when = part ? { part: part.key } : null;
+          move(addedWords({ ...plan, day, when }), { to: "part", day, at });
+        }}
       />
       <button
         type="button"

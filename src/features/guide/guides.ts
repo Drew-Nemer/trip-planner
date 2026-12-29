@@ -44,7 +44,7 @@ export const MARKERS = [
   "overview-days",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
-  /** The + on Trip. Bookings and stops are added in its panel. */
+  /** The + on Trip. Bookings are pasted in its panel. */
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
@@ -119,7 +119,7 @@ export const TOUR: Guide = {
       target: "plan-paste",
       area: "trip",
       title: "Say it, and it’s planned",
-      body: "Tap here, pick the day and type “Dinner 7pm”. Not sure yet? End with a question mark and it waits as a maybe.",
+      body: "Tap here and type “Fri dinner 7pm”. Not sure yet? End with a question mark and it waits as a maybe.",
     },
     {
       target: "outfits-add",
@@ -167,19 +167,19 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "trip",
-        title: "Tap here, then pick the day",
-        body: "Type it the way you’d say it: “Dinner 7pm”. The time and the kind of plan are read from your words.",
+        title: "Tap here and type it",
+        body: "“Fri dinner 7pm” gives the day, the time and the kind of plan. The buttons under it show what was read. Tap one to change it.",
       },
       {
         target: "plan-add",
         area: "plan",
         title: "Or tap the plus in free time",
-        body: "You see it when Calendar is zoomed all the way in to one day. The day is picked for you.",
+        body: "You see it when Calendar is zoomed all the way in to one day. The day and time are picked for you.",
       },
       {
         area: "plan",
         title: "Know more already?",
-        body: "In the same panel, tap Fill in every detail. Where it is, a booking number, a website, notes. All optional.",
+        body: "Tap the plan in its day. Where it is, a booking number, a website, notes. All optional.",
       },
     ],
   },
@@ -192,13 +192,13 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "trip",
-        title: "Tap here, then Paste a confirmation",
-        body: "Copy the whole email or page for a train, flight, hotel, lift ticket or table, and paste it in.",
+        title: "Copy it, then tap here and Paste",
+        body: "Copy the whole email or page for a train, flight, hotel, lift ticket or table. It goes in the same line you type in.",
       },
       {
         area: "trip",
         title: "Check the name and the day",
-        body: "It reads the booking for you. Fix anything it got wrong, then tap Add to the plan.",
+        body: "It reads the booking for you. Fix anything it got wrong, then tap Add.",
       },
     ],
   },
@@ -231,7 +231,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-add",
         area: "plan",
         title: "Tap the plus on arrival day",
-        body: "Then tap Fill in every detail, and choose Stay as the kind.",
+        body: "Type the name of the place. If the picture beside it isn’t a house, tap it and choose Stay.",
       },
       {
         area: "plan",
@@ -414,10 +414,9 @@ export const HOW_TOS: Guide[] = [
     group: "trip",
     steps: [
       {
-        target: "plan-paste",
-        area: "trip",
-        title: "Tap here, then Add a stop",
-        body: "Say where it is and the day you get there. To change or remove a stop later, look in Trip settings.",
+        target: "help",
+        title: "Open this menu, then Trip settings",
+        body: "Tap Add a stop, then say where it is and the day you get there. You change or remove one in the same place.",
       },
     ],
   },
@@ -459,7 +458,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfits-add",
         area: "outfits",
         title: "Start a look",
-        body: "Tap here and pick a plan, or a day with no plan. A name is optional: it goes by its plan until you give it one.",
+        body: "Tap here, pick the day and the plan it’s for, or no plan, and tap Dress it. A name is optional: it goes by its plan until you give it one.",
       },
       {
         target: "outfit-figure",
@@ -559,7 +558,7 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Beside the box, “Each of us” gives everyone their own.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. In the button under the line, “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
@@ -717,7 +716,7 @@ export const HOW_TOS: Guide[] = [
         target: "todo-add",
         area: "todos",
         title: "Add one in a few words",
-        body: "Like “Book the dog sitter”. Tap it on the list to say who does it and by when.",
+        body: "Like “Book the dog sitter Friday”. The day is when it’s due. Tap it on the list to say who does it.",
       },
     ],
   },

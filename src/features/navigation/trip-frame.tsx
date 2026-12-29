@@ -2,6 +2,8 @@ import { type ReactNode, Suspense } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PackingTone } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
+import { AddHost } from "@/features/add-plan/add-host";
+import { AddPanelFor } from "@/features/add-plan/add-panel-for";
 import { PeoplePanel } from "@/features/invite/people-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
@@ -92,7 +94,16 @@ export async function TripFrame({
           />
         </Sheet>
         <PeoplePanel spaceKey={spaceKey} trip={trip} />
-        {children}
+        <AddHost
+          tripId={tripId}
+          panel={
+            <Suspense fallback={null}>
+              <AddPanelFor spaceKey={spaceKey} tripId={tripId} />
+            </Suspense>
+          }
+        >
+          {children}
+        </AddHost>
       </div>
     </PackingTone>
   );

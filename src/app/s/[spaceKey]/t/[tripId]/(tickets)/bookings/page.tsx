@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import type { Ticket } from "@/features/bookings/booking-ticket";
 import {
   BOOKING_KINDS,
@@ -11,8 +12,10 @@ import {
 } from "@/features/bookings/bookings";
 import { BookingsList } from "@/features/bookings/bookings-list";
 import { KindPicture } from "@/features/bookings/kind-picture";
+import { addReadPlans } from "@/features/confirmations/actions";
 import { nightScene } from "@/features/day-list/night";
-import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
+import { CheckGmail } from "@/features/gmail/check-gmail";
+import { saveActivity } from "@/features/itinerary/actions";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { goersByName } from "@/features/itinerary/goers-by-name";
 import { mapQuery } from "@/features/itinerary/maps";
@@ -50,17 +53,17 @@ export default async function BookingsPage({
 }) {
   const { spaceKey, tripId } = await params;
   const only = readOnly((await searchParams).only);
-  const [trip, plans, stops, people, pictures, checks, adding, now] =
-    await Promise.all([
+  const [trip, plans, stops, people, pictures, checks, now] = await Promise.all(
+    [
       getTrip(spaceKey, tripId),
       listActivities(spaceKey, tripId),
       listStops(spaceKey, tripId),
       listPeople(spaceKey),
       listPhotos(spaceKey, tripId, "ticket"),
       getTripChecks(spaceKey, tripId),
-      addingTo(spaceKey, tripId),
       visitorNow(),
-    ]);
+    ],
+  );
 
   const gaps = gapsFrom(
     checks.findings,
@@ -135,7 +138,7 @@ export default async function BookingsPage({
             }}
           />
         }
-        add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
+        add={<AddAnything page="trip" />}
       />
       <div aria-hidden className="pointer-events-none fixed inset-0">
         <SceneryPicture scene={scene} />
@@ -157,7 +160,12 @@ export default async function BookingsPage({
             gaps={gaps}
             only={only}
             everything={everything}
-            adding={adding}
+            adding={{
+              tripMode: trip.travel_mode,
+              onPaste: addReadPlans.bind(null, spaceKey, tripId),
+              onSave: saveActivity.bind(null, spaceKey, tripId, null),
+              mail: <CheckGmail spaceKey={spaceKey} tripId={tripId} />,
+            }}
             nowOnServer={now}
           />
         </section>
