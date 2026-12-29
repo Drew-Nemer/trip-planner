@@ -8,6 +8,32 @@ import { setTodoDone } from "./actions";
 import { TodoPanel } from "./todo-panel";
 import { TodoTick } from "./todo-tick";
 
+/** What a row says: the to-do, and under it by when. */
+export function TodoWords({
+  title,
+  due,
+  isDone = false,
+}: {
+  title: string;
+  due: string | null;
+  isDone?: boolean;
+}) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span
+        className={`as-typed ${isDone ? "text-muted-foreground line-through" : "font-semibold"}`}
+      >
+        {title}
+      </span>
+      {due && (
+        <span className="text-xs text-muted-foreground">
+          By {formatShortDay(due)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function TodoRow({
   todo,
   people,
@@ -36,18 +62,7 @@ export function TodoRow({
         className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pr-2 text-left"
         onClick={() => setOpen(true)}
       >
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span
-            className={`as-typed ${todo.done ? "text-muted-foreground line-through" : "font-semibold"}`}
-          >
-            {todo.title}
-          </span>
-          {todo.due_date && (
-            <span className="text-xs text-muted-foreground">
-              By {formatShortDay(todo.due_date)}
-            </span>
-          )}
-        </span>
+        <TodoWords title={todo.title} due={todo.due_date} isDone={todo.done} />
         {owner && (
           <>
             <span className="sr-only">for {owner.name}</span>
