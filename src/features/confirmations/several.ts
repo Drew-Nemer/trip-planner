@@ -1,6 +1,7 @@
 import type { ActivityCategory } from "@/lib/database.types";
 import type { Around } from "./dates";
-import { isTable, OUTING, type ReadPlan, readConfirmation } from "./read";
+import { OUTING, TICKET } from "./outing";
+import { isTable, type ReadPlan, readConfirmation } from "./read";
 
 /** More pieces than this are read as fewer, longer ones. */
 const MOST_PIECES = 60;
@@ -31,7 +32,8 @@ const SURELY: Partial<
     (SELLS_TABLES.test(text) || (isTable(text) && !HOUSE.test(text))),
   activity: ({ confirmation, entry, start_time }, text) =>
     confirmation !== null &&
-    (entry !== null || (start_time !== null && OUTING.test(text))),
+    ((entry !== null && entry !== TICKET) ||
+      (start_time !== null && OUTING.test(text))),
 };
 
 const isSure = (plan: ReadPlan, text: string) =>

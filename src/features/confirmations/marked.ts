@@ -9,8 +9,9 @@
  */
 
 import type { ActivityCategory } from "@/lib/database.types";
+import { blank, tidy } from "./details";
 import { attribute, decoded, safeAddress } from "./html";
-import { blank, meal, type ReadPlan, tidy } from "./read";
+import { meal, type ReadPlan } from "./read";
 
 /** The longest address a plan can hold. */
 const LONGEST = 500;
