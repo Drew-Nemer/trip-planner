@@ -86,7 +86,8 @@ export function StopCard({
     style,
     "data-size": size,
     "data-maybe": maybe ? "" : undefined,
-    "data-to-pack": left > 0 ? "" : undefined,
+    // The ring with the drawings says it already.
+    "data-to-pack": left > 0 && !missing ? "" : undefined,
     "data-open": open ? "" : undefined,
     "aria-label": stopLabel({ name, time, maybe, done, toPack }),
   };
