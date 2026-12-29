@@ -11,6 +11,7 @@ import {
   withEnds,
   withLine,
   withNow,
+  withPlaced,
 } from "./scene";
 
 const sun = { rise: 448, set: 984 };
@@ -23,6 +24,8 @@ const bar = (key: string, from: string | null, until?: string): BarRow => ({
   until: until ? at(until) : null,
   standing: 0,
   maybe: false,
+  part: null,
+  moves: true,
   overAt: null,
   done: false,
 });
@@ -227,5 +230,24 @@ describe("open sky", () => {
   it("says nothing for less than an hour", () => {
     expect(saysFree(open("x", "10:00", "10:45"))).toBe(false);
     expect(saysFree(open("x", "10:00", "11:00"))).toBe(true);
+  });
+});
+
+describe("a plan that was just let go", () => {
+  const rows = [bar("plan-a", "09:00"), bar("plan-b", "12:00")];
+  const keys = (spot: Parameters<typeof withPlaced>[1]) =>
+    withPlaced(rows, spot).map(({ key }) => key);
+
+  it("shows beside the plan it was dropped on", () => {
+    expect(keys({ beside: "a", side: "after" })).toEqual([
+      "plan-a",
+      "draft",
+      "plan-b",
+    ]);
+    expect(keys({ beside: "a", side: "before" })[0]).toBe("draft");
+  });
+
+  it("shows at the end when that plan is not there", () => {
+    expect(keys({ beside: "gone", side: "after" }).at(-1)).toBe("draft");
   });
 });

@@ -33,9 +33,23 @@ describe("what a name asks for", () => {
     ["Ugg boots", { style: "snow" }],
     ["Reading glasses", { draw: "accessory", clear: true }],
     ["Tuxedo", { draw: "set" }],
+    // Each of these was once drawn as something else.
+    ["Leg gaiters", { style: "leg-warmers" }],
+    ["Neck gaiter", { style: "gaiter" }],
+    ["Ski bib", { draw: "jumpsuit", neck: "straps", sleeve: "none" }],
+    ["Ski suit", { draw: "jumpsuit", sleeve: "long" }],
+    ["Black fascinator", { style: "fascinator" }],
+    ["Zip-up hoodie", { hood: true, closed: true }],
+    ["Open zip-up hoodie", { hood: true, closed: false }],
   ])("%s", (name, asked) => {
     expect(look(name)).toMatchObject(asked);
   });
+});
+
+it("keeps a swim cover-up apart from a swimsuit, and lingerie from a dress", () => {
+  expect(look("Swim cover-up")).toMatchObject({ draw: "dress" });
+  expect(slotByName("Lace lingerie set")).toBe("under");
+  expect(slotByName("Knit set")).toBe("dress");
 });
 
 describe("shaggy", () => {

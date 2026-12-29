@@ -1,0 +1,202 @@
+import Image, { type StaticImageData } from "next/image";
+import Link from "next/link";
+import type { CSSProperties } from "react";
+import { OutfitFigure, type WornPiece } from "@/features/outfits/outfit-figure";
+import {
+  BUILDINGS,
+  type BuildingName,
+} from "@/features/pictures/building-files";
+import { OpenPlan } from "@/features/plan-panel/panel-host";
+import { planObject } from "@/features/plan-panel/track";
+import type { Figure } from "@/features/spaces/avatar";
+import type { Activity } from "@/lib/database.types";
+import styles from "./leaving.module.css";
+import type { Leaving } from "./leavings";
+import { standingBag } from "./pictures";
+import { clock, onTheTicket, outBy } from "./words";
+
+/** Someone who is leaving, in what they have on. */
+export type Leaver = {
+  id: string;
+  name: string;
+  figure: Figure;
+  pieces: WornPiece[];
+  styling: string | null;
+};
+
+export type StandingBag = {
+  id: string;
+  name: string;
+  kind: string;
+  color: string | null;
+};
+
+/** Everyone's things are in: they are outside, with what they set off for. */
+export function AllIn({
+  leaving,
+  ride,
+  word,
+  directions,
+  back,
+  ...outside
+}: Parameters<typeof Outside>[0] & {
+  leaving: Leaving;
+  /** The journey they leave for, and what to call it. */
+  ride: Activity | null;
+  word: string | null;
+  directions: string | null;
+  back: string;
+}) {
+  const { bags } = outside;
+  const time = ride?.start_time && clock(ride.start_time);
+  const ticket = ride && onTheTicket(ride);
+  const by = outBy(leaving);
+  return (
+    <>
+      <Outside {...outside} />
+      <div className={styles.foot} data-out>
+        <section className={`${styles.ready} ${styles.facts}`}>
+          <div className="min-w-0">
+            <h2 className={styles.title}>
+              {bags.length === 0
+                ? "Ready to go"
+                : bags.length === 1
+                  ? "1 bag"
+                  : `${bags.length} bags`}
+            </h2>
+            {by && <p className="font-bold first-letter:uppercase">{by}</p>}
+          </div>
+          {ride && (
+            <>
+              <p className="ml-auto min-w-0 text-right leading-5 font-extrabold">
+                <span className="line-clamp-2 first-letter:uppercase">
+                  {[word, time].filter(Boolean).join(" ")}
+                </span>
+                {ticket && (
+                  <span className="block text-sm leading-5 font-medium text-[#4a4756]">
+                    {ticket}
+                  </span>
+                )}
+              </p>
+              <Image
+                src={planObject(ride)}
+                alt=""
+                className="h-13 w-16 shrink-0 object-contain"
+              />
+            </>
+          )}
+        </section>
+        <div className={styles.buttons}>
+          {directions && (
+            <a
+              href={directions}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.main}
+              data-dark
+            >
+              Directions
+            </a>
+          )}
+          {ride && (
+            <OpenPlan id={ride.id} className={styles.main}>
+              {ticket ? "Ticket" : "The plan"}
+            </OpenPlan>
+          )}
+          {!directions && !ride && (
+            <Link href={back} className={styles.main} data-dark>
+              Done
+            </Link>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Someone's look for the day, down to the waist. */
+export function TomorrowsLook({ leaver }: { leaver: Leaver }) {
+  return (
+    <>
+      <span className={styles.lookPicture} aria-hidden>
+        <OutfitFigure
+          pieces={leaver.pieces}
+          label=""
+          styling={leaver.styling}
+          figure={leaver.figure}
+        />
+      </span>
+      <span className={styles.tileName}>{leaver.name}’s look</span>
+    </>
+  );
+}
+
+/** The place from outside, with them and every bag in front of it. */
+function Outside({
+  building,
+  snow,
+  dark,
+  leavers,
+  bags,
+}: {
+  building: BuildingName;
+  snow: boolean;
+  dark: boolean;
+  leavers: Leaver[];
+  bags: StandingBag[];
+}) {
+  const { day, snow: snowy, lights } = BUILDINGS[building];
+  const standing = bags.map((bag) => ({ ...bag, ...standingBag(bag.kind) }));
+  // How wide they are side by side, in heights of a suitcase.
+  const wide = standing.reduce(
+    (sum, { image, tall }) => sum + (image.width / image.height) * tall,
+    0,
+  );
+  return (
+    <div className={styles.outside}>
+      <div
+        className={styles.building}
+        data-alone={leavers.length === 0 ? "" : undefined}
+      >
+        <Image src={snow ? snowy : day} alt="" priority unoptimized />
+        {dark && lights && <Image src={lights} alt="" unoptimized />}
+      </div>
+      {leavers.length > 0 && (
+        <div className={styles.people}>
+          {leavers.map(({ id, name, figure, pieces, styling }) => (
+            <OutfitFigure
+              key={id}
+              pieces={pieces}
+              label={`${name}, ready to go`}
+              styling={styling}
+              figure={figure}
+            />
+          ))}
+        </div>
+      )}
+      <ul
+        className={styles.bags}
+        aria-label="Your bags"
+        style={{ "--fit": Math.max(wide * 0.36, 1) } as CSSProperties}
+      >
+        {standing.map(({ id, name, color, image, tall }) => (
+          <li
+            key={id}
+            className={styles.bag}
+            data-color={color ? "" : undefined}
+            style={bagStyle(image, tall, color)}
+          >
+            <Image src={image} alt={name} unoptimized />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const bagStyle = (image: StaticImageData, tall: number, color: string | null) =>
+  ({
+    "--tall": tall,
+    "--color": color ?? undefined,
+    "--shape": `url(${image.src})`,
+  }) as CSSProperties;
