@@ -2,12 +2,13 @@ import { z } from "zod";
 import { readChanged } from "./changed-fields";
 
 /** What every form action reports back to the form that called it. */
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type ActionResult = { ok: true } | Failure;
+export type Failure = { ok: false; error: string };
 
 export const ok: ActionResult = { ok: true };
 
 /** For a change to something that was deleted on another phone meanwhile. */
-export function deletedMeanwhile(what: string): ActionResult {
+export function deletedMeanwhile(what: string): Failure {
   return {
     ok: false,
     error: `This ${what} was deleted on another device, so there is nothing to save to. What you typed is still here to copy.`,
@@ -45,7 +46,7 @@ export function parseForm<T extends z.ZodObject>(
       changes: Partial<z.infer<T>> | null;
       changed: (field: keyof z.infer<T> & string) => boolean;
     }
-  | { failure: ActionResult } {
+  | { failure: Failure } {
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (parsed.success) {
     const changed = readChanged(formData);

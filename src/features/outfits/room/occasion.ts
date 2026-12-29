@@ -8,6 +8,7 @@ import {
 } from "@/features/pictures/subjects";
 import type { Activity, Outfit } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
+import { partOf, placeInDay } from "../place";
 import { tripForecast } from "../trip-forecast";
 import { airFor } from "../weather-note";
 import { moodOf, type Occasion } from "./for-plan";
@@ -50,7 +51,9 @@ export function occasionOf({
 }: {
   spaceKey: string;
   tripId: string;
-  outfit: Pick<Outfit, "day" | "time_of_day"> & { own_name: string | null };
+  outfit: Pick<Outfit, "day" | "time_of_day" | "day_place"> & {
+    own_name: string | null;
+  };
   /** The plans it is worn for, first one first. */
   plans: Activity[];
   /** Every plan of the trip, for where it is on each day. */
@@ -61,7 +64,10 @@ export function occasionOf({
   const read = planPictures(
     plan ?? { title, category: guessActivityCategory(title) },
   );
-  const said = SAID[read[0]];
+  const said =
+    read[0] === "sleep" && partOf(placeInDay(outfit, plan)) === "afternoon"
+      ? "a nap"
+      : SAID[read[0]];
   const name =
     said ?? plan?.title ?? (outfit.day ? formatWeekday(outfit.day) : null);
   if (!name) return null;

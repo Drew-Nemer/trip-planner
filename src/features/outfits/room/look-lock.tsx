@@ -55,7 +55,14 @@ export function LookLock({ className }: { className?: string }) {
  * Stands where the closet or the piece's bar was while the look is locked.
  * A piece that is still missing can be packed here too, once it is tapped.
  */
-export function Unlock({ className }: { className?: string }) {
+export function Unlock({
+  className,
+  children,
+}: {
+  className?: string;
+  /** What else can be done, after it. */
+  children?: ReactNode;
+}) {
   const { locked, toggleLock, chosen, pack } = useRoom();
   if (!locked) return null;
   let missing: ReactNode = null;
@@ -87,6 +94,7 @@ export function Unlock({ className }: { className?: string }) {
         <img src={LOCK.open} alt="" className="h-7 w-auto" />
         Unlock
       </button>
+      {children}
     </div>
   );
 }

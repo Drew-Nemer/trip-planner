@@ -8,7 +8,7 @@ import {
   getOutfitLinks,
   shownPieces,
 } from "@/features/outfits/queries";
-import { bagHex, sortBags } from "@/features/packing/bags";
+import { sortBags } from "@/features/packing/bags";
 import { detailsOf } from "@/features/packing/details";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { planBuilding } from "@/features/pictures/buildings";
@@ -126,11 +126,11 @@ export async function getCheckout(
     worn: leavers.flatMap(({ pieces }) => pieces.map(({ id }) => id)),
     people: people.map(({ id, name }) => ({ id, name })),
     leavers,
-    bags: sortBags(bags.onTrip, people).map((bag) => ({
-      id: bag.id,
-      name: bag.name,
-      kind: bag.kind,
-      color: bagHex(bag) ?? null,
+    bags: sortBags(bags.onTrip, people).map(({ id, name, kind, color }) => ({
+      id,
+      name,
+      kind,
+      color,
     })),
     whoFor: [...new Set([...giftsFor, ...USUALLY_FOR])].slice(0, MOST_NAMES),
     ride,
