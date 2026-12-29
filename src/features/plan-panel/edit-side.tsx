@@ -33,7 +33,7 @@ import { planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { PastePhoto } from "@/features/photos/paste-photo";
-import type { OwnPhoto } from "@/features/photos/photo-buttons";
+import type { OwnPhoto } from "@/features/photos/use-photo";
 import type { KnownPlace } from "@/features/places/known";
 import {
   modeOf,
@@ -359,12 +359,23 @@ export function EditSide({
   );
 }
 
-/** Large for a short name, and a little less so for a long one. */
-export function PlanName({ title, pale }: { title: string; pale?: boolean }) {
+/** Large for a short name, and less so the longer it gets. */
+export function PlanName({
+  title,
+  pale,
+  short,
+}: {
+  title: string;
+  pale?: boolean;
+  /** Over one part of the plan, where two lines of it say which plan it is. */
+  short?: boolean;
+}) {
+  const [fontSize, lineHeight] =
+    title.length > 40 ? [24, "28px"] : [title.length > 16 ? 28 : 32, "35px"];
   return (
     <span
-      className={`as-typed min-w-0 flex-1 font-display text-3xl leading-[35px] break-words ${pale ? "text-muted-foreground" : ""}`}
-      style={{ fontSize: title.length > 16 ? 28 : 32, lineHeight: "35px" }}
+      className={`as-typed min-w-0 flex-1 font-display text-3xl break-words ${short ? "line-clamp-2" : ""} ${pale ? "text-muted-foreground" : ""}`}
+      style={{ fontSize, lineHeight }}
     >
       {title}
     </span>
@@ -388,6 +399,7 @@ function CopyAddress({ address }: { address: string }) {
   return (
     <button
       type="button"
+      aria-label={copied ? undefined : "Copy the address"}
       className="press flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[14px] px-2 text-sm font-bold text-[#302c7c]"
       onClick={async () => {
         await navigator.clipboard.writeText(address);
@@ -395,11 +407,7 @@ function CopyAddress({ address }: { address: string }) {
         setTimeout(() => setCopied(false), 2000);
       }}
     >
-      {copied ? (
-        "Copied"
-      ) : (
-        <Copy className="size-[19px]" aria-label="Copy the address" />
-      )}
+      {copied ? "Copied" : <Copy className="size-[19px]" aria-hidden />}
     </button>
   );
 }
@@ -420,7 +428,7 @@ export function PartHead({
         tabIndex={-1}
         className="flex min-h-10 items-center pr-25 outline-none"
       >
-        <PlanName title={title} />
+        <PlanName title={title} short />
       </h2>
     </>
   );

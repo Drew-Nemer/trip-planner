@@ -3,7 +3,7 @@
 import { ClipboardPaste } from "lucide-react";
 import { useRef, useState } from "react";
 import { type Copied, fromText, pictureIn, readCopied } from "./copied";
-import type { OwnPhoto } from "./photo-buttons";
+import type { OwnPhoto } from "./use-photo";
 
 /**
  * A field for a picture found somewhere else. Paste the picture itself or a
