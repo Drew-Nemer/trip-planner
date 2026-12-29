@@ -40,22 +40,28 @@ function drawn(way: Way, shapes: Readonly<Record<string, string>>): Drawn {
   return { ...measure(spots), mode: way.mode };
 }
 
+/**
+ * The halt whose place they are at: at one without a place still the last one
+ * that has one, and before the first of those already that one.
+ */
+export function placedAt(halts: Halt[], index: number): Halt | undefined {
+  const hasPlace = ({ point }: Halt) => point !== null;
+  return (
+    halts.slice(0, index + 1).findLast(hasPlace) ??
+    halts.slice(index + 1).find(hasPlace)
+  );
+}
+
 export function routeOf(
   { halts, ways }: Track,
   shapes: Readonly<Record<string, string>>,
 ): Route {
-  const places = halts.map(({ point }) => (point ? onWorld(point) : null));
-  // Without a place of its own they are still at the last one that has one.
-  const at = places.map(
-    (place, index) =>
-      place ??
-      places.slice(0, index).findLast(Boolean) ??
-      places.slice(index).find(Boolean) ??
-      null,
-  );
   return {
     halts,
-    at,
+    at: halts.map((_, index) => {
+      const point = placedAt(halts, index)?.point;
+      return point ? onWorld(point) : null;
+    }),
     stretches: ways.map((between) => between.map((way) => drawn(way, shapes))),
   };
 }

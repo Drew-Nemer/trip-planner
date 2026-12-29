@@ -33,6 +33,7 @@ import {
   clockWords,
   darkAt,
   momentNow,
+  placedAt,
   type Route,
   whereAt,
 } from "./journey";
@@ -55,10 +56,12 @@ import {
   type Camera,
   type Edges,
   fit,
+  isInside,
   NEAREST,
   onWorld,
   type Spot,
   toScreen,
+  widen,
   within,
   worldAt,
 } from "./project";
@@ -77,8 +80,13 @@ const NOWHERE: Camera = { x: 0.24, y: 0.385, zoom: 3 };
  * On a whole trip the map moves less, and passes over the small ways.
  */
 const TOO_FAR = { day: 2, trip: 3.5 };
-/** How many steps further off the map goes to show the airport too. */
+/**
+ * How many steps further off the map goes to show the airport too, or a road
+ * that swings out.
+ */
 const SMALLER = 0.8;
+/** How near the edge a road may come, which has neither building nor name. */
+const BRINK = 12;
 /** A way that is shorter than this from close by, in pixels, is none. */
 const NEXT_DOOR = 60;
 /** What stands lower than this above the bars is partly under them. */
@@ -224,14 +232,43 @@ export function MapStage({
     }),
     [seen, sizes, isWide],
   );
-  /** All of the days that are shown. */
-  const frame = useMemo(() => {
+  /** All of the days that are shown, by their places. */
+  const byPlaces = useMemo(() => {
     if (!seen) return null;
+    const all = [...frameOn, ...frameAlso];
     const near = fit(frameOn, seen.box, edges);
-    const far = fit([...frameOn, ...frameAlso], seen.box, edges);
-    if (near && far && near.zoom - far.zoom <= SMALLER) return far;
-    return near ?? far ?? within(NOWHERE, seen.box);
+    const far = fit(all, seen.box, edges);
+    if (near && far && near.zoom - far.zoom <= SMALLER) {
+      return { camera: far, spots: all };
+    }
+    if (near) return { camera: near, spots: frameOn };
+    return { camera: far ?? within(NOWHERE, seen.box), spots: all };
   }, [seen, frameOn, frameAlso, edges]);
+  /** And with the ways between them, where one of those would run off. */
+  const frame = useMemo(() => {
+    if (!seen || !byPlaces) return null;
+    const { camera: near, spots } = byPlaces;
+    const isShown = (end: Spot | undefined) =>
+      spots.some(({ x, y }) => x === end?.x && y === end.y);
+    const ways = route.stretches
+      .flat()
+      .filter((line) => isShown(line.spots[0]) && isShown(line.spots.at(-1)))
+      .flatMap((line) => line.spots);
+    const brink: Edges = {
+      top: seen.edges.top + BRINK,
+      right: BRINK,
+      bottom: seen.edges.bottom + BRINK,
+      left: BRINK,
+    };
+    if (ways.every((spot) => isInside(near, seen.box, spot, brink))) {
+      return near;
+    }
+    const all = [
+      { spots, edges },
+      { spots: ways, edges: brink },
+    ];
+    return widen(near, seen.box, all, SMALLER) ?? near;
+  }, [seen, byPlaces, route, edges]);
 
   /** Where they are along the way, and how long they have been there. */
   const beat = useRef<Beat>({ moment: opensAt, stayed: 0 });
@@ -303,12 +340,9 @@ export function MapStage({
   );
   const pinAt = useCallback(
     (index: number): Pin | undefined => {
-      // At a plan without a place they are still at the one before.
-      const known = halts.findLastIndex(
-        ({ point }, at) => at <= index && point !== null,
-      );
+      const known = placedAt(halts, index);
       return pins.find(({ halts: own }) =>
-        own.some(({ index: at }) => at === known),
+        own.some(({ key }) => key === known?.key),
       );
     },
     [pins, halts],
@@ -393,8 +427,11 @@ export function MapStage({
       setIsCreditFolded(true);
     },
   });
+  /** Where the map went last, until somebody slides along the way. */
+  const goal = useRef<Camera | null>(null);
   const goSee = useCallback(
     (to: Camera, ms: number) => {
+      goal.current = to;
       setAim(to);
       flyTo(to, ms);
     },
@@ -579,20 +616,30 @@ export function MapStage({
 
   // It opens on all of the days it shows, and flies there when those change.
   // Where somebody looks at something else, a new plan does not take it away.
-  const framed = useRef<{ view: string; box: Box; frame: Camera } | null>(null);
+  const framed = useRef<{
+    view: string;
+    box: Box;
+    byPlaces: typeof byPlaces;
+    frame: Camera;
+  } | null>(null);
   useLayoutEffect(() => {
     if (!frame || !seen) return;
     const last = framed.current;
     if (last?.frame === frame) return;
     const isSameLook = last?.view === view && last.box === seen.box;
-    framed.current = { view, box: seen.box, frame };
+    framed.current = { view, box: seen.box, byPlaces, frame };
     if (isSameLook && !isFollowing.current) return;
+    if (isSameLook && last.byPlaces === byPlaces) {
+      // Only a road has come in. It moves nobody who is on their way.
+      if (goal.current === last.frame) goSee(frame, calm ? 0 : 900);
+      return;
+    }
     isFollowing.current = true;
     setIsAway(false);
     setIsTouring(false);
     const isJump = !last || last.box !== seen.box || calm;
     goSee(frame, isJump ? 0 : 900);
-  }, [frame, seen, view, calm, goSee]);
+  }, [frame, byPlaces, seen, view, calm, goSee]);
 
   const farOf = useCallback(
     (index: number) =>
@@ -625,16 +672,14 @@ export function MapStage({
         edges,
       );
       const tooFar = isTrip ? TOO_FAR.trip : TOO_FAR.day;
+      const nearly: Edges = {
+        top: edges.top - 9,
+        right: edges.right - 9,
+        bottom: edges.bottom - 9,
+        left: edges.left - 9,
+      };
       const holds = (one: Camera) =>
-        spots.every((spot) => {
-          const { x, y } = toScreen(one, seen.box, spot);
-          return (
-            x > edges.left - 9 &&
-            x < seen.box.width - edges.right + 9 &&
-            y > edges.top - 9 &&
-            y < seen.box.height - edges.bottom + 9
-          );
-        });
+        spots.every((spot) => isInside(one, seen.box, spot, nearly));
       // As still as it can be: only a way too small to see is looked at from
       // closer by.
       return (
@@ -707,6 +752,7 @@ export function MapStage({
       if (near) onDay(near.day);
       redraw();
       if (seen) {
+        goal.current = null;
         follow(
           () => whereAt(route, beat.current.moment),
           { ...edges, left: 48, right: 72 },

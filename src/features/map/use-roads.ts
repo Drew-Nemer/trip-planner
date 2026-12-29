@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { routes } from "@/lib/routes";
-import type { RoadsAnswer } from "./roads-answer";
+import { type RoadsAnswer, withAnswer } from "./roads-answer";
 import { roadKeys, roadsMissing, type Track } from "./track";
 
 const NONE: RoadsAnswer = { found: {}, failed: [] };
@@ -33,21 +33,19 @@ export function useRoads(
   );
 
   // Each answer leaves fewer to ask for, and with that asks for the next few.
+  // After one that brings nothing new, or none at all, it lets it be.
   useEffect(() => {
     if (!wanted) return;
     const asking = new AbortController();
     fetch(routes.roads(spaceKey, tripId), {
       method: "POST",
-      body: JSON.stringify({ without: failed }),
+      body: JSON.stringify({ without: failed, wanted: wanted.split(" ") }),
       signal: asking.signal,
     })
       .then((answer) => (answer.ok ? answer.json() : NONE))
       .then((next: RoadsAnswer) => {
         if (asking.signal.aborted) return;
-        setAnswers((before) => ({
-          found: { ...before.found, ...next.found },
-          failed: [...new Set([...before.failed, ...next.failed])],
-        }));
+        setAnswers((before) => withAnswer(before, next));
       })
       .catch(() => {});
     return () => asking.abort();

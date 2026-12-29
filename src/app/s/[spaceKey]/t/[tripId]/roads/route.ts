@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { findRoads } from "@/features/map/find-roads";
 
-const message = z.object({ without: z.array(z.string().max(60)).max(500) });
+const keys = z.array(z.string().max(60)).max(500);
+/** A page from before this update does not say what it wants. */
+const message = z.object({ without: keys, wanted: keys.default([]) });
 
 /**
  * Where the map asks for the shapes of its roads. They are looked up one
@@ -16,7 +18,7 @@ export async function POST(
   const { spaceKey, tripId } = await params;
   const asked = message.safeParse(await request.json().catch(() => null));
   if (!asked.success) return new Response(null, { status: 400 });
-  return Response.json(await findRoads(spaceKey, tripId, asked.data.without), {
+  return Response.json(await findRoads(spaceKey, tripId, asked.data), {
     headers: { "Cache-Control": "no-store" },
   });
 }
