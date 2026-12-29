@@ -42,7 +42,7 @@ export const MARKERS = [
   "overview-days",
   /** The plus in a day's free time on Plan. */
   "plan-add",
-  /** "+ Plan" at the top, whose panel has "Paste a confirmation" folded in it. */
+  /** The + on Trip, whose panel has "Paste a confirmation" folded in it. */
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
@@ -54,7 +54,7 @@ export const MARKERS = [
   "plan-zoom",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
-  /** "+ Look" at the top of Outfits. */
+  /** The + on Outfits. */
   "outfits-add",
   /** The View button there: every day, or one. */
   "outfits-view",
@@ -62,11 +62,11 @@ export const MARKERS = [
   "outfit-figure",
   /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
-  /** "+ Item" at the top of Packing. */
+  /** The + on Packing. */
   "packing-add",
   /** The View button at the top of Packing. */
   "packing-views",
-  /** "+ To-do" at the top of To-dos. */
+  /** The + on To-dos. */
   "todo-add",
 ] as const;
 export type Marker = (typeof MARKERS)[number];
@@ -109,7 +109,7 @@ export const TOUR: Guide = {
       target: "nav-areas",
       area: "trip",
       title: "Three places, one tap apart",
-      body: "Trip is your days, Outfits is what you’ll wear and Packing is what you’ll bring. Start with whichever is on your mind.",
+      body: "The house is your trip, the hanger what you’ll wear and the suitcase what you’ll bring. Tap one, or slide along them.",
     },
     {
       target: "plan-paste",

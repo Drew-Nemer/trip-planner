@@ -93,7 +93,7 @@ export function TitleStrip({
    * `--zoom-lift` to its height.
    */
   zoom?: Zoom;
-  /** An `AddButton` that names what it adds here. */
+  /** The page's `AddButton`. */
   add?: ReactNode;
 }) {
   const isLong = turn !== undefined && letters > LONG_NAME;
