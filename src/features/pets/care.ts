@@ -37,7 +37,7 @@ export function petsStanding(
   return trip.pets_on ? "on" : "trip-off";
 }
 
-/** A sitter is the usual case, so a pet nobody has set anything for has one. */
+/** What a pet has when nobody has said, for this trip or for the pet itself. */
 const USUAL_CARE: PetCare = "sitter";
 
 export type PetThing = PetItem & { ready: boolean };
@@ -63,7 +63,7 @@ export function layOutPetCare(
   const careOf = new Map(tripPets.map((row) => [row.pet_id, row.care]));
   const ready = new Set(checks.map((check) => check.pet_item_id));
   return pets.map((pet) => {
-    const care = careOf.get(pet.id) ?? USUAL_CARE;
+    const care = careOf.get(pet.id) ?? pet.usual_care ?? USUAL_CARE;
     const { list } = PET_CARE[care];
     const things = items
       .filter((item) => item.pet_id === pet.id && item.list === list)

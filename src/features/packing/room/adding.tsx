@@ -87,7 +87,7 @@ export function AddMore({
   got: string[];
   className?: string;
 }) {
-  const { spaceKey, items, bags, leg, say } = usePacking();
+  const { spaceKey, items, gone, bags, leg, say } = usePacking();
   const { state } = useRoom();
   const typing = useAdding();
   const begun = useBegun(starts);
@@ -114,7 +114,8 @@ export function AddMore({
     <div className={cn("min-w-0", className)}>
       <SuggestedThings
         facts={facts}
-        items={items}
+        // What was turned down is not asked for again.
+        items={[...items, ...gone]}
         people={people}
         who={typing.who || null}
         keep={madeFor}

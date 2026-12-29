@@ -1,28 +1,23 @@
 // Keeps a copy of the trip on this device, so it opens with no signal.
 //
-// Pages are always fetched fresh when there is a connection and the copy is
-// only shown when there is none (or the connection is too slow to answer), or
-// when somebody asks for it with "?saved".
-// Nothing is ever saved from here: changes need a connection, and the app
-// says so when one fails.
+// A page that is asked for comes from the app when that answers soon enough,
+// and otherwise from the copy, which then brings itself up to date. How the
+// copies are made is in `offline-sw.js`.
+//
+// Only packing ticks can be made without signal, and the page keeps those
+// itself. Every other change needs a connection, and the app says so.
 
 // What a reminder does when it arrives, and when it is tapped.
-importScripts("/reminders-sw.js");
+importScripts("/reminders-sw.js", "/offline-sw.js");
 
-const PAGES = "pages-v1";
-const ASSETS = "assets-v1";
-const PHOTOS = "photos-v1";
 /** A plan's photo or ticket. The number at the end changes when the photo does. */
 const PHOTO = /^\/s\/[\w-]+\/t\/[\w-]+\/photos\/[\w-]+\/[a-z]+\?v=\d+$/;
-/** How long a page may take before the saved copy is shown instead. */
-const SLOW_MS = 5000;
-/** Most pages kept in one go: each trip's pages and each of its looks. */
-const MOST_PAGES = 80;
-/**
- * How old a copy may be before opening another page fetches it again. Without
- * this, every page opened would download the whole trip once more.
- */
-const FRESH_MS = 10 * 60 * 1000;
+/** How long the whole of a page may take before its copy is shown. */
+const SLOW_MS = 1200;
+/** The same when somebody asked to have the page again. */
+const AGAIN_MS = 5000;
+/** For how long a slow line is taken to be slow. */
+const STILL_SLOW_MS = 60 * 1000;
 
 /** The pictures of "No signal", fetched while there is one. */
 const NO_SIGNAL = ["lodge", "night", "night-wide"].map(
@@ -61,55 +56,29 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (
     url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/scenery/") ||
     NO_SIGNAL.includes(url.pathname)
   ) {
     event.respondWith(asset(request));
+  } else if (url.pathname === "/_next/image") {
+    event.respondWith(smaller(request, url));
   } else if (PHOTO.test(url.pathname + url.search)) {
     event.respondWith(photo(request));
   } else if (request.mode === "navigate") {
-    event.respondWith(page(event));
+    event.respondWith(page(event, url));
   }
 });
+
+let slowUntil = 0;
+/** A page waited for the app long enough, and is about to ask for its copy. */
+let isCopyWanted = false;
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "keep") {
-    event.waitUntil(keep(event.data.urls, event.data.changed === true));
-  }
-  if (event.data?.type === "wait") hold(event.data.waiting === true);
+  const { data } = event;
+  if (data?.type === "keep") event.waitUntil(keep(data));
+  if (data?.type === "wait") hold(data.waiting === true);
+  if (data?.type === "slow") isCopyWanted = true;
 });
-
-/**
- * Somebody waits for a page. On a weak signal every page fetched meanwhile to
- * be kept would make that wait longer, so those stop until it is there. A
- * page that never says it is there is not waited for longer than this.
- */
-const HOLD_MS = 60 * 1000;
-let heldUntil = 0;
-let fetching = new AbortController();
-
-function hold(waiting) {
-  heldUntil = waiting ? Date.now() + HOLD_MS : 0;
-  if (waiting) fetching.abort();
-}
-
-/** Fetches something to keep, once nobody waits, and again if cut short. */
-async function fetchToKeep(path, headers) {
-  for (;;) {
-    while (Date.now() < heldUntil) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-    if (fetching.signal.aborted) fetching = new AbortController();
-    const { signal } = fetching;
-    try {
-      const response = await fetch(path, { headers, priority: "low", signal });
-      // A page is sent in pieces, so wait for the last one too.
-      await response.clone().blob();
-      return response;
-    } catch (fault) {
-      if (!signal.aborted) throw fault;
-    }
-  }
-}
 
 /** Built files never change under the same name, so the copy is as good. */
 async function asset(request) {
@@ -121,76 +90,81 @@ async function asset(request) {
   return response;
 }
 
-/** A plan's photo, fetched once. A new one takes the old one's place. */
-async function photo(request) {
-  const cache = await caches.open(PHOTOS);
-  const kept = await cache.match(request);
-  if (kept) return kept;
-  const response = await fetch(request);
-  if (response.ok) {
-    const copy = response.clone();
-    await cache.delete(request, { ignoreSearch: true });
-    await cache.put(request, copy);
+/** A picture the server makes smaller. The whole one, kept here, will do. */
+async function smaller(request, { searchParams }) {
+  const whole = searchParams.get("url") ?? "";
+  const kept = await (await caches.open(ASSETS)).match(whole);
+  return kept ?? fetch(request);
+}
+
+/** The best copy of a page: as asked for, or else a plainer one. */
+async function copyOf(cache, url) {
+  for (const path of copiesOf(url)) {
+    const copy = await cache.match(path, { ignoreVary: true });
+    if (copy) return copy;
   }
+}
+
+async function page(event, url) {
+  const { request } = event;
+  const cache = await caches.open(PAGES);
+  const copy = await copyOf(cache, url);
+  if (isCopyWanted) slowUntil = Date.now() + STILL_SLOW_MS;
+  const keepThis = (response) =>
+    event.waitUntil(keepOpened(cache, url, response.clone()).catch(() => {}));
+  if (!copy) {
+    try {
+      const response = await fetch(request);
+      keepThis(response);
+      return response;
+    } catch {
+      return notKept(await tripsKept(cache, url.pathname));
+    }
+  }
+  if (url.searchParams.has("saved")) return copy;
+  const isAgain =
+    !isCopyWanted &&
+    (request.cache === "no-cache" || request.cache === "reload");
+  isCopyWanted = false;
+  if (!isAgain && Date.now() < slowUntil) return copy;
+  const response = await inTime(request, isAgain ? AGAIN_MS : SLOW_MS);
+  if (!response) slowUntil = Date.now() + STILL_SLOW_MS;
+  // When the app is down, whatever stands in for it says so in this way.
+  if (!response || response.status >= 500) return copy;
+  keepThis(response);
   return response;
 }
 
 /**
- * Pages are sent in pieces, so one that fails halfway, or names a trip that
- * is not there, has already answered "OK". The fault is only in its text.
+ * The page, if all of it arrives within this time. The first of it comes at
+ * once even on a slow line, but that is only the outline.
  */
-const wentWrong = (html) => /:E\{\\"digest\\"/.test(html);
-
-/** Keeps a page, unless it went wrong: then the older copy is worth more. */
-async function keepIfGood(cache, path, response) {
-  const type = response.headers.get("Content-Type") ?? "";
-  if (!response.ok || !type.includes("text/html")) return null;
-  const html = await response.clone().text();
-  if (wentWrong(html)) return null;
-  await cache.put(path, response);
-  return html;
-}
-
-/**
- * What a page is kept under. A look is a page of its own. Everything else
- * after the "?", such as a day or a filter, is one way of showing the page,
- * and stands on the copy of the plain one. Same rule as `keptAs` in
- * `saved-copy.ts`.
- */
-function keptAs(url) {
-  const look = url.searchParams.get("look");
-  return look
-    ? `${url.pathname}?look=${encodeURIComponent(look)}`
-    : url.pathname;
-}
-
-async function page(event) {
-  const { request } = event;
-  const cache = await caches.open(PAGES);
-  const url = new URL(request.url);
-  const path = keptAs(url);
-  const kept = async () =>
-    (await cache.match(path, { ignoreVary: true })) ??
-    (await cache.match(url.pathname, { ignoreVary: true }));
-  if (url.searchParams.has("saved")) {
-    const copy = await kept();
-    if (copy) return copy;
+async function inTime(request, ms) {
+  const late = wait(ms).then(() => null);
+  const asked = fetch(request);
+  const response = await Promise.race([asked, late]).catch(() => null);
+  if (!response) {
+    asked.then((answer) => answer.body?.cancel()).catch(() => {});
+    return null;
   }
-  const fresh = fetch(request).then((response) => {
-    if (path === url.pathname + url.search) {
-      const copy = response.clone();
-      event.waitUntil(keepIfGood(cache, path, copy).catch(() => {}));
+  // The way to another page has nothing in it.
+  if (!response.body) return response;
+  const reader = response.body.getReader();
+  const pieces = [];
+  for (;;) {
+    const piece = await Promise.race([reader.read(), late]).catch(() => null);
+    if (!piece) {
+      reader.cancel().catch(() => {});
+      return null;
     }
-    return response;
-  });
-  try {
-    const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS));
-    const response = await Promise.race([fresh, slow]);
-    // Too slow: show the copy if there is one, else keep waiting.
-    return response ?? (await kept()) ?? (await fresh);
-  } catch {
-    return (await kept()) ?? notKept(await tripsKept(cache, path));
+    if (piece.done) break;
+    pieces.push(piece.value);
   }
+  const { status, statusText } = response;
+  const headers = new Headers(response.headers);
+  headers.delete("Content-Encoding");
+  headers.delete("Content-Length");
+  return new Response(new Blob(pieces), { status, statusText, headers });
 }
 
 /** The list of trips to go back to: the page's own, or the one kept here. */
@@ -229,63 +203,4 @@ nav{width:100%;max-width:342px;margin:0 auto}
 <script>addEventListener("online",()=>location.reload())</script></html>`,
     { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
-}
-
-/** Files to save elsewhere, not pages: the calendar and a household's copy. */
-const isDownload = (link) =>
-  link.endsWith(".ics") || link.endsWith("/copies/file");
-
-/** When each page was last kept. Forgotten when the browser stops the worker. */
-const keptAt = new Map();
-
-/**
- * Saves copies of the given pages, the pages of the same household they link
- * to, the built files those pages load and the photos in them. The first page
- * is always fetched. The others are left alone while their copy is recent,
- * unless something was changed. Stops quietly when the connection goes.
- */
-async function keep(urls, changed) {
-  const pages = await caches.open(PAGES);
-  const assets = await caches.open(ASSETS);
-  const household = /^\/s\/[\w-]+/.exec(urls[0] ?? "")?.[0];
-  if (!household) return;
-  const started = Date.now();
-  if (changed) keptAt.clear();
-  const queue = [...urls];
-  const seen = new Set();
-  try {
-    while (queue.length > 0 && seen.size < MOST_PAGES) {
-      const path = queue.shift();
-      if (seen.has(path)) continue;
-      seen.add(path);
-      const recent = started - (keptAt.get(path) ?? 0) < FRESH_MS;
-      if (recent && path !== urls[0]) continue;
-      const html = await keepIfGood(
-        pages,
-        path,
-        await fetchToKeep(path, { Accept: "text/html" }),
-      );
-      if (html === null) continue;
-      keptAt.set(path, Date.now());
-      for (const [, file] of html.matchAll(
-        /["'(](\/_next\/static\/[^"'()\\\s<>]+)/g,
-      )) {
-        if (await assets.match(file)) continue;
-        const built = await fetchToKeep(file);
-        if (built.ok) await assets.put(file, built);
-      }
-      for (const [address] of html.matchAll(
-        /\/s\/[\w-]+\/t\/[\w-]+\/photos\/[\w-]+\/[a-z]+\?v=\d+/g,
-      )) {
-        if (address.startsWith(household)) await photo(new Request(address));
-      }
-      for (const [, href] of html.matchAll(/href="(\/s\/[^"#]+)"/g)) {
-        const link = new URL(href.replaceAll("&amp;", "&"), location.origin);
-        const isOurs = `${link.pathname}/`.startsWith(`${household}/`);
-        if (isOurs && !isDownload(link.pathname)) queue.push(keptAs(link));
-      }
-    }
-  } catch {
-    // No connection. What was kept so far stays.
-  }
 }

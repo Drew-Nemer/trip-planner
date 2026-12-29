@@ -10,13 +10,14 @@ import {
 import { flushSync } from "react-dom";
 import { closeOnBack } from "@/components/back-closes";
 import { flyIntoBag } from "@/components/kit/motion";
-import { lastPiece } from "@/components/quick-add";
 import { saved } from "@/components/save-failed";
 import { useGoOn, useKeptLine } from "@/components/use-kept";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
-import { addThings, removeItems, restoreItems } from "../actions";
+import { addThings, removeItems, restoreItems, setComing } from "../actions";
 import type { BagOnTrip } from "../bags";
+import { lastThing } from "../last-thing";
+import { droppedOf } from "../leg";
 import { parseQuickAdd, type QuickItem } from "../quick-add";
 import { placeOf, usePacking } from "../selection";
 import { typedAs } from "../starters";
@@ -69,7 +70,7 @@ export type Typing = {
  * and offers to add it at the same time, because "belt" can mean either.
  */
 export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
-  const { spaceKey, tripId, items, bags, leg, show, say } = usePacking();
+  const { spaceKey, tripId, items, gone, bags, leg, show, say } = usePacking();
   const { state } = useRoom();
   const [open, setOpen] = useState(false);
   const line = `pack-${tripId}-${leg}`;
@@ -92,10 +93,12 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
 
   const place = bag?.id ?? "";
   const person = people.find((one) => one.id === state.who);
-  const owner = bag?.person_id ?? person?.id ?? null;
+  // Someone who is alone packs their own things, and nobody asks whose.
+  const alone = people.length === 1 ? people[0] : undefined;
+  const owner = bag?.person_id ?? person?.id ?? alone?.id ?? null;
   const who = picked?.at === place ? picked.who : (owner ?? "");
 
-  const { before, typed } = lastPiece(value);
+  const { before, typed } = lastThing(value);
   const words = typed.trim();
   const finding = open && words.length >= ENOUGH ? words : null;
   const listed = new Set(items.map((item) => nameKey(item.name)));
@@ -157,6 +160,7 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
       to,
       ...readTyped(some, {
         items,
+        gone,
         owners:
           whose === EACH_PERSON ? people.map(({ id }) => id) : [whose || null],
         bag: to,
@@ -166,6 +170,7 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     }));
     const fresh = readings.flatMap((one) => one.fresh);
     const moved = readings.flatMap((one) => one.moved);
+    const back = readings.flatMap((one) => one.back);
     const [here] = readings.flatMap((one) => one.here);
     startTransition(async () => {
       show(new Map(readings.flatMap(({ changes }) => [...changes])));
@@ -179,6 +184,10 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
         if (ids.length > 0) await removeItems(spaceKey, ids);
         if (moved.length > 0) {
           await restoreItems(spaceKey, moved.map(placeOf), leg);
+        }
+        if (back.length > 0) {
+          await restoreItems(spaceKey, back.map(placeOf), leg);
+          await setComing(spaceKey, droppedOf(back), false);
         }
       };
       const [first] = readings;
@@ -194,6 +203,8 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
           `Moved ${moved[0].name}${to} from ${moved[0].bag ?? "no bag"}`,
           undo,
         );
+      } else if (back.length > 0) {
+        say(`${back[0].name} is coming after all`, undo);
       } else if (here) {
         say(
           `${here.name} is ${here.bag ? `in ${here.bag}` : "on the list"} already`,

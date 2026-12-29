@@ -1,8 +1,15 @@
 "use client";
 
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { Field } from "@/components/field";
-import { keepTyped, readTyped } from "@/components/kept-typing";
+import { dropTyped, keepTyped, readTyped } from "@/components/kept-typing";
 import { useEdits } from "./use-plan-edits";
 
 type Shared = {
@@ -18,6 +25,13 @@ type Shared = {
   /** The label is only read aloud, where the field stands for itself. */
   bare?: boolean;
   className?: string;
+};
+
+export type SavedTextHandle = {
+  /** Shows words that were saved some other way, such as with a tap. */
+  show: (text: string) => void;
+  /** Saves what is typed so far. */
+  save: () => Promise<boolean>;
 };
 
 /**
@@ -37,10 +51,17 @@ export function SavedText({
   bare = false,
   className = "",
   lines,
+  onType,
+  onEnter,
+  ref,
   ...input
 }: Shared & {
   /** Room for a few lines, as for a note. Enter then starts a new one. */
   lines?: number;
+  onType?: (text: string) => void;
+  /** Says whether it takes the words. They then wait, typed but not saved. */
+  onEnter?: (text: string) => boolean;
+  ref?: Ref<SavedTextHandle>;
 } & Pick<
     ComponentProps<"input">,
     "type" | "inputMode" | "autoCapitalize" | "autoComplete" | "list"
@@ -62,6 +83,7 @@ export function SavedText({
     setTyped(text);
     keepTyped(part, text, { was: kept.current });
     setBefore(null);
+    onType?.(text);
   };
   const save = useRef(onSave);
   useEffect(() => {
@@ -89,6 +111,22 @@ export function SavedText({
     return worked;
   });
   useEffect(() => addDraft(commit.current), [addDraft]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      show: (text) => {
+        latest.current = text;
+        kept.current = text;
+        setTyped(text);
+        setBefore(null);
+        setFailed(false);
+        dropTyped(part);
+      },
+      save: () => commit.current(),
+    }),
+    [part],
+  );
+  const waits = useRef(false);
 
   const shared = {
     // The keyboard comes up because the row was tapped to type in it.
@@ -102,7 +140,10 @@ export function SavedText({
     placeholder,
     maxLength,
     className: `input ${className}`,
-    onBlur: () => void commit.current(),
+    onBlur: () => {
+      if (!waits.current) void commit.current();
+      waits.current = false;
+    },
     onChange: (event: { target: { value: string } }) =>
       type(event.target.value),
   };
@@ -115,7 +156,9 @@ export function SavedText({
       aria-label={bare ? label : undefined}
       enterKeyHint="done"
       onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key !== "Enter") return;
+        waits.current = onEnter?.(latest.current) ?? false;
+        event.currentTarget.blur();
       }}
     />
   );
