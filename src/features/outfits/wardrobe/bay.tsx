@@ -24,7 +24,7 @@ export function Bays({
   children: ReactNode;
 }) {
   const sizes = Object.entries(WIDTHS).flatMap(([size, width]) => {
-    const across = shelvesAcross(count, fit.looks, width);
+    const across = shelvesAcross(count, fit, width);
     return [
       [`--across-${size}`, across],
       [`--rows-${size}`, Math.ceil(count / across)],
@@ -40,6 +40,7 @@ export function Bays({
           {
             "--count": count,
             "--looks": fit.looks,
+            "--wide-looks": fit.wide,
             "--rows-two": Math.ceil(count / 2),
             ...Object.fromEntries(sizes),
           } as CSSProperties

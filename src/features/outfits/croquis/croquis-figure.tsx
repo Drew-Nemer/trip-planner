@@ -7,6 +7,7 @@ import {
   type Shape,
   VIEW_BOX,
 } from "./croquis";
+import { plainFor } from "./dressed";
 import { materialFill, printFill, SurfaceDefs } from "./surfaces";
 
 const INK = "#2b2420";
@@ -154,8 +155,9 @@ export function Piece({
 }
 
 /**
- * The fashion-sketch figure wearing the given looks. Plain SVG with no
- * client code, so it renders on the server and can be shown at any size.
+ * The fashion-sketch figure wearing the given looks, and plain clothes where
+ * they leave a gap. Plain SVG with no client code, so it renders on the server
+ * and can be shown at any size.
  */
 export function CroquisFigure({
   looks,
@@ -175,11 +177,15 @@ export function CroquisFigure({
   faded?: readonly number[];
 } & FigureOptions) {
   const id = useId();
-  const shapes = onBlack(drawFigure(looks, options)).map((shape, order) => ({
-    // Her own dark hair keeps its ink.
-    shape: shape.piece === undefined ? { ...shape, onBlack: undefined } : shape,
-    key: `shape-${order}`,
-  }));
+  const plain = crop === "face" ? [] : plainFor(looks);
+  const shapes = onBlack(drawFigure([...looks, ...plain], options)).map(
+    (shape, order) => ({
+      // Her own dark hair keeps its ink.
+      shape:
+        shape.piece === undefined ? { ...shape, onBlack: undefined } : shape,
+      key: `shape-${order}`,
+    }),
+  );
   return (
     <svg
       viewBox={crop === "face" ? FACE_VIEW_BOX : VIEW_BOX}

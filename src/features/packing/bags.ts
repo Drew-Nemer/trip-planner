@@ -81,8 +81,20 @@ export function guessBagKind(name: string): BagKind {
   return KIND_WORDS.find(([, words]) => words.test(text))?.[0] ?? "suitcase";
 }
 
+/**
+ * A saved kind, read kindly: "carry-on" is a carry-on however it was written,
+ * and a kind nobody knows is something else, never a suitcase.
+ */
+export function readKind(kind: string): BagKind {
+  const known = kind
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  return known in BAG_KINDS ? (known as BagKind) : "other";
+}
+
 export function bagKind(bag: Pick<Bag, "kind">) {
-  return BAG_KINDS[bag.kind as BagKind] ?? BAG_KINDS.other;
+  return BAG_KINDS[readKind(bag.kind)];
 }
 
 /** The colour to draw a bag's picture in; plain ink when none is chosen. */
