@@ -12,6 +12,9 @@ import { useFormSave } from "./use-form-save";
  * next instead. On a validation failure the
  * message appears and what the person typed is kept. The same goes for a
  * save that never reached the server, such as on a dropped signal.
+ *
+ * It names the fields that were changed since the form opened, so an edit
+ * leaves alone what someone else changed in the meantime.
  */
 export function ActionForm({
   action,
@@ -35,14 +38,14 @@ export function ActionForm({
   docked?: boolean;
   onSaved?: () => void;
 }) {
-  const { pending, error, onSubmit } = useFormSave(action, (form) => {
-    form.reset();
+  const { pending, error, form } = useFormSave(action, (sent) => {
+    sent.reset();
     if (onSaved) onSaved();
-    else form.closest("dialog")?.close();
+    else sent.closest("dialog")?.close();
   });
 
   return (
-    <form onSubmit={onSubmit}>
+    <form {...form}>
       {/* The fieldset holds the fields, so the spacing goes on it. */}
       <fieldset disabled={pending} className={cn("min-w-0", className)}>
         {children}

@@ -334,6 +334,7 @@ function Moment({ plan }: { plan: Activity }) {
   return (
     <SkyLine
       picture={planObject(plan)}
+      own
       opens={plan.id}
       tour="plan-move"
       aside={

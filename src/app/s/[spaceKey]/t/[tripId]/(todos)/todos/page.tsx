@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { frost } from "@/components/kit/day/frost";
 import { QuickAdd } from "@/components/quick-add";
-import { AddButton } from "@/features/navigation/add-button";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { sceneOfTrip } from "@/features/pictures/trip-scenery";
@@ -27,17 +27,7 @@ export default async function TodosPage(props: Props) {
         spaceKey={spaceKey}
         tripId={tripId}
         title="To-dos"
-        add={
-          <span data-tour="todo-add" className="inline-flex">
-            <AddButton title="Add a to-do">
-              <QuickAdd
-                onAdd={addTodo.bind(null, spaceKey, tripId)}
-                label="Add a to-do"
-                placeholder="Book the dog sitter"
-              />
-            </AddButton>
-          </span>
-        }
+        add={<AddAnything page="todos" />}
       />
       <Todos {...props} />
     </>

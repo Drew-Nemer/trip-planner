@@ -79,9 +79,10 @@ export default function PrivacyPage() {
 
       <ReadingSection title="What stays on your phone">
         <p>
-          A copy of your trips, so they open with no signal, and a few small
-          notes, such as which trips you opened last. Clearing this website’s
-          data in your browser removes them. Your trips are not deleted by that.
+          A copy of your trips, so they open with no signal, the packing ticks
+          you make until the app has them, and a few small notes, such as which
+          trips you opened last. Clearing this website’s data in your browser
+          removes them. Your trips are not deleted by that.
         </p>
       </ReadingSection>
 

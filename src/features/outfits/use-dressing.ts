@@ -66,8 +66,8 @@ export type Wardrobe = {
   onRestore: (before: Choices) => Promise<unknown>;
   /** Closes or opens the lock. */
   onLock: (locked: boolean) => Promise<unknown>;
-  /** Ticks pieces as packed, or unticks them. */
-  onPack: (ids: string[], packed: boolean) => Promise<unknown>;
+  /** Ticks pieces as packed, or unticks them. Kept at once, sent later. */
+  onPack: (ids: string[], packed: boolean) => void;
   /** Keeps a changed piece: its new name, and what the name leaves out. */
   onLook: (id: string, restyled: Restyled) => Promise<unknown>;
 };
@@ -119,13 +119,7 @@ export function useDressing({
         piece.id === id ? { ...renamedPiece(piece, name), look } : piece,
       ),
   );
-  const [packed, markPacked] = useOptimistic(
-    kept.filter((piece) => piece.packed).map((piece) => piece.id),
-    (current, { ids, packed }: { ids: string[]; packed: boolean }) =>
-      packed
-        ? [...new Set([...current, ...ids])]
-        : current.filter((id) => !ids.includes(id)),
-  );
+  const packed = kept.filter((piece) => piece.packed).map((piece) => piece.id);
   const [, startTransition] = useTransition();
 
   const inLook = closet
@@ -460,10 +454,7 @@ export function useDressing({
     else for (const id of ids) flyOutOfBag(id);
     setJustPacked(nowPacked ? ids : null);
     if (nowPacked) setOpened(false);
-    startTransition(async () => {
-      markPacked({ ids, packed: nowPacked });
-      await saved(() => onPack(ids, nowPacked));
-    });
+    onPack(ids, nowPacked);
   };
 
   /** Which part a touch on the figure means; a coat that is off is skipped. */

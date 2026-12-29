@@ -1,9 +1,8 @@
 "use client";
 
-import { type ComponentProps, Fragment, useState } from "react";
+import { Fragment, useState } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { useNow } from "@/components/use-now";
-import { AddPlanPanel } from "@/features/itinerary/add-plan-panel";
 import type { Stamp } from "@/lib/clock";
 import { addDays, eachDay, formatWeekday } from "@/lib/dates";
 import { DayPath } from "./day-path";
@@ -28,7 +27,6 @@ export function TripStanding({
   packingHref,
   packedForHome,
   onRepack,
-  adding,
   onAddPlace,
 }: {
   start: string;
@@ -45,8 +43,6 @@ export function TripStanding({
   packedForHome: string | null;
   /** Starts the ticks for the way home. */
   onRepack: () => Promise<unknown>;
-  /** What a free space on the path needs to add a plan. */
-  adding: Omit<ComponentProps<typeof AddPlanPanel>, "openOn">;
   /** Given while the trip has no place yet: where it is going. */
   onAddPlace?: (place: string) => Promise<unknown>;
 }) {
@@ -128,9 +124,7 @@ export function TripStanding({
           today={shown === today}
           planHref={planHref}
           // A day that is over has no spaces to fill.
-          addPanel={
-            over ? undefined : <AddPlanPanel {...adding} openOn={shown} />
-          }
+          withSpaces={!over}
         />
       </section>
       {now && stage?.phase === "during" && (
