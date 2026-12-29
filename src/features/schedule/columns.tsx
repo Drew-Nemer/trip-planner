@@ -39,11 +39,22 @@ import { useWindowSize } from "./use-screen";
 
 /** The same measures as in the styles, for what is worked out here. */
 const SIZES = {
-  phone: { gutter: 38, day: 70, head: 214, hour: 43, least: 32, figure: 62 },
+  phone: { gutter: 38, day: 107, head: 214, hour: 43, least: 32, figure: 62 },
   wide: { gutter: 58, day: 100, head: 251, hour: 34, least: 33, figure: 78 },
 };
+
+/** How many days fit side by side with their names whole. */
+export function mostAcross(isPhone: boolean, width: number): number {
+  const { gutter, day } = isPhone ? SIZES.phone : SIZES.wide;
+  return Math.max(1, Math.floor((width - gutter) / day));
+}
+
 /** A tall screen gives an hour more room, up to this. */
 const TALLEST_HOUR = 56;
+/** The place at night stands under the evening, from half past six. */
+const NIGHT_HOURS = 5.5;
+/** What lies under midnight on a computer: the night's foot is there. */
+const FOOT = 62;
 /** Where a missing bed asks for one, if the evening is free. */
 const BEDTIME = 21 * 60;
 const BED_PX = 40;
@@ -311,29 +322,49 @@ export function Columns({
         </div>
         <div className={styles.sky} style={{ height: foot + band }}>
           {!isPhone &&
-            places.map(({ from, to, name, night }, index) => (
-              <div
-                key={`${from} ${name}`}
-                className={styles.nightPlace}
-                data-first={index === 0 || undefined}
-                style={
-                  {
-                    "--from": from,
-                    "--count": to - from + 1,
-                    "--night": `url(${night.desk.src})`,
-                  } as CSSProperties
-                }
-              />
-            ))}
-          <Hours from={from} band={band} toY={toY} />
+            places.map(({ from, to, name, night }, index) => {
+              const count = to - from + 1;
+              const tall = hour * NIGHT_HOURS + FOOT;
+              const wide = (tall * night.desk.width) / night.desk.height;
+              const fits = Math.ceil((count * column + 90) / wide);
+              return (
+                <div
+                  key={`${from} ${name}`}
+                  className={styles.nightPlace}
+                  data-first={index === 0 || undefined}
+                  style={
+                    {
+                      "--from": from,
+                      "--count": count,
+                      "--night": `url(${night.desk.src})`,
+                      "--tall": `${tall}px`,
+                      "--wide": `${wide}px`,
+                    } as CSSProperties
+                  }
+                >
+                  {Array.from({ length: fits }, (_, tile) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: they are all the same picture
+                    <span key={tile} />
+                  ))}
+                </div>
+              );
+            })}
           {isNowShown && (
-            <time
-              className={styles.nowTime}
-              style={{ top: toY(now.minutes) + band }}
-            >
-              {clock(now.minutes)}
-            </time>
+            <div className={styles.nowAt}>
+              <time
+                className={styles.nowTime}
+                style={{ top: toY(now.minutes) + band }}
+              >
+                {clock(now.minutes)}
+              </time>
+            </div>
           )}
+          <Hours
+            from={from}
+            band={band}
+            toY={toY}
+            now={isNowShown ? now.minutes : null}
+          />
           <div
             className={styles.days}
             style={{ "--top": `${band}px` } as CSSProperties}
@@ -460,10 +491,13 @@ function Hours({
   from,
   band,
   toY,
+  now,
 }: {
   from: number;
   band: number;
   toY: (minutes: number) => number;
+  /** The time that stands among them, if it does. */
+  now: number | null;
 }) {
   const hours = Array.from({ length: 24 - from }, (_, index) => from + index);
   return (
@@ -471,8 +505,10 @@ function Hours({
       {band > 0 && <span style={{ top: 18 }}>any time</span>}
       {hours.map((hour) => {
         const label = hourLabel(hour);
+        const isUnderNow =
+          now !== null && Math.abs(toY(now) - toY(hour * 60)) < 17;
         // The first one would stand half under the days' names.
-        return label && hour > from ? (
+        return label && hour > from && !isUnderNow ? (
           <span
             key={hour}
             style={{ top: toY(hour * 60) + band }}
