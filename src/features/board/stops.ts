@@ -90,7 +90,7 @@ export function stopsOf(
       const out: Stop = {
         id: `out-${stay.id}`,
         day,
-        name: `Check out of ${stayName(stay.title)}`,
+        name: `Check out of ${leftBehind(stay)}`,
         time: stay.end_time,
         plan: stay,
         checkOut: true,
@@ -105,6 +105,14 @@ export function stopsOf(
     }
     return { day, stops };
   });
+}
+
+/** A stay's name, or its address when all it is called is "Check in". */
+function leftBehind({ title, location }: Activity): string {
+  const name = stayName(title);
+  return name === title && /^check/i.test(title)
+    ? (location ?? "the stay")
+    : name;
 }
 
 export function looksOf(
