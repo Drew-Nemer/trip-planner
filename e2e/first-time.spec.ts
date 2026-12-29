@@ -100,6 +100,7 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
     await expect(
       guest.getByRole("button", { name: /Dinner/ }).first(),
     ).toBeVisible();
+    expect([...ann.faults, ...ben.faults]).toEqual([]);
   });
 });
 
@@ -119,4 +120,5 @@ test("closing the app in the middle of a sentence loses nothing", async ({
   await again.tap("Open Paris");
   await again.tap("Go on");
   await expect(again.addPanel.getByLabel("A plan")).toHaveValue("louvre");
+  expect([...cat.faults, ...again.faults]).toEqual([]);
 });

@@ -101,7 +101,7 @@ jobs:
           DATABASE_URL: postgres://postgres@localhost:5432/postgres
       - name: Keep the pictures and recordings of a failed walk
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: failed-walk
           path: |

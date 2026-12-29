@@ -21,8 +21,16 @@ export function nextMonth() {
  */
 export class Newcomer {
   taps = 0;
+  /** What broke behind the screen, where a newcomer wouldn't notice it. */
+  readonly faults: string[] = [];
 
-  constructor(readonly page: Page) {}
+  constructor(readonly page: Page) {
+    page.on("pageerror", (error) => this.faults.push(error.message));
+    page.on("response", (answer) => {
+      if (answer.status() >= 500)
+        this.faults.push(`${answer.status()} from ${answer.url()}`);
+    });
+  }
 
   async tap(target: string | Locator) {
     const button =
