@@ -32,6 +32,8 @@ export type BarRow = Base &
     maybe: boolean;
     /** "Afternoon", for a plan with no time that has a place in the day. */
     part: string | null;
+    /** About when such a plan is over. */
+    partUntil: number | null;
     /** Somebody else's plan in the same hour, which shares the row. */
     beside?: Bar;
   };
@@ -79,6 +81,17 @@ const LATE_START = 11 * 60;
 const LATE = 21 * 60;
 
 /**
+ * About when they are done with the plans that have no hour, only a part of
+ * the day, or null when there are none. Time is not free before that.
+ */
+export function looseUntil(rows: SceneRow[]): number | null {
+  const ends = rows.flatMap((row) =>
+    row.type === "bar" ? (row.partUntil ?? []) : [],
+  );
+  return ends.length > 0 ? Math.max(...ends) : null;
+}
+
+/**
  * Adds the open sky at the two ends of a day: a free morning before the
  * first plan and what is left after the last. An empty day is free all day.
  */
@@ -100,7 +113,8 @@ export function withEnds(
     leaving?: boolean;
   } = {},
 ): SceneRow[] {
-  const first = rows.find((row) => row.at !== null)?.at ?? null;
+  const starts = rows.findIndex((row) => row.at !== null);
+  const first = rows[starts]?.at ?? null;
   const open = (row: Partial<OpenRow> & Pick<OpenRow, "key" | "at">) => ({
     type: "open" as const,
     until: null,
@@ -109,22 +123,38 @@ export function withEnds(
     first: false,
     ...row,
   });
+  /** What is left of the evening. */
+  const rest = (at: number, known: boolean) =>
+    at < LATE && !leaving ? [open({ key: "rest", at, known })] : [];
   if (first === null) {
+    const loose = looseUntil(rows);
     return [
       ...rows,
-      open({ key: "all-day", at: firstLight(sun), first: true }),
+      ...(loose === null
+        ? [open({ key: "all-day", at: firstLight(sun), first: true })]
+        : rest(loose, false)),
     ];
   }
-  const out = [...rows];
-  if (first >= LATE_START && !coming) {
-    out.unshift(
-      open({ key: "morning", at: firstLight(sun), until: first, first: true }),
-    );
-  }
-  if (last !== null && last < LATE && !leaving) {
-    out.push(open({ key: "rest", at: last, known: lastKnown }));
-  }
-  return out;
+
+  // A morning's plan with no hour yet stands above whatever has one.
+  const early = looseUntil(rows.slice(0, starts));
+  const morning =
+    early === null
+      ? open({ key: "morning", at: firstLight(sun), until: first, first: true })
+      : open({ key: "morning", at: early, until: first, known: false });
+  const free = first >= LATE_START && !coming && morning.at < first;
+  const at = early === null ? 0 : starts;
+  const out = free ? rows.toSpliced(at, 0, morning) : rows;
+  if (last === null) return out;
+  const late = looseUntil(
+    rows.slice(rows.findLastIndex((row) => row.at !== null) + 1),
+  );
+  return [
+    ...out,
+    ...(late !== null && late > last
+      ? rest(late, false)
+      : rest(last, lastKnown)),
+  ];
 }
 
 /** Cuts a stretch of open sky in two where something begins. */
