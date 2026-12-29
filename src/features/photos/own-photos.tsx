@@ -50,6 +50,8 @@ export function PhotoInstead({
     <img
       src={photo}
       alt=""
+      // A long trip can have many, and each is only needed once it's near.
+      loading="lazy"
       decoding="async"
       draggable={false}
       className={cn("object-cover", className)}
