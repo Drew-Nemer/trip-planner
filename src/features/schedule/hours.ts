@@ -66,9 +66,12 @@ export function skyFrom(hour: number): string {
   return `linear-gradient(180deg, ${stops.join(", ")})`;
 }
 
-/** From here on words straight on the sky are white. */
+/**
+ * When words straight on the sky are white. At nine it is still too light for
+ * that: black reads better there.
+ */
 export const isDark = (minutes: number) =>
-  minutes >= 20.5 * 60 || minutes < 5 * 60;
+  minutes > 21 * 60 || minutes < 5 * 60;
 
 /** From here until dawn a word needs something light behind it. */
 export const isEvening = (minutes: number) =>

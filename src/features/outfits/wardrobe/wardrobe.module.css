@@ -205,7 +205,7 @@
   flex: 1 1 calc(var(--bay-width) - 1px);
   min-width: 0;
   height: var(--bay-height);
-  scroll-margin-top: calc(var(--frame-top) + 1rem);
+  scroll-margin-block: calc(var(--frame-top) + 1rem) var(--frame-bottom);
   /* The front edge of the shelf. */
   background:
     linear-gradient(
@@ -386,7 +386,7 @@
   max-width: max(calc(var(--figure) * 0.7), var(--plate));
   /* It gives up a little where that saves a look from sliding out of view. */
   flex-shrink: 1;
-  min-width: max(calc(var(--figure) * var(--place) - 10px), var(--plate) - 4px);
+  min-width: max(calc(var(--figure) * var(--place) - 10px), var(--plate));
   height: 100%;
   /* They share out the shelf, and close up when it is full. */
   margin-inline: auto;
@@ -409,8 +409,7 @@
   );
   min-width: max(
     calc(var(--figure) * 0.58 + 6px + (var(--figures) - 1) * var(--step)),
-    var(--plate) -
-    4px
+    var(--plate)
   );
 }
 .look {

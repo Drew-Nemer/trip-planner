@@ -52,6 +52,21 @@ describe("shelvesFor", () => {
     expect(names(shelves([]))).toEqual([[], [], []]);
   });
 
+  it("leaves out a look that was only started, unless it is on the stage", () => {
+    const started = look("started", {
+      ...{ day: DAYS[1], day_place: 900, own_name: null, pieces: [] },
+      looks: [[]],
+    });
+    expect(names(shelves([started]))).toEqual([[], [], []]);
+    const all = shelvesFor({
+      ...{ days: DAYS, outfits: [started], activities: [] },
+      ...{ person: maya, people: [maya, alex], dressing: "started" },
+    });
+    expect(names(all)).toEqual([[], ["New look"], []]);
+    const named = { ...started, own_name: "Something warm" };
+    expect(names(shelves([named]))).toEqual([[], ["Something warm"], []]);
+  });
+
   it("puts a look on the day of its plan, in the order of the day", () => {
     const all = shelves([
       look("Black dress", { plans: [dinner] }),

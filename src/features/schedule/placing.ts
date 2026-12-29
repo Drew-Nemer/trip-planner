@@ -134,12 +134,17 @@ function tangles(plans: Timed[]): Timed[][] {
 }
 
 /** Each in the first half that is free; the rest found no room. */
-function halves(plans: Timed[]): { sides: Timed[][]; rest: Timed[] } {
+function halves(
+  plans: Timed[],
+  held?: string,
+): { sides: Timed[][]; rest: Timed[] } {
   const sides: Timed[][] = [];
   const rest: Timed[] = [];
-  // A maybe gives way to what is going ahead.
-  const isMaybe = ({ plan }: Timed) => Number(plan.status === "idea");
-  const byRight = [...plans].sort((a, b) => isMaybe(a) - isMaybe(b));
+  // A maybe gives way to what is going ahead, and everything to what is held:
+  // folded away it would be gone from under the finger.
+  const turn = ({ plan }: Timed) =>
+    plan.key === held ? 0 : plan.status === "idea" ? 2 : 1;
+  const byRight = [...plans].sort((a, b) => turn(a) - turn(b));
   const isFree = (side: Timed[], { start, end }: Timed) =>
     side.every((other) => other.end <= start || end <= other.start);
   for (const plan of byRight) {
@@ -164,12 +169,12 @@ type Tangle = Box & {
 const MORE = 26;
 
 /** Lays out plans that overlap, from the top of the first one. */
-function untangle(group: Timed[], scale: Scale): Tangle {
+function untangle(group: Timed[], scale: Scale, held?: string): Tangle {
   const { start } = group[0];
   const toPx = (minutes: number) => (minutes / 60) * scale.hour;
   const tall = ({ start, end }: Timed) =>
     Math.max(toPx(end - start) - GAP, scale.least);
-  const { sides, rest } = halves(group);
+  const { sides, rest } = halves(group, held);
   const plans = sides.flatMap((side, half) => {
     const tops = apart(
       side.map((one) => ({
@@ -207,12 +212,18 @@ function untangle(group: Timed[], scale: Scale): Tangle {
   return { start, top: 0, height, plans, folded };
 }
 
+/** With no hour and no part of the day. */
+export const isAnyTime = ({ start, place }: CalendarPlan) =>
+  start === null && place === null;
+
 /** Puts one day's plans, lines and looks where they stand. */
 export function placeDay(
   day: Pick<CalendarDay, "plans" | "stands">,
   scale: Scale,
   /** Minutes after midnight at the top. */
   from: number,
+  /** The plan that is being carried, which always stays in sight. */
+  held?: string,
 ): PlacedDay {
   type Thing =
     | { is: "line"; at: number; it: CalendarPlan }
@@ -226,7 +237,7 @@ export function placeDay(
     }),
     ...day.stands.map((it) => ({ is: "stand" as const, at: it.at, it })),
     ...tangles(timed(day)).map((group) => {
-      const it = untangle(group, scale);
+      const it = untangle(group, scale, held);
       return { is: "plans" as const, at: it.start, it };
     }),
   ].sort((a, b) => a.at - b.at || order[a.is] - order[b.is]);
@@ -249,9 +260,7 @@ export function placeDay(
     lines: [],
     stands: [],
     folded: [],
-    anyTime: day.plans.filter(
-      ({ start, place }) => start === null && place === null,
-    ),
+    anyTime: day.plans.filter(isAnyTime),
     isHeadAbove: false,
     foot: 0,
   };

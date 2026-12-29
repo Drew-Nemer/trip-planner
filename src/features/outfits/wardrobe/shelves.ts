@@ -1,7 +1,7 @@
 import { byTime } from "@/features/itinerary/days";
 import { planKind, wantsOutfit } from "@/features/itinerary/kinds";
 import type { Activity, Person } from "@/lib/database.types";
-import { undressedPlans } from "../looks";
+import { isOnlyStarted, undressedPlans } from "../looks";
 import { placeInDay } from "../place";
 import type { OutfitView } from "../queries";
 
@@ -55,6 +55,7 @@ export function shelvesFor({
   activities,
   person,
   people,
+  dressing = null,
 }: {
   days: string[];
   outfits: OutfitView[];
@@ -62,14 +63,17 @@ export function shelvesFor({
   /** Whose: null when the household has not added any people. */
   person: Person | null;
   people: Person[];
+  /** The look on the stage, which hangs here even with nothing on yet. */
+  dressing?: string | null;
 }): Shelf[] {
   const known = new Set(people.map(({ id }) => id));
   const mine = outfits.filter(
-    ({ person_id }) =>
-      person === null ||
-      person_id === null ||
-      person_id === person.id ||
-      !known.has(person_id),
+    (outfit) =>
+      (person === null ||
+        outfit.person_id === null ||
+        outfit.person_id === person.id ||
+        !known.has(outfit.person_id)) &&
+      (outfit.id === dressing || !isOnlyStarted(outfit)),
   );
 
   const stands = new Map<string | null, Stand[]>(days.map((day) => [day, []]));

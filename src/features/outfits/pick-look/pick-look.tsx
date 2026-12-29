@@ -2,7 +2,14 @@
 
 import { Plus } from "lucide-react";
 import { useParams } from "next/navigation";
-import { type ReactNode, useMemo, useState, useTransition } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { Rail, RailItem } from "@/components/kit/rail";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
@@ -132,6 +139,15 @@ export function PickLook({
   };
 
   const isBusy = isSaving || isStarting;
+  // The look that was tapped goes with its row, and the keyboard with it. The
+  // title takes that over, so that it says whose turn it is.
+  const heading = useRef<HTMLHeadingElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new row is why
+  useEffect(() => {
+    if (!isBusy && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [who, isBusy]);
   const whose = people.length > 1 ? wearer?.name : undefined;
   const title = whose ? `${whose}, for ${plan.title}` : `For ${plan.title}`;
   return (
@@ -147,9 +163,11 @@ export function PickLook({
             />
           )}
           <h2
+            ref={heading}
+            tabIndex={-1}
             className={cn(
               PANEL_TITLE,
-              "as-typed line-clamp-2 min-w-0 pb-0.5 break-words",
+              "as-typed line-clamp-2 min-w-0 pb-0.5 break-words outline-none",
             )}
           >
             {title}

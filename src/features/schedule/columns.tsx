@@ -32,7 +32,7 @@ import {
 } from "./hours";
 import { MissingStay } from "./missing";
 import { slotAt, withMoves } from "./moving";
-import { placeDay, type Scale } from "./placing";
+import { isAnyTime, placeDay, type Scale } from "./placing";
 import { MomentLine, PlanBlock } from "./plan-block";
 import { useDragPlan } from "./use-drag-plan";
 import { useWindowSize } from "./use-screen";
@@ -166,15 +166,37 @@ export function Columns({
       : days;
   }, [days, held]);
   const placed = useMemo(
-    () => shown.map((day) => placeDay(day, scale, from * 60)),
-    [shown, scale, from],
+    () => shown.map((day) => placeDay(day, scale, from * 60, held?.key)),
+    [shown, scale, from, held?.key],
   );
+  const all = days.flatMap(({ plans }) => plans);
+  const inOrder = [
+    ...all.filter(isAnyTime),
+    ...all.filter((plan) => !isAnyTime(plan)),
+  ];
+  // As high as before one was picked up from there, so that the hours do not
+  // jump under the finger.
   const band =
-    Math.max(...placed.map(({ anyTime }) => anyTime.length)) * ANY_TIME_PX;
+    Math.max(...days.map(({ plans }) => plans.filter(isAnyTime).length)) *
+    ANY_TIME_PX;
   const where = new Map(
-    placed.flatMap(({ plans }, at) =>
-      plans.map((one) => [one.plan.key, { at, one }] as const),
-    ),
+    placed.flatMap(({ plans, anyTime, isHeadAbove }, at) => [
+      ...plans.map(
+        (one) =>
+          [one.plan.key, { at, one: { ...one, top: one.top + band } }] as const,
+      ),
+      ...anyTime.map((plan, index) => {
+        const one = {
+          plan,
+          top: index * ANY_TIME_PX + 4,
+          height: ANY_TIME_PX - 4,
+          half: null,
+          isShaded: isHeadAbove,
+          headroom: size.figure,
+        };
+        return [plan.key, { at, one }] as const;
+      }),
+    ]),
   );
   const foot = Math.max(
     toY(DAY_MINUTES),
@@ -405,53 +427,28 @@ export function Columns({
                 }
               />
             )}
-            {days.flatMap((day, at) =>
-              placed[at].anyTime.map((plan, index) => (
+            {/* In the order they had before one was picked up: a plan that
+                changes places in the page would lose the finger on it. */}
+            {inOrder.flatMap(({ key }) => {
+              const there = where.get(key);
+              if (!there) return [];
+              const { at, one } = there;
+              const when = whenIs(one.plan, now);
+              return [
                 <PlanBlock
-                  key={plan.key}
-                  placed={{
-                    plan,
-                    top: index * ANY_TIME_PX + 4,
-                    height: ANY_TIME_PX - 4,
-                    half: null,
-                    isShaded: placed[at].isHeadAbove,
-                    headroom: size.figure,
-                  }}
+                  key={key}
+                  placed={one}
                   at={at}
                   column={column}
                   isPhone={isPhone}
-                  isNow={false}
-                  isOver={whenIs(plan, now) === "over"}
-                  isHeld={false}
-                  isUrgent={facts.isUrgent(day.day)}
+                  isNow={when === "now" && held?.key !== key}
+                  isOver={when === "over"}
+                  isHeld={held?.key === key}
+                  isUrgent={facts.isUrgent(one.plan.day)}
                   onPointerDown={pickUp}
-                />
-              )),
-            )}
-            {/* In the order they had before one was picked up: a plan that
-                changes places in the page would lose the finger on it. */}
-            {days.flatMap(({ plans }) =>
-              plans.flatMap(({ key }) => {
-                const there = where.get(key);
-                if (!there) return [];
-                const { at, one } = there;
-                const when = whenIs(one.plan, now);
-                return [
-                  <PlanBlock
-                    key={key}
-                    placed={{ ...one, top: one.top + band }}
-                    at={at}
-                    column={column}
-                    isPhone={isPhone}
-                    isNow={when === "now" && held?.key !== key}
-                    isOver={when === "over"}
-                    isHeld={held?.key === key}
-                    isUrgent={facts.isUrgent(one.plan.day)}
-                    onPointerDown={pickUp}
-                  />,
-                ];
-              }),
-            )}
+                />,
+              ];
+            })}
             {placed.map(({ lines, stands, folded }, at) => (
               <DayExtras
                 key={days[at].day}

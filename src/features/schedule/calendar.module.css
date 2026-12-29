@@ -291,7 +291,7 @@
 .hours span {
   position: absolute;
   right: 4px;
-  color: #33333c;
+  color: #111114;
   font-size: 12px;
   line-height: 1;
   font-weight: 700;
@@ -429,6 +429,11 @@
   align-items: flex-start;
   gap: 1px;
   padding: 4px 5px;
+}
+/* What is in a plan comes and goes while a finger carries it. A finger has to
+   be on something that stays, or the browser lets go of it. */
+.bar > * {
+  pointer-events: none;
 }
 .mark {
   width: 26px;
