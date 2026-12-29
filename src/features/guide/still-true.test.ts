@@ -32,7 +32,6 @@ const NAMES = [
   "Path",
   "Now",
   "Calendar",
-  "Overview",
   "Add this trip to my calendar",
   "Undo",
   "Unlock",

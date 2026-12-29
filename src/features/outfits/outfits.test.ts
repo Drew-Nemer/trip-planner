@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { slotByName, slotFor } from "./garments";
-import { parseInspo } from "./inspo";
+import { linksIn } from "./links-in";
 import { inWearingOrder, whenLabel } from "./when";
 
 const piece = (name: string, category = "clothing") =>
@@ -89,10 +89,10 @@ describe("when an outfit is worn", () => {
   });
 });
 
-describe("parseInspo", () => {
+describe("linksIn", () => {
   it("keeps web links and labels them by site", () => {
     expect(
-      parseInspo("https://www.tiktok.com/@a/video/1\npinterest.com/pin/2 nope"),
+      linksIn("https://www.tiktok.com/@a/video/1\npinterest.com/pin/2 nope"),
     ).toEqual([
       { href: "https://www.tiktok.com/@a/video/1", label: "tiktok.com" },
       { href: "https://pinterest.com/pin/2", label: "pinterest.com" },
@@ -100,7 +100,16 @@ describe("parseInspo", () => {
   });
 
   it("drops anything that is not a web link", () => {
-    expect(parseInspo("javascript:alert(1).x")).toEqual([]);
-    expect(parseInspo(null)).toEqual([]);
+    expect(linksIn("javascript:alert(1).x")).toEqual([]);
+    expect(linksIn(null)).toEqual([]);
+  });
+
+  it("finds a link among the words of a note", () => {
+    expect(
+      linksIn("Hair up.Tape for the dress. Like www.vogue.com/a, or etsy.com."),
+    ).toEqual([
+      { href: "https://www.vogue.com/a", label: "vogue.com" },
+      { href: "https://etsy.com/", label: "etsy.com" },
+    ]);
   });
 });

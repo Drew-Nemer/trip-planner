@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { PieceTile } from "@/components/kit/day";
 import { QuickAdd } from "@/components/quick-add";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import { AddButton } from "@/features/navigation/add-button";
 import { lookWith, summaryOf } from "../croquis/details";
 import { LookPicture, PiecePicture } from "../croquis/piece-picture";
@@ -24,7 +25,8 @@ export const openAddItem = () => document.getElementById(ID)?.click();
 export function AddItem() {
   const { addTyped, slot, locked } = useRoom();
   const panel = useRef<HTMLDivElement>(null);
-  if (locked) return null;
+  // A locked look takes no pieces, so it adds what any page can.
+  if (locked) return <AddAnything page="outfits" />;
   // Out of the way, so she can be seen wearing it.
   const close = () => panel.current?.closest("dialog")?.close();
   return (

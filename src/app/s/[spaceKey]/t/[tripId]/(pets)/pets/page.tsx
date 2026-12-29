@@ -1,4 +1,4 @@
-import { Pencil, Plus } from "lucide-react";
+import { Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
 import { NamePlate } from "@/components/kit/day";
@@ -13,7 +13,6 @@ import { AddPet, EditPet, NewPetForm } from "@/features/pets/pet-sheets";
 import { PetsStage } from "@/features/pets/pets-stage";
 import { getPetCare } from "@/features/pets/queries";
 import { SendToSitter } from "@/features/pets/send-to-sitter";
-import { STRIP_WORDS } from "@/features/pets/strip-words";
 import {
   SceneAndPanel,
   SHADOW,
@@ -46,18 +45,10 @@ export default async function PetsPage({
   const { ready, total, done } = petProgress(pets);
   // With one pet the panel already says it.
   const progress =
-    pets.length > 1 && total > 0
+    on && pets.length > 1 && total > 0
       ? done
         ? "All ready"
         : `${total - ready} to get ready`
-      : undefined;
-  const line =
-    pets.length > 0
-      ? {
-          on: progress,
-          "trip-off": "Off for this trip",
-          "household-off": "Off for every trip",
-        }[standing]
       : undefined;
   const message = on
     ? sitterMessage({
@@ -74,22 +65,12 @@ export default async function PetsPage({
         spaceKey={spaceKey}
         tripId={tripId}
         title="Pets"
-        line={line}
+        line={progress}
+        tools={message && <SendToSitter message={message} />}
         add={
-          message ? (
-            <SendToSitter message={message} />
-          ) : on || pets.length === 0 ? (
-            <AddButton title="Add a pet">
-              <NewPetForm spaceKey={spaceKey} />
-            </AddButton>
-          ) : (
-            <ActionButton
-              action={bringPetsBack.bind(null, spaceKey, trip.id)}
-              className={STRIP_WORDS}
-            >
-              Turn on
-            </ActionButton>
-          )
+          <AddButton title="Add a pet">
+            <NewPetForm spaceKey={spaceKey} />
+          </AddButton>
         }
       />
       <div className="flex flex-1 flex-col pb-[calc(var(--frame-bottom)+0.625rem)] md:pb-3">
@@ -98,21 +79,6 @@ export default async function PetsPage({
             onCare={setPetCare.bind(null, spaceKey, trip.id)}
             house={
               <HouseNotes spaceKey={spaceKey} notes={space.sitter_notes} />
-            }
-            // The strip's own button adds when there is no sitter to write to.
-            add={
-              message && (
-                <AddPet
-                  spaceKey={spaceKey}
-                  triggerClassName={cn(STANDS, "min-h-11 justify-end")}
-                  trigger={
-                    <NamePlate empty className="flex! items-center gap-1">
-                      <Plus className="size-3.5" strokeWidth={3} aria-hidden />
-                      Pet
-                    </NamePlate>
-                  }
-                />
-              )
             }
             pets={pets.map((view) => ({
               id: view.pet.id,
@@ -169,7 +135,23 @@ export default async function PetsPage({
                 </ul>
               )
             }
-          />
+          >
+            {pets.length > 0 && (
+              <div className="flex items-center justify-between gap-3 py-3">
+                <h2 className="font-display text-2xl">
+                  {standing === "trip-off"
+                    ? "Off for this trip"
+                    : "Off for every trip"}
+                </h2>
+                <ActionButton
+                  action={bringPetsBack.bind(null, spaceKey, trip.id)}
+                  className="btn btn-primary"
+                >
+                  Turn on
+                </ActionButton>
+              </div>
+            )}
+          </SceneAndPanel>
         )}
       </div>
     </>

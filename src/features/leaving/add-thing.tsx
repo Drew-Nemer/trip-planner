@@ -1,7 +1,9 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { type ReactNode, useId, useRef, useState, useTransition } from "react";
 import { SheetPanel } from "@/components/sheet";
+import { useKeptLine } from "@/components/use-kept";
 
 /** What people mostly bring back, for one tap. */
 const SOUVENIRS = [
@@ -79,7 +81,9 @@ export function AddThing({
 }): ReactNode {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
+  const pathname = usePathname();
+  const [part] = useState(`line-${pathname} ${title}`);
+  const [text, setText] = useKeptLine(part);
   const [as, setAs] = useState(kinds[0]);
   const [whom, setWhom] = useState<string | null>(null);
   const [bagId, setBagId] = useState<string | null>(null);
@@ -101,9 +105,12 @@ export function AddThing({
               whom: (souvenir && whom) || undefined,
               bagId: (souvenir && bagId) || undefined,
             });
-            if (added) onClose();
+            if (!added) return;
+            setText("");
+            onClose();
           });
         }}
+        onReset={() => setText("")}
       >
         {kinds.length > 1 && (
           <Chips

@@ -47,13 +47,10 @@ export type StandingPet = {
 export function PetsStage({
   pets,
   house,
-  add,
   onCare,
 }: {
   /** At least one. */
   pets: StandingPet[];
-  /** The way to add one more, at the end of the line. */
-  add?: ReactNode;
   /** The house, which opens what a sitter should know about it. */
   house: ReactNode;
   onCare: (petId: string, next: PetCare) => Promise<unknown>;
@@ -155,7 +152,6 @@ export function PetsStage({
           )}
           {along}
           {standing("skip")}
-          {add && <li className="shrink-0">{add}</li>}
         </ul>
       }
     >

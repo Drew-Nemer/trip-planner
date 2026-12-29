@@ -1,72 +1,134 @@
-import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
-import { ConfirmButton } from "@/components/confirm-button";
-import type { Activity, Person } from "@/lib/database.types";
-import { deleteOpenOutfit, updateOutfit } from "../actions";
-import { parseInspo } from "../inspo";
-import { OutfitForm } from "../outfit-form";
+import { OBJECTS } from "@/features/pictures/set";
+import { pickPicture, planPictures } from "@/features/pictures/subjects";
+import type { Activity } from "@/lib/database.types";
+import { formatShortDay, formatTime, formatWeekday } from "@/lib/dates";
+import { MAX_CHOICES } from "../choices";
+import { DAY_PARTS, partOf, placeAtEnd, placeInDay } from "../place";
 import type { OutfitView } from "../queries";
+import { canWearFor } from "../wardrobe/one-day";
+import { AboutPanel, type WornTo } from "./about-panel";
+
+const PART_OBJECTS = {
+  morning: OBJECTS.wake,
+  afternoon: OBJECTS.fire,
+  evening: OBJECTS.sleep,
+};
+
+/** "Sat 7:30 PM, Harrison’s", under the plan's own name. */
+function whenAndWhere({ day, start_time, location }: Activity): string {
+  const on = formatWeekday(day).slice(0, 3);
+  return [
+    start_time ? `${on} ${formatTime(start_time)}` : on,
+    // An address begins with the place's name.
+    location?.split(",")[0].trim(),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+const planRow = (plan: Activity): WornTo => ({
+  id: plan.id,
+  title: plan.title,
+  line: whenAndWhere(plan),
+  day: plan.day,
+  place: placeInDay({ day_place: null, time_of_day: null }, plan),
+  picture: pickPicture(planPictures(plan), OBJECTS) ?? OBJECTS.suitcase,
+});
 
 /**
- * What can't be seen on her: the look's name, whose it is, what it is worn
- * for, notes and links. Its clothes are changed in the room, not here.
+ * Another look for the same plan that this one can be made a choice of: the
+ * oldest of the same person's with something on and room for it.
+ */
+const looksBeside = (outfit: OutfitView, all: OutfitView[]) =>
+  all.find(
+    (look) =>
+      look.id !== outfit.id &&
+      look.person_id === outfit.person_id &&
+      !look.locked &&
+      look.pieces.length > 0 &&
+      look.choice_count + outfit.choice_count <= MAX_CHOICES &&
+      look.plans.some(({ id }) => outfit.plans.some((plan) => plan.id === id)),
+  );
+
+/**
+ * What can't be seen on her: the look's name, what she wears it to and a
+ * note. Its clothes are changed in the room, not here.
  */
 export function AboutLook({
   spaceKey,
   outfit,
-  people,
+  all,
   activities,
   days,
   place,
 }: {
   spaceKey: string;
   outfit: OutfitView;
-  people: Person[];
+  /** Every look of the trip. */
+  all: OutfitView[];
   activities: Activity[];
   days: string[];
   /** Moves a look without a plan earlier or later in its day. */
   place?: ReactNode;
 }) {
-  const inspo = parseInspo(outfit.inspo);
+  const isWorn = outfit.pieces.length > 0;
+  const beside = isWorn ? looksBeside(outfit, all) : undefined;
+  const alone = outfit.plans.length === 0 && outfit.day;
+  const part = partOf(placeInDay(outfit));
   return (
-    <>
-      {inspo.length > 0 && (
-        <ul aria-label="Inspiration" className="mb-5 flex flex-wrap gap-2">
-          {inspo.map((link) => (
-            <li key={link.href}>
-              <a
-                href={link.href}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm hover:bg-accent"
-              >
-                <ExternalLink className="size-4" aria-hidden /> {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      {place}
-      <OutfitForm
-        action={updateOutfit.bind(null, spaceKey, outfit.id)}
-        outfit={outfit}
-        people={people}
-        activities={activities}
-        days={days}
-        footer={
-          <ConfirmButton
-            action={deleteOpenOutfit.bind(
-              null,
-              spaceKey,
-              outfit.trip_id,
-              outfit.id,
-            )}
-            confirmLabel="Tap again to delete"
-          >
-            Delete
-          </ConfirmButton>
+    <AboutPanel
+      key={outfit.id}
+      spaceKey={spaceKey}
+      tripId={outfit.trip_id}
+      look={{
+        id: outfit.id,
+        name: outfit.name,
+        ownName: outfit.own_name,
+        // Links once had a field of their own. They are part of the note now.
+        note: [outfit.notes, outfit.inspo].filter(Boolean).join("\n"),
+        choices: outfit.choice_count,
+      }}
+      worn={outfit.plans.map(planRow)}
+      noPlan={
+        alone
+          ? {
+              line: `${formatWeekday(alone).slice(0, 3)} ${part}`,
+              picture: PART_OBJECTS[part],
+              day: alone,
+              place: placeInDay(outfit),
+            }
+          : null
+      }
+      place={place}
+      days={days.map((day) => {
+        const plans = activities.filter(
+          (plan) => plan.day === day && canWearFor(plan),
+        );
+        const taken = [
+          ...plans.map((plan) => planRow(plan).place),
+          ...all
+            .filter((look) => look.day === day && look.id !== outfit.id)
+            .map((look) => placeInDay(look)),
+        ];
+        return {
+          day,
+          label: formatShortDay(day),
+          plans: plans.map(planRow),
+          parts: DAY_PARTS.map(({ key, label }) => ({
+            label,
+            place: placeAtEnd(key, taken),
+          })),
+        };
+      })}
+      canCopy={isWorn}
+      beside={
+        beside && {
+          id: beside.id,
+          name: beside.name,
+          choices: beside.choice_count,
         }
-      />
-    </>
+      }
+    />
   );
 }
