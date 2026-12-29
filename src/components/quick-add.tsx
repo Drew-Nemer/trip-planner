@@ -4,8 +4,8 @@ import { Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
-import { saved } from "./save-failed";
-import { useKeptLine } from "./use-kept";
+import { backInLine, useKeptLine, useSending } from "./use-kept";
+import { SLOW_MS, useLasting } from "./use-lasting";
 
 /**
  * The piece being typed: what follows the last comma, without its number,
@@ -25,7 +25,7 @@ export function lastPiece(value: string) {
 
 /**
  * The one-line box for getting something out of your head: type, press
- * Enter, keep typing. The text stays put if saving fails.
+ * Enter, keep typing. The text comes back if saving fails.
  */
 export function QuickAdd({
   onAdd,
@@ -39,6 +39,7 @@ export function QuickAdd({
   empty,
   last = lastPiece,
   id,
+  keptAs = label,
 }: {
   onAdd: (text: string) => Promise<unknown>;
   /** An example. A `line` shows its label there instead. */
@@ -68,20 +69,25 @@ export function QuickAdd({
   last?: typeof lastPiece;
   /** For the input, so a button elsewhere can put the cursor in it. */
   id?: string;
+  /** What this phone keeps the words under, where the label changes. */
+  keptAs?: string;
 }) {
   const pathname = usePathname();
-  // The label may change while someone types, and the words stay.
-  const [part] = useState(`line-${pathname} ${label}`);
+  // The page may change its address while someone types, and the words stay.
+  const [part] = useState(`line-${pathname} ${keptAs}`);
   const [value, setValue] = useKeptLine(part);
+  const send = useSending(part, (words) =>
+    backInLine(part, words) ? { says: words } : null,
+  );
   const [pending, startTransition] = useTransition();
+  const isSlow = useLasting(pending, SLOW_MS);
   const input = useRef<HTMLInputElement | null>(null);
 
   function add(text: string) {
     setValue("");
     input.current?.focus();
     startTransition(async () => {
-      // Put the words back if they did not save, unless more was typed.
-      if (!(await saved(() => onAdd(text)))) setValue((now) => now || text);
+      await send(text, () => onAdd(text));
     });
   }
 
@@ -122,7 +128,7 @@ export function QuickAdd({
             ? "min-h-11 min-w-0 flex-1 bg-transparent font-semibold outline-none placeholder:font-medium placeholder:text-muted-foreground"
             : "input min-w-0 flex-1"
         }
-        placeholder={line ? label : placeholder}
+        placeholder={isSlow ? "Saving…" : line ? label : placeholder}
         aria-label={label}
         enterKeyHint="done"
         autoComplete="off"

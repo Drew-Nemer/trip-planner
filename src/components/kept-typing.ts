@@ -45,6 +45,14 @@ function write(name: string, kept: Kept) {
   }
 }
 
+function forget(name: string) {
+  try {
+    localStorage.removeItem(name);
+  } catch {
+    // Nothing is stored here, so there is nothing to forget.
+  }
+}
+
 /** The names that start like this one. */
 function namesFrom(start: string): string[] {
   try {
@@ -82,11 +90,7 @@ export function keepTyped(
 }
 
 export function dropTyped(part: string) {
-  try {
-    localStorage.removeItem(nameOf(part));
-  } catch {
-    // Nothing is stored here, so there is nothing to drop.
-  }
+  forget(nameOf(part));
 }
 
 /**
@@ -110,4 +114,46 @@ export function offerTyped(
     write(name, { ...kept, told: true });
     return;
   }
+}
+
+/** Sent words go under a name of their own: the line may hold the next ones. */
+const sentName = (part: string) => nameOf(`sent ${part}`);
+/** What this page still waits to hear about. */
+const onTheirWay = new Set<string>();
+let lastSent = 0;
+
+/**
+ * Holds words from the moment they are sent. `drop` lets them go once they
+ * are saved, or back in their line. `leave` is for when neither is so: they
+ * wait for `takeSent`, as they do when the app is closed before the answer.
+ */
+export function holdSent(part: string, text: string) {
+  const name = `${sentName(part)} ${Date.now()}-${lastSent++}`;
+  onTheirWay.add(name);
+  // Some things are added without a word.
+  if (text) write(name, { text, was: "", at: Date.now(), told: false });
+  return {
+    leave: () => void onTheirWay.delete(name),
+    drop: () => forget(name),
+  };
+}
+
+/**
+ * Finds the first words sent from here that nobody knows to be saved. They
+ * stay held while `bringBack` has no place for them and returns null.
+ */
+export function takeSent<Back>(
+  part: string,
+  bringBack: (text: string) => Back | null,
+): Back | null {
+  const own = sentName(part);
+  const [first] = namesFrom(own)
+    .filter((name) => name.slice(0, name.lastIndexOf(" ")) === own)
+    .filter((name) => !onTheirWay.has(name))
+    .map((name) => ({ name, kept: read(name) }))
+    .filter((one): one is { name: string; kept: Kept } => one.kept !== null)
+    .sort((a, b) => a.kept.at - b.kept.at);
+  const back = first ? bringBack(first.kept.text) : null;
+  if (first && back) forget(first.name);
+  return back;
 }
