@@ -14,11 +14,16 @@ import {
   useTransition,
 } from "react";
 import { isConnected } from "@/components/connection";
+import type { Scene } from "@/features/pictures/scenery";
 import { inAddress, type RoomState, roomQuery } from "./state";
 
 type Go = (change: Partial<RoomState>, how?: { push?: boolean }) => void;
 
-const RoomContext = createContext<{ state: RoomState; go: Go } | null>(null);
+const RoomContext = createContext<{
+  state: RoomState;
+  go: Go;
+  scene: Scene;
+} | null>(null);
 
 /** Which bag is open and how it is shown, and the way to change either. */
 export function useRoom() {
@@ -26,6 +31,9 @@ export function useRoom() {
   if (!room) throw new Error("Used outside RoomView");
   return room;
 }
+
+/** The place this trip goes to, or null outside the page itself. */
+export const useRoomScene = () => useContext(RoomContext)?.scene ?? null;
 
 const never = () => () => {};
 /** Whether the page has taken over from the text the server sent. */
@@ -46,9 +54,12 @@ const useTakenOver = () =>
  */
 export function RoomView({
   state: served,
+  scene,
   children,
 }: {
   state: RoomState;
+  /** What is outside the window. */
+  scene: Scene;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -86,6 +97,6 @@ export function RoomView({
     },
     [pathname, router, show, state.bag],
   );
-  const room = useMemo(() => ({ state: shown, go }), [shown, go]);
+  const room = useMemo(() => ({ state: shown, go, scene }), [shown, go, scene]);
   return <RoomContext value={room}>{children}</RoomContext>;
 }
