@@ -6,6 +6,7 @@ import {
   returnsTo,
 } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
+import { staysIn } from "./base";
 import { guessWalk, type Point } from "./distance";
 import { modeOf, TRAVEL_MODES } from "./modes";
 import {
@@ -101,20 +102,24 @@ function toClock(minutes: number): string | null {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
+/** A train that says where it arrives. Its point is where it leaves from. */
+const leavesItsPoint = (plan: Activity) =>
+  plan.arrives_at !== null && departsBy(plan) !== null;
+
 /**
  * Where each plan is reached from: the timed plan shortly before it that
  * day, or else the place the travellers woke up. `usable` says which plans
  * can serve as either end. A plan that only other people go to is never
- * where somebody comes from.
+ * where somebody comes from. With `onMap` their points are what counts, and
+ * nothing is said about a journey that starts where a train arrived.
  */
 function reachedFrom<Usable extends Activity>(
   activities: Activity[],
   usable: (activity: Activity) => activity is Usable,
   apart: Apart,
+  onMap = false,
 ): Map<string, Usable> {
-  const stays = activities.filter(
-    (activity) => activity.category === "lodging" && activity.end_day,
-  );
+  const stays: Activity[] = staysIn(activities);
   const found = new Map<string, Usable>();
   for (const day of new Set(activities.map((activity) => activity.day))) {
     const plans = activities.filter((a) => a.day === day).sort(byTime);
@@ -123,7 +128,9 @@ function reachedFrom<Usable extends Activity>(
     );
     plans.forEach((plan, index) => {
       if (!usable(plan)) return;
-      const wokeUpAt = nights.filter((stay) => !apart(plan, stay)).find(usable);
+      const wokeUpAt = nights
+        .filter((stay) => !apart(plan, stay))
+        .findLast(usable);
       const earlier = plans
         .slice(0, index)
         .filter((other) => isHappening(other) && !apart(plan, other));
@@ -138,20 +145,26 @@ function reachedFrom<Usable extends Activity>(
               !isTimeIn(other),
           )
           .at(-1);
-        if (last && usable(last)) found.set(plan.id, last);
+        if (last && usable(last) && !(onMap && leavesItsPoint(last))) {
+          found.set(plan.id, last);
+        }
         return;
       }
       // A plan with no time could come at any point in the day, and one
       // hours after the last is not reached from it. Either way the only
       // honest starting point is the stay; with no stay, say nothing.
       const before = plan.start_time
-        ? earlier.filter((other) => other.start_time).findLast(usable)
+        ? earlier
+            // A way back needs no time to say where they are after it.
+            .filter((other) => other.start_time || isReturn(other))
+            .findLast(usable)
         : undefined;
+      const rode = onMap ? earlier.findLast(leavesItsPoint) : undefined;
       const since = before?.end_time ?? before?.start_time;
       const soonAfter =
         plan.start_time && since
           ? toMinutes(plan.start_time) - toMinutes(since) <= LONG_GAP
-          : false;
+          : before !== undefined && isReturn(before);
       // On arrival day the stay only counts once they have checked in.
       const checkedInto = stays
         .filter(
@@ -165,6 +178,9 @@ function reachedFrom<Usable extends Activity>(
         .find(usable);
       const origin = before && soonAfter ? before : (checkedInto ?? wokeUpAt);
       if (!origin || origin.id === plan.id) return;
+      // Since the train they are somewhere the map doesn't know, until they
+      // have been at a plan that it does.
+      if (rode && (origin.day < day || byTime(origin, rode) <= 0)) return;
       found.set(plan.id, origin);
     });
   }
@@ -220,7 +236,7 @@ export function origins(
   apart: Apart = NOBODY_APART,
 ): Map<string, Origin> {
   const found = new Map<string, Origin>(
-    reachedFrom(activities, isLocated, apart),
+    reachedFrom(activities, isLocated, apart, true),
   );
   for (const first of home ? firstsOutOfHome(activities, apart) : []) {
     if (home && isLocated(first) && !found.has(first.id)) {

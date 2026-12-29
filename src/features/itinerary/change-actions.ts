@@ -35,6 +35,8 @@ const MOVES = [
   "category",
   "title",
   "location",
+  "arrives_at",
+  "goes_to",
   "travel_mode",
   "travel_minutes",
   "spare_minutes",

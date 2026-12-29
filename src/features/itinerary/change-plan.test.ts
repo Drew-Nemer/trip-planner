@@ -23,6 +23,7 @@ const dinner: PlanFields = {
   end_day: null,
   location: null,
   arrives_at: null,
+  goes_to: null,
   url: null,
   phone: null,
   confirmation: null,

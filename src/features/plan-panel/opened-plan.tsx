@@ -92,6 +92,7 @@ export function OpenedPlan({
   activities,
   trip,
   startsOn,
+  night,
   leaving,
   onClose,
 }: {
@@ -100,6 +101,8 @@ export function OpenedPlan({
   activities: Activity[];
   trip: TripFacts;
   startsOn: PanelView;
+  /** The night a stay was opened for. */
+  night: string | null;
   /** Filled in with what has to happen before the panel closes. */
   leaving: RefObject<LeavePlan | null>;
   onClose: () => void;
@@ -160,6 +163,7 @@ export function OpenedPlan({
         activities={activities}
         trip={trip}
         photo={photo.shown}
+        night={night}
         act={act}
         onView={open}
         onClose={onClose}
@@ -255,6 +259,7 @@ function Front({
   activities,
   trip,
   photo,
+  night,
   act,
   onView,
   onClose,
@@ -263,6 +268,7 @@ function Front({
   activities: Activity[];
   trip: TripFacts;
   photo: string | null;
+  night: string | null;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
   onClose: () => void;
@@ -338,6 +344,7 @@ function Front({
                 seen={seen}
                 over={settled}
                 today={now?.today ?? null}
+                night={night}
                 tripMode={trip.tripMode}
               />
             ),

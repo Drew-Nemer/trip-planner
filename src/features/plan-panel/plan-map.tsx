@@ -38,6 +38,7 @@ export function PlanMap({
   seen,
   over,
   today,
+  night,
   tripMode,
 }: {
   plan: OpenablePlan;
@@ -47,6 +48,8 @@ export function PlanMap({
   over: boolean;
   /** The day that is on now, when they set off from wherever they are. */
   today: string | null;
+  /** The night a stay was opened for, when it isn't the first one there. */
+  night: string | null;
   /** How they usually get around. */
   tripMode: TravelMode;
 }) {
@@ -63,8 +66,13 @@ export function PlanMap({
     return () => watch.disconnect();
   }, []);
 
-  const { activity, from, findOnMap, timing } = plan;
+  const { activity, findOnMap, timing } = plan;
   if (!isPlaced(activity)) return null;
+  // Opened from a list of bookings, a stay means the night it is now.
+  const day = night ?? (today && plan.nights[today] ? today : activity.day);
+  const back = plan.nights[day];
+  const from = back ? back.from : plan.from;
+  const takes = back ? back.minutes : timing?.travelMinutes;
   const start =
     from && isPlaced(from.plan) && !same(from.plan, activity)
       ? from.plan
@@ -79,11 +87,11 @@ export function PlanMap({
   const way = over
     ? mapLink(to)
     : directionsLink(
-        activity.day === today ? null : (from?.findOnMap ?? null),
+        day === today ? null : (from?.findOnMap ?? null),
         to,
         reachedBy(activity, tripMode),
       );
-  const minutes = timing ? `, ${formatDrive(timing.travelMinutes)}` : "";
+  const minutes = takes ? `, ${formatDrive(takes)}` : "";
   return (
     <div ref={measure} className="absolute inset-0 bg-[#f3efe7]">
       {/* Only its own address goes along, which names the app and no trip.
