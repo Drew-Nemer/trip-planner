@@ -27,6 +27,9 @@ test("from nothing to a trip that is planned, dressed, packed and shared", async
     expect(ann.taps, "taps from the start page to a trip").toBeLessThanOrEqual(
       11,
     );
+    await expect(
+      page.getByRole("heading", { name: "Where does it start?" }),
+    ).toBeVisible();
   });
 
   await test.step("a plan, typed the way one says it", async () => {

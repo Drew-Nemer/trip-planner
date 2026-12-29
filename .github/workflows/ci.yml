@@ -99,6 +99,15 @@ jobs:
         run: npm run test:e2e
         env:
           DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # Readable on the check itself, for whoever can't open the recording.
+      - name: Say what was on the screen when it failed
+        if: failure()
+        run: |
+          for page in test-results/*/error-context.md; do
+            screen=$(sed -n '/^```yaml/,/^```$/p' "$page" | head -c 20000)
+            screen=${screen//'%'/'%25'}
+            echo "::notice title=On the screen::${screen//$'\n'/'%0A'}"
+          done
       - name: Keep the pictures and recordings of a failed walk
         if: failure()
         uses: actions/upload-artifact@v6
