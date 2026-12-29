@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { useNow } from "@/components/use-now";
+import { shownPart } from "@/features/navigation/shown-part";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
 import { keepPlace } from "@/features/navigation/trip-place";
 import type { Stamp } from "@/lib/clock";
@@ -15,7 +16,7 @@ import { formatMonthDay, formatWeekday } from "@/lib/dates";
 
 type Strip = ComponentProps<typeof TitleStrip>;
 
-const sectionOf = (day: string) => document.getElementById(`day-${day}`);
+const sectionOf = (day: string) => shownPart(`day-${day}`);
 
 /** How far below the strip a day's name counts as being read, in pixels. */
 const LINE_PX = 160;
@@ -134,10 +135,7 @@ function useOpenOn(day: string | undefined, today: string | undefined) {
       const again = opened.current;
       opened.current = true;
       if (!again && (window.scrollY > 0 || window.location.hash)) return;
-      const line =
-        day === undefined || day === today
-          ? document.getElementById("now")
-          : null;
+      const line = day === undefined || day === today ? shownPart("now") : null;
       if (line) line.scrollIntoView({ block: "center", behavior: "instant" });
       else if (day ?? today) {
         sectionOf(day ?? today ?? "")?.scrollIntoView({ behavior: "instant" });

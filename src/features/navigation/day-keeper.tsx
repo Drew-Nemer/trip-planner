@@ -1,33 +1,57 @@
 "use client";
 
-import { useEffect } from "react";
-import { keepPlace } from "./trip-place";
+import { useEffect, useRef } from "react";
+import { isShown, shownPart } from "./shown-part";
+import { keepPlace, keptIn } from "./trip-place";
 
 /** Where a day counts as the one being read: just under the title strip. */
 const LINE_PX = 160;
 
+/** The days now at the reading line: several where they stand side by side. */
+function daysAtLine(): string[] {
+  const passed = [...document.querySelectorAll('[id^="day-"]')]
+    .filter(isShown)
+    .map((part) => ({
+      day: part.id.slice("day-".length),
+      top: Math.round(part.getBoundingClientRect().top),
+    }))
+    .filter(({ top }) => top <= LINE_PX);
+  const nearest = Math.max(...passed.map(({ top }) => top));
+  return passed.filter(({ top }) => top === nearest).map(({ day }) => day);
+}
+
 /**
  * For a page that lists the days below each other, each with the id
- * `day-2027-01-02`. It opens on the day in the address, and tells the frame
- * which day has been scrolled to.
+ * `day-2027-01-02`. It opens on the day it is given and tells the frame which
+ * day has been scrolled to. Coming back to it finds the page where it was.
  */
 export function DayKeeper({ tripId, day }: { tripId: string; day?: string }) {
+  /** What it opened on, and how far down it was when it was last on screen. */
+  const opened = useRef<{ day?: string }>(undefined);
+  const height = useRef(0);
+
   useEffect(() => {
-    if (day) document.getElementById(`day-${day}`)?.scrollIntoView();
+    if (opened.current?.day === day) {
+      window.scrollTo(0, height.current);
+      return;
+    }
+    opened.current = { day };
+    // A look named after the # is found by the page itself.
+    if (day && !window.location.hash) shownPart(`day-${day}`)?.scrollIntoView();
+    height.current = window.scrollY;
   }, [day]);
 
   useEffect(() => {
     let frame = 0;
     const look = () => {
       frame = 0;
-      const passed = [
-        ...document.querySelectorAll<HTMLElement>('[id^="day-"]'),
-      ].filter((section) => {
-        const { top, height } = section.getBoundingClientRect();
-        return height > 0 && top <= LINE_PX;
-      });
-      const id = passed.at(-1)?.id;
-      if (id) keepPlace(tripId, { day: id.slice("day-".length) });
+      // Where the page was put says nothing new: the last day of a list can
+      // lie too low to ever reach the line.
+      if (window.scrollY === height.current) return;
+      height.current = window.scrollY;
+      const days = daysAtLine();
+      if (days.length === 0 || days.includes(keptIn(tripId).day ?? "")) return;
+      keepPlace(tripId, { day: days[0] });
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(look);
