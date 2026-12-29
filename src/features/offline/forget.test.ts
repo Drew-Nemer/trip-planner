@@ -93,3 +93,25 @@ it("leaves ticks that the app never got, and only those", async () => {
     "ticks-theirs",
   ]);
 });
+
+it("leaves taps at checkout that the app never got, and only those", async () => {
+  const value = {
+    tripId: "trip",
+    day: "2027-01-02",
+    kind: "home",
+    place: "bed",
+    looked: true,
+  };
+  const at = Date.now();
+  const saved = new Date(at).toISOString();
+  localStorage.setItem(
+    "leaving-ours",
+    JSON.stringify({ a: { value, at, saved } }),
+  );
+  localStorage.setItem("leaving-theirs", JSON.stringify({ a: { value, at } }));
+  const { forgetTrips } = await import("./forget");
+  await forgetTrips(["ours", "theirs"]);
+  expect(left().filter((name) => name.startsWith("leaving-"))).toEqual([
+    "leaving-theirs",
+  ]);
+});

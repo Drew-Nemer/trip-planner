@@ -28,6 +28,7 @@ import {
   tightWords,
   troubleWords,
 } from "./late-words";
+import { RUNNING_LATE_ID } from "./open";
 
 const MINUTES = [10, 15, 20, 30, 45, 60];
 const USUAL = 15;
@@ -55,6 +56,7 @@ export function RunningLate({
   return (
     <>
       <button
+        id={RUNNING_LATE_ID}
         type="button"
         onClick={open}
         aria-label={short ? "Running late?" : undefined}
