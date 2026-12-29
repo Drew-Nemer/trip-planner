@@ -37,7 +37,7 @@ const COLOR: RegExp = words(
 const PRINT: Wording = {
   rank: 20,
   find: words(
-    "argyle|houndstooth|dogtooth|gingham|checkerboard|checkered|checked|(pin|chalk|banker)[- ]?strip(ed?|es)|breton( stripes?)?|strip(ed?|es|y)|plaid|tartan|polka[- ]dots?|polka[- ]dotted|dott(ed|y)|dots|spott(ed|y)|floral|flowery|botanical|ditsy|((zebra|tiger|snake|cow|leopard|cheetah|jaguar|animal|python|dalmatian|camo|camouflage)([- ]?(print|skin))?)",
+    "argyle|fair[- ]?isle|nordic|icelandic|houndstooth|dogtooth|gingham|checkerboard|checkered|checked|(pin|chalk|banker)[- ]?strip(ed?|es)|breton( stripes?)?|strip(ed?|es|y)|plaid|tartan|polka[- ]dots?|polka[- ]dotted|dott(ed|y)|dots|spott(ed|y)|floral|flowery|botanical|ditsy|((zebra|tiger|snake|cow|leopard|cheetah|jaguar|animal|python|dalmatian|camo|camouflage)([- ]?(print|skin))?)",
   ),
   say: {
     stripes: "striped",
@@ -46,6 +46,7 @@ const PRINT: Wording = {
     gingham: "gingham",
     houndstooth: "houndstooth",
     argyle: "argyle",
+    fairisle: "Fair Isle",
     dots: "polka dot",
     floral: "floral",
     animal: "leopard print",

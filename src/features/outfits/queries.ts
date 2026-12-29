@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { byTime } from "@/features/itinerary/days";
 import type { Activity, Outfit, PackingItem } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { isWornIn, type Mark, shownChoice } from "./choices";
@@ -53,7 +54,7 @@ export const getOutfitLinks = cache(
     const [plans, pieces] = await Promise.all([
       client
         .from("activities")
-        .select("id, title, day, start_time")
+        .select("id, title, day, start_time, place_at, created_at")
         .in(
           "id",
           activities
@@ -121,11 +122,7 @@ export function buildOutfitViews(
       plans: links.activities
         .filter((link) => link.outfit_id === outfit.id)
         .flatMap((link) => activitiesById.get(link.activity_id) ?? [])
-        .sort(
-          (a, b) =>
-            a.day.localeCompare(b.day) ||
-            (a.start_time ?? "").localeCompare(b.start_time ?? ""),
-        ),
+        .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b)),
     };
   });
 }

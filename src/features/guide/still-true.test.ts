@@ -45,7 +45,6 @@ const NAMES = [
   "Add this trip to my calendar",
   "Undo",
   "Unlock",
-  "Name, plans and notes",
   "One day",
   "Delete",
   "Each of us",

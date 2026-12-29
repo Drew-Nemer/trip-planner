@@ -8,12 +8,23 @@ import { saved } from "@/components/save-failed";
 import type { Bag, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { bringBag, deleteBag, leaveBagBehind, makeBag } from "./actions";
-import { BAG_KINDS, type BagKind, bagOwner, TO_CARRY } from "./bags";
+import {
+  BAG_KINDS,
+  type BagKind,
+  bagOwner,
+  ORGANIZERS,
+  TO_CARRY,
+} from "./bags";
 import { BagPicture, standingHeight } from "./room/bag-picture";
 import { usePacking } from "./selection";
 
 const NAME =
   "line-clamp-2 text-sm leading-[1.15] font-semibold text-balance break-words";
+
+const HEADING = "mt-3.5 pl-1.5 text-[15px] font-bold";
+
+/** The small bags that are not among the ones to carry already. */
+const SMALL = ORGANIZERS.filter((kind) => kind !== "toiletry");
 
 /** "Add a bag" on the packing page: one of theirs, or a new one. */
 export function AddBag({ people }: { people: Person[] }) {
@@ -82,6 +93,12 @@ export function BagChoices({
       });
     });
 
+  const makeOne = (kind: BagKind, event: MouseEvent<HTMLElement>) =>
+    add(event, async () => {
+      const bag = await makeBag(spaceKey, trip?.id ?? null, kind);
+      return { name: bag.name, undo: () => deleteBag(spaceKey, bag.id) };
+    });
+
   return (
     <>
       {trip && trip.more.length > 0 && (
@@ -116,19 +133,17 @@ export function BagChoices({
               </li>
             ))}
           </ul>
-          <h3 className="mt-3.5 pl-1.5 text-[15px] font-bold">A new one</h3>
+          <h3 className={HEADING}>A new one</h3>
         </>
       )}
-      <Kinds
-        kinds={TO_CARRY}
-        disabled={isPending}
-        onPick={(kind, event) =>
-          add(event, async () => {
-            const bag = await makeBag(spaceKey, trip?.id ?? null, kind);
-            return { name: bag.name, undo: () => deleteBag(spaceKey, bag.id) };
-          })
-        }
-      />
+      <Kinds kinds={TO_CARRY} disabled={isPending} onPick={makeOne} />
+      {/* On a trip a small bag is added inside the open one it goes in. */}
+      {!trip && (
+        <>
+          <h3 className={HEADING}>Small bags</h3>
+          <Kinds kinds={SMALL} areSmall disabled={isPending} onPick={makeOne} />
+        </>
+      )}
     </>
   );
 }
@@ -136,17 +151,25 @@ export function BagChoices({
 /** Kinds of bag to choose from, each drawn. */
 export function Kinds({
   kinds,
+  areSmall = false,
   chosen,
   disabled,
   onPick,
 }: {
   kinds: readonly BagKind[];
+  /** All of them low, so they stand closer together. */
+  areSmall?: boolean;
   chosen?: BagKind;
   disabled?: boolean;
   onPick: (kind: BagKind, event: MouseEvent<HTMLElement>) => void;
 }) {
   return (
-    <ul className="mt-1 grid grid-cols-4 gap-1">
+    <ul
+      className={cn(
+        "mt-1 grid gap-1",
+        areSmall ? "grid-cols-5" : "grid-cols-4",
+      )}
+    >
       {kinds.map((kind) => (
         <li key={kind} className="min-w-0">
           <button
@@ -156,7 +179,12 @@ export function Kinds({
             disabled={disabled}
             onClick={(event) => onPick(kind, event)}
           >
-            <span className="mb-1 grid h-19 place-items-end justify-items-center">
+            <span
+              className={cn(
+                "mb-1 grid place-items-end justify-items-center",
+                areSmall ? "h-11" : "h-19",
+              )}
+            >
               <Standing bag={{ kind, color: null }} carryOn={68} />
             </span>
             <span className={cn(NAME, "min-h-7.5 text-[13px] tracking-tight")}>

@@ -1,92 +1,146 @@
 "use client";
 
-import { Plus } from "lucide-react";
-import { type ReactNode, useState, useTransition } from "react";
-import { ActionForm } from "@/components/action-form";
-import { Field } from "@/components/field";
-import { saved } from "@/components/save-failed";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { frost } from "@/components/kit/day/frost";
+import { useFormSave } from "@/components/use-form-save";
+import {
+  CrowdRow,
+  NamePlate,
+  PLATE_FIELD,
+  Someone,
+} from "@/features/first-look/crowd-row";
+import { SCENE_BUTTON, SCENE_QUIET } from "@/features/first-look/scene-page";
+import { SomeoneNew } from "@/features/first-look/someone-new";
 import type { ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
+import { NEW_GUEST } from "./guest";
 
-const TILE =
-  "press flex w-full cursor-pointer flex-col items-center gap-2 rounded-2xl text-center disabled:cursor-default";
-
-/** "Which one is you?": everyone's figure by name, and room for one more. */
+/**
+ * "Which one is you?": a tap brings you to the front, and one button opens
+ * the trip. The form sends `who`, `name` for someone new, and `how`.
+ */
 export function WhichOne({
   people,
-  onPick,
-  onNew,
+  guest,
+  google,
+  onJoin,
 }: {
-  /** Each person with their figure, already drawn. */
+  /** Everyone there, with their figure already drawn. */
   people: { id: string; name: string; figure: ReactNode }[];
-  onPick: (personId: string) => Promise<unknown>;
-  onNew: (formData: FormData) => Promise<ActionResult>;
+  /** Whom the invite is for, when it says so. */
+  guest: string | null;
+  /** Whether signing in with Google can be offered. */
+  google: boolean;
+  onJoin: (formData: FormData) => Promise<ActionResult>;
 }) {
-  const [picking, startPicking] = useTransition();
-  const [picked, setPicked] = useState<string>();
-  // With only whoever sent the link here, the guest is always someone else.
-  const [asking, setAsking] = useState(people.length < 2);
+  const { pending, error, setError, onSubmit } = useFormSave(onJoin);
+  const [who, setWho] = useState(guest);
+  const isNew = who === NEW_GUEST;
+  const choice = (id: string, label: string) => (
+    <input
+      type="radio"
+      name="who"
+      value={id}
+      className="sr-only"
+      aria-label={label}
+      checked={who === id}
+      onChange={() => {
+        setWho(id);
+        setError(null);
+      }}
+    />
+  );
+
+  function join(event: FormEvent<HTMLFormElement>) {
+    const field = event.currentTarget.elements.namedItem("name");
+    if (!(field instanceof HTMLInputElement) || field.value.trim()) {
+      return onSubmit(event);
+    }
+    event.preventDefault();
+    setError("Type your first name, or tap yourself above.");
+    field.focus();
+  }
 
   return (
-    <>
-      <ul className="grid grid-cols-3 gap-3">
-        {people.map(({ id, name, figure }) => (
-          <li key={id}>
-            <button
-              type="button"
-              className={cn(TILE, picking && picked !== id && "opacity-40")}
-              disabled={picking}
-              onClick={() => {
-                setPicked(id);
-                startPicking(async () => {
-                  await saved(() => onPick(id));
-                });
-              }}
-            >
-              {figure}
-              <span className="as-typed w-full truncate font-semibold">
-                {name}
-              </span>
-            </button>
-          </li>
-        ))}
-        {!asking && (
-          <li>
-            <button
-              type="button"
-              className={TILE}
-              disabled={picking}
-              onClick={() => setAsking(true)}
-            >
-              <span className="grid h-40 w-full place-items-center rounded-2xl border border-dashed border-input text-muted-foreground">
-                <Plus className="size-6" aria-hidden />
-              </span>
-              <span className="text-sm text-muted-foreground">
-                Someone else
-              </span>
-            </button>
-          </li>
-        )}
-      </ul>
-      {asking && (
-        <ActionForm
-          action={onNew}
-          submitLabel="That’s me"
-          className="mt-6 space-y-4"
-        >
-          <Field label="Someone else? Your first name">
-            <input
-              name="name"
-              className="input"
-              required
-              maxLength={40}
-              autoComplete="given-name"
-              // biome-ignore lint/a11y/noAutofocus: they have just asked to type it
-              autoFocus={people.length > 1}
+    <form noValidate onSubmit={join} className="flex flex-1 flex-col">
+      <fieldset disabled={pending} className="contents">
+        <legend className="sr-only">Which one is you?</legend>
+        <CrowdRow count={people.length + 1} apart={130} stepForward>
+          {people.map(({ id, name, figure }) => (
+            <Someone
+              key={id}
+              front={who === id}
+              figure={figure}
+              choice={choice(id, name)}
+              plate={
+                <NamePlate chosen={who === id}>
+                  {who === id ? `I’m ${name}` : name}
+                </NamePlate>
+              }
             />
-          </Field>
-        </ActionForm>
-      )}
-    </>
+          ))}
+          <Someone
+            front={isNew}
+            figure={<SomeoneNew tall={300} />}
+            choice={choice(NEW_GUEST, "Someone else")}
+            plate={
+              isNew ? (
+                <input
+                  name="name"
+                  className={PLATE_FIELD}
+                  aria-label="Your first name"
+                  placeholder="Your name"
+                  required
+                  maxLength={40}
+                  autoComplete="given-name"
+                  enterKeyHint="go"
+                  // biome-ignore lint/a11y/noAutofocus: they have just asked to type it
+                  autoFocus={guest !== NEW_GUEST}
+                />
+              ) : (
+                <NamePlate>Someone else</NamePlate>
+              )
+            }
+          />
+        </CrowdRow>
+        <div className="px-3.5 pb-2">
+          {error && (
+            <p
+              role="alert"
+              className={cn(
+                frost("words"),
+                "mb-3 rounded-xl px-3.5 py-2 text-sm font-semibold text-clay",
+              )}
+            >
+              {error}
+            </p>
+          )}
+          {google ? (
+            <>
+              <button
+                type="submit"
+                name="how"
+                value="google"
+                className={SCENE_BUTTON}
+              >
+                {pending ? "One moment…" : "Continue with Google"}
+              </button>
+              <button
+                type="submit"
+                name="how"
+                value="open"
+                className={SCENE_QUIET}
+              >
+                Just open the trip
+              </button>
+            </>
+          ) : (
+            <button type="submit" className={SCENE_BUTTON}>
+              {pending ? "One moment…" : "Open the trip"}
+            </button>
+          )}
+        </div>
+      </fieldset>
+    </form>
   );
 }

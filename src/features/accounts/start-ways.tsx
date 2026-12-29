@@ -2,9 +2,9 @@ import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { ResumeLink } from "@/components/resume-link";
+import { ResumeLinks } from "@/components/resume-link";
 import { Sheet } from "@/components/sheet";
-import { startSpace, startSpaceWith } from "@/features/spaces/actions";
+import { startSpaceWith } from "@/features/spaces/actions";
 import { routes } from "@/lib/routes";
 import { continueWithGoogle, signOut } from "./actions";
 import { GoogleG } from "./google-g";
@@ -12,10 +12,11 @@ import { InviteLine } from "./invite-line";
 import { type Account, getAccount, googleSignInOn } from "./queries";
 import { SignInNotice } from "./sign-in-notice";
 import styles from "./start.module.css";
+import { StartPlanning } from "./start-planning";
 
 /**
  * The ways into the app, the likeliest first, which gets the black button:
- * the trips last open on this device, or else signing in with Google, or
+ * the trips opened on this device, or else signing in with Google, or
  * without it a fresh start. Nothing is filled in here: one tap makes a
  * household, and the first-time steps ask the rest.
  */
@@ -26,16 +27,16 @@ export async function StartWays() {
     <>
       <SignInNotice />
       <div className={styles.ways}>
-        <ResumeLink />
+        <ResumeLinks />
         {google && (
           <ActionButton action={continueWithGoogle} className="">
             <GoogleG />
             Continue with Google
           </ActionButton>
         )}
-        <ActionButton action={startSpace} className="">
+        <StartPlanning>
           {google ? "Start without an account" : "Start planning"}
-        </ActionButton>
+        </StartPlanning>
         <InviteLine />
       </div>
     </>
@@ -52,10 +53,10 @@ function SignedIn({ account }: { account: Account }) {
             <span className="as-typed truncate">{space.name}</span>
           </Link>
         ))}
+        {/* What this device opened without the account isn't lost either. */}
+        <ResumeLinks except={account.spaces.map((space) => space.access_key)} />
         {account.spaces.length === 0 ? (
-          <ActionButton action={startSpace} className="">
-            Start planning
-          </ActionButton>
+          <StartPlanning>Start planning</StartPlanning>
         ) : (
           <Sheet
             title="Plan with someone else"

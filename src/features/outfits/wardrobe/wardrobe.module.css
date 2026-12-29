@@ -42,7 +42,7 @@
 /* ---- One bay ------------------------------------------------------------ */
 
 .wardrobe {
-  container-type: inline-size;
+  container: wardrobe / inline-size;
 }
 /* One bay takes the drawing's 228 by itself. Beside each other, or next to
    the dressing room, they share out the screen, and the figures grow until
@@ -81,37 +81,41 @@
   --outside: calc(var(--frame-top) + 31px);
   --place: 0.47;
   --between: 4px;
-  --side: 110px;
+  --side: 121px;
   --letter: 7px;
   --around: 14px;
 }
+/* "Wednesday" ends before the ring around the first look begins. */
+.beside .day {
+  left: 15px;
+}
 .beside .dayName {
-  font-size: 22px;
+  font-size: 20px;
 }
 .beside .name .plate {
   padding-inline: 7px;
   font-size: 12.5px;
 }
-@container (width >= 47rem) {
+@container wardrobe (width >= 47rem) {
   .bays {
     --outside: calc(var(--frame-top) + var(--frame-bottom) + 2.75rem);
     --across: var(--across-m);
     --rows: var(--rows-m);
   }
 }
-@container (width >= 74rem) {
+@container wardrobe (width >= 74rem) {
   .bays {
     --across: var(--across-l);
     --rows: var(--rows-l);
   }
 }
-@container (width >= 105rem) {
+@container wardrobe (width >= 105rem) {
   .bays {
     --across: var(--across-xl);
     --rows: var(--rows-xl);
   }
 }
-@container (width >= 47rem) {
+@container wardrobe (width >= 47rem) {
   .bays {
     --bay-height: clamp(
       calc(202px + var(--edge)),
@@ -126,7 +130,7 @@
     min(calc((100dvh - var(--outside)) / var(--rows)), 400px)
   );
 }
-@container (width >= 47rem) {
+@container wardrobe (width >= 47rem) {
   .bays {
     --figure: clamp(
       179px,
@@ -156,7 +160,7 @@
 }
 /* With many days there are two bays next to each other, each with its day
    above the looks. */
-@container (width >= 31rem) {
+@container wardrobe (width >= 31rem) {
   .beside .bays[data-days="many"] {
     --across: 2;
     --rows: var(--rows-two);
@@ -301,6 +305,49 @@
   max-height: 70px;
   pointer-events: none;
 }
+/* What a look is for stands by its feet where the shelf has the room for it,
+   and else at the side. `--needs` is what the looks take (see `fit.ts`), so
+   `--spare` is what is left: from the width of a picture on, it fits. */
+.bay {
+  container: bay / inline-size;
+  --spare: calc(
+    100cqw -
+    var(--side) -
+    var(--post) -
+    12px -
+    var(--needs, 100cqw)
+  );
+}
+.atFeet {
+  --near: clamp(0px, (var(--spare) - 74px) * 999, 8px);
+  position: relative;
+  flex: none;
+  align-self: flex-end;
+  width: clamp(0px, (var(--spare) - 74px) * 999, 74px);
+  height: 74px;
+  margin: 0 calc(-1 * var(--between) - var(--near)) calc(var(--edge) - 4px) auto;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Not into its ring. */
+.atFeet:has(+ [data-dressing]) {
+  --near: clamp(-4px, (74px - var(--spare)) * 999, 0px);
+}
+.atFeet img {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  max-width: 74px;
+  height: auto;
+  max-height: 70px;
+}
+.atFeet + .stand {
+  margin-left: 0;
+}
+.object[data-spare] {
+  max-width: clamp(0px, (74px - var(--spare)) * 999, 78px);
+}
 
 /* ---- What stands on the shelf ------------------------------------------- */
 
@@ -336,6 +383,9 @@
   /* With room to spare its place is wider, so its name fits on one line. */
   flex: 1 0 max(calc(var(--figure) * var(--place)), var(--plate));
   max-width: max(calc(var(--figure) * 0.7), var(--plate));
+  /* It gives up a little where that saves a look from sliding out of view. */
+  flex-shrink: 1;
+  min-width: max(calc(var(--figure) * var(--place) - 10px), var(--plate) - 4px);
   height: 100%;
   /* They share out the shelf, and close up when it is full. */
   margin-inline: auto;
@@ -355,6 +405,11 @@
   flex-basis: max(
     calc(var(--figure) * 0.58 + 18px + (var(--figures) - 1) * var(--step)),
     var(--plate)
+  );
+  min-width: max(
+    calc(var(--figure) * 0.58 + 6px + (var(--figures) - 1) * var(--step)),
+    var(--plate) -
+    4px
   );
 }
 .look {
@@ -439,6 +494,36 @@
   object-position: bottom;
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+/* The plus where the first look goes: dashed, as where a plan is missing. */
+.first {
+  position: absolute;
+  bottom: calc(var(--under) + 2px);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: clamp(76px, calc(var(--figure) * 0.4), 104px);
+  height: clamp(84px, calc(var(--figure) * 0.48), 132px);
+  border: 2.5px dashed #5b1a3c;
+  border-radius: 20px;
+  background: rgb(255 250 246 / 0.4);
+  color: #5b1a3c;
+  transform: translateX(-50%);
+}
+.look:hover .first {
+  background: rgb(255 250 246 / 0.7);
+}
+/* On a narrow shelf it hangs under the day's name instead of beside it. */
+@container bay (width < 19rem) {
+  .row:has([data-first]) {
+    left: var(--post);
+    pointer-events: none;
+  }
+  .stand[data-first] .look {
+    top: 58px;
+    pointer-events: auto;
+  }
 }
 
 /* What is still to pack, by her shoulder. */
@@ -551,7 +636,7 @@
 .bay:has(.add) {
   --side: 142px;
 }
-@container (width >= 47rem) {
+@container wardrobe (width >= 47rem) {
   .bays:has(.add) {
     --place: 0.45;
     --figure: clamp(
@@ -592,7 +677,9 @@
 }
 .stand[data-told] {
   flex-grow: 0;
+  flex-shrink: 0;
   flex-basis: calc(var(--figure) * var(--place));
+  min-width: 0;
   margin-inline: 0 106px;
 }
 /* A long name goes on under the words, instead of pushing them away. */
@@ -607,12 +694,13 @@
 .stand[data-choices][data-told] {
   --step: calc(var(--figure) * 0.08);
   flex-basis: calc(var(--figure) * 0.58 + (var(--figures) - 1) * var(--step));
+  min-width: 0;
   margin-right: 86px;
 }
 .stand[data-choices] .told {
   width: 80px;
 }
-@container (width >= 47rem) {
+@container wardrobe (width >= 47rem) {
   .stand[data-choices][data-told] {
     --step: calc(var(--figure) * 0.145);
   }
@@ -649,10 +737,15 @@
 .stand[data-dressing]::before {
   content: "";
   position: absolute;
-  inset: calc(5px + var(--head)) -4px 3px;
+  inset: calc(5px + var(--head)) -4px 0;
   border: 3px solid var(--foreground);
   border-radius: 20px;
   background: rgb(255 250 246 / 0.36);
+}
+/* The ring goes all around, so its name is written straight on the shelf. */
+.stand[data-dressing] .plate {
+  background: none;
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

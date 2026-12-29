@@ -1,4 +1,6 @@
 import { type ReactNode, useId } from "react";
+import { ObjectPicture } from "@/features/packing/room/object-picture";
+import { objectNamed } from "@/features/packing/room/objects";
 import { GarmentPicture } from "../garment-picture/garment-picture";
 import { garmentShapeFor } from "../garment-picture/shapes";
 import type { CroquisSlot, Look, Shape } from "./croquis";
@@ -76,8 +78,8 @@ export function Swatch({ look, size = 40 }: { look: Look; size?: number }) {
 
 /**
  * The picture for a piece known only by its name and where it is worn, with
- * any changes a person made. What the figure does not draw falls back to a flat
- * drawing, and to the caller's own icon, or nothing, when there is none.
+ * any changes a person made. What the figure does not draw is shown as the small
+ * thing it is, else as a flat drawing, and falls back to the caller's own icon, or nothing, when there is none.
  */
 export function PiecePicture({
   name,
@@ -95,7 +97,7 @@ export function PiecePicture({
   size?: number;
   label?: string;
   className?: string;
-  /** Shown for a thing that has no drawing, such as a toothbrush. */
+  /** Shown for a thing that has no drawing, such as a corkscrew. */
   fallback?: ReactNode;
 }) {
   const look = lookWith(name, slot, changes);
@@ -103,6 +105,17 @@ export function PiecePicture({
     return (
       <LookPicture
         look={look}
+        size={size}
+        label={label}
+        className={className}
+      />
+    );
+  // A lipstick or a hairbrush looks here as it does in the bag.
+  const thing = objectNamed(name);
+  if (thing)
+    return (
+      <ObjectPicture
+        drawing={thing}
         size={size}
         label={label}
         className={className}

@@ -20,8 +20,9 @@ export function TodoRow({
   const owner = people.find((person) => person.id === todo.person_id);
 
   return (
-    <li className="flex items-center">
+    <li data-todo={todo.id} className="flex items-center">
       <TodoTick
+        id={todo.id}
         title={todo.title}
         isDone={todo.done}
         setDone={setTodoDone.bind(null, spaceKey, todo.id)}

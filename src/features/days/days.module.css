@@ -270,6 +270,40 @@
   cursor: pointer;
 }
 
+/* ---- While she is dressed here -------------------------------------------- */
+
+/* The dressing itself is in `dress-in-place.module.css`. Here everything
+   around her makes way: her own figure is the one in front, the plans slide
+   off, and the path leaves room for the rail under her. */
+.world[data-dressing] .day .path {
+  --below: calc(var(--frame-bottom) + 10rem);
+  --feet: calc(100cqh - var(--below));
+  --tall: calc(var(--feet) - var(--sky));
+  transform-origin: top;
+}
+.her[data-dressed] {
+  visibility: hidden;
+}
+.day[data-away] :is(.heading, .place) {
+  translate: -110cqw 0;
+}
+.day[data-away] .bagPhone {
+  translate: none;
+  opacity: 0;
+}
+.others[data-away] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heading,
+  .place,
+  .others {
+    transition:
+      translate 250ms cubic-bezier(0.3, 0.9, 0.4, 1),
+      opacity 200ms ease-out;
+  }
+}
+
 /* ---- Who else is coming --------------------------------------------------- */
 
 .others {

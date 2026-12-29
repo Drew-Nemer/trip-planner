@@ -75,6 +75,7 @@ export function NeedsPile({
   needs,
   today,
   sideBySide,
+  isAway,
   onPack,
 }: {
   spaceKey: string;
@@ -83,6 +84,8 @@ export function NeedsPile({
   needs: Need[];
   today: string;
   sideBySide: boolean;
+  /** She is being dressed: the closet's rail is where the pile was. */
+  isAway: boolean;
   onPack: (itemId: string, packed: boolean) => void;
 }) {
   const aside = useAside(trip.id);
@@ -113,13 +116,13 @@ export function NeedsPile({
   }, [needs]);
 
   useEffect(() => {
-    if (!isThere) return;
+    if (!isThere && !isAway) return;
     const page = document.documentElement.style;
     page.setProperty("--tray", ROOM);
     return () => {
       page.removeProperty("--tray");
     };
-  }, [isThere]);
+  }, [isThere, isAway]);
 
   // With the keyboard, on to the next card.
   useEffect(() => {
@@ -223,6 +226,8 @@ export function NeedsPile({
       ref={section}
       aria-label={`${shown.length} to do`}
       data-pile={isThere ? shown.length : undefined}
+      data-away={isAway ? "" : undefined}
+      inert={isAway}
       className={styles.pile}
       onClickCapture={({ detail }) => {
         // Pressed with a key, not with a finger or a mouse.

@@ -174,6 +174,53 @@ describe("plansToOffer", () => {
     expect(fresh.map((found) => found.start_time)).toEqual(["09:15"]);
   });
 
+  it("offers a booking again when its time moved, under the name it has", () => {
+    const { fresh, already } = plansToOffer(
+      [plan({ confirmation: "ABC123", start_time: "19:30" })],
+      around,
+      [
+        plan({
+          confirmation: "ABC123",
+          title: "Our dinner",
+          start_time: "19:00:00",
+        }),
+      ],
+    );
+    expect(fresh).toMatchObject([
+      { title: "Our dinner", start_time: "19:30", was: "19:00" },
+    ]);
+    expect(already).toBe(0);
+  });
+
+  it("goes by the newest email about a booking, not an older time", () => {
+    const { fresh, already } = plansToOffer(
+      [
+        plan({ confirmation: "ABC123", start_time: "19:30" }),
+        plan({ confirmation: "ABC123", start_time: "19:00" }),
+      ],
+      around,
+      [plan({ confirmation: "ABC123", start_time: "19:30:00" })],
+    );
+    expect(fresh).toEqual([]);
+    expect(already).toBe(1);
+  });
+
+  it("does not take the second flight of a day for the first one moved", () => {
+    const flight = (start_time: string) =>
+      plan({
+        title: "Flight to Boston",
+        start_time,
+        category: "travel",
+        confirmation: "QXRTKV",
+      });
+    const { fresh, already } = plansToOffer([flight("11:00")], around, [
+      flight("08:00:00"),
+      flight("11:00:00"),
+    ]);
+    expect(fresh).toEqual([]);
+    expect(already).toBe(1);
+  });
+
   it("puts what is found in the order it happens", () => {
     const { fresh } = plansToOffer(
       [
