@@ -25,7 +25,9 @@ const onPanels = (change: () => void) => {
 };
 
 const lift = (list: HTMLElement | null) => {
-  if (list?.showPopover && !list.matches(":popover-open")) list.showPopover();
+  // The panel in front may be on its way out, and then so is this.
+  if (!list?.isConnected || !list.showPopover) return;
+  if (!list.matches(":popover-open")) list.showPopover();
 };
 
 /**
