@@ -96,6 +96,18 @@ describe("reading what is typed", () => {
     expect(draft("Check out 11am Fri").until).toBeNull();
     expect(draft("Lodge Sun", { kind: "stay" }).until).toBeNull();
   });
+
+  it("is a booked stay when it was started from nights without a bed", () => {
+    const nights: Picks = { kind: "stay", until: SUN, status: "booked" };
+    expect(draft("Harbor Hotel 3pm", { ...nights, day: SAT })).toMatchObject({
+      title: "Harbor Hotel",
+      kind: "stay",
+      day: SAT,
+      until: SUN,
+      status: "booked",
+    });
+    expect(draft("Harbor Hotel", { ...nights, day: null }).status).toBe("idea");
+  });
 });
 
 describe("how long, when the line says it", () => {
