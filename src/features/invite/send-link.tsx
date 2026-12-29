@@ -42,17 +42,15 @@ export function SendLink({
     else await navigator.clipboard.writeText(`${text} ${url}`);
   }
 
+  const sends = name ? `Send ${name} the link` : "Send the link";
+  const copies = name ? `Copy ${name}’s invite` : "Copy the invite";
   return (
     <SendButton
       // Starts over when it learns what this device can do.
       key={String(shares)}
       className={SCENE_BUTTON}
       sentClassName={SCENE_BUTTON}
-      label={
-        shares
-          ? `Send ${name ?? ""} the link`.replace("  ", " ")
-          : `Copy ${name ? `${name}’s` : "the"} invite`
-      }
+      label={shares ? sends : copies}
       sendingLabel={shares ? "Sending" : "Copying"}
       sentLabel={shares ? "Sent" : "Copied, now paste it"}
       onSend={send}
