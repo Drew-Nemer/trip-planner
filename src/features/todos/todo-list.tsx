@@ -89,7 +89,7 @@ export function TodoList({
         scene={scene}
       >
         {children}
-        <div className={TODO_COLUMN}>
+        <div data-todo-list className={TODO_COLUMN}>
           <div className={`${frost("open")} rounded-3xl px-2 py-1`}>
             <ul className={LINES}>
               {openRows.map(({ row }) => row)}
