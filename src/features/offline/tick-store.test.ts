@@ -80,6 +80,39 @@ describe("sending the ticks a phone kept", () => {
     expect(waiting()).toHaveLength(0);
   });
 
+  // The line took three seconds for the first message and none for the next, so
+  // the app's clock seemed to be three seconds ahead, and then not at all.
+  it.each([
+    ["answered late", () => has(3000)],
+    ["never answered", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("lets an untick win over its tick, %s", async (_, end) => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+    let answer = () => {};
+    answers.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(end());
+        }),
+    );
+    answers.mockImplementation(async () => has());
+    store.tick("ours", ["coat"], true, "out");
+    await vi.waitFor(() => expect(answers).toHaveBeenCalled());
+    now.mockReturnValue(11_000);
+    store.tick("ours", ["coat"], false, "out");
+    const done = store.sendTicks("ours");
+    now.mockReturnValue(13_000);
+    answer();
+    await done;
+    expect(await store.sendTicks("ours")).toBe(true);
+    now.mockRestore();
+
+    const [first, second] = answers.mock.calls.map(([{ ticks }]) => ticks[0]);
+    expect(second.packed).toBe(false);
+    expect(ticks.madeAt(second.at, 0) > ticks.madeAt(first.at, 3000)).toBe(
+      true,
+    );
+  });
+
   it("waits when what answers is not the app, or the app has a fault", async () => {
     answers.mockResolvedValueOnce(new Response("<h1>Hotel Wi-Fi</h1>"));
     store.tick("ours", ["coat"], true, "out");
