@@ -121,6 +121,13 @@ export default function PrivacyPage() {
         </ReadingSection>
       )}
 
+      <ReadingSection title="If you add a screenshot of a booking">
+        <p>
+          Your phone reads the picture itself. The picture isn’t sent anywhere
+          and isn’t kept. Only the plan it finds is saved, once you add it.
+        </p>
+      </ReadingSection>
+
       <ReadingSection title="What stays on your phone">
         <p>
           A copy of your trips, so they open with no signal, the ticks you make

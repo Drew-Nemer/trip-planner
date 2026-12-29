@@ -30,7 +30,8 @@ export const clip = (text: string | null, max: number) =>
 export function findConfirmation(text: string): string | null {
   const label =
     /\b(?:confirmation|reservation|booking|record locator|itinerary|order|reference|conf\b\.?|pnr)(?![a-z])/gi;
-  const qualifier = "(?:number|code|no\\.?|num\\.?|id|locator|reference|ref)";
+  const qualifier =
+    "(?:number|code|no\\.?|num\\.?|id|locator|reference|ref\\.?)";
   // Each label is tried on its own, so "Order Confirmation #W482" is read
   // from "Confirmation" after "Order" turns out to be followed by a word.
   const afterLabels = [...text.matchAll(label)].map((match) =>
@@ -79,7 +80,8 @@ export function findPhone(text: string): string | null {
   const booking = digits(findConfirmation(text));
   const numbers = text.matchAll(
     // One from abroad starts with its country: "+33 1 40 00 01 42".
-    /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+[2-9]\d{0,2}(?:[ .()-]{0,2}\d){7,12}\b/g,
+    // The "1" that ends a postcode on the line above is no part of it.
+    /(?:(?<!\w)\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+[2-9]\d{0,2}(?:[ .()-]{0,2}\d){7,12}\b/g,
   );
   for (const [number] of numbers) {
     if (digits(number) !== booking) return number;
@@ -94,10 +96,12 @@ export const STATE =
 const STREET =
   "(?:Road|Rd|Street|St|Avenue(?: [A-Z]\\b(?! ?[a-z]))?|Ave|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Highway|Hwy|Route|Rte|Court|Ct|Place|Pl|Parkway|Pkwy|Trail|Trl|Square|Sq|Circle|Cir|Terrace|Turnpike|Pike|Plaza|Broadway)";
 
-// "9, rue Exemple, 75009 Paris", or the postcode on the line below.
+// "9, rue Exemple, 75009 Paris", or the postcode on the line below. In Quebec
+// "18 Chemin de l'Exemple, Mont-Tremblant, QC".
 const FRENCH_STREET =
-  /\b\d{1,4}(?: ?(?:bis|ter))?,? (?:[Rr]ue|[Aa]venue|[Bb]oulevard|[Pp]lace|[Qq]uai|[Ii]mpasse)(?: (?:d[eu]s?|la|les?|l'|d'|et|\p{Lu})[\p{L}'.-]*){1,7}/u;
-const FRENCH_TOWN = /^,?\s+\d{5} \p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)*/u;
+  /\b\d{1,4}(?: ?(?:bis|ter))?,? (?:[Rr]ue|[Aa]venue|[Bb]oulevard|[Pp]lace|[Qq]uai|[Ii]mpasse|[Cc]hemin|[Cc]ôte|[Rr]ang)(?: (?:d[eu]s?|la|les?|l'|d'|et|\p{Lu})[\p{L}'.-]*){1,7}/u;
+const FRENCH_TOWN =
+  /^,?\s+(?:\d{5} \p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)*|\p{Lu}[\p{L}'-]+(?: [\p{L}'-]+){0,4}, [A-Z]{2}\b(?: [A-Z]\d[A-Z] ?\d[A-Z]\d\b)?)/u;
 
 function findFrenchAddress(text: string): Found<string> | null {
   const street = FRENCH_STREET.exec(text);
