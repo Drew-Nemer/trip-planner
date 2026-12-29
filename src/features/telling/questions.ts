@@ -115,6 +115,10 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
     (what) => ({ ask: "when", what: what ?? "" }),
   ],
   [
+    asks(`is (.+?) (?:still )?at (?:\\d.*|noon|midnight)`),
+    (what) => ({ ask: "when", what: what ?? "" }),
+  ],
+  [
     asks(
       `where(?:${IS}| do(?:es)?| did)?(?: ${WE})? (?:put |have )?(.+?)(?: at)?|what${IS} the address (?:of|for) (.+?)`,
     ),

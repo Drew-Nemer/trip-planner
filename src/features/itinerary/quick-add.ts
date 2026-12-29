@@ -216,8 +216,9 @@ const WITH_MINUTES = new RegExp(`${LEAD}\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b`);
 const NAMED = /(?:(?:\b(?:at|by)\b|@)\s*)?\b(noon|midday|midnight)\b/i;
 const NAMED_END =
   /(?<=(?:-|–|—|\bto|\buntil|\btill)\s*)\b(?:noon|midday|midnight)\b|\b(?:noon|midday)\b(?=\s*(?:-|–|—|to\b|until\b|till\b)\s*\d)/gi;
-/** A bare hour counts only after "at" or "by", at the end: "Spa at 4". */
-const BARE_HOUR = /(?:\b(?:at|by)\b|@)\s*(1[0-2]|[1-9])(?=\s*(?:$|[,;?]))/i;
+/** A bare hour counts only after "at" or "by": "Spa at 4", "dinner at 7 with Sam". */
+const BARE_HOUR =
+  /(?:\b(?:at|by)\b|@)\s*(1[0-2]|[1-9])(?=\s*(?:$|[,;?])|\s+(?:with|for|at|in|near)\s+\S)/i;
 /**
  * A meal says enough for a bare hour that it can be at: "Dinner with Lee 7",
  * "brunch 11 with Sam". "Dinner for 7" and "Dinner 6 courses" are no times.

@@ -147,6 +147,13 @@ describe("plans", () => {
     ["change skating to snowshoeing", ["Skating: title Snowshoeing"]],
     ["move the spa to the 20th of June", ["? Jun 20 isn’t on this trip."]],
     ["move the spa to Wednesday at 2", ["? Wednesday isn’t on this trip."]],
+    ["Can we push Saturday's dinner to eight?", ["Dinner: start_time 20:00"]],
+    // However it is said, a sentence never becomes the name of a dinner.
+    [
+      "We were hoping dinner could be at 8",
+      ["Dinner at Doc Ponds: start_time 20:00, end_time 22:00"],
+    ],
+    ["nap before dinner Friday at 5", ["new Nap before dinner, 05, 17:00"]],
     ["the spa is booked for 11", ["Spa: status booked, start_time 11:00"]],
     ["dinner at Doc Ponds is confirmed", ["? Booked already."]],
     ["cancel the spa", ["off Spa 06"]],
@@ -158,6 +165,16 @@ describe("plans", () => {
     ["I need to cancel the spa", ["todo Cancel the spa | off Spa 06"]],
   ])("changes: %s", (text, expected) => {
     expect(tell(text)).toEqual(expected);
+  });
+
+  it("takes the last hour that was said", () => {
+    expect(tell("Museum Sunday at ten, wait no make that eleven")).toEqual([
+      "new Museum, 07, 11:00",
+    ]);
+    expect(tell("Move the spa to 2, no, 3")).toEqual(["Spa: start_time 15:00"]);
+    expect(tell("Drive home Monday, no Sunday")).toEqual([
+      "new Drive home, 07, at the home",
+    ]);
   });
 
   it("follows “it” back to what was just said", () => {

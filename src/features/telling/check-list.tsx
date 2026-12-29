@@ -253,9 +253,10 @@ export function CheckList({
         disabled={isSaving || kept.length === 0}
         onClick={() => {
           if (questions === 0) return save();
+          const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
           list.current?.children[rows.findIndex(isAsking)]?.scrollIntoView({
             block: "center",
-            behavior: "smooth",
+            behavior: calm ? "auto" : "smooth",
           });
         }}
         className="press sticky bottom-0 min-h-13 shrink-0 cursor-pointer rounded-[1.1875rem] bg-primary font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default data-waiting:border data-waiting:border-input data-waiting:bg-paper data-waiting:text-foreground"
