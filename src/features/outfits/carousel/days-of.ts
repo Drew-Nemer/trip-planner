@@ -4,6 +4,7 @@ import { landOn, landsOf } from "@/features/pictures/lands";
 import { sunTimes } from "@/features/sky/sun";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getSkyPlace } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import type { Activity, Stop, Trip } from "@/lib/database.types";
 
 /** Where the trip is on each of its days: its land, and when the sun is up. */
@@ -20,7 +21,7 @@ export async function daysOf(
     activities.map(({ location }) => townIn(location)).find(Boolean);
   const [sky, ...found] = await Promise.all([
     somewhere ? getSkyPlace(somewhere) : null,
-    ...legs.map(({ stop }) => getSkyPlace(stop.place)),
+    ...legs.map(({ stop }) => getSkyPlace(townFor(stop.place, activities))),
   ]);
   const lands = landsOf({ trip, stops, plans: activities });
   return (day: string | null) => {
