@@ -11,7 +11,8 @@
 /**
  * The screens a step can be on. The first four are all Trip: the path or
  * whichever look is open, the calendar at one day (which is the day list), the
- * calendar with days side by side, and Overview.
+ * calendar with days side by side, and Overview. "path" is for a step that
+ * only makes sense on the path itself.
  */
 export const AREAS = [
   "trip",
@@ -21,6 +22,7 @@ export const AREAS = [
   "outfits",
   "packing",
   "todos",
+  "path",
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -52,6 +54,8 @@ export const MARKERS = [
   "plan-view",
   /** The two magnifiers beside them, or at the bottom of a phone. */
   "plan-zoom",
+  /** The strip of little pictures under the path: the trip in order. */
+  "path-strip",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** "+ Look" at the top of Outfits. */
@@ -325,7 +329,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-view",
         area: "trip",
         title: "Path or Calendar",
-        body: "Tap the other one to switch. Path strings your plans along a trail, and Calendar lines them up by the hour.",
+        body: "Tap the other one to switch. Path is a road with a building for each plan, and Calendar lines them up by the hour.",
       },
       {
         target: "plan-zoom",
@@ -337,6 +341,30 @@ export const HOW_TOS: Guide[] = [
         area: "calendar",
         title: "Tap a free hour to add a plan",
         body: "The day and time are filled in, so a name is enough. If you type a time, like “Museum 2pm”, that one counts.",
+      },
+    ],
+  },
+  {
+    id: "walk-path",
+    title: "Walk through the trip",
+    summary: "What’s next, and what you’ll wear there",
+    group: "trip",
+    steps: [
+      {
+        target: "path-strip",
+        area: "path",
+        title: "Slide the little pictures",
+        body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
+      },
+      {
+        area: "path",
+        title: "Tap the picture in the middle",
+        body: "The plan you’re standing at opens. To walk to another one, tap its building on the road.",
+      },
+      {
+        area: "path",
+        title: "Tap someone to see their outfit",
+        body: "It opens what they’re wearing at that stop. You can also drag them along the road.",
       },
     ],
   },
@@ -727,6 +755,7 @@ function groupOf(area: Area): Guide["group"] {
     case "plan":
     case "calendar":
     case "overview":
+    case "path":
       return "trip";
     default:
       return area;
