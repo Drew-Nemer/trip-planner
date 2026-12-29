@@ -39,12 +39,14 @@ export function bringIntoView(el: HTMLElement): void {
   if (!sitsWell) el.scrollIntoView({ block: "center" });
 }
 
-/** Whether a panel is open or someone is in a field, so a note would interrupt. */
-export function isOccupied(): boolean {
+/**
+ * Whether there is a trip on screen to show around in: the path, with a plan
+ * on it. A new trip says itself what to do first, one day has no room for
+ * another line, and nothing is asked over an open panel.
+ */
+export function canOfferTour(): boolean {
   return (
-    document.querySelector("dialog[open]") !== null ||
-    document.activeElement?.matches(
-      "input, textarea, select, [contenteditable]",
-    ) === true
+    findTarget("path-strip") !== null &&
+    document.querySelector("dialog[open]") === null
   );
 }

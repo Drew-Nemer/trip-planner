@@ -97,6 +97,18 @@ export function ViewMenu({
   const list = state.view === "open" ? "list" : state.view;
 
   function listPicture() {
+    if (items.length === 0) {
+      return (
+        <span className="grid w-full gap-2.5 px-3">
+          {["w-4/5", "w-3/5", "w-full", "w-2/3"].map((width) => (
+            <span
+              key={width}
+              className={`h-2 rounded-full bg-foreground/15 ${width}`}
+            />
+          ))}
+        </span>
+      );
+    }
     return (
       <span className="grid w-full content-start gap-1.5 self-start p-2">
         {items.slice(0, 4).map((item) => (
@@ -221,7 +233,7 @@ export function ViewMenu({
               onPick={(who) => go({ who })}
             />
           )}
-          <div className="mt-1 border-t border-foreground/15 pt-1">
+          <div className="mt-1 border-t border-foreground/15 pt-1 empty:hidden">
             {items.length > 0 && (
               <button
                 type="button"

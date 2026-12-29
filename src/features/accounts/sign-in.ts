@@ -6,6 +6,9 @@ export const SIGN_IN_PATH = "/auth/callback";
 /** The cookie that holds the space being saved while its owner signs in. */
 export const PENDING_SPACE = "space-to-save";
 
+/** The cookie that holds what this device started before its first sign-in. */
+export const OWN_SPACES = "own-spaces";
+
 /** Added to an address when signing in did not finish, so the page can say. */
 export const SIGN_IN_FAILED = "sign-in";
 
@@ -54,6 +57,28 @@ export function readPendingSave(
       : { spaceKey: cookie, back: undefined };
   const key = typeof spaceKey === "string" ? spaceKeyIn(spaceKey) : null;
   return key ? { spaceKey: key, back: landingIn(key, back) } : null;
+}
+
+/** Hardly anyone has more than one, and a cookie holds only so much. */
+const MOST_OWN = 5;
+
+/** The cookie's value: the device's own households, by key. */
+export function ownSpaces(keys: unknown): string {
+  return JSON.stringify(Array.isArray(keys) ? keys.slice(0, MOST_OWN) : []);
+}
+
+/** Reads the cookie back, checking it again: a cookie can be changed. */
+export function readOwnSpaces(cookie: string | undefined): string[] {
+  if (!cookie) return [];
+  try {
+    const held: unknown = JSON.parse(cookie);
+    if (!Array.isArray(held)) return [];
+    return held
+      .slice(0, MOST_OWN)
+      .filter((key) => typeof key === "string" && spaceKeyIn(key) === key);
+  } catch {
+    return [];
+  }
 }
 
 /** An address with the notice that signing in did not finish. */

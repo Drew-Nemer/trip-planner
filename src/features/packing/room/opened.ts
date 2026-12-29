@@ -141,7 +141,7 @@ const DRAWINGS: Record<(typeof ORGANIZERS)[number], Drawing> = {
   },
 };
 
-/** An opened small bag in its own color, or null for one that packs bags. */
+/** An opened small bag in its own color, or null for any other. */
 export function openSmall(bag: Pick<Bag, "kind" | "color">) {
   const kind: BagKind = readKind(bag.kind);
   if (!(kind in DRAWINGS)) return null;

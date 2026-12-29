@@ -8,7 +8,7 @@ import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import type { ViewChoice } from "@/features/schedule/view-button";
 import { ViewLine } from "@/features/schedule/view-button";
 import { figureOf } from "@/features/spaces/avatar";
-import { TwoFaces } from "@/features/spaces/who-picker";
+import { TwoFaces } from "@/features/spaces/face";
 import type { Activity, Person } from "@/lib/database.types";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";

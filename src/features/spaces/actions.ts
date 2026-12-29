@@ -93,20 +93,15 @@ export async function setAvatar(
 /** Later trips get their drive the next time one of their plans changes. */
 const MOST_TRIPS = 4;
 
-const homePlace = z.object({ home: blankable(text(200)) });
+const homePlace = blankable(text(200));
 
 /**
  * Saves where the household's trips start from, or forgets it when left
  * blank. The drives from there are worked out afterwards, for the trips that
  * are not over yet.
  */
-export async function saveHome(
-  spaceKey: string,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = parseForm(homePlace, formData);
-  if ("failure" in parsed) return parsed.failure;
-  const { home } = parsed.data;
+export async function saveHome(spaceKey: string, words: string) {
+  const home = homePlace.parse(words);
   const space = await getSpace(spaceKey);
   if (home !== space.home) {
     unwrap(
@@ -137,5 +132,4 @@ export async function saveHome(
     });
   }
   refresh();
-  return ok;
 }

@@ -5,7 +5,9 @@ import { agreeOnMe } from "@/features/accounts/agree-on-me";
 import { readySpaces } from "@/features/accounts/ready-space";
 import { saveSpace } from "@/features/accounts/save";
 import {
+  OWN_SPACES,
   PENDING_SPACE,
+  readOwnSpaces,
   readPendingSave,
   SIGN_IN_PATH,
   signInFailedAt,
@@ -23,6 +25,8 @@ export async function GET(request: NextRequest) {
   const jar = await cookies();
   const pending = readPendingSave(jar.get(PENDING_SPACE)?.value);
   jar.delete({ name: PENDING_SPACE, path: SIGN_IN_PATH });
+  const own = readOwnSpaces(jar.get(OWN_SPACES)?.value);
+  jar.delete({ name: OWN_SPACES, path: SIGN_IN_PATH });
   const back = pending?.back ?? "/";
 
   const code = request.nextUrl.searchParams.get("code");
@@ -40,14 +44,16 @@ export async function GET(request: NextRequest) {
     redirect(back);
   }
 
-  // Signed in from the start page: straight to their trips. Someone new gets
-  // a household ready to use and the first-time steps; with several, the
-  // start page lists them. If that fails they are still signed in, and the
+  // Signed in from the start page: straight to their trips, the ones this
+  // device started included. Someone new gets a household ready to use and
+  // the first-time steps; with several, the start page lists them. If that fails they are still signed in, and the
   // start page says what to do.
-  const { keys, made } = await readySpaces(client, data.user).catch((fault) => {
-    console.error(fault);
-    return { keys: [], made: false };
-  });
+  const { keys, made } = await readySpaces(client, data.user, own).catch(
+    (fault) => {
+      console.error(fault);
+      return { keys: [], made: false };
+    },
+  );
   await agreeOnMe(client);
   if (keys.length !== 1) redirect("/");
   redirect(made ? routes.welcome(keys[0]) : routes.space(keys[0]));

@@ -15,11 +15,12 @@ export function nextMonth() {
 }
 
 /**
- * How Safari's engine words it when someone leaves while the app is still
- * fetching its next pages ahead of time. Nothing broke: the pages it names are
- * the app's own, and one that really fails answers 500, which counts below.
+ * How Safari's engine tells that a page asked its own server for something and
+ * was left before the answer came. Playwright hands it on as an error. The same
+ * words about any other address stay a fault.
  */
-const CUT_OFF = /[?&]_rsc=\S* due to access control checks\.$/;
+const LEFT_BEFORE_THE_ANSWER =
+  /^\/localhost:\d+\/\S* due to access control checks\.$/;
 
 /**
  * Someone who has never seen the app. They find things by the words and
@@ -33,7 +34,7 @@ export class Newcomer {
 
   constructor(readonly page: Page) {
     page.on("pageerror", ({ message }) => {
-      if (!CUT_OFF.test(message)) this.faults.push(message);
+      if (!LEFT_BEFORE_THE_ANSWER.test(message)) this.faults.push(message);
     });
     page.on("response", (answer) => {
       if (answer.status() >= 500)

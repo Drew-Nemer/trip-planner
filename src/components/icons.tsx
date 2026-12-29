@@ -535,7 +535,7 @@ const BY_NAME: [RegExp, LucideIcon][] = [
   // Underneath, before the clothes they share words with
   [/tights|pantyhose|panty ?hose|stockings?|hosiery|nylons/, Tights],
   [
-    /shapewear|spanx|bodysuit|body shaper|slip shorts?|waist trainer|\bslip\b(?! dress)/,
+    /shapewear|spanx|bodysuit|body shaper|slip shorts?|waist trainer|\bslip\b(?! (dress|skirt))/,
     Shapewear,
   ],
   [/\bbras?\b|bralette|nipple covers?|pasties/, Bra],
@@ -578,9 +578,9 @@ const BY_NAME: [RegExp, LucideIcon][] = [
   // Electronics, before "top" can claim a laptop
   [/charger|power bank|battery/, BatteryCharging],
   [/adapter|adaptor|\bplug\b|cable|\bcord\b/, Plug],
+  [/headphones|earbuds|airpods/, Headphones],
   [/phone/, Smartphone],
   [/laptop|computer|ipad|tablet/, Laptop],
-  [/headphones|earbuds|airpods/, Headphones],
   [/camera|gopro|tripod/, Camera],
   // Clothes
   [/\bdress(es)?\b(?! (shirt|pants|shoes|socks))|gown|jumpsuit|romper/, Dress],
@@ -615,6 +615,42 @@ const BY_NAME: [RegExp, LucideIcon][] = [
   [/pocket/, Pocket],
 ];
 
+/** Things to wear that a name ends on: a "cable knit sweater" is a sweater. */
+const WORN: LucideIcon[] = [
+  Sock,
+  Boot,
+  Heel,
+  Sneaker,
+  FlatShoe,
+  Sunglasses,
+  Glasses,
+  Beanie,
+  Hat,
+  Scarf,
+  Mitten,
+  Belt,
+  Dress,
+  Skirt,
+  Coat,
+  Sweater,
+  Pants,
+  Shirt,
+];
+const ENDS_ON = BY_NAME.filter(([, icon]) => WORN.includes(icon)).map(
+  ([words, icon]) => [new RegExp(`(?:${words.source})\\w*$`), icon] as const,
+);
+/** Unless an earlier word says more: a "bikini top" is for swimming. */
+const SAYS_MORE: LucideIcon[] = [
+  Swimsuit,
+  Moon,
+  TankTop,
+  Tights,
+  Shapewear,
+  Bra,
+  Underwear,
+  ShowerHead,
+];
+
 /**
  * The icon for something a person typed: a piece of clothing, a thing to
  * pack, a pet's supplies. `fallback` is what to show when nothing matches,
@@ -625,5 +661,9 @@ export function iconFor(
   fallback: LucideIcon = Package,
 ): LucideIcon {
   const text = name.toLowerCase();
-  return BY_NAME.find(([words]) => words.test(text))?.[1] ?? fallback;
+  const first = BY_NAME.find(([words]) => words.test(text))?.[1];
+  if (!first || SAYS_MORE.includes(first)) return first ?? fallback;
+  // "Heels for the bistro" are heels.
+  const itself = text.split(/ (?:for|with|in|of) |[,(]/)[0].trim();
+  return ENDS_ON.find(([words]) => words.test(itself))?.[1] ?? first;
 }

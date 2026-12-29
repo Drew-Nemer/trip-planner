@@ -210,10 +210,11 @@ export function BagList({
     />
   );
 
+  const isEmpty = all.length === 0 && !typing.open;
   return (
     <div className={styles.list} data-foot={selecting ? "picking" : "count"}>
-      <RoomPicture />
-      {all.length === 0 && !typing.open ? (
+      <RoomPicture bags={isEmpty} />
+      {isEmpty ? (
         empty
       ) : (
         <div className={cn(frost("open"), styles.sheet)}>
@@ -279,7 +280,7 @@ export function BagList({
         </div>
       )}
 
-      {!selecting && (
+      {!selecting && !isEmpty && (
         <div className={styles.foot}>
           <PackShelf
             count={

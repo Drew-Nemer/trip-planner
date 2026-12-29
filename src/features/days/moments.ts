@@ -1,10 +1,11 @@
-import { clock, isOver, type Now, type Stop } from "@/features/board/stops";
+import { isOver, type Now, type Stop } from "@/features/board/stops";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import type { On, Where } from "@/features/now/where";
 import { aheadOf, type DayFacts } from "@/features/now/where";
 import { isTheJourney } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { daysBetween, formatMonthDay } from "@/lib/dates";
+import { daysBetween, formatMonthDay, formatTime } from "@/lib/dates";
 
 /** One day of the trip, as its screen needs it. */
 export type TripDay = {
@@ -34,7 +35,10 @@ export type Moment = {
 const isFirm = ({ plan }: Stop) =>
   plan.status !== "idea" && plan.status !== "skipped";
 
-const timeOf = (stamp: Stamp) => clock(stamp.slice(11));
+const timeOf = (stamp: Stamp) => formatTime(stamp.slice(11, 16));
+/** "6:20", in a line under a time that says AM or PM, as wide as her hair allows. */
+const shortTimeOf = (stamp: Stamp) =>
+  `${Number(stamp.slice(11, 13)) % 12 || 12}:${stamp.slice(14, 16)}`;
 
 /** The part of an address that names the place: "Spruce Peak". */
 const placeName = (stop: Stop) => {
@@ -114,7 +118,12 @@ export function momentOf(
         ? untilWhen(during.stop.name, during.on)
         : null,
     lines: [
-      [placeName(heading), heading.time ? clock(heading.time) : "Any time"]
+      [
+        placeName(heading),
+        heading.time
+          ? formatTime(heading.time)
+          : (partOfDay(heading.plan) ?? "Any time"),
+      ]
         .filter(Boolean)
         .join(", "),
       over ? "Done" : whatToDo(heading, clockNow, facts),
@@ -137,19 +146,20 @@ function whatToDo(
       if (step === "leave") return "Time to leave";
       if (step === "on-the-way") return "On the way";
       if (next.readyAt && step !== "get-ready") {
-        return `Get ready from ${timeOf(next.readyAt)}`;
+        return `Get ready from ${shortTimeOf(next.readyAt)}`;
       }
       return next.leaveAt && next.leaveAt !== next.at
-        ? `Leave by ${timeOf(next.leaveAt)}`
+        ? `Leave by ${shortTimeOf(next.leaveAt)}`
         : null;
     }
     const now = onNow([stop], clockNow.where);
-    if (now) return now.on.isGuess ? "Now" : `Until ${timeOf(now.on.until)}`;
+    if (now)
+      return now.on.isGuess ? "Now" : `Until ${shortTimeOf(now.on.until)}`;
     return null;
   }
   if (stop.checkOut || !time || isTheJourney(plan)) return null;
   const { leaveAt } = aheadOf({ ...plan, start_time: time }, plans, timings);
-  return leaveAt && `Leave by ${timeOf(leaveAt)}`;
+  return leaveAt && `Leave by ${shortTimeOf(leaveAt)}`;
 }
 
 /** The same where there is room for a word or two: the day, seen from today. */

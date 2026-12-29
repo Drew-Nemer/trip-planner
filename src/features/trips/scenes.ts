@@ -12,10 +12,10 @@ import { forLeg, legOf } from "@/features/packing/leg";
 import { listPackingItems } from "@/features/packing/queries";
 import type { BuildingName } from "@/features/pictures/building-files";
 import { planBuilding } from "@/features/pictures/buildings";
-import { type Scene, sceneryFor } from "@/features/pictures/scenery";
+import { landsOf, sceneOfWhole } from "@/features/pictures/lands";
+import type { Scene } from "@/features/pictures/scenery";
 import { type Figure, figureOf } from "@/features/spaces/avatar";
-import { inOrder } from "@/features/stops/route";
-import type { Activity, Person, Stop, Trip } from "@/lib/database.types";
+import type { Person, Stop, Trip } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { firstLook, whoComes } from "./first-look";
 import { sortTrips } from "./order";
@@ -40,16 +40,6 @@ export type TripScene = Trip & {
 
 export type PastTrip = Trip & { scene: Scene };
 
-type Told = Pick<Activity, "title" | "location" | "status" | "category">;
-
-function sceneOf(trip: Trip, stops: Stop[], plans: Told[]): Scene {
-  return sceneryFor({
-    places: [trip.name, ...inOrder(stops).map(({ place }) => place)],
-    // The road there says nothing about the place.
-    plans: plans.filter(({ category }) => category !== "travel"),
-  })[0];
-}
-
 async function withPeople(
   spaceKey: string,
   trip: Trip,
@@ -68,7 +58,7 @@ async function withPeople(
   );
   return {
     ...trip,
-    scene: sceneOf(trip, stops, plans),
+    scene: sceneOfWhole(landsOf({ trip, stops, plans })),
     left: forLeg(items, legOf(trip)).filter(({ packed }) => !packed).length,
     stay: stay ? planBuilding(stay) : null,
     going: whoComes(people, plans).map((person) => {
@@ -134,7 +124,7 @@ export async function listTripScenes(
       ? []
       : client
           .from("activities")
-          .select("trip_id, title, location, status, category")
+          .select("trip_id, day, title, location, status, category")
           .in(
             "trip_id",
             past.map(({ id }) => id),
@@ -145,10 +135,12 @@ export async function listTripScenes(
     coming,
     past: past.map((trip) => ({
       ...trip,
-      scene: sceneOf(
-        trip,
-        stopsOf(trip),
-        told.filter(({ trip_id }) => trip_id === trip.id),
+      scene: sceneOfWhole(
+        landsOf({
+          trip,
+          stops: stopsOf(trip),
+          plans: told.filter(({ trip_id }) => trip_id === trip.id),
+        }),
       ),
     })),
   };

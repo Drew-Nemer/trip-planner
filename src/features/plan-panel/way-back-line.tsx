@@ -76,7 +76,7 @@ export function WayBackLine({
           className="-ml-0.5 size-[25px] shrink-0 object-contain"
         />
         <span className="min-w-0 text-[15px] leading-[20px] font-semibold">
-          <span className="as-typed block truncate">{words}</span>
+          <span className="as-typed line-clamp-2">{words}</span>
           <span className="block text-[13px] leading-[17px] font-bold text-[#302c7c]">
             Directions{time && `, ${time}`}
           </span>
@@ -86,13 +86,13 @@ export function WayBackLine({
         <button
           type="button"
           disabled={busy}
-          aria-label={`Add the way ${home ? "home" : `back to ${stayWord(to.name) ?? to.name}`} to the day`}
+          aria-label={`Add to day: the way ${home ? "home" : `back to ${stayWord(to.name) ?? to.name}`}`}
           className="press flex min-h-11 shrink-0 cursor-pointer items-center disabled:opacity-60"
           onClick={add}
         >
           <span className="flex h-9 items-center gap-1 rounded-[0.75rem] border-[1.5px] border-dashed border-[#302c7c]/55 px-3 text-sm font-bold text-[#302c7c]">
             <Plus className="size-4" strokeWidth={2.6} aria-hidden />
-            Add
+            Add to day
           </span>
         </button>
       )}

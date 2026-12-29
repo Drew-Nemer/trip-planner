@@ -23,7 +23,7 @@ import car from "@/features/pictures/standing/car.webp";
 import type { PetCare, PetKind } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { PET_CARE, PET_CARE_VALUES } from "./care";
-import { isAddedHere } from "./new-pet-form";
+import { isJustAdded } from "./just-added";
 import { PetPicture } from "./pet-picture";
 
 export type StandingPet = {
@@ -63,7 +63,7 @@ export function PetsStage({
   if (known !== pets) {
     setKnown(pets);
     const added = pets.find(
-      ({ id, name }) => isAddedHere(name) && !known.some((p) => p.id === id),
+      ({ id }) => isJustAdded(id) && !known.some((pet) => pet.id === id),
     );
     if (added) setPickedId(added.id);
   }

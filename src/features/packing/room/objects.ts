@@ -2,6 +2,7 @@ import type { StaticImageData } from "next/image";
 import { slotByName } from "@/features/outfits/garments";
 import type { PackingCategory } from "@/lib/database.types";
 import adapter from "./pictures/thing-adapter.webp";
+import backpack from "./pictures/thing-backpack.webp";
 import bandaids from "./pictures/thing-bandaids.webp";
 import blanket from "./pictures/thing-blanket.webp";
 import boardgame from "./pictures/thing-boardgame.webp";
@@ -93,6 +94,7 @@ export type ObjectDrawing = { image: StaticImageData; w: number; h: number };
 /** The drawings, all in one light. */
 const DRAWN = {
   adapter: { image: adapter, w: 56, h: 49 },
+  backpack: { image: backpack, w: 87, h: 88 },
   bandaids: { image: bandaids, w: 48, h: 37 },
   blanket: { image: blanket, w: 86, h: 72 },
   boardgame: { image: boardgame, w: 72, h: 56 },
@@ -247,6 +249,7 @@ const WORDS: [RegExp, keyof typeof DRAWN][] = [
   [/(sleep|eye)(ing)? ?mask/, "sleepmask"],
   [/ear ?plugs?/, "earplugs"],
   [/(travel|neck) ?pillow|\bpillow\b(?! ?case)/, "travelpillow"],
+  [/\bday ?-?pack|\bhiking pack|\bruck ?sack/, "backpack"],
   [/laundry|dirty clothes bag/, "laundrybag"],
   [/steamer|travel iron/, "steamer"],
   [/\blint\b/, "lintroller"],

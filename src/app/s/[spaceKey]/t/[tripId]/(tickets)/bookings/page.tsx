@@ -12,7 +12,6 @@ import {
 } from "@/features/bookings/bookings";
 import { BookingsList } from "@/features/bookings/bookings-list";
 import { KindPicture } from "@/features/bookings/kind-picture";
-import { nightScene } from "@/features/day-list/night";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { goersByName } from "@/features/itinerary/goers-by-name";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
@@ -20,7 +19,7 @@ import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { TripTools } from "@/features/navigation/trip-tools";
 import { listPhotos } from "@/features/photos/store";
-import { sceneryFor } from "@/features/pictures/scenery";
+import { landOn, landsOf, sceneOfWhole } from "@/features/pictures/lands";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { listPeople } from "@/features/spaces/queries";
@@ -72,6 +71,7 @@ export default async function BookingsPage({
   const { counts } = listBookings(plans, gaps, null);
   const byName = goersByName(people);
   const legs = layOutRoute(stops, eachDay(trip.start_date, trip.end_date));
+  const lands = landsOf({ trip, stops, plans });
   const missing = new Set(gaps.map(({ planId }) => planId));
   const shown = plans.filter((plan) => isBooking(plan) || missing.has(plan.id));
   const tickets = shown.map((plan): Ticket => {
@@ -88,15 +88,12 @@ export default async function BookingsPage({
       whose:
         who.length === 1 ? { name: first.name, avatar: first.avatar } : null,
       who: who.map(({ name }) => name),
-      scene: nightScene(leg, [trip.name], plans),
+      scene: landOn(lands, plan.day).scene,
       directions:
         to && directionsLink(null, to, reachedBy(plan, trip.travel_mode)),
     };
   });
-  const [scene] = sceneryFor({
-    places: [trip.name, ...stops.map(({ place }) => place)],
-    plans: plans.filter(({ category }) => category !== "travel"),
-  });
+  const scene = sceneOfWhole(lands);
 
   const everything = routes.bookings(spaceKey, tripId);
   return (

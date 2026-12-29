@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { shortClock } from "@/features/day-list/row-style";
 import { formatTime } from "@/lib/dates";
 import type { TrackStop } from "./track";
 
@@ -42,6 +41,7 @@ export function TimesLine({
       )}
       {stops.map(({ at, day, label, gap }, index) => {
         const last = index === stops.length - 1;
+        const [clock, half] = formatTime(at).split(" ");
         return (
           <span
             key={`${label}${at}`}
@@ -58,7 +58,8 @@ export function TimesLine({
             >
               <b className="block text-[22px] leading-[27px] font-extrabold whitespace-nowrap text-foreground tabular-nums">
                 {day && `${day} `}
-                {shortClock(at)}
+                {clock}
+                <span className="ml-0.75 text-[13.5px]">{half}</span>
               </b>
               <span className="as-typed line-clamp-2 break-words">{label}</span>
             </span>

@@ -35,14 +35,14 @@ export function useDays({
   /** The day in view, or the first of them. It changes half way. */
   at: number;
   awake: boolean;
-  /** Not turning just now. */
-  still: boolean;
+  /** The day it last came to rest on: while turning, the one before. */
+  restsOn: number;
   goTo: (index: number) => void;
 } {
   const days = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(opensOn);
   const [awake, setAwake] = useState(false);
-  const [still, setStill] = useState(true);
+  const [restsOn, setRestsOn] = useState(opensOn);
   const now = useRef(opensOn);
   const tell = useRef(move);
   useBrowserLayoutEffect(() => {
@@ -96,9 +96,8 @@ export function useDays({
     const moved = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(read);
-      setStill(false);
       clearTimeout(rest);
-      rest = setTimeout(() => setStill(true), STILL_MS);
+      rest = setTimeout(() => setRestsOn(now.current), STILL_MS);
     };
     // Turning the phone over changes a day's width, not the day.
     const resized = new ResizeObserver(() => jumpTo(now.current));
@@ -127,5 +126,5 @@ export function useDays({
     [calm, count, jumpTo],
   );
 
-  return { days, at, awake, still, goTo };
+  return { days, at, awake, restsOn, goTo };
 }

@@ -7,10 +7,10 @@ import { TitleBar } from "@/features/navigation/title-bar";
 import { bringPetsBack, setPetCare } from "@/features/pets/actions";
 import { petProgress, petsStanding, sitterMessage } from "@/features/pets/care";
 import { HouseNotes } from "@/features/pets/house-notes";
-import { NewPetForm } from "@/features/pets/new-pet-form";
 import { PetCareList } from "@/features/pets/pet-care-list";
+import { NewPet } from "@/features/pets/pet-kinds";
+import { AddPet, EditPet } from "@/features/pets/pet-panel";
 import { PetPicture } from "@/features/pets/pet-picture";
-import { AddPet, EditPet } from "@/features/pets/pet-sheets";
 import { PetsStage } from "@/features/pets/pets-stage";
 import { getPetCare } from "@/features/pets/queries";
 import { SendToSitter } from "@/features/pets/send-to-sitter";
@@ -70,7 +70,7 @@ export default async function PetsPage({
         tools={message && <SendToSitter message={message} />}
         add={
           <AddButton title="Add a pet">
-            <NewPetForm spaceKey={spaceKey} />
+            <NewPet spaceKey={spaceKey} />
           </AddButton>
         }
       />
@@ -91,6 +91,7 @@ export default async function PetsPage({
                 <EditPet
                   pet={view.pet}
                   spaceKey={spaceKey}
+                  opensWhenNew
                   triggerLabel={`Edit ${view.pet.name}`}
                   triggerClassName="press -mr-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-accent"
                   trigger={<Pencil className="size-4.5" aria-hidden />}
