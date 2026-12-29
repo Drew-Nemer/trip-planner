@@ -140,7 +140,7 @@ export function AddPanel(to: AddingTo) {
       setNear(on ?? days[0]);
       setNote(null);
       setHoldToPaste(false);
-      plan.open({ gap: asked.gap ?? null, day: asked.day }, words === "");
+      plan.open(asked, words === "");
       pack.open(asked);
     }
   }

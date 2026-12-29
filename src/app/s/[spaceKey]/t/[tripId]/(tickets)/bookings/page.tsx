@@ -15,7 +15,6 @@ import { KindPicture } from "@/features/bookings/kind-picture";
 import { addReadPlans } from "@/features/confirmations/actions";
 import { nightScene } from "@/features/day-list/night";
 import { CheckGmail } from "@/features/gmail/check-gmail";
-import { saveActivity } from "@/features/itinerary/actions";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { goersByName } from "@/features/itinerary/goers-by-name";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
@@ -163,9 +162,7 @@ export default async function BookingsPage({
             only={only}
             everything={everything}
             adding={{
-              tripMode: trip.travel_mode,
               onPaste: addReadPlans.bind(null, spaceKey, tripId),
-              onSave: saveActivity.bind(null, spaceKey, tripId, null),
               mail: <CheckGmail spaceKey={spaceKey} tripId={tripId} />,
             }}
             nowOnServer={now}
