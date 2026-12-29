@@ -13,10 +13,15 @@ const row = (over: Partial<OutfitRow> & { id: string }) =>
     ...over,
   }) as OutfitRow;
 
-const plans = [
-  { id: "dinner", title: "Dinner", day: "2027-01-02", start_time: "19:30" },
-  { id: "ski", title: "Ski", day: "2027-01-02", start_time: "09:30" },
-];
+const plan = (id: string, title: string, start_time: string | null) => ({
+  id,
+  title,
+  day: "2027-01-02",
+  start_time,
+  place_at: null as number | null,
+  created_at: "2026-12-01T00:00:00Z",
+});
+const plans = [plan("dinner", "Dinner", "19:30"), plan("ski", "Ski", "09:30")];
 const piece = (id: string, name: string) => ({
   id,
   name,
@@ -65,6 +70,24 @@ describe("what an outfit is called", () => {
       "Sat, Jan 2 · Evening",
       "New outfit",
     ]);
+  });
+
+  it("goes by the plan put first, also when that one has no time", () => {
+    const links = {
+      items: [],
+      activities: ["dinner", "swim", "nap"].map((activity_id) => ({
+        outfit_id: "a",
+        activity_id,
+      })),
+    };
+    const swim = { ...plan("swim", "Swim", null), place_at: 500 };
+    const nap = plan("nap", "Nap", null);
+    const [dinner] = plans;
+    const called = (some: typeof plans) =>
+      names([row({ id: "a" })], links, some, []);
+    expect(called([nap, dinner, swim])).toEqual(["Swim"]);
+    // One that was never put anywhere comes last.
+    expect(called([nap, dinner])).toEqual(["Dinner"]);
   });
 
   it("numbers two that one person could not tell apart", () => {
