@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
+import type { Stop } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   day,
@@ -132,7 +133,35 @@ export async function undoStop(
   refresh();
 }
 
-export async function deleteStop(spaceKey: string, stopId: string) {
-  unwrap(await db(spaceKey).from("stops").delete().eq("id", id.parse(stopId)));
+/** Hands back what it removed, so `restoreStop` can undo it. */
+export async function deleteStop(
+  spaceKey: string,
+  stopId: string,
+): Promise<Stop | null> {
+  const [removed] = unwrap(
+    await db(spaceKey)
+      .from("stops")
+      .delete()
+      .eq("id", id.parse(stopId))
+      .select(),
+  );
+  refresh();
+  return removed ?? null;
+}
+
+/** Undo: the stop comes back as it was. */
+export async function restoreStop(spaceKey: string, removed: Stop | null) {
+  if (!removed) return;
+  const trip = await getTrip(spaceKey, id.parse(removed.trip_id));
+  unwrap(
+    await db(spaceKey)
+      .from("stops")
+      .upsert({
+        ...stop.parse(removed),
+        id: id.parse(removed.id),
+        trip_id: trip.id,
+        space_id: trip.space_id,
+      }),
+  );
   refresh();
 }

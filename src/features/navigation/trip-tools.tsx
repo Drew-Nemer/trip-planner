@@ -1,15 +1,13 @@
 "use client";
 
-import { LayoutDashboard, ZoomIn, ZoomOut } from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import {
   type KindChoice,
   ViewButton,
   ViewKinds,
-  ViewLine,
 } from "@/features/schedule/view-button";
 import { ViewPicture } from "@/features/schedule/view-pictures";
 import { routes } from "@/lib/routes";
@@ -86,12 +84,6 @@ export function TripTools({
       >
         {kinds && <ViewKinds {...kinds} />}
         {children}
-        <DropdownMenuSeparator />
-        <ViewLine
-          picture={<LayoutDashboard />}
-          label="Overview"
-          href={routes.overview(spaceKey, tripId)}
-        />
       </ViewButton>
     </>
   );

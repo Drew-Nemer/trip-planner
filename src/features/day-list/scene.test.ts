@@ -136,6 +136,12 @@ describe("the line that marks now", () => {
     expect(rows[4]).toMatchObject({ key: "now", left: 90, after: "ski" });
   });
 
+  it("says nothing of the kind while two people are at different things", () => {
+    const ski = bar("ski", "09:30", "12:30");
+    const rows = withNow([{ ...ski, beside: ski }], at("11:00"));
+    expect(rows[1]).toMatchObject({ key: "now", left: null, after: "ski" });
+  });
+
   it("does not draw her twice", () => {
     const dressed = saturday.map((row) =>
       row.key === "ski" ? { ...(row as BarRow), standing: 1 } : row,
