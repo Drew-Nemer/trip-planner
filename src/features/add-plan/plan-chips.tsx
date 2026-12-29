@@ -115,7 +115,7 @@ export function PlanChips({
       <DayChip
         day={day}
         days={days}
-        none={isBooked ? undefined : "No day yet"}
+        none={isBooked && day ? undefined : "No day yet"}
         onPick={(picked) => onPick({ day: picked })}
       />
       {day !== null && (
@@ -192,17 +192,20 @@ export function PlanChips({
           onPick={(value) => onPick({ until: value })}
         />
       )}
-      {isBooked && (
-        <span className="inline-flex h-11 items-center rounded-2xl bg-[#d8efe8] px-3.5 text-[0.95rem] font-bold text-[#0f6b5c]">
-          Booked
-        </span>
-      )}
     </>
   );
 }
 
+export function BookedChip() {
+  return (
+    <span className="inline-flex h-11 items-center rounded-2xl bg-[#d8efe8] px-3.5 text-[0.95rem] font-bold text-[#0f6b5c]">
+      Booked
+    </span>
+  );
+}
+
 /** "8:10 to 11:35 AM", or "11:10 AM to 1:35 PM" across noon. */
-function fromTo(from: number, to: number) {
+export function fromTo(from: number, to: number) {
   const [start, end] = [from, to].map((at) => formatTime(toClock(at)));
   const [clock, half] = start.split(" ");
   return `${end.endsWith(half) ? clock : start} to ${end}`;

@@ -85,7 +85,9 @@ export function DayPage({
   fact,
   looks,
   who,
+  bag,
   bagOnWide,
+  late,
 }: {
   day: TripDay;
   index: number;
@@ -99,11 +101,15 @@ export function DayPage({
   fact: string;
   looks: Record<string, Look>;
   who: Traveller;
+  /** How much of what they pack is in. */
+  bag: { packed: number; total: number };
   bagOnWide: boolean;
+  /** What to do when they are behind, on the day it is today. */
+  late: ReactNode;
 }) {
   const openPlan = useOpenPlan();
   const startAdding = useStartAdding();
-  const { bag, links } = who;
+  const { links } = who;
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
   const look = wornOn(moment, looks);
@@ -188,6 +194,7 @@ export function DayPage({
             </>
           )}
         </div>
+        {late && <div className="mt-2">{late}</div>}
       </div>
 
       {earlier.map((stop, i) => (
@@ -223,7 +230,6 @@ export function DayPage({
             key={stop === "tonight" ? "tonight" : stop.id}
             className={styles.place}
             data-size={spot.size}
-            data-by-zoom={spot.size === "near" ? "" : undefined}
             data-open-plan={stop === "tonight" ? undefined : stop.plan.id}
             style={at(spot.x, spot.foot)}
           >
@@ -260,7 +266,6 @@ export function DayPage({
         <div
           className={cn(styles.place, !shape.own.onPhone && styles.onWide)}
           data-size={shape.own.spot.size}
-          data-by-zoom={shape.own.spot.x > DAY / 2 ? "" : undefined}
           data-open-plan={heading.plan.id}
           style={at(shape.own.spot.x, shape.own.spot.foot)}
         >
@@ -272,6 +277,7 @@ export function DayPage({
           <button
             type="button"
             aria-label={`Add a plan on ${name}`}
+            aria-haspopup="dialog"
             className={styles.empty}
             onClick={() => startAdding({ adds: "plan", day: day.day })}
           >
@@ -312,6 +318,7 @@ export function DayPage({
       {bagOnWide && shape.bagWide && (
         <div
           className={cn(styles.place, styles.bagWide)}
+          data-back={shape.bagWide.foot < 400 ? "" : undefined}
           style={at(shape.bagWide.x, shape.bagWide.foot)}
         >
           <BagCount {...bag} href={links.packing} />

@@ -38,6 +38,8 @@ import {
   toClock,
 } from "./row-style";
 import {
+  type Bar,
+  type BarRow,
   type LaidRow,
   laySky,
   type OpenRow,
@@ -78,6 +80,7 @@ export function DaySky({
   saysHow,
   above,
   night,
+  late,
   nowOnServer,
   children,
 }: {
@@ -96,6 +99,8 @@ export function DaySky({
   above?: ReactNode;
   /** The place they sleep in that night. */
   night: Night;
+  /** What to do when they are behind, on the line of now. */
+  late?: ReactNode;
   nowOnServer: Stamp | null;
   /** What stands on the land at the end of the day. */
   children?: ReactNode;
@@ -138,6 +143,7 @@ export function DaySky({
   const opens =
     inkOn(sun, sky.opens, opensAt) === "frost" ? opensAt : sky.opens;
   const wearing = lookWornBy(sky.rows, worn);
+  const leaving = pending ? `plan-${pending.id}` : null;
   const sunIn = today ? null : sunRow(sky.rows, sun);
   const [weekday, date] = name.split(", ");
 
@@ -192,14 +198,14 @@ export function DaySky({
             before={sky.rows[index - 1]}
             after={sky.rows[index + 1]}
             sun={sun}
-            over={isOver(row, past, now)}
+            over={isRowOver(row, past, now)}
             order={index}
             withSun={row.key === sunIn}
-            leaving={pending ? row.key === `plan-${pending.id}` : false}
+            leaving={row.key === leaving && !(row.type === "bar" && row.beside)}
             drop={open ? dropOn(row, day, past) : null}
           >
             {row.type === "now" ? (
-              <NowLine row={row} sun={sun} wearing={wearing} />
+              <NowLine row={row} sun={sun} wearing={wearing} late={late} />
             ) : row.type === "open" ? (
               <Open
                 row={row}
@@ -212,10 +218,14 @@ export function DaySky({
               />
             ) : row.type === "draft" && draft ? (
               <DraftBar draft={draft} />
-            ) : row.type === "bar" && row.moves && !isOver(row, past, now) ? (
-              <MovablePlan id={row.key.slice("plan-".length)}>
-                {nodes[row.key]}
-              </MovablePlan>
+            ) : row.type === "bar" ? (
+              <Bars
+                row={row}
+                nodes={nodes}
+                sun={sun}
+                now={now}
+                leaving={leaving}
+              />
             ) : (
               nodes[row.key]
             )}
@@ -291,10 +301,58 @@ const CLOUDS = [
   "-top-4 -right-2 w-21 opacity-60 md:right-[7%]",
 ];
 
-function isOver(row: LaidRow, past: number, now: Now | null): boolean {
+const isOver = ({ done, overAt }: Bar, now: Now | null): boolean =>
+  done || (now !== null && overAt !== null && overAt <= stampOf(now));
+
+/** Whether everything in a row is behind them. */
+function isRowOver(row: LaidRow, past: number, now: Now | null): boolean {
   if (row.type !== "bar") return past === Number.POSITIVE_INFINITY;
-  if (row.done) return true;
-  return now !== null && row.overAt !== null && row.overAt <= stampOf(now);
+  return isOver(row, now) && (!row.beside || isOver(row.beside, now));
+}
+
+/**
+ * The plan of a row, or two of them side by side when different people have
+ * something on in the same hour. Each half is over, and moves, by itself.
+ */
+function Bars({
+  row,
+  nodes,
+  sun,
+  now,
+  leaving,
+}: {
+  row: LaidRow & BarRow;
+  nodes: Record<string, ReactNode>;
+  sun: SunTimes;
+  now: Now | null;
+  /** The plan that was just picked up and put somewhere else. */
+  leaving: string | null;
+}) {
+  const draw = (bar: Bar) =>
+    bar.moves && !isOver(bar, now) ? (
+      <MovablePlan id={bar.key.slice("plan-".length)}>
+        {nodes[bar.key]}
+      </MovablePlan>
+    ) : (
+      nodes[bar.key]
+    );
+  if (!row.beside) return draw(row);
+  const dark = isDark(sun, (row.from + row.to) / 2) ? "" : undefined;
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {[row, row.beside].map((bar) => (
+        <div
+          key={bar.key}
+          id={bar.key}
+          data-over={isOver(bar, now) ? "" : undefined}
+          data-dark={dark}
+          className={`group/row grid min-w-0 grid-cols-1 scroll-mt-[calc(var(--frame-top)+3rem)] ${bar.key === leaving ? "opacity-35" : ""}`}
+        >
+          {draw(bar)}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** What she wears by now: for the last plan with a look, up to the line. */
@@ -374,21 +432,32 @@ function Row({
     row.type === "bar" &&
     row.standing > 0 &&
     (before?.type === "bar" || before?.type === "draft");
+  // With two side by side one of them stands in the middle, under any words.
+  const beside = row.type === "bar" ? row.beside : undefined;
+  const headroom =
+    beside && row.type === "bar" && row.standing + beside.standing > 0
+      ? "pt-5 md:pt-8"
+      : crowded
+        ? "pt-8"
+        : "";
 
   // The words of a line stop short of whoever stands on the bar under it.
-  const under = row.type === "line" && after?.type === "bar" && after.standing;
+  const under =
+    row.type === "line" &&
+    after?.type === "bar" &&
+    !after.beside &&
+    after.standing;
 
   return (
     <li
-      id={row.key.startsWith("plan-") ? row.key : undefined}
+      // Two side by side are each looked for on their own.
+      id={row.key.startsWith("plan-") && !beside ? row.key : undefined}
       data-row={row.type}
       data-over={over ? "" : undefined}
       data-dark={isDark(sun, middle) ? "" : undefined}
       data-frost={ink === "frost" ? "" : undefined}
       className={`group/row relative scroll-mt-[calc(var(--frame-top)+3rem)] ${
-        row.type === "bar" || row.type === "draft"
-          ? `py-1.25 ${crowded ? "pt-8" : ""}`
-          : ""
+        row.type === "bar" || row.type === "draft" ? `py-1.25 ${headroom}` : ""
       }`}
       style={{
         background: held
@@ -534,10 +603,12 @@ function NowLine({
   row,
   sun,
   wearing,
+  late,
 }: {
   row: LaidRow & Extract<SceneRow, { type: "now" }>;
   sun: SunTimes;
   wearing: string[];
+  late: ReactNode;
 }) {
   const bright = row.at >= sun.rise && row.at < sun.set - 30;
   const teal = bright ? "#0f766e" : "#5eead4";
@@ -545,16 +616,17 @@ function NowLine({
   return (
     <div
       id="now"
-      className={`relative ${stands ? "h-29" : bright ? "h-16" : "h-9"} mb-3 scroll-mt-(--frame-top)`}
+      className={`relative ${stands ? "h-29" : bright ? "h-16 has-[button]:h-18" : "h-9 has-[button]:h-18"} group/now mb-3 scroll-mt-(--frame-top)`}
     >
       {bright && (
         <Sun className={`left-[27%] ${stands ? "top-14" : "top-7"}`} />
       )}
       {stands && (
-        <span className="absolute bottom-0 left-[45%]">
+        <span className="absolute bottom-0 left-[45%] group-has-[button]/now:left-[52%]">
           <Stands outfits={wearing} className="h-22" />
         </span>
       )}
+      <span className="absolute bottom-7 left-0 z-1">{late}</span>
       <span className="absolute right-0 bottom-1.5 text-sm leading-5 font-extrabold group-data-frost/row:rounded-lg group-data-frost/row:bg-white/80 group-data-frost/row:px-1.5 group-data-frost/row:text-[#111114]">
         Now{row.left !== null && `, ${formatDrive(row.left)} left here`}
       </span>

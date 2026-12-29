@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { closeOnBack } from "@/components/back-closes";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { frost, Letter, PieceTile } from "@/components/kit/day";
 import { MENU_PANEL } from "@/components/kit/menu-style";
@@ -36,6 +37,8 @@ const LANDS = 620;
  */
 export function BagRail() {
   const { setBagOpen } = useRoom();
+  // The phone's Back shuts the bag, and the look stays.
+  useEffect(() => closeOnBack(() => setBagOpen(false)), [setBagOpen]);
   return (
     <DropTarget id="bag" takes="in" className="rounded-[22px]">
       <section
@@ -87,7 +90,10 @@ export function BagPanel({ children }: { children?: ReactNode }) {
   };
 
   const count = (
-    <span className="shrink-0 text-sm font-semibold text-muted-foreground tabular-nums">
+    <span
+      className={styles.count}
+      data-said={missing.length > 1 ? "" : undefined}
+    >
       {missing.length === 0
         ? `All ${inLook.length} in`
         : `${packed.length} of ${inLook.length} in`}
@@ -115,7 +121,11 @@ export function BagPanel({ children }: { children?: ReactNode }) {
         {missing.length + elsewhere.length > 0 && (
           <ul
             className={styles.beside}
-            data-many={missing.length + elsewhere.length > 2 ? "" : undefined}
+            data-many={
+              missing.length + elsewhere.length > 2
+                ? missing.length + elsewhere.length
+                : undefined
+            }
             aria-label="Not in this bag"
           >
             {[...missing, ...elsewhere].map((piece) => {
@@ -170,7 +180,7 @@ export function BagPanel({ children }: { children?: ReactNode }) {
             })}
           </ul>
         )}
-        <div className={styles.tray} data-bag>
+        <div className={styles.tray} data-bag data-gives>
           {/* biome-ignore lint/performance/noImgElement: a drawing that ships with the app */}
           <img src={smallCase(bag?.color).tray.src} alt="" draggable={false} />
           <div className={styles.trayInside}>

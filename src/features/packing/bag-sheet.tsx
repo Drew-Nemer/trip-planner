@@ -12,6 +12,7 @@ import {
   createBag,
   deleteBag,
   leaveBagBehind,
+  putBagIn,
   restoreItems,
   updateBag,
 } from "./actions";
@@ -21,13 +22,17 @@ import {
   BAG_KIND_VALUES,
   BAG_KINDS,
   type BagKind,
+  type BagOnTrip,
   bagHex,
   bagKind,
   bagOwner,
   guessBagKind,
+  insideOf,
+  isOrganizer,
   readKind,
+  standing,
 } from "./bags";
-import { usePacking } from "./selection";
+import { placeOf, usePacking } from "./selection";
 
 /** A bag's picture: its kind, drawn in its own colour. */
 export function BagIcon({
@@ -254,15 +259,17 @@ export function EditBag({
   children = <Pencil className="size-4" aria-hidden />,
   onGone,
 }: {
-  bag: Bag;
+  bag: BagOnTrip;
   people: Person[];
   className?: string;
   children?: ReactNode;
   /** Once it is not coming any more. */
   onGone?: () => void;
 }) {
-  const { spaceKey, tripId, items, run } = usePacking();
+  const { spaceKey, tripId, leg, items, bags, run } = usePacking();
   const inside = items.filter((item) => item.bag_id === bag.id);
+  const small = insideOf(bags, bag.id).map(({ id }) => id);
+  const around = bags.find((one) => one.id === bag.inside);
   return (
     <Sheet
       title="Edit bag"
@@ -288,6 +295,7 @@ export function EditBag({
       >
         <BagFields bag={bag} people={people} />
       </ActionForm>
+      {isOrganizer(bag) && <GoesIn bag={bag} />}
       <div className="mt-5 border-t border-border pt-4">
         <button
           type="button"
@@ -297,8 +305,13 @@ export function EditBag({
               `${bag.name} stays home`,
               () => leaveBagBehind(spaceKey, tripId, bag.id),
               async () => {
-                await bringBag(spaceKey, tripId, bag.id);
-                if (inside.length > 0) await restoreItems(spaceKey, inside);
+                await bringBag(spaceKey, tripId, bag.id, bag.inside);
+                if (small.length > 0) {
+                  await putBagIn(spaceKey, tripId, small, bag.id);
+                }
+                if (inside.length > 0) {
+                  await restoreItems(spaceKey, inside.map(placeOf), leg);
+                }
               },
             );
             event.currentTarget.closest("dialog")?.close();
@@ -310,9 +323,47 @@ export function EditBag({
         <p className="mt-1.5 text-xs text-muted-foreground">
           The bag stays saved for other trips.
           {inside.length > 0 &&
-            ` The ${inside.length} ${inside.length === 1 ? "thing" : "things"} in it for this trip go back to “not in a bag yet”.`}
+            ` The ${inside.length} ${inside.length === 1 ? "thing" : "things"} in it for this trip ${around ? `go in ${around.name}` : "go back to “not in a bag yet”"}.`}
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/** Which bag a small one lies in, or by itself. A tap does it, with Undo. */
+function GoesIn({ bag }: { bag: BagOnTrip }) {
+  const { spaceKey, tripId, bags, run } = usePacking();
+  const big = standing(bags).filter((one) => !isOrganizer(one));
+  if (big.length === 0) return null;
+  return (
+    <div className="mt-5 border-t border-border pt-4">
+      <p className="field-label">Goes in</p>
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {[...big, null].map((into) => {
+          const isHere = bag.inside === (into?.id ?? null);
+          return (
+            <button
+              key={into?.id ?? "alone"}
+              type="button"
+              aria-pressed={isHere}
+              className={`chip cursor-pointer ${isHere ? "chip-on" : ""}`}
+              onClick={(event) => {
+                event.currentTarget.closest("dialog")?.close();
+                if (isHere) return;
+                run(
+                  into
+                    ? `${bag.name} is in ${into.name}`
+                    : `${bag.name} goes by itself`,
+                  () => putBagIn(spaceKey, tripId, [bag.id], into?.id ?? null),
+                  () => putBagIn(spaceKey, tripId, [bag.id], bag.inside),
+                );
+              }}
+            >
+              <span className="as-typed">{into?.name ?? "By itself"}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

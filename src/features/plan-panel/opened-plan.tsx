@@ -3,6 +3,7 @@
 import {
   CalendarArrowUp,
   Check,
+  MapPin,
   Pencil,
   Plus,
   RedoDot,
@@ -17,6 +18,7 @@ import {
   type RefObject,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -33,12 +35,15 @@ import {
 } from "@/features/itinerary/change-plan";
 import { isTimeIn, wantsOutfit } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
+import { mapLink } from "@/features/itinerary/maps";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { usePhoto } from "@/features/photos/photo-buttons";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
+import { WhoGoes } from "@/features/who-goes/faces";
+import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
@@ -48,6 +53,7 @@ import {
   BookingPart,
   EditSide,
   GettingPart,
+  goersOfPlan,
   NamePart,
   NotePart,
   OwnPicture,
@@ -63,12 +69,14 @@ import { PeopleIn } from "./people-in";
 import { hasMap, PlanMap } from "./plan-map";
 import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
 import { PlanTicket, ticketWords } from "./plan-ticket";
+import { ProblemLine } from "./problem-line";
 import { PlanScene } from "./scene";
 import { type Slide, Slides } from "./slides";
 import { saidTimes, TimesLine } from "./times-line";
 import { howFar, planObject, trackFor } from "./track";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
-import { EditsProvider, usePlanEdits } from "./use-plan-edits";
+import { EditsProvider, typedIn, usePlanEdits } from "./use-plan-edits";
+import { WayBackLine } from "./way-back-line";
 import { WhenView } from "./when-view";
 
 /** Something that happens somewhere, so a missing place is worth a line. */
@@ -87,6 +95,7 @@ export function OpenedPlan({
   activities,
   trip,
   startsOn,
+  night,
   leaving,
   onClose,
 }: {
@@ -95,6 +104,8 @@ export function OpenedPlan({
   activities: Activity[];
   trip: TripFacts;
   startsOn: PanelView;
+  /** The night a stay was opened for. */
+  night: string | null;
   /** Filled in with what has to happen before the panel closes. */
   leaving: RefObject<LeavePlan | null>;
   onClose: () => void;
@@ -107,6 +118,10 @@ export function OpenedPlan({
   // The views gone through, so that Done goes back one step.
   const [path, setPath] = useState<PanelView[]>([startsOn]);
   const view = path[path.length - 1];
+  const editsHere = useMemo(
+    () => ({ ...edits, here: typedIn(plan.activity.id, view) }),
+    [edits, plan.activity.id, view],
+  );
   const card = useRef<HTMLDivElement>(null);
   const photo = usePhoto(trip.spaceKey, shown.id, plan.photo);
   const current = { ...plan, activity: shown };
@@ -130,10 +145,12 @@ export function OpenedPlan({
   };
   const back = async () => {
     if (!(await flush())) return;
-    if (path.length === 1) return onClose();
+    // The list of things to add has done its work once one of them is there.
+    const to = path.slice(0, path[path.length - 2] === "add" ? -2 : -1);
+    if (to.length === 0) return onClose();
     forget();
-    if (path[path.length - 2] === "plan") finish();
-    setPath((before) => before.slice(0, -1));
+    if (to[to.length - 1] === "plan") finish();
+    setPath(to);
   };
   useImperativeHandle(
     leaving,
@@ -153,6 +170,7 @@ export function OpenedPlan({
         activities={activities}
         trip={trip}
         photo={photo.shown}
+        night={night}
         act={act}
         onView={open}
         onClose={onClose}
@@ -209,7 +227,9 @@ export function OpenedPlan({
             <GettingPart plan={current} activity={shown} trip={trip} />
           )}
           {view === "booking" && <BookingPart activity={shown} trip={trip} />}
-          {view === "who" && <WhoPart activity={shown} trip={trip} />}
+          {view === "who" && (
+            <WhoPart plan={plan} activity={shown} trip={trip} />
+          )}
           {view === "picture" && <PicturePart activity={shown} photo={photo} />}
           {view === "outfits" && (
             <LooksPart activity={shown} worn={plan.worn} trip={trip} />
@@ -220,7 +240,7 @@ export function OpenedPlan({
   }
 
   return (
-    <EditsProvider value={edits}>
+    <EditsProvider value={editsHere}>
       <div
         ref={card}
         // Turns over between its two sides, and stays still within one.
@@ -246,6 +266,7 @@ function Front({
   activities,
   trip,
   photo,
+  night,
   act,
   onView,
   onClose,
@@ -254,6 +275,7 @@ function Front({
   activities: Activity[];
   trip: TripFacts;
   photo: string | null;
+  night: string | null;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
   onClose: () => void;
@@ -272,7 +294,10 @@ function Front({
   const over = past && !skipped;
   const settled = past || skipped;
 
-  const worn = trip.looks.filter((look) => plan.worn.includes(look.outfit.id));
+  const isWorn = wornAt(trip.people);
+  const worn = trip.looks.filter(
+    ({ outfit }) => plan.worn.includes(outfit.id) && isWorn(activity, outfit),
+  );
   const mine = worn.find((look) => look.outfit.person_id === trip.me);
   const [picked, setPicked] = useState<string | null>(null);
   const front =
@@ -326,6 +351,7 @@ function Front({
                 seen={seen}
                 over={settled}
                 today={now?.today ?? null}
+                night={night}
                 tripMode={trip.tripMode}
               />
             ),
@@ -446,19 +472,35 @@ function Front({
         </span>
       </Slides>
       <div className="px-4 pt-3.5 pb-4.5">
-        <h2 id="opened-plan" tabIndex={-1} className="flex outline-none">
-          {settled ? (
-            <PlanName title={activity.title} pale={skipped} />
-          ) : (
-            <button
-              type="button"
-              className="flex min-w-0 flex-1 cursor-pointer text-left"
-              onClick={() => onView("name")}
-            >
-              <PlanName title={activity.title} />
-            </button>
-          )}
-        </h2>
+        <div className="flex items-start gap-2">
+          <h2
+            id="opened-plan"
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 outline-none"
+          >
+            {settled ? (
+              <PlanName title={activity.title} pale={skipped} />
+            ) : (
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 cursor-pointer text-left"
+                onClick={() => onView("name")}
+              >
+                <PlanName title={activity.title} />
+              </button>
+            )}
+          </h2>
+          <WhoGoes
+            plan={activity}
+            people={trip.people}
+            goersOf={goersOfPlan(plan, trip)}
+            onChange={
+              settled ? undefined : (words, goers) => act(words, { goers })
+            }
+            onLast={(words) => run(words, async () => {})}
+            className="-my-1 -mr-1 max-w-1/2 shrink-0"
+          />
+        </div>
         {stops.length > 0 ? (
           settled ? (
             <div className="mt-2.5">
@@ -482,6 +524,15 @@ function Front({
             {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
           </QuietLine>
         )}
+        {!settled && plan.problem && (
+          <ProblemLine
+            key={plan.problem.key}
+            planId={activity.id}
+            problem={plan.problem}
+            trip={trip}
+            onView={onView}
+          />
+        )}
         {!settled && front && (
           <Clothes
             pieces={front.pieces}
@@ -497,11 +548,37 @@ function Front({
             onHave={() => act(`Got ${activity.entry}`, { entry_ready: true })}
           />
         )}
+        {activity.location && plan.findOnMap && !hasMap(plan) && (
+          <a
+            href={mapLink(plan.findOnMap)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Open ${activity.location} in Maps`}
+            className="as-typed mt-1.5 flex min-h-11 items-center gap-2.5 text-[15px] leading-[20px] font-semibold"
+          >
+            <MapPin
+              className="size-[21px] shrink-0 text-[#302c7c]"
+              strokeWidth={2}
+              aria-hidden
+            />
+            <span className="line-clamp-2 min-w-0 break-words underline decoration-[#302c7c]/35 underline-offset-4">
+              {activity.location}
+            </span>
+          </a>
+        )}
         {!activity.location &&
           !settled &&
           HAPPENS_SOMEWHERE.test(activity.category) && (
             <QuietLine onOpen={() => onView("place")}>No place yet</QuietLine>
           )}
+        {!settled && plan.back && (
+          <WayBackLine
+            planId={activity.id}
+            back={plan.back}
+            spaceKey={trip.spaceKey}
+            isToday={activity.day === now?.today}
+          />
+        )}
         {activity.notes && (
           <button
             type="button"

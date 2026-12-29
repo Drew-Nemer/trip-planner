@@ -1,7 +1,9 @@
 import { type ComponentType, type ReactNode, Suspense } from "react";
 import { ArrivingAt } from "@/features/support/arriving-at";
 import { FrameShape, TripListShape } from "@/features/support/loading-shapes";
+import { OutlineMark } from "@/features/support/underway";
 import CopiesLoading from "./copies/loading";
+import NewTripLoading from "./new/loading";
 import ProfileLoading from "./profile/loading";
 import BoardLayout from "./t/[tripId]/(board)/layout";
 import BoardLoading from "./t/[tripId]/(board)/loading";
@@ -15,6 +17,8 @@ import PetsLayout from "./t/[tripId]/(pets)/layout";
 import PetsLoading from "./t/[tripId]/(pets)/loading";
 import BookingsLoading from "./t/[tripId]/(tickets)/bookings/loading";
 import TicketsLayout from "./t/[tripId]/(tickets)/layout";
+import TodosLayout from "./t/[tripId]/(todos)/layout";
+import TodosLoading from "./t/[tripId]/(todos)/loading";
 import PagesLayout from "./t/[tripId]/(trip)/layout";
 import PagesLoading from "./t/[tripId]/(trip)/loading";
 import WardrobeLayout from "./t/[tripId]/(wardrobe)/layout";
@@ -23,6 +27,7 @@ import WardrobeLoading from "./t/[tripId]/(wardrobe)/loading";
 /** Until the address is known: a bar, which every page has. */
 const AnyPage = () => (
   <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-[calc(0.625rem+var(--safe-top))]">
+    <OutlineMark />
     <div className="glass -mx-2.5 h-14 rounded-[1.25rem]" />
   </main>
 );
@@ -55,7 +60,11 @@ export default function Loading() {
             <TripListShape />
           </main>
         }
-        beside={{ profile: <ProfileLoading />, copies: <CopiesLoading /> }}
+        beside={{
+          copies: <CopiesLoading />,
+          new: <NewTripLoading />,
+          profile: <ProfileLoading />,
+        }}
         days={inFrame(DaysLayout, DaysLoading)}
         areas={{
           board: inFrame(BoardLayout, BoardLoading),
@@ -68,6 +77,7 @@ export default function Loading() {
           outfits: inFrame(WardrobeLayout, WardrobeLoading),
           packing: inFrame(PackingLayout, PackingLoading),
           pets: inFrame(PetsLayout, PetsLoading),
+          todos: inFrame(TodosLayout, TodosLoading),
         }}
         pages={inFrame(PagesLayout, PagesLoading)}
       />

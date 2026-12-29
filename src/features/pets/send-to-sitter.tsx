@@ -20,14 +20,8 @@ export function SendToSitter({ message }: { message: string }) {
     <Sheet
       title="For the sitter"
       triggerLabel="Send to sitter"
-      triggerClassName="strip-tool strip-add pl-2.5!"
-      trigger={
-        <>
-          <Send className="size-4" aria-hidden />
-          <span className="xl:hidden">Send</span>
-          <span className="max-xl:hidden">Send to sitter</span>
-        </>
-      }
+      triggerClassName="strip-tool w-11 justify-center lg:px-0"
+      trigger={<Send className="size-5" aria-hidden />}
     >
       <p className="text-sm text-muted-foreground">
         Only these words are sent. Your invite link stays out of it, so the

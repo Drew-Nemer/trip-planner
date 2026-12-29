@@ -13,19 +13,20 @@ import {
   day,
   deletedMeanwhile,
   id,
-  ok,
   parseForm,
   text,
 } from "@/lib/forms";
 import { routes } from "@/lib/routes";
+import { countLeftOut } from "./left-out";
 
 const trip = z
   .object({
     name: text(80),
     start_date: day,
     end_date: day,
-    notes: blankable(text(2000)),
-    // Only on the edit form; a new trip starts with the usual 45 minutes.
+    // Only on the edit form; a new trip starts with no notes and the usual 45
+    // minutes.
+    notes: blankable(text(2000)).optional(),
     get_ready_minutes: z.coerce.number().int().min(0).max(240).optional(),
   })
   .refine((value) => value.end_date >= value.start_date, {
@@ -71,24 +72,52 @@ export async function createTrip(
   redirect(routes.trip(spaceKey, created.id));
 }
 
+/** Also says how many plans the new days leave outside the trip. */
 export async function updateTrip(
   spaceKey: string,
   tripId: string,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<ActionResult | { ok: true; leftOut: number }> {
   const parsed = parseForm(trip, formData);
   if ("failure" in parsed) return parsed.failure;
-  if (!parsed.changes) return ok;
+  if (!parsed.changes) return { ok: true, leftOut: 0 };
+  const trips = () => db(spaceKey).from("trips");
+  const days = "id, start_date, end_date";
+  const [before] = unwrap(
+    await trips().select(days).eq("id", id.parse(tripId)),
+  );
+  if (!before) return deletedMeanwhile("trip");
+  const [after] = unwrap(
+    await trips().update(parsed.changes).eq("id", before.id).select(days),
+  );
+  if (!after) return deletedMeanwhile("trip");
+  const plans = unwrap(
+    await db(spaceKey)
+      .from("activities")
+      .select("day")
+      .eq("trip_id", before.id),
+  );
+  refresh();
+  return { ok: true, leftOut: countLeftOut(plans, before, after) };
+}
+
+const dates = z.object({ start_date: day, end_date: day });
+
+/** Undo: gives a trip its earlier days back. */
+export async function restoreTripDates(
+  spaceKey: string,
+  tripId: string,
+  earlier: z.infer<typeof dates>,
+) {
   const kept = unwrap(
     await db(spaceKey)
       .from("trips")
-      .update(parsed.changes)
+      .update(dates.parse(earlier))
       .eq("id", id.parse(tripId))
       .select("id"),
   );
   if (kept.length === 0) return deletedMeanwhile("trip");
   refresh();
-  return ok;
 }
 
 /** Deletes a trip. A copy is kept first, so the list can offer Undo. */

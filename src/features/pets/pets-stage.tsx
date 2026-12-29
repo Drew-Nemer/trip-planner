@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import {
+  type CSSProperties,
   type ReactNode,
   useEffect,
   useId,
@@ -22,6 +23,7 @@ import car from "@/features/pictures/standing/car.webp";
 import type { PetCare, PetKind } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { PET_CARE, PET_CARE_VALUES } from "./care";
+import { isAddedHere } from "./new-pet-form";
 import { PetPicture } from "./pet-picture";
 
 export type StandingPet = {
@@ -46,23 +48,23 @@ export type StandingPet = {
 export function PetsStage({
   pets,
   house,
-  add,
   onCare,
 }: {
   /** At least one. */
   pets: StandingPet[];
-  /** The way to add one more, at the end of the line. */
-  add?: ReactNode;
   /** The house, which opens what a sitter should know about it. */
   house: ReactNode;
   onCare: (petId: string, next: PetCare) => Promise<unknown>;
 }) {
   const [pickedId, setPickedId] = useState(pets[0].id);
-  // One that has just been added goes on the panel by itself.
+  // One added here goes on the panel by itself. One that someone else adds
+  // does not: this person may be in the middle of another pet's list.
   const [known, setKnown] = useState(pets);
   if (known !== pets) {
     setKnown(pets);
-    const added = pets.find(({ id }) => !known.some((pet) => pet.id === id));
+    const added = pets.find(
+      ({ id, name }) => isAddedHere(name) && !known.some((p) => p.id === id),
+    );
     if (added) setPickedId(added.id);
   }
   const [shown, move] = useOptimistic(
@@ -111,7 +113,7 @@ export function PetsStage({
             >
               <PetPicture
                 kind={pet.kind}
-                className="relative h-24 px-1 lg:h-44 lg:px-3"
+                className="relative h-24 px-1 lg:h-(--tall) lg:px-3"
               />
             </span>
             <NamePlate
@@ -135,12 +137,18 @@ export function PetsStage({
         <ul
           ref={line}
           aria-label="Pets on this trip"
-          className="mx-auto flex shrink-0 items-end gap-3 lg:gap-5"
+          className="mx-auto flex shrink-0 items-end gap-3 [--tall:clamp(6rem,calc((100vw-42rem)/var(--many)),11rem)] lg:gap-5"
+          // On a computer they share the room beside the panel.
+          style={
+            {
+              "--many": shown.length + (along.length > 0 ? 2 : 1),
+            } as CSSProperties
+          }
         >
-          <li className="w-26 shrink-0 lg:w-44">{house}</li>
+          <li className="w-26 shrink-0 lg:w-(--tall)">{house}</li>
           {standing("sitter")}
           {along.length > 0 && (
-            <li className="w-28 shrink-0 pb-6.5 lg:w-48">
+            <li className="w-28 shrink-0 pb-6.5 lg:w-[calc(var(--tall)*1.08)]">
               <span className={cn(SHADOW, "block before:-bottom-0.5")}>
                 <Image src={car} alt="" unoptimized className="relative" />
               </span>
@@ -148,7 +156,6 @@ export function PetsStage({
           )}
           {along}
           {standing("skip")}
-          {add && <li className="shrink-0">{add}</li>}
         </ul>
       }
     >

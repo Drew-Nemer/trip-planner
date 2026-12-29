@@ -27,6 +27,7 @@ import { LookMenu } from "./look-menu";
 import { occasionOf } from "./occasion";
 import { OneYouHave } from "./one-you-have";
 import { Room } from "./scenery";
+import { WhoseLook } from "./whose-look";
 import { WindowView } from "./window-view";
 
 /**
@@ -152,12 +153,24 @@ export async function LookRoom({
               </Suspense>
             }
             instead={
-              <OneYouHave
-                spaceKey={spaceKey}
-                outfit={outfit}
-                others={all}
-                people={people}
-              />
+              !wearer && people.length > 1 ? (
+                <WhoseLook
+                  spaceKey={spaceKey}
+                  outfitId={outfit.id}
+                  people={people.map(({ id, name, avatar }) => ({
+                    id,
+                    name,
+                    avatar,
+                  }))}
+                />
+              ) : (
+                <OneYouHave
+                  spaceKey={spaceKey}
+                  outfit={outfit}
+                  others={all}
+                  people={people}
+                />
+              )
             }
             weather={
               <Suspense>
@@ -202,7 +215,7 @@ export async function LookRoom({
                       <AboutLook
                         spaceKey={spaceKey}
                         outfit={outfit}
-                        people={people}
+                        all={all}
                         activities={activities}
                         days={eachDay(trip.start_date, trip.end_date)}
                         place={place}

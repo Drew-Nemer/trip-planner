@@ -3,8 +3,8 @@ import { RememberSpace } from "@/components/resume-link";
 import { canKeepCopies } from "@/features/copies/queries";
 import { AddButton } from "@/features/navigation/add-button";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
+import { NewPetForm } from "@/features/pets/new-pet-form";
 import { PetPicture } from "@/features/pets/pet-picture";
-import { NewPetForm } from "@/features/pets/pet-sheets";
 import { PetsSection } from "@/features/pets/pets-section";
 import { BagPicture } from "@/features/pictures/bag-picture";
 import { AddChoices } from "@/features/profile/add-choices";
@@ -15,7 +15,10 @@ import {
   PeopleSection,
 } from "@/features/profile/people-section";
 import { ProfileLayout } from "@/features/profile/profile-layout";
-import { ProfileStrip } from "@/features/profile/profile-strip";
+import {
+  BackFromProfile,
+  ProfileStrip,
+} from "@/features/profile/profile-strip";
 import { SettingsSection } from "@/features/profile/settings-section";
 import { figureOf } from "@/features/spaces/avatar";
 import { getMe } from "@/features/spaces/me";
@@ -52,10 +55,14 @@ export default async function ProfilePage({
       <ProfileLayout
         strip={
           <ProfileStrip
-            spaceKey={spaceKey}
-            household={space.name}
-            // Opened from inside a trip, the way back leads to that trip.
-            cameFrom={trips.find((trip) => trip.id === tripId)}
+            back={
+              <BackFromProfile
+                spaceKey={spaceKey}
+                cameFrom={trips.find((trip) => trip.id === tripId)}
+              />
+            }
+            title="Profile"
+            line={space.name}
             add={
               <AddButton title="Add to the household">
                 <AddChoices
@@ -97,6 +104,7 @@ export default async function ProfilePage({
             space={space}
             people={people}
             me={me}
+            tripId={tripId}
           />
         }
       >

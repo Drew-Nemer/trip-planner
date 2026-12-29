@@ -1,12 +1,13 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { frost, PackCount, PackShelf } from "@/components/kit/day";
 import { DragPiece, DropTarget } from "@/components/kit/motion";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { AddBag } from "../bag-sheet";
-import { bagOwner } from "../bags";
+import { bagOwner, isOrganizer, standing, withInside } from "../bags";
+import { LEFT } from "../drop";
 import { filterByWho, inNoBag, progress } from "../group";
 import { usePacking } from "../selection";
 import { useAdding } from "./adding";
@@ -47,7 +48,13 @@ export function AllBags({
   const typing = useAdding();
   const tap = useTap();
   const items = filterByWho(all, state.who);
-  const loose = inNoBag(items, bags);
+  // What was typed since comes first, clear of the panel it was typed in.
+  const [known] = useState(() => new Set(all.map((item) => item.id)));
+  const lying = inNoBag(items, bags);
+  const loose = [
+    ...lying.filter((item) => !known.has(item.id)).reverse(),
+    ...lying.filter((item) => known.has(item.id)),
+  ];
   const marks =
     people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
 
@@ -56,10 +63,19 @@ export function AllBags({
       <RoomPicture bags />
       {bags.length > 0 && (
         <div className={styles.standing}>
-          {bags.map((bag) => {
-            const inside = progress(items.filter((i) => i.bag_id === bag.id));
+          {standing(bags).map((bag) => {
+            const has = withInside(bags, bag.id);
+            const inside = progress(
+              items.filter((item) => has.has(item.bag_id ?? "")),
+            );
             return (
-              <DropTarget key={bag.id} id={bag.id} className="rounded-2xl">
+              <DropTarget
+                key={bag.id}
+                id={bag.id}
+                // Another small bag only goes in a big one.
+                accepts={isOrganizer(bag) ? [LEFT] : undefined}
+                className="rounded-2xl"
+              >
                 <StandingBag
                   bag={bag}
                   height={96}
@@ -71,6 +87,7 @@ export function AllBags({
                   packed={inside.packed}
                   total={inside.total}
                   aimed={isAimed(typing, bag)}
+                  movable={isOrganizer(bag)}
                   onClick={() => go({ bag: bag.id }, { push: true })}
                 />
               </DropTarget>
@@ -152,6 +169,7 @@ function Loose({
     <HoldToEdit onEdit={onEdit} className={styles.loose}>
       <DragPiece
         id={item.id}
+        type={LEFT}
         lift="hold"
         aria-pressed={item.packed}
         aria-label={[

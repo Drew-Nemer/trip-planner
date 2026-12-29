@@ -169,6 +169,34 @@ export function ticketDetails(notes: string | null): string[] {
 }
 
 /**
+ * The one detail of the ticket that is worth a glance in the list: the seats,
+ * else the room, else the coach. The rest is on the opened ticket.
+ */
+export function seatLine(notes: string | null): string | null {
+  const details = ticketDetails(notes);
+  const found = [/^(?:seats?|row) /i, /^rooms? /i, /^(?:coach|car) /i]
+    .map((kind) => details.find((detail) => kind.test(detail)))
+    .find(Boolean);
+  return found?.replace(/,? and /g, ", ") ?? null;
+}
+
+/**
+ * A journey's title in two parts, so that a large ticket can lead with where
+ * it goes: "Flight to " and "Seattle". The picture beside it says the rest.
+ */
+export function whereTo(
+  plan: Pick<Activity, "title" | "category">,
+): [string, string] | null {
+  const [, before, place] =
+    (plan.category === "travel" &&
+      /^((?:flight|train|bus|shuttle|ferry|drive|ride|taxi) to )(\S.*)$/i.exec(
+        plan.title.trim(),
+      )) ||
+    [];
+  return place ? [before, capital(place)] : null;
+}
+
+/**
  * A booking number in groups that are easy to read aloud: "HTL20931" is
  * "HTL 20931", and "K3XQ9Z" is "K3X Q9Z". A number written with spaces or
  * dashes keeps its own groups.

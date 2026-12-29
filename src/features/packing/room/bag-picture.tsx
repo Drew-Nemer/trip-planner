@@ -13,6 +13,11 @@ const HEIGHTS: Record<BagKind, number> = {
   handbag: 0.72,
   toiletry: 0.42,
   garment: 1.12,
+  zip_bag: 0.46,
+  cube: 0.5,
+  pouch: 0.34,
+  shoe_bag: 0.54,
+  jewelry: 0.4,
   other: 0.7,
 };
 
