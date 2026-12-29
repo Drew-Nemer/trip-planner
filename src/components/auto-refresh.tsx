@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { sendOutboxes } from "@/features/offline/outboxes";
-import { copyShown, endCopy } from "@/features/offline/shown-copy";
+import { copyHeld, endCopy } from "@/features/offline/shown-copy";
 import { askStamp, isBehind, readAt } from "@/features/offline/stamp";
 import { sendTicks, TICKS_SENT } from "@/features/offline/tick-store";
 import { isSavedCopy } from "@/features/support/saved-copy";
@@ -38,9 +38,11 @@ export function AutoRefresh({
   stamp: string | null;
 }) {
   const router = useRouter();
+  const path = usePathname();
+  const look = useRef<() => void>(undefined);
   const screen = useRef({ stamp, at: 0 });
   useEffect(() => {
-    screen.current = { stamp, at: readAt(copyShown(), Date.now()) };
+    screen.current = { stamp, at: readAt(copyHeld(), Date.now()) };
   }, [stamp]);
   const [reading, startReading] = useTransition();
   useEffect(() => {
@@ -58,6 +60,8 @@ export function AutoRefresh({
     let askedAt = 0;
     /** Something was sent from here that the page doesn't show yet. */
     let owed = false;
+    /** Another page came on screen, and that may be one from memory. */
+    let moved = false;
 
     // Not on a copy that was asked for because the latest would not load. Nor
     // while a page, a save or the last reading is on its way: that would
@@ -72,18 +76,19 @@ export function AutoRefresh({
         ? !document.activeElement?.matches(TYPED_IN)
         : !document.querySelector("dialog[open]"));
 
-    /** The page lacks something for certain, so this can't wait for long. */
-    const isLate = () => owed || copyShown() !== null;
+    /** Something here is old for certain, so this can't wait for long. */
+    const isLate = () => owed || copyHeld() !== null;
     let again: ReturnType<typeof setTimeout> | undefined;
 
     const ask = async () => {
       clearTimeout(again);
       if (asking) return;
       if (!idle()) {
-        if (isLate()) again = setTimeout(ask, AGAIN_MS);
+        if (moved || isLate()) again = setTimeout(ask, AGAIN_MS);
         return;
       }
       asking = true;
+      moved = false;
       askedAt = Date.now();
       try {
         // A reading that gets no answer makes the browser reload the page,
@@ -126,6 +131,10 @@ export function AutoRefresh({
       owed = true;
       void ask();
     };
+    look.current = () => {
+      moved = true;
+      void ask();
+    };
     back();
     const timer = setInterval(beat, BEAT_MS);
     document.addEventListener("visibilitychange", back);
@@ -139,6 +148,11 @@ export function AutoRefresh({
       window.removeEventListener(TICKS_SENT, sent);
     };
   }, [router, spaceKey]);
+
+  // A page seen in the last minute opens from memory, so it asks right away
+  // whether the other phone changed something since.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for each page
+  useEffect(() => look.current?.(), [path]);
 
   return null;
 }
