@@ -24,6 +24,17 @@ const told = (text: string) =>
             return `${one.isPacked ? "packed" : "pack"}${one.bag ? ` in ${one.bag}` : ""}: ${one.things}`;
           case "reach":
             return `${one.step}${one.what ? `: ${one.what}` : ""}`;
+          case "wear":
+            return [
+              `wear${one.whom ? ` ${one.whom}` : ""}`,
+              one.things && `on ${one.things}`,
+              one.off && `off ${one.off}`,
+              one.plan && `for ${one.plan}`,
+            ]
+              .filter(Boolean)
+              .join(", ");
+          case "restyle":
+            return `restyle: ${one.what} > ${one.as}`;
           default:
             return `${one.do}: ${one.things}`;
         }
@@ -49,6 +60,112 @@ describe("a whole trip told in one breath", () => {
       "change: the spa > Sunday at 2",
       "pack: the camera charger",
     ]);
+  });
+});
+
+describe("what is worn", () => {
+  it.each([
+    [
+      "For dinner Friday, I'm wearing the black dress, gold heels and a clutch",
+      ["wear, on the black dress, gold heels, a clutch, for dinner Friday"],
+    ],
+    [
+      "I'm wearing the black dress to dinner Friday and the red one Saturday",
+      [
+        "wear, on the black dress, for dinner Friday",
+        "wear, on the red one, for Saturday",
+      ],
+    ],
+    [
+      "I'm wearing the black dress and gold heels to dinner Friday and boots to the skating",
+      [
+        "wear, on the black dress, gold heels, for dinner Friday",
+        "wear, on boots, for the skating",
+      ],
+    ],
+    [
+      "I'll wear my red dress on Saturday night with the black boots",
+      ["wear, on my red dress, the black boots, for Saturday night"],
+    ],
+    [
+      "On Sunday I'm wearing jeans and a white tee and Monday the black dress",
+      [
+        "wear, on jeans, a white tee, for Sunday",
+        "wear, on the black dress, for Monday",
+      ],
+    ],
+    [
+      "Snow boots instead of the black boots for skating",
+      ["wear, on Snow boots, off the black boots, for skating"],
+    ],
+    [
+      "Outfit for dinner Saturday: red dress, black boots",
+      ["wear, on red dress, black boots, for dinner Saturday"],
+    ],
+    [
+      "Make me an outfit for the spa with a robe and slippers",
+      ["wear, on a robe, slippers, for the spa"],
+    ],
+    [
+      "Sam is wearing the blue suit to dinner",
+      ["wear Sam, on the blue suit, for dinner"],
+    ],
+    [
+      "Dinner at Joe Beef Sunday at 7 wearing the red dress and black boots",
+      [
+        "plan 07: Dinner at Joe Beef at 7",
+        "wear, on the red dress, black boots",
+      ],
+    ],
+    [
+      "Dinner Sunday at 7 in the red dress",
+      ["plan 07: Dinner at 7", "wear, on the red dress"],
+    ],
+    [
+      "Dinner Sunday at 7, red dress, gold heels",
+      ["plan 07: Dinner at 7", "wear, on red dress, gold heels"],
+    ],
+    ["Take off the scarf", ["wear, off the scarf"]],
+    ["Take the boots off the dinner look", ["wear, off the boots, for dinner"]],
+    ["Add pearls to Saturday's outfit", ["wear, on pearls, for Saturday's"]],
+    [
+      "Make the red dress green and long",
+      ["restyle: the red dress > green long"],
+    ],
+    [
+      "Give the black dress long sleeves",
+      ["restyle: the black dress > long sleeves"],
+    ],
+    ["Change the color of the boots to brown", ["restyle: the boots > brown"]],
+  ])("%s", (text, expected) => {
+    expect(told(text)).toEqual(expected);
+  });
+
+  it.each([
+    ["Make dinner 8", ["change: dinner > 8"]],
+    ["Take the hat off the list", ["drop: the hat"]],
+    ["Pack the black dress and boots", ["pack: the black dress and boots"]],
+    [
+      "Lunch at Red Hat, Main Street on Sunday at 1",
+      ["plan 07: Lunch at Red Hat, Main Street at 1"],
+    ],
+    [
+      "Shopping Sunday for boots, a hat",
+      ["plan 07: Shopping for boots, a hat"],
+    ],
+    ["What should I wear to dinner?", ["asked: What should I wear to dinner?"]],
+  ])("is not: %s", (text, expected) => {
+    expect(told(text)).toEqual(expected);
+  });
+
+  it("is told where a look is added, and a name is not", () => {
+    const isTold = (text: string) => isTelling(text, "look", around);
+    expect(isTold("Wearing the black dress to dinner")).toBe(true);
+    expect(isTold("Make the black dress red")).toBe(true);
+    expect(isTold("Black dress and gold heels")).toBe(false);
+    expect(isTold("Black dress and gold heels to dinner")).toBe(true);
+    expect(isTold("Dinner with Sam")).toBe(false);
+    expect(isTold("Dinner with the girls")).toBe(false);
   });
 });
 

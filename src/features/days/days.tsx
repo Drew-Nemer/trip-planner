@@ -23,7 +23,6 @@ import { stampOf } from "@/features/itinerary/over";
 import { sayReached } from "@/features/leaving/kept-taps";
 import type { Said } from "@/features/leaving/steps";
 import type { Reach } from "@/features/leaving/taps";
-import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
@@ -94,7 +93,7 @@ export type Traveller = {
 /** What the page knows of all that may need them, for `needsOf`. */
 export type Needing = {
   leavings: LeavingNeed[];
-  /** What was said already, such as "checked in", and when that was read. */
+  /** What was said so far, such as "checked in", and when the page read that. */
   said: Said[];
   readAt: string;
   todos: Todo[];
@@ -162,6 +161,7 @@ export function Days({
   timings,
   nowOnServer,
   asked,
+  knowsAsked,
   menu,
   late,
   needing,
@@ -180,6 +180,8 @@ export function Days({
   nowOnServer: Stamp | null;
   /** The day to open on, if it is one of the trip's. */
   asked: string | undefined;
+  /** False in the first drawing of a saved copy that is of another day. */
+  knowsAsked: boolean;
   menu: MenuProps;
   /** What to do when they are behind, for the day it is today. */
   late: ReactNode;
@@ -231,10 +233,11 @@ export function Days({
     () => ({ trip, plans, timings }),
     [trip, plans, timings],
   );
+  const { said } = needing;
   const clock = useMemo(
     (): Clock =>
-      now && { now, where: whereInDay({ ...facts, now: stampOf(now) }) },
-    [now, facts],
+      now && { now, where: whereInDay({ ...facts, said, now: stampOf(now) }) },
+    [now, facts, said],
   );
   const moments = useMemo(
     () => days.map((day) => momentOf(day, clock, facts)),
@@ -242,12 +245,6 @@ export function Days({
   );
 
   const forecast = useArrived(needing.forecast);
-  const said = useSaid({
-    spaceKey,
-    tripId: trip.id,
-    readAt: needing.readAt,
-    said: needing.said,
-  });
   const onSay = useCallback(
     (reach: Reach) => sayReached(spaceKey, trip.id, reach),
     [spaceKey, trip.id],
@@ -279,7 +276,6 @@ export function Days({
     if (!clock) return [];
     return needsOf({
       ...needing,
-      said,
       trip,
       now: clock.now,
       where: clock.where,
@@ -296,7 +292,6 @@ export function Days({
   }, [
     clock,
     needing,
-    said,
     trip,
     who,
     looks,
@@ -410,23 +405,24 @@ export function Days({
   const at = Math.min(pager.at, count - 1);
   const { day } = days[at];
 
-  // Until then it stands on the first day, which nobody asked for.
-  // It is known one step after the clock, once the right day is on screen.
-  const [knowsToday, setKnowsToday] = useState(nowOnServer !== null);
+  // Until then it stands on a day nobody asked for: the first one, or the one
+  // a saved copy is of. It is known one step after the clock and the address,
+  // once the right day is on screen.
+  const [knowsDay, setKnowsDay] = useState(nowOnServer !== null && knowsAsked);
   useEffect(() => {
-    if (now) setKnowsToday(true);
-  }, [now]);
+    if (now && knowsAsked) setKnowsDay(true);
+  }, [now, knowsAsked]);
   // The day in the address follows, for a page opened again, and the other
   // pages of the trip open on the same day.
   useEffect(() => {
-    if (pager.restsOn !== at || !knowsToday) return;
+    if (pager.restsOn !== at || !knowsDay) return;
     const place = { look: "path", days: 1, day } as const;
     keepPlace(trip.id, place);
     const url = tripHref(spaceKey, trip.id, place);
     if (`${location.pathname}${location.search}` !== url) {
       window.history.replaceState(null, "", url);
     }
-  }, [pager.restsOn, at, knowsToday, day, spaceKey, trip.id]);
+  }, [pager.restsOn, at, knowsDay, day, spaceKey, trip.id]);
 
   const isDressing = inPlace !== null;
   const isAway = inPlace !== null && !inPlace.leaving;

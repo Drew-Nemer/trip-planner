@@ -49,6 +49,31 @@ function short(step: Step): string {
       return `${step.items.map(({ name }) => name).join(" + ")} to ${step.bag.name}`;
     case "leave":
       return `leave ${step.items.map(({ name }) => name).join(" + ")}`;
+    case "wear": {
+      const { look, for: to } = step;
+      const on = [
+        ...step.on.map(({ name }) => name),
+        ...step.made.map((name) => `new ${name}`),
+      ].join(" + ");
+      const off = step.off.map(({ name }) => name).join(" + ");
+      const what =
+        to &&
+        ("plan" in to
+          ? `${to.plan.title} ${to.plan.day.slice(-2)}`
+          : "told" in to
+            ? `new ${to.told.draft.title}`
+            : `${to.day.slice(-2)} ${clock(to.place)}`);
+      return [
+        `${look ? `look ${look.name}${look.choice ? ` ${look.choice}` : ""}` : "new look"} for ${what}`,
+        step.who !== "ann" && step.who,
+        on && `on ${on}`,
+        off && `off ${off}`,
+      ]
+        .filter(Boolean)
+        .join(", ");
+    }
+    case "restyle":
+      return `${step.item.name} is now ${step.name}${step.look ? ` ${JSON.stringify(step.look)}` : ""}`;
     case "todo":
       return `todo ${step.title}${step.due ? ` by ${step.due}` : ""}`;
     case "reach":

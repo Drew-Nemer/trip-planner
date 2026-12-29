@@ -61,10 +61,19 @@ function pictureOf(step: Step): ReactNode {
       />
     );
   }
-  if (step.do === "pack") {
-    const { name } = step;
-    const category = guessCategory(name);
-    return <Drawn item={{ name, category, look: null, slot: null }} />;
+  const drawnAs = (name: string) => (
+    <Drawn
+      item={{ name, category: guessCategory(name), look: null, slot: null }}
+    />
+  );
+  if (step.do === "pack") return drawnAs(step.name);
+  if (step.do === "restyle") {
+    const { item, name, look } = step;
+    return <Drawn item={{ ...item, name, look }} />;
+  }
+  if (step.do === "wear") {
+    const piece = step.on[0] ?? (step.made.length === 0 && step.off[0]);
+    return piece ? <Drawn item={piece} /> : drawnAs(step.made[0]);
   }
   return "items" in step ? <Drawn item={step.items[0]} /> : null;
 }
@@ -213,11 +222,21 @@ export function CheckList({
       </ul>
       {rest.length > 0 && (
         <ul className="flex flex-col gap-1 px-1.5 text-sm">
-          {rest.map(({ said, why }, at) => (
+          {rest.map(({ said, why, isQuestion, isSo }, at) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: none ever moves
             <li key={at} className="as-typed wrap-anywhere">
-              <span className="font-semibold">“{said}”</span>{" "}
-              <span className="text-muted-foreground">
+              <span
+                className={isQuestion && isSo ? undefined : "font-semibold"}
+              >
+                “{said}”
+              </span>{" "}
+              <span
+                className={
+                  isQuestion && isSo
+                    ? "block text-base font-semibold whitespace-pre-line"
+                    : "text-muted-foreground"
+                }
+              >
                 {why ?? "Not clear, so it stays in the line."}
               </span>
             </li>
@@ -312,6 +331,11 @@ function ToldRow({
                 className={`as-typed block text-sm leading-5 font-semibold ${step?.do === "drop" ? PROBLEM : "text-muted-foreground"}`}
               >
                 {words.detail}
+              </span>
+            )}
+            {words.note && (
+              <span className="as-typed block text-sm leading-5 text-muted-foreground">
+                {words.note}
               </span>
             )}
             {words.problem && (

@@ -64,4 +64,14 @@ describe("the line under a plan's name", () => {
       ),
     ).toEqual({ where: "From North Station", when: "arrives 11:25" });
   });
+
+  it("says AM for an end that is earlier on the clock than the start", () => {
+    const skiing = { title: "Skiing", location: null, start_time: "13:00" };
+    expect(detailOf(plan({ ...skiing, end_time: "05:00" })).when).toBe(
+      "Until 5 AM",
+    );
+    expect(detailOf(plan({ ...skiing, end_time: "17:00" })).when).toBe(
+      "Until 5:00",
+    );
+  });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -25,8 +25,8 @@ import {
   stopNow,
 } from "@/features/board/stops";
 import { stampOf } from "@/features/itinerary/over";
+import type { Said } from "@/features/leaving/steps";
 import { keepPlace } from "@/features/navigation/trip-place";
-import { readDay } from "@/features/navigation/trip-views";
 import { type DayFacts, whereInDay } from "@/features/now/where";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { PhotoInstead } from "@/features/photos/own-photos";
@@ -226,6 +226,7 @@ function openingAt(
  * up and put down further on, and wears what is planned there.
  */
 export function TripPath({
+  asked,
   days,
   places,
   walkers,
@@ -234,14 +235,19 @@ export function TripPath({
   trip,
   plans,
   timings,
+  said,
   outfits,
 }: {
   /** The page to dress someone on, for a trip without plans. */
   outfits: string;
+  /** The day to open on, if someone asked for one. */
+  asked: string | undefined;
   /** `plans` are the ones the first of the walkers goes to. */
   trip: DayFacts["trip"] & { id: string };
   plans: DayFacts["plans"];
   timings: DayFacts["timings"];
+  /** What was said on the way, such as "checked in". */
+  said: Said[];
   days: PathDay[];
   places: Place[];
   walkers: Walker[];
@@ -437,8 +443,8 @@ export function TripPath({
   }, [hillAt, route, size]);
 
   const where = useMemo(
-    () => now && whereInDay({ trip, plans, timings, now: stampOf(now) }),
-    [now, trip, plans, timings],
+    () => now && whereInDay({ trip, plans, timings, said, now: stampOf(now) }),
+    [now, trip, plans, timings, said],
   );
   const current = stopNow(stops, where, now);
   /** The plan to leave for next, by when, and in the evening tomorrow's. */
@@ -448,7 +454,6 @@ export function TripPath({
         at: where.next.leaveAt.slice(11),
       }
     : null;
-  const asked = readDay(useSearchParams().get("day"));
   // Of two plans at the same time, the one she goes to.
   const hers = (at: number) => walkers[0]?.at[at] ?? at;
   const today = now?.today;

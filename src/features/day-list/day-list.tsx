@@ -38,6 +38,7 @@ import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { buildRows, DayScene, type SceneFacts } from "./day-scene";
 import { DayStrip } from "./day-strip";
+import { FirstSteps } from "./first-steps";
 import { LIST_WIDTH } from "./row-style";
 import { townIn } from "./town";
 
@@ -197,6 +198,10 @@ export async function DayList({
     // While one kind is showing, a day with none of it steps aside.
     .filter(({ built }) => !narrowed || built.rows.length > 0);
 
+  /** Where a trip with no plans can begin. */
+  const firstToFill =
+    activities.length === 0 &&
+    drawn.find(({ plan }) => !today || plan.day >= today)?.plan.day;
   // With nothing of a kind to show, the strip still says which days these are.
   const days = (
     drawn.length > 0 ? drawn.map(({ plan }) => plan) : itinerary
@@ -251,7 +256,11 @@ export async function DayList({
             sun={sun}
             first={index === 0}
             night={nightOn(plan.day)}
-            saysHow={activities.length === 0 && index === 0}
+            firstSteps={
+              plan.day === firstToFill && (
+                <FirstSteps from={plan.day} until={trip.end_date} />
+              )
+            }
             weather={inWords(forecast?.days[plan.day])}
             late={plan.day === today && late}
             nowOnServer={now}

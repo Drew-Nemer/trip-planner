@@ -8,10 +8,12 @@ import {
   MapPin,
   Search,
 } from "lucide-react";
+import Image from "next/image";
 import { useRef, useState } from "react";
+import { planObject } from "@/features/plan-panel/track";
 import type { Point } from "@/features/travel/distance";
 import type { FoundPlace, FoundPlaces } from "./find-actions";
-import type { KnownPlace, PlaceChoice } from "./known";
+import type { KnownPlace, PlaceChoice, PlacedPlan } from "./known";
 import { mapLinkIn } from "./map-link";
 import {
   addressOf,
@@ -137,10 +139,11 @@ export function usePlaces({
   const rows = (
     <div>
       <ul>
-        {likely.map(({ name, detail, pick: place }) => (
+        {likely.map(({ name, detail, plan, pick: place }) => (
           <PlaceRow
             key={`${name} ${place.says}`}
             icon={place.choice.goes_to ? ICONS[place.choice.goes_to] : MapPin}
+            plan={plan}
             name={name}
             detail={detail}
             onPick={() => pick(place)}
@@ -153,6 +156,7 @@ export function usePlaces({
           <PlaceRow
             key={`${place.kind} ${place.choice.location}`}
             icon={ICONS[place.kind]}
+            plan={place.plan}
             name={place.name}
             detail={place.detail}
             isPicked={isAt(place, value)}
@@ -236,12 +240,15 @@ export function FindOnMap({
 
 function PlaceRow({
   icon: Icon,
+  plan,
   name,
   detail,
   isPicked = false,
   onPick,
 }: {
   icon: LucideIcon;
+  /** What is at a place of the trip, drawn instead of the icon. */
+  plan?: PlacedPlan;
   name: string;
   detail?: string | null;
   isPicked?: boolean;
@@ -252,16 +259,27 @@ function PlaceRow({
       <button
         type="button"
         aria-pressed={isPicked}
-        className="flex min-h-14 w-full cursor-pointer items-center gap-[13px] py-1.5 text-left"
+        className="flex min-h-14 w-full cursor-pointer items-center gap-2.5 py-1.5 text-left"
         // The words typed so far aren't the place, so they aren't saved.
         onMouseDown={(event) => event.preventDefault()}
         onClick={onPick}
       >
-        <Icon
-          className="size-[23px] shrink-0 text-[#302c7c]"
-          strokeWidth={2}
-          aria-hidden
-        />
+        <span className="grid size-9 shrink-0 place-items-center">
+          {plan ? (
+            <Image
+              src={planObject(plan)}
+              alt=""
+              unoptimized
+              className="size-9 object-contain"
+            />
+          ) : (
+            <Icon
+              className="size-[23px] text-[#302c7c]"
+              strokeWidth={2}
+              aria-hidden
+            />
+          )}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="as-typed line-clamp-2 text-[16.5px] leading-[21px] font-bold break-words">
             {name}

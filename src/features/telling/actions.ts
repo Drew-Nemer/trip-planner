@@ -3,6 +3,8 @@
 import { z } from "zod";
 import type { PackBag } from "@/features/add-plan/use-pack-way";
 import { listActivities } from "@/features/itinerary/queries";
+import { getShownTimings } from "@/features/itinerary/shown-timings";
+import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { sortBags } from "@/features/packing/bags";
 import { forLeg, type Leg, legOf, notComing } from "@/features/packing/leg";
 import { listBags, listPackingItems } from "@/features/packing/queries";
@@ -12,8 +14,9 @@ import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { day, id } from "@/lib/forms";
+import { withAnswers } from "./answers";
 import { readByModel } from "./by-model";
-import { readTold } from "./by-rules";
+import { isAsking, readTold } from "./by-rules";
 import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
 import type { Deed } from "./deeds";
 import type { Facts } from "./facts";
@@ -43,15 +46,17 @@ export async function hear(
   from: z.input<typeof where>,
 ): Promise<Hearing> {
   const { near, now, who } = where.parse(from);
-  const [trip, plans, items, people, bags, space, me] = await Promise.all([
-    getTrip(spaceKey, id.parse(tripId)),
-    listActivities(spaceKey, tripId),
-    listPackingItems(spaceKey, tripId),
-    listPeople(spaceKey),
-    listBags(spaceKey, tripId),
-    getSpace(spaceKey),
-    getMe(spaceKey),
-  ]);
+  const [trip, plans, items, links, people, bags, space, me] =
+    await Promise.all([
+      getTrip(spaceKey, id.parse(tripId)),
+      listActivities(spaceKey, tripId),
+      listPackingItems(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      listPeople(spaceKey),
+      listBags(spaceKey, tripId),
+      getSpace(spaceKey),
+      getMe(spaceKey),
+    ]);
   const leg = legOf(trip);
   const days = eachDay(trip.start_date, trip.end_date);
   const around = {
@@ -66,6 +71,7 @@ export async function hear(
     plans,
     things: forLeg(items, leg),
     gone: notComing(items, leg),
+    looks: buildOutfitViews(links, items, plans),
     people,
     bags: sortBags(bags.onTrip, people).map(
       ({ id, name, kind, person_id, inside }): PackBag => ({
@@ -82,10 +88,17 @@ export async function hear(
     isUnderWay: around.today !== null || leg === "home",
   };
   const words = told.parse(text);
-  const meant = await readByModel(words, facts);
+  const times = () => getShownTimings(spaceKey, tripId);
+  // A question alone is answered from the trip, and goes no further.
+  const meant = isAsking(words, around)
+    ? null
+    : await readByModel(words, facts);
   const byModel = meant && workOut(meant, facts);
-  if (byModel && byModel.heard.length > 0) return { ...byModel, leg };
-  return { ...workOut(readTold(words, around), facts), leg };
+  const heard =
+    byModel && byModel.heard.length > 0
+      ? byModel
+      : workOut(readTold(words, around), facts);
+  return { ...(await withAnswers(heard, facts, times)), leg };
 }
 
 /** More than this is not something anybody said in one go. */

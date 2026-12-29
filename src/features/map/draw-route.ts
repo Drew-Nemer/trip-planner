@@ -7,6 +7,8 @@ import { type Box, type Camera, type Spot, toScreen, worldAt } from "./project";
 /** Trip's own colour, as on the boards along the path. */
 const INK = "#302c7c";
 const PAST = 0.32;
+/** The other days, while one of them plays. */
+const ASIDE = 0.25;
 
 type Stroke = { width: number; dash?: number[] };
 
@@ -78,12 +80,15 @@ export function drawRoute(
     camera,
     box,
     here,
+    litDay,
     withGrid,
   }: {
     route: Route;
     camera: Camera;
     box: Box;
     here: Here;
+    /** The only day at full strength, or null for all of them. */
+    litDay: string | null;
     withGrid: boolean;
   },
 ) {
@@ -91,10 +96,15 @@ export function drawRoute(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const at = Math.floor(here.moment);
-  /** Each piece, whether it lies behind them, and how it is drawn. */
+  /** Each piece, how strong it is, and how it is drawn. */
   const pieces = route.stretches.flatMap((between, index) =>
     between.flatMap((line, stretch) => {
       if (line.length === 0) return [];
+      const stroke = STROKES[line.mode] ?? ROAD;
+      // The way to a new day belongs to that day.
+      if (litDay && route.halts[index + 1].day !== litDay) {
+        return [{ spots: line.spots, alpha: ASIDE, ...stroke }];
+      }
       const done =
         index < at || (index === at && stretch < here.stretch)
           ? 1
@@ -102,18 +112,18 @@ export function drawRoute(
             ? here.part
             : 0;
       return [
-        ...(done > 0 ? [{ spots: cut(line, 0, done), isPast: true }] : []),
-        ...(done < 1 ? [{ spots: cut(line, done, 1), isPast: false }] : []),
-      ].map((piece) => ({ ...piece, ...(STROKES[line.mode] ?? ROAD) }));
+        ...(done > 0 ? [{ spots: cut(line, 0, done), alpha: PAST }] : []),
+        ...(done < 1 ? [{ spots: cut(line, done, 1), alpha: 1 }] : []),
+      ].map((piece) => ({ ...piece, ...stroke }));
     }),
   );
-  for (const isPast of [true, false]) {
-    const drawn = pieces.filter((piece) => piece.isPast === isPast);
-    ctx.globalAlpha = isPast ? PAST : 1;
+  for (const strength of [ASIDE, PAST, 1]) {
+    const drawn = pieces.filter(({ alpha }) => alpha === strength);
+    ctx.globalAlpha = strength;
     for (const { spots, width, dash } of drawn) {
       trace(ctx, spots, camera, box);
       ctx.setLineDash([]);
-      if (!isPast) {
+      if (strength === 1) {
         ctx.lineWidth = width + 4;
         ctx.strokeStyle = dash ? "rgb(255 255 255 / 0.75)" : "#ffffff";
         ctx.stroke();

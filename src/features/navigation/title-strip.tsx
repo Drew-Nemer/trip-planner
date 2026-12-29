@@ -150,7 +150,11 @@ export function TitleStrip({
         ? "narrow"
         : "small";
   const besideName = isCrowded ? "max-xl:hidden" : "max-md:hidden";
-  const hides = turn?.onlyNames || turn?.isOne ? besideName : undefined;
+  const isHidden = turn?.onlyNames || turn?.isOne;
+  // Faces are never hidden: on a phone they are the only way to the other
+  // person's looks.
+  const hides = ({ picture }: Beside) =>
+    isHidden && !picture ? besideName : undefined;
   // On a phone every bit counts once the way next door is an arrow.
   const isTight = arrows !== "small";
   // The calendar says how many days it shows, in the corner of a wide screen.
@@ -176,7 +180,7 @@ export function TitleStrip({
           to={turn.before}
           arrows={arrows}
           gives={scrolls}
-          className={hides}
+          className={hides(turn.before)}
         />
       )}
       <div className={`relative min-w-0 ${hasRoom ? "max-md:flex-1" : ""}`}>
@@ -227,7 +231,7 @@ export function TitleStrip({
           to={turn.after}
           arrows={arrows}
           gives={scrolls}
-          className={hides}
+          className={hides(turn.after)}
         />
       )}
     </>
@@ -247,7 +251,7 @@ export function TitleStrip({
       data-wide
       data-days={turn && !scrolls ? (turn.onlyNames ? "named" : "") : undefined}
       data-corner={isCornered ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.back || (turn?.before && !hasRoom) ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
+      className={`${TITLE_BAR} ${turn?.back || turn?.before?.picture || (turn?.before && !hasRoom) ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
     >
       {turn?.onlyNames ? (
         // On a wide screen the fact at the end goes first where the names
@@ -371,7 +375,7 @@ function Neighbour({
     "aria-label": to.label,
     className: cn(
       BESIDE_TITLE,
-      arrows !== "small" && NARROW,
+      arrows !== "small" && !to.picture && NARROW,
       gives && "max-[359px]:hidden md:hidden",
       to.picture && "relative h-11 w-13 px-0 md:px-0",
       className,

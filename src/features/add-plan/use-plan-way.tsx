@@ -10,6 +10,7 @@ import { useSuggestedPlaces } from "@/features/places/use-suggested";
 import { planObject } from "@/features/plan-panel/track";
 import { asLine } from "@/features/telling/spoken";
 import type { Activity } from "@/lib/database.types";
+import { formatWeekday } from "@/lib/dates";
 import { addPlan, takeBack } from "./actions";
 import type { ShownDraft, Start } from "./adding";
 import { bookedDraft, bookingFrom, picksFrom } from "./booking";
@@ -20,6 +21,7 @@ import {
   draftName,
   type Gap,
   inBareNights,
+  type Kind,
   lengthWords,
   type Picks,
   readDraft,
@@ -47,7 +49,7 @@ export type PlanWay = Way & {
   askWhere: (link: string) => void;
   /** Opens on a day or a stretch of free time; see `Asked`. */
   open: (
-    on: Pick<Start, "gap" | "day" | "stayUntil">,
+    on: Pick<Start, "gap" | "day" | "kind" | "stayUntil">,
     isEmpty: boolean,
   ) => void;
   /** Takes a booking that was read, and returns its name for the line. */
@@ -88,6 +90,8 @@ export function usePlanWay({
 }): PlanWay {
   const [picks, setPicks] = useState<Picks>({});
   const [from, setFrom] = useState<Gap | null>(null);
+  /** What was asked for, such as a way to get there. */
+  const [meant, setMeant] = useState<Kind>();
   /** The nights without a bed it was started from. */
   const [bare, setBare] = useState<BareNights | null>(null);
   const [booking, setBooking] = useState<ReadPlan | null>(null);
@@ -101,7 +105,7 @@ export function usePlanWay({
     ? bookedDraft(booking, text, picks)
     : readDraft(
         asLine(text),
-        bare ? inBareNights(bare, picks) : picks,
+        bare ? inBareNights(bare, picks) : { meant, ...picks },
         around,
         from,
       );
@@ -171,7 +175,11 @@ export function usePlanWay({
 
   return {
     label: "A plan",
-    example: bare ? "Harbor Hotel 3pm" : "Fri dinner 7pm",
+    example: bare
+      ? "Harbor Hotel 3pm"
+      : meant === "travel"
+        ? "Train at 9am"
+        : `${formatWeekday(near).slice(0, 3)} dinner 7pm`,
     button: "Add",
     picture: hasWords && (
       <button
@@ -242,16 +250,18 @@ export function usePlanWay({
     ),
     save,
     clear: () => {
-      const before = { picks, from, bare, booking };
+      const before = { picks, from, meant, bare, booking };
       setPlaceText("");
       setPicks(forNext(picks));
       setFrom(null);
+      setMeant(undefined);
       setBare(null);
       setBooking(null);
       setChoosing(false);
       return () => {
         setPicks(before.picks);
         setFrom(before.from);
+        setMeant(before.meant);
         setBare(before.bare);
         setBooking(before.booking);
       };
@@ -300,12 +310,13 @@ export function usePlanWay({
       setPlaceText(link);
       setPlacing(true);
     },
-    open: ({ gap, day: on, stayUntil: until = null }, isEmpty) => {
+    open: ({ gap, day: on, kind, stayUntil: until = null }, isEmpty) => {
       setPlacing(false);
       setFrom(gap ?? null);
       // Words typed before for something else are not a stay.
       const isMeant = isEmpty || bare !== null || draft.category === "lodging";
       setBare(until === null ? null : { until, isMeant });
+      setMeant(kind);
       setChoosing(false);
       if (on === null) {
         setPicks({ ...(isEmpty ? {} : picks), day: null });
