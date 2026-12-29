@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: version },
   cacheComponents: true,
   partialPrefetching: true,
+  // A household's copy, brought back from a file, is larger than the usual 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   turbopack: {
     rules: {
       "*.css": {

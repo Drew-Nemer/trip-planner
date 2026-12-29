@@ -18,7 +18,7 @@ const ID = "add-item";
 export const openAddItem = () => document.getElementById(ID)?.click();
 
 /**
- * "+ Item" in the strip: type a piece and it is drawn, packed for and on.
+ * The plus in the strip: type a piece and it is drawn, packed for and on.
  * What she types also finds what is in her closet already.
  */
 export function AddItem() {
@@ -28,7 +28,7 @@ export function AddItem() {
   // Out of the way, so she can be seen wearing it.
   const close = () => panel.current?.closest("dialog")?.close();
   return (
-    <AddButton id={ID} adds="Item" title="Add an item">
+    <AddButton id={ID} title="Add an item">
       <div
         ref={(element) => {
           panel.current = element;

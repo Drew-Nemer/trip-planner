@@ -9,13 +9,44 @@ import {
   useState,
 } from "react";
 import { DragPiece } from "@/components/kit/motion";
+import { toast } from "@/components/kit/toast-store";
 import { watchTyping } from "./unsaved";
 import { hasClosed, useModal } from "./use-modal";
 
 /**
+ * Opens and closes a `SheetPanel`. Closing one with something typed in it and
+ * not saved only puts it out of sight: it waits, and stands there as it was
+ * left when it opens again. So a slip of the thumb loses nothing, and nobody
+ * is asked whether they are sure.
+ *
+ *     const { isThere, open, panel } = usePanel();
+ *     {isThere && <SheetPanel title="New trip" {...panel}>…</SheetPanel>}
+ */
+export function usePanel() {
+  const [stands, setStands] = useState<"closed" | "open" | "waiting">("closed");
+  const open = () => setStands("open");
+  return {
+    isThere: stands !== "closed",
+    open,
+    panel: {
+      isOpen: stands === "open",
+      onClose: (waits = false) => {
+        setStands(waits ? "waiting" : "closed");
+        if (waits) {
+          toast("Not saved yet, but kept", {
+            action: { label: "Go on", onClick: open },
+          });
+        }
+      },
+    },
+  };
+}
+
+/**
  * A button that opens its children in a panel: a bottom sheet on phones, a
  * centred dialog on wider screens. The contents are only mounted while open,
- * so a long list of rows does not carry a hidden form per row.
+ * or while they hold something not saved, so a long list of rows does not
+ * carry a hidden form per row.
  */
 export function Sheet({
   title,
@@ -41,7 +72,7 @@ export function Sheet({
   piece?: { id: string; type?: string };
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const { isThere, open, panel } = usePanel();
 
   return (
     <>
@@ -52,7 +83,7 @@ export function Sheet({
           lift="hold"
           className={triggerClassName}
           aria-label={triggerLabel}
-          onActivate={() => setOpen(true)}
+          onActivate={open}
         >
           {trigger}
         </DragPiece>
@@ -62,13 +93,13 @@ export function Sheet({
           id={triggerId}
           className={triggerClassName}
           aria-label={triggerLabel}
-          onClick={() => setOpen(true)}
+          onClick={open}
         >
           {trigger}
         </button>
       )}
-      {open && (
-        <SheetPanel title={title} onClose={() => setOpen(false)}>
+      {isThere && (
+        <SheetPanel title={title} {...panel}>
           {children}
         </SheetPanel>
       )}
@@ -77,22 +108,27 @@ export function Sheet({
 }
 
 /**
- * The panel itself, open for as long as it is rendered. For a screen where
- * many things open the same panel, so none of them has to hold it.
- *
- * It closes at once when nothing would be lost. With something typed and not
- * saved, a tap beside it, Escape or the cross asks first.
+ * The panel itself. With `usePanel` it keeps what was typed when it closes.
+ * Without it, it is open for as long as it is rendered, for a screen where
+ * many things open the same panel, so none of them has to hold it. That one
+ * cannot keep anything, so with something typed and not saved, a tap beside
+ * it, Escape or the cross asks first.
  */
 export function SheetPanel({
   title,
+  isOpen,
   onClose,
   children,
 }: {
   title: string;
-  onClose: () => void;
+  /** From `usePanel`: out of sight while false, with everything in it kept. */
+  isOpen?: boolean;
+  /** Told whether something typed is waiting in it to be saved. */
+  onClose: (waits: boolean) => void;
   children: ReactNode;
 }) {
-  const dialog = useModal();
+  const dialog = useModal(isOpen);
+  const waits = useRef(false);
   const typing = useRef<ReturnType<typeof watchTyping>>(null);
   const [asking, setAsking] = useState(false);
 
@@ -104,12 +140,14 @@ export function SheetPanel({
   }, [dialog]);
 
   function leave(event?: SyntheticEvent) {
-    if (typing.current?.changed()) {
-      event?.preventDefault();
+    const isTyped = typing.current?.changed() ?? false;
+    event?.preventDefault();
+    if (isTyped && isOpen === undefined) {
       setAsking(true);
-    } else {
-      dialog.current?.close();
+      return;
     }
+    waits.current = isTyped;
+    dialog.current?.close();
   }
 
   return (
@@ -118,7 +156,9 @@ export function SheetPanel({
       ref={dialog}
       className="sheet text-left"
       onClose={(event) => {
-        if (hasClosed(event)) onClose();
+        if (!hasClosed(event)) return;
+        onClose(waits.current);
+        waits.current = false;
       }}
       // Escape, and the back gesture where a phone has one.
       onCancel={(event) => {

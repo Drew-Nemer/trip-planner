@@ -32,7 +32,7 @@ export default async function TodosPage(props: Props) {
         title="To-dos"
         add={
           <span data-tour="todo-add" className="inline-flex">
-            <AddButton adds="To-do" title="Add a to-do">
+            <AddButton title="Add a to-do">
               <QuickAdd
                 onAdd={addTodo.bind(null, spaceKey, tripId)}
                 label="Add a to-do"

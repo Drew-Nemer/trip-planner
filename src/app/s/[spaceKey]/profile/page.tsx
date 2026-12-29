@@ -55,7 +55,7 @@ export default async function ProfilePage({
             // Opened from inside a trip, the way back leads to that trip.
             cameFrom={trips.find((trip) => trip.id === tripId)}
             add={
-              <AddButton adds="Add" title="Add to the household">
+              <AddButton title="Add to the household">
                 <AddChoices
                   choices={[
                     {
