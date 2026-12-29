@@ -49,7 +49,12 @@ export async function TripFrame({
   return (
     <PackingTone trip={trip}>
       <div className="group/trip flex min-w-0 flex-1 flex-col">
-        <RememberTrip tripId={tripId} name={trip.name} />
+        <RememberTrip
+          tripId={tripId}
+          name={trip.name}
+          start_date={trip.start_date}
+          end_date={trip.end_date}
+        />
         <TripNav trip={trip} toPack={toPack.length} {...menu} />
         <Suspense fallback={null}>
           <RememberPage spaceKey={spaceKey} tripId={tripId} />
