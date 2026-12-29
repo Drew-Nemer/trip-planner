@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { keptAs } from "@/features/support/saved-copy";
 
 /**
  * The page that was opened may be the copy kept on this phone: the worker
@@ -9,6 +10,12 @@ let madeAt: Date | null =
   typeof document === "undefined"
     ? null
     : readDate(document.documentElement.dataset.kept);
+
+const pageNow = () =>
+  keptAs(location.pathname, new URLSearchParams(location.search));
+
+/** The page it is a copy of. The others are read from the app. */
+const page = madeAt && pageNow();
 
 const listeners = new Set<() => void>();
 
@@ -24,10 +31,16 @@ const openedAsCopy = madeAt !== null;
 /** Whether the app itself took too long just now, when this page was opened. */
 export const wasSlow = () => openedAsCopy && performance.now() < STILL_SLOW_MS;
 
-/** When the copy on screen was made, or null when it is the page itself. */
-export const copyShown = () => madeAt;
+/**
+ * When the copy this app was opened on was made, or null once it has been
+ * brought up to date. Until then it comes back when someone goes back to it.
+ */
+export const copyHeld = () => madeAt;
 
-/** The copy has been brought up to date, or another page took its place. */
+/** The same, or null while another page is on screen. */
+export const copyShown = () => (page === pageNow() ? madeAt : null);
+
+/** What was read last is on screen, and nothing older is left. */
 export function endCopy() {
   if (!madeAt) return;
   madeAt = null;
@@ -41,5 +54,8 @@ function subscribe(notify: () => void) {
   };
 }
 
-export const useCopyShown = () =>
-  useSyncExternalStore(subscribe, copyShown, () => null);
+/** The same for the page that is `open`, as `keptAs` names it. */
+export function useCopyShown(open: string) {
+  const held = useSyncExternalStore(subscribe, copyHeld, () => null);
+  return page === open ? held : null;
+}
