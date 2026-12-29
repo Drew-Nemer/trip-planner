@@ -12,15 +12,24 @@ import {
   useState,
   useTransition,
 } from "react";
+import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { useGoOn } from "@/components/use-kept";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
 import type { Stamp } from "@/lib/clock";
 import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
-import { ADDS, type Adds, type Asked, HostContext } from "./adding";
+import {
+  ADDS,
+  type Adds,
+  type Asked,
+  HostContext,
+  useStartAdding,
+} from "./adding";
+import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable, Named } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
 import lookPicture from "./pictures/add-look.webp";
@@ -83,8 +92,11 @@ export function AddPanel(to: AddingTo) {
 
   const [adds, setAdds] = useState<Adds>("plan");
   const [text, setText] = useState("");
-  /** What was typed for the other three, for when their page is back. */
-  const [left, setLeft] = useState<Partial<Record<Adds, string>>>({});
+  /**
+   * What was typed for the other three, for when their page is back. Null
+   * until it first opens, when it takes up what this phone kept.
+   */
+  const [left, setLeft] = useState<Lines | null>(null);
   const [near, setNear] = useState(days[0]);
   const [note, setNote] = useState<string | null>(null);
   const [several, setSeveral] = useState<Pasted | null>(null);
@@ -117,7 +129,9 @@ export function AddPanel(to: AddingTo) {
   if (asked !== opened) {
     setOpened(asked);
     if (asked) {
-      const kept = { ...left, [adds]: text };
+      const kept = left
+        ? { ...left, [adds]: text }
+        : unpackLines(readTyped(linesOf(tripId))).lines;
       const words = kept[asked.adds] ?? "";
       const on = [asked.near, today].find((day) => day && days.includes(day));
       setLeft({ ...kept, [asked.adds]: "" });
@@ -132,6 +146,18 @@ export function AddPanel(to: AddingTo) {
   }
 
   const isOpen = asked !== null;
+  useEffect(() => {
+    if (!left) return;
+    keepTyped(linesOf(tripId), packLines(adds, { ...left, [adds]: text }), {
+      told: !isOpen,
+    });
+  }, [tripId, left, adds, text, isOpen]);
+  const startAdding = useStartAdding();
+  useGoOn(linesOf(tripId), (_, kept) => {
+    const { adds } = unpackLines(kept);
+    return () => startAdding({ adds });
+  });
+
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog);
   // In the same moment as the tap, or a phone won't bring its keyboard up.

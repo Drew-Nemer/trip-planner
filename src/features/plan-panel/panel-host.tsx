@@ -10,9 +10,11 @@ import {
   useState,
 } from "react";
 import { useBackCloses } from "@/components/use-back-closes";
+import { useGoOn } from "@/components/use-kept";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { type LeavePlan, OpenedPlan } from "./opened-plan";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
+import { whereTyped } from "./use-plan-edits";
 
 type Open = (planId: string, view?: PanelView) => void;
 
@@ -96,6 +98,11 @@ export function PanelHost({
   const plan =
     opened && plans.find(({ activity }) => activity.id === opened.id);
   const dialog = useModal(Boolean(plan));
+  useGoOn("plan-", (part) => {
+    const { planId, view } = whereTyped(part);
+    if (!plans.some(({ activity }) => activity.id === planId)) return null;
+    return () => open(planId, view);
+  });
 
   const activities = useMemo(
     () => plans.map(({ activity }) => activity),
