@@ -292,7 +292,7 @@ export function ActivityForm({
                 defaultChecked={activity?.entry_ready ?? false}
                 className="sr-only"
               />
-              Have it
+              Got it
             </label>
           </div>
         </div>

@@ -29,10 +29,12 @@ import {
 import { addGetReady } from "@/features/itinerary/change-actions";
 import type { PlanChange } from "@/features/itinerary/change-plan";
 import { goersIn } from "@/features/itinerary/goers";
+import { gotWords } from "@/features/itinerary/in-hand";
 import { planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { PastePhoto } from "@/features/photos/paste-photo";
+import { PhotoPicker } from "@/features/photos/photo-picker";
 import type { OwnPhoto } from "@/features/photos/use-photo";
 import type { KnownPlace } from "@/features/places/known";
 import {
@@ -136,16 +138,13 @@ export function EditSide({
   onDone,
   places,
   photo,
-  adding,
 }: Part & {
   onDone: () => void;
   /** The places it can point to, from `knownPlaces`. */
   places: KnownPlace[];
   photo: OwnPhoto;
-  /** Opened to add something. */
-  adding: boolean;
 }) {
-  const [unfolded, setUnfolded] = useState(adding);
+  const [unfolded, setUnfolded] = useState(false);
   const run = usePlanRun();
   const { timing, readyAt } = plan;
   const goes = activity.category === "travel";
@@ -249,7 +248,7 @@ export function EditSide({
           className="press absolute top-3.5 left-3 flex h-[42px] cursor-pointer items-center gap-2 rounded-[14px] bg-white/86 pr-4 pl-2.75 text-[14.5px] font-extrabold text-[#111114] shadow-[0_0_0_1px_rgb(255_255_255/0.7),0_8px_16px_-8px_rgb(34_58_74/0.5)] backdrop-blur-md before:absolute before:-inset-1"
           onClick={() => onView("picture")}
         >
-          <Camera className="size-5" strokeWidth={2} aria-hidden /> Picture
+          <Camera className="size-5" strokeWidth={2} aria-hidden /> Photo
         </button>
         <DoneButton onDone={onDone} />
       </div>
@@ -434,7 +433,11 @@ export function PartHead({
   );
 }
 
-export function NamePart({ activity }: Pick<Part, "activity">) {
+/** One line, so Enter is as good as Done. */
+export function NamePart({
+  activity,
+  onDone,
+}: Pick<Part, "activity"> & { onDone: () => void }) {
   const { change } = useEdits();
   return (
     <SavedText
@@ -442,6 +445,10 @@ export function NamePart({ activity }: Pick<Part, "activity">) {
       value={activity.title}
       maxLength={120}
       leads
+      onEnter={() => {
+        onDone();
+        return true;
+      }}
       onSave={(title) => change({ title: title ?? "" })}
     />
   );
@@ -615,7 +622,7 @@ export function BookingPart({
             on={activity.entry_ready}
             onClick={() => change({ entry_ready: !activity.entry_ready })}
           >
-            Have it
+            {gotWords(entry)}
           </Pick>
         )}
       </div>
@@ -769,20 +776,7 @@ export function PicturePart({
         </WideButton>
       </div>
       <PastePhoto own={photo} />
-      <input
-        ref={picker}
-        type="file"
-        accept="image/*"
-        aria-label="Photo"
-        tabIndex={-1}
-        className="sr-only"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          // So choosing the same photo again counts as choosing.
-          event.target.value = "";
-          if (file) photo.add(file);
-        }}
-      />
+      <PhotoPicker ref={picker} own={photo} />
     </div>
   );
 }
