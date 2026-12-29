@@ -5,6 +5,8 @@ import {
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
+  useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
@@ -268,6 +270,7 @@ export function OpenBag({
   };
   const close = () => around && go({ bag: around.id });
   const pull = useSwipeDown(around && close);
+  useEscape(pile || look ? showAll : around && close);
   const [ghost, endGhost] = useFirstTime("slide-to-pack", waits.length > 0);
 
   return (
@@ -582,6 +585,25 @@ function Behind({ color }: { color: string | null }) {
 
 /** How far a finger goes down to put the small bag away. */
 const SWIPED = 60;
+
+/** Escape leaves what is open here, once nothing lies over the page. */
+function useEscape(onEscape: (() => void) | null) {
+  const leave = useEffectEvent(() => onEscape?.());
+  useEffect(() => {
+    // Heard first: a menu that this closes is gone by the time others hear it.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      const isTyping =
+        event.target instanceof Element && event.target.closest("input");
+      if (!isTyping && !document.querySelector(OVER_THE_PAGE)) leave();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+}
+/** A panel, a menu, or a thing in the hand: Escape is for those. */
+const OVER_THE_PAGE =
+  "dialog[open], [data-radix-popper-content-wrapper], [data-carrying]";
 
 /** A swipe down that starts on none of the things. */
 function useSwipeDown(onSwipe: (() => void) | null) {

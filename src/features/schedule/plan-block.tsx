@@ -13,7 +13,7 @@ import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import styles from "./calendar.module.css";
 import type { CalendarPlan } from "./calendar-plan";
 import { fitName } from "./fitting";
-import { clockWithHalf, isDark } from "./hours";
+import { clockWithHalf, isEvening } from "./hours";
 import { MissingLook } from "./missing";
 import type { PlacedPlan } from "./placing";
 
@@ -241,7 +241,7 @@ export function MomentLine({
     <div
       data-plan={plan.key}
       data-over={isOver || undefined}
-      data-dark={(plan.start !== null && isDark(plan.start)) || undefined}
+      data-evening={(plan.start !== null && isEvening(plan.start)) || undefined}
       className={styles.moment}
       style={{ "--at": at, top } as CSSProperties}
     >
