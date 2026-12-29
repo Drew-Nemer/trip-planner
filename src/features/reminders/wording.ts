@@ -126,7 +126,8 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
   const time = outFirst ? checkOut : first?.leaveBy;
   const alarm = time && time < EARLY && "Set your wake-up alarm in Clock.";
   const journey = first && journeyText(first.plan, first.timing);
-  const leave = first && `${leaveTitle(first.plan, first.leaveBy)}.`;
+  const leave =
+    first && `${leaveTitle(first.plan, first.leaveBy)}.`.replace("….", "…");
   const out = checkOut && `Check out by ${formatTime(checkOut)}.`;
   const say = (title: string, ...body: (string | null | false | undefined)[]) =>
     ({ title, body: body.filter(Boolean).join(" ") }) as const;

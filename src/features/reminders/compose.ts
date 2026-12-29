@@ -1,3 +1,4 @@
+import { stayName } from "@/features/itinerary/days";
 import { checkLeaving, type Tick } from "@/features/leaving/check";
 import { type Leaving, leavingsOf } from "@/features/leaving/leavings";
 import { walksOutIn } from "@/features/leaving/worn";
@@ -115,12 +116,16 @@ export function composeReminders(
   ]);
   const evenings = [...days].map((day) => {
     const leaving = leavings.find((one) => one.day === day) ?? null;
+    // The evening before speaks only of the day's first way out. When that one
+    // starts at the next hotel, it doesn't say when to be out of this one.
+    const first = outings.find(({ plan }) => plan.day === day) ?? null;
+    const fromNext =
+      leaving && plans.some((stay) => isNextStay(stay, day, first));
     return evening({
       trip,
       day,
       plans,
-      // The evening before speaks only of the day's first way out.
-      first: outings.find(({ plan }) => plan.day === day) ?? null,
+      first: fromNext ? null : first,
       leaving,
       toPack: leaving
         ? toPack(leaving, trip, facts.items.filter(isTheirs), facts.ticks, worn)
@@ -130,6 +135,13 @@ export function composeReminders(
   });
   return [...onTheDay, ...evenings].filter((one) => one != null);
 }
+
+const isNextStay = (stay: Activity, day: string, first: Outing | null) =>
+  stay.category === "lodging" &&
+  stay.day <= day &&
+  stay.end_day !== null &&
+  stay.end_day > day &&
+  stayName(stay.title) === first?.timing.from;
 
 function leave(
   tripId: string,

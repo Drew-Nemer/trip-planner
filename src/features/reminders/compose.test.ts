@@ -256,4 +256,24 @@ describe("the evening before leaving a place", () => {
     expect(one?.title).toBe("Tomorrow: leave by 8:05 AM for the train…");
     expect(one?.path).toBe("/t/trip?day=2026-12-28");
   });
+
+  it("does not take a dinner from the next hotel for the time to leave", () => {
+    const inn = plan("inn", {
+      title: "Check in at Pine Inn",
+      category: "lodging",
+      day: "2026-12-28",
+      end_day: "2027-01-02",
+    });
+    const evening = { ...dinner, day: "2026-12-28" };
+    const [one] = composeReminders(
+      facts(
+        [inn, evening],
+        { dinner: leaving("18:15", { from: "Pine Inn" }) },
+        { items: [thing("Ski socks")] },
+      ),
+      null,
+    ).filter(({ kind }) => kind === "evening");
+    expect(one.title).toBe("Pack tonight: 1 thing. You leave tomorrow");
+    expect(one.body).toBe("Still out: Ski socks.");
+  });
 });
