@@ -35,7 +35,7 @@ export function ReadyToggle({
       />
       <span
         aria-hidden
-        className="size-3.5 shrink-0 rounded-full border-2 border-destructive transition-colors peer-checked:border-pine peer-checked:bg-pine"
+        className="size-3.5 shrink-0 rounded-full border-2 border-(--to-pack,var(--destructive)) transition-colors peer-checked:border-pine peer-checked:bg-pine"
       />
       <span className="as-typed min-w-0 py-2 font-semibold break-words transition-colors peer-checked:font-medium peer-checked:text-muted-foreground">
         {name}

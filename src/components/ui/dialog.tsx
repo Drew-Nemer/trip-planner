@@ -7,6 +7,7 @@
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type * as React from "react";
+import { BackCloses } from "@/components/back-closes";
 import { cn } from "@/lib/utils";
 
 function Dialog({
@@ -69,6 +70,7 @@ function DialogContent({
         {...props}
       >
         {children}
+        <BackCloses />
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

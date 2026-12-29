@@ -61,22 +61,38 @@ export function stepNow(
 }
 
 /**
+ * Whether the time to be out is really when a train or flight leaves, because
+ * nothing says when to leave for it. It is no time to walk out of the door.
+ */
+export function isDeparture(
+  { by, checkOut, ride }: Pick<Leaving, "by" | "checkOut" | "ride">,
+  plan: Journey,
+): boolean {
+  return (
+    by !== null &&
+    by === ride?.startTime &&
+    by !== ride.leaveBy &&
+    by !== checkOut &&
+    stepsOf(plan)[0] !== "here"
+  );
+}
+
+/**
  * Whether they have set off: the time to be out has come, or someone has said
  * how far they are. Until then the steps would only be in the way. When a
  * train or flight has no such time, being all packed is what sets them off.
  */
 export function hasSetOff(
-  { day, by, ride }: Pick<Leaving, "day" | "by" | "ride">,
+  leaving: Pick<Leaving, "day" | "by" | "checkOut" | "ride">,
   plan: Journey,
   said: Said[],
   now: Stamp,
 ): boolean {
+  const { day, by } = leaving;
   if (now.slice(0, 10) !== day) return false;
-  const onlyDeparture =
-    by === ride?.startTime && !ride?.leaveBy && stepsOf(plan)[0] !== "here";
   return (
     by === null ||
-    onlyDeparture ||
+    isDeparture(leaving, plan) ||
     now.slice(11, 16) >= by ||
     said.some((one) => one.plan_id === plan.id)
   );

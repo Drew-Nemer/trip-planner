@@ -1,10 +1,13 @@
 import { type SyntheticEvent, useEffect, useRef } from "react";
+import { closeOnBack } from "./back-closes";
 
 /**
  * Opens a `<dialog>` over the page for as long as `showing` is true, and
  * closes it when its page is left. A page you leave stays in the document,
  * hidden, and a dialog left open on it would go on blocking every tap on the
  * page you went to.
+ *
+ * Back asks it to close, as Escape does, so `onCancel` hears of both.
  */
 export function useModal(showing = true) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -12,7 +15,11 @@ export function useModal(showing = true) {
     const panel = dialog.current;
     if (!showing || !panel) return;
     panel.showModal();
-    return () => panel.close();
+    const forget = closeOnBack(() => panel.requestClose());
+    return () => {
+      forget();
+      panel.close();
+    };
   }, [showing]);
   return dialog;
 }

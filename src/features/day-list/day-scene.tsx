@@ -451,6 +451,7 @@ export function DayScene({
   above,
   below,
   night,
+  late,
   nowOnServer,
 }: {
   plan: ItineraryDay;
@@ -469,6 +470,8 @@ export function DayScene({
   below?: ReactNode;
   /** The place they sleep in that night. */
   night: Night;
+  /** What to do when they are behind, on the line of now. */
+  late?: ReactNode;
   nowOnServer: Stamp | null;
 }) {
   const { spaceKey, show } = facts;
@@ -495,6 +498,7 @@ export function DayScene({
       saysHow={saysHow}
       above={above}
       night={night}
+      late={late}
       nowOnServer={nowOnServer}
     >
       {withStays && (

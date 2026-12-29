@@ -9,6 +9,7 @@ import { buildItinerary } from "@/features/itinerary/days";
 import { goersIn } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
 import { SHOWS, type Show } from "@/features/itinerary/show";
+import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
@@ -211,6 +212,7 @@ export async function DayList({
       </>
     );
   }
+  const late = <RunningLateFor spaceKey={spaceKey} tripId={tripId} />;
   return (
     <div className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+var(--tray,0rem)+4rem)] md:bg-[#545fa9]">
       {strip}
@@ -230,6 +232,7 @@ export async function DayList({
             night={nightOn(plan.day)}
             saysHow={activities.length === 0 && index === 0}
             weather={inWords(forecast?.days[plan.day])}
+            late={plan.day === today && late}
             nowOnServer={now}
             above={
               arriving && (

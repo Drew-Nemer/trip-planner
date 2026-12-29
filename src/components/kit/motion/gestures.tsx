@@ -280,6 +280,7 @@ export function usePressAndHold(
           window.setTimeout(() => {
             skipClick.current = false;
           }, 1200);
+          ignoreRelease();
           held.current();
         }, delay);
         press.current = { x: event.clientX, y: event.clientY, timer };
@@ -306,6 +307,23 @@ export function usePressAndHold(
       },
     },
   };
+}
+
+/**
+ * The finger that held is still down when a panel opens under it. Lifting it
+ * is not a tap on whatever is there by then, such as a date.
+ */
+function ignoreRelease() {
+  const release = new AbortController();
+  const once = { capture: true, passive: false, signal: release.signal };
+  const ignore = (event: TouchEvent) => {
+    if (event.type === "touchend") event.preventDefault();
+    release.abort();
+  };
+  // A new touch means that this one ended without a word.
+  for (const type of ["touchend", "touchcancel", "touchstart"] as const) {
+    window.addEventListener(type, ignore, once);
+  }
 }
 
 /**

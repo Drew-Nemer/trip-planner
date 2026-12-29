@@ -94,8 +94,10 @@ export function QuickAdd({
       {line && (
         <span
           aria-hidden
-          className="mx-2.5 size-6 shrink-0 rounded-full border-2 border-muted-foreground/40 border-dashed"
-        />
+          className="mx-2.5 grid size-6 shrink-0 place-items-center rounded-full border-2 border-muted-foreground/40 border-dashed text-muted-foreground"
+        >
+          {!value.trim() && <Plus className="size-3.5" strokeWidth={2.6} />}
+        </span>
       )}
       <input
         ref={(element) => {
