@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DayKeeper } from "@/features/navigation/day-keeper";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
+import { LooksInPlace } from "@/features/outfits/carousel/looks-in-place";
 import { LookRoom } from "@/features/outfits/room/look-room";
 import { EmptyRoom } from "@/features/outfits/room/scenery";
 import { Arriving } from "@/features/outfits/wardrobe/arriving";
@@ -11,11 +12,11 @@ import {
   AddLook,
   closeHref,
   looksInOrder,
-  OneDayLine,
   OthersLines,
   ShelvesBeside,
   StepInDay,
   stageHref,
+  ViewsFromStage,
   Wardrobe,
   WardrobeView,
   wardrobeTitle,
@@ -32,7 +33,12 @@ type Props = {
     /** One day fills the wardrobe, or "all" of them do. */
     day?: string;
     days?: string;
-    /** The day that was on screen in Trip or Packing: it opens there. */
+    /** "carousel" shows one look at a time, in the place it is worn. */
+    view?: string;
+    /**
+     * The day that was on screen in Trip or Packing: it opens there. The
+     * carousel also takes a plan or a look, to come back to the same one.
+     */
     at?: string;
   }>;
 };
@@ -41,7 +47,7 @@ type Props = {
  * Everything she wears, on one page: the shelves with a look for each part of
  * the trip, and the stage where one of them is put on her. A computer shows
  * both beside each other. A phone shows the shelves, and a look opens over
- * them.
+ * them. The carousel shows the same looks one by one, where they are worn.
  */
 export default function OutfitsPage(props: Props) {
   return (
@@ -65,11 +71,15 @@ async function Outfits({ params, searchParams }: Props) {
         wardrobe={<ShelvesBeside {...wardrobe} />}
         closeHref={closeHref(wardrobe)}
         looks={looksInOrder(wardrobe)}
-        views={<OneDayLine {...wardrobe} />}
+        views={<ViewsFromStage {...wardrobe} />}
         others={<OthersLines {...wardrobe} />}
         place={<StepInDay {...wardrobe} />}
       />
     );
+  }
+
+  if (search.view === "carousel") {
+    return <LooksInPlace {...wardrobe} search={search} />;
   }
 
   // Opened from the menu, a wide screen goes on to the next look she wears.

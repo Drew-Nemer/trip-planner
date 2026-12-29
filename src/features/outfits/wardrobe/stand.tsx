@@ -1,22 +1,21 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { Letter, NamePlate } from "@/components/kit/day";
-import { Sheet } from "@/components/sheet";
 import { figureOf } from "@/features/spaces/avatar";
-import type { PackingItem, Person } from "@/lib/database.types";
+import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { CHOICE_LETTERS, shownChoice } from "../choices";
-import { PiecePicture } from "../croquis/piece-picture";
 import { slotFor } from "../garments";
 import { isLocked, packingState } from "../looks";
 import { OutfitFigure } from "../outfit-figure";
 import type { OutfitView } from "../queries";
 import lockClosed from "../room/pictures/lock-closed.webp";
+import { ToLook } from "../to-look";
 import { letters } from "./fit";
 import { timeOfStand } from "./one-day";
 import type { Stand } from "./shelves";
+import { ToPack } from "./to-pack";
 import styles from "./wardrobe.module.css";
 
 const worn = (pieces: PackingItem[]) =>
@@ -83,29 +82,6 @@ const Hanger = ({ object }: { object: StaticImageData | null }) => (
     {object && <Image src={object} alt="" className={styles.subject} />}
   </>
 );
-
-/** What is still to pack, as itself. With more than one, how many as well. */
-function ToPack({ pieces }: { pieces: PackingItem[] }) {
-  const missing = pieces.filter((piece) => !piece.packed);
-  const [first] = missing;
-  if (!first) return null;
-  const slot = slotFor(first);
-  const Icon = iconFor(first.name, SLOT_ICONS[slot]);
-  return (
-    <span className={styles.missing} aria-hidden>
-      <PiecePicture
-        name={first.name}
-        slot={slot}
-        changes={first.look}
-        size={27}
-        fallback={<Icon className="size-6" />}
-      />
-      {missing.length > 1 && (
-        <span className={styles.howMany}>{missing.length}</span>
-      )}
-    </span>
-  );
-}
 
 /**
  * Its name on the shelf's edge, with a small lock once the look is ready. The
@@ -211,7 +187,14 @@ export function LookStand({
               .reverse()}
           </>
         )}
-        {!locked && <ToPack pieces={outfit.pieces} />}
+        {!locked && (
+          <ToPack
+            pieces={worn(outfit.pieces.filter(({ packed }) => !packed))}
+            size={27}
+            className={styles.missing}
+            countClassName={styles.howMany}
+          />
+        )}
         {several && (
           <span className={styles.letters}>
             {CHOICE_LETTERS.slice(0, outfit.looks.length).map(
@@ -236,18 +219,18 @@ export function LookStand({
 /** A plan with nothing to wear for it yet. */
 export function EmptyStand({
   stand,
+  plan,
   object,
-  who,
+  wearer,
   told,
-  children,
 }: {
   stand: Stand;
+  plan: Activity;
   /** The plan's picture. */
   object: StaticImageData | null;
-  who: string | null;
+  /** Whose shelf it is. */
+  wearer: Person | null;
   told?: ReactNode;
-  /** What a tap opens: a new look, or one she already has. */
-  children: ReactNode;
 }) {
   return (
     <li
@@ -256,18 +239,19 @@ export function EmptyStand({
       data-told={told ? "" : undefined}
       style={sizes(stand)}
     >
-      <Sheet
-        title={who ? `${who}, for ${stand.name}` : `For ${stand.name}`}
-        triggerLabel={
-          who
-            ? `Choose what ${who} wears for ${stand.name}`
+      <ToLook
+        plan={plan}
+        worn={[]}
+        wearer={wearer?.id ?? null}
+        label={
+          wearer
+            ? `Choose what ${wearer.name} wears for ${stand.name}`
             : `Choose a look for ${stand.name}`
         }
-        triggerClassName={styles.look}
-        trigger={<Hanger object={object} />}
+        className={styles.look}
       >
-        {children}
-      </Sheet>
+        <Hanger object={object} />
+      </ToLook>
       {told && <p className={styles.told}>{told}</p>}
       <Plate name={stand.name} empty />
     </li>
