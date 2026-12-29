@@ -1,0 +1,122 @@
+import { expect, test } from "@playwright/test";
+import { Newcomer, nextMonth } from "./newcomer";
+
+test("from nothing to a trip that is planned, dressed, packed and shared", async ({
+  page,
+  browser,
+}) => {
+  // The phone's own sheet for sending something, which a test can't press.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "share", {
+      value: async ({ url }: ShareData) => {
+        document.documentElement.dataset.sent = url;
+      },
+    });
+  });
+  const ann = new Newcomer(page);
+  const days = nextMonth();
+
+  await test.step("a few questions, then the trip", async () => {
+    await page.goto("/");
+    await ann.tap("Start planning");
+    await ann.type(page.getByLabel("First name"), "Ann");
+    await ann.tap("Next");
+    await ann.tap("Carry-on");
+    await ann.tap("Next");
+    await ann.nameTrip("Stowe, Vermont");
+    expect(ann.taps, "taps from the start page to a trip").toBeLessThanOrEqual(
+      11,
+    );
+  });
+
+  await test.step("a plan, typed the way one says it", async () => {
+    await ann.tap("Not now");
+    ann.taps = 0;
+    await ann.openAddPanel();
+    await ann.type(
+      ann.addPanel.getByLabel("A plan"),
+      `dinner ${days.secondWeekday} 7pm`,
+    );
+    await ann.tap(
+      ann.addPanel.getByRole("button", { name: "Add", exact: true }),
+    );
+    await expect(
+      page.getByText(`Dinner is on ${days.secondWeekday} at 7 PM`),
+    ).toBeVisible();
+    expect(ann.taps, "taps for the first plan").toBeLessThanOrEqual(2);
+    await page.keyboard.press("Escape");
+  });
+
+  await test.step("something to wear for it", async () => {
+    await ann.tap(page.getByRole("link", { name: /^Outfits/ }));
+    await ann.tap("Choose what Ann wears for Dinner");
+    await ann.tap("Add an item");
+    await ann.type(
+      page.getByRole("combobox", { name: /^Add an item/ }),
+      "black dress, ankle boots",
+    );
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("link", { name: /^Packing.*2 to pack/ }),
+    ).toBeVisible();
+  });
+
+  await test.step("the packing list, several things at once", async () => {
+    await ann.tap(page.getByRole("link", { name: /^Packing/ }));
+    await expect(
+      page.getByRole("button", { name: /^Black dress/ }),
+    ).toBeVisible();
+    await ann.tap("Add an item");
+    await ann.type(
+      page.getByLabel("Add or find a thing"),
+      "toothbrush, 3 sweaters",
+    );
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("button", { name: /^Toothbrush/ }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Sweaters/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
+  await test.step("an invite, opened by the one who is coming along", async () => {
+    await ann.tap(page.getByRole("button", { name: /More of this trip/ }));
+    await ann.tap(page.getByRole("menuitem", { name: "Invite someone" }));
+    const coming = page
+      .getByRole("dialog")
+      .filter({ has: page.getByRole("heading", { name: "Who’s coming" }) });
+    await ann.type(coming.getByLabel("Add someone"), "Ben");
+    await ann.tap(coming.getByRole("button", { name: "Add", exact: true }));
+    await expect(coming.getByText("Ben", { exact: true })).toBeVisible();
+    await ann.tap(coming.getByRole("button", { name: "Send the link" }));
+    await expect(page.locator("html")).toHaveAttribute("data-sent", /^http/);
+    const link = await page.locator("html").getAttribute("data-sent");
+
+    const guest = await (await browser.newContext()).newPage();
+    const ben = new Newcomer(guest);
+    await guest.goto(link ?? "");
+    await ben.tap(guest.getByRole("button", { name: "Ben" }));
+    await ben.tap("Not now");
+    await expect(
+      guest.getByRole("button", { name: /Dinner/ }).first(),
+    ).toBeVisible();
+  });
+});
+
+test("closing the app in the middle of a sentence loses nothing", async ({
+  page,
+  context,
+}) => {
+  const cat = new Newcomer(page);
+  await cat.startTrip("Paris");
+  await cat.openAddPanel();
+  await cat.type(cat.addPanel.getByLabel("A plan"), "louvre");
+  await page.close();
+
+  const again = new Newcomer(await context.newPage());
+  await again.page.goto("/");
+  await again.tap("Back to your trips");
+  await again.tap("Open Paris");
+  await again.tap("Go on");
+  await expect(again.addPanel.getByLabel("A plan")).toHaveValue("louvre");
+});
