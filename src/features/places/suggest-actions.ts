@@ -7,6 +7,7 @@ import { kilometres, type Point } from "@/features/travel/distance";
 import type { Match } from "@/features/travel/match";
 import { getGround } from "@/features/travel/queries";
 import { getSkyPlace } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import { day } from "@/lib/forms";
 import { byName, ofKind, roughly } from "./nearby";
 import { addressOf } from "./picking";
@@ -50,7 +51,10 @@ async function around(
   const atStay = at ? { name: stayPhrase(stay.title), point: at } : null;
   // The next hotel is in its own town, and not beside the last one.
   if (atStay && plan.category !== "lodging") return atStay;
-  const town = ground.townOn(plan.day);
+  const said = ground.townOn(plan.day);
+  // For a whole state: the town their stay names, before it has an address.
+  const town =
+    said && townFor(said, [...(stay ? [stay] : []), ...ground.plans]);
   const there = town && (await getSkyPlace(town));
   if (!there) return atStay;
   const { latitude: lat, longitude: lon } = there;
