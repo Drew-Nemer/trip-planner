@@ -406,6 +406,21 @@
   line-height: 1.25rem;
   font-weight: 700;
 }
+/* On a phone she stands right under the heading. A long name takes the whole
+   width up to whoever else is coming, so it is two lines and not three, and
+   what to do next breaks before it runs into her hair. */
+@media (max-width: 899.9px) {
+  .heading {
+    max-width: calc(100cqw - 6.125rem);
+  }
+  .heading .lines {
+    max-width: min(15rem, 62cqw);
+  }
+  .heading .beside {
+    max-width: max(7rem, 30cqw);
+    text-wrap: balance;
+  }
+}
 .late {
   margin-top: 0.5rem;
 }

@@ -201,8 +201,11 @@ export function DayPage({
               <h2 className={cn(styles.name, "as-typed font-display text-4xl")}>
                 {heading.name}
               </h2>
-              {moment.lines.map((line) => (
-                <p key={line} className={styles.lines}>
+              {moment.lines.map((line, i) => (
+                <p
+                  key={line}
+                  className={cn(styles.lines, i > 0 && styles.beside)}
+                >
                   {line}
                 </p>
               ))}
