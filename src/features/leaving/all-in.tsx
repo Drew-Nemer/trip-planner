@@ -1,10 +1,14 @@
 import { Undo2 } from "lucide-react";
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import Link from "next/link";
 import { type CSSProperties, useOptimistic, useTransition } from "react";
-import { toast } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { OutfitFigure, type WornPiece } from "@/features/outfits/outfit-figure";
+import {
+  BagPicture,
+  standingHeight,
+} from "@/features/packing/room/bag-picture";
+import { bagDrawing } from "@/features/pictures/bag-picture";
 import {
   BUILDINGS,
   type BuildingName,
@@ -13,14 +17,12 @@ import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
 import type { Figure } from "@/features/spaces/avatar";
 import type { Stamp } from "@/lib/clock";
-import type { Activity } from "@/lib/database.types";
-import { formatTime } from "@/lib/dates";
+import type { Activity, Bag } from "@/lib/database.types";
 import { reachStep } from "./actions";
 import styles from "./leaving.module.css";
 import type { Leaving } from "./leavings";
-import { standingBag } from "./pictures";
 import { hasSetOff, type Said, STEPS, type Step, stepNow } from "./steps";
-import { onTheTicket, outBy } from "./words";
+import { bareOutBy, onTheTicket, rideAndTime } from "./words";
 
 /** Someone who is leaving, in what they have on. */
 export type Leaver = {
@@ -31,12 +33,7 @@ export type Leaver = {
   styling: string | null;
 };
 
-export type StandingBag = {
-  id: string;
-  name: string;
-  kind: string;
-  color: string | null;
-};
+export type StandingBag = Pick<Bag, "id" | "name" | "kind" | "color">;
 
 /** Everyone's things are in: they are outside, with what they set off for. */
 export function AllIn({
@@ -65,8 +62,11 @@ export function AllIn({
   /** The way to where they set off from, and to where they go after it. */
   directions: string | null;
   onward: string | null;
-  /** They have moved on, so what came before is no longer the last tap. */
-  onStep: () => void;
+  /**
+   * They have moved on, so what came before is no longer the last tap. Given
+   * a way back once they are there, since the steps are gone then.
+   */
+  onStep: (takeBack?: () => void) => void;
   back: string;
 }) {
   const { bags } = outside;
@@ -93,31 +93,21 @@ export function AllIn({
   function reach(step: Step, isReached: boolean) {
     if (!ride) return;
     const on = { day: leaving.day, planId: ride.id };
-    onStep();
+    onStep(isReached && step === "here" ? () => reach(step, false) : undefined);
     startTransition(async () => {
       say({ step, reached: isReached });
-      const worked = await saved(() =>
-        reachStep(spaceKey, tripId, on, step, isReached),
-      );
-      // The row goes once they are there, and its way back with it.
-      if (worked && isReached && step === "here") {
-        toast("You’re there.", {
-          action: { label: "Undo", onClick: () => reach(step, false) },
-        });
-      }
+      await saved(() => reachStep(spaceKey, tripId, on, step, isReached));
     });
   }
 
-  const time = ride?.start_time && formatTime(ride.start_time);
   const ticket = ride && onTheTicket(ride);
-  const by = outBy(leaving);
   return (
     <>
       <Outside {...outside} />
       <div className={styles.foot} data-out>
         <section className={styles.ready}>
           <div className={styles.facts}>
-            <div className="min-w-0">
+            <div className="shrink-0">
               <h2 className={styles.title}>
                 {bags.length === 0
                   ? "Ready to go"
@@ -125,15 +115,15 @@ export function AllIn({
                     ? "1 bag"
                     : `${bags.length} bags`}
               </h2>
-              {by && !steps && (
-                <p className="font-bold first-letter:uppercase">{by}</p>
+              {leaving.by && !steps && (
+                <p className="font-bold">{bareOutBy(leaving)}</p>
               )}
             </div>
             {ride && (
               <>
                 <p className="ml-auto min-w-0 text-right leading-5 font-extrabold">
                   <span className="line-clamp-2 first-letter:uppercase">
-                    {[word, time].filter(Boolean).join(" ")}
+                    {rideAndTime(ride, word)}
                   </span>
                   {ticket && (
                     <span className="block text-sm leading-5 font-medium text-[#4a4756]">
@@ -144,7 +134,7 @@ export function AllIn({
                 <Image
                   src={planObject(ride)}
                   alt=""
-                  className="h-13 w-16 shrink-0 object-contain max-[21rem]:hidden"
+                  className="h-12 w-14 shrink-0 object-contain max-[23rem]:hidden"
                 />
               </>
             )}
@@ -233,10 +223,13 @@ function Outside({
   bags: StandingBag[];
 }) {
   const { day, snow: snowy, lights } = BUILDINGS[building];
-  const standing = bags.map((bag) => ({ ...bag, ...standingBag(bag.kind) }));
-  // How wide they are side by side, in heights of a suitcase.
+  const standing = bags.map((bag) => ({
+    bag,
+    tall: standingHeight(bag.kind, 100) / 100,
+  }));
+  // How wide they are side by side, in heights of a carry-on.
   const wide = standing.reduce(
-    (sum, { image, tall }) => sum + (image.width / image.height) * tall,
+    (sum, { bag, tall }) => sum + bagDrawing(bag).shape * tall,
     0,
   );
   return (
@@ -264,26 +257,15 @@ function Outside({
       <ul
         className={styles.bags}
         aria-label="Your bags"
-        style={{ "--fit": Math.max(wide * 0.36, 1) } as CSSProperties}
+        style={{ "--wide": Math.max(wide, 1) } as CSSProperties}
       >
-        {standing.map(({ id, name, color, image, tall }) => (
-          <li
-            key={id}
-            className={styles.bag}
-            data-color={color ? "" : undefined}
-            style={bagStyle(image, tall, color)}
-          >
-            <Image src={image} alt={name} unoptimized />
+        {standing.map(({ bag, tall }) => (
+          <li key={bag.id}>
+            <BagPicture bag={bag} height={`calc(var(--unit) * ${tall})`} />
+            <span className="sr-only">{bag.name}</span>
           </li>
         ))}
       </ul>
     </div>
   );
 }
-
-const bagStyle = (image: StaticImageData, tall: number, color: string | null) =>
-  ({
-    "--tall": tall,
-    "--color": color ?? undefined,
-    "--shape": `url(${image.src})`,
-  }) as CSSProperties;

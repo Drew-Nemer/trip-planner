@@ -5,7 +5,7 @@
 
 /** The time on the left, then the rest. */
 export const ROW_COLUMNS =
-  "relative z-2 mx-auto grid w-full max-w-2xl grid-cols-[3.125rem_minmax(0,1fr)] gap-x-2 pr-2.5 pl-1.5";
+  "relative z-2 mx-auto grid w-full max-w-155 grid-cols-[3.125rem_minmax(0,1fr)] gap-x-2 pr-2.5 pl-1.5";
 
 /** Frosted white: clearer once it is over, a little less so at night. */
 export const SKY_GLASS =
@@ -25,6 +25,12 @@ export const SKY_WRONG = "text-[#a3190f]";
 
 /** More people than this on one row would cover the plan's name. */
 export const MOST_STANDING = 2;
+
+/**
+ * What whoever stands on a bar takes of its width: 44 pixels for one, 66 for
+ * two, who stand close. On the line above it their heads need it as well.
+ */
+export const STANDING_ROOM = ["pr-3", "pr-14", "pr-19.5"];
 
 /** "7:15", with the half of the day left to the sky and to screen readers. */
 export function shortClock(clock: string): string {

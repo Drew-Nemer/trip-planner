@@ -50,7 +50,11 @@ describe("weatherNote", () => {
   it("falls back to the outfit's own day and time of day", () => {
     const outfit = { day: "2027-01-01", time_of_day: "evening" as const };
     expect(weatherNote(forecast, outfit, [], wearing("dress"))?.forecast).toBe(
-      "22° for then, Fri, Jan 1",
+      "22°, Fri, Jan 1",
+    );
+    const between = { ...none, day: "2027-01-02", day_place: 9.5 * 60 };
+    expect(weatherNote(forecast, between, [], wearing("dress"))?.forecast).toBe(
+      "15°, Sat, Jan 2, 80% chance of rain or snow",
     );
   });
 

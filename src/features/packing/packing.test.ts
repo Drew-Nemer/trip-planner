@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
-import { guessBagKind, parsePockets } from "./bags";
+import { guessBagKind, parsePockets, readKind } from "./bags";
 import { guessCategory } from "./categories";
 import { detailsFor, detailsOf, detailTags } from "./details";
 import { OUT, PACKED, readDrop, SHELF } from "./drop";
@@ -221,6 +221,9 @@ describe("layOutPacking", () => {
     expect(guessBagKind("carry-on")).toBe("carry_on");
     expect(guessBagKind("Makeup bag")).toBe("toiletry");
     expect(guessBagKind("Big one")).toBe("suitcase");
+    // However a kind was written down, the bag keeps its own picture.
+    expect(readKind("carry-on")).toBe("carry_on");
+    expect(readKind("hatbox")).toBe("other");
     expect(parsePockets(" Lid, front pocket,, lid ; Shoe bag ")).toEqual([
       "Lid",
       "front pocket",
