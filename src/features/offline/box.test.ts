@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type Box,
+  inOrder,
   madeAt,
   newsFor,
   putting,
@@ -26,26 +27,20 @@ describe("what a phone keeps until it is sent", () => {
   it("keeps what was done again while the first was on its way", () => {
     const first = putting<string>({}, { bed: "dark" }, 100);
     const again = putting(first, { bed: "lit" }, 900);
-    const box = settled(again, waitingIn(first), {
-      ahead: 0,
-      saved: iso(1500),
-    });
+    const box = settled(again, waitingIn(first), { saved: iso(1500) });
     expect(waitingIn(box)).toHaveLength(1);
-    expect(box.bed).toMatchObject({ value: "lit", after: iso(100) });
+    expect(box.bed.value).toBe("lit");
   });
 
   it("stays in order when a slow line makes the clocks look apart", () => {
     // Three seconds on its way, which look like three seconds ahead.
     const first = putting<string>({}, { bed: "dark" }, 0);
     const again = putting(first, { bed: "lit" }, 1000);
-    const box = settled(again, waitingIn(first), {
-      ahead: 3000,
-      saved: iso(3000),
-    });
-    const second = madeAt(box.bed, 100, 6100);
-    expect(Date.parse(second)).toBeGreaterThan(
-      Date.parse(madeAt(first.bed, 3000, 3000)),
-    );
+    const box = inOrder(again, waitingIn(first), 3000);
+    // The second one takes no time at all.
+    expect(madeAt(box.bed, 0, 6000) > madeAt(first.bed, 3000, 3000)).toBe(true);
+    // One that is still the same keeps its time.
+    expect(inOrder(first, waitingIn(first), 3000)).toEqual(first);
   });
 
   it("shows over a page only what that page can't know", () => {
@@ -62,7 +57,7 @@ describe("what a phone keeps until it is sent", () => {
     const text = JSON.stringify({
       good,
       noTime: { value: "dark" },
-      badTime: { ...good, after: "soon" },
+      badTime: { ...good, saved: "soon" },
       badValue: { value: 7, at: 5 },
       nothing: null,
     });

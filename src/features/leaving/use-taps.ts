@@ -7,16 +7,10 @@ import { useTicks } from "@/features/offline/use-ticks";
 import type { PackingItem } from "@/lib/database.types";
 import { applied, type LeavingChange, type LeavingState } from "./change";
 import type { LeavingDay } from "./check";
-import { keptTaps } from "./kept-taps";
+import { keptTaps, sayReached } from "./kept-taps";
 import type { Said } from "./steps";
-import {
-  changeOf,
-  type Reach,
-  reachesIn,
-  reachOf,
-  tapsOf,
-  withReaches,
-} from "./taps";
+import { changeOf, isReach, type Reach, tapsOf } from "./taps";
+import { useSaid } from "./use-said";
 
 /** Packing's ticks for the way home, over what the page has. */
 function withHomeTicks(
@@ -64,10 +58,16 @@ export function useTaps({
     keptTaps.none,
   );
   const { ticks } = useTicks(spaceKey);
+  const said = useSaid({ spaceKey, tripId, readAt, said: savedSaid });
   const taps = useMemo(
     () =>
-      newsFor(box, readAt).filter(
-        (tap) => tap.tripId === tripId && tap.day === day && tap.kind === kind,
+      newsFor(box, readAt).flatMap((tap) =>
+        !isReach(tap) &&
+        tap.tripId === tripId &&
+        tap.day === day &&
+        tap.kind === kind
+          ? tap
+          : [],
       ),
     [box, readAt, tripId, day, kind],
   );
@@ -82,9 +82,9 @@ export function useTaps({
   }, [taps, ticks, saved, day, kind]);
   return {
     state,
-    said: withReaches(savedSaid, reachesIn(taps)),
+    said,
     tap: (change) =>
       keptTaps.put(spaceKey, tapsOf(tripId, { day, kind }, change)),
-    reach: (one) => keptTaps.put(spaceKey, reachOf(tripId, { day, kind }, one)),
+    reach: (one) => sayReached(spaceKey, tripId, one),
   };
 }

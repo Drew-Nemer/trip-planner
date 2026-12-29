@@ -131,6 +131,7 @@ function facts(
     })),
     leavingHref: (on) => `/leaving/${on}`,
     townOn: () => "Stowe",
+    said: [],
     todos: [],
     checks: 0,
     hasPlace: true,
@@ -224,9 +225,49 @@ describe("needsOf", () => {
       button: "Last look",
       first: true,
     });
-    const done = facts(SUN, [10, 30]);
+    const done = facts(SUN, [10, 15]);
     done.leavings = done.leavings.map((one) => ({ ...one, done: true }));
     expect(titles(done)).toEqual(["Pick a look for brunch"]);
+  });
+
+  it("asks whether they are out of the room before the last look at it", () => {
+    const today = facts(SUN, [11, 10]);
+    const [question] = pileOf(needsOf(today), {}, SUN);
+    expect(question).toMatchObject({
+      title: "Checked out?",
+      line: "Pine Lodge, out by 11 AM",
+      button: "Yes",
+      once: "Not yet",
+      act: { does: "say", step: "check-out", day: SUN },
+    });
+    const pile = (given: NeedFacts, aside = {}) =>
+      pileOf(needsOf(given), aside, SUN).map(({ title }) => title);
+    // One card about it at a time.
+    expect(pile(today)[0]).toBe("Checked out?");
+    expect(pile(today)).not.toContain("Leaving Pine Lodge");
+    const notYet = setAside({}, question.id, { today: SUN, gone: true });
+    expect(pile(today, notYet)[0]).toBe("Leaving Pine Lodge");
+    const step = "check-out";
+    const said = [{ leave_on: SUN, plan_id: lodge.id, step }];
+    expect(pile(facts(SUN, [11, 10], { said }))[0]).toBe(
+      "Nothing left behind?",
+    );
+  });
+
+  it("has the stay's note at hand once they are checked in", () => {
+    const step = "check-in";
+    const said = [{ leave_on: FRI, plan_id: lodge.id, step }];
+    const given = (notes: string | null) => {
+      const today = facts(FRI, [16], { said });
+      const plans = [drive, { ...lodge, notes }, dinner, brunch];
+      return { ...today, who: { ...today.who, plans } };
+    };
+    expect(titles(given(null))).not.toContain("Your note for Pine Lodge");
+    expect(needsOf(given("Room 12\nWi-Fi: snowday "))[0]).toMatchObject({
+      title: "Your note for Pine Lodge",
+      line: "Room 12, Wi-Fi: snowday",
+      once: "Got it",
+    });
   });
 
   it("shows to-dos due soon, and on the trip none from before it", () => {
@@ -291,13 +332,13 @@ describe("the pile", () => {
   const ids = needs.map(({ id }) => id);
 
   it("puts a card set aside at the back, until tomorrow", () => {
-    let aside = setAside({}, ids[0], { today: SAT, alone: false });
+    let aside = setAside({}, ids[0], { today: SAT, gone: false });
     expect(pileOf(needs, aside, SAT).map(({ id }) => id)).toEqual([
       ids[1],
       ids[2],
       ids[0],
     ]);
-    aside = setAside(aside, ids[1], { today: SAT, alone: false });
+    aside = setAside(aside, ids[1], { today: SAT, gone: false });
     expect(pileOf(needs, aside, SAT).map(({ id }) => id)).toEqual([
       ids[2],
       ids[0],
@@ -305,12 +346,12 @@ describe("the pile", () => {
     ]);
     expect(pileOf(needs, aside, SUN)).toEqual(needs);
     expect(
-      Object.keys(setAside(aside, "x", { today: SUN, alone: false })),
+      Object.keys(setAside(aside, "x", { today: SUN, gone: false })),
     ).toEqual(["x"]);
   });
 
   it("hides the only card until tomorrow", () => {
-    const aside = setAside({}, ids[0], { today: SAT, alone: true });
+    const aside = setAside({}, ids[0], { today: SAT, gone: true });
     expect(pileOf(needs.slice(0, 1), aside, SAT)).toEqual([]);
     expect(pileOf(needs.slice(0, 1), aside, SUN)).toHaveLength(1);
   });

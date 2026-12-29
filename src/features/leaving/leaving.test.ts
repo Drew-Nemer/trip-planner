@@ -523,7 +523,9 @@ describe("a journey", () => {
     start_time: "09:00:00",
     end_time: "11:30:00",
   });
-  const said = (step: string) => [{ plan_id: flight.id, step }];
+  const said = (step: string) => [
+    { leave_on: "2027-01-01", plan_id: flight.id, step },
+  ];
   it("has the points its kind has", () => {
     expect(stepsOf(flight)).toEqual(["airport", "security", "board", "here"]);
     expect(stepsOf(plan("Train to Vermont", {}))).toEqual(["board", "here"]);

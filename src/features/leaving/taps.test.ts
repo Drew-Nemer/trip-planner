@@ -1,12 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  changeOf,
-  isTap,
-  reachesIn,
-  reachOf,
-  tapsOf,
-  withReaches,
-} from "./taps";
+import { changeOf, isTap, reachOf, tapsOf, withReaches } from "./taps";
 
 const home = { day: "2027-01-02", kind: "home" as const };
 
@@ -46,21 +39,18 @@ it("doesn't take what is no tap, or from a day it doesn't know", () => {
 });
 
 it("keeps how far along the journey they are", () => {
-  const board = { planId: "train", step: "board" as const };
-  const said = [{ plan_id: "train", step: "airport" }];
-  const [yes] = Object.entries(
-    reachOf("trip", home, { ...board, reached: true }),
-  );
-  const [no] = Object.entries(
-    reachOf("trip", home, { ...board, reached: false }),
-  );
+  const { day } = home;
+  const board = { day, planId: "train", step: "board" as const };
+  const said = [{ leave_on: day, plan_id: "train", step: "airport" }];
+  const [yes] = Object.entries(reachOf("trip", { ...board, reached: true }));
+  const [no] = Object.entries(reachOf("trip", { ...board, reached: false }));
   expect(isTap(yes[1])).toBe(true);
   // Taken back is the same tap said again, not one more.
   expect(no[0]).toBe(yes[0]);
-  const both = [...said, { plan_id: "train", step: "board" }];
-  expect(withReaches(said, reachesIn([yes[1]]))).toEqual(both);
-  expect(withReaches(both, reachesIn([yes[1]]))).toEqual(both);
-  expect(withReaches(both, reachesIn([no[1]]))).toEqual(said);
-  // It changes nothing in the rooms.
-  expect(changeOf([yes[1]])).toEqual(changeOf([]));
+  const both = [...said, { leave_on: day, plan_id: "train", step: "board" }];
+  expect(withReaches(said, [yes[1]])).toEqual(both);
+  expect(withReaches(both, [yes[1]])).toEqual(both);
+  expect(withReaches(both, [no[1]])).toEqual(said);
+  // Another day's train is another train.
+  expect(withReaches(both, [{ ...no[1], day: "2027-01-03" }])).toEqual(both);
 });

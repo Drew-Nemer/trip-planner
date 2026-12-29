@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { leftBehind } from "@/features/board/stops";
 import { beforeYouGo } from "@/features/itinerary/before-you-go";
 import { getTripChecks } from "@/features/itinerary/check-queries";
@@ -18,12 +19,15 @@ import type { Needing } from "./days";
 
 /** What only the cards for what needs them ask for. */
 export async function loadNeeding(spaceKey: string, tripId: string) {
+  // Taken first, so what is said while it loads still counts as news.
+  await io();
+  const readAt = new Date().toISOString();
   const [todos, checks, ticks] = await Promise.all([
     listTodos(spaceKey, tripId),
     getTripChecks(spaceKey, tripId),
     listLeavingTicks(spaceKey, tripId),
   ]);
-  return { todos, checks, ticks };
+  return { todos, checks, ticks, readAt };
 }
 
 /** All that may need them. `needsOf` picks what shows, and when. */
@@ -35,7 +39,7 @@ export function needingOf({
   items,
   timings,
   now,
-  loaded: { todos, checks, ticks },
+  loaded: { todos, checks, ticks, readAt },
 }: {
   trip: Trip;
   places: Stop[];
@@ -71,6 +75,8 @@ export function needingOf({
         last: morning.length,
       };
     }),
+    said: ticks.filter(({ step }) => step !== null),
+    readAt,
     todos: todos.filter(({ done, due_date }) => !done && due_date !== null),
     checks: block?.pressing.length ?? 0,
     hasPlace: places.length > 0,

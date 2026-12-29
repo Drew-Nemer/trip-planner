@@ -2,6 +2,7 @@ import {
   type Box,
   type BoxAnswer,
   type BoxMessage,
+  inOrder,
   MOST_KEPT,
   putting,
   readBox,
@@ -92,9 +93,10 @@ export function outbox<Value>({
    * take it. False when nobody answered and it has to wait.
    */
   async function sendSome(spaceKey: string, some: Waiting<Value>) {
+    const sentAt = Date.now();
     const message: BoxMessage<Value> = {
-      sentAt: Date.now(),
-      kept: some.map(([, { value, at, after }]) => ({ value, at, after })),
+      sentAt,
+      kept: some.map(([, { value, at }]) => ({ value, at })),
     };
     const body = JSON.stringify(message);
     const reply = await fetch(`/s/${spaceKey}/${path}`, {
@@ -103,13 +105,17 @@ export function outbox<Value>({
       body,
       keepalive: body.length < SMALL,
       signal: AbortSignal.timeout(SEND_MS),
+    }).finally(() => {
+      const box = of(spaceKey);
+      const isSame = some.every(([key, { at }]) => box[key]?.at === at);
+      if (!isSame) keep(spaceKey, inOrder(box, some, Date.now() - sentAt));
     });
     // A hotel's own sign-in page answers too, and it isn't this.
     const answer: Partial<BoxAnswer & { refused: boolean }> =
       await reply.json();
-    const { ahead, saved } = answer;
-    if (reply.ok && typeof ahead === "number" && typeof saved === "string") {
-      keep(spaceKey, settled(of(spaceKey), some, { ahead, saved }));
+    const { saved } = answer;
+    if (reply.ok && typeof saved === "string") {
+      keep(spaceKey, settled(of(spaceKey), some, { saved }));
       return true;
     }
     if (reply.status === 400 && answer.refused) {

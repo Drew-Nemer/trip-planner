@@ -82,7 +82,12 @@ export function AllIn({
   function reach(step: Step, isReached: boolean) {
     if (!ride) return;
     onStep(isReached && step === "here" ? () => reach(step, false) : undefined);
-    onReach({ planId: ride.id, step, reached: isReached });
+    onReach({
+      day: leaving.day,
+      planId: ride.id,
+      step,
+      reached: isReached,
+    });
   }
 
   const ticket = ride && onTheTicket(ride);

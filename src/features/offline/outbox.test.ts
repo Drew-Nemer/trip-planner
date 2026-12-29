@@ -27,7 +27,7 @@ async function openApp() {
     isValue: (value): value is string => typeof value === "string",
   });
 }
-const has = () => Response.json({ ahead: 0, saved: new Date().toISOString() });
+const has = () => Response.json({ saved: new Date().toISOString() });
 const waits = () => box.waiting().map(({ spaceKey }) => spaceKey);
 
 beforeEach(async () => {
@@ -75,4 +75,22 @@ it("lets go of what the app will never take", async () => {
   box.put("ours", { bed: "dark" });
   expect(await box.send("ours")).toBe(true);
   expect(box.of("ours")).toEqual({});
+});
+
+it("counts the second of two after the first, though its answer was lost", async () => {
+  const sent: BoxMessage<string>[] = [];
+  answers.mockImplementation(async (message) => {
+    sent.push(message);
+    if (sent.length > 1) return has();
+    // Done again while the first message is on its slow way.
+    box.put("ours", { bed: "lit" });
+    await new Promise((over) => setTimeout(over, 40));
+    throw new TypeError("Failed to fetch");
+  });
+  box.put("ours", { bed: "dark" });
+  await box.send("ours");
+  expect(await box.send("ours")).toBe(true);
+  const [first, second] = sent.map(({ kept }) => kept[0]);
+  expect(second.value).toBe("lit");
+  expect(second.at - first.at).toBeGreaterThanOrEqual(40);
 });

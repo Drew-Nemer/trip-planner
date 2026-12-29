@@ -11,31 +11,37 @@ import type { LeavingTick, PackingItem } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { day, id } from "@/lib/forms";
 import { HOME_ANSWERS, type LeavingChange } from "./change";
-import { ANSWERS, type Answer, type LeavingDay } from "./check";
+import { ANSWERS, type Answer } from "./check";
 import { PLACE_KEYS } from "./places";
-import { STEP_KEYS } from "./steps";
-import { changeOf, KINDS, type Reach, reachesIn, type Tap } from "./taps";
+import { REACHED } from "./steps";
+import {
+  type CheckTap,
+  changeOf,
+  isReach,
+  KINDS,
+  type ReachTap,
+  type Tap,
+} from "./taps";
 
 const on = { tripId: id, day, kind: z.enum(KINDS) };
 const tap: z.ZodType<Tap> = z.union([
+  z.object({
+    tripId: id,
+    day,
+    planId: id,
+    step: z.enum(REACHED),
+    reached: z.boolean(),
+  }),
   z.object({ ...on, place: z.enum(PLACE_KEYS), looked: z.boolean() }),
   z.object({ ...on, itemId: id, as: z.enum(ANSWERS) }),
   z.object({ ...on, packingHome: z.boolean() }),
-  z.object({
-    ...on,
-    planId: id,
-    step: z.enum(STEP_KEYS),
-    reached: z.boolean(),
-  }),
 ]);
 const millis = z.number().int().positive();
 
 export const tapMessage: z.ZodType<BoxMessage<Tap>> = z.object({
   sentAt: millis,
   kept: z
-    .array(
-      z.object({ value: tap, at: millis, after: z.iso.datetime().optional() }),
-    )
+    .array(z.object({ value: tap, at: millis }))
     .min(1)
     .max(MOST_KEPT),
 });
@@ -62,43 +68,78 @@ export async function saveTaps(
   now = Date.now(),
 ): Promise<BoxAnswer> {
   const ahead = now - sentAt;
+  const taps = kept.map((one) => ({
+    tap: one.value,
+    time: madeAt(one, ahead, now),
+  }));
   // What was said in one go is saved in one go.
-  const lots = [
-    ...Map.groupBy(
-      kept.map((one) => ({ ...one, time: madeAt(one, ahead, now) })),
-      ({ value: { tripId, day, kind }, time }) =>
-        [tripId, day, kind, time].join(" "),
-    ).values(),
+  const lots = Map.groupBy(
+    taps.flatMap(({ tap, time }) => (isReach(tap) ? [] : { tap, time })),
+    ({ tap: { tripId, day, kind }, time }) =>
+      [tripId, day, kind, time].join(" "),
+  );
+  const saves = [
+    ...lots
+      .values()
+      .map((lot) => () => saveLot(spaceKey, lot.map(tapOf), lot[0].time)),
+    ...taps.flatMap(({ tap, time }) =>
+      isReach(tap) ? () => saveReach(spaceKey, tap, time) : [],
+    ),
   ];
-  for (let from = 0; from < lots.length; from += TOGETHER) {
-    await Promise.all(
-      lots.slice(from, from + TOGETHER).map((lot) => {
-        const taps = lot.map(({ value }) => value);
-        const change = { ...changeOf(taps), reaches: reachesIn(taps) };
-        return saveLot(spaceKey, taps[0], change, lot[0].time);
-      }),
-    );
+  for (let from = 0; from < saves.length; from += TOGETHER) {
+    await Promise.all(saves.slice(from, from + TOGETHER).map((save) => save()));
   }
-  return { ahead, saved: new Date().toISOString() };
+  return { saved: new Date().toISOString() };
+}
+
+const tapOf = ({ tap }: { tap: CheckTap }) => tap;
+
+/** Saves how far they are with a plan. One deleted since has no steps. */
+async function saveReach(
+  spaceKey: string,
+  { tripId: trip_id, day: leave_on, planId: plan_id, step, reached }: ReachTap,
+  time: string,
+) {
+  const client = db(spaceKey);
+  const row = { trip_id, leave_on, plan_id, step };
+  if (!reached) {
+    unwrap(
+      await client
+        .from("leaving_ticks")
+        .delete()
+        .match(row)
+        .lte("created_at", time),
+    );
+    return;
+  }
+  const plans = unwrap(
+    await client
+      .from("activities")
+      .select("space_id")
+      .match({ trip_id, id: plan_id }),
+  );
+  if (plans.length === 0) return;
+  unwrap(
+    await client.from("leaving_ticks").upsert(
+      plans.map(({ space_id }) => ({ ...row, space_id, created_at: time })),
+      AGAIN,
+    ),
+  );
 }
 
 /**
- * Saves where things are, which places were looked at and how far along the
- * journey they are. Things go to the same ticks Packing uses for leaving home and going home; a move in the
- * middle of a trip keeps them for that day only.
+ * Saves where things are and which places were looked at. Things go to the same
+ * ticks Packing uses for leaving home and going home; a move in the middle of
+ * a trip keeps them for that day only.
  */
-async function saveLot(
-  spaceKey: string,
-  { tripId, day: leave_on, kind }: LeavingDay & { tripId: string },
-  {
+async function saveLot(spaceKey: string, taps: CheckTap[], time: string) {
+  const [{ tripId, day: leave_on, kind }] = taps;
+  const {
     looked = [],
     again = [],
     answers = [],
     packingHome,
-    reaches,
-  }: LeavingChange & { reaches: Reach[] },
-  time: string,
-) {
+  }: LeavingChange = changeOf(taps);
   const client = db(spaceKey);
   const [trip] = unwrap(
     await client.from("trips").select("id, space_id").eq("id", tripId),
@@ -108,11 +149,7 @@ async function saveLot(
   const saying = (...which: Answer[]) =>
     answers.filter(({ as }) => which.includes(as)).map((one) => one.id);
 
-  const add = async (
-    rows: Partial<
-      Pick<LeavingTick, "place" | "item_id" | "plan_id" | "step">
-    >[],
-  ) =>
+  const add = async (rows: Partial<Pick<LeavingTick, "place" | "item_id">>[]) =>
     rows.length > 0 &&
     unwrap(
       await client.from("leaving_ticks").upsert(
@@ -166,30 +203,9 @@ async function saveLot(
     await add(there.map((item) => ({ item_id: item.id })));
   };
 
-  /** A step of a journey. One that was deleted since has no steps. */
-  const reach = async ({ planId, step, reached }: Reach) => {
-    if (!reached) {
-      return unwrap(
-        await client
-          .from("leaving_ticks")
-          .delete()
-          .match({ trip_id: trip.id, leave_on, plan_id: planId, step })
-          .lte("created_at", time),
-      );
-    }
-    const plans = unwrap(
-      await client
-        .from("activities")
-        .select("id")
-        .match({ trip_id: trip.id, id: planId }),
-    );
-    await add(plans.map((plan) => ({ plan_id: plan.id, step })));
-  };
-
   const saves: Promise<unknown>[] = [
     add(looked.map((place) => ({ place }))),
     drop("place", again),
-    ...reaches.map(reach),
   ];
   if (kind === "start") {
     const here = saying("in", "out");
