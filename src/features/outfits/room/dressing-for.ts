@@ -1,5 +1,4 @@
 import "server-only";
-import { setPackedMany } from "@/features/packing/actions";
 import { figureOf } from "@/features/spaces/avatar";
 import type { Outfit, PackingItem, Person } from "@/lib/database.types";
 import {
@@ -45,6 +44,7 @@ export function dressingFor({
   const wearer = people.find((person) => person.id === outfit.person_id);
   const inLook = links.items.filter((link) => link.outfit_id === outfit.id);
   return {
+    spaceKey,
     // An outfit for nobody in particular can draw on everyone's clothes.
     closet: packingItems.filter(
       (item) =>
@@ -74,7 +74,6 @@ export function dressingFor({
     onRemoveChoice: removeOutfitChoice.bind(null, spaceKey, outfit.id),
     onRestore: restoreChoices.bind(null, spaceKey, outfit.id),
     onLock: setLocked.bind(null, spaceKey, outfit.id),
-    onPack: setPackedMany.bind(null, spaceKey),
     onStyling: setStyling.bind(null, spaceKey, outfit.id),
     onLook: setPieceLook.bind(null, spaceKey),
   };

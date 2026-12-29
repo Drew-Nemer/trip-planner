@@ -6,6 +6,7 @@ import type { Stamp } from "@/lib/clock";
 import type {
   Activity,
   Outfit,
+  PackingItem,
   Person,
   TravelMode,
 } from "@/lib/database.types";
@@ -33,7 +34,7 @@ export type OpenablePlan = {
   ticket: string | null;
 };
 
-export type LookPiece = WornPiece & { packed: boolean };
+export type LookPiece = WornPiece & Pick<PackingItem, "packed" | "packed_at">;
 
 /** An outfit with its pieces, as the panel draws it. */
 export type OpenableLook = { outfit: Outfit; pieces: LookPiece[] };

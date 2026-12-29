@@ -56,6 +56,18 @@ describe("pilesOf", () => {
     ).toEqual(["Coats 1", "Tops 1", "Shoes 1"]);
   });
 
+  test("medicine keeps its own name, however little there is", () => {
+    const items = [
+      thing("Ibuprofen", "health"),
+      thing("Passport", "documents"),
+      thing("Skis", "gear"),
+      thing("Charger", "electronics"),
+      thing("Lipstick", "beauty"),
+    ];
+    expect(labels(items)).toEqual(["Health 1", "Extras 4"]);
+    expect(labels(items, 1)).toEqual(["Health 1", "Extras 4"]);
+  });
+
   test("trousers, skirts, or both", () => {
     const [jeans, skirt] = [thing("Jeans"), thing("Mini skirt")];
     expect(labels([jeans, jeans])).toEqual(["Trousers 2"]);
@@ -127,10 +139,15 @@ describe("the open pile", () => {
 });
 
 test("piles come with the sixteenth thing and stay for a few taken out", () => {
-  expect(isPiled(15, false)).toBe(false);
-  expect(isPiled(16, false)).toBe(true);
-  expect(isPiled(13, true)).toBe(true);
-  expect(isPiled(11, true)).toBe(false);
+  const piles = (...counts: number[]) =>
+    counts.map((length) => ({ items: Array.from({ length }) }));
+  expect(isPiled(piles(5, 5, 3, 2))).toBe(false);
+  expect(isPiled(piles(5, 5, 3, 3))).toBe(true);
+  expect(isPiled(piles(5, 5, 2, 1), true)).toBe(true);
+  expect(isPiled(piles(5, 4, 1, 1), true)).toBe(false);
+  // What is all of one or two kinds is spread out, unless it is a lot.
+  expect(isPiled(piles(14, 5))).toBe(false);
+  expect(isPiled(piles(24, 6))).toBe(true);
 });
 
 const PHONE = { width: 302, height: 240, scale: 1, piles: 4, organizers: 3 };

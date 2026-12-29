@@ -56,6 +56,8 @@ export const MARKERS = [
   "plan-zoom",
   /** The strip of little pictures under the path: the trip in order. */
   "path-strip",
+  /** "Ideas" at the foot of the day list: things to do without a day yet. */
+  "ideas",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -100,9 +102,11 @@ export const WELCOME = {
   body: "Five pointers, about 30 seconds. Stop whenever you like.",
   accept: "Show me",
   decline: "Not now",
+  /** Said for a moment after no, so it still teaches where Help is. */
+  declined: "The tour stays in the menu at the top",
 };
 
-/** The walk-through itself: the three places, the first thing to do in each, then Help. */
+/** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
 export const TOUR: Guide = {
   id: "tour",
   title: "Take the tour",
@@ -135,23 +139,9 @@ export const TOUR: Guide = {
     },
     {
       target: "help",
+      area: "trip",
       title: "Help is in this menu",
       body: "Tap here, then Help and how-tos, for every how-to and this tour again. To-dos and settings are in there too.",
-    },
-  ],
-};
-
-/** Shown once after "Not now", so saying no still teaches where Help is. */
-export const HELP_IS_HERE: Guide = {
-  id: "help-is-here",
-  title: "Where Help is",
-  summary: "",
-  group: "anywhere",
-  steps: [
-    {
-      target: "help",
-      title: "No problem",
-      body: "The tour and the how-tos are in this menu whenever you want them.",
     },
   ],
 };
@@ -218,6 +208,30 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap it, then Pick this",
         body: "The one you pick becomes a plan in the day. The others stay as backups.",
+      },
+    ],
+  },
+  {
+    id: "ideas",
+    title: "Keep ideas until you know when",
+    summary: "A place for “we should do that”",
+    group: "trip",
+    steps: [
+      {
+        target: "ideas",
+        area: "plan",
+        title: "Tap Ideas",
+        body: "Type anything you’d like to do, like ice skating. It waits there without a day.",
+      },
+      {
+        area: "plan",
+        title: "Tap an idea to see where it fits",
+        body: "The first places are free time in your days. Tap one, or pick a day yourself. You can also drag the idea onto a day.",
+      },
+      {
+        area: "plan",
+        title: "Changed your mind?",
+        body: "Drag the plan down to where Ideas was, and it goes back. Every move can be undone.",
       },
     ],
   },
@@ -364,21 +378,41 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "one-day",
+    title: "Go from day to day",
+    summary: "One day on the screen, with what you’ll wear",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-zoom",
+        area: "path",
+        title: "Come closer with the plus",
+        body: "Each day fills the screen. Swipe sideways for the next one, or tap its name at the top.",
+      },
+      {
+        area: "path",
+        title: "Tap what you want to see",
+        body: "A picture opens its plan, the suitcase opens Packing, and tapping you opens your outfit.",
+      },
+    ],
+  },
+  {
     id: "walk-path",
     title: "Walk through the trip",
     summary: "What’s next, and what you’ll wear there",
     group: "trip",
     steps: [
       {
+        target: "plan-zoom",
+        area: "path",
+        title: "Step back with the minus",
+        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+      },
+      {
         target: "path-strip",
         area: "path",
         title: "Slide the little pictures",
         body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
-      },
-      {
-        area: "path",
-        title: "Tap the picture in the middle",
-        body: "The plan you’re standing at opens. To walk to another one, tap its building on the road.",
       },
       {
         area: "path",
@@ -577,17 +611,17 @@ export const HOW_TOS: Guide[] = [
         target: "packing-add",
         area: "packing",
         title: "Tap here and type several",
-        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. In the button under the line, “Each of us” gives everyone their own.",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. Tap the face beside the box to say whose: “Each of us” gives everyone their own.",
       },
       {
         area: "packing",
-        title: "Or type right into an open bag",
-        body: "Open one and type in Add or find a thing. On a phone, tap Add first. It’s ready for the next one at once, and finds what you already have in any bag.",
+        title: "Check where it goes",
+        body: "The bag beside the box is a guess: a toothbrush goes in your toiletry bag. Tap it to choose another one.",
       },
       {
         area: "packing",
-        title: "Or start from a ready-made list",
-        body: "They’re under the box. Pick one, like Snow day, and tap what you’re taking, or Add all. The amounts fit how long the trip is.",
+        title: "Or tap what this trip asks for",
+        body: "Under the box are ideas for your weather and plans. Lists opens ready-made ones, like Snow day. Tap Done when you have it all.",
       },
     ],
   },

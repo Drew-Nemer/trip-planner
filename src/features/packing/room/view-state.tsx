@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   type ReactNode,
@@ -10,9 +10,11 @@ import {
   useMemo,
   useOptimistic,
   useRef,
+  useSyncExternalStore,
   useTransition,
 } from "react";
-import { type RoomState, roomQuery } from "./state";
+import { isConnected } from "@/components/connection";
+import { inAddress, type RoomState, roomQuery } from "./state";
 
 type Go = (change: Partial<RoomState>, how?: { push?: boolean }) => void;
 
@@ -25,13 +27,25 @@ export function useRoom() {
   return room;
 }
 
+const never = () => () => {};
+/** Whether the page has taken over from the text the server sent. */
+const useTakenOver = () =>
+  useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+
 /**
  * Keeps the state of the screen in the address, so going back, reloading or
  * sharing it keeps what was open. A change shows at once and the address
  * follows behind it.
+ *
+ * With no signal the page is a saved copy, made for the bag alone. Everything
+ * is on it, so how to show that is read from the address here.
  */
 export function RoomView({
-  state,
+  state: served,
   children,
 }: {
   state: RoomState;
@@ -39,6 +53,12 @@ export function RoomView({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const search = useSearchParams();
+  const takenOver = useTakenOver();
+  const state = useMemo(
+    () => (takenOver ? inAddress(served, search) : served),
+    [takenOver, served, search],
+  );
   const [shown, show] = useOptimistic(state);
   const [, startTransition] = useTransition();
   // What was asked for last, which can be ahead of the page while it loads:
@@ -54,13 +74,17 @@ export function RoomView({
       const next = { ...wanted.current, pile: null, ...change };
       wanted.current = next;
       const href = `${pathname}${roomQuery(next)}`;
+      if (!isConnected() && next.bag === state.bag) {
+        window.history[push ? "pushState" : "replaceState"](null, "", href);
+        return;
+      }
       startTransition(() => {
         show(next);
         if (push) router.push(href, { scroll: false });
         else router.replace(href, { scroll: false });
       });
     },
-    [pathname, router, show],
+    [pathname, router, show, state.bag],
   );
   const room = useMemo(() => ({ state: shown, go }), [shown, go]);
   return <RoomContext value={room}>{children}</RoomContext>;
