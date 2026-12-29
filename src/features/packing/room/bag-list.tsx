@@ -8,8 +8,8 @@ import type { OutfitLinks } from "@/features/outfits/queries";
 import { PersonTag } from "@/features/spaces/person-tag";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { EditBag } from "../bag-sheet";
 import { BagTray } from "../bag-tray";
+import { EditBag } from "../change-bag";
 import { asksFor, detailTags } from "../details";
 import { OUT } from "../drop";
 import {

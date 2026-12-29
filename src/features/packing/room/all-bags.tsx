@@ -5,7 +5,7 @@ import { frost, PackCount, PackShelf } from "@/components/kit/day";
 import { DragPiece, DropTarget } from "@/components/kit/motion";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { AddBag } from "../bag-sheet";
+import { AddBag } from "../add-bag";
 import { bagOwner } from "../bags";
 import { filterByWho, inNoBag, progress } from "../group";
 import { usePacking } from "../selection";

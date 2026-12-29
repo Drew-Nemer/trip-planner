@@ -50,6 +50,7 @@ export function usePanel() {
  */
 export function Sheet({
   title,
+  below,
   trigger,
   triggerClassName,
   triggerLabel,
@@ -58,6 +59,8 @@ export function Sheet({
   children,
 }: {
   title: string;
+  /** One fact under the title. */
+  below?: ReactNode;
   trigger: ReactNode;
   triggerClassName?: string;
   /** Accessible name for the trigger when its content is not text. */
@@ -99,7 +102,7 @@ export function Sheet({
         </button>
       )}
       {isThere && (
-        <SheetPanel title={title} {...panel}>
+        <SheetPanel title={title} below={below} {...panel}>
           {children}
         </SheetPanel>
       )}
@@ -116,11 +119,17 @@ export function Sheet({
  */
 export function SheetPanel({
   title,
+  below,
+  tools,
   isOpen,
   onClose,
   children,
 }: {
-  title: string;
+  title: ReactNode;
+  /** One fact under the title. */
+  below?: ReactNode;
+  /** Before the cross: the three dots, when something can be deleted. */
+  tools?: ReactNode;
   /** From `usePanel`: out of sight while false, with everything in it kept. */
   isOpen?: boolean;
   /** Told whether something typed is waiting in it to be saved. */
@@ -171,7 +180,17 @@ export function SheetPanel({
     >
       <div className="p-5 sm:p-6">
         <header className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="font-display text-2xl">{title}</h2>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-[26px] leading-8 italic">
+              {title}
+            </h2>
+            {below && (
+              <p className="text-sm font-semibold text-muted-foreground">
+                {below}
+              </p>
+            )}
+          </div>
+          {tools}
           <button
             type="button"
             aria-label="Close"

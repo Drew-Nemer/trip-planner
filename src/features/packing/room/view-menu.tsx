@@ -11,7 +11,7 @@ import {
 import type { OutfitLinks } from "@/features/outfits/queries";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { EditBag } from "../bag-sheet";
+import { EditBag } from "../change-bag";
 import type { PackingShow, PackingSort } from "../group";
 import { LegButton, usePacking } from "../selection";
 import { LookFigure } from "./look-figure";

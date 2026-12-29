@@ -25,7 +25,7 @@ export const BAG_KINDS = {
   },
   duffel: { label: "Duffel", icon: ShoppingBag, pockets: [] },
   tote: { label: "Tote", icon: ShoppingBag, pockets: [] },
-  handbag: { label: "Handbag", icon: Handbag, pockets: [] },
+  handbag: { label: "Purse", icon: Handbag, pockets: [] },
   toiletry: { label: "Toiletry bag", icon: Sparkles, pockets: [] },
   garment: { label: "Garment bag", icon: Hanger, pockets: [] },
   other: { label: "Something else", icon: Package, pockets: [] },
@@ -79,6 +79,14 @@ const KIND_WORDS: [BagKind, RegExp][] = [
 export function guessBagKind(name: string): BagKind {
   const text = name.toLowerCase();
   return KIND_WORDS.find(([, words]) => words.test(text))?.[0] ?? "suitcase";
+}
+
+/** "Carry-on", or "Carry-on 2" when there is one by that name already. */
+export function freeName(name: string, taken: readonly string[]): string {
+  const known = new Set(taken.map((one) => one.trim().toLowerCase()));
+  let free = name;
+  for (let n = 2; known.has(free.toLowerCase()); n++) free = `${name} ${n}`;
+  return free;
 }
 
 /**
