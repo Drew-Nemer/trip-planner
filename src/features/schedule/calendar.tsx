@@ -24,8 +24,10 @@ import { keepPlace } from "@/features/navigation/trip-place";
 import {
   type Days,
   nearestLevel,
+  phoneLevels,
   tripHref,
 } from "@/features/navigation/trip-views";
+import { useAskedDay } from "@/features/offline/asked-day";
 import { noteInAddress } from "@/lib/address";
 import type { Stamp } from "@/lib/clock";
 import type { TravelMode } from "@/lib/database.types";
@@ -35,10 +37,9 @@ import {
   formatMonthDay,
   formatWeekday,
 } from "@/lib/dates";
-import type { ActionResult } from "@/lib/forms";
 import styles from "./calendar.module.css";
 import type { CalendarDay, CalendarPlace, CalendarPlan } from "./calendar-plan";
-import { Columns, type ColumnsHandle } from "./columns";
+import { Columns, type ColumnsHandle, mostAcross } from "./columns";
 import { clockWithHalf } from "./hours";
 import { findOpen, isUrgentOn, OpenThings } from "./missing";
 import { isSameSlot, type Move, slotAt, withMoves } from "./moving";
@@ -72,7 +73,6 @@ export type CalendarFacts = {
   dayHref: (day: string) => string;
   /** Opens the add panel on a stretch of free time. */
   addAt: (day: string, at: number) => void;
-  addStay: (formData: FormData) => Promise<ActionResult>;
   credits: ReactNode;
 };
 
@@ -87,14 +87,13 @@ export function Calendar({
   trip,
   menu,
   span,
-  openOn,
+  openOn: saidOn,
   days: savedDays,
   places,
   hasWeather,
   nowOnServer,
   isPhoneOnServer,
   withLooks,
-  addStay,
   tools,
   add,
 }: {
@@ -111,11 +110,11 @@ export function Calendar({
   nowOnServer: Stamp | null;
   isPhoneOnServer: boolean;
   withLooks: boolean;
-  addStay: CalendarFacts["addStay"];
   tools: ReactNode;
   add: ReactNode;
 }) {
   const router = useRouter();
+  const openOn = useAskedDay(saidOn);
   const now = useNow(nowOnServer);
   const isPhone = useIsPhone(isPhoneOnServer);
   const { width } = useWindowSize(isPhone);
@@ -134,8 +133,14 @@ export function Calendar({
     trip.start_date;
   const asked = `${span} ${openOn}`;
   const [view, setView] = useState({ asked, span, day: opening });
-  if (view.asked !== asked) setView({ asked, span, day: opening });
-  const level = nearestLevel("calendar", view.span);
+  // Where the days have slid to since, for the title.
+  const [left, setLeft] = useState(opening);
+  if (view.asked !== asked) {
+    setView({ asked, span, day: opening });
+    setLeft(opening);
+  }
+  const levels = isPhone ? phoneLevels(days.length) : undefined;
+  const level = nearestLevel("calendar", view.span, levels);
   const across = level === "all" ? days.length : Math.min(level, days.length);
   const isRows = isPhone
     ? across > MOST_ACROSS.phone
@@ -146,6 +151,7 @@ export function Calendar({
     (day: string) => {
       if (inView.current === day) return;
       inView.current = day;
+      setLeft(day);
       noteInAddress({ day });
       keepPlace(trip.id, { day });
     },
@@ -164,6 +170,7 @@ export function Calendar({
       return;
     }
     inView.current = day;
+    setLeft(day);
     setView({ asked, span: to, day });
     noteInAddress({ days: String(to), day });
     keepPlace(trip.id, { look: "calendar", days: to, day });
@@ -228,7 +235,6 @@ export function Calendar({
         gap: { day, at, until: next?.length ? Math.min(...next) : null },
       });
     },
-    addStay,
     credits: hasWeather && (
       <p className={styles.credits}>
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
@@ -250,6 +256,17 @@ export function Calendar({
   const length = daysBetween(trip.start_date, trip.end_date) + 1;
   const isOn = today && trip.start_date <= today && today <= trip.end_date;
   const isAll = across === days.length;
+  // A phone has no room for all of them: the others are a swipe away.
+  const shown = isRows ? across : Math.min(across, mostAcross(isPhone, width));
+  const isSliding = shown < days.length;
+  const from = Math.max(
+    0,
+    Math.min(
+      days.findIndex(({ day }) => day === left),
+      days.length - shown,
+    ),
+  );
+  const inTitle = days.slice(from, from + shown);
   return (
     <div className={styles.calendar} data-wide>
       <TitleStrip
@@ -258,13 +275,15 @@ export function Calendar({
           <>
             <span className="md:hidden">{trip.name}</span>
             <span className="max-md:hidden">
-              {datesInFull(trip.start_date, trip.end_date)}
+              {isSliding
+                ? datesInFull(inTitle[0].day, inTitle[inTitle.length - 1].day)
+                : datesInFull(trip.start_date, trip.end_date)}
             </span>
           </>
         }
         letters={trip.name.length}
         turn={
-          isRows || isAll || isPhone
+          isRows || !isSliding || isPhone
             ? undefined
             : {
                 before: {
@@ -308,14 +327,15 @@ export function Calendar({
           trip,
           look: "calendar",
           days: level,
+          levels,
           onPick: (to) => goTo(to),
         }}
         add={add}
       />
       <p className="sr-only" aria-live="polite">
-        {isAll
-          ? "Showing the whole trip"
-          : `Showing ${across} days from ${formatWeekday(view.day)}, ${formatMonthDay(view.day)}`}
+        {isSliding
+          ? `Showing ${shown} days from ${formatWeekday(inTitle[0].day)}, ${formatMonthDay(inTitle[0].day)}`
+          : "Showing the whole trip"}
       </p>
       {isRows ? (
         <Rows facts={facts} openOn={openOn || isOn ? view.day : null} />
@@ -324,8 +344,8 @@ export function Calendar({
           key={`${across} ${view.day}`}
           ref={columns}
           facts={facts}
-          across={across}
-          first={Math.max(0, Math.min(first, days.length - across))}
+          across={shown}
+          first={Math.max(0, Math.min(first, days.length - shown))}
           onDay={onDay}
           onMove={move}
         />

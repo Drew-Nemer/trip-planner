@@ -1,9 +1,13 @@
-/** How long a typed line says something takes, and when it says it gets in. */
+/**
+ * How long a typed line says something takes, how many nights it is, and when
+ * it says it gets in.
+ */
 import { DAY_MINUTES } from "@/features/itinerary/slots";
 
 const clean = (text: string) =>
   text
     .replace(/\s+/g, " ")
+    .replace(/ (?=[,;])/g, "")
     .replace(/^[\s,;]+|[\s,;]+$/g, "")
     .trim();
 
@@ -50,6 +54,29 @@ export function readLength(
     return { title, minutes };
   }
   return null;
+}
+
+const COUNTS = "one|two|three|four|five|six|seven|eight|nine|ten".split("|");
+/** "3 nights", "3-night", "3 night stay" and "1 night", not "66 night drive". */
+const NIGHTS = new RegExp(
+  `[\\s,(]*${NOT_BEFORE}\\b(?:for\\s+)?(?:(\\d{1,2}|${COUNTS.join("|")})(?:\\s?nights|-nights?|\\s?night(?=\\s+stay))|(1|one)\\s?night)\\b(?:\\s+stay\\b)?\\)?${NOT_AFTER}`,
+  "i",
+);
+
+/**
+ * Lifts "3 nights" out of a line. At its beginning, as in "3 nights at the
+ * inn", it is part of the name and stays there.
+ */
+export function readNights(
+  text: string,
+): { title: string; nights: number } | null {
+  const match = text.match(NIGHTS);
+  if (!match) return null;
+  const said = match[1] ?? match[2];
+  const nights = COUNTS.indexOf(said.toLowerCase()) + 1 || Number(said);
+  if (nights < 1) return null;
+  const title = match.index === 0 ? "" : clean(text.replace(match[0], " "));
+  return { title: title || text, nights };
 }
 
 const ARRIVES =

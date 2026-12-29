@@ -29,6 +29,7 @@ export function WhenView({
   plan,
   days,
   trip,
+  startsOnEnd = false,
   onChange,
   leaves,
   onLeaves,
@@ -38,6 +39,8 @@ export function WhenView({
   /** The days to pick from. */
   days: string[];
   trip: TripFacts;
+  /** Opens on when it ends, for a check-out that has no time yet. */
+  startsOnEnd?: boolean;
   onChange: (change: PlanChange) => Promise<boolean>;
   /** "7:10", when there is a time to set off by. */
   leaves?: string | null;
@@ -45,7 +48,7 @@ export function WhenView({
   /** What to pick from while it has no time: "Morning", "Evening". */
   loose?: ReactNode;
 }) {
-  const [end, setEnd] = useState<End>("start");
+  const [end, setEnd] = useState<End>(startsOnEnd ? "end" : "start");
   const isStay = plan.category === "lodging";
   const start = plan.start_time?.slice(0, 5) ?? null;
   const stop = plan.end_time?.slice(0, 5) ?? null;
@@ -159,7 +162,7 @@ export function WhenView({
           {onEnd && !isStay ? "No end" : "No time"}
         </button>
       )}
-      {leaves && onLeaves && (
+      {leaves && onLeaves && !(onEnd && isStay) && (
         <button
           type="button"
           className="mt-3 flex min-h-12 w-full cursor-pointer items-center justify-between border-t border-line pt-1 text-left text-[15.5px] font-bold"

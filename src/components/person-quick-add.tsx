@@ -19,7 +19,6 @@ export function PersonQuickAdd({
   onAdd,
   label,
   placeholder,
-  suggestions,
   suggest,
   leads,
   below,
@@ -34,7 +33,6 @@ export function PersonQuickAdd({
   onAdd: (personId: string | null, input: string) => Promise<unknown>;
   label: string;
   placeholder: string;
-  suggestions?: string[];
   /** Guesses for the piece being typed, shown as chips under the box. */
   suggest?: (typed: string) => string[];
   /** The box is at the top of a panel; see `QuickAdd`. */
@@ -61,7 +59,6 @@ export function PersonQuickAdd({
       onAdd={(input) => onAdd(personId || null, input)}
       label={label}
       placeholder={placeholder}
-      suggestions={suggestions}
       suggest={suggest}
       leads={leads}
       aside={

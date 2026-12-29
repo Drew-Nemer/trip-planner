@@ -14,6 +14,7 @@ import { readDay } from "@/features/navigation/trip-views";
 import { OpenAsked } from "@/features/plan-panel/open-asked";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { OutfitsLayer } from "@/features/schedule/view-button";
+import { IdeasLine } from "@/features/shelf/ideas-line";
 import { IdeasShelf } from "@/features/shelf/ideas-shelf";
 import { routes } from "@/lib/routes";
 
@@ -94,6 +95,7 @@ export default async function PlanPage({
                 on={outfits}
                 href={planLink({ outfits: !outfits })}
               />
+              <IdeasLine />
             </TripTools>
           }
           add={<AddAnything page="trip" day={day} />}

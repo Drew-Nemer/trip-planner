@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
 import { checkTrip, type TripCheckKind, tripCheckLine } from "./trip-check";
+import { nightsWithoutAStay } from "./trip-problems";
 
 const trip = { start_date: "2027-01-01", end_date: "2027-01-03" };
 
@@ -97,6 +98,17 @@ describe("checkTrip", () => {
     );
     expect(finding.text).toBe("No stay yet for the night of Sat, Jan 2.");
     expect(finding.day).toBe("2027-01-02");
+  });
+
+  it("counts a skipped stay, or one that is only an idea, as no bed", () => {
+    for (const status of ["skipped", "idea"] as const) {
+      const plans = [lodge({ status }), ...everyDay()];
+      expect(only(plans, "no-stay")).toHaveLength(1);
+      expect(nightsWithoutAStay(["2027-01-01", "2027-01-02"], plans)).toEqual([
+        "2027-01-01",
+        "2027-01-02",
+      ]);
+    }
   });
 
   it("says a run of nights by its first and last", () => {

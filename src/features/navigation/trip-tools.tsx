@@ -97,6 +97,8 @@ export type Zoom = {
   look: Look;
   /** How many days are on screen now. */
   days: Days;
+  /** How close it can come here, where that differs from the look's own. */
+  levels?: Days[];
   /** For a page that comes closer in place, instead of opening another. */
   onPick?: (days: Days) => void;
 };
@@ -121,9 +123,9 @@ export function ZoomButtons({
   /** How much is shown, in words between the two: "8 days". */
   between?: ReactNode;
 }) {
-  const { look, days, trip } = zoom;
-  const closer = zoomed(look, days, trip, "in");
-  const further = zoomed(look, days, trip, "out");
+  const { look, days, trip, levels } = zoom;
+  const closer = zoomed(look, days, trip, "in", levels);
+  const further = zoomed(look, days, trip, "out", levels);
   if (closer === null && further === null) return null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields; these two are links or buttons

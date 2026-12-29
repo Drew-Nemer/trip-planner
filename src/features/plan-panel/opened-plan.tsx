@@ -23,6 +23,7 @@ import {
   useState,
 } from "react";
 import { useNow } from "@/components/use-now";
+import { PACK_WITHIN } from "@/features/board/stops";
 import {
   type RemovedPlan,
   removePlan,
@@ -47,7 +48,7 @@ import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { formatWeekday } from "@/lib/dates";
+import { daysBetween, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { Clothes } from "./clothes";
 import {
@@ -73,6 +74,7 @@ import { PlanTicket, ticketWords } from "./plan-ticket";
 import { ProblemLine } from "./problem-line";
 import { PlanScene } from "./scene";
 import { type Slide, Slides } from "./slides";
+import { inFront, standing } from "./standing";
 import { saidTimes, TimesLine } from "./times-line";
 import { howFar, planObject, trackFor } from "./track";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
@@ -219,6 +221,8 @@ export function OpenedPlan({
               plan={shown}
               days={trip.days}
               trip={trip}
+              // The day's "Check out, add the time" opens straight here.
+              startsOnEnd={startsOn === "when" && !shown.end_time}
               onChange={edits.change}
               leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
               onLeaves={() => open("getting")}
@@ -315,16 +319,13 @@ function Front({
   const settled = past || skipped;
 
   const isWorn = wornAt(trip.people);
-  const worn = trip.looks.filter(
-    ({ outfit }) => plan.worn.includes(outfit.id) && isWorn(activity, outfit),
+  const worn = standing(
+    trip.looks.filter(
+      ({ outfit }) => plan.worn.includes(outfit.id) && isWorn(activity, outfit),
+    ),
   );
-  const mine = worn.find((look) => look.outfit.person_id === trip.me);
   const [picked, setPicked] = useState<string | null>(null);
-  const front =
-    worn.find((look) => look.outfit.id === picked) ??
-    mine ??
-    worn.find((look) => look.pieces.length > 0) ??
-    worn[0];
+  const front = inFront(worn, picked, trip.me);
   const wearer = trip.people.find(
     (person) => person.id === front?.outfit.person_id,
   );
@@ -557,6 +558,10 @@ function Front({
           <Clothes
             pieces={front.pieces}
             spaceKey={trip.spaceKey}
+            isUrgent={
+              now !== null &&
+              daysBetween(now.today, trip.start_date) <= PACK_WITHIN
+            }
             look={routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id)}
           />
         )}

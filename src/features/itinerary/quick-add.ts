@@ -397,6 +397,7 @@ export function timeInName(
   const { rest, time, end } = extractTime(name);
   const title = rest
     .replace(/\s+/g, " ")
+    .replace(/ (?=[,;])/g, "")
     .replace(/[\s,;:@-]+$/, "")
     .trim();
   if (!time || !title) return null;
@@ -421,6 +422,7 @@ export function parseQuickActivity(
     .replace(/^\s*maybe\b[\s:,-]*/i, "")
     .replace(/\?\s*$/, "")
     .replace(/\s+/g, " ")
+    .replace(/ (?=[,;])/g, "")
     .replace(/[\s,;:@-]+$/, "")
     .trim()
     .slice(0, 120);

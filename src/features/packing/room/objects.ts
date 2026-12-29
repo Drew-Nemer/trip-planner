@@ -1,4 +1,5 @@
 import type { StaticImageData } from "next/image";
+import { slotByName } from "@/features/outfits/garments";
 import type { PackingCategory } from "@/lib/database.types";
 import adapter from "./pictures/thing-adapter.webp";
 import bandaids from "./pictures/thing-bandaids.webp";
@@ -347,11 +348,55 @@ const OF_ITS_KIND: Partial<Record<PackingCategory, keyof typeof DRAWN>> = {
   gear: "headlamp",
 };
 
-/** The drawing a thing's own name asks for. */
+/** Worn too, though most of what is called an accessory is a small thing. */
+const WORN_ACCESSORY =
+  /\b(belts?|scar(f|ves)|hats?|beanies?|caps?|berets?|gloves?|mittens?|((neck|bow) ?)?ties?|head ?bands?|gaiters?|bandanas?|ear ?muffs?)\b/;
+/** A "laptop bag" is a bag, and a "makeup bag" is full of makeup. */
+const HAS_ITS_BAG = new Set<keyof typeof DRAWN>([
+  "book",
+  "camera",
+  "laptop",
+  "phone",
+  "tablet",
+]);
+/** Said of clothes and of small things alike: a "gift wrap", a "brush set". */
+const SAYS_NOTHING = /\b(sets?|wraps?|pump)\b/g;
+/** Where a name goes on to say what a thing is for, or what it is like. */
+const GOES_ON = /\b(for|with|in|of)\b|[,(]/;
+
+/** Whether words name something to wear, or a bag to carry `held` in. */
+function isWorn(words: string, held?: keyof typeof DRAWN): boolean {
+  const slot = slotByName(words.replace(SAYS_NOTHING, ""));
+  if (slot === "accessory") return WORN_ACCESSORY.test(words);
+  if (slot === "bag") {
+    return (
+      held !== undefined && (HAS_ITS_BAG.has(held) || !/\bbags?\b/.test(words))
+    );
+  }
+  return slot !== null && slot !== "beauty" && slot !== "extra";
+}
+
+/**
+ * The drawing a thing's own name asks for. The last word says what it is: a
+ * "cable knit sweater" is no cable, and "jumper cables" are no jumper.
+ */
 export function objectNamed(name: string): ObjectDrawing | undefined {
   const lower = name.toLowerCase();
-  const found = WORDS.find(([words]) => words.test(lower));
-  return found && DRAWN[found[1]];
+  const [itself] = lower.split(GOES_ON);
+  const find = (text: string) => {
+    for (const [words, key] of WORDS) {
+      const found = words.exec(text);
+      if (found)
+        return { key, after: text.slice(found.index + found[0].length) };
+    }
+  };
+  const named = find(itself);
+  // "Boots in chocolate" are boots.
+  if (!named && isWorn(itself)) return undefined;
+  const found = named ?? find(lower);
+  if (!found || isWorn(found.after.split(GOES_ON)[0], found.key))
+    return undefined;
+  return DRAWN[found.key];
 }
 
 /** The drawing that stands for a whole category, if it has one. */

@@ -2,7 +2,6 @@ import "server-only";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { townIn } from "@/features/day-list/town";
-import { saveActivity } from "@/features/itinerary/actions";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { nightsOf } from "@/features/itinerary/trip-problems";
@@ -123,7 +122,6 @@ export async function TripCalendar({
       nowOnServer={now}
       isPhoneOnServer={/mobile/i.test(sent.get("user-agent") ?? "")}
       withLooks={withLooks}
-      addStay={saveActivity.bind(null, spaceKey, tripId, null)}
       tools={tools}
       add={add}
     />

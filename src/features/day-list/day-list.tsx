@@ -9,6 +9,7 @@ import { buildItinerary, stayName } from "@/features/itinerary/days";
 import { goersIn } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
 import { SHOWS, type Show } from "@/features/itinerary/show";
+import { getShownTimings } from "@/features/itinerary/shown-timings";
 import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
@@ -20,7 +21,7 @@ import { type SunTimes, sunTimes } from "@/features/sky/sun";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
-import { getGround, getPlanTimings } from "@/features/travel/queries";
+import { getGround } from "@/features/travel/queries";
 import { dayEnds } from "@/features/travel/ways";
 import { getTrip } from "@/features/trips/queries";
 import { conditionFor } from "@/features/weather/conditions";
@@ -36,6 +37,7 @@ import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { buildRows, DayScene, type SceneFacts } from "./day-scene";
 import { DayStrip } from "./day-strip";
+import { LIST_WIDTH } from "./row-style";
 import { townIn } from "./town";
 
 /** A plan says what is still to pack for it from this many days before. */
@@ -88,7 +90,7 @@ export async function DayList({
     listActivities(spaceKey, tripId),
     getOutfitLinks(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
-    getPlanTimings(spaceKey, tripId),
+    getShownTimings(spaceKey, tripId),
     listPeople(spaceKey),
     visitorNow(),
     tripMenu(spaceKey, tripId),
@@ -135,12 +137,9 @@ export async function DayList({
       .filter((link) => link.activity_id === plan.id)
       .map((link) => link.outfit_id)
       .filter((id) => isWorn(plan, outfitById.get(id)));
-  // An outfit with no clothes in it yet stands there only on its own.
-  const wornFor = (plan: Activity) => {
-    const picked = pickedFor(plan);
-    const dressed = picked.filter((id) => looks[id]?.pieces.length > 0);
-    return dressed.length > 0 ? dressed : picked.slice(0, 1);
-  };
+  // An outfit with no clothes in it yet is still to pick.
+  const wornFor = (plan: Activity) =>
+    pickedFor(plan).filter((id) => looks[id]?.pieces.length > 0);
   // Only what is near: the same red on every day of a long trip says nothing,
   // and Packing has the whole of it.
   const toPackFor = (plan: Activity) => {
@@ -158,6 +157,7 @@ export async function DayList({
     show,
     timings,
     withLooks,
+    pickedFor,
     wornFor,
     toPackFor,
     problemWith: (plan) => rowWords(problemOf(findings, plan.id)),
@@ -224,7 +224,10 @@ export async function DayList({
   }
   const late = <RunningLateFor spaceKey={spaceKey} tripId={tripId} />;
   return (
-    <div className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+var(--tray,0rem)+4rem)] md:bg-[#545fa9]">
+    <div
+      data-day-list
+      className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+var(--tray,0rem)+1.5rem)] md:bg-[#545fa9]"
+    >
       {strip}
       {drawn.map(({ plan, sun, built }, index) => {
         const arriving =
@@ -280,7 +283,7 @@ function TripEnd({
   roads: boolean;
 }) {
   return (
-    <footer className="mx-auto max-w-155 px-4 pt-6">
+    <footer className={`${LIST_WIDTH} px-4 pt-6`}>
       {/* Some nights are too dark for its words. */}
       <div
         data-tour="plan-calendar"

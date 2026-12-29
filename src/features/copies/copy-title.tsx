@@ -18,7 +18,11 @@ export function CopyTitle({
 }) {
   const own = ownOf(useKnownSpaces());
   const title = (
-    <h1 className="truncate font-display text-xl leading-6 italic">{label}</h1>
+    <h1 className="truncate font-display text-[1.0625rem] leading-6 italic min-[420px]:text-xl">
+      {/* The smallest phones have room for the first word. */}
+      <span className="max-[359px]:hidden">{label}</span>
+      <span className="min-[360px]:hidden">Copy</span>
+    </h1>
   );
   if (!own || own.key === spaceKey) {
     return <div className="min-w-0 flex-1">{title}</div>;
@@ -27,7 +31,8 @@ export function CopyTitle({
     <Link href={routes.space(own.key)} className="min-w-0 flex-1">
       {title}
       <span className="block text-sm leading-5 underline underline-offset-2">
-        Back to your trips
+        <span className="max-[359px]:hidden">Back to your trips</span>
+        <span className="min-[360px]:hidden">Your trips</span>
       </span>
     </Link>
   );
