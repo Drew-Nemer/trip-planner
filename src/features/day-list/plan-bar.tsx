@@ -78,7 +78,6 @@ export function PlanBar({
             className={`as-typed line-clamp-2 text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : ""}`}
           >
             {plan.title}
-            <Goers plan={plan} people={people} className="ml-1.5" />
             {booked && (
               <>
                 {" "}
@@ -87,19 +86,18 @@ export function PlanBar({
             )}
             {skipped && <span className="sr-only">, skipped</span>}
           </span>
-          {(where || when) && (
-            <span
-              className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT}`}
-            >
-              {where && <span className="min-w-0 truncate">{where}</span>}
-              {when && (
-                <span className="shrink-0 whitespace-pre">
-                  {where && ", "}
-                  {when}
-                </span>
-              )}
-            </span>
-          )}
+          <span
+            className={`as-typed flex text-[0.845rem] leading-[1.125rem] font-semibold ${SKY_SOFT}`}
+          >
+            <Goers plan={plan} people={people} className="mr-1.5" />
+            {where && <span className="min-w-0 truncate">{where}</span>}
+            {when && (
+              <span className="shrink-0 whitespace-pre">
+                {where && ", "}
+                {when}
+              </span>
+            )}
+          </span>
           {/* A ticket in hand needs nothing more, so only a missing one shows. */}
           {toGet && (
             <span
