@@ -1,4 +1,4 @@
-import type { PackingCategory } from "@/lib/database.types";
+import type { PackingCategory, PersonSex } from "@/lib/database.types";
 import { KITS, starterFromKit } from "./kits";
 import { fileItem } from "./words";
 
@@ -79,6 +79,43 @@ export const STARTERS: Starter[] = [
     "Contact solution",
   ]),
 ];
+
+const BASICS = [
+  "Underwear",
+  "Bras",
+  "Socks",
+  "Pajamas",
+  "T-shirts",
+  "Pants",
+  "Sweater",
+  "Jacket",
+  "Shoes",
+  "Toothbrush",
+  "Toothpaste",
+  "Deodorant",
+  "Hairbrush",
+  "Skincare",
+  "Makeup",
+  "Towel",
+  "Medications",
+  "Supplements",
+  "Phone charger",
+  "Wallet",
+  "ID",
+];
+const MOSTLY_HERS = ["Bras", "Makeup"];
+
+/**
+ * What most people bring, as it would be typed. Bras go on the list of a woman
+ * and, among several people, not on that of somebody whose profile leaves it
+ * open.
+ */
+export function basicsFor(sex: PersonSex | null, alone: boolean): string {
+  const hers = sex === "female" || (alone && sex !== "male");
+  return BASICS.filter((name) => hers || !MOSTLY_HERS.includes(name)).join(
+    ", ",
+  );
+}
 
 /** One thing a ready-made list offers, with the amount for this trip. */
 export type Offer = {

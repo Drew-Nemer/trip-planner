@@ -11,7 +11,7 @@ export default function GlobalError(props: {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col font-sans">
-        <title>This page didn’t load</title>
+        <title>That didn’t work</title>
         <PageTrouble {...props} />
       </body>
     </html>

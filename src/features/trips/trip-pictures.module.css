@@ -1,0 +1,267 @@
+/* Your trips: every trip is a piece of its own scenery. On a phone each one
+   slides over the one above, on a wide screen over the one beside it. */
+
+.trips {
+  --over: 1.75rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.trip {
+  --tallest: 8.4rem;
+  --foot: 2.4rem;
+  position: relative;
+  flex: none;
+  height: 12.25rem;
+  overflow: hidden;
+  container-type: inline-size;
+  isolation: isolate;
+  border-radius: var(--over) var(--over) 0 0;
+  background: var(--card);
+  box-shadow: 0 -0.6rem 1.6rem -0.5rem rgb(28 52 74 / 0.28);
+}
+.trip + .trip,
+.trip + .past {
+  margin-top: calc(-1 * var(--over));
+}
+.trip:first-child {
+  --tallest: 12.8rem;
+  --foot: 2.6rem;
+  height: calc(24.4rem + var(--safe-top));
+  border-radius: 0;
+  box-shadow: none;
+}
+/* The last one runs to the foot of the screen. */
+.trip:last-child {
+  flex: 1 0 auto;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    96deg,
+    rgb(246 250 252 / 0.92) 8%,
+    rgb(246 250 252 / 0.72) 34%,
+    rgb(246 250 252 / 0) 62%
+  );
+}
+
+.words {
+  position: relative;
+  max-width: 62%;
+  padding: 1.75rem 0 0 1.25rem;
+  pointer-events: none;
+}
+.trip:first-child .words {
+  max-width: 58%;
+  padding-top: calc(5.9rem + var(--safe-top));
+}
+
+/* A word of a trip's name never breaks, so a long word gets smaller letters
+   instead, and so does a long name, which keeps it clear of the pictures. */
+.name {
+  --room: 11rem;
+  --most: 1.9rem;
+  font-size: clamp(
+    1.25rem,
+    calc(var(--room) / var(--longest, 1)),
+    calc(var(--most) * var(--shrink, 1))
+  );
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.trip:first-child .name {
+  --room: 12.5rem;
+  --most: 2.35rem;
+}
+.name[data-long] {
+  --shrink: 0.86;
+}
+.name[data-long="very"] {
+  --shrink: 0.72;
+}
+
+/* `--wide` is how wide the people and the house are for a height of 1, so
+   that a third person makes everyone smaller instead of falling off. */
+.group {
+  --tall: min(
+    var(--tallest),
+    calc((100cqw - var(--beside, 11rem)) / var(--wide, 1))
+  );
+  position: absolute;
+  right: 0.7rem;
+  bottom: var(--foot);
+  display: flex;
+  align-items: flex-end;
+  height: var(--tall);
+  pointer-events: none;
+}
+.goer {
+  position: relative;
+  height: 100%;
+  /* The figure's box is wider than the figure. */
+  margin-left: calc(var(--tall) * -0.115);
+}
+.goer:nth-child(even) {
+  bottom: calc(var(--tall) * -0.03);
+}
+.shadow {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  width: calc(var(--tall) * 0.42);
+  aspect-ratio: 5;
+  transform: translateX(-46%);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(30 50 65 / 0.4),
+    rgb(30 50 65 / 0.16) 60%,
+    transparent
+  );
+}
+.stay {
+  position: relative;
+  bottom: calc(var(--tall) * 0.19);
+  width: auto;
+  height: calc(var(--tall) * 0.6);
+  margin-right: calc(var(--tall) * -0.02);
+}
+
+.past {
+  position: relative;
+  flex: 1 0 auto;
+  padding: 1.1rem 0 calc(1.5rem + env(safe-area-inset-bottom));
+  border-radius: var(--over) var(--over) 0 0;
+  background: #f5eee3;
+  box-shadow: 0 -0.6rem 1.6rem -0.5rem rgb(28 52 74 / 0.28);
+}
+.past:first-child {
+  padding-top: calc(5.9rem + var(--safe-top));
+  border-radius: 0;
+}
+.places {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 0.5rem 1.25rem 0.25rem;
+  scroll-padding-left: 1.25rem;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.places > * {
+  flex: 0 0 6.5rem;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 40rem) {
+  .trip {
+    --tallest: 10.5rem;
+    height: 15rem;
+  }
+  .trip:first-child {
+    --tallest: 17rem;
+    height: calc(29rem + var(--safe-top));
+  }
+  .group {
+    right: 2.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .trips {
+    flex: none;
+    flex-direction: row;
+    height: 100dvh;
+    min-height: 34rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .trip,
+  .trip:first-child {
+    --beside: 3.25rem;
+    --foot: 8.5%;
+    height: auto;
+  }
+  .trip,
+  .trip:last-child {
+    --tallest: min(46dvh, 28rem);
+    flex: 1 0 16.5rem;
+    border-radius: var(--over) 0 0 var(--over);
+    box-shadow: -0.6rem 0 1.8rem -0.5rem rgb(28 52 74 / 0.3);
+  }
+  .trip:first-child {
+    --tallest: min(54dvh, 34rem);
+    flex: 2 0 30rem;
+    border-radius: 0;
+  }
+  .trip + .trip,
+  .trip + .past {
+    margin-top: 0;
+    margin-left: calc(-1 * var(--over));
+  }
+  .veil {
+    background: linear-gradient(
+      180deg,
+      rgb(246 250 252 / 0.9) 12%,
+      rgb(246 250 252 / 0.62) 34%,
+      rgb(246 250 252 / 0) 56%
+    );
+  }
+  .words,
+  .trip:first-child .words {
+    max-width: none;
+    padding: calc(6.9rem + var(--safe-top)) 2.25rem 0 1.9rem;
+  }
+  .trip:first-child .words {
+    padding-left: 2.25rem;
+  }
+  .name {
+    --room: 12rem;
+    --most: 2.25rem;
+  }
+  .trip:first-child .name {
+    --room: 26rem;
+    --most: 3.1rem;
+  }
+  .group {
+    right: 50%;
+    transform: translateX(50%);
+  }
+  .trip:first-child .group {
+    right: 3.5rem;
+    transform: none;
+  }
+  .past,
+  .past:first-child {
+    display: flex;
+    flex: 0 0 13rem;
+    flex-direction: column;
+    padding: calc(7rem + var(--safe-top)) 0 0;
+    border-radius: var(--over) 0 0 var(--over);
+    box-shadow: -0.6rem 0 1.8rem -0.5rem rgb(28 52 74 / 0.3);
+  }
+  .past:first-child {
+    flex: 1;
+    border-radius: 0;
+  }
+  .places {
+    flex: 1;
+    flex-direction: column;
+    gap: 1.1rem;
+    overflow: hidden auto;
+    padding: 0.75rem 1.5rem 2rem 1.75rem;
+  }
+  .past:first-child .places {
+    flex-flow: row wrap;
+    align-content: flex-start;
+  }
+  .places > * {
+    flex: none;
+  }
+  .past:first-child .places > * {
+    flex: 0 0 11rem;
+  }
+}

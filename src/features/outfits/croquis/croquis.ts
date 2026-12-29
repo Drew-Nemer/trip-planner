@@ -121,6 +121,8 @@ export type Shape = {
   opacity?: number;
   /** Which of the looks passed to drawFigure this belongs to. Body parts have none. */
   piece?: number;
+  /** It lies on black cloth, where ink alone would not be seen. */
+  onBlack?: boolean;
 };
 
 export type Neck =
@@ -854,13 +856,15 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       if (
         /swim|bathing|bikini|tankini|monokini|one-piece(?!.*(ski|snow))/.test(
           text,
-        )
+        ) &&
+        !/cover-?up/.test(text)
       )
         return swimFor(
           text,
           /(?<!mono)kini|two[- ]piece/.test(text) ? "bikini" : "onepiece",
         );
-      if (/snow ?suit|\bski\b|wetsuit/.test(text))
+      const straps = /overall|dungaree|\bbibs?\b/.test(text);
+      if (/snow ?suit|\bski\b|wetsuit/.test(text) && !straps)
         return {
           draw: "jumpsuit",
           neck: "turtle",
@@ -868,14 +872,10 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           leg: /wetsuit/.test(text) ? "skinny" : "straight",
           length: "full",
         };
-      if (
-        /jumpsuit|overall|dungaree|\bbibs?\b|catsuit|onesie|romper|playsuit/.test(
-          text,
-        )
-      )
+      if (straps || /jumpsuit|catsuit|onesie|romper|playsuit/.test(text))
         return {
           draw: "jumpsuit",
-          neck: neckFor(text, "scoop"),
+          neck: neckFor(text, straps ? "straps" : "scoop"),
           sleeve: sleeveFor(text, "none"),
           leg: /romper|playsuit/.test(text) ? "straight" : legFor(text),
           length: /romper|playsuit|short/.test(text) ? "short" : "full",
@@ -964,8 +964,10 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
                 : fallback;
       const hood = /hood|parka|anorak|rain/.test(text);
       const closed =
-        /closed|buttoned|zipped|done up|fastened/.test(text) &&
-        !/un(buttoned|zipped)/.test(text);
+        (/closed|buttoned|zipped|done up|fastened/.test(text) ||
+          // What zips up over nothing much is worn zipped.
+          (/\bzip/.test(text) && /hoodie|sweatshirt|track/.test(text))) &&
+        !/un(buttoned|zipped)|\bopen\b/.test(text);
       const draped = /draped|over (the|her|his|my|their) shoulders/.test(text);
       // A hoodie or sweatshirt is pulled on over the head, not worn open.
       if (
@@ -2839,8 +2841,22 @@ function shoeShapes(
       ];
     }
     case "heels":
-    case "kitten":
-      return pair(pointed);
+    case "kitten": {
+      // The heel itself, seen past the outside of the foot.
+      const low = cut.style === "kitten" ? 521 : 528;
+      return [
+        ...pair(
+          [
+            ...corner(135.8, 508),
+            ...corner(139.6, 511),
+            ...corner(138.8, low),
+            ...corner(137.4, low),
+          ],
+          dark,
+        ),
+        ...pair(pointed),
+      ];
+    }
     case "block":
       return [
         ...pair(
@@ -3664,7 +3680,7 @@ function hoseShapes(
     ? undefined
     : HEAVY.test(look.name.toLowerCase())
       ? 0.95
-      : ((look.material && HOSE_WEIGHT[look.material]) ?? 0.72);
+      : ((look.material && HOSE_WEIGHT[look.material]) ?? 0.92);
   const [x, , half] = legRib(topY + 7, extra);
   return [
     ...both(legAndFoot(topY, extra)).map((points) =>

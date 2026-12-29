@@ -22,7 +22,7 @@ export function PackingAdd({
   defaultPersonId: string | null;
   /** How long the trip is, for the amounts in the ready-made lists. */
   days: number;
-  /** Names already on the list, lower case. */
+  /** Names already on the list. */
   listed: string[];
   /** The ready-made list to start on, by its key. */
   opensOn?: string;

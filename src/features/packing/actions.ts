@@ -30,6 +30,8 @@ import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
 import { withWhom } from "./gift";
 import { gotOnTrip, LEGS, type Leg, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
+import { basicsFor } from "./starters";
+import { nameKey } from "./words";
 
 /**
  * Where an item is: the bag it points at, that bag's name for readers that
@@ -150,7 +152,7 @@ async function add(
   );
   // A mug for Mom and a mug for Dad are two things.
   const keyOf = (name: string, personId: string | null, whom?: string | null) =>
-    `${personId ?? ""}|${name.trim()}|${whom ?? ""}`.toLowerCase();
+    `${personId ?? ""}|${nameKey(name)}|${whom ?? ""}`.toLowerCase();
   const have = new Map(
     listed.map((row) => [
       keyOf(row.name, row.person_id, detailsOf(row).for),
@@ -216,6 +218,30 @@ export async function addPackingItems(
   input: string,
 ) {
   await add(spaceKey, tripId, who, input, null);
+}
+
+/** Starts a list with what most people bring, for each person their own. */
+export async function addBasics(
+  spaceKey: string,
+  tripId: string,
+  who: string | null,
+) {
+  const people = await listPeople(spaceKey);
+  const alone = people.length < 2;
+  if (who !== EACH_PERSON) {
+    const person = people.find(({ id }) => id === who) ?? (alone && people[0]);
+    await add(
+      spaceKey,
+      tripId,
+      who,
+      basicsFor((person || null)?.sex ?? null, alone),
+      null,
+    );
+    return;
+  }
+  for (const { id, sex } of people) {
+    await add(spaceKey, tripId, id, basicsFor(sex, alone), null);
+  }
 }
 
 /** The add row at the end of a bag: what is typed goes straight into it. */
