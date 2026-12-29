@@ -47,8 +47,12 @@ export function buildItinerary(
   const days = new Set(eachDay(trip.start_date, trip.end_date));
   for (const activity of activities) days.add(activity.day);
 
+  // Nobody sleeps in one that was skipped, or checks out of it.
   const stays = activities.filter(
-    (activity) => activity.category === "lodging" && activity.end_day,
+    (activity) =>
+      activity.category === "lodging" &&
+      activity.end_day &&
+      activity.status !== "skipped",
   );
   // Checking out is something on a day too, even a day after the trip ends.
   for (const stay of stays) days.add(stay.end_day as string);

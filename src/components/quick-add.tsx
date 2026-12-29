@@ -154,7 +154,7 @@ export function QuickAdd({
             <li key={guess} className="shrink-0">
               <button
                 type="button"
-                className="chip press cursor-pointer"
+                className="chip press min-h-11 cursor-pointer"
                 // Keeps the keyboard up: the box never loses the cursor.
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => add(before + guess)}
