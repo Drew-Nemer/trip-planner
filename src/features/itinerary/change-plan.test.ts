@@ -314,6 +314,12 @@ describe("clashWith", () => {
     expect(clashWith(show, [hers])?.id).toBe("hers");
   });
 
+  it("takes someone else's word for who goes", () => {
+    const plan = at("plan", "21:30", "22:30");
+    expect(clashWith(plan, [show], () => true)).toBeNull();
+    expect(clashWith(plan, [show], () => false)?.id).toBe("show");
+  });
+
   it("guesses at nothing without an end, or for a maybe", () => {
     expect(clashWith(at("plan", "21:30", null), [show])).toBeNull();
     const maybe = { ...show, id: "maybe", status: "idea" as const };

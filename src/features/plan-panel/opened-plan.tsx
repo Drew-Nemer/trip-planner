@@ -41,6 +41,7 @@ import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { usePhoto } from "@/features/photos/photo-buttons";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
+import { WhoGoes } from "@/features/who-goes/faces";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
@@ -50,6 +51,7 @@ import {
   BookingPart,
   EditSide,
   GettingPart,
+  goersOfPlan,
   NamePart,
   NotePart,
   OwnPicture,
@@ -213,7 +215,9 @@ export function OpenedPlan({
             <GettingPart plan={current} activity={shown} trip={trip} />
           )}
           {view === "booking" && <BookingPart activity={shown} trip={trip} />}
-          {view === "who" && <WhoPart activity={shown} trip={trip} />}
+          {view === "who" && (
+            <WhoPart plan={plan} activity={shown} trip={trip} />
+          )}
           {view === "picture" && <PicturePart activity={shown} photo={photo} />}
           {view === "outfits" && (
             <LooksPart activity={shown} worn={plan.worn} trip={trip} />
@@ -450,19 +454,35 @@ function Front({
         </span>
       </Slides>
       <div className="px-4 pt-3.5 pb-4.5">
-        <h2 id="opened-plan" tabIndex={-1} className="flex outline-none">
-          {settled ? (
-            <PlanName title={activity.title} pale={skipped} />
-          ) : (
-            <button
-              type="button"
-              className="flex min-w-0 flex-1 cursor-pointer text-left"
-              onClick={() => onView("name")}
-            >
-              <PlanName title={activity.title} />
-            </button>
-          )}
-        </h2>
+        <div className="flex items-start gap-2">
+          <h2
+            id="opened-plan"
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 outline-none"
+          >
+            {settled ? (
+              <PlanName title={activity.title} pale={skipped} />
+            ) : (
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 cursor-pointer text-left"
+                onClick={() => onView("name")}
+              >
+                <PlanName title={activity.title} />
+              </button>
+            )}
+          </h2>
+          <WhoGoes
+            plan={activity}
+            people={trip.people}
+            goersOf={goersOfPlan(plan, trip)}
+            onChange={
+              settled ? undefined : (words, goers) => act(words, { goers })
+            }
+            onLast={(words) => run(words, async () => {})}
+            className="-my-1 -mr-1 max-w-1/2 shrink-0"
+          />
+        </div>
         {stops.length > 0 ? (
           settled ? (
             <div className="mt-2.5">
