@@ -57,6 +57,9 @@ const SIZES: Partial<Record<BagKind | PetKind, number>> = {
   reptile: 0.8,
 };
 
+/** One file for both places, so nothing vanishes while it steps out. */
+const PICTURED = "120px";
+
 /** The bags offered here. "Something else" needs words, so it is in Profile. */
 const BAGS: Thing[] = BAG_KIND_VALUES.filter(isPictured).map((kind) => ({
   id: `bag-${kind}`,
@@ -193,7 +196,7 @@ export function AlongStep({
           {beside(PETS, "left")}
           {beside(BAGS, "right")}
         </Ground>
-        <div className={cn(SCENE_PANEL, "mt-12 min-w-0")}>
+        <div className={cn(SCENE_PANEL, styles.shelves)}>
           {shelf("Bags", BAGS)}
           {shelf("Pets", PETS)}
           {error && (
@@ -237,7 +240,7 @@ function OnShelf({
       className={styles.onShelf}
       onClick={onTake}
     >
-      <Image src={thing.picture} alt="" draggable={false} sizes="60px" />
+      <Image src={thing.picture} alt="" draggable={false} sizes={PICTURED} />
       {thing.label}
     </button>
   );
@@ -274,7 +277,13 @@ function Beside({
             : () => toast(`${keptAs} is saved. Change it any time in Profile.`)
         }
       >
-        <Image src={thing.picture} alt="" draggable={false} sizes="120px" />
+        <Image
+          src={thing.picture}
+          alt=""
+          draggable={false}
+          loading="eager"
+          sizes={PICTURED}
+        />
       </button>
       {keptAs === null && (
         <input type="hidden" name={thing.field} value={thing.kind} />
@@ -298,7 +307,7 @@ function Beside({
           />
         ) : (
           <Plate className={styles.petPlate}>
-            <span className="as-typed truncate">{keptAs}</span>
+            <span className="as-typed line-clamp-2">{keptAs}</span>
           </Plate>
         ))}
     </>

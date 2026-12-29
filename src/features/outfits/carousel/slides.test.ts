@@ -132,6 +132,12 @@ describe("openAt", () => {
     expect(openAt(all, DAYS[0], now)).toBe(1);
   });
 
+  it("opens beside a day that has no looks of its own", () => {
+    expect(openAt(all, "2026-12-30", null)).toBe(0);
+    expect(openAt(all, "2027-01-05", null)).toBe(2);
+    expect(openAt(slides([], []), "2027-01-05", null)).toBe(0);
+  });
+
   it("opens at the next look from now, and else at the first", () => {
     expect(openAt(all, undefined, { today: DAYS[0], minutes: 720 })).toBe(1);
     expect(openAt(all, "gone", { today: "2027-02-01", minutes: 0 })).toBe(0);

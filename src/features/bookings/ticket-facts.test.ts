@@ -229,6 +229,9 @@ describe("the rest of a ticket", () => {
     expect(
       bookingName({ title: "Check in at the Fern Inn", category: "lodging" }),
     ).toBe("Fern Inn");
+    expect(
+      bookingName({ title: "Check in at the lodge", category: "lodging" }),
+    ).toBe("Lodge");
     expect(bookingName({ title: "Dinner at Alma", category: "food" })).toBe(
       "Dinner at Alma",
     );

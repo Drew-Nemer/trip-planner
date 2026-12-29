@@ -142,13 +142,8 @@ export function TitleStrip({
   const opens = (
     <ChevronDown className="size-3.5 shrink-0 md:hidden" aria-hidden />
   );
-  const strip = (
-    <header
-      data-wide
-      data-days={turn && !scrolls ? "" : undefined}
-      data-corner={isCornered ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
-    >
+  const titled = (
+    <>
       {turn?.before && (
         <Neighbour
           side="before"
@@ -209,15 +204,39 @@ export function TitleStrip({
           className={turn.onlyNames ? besideName : undefined}
         />
       )}
-      {/* Pages outside the areas say their name here, and on a tablet the
-          name needs the room. So do the days of the calendar, with its zoom
-          buttons in the same bar. */}
-      {beside && (
-        <span
-          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom || isCrowded ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
-        >
-          {only ? <ShowAll {...only} /> : beside}
-        </span>
+    </>
+  );
+  // Pages outside the areas say their name here, and on a tablet the name needs
+  // the room. So do the days of the calendar, with its zoom buttons in the same
+  // bar.
+  const fact = beside && (
+    <span
+      className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom || isCrowded ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
+    >
+      {only ? <ShowAll {...only} /> : beside}
+    </span>
+  );
+  const strip = (
+    <header
+      data-wide
+      data-days={turn && !scrolls ? (turn.onlyNames ? "named" : "") : undefined}
+      data-corner={isCornered ? "" : undefined}
+      className={`${TITLE_BAR} ${turn?.before && !hasRoom ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
+    >
+      {turn?.onlyNames ? (
+        // On a wide screen the fact at the end goes first where the names
+        // need the room: it wraps out of sight.
+        <div className="flex min-w-0 max-md:flex-1 md:h-11 md:flex-wrap md:items-center md:overflow-hidden xl:max-w-[calc(100vw-54rem)]">
+          <div className="flex max-w-full min-w-0 items-center gap-1.5 max-md:flex-1">
+            {titled}
+          </div>
+          {fact}
+        </div>
+      ) : (
+        <>
+          {titled}
+          {fact}
+        </>
       )}
       {(tools || zoom || add) && (
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -294,7 +313,7 @@ const ARROWS = {
   small: { name: "max-[389px]:hidden", arrow: "min-[390px]:hidden" },
   narrow: { name: "max-lg:hidden", arrow: "lg:hidden" },
   always: { name: "hidden", arrow: "" },
-  never: { name: "xl:max-2xl:max-w-24 2xl:max-w-36", arrow: "hidden" },
+  never: { name: "xl:max-w-28 2xl:max-w-36", arrow: "hidden" },
 };
 
 /**

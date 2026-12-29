@@ -21,6 +21,8 @@ describe("spaceKeyIn", () => {
 
 describe("pageIn", () => {
   const TRIP = "0b9f2c1e-5d7a-4c3b-9e8f-1a2b3c4d5e6f";
+  const MAYA = "1c9f2c1e-5d7a-4c3b-9e8f-1a2b3c4d5e6f";
+  const ALEX = "2d9f2c1e-5d7a-4c3b-9e8f-1a2b3c4d5e6f";
 
   it("keeps an invite to a trip as it is", () => {
     const invite = routes.join(KEY, TRIP);
@@ -30,6 +32,16 @@ describe("pageIn", () => {
   it("keeps an invite outside the trip, whose bars it must not show", () => {
     expect(routes.join(KEY, TRIP).startsWith(routes.trip(KEY, TRIP))).toBe(
       false,
+    );
+  });
+
+  it("keeps who sent an invite, and who it is for", () => {
+    const invite = routes.join(KEY, TRIP, { by: MAYA, to: ALEX });
+    expect(pageIn(`Tap this: https://example.com${invite} See you!`)).toBe(
+      invite,
+    );
+    expect(pageIn(`https://example.com${routes.join(KEY, TRIP)}?by=me`)).toBe(
+      routes.join(KEY, TRIP),
     );
   });
 

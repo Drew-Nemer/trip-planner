@@ -39,9 +39,13 @@ type Placed = Pick<Outfit, "day_place" | "time_of_day">;
 /** An outfit's place on one day, given the plan it is worn for then, if any. */
 export function placeInDay(
   outfit: Placed,
-  plan?: Pick<Activity, "start_time"> | null,
+  plan?:
+    | (Pick<Activity, "start_time"> & Partial<Pick<Activity, "place_at">>)
+    | null,
 ): number {
   if (plan?.start_time) return minutesOf(plan.start_time);
+  // Without a time it stands where it was put among the day's other plans.
+  if (plan?.place_at != null) return plan.place_at;
   if (outfit.day_place !== null) return outfit.day_place;
   if (outfit.time_of_day) return TIME_OF_DAY_PLACES[outfit.time_of_day];
   return SOME_TIME;
