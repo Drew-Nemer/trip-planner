@@ -136,6 +136,20 @@
 .plate[data-numbered] {
   padding-left: 4px;
 }
+/* Next to its building, where below there is no room. */
+.plate[data-side="right"],
+.plate[data-side="left"] {
+  position: absolute;
+  top: calc(var(--tall) / 2);
+  left: calc(100% + 3px);
+  width: max-content;
+  margin: 0;
+  transform: translateY(-50%);
+}
+.plate[data-side="left"] {
+  right: calc(100% + 3px);
+  left: auto;
+}
 /* No room for its name: only its number stays. */
 .plate[data-small] {
   padding: 0;
@@ -354,6 +368,16 @@
   border: 1.5px dashed #a58f70;
   background: rgb(253 250 244 / 0.94);
   color: #5c4a31;
+}
+.info {
+  justify-content: center;
+  width: 2.25rem;
+  margin-left: auto;
+  padding: 0;
+  color: #55534c;
+}
+.info::before {
+  inset: -0.25rem;
 }
 .credit {
   max-width: 11.75rem;

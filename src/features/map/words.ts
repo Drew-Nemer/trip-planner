@@ -2,6 +2,7 @@
 import { stayName, stayPhrase } from "@/features/itinerary/days";
 import { formatMonthDay, formatTime } from "@/lib/dates";
 import type { Numbered, Pin } from "./pins";
+import type { WidthOf } from "./ruler";
 
 export type Words = {
   /** Its places in the order of the day: "2", or "2, 3". */
@@ -52,40 +53,50 @@ export function nameOf(halt: Numbered): string {
   return stop.plan.category === "lodging" ? stayName(stop.name) : stop.name;
 }
 
-/** How large letters are on a plate, in pixels. */
-const LETTER = 6.1;
-/** Some letters are wider than most. */
-const SPARE = 14;
+/** About how wide words are, until they can be measured. */
+const guess: WidthOf = (text) => text.length * 6.1 + 12;
+/** Letters may come out a hair wider than they were measured. */
+const SPARE = 2;
 const LINE = 15;
-/** Its number, with the space after it. */
-const CHIP = { letter: 7.4, around: 17 };
-const AROUND = { across: 16, down: 9 };
+/** Its number, with the space after it. A comma and a space are narrow. */
+const CHIP = { digit: 7.8, letter: 6.4, thin: 3.6, around: 16, least: 25 };
+const AROUND = { across: 16, beside: 12, down: 9 };
+
+function chipSize(number: string): number {
+  const letters = [...number].map((one) =>
+    /\d/.test(one) ? CHIP.digit : /[ ,]/.test(one) ? CHIP.thin : CHIP.letter,
+  );
+  const wide = letters.reduce((sum, one) => sum + one, CHIP.around);
+  return Math.max(CHIP.least, Math.ceil(wide));
+}
 
 /** About how large a plate is, to know whether it has the room. */
 export function plateSize(
   { number, when, name }: Words,
   most: number,
+  widthOf: WidthOf = guess,
 ): { wide: number; low: number; small: number; text: number } {
-  const chip = number ? number.length * CHIP.letter + CHIP.around : 0;
+  const chip = number ? chipSize(number) : 0;
   const words = name.split(" ");
+  const inFull = widthOf(name, 800);
+  const isLong = inFull > most;
   // A long name takes two lines, broken where they come out most alike.
-  const halves = Math.min(
-    ...words.map((_, index) =>
-      Math.max(
-        words.slice(0, index + 1).join(" ").length,
-        words.slice(index + 1).join(" ").length,
-      ),
+  const halves = words.map((_, index) =>
+    Math.max(
+      widthOf(words.slice(0, index + 1).join(" "), 800),
+      widthOf(words.slice(index + 1).join(" "), 800),
     ),
   );
-  const isLong = name.length * LETTER > most;
-  const letters = isLong ? halves : name.length;
   const text = Math.min(
     most,
-    Math.max(letters, when?.length ?? 0) * LETTER + SPARE,
+    Math.max(
+      isLong ? Math.min(...halves) : inFull,
+      when ? widthOf(when, 600) : 0,
+    ) + SPARE,
   );
   const lines = (when ? 1 : 0) + (isLong && words.length > 1 ? 2 : 1);
   return {
-    wide: chip + text + AROUND.across,
+    wide: chip + text + (number ? AROUND.beside : AROUND.across),
     low: lines * LINE + AROUND.down,
     small: chip,
     text: isLong ? text : most,

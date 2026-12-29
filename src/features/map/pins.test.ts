@@ -6,8 +6,10 @@ import {
   type Pin,
   placesOf,
   type Shape,
+  standLeft,
   withWords,
 } from "./pins";
+import { worldAt } from "./project";
 import {
   DAY,
   daysFrom,
@@ -153,7 +155,7 @@ describe("withWords", () => {
   });
 
   it("names the one they are at first, then the hotel", () => {
-    const far = withWords(near, shapes, 13, "garden");
+    const far = withWords(near, shapes, 10, "garden");
     expect(far.has("garden")).toBe(true);
     expect(far.size).toBeLessThan(near.length);
   });
@@ -164,6 +166,77 @@ describe("withWords", () => {
     );
     const pins = placesOf(daysFrom([a, b])[0].halts);
     const shown = withWords(pins, [shape, shape], 15, null);
-    expect(shown.has("p0")).toBe(false);
+    expect(shown.get("p0")).toBe("right");
+  });
+
+  it("keeps a name on the screen", () => {
+    const [a, b] = [HOTEL, { ...HOTEL, lat: HOTEL.lat - 0.0008 }].map(
+      (point, index) => plan(`p${index}`, { start_time: "12:00:00", ...point }),
+    );
+    const pins = placesOf(daysFrom([a, b])[0].halts);
+    const [{ spot }] = pins;
+    const near = (middle: number) =>
+      withWords(pins, [shape, shape], 15, null, {
+        sight: { middle, wide: 390 },
+      }).get("p0");
+    const half = 100 / worldAt(15);
+    expect(near(spot.x - half)).toBe("left");
+    expect(near(spot.x + half)).toBe("right");
+  });
+
+  it("leaves the way in sight where another side is free", () => {
+    const pins = placesOf(daysFrom([lunch])[0].halts);
+    const [{ key, spot }] = pins;
+    const way = [20, 24, 28, 32].map((down) => ({
+      x: spot.x,
+      y: spot.y + down / worldAt(15),
+    }));
+    expect(withWords(pins, [shape], 15, null).get(key)).toBe("below");
+    expect(withWords(pins, [shape], 15, null, { way }).get(key)).toBe("right");
+  });
+
+  it("does not cover the one who stands next door", () => {
+    // 190 pixels apart, and nothing fits to the right of the second.
+    const [a, b] = [HOTEL, { ...HOTEL, lon: HOTEL.lon + 0.00408 }].map(
+      (point, index) => plan(`p${index}`, { start_time: "12:00:00", ...point }),
+    );
+    const pins = placesOf(daysFrom([a, b])[0].halts);
+    const sideWhen = (isLeft: boolean) =>
+      withWords(pins, [shape, shape], 15, "p0", {
+        stands: { tall: 74, isLeft },
+        way: [18, 22, 26, 30].map((down) => ({
+          x: pins[1].spot.x,
+          y: pins[1].spot.y + down / worldAt(15),
+        })),
+        sight: { middle: pins[0].spot.x, wide: 500 },
+      }).get("p1");
+    expect(sideWhen(true)).toBe("left");
+    expect(sideWhen(false)).toBe("below");
+  });
+
+  it("names only what may say it", () => {
+    const own = withWords(near, shapes, 18, null, {
+      says: ({ key }) => key === "garden",
+    });
+    expect([...own.keys()]).toEqual(["garden"]);
+  });
+});
+
+describe("standLeft", () => {
+  const shape = { tall: 60, wide: 50 };
+  const sides = (east: number) => {
+    const [a, b] = [HOTEL, { ...HOTEL, lon: HOTEL.lon + east }].map(
+      (point, index) => plan(`p${index}`, { start_time: "12:00:00", ...point }),
+    );
+    const pins = placesOf(daysFrom([a, b])[0].halts);
+    return standLeft(pins, [shape, shape], 15, 74);
+  };
+
+  it("keeps to the right of a building", () => {
+    expect(sides(0.02).size).toBe(0);
+  });
+
+  it("changes sides where the next building is in the way", () => {
+    expect([...sides(0.0014)]).toEqual(["p0"]);
   });
 });

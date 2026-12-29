@@ -155,13 +155,13 @@ const PLACES: {
     id: "part",
     classes: ["suburb", "neighbourhood", "quarter"],
     zooms: [12.5, 17],
-    size: growing([12.5, 10.5], [16, 13]),
+    size: growing([12.5, 11], [16, 13]),
   },
   {
     id: "village",
     classes: ["village", "hamlet"],
     zooms: [10.5, 17],
-    size: growing([10.5, 10.5], [15, 14]),
+    size: growing([10.5, 11], [15, 14]),
   },
   {
     id: "town",
@@ -173,7 +173,7 @@ const PLACES: {
     id: "state",
     classes: ["state", "province"],
     zooms: [4, 8],
-    size: growing([4, 10], [8, 14]),
+    size: growing([4, 11], [8, 14]),
   },
   {
     id: "city",
@@ -186,7 +186,7 @@ const PLACES: {
     id: "country",
     classes: ["country"],
     zooms: [1, 6],
-    size: growing([1, 10], [6, 16]),
+    size: growing([1, 11], [6, 16]),
     isBold: true,
   },
 ];
@@ -207,7 +207,7 @@ const labels = (): LayerSpecification[] => [
     layout: {
       "text-field": NAME,
       "text-font": ["Noto Sans Italic"],
-      "text-size": growing([3, 10], [14, 14]),
+      "text-size": growing([3, 11], [14, 14]),
       "text-max-width": 7,
     },
     paint: {
@@ -225,7 +225,7 @@ const labels = (): LayerSpecification[] => [
     layout: {
       "text-field": NAME,
       "text-font": ["Noto Sans Regular"],
-      "text-size": growing([14, 9.5], [18, 13]),
+      "text-size": 11,
       "symbol-placement": "line",
       "symbol-spacing": 320,
     },
