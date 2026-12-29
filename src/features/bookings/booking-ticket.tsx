@@ -146,8 +146,19 @@ export function BookingTicket({
   );
 }
 
-/** A longer name is set in the smaller type, so that all of it is there. */
-const LONG_NAME = 36;
+/**
+ * The type a name is set in, by its length and its longest word, so that all
+ * of it is there and no word is broken in two.
+ */
+function nameType(name: string): string {
+  const longest = Math.max(...name.split(/[\s-]/).map((word) => word.length));
+  if (name.length > 36 || longest > 10) {
+    return "text-[17px] leading-5.5 font-extrabold max-[359px]:text-sm";
+  }
+  return longest > 8
+    ? "font-display text-xl leading-5.5 max-[359px]:text-[15px]"
+    : "font-display text-2xl leading-6.5 max-[359px]:text-lg max-[359px]:leading-5.5";
+}
 
 /** The one that is needed next: the same ticket, twice the size. */
 export function NextTicket({
@@ -175,9 +186,7 @@ export function NextTicket({
               {whose && <Face whose={whose} />}
             </span>
             <span className="as-typed min-w-0 flex-1">
-              <span
-                className={`block break-words ${name.length > LONG_NAME ? "text-[17px] leading-5.5 font-extrabold" : "font-display text-2xl leading-6.5 max-[359px]:text-xl max-[359px]:leading-5.5"}`}
-              >
+              <span className={`block break-words ${nameType(name)}`}>
                 {name}
               </span>
               {facts.length > 0 && (
