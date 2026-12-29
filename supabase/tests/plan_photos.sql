@@ -147,7 +147,9 @@ insert into public.trips (id, space_id, name, start_date, end_date) values ('000
 insert into public.activities (id, space_id, trip_id, title, day) values ('00000000-0000-0000-0002-00000000000d', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0001-00000000000d', 'Brunch', '2027-02-02');
 insert into public.plan_photos (activity_id, space_id, trip_id, picture, type) values ('00000000-0000-0000-0002-00000000000d', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0001-00000000000d', '\x06', 'image/jpeg');
 select pg_temp.check('they do not use up the room of another trip', (select count(*) = 201 from public.plan_photos));
+reset role;
 update public.plan_photos set left_at = now() - interval '29 days' where trip_id = '00000000-0000-0000-0001-00000000000a';
+select pg_temp.be(:keyA);
 insert into public.space_snapshots (space_id, data) values ('00000000-0000-0000-0000-00000000000a', '{}');
 select pg_temp.check('they are still there after 29 days', (select count(*) = 201 from public.plan_photos));
 insert into public.trips select * from pg_temp.trip_gone;
@@ -156,7 +158,9 @@ select pg_temp.check('and come back with the trip', (select count(*) = 200 and c
 
 -- For good.
 delete from public.trips where id = '00000000-0000-0000-0001-00000000000a';
+reset role;
 update public.plan_photos set left_at = now() - interval '31 days' where trip_id = '00000000-0000-0000-0001-00000000000a';
+select pg_temp.be(:keyA);
 insert into public.space_snapshots (space_id, data) values ('00000000-0000-0000-0000-00000000000a', '{}');
 select pg_temp.check('after 30 days the next copy clears them', (select count(*) = 1 from public.plan_photos));
 reset role;
