@@ -84,7 +84,7 @@ export function SettingsSection({
           />
         </Suspense>
       </div>
-      <SupportLinks />
+      <SupportLinks spaceKey={spaceKey} />
     </section>
   );
 }
