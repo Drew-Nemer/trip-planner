@@ -26,8 +26,8 @@ export type Ticket = {
   who: string[];
   /** What the place it is at looks like. */
   scene: Scene;
-  /** What to search the map for to find it, if anything. */
-  findOnMap: string | null;
+  /** The way there from wherever they are, when it can be found on a map. */
+  directions: string | null;
 };
 
 const OPENS =

@@ -6,7 +6,16 @@ import {
   returnsTo,
 } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
+import { guessWalk, type Point } from "./distance";
 import { modeOf, TRAVEL_MODES } from "./modes";
+import {
+  CALM,
+  type Conditions,
+  departsBy,
+  reachedBy,
+  spareAt,
+  spareFor,
+} from "./spare";
 
 /** What the app can say about getting to a plan. Clock times are "HH:MM". */
 export type PlanTiming = {
@@ -15,11 +24,20 @@ export type PlanTiming = {
    * estimate, without traffic.
    */
   travelMinutes: number;
+  /** True for a walk, which is guessed from the distance. */
+  guess: boolean;
+  /**
+   * Minutes left over on top of the journey. Null when only the time to
+   * leave is known, so that how it splits up isn't.
+   */
+  spareMinutes: number | null;
+  /** What they are catching, when the plan is a train, a flight or the like. */
+  departs: TravelMode | null;
   /** Where the journey starts: the plan before, or where you are staying. */
   from: string;
   /**
    * When to set off: the time the traveller locked in, or else early enough
-   * to arrive a few minutes ahead. Null when only a timetable can say.
+   * to arrive with the time to spare. Null when only a timetable can say.
    */
   leaveBy: string | null;
   /**
@@ -35,8 +53,6 @@ export type PlanTiming = {
   locked: boolean;
 };
 
-/** Arriving this many minutes early is built into "leave by". */
-const ARRIVE_EARLY = 5;
 /** Swapping one outfit for another takes this long, or less if getting ready does. */
 const CHANGE_MINUTES = 15;
 /** With this long between two plans, people go back to where they are staying. */
@@ -46,7 +62,6 @@ const LONGEST_DRIVE = 240;
 /** The drive from home is the trip itself, so it may take most of a day. */
 const LONGEST_FROM_HOME = 720;
 
-type Point = { lat: number; lon: number };
 type Located = Activity & Point;
 /** Where a journey starts: a plan, a stay, or home. */
 type Origin = Pick<Activity, "id" | "title" | "category"> & Point;
@@ -207,7 +222,7 @@ export function origins(
 
 /** Whether the app's road estimate says anything about reaching this plan. */
 function goesByRoad(plan: Activity, tripMode: TravelMode): boolean {
-  return TRAVEL_MODES[plan.travel_mode ?? tripMode].byRoad;
+  return TRAVEL_MODES[reachedBy(plan, tripMode)].byRoad;
 }
 
 /**
@@ -241,8 +256,10 @@ export function drivesNeeded(
  * or both. Without those, a plan reached by road gets the road estimate, and
  * a "leave by" too when it is reached at the traveller's own pace (a car or
  * a ride, not a shuttle that runs to a timetable). Plans the app knows
- * nothing about are left out, so nothing is shown rather than a guess, and so
- * is a plan that is the drive itself.
+ * nothing about are left out, and so is a plan that is the drive itself.
+ *
+ * On top of the journey comes time to spare that suits how they go, unless
+ * the traveller has picked how much. See `spare.ts`.
  */
 export function planTimings(
   activities: Activity[],
@@ -255,6 +272,8 @@ export function planTimings(
   tripMode: TravelMode = "drive",
   /** Where the travellers live, once it has been found on the map. */
   home: Point | null = null,
+  /** Snow, and flights abroad. */
+  conditions: Conditions = CALM,
 ): Map<string, PlanTiming> {
   const timings = new Map<string, PlanTiming>();
   const measured = origins(activities, home);
@@ -266,7 +285,7 @@ export function planTimings(
     (plan): plan is Activity => !isTimeIn(plan),
   );
   for (const plan of activities) {
-    const mode = plan.travel_mode ?? tripMode;
+    const mode = reachedBy(plan, tripMode);
     const start = plan.start_time ? toMinutes(plan.start_time) : null;
     const lockedLeave =
       plan.leave_at && (start === null || toMinutes(plan.leave_at) <= start)
@@ -280,7 +299,12 @@ export function planTimings(
         ? drives.get(legKey(pointKey(origin), pointKey(plan)))
         : undefined;
     const longest = origin?.id === HOME.id ? LONGEST_FROM_HOME : LONGEST_DRIVE;
-    const estimate = road !== undefined && road <= longest ? road : undefined;
+    const walk =
+      mode === "walk" && origin && isLocated(plan)
+        ? guessWalk(origin, plan)
+        : null;
+    const estimate =
+      walk ?? (road !== undefined && road <= longest ? road : undefined);
     // Leaving at 8:40 for something at 9:15 is a 35 minute journey.
     const doorToDoor =
       lockedLeave !== null && start !== null ? start - lockedLeave : undefined;
@@ -288,12 +312,20 @@ export function planTimings(
     if (travelMinutes === undefined) continue;
 
     const locked = plan.travel_minutes !== null || lockedLeave !== null;
+    const spare = spareFor(plan, tripMode, conditions);
+    // With the time to leave locked in, what is left over follows from it.
+    const left =
+      lockedLeave === null
+        ? spare
+        : plan.travel_minutes !== null && start !== null
+          ? start - lockedLeave - plan.travel_minutes
+          : null;
     // Rounded down to five minutes: "leave by 6:35" reads better than 6:37.
     const worksBack = locked || TRAVEL_MODES[mode].ownPace;
     const leave =
       lockedLeave ??
       (start !== null && worksBack
-        ? Math.floor((start - travelMinutes - ARRIVE_EARLY) / 5) * 5
+        ? Math.floor((start - travelMinutes - spare) / 5) * 5
         : null);
     const ready =
       leave === null || ownGetReady(plan, activities)
@@ -303,6 +335,9 @@ export function planTimings(
       origin ?? named.get(plan.id) ?? (plan.id === first ? HOME : undefined);
     timings.set(plan.id, {
       travelMinutes,
+      guess: !locked && walk !== null,
+      spareMinutes: left !== null && left >= 0 ? left : null,
+      departs: departsBy(plan),
       from: !from
         ? "where you are"
         : from.category === "lodging"
@@ -383,4 +418,28 @@ export function formatDrive(minutes: number): string {
   if (minutes < 60) return `${Math.max(minutes, 1)} min`;
   const rest = minutes % 60;
   return `${Math.floor(minutes / 60)} hr${rest ? ` ${rest} min` : ""}`;
+}
+
+/**
+ * "12 min drive + 10 min to spare", "25 min drive + 2 hr at the airport". With
+ * `from`, where it starts comes after the journey.
+ */
+export function journeyWords(
+  {
+    travelMinutes,
+    guess,
+    mode,
+    spareMinutes,
+    departs,
+  }: Pick<
+    PlanTiming,
+    "travelMinutes" | "guess" | "mode" | "spareMinutes" | "departs"
+  >,
+  from?: string,
+): string {
+  const journey = `${guess ? "about " : ""}${formatDrive(travelMinutes)} ${TRAVEL_MODES[mode].by}`;
+  const spare = spareMinutes
+    ? ` + ${formatDrive(spareMinutes)} ${spareAt(departs)}`
+    : "";
+  return `${journey}${from ? ` from ${from}` : ""}${spare}`;
 }

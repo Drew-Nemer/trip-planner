@@ -15,7 +15,7 @@ import { nightScene } from "@/features/day-list/night";
 import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { goersByName } from "@/features/itinerary/goers-by-name";
-import { mapQuery } from "@/features/itinerary/maps";
+import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { TripTools } from "@/features/navigation/trip-tools";
@@ -26,6 +26,7 @@ import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
+import { reachedBy } from "@/features/travel/spare";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -80,6 +81,7 @@ export default async function BookingsPage({
       people.length > 1 ? people.filter(({ id }) => goers.includes(id)) : [];
     const [first] = who;
     const leg = legOn(legs, plan.day);
+    const to = mapQuery(plan, leg?.stop.place);
     return {
       plan,
       picture: pictures.get(plan.id) ?? null,
@@ -87,7 +89,8 @@ export default async function BookingsPage({
         who.length === 1 ? { name: first.name, avatar: first.avatar } : null,
       who: who.map(({ name }) => name),
       scene: nightScene(leg, [trip.name], plans),
-      findOnMap: mapQuery(plan, leg?.stop.place),
+      directions:
+        to && directionsLink(null, to, reachedBy(plan, trip.travel_mode)),
     };
   });
   const [scene] = sceneryFor({

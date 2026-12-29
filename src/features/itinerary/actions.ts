@@ -23,17 +23,8 @@ import {
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { byTime, stayName, stayPhrase } from "./days";
 import { looseTimeStart, readByAMeal, readLooseTime } from "./loose-time";
+import { link } from "./plan-fields";
 import { parseQuickActivity, timeInName } from "./quick-add";
-
-/** People paste links without the scheme; store them as working https links. */
-const link = z
-  .string()
-  .trim()
-  .max(500)
-  .transform((value) =>
-    /^https?:\/\//i.test(value) ? value : `https://${value}`,
-  )
-  .pipe(z.url());
 
 const activity = z
   .object({
@@ -54,6 +45,7 @@ const activity = z
     travel_mode: blankable(z.enum(TRAVEL_MODE_VALUES)),
     travel_minutes: blankable(z.coerce.number().int().min(0).max(1440)),
     leave_at: blankable(time),
+    spare_minutes: blankable(z.coerce.number().int().min(0).max(720)),
     // Getting in: the ticket, pass or booking, and whether it is in hand.
     entry: blankable(text(120)),
     entry_ready: z.preprocess((value) => value === "on", z.boolean()),
@@ -177,6 +169,8 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     travel_mode: z.enum(TRAVEL_MODE_VALUES).nullable(),
     travel_minutes: z.number().nullable(),
     leave_at: time.nullable(),
+    // Left out by a page that was open before there was such a thing.
+    spare_minutes: z.number().int().min(0).max(720).nullable().default(null),
     entry: z.string().nullable(),
     entry_ready: z.boolean(),
     goers: z.array(id).min(1).max(20).nullable(),
@@ -184,8 +178,8 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     place_at: z.number().int().min(0).max(1439).nullable(),
     arrives_at: z.string().nullable(),
     skipped_from: z.enum(["idea", "planned", "booked", "done"]).nullable(),
-    cancel_day: z.string().nullable(),
-    cancel_time: z.string().nullable(),
+    cancel_day: day.nullable(),
+    cancel_time: time.nullable(),
     created_at: z.string(),
   }),
   outfits: z.array(id),

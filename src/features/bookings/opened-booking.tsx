@@ -29,7 +29,6 @@ import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import type { Now } from "@/components/use-now";
 import { setEntryReady } from "@/features/itinerary/actions";
-import { directionsLink } from "@/features/itinerary/maps";
 import { tripHref } from "@/features/navigation/trip-views";
 import { usePhoto } from "@/features/photos/photo-buttons";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
@@ -190,7 +189,7 @@ export function OpenedBooking({
             </p>
           )}
         </header>
-        <WaysThere plan={plan} findOnMap={ticket.findOnMap} />
+        <WaysThere plan={plan} directions={ticket.directions} />
         {holdsOut && (
           <button
             type="button"
@@ -344,18 +343,18 @@ const WAY =
 /** Getting there, calling and its page: only what leads somewhere. */
 function WaysThere({
   plan,
-  findOnMap,
+  directions,
 }: {
   plan: Activity;
-  findOnMap: string | null;
+  directions: string | null;
 }) {
   const web = plan.url && /^https?:/i.test(plan.url) ? plan.url : null;
-  if (!findOnMap && !plan.phone && !web) return null;
+  if (!directions && !plan.phone && !web) return null;
   return (
     <div className="mt-6 flex gap-2.25 px-3.5 pb-1 sm:mt-4 sm:px-5 sm:pb-3">
-      {findOnMap && (
+      {directions && (
         <a
-          href={directionsLink(null, findOnMap)}
+          href={directions}
           target="_blank"
           rel="noreferrer"
           className={`${WAY} flex-[1.36] bg-foreground text-background`}

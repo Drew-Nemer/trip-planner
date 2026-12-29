@@ -31,6 +31,7 @@ function plan(fields: Partial<Activity> & { title: string }): Activity {
     travel_mode: null,
     travel_minutes: null,
     leave_at: null,
+    spare_minutes: null,
     entry: null,
     entry_ready: false,
     goers: null,

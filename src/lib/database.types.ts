@@ -137,6 +137,8 @@ export type Activity = {
   travel_minutes: number | null;
   /** When to set off, as locked in by the traveller. */
   leave_at: string | null;
+  /** Time to spare on top of the journey, or null for what suits the way. */
+  spare_minutes: number | null;
   /** What it takes to get in: a lift ticket, a pass, ID. */
   entry: string | null;
   /** Whether that is in hand. */
@@ -151,9 +153,8 @@ export type Activity = {
   arrives_at: string | null;
   /** What a skipped plan was before. */
   skipped_from: Exclude<ActivityStatus, "skipped"> | null;
-  /** The last day it can be cancelled for free. Read it with `cancelBy`. */
+  /** The last day the booking can be cancelled for free, and the hour if known. */
   cancel_day: string | null;
-  /** The hour on that day. Many bookings give none. */
   cancel_time: string | null;
   created_at: string;
 };
@@ -512,6 +513,7 @@ export type Database = {
         | "travel_mode"
         | "travel_minutes"
         | "leave_at"
+        | "spare_minutes"
         | "entry"
         | "entry_ready"
         | "goers"
