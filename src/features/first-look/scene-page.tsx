@@ -76,19 +76,15 @@ export function SceneTop({
 }
 
 export function SceneTitle({
-  small = false,
+  size,
   className,
   ...props
 }: ComponentProps<"h1"> & {
-  /** Where the answer under it is what should be read first. */
-  small?: boolean;
+  /** Small where the answer under it should be read first. */
+  size?: "small" | "large";
 }) {
   return (
-    <h1
-      className={cn(styles.title, className)}
-      data-small={small ? "" : undefined}
-      {...props}
-    />
+    <h1 className={cn(styles.title, className)} data-size={size} {...props} />
   );
 }
 

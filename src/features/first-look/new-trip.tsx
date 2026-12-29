@@ -57,7 +57,7 @@ export function NewTrip({
       {top}
       <form onSubmit={start} className="flex flex-1 flex-col items-center">
         <fieldset disabled={pending} className="contents">
-          <SceneTitle small>{title}</SceneTitle>
+          <SceneTitle size="small">{title}</SceneTitle>
           <input
             name="place"
             className={styles.place}

@@ -21,6 +21,11 @@ export function useFormSave(
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
+    // Which of its buttons was pressed, where a form has more than one.
+    const button = (event.nativeEvent as SubmitEvent).submitter;
+    if (button instanceof HTMLButtonElement && button.name) {
+      formData.set(button.name, button.value);
+    }
     startTransition(async () => {
       let result: ActionResult;
       try {

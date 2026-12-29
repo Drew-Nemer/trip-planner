@@ -25,7 +25,7 @@ import { routes } from "@/lib/routes";
 import { nearTrips } from "./near-trips";
 import type { TripLink } from "./queries";
 import { OpenTrip } from "./trip-place";
-import { openTripPeople, openTripSettings } from "./trip-settings";
+import { openTripSettings } from "./trip-settings";
 
 type Props = {
   spaceKey: string;
@@ -89,8 +89,10 @@ function MenuRows({ hasPets, ...props }: MenuProps) {
           </Link>
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem className={ROW} onSelect={openTripPeople}>
-        <UserPlus /> Invite someone
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.coming(spaceKey, tripId)}>
+          <UserPlus /> Invite someone
+        </Link>
       </DropdownMenuItem>
       <DropdownMenuItem asChild className={ROW}>
         <Link href={routes.profile(spaceKey, { tripId })}>

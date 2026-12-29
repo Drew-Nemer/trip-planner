@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Empty } from "@/components/empty";
 import { AREA_ICONS, AREA_TINTS } from "@/components/icons";
 import { QuickAdd } from "@/components/quick-add";
-import { PeopleRow } from "@/features/invite/people-panel";
+import { PeopleRow } from "@/features/invite/people-row";
 import { saveActivity } from "@/features/itinerary/actions";
 import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
 import { beforeYouGo } from "@/features/itinerary/before-you-go";
@@ -292,7 +292,12 @@ async function Overview({ params }: Props) {
               }
             />
             {!over && <PetsAreaRow spaceKey={spaceKey} tripId={tripId} />}
-            {!over && <PeopleRow people={people} />}
+            {!over && (
+              <PeopleRow
+                href={routes.coming(spaceKey, tripId)}
+                people={people}
+              />
+            )}
           </ul>
         </nav>
         {trip.notes && (

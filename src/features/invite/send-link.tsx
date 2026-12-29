@@ -1,11 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { CopyButton } from "@/components/copy-button";
 import { SendButton } from "@/components/kit/motion";
+import { SCENE_BUTTON } from "@/features/first-look/scene-page";
 import { routes } from "@/lib/routes";
+import type { InviteFrom } from "./guest";
 
 const never = () => () => {};
+
+/** The longest name that fits on the button of a small phone. */
+const FITS = 14;
 
 /**
  * Sends the invite the way the phone sends anything else: its own share
@@ -14,38 +18,44 @@ const never = () => () => {};
  */
 export function SendLink({
   spaceKey,
-  tripId,
-  tripName,
+  trip,
+  from,
+  guest,
 }: {
   spaceKey: string;
-  tripId: string;
-  tripName: string;
+  trip: { id: string; name: string };
+  from: InviteFrom;
+  /** Whom it is for, when that is known. */
+  guest?: string;
 }) {
   const shares = useSyncExternalStore(
     never,
     () => "share" in navigator,
     () => true,
   );
-  const link = () => window.location.origin + routes.join(spaceKey, tripId);
+  const name = guest && guest.length <= FITS ? guest : null;
 
   async function send() {
-    const url = link();
-    const text = `Here’s our trip: ${tripName}. Tap your name and you’re in.`;
-    if (shares) await navigator.share({ title: tripName, text, url });
+    const url = window.location.origin + routes.join(spaceKey, trip.id, from);
+    const text = `Here’s our trip: ${trip.name}. Tap your name and you’re in.`;
+    if (shares) await navigator.share({ title: trip.name, text, url });
     else await navigator.clipboard.writeText(`${text} ${url}`);
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <SendButton
-        // Starts over when it learns what this device can do.
-        key={String(shares)}
-        label={shares ? "Send the link" : "Copy the invite"}
-        sendingLabel={shares ? "Sending" : "Copying"}
-        sentLabel={shares ? "Sent" : "Copied, now paste it"}
-        onSend={send}
-      />
-      <CopyButton label="Copy only the link" text={link} className="tool" />
-    </div>
+    <SendButton
+      // Starts over when it learns what this device can do.
+      key={String(shares)}
+      className={SCENE_BUTTON}
+      sentClassName={SCENE_BUTTON}
+      label={
+        shares
+          ? `Send ${name ?? ""} the link`.replace("  ", " ")
+          : `Copy ${name ? `${name}’s` : "the"} invite`
+      }
+      sendingLabel={shares ? "Sending" : "Copying"}
+      sentLabel={shares ? "Sent" : "Copied, now paste it"}
+      onSend={send}
+    />
   );
 }

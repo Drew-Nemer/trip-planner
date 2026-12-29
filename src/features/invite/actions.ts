@@ -3,61 +3,66 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { setMe } from "@/features/accounts/actions";
-import { googleSignInOn } from "@/features/accounts/queries";
+import { saveSpaceToAccount, setMe } from "@/features/accounts/actions";
 import { saveSpaceIfSignedIn } from "@/features/accounts/save";
 import { tripHome } from "@/features/navigation/trip-home";
 import { insertPerson } from "@/features/spaces/create";
 import { sameName } from "@/features/spaces/names";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
-import { type ActionResult, parseForm, text } from "@/lib/forms";
+import { type ActionResult, blankable, id, parseForm, text } from "@/lib/forms";
 import { routes } from "@/lib/routes";
+import { NEW_GUEST } from "./guest";
 
 const name = text(40);
 
 /** The person by that name, added when nobody here has it yet. */
-async function personCalled(spaceKey: string, called: string) {
+async function personCalled(spaceKey: string, called: string, newId?: string) {
   const people = await listPeople(spaceKey);
   const known = people.find((person) => sameName(person.name, called));
-  return known?.id ?? (await insertPerson(spaceKey, called));
+  return known?.id ?? (await insertPerson(spaceKey, called, newId));
 }
 
-/** Adds someone to plan for. They need not have opened anything yet. */
-export async function addToTrip(spaceKey: string, called: string) {
-  await personCalled(spaceKey, name.parse(called));
+/**
+ * Adds someone to plan for. They need not have opened anything yet. The page
+ * brings their id, because the link it sends already says who it is for.
+ */
+export async function addToTrip(
+  spaceKey: string,
+  personId: string,
+  called: string,
+) {
+  await personCalled(spaceKey, name.parse(called), id.parse(personId));
   refresh();
 }
 
-/** "Which one is you?": a tap on a figure. */
-export async function joinAs(
-  spaceKey: string,
-  tripId: string,
-  personId: string,
-) {
-  await setMe(spaceKey, personId);
-  // Already signed in, there is nothing left to offer.
-  const saved = await saveSpaceIfSignedIn(spaceKey);
-  const offer = !saved && (await googleSignInOn());
-  redirect(
-    offer
-      ? routes.join(spaceKey, tripId, "keep")
-      : await tripHome(spaceKey, await getTrip(spaceKey, tripId)),
-  );
-}
+const answer = z.object({
+  who: blankable(z.union([id, z.literal(NEW_GUEST)])).optional(),
+  name: blankable(name).optional(),
+  how: z.enum(["google", "open"]).default("open"),
+});
 
-/** "Someone else": their name, and they are in. */
-export async function joinAsNew(
+/**
+ * Lets a guest in: this device remembers which one they are, and the trip
+ * opens. With Google the household is saved to their account on the way.
+ */
+export async function joinTrip(
   spaceKey: string,
   tripId: string,
   formData: FormData,
 ): Promise<ActionResult> {
-  const parsed = parseForm(z.object({ name }), formData);
+  const parsed = parseForm(answer, formData);
   if ("failure" in parsed) return parsed.failure;
-  await joinAs(
-    spaceKey,
-    tripId,
-    await personCalled(spaceKey, parsed.data.name),
-  );
-  return { ok: true };
+  const { who, name, how } = parsed.data;
+  const guest =
+    who === NEW_GUEST ? name && (await personCalled(spaceKey, name)) : who;
+  if (guest) await setMe(spaceKey, guest);
+  if (how === "google") {
+    // Goes to Google, unless they are signed in already. It leads back to
+    // the invite, which knows them by then and opens the trip.
+    await saveSpaceToAccount(spaceKey, routes.join(spaceKey, tripId));
+  } else {
+    await saveSpaceIfSignedIn(spaceKey);
+  }
+  redirect(await tripHome(spaceKey, await getTrip(spaceKey, tripId)));
 }

@@ -32,16 +32,17 @@ export async function openSpace(
   return spaceKey;
 }
 
-/** Adds someone to a household and returns their id. */
+/** Adds someone to a household and returns their id, one of its own or `id`. */
 export async function insertPerson(
   spaceKey: string,
   name: string,
+  id?: string,
 ): Promise<string> {
   const space = await getSpace(spaceKey);
   const added = unwrapRow(
     await db(spaceKey)
       .from("people")
-      .insert({ space_id: space.id, name })
+      .insert({ id, space_id: space.id, name })
       .select("id")
       .single(),
   );

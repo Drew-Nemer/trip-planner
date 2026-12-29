@@ -1,7 +1,6 @@
 import { type ReactNode, Suspense } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Sheet } from "@/components/sheet";
-import { PeoplePanel } from "@/features/invite/people-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
@@ -88,7 +87,6 @@ export async function TripFrame({
           }
         />
       </Sheet>
-      <PeoplePanel spaceKey={spaceKey} trip={trip} />
       {children}
     </div>
   );
