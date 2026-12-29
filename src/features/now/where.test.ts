@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Said } from "@/features/leaving/steps";
 import { planTimings } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
 import { firstOf, type Where, whereInDay } from "./where";
@@ -77,14 +78,14 @@ const brunch = plan("Brunch", {
 const all = [lodge, train, ski, market, dinner, brunch];
 const outfits = new Map([["Dinner", new Set(["black dress"])]]);
 
-function ask(now: string, plans = all, dressed = outfits): Where {
-  const timings = planTimings(plans, new Map(), 60, dressed);
-  return whereInDay({ trip, plans, timings, now });
+function ask(now: string, plans = all, said: Said[] = []): Where {
+  const timings = planTimings(plans, new Map(), 60, outfits);
+  return whereInDay({ trip, plans, timings, said, now });
 }
 
 /** The answer in a few words: "there: Skiing, then Dinner". */
-function told(now: string, plans = all): string {
-  const { step, on, next } = ask(now, plans);
+function told(now: string, plans = all, said: Said[] = []): string {
+  const { step, on, next } = ask(now, plans, said);
   const at = on.map((one) => one.plan.title).join(" + ");
   const what = next?.isCheckOut
     ? `out of ${next.plan.title}`
@@ -282,6 +283,56 @@ describe("checking out", () => {
     expect(told("2027-01-03T10:30", [lodge, shuttle, back])).toBe(
       "free, then out of Lodge",
     );
+  });
+});
+
+describe("what they said on the way", () => {
+  const says = (step: Said["step"], plan_id: string, leave_on: string) => [
+    { step, plan_id, leave_on },
+  ];
+  const meal = {
+    ...plan("Welcome dinner", { category: "food", travel_minutes: 20 }),
+    day: "2027-01-01",
+    start_time: "19:00:00",
+  };
+
+  it("puts them at a plan before it starts", () => {
+    const said = says("here", "Dinner", "2027-01-02");
+    expect(told("2027-01-02T18:50")).toBe("on-the-way, then Dinner");
+    expect(told("2027-01-02T18:50", all, said)).toBe("there: Dinner");
+    expect(told("2027-01-02T21:00", all, said)).toBe(
+      "evening-before, then Brunch",
+    );
+  });
+
+  it("lets them into the room before its time", () => {
+    const plans = [{ ...lodge, travel_minutes: 30 }, meal];
+    const said = says("check-in", "Lodge", "2027-01-01");
+    expect(told("2027-01-01T15:35", plans)).toBe("on-the-way, then Lodge");
+    expect(told("2027-01-01T15:35", plans, said)).toBe(
+      "free, then Welcome dinner",
+    );
+  });
+
+  it("and out of it before its time", () => {
+    const said = says("check-out", "Lodge", "2027-01-03");
+    expect(told("2027-01-03T10:30", [lodge], said)).toBe("done");
+  });
+
+  it("ends the ride that brought them there", () => {
+    const off = says("here", "Train north", "2027-01-01");
+    expect(told("2027-01-01T13:30", all, off)).toBe("free, then Lodge");
+    const inside = says("check-in", "Lodge", "2027-01-01");
+    expect(told("2027-01-01T13:30", [train, lodge, meal], inside)).toBe(
+      "free, then Welcome dinner",
+    );
+    const out = says("check-out", "Lodge", "2027-01-01");
+    expect(told("2027-01-01T13:30", all, out)).toMatch(/^on-the-way: Train/);
+  });
+
+  it("says nothing about another day", () => {
+    const said = says("here", "Dinner", "2027-01-01");
+    expect(told("2027-01-02T18:50", all, said)).toBe("on-the-way, then Dinner");
   });
 });
 

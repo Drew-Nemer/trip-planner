@@ -35,7 +35,7 @@ const CHECK_EVERY_MS = 150;
  * It knows nothing about any screen. A screen only marks its controls (see
  * `MARKERS`), and the words live in `guides.ts`.
  */
-export function Guide() {
+export function Guide({ without }: { without: string[] }) {
   const pathname = usePathname();
   const router = useRouter();
   const place = useMemo(() => placeOf(pathname), [pathname]);
@@ -167,6 +167,7 @@ export function Guide() {
         <HelpPanel
           area={area}
           tripOpen={tripId !== null}
+          without={without}
           onPick={start}
           onClose={() => setHelpOpen(false)}
         />

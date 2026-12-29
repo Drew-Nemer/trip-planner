@@ -1,3 +1,4 @@
+import { stayName } from "@/features/itinerary/days";
 import { isReturn } from "@/features/itinerary/kinds";
 import type { Leaving } from "@/features/leaving/leavings";
 import { journeyWords, type PlanTiming } from "@/features/travel/timing";
@@ -8,6 +9,9 @@ import { formatTime } from "@/lib/dates";
 const TITLE_LENGTH = 52;
 
 type Plan = Pick<Activity, "title" | "category" | "start_time">;
+/** A drive or a walk that is a plan of its own. */
+type Journey = Pick<Activity, "end_time" | "travel_minutes" | "location"> &
+  Plan;
 
 const PLACE_WORDS = "at|in|to|the|up|down|around|through|along|with|over|out";
 /** Plans written as something to do: "Check in at the lodge", "Drive to Stowe". */
@@ -53,8 +57,12 @@ export function whatFor(plan: Pick<Plan, "title" | "category">): string {
 const upTo = (start: string, plan: Plan) =>
   `${start} ${shorten(whatFor(plan), TITLE_LENGTH - start.length - 1)}`;
 
-export function leaveTitle(plan: Plan, leaveBy: string): string {
-  return upTo(`Leave by ${formatTime(leaveBy)}`, plan);
+/**
+ * "Leave by 6:15 PM for dinner at Harrison's". A drive that is a plan of its
+ * own sets off when it starts: "Leave at 9:30 AM to drive to the mountains".
+ */
+export function leaveTitle(plan: Plan, leaveBy: string, isJourney = false) {
+  return upTo(`Leave ${isJourney ? "at" : "by"} ${formatTime(leaveBy)}`, plan);
 }
 
 /** "Get ready at 5:10 PM for dinner at Harrison's", or "Change at" later on. */
@@ -79,6 +87,30 @@ export function journeyText(plan: Plan, timing: PlanTiming): string {
   return `${verb} ${formatTime(plan.start_time)}. ${journey}`;
 }
 
+/** When a drive is over, or null when nobody has said how long it takes. */
+export function arrivalOf(
+  plan: Pick<Activity, "start_time" | "end_time" | "travel_minutes">,
+): string | null {
+  if (plan.end_time) return plan.end_time;
+  if (!plan.start_time || !plan.travel_minutes) return null;
+  const [hours, minutes] = plan.start_time.split(":").map(Number);
+  const at = (hours * 60 + minutes + plan.travel_minutes) % (24 * 60);
+  return [at / 60, at % 60]
+    .map((part) => String(Math.floor(part)).padStart(2, "0"))
+    .join(":");
+}
+
+/** What there is to say of a drive: when they are there, and where it goes. */
+export function driveText(plan: Journey): string {
+  const arrival = arrivalOf(plan);
+  return [
+    arrival && `You get there around ${formatTime(arrival)}.`,
+    plan.location && `To ${plan.location}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** What to put on, and when to be out of the door in it. */
 export function readyText(
   look: Pick<Outfit, "own_name" | "look">,
@@ -91,19 +123,39 @@ export function readyText(
 
 /** Leaving before this, the evening is the time to set an alarm. */
 const EARLY = "10:00";
+/** The same for a start with an unknown way to it. */
+const EARLY_START = "11:00";
 /** So many things by name, and the rest as a number. */
 const NAMED = 2;
 const NAME_LENGTH = 28;
 
+/** The first thing of a day. */
+export type First = {
+  plan: Journey & { start_time: string | null };
+  /** Null for a drive that is a plan of its own, or when nothing is known. */
+  timing: PlanTiming | null;
+  /** Null when nobody knows how long it takes to get there. */
+  leaveBy: string | null;
+};
+
 /** What is known in the evening about the day after it. */
 export type Tomorrow = {
-  /** The first way out of the door that day. */
-  first: { plan: Plan; timing: PlanTiming; leaveBy: string } | null;
+  first: First | null;
   /** Set when they leave the place where their things are. */
   leaving: Pick<Leaving, "from" | "checkOut"> | null;
   /** The names of what can go in a bag tonight and hasn't yet. */
   toPack: string[];
 };
+
+/** "Tomorrow: ski lesson at 10 AM", for a plan with no time to leave by. */
+function startTitle({ title, category }: Plan, startsAt: string): string {
+  const start = "Tomorrow: ";
+  const at = ` at ${formatTime(startsAt)}`;
+  const name =
+    category === "lodging" ? `check in at ${stayName(title)}` : title.trim();
+  const said = PLAIN.test(name) || DOING.test(name) ? lowerFirst(name) : name;
+  return `${start}${shorten(said, TITLE_LENGTH - start.length - at.length)}${at}`;
+}
 
 function stillOut(names: string[]): string {
   const named = names.slice(0, NAMED).map((name) => shorten(name, NAME_LENGTH));
@@ -122,12 +174,19 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
   body: string;
 } {
   const { from, checkOut } = leaving ?? {};
-  const outFirst = checkOut && (!first || checkOut <= first.leaveBy);
-  const time = outFirst ? checkOut : first?.leaveBy;
-  const alarm = time && time < EARLY && "Set your wake-up alarm in Clock.";
-  const journey = first && journeyText(first.plan, first.timing);
+  const { plan, timing, leaveBy } = first ?? {};
+  const isJourney = Boolean(leaveBy && !timing);
+  const startsAt = plan?.start_time ?? null;
+  const firstTime = leaveBy ?? startsAt;
+  const outFirst = checkOut && (!firstTime || checkOut <= firstTime);
+  const time = outFirst ? checkOut : firstTime;
+  const early = outFirst || leaveBy ? EARLY : EARLY_START;
+  const alarm = time && time < early && "Set your wake-up alarm in Clock.";
+  const starts = plan && startsAt && startTitle(plan, startsAt);
   const leave =
-    first && `${leaveTitle(first.plan, first.leaveBy)}.`.replace("….", "…");
+    plan && leaveBy
+      ? sentence(leaveTitle(plan, leaveBy, isJourney))
+      : starts && sentence(starts);
   const out = checkOut && `Check out by ${formatTime(checkOut)}.`;
   const say = (title: string, ...body: (string | null | false | undefined)[]) =>
     ({ title, body: body.filter(Boolean).join(" ") }) as const;
@@ -136,8 +195,8 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
     const things = `${toPack.length} ${toPack.length === 1 ? "thing" : "things"}`;
     const when = outFirst
       ? `Check out by ${formatTime(checkOut)}`
-      : first
-        ? `Leave by ${formatTime(first.leaveBy)}`
+      : leaveBy
+        ? `Leave ${isJourney ? "at" : "by"} ${formatTime(leaveBy)}`
         : "You leave tomorrow";
     return say(
       `Pack tonight: ${things}. ${when}`,
@@ -157,12 +216,23 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
       leave,
     );
   }
-  if (first) {
+  if (plan && leaveBy) {
     return say(
-      upTo(`Tomorrow: leave by ${formatTime(first.leaveBy)}`, first.plan),
+      upTo(
+        `Tomorrow: leave ${isJourney ? "at" : "by"} ${formatTime(leaveBy)}`,
+        plan,
+      ),
       alarm,
       out,
-      journey,
+      timing ? journeyText(plan, timing) : driveText(plan),
+    );
+  }
+  if (starts) {
+    return say(
+      starts,
+      alarm,
+      out,
+      "If it isn’t close by, check the way there tonight.",
     );
   }
   return say(
@@ -172,3 +242,6 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
     "Take a last look around before bed.",
   );
 }
+
+/** With a full stop, unless it was cut and ends in "…" already. */
+const sentence = (words: string) => (/…$/.test(words) ? words : `${words}.`);

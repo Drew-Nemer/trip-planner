@@ -150,6 +150,9 @@ export const TOUR: Guide = {
   ],
 };
 
+/** Only offered where the app has what it takes to send reminders. */
+export const REMINDERS = "reminders";
+
 /** The how-tos, in the order Help lists them inside each group. */
 export const HOW_TOS: Guide[] = [
   {
@@ -985,6 +988,27 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: REMINDERS,
+    title: "Get told when it’s time to go",
+    summary: "Reminders on your iPhone, if you want",
+    group: "anywhere",
+    steps: [
+      {
+        target: "help",
+        title: "Tap here, then Profile",
+        body: "Do this on your iPhone, in the app on your Home Screen. Further down that page, open Reminders and tap Turn on reminders.",
+      },
+      {
+        title: "Lock your phone for the test",
+        body: "If your iPhone asks, tap Allow, then lock it. A test arrives about 20 seconds later. If it doesn’t, that page says what to check.",
+      },
+      {
+        title: "Pick what you want to hear",
+        body: "Time to leave, the evening before, time to get ready. They need a signal, so use Clock to wake up, and Health for medicine you can’t miss.",
+      },
+    ],
+  },
+  {
     id: "no-signal",
     title: "Use it with no signal",
     summary: "What still works, and what waits",
@@ -1053,15 +1077,17 @@ export const needsTrip = (guide: Guide) =>
 /**
  * The Help list for someone standing in `area`: that area's how-tos first,
  * under "On this screen", then the rest group by group. With no trip open
- * only the how-tos that work anywhere are listed.
+ * only the how-tos that work anywhere are listed. `without` names the ones
+ * for something this copy of the app doesn't have.
  */
 export function helpList(
   area: Area | null,
   tripOpen: boolean,
+  without: string[] = [],
 ): { label: string; guides: Guide[] }[] {
-  const offered = tripOpen
-    ? HOW_TOS
-    : HOW_TOS.filter((guide) => !needsTrip(guide));
+  const offered = HOW_TOS.filter(
+    (guide) => (tripOpen || !needsTrip(guide)) && !without.includes(guide.id),
+  );
   const group = area && groupOf(area);
   const here = offered.filter((guide) => guide.group === group);
   const sections = GROUPS.filter((section) => section.group !== group).map(

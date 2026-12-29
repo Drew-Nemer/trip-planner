@@ -12,9 +12,11 @@ import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { day, id } from "@/lib/forms";
+import { readByModel } from "./by-model";
 import { readTold } from "./by-rules";
 import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
 import type { Deed } from "./deeds";
+import type { Facts } from "./facts";
 import type { Told } from "./steps";
 import { workOut } from "./work-out";
 
@@ -57,7 +59,7 @@ export async function hear(
     near,
     today: days.includes(now.today) ? now.today : null,
   };
-  const facts = {
+  const facts: Facts = {
     trip,
     now,
     around,
@@ -79,7 +81,11 @@ export async function hear(
     home: space.home ?? null,
     isUnderWay: around.today !== null || leg === "home",
   };
-  return { ...workOut(readTold(told.parse(text), around), facts), leg };
+  const words = told.parse(text);
+  const meant = await readByModel(words, facts);
+  const byModel = meant && workOut(meant, facts);
+  if (byModel && byModel.heard.length > 0) return { ...byModel, leg };
+  return { ...workOut(readTold(words, around), facts), leg };
 }
 
 /** More than this is not something anybody said in one go. */
