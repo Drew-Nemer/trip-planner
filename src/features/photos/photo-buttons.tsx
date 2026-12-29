@@ -26,6 +26,8 @@ export type OwnPhoto = {
   /** Adds the picture a pasted link points to. */
   addFrom: (link: string) => void;
   takeOff: () => void;
+  /** Shows the one that was taken off again. */
+  putBack: () => void;
 };
 
 /** The picture that is kept now, so a change can be taken back. */
@@ -39,8 +41,9 @@ async function copyOf(photo: string): Promise<Blob | null> {
 }
 
 /**
- * What can be done with a plan's own photo. Each of the three happens at
- * once and says so, with Undo: adding, changing and taking off.
+ * What can be done with a plan's own photo, or with the picture of its
+ * ticket. Adding, changing and taking off a photo happen at once and say so,
+ * with Undo. An opened ticket has its own place for such a notice.
  */
 export function usePhoto(
   spaceKey: string,
@@ -79,7 +82,8 @@ export function usePhoto(
   const show = (on: boolean) =>
     saved(() => showPhoto(spaceKey, planId, on, kind));
   /** Says what was done. The plan may be closed by the time Undo is pressed. */
-  const say = (text: string, undo: (() => Promise<unknown>) | null) =>
+  const say = (text: string, undo: (() => Promise<unknown>) | null) => {
+    if (kind === "ticket") return;
     toast(text, {
       action: undo
         ? {
@@ -91,6 +95,7 @@ export function usePhoto(
           }
         : undefined,
     });
+  };
 
   const put = async (picture: Blob) => {
     const small = await shrink(picture);
@@ -124,6 +129,10 @@ export function usePhoto(
     takeOff: () =>
       start(async () => {
         if (await show(false)) say("Photo removed", () => show(true));
+      }),
+    putBack: () =>
+      start(async () => {
+        await show(true);
       }),
   };
 }
