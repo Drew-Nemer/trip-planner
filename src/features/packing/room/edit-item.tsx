@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useTransition } from "react";
 import { ActionForm } from "@/components/action-form";
-import { ConfirmButton } from "@/components/confirm-button";
 import { Hanger } from "@/components/icons";
+import { saved } from "@/components/save-failed";
 import { SheetPanel } from "@/components/sheet";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
-import { deletePackingItem, updatePackingItem } from "../actions";
+import { bringBack, deletePackingItem, updatePackingItem } from "../actions";
 import { ItemFields } from "../item-fields";
 import { usePacking } from "../selection";
 
@@ -24,7 +25,8 @@ export function EditItem({
   looks: { id: string; name: string }[];
   onClose: () => void;
 }) {
-  const { spaceKey, bags, more } = usePacking();
+  const { spaceKey, bags, more, say } = usePacking();
+  const [deleting, startTransition] = useTransition();
   return (
     <SheetPanel title="Edit item" onClose={onClose}>
       <ActionForm
@@ -32,12 +34,25 @@ export function EditItem({
         submitLabel="Save"
         className="space-y-4"
         footer={
-          <ConfirmButton
-            action={deletePackingItem.bind(null, spaceKey, item.id)}
-            confirmLabel="Tap again to delete"
+          <button
+            type="button"
+            className="btn btn-danger"
+            disabled={deleting}
+            onClick={() =>
+              // Undo takes the place of asking first.
+              startTransition(async () => {
+                let was: Awaited<ReturnType<typeof deletePackingItem>>;
+                const worked = await saved(async () => {
+                  was = await deletePackingItem(spaceKey, item.id);
+                });
+                if (worked) {
+                  say(`Deleted ${item.name}`, () => bringBack(spaceKey, was));
+                }
+              })
+            }
           >
-            Delete
-          </ConfirmButton>
+            {deleting ? "Deleting…" : "Delete"}
+          </button>
         }
       >
         <ItemFields item={item} people={people} bags={bags} more={more} />

@@ -5,11 +5,11 @@ import type { OutfitLinks } from "@/features/outfits/queries";
 import type { Person } from "@/lib/database.types";
 import { looksWearing } from "../looks";
 import { usePacking } from "../selection";
+import { useAdding } from "./adding";
 import { AllBags } from "./all-bags";
 import { BagList } from "./bag-list";
 import { EditItem } from "./edit-item";
 import { OpenBag } from "./open-bag";
-import { useTyping } from "./use-typing";
 import { useRoom } from "./view-state";
 
 const NO_LOOKS: OutfitLinks = { outfits: [], items: [], activities: [] };
@@ -21,7 +21,7 @@ export function PackingRoom({
   days,
   leftBehind,
   empty,
-  offer,
+  more,
   children,
 }: {
   people: Person[];
@@ -31,8 +31,8 @@ export function PackingRoom({
   leftBehind: string[];
   /** What stands here while nothing is on the list. */
   empty: ReactNode;
-  /** Something worth adding, said once above the things in no bag. */
-  offer?: ReactNode;
+  /** What to add, under the line while nothing is typed. */
+  more: ReactNode;
   /** Goes under the things of the whole trip. */
   children?: ReactNode;
 }) {
@@ -41,7 +41,7 @@ export function PackingRoom({
   const [editing, setEditing] = useState<string | null>(null);
   const bag = bags.find((one) => one.id === state.bag) ?? null;
   const item = items.find((one) => one.id === editing);
-  const typing = useTyping(bag, people);
+  const typing = useAdding();
   const asList = state.view !== "open" || selecting;
   const behind = new Set(leftBehind);
   // On the way home the dinners are over: everything goes back, look or not.
@@ -59,6 +59,7 @@ export function PackingRoom({
           leftBehind={behind}
           onEdit={setEditing}
           empty={empty}
+          more={more}
         >
           {!bag && children}
         </BagList>
@@ -72,14 +73,10 @@ export function PackingRoom({
           typing={typing}
           leftBehind={behind}
           onEdit={setEditing}
+          more={more}
         />
       ) : (
-        <AllBags
-          people={people}
-          onEdit={setEditing}
-          empty={empty}
-          offer={offer}
-        >
+        <AllBags people={people} onEdit={setEditing} empty={empty} more={more}>
           {children}
         </AllBags>
       )}

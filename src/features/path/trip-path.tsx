@@ -3,7 +3,6 @@
 import { Plus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  type ComponentProps,
   type CSSProperties,
   type PointerEvent,
   useCallback,
@@ -15,20 +14,21 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
-import { Sheet } from "@/components/sheet";
 import { useNow } from "@/components/use-now";
+import { useStartAdding } from "@/features/add-plan/adding";
 import {
   BASE_CLOTHES,
   clock,
   isOver,
   minutesOf,
-  nextStop,
   type Stop,
+  stopFor,
   stopNow,
 } from "@/features/board/stops";
-import { AddPlanPanel } from "@/features/itinerary/add-plan-panel";
+import { stampOf } from "@/features/itinerary/over";
 import { keepPlace } from "@/features/navigation/trip-place";
 import { readDay } from "@/features/navigation/trip-views";
+import { type DayFacts, whereInDay } from "@/features/now/where";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { BUILDINGS } from "@/features/pictures/building-files";
 import { planBuilding } from "@/features/pictures/buildings";
@@ -40,6 +40,7 @@ import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { besideOf } from "./beside";
 import { clamp, type Hill, mix, see, share, under } from "./hill";
 import { LANDS, paint, slabsOn, treesFor } from "./paint";
 import { isRide, type PathDay } from "./path-days";
@@ -141,6 +142,9 @@ export type Place = {
 /** What a plate takes up with its name on one line, and what a second adds. */
 const PLATE = { tall: 38 + 12, line: 16 };
 
+/** What a plate says: its building shows which place she checks out of. */
+const nameOn = ({ name, checkOut }: Stop) => (checkOut ? "Check out" : name);
+
 /** The room a name needs on a plate, on two lines at the most. */
 function roomFor(name: string, { letter, least, most }: Measures): number {
   const words = name.split(" ");
@@ -208,7 +212,7 @@ function openingAt(
   current: Stop | null,
   today: string | undefined,
 ): number {
-  if (!asked && current) return stops.indexOf(current);
+  if (current && (!asked || asked === today)) return stops.indexOf(current);
   const day = asked ?? today;
   if (!day) return 0;
   const from = stops.findIndex((stop) => stop.day >= day);
@@ -228,18 +232,22 @@ export function TripPath({
   walkers,
   looks,
   nowOnServer,
-  leaveBy,
-  adding,
-  tripId,
+  trip,
+  plans,
+  timings,
+  outfits,
 }: {
-  tripId: string;
+  /** The page to dress someone on, for a trip without plans. */
+  outfits: string;
+  /** `plans` are the ones the first of the walkers goes to. */
+  trip: DayFacts["trip"] & { id: string };
+  plans: DayFacts["plans"];
+  timings: DayFacts["timings"];
   days: PathDay[];
   places: Place[];
   walkers: Walker[];
   looks: Looks;
   nowOnServer: Stamp | null;
-  leaveBy: Record<string, string>;
-  adding: Omit<ComponentProps<typeof AddPlanPanel>, "openOn">;
 }) {
   const [width, height] = useSize();
   const size = useMemo(() => measures(width, height), [width, height]);
@@ -247,6 +255,7 @@ export function TripPath({
   const now = useNow(nowOnServer);
   const calm = useReducedMotion();
   const openPlan = useOpenPlan();
+  const startAdding = useStartAdding();
   const router = useRouter();
 
   const [floor, setFloor] = useState<number | null>(null);
@@ -259,8 +268,8 @@ export function TripPath({
         stops: plans.map((stop) => ({
           id: stop.id,
           rides: isRide(stop),
-          wide: roomFor(stop.name, size),
-          long: stop.name.length * size.letter + 22,
+          wide: roomFor(nameOn(stop), size),
+          long: nameOn(stop).length * size.letter + 22,
           tall: heightOf(stops, stops.indexOf(stop), size),
         })),
       }),
@@ -321,6 +330,8 @@ export function TripPath({
             ride: ride && {
               image: ride.image,
               height: size.man * ride.tall,
+              across:
+                (ride.image.width / ride.image.height) * size.man * ride.tall,
               x: cell.x + (both ? aside : 0),
             },
             building:
@@ -328,6 +339,7 @@ export function TripPath({
                 ? null
                 : {
                     image,
+                    across,
                     height: image.height * size.shrink,
                     x: cell.x - aside,
                     door: cell.x - aside + (found.door.x - 0.5) * across,
@@ -337,6 +349,44 @@ export function TripPath({
       }),
     [stops, places, route, size],
   );
+
+  /** For each stop, how far off its turn-off each person stands. */
+  const besides = useMemo(() => {
+    const blocks = route.cells.map((cell) => {
+      const spot = spots.find(
+        ({ stop }) => cell.kind === "stop" && cell.stop === stop,
+      );
+      const drawn = spot
+        ? [spot.building, spot.ride].flatMap((one) => {
+            if (!one) return [];
+            return [one.x - one.across / 2, one.x + one.across / 2];
+          })
+        : [-1, 1].map(
+            (side) =>
+              cell.x + side * (cell.kind === "open" ? 24 : cell.least / 2),
+          );
+      return {
+        row: route.rows.findIndex((ahead) => Math.abs(ahead - cell.y) < 9),
+        from: Math.min(...drawn),
+        to: Math.max(...drawn),
+      };
+    });
+    const room = {
+      count: walkers.length,
+      wide: size.man * 0.31,
+      edge: Math.min(width / 2 - 6, size.route.reach + size.route.swing),
+    };
+    const offs: number[][] = [];
+    for (const [index, cell] of route.cells.entries()) {
+      // Without any plans they stand by the place for the first one.
+      const at = cell.kind === "stop" ? cell.stop : stops.length ? null : 0;
+      if (at === null || cell.kind === "day" || cell.kind === "place") continue;
+      const from =
+        cell.kind === "stop" ? cell.x : onRoad(route, alongAt(route, 0)).x;
+      offs[at] ??= besideOf(blocks[index], blocks, room).map((x) => x - from);
+    }
+    return offs;
+  }, [route, spots, stops, walkers.length, size, width]);
 
   const slabs = useMemo(() => {
     const half = size.road;
@@ -385,8 +435,18 @@ export function TripPath({
     return from;
   }, [hillAt, route, size]);
 
-  const current = stopNow(stops, now);
-  const next = nextStop(stops, now);
+  const where = useMemo(
+    () => now && whereInDay({ trip, plans, timings, now: stampOf(now) }),
+    [now, trip, plans, timings],
+  );
+  const current = stopNow(stops, where, now);
+  /** The plan to leave for next, by when, and in the evening tomorrow's. */
+  const leaving = where?.next?.leaveAt
+    ? {
+        stop: stopFor(stops, where.next.plan.id),
+        at: where.next.leaveAt.slice(11),
+      }
+    : null;
   const asked = readDay(useSearchParams().get("day"));
   // Of two plans at the same time, the one she goes to.
   const hers = (at: number) => walkers[0]?.at[at] ?? at;
@@ -432,6 +492,22 @@ export function TripPath({
       time.current - low,
     );
   }, []);
+
+  /** Who is carried along the road, and how far they are back beside it. */
+  const carried = useRef<{ id: string; back: number } | null>(null);
+  /** On the ground: beside the picture of what they are at. */
+  const standsAt = useCallback(
+    (walker: Walker, index: number) => {
+      const at = placeOf(walker);
+      const point = onRoad(route, alongAt(route, at));
+      const [low, high] = [Math.floor(at), Math.ceil(at)].map(
+        (stop) => besides[stop]?.[index] ?? 0,
+      );
+      const back = carried.current?.id === walker.id ? carried.current.back : 1;
+      return { x: point.x + mix(low, high, at % 1) * back, y: point.y };
+    },
+    [route, besides, placeOf],
+  );
 
   const draw = useCallback(() => {
     const paper = canvas.current;
@@ -507,23 +583,11 @@ export function TripPath({
         { least: 0.9 },
       );
     }
-    const spread = walkers.map(placeOf);
     for (const [index, walker] of walkers.entries()) {
-      const at = spread[index];
-      const along = alongAt(route, at);
-      const point = onRoad(route, along);
-      const [back, on] = [-8, 8].map((by) => onRoad(route, along + by));
-      // Past the door, so never in front of the day's sign, and side by
-      // side when they are together.
-      const way = (on.x - back.x) / 16;
-      const aside = spread.reduce(
-        (sum, other, one) =>
-          sum + Math.sign(index - one) * clamp(1 - Math.abs(at - other), 0, 1),
-        1.1,
-      );
+      const { x, y } = standsAt(walker, index);
       put(
         `walker-${walker.id}`,
-        { x: point.x + way * aside * size.man * 0.16, y: point.y - 1 },
+        { x, y: y - 1 },
         { front: 2001 + (held === walker.id ? 500 : 0) },
       );
     }
@@ -540,7 +604,7 @@ export function TripPath({
     trees,
     spots,
     walkers,
-    placeOf,
+    standsAt,
     held,
   ]);
   useLayoutEffect(draw);
@@ -657,9 +721,9 @@ export function TripPath({
       dress();
       draw();
       const day = stops[Math.round(at)]?.day;
-      if (day) keepPlace(tripId, { look: "path", days: "all", day });
+      if (day) keepPlace(trip.id, { look: "path", days: "all", day });
     },
-    [follow, dress, draw, stops, tripId],
+    [follow, dress, draw, stops, trip.id],
   );
 
   /** Whether she looked or walked away from where the clock is. */
@@ -684,8 +748,14 @@ export function TripPath({
   };
 
   const goTo = (index: number) => {
-    if (index === here) openPlan(stops[index].plan.id);
-    else strip.current?.slideTo(index, calm ? "instant" : "smooth");
+    if (index !== here) {
+      strip.current?.slideTo(index, calm ? "instant" : "smooth");
+    }
+  };
+  /** One tap opens a plan, and they walk there meanwhile. */
+  const visit = (index: number) => {
+    goTo(index);
+    openPlan(stops[index].plan.id);
   };
 
   // Picking someone up and walking them along the road.
@@ -731,10 +801,9 @@ export function TripPath({
     if (event.button) return;
     const box = scroller.current;
     if (!box) return;
-    const at = placeOf(walker);
     const feet = see(
       hillAt(reach - box.scrollTop),
-      onRoad(route, alongAt(route, at)),
+      standsAt(walker, walkers.indexOf(walker)),
     );
     event.currentTarget.setPointerCapture(event.pointerId);
     hand.current = {
@@ -758,6 +827,7 @@ export function TripPath({
     if (!now.moved) {
       now.moved = true;
       carrying.current = true;
+      carried.current = { id: now.id, back: 0 };
       setHeld(now.id);
       const walker = walkers.find(({ id }) => id === now.id);
       if (walker) own.current[now.id] = placeOf(walker);
@@ -779,6 +849,7 @@ export function TripPath({
       begun ??= time;
       const t = calm ? 1 : share(time, begun, begun + 220);
       own.current[now.id] = mix(from, to, t * (2 - t));
+      carried.current = { id: now.id, back: t * (2 - t) };
       if (walkers.length === 1) {
         strip.current?.slideTo(own.current[now.id], "instant");
       }
@@ -787,6 +858,7 @@ export function TripPath({
       if (t < 1) requestAnimationFrame(settle);
       else {
         carrying.current = false;
+        carried.current = null;
         setHeld(null);
         looked();
       }
@@ -868,14 +940,14 @@ export function TripPath({
                     ref={keep(`sign-${index}`)}
                     className={styles.at}
                   >
-                    <Sheet
-                      title="Add a plan"
-                      triggerLabel={`Add a plan on ${formatWeekday(day)}, ${formatMonthDay(day)}`}
-                      triggerClassName={styles.open}
-                      trigger={<Plus className="size-5" aria-hidden />}
+                    <button
+                      type="button"
+                      aria-label={`Add a plan on ${formatWeekday(day)}, ${formatMonthDay(day)}`}
+                      className={styles.open}
+                      onClick={() => startAdding({ day })}
                     >
-                      <AddPlanPanel {...adding} openOn={day} />
-                    </Sheet>
+                      <Plus className="size-5" aria-hidden />
+                    </button>
                   </div>
                 );
               }
@@ -922,10 +994,8 @@ export function TripPath({
               const maybe = stop.plan.status === "idea";
               const room = Math.min(wide - 4, size.widest);
               const when = starts(stop);
-              const leave =
-                stop.id === next?.id && !stop.checkOut
-                  ? leaveBy[stop.plan.id]
-                  : undefined;
+              const leave = leaving?.stop === stop && leaving.at;
+              const skipped = stop.plan.status === "skipped";
               return (
                 <div key={stop.id}>
                   {[
@@ -942,9 +1012,12 @@ export function TripPath({
                         >
                           <button
                             type="button"
-                            onClick={() => goTo(index)}
+                            onClick={() => visit(index)}
                             className={styles.thing}
-                            data-over={isOver(stop, now) ? "" : undefined}
+                            data-over={
+                              isOver(stop, plans, now) ? "" : undefined
+                            }
+                            data-skipped={skipped ? "" : undefined}
                             style={{ height: drawn.height }}
                             // One of the two is enough to reach the plan.
                             tabIndex={
@@ -954,6 +1027,7 @@ export function TripPath({
                               (ride && drawn.kind === "thing") || undefined
                             }
                             aria-label={[
+                              skipped && "Skipped",
                               stop.name,
                               formatWeekday(stop.day),
                               hours(stop),
@@ -981,12 +1055,18 @@ export function TripPath({
                       ),
                   )}
                   <div ref={keep(`plate-${index}`)} className={styles.at}>
-                    <div
+                    {/* The picture says the same to a keyboard or a reader. */}
+                    <button
+                      type="button"
+                      tabIndex={-1}
                       aria-hidden
+                      onClick={() => visit(index)}
                       className={styles.plate}
                       data-here={busy.has(index) ? "" : undefined}
                       data-maybe={maybe ? "" : undefined}
-                      data-over={isOver(stop, now) ? "" : undefined}
+                      data-over={
+                        skipped || isOver(stop, plans, now) ? "" : undefined
+                      }
                       style={{ "--wide": `${room}px` } as CSSProperties}
                     >
                       {leave ? (
@@ -997,9 +1077,9 @@ export function TripPath({
                         when && <span className={styles.when}>{when}</span>
                       )}
                       <span className={styles.name}>
-                        {maybe ? `${stop.name}?` : stop.name}
+                        {maybe ? `${stop.name}?` : nameOn(stop)}
                       </span>
-                    </div>
+                    </button>
                   </div>
                 </div>
               );
@@ -1007,6 +1087,7 @@ export function TripPath({
 
             {walkers.map((walker) => {
               const at = dressed[walker.id] ?? walker.at[here] ?? here;
+              const stop: Stop | undefined = stops[at];
               const wornId = walker.wears[at];
               const worn = wornId ? looks[wornId] : undefined;
               return (
@@ -1020,7 +1101,13 @@ export function TripPath({
                     className={styles.walker}
                     data-held={held === walker.id ? "" : undefined}
                     style={{ height: size.man }}
-                    aria-label={`${walker.name} at ${stops[at]?.name}${worn ? `, wearing ${worn.name}` : ""}. Drag along the path, or use the arrow keys.`}
+                    aria-label={[
+                      `${walker.name}${stop ? ` at ${stop.name}` : ""}${worn ? `, wearing ${worn.name}` : ""}.`,
+                      stops.length > 1 &&
+                        "Drag along the path, or use the arrow keys.",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     onPointerDown={(event) => {
                       tapped.current = true;
                       lift(event, walker);
@@ -1040,8 +1127,12 @@ export function TripPath({
                         calm ? "instant" : "smooth",
                       );
                     }}
-                    onClick={() => {
-                      if (tapped.current && worn) router.push(worn.href);
+                    onClick={({ detail }) => {
+                      // A drag ends in a click too, the Enter key has none.
+                      if (detail > 0 && !tapped.current) return;
+                      if (worn) router.push(worn.href);
+                      else if (stop) openPlan(stop.plan.id, "outfits");
+                      else router.push(outfits);
                     }}
                   >
                     <span className={styles.shadow} aria-hidden />
@@ -1091,12 +1182,16 @@ export function TripPath({
                 />
               )
             }
-            onPick={(id) => goTo(stops.findIndex((stop) => stop.id === id))}
-            days={days.map(({ day, stops: plans }) => ({
+            onPick={(id) => {
+              const index = stops.findIndex((stop) => stop.id === id);
+              if (index === here) visit(index);
+              else goTo(index);
+            }}
+            days={days.map(({ day, stops: onDay }) => ({
               day,
               name: `${formatWeekday(day).slice(0, 3)} ${Number(day.slice(8))}`,
               today: day === now?.today,
-              items: plans.map((stop) => {
+              items: onDay.map((stop) => {
                 const spot = spots.find(
                   ({ stop: index }) => stops[index] === stop,
                 );
@@ -1106,7 +1201,7 @@ export function TripPath({
                   name: stop.name,
                   hour: starts(stop),
                   maybe: stop.plan.status === "idea",
-                  over: isOver(stop, now),
+                  over: isOver(stop, plans, now),
                   picture: image && (
                     // biome-ignore lint/performance/noImgElement: a small picture that is already the right size
                     <img

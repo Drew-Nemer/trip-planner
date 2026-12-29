@@ -93,6 +93,20 @@ async function withPeople(
   };
 }
 
+/** One trip as a picture, for a page that is about it alone. */
+export async function tripScene(
+  spaceKey: string,
+  trip: Trip,
+  people: Person[],
+): Promise<TripScene> {
+  const stops = await db(spaceKey)
+    .from("stops")
+    .select("*")
+    .eq("trip_id", trip.id)
+    .then(unwrap);
+  return withPeople(spaceKey, trip, stops, people);
+}
+
 /**
  * The household's trips as pictures: the coming ones, soonest first, with
  * everyone dressed for them, and the ones that are over as a place only.

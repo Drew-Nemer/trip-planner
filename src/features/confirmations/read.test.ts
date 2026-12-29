@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  findConfirmation,
-  findDates,
-  findTimes,
-  plainText,
-  readConfirmation,
-} from "./read";
+import { findDates, findTimes } from "./dates";
+import { findConfirmation, plainText, readConfirmation } from "./read";
 
 // Every confirmation here is made up: invented people, codes and numbers,
 // laid out the way these companies' emails usually are.
@@ -768,5 +763,33 @@ describe("the pieces", () => {
         "<head><title>Template</title></head><!--[if mso]><b>96</b><![endif]--><p>Let&#x2019;s go &rarr; (802) 555&#8209;0142&zwnj;</p>",
       ),
     ).toBe("Let's go → (802) 555-0142");
+  });
+});
+
+describe("free to cancel", () => {
+  const STAY = `Your reservation is confirmed
+The Example Lodge
+Confirmation number: 48213907
+Check-in: Friday, January 1, 2027, 4:00 PM
+Check-out: Sunday, January 3, 2027, 11:00 AM
+Rooms: 1`;
+
+  it("reads until when a stay can be cancelled for free", () => {
+    const [stay] =
+      read(`${STAY}\nFree cancellation until December 30, 2026, 4:00 PM`)
+        ?.plans ?? [];
+    expect(stay).toMatchObject({
+      day: "2027-01-01",
+      end_day: "2027-01-03",
+      cancel_day: "2026-12-30",
+      cancel_time: "16:00",
+    });
+  });
+
+  it("leaves it open when the words give no date", () => {
+    const [stay] =
+      read(`${STAY}\nFree cancellation up to 48 hours before arrival`)?.plans ??
+      [];
+    expect(stay).toMatchObject({ cancel_day: null, cancel_time: null });
   });
 });

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AddAnything } from "@/features/add-plan/add-anything";
 import type { Ticket } from "@/features/bookings/booking-ticket";
 import {
   BOOKING_KINDS,
@@ -11,11 +12,13 @@ import {
 } from "@/features/bookings/bookings";
 import { BookingsList } from "@/features/bookings/bookings-list";
 import { KindPicture } from "@/features/bookings/kind-picture";
+import { addReadPlans } from "@/features/confirmations/actions";
 import { nightScene } from "@/features/day-list/night";
-import { AddPlan, addingTo } from "@/features/itinerary/add-plan";
+import { CheckGmail } from "@/features/gmail/check-gmail";
+import { saveActivity } from "@/features/itinerary/actions";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { goersByName } from "@/features/itinerary/goers-by-name";
-import { mapQuery } from "@/features/itinerary/maps";
+import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { TripTools } from "@/features/navigation/trip-tools";
@@ -26,6 +29,7 @@ import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
+import { reachedBy } from "@/features/travel/spare";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -50,17 +54,17 @@ export default async function BookingsPage({
 }) {
   const { spaceKey, tripId } = await params;
   const only = readOnly((await searchParams).only);
-  const [trip, plans, stops, people, pictures, checks, adding, now] =
-    await Promise.all([
+  const [trip, plans, stops, people, pictures, checks, now] = await Promise.all(
+    [
       getTrip(spaceKey, tripId),
       listActivities(spaceKey, tripId),
       listStops(spaceKey, tripId),
       listPeople(spaceKey),
       listPhotos(spaceKey, tripId, "ticket"),
       getTripChecks(spaceKey, tripId),
-      addingTo(spaceKey, tripId),
       visitorNow(),
-    ]);
+    ],
+  );
 
   const gaps = gapsFrom(
     checks.findings,
@@ -80,6 +84,7 @@ export default async function BookingsPage({
       people.length > 1 ? people.filter(({ id }) => goers.includes(id)) : [];
     const [first] = who;
     const leg = legOn(legs, plan.day);
+    const to = mapQuery(plan, leg?.stop.place);
     return {
       plan,
       picture: pictures.get(plan.id) ?? null,
@@ -87,7 +92,8 @@ export default async function BookingsPage({
         who.length === 1 ? { name: first.name, avatar: first.avatar } : null,
       who: who.map(({ name }) => name),
       scene: nightScene(leg, [trip.name], plans),
-      findOnMap: mapQuery(plan, leg?.stop.place),
+      directions:
+        to && directionsLink(null, to, reachedBy(plan, trip.travel_mode)),
     };
   });
   const [scene] = sceneryFor({
@@ -135,7 +141,7 @@ export default async function BookingsPage({
             }}
           />
         }
-        add={<AddPlan spaceKey={spaceKey} tripId={tripId} />}
+        add={<AddAnything page="trip" />}
       />
       <div aria-hidden className="pointer-events-none fixed inset-0">
         <SceneryPicture scene={scene} />
@@ -157,7 +163,12 @@ export default async function BookingsPage({
             gaps={gaps}
             only={only}
             everything={everything}
-            adding={adding}
+            adding={{
+              tripMode: trip.travel_mode,
+              onPaste: addReadPlans.bind(null, spaceKey, tripId),
+              onSave: saveActivity.bind(null, spaceKey, tripId, null),
+              mail: <CheckGmail spaceKey={spaceKey} tripId={tripId} />,
+            }}
             nowOnServer={now}
           />
         </section>
