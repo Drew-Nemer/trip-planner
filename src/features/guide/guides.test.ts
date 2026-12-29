@@ -6,6 +6,7 @@ import {
   helpList,
   MARKERS,
   needsTrip,
+  REMINDERS,
   TOUR,
 } from "./guides";
 
@@ -114,5 +115,15 @@ describe("the Help list", () => {
     const listed = helpList(null, false).flatMap((section) => section.guides);
     expect(listed.length).toBeGreaterThan(0);
     expect(listed.some(needsTrip)).toBe(false);
+  });
+
+  it("leaves out the how-tos for what the app doesn't have here", () => {
+    const ids = (without?: string[]) =>
+      helpList("trip", true, without).flatMap(({ guides }) =>
+        guides.map(({ id }) => id),
+      );
+    expect(ids()).toContain(REMINDERS);
+    expect(ids([REMINDERS])).not.toContain(REMINDERS);
+    expect(ids([REMINDERS])).toHaveLength(ids().length - 1);
   });
 });
