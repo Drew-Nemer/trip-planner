@@ -68,6 +68,7 @@
   );
   --bay-height: calc(202px + var(--edge));
   --figure: 179px;
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--gap);
@@ -424,6 +425,11 @@
   text-align: left;
   cursor: pointer;
 }
+/* It can be picked up, but a finger on it still slides the shelf. */
+a.look {
+  position: absolute;
+  touch-action: auto;
+}
 .look:focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: -3px;
@@ -458,6 +464,49 @@
   );
 }
 
+/* A look is being carried: the plans that still need one, and the line where
+   it comes on a shelf. */
+.stand[data-armed] .look::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px dashed rgb(17 17 20 / 0.4);
+  border-radius: 16px;
+}
+.stand[data-over] .look::before {
+  border: 3px solid var(--foreground);
+  background: rgb(255 250 246 / 0.36);
+}
+/* What lies over a shelf's end is not in the way of sliding it. */
+.bays[data-carrying] :is(.slide, .add) {
+  pointer-events: none;
+}
+.layer {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+}
+.onShelf {
+  position: absolute;
+  border: 3px solid var(--foreground);
+  border-radius: 6px;
+}
+.gap {
+  position: absolute;
+  top: 8px;
+  bottom: calc(var(--edge) + 4px);
+  width: 4px;
+  margin-left: -5px;
+  border-radius: 2px;
+  background: var(--foreground);
+}
+/* Let go, it stands there until the shelves are drawn again. */
+.landed {
+  position: absolute;
+  filter: drop-shadow(3px 3px 3px rgb(70 22 42 / 0.35));
+}
+
 /* Nothing to wear yet: a hanger on the rail, and what it is for under it. */
 .rod {
   position: absolute;
@@ -482,6 +531,17 @@
 }
 .look:hover .hanger {
   rotate: 4deg;
+}
+/* The same plus as on "New look", for someone who has no looks yet. */
+.plus {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 5px auto 0;
+  border-radius: 13px;
+  background: var(--foreground);
+  color: var(--background);
 }
 .subject {
   position: absolute;

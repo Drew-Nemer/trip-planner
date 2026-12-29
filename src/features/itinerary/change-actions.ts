@@ -2,13 +2,12 @@
 
 import { refresh } from "next/cache";
 import { after } from "next/server";
-import { z } from "zod";
 import type { Point } from "@/features/travel/distance";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
-import { deletedMeanwhile, id, time } from "@/lib/forms";
+import { deletedMeanwhile, id, point, time } from "@/lib/forms";
 import {
   endedBy,
   type PlanBefore,
@@ -27,11 +26,6 @@ export type Changed =
       ended: string[];
     }
   | { ok: false; error: string };
-
-const point = z.strictObject({
-  lat: z.number().min(-90).max(90),
-  lon: z.number().min(-180).max(180),
-});
 
 /** The parts of a plan that decide how long it takes to get somewhere. */
 const MOVES = [

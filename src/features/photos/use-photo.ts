@@ -1,11 +1,8 @@
 "use client";
 
-import { Camera } from "lucide-react";
 import {
   startTransition as later,
-  type ReactNode,
   useEffect,
-  useRef,
   useState,
   useTransition,
 } from "react";
@@ -132,84 +129,4 @@ export function usePhoto(
         if (await show(false)) say("removed", () => show(true));
       }),
   };
-}
-
-// 34px to look at, 44 to touch.
-const BUTTON =
-  "press relative flex h-[2.125rem] cursor-pointer items-center gap-1.5 rounded-[11px] bg-white/95 px-3 text-[13px] font-semibold text-foreground shadow-sm before:absolute before:-inset-x-0.5 before:-inset-y-[5px] hover:bg-white disabled:opacity-70";
-
-/**
- * On the picture: "Add your photo", or, once there is one, a small camera
- * that unfolds into changing it and taking it off.
- */
-export function PhotoButtons({ own }: { own: OwnPhoto }) {
-  const picker = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
-  const choose = () => picker.current?.click();
-  const has = Boolean(own.shown);
-  let buttons: ReactNode;
-  if (own.busy) {
-    buttons = (
-      <output className={BUTTON}>
-        <Camera className="size-4" aria-hidden /> Saving…
-      </output>
-    );
-  } else if (!has) {
-    buttons = (
-      <button type="button" className={BUTTON} onClick={choose}>
-        <Camera className="size-4" aria-hidden /> Add your photo
-      </button>
-    );
-  } else {
-    buttons = (
-      <>
-        <button
-          type="button"
-          aria-label="Your photo"
-          aria-expanded={open}
-          className={BUTTON}
-          onClick={() => setOpen(!open)}
-        >
-          <Camera className="size-4" aria-hidden />
-        </button>
-        {open && (
-          <>
-            <button type="button" className={BUTTON} onClick={choose}>
-              Change
-            </button>
-            <button
-              type="button"
-              className={BUTTON}
-              onClick={() => {
-                setOpen(false);
-                own.takeOff();
-              }}
-            >
-              Remove
-            </button>
-          </>
-        )}
-      </>
-    );
-  }
-  return (
-    <div className="absolute top-2.5 left-3 flex gap-2">
-      {buttons}
-      <input
-        ref={picker}
-        type="file"
-        accept="image/*"
-        aria-label="Photo"
-        tabIndex={-1}
-        className="sr-only"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          // So choosing the same photo again counts as choosing.
-          event.target.value = "";
-          setOpen(false);
-          if (file) own.add(file);
-        }}
-      />
-    </div>
-  );
 }

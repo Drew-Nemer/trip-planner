@@ -161,53 +161,36 @@ const newThing = z.object({
   text: text(300),
   as: z.enum(["souvenir", "morning", "spot"]),
   spot: z.enum(PLACE_KEYS).optional(),
-  whom: text(40).optional(),
-  bagId: id.optional(),
 });
 
 /**
  * Adds what was typed while leaving. A souvenir is only on the list for going
- * home, and in its bag if one was picked. Something for the morning stays out
- * until then. Something found in a room is in the bag already: it is added
- * because it turned up. What is on the list by that name is not added twice.
- * Returns the ids of what is new, so it can be taken back.
+ * home. Something for the morning stays out until then. Something found in a
+ * room is in the bag already: it is added because it turned up. What is on the
+ * list by that name is not added twice. Returns the ids of what is new, which
+ * can be taken off again, and of what was there already.
  */
 export async function addWhileLeaving(
   spaceKey: string,
   tripId: string,
   leaving: LeavingDay,
   thing: z.input<typeof newThing>,
-): Promise<string[]> {
+): Promise<{ fresh: string[]; known: string[] }> {
   const { day: leave_on, kind } = leavingDay.parse({
     day: leaving.day,
     kind: leaving.kind,
   });
-  const { text: typed, as, spot, whom, bagId } = newThing.parse(thing);
+  const { text: typed, as, spot } = newThing.parse(thing);
   const trip = await getTrip(spaceKey, id.parse(tripId));
   const client = db(spaceKey);
   const ours = { trip_id: trip.id, space_id: trip.space_id };
   const souvenir = as === "souvenir";
-  const isIn = souvenir ? bagId !== undefined : as === "spot";
+  const isIn = as === "spot";
   const now = new Date().toISOString();
 
-  const bag = bagId
-    ? unwrapRow(
-        await client.from("bags").select("id, name").eq("id", bagId).single(),
-      )
-    : null;
-  if (bag) {
-    unwrap(
-      await client
-        .from("trip_bags")
-        .upsert(
-          { bag_id: bag.id, trip_id: trip.id, space_id: trip.space_id },
-          { onConflict: "trip_id,bag_id", ignoreDuplicates: true },
-        ),
-    );
-  }
   const lines = parseQuickAdd(typed);
   const named = souvenir
-    ? withWhom(lines).map((line) => ({ ...line, for: line.for ?? whom }))
+    ? withWhom(lines)
     : lines.map((line) => ({ ...line, for: undefined }));
   const listed = souvenir
     ? []
@@ -240,8 +223,6 @@ export async function addWhileLeaving(
         ...ours,
         ...state,
         category,
-        bag_id: bag?.id ?? null,
-        bag: bag?.name ?? null,
         details: detailsFor(category, { ...said, for: whose ?? undefined }),
       },
     ];
@@ -286,7 +267,36 @@ export async function addWhileLeaving(
     );
   }
   refresh();
-  return added.map((one) => one.id);
+  const ids = (things: { id: string }[]) => things.map((one) => one.id);
+  return { fresh: ids(added), known: ids(known) };
+}
+
+/** Says who a gift is for, or that it is for nobody in particular. */
+export async function giveTo(
+  spaceKey: string,
+  itemId: string,
+  whom: string | null,
+) {
+  const client = db(spaceKey);
+  const gift = unwrapRow(
+    await client
+      .from("packing_items")
+      .select("id, category, details")
+      .eq("id", id.parse(itemId))
+      .single(),
+  );
+  unwrap(
+    await client
+      .from("packing_items")
+      .update({
+        details: detailsFor(gift.category, {
+          ...detailsOf(gift),
+          for: text(40).nullable().parse(whom) ?? undefined,
+        }),
+      })
+      .eq("id", gift.id),
+  );
+  refresh();
 }
 
 /** Says a point of the journey was reached, or takes that back. */

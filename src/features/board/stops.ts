@@ -40,7 +40,7 @@ export type Look = {
 /** What she stands in before any outfit is chosen. */
 export const BASE_CLOTHES: WornPiece[] = [
   { id: "base-top", name: "White t-shirt", slot: "top" },
-  { id: "base-bottom", name: "Light grey leggings", slot: "bottom" },
+  { id: "base-bottom", name: "Blue jeans", slot: "bottom" },
   { id: "base-shoes", name: "White sneakers", slot: "shoes" },
 ];
 
@@ -168,11 +168,6 @@ export function leftToPack(
 ): number {
   if (!look || daysAway === null || daysAway > PACK_WITHIN) return 0;
   return look.bag.filter(({ packed }) => !packed).length;
-}
-
-/** "7:30", the way a card has room for. */
-export function clock(time: string): string {
-  return `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3, 5)}`;
 }
 
 /** The clock of whoever is looking. */

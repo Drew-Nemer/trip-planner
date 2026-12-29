@@ -21,7 +21,7 @@ export type DayTurn = {
 };
 
 /** For a page about one of several things, such as a bag, in the same way. */
-export type OneOf = Turn & { name: string };
+export type OneOf = Omit<Turn, "isOne"> & { name: string };
 
 /** Pages the bar already names on a wide screen, so the strip need not. */
 const AREAS = ["Trip", "Bookings", "Outfits", "Packing"];
@@ -108,7 +108,7 @@ export async function TitleBar({
       }
       onlyPhone={!one && !days && AREAS.includes(title)}
       turn={
-        one ??
+        (one && { ...one, isOne: true }) ??
         (days && {
           before: days.earlier && {
             ...besideDay("before", days.earlier.day),

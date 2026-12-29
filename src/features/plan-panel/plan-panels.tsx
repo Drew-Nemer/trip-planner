@@ -12,7 +12,7 @@ import { getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { OwnPhotos } from "@/features/photos/own-photos";
 import { listPhotos } from "@/features/photos/store";
-import { sceneryFor } from "@/features/pictures/scenery";
+import { landOn, landsOf, sceneOfPlan } from "@/features/pictures/lands";
 import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
@@ -81,6 +81,8 @@ export async function PlanPanels({
   const itinerary = buildItinerary(trip, activities);
   const days = itinerary.map(({ day }) => day);
   const legs = layOutRoute(stops, days);
+
+  const lands = landsOf({ trip, stops, plans: activities });
 
   const plans: OpenablePlan[] = itinerary.flatMap(
     ({ day, activities: onDay }, at) => {
@@ -160,6 +162,7 @@ export async function PlanPanels({
             .map((link) => link.outfit_id),
           photo: photos.get(activity.id) ?? null,
           ticket: tickets.get(activity.id) ?? null,
+          scene: sceneOfPlan(activity, landOn(lands, day)),
         };
       });
     },
@@ -200,12 +203,6 @@ export async function PlanPanels({
           people={people}
           me={me?.id ?? null}
           home={ground.home?.home ?? null}
-          scene={
-            sceneryFor({
-              places: [trip.name, ...stops.map((stop) => stop.place)],
-              plans: activities,
-            })[0]
-          }
           nowOnServer={nowOnServer}
         >
           {children}

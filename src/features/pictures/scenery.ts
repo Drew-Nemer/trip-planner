@@ -1,5 +1,6 @@
 import type { Activity } from "@/lib/database.types";
 import { type CityKind, cityKindFor, isCity, plain } from "./city-kinds";
+import type { Snow } from "./season";
 
 /**
  * Which scenery suits a trip, or one of its days, read from the plans, the
@@ -80,37 +81,84 @@ export type SceneryOf = {
   /** Names of the trip and its stops. Each counts as much as two plans. */
   places: readonly string[];
   plans: readonly Pick<Activity, "title" | "location" | "status">[];
-  /** There is snow where this is, whether or not these plans speak of it. */
-  snowy?: boolean;
+  /** Whether there is snow then and there. Left out, the plans decide. */
+  snow?: Snow;
 };
 
+const speaksOfSnow = (text: string) => text.search(says(SNOW)) >= 0;
+
 /** The scenes that suit, closest first. Always ends in "countryside". */
-export function sceneryFor({
-  places,
-  plans,
-  snowy: lies = false,
-}: SceneryOf): Scene[] {
+export const sceneryFor = (of: SceneryOf): Scene[] => readScenery(of).scenes;
+
+/** The same, with the places and plans that say so, as they are written. */
+export function readScenery({ places, plans, snow = "could" }: SceneryOf): {
+  scenes: Scene[];
+  because: string[];
+} {
   const firm = plans.filter((plan) => plan.status !== "skipped");
   const said = firm.map((plan) =>
     plain(`${plan.title} ${plan.location ?? ""}`),
   );
   const texts = [...places, ...places, ...said].map(plain);
 
-  let best: { land: Land; count: number } | null = null;
+  let best: { land: Land; words: RegExp; count: number } | null = null;
   for (const [land, words] of LANDS) {
     // One vote for each name, however often it repeats a word.
     let count = texts.filter((text) => text.search(words) >= 0).length;
     // The name of a known city counts once, not twice: it may only be where
     // the train leaves for the mountains.
     if (land === "city") count += places.filter(isCity).length;
-    if (count > (best?.count ?? 0)) best = { land, count };
+    if (count > (best?.count ?? 0)) best = { land, words, count };
   }
-  if (!best) return ["countryside"];
+  if (!best) return { scenes: ["countryside"], because: [] };
+  const { land, words } = best;
 
-  // Snow is drawn only when the plans speak of it. A date in January says
-  // nothing about the weather in Florida, or south of the equator.
-  const snow = lies || texts.some((text) => text.search(says(SNOW)) >= 0);
-  const snowy = snow ? SNOWY[best.land] : undefined;
-  const kind = best.land === "city" ? cityKindFor(places, said) : null;
-  return [snowy, kind, ...FALLBACK[best.land]].filter((scene) => scene != null);
+  // Where it could lie, it is drawn when the plans speak of it.
+  const isSnowy =
+    snow === "lies" || (snow === "could" && texts.some(speaksOfSnow));
+  const snowy = isSnowy ? SNOWY[land] : undefined;
+  const kind = land === "city" ? cityKindFor(places, said) : null;
+  const tells = (text: string) => plain(text).search(words) >= 0;
+  const named = [
+    ...places.filter(
+      (place) => tells(place) || (land === "city" && isCity(place)),
+    ),
+    ...firm.map(({ title }) => title).filter(tells),
+  ];
+  // Only where nothing else says it: "Dinner" is no reason, its address is.
+  const addresses = firm
+    .flatMap(({ location }) => location ?? [])
+    .filter(tells);
+  return {
+    scenes: [snowy, kind, ...FALLBACK[land]].filter((scene) => scene != null),
+    because: named.length > 0 ? named : addresses,
+  };
+}
+
+/**
+ * A stop named after a city is that city, whatever is planned there: a paddle
+ * on Lake Union does not take them out of Seattle. Only snow changes it.
+ */
+export function cityScenery(
+  place: string,
+  plans: SceneryOf["plans"],
+  snow: Snow = "could",
+): ReturnType<typeof readScenery> {
+  const says =
+    snow === "never"
+      ? undefined
+      : plans.find(
+          ({ status, title, location }) =>
+            status !== "skipped" &&
+            speaksOfSnow(plain(`${title} ${location ?? ""}`)),
+        );
+  const kind = cityKindFor([place], []);
+  return {
+    scenes: [
+      ...(says || snow === "lies" ? (["snowy-city"] as const) : []),
+      ...(kind ? [kind] : []),
+      ...FALLBACK.city,
+    ],
+    because: says ? [place, says.title] : [place],
+  };
 }

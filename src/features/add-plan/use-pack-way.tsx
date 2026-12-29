@@ -63,6 +63,7 @@ export function usePackWay({
   listed,
   facts,
   onSuggested,
+  onText,
 }: PackingTo & {
   spaceKey: string;
   tripId: string;
@@ -70,6 +71,8 @@ export function usePackWay({
   text: string;
   /** Adds the line with this in place of its last piece. */
   onSuggested: (line: string) => void;
+  /** Changes the line without adding it. */
+  onText: (line: string) => void;
 }): PackWay {
   const [who, setWho] = useState<string | null>(null);
   /** The bag it was opened on, and the one picked by hand: null for none. */
@@ -142,6 +145,7 @@ export function usePackWay({
           forAll.current = shared;
           onSuggested(line);
         }}
+        onText={onText}
         onList={async (whose, line) =>
           (await put(whose, line))?.did.added ?? []
         }

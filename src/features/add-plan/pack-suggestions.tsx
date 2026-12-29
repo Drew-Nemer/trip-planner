@@ -2,9 +2,11 @@
 
 import { ArrowLeft, Check, ListChecks } from "lucide-react";
 import {
+  type ComponentProps,
   type ReactNode,
   Suspense,
   use,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -16,9 +18,12 @@ import { lastThing } from "@/features/packing/last-thing";
 import { ReadyLists } from "@/features/packing/ready-lists";
 import { Drawn } from "@/features/packing/room/drawn";
 import { MADE_FOR } from "@/features/packing/room/where";
+import { listNamed } from "@/features/packing/starters";
 import { suggest } from "@/features/packing/suggest/suggest";
 import { useTurnedDown } from "@/features/packing/suggest/turned-down";
 import { nameKey, suggestPacking } from "@/features/packing/words";
+import { cn } from "@/lib/utils";
+import { HostContext } from "./adding";
 import type { PackBag, PackingTo } from "./use-pack-way";
 
 /** Where the trip can't be read: what is needed and forgotten most. */
@@ -52,6 +57,8 @@ type Props = PackingTo & {
   /** The bag they go in, unless there is a better one for a thing. */
   into: PackBag | null;
   onPick: (line: string, how: { shared: boolean }) => void;
+  /** Changes what stands on the line. */
+  onText: (line: string) => void;
   /** Adds a line for someone from a ready-made list, and returns the new ids. */
   onList: (who: string | null, line: string) => Promise<string[]>;
   onTakeOut: (ids: string[]) => Promise<unknown>;
@@ -59,9 +66,10 @@ type Props = PackingTo & {
 
 /** Things that go on the list with one tap, by what is being typed. */
 export default function PackSuggestions(props: Props) {
-  const { text, listed, onPick } = props;
+  const { text, days, listed, onPick, onText } = props;
   const { before, typed } = lastThing(text);
-  const [isList, setList] = useState(false);
+  /** The key of the ready-made list that is open, or "" for all of them. */
+  const [list, setList] = useState<string | null>(null);
   // A tap puts its words on the line for a moment. That is not typing.
   const [tapped, setTapped] = useState<string>();
   if (typed.trim() && text !== tapped) {
@@ -69,15 +77,31 @@ export default function PackSuggestions(props: Props) {
     const found = suggestPacking(typed).filter(
       (name) => !have.has(nameKey(name)),
     );
+    const named = listNamed(typed, days.length);
     return (
       <Row
         offers={found.map((name) => ({ name, line: name, shared: false }))}
         listed={listed}
         onPick={(line) => onPick(before + line, { shared: false })}
-      />
+      >
+        {named && (
+          <ListTile
+            says={`${named.label}\nlist`}
+            label={`${named.label} list`}
+            isWide
+            onClick={() => {
+              // Its name was the way to it, and is no thing to pack.
+              onText(before);
+              setList(named.key);
+            }}
+          />
+        )}
+      </Row>
     );
   }
-  if (isList) return <Lists {...props} onBack={() => setList(false)} />;
+  if (list !== null) {
+    return <Lists {...props} opensOn={list} onBack={() => setList(null)} />;
+  }
   return (
     <Suspense fallback={<div className={HEIGHT} />}>
       <ForThisTrip
@@ -88,13 +112,11 @@ export default function PackSuggestions(props: Props) {
           onPick(line, how);
         }}
       >
-        <Tile
+        <ListTile
           says="Lists"
           label="Ready-made lists"
-          onClick={() => setList(true)}
-        >
-          <ListChecks className="size-7" strokeWidth={1.75} />
-        </Tile>
+          onClick={() => setList("")}
+        />
       </ForThisTrip>
     </Suspense>
   );
@@ -159,6 +181,7 @@ function Row({
   offers: Offer[];
   listed: Props["listed"];
   onPick: (line: string, shared: boolean) => void;
+  /** Stands first, where it is seen without swiping. */
   children?: ReactNode;
 }) {
   // What was tapped keeps its place for a moment, so that the next one does
@@ -189,6 +212,7 @@ function Row({
       aria-label="Add with one tap"
       className="-mx-3 flex shrink-0 gap-0.5 overflow-x-auto overscroll-x-contain px-2.5 [scrollbar-width:none]"
     >
+      {children && <li className="shrink-0">{children}</li>}
       {row.map((one, at) => (
         <li key={one.name} className="shrink-0">
           <Tile
@@ -214,7 +238,6 @@ function Row({
           </Tile>
         </li>
       ))}
-      {children && <li className="shrink-0">{children}</li>}
     </ul>
   );
 }
@@ -224,12 +247,15 @@ function Tile({
   says,
   label,
   isDone = false,
+  isWide = false,
   onClick,
   children,
 }: {
   says: string;
   label: string;
   isDone?: boolean;
+  /** Room for a name of several words on one line. */
+  isWide?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -240,7 +266,10 @@ function Tile({
       // The line keeps the cursor, and a phone its keyboard.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="press flex w-19 cursor-pointer flex-col items-center gap-0.5 rounded-2xl py-1 text-center text-[0.8125rem] leading-4 font-semibold hover:bg-accent"
+      className={cn(
+        "press flex cursor-pointer flex-col items-center gap-0.5 rounded-2xl py-1 text-center text-[0.8125rem] leading-4 font-semibold whitespace-pre-line hover:bg-accent",
+        isWide ? "w-32" : "w-19",
+      )}
     >
       <span className="relative grid h-12 place-items-center" aria-hidden>
         <span className={isDone ? "opacity-35" : undefined}>{children}</span>
@@ -253,16 +282,26 @@ function Tile({
   );
 }
 
+function ListTile(tile: Omit<ComponentProps<typeof Tile>, "children">) {
+  return (
+    <Tile {...tile}>
+      <ListChecks className="size-7" strokeWidth={1.75} />
+    </Tile>
+  );
+}
+
 /** The ready-made lists, in the place of the row they were opened from. */
 function Lists({
   listed,
   bags,
   who,
   days,
+  opensOn,
   onList,
   onTakeOut,
   onBack,
-}: Props & { onBack: () => void }) {
+}: Props & { opensOn: string; onBack: () => void }) {
+  const { close } = useContext(HostContext);
   return (
     <div className="px-1">
       <ReadyLists
@@ -278,11 +317,14 @@ function Lists({
         }
         personId={who}
         days={days.length}
+        opensOn={opensOn}
         // A bag that is coming is not also a thing to put in a bag.
         listed={[...listed, ...bags].map(({ name }) => name)}
         onAdd={onList}
         onAll={async (adding) => {
+          // That was what she came for.
           onBack();
+          close();
           const ids = await adding;
           if (ids.length === 0) return;
           toast(`Added ${ids.length} things`, {

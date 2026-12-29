@@ -1,32 +1,41 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { addReadPlans } from "@/features/confirmations/actions";
 import type { ReadPlan } from "@/features/confirmations/read";
 import { looseTimeStart, readByAMeal } from "@/features/itinerary/loose-time";
+import { type KnownPlace, knownPlaces } from "@/features/places/known";
 import { planObject } from "@/features/plan-panel/track";
+import type { Activity } from "@/lib/database.types";
 import { addPlan, takeBack } from "./actions";
 import type { ShownDraft, Start } from "./adding";
 import { bookedDraft, bookingFrom, clockOf, picksFrom } from "./booking";
 import type { Around } from "./day-in-line";
 import {
+  type BareNights,
   type Draft,
   draftName,
   type Gap,
+  inBareNights,
   lengthWords,
   type Picks,
   readDraft,
-  staying,
   type When,
 } from "./draft";
-import { BookedChip, KindRow, PlanChips } from "./plan-chips";
+import { PlaceLine } from "./place-line";
+import { BookedChip, KindRow, PlaceChip, PlanChips } from "./plan-chips";
 import type { Way } from "./way";
+import { hasOnePlace, placeInName, placeName } from "./where";
 import { addedWords, whenWords } from "./words";
 
 export type PlanWay = Way & {
   /** How the plan looks in its day while it is typed. */
   shown: ShownDraft | null;
+  /** While it asks where the plan is, which takes the place of the line. */
+  where: ReactNode | null;
+  /** Asks where it is with a link that was pasted. */
+  askWhere: (link: string) => void;
   /** Opens on a day or a stretch of free time; see `Asked`. */
   open: (
     on: Pick<Start, "gap" | "day" | "stayUntil">,
@@ -54,31 +63,49 @@ export function usePlanWay({
   tripId,
   text,
   around,
+  placed,
+  home,
+  onName,
 }: {
   spaceKey: string;
   tripId: string;
   text: string;
   around: Around;
+  /** The plans with a place that may be meant again. */
+  placed: Activity[];
+  home: string | null;
+  /** A place was picked before anything had a name. */
+  onName: (name: string) => void;
 }): PlanWay {
   const [picks, setPicks] = useState<Picks>({});
   const [from, setFrom] = useState<Gap | null>(null);
-  /** The last day of the nights without a bed it was started from. */
-  const [stayUntil, setStayUntil] = useState<string | null>(null);
+  /** The nights without a bed it was started from. */
+  const [bare, setBare] = useState<BareNights | null>(null);
   const [booking, setBooking] = useState<ReadPlan | null>(null);
   const [isChoosing, setChoosing] = useState(false);
+  /** What is typed as its place, and whether it is asking for it now. */
+  const [placeText, setPlaceText] = useState("");
+  const [isPlacing, setPlacing] = useState(false);
   const { days } = around;
 
   const draft: Draft = booking
     ? bookedDraft(booking, text, picks)
-    : readDraft(
-        text,
-        stayUntil ? staying(stayUntil, picks) : picks,
-        around,
-        from,
-      );
+    : readDraft(text, bare ? inBareNights(bare, picks) : picks, around, from);
   const { day, when, length } = draft;
   const hasWords = draft.title !== "";
   const at = standsAt(when);
+  const near = day ?? around.near;
+  const isStay = draft.category === "lodging";
+  const places = useMemo(
+    () =>
+      knownPlaces(placed, near, home).filter(
+        // A stay is itself where they stay.
+        ({ kind }: KnownPlace) => !isStay || kind === "used",
+      ),
+    [placed, near, home, isStay],
+  );
+  const placeSays = placeName(draft, places);
+  const placeIs = (draft.goesTo ? placeSays : draft.place?.says) ?? "";
 
   const save = async () => {
     if (booking) {
@@ -99,6 +126,8 @@ export function usePlanWay({
       status: draft.status,
       travel_mode: draft.travelMode,
       goes_to: draft.goesTo,
+      location: draft.place?.choice.location ?? null,
+      point: draft.place?.point ?? null,
       day,
       ...clockOf(draft),
       end_day: draft.until,
@@ -125,7 +154,7 @@ export function usePlanWay({
 
   return {
     label: "A plan",
-    example: stayUntil ? "Harbor Hotel 3pm" : "Fri dinner 7pm",
+    example: bare ? "Harbor Hotel 3pm" : "Fri dinner 7pm",
     button: "Add",
     picture: hasWords && (
       <button
@@ -151,7 +180,21 @@ export function usePlanWay({
           isBooked={booking !== null}
           onPick={(next) => setPicks({ ...picks, ...next })}
         />
-        {booking && <BookedChip />}
+        {booking ? (
+          <BookedChip />
+        ) : (
+          hasWords &&
+          hasOnePlace(draft) && (
+            <PlaceChip
+              name={placeSays}
+              onOpen={() => {
+                setPlaceText(placeText || placeIs);
+                setChoosing(false);
+                setPlacing(true);
+              }}
+            />
+          )
+        )}
       </>
     ),
     below: (
@@ -180,16 +223,17 @@ export function usePlanWay({
     ),
     save,
     clear: () => {
-      const before = { picks, from, stayUntil, booking };
+      const before = { picks, from, bare, booking };
+      setPlaceText("");
       setPicks(forNext(picks));
       setFrom(null);
-      setStayUntil(null);
+      setBare(null);
       setBooking(null);
       setChoosing(false);
       return () => {
         setPicks(before.picks);
         setFrom(before.from);
-        setStayUntil(before.stayUntil);
+        setBare(before.bare);
         setBooking(before.booking);
       };
     },
@@ -206,10 +250,41 @@ export function usePlanWay({
             picture: planObject({ ...draft, travel_mode: draft.travelMode }),
           }
         : null,
+    where: isPlacing ? (
+      <PlaceLine
+        spaceKey={spaceKey}
+        tripId={tripId}
+        day={near}
+        name={hasWords ? draft.title : "it"}
+        places={places}
+        value={{
+          location: draft.place?.choice.location ?? null,
+          goes_to: draft.goesTo,
+        }}
+        says={placeIs}
+        text={placeText}
+        suggested={placeSays ? null : placeInName(draft)}
+        onType={setPlaceText}
+        onPick={(place) => {
+          setPicks((now) => ({ ...now, place }));
+          setPlaceText("");
+          setPlacing(false);
+          const name = place?.says.split(",")[0];
+          if (!hasWords && name) onName(name);
+        }}
+        onBack={() => setPlacing(false)}
+      />
+    ) : null,
+    askWhere: (link) => {
+      setPlaceText(link);
+      setPlacing(true);
+    },
     open: ({ gap, day: on, stayUntil: until = null }, isEmpty) => {
+      setPlacing(false);
       setFrom(gap ?? null);
       // Words typed before for something else are not a stay.
-      setStayUntil(isEmpty || until === stayUntil ? until : null);
+      const isMeant = isEmpty || bare !== null || draft.category === "lodging";
+      setBare(until === null ? null : { until, isMeant });
       setChoosing(false);
       if (on === null) {
         setPicks({ ...(isEmpty ? {} : picks), day: null });
@@ -228,6 +303,9 @@ export function usePlanWay({
       return read.title;
     },
     forget: () => {
+      // What comes instead is for those nights.
+      setBare(bare && { ...bare, isMeant: true });
+      setPlaceText("");
       setPicks(forNext(picks));
       setBooking(null);
       setChoosing(false);

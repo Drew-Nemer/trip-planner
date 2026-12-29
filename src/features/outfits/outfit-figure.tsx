@@ -15,15 +15,6 @@ export type WornPiece = {
   faded?: boolean;
 };
 
-/** The first piece drawn without a color because its name does not say one. */
-export function uncoloredPiece(pieces: WornPiece[]): string | null {
-  return (
-    pieces
-      .flatMap((piece) => lookWith(piece.name, piece.slot, piece.look) ?? [])
-      .find((look) => !look.colorKnown)?.name ?? null
-  );
-}
-
 /**
  * What the outfit looks like with everything on. This is the one place that
  * decides how a look is drawn, so the dressing screen does not care how the
