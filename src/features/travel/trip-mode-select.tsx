@@ -27,9 +27,8 @@ export function TripModeSelect({
       title="How you usually get around on this trip"
     >
       <Icon className="size-5 shrink-0" aria-hidden />
-      <span className="sr-only">Usually getting around by</span>
-      {/* Says what the line sets: "Usually by car", "Usually on foot". */}
-      <span aria-hidden className="flex-1">
+      <span className="flex-1">Getting around</span>
+      <span aria-hidden className="text-sm font-medium text-muted-foreground">
         Usually {mode === "drive" ? "by car" : TRAVEL_MODES[mode].by}
       </span>
       <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
