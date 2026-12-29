@@ -6,6 +6,7 @@ import { listTicks } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { StopsStrip } from "@/features/stops/stops-strip";
+import { RememberTrip } from "@/features/support/seen-trip";
 import { setTripTravelMode } from "@/features/travel/actions";
 import { TripModeSelect } from "@/features/travel/trip-mode-select";
 import { deleteTrip, updateTrip } from "@/features/trips/actions";
@@ -42,6 +43,7 @@ export async function TripFrame({
 
   return (
     <div className="group/trip flex min-w-0 flex-1 flex-col">
+      <RememberTrip tripId={tripId} name={trip.name} />
       <TripNav trip={trip} toPack={toPack.length} {...menu} />
       {/* Opened from the menus; the trip is renamed here and nowhere else. */}
       <Sheet

@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { useLastSpace } from "@/components/resume-link";
 import { routes } from "@/lib/routes";
+import { SCENE_BUTTON } from "./scene-page";
 
-/** The black button back to the trips last opened on this device, if any. */
+/** The way back to the trips last opened on this device, or to the start. */
 export function TripsLink() {
   const spaceKey = useLastSpace();
-  if (!spaceKey) return null;
   return (
-    <Link href={routes.space(spaceKey)} className="btn btn-primary">
-      Back to your trips
+    <Link
+      href={spaceKey ? routes.space(spaceKey) : "/"}
+      className={SCENE_BUTTON}
+    >
+      {spaceKey ? "Your trips" : "Start page"}
     </Link>
   );
 }
