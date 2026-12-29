@@ -171,20 +171,17 @@ export function buildRows(
         key: `out-${stay.id}`,
         type: "line",
         at: stay.end_time ? toMinutes(stay.end_time) : null,
+        addsTimeTo: stay.end_time ? undefined : stay.id,
       },
       <SkyLine
         picture={OBJECTS.suitcase}
         opens={stay.id}
         // Its way there is last night's.
         night={addDays(plan.day, -1)}
-        // With no time yet, adding it is the thing to do.
-        view={stay.end_time ? "plan" : "when"}
         href={packUp}
         aside={packUp && <PackUp />}
       >
-        <Name after={!stay.end_time && ", add the time"}>
-          Check out, {inSentence(stay)}
-        </Name>
+        <Name>Check out, {inSentence(stay)}</Name>
       </SkyLine>,
     );
 

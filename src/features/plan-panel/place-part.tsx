@@ -1,14 +1,16 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { type ReactNode, useCallback, useRef } from "react";
+import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { mapLink } from "@/features/itinerary/maps";
 import { findPlaces } from "@/features/places/find-actions";
 import type { KnownPlace } from "@/features/places/known";
 import { isAt } from "@/features/places/picking";
 import { type PickedPlace, usePlaces } from "@/features/places/use-places";
+import { useSuggestedPlaces } from "@/features/places/use-suggested";
 import type { Activity } from "@/lib/database.types";
 import { hasTwoPlaces, OutLink } from "./edit-side";
+import { placedBeside, placelessOf } from "./placeless";
 import { SavedText, type SavedTextHandle } from "./saved-text";
 import type { OpenablePlan, TripFacts } from "./types";
 import { useEdits } from "./use-plan-edits";
@@ -18,12 +20,15 @@ export function PlacePart({
   plan,
   activity,
   trip,
+  plans,
   places,
   onPicked,
 }: {
   plan: OpenablePlan;
   activity: Activity;
   trip: TripFacts;
+  /** Every plan of the trip. */
+  plans: Activity[];
   places: KnownPlace[];
   onPicked: () => void;
 }) {
@@ -55,6 +60,7 @@ export function PlacePart({
     <OnePlace
       activity={activity}
       trip={trip}
+      plans={plans}
       places={places}
       onPicked={onPicked}
     >
@@ -97,12 +103,14 @@ function TwoPlaces({
 function OnePlace({
   activity,
   trip: { spaceKey, tripId },
+  plans,
   places,
   onPicked,
   children,
 }: {
   activity: Activity;
   trip: TripFacts;
+  plans: Activity[];
   places: KnownPlace[];
   onPicked: () => void;
   /** About the place it is at now. */
@@ -131,8 +139,20 @@ function OnePlace({
     (words: string) => findPlaces(spaceKey, tripId, day, words),
     [spaceKey, tripId, day],
   );
+  const placed = useMemo(
+    () => placedBeside(plans, activity.id),
+    [plans, activity.id],
+  );
+  const { places: suggested, isLooking } = useSuggestedPlaces({
+    spaceKey,
+    tripId,
+    plan: placelessOf(activity),
+    plans: placed,
+    isListed: true,
+  });
   const { rows, settle, isTyping, type, enter } = usePlaces({
     places,
+    suggested,
     value: activity,
     find,
     onPick: (place) => void pick(place),
@@ -147,13 +167,20 @@ function OnePlace({
         value={says}
         // Links are long.
         maxLength={1000}
-        leads={places.length === 0 && !says}
+        leads={
+          places.length === 0 && !says && !isLooking && suggested.length === 0
+        }
         placeholder="Name, address or map link"
         onType={type}
         onEnter={enter}
         onSave={save}
       />
       {rows}
+      {!isTyping && isLooking && (
+        <p className="text-[15px] font-semibold text-muted-foreground">
+          Looking for places nearby…
+        </p>
+      )}
       {!isTyping && children}
     </div>
   );

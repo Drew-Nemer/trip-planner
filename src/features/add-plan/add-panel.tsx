@@ -117,6 +117,8 @@ export function AddPanel(to: AddingTo) {
     text,
     onSuggested: (words) => add(words),
     onText: setText,
+    onSay: (what) =>
+      setDone({ ...what, adds: "pack", typed: "", bringBack: () => {} }),
   });
   const ways: Record<Adds, Way> = {
     plan,
@@ -450,7 +452,7 @@ export function AddPanel(to: AddingTo) {
         {done && (
           <JustAdded
             // Counts its ten seconds again for each one.
-            key={`${done.adds} ${done.typed}`}
+            key={`${done.adds} ${done.typed} ${done.words}`}
             done={done}
             onUndo={() => undo(done, true)}
             onOver={() => setDone(null)}

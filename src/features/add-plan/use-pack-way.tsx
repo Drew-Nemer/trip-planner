@@ -9,7 +9,7 @@ import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { addThings, type Packed, takeThingsOut } from "./actions";
 import { BagChip, type Named, WhoChip } from "./other-chips";
 import type * as Places from "./pack-places";
-import type { Way } from "./way";
+import type { Saved, Way } from "./way";
 
 /** The pictures of clothes are a lot of drawing, fetched when wanted. */
 const Suggestions = dynamic(() => import("./pack-suggestions"));
@@ -64,6 +64,7 @@ export function usePackWay({
   facts,
   onSuggested,
   onText,
+  onSay,
 }: PackingTo & {
   spaceKey: string;
   tripId: string;
@@ -73,6 +74,8 @@ export function usePackWay({
   onSuggested: (line: string) => void;
   /** Changes the line without adding it. */
   onText: (line: string) => void;
+  /** Says what was done beside adding, with its Undo. */
+  onSay: (what: Saved) => void;
 }): PackWay {
   const [who, setWho] = useState<string | null>(null);
   /** The bag it was opened on, and the one picked by hand: null for none. */
@@ -147,6 +150,7 @@ export function usePackWay({
           onSuggested(line);
         }}
         onText={onText}
+        onSay={onSay}
         onList={async (whose, line) =>
           (await put(whose, line))?.did.added ?? []
         }

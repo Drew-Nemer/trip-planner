@@ -406,6 +406,25 @@
   line-height: 1.25rem;
   font-weight: 700;
 }
+.late {
+  margin-top: 0.5rem;
+}
+/* Under the others at the right: at the left it would cover the first card. */
+@media (max-width: 899.9px) {
+  .late {
+    position: absolute;
+    top: 5.25rem;
+    left: calc(100cqw - 1.75rem);
+    margin: 0;
+    translate: -100% 0;
+  }
+  .world:not(:has(.other)) .late {
+    top: 0;
+  }
+  .world:has(.other:nth-child(2)) .late {
+    top: 10.75rem;
+  }
+}
 .onWide,
 .bagWide {
   display: none;
