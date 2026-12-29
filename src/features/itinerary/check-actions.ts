@@ -16,17 +16,13 @@ const slot: z.ZodType<PlanSlot> = z.object({
   leave_at: time.nullable(),
 });
 
-/**
- * Gives a plan other times, as long as it still has the ones the suggestion
- * was made for. Returns false, and changes nothing, when somebody has moved
- * it since. Undo is the same call with the two the other way round.
- */
-export async function setPlanTimes(
+/** Gives one plan other times if it still has the old ones. Its trip, or null. */
+async function retime(
   spaceKey: string,
   planId: string,
   from: PlanSlot,
   to: PlanSlot,
-): Promise<boolean> {
+): Promise<string | null> {
   const was = slot.parse(from);
   let change = db(spaceKey)
     .from("activities")
@@ -38,10 +34,51 @@ export async function setPlanTimes(
     change = value === null ? change.is(field, null) : change.eq(field, value);
   }
   const [moved] = unwrap(await change.select("trip_id"));
+  return moved?.trip_id ?? null;
+}
+
+/**
+ * Gives a plan other times, as long as it still has the ones the suggestion
+ * was made for. Returns false, and changes nothing, when somebody has moved
+ * it since. Undo is the same call with the two the other way round.
+ */
+export async function setPlanTimes(
+  spaceKey: string,
+  planId: string,
+  from: PlanSlot,
+  to: PlanSlot,
+): Promise<boolean> {
+  const tripId = await retime(spaceKey, planId, from, to);
   // It may be reached from another plan now, and so may the one after it.
-  if (moved) after(() => locateTrip(spaceKey, moved.trip_id));
+  if (tripId) after(() => locateTrip(spaceKey, tripId));
   refresh();
-  return moved !== undefined;
+  return tripId !== null;
+}
+
+/** The most plans that move together: more than a day ever holds. */
+const MOST_AT_ONCE = 60;
+
+/**
+ * The same for several plans at once, such as the rest of a day that runs
+ * late. Returns the ids of those that moved: one that somebody has changed
+ * since stays as they left it.
+ */
+export async function setTimesTogether(
+  spaceKey: string,
+  changes: { id: string; from: PlanSlot; to: PlanSlot }[],
+): Promise<string[]> {
+  const all = z
+    .array(z.object({ id, from: slot, to: slot }))
+    .min(1)
+    .max(MOST_AT_ONCE)
+    .parse(changes);
+  const trips = await Promise.all(
+    all.map((one) => retime(spaceKey, one.id, one.from, one.to)),
+  );
+  const tripId = trips.find((found) => found !== null);
+  if (tripId) after(() => locateTrip(spaceKey, tripId));
+  refresh();
+  return all.filter((_, index) => trips[index]).map((one) => one.id);
 }
 
 /** Remembers that problems are fine as they are, or brings them back. */

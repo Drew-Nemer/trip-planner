@@ -45,9 +45,9 @@ export function outBy({
 const unbroken = (text: string) => text.replaceAll(" ", "\u00a0");
 
 /** The same in as few words as fit beside the train: "Out by 11 AM". */
-export function bareOutBy({ by, ride }: Pick<Leaving, "by" | "ride">): string {
-  const word = by === ride?.leaveBy ? "Leave" : "Out";
-  return by ? unbroken(`${word} by ${formatTime(by)}`) : "";
+export function bareOutBy(leaving: Parameters<typeof outBy>[0]): string | null {
+  const text = outBy(leaving)?.replace("check out", "out");
+  return text ? unbroken(capital(text)) : null;
 }
 
 /** "train 8:42 AM" beside the bags. Only a plan's own name may take two lines. */
@@ -97,7 +97,7 @@ export function theDayBefore(
   const leave =
     kind === "start" ? "leaving home" : from ? `leaving ${from}` : "leaving";
   return {
-    title: by ? `${when}, ${formatTime(by)}` : when,
+    title: by && outBy(leaving) ? `${when}, ${formatTime(by)}` : when,
     line: capital([rideAt(leaving, word), leave].filter(Boolean).join(", ")),
   };
 }
@@ -128,13 +128,21 @@ const AN_HOUR = 60;
 /**
  * What the strip counts down to: the time to be out, and once that has passed
  * the departure, from an hour before it. In between it is simply time to go.
+ * With nothing known but the departure, it counts to that and then stops.
  */
 export function countdown(
   { by, ride }: Pick<Leaving, "by" | "ride">,
   minutes: number,
+  isDeparture = false,
 ): Countdown | null {
   if (!by) return null;
   const out = hourOf(by);
+  if (isDeparture) {
+    const left = out - minutes;
+    return left > 0
+      ? { text: timeLeft(left), isLeft: true, soon: left <= AN_HOUR }
+      : null;
+  }
   const departs = Math.max(out, hourOf(ride?.startTime ?? by));
   const next = minutes < out ? out : departs;
   const left = next - minutes;
