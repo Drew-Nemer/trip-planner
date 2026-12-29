@@ -6,6 +6,7 @@ export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 /** Every in-app URL is built here, so the shape of a link is decided in one place. */
 export const routes = {
   space: (spaceKey: string) => `/s/${spaceKey}`,
+  newTrip: (spaceKey: string) => `/s/${spaceKey}/new`,
   /** The first-time steps, one question each. */
   welcome: (spaceKey: string, step: WelcomeStep = "you") =>
     `/s/${spaceKey}/welcome${step === "you" ? "" : `?step=${step}`}`,
