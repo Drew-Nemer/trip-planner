@@ -6,6 +6,7 @@ import {
   ReadingPage,
   ReadingSection,
 } from "@/features/support/reading-page";
+import { tellingModel } from "@/features/telling/by-model";
 import { APP_NAME } from "@/lib/app";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -93,6 +94,21 @@ export default function PrivacyPage() {
           turn location off under Settings on your profile.
         </p>
       </ReadingSection>
+
+      {tellingModel() && (
+        <ReadingSection title="If you tell it your plans in your own words">
+          <p>
+            When you tell the app several things at once and tap Next, your
+            words go to an AI service, reached through Vercel, which sorts them
+            into a list for you to check. The days of your trip and the names,
+            days and times of its plans go with them, so it knows which dinner
+            you mean. Your packing list, your link and your booking numbers
+            don’t, unless you say them. The service keeps none of it and doesn’t
+            learn from it. When it can’t be reached, the app reads your words by
+            itself.
+          </p>
+        </ReadingSection>
+      )}
 
       <ReadingSection title="What stays on your phone">
         <p>
