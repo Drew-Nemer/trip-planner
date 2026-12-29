@@ -33,9 +33,9 @@ export function CheckToggle({
         }
       />
       <span
-        className={`grid size-6 place-items-center rounded-full border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pine ${
+        className={`grid size-6 place-items-center rounded-full border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${
           shown
-            ? "border-pine bg-pine text-white"
+            ? "border-brand bg-brand text-brand-foreground"
             : "border-muted-foreground/50 bg-white"
         }`}
       >

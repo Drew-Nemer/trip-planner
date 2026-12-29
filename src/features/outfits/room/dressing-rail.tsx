@@ -169,7 +169,8 @@ function PartRail({ rod, head }: RailLooks) {
         })}
         {pieces.length === 0 && (
           <p className="grid h-[86px] flex-1 place-items-center px-4 text-center text-sm font-semibold">
-            Nothing here yet. “+ Item” adds something and puts it on her.
+            Nothing here yet. The + at the top adds something and puts it on
+            her.
           </p>
         )}
       </>

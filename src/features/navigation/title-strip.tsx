@@ -94,10 +94,12 @@ export function TitleStrip({
   tools?: ReactNode;
   /**
    * For a look at the trip that can come closer by. The two buttons are in
-   * the strip where it is wide, and float in reach of a thumb on a phone.
+   * the strip where it is wide, and float in reach of a thumb on a phone,
+   * plus above minus. A page with something of its own along the bottom sets
+   * `--zoom-lift` to its height.
    */
   zoom?: Zoom;
-  /** An `AddButton` that names what it adds here. */
+  /** The page's `AddButton`. */
   add?: ReactNode;
 }) {
   const isLong = turn !== undefined && letters > LONG_NAME;
@@ -111,11 +113,13 @@ export function TitleStrip({
           (turn && isTooWide(letters, turn, zoom ? ROOM_BY_SWITCH : ROOM))
         ? "narrow"
         : "small";
+  // On a phone every bit counts once the way next door is an arrow.
+  const isTight = arrows !== "small";
   const strip = (
     <header
       data-wide
       data-days={turn && !scrolls ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.before ? "max-md:pl-2" : ""} ${scrolls ? "max-md:gap-1" : ""}`}
+      className={`${TITLE_BAR} ${turn?.before ? "max-md:pl-2" : ""} ${isTight ? "max-md:gap-1" : ""}`}
     >
       {turn?.before && (
         <Neighbour
@@ -162,7 +166,7 @@ export function TitleStrip({
           buttons in the same bar. */}
       {beside && (
         <span
-          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom || (named && onlyPhone) ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
+          className={`text-sm text-muted-foreground lg:mr-2 lg:ml-1 ${isBesideShort ? "max-md:hidden" : isLong || (turn && zoom) ? "max-2xl:hidden" : zoom ? "max-xl:hidden" : turn || onlyPhone ? "max-md:hidden" : "max-lg:hidden"}`}
         >
           {only ? <ShowAll {...only} /> : beside}
         </span>
@@ -181,7 +185,7 @@ export function TitleStrip({
       {strip}
       <ZoomButtons
         {...zoom}
-        className="glass fixed right-2.5 m-0 bottom-[calc(var(--frame-bottom)+0.625rem)] z-20 rounded-2xl md:hidden"
+        className="glass fixed right-2.5 m-0 bottom-[calc(var(--frame-bottom)+0.625rem+var(--zoom-lift,0rem))] z-20 flex-col-reverse rounded-2xl md:hidden"
       />
     </>
   ) : (
@@ -254,7 +258,8 @@ function Neighbour({
     "aria-label": to.label,
     className: cn(
       "grid min-h-11 min-w-8 shrink-0 cursor-pointer place-items-center rounded-xl px-1 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground md:px-1.5",
-      gives && "max-w-7 min-w-7 px-0 max-[359px]:hidden md:hidden",
+      arrows !== "small" && "max-md:w-7 max-md:min-w-7 max-md:px-0",
+      gives && "max-[359px]:hidden md:hidden",
     ),
   };
   const inside = (

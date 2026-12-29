@@ -1,20 +1,22 @@
 "use client";
 
-import {
-  ChevronDown,
-  ChevronRight,
-  LayoutDashboard,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { LayoutDashboard, ZoomIn, ZoomOut } from "lucide-react";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { Sheet } from "@/components/sheet";
-import { type KindChoice, ViewKinds } from "@/features/schedule/view-button";
+import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  type KindChoice,
+  ViewButton,
+  ViewKinds,
+  ViewLine,
+} from "@/features/schedule/view-button";
 import { ViewPicture } from "@/features/schedule/view-pictures";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { LookPictures } from "./look-pictures";
+import bookings from "./looks/bookings.webp";
+import calendar from "./looks/calendar.webp";
+import path from "./looks/path.webp";
 import { KeepBookings, KeepPlace, useTripPlace } from "./trip-place";
 import {
   type Days,
@@ -26,15 +28,11 @@ import {
   zoomed,
 } from "./trip-views";
 
-const PART =
-  "press relative inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-[0.6875rem] text-sm font-semibold whitespace-nowrap after:absolute after:-inset-y-1.5 after:inset-x-0";
+const PAGES: Record<View, StaticImageData> = { path, calendar, bookings };
 
 /**
- * Path, Calendar and Bookings, one tap apart in the title strip. The one you
- * are in lies on top, and a tap on it opens what else can be changed about it.
- *
- * A phone has room for two: the other look at the days, or beside the
- * bookings the look they were opened from. The panel has all three.
+ * The view button of Trip: Path, Calendar and Bookings, and under them what
+ * else the one you are in can change.
  */
 export function TripTools({
   spaceKey,
@@ -46,147 +44,56 @@ export function TripTools({
 }: {
   spaceKey: string;
   tripId: string;
-  /** Left out on a page that is none of them, which then offers all. */
+  /** Left out on a page that is none of them, which then only offers them. */
   look?: View;
   /** How many days this page shows when its address does not say. */
   days?: Days;
   /** The kinds of plan it can be narrowed to; the first shows everything. */
   kinds?: { current: string; choices: KindChoice[] };
-  /** What else this look can change: `ViewLayer` rows. */
+  /** What else this look can change: `ViewLayer` lines. */
   children?: ReactNode;
 }) {
   const place = useTripPlace(tripId);
-  // The one kind showing while the rest is left out. The button wears it, so
-  // nobody thinks what is hidden has gone.
-  const only = kinds?.choices
-    .slice(1)
-    .find(({ value }) => value === kinds.current);
-  // Bookings says so in the strip itself, "Food only", except on a
-  // tablet, where only the button has room for it.
-  const isSaid = look === "bookings";
-  const left = isSaid
-    ? place?.look === "path"
-      ? "calendar"
-      : "path"
-    : "bookings";
   const hrefOf = (view: View) =>
     view === "bookings"
       ? routes.bookings(spaceKey, tripId)
       : tripHref(spaceKey, tripId, { ...(place ?? { days }), look: view });
+  // Bookings says so in the strip itself: "Food only".
+  const only =
+    look === "bookings"
+      ? undefined
+      : kinds?.choices.slice(1).find(({ value }) => value === kinds.current);
   return (
-    <span
-      className="inline-flex shrink-0 items-center rounded-[0.8125rem] border border-foreground/10 bg-foreground/5 p-px"
-      data-tour="plan-view"
-    >
-      {look === "bookings" ? (
-        <KeepBookings tripId={tripId} />
-      ) : (
-        look && (
-          <Suspense fallback={null}>
-            <KeepPlace tripId={tripId} look={look} days={days} />
-          </Suspense>
-        )
+    <>
+      {look === "bookings" && <KeepBookings tripId={tripId} />}
+      {look && look !== "bookings" && (
+        <Suspense fallback={null}>
+          <KeepPlace tripId={tripId} look={look} days={days} />
+        </Suspense>
       )}
-      {(Object.keys(VIEWS) as View[]).map((each) => {
-        const { label } = VIEWS[each];
-        const picture = (
-          <span className="grid h-5 w-6.5 place-items-center [&>svg]:size-full">
-            <ViewPicture view={each} className="" />
-          </span>
-        );
-        if (each !== look) {
-          return (
-            <Link
-              key={each}
-              href={hrefOf(each)}
-              aria-label={
-                each === "bookings"
-                  ? "Show what is booked"
-                  : `Show it as a ${label.toLowerCase()}`
-              }
-              className={cn(
-                PART,
-                "px-2 text-muted-foreground hover:text-foreground md:px-1.5 xl:px-2.5",
-                look && each === left && "max-md:hidden",
-              )}
-            >
-              {picture}
-              <span className="max-xl:hidden">{label}</span>
-            </Link>
-          );
-        }
-        return (
-          <Sheet
-            key={each}
-            title="View"
-            triggerLabel={`${label}${only ? `, only ${only.label}` : ""}. Change what it shows.`}
-            triggerClassName={cn(
-              PART,
-              "border border-foreground/10 bg-popover pr-1 pl-1.5 shadow-sm lg:pr-1.5 lg:pl-2",
-              // Opened from Trip, it comes first, as the page it is.
-              isSaid && "max-md:order-first",
-              only &&
-                (isSaid
-                  ? "md:max-xl:border-foreground md:max-xl:ring-1 md:max-xl:ring-foreground"
-                  : "border-foreground ring-1 ring-foreground"),
-            )}
-            trigger={
-              <>
-                {only && (
-                  <span
-                    className={cn(
-                      "grid size-5.5 place-items-center [&>svg]:size-4.5",
-                      isSaid && "max-md:hidden xl:hidden",
-                    )}
-                  >
-                    {only.icon}
-                  </span>
-                )}
-                {(!only || isSaid) && (
-                  <span className={only ? "md:max-xl:hidden" : "contents"}>
-                    {picture}
-                  </span>
-                )}
-                {only && (
-                  <span className={cn("max-lg:hidden", isSaid && "xl:hidden")}>
-                    {only.label}
-                  </span>
-                )}
-                {(!only || isSaid) && (
-                  <span className={only ? "max-xl:hidden" : "max-lg:hidden"}>
-                    {label}
-                  </span>
-                )}
-                <ChevronDown
-                  className="size-3.5 text-muted-foreground"
-                  aria-hidden
-                />
-              </>
-            }
-          >
-            <div className="md:[&>*:nth-child(2)]:mt-0 md:[&>*:nth-child(2)]:border-t-0 md:[&>*:nth-child(2)]:pt-0">
-              <LookPictures look={each} hrefOf={hrefOf} className="md:hidden" />
-              {kinds && <ViewKinds {...kinds} />}
-              {children}
-              <Link
-                href={routes.overview(spaceKey, tripId)}
-                className="mt-5 flex min-h-12 items-center gap-3 border-t border-border pt-3 text-[15px] font-semibold"
-              >
-                <LayoutDashboard
-                  className="size-5 text-muted-foreground"
-                  aria-hidden
-                />
-                <span className="flex-1">Overview</span>
-                <ChevronRight
-                  className="size-4 text-muted-foreground"
-                  aria-hidden
-                />
-              </Link>
-            </div>
-          </Sheet>
-        );
-      })}
-    </span>
+      <ViewButton
+        tour="plan-view"
+        current={look}
+        only={only}
+        choices={(Object.keys(VIEWS) as View[]).map((view) => ({
+          value: view,
+          label: VIEWS[view].label,
+          picture: <ViewPicture view={view} className="" />,
+          page: <Image src={PAGES[view]} alt="" unoptimized />,
+          href: hrefOf(view),
+          push: true,
+        }))}
+      >
+        {kinds && <ViewKinds {...kinds} />}
+        {children}
+        <DropdownMenuSeparator />
+        <ViewLine
+          picture={<LayoutDashboard />}
+          label="Overview"
+          href={routes.overview(spaceKey, tripId)}
+        />
+      </ViewButton>
+    </>
   );
 }
 
