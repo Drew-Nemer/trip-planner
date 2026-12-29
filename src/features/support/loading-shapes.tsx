@@ -44,6 +44,17 @@ export function TripPageShape() {
   );
 }
 
+/** Until the address is known: a strip under the sky, as every page has. */
+export function AnyPageShape() {
+  return (
+    <main className="flex-1">
+      <OutlineMark />
+      <div className={`fixed inset-0 -z-1 h-lvh ${SKY}`} />
+      <div className="glass fixed inset-x-2.5 top-[calc(0.625rem+var(--safe-top))] h-14 rounded-[1.25rem] lg:inset-x-3 lg:top-[calc(0.75rem+var(--safe-top))] lg:h-15" />
+    </main>
+  );
+}
+
 /** Your trips on their way: a piece of sky and snow for each, and its name. */
 export function TripListShape() {
   return (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessBag } from "./where";
+import { guessBag, onlyBagFor } from "./where";
 
 const bag = (
   id: string,
@@ -58,5 +58,35 @@ describe("guessBag", () => {
     expect(guessBag("Shampoo", suitcase, [suitcase, other, there], "ava")).toBe(
       suitcase,
     );
+  });
+});
+
+describe("onlyBagFor", () => {
+  const dress = { name: "Black dress", person_id: "ava" };
+
+  it("is the one suitcase there is, or the small bag in it", () => {
+    const pouch = bag("pouch", "toiletry", "ava", "suitcase");
+    expect(onlyBagFor(dress, [suitcase, pouch])).toBe(suitcase);
+    expect(
+      onlyBagFor({ name: "Toothbrush", person_id: "ava" }, [suitcase, pouch]),
+    ).toBe(pouch);
+  });
+
+  it("never is another person's", () => {
+    const bens = bag("bens", "suitcase", "ben");
+    expect(onlyBagFor(dress, [suitcase, bens])).toBe(suitcase);
+    expect(onlyBagFor(dress, [bens])).toBeNull();
+  });
+
+  it("is none where there is a choice, or no bag at all", () => {
+    const tote = bag("tote", "tote");
+    expect(onlyBagFor(dress, [suitcase, tote])).toBeNull();
+    expect(onlyBagFor(dress, [])).toBeNull();
+    expect(
+      onlyBagFor({ ...dress, person_id: null }, [
+        suitcase,
+        bag("bens", "suitcase", "ben"),
+      ]),
+    ).toBeNull();
   });
 });

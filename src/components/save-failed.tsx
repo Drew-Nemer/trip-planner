@@ -10,9 +10,26 @@ const SAVE_FAILED = "save-failed";
 /** Fired on the window after every save that worked. */
 export const SAVED = "trip-saved";
 
+const LAST_SAVE = "last-save";
+
 export function announceSaved() {
+  try {
+    sessionStorage.setItem(LAST_SAVE, String(Date.now()));
+  } catch {
+    // Refused in some private windows.
+  }
   window.dispatchEvent(new Event(SAVED));
 }
+
+/** When something was last saved here. A copy from before that lacks it. */
+export function lastSave(): number {
+  try {
+    return Number(sessionStorage.getItem(LAST_SAVE));
+  } catch {
+    return 0;
+  }
+}
+
 export const SAVE_FAILED_MESSAGE =
   "That didn’t save. Check your connection and try again.";
 
@@ -113,8 +130,10 @@ export function SaveFailedNotice() {
 
   useEffect(() => {
     if (!failure) return;
-    if (!notice.current?.matches(":popover-open")) {
-      notice.current?.showPopover?.();
+    const strip = notice.current;
+    // Gone already when the panel it stood on closed in the same moment.
+    if (strip?.isConnected && !strip.matches(":popover-open")) {
+      strip.showPopover?.();
     }
     const hide = setTimeout(() => setFailure(null), 6000);
     return () => clearTimeout(hide);

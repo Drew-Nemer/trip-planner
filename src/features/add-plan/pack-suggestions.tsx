@@ -1,7 +1,7 @@
 "use client";
 
-import { lastPiece } from "@/components/quick-add";
 import { guessCategory } from "@/features/packing/categories";
+import { lastThing } from "@/features/packing/last-thing";
 import { Drawn } from "@/features/packing/room/drawn";
 import { suggestPacking } from "@/features/packing/words";
 
@@ -30,7 +30,7 @@ export default function PackSuggestions({
   listed: string[];
   onPick: (line: string) => void;
 }) {
-  const { before, typed } = lastPiece(text);
+  const { before, typed } = lastThing(text);
   const have = new Set(listed.map((name) => name.toLowerCase()));
   const offered = (typed.trim() ? suggestPacking(typed) : USUAL)
     .filter((name) => !have.has(name.toLowerCase()))
