@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { OBJECTS } from "@/features/pictures/set";
+import { signpost } from "@/features/support/objects";
 import { ScenePage } from "@/features/support/scene-page";
 import { TripsLink } from "@/features/support/trips-link";
 
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Not found" };
 export default function NotFound() {
   return (
     <ScenePage
-      object={OBJECTS.tour}
+      object={signpost}
       title="Nothing at this address"
       actions={
         <>

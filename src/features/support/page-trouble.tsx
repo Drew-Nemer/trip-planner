@@ -3,9 +3,8 @@
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { checkConnection, useConnected } from "@/components/connection";
-import { OBJECTS } from "@/features/pictures/set";
 import { routes } from "@/lib/routes";
-import lodge from "./pictures/lodge-evening.webp";
+import { lodge, signpost } from "./objects";
 import { keptAs, savedHref, savedTime, useSavedAt } from "./saved-copy";
 import { ScenePage } from "./scene-page";
 
@@ -95,7 +94,7 @@ export function PageTrouble({
   return (
     <ScenePage
       light={online ? "day" : "evening"}
-      object={online ? OBJECTS.travel : lodge}
+      object={online ? signpost : lodge}
       title={online ? "This page didn’t load" : "No signal"}
       actions={
         <>

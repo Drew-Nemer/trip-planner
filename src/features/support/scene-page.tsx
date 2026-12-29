@@ -65,7 +65,7 @@ export function ScenePage({
           "flex w-full max-w-sm flex-col gap-2 rounded-3xl px-5 pt-8 pb-5 text-center",
         )}
       >
-        <h1 className="font-display text-[1.75rem] leading-8 text-balance">
+        <h1 className="font-display text-3xl leading-9 text-balance">
           {title}
         </h1>
         <div className="text-[15px] leading-6 text-pretty text-muted-foreground">

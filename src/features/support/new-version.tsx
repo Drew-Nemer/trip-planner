@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useConnected, useOutdated } from "@/components/connection";
 import { frost } from "@/components/kit/day";
-import { OBJECTS } from "@/features/pictures/set";
 import { cn } from "@/lib/utils";
+import { ticket } from "./objects";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -64,7 +64,7 @@ export function NewVersion() {
       )}
     >
       {/* biome-ignore lint/performance/noImgElement: a small drawing that ships with the app */}
-      <img src={OBJECTS.show.src} alt="" aria-hidden className="size-11" />
+      <img src={ticket.src} alt="" aria-hidden className="size-11" />
       <span className="min-w-0 flex-1 font-semibold">
         A newer version is ready
       </span>

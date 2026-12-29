@@ -5,8 +5,8 @@ import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { InviteLinkBox } from "@/components/invite-link-box";
 import { ForgetSpace } from "@/components/resume-link";
-import { OBJECTS } from "@/features/pictures/set";
 import { routes } from "@/lib/routes";
+import { key, suitcase } from "./objects";
 import { ScenePage } from "./scene-page";
 
 /**
@@ -24,7 +24,7 @@ export function Gone({ signIn }: { signIn: ReactNode }) {
   if (tripId) {
     return (
       <ScenePage
-        object={OBJECTS.suitcase}
+        object={suitcase}
         title="This trip isn’t here any more"
         actions={
           <Link href={routes.space(spaceKey)} className="btn btn-primary">
@@ -43,7 +43,7 @@ export function Gone({ signIn }: { signIn: ReactNode }) {
   return (
     <ScenePage
       light="evening"
-      object={OBJECTS.stay}
+      object={key}
       title="This link doesn’t open anything"
       actions={
         <>
