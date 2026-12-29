@@ -3,7 +3,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
-import type { PanelView } from "@/features/plan-panel/types";
 import { SKY_PILL, SKY_TO_GET } from "./row-style";
 
 /**
@@ -15,7 +14,6 @@ export function SkyLine({
   picture,
   own = false,
   opens,
-  view,
   night,
   href,
   tour,
@@ -27,7 +25,6 @@ export function SkyLine({
   own?: boolean;
   /** The plan it opens. */
   opens?: string;
-  view?: PanelView;
   /** For a stay: the night its way there is shown for. */
   night?: string;
   /** The page it goes to, when that is of more use than the plan. */
@@ -73,7 +70,7 @@ export function SkyLine({
           {aside}
         </Link>
       ) : opens ? (
-        <OpenPlan id={opens} view={view} night={night} className={target}>
+        <OpenPlan id={opens} night={night} className={target}>
           {words}
         </OpenPlan>
       ) : (
