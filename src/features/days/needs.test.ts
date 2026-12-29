@@ -7,7 +7,14 @@ import { whereInDay } from "@/features/now/where";
 import type { PlanTiming } from "@/features/travel/timing";
 import type { Activity, Todo } from "@/lib/database.types";
 import { momentOf } from "./moments";
-import { type NeedFacts, needsOf, pileOf, setAside, theThing } from "./needs";
+import {
+  type NeedFacts,
+  needsOf,
+  pileOf,
+  roundOf,
+  setAside,
+  theThing,
+} from "./needs";
 
 const plan = (id: string, day: string, over: Partial<Activity>) =>
   ({
@@ -152,6 +159,16 @@ describe("needsOf", () => {
       button: "Packed",
     });
     expect(second.title).toBe("Pack the clutch");
+  });
+
+  it("names a plan that is itself something to do", () => {
+    const drive = look("drive", { bag: [piece("jeans", "Blue jeans", false)] });
+    const needs = needsOf(
+      facts("2026-12-30", [9], { looks: { ...looks, drive } }),
+    );
+    expect(needs.find(({ id }) => id === "pack-jeans")?.line).toBe(
+      "Drive up, Friday",
+    );
   });
 
   it("then for a look on the first day without one", () => {
@@ -417,6 +434,33 @@ describe("the pile", () => {
     const aside = setAside({}, ids[0], { today: SAT, gone: true });
     expect(pileOf(needs.slice(0, 1), aside, SAT)).toEqual([]);
     expect(pileOf(needs.slice(0, 1), aside, SUN)).toHaveLength(1);
+  });
+});
+
+describe("the cards before her", () => {
+  const card = (id: string) => ({ ...needsOf(facts(SAT, [12]))[0], id });
+  const round = (pile: string, begun: readonly string[], aside = {}) => {
+    const { cards, begun: next } = roundOf(
+      pile.split("").map(card),
+      begun,
+      aside,
+      SAT,
+    );
+    return [cards.map(({ id }) => id).join(""), next.join("")];
+  };
+
+  it("counts three down to none before the next come up", () => {
+    expect(round("abcde", [])).toEqual(["abc", "abc"]);
+    expect(round("bcde", ["a", "b", "c"])).toEqual(["bc", "abc"]);
+    expect(round("cde", ["a", "b", "c"])).toEqual(["c", "abc"]);
+    expect(round("de", ["a", "b", "c"])).toEqual(["de", "de"]);
+  });
+
+  it("lets something sooner in, and what is put off out", () => {
+    expect(round("xbcde", ["a", "b", "c"])).toEqual(["xbc", "abc"]);
+    const aside = setAside({}, "b", { today: SAT, gone: false });
+    expect(round("cdeb", ["a", "b", "c"], aside)).toEqual(["c", "abc"]);
+    expect(round("b", ["a", "b", "c"], aside)).toEqual(["b", "b"]);
   });
 });
 
