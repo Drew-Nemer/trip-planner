@@ -47,9 +47,9 @@ export function AddItem() {
           placeholder="Black turtleneck"
           suggestions={GARMENT_SUGGESTIONS}
           empty={<InCloset onPick={close} />}
-          preview={(typed) => (
+          preview={(typed, line) => (
             <>
-              <TypedPieces typed={typed} />
+              <TypedPieces typed={line} />
               <InCloset typed={typed} onPick={close} />
             </>
           )}
