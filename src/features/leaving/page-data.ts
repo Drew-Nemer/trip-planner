@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { townIn } from "@/features/day-list/town";
 import { mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
@@ -55,6 +56,9 @@ export async function getCheckout(
   tripId: string,
   { day, fromPacking }: { day?: string; fromPacking: boolean },
 ): Promise<CheckoutProps> {
+  // Asked before anything is read, and by each visit anew.
+  await io();
+  const readAt = new Date().toISOString();
   const [trip, stops, plans, links, items, ticks, people, bags, timings, now] =
     await Promise.all([
       getTrip(spaceKey, tripId),
@@ -122,6 +126,7 @@ export async function getCheckout(
     tripStart: trip.start_date,
     leaving,
     state: { items, ticks, packingHome: trip.repacking_since !== null },
+    readAt,
     said: ticks.filter(({ step }) => step !== null),
     worn: leavers.flatMap(({ pieces }) => pieces.map(({ id }) => id)),
     people: people.map(({ id, name }) => ({ id, name })),

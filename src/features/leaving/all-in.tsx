@@ -1,8 +1,7 @@
 import { Undo2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { type CSSProperties, useOptimistic, useTransition } from "react";
-import { saved } from "@/components/save-failed";
+import type { CSSProperties } from "react";
 import { OutfitFigure, type WornPiece } from "@/features/outfits/outfit-figure";
 import {
   BagPicture,
@@ -18,10 +17,10 @@ import { planObject } from "@/features/plan-panel/track";
 import type { Figure } from "@/features/spaces/avatar";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Bag } from "@/lib/database.types";
-import { reachStep } from "./actions";
 import styles from "./leaving.module.css";
 import type { Leaving } from "./leavings";
 import { hasSetOff, type Said, STEPS, type Step, stepNow } from "./steps";
+import type { Reach } from "./taps";
 import { bareOutBy, onTheTicket, rideAndTime } from "./words";
 
 /** Someone who is leaving, in what they have on. */
@@ -37,21 +36,18 @@ export type StandingBag = Pick<Bag, "id" | "name" | "kind" | "color">;
 
 /** Everyone's things are in: they are outside, with what they set off for. */
 export function AllIn({
-  spaceKey,
-  tripId,
   leaving,
-  said: saidBefore,
+  said,
   now,
   ride,
   word,
   directions,
   onward,
+  onReach,
   onStep,
   back,
   ...outside
 }: Parameters<typeof Outside>[0] & {
-  spaceKey: string;
-  tripId: string;
   leaving: Leaving;
   /** How far they said they were. */
   said: Said[];
@@ -62,6 +58,7 @@ export function AllIn({
   /** The way to where they set off from, and to where they go after it. */
   directions: string | null;
   onward: string | null;
+  onReach: (reach: Reach) => void;
   /**
    * They have moved on, so what came before is no longer the last tap. Given
    * a way back once they are there, since the steps are gone then.
@@ -70,14 +67,6 @@ export function AllIn({
   back: string;
 }) {
   const { bags } = outside;
-  const [said, say] = useOptimistic(
-    saidBefore,
-    (all: Said[], { step, reached }: { step: Step; reached: boolean }) =>
-      reached && ride
-        ? [...all, { plan_id: ride.id, step }]
-        : all.filter((one) => one.plan_id !== ride?.id || one.step !== step),
-  );
-  const [, startTransition] = useTransition();
   const steps =
     now && ride && hasSetOff(leaving, ride, said, now)
       ? stepNow(ride, said, now)
@@ -92,12 +81,8 @@ export function AllIn({
 
   function reach(step: Step, isReached: boolean) {
     if (!ride) return;
-    const on = { day: leaving.day, planId: ride.id };
     onStep(isReached && step === "here" ? () => reach(step, false) : undefined);
-    startTransition(async () => {
-      say({ step, reached: isReached });
-      await saved(() => reachStep(spaceKey, tripId, on, step, isReached));
-    });
+    onReach({ planId: ride.id, step, reached: isReached });
   }
 
   const ticket = ride && onTheTicket(ride);
@@ -204,6 +189,45 @@ export function TomorrowsLook({ leaver }: { leaver: Leaver }) {
       </span>
       <span className={styles.tileName}>{leaver.name}’s look</span>
     </>
+  );
+}
+
+/**
+ * What only shows once they are outside, fetched while they still go through
+ * the rooms: by the time everything is in, the signal may be gone.
+ */
+export function ReadyOutside({
+  building,
+  snow,
+  dark,
+  bags,
+  ride,
+}: {
+  building: BuildingName;
+  snow: boolean;
+  dark: boolean;
+  bags: StandingBag[];
+  ride: Activity | null;
+}) {
+  const { day, snow: snowy, lights } = BUILDINGS[building];
+  const whole = new Set([
+    snow ? snowy : day,
+    ...(dark && lights ? [lights] : []),
+    ...bags.map((bag) => bagDrawing(bag).picture),
+  ]);
+  return (
+    <div hidden>
+      {[...whole].map((picture) => (
+        <Image
+          key={picture.src}
+          src={picture}
+          alt=""
+          loading="eager"
+          unoptimized
+        />
+      ))}
+      {ride && <Image src={planObject(ride)} alt="" loading="eager" />}
+    </div>
   );
 }
 
