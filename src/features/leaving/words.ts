@@ -1,13 +1,8 @@
 import { travelModeIn } from "@/features/travel/modes";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { daysBetween, formatWeekday } from "@/lib/dates";
+import { daysBetween, formatTime, formatWeekday } from "@/lib/dates";
 import type { Leaving } from "./leavings";
-
-/** "8:05". On the day itself nobody needs to be told morning from evening. */
-export function clock(time: string): string {
-  const hour = Number(time.slice(0, 2)) % 12 || 12;
-  return `${hour}:${time.slice(3, 5)}`;
-}
+import { hourOf } from "./light";
 
 const RIDES: Record<TravelMode, string> = {
   drive: "drive",
@@ -31,9 +26,9 @@ export function rideWord(
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "train 8:42", as much of it as is known. */
+/** "train 8:42 AM", as much of it as is known. */
 const rideAt = ({ ride }: Leaving, word: string | null) =>
-  ride && word && ride.startTime && `${word} ${clock(ride.startTime)}`;
+  ride && word && ride.startTime && `${word} ${formatTime(ride.startTime)}`;
 
 /** When to be out, in the words for which of the times it is. */
 export function outBy({
@@ -42,16 +37,25 @@ export function outBy({
   ride,
 }: Pick<Leaving, "by" | "checkOut" | "ride">): string | null {
   if (!by) return null;
-  if (by === ride?.leaveBy) return `leave by ${clock(by)}`;
-  return by === checkOut ? `check out by ${clock(by)}` : null;
+  if (by === ride?.leaveBy) return `leave by ${formatTime(by)}`;
+  return by === checkOut ? `check out by ${formatTime(by)}` : null;
 }
 
 export type StripWords = { title: string; line: string };
 
-/** What the strip says on the day: where from, and until when. */
-export function onTheDay(leaving: Leaving, word: string | null): StripWords {
-  const { from, to, kind, day } = leaving;
-  const line = [outBy(leaving), rideAt(leaving, word)]
+/**
+ * What the strip says on the day: where from, and until when. Once the time to
+ * be out has passed, only the departure is worth the room.
+ */
+export function onTheDay(
+  leaving: Leaving,
+  word: string | null,
+  minutes = 0,
+): StripWords {
+  const { by, from, to, kind, day } = leaving;
+  const ride = rideAt(leaving, word);
+  const isPast = by !== null && minutes >= hourOf(by);
+  const line = [isPast && ride ? null : outBy(leaving), ride]
     .filter(Boolean)
     .join(", ");
   return {
@@ -62,7 +66,7 @@ export function onTheDay(leaving: Leaving, word: string | null): StripWords {
   };
 }
 
-/** What it says before that: which day, and where from. */
+/** What it says before that: which day, and where from, which may be cut. */
 export function theDayBefore(
   leaving: Leaving,
   word: string | null,
@@ -71,22 +75,19 @@ export function theDayBefore(
   const { day, by, from, kind } = leaving;
   const away = daysBetween(today, day);
   const when = away === 1 ? "Tomorrow" : formatWeekday(day);
+  const leave =
+    kind === "start" ? "leaving home" : from ? `leaving ${from}` : "leaving";
   return {
-    title: by ? `${when}, ${clock(by)}` : when,
-    line: [
-      kind === "start" ? "Leaving home" : from ? `Leaving ${from}` : "Leaving",
-      rideAt(leaving, word),
-    ]
-      .filter(Boolean)
-      .join(", "),
+    title: by ? `${when}, ${formatTime(by)}` : when,
+    line: capital([rideAt(leaving, word), leave].filter(Boolean).join(", ")),
   };
 }
 
-/** "Pine Lodge, Saturday", with the day cut short after a long name. */
+/** "Sat, Pine Lodge": the day first, since a long name is cut at its end. */
 export function whereAndWhen({ from, kind, day }: Leaving): string {
   const weekday = formatWeekday(day);
   if (!from || kind === "start") return weekday;
-  return `${from}, ${from.length > 14 ? weekday.slice(0, 3) : weekday}`;
+  return `${weekday.slice(0, 3)}, ${from}`;
 }
 
 /** How long is left, as one number and its unit: "42 min", "2 h 10". */
@@ -96,6 +97,37 @@ export function timeLeft(minutes: number): string {
   return over
     ? `${Math.floor(minutes / 60)} h ${over}`
     : `${Math.floor(minutes / 60)} h`;
+}
+
+export type Countdown = { text: string; isLeft: boolean; soon: boolean };
+
+/** From here on the time left stands out. */
+const SOON = 10;
+/** "Time to go" makes way after this long, and so does counting to a train. */
+const AN_HOUR = 60;
+
+/**
+ * What the strip counts down to: the time to be out, and once that has passed
+ * the departure, from an hour before it. In between it is simply time to go.
+ */
+export function countdown(
+  { by, ride }: Pick<Leaving, "by" | "ride">,
+  minutes: number,
+): Countdown | null {
+  if (!by) return null;
+  const out = hourOf(by);
+  const departs = Math.max(out, hourOf(ride?.startTime ?? by));
+  const next = minutes < out ? out : departs;
+  const left = next - minutes;
+  if (left > 0 && (next === out || left <= AN_HOUR)) {
+    return {
+      text: timeLeft(left),
+      isLeft: true,
+      soon: next !== out || left < SOON,
+    };
+  }
+  if (left <= -AN_HOUR) return null;
+  return { text: "Time to go", isLeft: false, soon: true };
 }
 
 /** The seats a booking was saved with, or else its code. */
