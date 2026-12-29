@@ -5,19 +5,22 @@ import { useParams, usePathname, useSearchParams } from "next/navigation";
 import {
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useState,
   useSyncExternalStore,
 } from "react";
+import { countWaiting, followOutboxes } from "@/features/offline/outboxes";
 import { endCopy, useCopyShown } from "@/features/offline/shown-copy";
 import { waitingIn } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import {
   keptAs,
+  latestHref,
   SAVED_PARAM,
   savedTime,
   useSavedAt,
 } from "@/features/support/saved-copy";
-import { begin, tellWorker } from "@/features/support/underway";
+import { begin, type KeepWhen, tellWorker } from "@/features/support/underway";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { CAUGHT_UP } from "./auto-refresh";
@@ -29,8 +32,10 @@ import { lastSave, SAVED } from "./save-failed";
 const AFTER_OPENING_MS = 1000;
 /** Wait for a pause in typing before copying the open page again. */
 const AFTER_A_SAVE_MS = 5000;
-/** The other pages follow once the changes have stopped for a while. */
-const AFTER_THE_LAST_SAVE_MS = 45_000;
+/** The other pages follow once nothing has changed for this long. */
+const SETTLED_MS = 60_000;
+/** Or after this, when the changes never stop. */
+const AT_LATEST_MS = 10 * 60_000;
 
 const TRIP_PAGES = [
   routes.trip,
@@ -61,10 +66,9 @@ const inTheMenu = () =>
 
 /**
  * Keeps a copy of the household's trips on this device so they open with no
- * signal, and at once where it is slow. The copies are brought up to date
- * when a page opens and shortly after each change. A small note says when
- * there is no signal, when ticks made here are still to be sent, and when a
- * copy is on screen. Otherwise it says nothing.
+ * signal, and at once where it is slow. A small note says when there is no
+ * signal, when what was done here is still to be sent, and when a copy is on
+ * screen. Otherwise it says nothing.
  */
 export function OfflineCopy() {
   const { spaceKey, tripId } = useParams<{
@@ -72,7 +76,8 @@ export function OfflineCopy() {
     tripId?: string;
   }>();
   const search = useSearchParams();
-  const open = keptAs(usePathname(), search);
+  const pathname = usePathname();
+  const open = keptAs(pathname, search);
   const online = useConnected();
   // The copy was drawn before anybody asked for it, so it starts without this.
   const isTakenOver = useSyncExternalStore(
@@ -82,7 +87,13 @@ export function OfflineCopy() {
   );
   const asked = isTakenOver && search.has(SAVED_PARAM);
   const savedAt = useSavedAt(asked ? open : null);
-  const toSend = waitingIn(useTicks(spaceKey).ticks).length;
+  const ticks = waitingIn(useTicks(spaceKey).ticks).length;
+  const others = useSyncExternalStore(
+    followOutboxes,
+    () => countWaiting(spaceKey),
+    () => 0,
+  );
+  const toSend = ticks + others;
   const late = useLasting(toSend > 0, LATE_MS);
   const copy = useCopyShown();
   const isCopy = useLasting(copy !== null, COPY_SHOWN_MS);
@@ -104,50 +115,7 @@ export function OfflineCopy() {
   const isLate = online && copy !== null;
   useEffect(() => (isLate ? begin("copies") : undefined), [isLate]);
   const mayKeep = online && !asked && !isLate;
-  useEffect(() => {
-    if (!mayKeep) return;
-    // The open page first, then its trip, before any other trip. The worker
-    // finds the rest by their links, but some of these are linked only from
-    // panels that are still closed.
-    const pages = tripId
-      ? TRIP_PAGES.map((page) => page(spaceKey, tripId))
-      : [];
-    const keep = (only = false) =>
-      navigator.serviceWorker?.ready.then(({ active }) =>
-        tellWorker(
-          { type: "keep", open, pages: [...pages, ...inTheMenu()], only },
-          active,
-        ),
-      );
-    let soon = setTimeout(keep, AFTER_OPENING_MS);
-    let later: ReturnType<typeof setTimeout> | undefined;
-    const everything = () => {
-      clearTimeout(later);
-      later = undefined;
-      keep();
-    };
-    const changed = () => {
-      clearTimeout(soon);
-      clearTimeout(later);
-      soon = setTimeout(() => keep(true), AFTER_A_SAVE_MS);
-      later = setTimeout(everything, AFTER_THE_LAST_SAVE_MS);
-    };
-    // Putting the phone away is often the last thing before losing signal.
-    const leaving = () => {
-      if (later && document.visibilityState === "hidden") everything();
-    };
-    window.addEventListener(SAVED, changed);
-    window.addEventListener(CAUGHT_UP, changed);
-    document.addEventListener("visibilitychange", leaving);
-    return () => {
-      clearTimeout(soon);
-      // Moving on before the wait is over must not leave old copies behind.
-      if (later) everything();
-      window.removeEventListener(SAVED, changed);
-      window.removeEventListener(CAUGHT_UP, changed);
-      document.removeEventListener("visibilitychange", leaving);
-    };
-  }, [mayKeep, open, spaceKey, tripId]);
+  useKeeping({ mayKeep, open, spaceKey, tripId });
 
   if (!online) {
     return (
@@ -155,7 +123,7 @@ export function OfflineCopy() {
         No signal
         <span className="font-medium">
           {toSend > 0
-            ? `${ticksToSend(toSend)} later`
+            ? `${changesToSend(toSend)} later`
             : "Your trip is saved here"}
         </span>
       </Note>
@@ -166,7 +134,10 @@ export function OfflineCopy() {
       <Note icon={History}>
         Saved copy{savedAt && `, ${savedTime(savedAt)}`}
         {/* A full load on purpose: the copy must not be patched up. */}
-        <a href={open} className="-my-2 py-2 underline underline-offset-4">
+        <a
+          href={latestHref(pathname, search)}
+          className="-my-2 py-2 underline underline-offset-4"
+        >
           Show the latest
         </a>
       </Note>
@@ -180,12 +151,98 @@ export function OfflineCopy() {
       </Note>
     );
   }
-  if (late) return <Note icon={CloudUpload}>{ticksToSend(toSend)}</Note>;
+  if (late) return <Note icon={CloudUpload}>{changesToSend(toSend)}</Note>;
   return null;
 }
 
-const ticksToSend = (count: number) =>
-  `${count} ${count === 1 ? "tick" : "ticks"} to send`;
+/**
+ * Has the worker bring the copies up to date: the open page when it opens and
+ * right after a change, and the others once the changes have stopped, on
+ * whichever page that is.
+ */
+function useKeeping({
+  mayKeep,
+  open,
+  spaceKey,
+  tripId,
+}: {
+  mayKeep: boolean;
+  open: string;
+  spaceKey: string;
+  tripId: string | undefined;
+}) {
+  // The open page first, then its trip, before any other trip. The worker
+  // finds the rest by their links, but some of these are linked only from
+  // panels that are still closed.
+  const keep = useEffectEvent((when: KeepWhen) => {
+    const pages = tripId
+      ? TRIP_PAGES.map((page) => page(spaceKey, tripId))
+      : [];
+    navigator.serviceWorker?.ready.then(({ active }) =>
+      tellWorker(
+        { type: "keep", open, pages: [...pages, ...inTheMenu()], when },
+        active,
+      ),
+    );
+  });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each page anew
+  useEffect(() => {
+    if (!mayKeep) return;
+    let soon = setTimeout(() => keep("opened"), AFTER_OPENING_MS);
+    const changed = () => {
+      clearTimeout(soon);
+      soon = setTimeout(() => keep("saved"), AFTER_A_SAVE_MS);
+    };
+    window.addEventListener(SAVED, changed);
+    window.addEventListener(CAUGHT_UP, changed);
+    return () => {
+      clearTimeout(soon);
+      window.removeEventListener(SAVED, changed);
+      window.removeEventListener(CAUGHT_UP, changed);
+    };
+  }, [mayKeep, open]);
+
+  // This goes on from page to page.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each household anew
+  useEffect(() => {
+    if (!mayKeep) return;
+    let changedAt = 0;
+    // Until it has settled once, nobody knows what the last visit left behind.
+    let isOwed = true;
+    const settle = () => {
+      changedAt = 0;
+      isOwed = false;
+      keep("settled");
+    };
+    let later = setTimeout(settle, SETTLED_MS);
+    const changed = () => {
+      isOwed = true;
+      changedAt ||= Date.now();
+      const left = changedAt + AT_LATEST_MS - Date.now();
+      clearTimeout(later);
+      later = setTimeout(settle, Math.min(SETTLED_MS, left));
+    };
+    // Putting the phone away is often the last thing before losing signal.
+    const leaving = () => {
+      if (document.visibilityState !== "hidden" || !isOwed) return;
+      isOwed = false;
+      keep("leaving");
+    };
+    window.addEventListener(SAVED, changed);
+    window.addEventListener(CAUGHT_UP, changed);
+    document.addEventListener("visibilitychange", leaving);
+    return () => {
+      clearTimeout(later);
+      window.removeEventListener(SAVED, changed);
+      window.removeEventListener(CAUGHT_UP, changed);
+      document.removeEventListener("visibilitychange", leaving);
+    };
+  }, [mayKeep, spaceKey]);
+}
+
+const changesToSend = (count: number) =>
+  `${count} ${count === 1 ? "change" : "changes"} to send`;
 
 /** Longer than sending takes on an ordinary line, which needs no word. */
 const LATE_MS = 5000;

@@ -2,16 +2,16 @@ import "server-only";
 import {
   type Booking,
   clock,
+  type Found,
   sameBooking,
   wasAt,
 } from "@/features/confirmations/again";
 import { saysCancelled } from "@/features/confirmations/cancelled";
 import type { Around } from "@/features/confirmations/dates";
+import { findConfirmation, findPhone } from "@/features/confirmations/details";
 import { bookingLink } from "@/features/confirmations/links";
 import { markedBookings } from "@/features/confirmations/marked";
 import {
-  findConfirmation,
-  findPhone,
   plainText,
   type ReadPlan,
   readConfirmation,
@@ -19,8 +19,11 @@ import {
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 
-/** The most emails looked at in one check. */
-const MOST_EMAILS = 25;
+/** The most emails looked at in one check: a year of bookings for most. */
+const MOST_EMAILS = 50;
+
+/** Gmail turns away too many questions at once from one person. */
+const AT_ONCE = 10;
 
 /** Who booking confirmations usually come from. */
 const SENDERS = [
@@ -49,9 +52,25 @@ const SENDERS = [
   "alaskaair.com",
   "greyhound.com",
   "flixbus.com",
+  "megabus.com",
   "turo.com",
+  "hertz.com",
+  "avis.com",
+  "budget.com",
+  "enterprise.com",
+  "nationalcar.com",
+  "alamo.com",
+  "viator.com",
+  "getyourguide.com",
+  "fareharbor.com",
+  "klook.com",
+  "epicpass.com",
+  "vailresorts.com",
+  "ikonpass.com",
   "ticketmaster.com",
   "eventbrite.com",
+  "axs.com",
+  "seatgeek.com",
 ];
 
 /** What their subject lines usually say. */
@@ -141,9 +160,6 @@ const sameTime = (a: Booking, b: Booking) =>
 const samePlace = (a: Booking, b: Booking) =>
   a.title === b.title && a.day === b.day && sameTime(a, b);
 
-/** A plan found, and its time on the plan now when the email moves it. */
-export type Offered = ReadPlan & { was?: string };
-
 /**
  * The plans worth offering out of everything read: on the trip's days, each
  * booking once, in the order they happen. What is on the plan already is left
@@ -154,7 +170,7 @@ export function plansToOffer(
   read: ReadPlan[],
   around: Around,
   onThePlan: Booking[],
-): { fresh: Offered[]; already: number } {
+): { fresh: Found[]; already: number } {
   const onTrip = read.filter(
     (plan) =>
       plan.day !== null && plan.day >= around.from && plan.day <= around.to,
@@ -166,7 +182,7 @@ export function plansToOffer(
       ) === at,
   );
   const fresh = once
-    .flatMap((plan): Offered[] => {
+    .flatMap((plan): Found[] => {
       const there = onThePlan.filter((each) => sameBooking(plan, each));
       if (there.length === 0) return [plan];
       const was = there.map((each) => wasAt(each, plan));
@@ -351,14 +367,22 @@ export async function readBookingEmails(
     })}`,
     pass,
   );
-  const emails = await Promise.all(
-    (found.messages ?? []).map((message) =>
-      ask<{ payload?: GmailPart }>(
-        `${GMAIL}/${encodeURIComponent(message.id)}?format=full`,
-        pass,
-      ),
-    ),
-  );
+  const messages = found.messages ?? [];
+  const emails: { payload?: GmailPart }[] = [];
+  for (let at = 0; at < messages.length; at += AT_ONCE) {
+    emails.push(
+      ...(await Promise.all(
+        messages
+          .slice(at, at + AT_ONCE)
+          .map((message) =>
+            ask<{ payload?: GmailPart }>(
+              `${GMAIL}/${encodeURIComponent(message.id)}?format=full`,
+              pass,
+            ),
+          ),
+      )),
+    );
+  }
   return {
     ...readAll(
       emails.map((email) => email.payload ?? {}),

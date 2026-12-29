@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { townIn } from "@/features/day-list/town";
 import { mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
@@ -21,6 +22,7 @@ import { layOutRoute, legOn } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
 import { getSkyPlace } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import type { Stamp } from "@/lib/clock";
 import { eachDay } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -55,6 +57,9 @@ export async function getCheckout(
   tripId: string,
   { day, fromPacking }: { day?: string; fromPacking: boolean },
 ): Promise<CheckoutProps> {
+  // Asked before anything is read, and by each visit anew.
+  await io();
+  const readAt = new Date().toISOString();
   const [trip, stops, plans, links, items, ticks, people, bags, timings, now] =
     await Promise.all([
       getTrip(spaceKey, tripId),
@@ -122,6 +127,7 @@ export async function getCheckout(
     tripStart: trip.start_date,
     leaving,
     state: { items, ticks, packingHome: trip.repacking_since !== null },
+    readAt,
     said: ticks.filter(({ step }) => step !== null),
     worn: leavers.flatMap(({ pieces }) => pieces.map(({ id }) => id)),
     people: people.map(({ id, name }) => ({ id, name })),
@@ -140,7 +146,10 @@ export async function getCheckout(
     word: ride && rideWord(ride),
     scene: landOn(landsOf({ trip, stops, plans }), stay?.day ?? leaving.day)
       .scene,
-    sun: sunTimes(town ? await getSkyPlace(town) : null, leaving.day),
+    sun: sunTimes(
+      town ? await getSkyPlace(townFor(town, plans)) : null,
+      leaving.day,
+    ),
     building:
       (leaving.kind !== "start" && stay && planBuilding(stay)) || "house",
     directions: goingTo && directionsTo(goingTo),

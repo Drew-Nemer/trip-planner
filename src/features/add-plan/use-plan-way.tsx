@@ -6,11 +6,13 @@ import { addReadPlans } from "@/features/confirmations/actions";
 import type { ReadPlan } from "@/features/confirmations/read";
 import { looseTimeStart, readByAMeal } from "@/features/itinerary/loose-time";
 import { type KnownPlace, knownPlaces } from "@/features/places/known";
+import { useSuggestedPlaces } from "@/features/places/use-suggested";
 import { planObject } from "@/features/plan-panel/track";
+import { asLine } from "@/features/telling/spoken";
 import type { Activity } from "@/lib/database.types";
 import { addPlan, takeBack } from "./actions";
 import type { ShownDraft, Start } from "./adding";
-import { bookedDraft, bookingFrom, clockOf, picksFrom } from "./booking";
+import { bookedDraft, bookingFrom, picksFrom } from "./booking";
 import type { Around } from "./day-in-line";
 import {
   type BareNights,
@@ -23,8 +25,15 @@ import {
   readDraft,
   type When,
 } from "./draft";
+import { newPlanFrom } from "./new-plan";
 import { PlaceLine } from "./place-line";
-import { BookedChip, KindRow, PlaceChip, PlanChips } from "./plan-chips";
+import {
+  BookedChip,
+  KindRow,
+  PlaceChip,
+  PlanChips,
+  SuggestedPlaceChip,
+} from "./plan-chips";
 import type { Way } from "./way";
 import { hasOnePlace, placeInName, placeName } from "./where";
 import { addedWords, whenWords } from "./words";
@@ -90,7 +99,12 @@ export function usePlanWay({
 
   const draft: Draft = booking
     ? bookedDraft(booking, text, picks)
-    : readDraft(text, bare ? inBareNights(bare, picks) : picks, around, from);
+    : readDraft(
+        asLine(text),
+        bare ? inBareNights(bare, picks) : picks,
+        around,
+        from,
+      );
   const { day, when, length } = draft;
   const hasWords = draft.title !== "";
   const at = standsAt(when);
@@ -107,6 +121,22 @@ export function usePlanWay({
   const placeSays = placeName(draft, places);
   const placeIs = (draft.goesTo ? placeSays : draft.place?.says) ?? "";
 
+  const isOpenPlace = !booking && hasWords && hasOnePlace(draft) && !placeSays;
+  const { places: nearby, isLooking } = useSuggestedPlaces({
+    spaceKey,
+    tripId,
+    plan: isOpenPlace
+      ? { title: draft.title, category: draft.category, day: near, at }
+      : null,
+    plans: placed,
+    isListed: isPlacing,
+  });
+  const openPlaces = () => {
+    setPlaceText(placeText || placeIs);
+    setChoosing(false);
+    setPlacing(true);
+  };
+
   const save = async () => {
     if (booking) {
       const { added } = await addReadPlans(spaceKey, tripId, [
@@ -120,20 +150,7 @@ export function usePlanWay({
           }
         : { words: `${draft.title} was on your plan already` };
     }
-    const added = await addPlan(spaceKey, tripId, {
-      title: draft.title,
-      category: draft.category,
-      status: draft.status,
-      travel_mode: draft.travelMode,
-      goes_to: draft.goesTo,
-      location: draft.place?.choice.location ?? null,
-      point: draft.place?.point ?? null,
-      day,
-      ...clockOf(draft),
-      end_day: draft.until,
-      place_at: when && "part" in when ? looseTimeStart(when.part) : null,
-      beside: when && "by" in when ? when.by.says : null,
-    });
+    const added = await addPlan(spaceKey, tripId, newPlanFrom(draft));
     return {
       words: addedWords(draft),
       undo: () => takeBack(spaceKey, tripId, added),
@@ -184,16 +201,18 @@ export function usePlanWay({
           <BookedChip />
         ) : (
           hasWords &&
-          hasOnePlace(draft) && (
-            <PlaceChip
-              name={placeSays}
-              onOpen={() => {
-                setPlaceText(placeText || placeIs);
-                setChoosing(false);
-                setPlacing(true);
-              }}
+          hasOnePlace(draft) &&
+          (nearby.length > 0 || isLooking ? (
+            <SuggestedPlaceChip
+              place={nearby[0] ?? null}
+              onTake={() =>
+                setPicks((now) => ({ ...now, place: nearby[0].pick }))
+              }
+              onOpen={openPlaces}
             />
-          )
+          ) : (
+            <PlaceChip name={placeSays} onOpen={openPlaces} />
+          ))
         )}
       </>
     ),
@@ -263,7 +282,9 @@ export function usePlanWay({
         }}
         says={placeIs}
         text={placeText}
-        suggested={placeSays ? null : placeInName(draft)}
+        nearby={nearby}
+        isLooking={isLooking}
+        toFind={placeSays ? null : placeInName(draft)}
         onType={setPlaceText}
         onPick={(place) => {
           setPicks((now) => ({ ...now, place }));

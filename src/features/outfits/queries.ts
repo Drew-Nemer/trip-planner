@@ -1,7 +1,12 @@
 import "server-only";
 import { cache } from "react";
 import { byTime } from "@/features/itinerary/days";
-import type { Activity, Outfit, PackingItem } from "@/lib/database.types";
+import type {
+  Activity,
+  Outfit,
+  OutfitRow,
+  PackingItem,
+} from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { isWornIn, type Mark, shownChoice } from "./choices";
 import { nameOutfits } from "./name";
@@ -17,63 +22,62 @@ export type OutfitLinks = {
   activities: { outfit_id: string; activity_id: string }[];
 };
 
-/** A trip's outfits with their links, shared by the plan, packing and outfit pages. */
+/** An outfit as the database hands it over, with what hangs on it. */
+type WithLinks = OutfitRow & {
+  outfit_items: (OutfitLinks["items"][number] & {
+    packing_items: Pick<
+      PackingItem,
+      "id" | "name" | "category" | "slot" | "created_at"
+    >;
+  })[];
+  outfit_activities: (OutfitLinks["activities"][number] & {
+    activities: Pick<
+      Activity,
+      "id" | "title" | "day" | "start_time" | "place_at" | "created_at"
+    >;
+  })[];
+};
+
+/**
+ * A trip's outfits with their links, shared by the plan, packing and outfit
+ * pages. Nearly every page waits for this, so it is one question to the
+ * database. The plans and pieces are there for an outfit without a name,
+ * which is called after them.
+ */
 export const getOutfitLinks = cache(
   async (spaceKey: string, tripId: string): Promise<OutfitLinks> => {
-    const client = db(spaceKey);
     const rows = unwrap(
-      await client
+      await db(spaceKey)
         .from("outfits")
-        .select("*")
+        .select(
+          `*,
+          outfit_items(outfit_id, packing_item_id, choices,
+            packing_items(id, name, category, slot, created_at)),
+          outfit_activities(outfit_id, activity_id,
+            activities(id, title, day, start_time, place_at, created_at))`,
+        )
         .eq("trip_id", tripId)
-        .order("created_at"),
+        .order("created_at")
+        .overrideTypes<WithLinks[], { merge: false }>(),
     );
-    if (rows.length === 0) return { outfits: [], items: [], activities: [] };
-    const ids = rows.map((outfit) => outfit.id);
-    const [items, activities] = await Promise.all([
-      client
-        .from("outfit_items")
-        .select("outfit_id, packing_item_id, choices")
-        .in("outfit_id", ids)
-        .then(unwrap),
-      client
-        .from("outfit_activities")
-        .select("outfit_id, activity_id")
-        .in("outfit_id", ids)
-        .then(unwrap),
-    ]);
-    const links = { items, activities };
-    const nameless = new Set(
-      rows.filter((outfit) => !outfit.name).map((outfit) => outfit.id),
+    const outfits = rows.map(
+      ({ outfit_items, outfit_activities, ...outfit }) => outfit,
     );
-    if (nameless.size === 0) {
-      return { outfits: nameOutfits(rows, links, [], []), ...links };
-    }
-    // Only an outfit without a name needs its plans and pieces to be called
-    // something, so only those are looked up.
-    const [plans, pieces] = await Promise.all([
-      client
-        .from("activities")
-        .select("id, title, day, start_time, place_at, created_at")
-        .in(
-          "id",
-          activities
-            .filter((link) => nameless.has(link.outfit_id))
-            .map((link) => link.activity_id),
-        )
-        .then(unwrap),
-      client
-        .from("packing_items")
-        .select("id, name, category, slot")
-        .in(
-          "id",
-          items
-            .filter((link) => nameless.has(link.outfit_id))
-            .map((link) => link.packing_item_id),
-        )
-        .then(unwrap),
-    ]);
-    return { outfits: nameOutfits(rows, links, plans, pieces), ...links };
+    // The same order as on the packing list, whatever was changed last.
+    const worn = rows
+      .flatMap((row) => row.outfit_items)
+      .sort(
+        ({ packing_items: a }, { packing_items: b }) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+      );
+    const wornFor = rows.flatMap((row) => row.outfit_activities);
+    const links = {
+      items: worn.map(({ packing_items, ...link }) => link),
+      activities: wornFor.map(({ activities, ...link }) => link),
+    };
+    const plans = wornFor.map(({ activities }) => activities);
+    const pieces = worn.map(({ packing_items }) => packing_items);
+    return { outfits: nameOutfits(outfits, links, plans, pieces), ...links };
   },
 );
 

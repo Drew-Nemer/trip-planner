@@ -1,4 +1,5 @@
-export type StampAnswer = { stamp: string };
+/** What the household looks like now, and what the pages of each trip do. */
+export type StampAnswer = { stamp: string; trips: Record<string, string> };
 
 /** How long a phone waits for the few letters of a stamp. */
 const PATIENCE_MS = 10_000;

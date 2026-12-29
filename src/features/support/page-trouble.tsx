@@ -35,8 +35,8 @@ export function PageTrouble({
     spaceKey?: string;
     tripId?: string;
   }>();
-  const kept = keptAs(pathname, useSearchParams());
-  const saved = useSavedAt(kept);
+  const search = useSearchParams();
+  const saved = useSavedAt(keptAs(pathname, search));
   const seen = useSeenTrip(tripId);
   const [trying, setTrying] = useState<"no" | "now" | "failed">("no");
   // The timer must call the newest one without starting over each time.
@@ -99,7 +99,7 @@ export function PageTrouble({
   );
   const copy = saved && (
     <a
-      href={savedHref(kept)}
+      href={savedHref(pathname, search)}
       className={savedFirst ? SCENE_BUTTON : SCENE_QUIET}
     >
       Open the copy from {savedTime(saved)}

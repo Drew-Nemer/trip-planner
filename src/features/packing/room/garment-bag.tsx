@@ -4,6 +4,7 @@ import { type CSSProperties, Fragment } from "react";
 import type { PackingItem } from "@/lib/database.types";
 import { placed, Spread } from "./bag-inside";
 import type { Inside } from "./lay";
+import { lieIn } from "./packed";
 import { pileOf } from "./piles";
 import styles from "./room.module.css";
 
@@ -25,6 +26,7 @@ const POCKETS: { shoes: Place; small: Place } = {
     wide: { x: 385, y: 502, width: 212, height: 130, scale: 1.7 },
   },
 };
+const IN_POCKETS = ["shoes", "small"] as const;
 /** How far the mesh reaches around what is in a pocket. */
 const HEM = 4;
 
@@ -50,6 +52,7 @@ function partOf(item: PackingItem): "rail" | "shoes" | "small" {
  */
 export function InGarmentBag({
   things,
+  onMore,
   ...shared
 }: { things: PackingItem[] } & Pick<
   Parameters<typeof Spread>[0],
@@ -57,10 +60,21 @@ export function InGarmentBag({
 >) {
   const inPart = (part: ReturnType<typeof partOf>) =>
     things.filter((item) => partOf(item) === part);
+  // A pocket has no room to say what it hides, so the rail counts that too.
+  const hidden = IN_POCKETS.flatMap(
+    (part) => lieIn(POCKETS[part].tall, inPart(part)).hidden,
+  );
   return (
     <>
-      <Spread hangs things={inPart("rail")} floors={RAIL} {...shared} />
-      {(["shoes", "small"] as const).map((part) => (
+      <Spread
+        hangs
+        things={inPart("rail")}
+        floors={RAIL}
+        elsewhere={hidden.length}
+        onMore={onMore}
+        {...shared}
+      />
+      {IN_POCKETS.map((part) => (
         <Fragment key={part}>
           <span className={styles.pocket}>
             <Spread things={inPart(part)} floors={POCKETS[part]} {...shared} />

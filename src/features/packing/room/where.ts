@@ -1,9 +1,16 @@
 import type { PackingCategory, PackingItem } from "@/lib/database.types";
-import { type BagKind, type BagOnTrip, goesInBag, readKind } from "../bags";
+import {
+  type BagKind,
+  type BagOnTrip,
+  goesInBag,
+  isOrganizer,
+  readKind,
+} from "../bags";
 import { guessCategory } from "../categories";
+import { inNoBag } from "../group";
 import type { QuickItem } from "../quick-add";
 import { typedAs } from "../starters";
-import { kindOf } from "../words";
+import { kindOf, nameKey } from "../words";
 
 const WASHING: readonly PackingCategory[] = ["toiletries", "beauty", "health"];
 
@@ -76,6 +83,62 @@ export function guessBag<Some extends Place>(
         Number(b.bag.person_id !== null) - Number(a.bag.person_id !== null),
     );
   return best?.bag ?? open;
+}
+
+/**
+ * What is in no bag and could go in this one, so its bag still has to be
+ * chosen. It is there when it is ticked, too: something can be ready before
+ * anyone knows what to put it in.
+ */
+export function waitsFor(
+  bag: BagOnTrip,
+  items: PackingItem[],
+  bags: BagOnTrip[],
+): PackingItem[] {
+  const guess = guessIn(bag, bags);
+  return inNoBag(items, bags).filter((item) =>
+    // A small bag only asks for what such a bag is for.
+    isOrganizer(bag)
+      ? guess(item)?.id === bag.id
+      : !bag.person_id || !item.person_id || item.person_id === bag.person_id,
+  );
+}
+
+type Named = Pick<PackingItem, "name" | "person_id">;
+
+/** The bag a thing is most likely for, seen from an open one, if any is. */
+function guessIn(bag: BagOnTrip, bags: BagOnTrip[]) {
+  const around = bags.find((one) => one.id === bag.inside) ?? null;
+  const open = isOrganizer(bag) ? around : bag;
+  return ({ name, person_id }: Named) =>
+    guessBag(name, open, bags, person_id ?? bag.person_id);
+}
+
+/** Where a thing without a bag goes from an open one. */
+export function placeIn(bag: BagOnTrip, bags: BagOnTrip[]) {
+  const guess = guessIn(bag, bags);
+  return (item: Named) => guess(item) ?? bag;
+}
+
+/**
+ * The bag a thing is in already, when it is typed once more to make it two.
+ * It is only moved for a bag that was opened or picked, never by a guess.
+ */
+export function staysIn<Some extends Place>(
+  name: string,
+  open: Some | null,
+  bags: Some[],
+  items: Pick<PackingItem, "name" | "person_id" | "bag_id">[],
+  who: string | null,
+): Some | undefined {
+  const same = items.find(
+    (item) =>
+      item.bag_id !== null &&
+      item.person_id === who &&
+      nameKey(item.name) === nameKey(name) &&
+      (!open || item.bag_id === open.id),
+  );
+  return same && bags.find((one) => one.id === same.bag_id);
 }
 
 /** The things of one line by the bag each goes in, ready to be saved. */

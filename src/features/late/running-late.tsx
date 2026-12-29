@@ -28,6 +28,7 @@ import {
   tightWords,
   troubleWords,
 } from "./late-words";
+import { RUNNING_LATE_ID } from "./open";
 
 const MINUTES = [10, 15, 20, 30, 45, 60];
 const USUAL = 15;
@@ -44,8 +45,9 @@ type Today = {
 /** The button for it, there only while they can be late for something. */
 export function RunningLate({
   nowOnServer,
+  short = false,
   ...today
-}: Today & { nowOnServer: Stamp }) {
+}: Today & { nowOnServer: Stamp; short?: boolean }) {
   const clock = useNow(nowOnServer);
   const { isThere, open, panel } = usePanel();
   if (!clock) return null;
@@ -54,12 +56,21 @@ export function RunningLate({
   return (
     <>
       <button
+        id={RUNNING_LATE_ID}
         type="button"
         onClick={open}
+        aria-label={short ? "Running late?" : undefined}
         className="glass-strong press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-bold whitespace-nowrap text-foreground"
       >
         <AlarmClock className="size-4.5" strokeWidth={2.2} aria-hidden />
-        Running late?
+        {short ? (
+          <>
+            <span className="min-[900px]:hidden">Late?</span>
+            <span className="max-[899.9px]:hidden">Running late?</span>
+          </>
+        ) : (
+          "Running late?"
+        )}
       </button>
       {isThere && (
         <SheetPanel title="Running late" {...panel}>

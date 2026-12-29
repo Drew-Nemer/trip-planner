@@ -51,11 +51,13 @@ const at = (x: number, y: number) =>
 export const showsTonight = (day: TripDay, over: boolean, now: Now | null) =>
   day.tonight !== null && !over && !(now && day.day < now.today);
 
-/** Which outfit she has on: the heading plan's, or the one nearest to it. */
-const outfitOn = ({ heading, before, after }: Moment) =>
-  heading?.outfit ??
-  before.findLast((stop) => stop.outfit)?.outfit ??
-  after.find((stop) => stop.outfit)?.outfit;
+/** The plan she is dressed for: the heading one, or the nearest with a look. */
+const dressedFor = ({ heading, before, after }: Moment) =>
+  heading?.outfit
+    ? heading
+    : (before.findLast((stop) => stop.outfit) ??
+      after.find((stop) => stop.outfit));
+const outfitOn = (moment: Moment) => dressedFor(moment)?.outfit;
 
 /** What she has on. */
 export function wornOn(
@@ -134,6 +136,8 @@ export function DayPage({
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
   const look = wornOn(moment, looks);
+  // In a dress under "Drive up" it has to say that the dress is for later.
+  const ahead = after.find((stop) => stop === dressedFor(moment));
   const spare = { x: stand.x - index * DAY, y: stand.y };
   const earlier = before.slice(before.length - shape.before.length);
   const later: (Stop | "tonight")[] = after.slice(0, shape.after.length);
@@ -188,7 +192,11 @@ export function DayPage({
               className="block cursor-pointer text-left"
             >
               {moment.meanwhile && (
-                <p className={styles.lines}>{moment.meanwhile}</p>
+                <p className={cn(styles.lines, "flex whitespace-pre")}>
+                  {!moment.meanwhile.until && "Now: "}
+                  <span className="truncate">{moment.meanwhile.name}</span>
+                  {moment.meanwhile.until && ` until ${moment.meanwhile.until}`}
+                </p>
               )}
               <h2 className={cn(styles.name, "as-typed font-display text-4xl")}>
                 {heading.name}
@@ -218,7 +226,7 @@ export function DayPage({
             </>
           )}
         </div>
-        {late && <div className="mt-2">{late}</div>}
+        {late && <div className={styles.late}>{late}</div>}
       </div>
 
       {earlier.map((stop, i) => (
@@ -331,7 +339,13 @@ export function DayPage({
             // Nobody has to wait for another page: `TapAnswer` need not know.
             event.nativeEvent.stopImmediatePropagation();
           }}
-        />
+        >
+          {heading && look && ahead?.time && (
+            <span aria-hidden className={styles.toChoose} data-chosen="">
+              For {formatTime(ahead.time)}
+            </span>
+          )}
+        </Link>
       ) : (
         <ToLook
           plan={heading.plan}

@@ -16,7 +16,14 @@ import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
 import { useNow } from "@/components/use-now";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { BASE_CLOTHES, type Look } from "@/features/board/stops";
+import { useCanOffer } from "@/features/here/choice";
+import { type FoundFacts, wantsHere } from "@/features/here/found";
+import { useHere } from "@/features/here/use-here";
 import { stampOf } from "@/features/itinerary/over";
+import { sayReached } from "@/features/leaving/kept-taps";
+import type { Said } from "@/features/leaving/steps";
+import type { Reach } from "@/features/leaving/taps";
+import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
 import type { MenuProps } from "@/features/navigation/trip-menus";
@@ -66,6 +73,7 @@ import { NeedsPile } from "./needs-pile";
 import { GROUND_OF } from "./places";
 import { useDays } from "./use-days";
 import { useDresser, type Wardrobe } from "./use-dresser";
+import { useFound } from "./use-found";
 
 /** One person's trip: what they go to, what they wear, what they pack. */
 export type Traveller = {
@@ -86,6 +94,9 @@ export type Traveller = {
 /** What the page knows of all that may need them, for `needsOf`. */
 export type Needing = {
   leavings: LeavingNeed[];
+  /** What was said already, such as "checked in", and when that was read. */
+  said: Said[];
+  readAt: string;
   todos: Todo[];
   /** How many things there are to check before they go. */
   checks: number;
@@ -231,10 +242,44 @@ export function Days({
   );
 
   const forecast = useArrived(needing.forecast);
+  const said = useSaid({
+    spaceKey,
+    tripId: trip.id,
+    readAt: needing.readAt,
+    said: needing.said,
+  });
+  const onSay = useCallback(
+    (reach: Reach) => sayReached(spaceKey, trip.id, reach),
+    [spaceKey, trip.id],
+  );
+  const townOn = useCallback(
+    (day: string) => places.find(({ to }) => day <= to)?.name ?? undefined,
+    [places],
+  );
+  // Where this phone is stays in here: it is only compared, never kept.
+  const findable = useMemo(
+    (): FoundFacts | null =>
+      clock && {
+        plans,
+        leavings: needing.leavings,
+        said,
+        now: stampOf(clock.now),
+        where: clock.where,
+        townOn,
+      },
+    [clock, plans, needing.leavings, said, townOn],
+  );
+  const here = useHere(
+    useMemo(() => findable !== null && wantsHere(findable), [findable]),
+  );
+  useFound({ tripId: trip.id, here, facts: findable, onSay });
+  const canOffer = useCanOffer();
+
   const needs = useMemo(() => {
     if (!clock) return [];
     return needsOf({
       ...needing,
+      said,
       trip,
       now: clock.now,
       where: clock.where,
@@ -243,20 +288,26 @@ export function Days({
       today:
         moments[days.findIndex(({ day }) => day === clock.now.today)] ?? null,
       leavingHref: (day) => routes.leaving(spaceKey, trip.id, { day }),
-      townOn: (day) => places.find(({ to }) => day <= to)?.name ?? undefined,
+      townOn,
       weather: weatherSoon(forecast, stampOf(clock.now)),
+      here,
+      canLocate: canOffer && !wide,
     });
   }, [
     clock,
     needing,
+    said,
     trip,
     who,
     looks,
     moments,
     days,
     spaceKey,
-    places,
+    townOn,
     forecast,
+    here,
+    canOffer,
+    wide,
   ]);
 
   /** Which place each day is spent in. */
@@ -590,6 +641,7 @@ export function Days({
             sideBySide={wide}
             isAway={isAway}
             onPack={(itemId, packed) => tick([itemId], packed, "out")}
+            onSay={onSay}
           />
         )}
         {inPlace && (

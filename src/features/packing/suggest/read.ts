@@ -12,8 +12,9 @@ import {
   getRouteForecast,
   getUsualWeather,
 } from "@/features/weather/forecast";
+import { townFor } from "@/features/weather/town-for";
 import { saidGoers } from "@/features/who-goes/who-goes";
-import type { Trip } from "@/lib/database.types";
+import type { PackingItem, Stop, Trip } from "@/lib/database.types";
 import { eachDay } from "@/lib/dates";
 import { db, unwrap } from "@/lib/db";
 import {
@@ -57,7 +58,7 @@ async function gather(spaceKey: string, tripId: string): Promise<TripFacts> {
   const [skies, abroad, earlier] = await Promise.all([
     Promise.all(
       layOutRoute(stops, days).map(({ stop, from, to }) =>
-        skyOver(stop.place, from, to),
+        skyOver(townFor(stop.place, plans), from, to),
       ),
     ),
     Promise.all([...new Set(places)].map(ifAbroad)),
@@ -121,39 +122,34 @@ const townOf = (place: string) => place.split(",")[0].trim();
 /** The last trips say enough about what someone usually takes. */
 const TRIPS_BACK = 3;
 
+/** An earlier trip with what went along, and where it went. */
+type EarlierTrip = {
+  packing_items: Pick<PackingItem, "name" | "person_id">[];
+  stops: Stop[];
+};
+
 async function readEarlier(spaceKey: string, trip: Trip): Promise<Earlier[]> {
-  const client = db(spaceKey);
   const today = new Date().toISOString().slice(0, 10);
   const trips = unwrap(
-    await client
+    await db(spaceKey)
       .from("trips")
-      .select("id")
+      .select("packing_items(name, person_id), stops(*)")
       .lt("start_date", trip.start_date)
       // A trip still to come says what is planned, not what was taken.
       .lte("start_date", today)
-      .order("start_date", { ascending: false })
-      .limit(TRIPS_BACK),
-  );
-  if (trips.length === 0) return [];
-  const ids = trips.map(({ id }) => id);
-  const [items, stops] = await Promise.all([
-    client
-      .from("packing_items")
-      .select("name, person_id, trip_id")
-      .in("trip_id", ids)
       // What was bought on the way is not what was packed.
-      .eq("home_only", false)
-      .then(unwrap),
-    client.from("stops").select("*").in("trip_id", ids).then(unwrap),
-  ]);
-  return ids.flatMap((id) => {
-    const [first] = inOrder(stops.filter((stop) => stop.trip_id === id));
-    return items
-      .filter((item) => item.trip_id === id)
-      .map(({ name, person_id }) => ({
-        name,
-        person_id,
-        town: first ? townOf(first.place) : null,
-      }));
+      .eq("packing_items.home_only", false)
+      .order("start_date", { ascending: false })
+      .limit(TRIPS_BACK)
+      .overrideTypes<EarlierTrip[], { merge: false }>(),
+  );
+  return trips.flatMap(({ packing_items, stops }) => {
+    const [first] = inOrder(stops);
+    const town = first ? townOf(first.place) : null;
+    return packing_items.map(({ name, person_id }) => ({
+      name,
+      person_id,
+      town,
+    }));
   });
 }

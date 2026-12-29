@@ -12,6 +12,7 @@ import {
   MOST_STANDING,
   SKY_BAR,
   SKY_SOFT,
+  SKY_TO_GET,
   SKY_WRONG,
   STANDING_ROOM,
 } from "./row-style";
@@ -87,7 +88,7 @@ export function PlanBar({
         id={plan.id}
         className={`press flex w-full cursor-pointer items-center gap-2.5 py-1.5 pl-2.25 text-left ${SKY_BAR} ${room} ${
           dressed ? "min-h-18" : "min-h-13.5"
-        } ${maybe ? "border-[1.5px] border-dashed border-[#302c7c]/60" : ""}`}
+        } ${maybe ? "border-[1.5px] border-dashed border-[#302c7c]/60!" : ""}`}
       >
         <PlanImage
           planId={plan.id}
@@ -157,7 +158,7 @@ export function PlanBar({
           {/* A ticket in hand needs nothing more, so only a missing one shows. */}
           {toGet && (
             <span
-              className={`as-typed line-clamp-2 text-[0.845rem] leading-[1.125rem] font-bold ${SKY_WRONG} ${GONE}`}
+              className={`as-typed line-clamp-2 text-[0.845rem] leading-[1.125rem] font-bold ${SKY_TO_GET} ${GONE}`}
             >
               {plan.entry} to get
             </span>

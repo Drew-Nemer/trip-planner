@@ -1,23 +1,34 @@
 import {
   isOver,
   type Look,
+  leftBehind,
   minutesOf,
   type Now,
   PACK_WITHIN,
   type Stop,
   type ToPack,
 } from "@/features/board/stops";
+import {
+  type Fix,
+  isAt,
+  isAway,
+  minutesLeft,
+  pinOf,
+} from "@/features/here/fix";
 import { isTimeIn } from "@/features/itinerary/kinds";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import { stampOf } from "@/features/itinerary/over";
+import { idOf, type Question, questionAt } from "@/features/leaving/asking";
 import { type Leaving, leavingAt } from "@/features/leaving/leavings";
+import type { Reached, Said } from "@/features/leaving/steps";
 import type { Where } from "@/features/now/where";
 import { paintFor } from "@/features/outfits/croquis/croquis";
 import { slotByName } from "@/features/outfits/garments";
 import { whatFor } from "@/features/reminders/wording";
-import { formatDrive, isTheJourney } from "@/features/travel/timing";
+import { pointOf } from "@/features/travel/between";
+import { formatDrive, isTheJourney, origins } from "@/features/travel/timing";
 import type { WeatherSoon } from "@/features/weather/soon";
-import { minutesTo, type Stamp, stampAt } from "@/lib/clock";
+import { addMinutes, minutesTo, type Stamp, stampAt } from "@/lib/clock";
 import type { Activity, Todo, Trip } from "@/lib/database.types";
 import {
   addDays,
@@ -41,6 +52,10 @@ export type NeedAct =
   | { does: "place" }
   | { does: "pack"; piece: ToPack }
   | { does: "todo"; id: string }
+  /** Yes, they are: checked in, checked out or there. `words` say it back. */
+  | { does: "say"; plan: string; step: Reached; day: string; words: string }
+  /** Lets the phone say so by itself from now on. */
+  | { does: "locate" }
   /** These open something. The card goes once that settles it. */
   | { does: "go"; href: string }
   | { does: "map"; href: string }
@@ -61,6 +76,13 @@ export type Need = {
   /** The word on the black button. */
   button: string;
   act: NeedAct;
+  /**
+   * It comes up once. Put off, with this word in place of "Later", or opened,
+   * it is gone.
+   */
+  once?: string;
+  /** The card that waits for as long as this one is there. */
+  insteadOf?: string;
 };
 
 /** A day of leaving, with how the check for it stands. */
@@ -86,6 +108,8 @@ export type NeedFacts = {
   /** What the day is about right now, for the clothes the weather asks after. */
   today: Moment | null;
   leavings: LeavingNeed[];
+  /** What was said already: checked in, on board, there. */
+  said: Said[];
   /** Where the check for a day of leaving opens. */
   leavingHref: (day: string) => string;
   /** The town each day is spent in, for the map. */
@@ -95,6 +119,10 @@ export type NeedFacts = {
   checks: number;
   hasPlace: boolean;
   weather: WeatherSoon | null;
+  /** Where this phone is, if they turned that on. It never leaves the phone. */
+  here?: Fix | null;
+  /** Nobody was asked about that yet, on a phone that can. */
+  canLocate?: boolean;
 };
 
 /** "Leave by" shows up this long before, and goes in front from here on. */
@@ -142,6 +170,112 @@ const placeOf = ({ location, title }: Activity) => {
   return said && !/^\d/.test(said) ? said : title;
 };
 
+const ASKS: Record<Question["step"], { title: string; words: string }> = {
+  "check-in": { title: "Checked in?", words: "Checked in" },
+  "check-out": { title: "Checked out?", words: "Checked out" },
+  here: { title: "Are you there?", words: "You’re there" },
+};
+
+const nameOf = (plan: Activity) =>
+  plan.category === "lodging" ? leftBehind(plan) : plan.title;
+
+/** What the phone found out by itself, as in "Checked in: Pine Lodge". */
+export const foundWords = ({ step, plan }: Question) =>
+  `${ASKS[step].words}: ${nameOf(plan)}`;
+
+const cardOfLeaving = (day: string) => `leaving-${day}`;
+
+/** "Checked in?" and the like, one at a time. See `questionAt`. */
+function ask({ who, leavings, said, now, where }: NeedFacts): Need[] {
+  const at = stampOf(now);
+  const question = questionAt({
+    plans: who.plans,
+    leavings,
+    said,
+    now: at,
+    where,
+  });
+  if (!question) return [];
+  const { step, plan, day } = question;
+  const { title, words } = ASKS[step];
+  const line = {
+    // What the desk asks for.
+    "check-in": plan.confirmation && `code ${plan.confirmation}`,
+    "check-out": plan.end_time && `out by ${formatTime(plan.end_time)}`,
+    here:
+      plan.category === "travel"
+        ? plan.end_time && `due ${formatTime(plan.end_time)}`
+        : plan.start_time && formatTime(plan.start_time),
+  }[step];
+  return [
+    {
+      id: idOf(question),
+      first: true,
+      // Behind what is as pressing, such as when to leave.
+      at: stampAt(day, "23:59"),
+      title,
+      line: [nameOf(plan), line].filter(Boolean).join(", "),
+      picture: { of: "plan", plan },
+      button: "Yes",
+      act: { does: "say", plan: plan.id, step, day, words },
+      once: "Not yet",
+      insteadOf: step === "check-out" ? cardOfLeaving(day) : undefined,
+    },
+  ];
+}
+
+/** The note they kept for a stay, with the Wi-Fi or the room, once they are in. */
+function stayNote({ who, said, now }: NeedFacts): Need[] {
+  const stay = who.plans.find(
+    ({ id, day, notes }) =>
+      day === now.today &&
+      notes?.trim() &&
+      said.some(
+        ({ step, plan_id, leave_on }) =>
+          step === "check-in" && plan_id === id && leave_on === day,
+      ),
+  );
+  if (!stay) return [];
+  return [
+    {
+      id: `note-${stay.id}`,
+      first: true,
+      at: stampAt(now.today, "23:59"),
+      title: `Your note for ${leftBehind(stay)}`,
+      line: stay.notes?.trim().replace(/\s*\n\s*/g, ", ") ?? null,
+      picture: { of: "plan", plan: stay },
+      button: "Open",
+      act: { does: "open", plan: stay.id },
+      once: "Got it",
+    },
+  ];
+}
+
+/**
+ * Once, after the first of those they answered: the phone can do this by
+ * itself. Whichever button it is, it never comes back.
+ */
+const offer = ({ canLocate, said, now }: NeedFacts): Need[] =>
+  canLocate &&
+  said.some(
+    ({ step, leave_on }) =>
+      leave_on === now.today && step !== null && step in ASKS,
+  )
+    ? [
+        {
+          id: "locate",
+          first: true,
+          at: stampAt(now.today, "23:59"),
+          title: "Mark arrivals by itself?",
+          line: "Your location stays on this phone",
+          picture: { of: "thing", thing: "signpost" },
+          button: "Turn on",
+          act: { does: "locate" },
+          once: "No thanks",
+        },
+      ]
+    : [];
+
 const isAhead = ({ plan }: Stop) =>
   plan.status !== "idea" && plan.status !== "skipped" && plan.status !== "done";
 
@@ -172,7 +306,8 @@ const place = ({ hasPlace, now }: NeedFacts): Need[] =>
       ];
 
 /** The check before leaving a place, and what goes in the evening before. */
-function leaving({ leavings, leavingHref, now }: NeedFacts): Need[] {
+function leaving(facts: NeedFacts): Need[] {
+  const { leavings, leavingHref, now, said } = facts;
   const known = leavingAt(leavings, stampOf(now));
   const found = leavings.find(({ day }) => day === known?.leaving.day);
   if (!known || !found || found.done) return [];
@@ -200,15 +335,24 @@ function leaving({ leavings, leavingHref, now }: NeedFacts): Need[] {
     ];
   }
   const at = stampAt(day, by ?? "12:00");
+  const isOut = said.some(
+    (one) => one.step === "check-out" && one.leave_on === day,
+  );
+  // Nobody looks under the bed from the train.
+  if (isOut && isFarFromRoom(facts, day)) return [];
+  const outBy =
+    by && `${kind === "start" ? "Leave" : "Out"} by ${formatTime(by)}`;
   return [
     {
-      id: `leaving-${day}`,
+      id: cardOfLeaving(day),
       first: by !== null && minutesTo(stampOf(now), at) <= OUT_FIRST,
       at,
-      title: from ? `Leaving ${from}` : "Time to pack up",
-      line: by
-        ? `${kind === "start" ? "Leave" : "Out"} by ${formatTime(by)}`
-        : null,
+      title: isOut
+        ? "Nothing left behind?"
+        : from
+          ? `Leaving ${from}`
+          : "Time to pack up",
+      line: isOut ? from : outBy,
       picture,
       button: "Last look",
       act,
@@ -216,14 +360,56 @@ function leaving({ leavings, leavingHref, now }: NeedFacts): Need[] {
   ];
 }
 
+function isFarFromRoom({ here, who, townOn }: NeedFacts, day: string) {
+  const room = who.plans.find(
+    ({ category, end_day }) => category === "lodging" && end_day === day,
+  );
+  const pin = room && pinOf(room, townOn(room.day));
+  return Boolean(here && pin && isAway(here, pin));
+}
+
+/** Farther off than the plan thought by this much, they have to go sooner. */
+const FARTHER = 10;
+/** With this much of the way still to go, they have not set off. */
+const HAS_NOT_LEFT = 0.9;
+
+/** What being where they are says about the way to the next plan. */
+function wayFrom({ here, where, who, townOn }: NeedFacts) {
+  const { next, on } = where;
+  if (!here || !next?.timing) return null;
+  const { plan, timing } = next;
+  const to = pinOf(plan, townOn(plan.day));
+  // On the road or on the train they are on their way, however far it still is.
+  if (!to || here.moving) return null;
+  if (on.some((one) => one.plan.category === "travel")) return null;
+  if (isAt(here, to)) return { isThere: true, minutes: 0, isStill: false };
+  const from = origins(who.plans).get(plan.id);
+  const minutes = minutesLeft(here, to, timing, from ? pointOf(from) : null);
+  if (minutes === null) return null;
+  const isStill = minutes >= timing.travelMinutes * HAS_NOT_LEFT;
+  return { isThere: false, minutes, isStill };
+}
+
 /** When to set off for the next plan, from two hours before it. */
-function leave({ where, now, townOn }: NeedFacts): Need[] {
+function leave(facts: NeedFacts): Need[] {
+  const { where, now, townOn, said } = facts;
   const { next, step } = where;
-  if (!next?.leaveAt || next.isCheckOut || step === "on-the-way") return [];
-  const { plan, leaveAt, timing } = next;
+  if (!next?.leaveAt || next.isCheckOut) return [];
+  const way = wayFrom(facts);
+  // By the clock they are on their way. The phone may know that they aren't.
+  if (way?.isThere || (step === "on-the-way" && !way?.isStill)) return [];
+  const { plan, timing } = next;
+  // Early, and already there.
+  if (said.some((one) => one.plan_id === plan.id && one.leave_on === plan.day))
+    return [];
+  const planned = timing?.travelMinutes ?? 0;
+  const farther = way ? way.minutes - planned : 0;
+  const isFarther = farther >= FARTHER;
+  const leaveAt = isFarther ? addMinutes(next.leaveAt, -farther) : next.leaveAt;
   const left = minutesTo(stampOf(now), leaveAt);
   if (left > LEAVE_WITHIN) return [];
   const pressing = left <= LEAVE_FIRST;
+  const minutes = isFarther && way ? way.minutes : planned;
   const journey = isTheJourney(plan);
   const to = journey
     ? (plan.arrives_at ?? plan.location)
@@ -235,11 +421,14 @@ function leave({ where, now, townOn }: NeedFacts): Need[] {
       first: pressing,
       // Packing for it comes before going there.
       at: next.at,
-      title: `Leave by ${formatTime(leaveAt.slice(11, 16))}`,
+      title:
+        way?.isStill && left <= 0
+          ? "Time to go"
+          : `Leave by ${formatTime(leaveAt.slice(11, 16))}`,
       line:
-        journey || !timing?.travelMinutes
+        journey || !minutes
           ? plan.title
-          : `${formatDrive(timing.travelMinutes)} to ${placeOf(plan)}`,
+          : `${isFarther ? `About ${formatDrive(minutes)} from here` : formatDrive(minutes)} to ${placeOf(plan)}`,
       picture: { of: "thing", thing: "clock" },
       ...(to
         ? {
@@ -297,8 +486,12 @@ function pack(facts: NeedFacts): Need[] {
     if (!missing?.length) continue;
     const minutes = stop.time ? minutesOf(stop.time) : undefined;
     const when = dayWords(stop.day, now.today, minutes);
-    // "For dinner tonight", but "For dinner, May 14".
-    const line = `${capital(whatFor(stop.plan))}${/\d/.test(when) ? "," : ""} ${when}`;
+    const what = whatFor(stop.plan);
+    // "To drive up Friday" would read like one more thing to do.
+    const line = what.startsWith("to ")
+      ? `${stop.plan.title}, ${when}`
+      : // "For dinner tonight", but "For dinner, May 14".
+        `${capital(what)}${/\d/.test(when) ? "," : ""} ${when}`;
     return missing.map((piece) => ({
       id: `pack-${piece.id}`,
       first: false,
@@ -400,6 +593,9 @@ const check = ({ checks, now, trip }: NeedFacts): Need[] =>
 const KINDS = [
   place,
   leaving,
+  ask,
+  stayNote,
+  offer,
   weatherAhead,
   pack,
   leave,
@@ -426,28 +622,55 @@ export type Aside = Readonly<
 
 /**
  * The pile as she left it. What was set aside today went to the back, or out
- * of sight if it was the only card. Tomorrow it starts over.
+ * of sight if it was the only card. Tomorrow it starts over. A card that
+ * another one stands in for only comes once that one is gone.
  */
 export function pileOf(needs: Need[], aside: Aside, today: string): Need[] {
   const turnOf = ({ id }: Need) => {
     const one = aside[id];
     return one?.day === today ? one : null;
   };
-  return needs
-    .filter((need) => !turnOf(need)?.gone)
+  const left = needs.filter((need) => !turnOf(need)?.gone);
+  const waits = new Set(left.map(({ insteadOf }) => insteadOf));
+  return left
+    .filter(({ id }) => !waits.has(id))
     .sort((a, b) => (turnOf(a)?.turn ?? 0) - (turnOf(b)?.turn ?? 0));
+}
+
+/** So many she has before her at once. */
+const AT_ONCE = 3;
+
+/**
+ * The cards before her, and which ones they were when she began. They count
+ * down to none before the next ones come up, or the number would rise for all
+ * she does. Only something sooner still slips in front.
+ */
+export function roundOf(
+  pile: Need[],
+  begun: readonly string[],
+  aside: Aside,
+  today: string,
+): { cards: Need[]; begun: readonly string[] } {
+  const last = pile.findLastIndex(
+    ({ id }) => begun.includes(id) && aside[id]?.day !== today,
+  );
+  if (last >= 0) {
+    return { cards: pile.slice(0, Math.min(last + 1, AT_ONCE)), begun };
+  }
+  const cards = pile.slice(0, AT_ONCE);
+  return { cards, begun: cards.map(({ id }) => id) };
 }
 
 /** Sets the top card aside. Yesterday's are forgotten on the way. */
 export function setAside(
   aside: Aside,
   id: string,
-  { today, alone }: { today: string; alone: boolean },
+  { today, gone }: { today: string; gone: boolean },
 ): Aside {
   const kept = Object.entries(aside).filter(([, { day }]) => day === today);
   const turn = Math.max(0, ...kept.map(([, one]) => one.turn)) + 1;
   return {
     ...Object.fromEntries(kept),
-    [id]: { day: today, turn, gone: alone },
+    [id]: { day: today, turn, gone },
   };
 }

@@ -7,7 +7,14 @@ import { whereInDay } from "@/features/now/where";
 import type { PlanTiming } from "@/features/travel/timing";
 import type { Activity, Todo } from "@/lib/database.types";
 import { momentOf } from "./moments";
-import { type NeedFacts, needsOf, pileOf, setAside, theThing } from "./needs";
+import {
+  type NeedFacts,
+  needsOf,
+  pileOf,
+  roundOf,
+  setAside,
+  theThing,
+} from "./needs";
 
 const plan = (id: string, day: string, over: Partial<Activity>) =>
   ({
@@ -21,6 +28,8 @@ const plan = (id: string, day: string, over: Partial<Activity>) =>
     end_day: null,
     leave_at: null,
     location: null,
+    lat: null,
+    lon: null,
     arrives_at: null,
     travel_mode: null,
     created_at: "2026-12-01T00:00:00Z",
@@ -131,6 +140,7 @@ function facts(
     })),
     leavingHref: (on) => `/leaving/${on}`,
     townOn: () => "Stowe",
+    said: [],
     todos: [],
     checks: 0,
     hasPlace: true,
@@ -149,6 +159,16 @@ describe("needsOf", () => {
       button: "Packed",
     });
     expect(second.title).toBe("Pack the clutch");
+  });
+
+  it("names a plan that is itself something to do", () => {
+    const drive = look("drive", { bag: [piece("jeans", "Blue jeans", false)] });
+    const needs = needsOf(
+      facts("2026-12-30", [9], { looks: { ...looks, drive } }),
+    );
+    expect(needs.find(({ id }) => id === "pack-jeans")?.line).toBe(
+      "Drive up, Friday",
+    );
   });
 
   it("then for a look on the first day without one", () => {
@@ -224,9 +244,110 @@ describe("needsOf", () => {
       button: "Last look",
       first: true,
     });
-    const done = facts(SUN, [10, 30]);
+    const done = facts(SUN, [10, 15]);
     done.leavings = done.leavings.map((one) => ({ ...one, done: true }));
     expect(titles(done)).toEqual(["Pick a look for brunch"]);
+  });
+
+  it("asks whether they are out of the room before the last look at it", () => {
+    const today = facts(SUN, [11, 10]);
+    const [question] = pileOf(needsOf(today), {}, SUN);
+    expect(question).toMatchObject({
+      title: "Checked out?",
+      line: "Pine Lodge, out by 11 AM",
+      button: "Yes",
+      once: "Not yet",
+      act: { does: "say", step: "check-out", day: SUN },
+    });
+    const pile = (given: NeedFacts, aside = {}) =>
+      pileOf(needsOf(given), aside, SUN).map(({ title }) => title);
+    // One card about it at a time.
+    expect(pile(today)[0]).toBe("Checked out?");
+    expect(pile(today)).not.toContain("Leaving Pine Lodge");
+    const notYet = setAside({}, question.id, { today: SUN, gone: true });
+    expect(pile(today, notYet)[0]).toBe("Leaving Pine Lodge");
+    const step = "check-out";
+    const said = [{ leave_on: SUN, plan_id: lodge.id, step }];
+    expect(pile(facts(SUN, [11, 10], { said }))[0]).toBe(
+      "Nothing left behind?",
+    );
+  });
+
+  it("has the stay's note at hand once they are checked in", () => {
+    const step = "check-in";
+    const said = [{ leave_on: FRI, plan_id: lodge.id, step }];
+    const given = (notes: string | null) => {
+      const today = facts(FRI, [16], { said });
+      const plans = [drive, { ...lodge, notes }, dinner, brunch];
+      return { ...today, who: { ...today.who, plans } };
+    };
+    expect(titles(given(null))).not.toContain("Your note for Pine Lodge");
+    expect(needsOf(given("Room 12\nWi-Fi: snowday "))[0]).toMatchObject({
+      title: "Your note for Pine Lodge",
+      line: "Room 12, Wi-Fi: snowday",
+      once: "Got it",
+    });
+  });
+
+  describe("with location on", () => {
+    // Ten kilometres apart, twelve minutes by the road that was looked up.
+    const inn = { ...lodge, lat: 44, lon: -72.7, located_as: "Pine Lodge" };
+    const table = { ...dinner, lat: 44.09, lon: -72.7, located_as: "Dinner" };
+    const at = (lat: number, moving = false) => ({
+      lat,
+      lon: -72.7,
+      accuracy: 30,
+      moving,
+    });
+    const given = (time: [number, number?], here: NeedFacts["here"]) => {
+      const today = facts(SAT, time, { here, looks: {} });
+      const { next } = today.where;
+      return {
+        ...today,
+        where: { ...today.where, next: next && { ...next, plan: table } },
+        who: { ...today.who, plans: [drive, inn, table, brunch] },
+      };
+    };
+
+    it("says it is time to go while they are still at the hotel", () => {
+      expect(titles(given([19, 20], null))[0]).not.toBe("Time to go");
+      expect(needsOf(given([19, 20], at(44)))[0]).toMatchObject({
+        title: "Time to go",
+        line: "12 min to Harrison's",
+        first: true,
+      });
+      // On the road, or most of the way there.
+      expect(titles(given([19, 20], at(44, true)))[0]).not.toBe("Time to go");
+      expect(titles(given([19, 20], at(44.05)))[0]).not.toBe("Time to go");
+    });
+    it("says to leave sooner when they are farther away than planned", () => {
+      const [need] = needsOf(given([18], at(43.6)));
+      expect(need.title).toBe("Leave by 6:10 PM");
+      expect(need.line).toBe("About 1 hr 12 min from here to Harrison's");
+    });
+    it("is silent about the way once they are there", () => {
+      expect(titles(given([19], at(44))).join()).toContain("Leave by");
+      expect(titles(given([19], at(44.09))).join()).not.toContain("Leave by");
+    });
+    it("doesn't send them back to a room they left", () => {
+      const said = [{ leave_on: SUN, plan_id: lodge.id, step: "check-out" }];
+      const today = facts(SUN, [11, 10], { said });
+      const who = { ...today.who, plans: [drive, inn, table, brunch] };
+      expect(titles({ ...today, who, here: at(44) })).toContain(
+        "Nothing left behind?",
+      );
+      expect(titles({ ...today, who, here: at(44.09) })).not.toContain(
+        "Nothing left behind?",
+      );
+    });
+    it("is offered once they answered a question, never before", () => {
+      const said = [{ leave_on: FRI, plan_id: lodge.id, step: "check-in" }];
+      const canLocate = true;
+      const offered = "Mark arrivals by itself?";
+      expect(titles(facts(FRI, [16], { canLocate }))).not.toContain(offered);
+      expect(titles(facts(FRI, [16], { said }))).not.toContain(offered);
+      expect(titles(facts(FRI, [16], { said, canLocate }))).toContain(offered);
+    });
   });
 
   it("shows to-dos due soon, and on the trip none from before it", () => {
@@ -291,13 +412,13 @@ describe("the pile", () => {
   const ids = needs.map(({ id }) => id);
 
   it("puts a card set aside at the back, until tomorrow", () => {
-    let aside = setAside({}, ids[0], { today: SAT, alone: false });
+    let aside = setAside({}, ids[0], { today: SAT, gone: false });
     expect(pileOf(needs, aside, SAT).map(({ id }) => id)).toEqual([
       ids[1],
       ids[2],
       ids[0],
     ]);
-    aside = setAside(aside, ids[1], { today: SAT, alone: false });
+    aside = setAside(aside, ids[1], { today: SAT, gone: false });
     expect(pileOf(needs, aside, SAT).map(({ id }) => id)).toEqual([
       ids[2],
       ids[0],
@@ -305,14 +426,41 @@ describe("the pile", () => {
     ]);
     expect(pileOf(needs, aside, SUN)).toEqual(needs);
     expect(
-      Object.keys(setAside(aside, "x", { today: SUN, alone: false })),
+      Object.keys(setAside(aside, "x", { today: SUN, gone: false })),
     ).toEqual(["x"]);
   });
 
   it("hides the only card until tomorrow", () => {
-    const aside = setAside({}, ids[0], { today: SAT, alone: true });
+    const aside = setAside({}, ids[0], { today: SAT, gone: true });
     expect(pileOf(needs.slice(0, 1), aside, SAT)).toEqual([]);
     expect(pileOf(needs.slice(0, 1), aside, SUN)).toHaveLength(1);
+  });
+});
+
+describe("the cards before her", () => {
+  const card = (id: string) => ({ ...needsOf(facts(SAT, [12]))[0], id });
+  const round = (pile: string, begun: readonly string[], aside = {}) => {
+    const { cards, begun: next } = roundOf(
+      pile.split("").map(card),
+      begun,
+      aside,
+      SAT,
+    );
+    return [cards.map(({ id }) => id).join(""), next.join("")];
+  };
+
+  it("counts three down to none before the next come up", () => {
+    expect(round("abcde", [])).toEqual(["abc", "abc"]);
+    expect(round("bcde", ["a", "b", "c"])).toEqual(["bc", "abc"]);
+    expect(round("cde", ["a", "b", "c"])).toEqual(["c", "abc"]);
+    expect(round("de", ["a", "b", "c"])).toEqual(["de", "de"]);
+  });
+
+  it("lets something sooner in, and what is put off out", () => {
+    expect(round("xbcde", ["a", "b", "c"])).toEqual(["xbc", "abc"]);
+    const aside = setAside({}, "b", { today: SAT, gone: false });
+    expect(round("cdeb", ["a", "b", "c"], aside)).toEqual(["c", "abc"]);
+    expect(round("b", ["a", "b", "c"], aside)).toEqual(["b", "b"]);
   });
 });
 

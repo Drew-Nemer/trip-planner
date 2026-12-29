@@ -93,7 +93,7 @@ describe("layOutPacking", () => {
       bags: [tote, carryOn],
     });
     expect(blocks.map((b) => [b.label, b.bag?.id, b.left, b.total])).toEqual([
-      ["Not in a bag yet", undefined, 1, 1],
+      ["No bag yet", undefined, 1, 1],
       ["Carry-on", "carry-on", 2, 4],
       ["Tote", "tote", 1, 1],
     ]);
@@ -112,7 +112,7 @@ describe("layOutPacking", () => {
       bags: [tote, carryOn, duffel],
     });
     expect(blocks.map((b) => [b.label, b.total])).toEqual([
-      ["Not in a bag yet", 1],
+      ["No bag yet", 1],
       ["Duffel", 0],
       ["Carry-on", 4],
       ["Tote", 1],
@@ -259,6 +259,12 @@ describe("layOutPacking", () => {
     });
     // Whatever is stored, an item reads safely.
     expect(detailsOf({ details: { when: "noon", other: 1 } })).toEqual({});
+    expect(
+      detailsOf({
+        details: { for: " Theo ", spot: "safe", charge: "yes", last: true },
+      }),
+    ).toEqual({ for: "Theo", spot: "safe", last: true });
+    expect(detailsOf({ details: { for: "x".repeat(41) } })).toEqual({});
     expect(
       detailTags({ category: "health", details: { when: "both", last: true } }),
     ).toEqual(["Morning and evening", "Last thing"]);

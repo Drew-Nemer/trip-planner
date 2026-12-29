@@ -44,7 +44,6 @@ const NAMES = [
   "It’s fine",
   "Add this trip to my calendar",
   "Undo",
-  "Unlock",
   "One day",
   "Delete",
   "Each of us",
@@ -60,6 +59,9 @@ const NAMES = [
   "Souvenir",
   "Directions",
   "All trips",
+  "Check my Gmail",
+  "Match my plans",
+  "Worn to",
   "Invite someone",
   "Send the link",
   "Copy the invite",
@@ -88,9 +90,10 @@ function onScreen(name: string) {
 
 describe("the guide and the app agree", () => {
   it.each(MARKERS)("some control is marked %s", (marker) => {
-    // Written plainly, or inside braces when only some rows carry it.
+    // Written plainly, inside braces when only some rows carry it, or among
+    // props that several tags share.
     expect(app).toMatch(
-      new RegExp(`\\btour=(?:"${marker}"|\\{[^}]*"${marker}"[^}]*\\})`),
+      new RegExp(`\\btour(?:=|": )(?:"${marker}"|\\{[^}]*"${marker}"[^}]*\\})`),
     );
   });
 

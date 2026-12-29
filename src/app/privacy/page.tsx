@@ -72,8 +72,25 @@ export default function PrivacyPage() {
           <Out href="https://osmfoundation.org/wiki/Privacy_Policy">
             OpenStreetMap
           </Out>
-          . Your name, your link and your email address never do. Google Maps
-          opens only when you tap a map or directions.
+          . While you type a plan, the name of its place, or what kind of place
+          it needs, and roughly the area you stay in go to{" "}
+          <Out href="https://photon.komoot.io/">Photon</Out>, a map search. Your
+          name, your link and your email address never do. Google Maps opens
+          only when you tap a map or directions.
+        </p>
+      </ReadingSection>
+
+      <ReadingSection title="If you turn on location">
+        <p>
+          It is off until you turn it on, and it is used only while the app is
+          open. Your phone compares where it is with the places in your plans,
+          so it can mark that you checked in or arrived, and say when to leave.
+          Where you are is never saved and never leaves your phone.
+        </p>
+        <p>
+          Only the check-in or arrival itself is kept with the trip, as if you
+          had tapped it, so everyone who shares the trip can see it. You can
+          turn location off under Settings on your profile.
         </p>
         <p>
           When you open the map of a trip, your device asks{" "}
@@ -85,11 +102,12 @@ export default function PrivacyPage() {
 
       <ReadingSection title="What stays on your phone">
         <p>
-          A copy of your trips, so they open with no signal, the packing ticks
-          you make until the app has them, what you were typing and hadn’t saved
-          yet, and a few small notes, such as which trips you opened last.
-          Signing out clears them from this phone, and so does clearing this
-          website’s data in your browser. Your trips are not deleted by that.
+          A copy of your trips, so they open with no signal, the ticks you make
+          for packing and checking out until the app has them, what you were
+          typing and hadn’t saved yet, and a few small notes, such as which
+          trips you opened last and whether location is on. Signing out clears
+          them from this phone, and so does clearing this website’s data in your
+          browser. Your trips are not deleted by that.
         </p>
       </ReadingSection>
 
