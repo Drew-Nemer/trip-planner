@@ -1,31 +1,53 @@
-import type { Bag, PackingCategory } from "@/lib/database.types";
-import { type BagKind, readKind } from "../bags";
+import type { PackingCategory } from "@/lib/database.types";
+import { type BagKind, type BagOnTrip, isOrganizer, readKind } from "../bags";
 import { guessCategory } from "../categories";
+import { kindOf } from "../words";
 
-/** What a small bag is for, so that a toothbrush finds its way by itself. */
-const HOLDS: Partial<Record<BagKind, readonly PackingCategory[]>> = {
-  toiletry: ["toiletries", "beauty", "health"],
-};
+const WASHING: readonly PackingCategory[] = ["toiletries", "beauty", "health"];
+
+/** What a small bag is made for, the best one for it first. */
+const HOLDS: [BagKind, (name: string, category: PackingCategory) => boolean][] =
+  [
+    ["toiletry", (_, category) => WASHING.includes(category)],
+    ["zip_bag", (_, category) => WASHING.includes(category)],
+    ["shoe_bag", (_, category) => category === "shoes"],
+    [
+      "jewelry",
+      (name, category) =>
+        category === "accessories" &&
+        kindOf(name, "accessories")?.key === "jewelry",
+    ],
+  ];
 
 /**
- * The bag a thing most likely goes in: a small bag made for that kind of
- * thing, else the bag that is open, else none. Someone's own toiletry bag
- * comes before a shared one, and another person's is never meant.
+ * The bag a thing most likely goes in, so that a toothbrush finds its way by
+ * itself: a small bag made for that kind of thing, else the bag that is open,
+ * else none. One in the open bag comes first, then someone's own before a
+ * shared one, and another person's is never meant.
  */
-export function guessBag<Some extends Pick<Bag, "id" | "kind" | "person_id">>(
-  name: string,
-  open: Some | null,
-  bags: Some[],
-  who: string | null,
-): Some | null {
-  const category = guessCategory(name);
-  const holds = (bag: Some) =>
-    HOLDS[readKind(bag.kind)]?.includes(category) ?? false;
+export function guessBag<
+  Some extends Pick<BagOnTrip, "id" | "kind" | "person_id" | "inside">,
+>(name: string, open: Some | null, bags: Some[], who: string | null) {
   // In a small bag, what is typed is for that bag, whatever it is.
-  if (open && readKind(open.kind) in HOLDS) return open;
+  if (open && isOrganizer(open)) return open;
+  const category = guessCategory(name);
   const owner = who ?? open?.person_id ?? null;
-  const fits = bags.filter(
-    (bag) => holds(bag) && (bag.person_id === null || bag.person_id === owner),
-  );
-  return fits.find((bag) => bag.person_id !== null) ?? fits[0] ?? open;
+  const [best] = bags
+    .flatMap((bag) => {
+      const kind = readKind(bag.kind);
+      const at = HOLDS.findIndex(
+        ([one, holds]) => one === kind && holds(name, category),
+      );
+      const isTheirs = bag.person_id === null || bag.person_id === owner;
+      // One that lies in another suitcase than the open one stays out of it.
+      const isElsewhere = open && bag.inside && bag.inside !== open.id;
+      return at >= 0 && isTheirs && !isElsewhere ? { bag, at } : [];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.bag.inside === open?.id) - Number(a.bag.inside === open?.id) ||
+        a.at - b.at ||
+        Number(b.bag.person_id !== null) - Number(a.bag.person_id !== null),
+    );
+  return best?.bag ?? open;
 }

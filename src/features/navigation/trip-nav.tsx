@@ -200,10 +200,11 @@ export function TripNav({
                   className="area-link h-11 gap-1.5 rounded-[0.875rem] px-3 text-sm lg:px-4"
                 >
                   <Icon className="size-4.5" aria-hidden />
-                  {/* A page about one day needs the room for its days. Pages
+                  {/* A page about one day needs the room for its days, and on
+                      a tablet the calendar needs it for its dates. Pages
                       you came from stay in the document, hidden, and must not
                       count. */}
-                  <span className="group-has-[[data-days]:not([style*='display:_none']_*)]/trip:max-xl:sr-only">
+                  <span className="group-has-[[data-corner]:not([style*='display:_none']_*)]/trip:max-[70rem]:sr-only group-has-[[data-days]:not([style*='display:_none']_*)]/trip:max-xl:sr-only">
                     {label}
                   </span>
                   <Left count={left} className="-top-1 -right-1" />

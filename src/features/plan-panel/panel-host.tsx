@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type CSSProperties,
   createContext,
   type ReactNode,
   useCallback,
@@ -58,6 +59,7 @@ export function OpenPlan({
   night,
   label,
   className,
+  style,
   children,
 }: {
   id: string;
@@ -68,6 +70,7 @@ export function OpenPlan({
   /** The accessible name, when the contents do not say it. */
   label?: string;
   className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const open = useOpenPlan();
@@ -78,6 +81,7 @@ export function OpenPlan({
       aria-label={label}
       data-open-plan={id}
       className={className}
+      style={style}
       onClick={() => open(id, view, night)}
     >
       {children}

@@ -9,8 +9,8 @@ export const GLIDE_MS = 260;
 export const FADE_MS = 120;
 /** Let go past this much of the way, it goes on. */
 const PART = 1 / 3;
-/** Or with this speed, in pixels per millisecond. */
-const FLICK = 0.5;
+/** Or with this speed, in pixels per millisecond: a short, easy flick. */
+const FLICK = 0.3;
 
 const between = (low: number, value: number, high: number) =>
   Math.min(high, Math.max(low, value));
@@ -54,5 +54,22 @@ export function restAt(
   return between(0, goes ? from + Math.sign(gone) : from, last);
 }
 
+/** How fast it sets off after a press: three times its average speed. */
+const AT_ONCE = 3;
+
+/**
+ * How fast it sets off when a finger lets it go, so that it goes on at the
+ * speed of the finger instead of jumping ahead of it.
+ */
+export function startAfter(
+  /** In looks per millisecond, in either direction. */
+  speed: number,
+  /** How many looks it still has to go. */
+  way: number,
+): number {
+  return way === 0 ? AT_ONCE : between(1, (speed * GLIDE_MS) / way, AT_ONCE);
+}
+
 /** Quick to answer and soft to arrive. */
-export const eased = (part: number) => 1 - (1 - part) ** 3;
+export const eased = (part: number, start = AT_ONCE) =>
+  part * (start * (1 - part) ** 2 + part * (3 - 2 * part));

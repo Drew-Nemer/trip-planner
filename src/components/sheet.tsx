@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { DragPiece } from "@/components/kit/motion";
-import { toast } from "@/components/kit/toast-store";
+import { dismissToast, toast } from "@/components/kit/toast-store";
 import { watchTyping } from "./unsaved";
 import { hasClosed, useModal } from "./use-modal";
 
@@ -24,7 +24,12 @@ import { hasClosed, useModal } from "./use-modal";
  */
 export function usePanel() {
   const [stands, setStands] = useState<"closed" | "open" | "waiting">("closed");
-  const open = () => setStands("open");
+  const told = useRef<number>(undefined);
+  const open = () => {
+    setStands("open");
+    // Opened again, it needs no telling that it waits.
+    if (told.current !== undefined) dismissToast(told.current);
+  };
   return {
     isThere: stands !== "closed",
     open,
@@ -33,7 +38,7 @@ export function usePanel() {
       onClose: (waits = false) => {
         setStands(waits ? "waiting" : "closed");
         if (waits) {
-          toast("Not saved yet, but kept", {
+          told.current = toast("Not saved yet, but kept", {
             action: { label: "Go on", onClick: open },
           });
         }

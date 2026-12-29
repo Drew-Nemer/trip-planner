@@ -34,7 +34,20 @@ const WEEK = [
   "Friday",
   "Saturday",
 ];
-const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 const PART = "(?:\\s+(morning|afternoon|evening|night)\\b)?";
 const LEAD = "(?:\\b(?:on|this|next|for)\\s+)?";
@@ -61,7 +74,10 @@ const SHORT_DAYS = [
     "i",
   ),
 ];
-const MONTH = `(${MONTHS.join("|")})[a-z]*\\.?`;
+/** "Jan", "Sept." or "January", but not "Marina 5" or "Mark 7". */
+const MONTH = `(${MONTHS.map(
+  (name) => `${name.slice(0, 3)}(?:${name.slice(3)})?`,
+).join("|")}|sept)\\b\\.?`;
 const NTH = "(\\d{1,2})(?:st|nd|rd|th)?";
 const DATES: [RegExp, (match: RegExpMatchArray) => [number | null, number]][] =
   [
@@ -86,7 +102,9 @@ const RELATIVE =
   /\b(?:(today)|(tonight)|(tomorrow|tomorow|tmrw|tmr))\b(?:\s+(morning|afternoon|evening|night)\b)?/i;
 
 const monthOf = (name: string) =>
-  MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+  MONTHS.findIndex((one) =>
+    one.toLowerCase().startsWith(name.slice(0, 3).toLowerCase()),
+  ) + 1;
 
 const partOf = (word: string | undefined): LooseTime | null =>
   word
@@ -103,6 +121,7 @@ const without = (text: string, match: RegExpMatchArray) =>
     .trim();
 
 function byDate(text: string, { days }: Around): DayRead | null {
+  let outside: string | null = null;
   for (const [pattern, read] of DATES) {
     const match = text.match(pattern);
     if (!match) continue;
@@ -115,8 +134,12 @@ function byDate(text: string, { days }: Around): DayRead | null {
     if (day) {
       return { rest: without(text, match), day, part: null, outside: null };
     }
+    // "Jul 4" is a date wherever it stands. "1/2" may be half of something.
+    if (month && date >= 1 && date <= 31 && /[a-z]{3}/i.test(match[0])) {
+      outside ??= `${MONTHS[month - 1].slice(0, 3)} ${date}`;
+    }
   }
-  return null;
+  return outside ? { rest: text, day: null, part: null, outside } : null;
 }
 
 function byName(text: string, { days, near }: Around): DayRead | null {
@@ -151,8 +174,9 @@ function byToday(text: string, { days, today }: Around): DayRead | null {
 
 /** The day a line names, and the line without it. */
 export function readDay(text: string, around: Around): DayRead {
-  const found =
-    byDate(text, around) ?? byToday(text, around) ?? byName(text, around);
+  const reads = [byDate, byToday, byName].map((read) => read(text, around));
+  // "Jul 4 party Sat" is on Saturday, whatever the fourth of July is.
+  const found = reads.find((read) => read?.day) ?? reads.find(Boolean);
   // Nothing but a day is not a plan yet, and its words are all there is.
   if (!found) return { rest: text, day: null, part: null, outside: null };
   if (!found.day) return found;

@@ -1,4 +1,5 @@
 import { EACH_PERSON } from "@/features/spaces/by-person";
+import { goesTo } from "@/features/who-goes/who-goes";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { amountFor, amountRuleFor, type TripLength } from "../amounts";
 import { typedAs } from "../starters";
@@ -121,7 +122,7 @@ function reasonFor(
  * turned down. It only offers: nothing is added by itself.
  */
 export function suggest({
-  facts,
+  facts: trip,
   items,
   people,
   who,
@@ -136,6 +137,15 @@ export function suggest({
     alone || personId === null || personId === owner;
   const isOwn = (personId: string | null) =>
     owners.some((owner) => belongs(personId, owner));
+
+  // Nobody needs goggles for the skiing they stay away from.
+  const facts = {
+    ...trip,
+    plans: trip.plans.filter(
+      ({ goers }) =>
+        alone || who === null || owners.some((owner) => goesTo(goers, owner)),
+    ),
+  };
 
   const own = items.filter((item) => isOwn(item.person_id));
   const earlier = facts.earlier.filter((item) => isOwn(item.person_id));
