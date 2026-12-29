@@ -18,6 +18,8 @@ export type TypedPlan = Pick<
   | "end_day"
   | "place_at"
 > & {
+  /** "At the lodge", "back home": no address of its own. */
+  goes_to?: Activity["goes_to"];
   on_shelf?: boolean;
   /** "after lunch": it stands beside that day's lunch. */
   beside?: Pick<ByAMeal, "meal" | "side" | "otherwise"> | null;

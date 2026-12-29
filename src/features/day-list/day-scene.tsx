@@ -17,7 +17,12 @@ import type { SunTimes } from "@/features/sky/sun";
 import { journeyWords, type PlanTiming } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Trip } from "@/lib/database.types";
-import { daysBetween, formatMonthDay, formatWeekday } from "@/lib/dates";
+import {
+  addDays,
+  daysBetween,
+  formatMonthDay,
+  formatWeekday,
+} from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { DaySky } from "./day-sky";
 import { PlanBar } from "./plan-bar";
@@ -161,6 +166,8 @@ export function buildRows(
       <SkyLine
         picture={OBJECTS.suitcase}
         opens={stay.id}
+        // Its way there is last night's.
+        night={addDays(plan.day, -1)}
         // With no time yet, adding it is the thing to do.
         view={stay.end_time ? "plan" : "when"}
         href={packUp}
@@ -376,7 +383,10 @@ export function buildRows(
       lastKnown: end?.known,
       // The way there starts the trip, and the way home ends it.
       coming: first && timed[0]?.category === "travel",
-      leaving: last && goesHome?.category === "travel" && !isReturn(goesHome),
+      leaving:
+        last &&
+        goesHome?.category === "travel" &&
+        (goesHome.goes_to === "home" || !isReturn(goesHome)),
     }),
     nodes,
   };
