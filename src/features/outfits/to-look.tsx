@@ -4,18 +4,20 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import { useKept } from "@/features/navigation/trip-place";
-import { useLooks } from "@/features/plan-panel/panel-host";
 import type { Activity } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { useLooks, usePickLook } from "./pick-look/looks-here";
+import { looksFor, withClothes } from "./pick-look/whose";
 import { useStartLook } from "./use-start-look";
 import { whoseLook } from "./whose-look";
 
 /**
- * From a plan straight to the stage: a tap opens the look worn for it, or
- * starts one for whoever goes. The stage begins with the clothes that suit
- * the plan and offers the looks there already. Going back, or a tap on Trip,
- * returns to the plan.
+ * From a plan to what is worn for it. A tap opens that look on the stage. With
+ * nothing chosen yet, it shows the looks whoever goes has already, to pick one
+ * for it ("Pick a look"), and without any it starts one on the stage right
+ * away. The stage begins with the clothes that suit the plan. Going back, or a
+ * tap on Trip, returns to the plan.
  *
  *     <ToLook plan={plan} worn={worn} label={`Add a look for ${plan.title}`}>
  *       + Look
@@ -25,6 +27,7 @@ export function ToLook({
   plan,
   worn,
   wearer,
+  isNew = false,
   replace = false,
   label,
   className,
@@ -36,6 +39,8 @@ export function ToLook({
   worn: string[];
   /** Whose it will be. Left out, it is worked out: see `whoseLook`. */
   wearer?: string | null;
+  /** Always starts a new one: it stands beside the looks there already. */
+  isNew?: boolean;
   /**
    * Takes the place of this step in the browser's history. For inside a
    * panel that closes on Back, which put a step of its own there.
@@ -52,15 +57,18 @@ export function ToLook({
     tripId: string;
   }>();
   const { looks, people } = useLooks();
+  const pickLook = usePickLook();
   const asked = useKept(tripId).who;
   const { pending, start } = useStartLook({ replace });
 
+  // One with nothing on was only started, so nothing is chosen yet.
+  const chosen = withClothes(worn, looks);
   // The one of whoever was on screen last, where several are dressed.
   const outfits = looks.map(({ outfit }) => outfit);
   const own = outfits.find(
-    ({ id, person_id }) => worn.includes(id) && person_id === asked,
+    ({ id, person_id }) => chosen.includes(id) && person_id === asked,
   );
-  const there = own?.id ?? worn[0];
+  const there = own?.id ?? chosen[0];
   if (there) {
     return (
       <Link
@@ -74,19 +82,26 @@ export function ToLook({
       </Link>
     );
   }
+  const started = outfits.find(({ id }) => worn.includes(id));
+  const who =
+    wearer !== undefined
+      ? wearer
+      : started
+        ? started.person_id
+        : whoseLook({ plan, people, looks: outfits, worn, asked });
+  const canPick =
+    !isNew && pickLook !== null && looksFor(who, looks, people).length > 0;
   return (
     <button
       type="button"
+      aria-haspopup={canPick ? "dialog" : undefined}
       aria-label={label}
       aria-busy={pending}
       className={cn(className, pending && "animate-pulse")}
       style={style}
       onClick={() => {
-        const who =
-          wearer === undefined
-            ? whoseLook({ plan, people, looks: outfits, worn, asked })
-            : wearer;
-        start(plan.id, who);
+        if (canPick) pickLook({ planId: plan.id, worn: chosen, who, replace });
+        else start(plan.id, who);
       }}
     >
       {children}

@@ -1,4 +1,3 @@
-import "server-only";
 import { moveItems } from "@/features/packing/actions";
 import { figureOf } from "@/features/spaces/avatar";
 import type { Bag, Outfit, PackingItem, Person } from "@/lib/database.types";
@@ -39,7 +38,7 @@ export function dressingFor({
   packingItems: PackingItem[];
   /** The bags that come on the trip, in the order they are offered. */
   bags: Bag[];
-  people: Person[];
+  people: Pick<Person, "id" | "avatar">[];
   /** What the look is for, where an empty one should begin with that. */
   occasion?: Occasion | null;
   /** When she wears a piece in her other looks, from `wornElsewhere`. */

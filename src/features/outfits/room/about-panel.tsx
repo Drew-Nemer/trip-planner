@@ -76,6 +76,7 @@ export function AboutPanel({
   worn,
   noPlan,
   place,
+  whose,
   days,
   canCopy,
   beside,
@@ -94,6 +95,8 @@ export function AboutPanel({
   /** Its place in a day, for a look that is for no plan. */
   noPlan: Pick<WornTo, "line" | "picture" | "day" | "place"> | null;
   place?: ReactNode;
+  /** The faces to tap while the look is nobody's. */
+  whose?: ReactNode;
   days: DayToWear[];
   /** Whether there is anything on it to copy. */
   canCopy: boolean;
@@ -256,7 +259,7 @@ export function AboutPanel({
           setOpen(true);
         }}
       >
-        Name, plans and notes
+        About {look.name}
       </button>
       <SmallPanel
         label={isPicking ? "Another plan" : `About ${look.name}`}
@@ -306,6 +309,7 @@ export function AboutPanel({
           />
         ) : (
           <>
+            {whose}
             <h3 className="mt-3 pl-1.5 text-sm font-extrabold">Worn to</h3>
             <ul className="mt-1">
               {plans.map((plan) => (
