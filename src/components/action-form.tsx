@@ -1,10 +1,9 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
-import { type FormEvent, type ReactNode, useState, useTransition } from "react";
+import type { ReactNode } from "react";
 import type { ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
-import { announceSaved, SAVE_FAILED_MESSAGE } from "./save-failed";
+import { useFormSave } from "./use-form-save";
 
 /**
  * A form wired to a server action. While the action runs the fields lock and
@@ -36,38 +35,14 @@ export function ActionForm({
   docked?: boolean;
   onSaved?: () => void;
 }) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    startTransition(async () => {
-      let result: ActionResult;
-      try {
-        result = await action(formData);
-      } catch (failure) {
-        // Some saves finish by moving to another page; let those through.
-        unstable_rethrow(failure);
-        console.error(failure);
-        setError(`${SAVE_FAILED_MESSAGE} What you typed is still here.`);
-        return;
-      }
-      if (result.ok) {
-        announceSaved();
-        setError(null);
-        form.reset();
-        if (onSaved) onSaved();
-        else form.closest("dialog")?.close();
-      } else {
-        setError(result.error);
-      }
-    });
-  }
+  const { pending, error, onSubmit } = useFormSave(action, (form) => {
+    form.reset();
+    if (onSaved) onSaved();
+    else form.closest("dialog")?.close();
+  });
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={onSubmit}>
       {/* The fieldset holds the fields, so the spacing goes on it. */}
       <fieldset disabled={pending} className={cn("min-w-0", className)}>
         {children}
