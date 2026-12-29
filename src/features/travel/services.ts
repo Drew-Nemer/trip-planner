@@ -1,4 +1,5 @@
 import "server-only";
+import type { TravelLeg } from "@/lib/database.types";
 import { asMatches, type Found, type Match } from "./match";
 
 // The two outside services travel time relies on, behind these functions so
@@ -72,27 +73,35 @@ export async function matches(query: string, near?: Point): Promise<Match[]> {
   return asMatches((await getJson(url)) as Found[]);
 }
 
+/** The longest road shape that is kept. None across a continent is longer. */
+const LONGEST_PATH = 20_000;
+
 /**
  * The drive between two points, from the OpenStreetMap routing service run
- * by FOSSGIS. Road speeds only: it knows nothing of traffic. Returns null
- * when there is no road between them.
+ * by FOSSGIS. Road speeds only: it knows nothing of traffic. `path` is the
+ * shape of the road, as fine as it takes to draw all of it on one screen.
+ * Returns null when there is no road between them.
  */
 export async function drive(
   from: Point,
   to: Point,
-): Promise<{ minutes: number; meters: number } | null> {
+): Promise<Pick<TravelLeg, "minutes" | "meters" | "path"> | null> {
   const url = new URL(
     `https://routing.openstreetmap.de/routed-car/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}`,
   );
-  url.search = "overview=false";
+  url.search = "overview=simplified&geometries=polyline";
   const result = (await getJson(url)) as {
     code: string;
-    routes?: { duration: number; distance: number }[];
+    routes?: { duration: number; distance: number; geometry?: string }[];
   };
   const route = result.code === "Ok" ? result.routes?.[0] : undefined;
   if (!route) return null;
   return {
     minutes: Math.round(route.duration / 60),
     meters: Math.round(route.distance),
+    path:
+      route.geometry && route.geometry.length <= LONGEST_PATH
+        ? route.geometry
+        : null,
   };
 }
