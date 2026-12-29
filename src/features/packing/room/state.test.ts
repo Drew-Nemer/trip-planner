@@ -101,19 +101,22 @@ describe("inAddress", () => {
 
 describe("bagFor", () => {
   const bags = [
-    { id: "backpack", person_id: "sam" },
-    { id: "suitcase", person_id: "sam" },
-    { id: "tote", person_id: "maya" },
-    { id: "cooler", person_id: null },
+    { id: "backpack", person_id: "sam", inside: null },
+    { id: "cube", person_id: "sam", inside: "suitcase" },
+    { id: "suitcase", person_id: "sam", inside: null },
+    { id: "tote", person_id: "maya", inside: null },
+    { id: "cooler", person_id: null, inside: null },
   ];
   const items = [
     { bag_id: "suitcase" },
-    { bag_id: "suitcase" },
+    { bag_id: "cube" },
+    { bag_id: "cube" },
+    { bag_id: "backpack" },
     { bag_id: "backpack" },
     { bag_id: null },
   ];
 
-  test("opens the fullest of someone's own bags", () => {
+  test("opens the fullest of someone's own bags, with what is in its small ones", () => {
     expect(bagFor("sam", bags, items)).toBe("suitcase");
     expect(bagFor("maya", bags, items)).toBe("tote");
   });

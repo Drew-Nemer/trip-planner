@@ -160,7 +160,6 @@ const CardShape = ({ spot: { x, foot, size } }: { spot: Spot }) => (
   <div
     className={styles.place}
     data-size={size}
-    data-by-zoom={size === "near" ? "" : undefined}
     style={{ "--x": x / DAY, "--y": shareDown(foot) } as CSSProperties}
   >
     <div

@@ -73,7 +73,7 @@ export function ViewMenu({
       value: "open",
       label: bag ? "Open bag" : "Bags",
       picture: bag ? (
-        <MiniBag bag={bag} items={items} leg={leg} />
+        <MiniBag bag={bag} bags={bags} items={items} leg={leg} />
       ) : (
         <MiniBags bags={bags} />
       ),

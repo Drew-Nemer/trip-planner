@@ -24,6 +24,7 @@ const typed = z.object({
   category: z.enum(ACTIVITY_CATEGORY_VALUES),
   status: z.enum(ACTIVITY_STATUS_VALUES),
   travel_mode: z.enum(TRAVEL_MODE_VALUES).nullable(),
+  goes_to: z.enum(["stay", "home"]).nullable(),
   /** Null for an idea that has no day yet. */
   day: day.nullable(),
   start_time: time.nullable(),

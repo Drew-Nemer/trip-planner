@@ -82,6 +82,11 @@ export function useDays({
   useBrowserLayoutEffect(() => {
     if (awake) jumpTo(now.current);
   }, [awake, jumpTo]);
+  // Another day was asked for: today, once the phone has said which that is,
+  // or the day the calendar was left on.
+  useBrowserLayoutEffect(() => {
+    if (awake && opensOn !== now.current) jumpTo(opensOn);
+  }, [awake, opensOn, jumpTo]);
 
   useEffect(() => {
     const box = days.current;

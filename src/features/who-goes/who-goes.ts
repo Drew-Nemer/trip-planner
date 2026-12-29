@@ -1,6 +1,6 @@
 import { apart, type GoersOf } from "@/features/itinerary/goers";
 import { goersByName } from "@/features/itinerary/goers-by-name";
-import type { Activity, Person } from "@/lib/database.types";
+import type { Activity, Outfit, Person } from "@/lib/database.types";
 
 type Someone = Pick<Person, "id" | "name">;
 type Plan = Pick<Activity, "id" | "title" | "goers">;
@@ -38,6 +38,20 @@ export function goesTo(
   personId: string | null | undefined,
 ): boolean {
   return !goers || !personId || goers.includes(personId);
+}
+
+/**
+ * Whether a look picked for a plan is worn there. Not while its owner isn't
+ * going: then it waits, still picked, until they are again.
+ */
+export function wornAt(
+  people: Someone[],
+): (plan: Plan, look: Pick<Outfit, "person_id"> | undefined) => boolean {
+  const said = saidGoers(people);
+  // The look of somebody since deleted is nobody's in particular.
+  const ownerOf = (look: Pick<Outfit, "person_id"> | undefined) =>
+    people.find(({ id }) => id === look?.person_id)?.id;
+  return (plan, look) => goesTo(said(plan), ownerOf(look));
 }
 
 /**

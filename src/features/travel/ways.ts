@@ -11,7 +11,7 @@ import { type Base, backFrom, basesOn, type Ground, overAt } from "./base";
 import { DETOUR, guessDrive } from "./between";
 import { guessWalk, kilometres, type Point } from "./distance";
 import { TRAVEL_MODES } from "./modes";
-import { departsBy, reachedBy } from "./spare";
+import { departsBy, onMap, reachedBy } from "./spare";
 import { isTheJourney, legKey, type PlanTiming, pointKey } from "./timing";
 
 export type Way = {
@@ -127,13 +127,18 @@ function wayBackTo(
   // The way they came, unless that was a train.
   const mode = reachedBy(plan, known.tripMode);
   const longest = to.kind === "home" ? LONGEST_HOME : LONGEST_BACK;
+  const way = between(from.point, to.point, mode, longest, known);
   return {
     to,
     planId: plan.id,
     mode,
-    ...between(from.point, to.point, mode, longest, known),
+    ...way,
     leaveBy: null,
-    directions: directionsLink(from.findOnMap, to.findOnMap, mode),
+    directions: directionsLink(
+      from.findOnMap,
+      to.findOnMap,
+      onMap(mode, way.minutes),
+    ),
   };
 }
 
@@ -157,14 +162,21 @@ function wayTo(
   const timing = known.timings.get(plan.id);
   const mode = reachedBy(plan, known.tripMode);
   const longest = from.kind === "home" ? LONGEST_HOME : LONGEST_BACK;
-  return {
-    planId: plan.id,
-    mode,
+  const way = {
     ...between(from.point, to.point, mode, longest, known),
     // What was typed about the way there goes before the map.
     ...(timing && { minutes: timing.travelMinutes, guess: timing.guess }),
+  };
+  return {
+    planId: plan.id,
+    mode,
+    ...way,
     leaveBy: timing?.leaveBy ?? null,
-    directions: directionsLink(from.findOnMap, to.findOnMap, mode),
+    directions: directionsLink(
+      from.findOnMap,
+      to.findOnMap,
+      onMap(mode, way.minutes),
+    ),
   };
 }
 

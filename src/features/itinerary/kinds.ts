@@ -321,6 +321,22 @@ export function isReturn(
   return activity.category !== "lodging" && RETURN.test(activity.title.trim());
 }
 
+/**
+ * True for a way back that is only that: it goes to where they are staying,
+ * or home, with nothing booked for it. It is a line in the day, not a plan
+ * to look at.
+ */
+export function isWayBack(
+  activity: Pick<Activity, "category" | "goes_to" | "status">,
+): boolean {
+  return (
+    activity.category === "travel" &&
+    activity.goes_to !== null &&
+    activity.status !== "booked" &&
+    activity.status !== "idea"
+  );
+}
+
 /** Where a trip back ends: "Back to the Fieldstone Lodge" is "Fieldstone Lodge". */
 export function returnsTo(title: string): string {
   return title.replace(/^.*?\bto\s+(?:the\s+|our\s+)?/i, "") || title;

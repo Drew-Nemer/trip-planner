@@ -13,6 +13,8 @@ import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { type OutfitView, shownPieces } from "@/features/outfits/queries";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { figureOf } from "@/features/spaces/avatar";
+import { Goers } from "@/features/who-goes/faces";
+import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type {
   Activity,
   Outfit,
@@ -97,6 +99,17 @@ function dressed(activityId: string, lane: Lane, shared: Shared): boolean {
         !shared.people.some((person) => person.id === outfit.person_id))
     );
   });
+}
+
+/** Whether a lane shows an empty slot for a plan nobody is dressed for. */
+function missesOutfit(activity: Activity, lane: Lane, shared: Shared) {
+  return (
+    lane.offers &&
+    wantsOutfit(activity) &&
+    (!lane.person ||
+      goesTo(saidGoers(shared.people)(activity), lane.person.id)) &&
+    !dressed(activity.id, lane, shared)
+  );
 }
 
 function place(
@@ -328,11 +341,13 @@ const CLAMP = {
 /** What a plan shows on the calendar, in a block or a row. */
 function PlanFace({
   activity,
+  people,
   leaving = false,
   time,
   lines,
 }: {
   activity: Activity;
+  people: Person[];
   leaving?: boolean;
   time?: { from: string; to?: string } | null;
   /** How many lines of the name fit. */
@@ -356,6 +371,12 @@ function PlanFace({
             className="mr-1 inline size-3.5 align-[-0.15em] @min-[7.5rem]:hidden"
           />
           {planTitle(activity, leaving)}
+          <Goers
+            plan={activity}
+            people={people}
+            size="size-4"
+            className="ml-1"
+          />
         </span>
         {time && (
           <span className="label-tiny block truncate text-muted-foreground tabular-nums">
@@ -443,12 +464,21 @@ function linesIn(px: number): 1 | 2 | 3 | 4 {
  * A plan in a pile: its time first, since it may have slid down from its
  * hour, then its name across the full width.
  */
-function PiledFace({ block, height }: { block: PlanBlock; height: number }) {
+function PiledFace({
+  block,
+  height,
+  people,
+}: {
+  block: PlanBlock;
+  height: number;
+  people: Person[];
+}) {
   return (
     <>
       <span className="label-tiny flex items-center gap-1 text-muted-foreground tabular-nums">
         <KindIcon activity={block.activity} className="size-3.5 shrink-0" />
         <span className="truncate">{planTime(block)?.from}</span>
+        <Goers plan={block.activity} people={people} size="size-4" />
       </span>
       <span
         className={`as-typed text-left text-[13px] leading-[1.2] font-semibold ${CLAMP[linesIn(height - 26)]}`}
@@ -541,12 +571,17 @@ function PlanLane({
                   <>
                     {splits && (
                       <span className={`min-w-0 flex-1 ${splits.piled}`}>
-                        <PiledFace block={block} height={toPx(block.inSight)} />
+                        <PiledFace
+                          block={block}
+                          height={toPx(block.inSight)}
+                          people={shared.people}
+                        />
                       </span>
                     )}
                     <span className={`min-w-0 flex-1 ${splits?.split ?? ""}`}>
                       <PlanFace
                         activity={block.activity}
+                        people={shared.people}
                         leaving={block.leaving}
                         time={height >= 44 ? planTime(block) : null}
                         lines={linesIn(height - 24)}
@@ -583,6 +618,7 @@ function PlanLane({
                   >
                     <PlanFace
                       activity={block.activity}
+                      people={shared.people}
                       leaving={block.leaving}
                       time={planTime(block)}
                       lines={2}
@@ -654,15 +690,12 @@ function Worn({
     laneOutfits(activityId, lane, shared).map((outfit) => outfit.id),
   );
   const bare = sideBySide(
-    lane.offers
-      ? blocks.filter(
-          (block) =>
-            !block.leaving &&
-            wantsOutfit(block.activity) &&
-            !dressed(block.activity.id, lane, shared) &&
-            !covered(block, worn),
-        )
-      : [],
+    blocks.filter(
+      (block) =>
+        !block.leaving &&
+        missesOutfit(block.activity, lane, shared) &&
+        !covered(block, worn),
+    ),
   );
   return (
     <>
@@ -710,6 +743,7 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
             >
               <PlanFace
                 activity={activity}
+                people={shared.people}
                 time={activity.status === "idea" ? { from: "Maybe" } : null}
                 lines={2}
               />
@@ -718,10 +752,7 @@ function AnyTime({ plans, shared }: { plans: DayPlans; shared: Shared }) {
           {shared.lanes.map((lane) => {
             const outfits = laneOutfits(activity.id, lane, shared);
             const offer =
-              outfits.length === 0 &&
-              lane.offers &&
-              wantsOutfit(activity) &&
-              !dressed(activity.id, lane, shared);
+              outfits.length === 0 && missesOutfit(activity, lane, shared);
             return (
               <div
                 key={lane.key}

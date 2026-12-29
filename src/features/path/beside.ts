@@ -34,3 +34,26 @@ export function besideOf(
     return x;
   });
 }
+
+/**
+ * Two people at neighbouring plans can end up in the same gap. They make
+ * room for each other, as much as each one lacks.
+ */
+export function makeRoom<Spot extends { x: number; y: number }>(
+  spots: Spot[],
+  wide: number,
+): Spot[] {
+  const order = spots.map((_, index) => index);
+  order.sort((a, b) => spots[a].x - spots[b].x || a - b);
+  const moved = spots.map((spot) => ({ ...spot }));
+  for (const [place, index] of order.entries()) {
+    const next = order[place + 1];
+    if (next === undefined) break;
+    if (Math.abs(spots[index].y - spots[next].y) > wide) continue;
+    const lack = wide - (moved[next].x - moved[index].x);
+    if (lack <= 0) continue;
+    moved[index].x -= lack / 2;
+    moved[next].x += lack / 2;
+  }
+  return moved;
+}

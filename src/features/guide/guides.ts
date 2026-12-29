@@ -46,7 +46,7 @@ export const MARKERS = [
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
-  /** "Way back" at the end of a day with somewhere to stay. */
+  /** How far it is to bed, at the end of a day. */
   "plan-back",
   /** The view button at the top of Trip: Path, Calendar and Bookings. */
   "plan-view",
@@ -348,14 +348,19 @@ export const HOW_TOS: Guide[] = [
   {
     id: "back-to-stay",
     title: "Get back to where you’re staying",
-    summary: "One tap adds the trip back",
+    summary: "How far it is, and the way there",
     group: "trip",
     steps: [
       {
         target: "plan-back",
         area: "plan",
-        title: "Tap Way back at the end of a day",
-        body: "It’s beside where you’re staying that night, on days that take you somewhere. It adds the trip back, and you can undo it.",
+        title: "Each day ends where you sleep",
+        body: "So you never add a plan for that. Tap the time beside it for directions from your last plan.",
+      },
+      {
+        area: "plan",
+        title: "Going back in between?",
+        body: "Tap the plan you come from. It says how far back it is, and Add puts the way back right after it.",
       },
     ],
   },
@@ -497,6 +502,30 @@ export const HOW_TOS: Guide[] = [
         area: "trip",
         title: "Tap here, then Things to check",
         body: "A night with no bed, two plans at once, no ticket number. Tap what to change, or tap It’s fine.",
+      },
+    ],
+  },
+  {
+    id: "pets",
+    title: "Leave the pets with a sitter",
+    summary: "Send what they need, in one message",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Tap here, then Pets",
+        body: "It’s in the menu once a pet is in your Profile. Tap a pet to say what it needs.",
+      },
+      {
+        area: "trip",
+        title: "Send the sitter the list",
+        body: "On that page, tap the paper plane at the top, then Copy or Send. The link to your trip is never in it.",
+      },
+      {
+        area: "trip",
+        title: "One of them isn’t staying behind?",
+        body: "Tap that pet, then Not this trip. The others stay on the list.",
       },
     ],
   },
@@ -824,6 +853,23 @@ export const HOW_TOS: Guide[] = [
         area: "todos",
         title: "Add one in a few words",
         body: "Like “Book the dog sitter Friday”. The day is when it’s due. Tap it on the list to say who does it.",
+      },
+    ],
+  },
+  {
+    id: "looks-like",
+    title: "Change how someone looks",
+    summary: "Build, skin, hair and name",
+    group: "anywhere",
+    steps: [
+      {
+        target: "help",
+        title: "Tap here, then Profile",
+        body: "On your list of trips, Profile is right there. Tap the person you want to change.",
+      },
+      {
+        title: "Swipe, slide and tap",
+        body: "Swipe the figure for another build, slide the color for the skin, and tap the hair for other hair. The name is under the feet. It all saves itself.",
       },
     ],
   },

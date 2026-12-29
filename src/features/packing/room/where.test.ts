@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { guessBag } from "./where";
 
-const bag = (id: string, kind: string, person_id: string | null = null) => ({
-  id,
-  kind,
-  person_id,
-});
+const bag = (
+  id: string,
+  kind: string,
+  person_id: string | null = null,
+  inside: string | null = null,
+) => ({ id, kind, person_id, inside });
 const suitcase = bag("suitcase", "suitcase", "ava");
 const shared = bag("shared", "toiletry");
 const hers = bag("hers", "toiletry", "ava");
@@ -31,5 +32,31 @@ describe("guessBag", () => {
 
   it("leaves everything typed into a toiletry bag there", () => {
     expect(guessBag("Phone charger", hers, [suitcase, hers], "ava")).toBe(hers);
+  });
+
+  it("sends shoes, earrings and shampoo to the small bags made for them", () => {
+    const shoes = bag("shoes", "shoe_bag", "ava", "suitcase");
+    const gems = bag("gems", "jewelry", "ava", "suitcase");
+    const zip = bag("zip", "zip_bag", "ava", "suitcase");
+    const cube = bag("cube", "cube", "ava", "suitcase");
+    const bags = [suitcase, shoes, gems, zip, cube];
+    const into = (name: string) => guessBag(name, suitcase, bags, "ava");
+    expect(into("Running shoes")).toBe(shoes);
+    expect(into("Pearl earrings")).toBe(gems);
+    expect(into("Shampoo")).toBe(zip);
+    expect(into("Wool sweater")).toBe(suitcase);
+    expect(into("Belt")).toBe(suitcase);
+  });
+
+  it("takes the small bag in the open bag, not one in another suitcase", () => {
+    const other = bag("other", "suitcase", "ava");
+    const there = bag("there", "toiletry", "ava", "other");
+    const here = bag("here", "zip_bag", "ava", "suitcase");
+    expect(
+      guessBag("Shampoo", suitcase, [suitcase, other, there, here], "ava"),
+    ).toBe(here);
+    expect(guessBag("Shampoo", suitcase, [suitcase, other, there], "ava")).toBe(
+      suitcase,
+    );
   });
 });
