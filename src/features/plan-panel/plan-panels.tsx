@@ -3,15 +3,20 @@ import { buildItinerary } from "@/features/itinerary/days";
 import { mapQuery } from "@/features/itinerary/maps";
 import { PlanNotices } from "@/features/itinerary/plan-notice";
 import { listActivities } from "@/features/itinerary/queries";
+import { isWornIn, shownChoice } from "@/features/outfits/choices";
 import { slotFor } from "@/features/outfits/garments";
 import { getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
+import { listPhotos } from "@/features/photos/store";
+import { sceneryFor } from "@/features/pictures/scenery";
+import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getPlanTimings } from "@/features/travel/queries";
 import { ownGetReady } from "@/features/travel/timing";
 import { getTrip } from "@/features/trips/queries";
+import { visitorNow } from "@/lib/visitor-clock";
 import { PanelHost } from "./panel-host";
 import type { OpenableLook, OpenablePlan } from "./types";
 
@@ -30,36 +35,64 @@ export async function PlanPanels({
   tripId: string;
   children: ReactNode;
 }) {
-  const [trip, stops, activities, links, packingItems, people, timings] =
-    await Promise.all([
-      getTrip(spaceKey, tripId),
-      listStops(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      getOutfitLinks(spaceKey, tripId),
-      listPackingItems(spaceKey, tripId),
-      listPeople(spaceKey),
-      getPlanTimings(spaceKey, tripId),
-    ]);
+  const [
+    trip,
+    stops,
+    activities,
+    links,
+    packingItems,
+    people,
+    timings,
+    photos,
+    tickets,
+    me,
+    nowOnServer,
+  ] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
+    listPeople(spaceKey),
+    getPlanTimings(spaceKey, tripId),
+    listPhotos(spaceKey, tripId),
+    listPhotos(spaceKey, tripId, "ticket"),
+    getMe(spaceKey),
+    visitorNow(),
+  ]);
   const itinerary = buildItinerary(trip, activities);
   const days = itinerary.map(({ day }) => day);
   const legs = layOutRoute(stops, days);
 
   const plans: OpenablePlan[] = itinerary.flatMap(
-    ({ day, activities: onDay }) => {
+    ({ day, activities: onDay }, at) => {
       const town = legOn(legs, day)?.stop.place;
+      // A day that changes places still begins where they woke up.
+      const slept = itinerary[at - 1]?.staying.find(
+        (stay) => stay.status !== "idea" && stay.status !== "skipped",
+      );
       return onDay.map((activity, index) => {
-        const before = onDay
-          .slice(0, index)
-          .findLast((other) => other.location && other.status !== "idea");
+        const before =
+          onDay
+            .slice(0, index)
+            .findLast(
+              (other) =>
+                other.location &&
+                other.status !== "idea" &&
+                other.status !== "skipped",
+            ) ?? slept;
+        const from = before && mapQuery(before, town);
         return {
           activity,
           timing: timings.get(activity.id),
           readyAt: ownGetReady(activity, onDay)?.start_time ?? null,
           findOnMap: mapQuery(activity, town),
-          comingFrom: before ? mapQuery(before, town) : null,
+          from: before && from ? { plan: before, findOnMap: from } : null,
           worn: links.activities
             .filter((link) => link.activity_id === activity.id)
             .map((link) => link.outfit_id),
+          photo: photos.get(activity.id) ?? null,
+          ticket: tickets.get(activity.id) ?? null,
         };
       });
     },
@@ -69,7 +102,11 @@ export async function PlanPanels({
   const looks: OpenableLook[] = links.outfits.map((outfit) => ({
     outfit,
     pieces: links.items
-      .filter((link) => link.outfit_id === outfit.id)
+      .filter(
+        (link) =>
+          link.outfit_id === outfit.id &&
+          isWornIn(link.choices, shownChoice(outfit)),
+      )
       .flatMap((link) => items.get(link.packing_item_id) ?? [])
       .map((item) => ({
         id: item.id,
@@ -85,11 +122,20 @@ export async function PlanPanels({
         spaceKey={spaceKey}
         tripId={tripId}
         tripMode={trip.travel_mode}
-        tripEnd={trip.end_date}
+        start_date={trip.start_date}
+        end_date={trip.end_date}
         days={days}
         plans={plans}
         looks={looks}
         people={people}
+        me={me?.id ?? null}
+        scene={
+          sceneryFor({
+            places: [trip.name, ...stops.map((stop) => stop.place)],
+            plans: activities,
+          })[0]
+        }
+        nowOnServer={nowOnServer}
       >
         {children}
       </PanelHost>

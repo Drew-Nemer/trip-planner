@@ -2,16 +2,20 @@ import type { StaticImageData } from "next/image";
 import { isMoment, planKind } from "@/features/itinerary/kinds";
 import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
+import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
-import type { Activity, TravelMode } from "@/lib/database.types";
-import { formatWeekday } from "@/lib/dates";
+import type { Activity } from "@/lib/database.types";
+import { daysBetween, formatWeekday } from "@/lib/dates";
 
 export type TrackStop = {
   /** "HH:MM". */
   at: string;
-  /** "Get ready", "Leave, 12 min", "Dinner". */
+  /** "Fri", for a stay's two times, which are days apart. */
+  day?: string;
+  /** "Get ready", "Leave", "Dinner", "South Station". */
   label: string;
-  picture: StaticImageData;
+  /** What is said on the line from here to the next one: "3 hr 55 min". */
+  gap?: string;
 };
 
 /** The object that stands for a plan. */
@@ -21,80 +25,120 @@ export function planObject(
   return pickPicture(planPictures(plan), OBJECTS) ?? OBJECTS.place;
 }
 
-/** What someone sets off in: a car, a train, their own two feet. */
-function vehicle(mode: TravelMode): StaticImageData {
-  return planObject({ title: "", category: "travel", travel_mode: mode });
-}
-
 /**
  * What happens at the plan's time, in a word: "Dinner" for a restaurant at
- * 8, not "Food", and "Arrive" where the kind says no more than its name does.
+ * 8, not "Food", and "Starts" where the kind says no more than its name does.
  */
 function startWord(plan: Activity): string {
   const [subject] = planPictures(plan);
-  if (plan.category !== "food") return "Arrive";
+  if (plan.category !== "food") return "Starts";
   return /^(breakfast|lunch|dinner)$/.test(subject)
     ? subject[0].toUpperCase() + subject.slice(1)
     : planKind(plan).label;
 }
 
-/** "Sat", for a time that falls on another day than the plan starts. */
 const shortDay = (day: string) => formatWeekday(day).slice(0, 3);
+/** "South Station, 700 Atlantic Ave" is South Station. */
+const shortPlace = (place: string | null) => place?.split(",")[0].trim();
+
+function minutesBetween(start: string, end: string): number {
+  const at = (clock: string) =>
+    Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+  return (at(end) - at(start) + 1440) % 1440;
+}
 
 /**
- * The times worth knowing about a plan, in order: when to get ready, when to
- * leave, and when it starts. A journey ends with when it arrives, and a stay
- * runs from check-in to check-out. With fewer than two times there is no
- * path to draw between them, so nothing is returned.
+ * The times worth knowing about a plan, in order. Before it: when to get
+ * ready, when to leave, when it starts. A journey runs from where it leaves
+ * to where it arrives, and a stay from check-in to check-out. Once it is
+ * over, how to get there on time is of no use, so only its own times stay.
  */
 export function trackFor(
   plan: Activity,
-  timing: PlanTiming | undefined,
+  timing?: PlanTiming,
   /** The start of their own "Get ready" before it, which wins. */
   readyAt: string | null = null,
+  over = false,
 ): TrackStop[] {
-  if (!plan.start_time) return [];
-  if (plan.category === "lodging" && plan.end_day) {
-    return plan.end_time
-      ? [
-          { at: plan.start_time, label: "Check in", picture: OBJECTS.stay },
-          {
-            at: plan.end_time,
-            label: `Check out ${shortDay(plan.end_day)}`,
-            picture: OBJECTS.suitcase,
-          },
-        ]
-      : [];
-  }
-  const stops: TrackStop[] = [];
-  const ready = readyAt ?? timing?.getReadyBy;
+  const { start_time: start, end_time: end } = plan;
+  if (!start) return [];
+  if (plan.category === "lodging") return stayTrack(plan, start);
+
+  const before: TrackStop[] = [];
+  const ready = over ? null : (readyAt ?? timing?.getReadyBy);
   if (ready) {
-    stops.push({
+    before.push({
       at: ready,
       label: !readyAt && timing?.changing ? "Get changed" : "Get ready",
-      picture: OBJECTS.wake,
     });
   }
-  if (timing?.leaveBy) {
-    stops.push({
-      at: timing.leaveBy,
-      label: `Leave, ${formatDrive(timing.travelMinutes)}`,
-      picture: vehicle(timing.mode),
-    });
+  if (timing?.leaveBy && !over) {
+    before.push({ at: timing.leaveBy, label: "Leave" });
   }
-  const journey = plan.category === "travel" && plan.end_time !== null;
-  stops.push({
-    at: plan.start_time,
-    label: plan.category === "travel" ? "Departs" : startWord(plan),
-    picture: planObject(plan),
-  });
-  if (journey && plan.end_time) {
-    stops.push({
-      at: plan.end_time,
-      label: "Arrives",
-      picture: OBJECTS.place,
-    });
+
+  if (plan.category === "travel") {
+    const mode = modeOf(plan);
+    // A train's place is where it leaves from; a drive's is where it ends.
+    const ownPace = mode !== null && TRAVEL_MODES[mode].ownPace;
+    const from = ownPace ? "Leave" : (shortPlace(plan.location) ?? "Departs");
+    const to = shortPlace(ownPace ? plan.location : plan.arrives_at);
+    if (!end) return [...before, { at: start, label: from }];
+    return [
+      // Getting ready and leaving for the train, and its two ends, are more
+      // than a phone's width holds. When to leave is the one to know.
+      ...before.slice(-1),
+      { at: start, label: from, gap: formatDrive(minutesBetween(start, end)) },
+      { at: end, label: to ?? "Arrives" },
+    ];
   }
-  if (stops.length < 2 || isMoment(plan)) return [];
-  return stops;
+  if (isMoment(plan)) return [{ at: start, label: planKind(plan).label }];
+  if (before.length > 0) return [...before, { at: start, label: startWord(plan) }];
+  return [
+    { at: start, label: startWord(plan) },
+    ...(end ? [{ at: end, label: "Ends" }] : []),
+  ];
+}
+
+function stayTrack(plan: Activity, start: string): TrackStop[] {
+  const { day, end_day, end_time } = plan;
+  const checkIn = { at: start, day: shortDay(day), label: "Check in" };
+  if (!end_day) return [checkIn];
+  const nights = daysBetween(day, end_day);
+  const gap = `${nights} ${nights === 1 ? "night" : "nights"}`;
+  return end_time
+    ? [
+        { ...checkIn, gap },
+        { at: end_time, day: shortDay(end_day), label: "Check out" },
+      ]
+    : [{ ...checkIn, label: `Check in, ${gap}` }];
+}
+
+/**
+ * How far along its times a plan is, from 0 at the first to 1 at the last,
+ * or null when it is not under way.
+ */
+export function howFar(
+  plan: Activity,
+  stops: TrackStop[],
+  now: { today: string; minutes: number } | null,
+): number | null {
+  if (!now || stops.length < 2 || plan.category === "lodging") return null;
+  const minutes = (clock: string) => minutesBetween("00:00", clock);
+  const first = minutes(stops[0].at);
+  const last = first + minutesBetween(stops[0].at, stops[stops.length - 1].at);
+  const at = now.minutes + (now.today > plan.day ? 1440 : 0);
+  if (now.today < plan.day || at < first || at > last || last === first) {
+    return null;
+  }
+  // The stops stand evenly on the line, however far apart their times are.
+  let start = first;
+  for (let index = 1; index < stops.length; index++) {
+    const next = start + minutesBetween(stops[index - 1].at, stops[index].at);
+    if (at <= next) {
+      const along = next === start ? 1 : (at - start) / (next - start);
+      return (index - 1 + along) / (stops.length - 1);
+    }
+    start = next;
+  }
+  return 1;
 }

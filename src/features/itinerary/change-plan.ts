@@ -1,5 +1,11 @@
 import type { Activity, ActivityStatus, Trip } from "@/lib/database.types";
-import { addDays, daysBetween } from "@/lib/dates";
+import {
+  addDays,
+  daysBetween,
+  formatTime,
+  formatWeekday,
+} from "@/lib/dates";
+import { apart } from "./goers";
 
 /** Everything about a plan that a person can change. */
 export type PlanFields = Pick<
@@ -255,4 +261,77 @@ export function endedBy<
       other.day < stay.day &&
       stay.day < other.end_day,
   );
+}
+
+type Clashing = Pick<
+  Activity,
+  | "id"
+  | "title"
+  | "category"
+  | "status"
+  | "day"
+  | "start_time"
+  | "end_time"
+  | "goers"
+  | "on_shelf"
+>;
+
+/** From when to when a plan lasts, in minutes of its day, or null. */
+function stretch(plan: Clashing): [number, number] | null {
+  if (
+    !plan.start_time ||
+    !plan.end_time ||
+    plan.category === "lodging" ||
+    plan.status === "idea" ||
+    plan.status === "skipped" ||
+    plan.on_shelf
+  ) {
+    return null;
+  }
+  const start = toMinutes(plan.start_time);
+  const end = toMinutes(plan.end_time);
+  return [start, end < start ? end + DAY : end];
+}
+
+/** The first plan of the same day that is on at the same time, for someone who goes to both. */
+export function clashWith<Plan extends Clashing>(
+  plan: Clashing,
+  plans: Plan[],
+): Plan | null {
+  const mine = stretch(plan);
+  if (!mine) return null;
+  return (
+    plans.find((other) => {
+      if (other.id === plan.id || other.day !== plan.day) return false;
+      const theirs = stretch(other);
+      if (!theirs || apart(plan.goers, other.goers)) return false;
+      return mine[0] < theirs[1] && theirs[0] < mine[1];
+    }) ?? null
+  );
+}
+
+/** What to say once a plan has been changed, beside the button to undo it. */
+export function changedWords(
+  was: PlanFields,
+  now: PlanFields,
+  more: {
+    /** Name of a plan it now overlaps. */
+    clash: string | null;
+    /** Names of the stays that now end when this one starts. */
+    ended: string[];
+  },
+): string {
+  const at = now.start_time?.slice(0, 5) ?? null;
+  const moved = now.day !== was.day || at !== (was.start_time?.slice(0, 5) ?? null);
+  const said = [
+    moved
+      ? `Moved to ${formatWeekday(now.day)}${at ? `, ${formatTime(at)}` : ""}`
+      : `Changed ${now.title}`,
+    // Only the app's copy moved. Whoever took the booking doesn't know.
+    moved && was.status === "booked" && "The booking itself isn’t changed",
+    more.clash && `Overlaps ${more.clash}`,
+    more.ended.length > 0 &&
+      `${more.ended.join(" and ")} now ends ${formatWeekday(now.day)}`,
+  ].filter(Boolean);
+  return said.join(". ");
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   cameBackAs,
+  changedWords,
+  clashWith,
   endedBy,
   firstOf,
   type PlanChange,
@@ -283,5 +285,69 @@ describe("endedBy", () => {
     expect(
       endedBy({ id: "inn", status: "idea", day: "2027-01-02" }, [lodge]),
     ).toEqual([]);
+  });
+});
+
+describe("clashWith", () => {
+  const at = (
+    id: string,
+    start_time: string,
+    end_time: string | null,
+    goers: string[] | null = null,
+  ) => ({ ...dinner, id, start_time, end_time, goers, on_shelf: false });
+  const show = at("show", "21:00", "23:00");
+
+  it("finds what is on at the same time", () => {
+    expect(clashWith(at("plan", "19:30", "21:30"), [show])?.id).toBe("show");
+    expect(clashWith(at("plan", "19:30", "21:00"), [show])).toBeNull();
+  });
+
+  it("sees past midnight", () => {
+    const late = at("late", "22:30", "00:30");
+    expect(clashWith(at("plan", "23:30", "01:00"), [late])?.id).toBe("late");
+  });
+
+  it("lets two people do two things at once", () => {
+    const hers = at("hers", "19:00", "22:00", ["maya"]);
+    expect(clashWith({ ...show, goers: ["june"] }, [hers])).toBeNull();
+    expect(clashWith(show, [hers])?.id).toBe("hers");
+  });
+
+  it("guesses at nothing without an end, or for a maybe", () => {
+    expect(clashWith(at("plan", "21:30", null), [show])).toBeNull();
+    const maybe = { ...show, id: "maybe", status: "idea" as const };
+    expect(clashWith(at("plan", "21:30", "22:00"), [maybe])).toBeNull();
+  });
+});
+
+describe("changedWords", () => {
+  const none = { clash: null, ended: [] };
+
+  it("says where a plan went, and what that did not change", () => {
+    const moved = { ...dinner, day: "2027-01-03" };
+    expect(changedWords(dinner, moved, none)).toBe("Moved to Sunday, 7:30 PM");
+    expect(
+      changedWords({ ...dinner, status: "booked" }, moved, {
+        clash: "Night skiing",
+        ended: [],
+      }),
+    ).toBe(
+      "Moved to Sunday, 7:30 PM. The booking itself isn’t changed. Overlaps Night skiing",
+    );
+  });
+
+  it("names the plan for anything else", () => {
+    expect(changedWords(dinner, { ...dinner, notes: "Window" }, none)).toBe(
+      "Changed Harrison's",
+    );
+  });
+
+  it("says which stay ends sooner", () => {
+    expect(
+      changedWords(stay, { ...stay, day: "2027-01-02" }, {
+        clash: null,
+        ended: ["Trapp Lodge"],
+      }),
+    ).toContain("Trapp Lodge now ends Saturday");
   });
 });
