@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
-import { announceSaved, SAVE_FAILED_MESSAGE } from "./save-failed";
+import { announceSaved, whyNotSaved, withSignal } from "./save-failed";
 
 /**
  * A form wired to a server action. While the action runs the fields lock and
@@ -46,12 +46,12 @@ export function ActionForm({
     startTransition(async () => {
       let result: ActionResult;
       try {
-        result = await action(formData);
+        result = await withSignal(() => action(formData));
       } catch (failure) {
         // Some saves finish by moving to another page; let those through.
         unstable_rethrow(failure);
         console.error(failure);
-        setError(`${SAVE_FAILED_MESSAGE} What you typed is still here.`);
+        setError(`${whyNotSaved(failure)} What you typed is still here.`);
         return;
       }
       if (result.ok) {

@@ -364,15 +364,6 @@ export async function updatePackingItem(
 
 const leg = z.enum(LEGS);
 
-/** Ticks, or unticks, one thing for the way out. */
-export async function setPacked(
-  spaceKey: string,
-  itemId: string,
-  packed: boolean,
-) {
-  await setPackedMany(spaceKey, [itemId], packed);
-}
-
 /**
  * Starts packing to go home, or goes back to the way out. It only says which
  * set of ticks the household is on: neither set is cleared either way.
@@ -408,22 +399,6 @@ export async function moveItems(
     await db(spaceKey)
       .from("packing_items")
       .update({ ...where, ...(alsoPacked ? tickFor(leg.parse(on), true) : {}) })
-      .in("id", itemIds.parse(ids)),
-  );
-  refresh();
-}
-
-/** Ticks, or unticks, several things at once. */
-export async function setPackedMany(
-  spaceKey: string,
-  ids: string[],
-  packed: boolean,
-  on: Leg = "out",
-) {
-  unwrap(
-    await db(spaceKey)
-      .from("packing_items")
-      .update(tickFor(leg.parse(on), packed))
       .in("id", itemIds.parse(ids)),
   );
   refresh();

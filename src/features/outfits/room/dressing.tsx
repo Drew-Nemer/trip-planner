@@ -10,6 +10,8 @@ import {
   useTransition,
 } from "react";
 import { saved } from "@/components/save-failed";
+import { withTicks } from "@/features/offline/ticks";
+import { useTicks } from "@/features/offline/use-ticks";
 import type { Figure } from "@/features/spaces/avatar";
 import type { PackingItem } from "@/lib/database.types";
 import type { Hair } from "../croquis/croquis";
@@ -19,13 +21,16 @@ import type { Occasion } from "./for-plan";
 import { withHair } from "./hair-note";
 
 function useRoomState({
+  spaceKey,
+  closet,
   styling,
   onStyling,
   figure,
   occasion,
   elsewhere = {},
   ...wardrobe
-}: Wardrobe & {
+}: Omit<Wardrobe, "onPack"> & {
+  spaceKey: string;
   styling: string | null;
   onStyling: (text: string) => Promise<unknown>;
   figure?: Figure;
@@ -34,7 +39,12 @@ function useRoomState({
   /** When she wears a piece in her other looks: "Sat", first day first. */
   elsewhere?: Record<string, string[]>;
 }) {
-  const dressing = useDressing(wardrobe);
+  const { ticks, tick } = useTicks(spaceKey);
+  const dressing = useDressing({
+    ...wardrobe,
+    closet: withTicks(closet, ticks, "out"),
+    onPack: tick,
+  });
   const [, startTransition] = useTransition();
   const [note, showNote] = useOptimistic(styling ?? "");
   const [openedHair, setAtHair] = useState(false);
