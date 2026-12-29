@@ -70,6 +70,8 @@ export const MARKERS = [
   "outfit-figure",
   /** An empty hanger: a plan with nothing to wear yet. */
   "outfit-undressed",
+  /** A bag among all of them, which a tap opens. */
+  "bag",
   /** The + on Packing. */
   "packing-add",
   /** The View button at the top of Packing. */
@@ -190,6 +192,11 @@ export const HOW_TOS: Guide[] = [
         area: "trip",
         title: "Check the name and the day",
         body: "It reads the booking for you. Fix anything it got wrong, then tap Add. Several in one email? Each gets its own ticket, and the X leaves one out.",
+      },
+      {
+        area: "trip",
+        title: "Is it in your Gmail?",
+        body: "If you see Check my Gmail in the same panel, tap it. It finds this trip’s booking emails, and you look before anything is added.",
       },
     ],
   },
@@ -427,7 +434,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "path",
         title: "See what’s left to do",
-        body: "When something is, a card at the bottom says so. The black button does it, and Later puts it off. On a phone, swiping it right or left does the same.",
+        body: "When something is, a card at the bottom says so. The black button does it, and the one beside it puts it off. On a phone, swiping right or left does the same.",
       },
     ],
   },
@@ -759,6 +766,7 @@ export const HOW_TOS: Guide[] = [
     group: "packing",
     steps: [
       {
+        target: "bag",
         area: "packing",
         title: "Open a bag",
         body: "Tap it. What’s packed lies inside, and what’s left waits on the shelf below.",
@@ -801,6 +809,7 @@ export const HOW_TOS: Guide[] = [
     group: "packing",
     steps: [
       {
+        target: "bag",
         area: "packing",
         title: "Start with all your bags",
         body: "Drag a thing onto a bag to pack it there. Add a bag saves one for every trip. A garment bag or a small bag can lie in a suitcase: open it and tap its name.",
@@ -949,8 +958,8 @@ export const HOW_TOS: Guide[] = [
         body: "Open it once while you’re connected. After that its days, looks, bags and photos open on this device without a signal.",
       },
       {
-        title: "Packing ticks wait for a signal",
-        body: "Tick as usual: they’re sent once you’re connected. Any other change needs a signal. The app says so, and what you typed stays put.",
+        title: "Ticks wait for a signal",
+        body: "Tick as usual, for packing and at checkout. It’s sent once you’re connected. Any other change needs a signal: the app says so and keeps what you typed.",
       },
     ],
   },
