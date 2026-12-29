@@ -8,7 +8,15 @@
   color: var(--foreground);
   caret-color: #4c46c9;
   font-family: var(--display-family);
-  font-size: 40px;
+  /* The width of the line over its letters, which are about half as wide as
+     they are high. */
+  font-size: clamp(
+    20px,
+    (min(100vw, 460px) - 56px) /
+    var(--letters) *
+    1.95,
+    40px
+  );
   font-style: italic;
   font-weight: 600;
   font-variation-settings: "opsz" var(--display-opsz);

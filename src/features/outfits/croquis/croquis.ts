@@ -75,6 +75,7 @@ export type Print =
   | "gingham"
   | "houndstooth"
   | "argyle"
+  | "fairisle"
   | "dots"
   | "floral"
   | "animal"
@@ -471,8 +472,14 @@ export const COLORS: [RegExp, string][] = (
   ] as const
 ).map(([words, hex]) => [new RegExp(`\\b(${words})\\b`), hex]);
 
+// "Teddy" is a fluffy cloth in a coat, and lingerie on its own.
+const TEDDY_CLOTH =
+  "teddy(?=.*(?:coat|jacket|bear|fleece|vest|hoodie|sweatshirt|pullover))";
+
 // What a piece usually looks like when no colour is named.
 const USUAL_COLORS: [RegExp, string][] = [
+  [/tuxedo shirt|undershirt/, "#fbf9f3"],
+  [/kilt/, "#1f5a41"],
   [/dark[- ]wash/, "#34496b"],
   [/light[- ]wash/, "#93aecb"],
   [/jean|denim|jorts/, "#55769e"],
@@ -493,9 +500,9 @@ const USUAL_COLORS: [RegExp, string][] = [
   [/tiara/, "#c5c7ca"],
   [/crown|anklet|\brings?\b|brooch|cuff ?link|aviator/, "#c9a24d"],
   [/pearl/, "#f3eee6"],
-  [/\bfur\b|shearling|sherpa|teddy/, "#b98a55"],
+  [new RegExp(`\\bfur\\b|shearling|sherpa|${TEDDY_CLOTH}`), "#b98a55"],
   [
-    /\bbras?\b|bralette|underwear|undies|pant(y|ies)|briefs?|thong|shapewear|spanx|garter/,
+    /\bbras?\b|bralette|underwear|undies|pant(y|ies)|(?<!swim )briefs?(?!case)|thong|shapewear|spanx|garter/,
     "#e6c7b2",
   ],
   [/belt/, "#7a5236"],
@@ -503,6 +510,10 @@ const USUAL_COLORS: [RegExp, string][] = [
 
 const PRINTS: [RegExp, Print][] = [
   [/argyle/, "argyle"],
+  [
+    /fair[- ]?isle|icelandic|(nordic|norwegian|christmas|ski) (knit|sweater|jumper|cardigan)/,
+    "fairisle",
+  ],
   [/houndstooth|dogtooth/, "houndstooth"],
   [/gingham|checkerboard|checkered/, "gingham"],
   [
@@ -510,9 +521,9 @@ const PRINTS: [RegExp, Print][] = [
     "pinstripe",
   ],
   [/strip|breton|rugby/, "stripes"],
-  [/plaid|tartan|flannel|check|buffalo/, "plaid"],
+  [/plaid|tartan|flannel|check|buffalo|kilt/, "plaid"],
   [/polka|dot|spot/, "dots"],
-  [/floral|flower|ditsy|botanical/, "floral"],
+  [/floral|flower|ditsy|botanical|hawaiian|tropical|hibiscus/, "floral"],
   [/zebra/, "zebra"],
   [/tiger/, "tiger"],
   [/snake|python|crocodile|croc[- ]embossed|reptile/, "snake"],
@@ -540,7 +551,9 @@ const MATERIALS: [RegExp, Material][] = [
   [/tweed|boucl[eé]|herringbone/, "tweed"],
   [/leather|pleather|vinyl|patent|latex|\bmoto\b|biker/, "leather"],
   [
-    /sherpa|teddy|fleece(?![- ]lined)|fuzzy|shearling|mohair|angora|fluffy|plush/,
+    new RegExp(
+      `sherpa|${TEDDY_CLOTH}|fleece(?![- ]lined)|fuzzy|shearling|mohair|angora|fluffy|plush`,
+    ),
     "fuzzy",
   ],
   [/quilt|padded/, "quilted"],
@@ -620,7 +633,11 @@ function sleeveFor(text: string, fallback: Sleeve): Sleeve {
     )
   )
     return "none";
-  if (/\btee\b|\bt-?shirt|polo|hawaiian|guayabera|camp shirt/.test(text))
+  if (
+    /\btee\b|\bt-?shirt|undershirt|polo|hawaiian|guayabera|camp shirt/.test(
+      text,
+    )
+  )
     return "short";
   if (
     /sweater|turtleneck|sweatshirt|hoodie|crewneck|blouse|shirt|henley|thermal|pullover|jumper|knit|flannel|tunic|bodysuit|base layer|\bzip|button[- ](up|down)|leotard|track|rugby/.test(
@@ -654,7 +671,7 @@ function legFor(text: string): Leg {
     )
   )
     return "skinny";
-  if (/jogger|sweatpant|track|sweats/.test(text)) return "jogger";
+  if (/jogger|sweatpant|track|sweats|harem/.test(text)) return "jogger";
   return "straight";
 }
 
@@ -812,7 +829,7 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
     case "bottom": {
       if (/bikini|tankini|swim (bottom|brief)/.test(text))
         return swimFor(text, "bottoms");
-      if (/skirt|skort|sarong/.test(text))
+      if (/skirt|skort|sarong|kilt|tutu/.test(text))
         return {
           draw: "skirt",
           shape: /bandage/.test(text)
@@ -821,12 +838,12 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
               ? "bodycon"
               : /pencil|fitted|slip|satin|bias|column/.test(text)
                 ? "pencil"
-                : /pleat|tennis/.test(text)
+                : /pleat|tennis|kilt/.test(text)
                   ? "pleated"
                   : /wrap|sarong/.test(text)
                     ? "wrap"
                     : "aline",
-          length: skirtLengthFor(text, "knee"),
+          length: skirtLengthFor(text, /tutu/.test(text) ? "mini" : "knee"),
         };
       if (/shorts|bermuda|jorts|trunks|hot ?pants|cut[- ]?offs/.test(text))
         return {
@@ -927,6 +944,16 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           length: skirtLengthFor(text, "mini"),
           knit: false,
         };
+      if (/blazer|tuxedo/.test(text))
+        return {
+          draw: "dress",
+          neck: neckFor(text, "v"),
+          sleeve: sleeveFor(text, "long"),
+          fit: "regular",
+          shape: "pencil",
+          length: skirtLengthFor(text, "mini"),
+          knit: false,
+        };
       const knit = isKnit(text);
       const boned = /corset|bustier|boned|boning/.test(text);
       return {
@@ -1006,7 +1033,18 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           belted: /wrap|belted|tie[- ]front/.test(text),
           closed,
         };
-      if (/poncho|cape|shawl|wrap|kimono|pashmina|blanket/.test(text))
+      if (/kimono/.test(text) && !/robe/.test(text))
+        return {
+          draw: "outer",
+          style: "cardigan",
+          sleeves: !draped,
+          length: length("thigh"),
+          hood: false,
+          belted: /belted|tie/.test(text),
+          closed,
+          closure: "none",
+        };
+      if (/poncho|cape|shawl|wrap|pashmina|blanket/.test(text))
         return {
           draw: "outer",
           style: "cape",
@@ -1121,7 +1159,7 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
       const styles: [RegExp, BagStyle][] = [
         [/belt bag|fanny|bum bag|waist bag|hip pack/, "beltbag"],
         [
-          /crossbody|cross[- ]body|sling|messenger|saddle|camera bag/,
+          /crossbody|cross[- ]body|sling|messenger|saddle|camera bag|laptop bag/,
           "crossbody",
         ],
         [/duffel|duffle|weekender|overnight|gym bag|holdall/, "duffel"],
@@ -1130,7 +1168,7 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
         [/clutch|wristlet|pouch|evening|envelope/, "clutch"],
         [/backpack|rucksack|knapsack|daypack/, "backpack"],
         [
-          /top[- ]handle|satchel|handbag|doctor|bowling|birkin|kelly/,
+          /top[- ]handle|satchel|handbag|briefcase|doctor|bowling|birkin|kelly/,
           "tophandle",
         ],
         [/\bmini\b|micro|pochette/, "mini"],
@@ -1205,7 +1243,19 @@ function cutFor(text: string, slot: CroquisSlot): Cut | null {
           denim: false,
           finish: "none",
         };
-      if (/cami|bodysuit|thermal|base layer|undershirt|teddy/.test(text))
+      if (/teddy/.test(text))
+        return {
+          draw: "top",
+          neck: neckFor(text, "straps"),
+          sleeve: sleeveFor(text, "none"),
+          fit: "fitted",
+          length: "waist",
+          knit: false,
+          hood: false,
+          closure: "none",
+          body: true,
+        };
+      if (/cami|bodysuit|thermal|base layer|undershirt/.test(text))
         return {
           draw: "top",
           neck: neckFor(

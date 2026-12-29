@@ -220,6 +220,7 @@ const PRINTS = list<Print | "none">(
   ["gingham", "Gingham"],
   ["houndstooth", "Houndstooth"],
   ["argyle", "Argyle"],
+  ["fairisle", "Fair Isle"],
   ["dots", "Dots"],
   ["floral", "Floral"],
   ["animal", "Leopard"],

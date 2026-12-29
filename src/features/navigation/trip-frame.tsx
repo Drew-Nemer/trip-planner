@@ -4,7 +4,6 @@ import { PackingTone } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
 import { AddHost } from "@/features/add-plan/add-host";
 import { AddPanelFor } from "@/features/add-plan/add-panel-for";
-import { PeoplePanel } from "@/features/invite/people-panel";
 import { ChecksPanel } from "@/features/itinerary/checks-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
@@ -104,7 +103,6 @@ export async function TripFrame({
             }
           />
         </Sheet>
-        <PeoplePanel spaceKey={spaceKey} trip={trip} />
         <Suspense fallback={null}>
           <ChecksPanel spaceKey={spaceKey} trip={trip} />
         </Suspense>

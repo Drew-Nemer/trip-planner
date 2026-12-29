@@ -86,6 +86,16 @@ export function mayBeAtHome(
   );
 }
 
+/** What says where a thing is, and all that undoing a move has to send. */
+export type Place = Pick<PackingItem, "bag_id" | "bag" | "pocket" | "packed">;
+export const placeOf = ({ id, bag_id, bag, pocket, packed }: PackingItem) => ({
+  id,
+  bag_id,
+  bag,
+  pocket,
+  packed,
+});
+
 /** What is saved of things that are not coming, to say so again. */
 export const droppedOf = (things: Pick<PackingItem, "id" | "home">[]) =>
   things.flatMap(({ id, home }) =>
