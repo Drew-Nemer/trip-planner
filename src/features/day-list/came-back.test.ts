@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const LIST = "https://app.test/s/key/t/trip";
 
@@ -16,15 +16,17 @@ async function pageAfter(type: string, loaded = LIST, here = LIST) {
     sessionStorage: storage,
   });
   vi.stubGlobal("sessionStorage", storage);
-  vi.stubGlobal("performance", {
-    getEntriesByType: () => [{ type, name: loaded }],
-  });
+  vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+    { type, name: loaded } as unknown as PerformanceEntry,
+  ]);
   return import("./came-back");
 }
 
 describe("heightBefore", () => {
-  beforeEach(() => vi.unstubAllGlobals());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it.each([
     ["reload", 3200],
