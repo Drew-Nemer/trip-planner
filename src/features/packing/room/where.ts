@@ -1,6 +1,13 @@
 import type { PackingCategory, PackingItem } from "@/lib/database.types";
-import { type BagKind, type BagOnTrip, goesInBag, readKind } from "../bags";
+import {
+  type BagKind,
+  type BagOnTrip,
+  goesInBag,
+  isOrganizer,
+  readKind,
+} from "../bags";
 import { guessCategory } from "../categories";
+import { inNoBag } from "../group";
 import type { QuickItem } from "../quick-add";
 import { typedAs } from "../starters";
 import { kindOf } from "../words";
@@ -76,6 +83,41 @@ export function guessBag<Some extends Place>(
         Number(b.bag.person_id !== null) - Number(a.bag.person_id !== null),
     );
   return best?.bag ?? open;
+}
+
+/**
+ * What is in no bag and could go in this one, so its bag still has to be
+ * chosen. It is there when it is ticked, too: something can be ready before
+ * anyone knows what to put it in.
+ */
+export function waitsFor(
+  bag: BagOnTrip,
+  items: PackingItem[],
+  bags: BagOnTrip[],
+): PackingItem[] {
+  const guess = guessIn(bag, bags);
+  return inNoBag(items, bags).filter((item) =>
+    // A small bag only asks for what such a bag is for.
+    isOrganizer(bag)
+      ? guess(item)?.id === bag.id
+      : !bag.person_id || !item.person_id || item.person_id === bag.person_id,
+  );
+}
+
+type Named = Pick<PackingItem, "name" | "person_id">;
+
+/** The bag a thing is most likely for, seen from an open one, if any is. */
+function guessIn(bag: BagOnTrip, bags: BagOnTrip[]) {
+  const around = bags.find((one) => one.id === bag.inside) ?? null;
+  const open = isOrganizer(bag) ? around : bag;
+  return ({ name, person_id }: Named) =>
+    guessBag(name, open, bags, person_id ?? bag.person_id);
+}
+
+/** Where a thing without a bag goes from an open one. */
+export function placeIn(bag: BagOnTrip, bags: BagOnTrip[]) {
+  const guess = guessIn(bag, bags);
+  return (item: Named) => guess(item) ?? bag;
 }
 
 /** The things of one line by the bag each goes in, ready to be saved. */

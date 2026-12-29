@@ -144,3 +144,10 @@ export function readTyped(
   }
   return result;
 }
+
+/** "Wool socks ×4". */
+export const withAmount = ({
+  name,
+  quantity,
+}: Pick<PackingItem, "name" | "quantity">) =>
+  quantity > 1 ? `${name} ×${quantity}` : name;

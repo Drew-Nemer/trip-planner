@@ -124,7 +124,7 @@ html[data-keyboard] :is(.scene, .bed)[data-foot="typing"] {
   padding: 0 3px;
   border-radius: 4px;
   background: #fffdf8;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 15px;
   font-weight: 700;
 }
@@ -190,6 +190,29 @@ div > .nameTag {
     opacity: 1;
   }
 }
+/* The name of a thing that is drawn like another one in there. */
+.whichOne {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: -webkit-box;
+  overflow: hidden;
+  width: max-content;
+  max-width: calc(80 * var(--u));
+  padding: calc(1 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: #fffdf8;
+  box-shadow: 0 1px 3px rgb(74 48 28 / 0.35);
+  color: var(--foreground);
+  font-size: calc(10.5 * var(--u));
+  line-height: calc(12.5 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  translate: -50% 30%;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .drawn {
   display: block;
   width: 100%;
@@ -236,9 +259,6 @@ div > .nameTag {
 .pocket {
   --seen: 0.85;
   display: contents;
-}
-.pocket > .more {
-  display: none;
 }
 .mesh {
   position: absolute;
@@ -531,6 +551,12 @@ html[data-keyboard] .sortLink {
     line-height: 20px;
     padding: 1px 8px;
     border-radius: 6px;
+  }
+  .whichOne {
+    max-width: calc(110 * var(--u));
+    font-size: 13px;
+    line-height: 16px;
+    padding: 1px 6px;
   }
   .more {
     right: calc(80 * var(--u));

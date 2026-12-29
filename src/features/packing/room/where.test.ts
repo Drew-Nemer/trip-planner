@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { guessBag, onlyBagFor } from "./where";
+import type { PackingItem } from "@/lib/database.types";
+import type { BagOnTrip } from "../bags";
+import { guessBag, onlyBagFor, waitsFor } from "./where";
 
 const bag = (
   id: string,
@@ -114,5 +116,44 @@ describe("onlyBagFor", () => {
         bag("bens", "suitcase", "ben"),
       ]),
     ).toBeNull();
+  });
+});
+
+describe("waitsFor", () => {
+  const thing = (name: string, more: Partial<PackingItem> = {}) =>
+    ({
+      id: name,
+      name,
+      bag_id: null,
+      person_id: null,
+      packed: false,
+      ...more,
+    }) as PackingItem;
+  const names = (open: unknown, items: PackingItem[], bags: unknown[]) =>
+    waitsFor(open as BagOnTrip, items, bags as BagOnTrip[]).map(
+      ({ name }) => name,
+    );
+
+  it("keeps what was ticked before it had a bag", () => {
+    const items = [
+      thing("Gloves"),
+      thing("Sunscreen", { packed: true }),
+      thing("Jeans", { packed: true, bag_id: "suitcase" }),
+    ];
+    expect(names(suitcase, items, [suitcase])).toEqual(["Gloves", "Sunscreen"]);
+  });
+
+  it("leaves another person's things for that person's bag", () => {
+    const items = [
+      thing("Gloves", { person_id: "ben" }),
+      thing("Scarf", { person_id: "ava" }),
+      thing("Map"),
+    ];
+    expect(names(suitcase, items, [suitcase])).toEqual(["Scarf", "Map"]);
+  });
+
+  it("offers a small bag only what it is for", () => {
+    const items = [thing("Toothbrush"), thing("Wool sweater")];
+    expect(names(hers, items, [suitcase, hers])).toEqual(["Toothbrush"]);
   });
 });

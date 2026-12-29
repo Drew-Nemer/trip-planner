@@ -377,7 +377,7 @@ export function PackingSelection({
           : null;
       if (only) return moveThese([id], inBag(only.id), true, true);
       const text = packed
-        ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : ""}`
+        ? `Packed ${item.name}${item.bag ? ` in ${item.bag}` : bags.length > 0 ? ", no bag yet" : ""}`
         : `Took ${item.name} out`;
       tickThese([item], packed, text);
     },
@@ -661,7 +661,7 @@ function MoveForm() {
             New bag
           </Choice>
           <Choice on={bagId === null} onClick={() => setBagId(null)}>
-            Not in a bag
+            No bag yet
           </Choice>
         </div>
         {bagId === NEW && (

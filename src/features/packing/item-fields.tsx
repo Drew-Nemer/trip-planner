@@ -139,7 +139,7 @@ export function ItemFields({
               setPocket("");
             }}
           >
-            <option value="">Not in a bag yet</option>
+            <option value="">No bag yet</option>
             {bags.map((known) => (
               <option key={known.id} value={known.id}>
                 {named(known)}
