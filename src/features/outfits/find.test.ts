@@ -29,14 +29,6 @@ describe("finds", () => {
     const changed = { ...turtleneck, look: { color: "#1f4fa3" } };
     expect(finds(changed, "blue")).toBe(true);
   });
-
-  it("finds one with a name of its own by what it is, too", () => {
-    const own = { ...turtleneck, name: "The good one" };
-    expect(finds({ ...own, look: { is: turtleneck.name } }, "turtl")).toBe(
-      true,
-    );
-    expect(finds(own, "good")).toBe(true);
-  });
 });
 
 describe("plainColor", () => {

@@ -1,6 +1,5 @@
 import type { PackingItem } from "@/lib/database.types";
 import { lookFor } from "./croquis/croquis";
-import { plainName } from "./croquis/details";
 import { slotFor } from "./garments";
 
 // Their names sound like clothes: a "makeup bag" is not carried with a look,
@@ -20,14 +19,12 @@ const NEVER = new Set(["electronics", "documents", "health"]);
  * carry with a look. Chargers and toothbrushes are only packed.
  */
 export function isWorn(
-  item: Pick<PackingItem, "name" | "category"> &
-    Partial<Pick<PackingItem, "slot" | "look">>,
+  item: Pick<PackingItem, "name" | "category"> & { slot?: PackingItem["slot"] },
 ): boolean {
-  const name = plainName(item);
-  if (FOR_THE_SUITCASE.test(name)) return false;
-  if (item.category === "beauty") return ON_HER.test(name);
+  if (FOR_THE_SUITCASE.test(item.name)) return false;
+  if (item.category === "beauty") return ON_HER.test(item.name);
   const slot = slotFor(item);
   if (item.slot && slot !== "extra") return true;
-  if (NEVER.has(item.category)) return /watch/i.test(name);
-  return lookFor(name, slot) !== null || CLOTHES.has(item.category);
+  if (NEVER.has(item.category)) return /watch/i.test(item.name);
+  return lookFor(item.name, slot) !== null || CLOTHES.has(item.category);
 }

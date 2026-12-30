@@ -1,6 +1,6 @@
 import { formatWeekday } from "@/lib/dates";
 import type { Look } from "./croquis/croquis";
-import { lookWith, plainName, summaryOf } from "./croquis/details";
+import { lookWith, summaryOf } from "./croquis/details";
 import { SLOTS, type Slot } from "./garments";
 import type { OutfitView } from "./queries";
 
@@ -38,12 +38,11 @@ export function plainColor(hex: string): string {
 
 export type Findable = { name: string; slot: Slot; look?: unknown };
 
-/** Every word a piece can be found by: its names, its part, how it is drawn. */
+/** Every word a piece can be found by: its name, its part, how it is drawn. */
 function wordsOf(piece: Findable): string[] {
   const look: Look | null = lookWith(piece.name, piece.slot, piece.look);
   return [
     piece.name,
-    plainName(piece),
     SLOTS[piece.slot],
     look ? summaryOf(look) : "",
     look?.colorKnown ? plainColor(look.color) : "",

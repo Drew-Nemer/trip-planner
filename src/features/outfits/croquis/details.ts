@@ -46,11 +46,7 @@ export type Detail = {
   show: "piece" | "neck" | "swatch" | "color";
 };
 
-/**
- * What a person changed, by detail: `{ neck: "v", color: "#232f4c" }`. When
- * they gave it a name that doesn't say what it is, such as "The fluffy one",
- * `is` says it instead: `{ is: "White faux fur coat" }`.
- */
+/** What a person changed, by detail: `{ neck: "v", color: "#232f4c" }`. */
 export type Changes = Record<string, string>;
 
 const list = <T extends string>(...pairs: [T, string][]): Choice[] =>
@@ -657,8 +653,7 @@ export function readChanges(value: unknown): Changes | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const entries = Object.entries(value).filter(
     (entry): entry is [string, string] =>
-      typeof entry[1] === "string" &&
-      entry[1].length <= (entry[0] === "is" ? 120 : 24),
+      typeof entry[1] === "string" && entry[1].length <= 24,
   );
   if (entries.length === 0) return null;
   const changes: Changes = Object.fromEntries(entries.slice(0, 24));
@@ -667,10 +662,6 @@ export function readChanges(value: unknown): Changes | null {
     changes.closure = changes.buttons === "yes" ? "buttons" : "none";
   return changes;
 }
-
-/** What a thing is, whatever someone calls it: "The fluffy one" is a coat. */
-export const plainName = (thing: { name: string; look?: unknown }): string =>
-  readChanges(thing.look)?.is ?? thing.name;
 
 /**
  * How to draw a piece: its name read for cut, colour, pattern and material,
@@ -681,11 +672,8 @@ export function lookWith(
   slot: CroquisSlot,
   changes?: unknown,
 ): Look | null {
-  const changed = readChanges(changes);
-  const read = lookFor(changed?.is ?? name, slot);
-  if (!read || !changed) return read;
-  const look = withChanges(read, changed);
-  return changed.is ? { ...look, name, is: changed.is } : look;
+  const read = lookFor(name, slot);
+  return read ? withChanges(read, readChanges(changes)) : null;
 }
 
 /** One line that says what was understood: "Black · cable knit · turtleneck". */

@@ -802,7 +802,7 @@ export const HOW_TOS: Guide[] = [
     id: "change-outfit",
     title: "Change an outfit",
     summary: "Its pieces, name, plans and notes",
-    also: "look clothes color edit swap shoes remove delete rename piece garment",
+    also: "look clothes edit swap shoes remove delete rename",
     group: "outfits",
     steps: [
       {
@@ -810,11 +810,6 @@ export const HOW_TOS: Guide[] = [
         area: "outfits",
         title: "Tap the outfit",
         body: "Tap or drag clothes on and off. Tap its name at the top for its plans and notes. Delete is behind the three dots there.",
-      },
-      {
-        area: "outfits",
-        title: "Change one piece",
-        body: "Tap it on the figure, then Change beside its name. There you change things like its color or length. The pencil gives it a name of its own.",
       },
     ],
   },

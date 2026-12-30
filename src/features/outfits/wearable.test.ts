@@ -24,12 +24,6 @@ describe("what hangs in the closet", () => {
     ).toEqual([]);
   });
 
-  it("is still a lipstick called “My usual”", () => {
-    const own = { name: "My usual", category: "beauty", slot: null } as const;
-    expect(isWorn({ ...own, look: { is: "Red lipstick" } })).toBe(true);
-    expect(isWorn({ ...own, look: { is: "Toothbrush" } })).toBe(false);
-  });
-
   it("is what someone gave a place on her, whatever it is called", () => {
     expect(
       isWorn({ name: "The blue one", category: "other", slot: "top" }),

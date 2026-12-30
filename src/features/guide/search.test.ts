@@ -44,7 +44,6 @@ describe("searching Help", () => {
     ["remove a plan", "delete-plan"],
     ["shoes", "build-outfit"],
     ["clothes", "build-outfit"],
-    ["change the color", "change-outfit"],
     ["dog", "pets"],
     ["wifi", "no-signal"],
     ["wi-fi", "no-signal"],

@@ -328,8 +328,6 @@ export type Cut =
 export type Look = Paint &
   Cut & {
     name: string;
-    /** What it is, when its name doesn't say that: see `Changes`. */
-    is?: string;
     /** A brand found in the name. Shown as words only: never drawn, no logos. */
     brand?: string;
     /** Worn underneath. A bra, underwear and shapewear show only in the under layer. */
