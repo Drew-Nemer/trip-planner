@@ -36,6 +36,7 @@ describe("a control by its label", () => {
     ["Add something else", "add something"],
     ["The day before, Saturday, January 2", "arrow"],
     ["Brunch at the inn. Change the time", "change the time"],
+    ["Saturday, 10 AM. Change the day or time", "change the time"],
     ["Grey wool socks, still to pack", "a thing to pack"],
   ])("%s", (label, word) => {
     expect(thingFor(label)).toBe(word);

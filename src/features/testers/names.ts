@@ -85,7 +85,7 @@ const LABELS: [RegExp, string][] = [
   [/^Add$/, "add"],
   [/^Add\b/, "add something"],
   // On a plan.
-  [/Change the time$|^Change .* time/, "change the time"],
+  [/Change the (day or )?time$|^Change .* time/, "change the time"],
   [
     /^\w+day, (no time yet|morning|afternoon|evening|night)$/,
     "change the time",
@@ -103,7 +103,7 @@ const LABELS: [RegExp, string][] = [
   [/^(Call|Website|Booking number)\b/, "call or copy"],
   [/^(Pick this|Skipped it|I did go|Reschedule)$/, "what became of it"],
   // On looks.
-  [/^(Choose|Change|See|Pick) .*\blook\b/, "a look on a plan"],
+  [/^(Choose|Change|See|Pick) .*\b(look|outfit)\b/, "a look on a plan"],
   [/^\+ ?Look$/, "a look on a plan"],
   [/^(Choose|Show) what .*\bwears?\b|^Dress for\b/, "a look on a plan"],
   [/, wearing .*\. Drag along the path/, "a figure on the path"],

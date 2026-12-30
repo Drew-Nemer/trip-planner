@@ -1,8 +1,8 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { z } from "zod";
 import { db, unwrap } from "@/lib/db";
+import { refresh } from "@/lib/refresh";
 import { personHere } from "./recording";
 
 /** Turns it on or off, on every phone of this person. */
