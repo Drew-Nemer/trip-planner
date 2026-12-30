@@ -66,6 +66,7 @@ test("the line typed in, and Done, stay in sight above the keyboard", async ({
   await page.evaluate(() => {
     window.pushed = [];
   });
+  await fay.tap(panel.getByRole("button", { name: "More" }));
   for (const line of ["Booking number", "Website", "Phone"]) {
     const field = panel.getByLabel(line, { exact: true });
     await fay.tap(field);

@@ -248,7 +248,13 @@ export function OpenedPlan({
           {view === "getting" && (
             <GettingPart plan={current} activity={shown} trip={trip} />
           )}
-          {view === "booking" && <BookingPart activity={shown} trip={trip} />}
+          {(view === "booking" || view === "contact") && (
+            <BookingPart
+              activity={shown}
+              trip={trip}
+              startsOnMore={view === "contact"}
+            />
+          )}
           {view === "who" && (
             <WhoPart plan={plan} activity={shown} trip={trip} />
           )}

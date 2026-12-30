@@ -3,6 +3,7 @@
 import {
   Camera,
   Check,
+  ChevronDown,
   ExternalLink,
   type LucideIcon,
   Phone,
@@ -11,6 +12,7 @@ import {
 import Image from "next/image";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { readTyped } from "@/components/kept-typing";
 import {
   ACTIVITY_CATEGORIES,
   ACTIVITY_CATEGORY_VALUES,
@@ -255,12 +257,22 @@ export function GettingPart({
   );
 }
 
+/** What stands under "More". */
+const ENTRY = "Ticket, table or seats";
+const PHONE = "Phone";
+const WEBSITE = "Website";
+
 /** What was booked, what is needed to get in, and who to call. */
 export function BookingPart({
   activity,
   trip,
-}: Pick<Part, "activity" | "trip">) {
-  const { change, changeWithUndo } = useEdits();
+  startsOnMore = false,
+}: Pick<Part, "activity" | "trip"> & {
+  /** What is seldom needed stands open, to be filled in. */
+  startsOnMore?: boolean;
+}) {
+  const { change, changeWithUndo, here } = useEdits();
+  const more = useId();
   const { confirmation, phone, url, entry } = activity;
   const booked = activity.status === "booked";
   const over = activity.status === "done" || activity.status === "skipped";
@@ -268,6 +280,21 @@ export function BookingPart({
   const [hadNoNumber] = useState(!confirmation);
   // A field keeps what was typed in it, so new ones show what was found.
   const [fills, setFills] = useState(0);
+  // Nobody needs a ticket to get into where they sleep.
+  const hasEntry = activity.category !== "lodging" || Boolean(entry);
+  const seldom = [
+    hasEntry && "seats",
+    "phone",
+    "website",
+    !over && "cancel by",
+  ].filter((kind) => kind !== false);
+  const [isMore, setMore] = useState(
+    () =>
+      startsOnMore ||
+      knowsMore(activity) ||
+      // Typed there and not saved, before the page was loaded afresh.
+      [ENTRY, PHONE, WEBSITE].some((label) => readTyped(here + label)),
+  );
   return (
     <div className="space-y-4">
       {!over && hadNoNumber && (
@@ -281,6 +308,8 @@ export function BookingPart({
             const takeBack = await changeWithUndo(fill.change);
             if (!takeBack) return null;
             setFills((count) => count + 1);
+            // What was found is to be seen.
+            if (knowsMore(fill.change)) setMore(true);
             return {
               says,
               undo: async () => {
@@ -321,17 +350,6 @@ export function BookingPart({
         autoCapitalize="characters"
         onSave={(typed) => change({ confirmation: typed })}
       />
-      {/* Nobody needs a ticket to get into where they sleep. */}
-      {(activity.category !== "lodging" || entry) && (
-        <SavedText
-          key={`entry ${fills}`}
-          label="Ticket, table or seats"
-          value={entry}
-          maxLength={120}
-          placeholder="Table for 2"
-          onSave={(typed) => change({ entry: typed })}
-        />
-      )}
       <div className="flex flex-wrap gap-2">
         {/* A number says so already. The word stays, so that nothing below
             it moves away from under a finger. */}
@@ -358,27 +376,72 @@ export function BookingPart({
           </Pick>
         )}
       </div>
-      <div key={fills} className="grid grid-cols-2 gap-3">
-        <SavedText
-          label="Phone"
-          type="tel"
-          value={phone}
-          maxLength={40}
-          onSave={(typed) => change({ phone: typed })}
-        />
-        <SavedText
-          label="Website"
-          inputMode="url"
-          autoCapitalize="none"
-          value={url}
-          maxLength={500}
-          onSave={(typed) => change({ url: typed })}
-        />
+      <div>
+        <button
+          type="button"
+          aria-expanded={isMore}
+          aria-controls={more}
+          className="flex min-h-11 w-full cursor-pointer items-center gap-2 text-left text-[15px] font-extrabold text-[#302c7c]"
+          onClick={() => setMore(!isMore)}
+        >
+          More
+          {!isMore && (
+            <span className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground first-letter:uppercase">
+              {seldom.join(", ")}
+            </span>
+          )}
+          <ChevronDown
+            className={`ml-auto size-5 shrink-0 ${isMore ? "rotate-180" : ""}`}
+            strokeWidth={2.2}
+            aria-hidden
+          />
+        </button>
+        {/* Always there, so that nothing typed in it goes when it folds. */}
+        <div id={more} hidden={!isMore} className="space-y-4 pt-2">
+          {hasEntry && (
+            <SavedText
+              key={`entry ${fills}`}
+              label={ENTRY}
+              value={entry}
+              maxLength={120}
+              placeholder="Table for 2"
+              onSave={(typed) => change({ entry: typed })}
+            />
+          )}
+          <div key={fills} className="grid grid-cols-2 gap-3">
+            <SavedText
+              label={PHONE}
+              type="tel"
+              value={phone}
+              maxLength={40}
+              onSave={(typed) => change({ phone: typed })}
+            />
+            <SavedText
+              label={WEBSITE}
+              inputMode="url"
+              autoCapitalize="none"
+              value={url}
+              maxLength={500}
+              onSave={(typed) => change({ url: typed })}
+            />
+          </div>
+          {!over && (
+            <CancelBy activity={activity} trip={trip} onChange={change} />
+          )}
+        </div>
       </div>
-      {!over && <CancelBy activity={activity} trip={trip} onChange={change} />}
     </div>
   );
 }
+
+/** Whether something is filled in that stands under "More". */
+const knowsMore = ({
+  entry,
+  phone,
+  url,
+  cancel_day,
+}: Partial<Pick<Activity, "entry" | "phone" | "url" | "cancel_day">>) =>
+  Boolean(entry || phone || url || cancel_day);
 
 function CancelBy({
   activity,
