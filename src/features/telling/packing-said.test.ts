@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseQuickAdd } from "@/features/packing/quick-add";
-import { isTelling, readTold } from "./by-rules";
+import { isSure, isTelling, readTold } from "./by-rules";
 import { withWhatIsLost } from "./left-out";
 import { facts, THINGS, thing } from "./test-trip";
 import { answerFor, wordsFor } from "./words";
@@ -218,6 +218,103 @@ describe("said on the packing list", () => {
         `tick Umbrella > ${CARRY_ON.name}`,
         "tick Passport > undefined",
       ]);
+    });
+
+    it("leaves out what a second thought names", () => {
+      const ticked = "tick Passport > undefined";
+      for (const said of [
+        "everything is packed, only my umbrella is still drying",
+        "Everything's packed. The umbrella isn't.",
+        "all packed, just need to add the umbrella",
+        "I'm all packed. I still need the umbrella",
+        "Everything is packed. No wait, not the umbrella",
+        "everything is packed but I need to buy an umbrella",
+      ]) {
+        const [first, ...others] = does(said);
+        expect(first, said).toBe(ticked);
+        expect(others.join(), said).not.toMatch(/tick|place/);
+      }
+      const things = [...KEPT, ...OPEN, thing("Black boots")];
+      for (const said of [
+        "everything goes in the suitcase, not the boots though",
+        "everything goes in the suitcase. I'll wear the boots",
+      ]) {
+        expect(does(said, things)[0], said).toBe(LOOSE);
+        expect(does(said, things).join(), said).not.toContain("leave");
+      }
+      expect(rows("everything is packed, the umbrella isn't")[0]).toMatch(
+        /, without Umbrella$/,
+      );
+    });
+
+    it("ticks nothing where nobody can tell what stays out", () => {
+      for (const said of [
+        "everything is packed, just waiting on my zorbtron",
+        "everything goes in the suitcase but leave the umbrella out",
+        "I packed everything but the umbrella and the passport are still wet",
+      ]) {
+        for (const row of does(said)) expect(row, said).toMatch(/^\?/);
+      }
+    });
+
+    it("needs no name for the thing at the start of it", () => {
+      for (const said of [
+        "everything but my umbrella and the passport is packed",
+        "everything is packed except my umbrella and the passport",
+      ]) {
+        expect(does(said, [...KEPT, ...OPEN, thing("Scarf")]), said).toEqual([
+          "tick Scarf > undefined",
+        ]);
+      }
+      expect(
+        does("everything but the umbrella is packed and dinner is at 7")[0],
+      ).toBe("tick Passport > undefined");
+      // "So" in "the socks" is no reason for anything.
+      expect(does("everything is packed except the socks")).toEqual([
+        "tick Passport, Umbrella > undefined",
+        "pack",
+      ]);
+    });
+
+    it("takes a thing and all the others at once", () => {
+      expect(
+        does("put my umbrella and everything else in the suitcase"),
+      ).toEqual([
+        `place Umbrella > ${SUITCASE.name}`,
+        `place Slippers > ${SUITCASE.name}`,
+      ]);
+      for (const said of ["all packed", "I'm all packed!", "I packed it all"]) {
+        expect(does(said), said).toEqual([
+          "tick Passport, Umbrella > undefined",
+        ]);
+      }
+    });
+
+    it("ticks all of it beside something that has nothing to do with it", () => {
+      for (const said of [
+        "Everything is packed! I can't wait",
+        "Everything is packed. Remind me to call the hotel",
+        "Everything is packed and dinner is at 7",
+      ]) {
+        expect(does(said)[0], said).toBe("tick Passport, Umbrella > undefined");
+      }
+    });
+
+    it("has no need of the model where that is all of it", () => {
+      const { around } = facts();
+      for (const said of [
+        "everything is packed",
+        "everything is packed except my umbrella",
+        "put everything else in the suitcase",
+      ]) {
+        expect(isSure(said, around), said).toBe(true);
+      }
+      for (const said of [
+        "everything is packed except my umbrella and dinner is at 7",
+        "everything goes in the suitcase but leave the umbrella out",
+      ]) {
+        expect(isSure(said, around), said).toBe(false);
+      }
     });
 
     it("ticks nothing that is in another bag", () => {

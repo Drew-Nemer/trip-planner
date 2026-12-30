@@ -4,7 +4,17 @@ import { parseQuickAdd, withCommas } from "@/features/packing/quick-add";
 import { guessBag } from "@/features/packing/room/where";
 import { nameKey } from "@/features/packing/words";
 import type { PackingItem, Person } from "@/lib/database.types";
-import { type AllOfIt, allOfIt, apartFrom, bagItself } from "./all-of-it";
+import {
+  type AllOfIt,
+  allOfIt,
+  andAllOfIt,
+  apartFrom,
+  bagItself,
+  isAllUnclear,
+  isTakenOut,
+  namedBeside,
+  STAYS_OUT,
+} from "./all-of-it";
 import { bagCalled, thingsCalled, thingsLike } from "./called";
 import {
   type Facts,
@@ -140,29 +150,40 @@ function allPacked(
 }
 
 /** The things that "everything", "the rest" or "all in the tote" may mean. */
-function allMeant(all: AllOfIt, bag: BagNamed | null, facts: Facts) {
+function allMeant(
+  all: AllOfIt,
+  bag: BagNamed | null,
+  said: string,
+  facts: Facts,
+) {
   const but = all.but ? named(all.but, facts) : [];
   const apart = apartFrom(
     but.map(({ name }) => name),
     facts,
   );
-  // What she spoke of before it, in the same breath, has had its turn.
-  const before = (facts.soFar?.things ?? []).flatMap((words) =>
-    allOfIt(words) ? [] : meantThings(words, facts).items,
+  const beside = namedBeside(
+    { said, beside: facts.soFar?.beside ?? [] },
+    all,
+    facts,
   );
   const owner = facts.me ?? facts.who;
   const items = facts.things.filter(
     (item) =>
       !apart.ids.has(item.id) &&
-      !before.includes(item) &&
+      !beside.items.includes(item) &&
       // In that bag, whoever it belongs to.
       (owner === null ||
         item.person_id === owner ||
         (bag !== null && item.bag_id === bag.id)),
   );
   const fresh = but.filter(({ name }) => apart.fresh.includes(name));
-  const unclear = all.but && but.length === 0 ? all.but : apart.unclear[0];
-  const without = facts.things.filter(({ id }) => apart.ids.has(id));
+  const [first = beside.unclear] = apart.unclear;
+  const unclear = all.but && but.length === 0 ? all.but : first;
+  // "The rest" says by itself that the others are no part of it.
+  const without = facts.things.filter(
+    (item) =>
+      apart.ids.has(item.id) || (!all.isRest && beside.items.includes(item)),
+  );
   return { items, ...(without.length > 0 && { without }), fresh, unclear };
 }
 
@@ -176,7 +197,7 @@ function allAtOnce(
   const bag = bagCalled(all.bag, facts.bags);
   if (all.bag && !bag) return why(noSuchBag(all.bag));
   if (!bag && !isPacked) return why("");
-  const { items, without, fresh, unclear } = allMeant(all, bag, facts);
+  const { items, without, fresh, unclear } = allMeant(all, bag, said, facts);
   if (unclear) return why(staysOut(unclear));
   const found =
     bag && !isPacked
@@ -205,10 +226,14 @@ function allAtOnce(
 const staysOut = (words: string) =>
   `“${words}” isn’t on your packing list, so it isn’t clear what stays out. Say it by its name there.`;
 
+const UNCLEAR =
+  "It isn’t clear what stays out. Say it as “everything except” and its name.";
+
 export const pack: Way<"pack"> = (
   { things, bag: into, isPacked = false },
   said,
   facts,
+  before,
 ) => {
   const { bags } = facts;
   const inBag = bagCalled(into, bags);
@@ -216,6 +241,30 @@ export const pack: Way<"pack"> = (
   const all =
     (isPacked && bagItself(things, into, facts)) || allOfIt(things, into);
   if (all) return allAtOnce(all, isPacked, said, facts);
+  const [first, others] = andAllOfIt(things) ?? [];
+  if (first && others) {
+    const of = { do: "pack", isPacked, ...(into && { bag: into }) } as const;
+    const beside = [
+      ...(facts.soFar?.beside ?? []),
+      { words: first, isRead: true },
+    ];
+    const soFar = { told: [], plan: null, ...facts.soFar, beside };
+    // "And everything" after the boots is everything else.
+    const both = [
+      pack({ ...of, things: first }, first, facts, before),
+      pack(
+        { ...of, things: "everything else" },
+        "everything else",
+        { ...facts, soFar },
+        [],
+      ),
+    ];
+    const rows = both.flatMap((one) => ("rows" in one ? one.rows : []));
+    return rows.length > 0 ? { rows } : both[1];
+  }
+  if (isAllUnclear(things)) return why(UNCLEAR);
+  const isAsWell = facts.soFar?.hasAll && (isPacked || into);
+  if (isAsWell && isTakenOut(things, said)) return asItIs;
   const rows: Heard[] = [];
   const there: string[] = [];
   for (const thing of named(things, facts)) {
@@ -314,7 +363,7 @@ export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
   if (all) {
     const bag = bagCalled(all.bag, facts.bags);
     if (all.bag && !bag) return why(noSuchBag(all.bag));
-    const { items, without, unclear } = allMeant(all, bag, facts);
+    const { items, without, unclear } = allMeant(all, bag, said, facts);
     if (unclear) return why(staysOut(unclear));
     const packed = items.filter(
       (item) => item.packed && (!bag || item.bag_id === bag.id),
@@ -334,6 +383,7 @@ export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
   }
   const { found, items } = meantThings(things, facts);
   if (items.length === 0) return notListed(things);
+  if (facts.soFar?.hasAll && STAYS_OUT.test(said)) return asItIs;
   const rows = found.flatMap(({ thing, items: some }) => {
     const packed = some.filter((item) => item.packed);
     return packed.length > 0
@@ -356,9 +406,14 @@ const notListed = (what: string) =>
     `Nothing on your packing list is called “${what.replace(/^(?:the|my|our)\s+/i, "")}”.`,
   );
 
-export const leave: Way<"leave"> = (meaning, _said, facts) => {
+/** "Everything in the suitcase, but leave the scarf out." */
+export const asItIs = soAlready("Left as it is.");
+
+export const leave: Way<"leave"> = (meaning, said, facts) => {
   // "Not taking the scarf or the gloves" is both of them.
-  const things = meaning.things.replace(/\s+(?:or|nor)\s+/gi, " and ");
+  const things = meaning.things
+    .replace(/\s+(?:or|nor)\s+/gi, " and ")
+    .replace(/,? though$/i, "");
   const { found, items } = meantThings(things, facts);
   if (items.length === 0) {
     const gone = named(things, facts).flatMap(({ name }) =>
@@ -368,6 +423,7 @@ export const leave: Way<"leave"> = (meaning, _said, facts) => {
       ? soAlready("Staying at home already.")
       : notListed(things);
   }
+  if (facts.soFar?.hasAll && STAYS_OUT.test(said)) return asItIs;
   const rows = found.flatMap(({ thing, items: some }) =>
     some.length > 0
       ? whichOf(thing.said, some, (these) => ({ do: "leave", items: these }))

@@ -8,7 +8,8 @@ import {
   parseQuickActivity,
 } from "@/features/itinerary/quick-add";
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
-import { allOfIt, isAmong, leftOutIn } from "./all-of-it";
+import { allOfIt, isAmong, leftOutIn, withAllOfIt } from "./all-of-it";
+import { readTold } from "./by-rules";
 import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
 import type { Facts } from "./facts";
@@ -614,7 +615,7 @@ export async function readByModel(
     // "Jeans, I mean leggings" leaves no jeans to miss.
     const missed = leftOut(asCorrected(text), heard.filter(Boolean).join(" "));
     return [
-      ...withWhatOneIs(meant),
+      ...withAllOfIt(withWhatOneIs(meant), readTold(text, facts.around)),
       ...missed.map((said): Meant => ({ said, may: [] })),
     ];
   } catch (error) {

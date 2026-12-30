@@ -671,6 +671,74 @@ describe("what a model likes to take wrong", () => {
     ]);
   });
 
+  it("leaves out what is named beside it, however that comes back", async () => {
+    const umbrella = { what: "umbrella" };
+    const packed = { do: "packed", what: "everything" };
+    const text = "Everything is packed, only my umbrella is still drying";
+    const [whole, but] = text.split(", ");
+    for (const items of [
+      [item(text, packed)],
+      [item(whole, packed)],
+      [item(text, packed, { ...umbrella, do: "packed" })],
+      [item(whole, packed), item(but)],
+      [item(whole, packed), item(but, { ...umbrella, do: "pack" })],
+      [item(whole, packed), item(but, { ...umbrella, do: "unpack" })],
+      [
+        item(whole, packed),
+        item(but, { do: "todo", what: "dry the umbrella" }),
+      ],
+    ]) {
+      const [first, ...others] = await rowsFor(text, ...items);
+      expect(first, JSON.stringify(items)).toMatch(
+        /^Black boots, .*, Packed, without Umbrella$/,
+      );
+      expect(others.join()).not.toMatch(/Packed|at home/);
+    }
+    const goes = "Everything goes in the suitcase";
+    const into = { do: "pack", what: "everything", bag: "suitcase" };
+    for (const out of ["but leave the umbrella out", "I'll carry the umbrella"])
+      for (const items of [
+        [item(`${goes}, ${out}`, into)],
+        [item(goes, into), item(out, { ...umbrella, do: "leave-home" })],
+        [item(goes, into), item(out, { ...umbrella, do: "unpack" })],
+        [item(goes, into), item(out)],
+      ]) {
+        const [first] = await rowsFor(`${goes}, ${out}`, ...items);
+        expect(first, JSON.stringify(items)).toMatch(/, without Umbrella$/);
+      }
+    const rows = await rowsFor(
+      `${goes}, but leave the umbrella out`,
+      item(goes, into),
+      item("but leave the umbrella out", { ...umbrella, do: "leave-home" }),
+    );
+    expect(rows.slice(1)).toEqual(["? Left as it is."]);
+  });
+
+  it("puts the others beside the one thing that came back", async () => {
+    const said = "I haven't packed the umbrella yet, but everything else is";
+    const text = `${said} packed`;
+    const [first] = await rowsFor(
+      text,
+      item("I haven't packed the umbrella yet", {
+        do: "pack",
+        what: "umbrella",
+      }),
+    );
+    expect(first).toMatch(/^Black boots, .*, Packed$/);
+    expect(first).not.toContain("Umbrella");
+    for (const what of ["umbrella", "All packed", "Packing"]) {
+      expect(
+        await rowsFor(
+          "All packed except the umbrella",
+          item("All packed except the umbrella", { do: "packed", what }),
+        ),
+        what,
+      ).toEqual([
+        expect.stringMatching(/^Black boots, .*, Packed, without Umbrella$/),
+      ]);
+    }
+  });
+
   it("makes two of two bags, and leaves neither out", async () => {
     const said =
       "I put the umbrella in the carry-on and the rest in the suitcase";

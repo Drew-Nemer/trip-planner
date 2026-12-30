@@ -22,7 +22,7 @@ import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import { withoutTalk } from "@/features/packing/dictated";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { isKnownThing } from "@/features/packing/words";
-import { ALL_OF_IT, EXCEPT } from "./all-of-it";
+import { ALL_OF_IT, EXCEPT, isPlainlyAll } from "./all-of-it";
 import { moreIn } from "./how-many";
 import type { Meaning, Meant } from "./meant";
 import { mostlyThings, onlyThings } from "./only-things";
@@ -135,7 +135,13 @@ function intoABag(sentence: string): Meaning | null {
 const SO_FAR = "(?: all| already| now| completely| fully)*";
 const IS_PACKED = `(?: is| are|'s|'re| has been| got)?${SO_FAR} (?:packed|in the bag)(?: up| already| now)*`;
 const without = (all: string, but: string) => `${all} except ${but}`;
+/** "All packed", "I'm all packed", "packed it all". */
+const ALL_PACKED = new RegExp(
+  `^(?:(?:(?:i'm|i am|we're|we are)${SO_FAR}|all) packed(?: up)?|(?:(?:i|we)(?:'ve| have)?(?: already)? )?packed (?:it|them) all)$`,
+  "i",
+);
 const ALL_BUT: Asking[] = [
+  [ALL_PACKED, () => [isIn("everything")]],
   [
     new RegExp(
       `^${PUT} (${ALL_OF_IT}) in(?:to|side)? ${BAG_NAMED}${EXCEPT} (.+)$`,
@@ -197,6 +203,13 @@ function allBut(sentence: string): Meaning | null {
   }
   return null;
 }
+/** "Everything is packed, I just need my hat" is no list with a hat on it. */
+const HAS_ALL = /\b(?:everything|the rest|all packed)\b/i;
+/** "Everything but my hat and the scarf is packed": they come last. */
+const EXCEPT_FIRST =
+  /\b(everything|all) (?:but|except(?: for)?) ([^.;!?]+?)( (?:is|are) packed| (?:goes|go) in(?:to)? (?:my|the|our) \S+?(?: (?:bag|case|suitcase))?)(?:(?=[.,;!?]|$)| (?:and|but|so) )/gi;
+const exceptLast = (_: string, all: string, but: string, goes: string) =>
+  `${all}${goes} except ${but}. `;
 /** "Everything is packed. Except my charger." */
 const EXCEPT_ALONE = new RegExp(
   `(\\b${ALL_OF_IT}\\b[^.!?;\\n]*)[.;]\\s+(?=(?:except|but not|apart from|aside from|other than)\\b)`,
@@ -935,6 +948,7 @@ export function readTold(text: string, around: Around): Meant[] {
   );
   const sentences = spoken
     .replace(EXCEPT_ALONE, "$1 ")
+    .replace(EXCEPT_FIRST, exceptLast)
     .split(SENTENCES)
     .map((one) => {
       const parts = partRunOn(besideLast(one ?? ""));
@@ -987,7 +1001,9 @@ export function readTold(text: string, around: Around): Meant[] {
       continue;
     }
     const some =
-      asked(sentence) || before === "wear" ? null : mostlyThings(sentence);
+      asked(sentence) || before === "wear" || HAS_ALL.test(sentence)
+        ? null
+        : mostlyThings(sentence);
     if (some && !some.unknown.some(isKnownPlan)) {
       const known = some.known.join(", ");
       told.push({ said: known, may: [packs(known)] });
@@ -1293,9 +1309,19 @@ export function isAsking(text: string, around: Around): boolean {
   return told.length > 0 && told.every(isPutToTrip);
 }
 
+/** "Everything is packed except my charger", and nothing beside it. */
+function isAllOfIt(text: string, around: Around): boolean {
+  const [only, more] = readTold(text, around);
+  const [one, other] = only?.may ?? [];
+  return (
+    !more && !other && one?.do === "pack" && isPlainlyAll(one.things, one.bag)
+  );
+}
+
 /** What the rules are sure of, so nobody has to wait for the model. */
 export const isSure = (text: string, around: Around) =>
   isAsking(text, around) ||
+  isAllOfIt(text, around) ||
   takesHome(text)?.length === 1 ||
   (onlyThings(text) !== null && asked(text.trim()) === null);
 
