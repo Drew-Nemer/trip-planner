@@ -143,6 +143,17 @@ describe("what the trip answers", () => {
     expect(why).toContain("Spa");
   });
 
+  it("takes a confirmation number for a booking, as Bookings does", async () => {
+    const [, , , , spa] = PLANS;
+    const asked = async (fields: Partial<typeof spa>) =>
+      (await ask("Is the spa booked?", { plans: [{ ...spa, ...fields }] })).why;
+    expect(await asked({ confirmation: "SP-1" })).toBe("Spa: booked.");
+    expect(await asked({ confirmation: " " })).toBe("Spa: not booked yet.");
+    expect(await asked({ status: "idea" })).toBe(
+      "Spa: not booked, it is only an idea so far.",
+    );
+  });
+
   it("has the check-out among a day's plans", async () => {
     const all = await ask("What are we doing on Monday?");
     expect(all.why).toBe("Monday, Mar 8\n11 AM Check out of Pine Lodge");

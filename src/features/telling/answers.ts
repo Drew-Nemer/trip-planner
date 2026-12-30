@@ -4,6 +4,7 @@
  */
 import { readDay } from "@/features/add-plan/day-in-line";
 import { leftBehind, type Stop, stopsOf } from "@/features/board/stops";
+import { isBooking } from "@/features/bookings/bookings";
 import { buildItinerary } from "@/features/itinerary/days";
 import { isReturn } from "@/features/itinerary/kinds";
 import { looseTimeStart, partOfDay } from "@/features/itinerary/loose-time";
@@ -311,8 +312,10 @@ async function leave(
   );
 }
 
-function booked({ title, status }: Activity): string {
-  if (status === "booked" || status === "done") return `${title}: booked.`;
+function booked(plan: Activity): string {
+  const { title, status } = plan;
+  // What is over needed no booking, or had one.
+  if (isBooking(plan) || status === "done") return `${title}: booked.`;
   return status === "idea"
     ? `${title}: not booked, it is only an idea so far.`
     : `${title}: not booked yet.`;
