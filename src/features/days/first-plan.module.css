@@ -1,17 +1,23 @@
 /* Drawn at 390 by 844. Everything keeps its place above the menu, and she
    gets shorter on a short screen, so the words stay on open sky. */
 .page {
+  --line: 0rem;
   --she: min(
     13.875rem,
     100cqh -
     var(--frame-top) -
     var(--frame-bottom) -
-    16.375rem
+    16.375rem -
+    var(--line)
   );
   position: relative;
   height: 100dvh;
   overflow: hidden;
   container: page / size;
+}
+/* "Already booked?" stands under the steps. */
+.withLine {
+  --line: 3.375rem;
 }
 .veil {
   position: absolute;
@@ -27,7 +33,7 @@
 }
 .ground {
   position: absolute;
-  inset: auto 0 calc(var(--frame-bottom) + 9.25rem);
+  inset: auto 0 calc(var(--frame-bottom) + 9.25rem + var(--line));
   width: min(100%, 27rem);
   margin-inline: auto;
 }
@@ -98,7 +104,7 @@
     background: linear-gradient(transparent, rgb(246 250 252 / 0.72));
   }
   .words {
-    inset: auto auto calc(12cqh + 7.5rem) 9.4cqw;
+    inset: auto auto calc(12cqh + 7.5rem + var(--line)) 9.4cqw;
     text-align: left;
   }
   .steps {

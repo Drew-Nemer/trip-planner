@@ -62,7 +62,8 @@ export function HelpPanel({
         dialog.current.close();
       }}
     >
-      <div className="p-5 sm:p-6">
+      {/* It fills the panel, or a tap below a short list would be one beside it. */}
+      <div className="min-h-full p-5 sm:p-6">
         <header className="mb-2 flex items-center justify-between gap-4">
           <h2 id="help-title" className={PANEL_TITLE}>
             Help

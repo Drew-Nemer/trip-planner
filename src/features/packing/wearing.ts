@@ -97,10 +97,13 @@ export function wornThere(
 /**
  * Whether someone has it on when they leave, so it is neither packed nor left
  * to pack. Once it is in a bag, or meant for one, it is packed like the rest.
+ * Of two pairs of jeans one still has to be packed, so those stay on the list.
  */
 export function isWearing(
-  item: Pick<PackingItem, "id" | "packed" | "bag_id">,
+  item: Pick<PackingItem, "id" | "quantity" | "packed" | "bag_id">,
   worn: ReadonlySet<string>,
 ): boolean {
-  return worn.has(item.id) && !item.packed && !item.bag_id;
+  return (
+    worn.has(item.id) && item.quantity === 1 && !item.packed && !item.bag_id
+  );
 }

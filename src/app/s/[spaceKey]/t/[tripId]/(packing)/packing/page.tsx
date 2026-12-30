@@ -27,7 +27,6 @@ import { ViewMenu } from "@/features/packing/room/view-menu";
 import { RoomView } from "@/features/packing/room/view-state";
 import { PackingSelection } from "@/features/packing/selection";
 import { readTripFacts } from "@/features/packing/suggest/read";
-import { isWearing, wornThere } from "@/features/packing/wearing";
 import { WhichBag } from "@/features/packing/which-bag";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { sceneOfTrip } from "@/features/pictures/trip-scenery";
@@ -73,8 +72,6 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const leg = legOf(trip);
   const bags = sortBags(onTrip, people);
   const items = forLeg(listed, leg);
-  const worn = wornThere(trip, plans, linked);
-  const onThem = new Set(worn);
   // Someone alone has no use for a bag picked by whose it is.
   const wanted =
     query.bag ??
@@ -142,7 +139,8 @@ export default async function PackingPage({ params, searchParams }: Props) {
         leg={leg}
         readAt={readAt}
         items={items}
-        worn={leg === "out" ? worn : []}
+        // Off until every count in the app leaves out what someone wears there.
+        worn={[]}
         gone={notComing(listed, leg)}
         bags={bags}
         more={saved.filter(({ id }) => !onTrip.some((one) => one.id === id))}
@@ -199,9 +197,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
             days={days}
             starts={trip.start_date}
             leftBehind={listed
-              .filter(
-                (item) => mayBeAtHome(item, trip) && !isWearing(item, onThem),
-              )
+              .filter((item) => mayBeAtHome(item, trip))
               .map((item) => item.id)}
             more={
               <AddMore

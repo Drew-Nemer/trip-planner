@@ -8,9 +8,9 @@ import { usePacking } from "../selection";
 import { useAdding } from "./adding";
 import { AllBags } from "./all-bags";
 import { BagList } from "./bag-list";
-import { EditItem } from "./edit-item";
 import { SeeWhatToBring } from "./nothing-yet";
 import { OpenBag } from "./open-bag";
+import { ThingPanel } from "./thing-panel";
 import { useBegun } from "./use-begun";
 import { useRoom } from "./view-state";
 
@@ -123,7 +123,7 @@ export function PackingRoom({
         </AllBags>
       )}
       {item && (
-        <EditItem
+        <ThingPanel
           key={item.id}
           item={item}
           people={people}
