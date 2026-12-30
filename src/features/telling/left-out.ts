@@ -35,8 +35,49 @@ const tellingWords = (text: string) =>
     .map((word) => word.replace(/'/g, ""))
     .filter((word) => !SAYS_NOTHING.has(word) && !/^\d/.test(word));
 
+/** Says how they get to it, or that it is a plan, and nothing more of it. */
+const SAYS_SO_LITTLE = new Set(
+  `plan plans planning planned book booked booking reserve reserved reservation
+  reservations schedule scheduled set add put remind remember looking forward start
+  starts starting begin begins end ends ending finish leave leaves leaving arrive
+  arrives arriving head heading heads grab catch visit visiting check checking see
+  seeing watch watching try hit stop swing come coming meet meeting stay staying
+  spend spending walk walking drive driving ride riding eat eating place spot trip
+  change move moved push make cancel pack packed packing bring bringing buy bought
+  bag suitcase list home table bed supper dressed`.split(/\s+/),
+);
+
 const HAS_WHEN =
   /\b(?:at|by|around) \w|\b\d|(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i;
+
+const isIn = (word: string, known: string[]) =>
+  known.some((one) => isLike(word, one));
+
+/** Whether her words for one thing say more of it than what is kept. */
+export function saysMore(said: string, kept: string): boolean {
+  const known = tellingWords(kept);
+  return tellingWords(said).some(
+    (word) => !SAYS_SO_LITTLE.has(word) && !isIn(word, known),
+  );
+}
+
+/** What she named in a list, "the boots and the charger", and is not kept. */
+export function notListed(said: string, kept: string): string[] {
+  const known = tellingWords(kept);
+  return said
+    .replace(/[’‘]/g, "'")
+    .split(PARTS)
+    .map((part) => part.trim())
+    .filter((part) => {
+      const words = tellingWords(part).filter(
+        (word) => !SAYS_SO_LITTLE.has(word),
+      );
+      return words.length > 0 && !words.some((word) => isIn(word, known));
+    });
+}
+
+/** Gives a reason for what she told, and tells nothing by itself. */
+const IS_WHY = /^(?:because|'cause|since|as|so|if|unless|in case)\b/i;
 
 /** The parts of a text that share no word with what came back, in order. */
 export function leftOut(text: string, heard: string): string[] {
@@ -54,7 +95,8 @@ export function leftOut(text: string, heard: string): string[] {
       return (
         isEnough &&
         !isHalfSaid(part) &&
-        !words.some((word) => known.some((one) => isLike(word, one)))
+        !IS_WHY.test(part) &&
+        !words.some((word) => isIn(word, known))
       );
     });
 }

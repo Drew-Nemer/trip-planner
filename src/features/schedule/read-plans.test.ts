@@ -135,6 +135,32 @@ describe("nights on the calendar", () => {
   });
 });
 
+describe("checking out on the calendar", () => {
+  it("comes before the journey at the same hour, and after another plan", () => {
+    const inn = plan("Inn", {
+      category: "lodging",
+      end_day: "2027-06-13",
+      end_time: "11:00:00",
+    });
+    const at = (id: string, over: Partial<Activity> = {}) =>
+      plan(id, { day: "2027-06-13", start_time: "11:00:00", ...over });
+    const order = (...on: Activity[]) =>
+      read([inn, ...on])[1].plans.map(({ short }) => short);
+    const travel = { category: "travel" as const };
+    expect(order(at("Drive home", { ...travel, goes_to: "home" }))).toEqual([
+      "Check out",
+      "Drive home",
+    ]);
+    expect(order(at("Coffee"))).toEqual(["Coffee", "Check out"]);
+    expect(
+      order(at("Back to the inn", { ...travel, goes_to: "stay" })),
+    ).toEqual(["Back to the inn", "Check out"]);
+    expect(
+      order(at("Drive to breakfast", { ...travel, start_time: "09:00:00" })),
+    ).toEqual(["Drive to breakfast", "Check out"]);
+  });
+});
+
 describe("a plan on the calendar", () => {
   it("says in short that she gets ready, and in full what for", () => {
     const [{ plans }] = read([

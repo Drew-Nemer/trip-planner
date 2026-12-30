@@ -121,7 +121,9 @@ export function OfflineCopy() {
         <span className="font-medium">
           {toSend > 0
             ? `${changesToSend(toSend)} later`
-            : "Your trip is saved here"}
+            : copy
+              ? `Saved ${savedTime(copy)}`
+              : "Your trip is saved here"}
         </span>
       </Note>
     );

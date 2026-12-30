@@ -95,6 +95,44 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "soup",
       "fondue",
       "steak",
+      "steakhouse",
+      "grill",
+      "barbecue",
+      "barbeque",
+      "smokehouse",
+      "tapas",
+      "dim sum",
+      "dumpling",
+      "noodles",
+      "curry",
+      "pho",
+      "pasta",
+      "pizzeria",
+      "trattoria",
+      "taqueria",
+      "burrito",
+      "nachos",
+      "falafel",
+      "seafood",
+      "oyster",
+      "lobster roll",
+      "chowder",
+      "fish and chips",
+      "poutine",
+      "crepe",
+      "crêpe",
+      "croissant",
+      "cheesecake",
+      "gelato",
+      "frozen yogurt",
+      "milkshake",
+      "smoothie",
+      "espresso",
+      "deli",
+      "food truck",
+      "food hall",
+      "food court",
+      "happy hour",
     ],
   ],
   [
@@ -179,10 +217,18 @@ const MATCHERS = KEYWORDS.map(
 const ON_WHEELS =
   /\b(?:bus|boat|train|ferry|tram|trolley|streetcar|shuttle)\s+(?:tours?|cruise|museum|show|party)\b/i;
 
+/** Pasta is eaten, and pasta making is something to do. */
+const ABOUT_FOOD =
+  /\b(?!(?:breakfast|brunch|lunch|dinner|supper)\b)\w+[ -](?:making|baking|class|lesson|workshop|museum|factory|festival)\b/i;
+const NOT_WHAT_IT_SAYS: Partial<Record<ActivityCategory, RegExp>> = {
+  travel: ON_WHEELS,
+  food: ABOUT_FOOD,
+};
+
 export function guessActivityCategory(title: string): ActivityCategory {
   const matched = MATCHERS.find(
     ([category, pattern]) =>
-      pattern.test(title) && !(category === "travel" && ON_WHEELS.test(title)),
+      pattern.test(title) && !NOT_WHAT_IT_SAYS[category]?.test(title),
   )?.[0];
   if (matched) return matched;
   const stay =
@@ -246,7 +292,7 @@ const NAMED_END =
   /(?<=(?:-|–|—|\bto|\buntil|\btill)\s*)\b(?:noon|midday|midnight)\b|\b(?:noon|midday)\b(?=\s*(?:-|–|—|to\b|until\b|till\b)\s*\d)/gi;
 /** A bare hour counts only after "at" or "by": "Spa at 4", "dinner at 7 with Sam". */
 const BARE_HOUR =
-  /(?:\b(?:at|by)\b|@)\s*(1[0-2]|[1-9])(?=\s*(?:$|[,;?])|\s+(?:with|for|at|in|near)\s+\S)/i;
+  /(?:\b(?:at|by)\b|@)\s*(1[0-2]|[1-9])(?=\s*(?:$|[,;?])|\s+(?:with|for|at|in|near|after|before)\s+\S|\s+(?:and|but|then|so)\s+\p{L})/iu;
 /**
  * A meal says enough for a bare hour that it can be at: "Dinner with Lee 7",
  * "brunch 11 with Sam". "Dinner for 7" and "Dinner 6 courses" are no times.
@@ -451,6 +497,9 @@ export function timeInName(
   return { title, start_time: time, end_time: end };
 }
 
+/** "Pine Lodge maybe", as it is said out loud. */
+const MAYBE_LAST = /(?<=\S)[\s,]+maybe[\s.!]*$/i;
+
 /**
  * Turns one typed line into a plan. "Dinner at Hen of the Wood 7pm" becomes
  * a food plan at 19:00, "Skiing 9am-3pm" gets a start and an end, "sushi?"
@@ -464,10 +513,14 @@ export function parseQuickActivity(
 ): QuickActivity | null {
   const { rest: timeless, time, end } = extractTime(input, said);
   const { rest, mode } = extractWay(timeless);
-  const maybe = /^\s*maybe\b[\s:,-]*/i.test(rest) || /\?\s*$/.test(rest);
+  const maybe =
+    /^\s*maybe\b[\s:,-]*/i.test(rest) ||
+    /\?\s*$/.test(rest) ||
+    MAYBE_LAST.test(rest);
   const title = rest
     .replace(/^\s*maybe\b[\s:,-]*/i, "")
     .replace(/\?\s*$/, "")
+    .replace(MAYBE_LAST, "")
     .replace(/\s+/g, " ")
     .replace(/ (?=[,;])/g, "")
     .replace(/[\s,;:@-]+$/, "")

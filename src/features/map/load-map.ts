@@ -121,12 +121,18 @@ function wornBy(id: string, stops: Stop[]): Record<string, string | null> {
   return Object.fromEntries(stops.map((stop, at) => [stop.id, wears[at]]));
 }
 
-/** The shapes of the roads that these days go along. */
+/**
+ * The shapes of the roads that these days go along. Without them the map draws
+ * curves, and asks for the roads again by itself.
+ */
 export async function shapesFor(
   spaceKey: string,
   travellers: MapTraveller[],
 ): Promise<Record<string, string>> {
-  const roads = await listRoads(spaceKey);
+  const roads = await listRoads(spaceKey).catch((error: Error) => {
+    console.error("Roads could not be read:", error.message);
+    return new Map<string, string>();
+  });
   const keys = travellers.flatMap(({ days }) =>
     days.flatMap(({ ways }) => ways.flat().flatMap(roadKeys)),
   );

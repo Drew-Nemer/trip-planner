@@ -196,7 +196,9 @@ const notListed = (what: string) =>
     `Nothing on your packing list is called “${what.replace(/^(?:the|my|our)\s+/i, "")}”.`,
   );
 
-export const leave: Way<"leave"> = ({ things }, _said, facts) => {
+export const leave: Way<"leave"> = (meaning, _said, facts) => {
+  // "Not taking the scarf or the gloves" is both of them.
+  const things = meaning.things.replace(/\s+(?:or|nor)\s+/gi, " and ");
   const { found, items } = meantThings(things, facts);
   if (items.length === 0) {
     const gone = named(things, facts).flatMap(({ name }) =>

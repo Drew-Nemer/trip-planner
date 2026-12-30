@@ -19,6 +19,9 @@ const DAY_BEFORE = /^(?:the )?(?:previous day|day before)\b,?\s*/i;
 const SAYS_HALF =
   /\d\s?[ap]m\b|\b(?:noon|midnight)\b|\b(?:0\d|1[3-9]|2[0-3]):/i;
 const HALF_DAY = DAY_MINUTES / 2;
+const DAWN = 5 * 60;
+const EVENING = 17 * 60;
+const LATE = 21 * 60;
 
 type Was = Pick<Activity, "title" | "day" | "start_time">;
 
@@ -44,7 +47,11 @@ function likeBefore(clock: string, words: string, was: Was): string {
   if (SAYS_HALF.test(words) || !was.start_time) return clock;
   const before = toMinutes(was.start_time);
   const at = toMinutes(clock) % HALF_DAY;
-  const near = (minutes: number) => Math.abs(minutes - before);
+  const near = (minutes: number) => {
+    const apart = Math.abs(minutes - before);
+    // From a party at eleven it is two hours to one.
+    return before >= LATE ? Math.min(apart, DAY_MINUTES - apart) : apart;
+  };
   return toClock(near(at) <= near(at + HALF_DAY) ? at : at + HALF_DAY);
 }
 
@@ -88,8 +95,13 @@ export function newTime(
     const start_time = part
       ? own.start_time
       : likeBefore(own.start_time, when, was);
+    // "Move the late party to midnight" is that same night.
+    const isPastMidnight =
+      was.start_time !== null &&
+      toMinutes(was.start_time) >= EVENING &&
+      toMinutes(start_time) < DAWN;
     return {
-      ...onDay,
+      ...(isPastMidnight && !day ? { day: addDays(was.day, 1) } : onDay),
       start_time,
       ...(read.end_time && { end_time: read.end_time }),
     };
