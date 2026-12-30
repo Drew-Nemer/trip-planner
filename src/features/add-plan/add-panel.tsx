@@ -22,6 +22,7 @@ import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
+import { putBackPlans } from "@/features/itinerary/change-actions";
 import { pictureIn } from "@/features/photos/copied";
 import { mapLinkIn } from "@/features/places/map-link";
 import { type Hearing, hear } from "@/features/telling/actions";
@@ -473,16 +474,31 @@ export function AddPanel(to: AddingTo) {
             note={several.note}
             days={days}
             onAdd={async (plans) => {
-              const { added } = await addReadPlans(spaceKey, tripId, plans);
+              const { added, filled } = await addReadPlans(
+                spaceKey,
+                tripId,
+                plans,
+              );
+              const number = added.length + filled.length;
               setDone({
                 words:
-                  added.length === 0
+                  number === 0
                     ? "Those were on your plan already"
-                    : `${added.length} ${added.length === 1 ? "plan is" : "plans are"} on your trip`,
-                undo: added.length
-                  ? () =>
-                      takeBack(spaceKey, tripId, { did: "added", ids: added })
-                  : undefined,
+                    : `${number} ${number === 1 ? "plan is" : "plans are"} on your trip`,
+                undo:
+                  number > 0
+                    ? async () => {
+                        await putBackPlans(
+                          spaceKey,
+                          filled.flatMap(({ was }) => was),
+                        );
+                        if (added.length === 0) return;
+                        await takeBack(spaceKey, tripId, {
+                          did: "added",
+                          ids: added,
+                        });
+                      }
+                    : undefined,
                 adds: "plan",
                 typed: "",
                 bringBack: () => {},
