@@ -20,6 +20,7 @@ import {
 import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { Meaning, Meant } from "./meant";
+import { onlyThings } from "./only-things";
 import { askOf, isPlainlyAsked } from "./questions";
 import { partRunOn } from "./run-on";
 import {
@@ -790,6 +791,17 @@ export function readTold(text: string, around: Around): Meant[] {
       told.push({ said: sentence, may: its });
       continue;
     }
+    const things = asked(sentence) ? null : onlyThings(sentence);
+    const before = told.at(-1)?.may[0]?.do;
+    if (things && !(things.isAllWorn && before === "wear")) {
+      // "Dinner at 7. Red dress and gold heels." is what is worn to it.
+      const worn =
+        things.isAllWorn && before === "plan"
+          ? asked(`wearing ${sentence}`)
+          : null;
+      told.push({ said: sentence, may: worn ?? [packs(sentence)] });
+      continue;
+    }
     const clauses = clausesOf(words, around, told.at(-1));
     /** "Friday night karaoke and cards at 9": the cards are at night too. */
     let night: LooseTime | null = null;
@@ -980,6 +992,8 @@ export function isTelling(
 ): boolean {
   // An iPhone writes "We’re" where a keyboard has "We're".
   const text = typed.replace(/[’‘]/g, "'");
+  // "Black boots, 3 sweaters" is what the line for things is for.
+  if (into !== "look" && onlyThings(text)) return into === "plan";
   if (!/\s/.test(text.trim())) return false;
   const told = readTold(inFullFor(into, text), around);
   const [first] = told;
@@ -992,7 +1006,6 @@ export function isTelling(
   if (into === "look") {
     return first.may.some((one) => /^(?:wear|restyle|change)$/.test(one.do));
   }
-  // "Black boots, 3 sweaters" is what the line for things is for.
   if (into === "pack") {
     return first.may.length > 0 && first.may[0].do !== "plan";
   }
@@ -1025,6 +1038,11 @@ export function isAsking(text: string, around: Around): boolean {
   const told = readTold(text, around);
   return told.length > 0 && told.every(isPutToTrip);
 }
+
+/** What the rules are sure of, so nobody has to wait for the model. */
+export const isSure = (text: string, around: Around) =>
+  isAsking(text, around) ||
+  (onlyThings(text) !== null && asked(text.trim()) === null);
 
 /** What a seller writes, and nobody says to their own calendar. */
 const LETTER =
