@@ -156,7 +156,7 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
   ],
   [
     asks(
-      `(?:what(?! time| day)|do|is|are)\\b(?!.* (?:weather|wear|buy|bring|pack|rain|snow)\\b).*?\\b${GOING_ON}\\b.*? ${DAY}`,
+      `(?:what(?! time| day)|do(?! (?:the|an?|my|our|some)\\b)|is|are)\\b(?!.* (?:weather|wear|buy|bring|pack|rain|snow)\\b).*?\\b${GOING_ON}\\b.*? ${DAY}`,
     ),
     (day) => ({ ask: "day", day: day ?? "" }),
   ],

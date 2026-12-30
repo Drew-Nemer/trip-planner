@@ -7,7 +7,7 @@ import {
   ReadingPage,
   ReadingSection,
 } from "@/features/support/reading-page";
-import { makerOf, tellingModel } from "@/features/telling/by-model";
+import { makerOf, tellingModel } from "@/features/telling/model";
 import { APP_NAME } from "@/lib/app";
 
 export const metadata: Metadata = { title: "Privacy" };

@@ -5,7 +5,7 @@ type Sent = { id: string; says: string; at: number };
 /** After this, the same words are meant as something new. */
 const LASTS_MS = 60 * 60 * 1000;
 /** As much as anybody sends before looking whether it arrived. */
-const MOST = 60;
+const MOST = 300;
 
 const nameFor = (tripId: string) => `unanswered-${tripId}`;
 

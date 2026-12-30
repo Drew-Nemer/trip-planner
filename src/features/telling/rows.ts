@@ -1,6 +1,11 @@
 /** The list she looks over: what each row stands for until it is saved. */
 import type { Around } from "@/features/add-plan/day-in-line";
 import type { Picks } from "@/features/add-plan/draft";
+import {
+  HEADING_KEYS,
+  type HeadingKey,
+  headingOf,
+} from "@/features/packing/headings";
 import type { Heard, PlanToAdd, Step, Told } from "./steps";
 import { draftOf } from "./told-plans";
 
@@ -10,15 +15,41 @@ export type Row = {
   /** Which of them it is. Null while that is a question to her. */
   at: number | null;
   isLeftOut: boolean;
+  /** What a new thing stands under. */
+  under: Under | null;
 };
 
+/** As on the packing list, and what is only got there has its own. */
+type Under = { key: HeadingKey | "home"; label: string };
+const ORDER: Under["key"][] = [...HEADING_KEYS, "home"];
+
+function underOf(may: Step[]): Under | null {
+  const [thing, ...more] = may;
+  if (thing?.do !== "pack" || more.length > 0) return null;
+  return thing.isGot
+    ? { key: "home", label: "To take home" }
+    : headingOf(thing.name, thing.group);
+}
+
+const placeOf = ({ under }: Row) => (under ? ORDER.indexOf(under.key) : -1);
+
+/** Plans in the order they were told, then the things, alike ones together. */
 export const rowsOf = (heard: Heard[]): Row[] =>
-  heard.map(({ said, may }) => ({
-    said,
-    may,
-    at: may.length === 1 ? 0 : null,
-    isLeftOut: false,
-  }));
+  heard
+    .map(({ said, may }) => ({
+      said,
+      may,
+      at: may.length === 1 ? 0 : null,
+      isLeftOut: false,
+      under: underOf(may),
+    }))
+    .sort((a, b) => placeOf(a) - placeOf(b));
+
+/** The heading to stand above a row: only the first one under it says it. */
+export const headingAbove = (rows: Row[], at: number): string | null => {
+  const { under } = rows[at];
+  return under && rows[at - 1]?.under?.key !== under.key ? under.label : null;
+};
 
 /** What a row comes to, or null while it is a question. */
 export const stepOf = ({ may, at }: Row): Step | null =>

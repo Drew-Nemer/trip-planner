@@ -150,6 +150,11 @@ export function thingsLike(name: string, things: PackingItem[]) {
   return things.filter((item) => nameKey(item.name).split(" ").at(-1) === last);
 }
 
+/** A bag on wheels goes by all of these, whichever it was saved as. */
+const ON_WHEELS = /^(?:suitcase|luggage|case|carry on|roller)$/;
+const isOnWheels = ({ kind }: Pick<Bag, "kind">) =>
+  /^(?:suitcase|carry_on)$/.test(readKind(kind));
+
 /** "The blue suitcase", "my carry-on". */
 export function bagCalled<Some extends Pick<Bag, "name" | "kind">>(
   what: string | undefined,
@@ -166,5 +171,8 @@ export function bagCalled<Some extends Pick<Bag, "name" | "kind">>(
     const { label } = BAG_KINDS[readKind(bag.kind)];
     return starts(words, wordsOf(label.replace(/-/g, " ")));
   });
-  return ofKind.length === 1 ? ofKind[0] : null;
+  if (ofKind.length > 0) return ofKind.length === 1 ? ofKind[0] : null;
+  const spoken = words.join(" ");
+  const other = ON_WHEELS.test(spoken) ? bags.filter(isOnWheels) : [];
+  return other.length === 1 ? other[0] : null;
 }
