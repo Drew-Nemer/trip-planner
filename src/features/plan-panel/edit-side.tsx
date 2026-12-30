@@ -152,7 +152,11 @@ export function NotePart({ activity }: Pick<Part, "activity">) {
       maxLength={2000}
       lines={5}
       leads
-      placeholder="Window table, ask for the chef’s pasta"
+      placeholder={
+        activity.category === "lodging"
+          ? "Room, wifi, door code, parking"
+          : "Window table, ask for the chef’s pasta"
+      }
       onSave={(notes) => change({ notes })}
     />
   );
@@ -317,14 +321,17 @@ export function BookingPart({
         autoCapitalize="characters"
         onSave={(typed) => change({ confirmation: typed })}
       />
-      <SavedText
-        key={`entry ${fills}`}
-        label="Ticket, table or seats"
-        value={entry}
-        maxLength={120}
-        placeholder="Table for 2"
-        onSave={(typed) => change({ entry: typed })}
-      />
+      {/* Nobody needs a ticket to get into where they sleep. */}
+      {(activity.category !== "lodging" || entry) && (
+        <SavedText
+          key={`entry ${fills}`}
+          label="Ticket, table or seats"
+          value={entry}
+          maxLength={120}
+          placeholder="Table for 2"
+          onSave={(typed) => change({ entry: typed })}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
         {!over && (
           <Pick
@@ -365,7 +372,7 @@ export function BookingPart({
   );
 }
 
-export function CancelBy({
+function CancelBy({
   activity,
   trip,
   onChange,
