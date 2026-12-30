@@ -783,6 +783,11 @@
   textarea.input {
     @apply py-3;
   }
+  /* With its own look, a date or a time on an iPhone is as wide as it likes,
+     and two side by side ran into each other. The same height without it. */
+  input.input:is([type="date"], [type="time"]) {
+    @apply min-w-0 appearance-none py-2.75;
+  }
   /* A list to choose from, with the app's own arrow instead of the browser's. */
   select.input {
     appearance: none;
