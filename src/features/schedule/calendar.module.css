@@ -460,13 +460,18 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* When it is, first and in a color of its own: above the name, or in front of
+   it where a plan is low. */
+.time,
+.clock {
+  color: #302c7c;
+  font-weight: 800;
+  white-space: nowrap;
+}
 .time {
   display: block;
-  color: #4a4a55;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 15px;
-  font-weight: 500;
-  white-space: nowrap;
 }
 .plan[data-maybe] .bar,
 .maybe {
@@ -475,7 +480,7 @@
   box-shadow: none;
 }
 /* The sky shows through, which may be the evening's. */
-.plan[data-maybe] .time {
+.plan[data-maybe] :is(.time, .clock) {
   color: var(--ink);
 }
 .plan[data-now] .bar {
@@ -487,6 +492,9 @@
   background: rgb(255 255 255 / 0.62);
   box-shadow: none;
   color: #4a4a55;
+}
+.plan[data-over] :is(.time, .clock) {
+  color: inherit;
 }
 .plan[data-over] .mark {
   opacity: 0.55;
@@ -545,7 +553,7 @@
     line-height: 16px;
   }
   .time {
-    font-size: 13px;
+    font-size: 13.5px;
     line-height: 16px;
   }
 }
@@ -561,9 +569,12 @@
   justify-content: center;
   padding-block: 0;
 }
+.plan[data-half] .time {
+  font-size: 12.5px;
+}
 .plan .title {
   font-size: var(--name);
-  line-height: 1.19;
+  line-height: var(--leading, 1.19);
   -webkit-line-clamp: var(--lines);
 }
 .plan[data-broken] .title {
@@ -620,7 +631,8 @@
   border-radius: 0 0 9px 9px;
   background: rgb(255 255 255 / 0.78);
 }
-.moment[data-over] {
+.moment[data-over],
+.moment[data-over] .clock {
   color: #4a4a55;
 }
 .moment[data-over] img {

@@ -1,8 +1,10 @@
 /**
- * The trip as one road, seen from a hill. It runs along the front of a row of
- * buildings, turns at the edge of the screen and comes back along the next
- * row, so it never breaks off. `x` goes across and `y` goes ahead, in pixels
- * as they look right at the front.
+ * The trip as a road, seen from a hill, and read like a page: from the top
+ * down, and each row from left to right. It runs along the front of a row of
+ * buildings, out of the picture on the right, and comes in again on the left,
+ * a row nearer. `x` goes across and `y` goes ahead, away from her, in pixels
+ * as they look right at the front. The first row is at 0, the later ones are
+ * nearer, so below it.
  */
 export type Point = { x: number; y: number };
 
@@ -36,10 +38,10 @@ export type Cell = {
 type Row = { cells: Cell[]; place: number; leg: boolean };
 
 export type Sizes = {
-  /** Half the width the road runs across before it turns. */
+  /** Half the width that things stand along. */
   reach: number;
-  /** How far a turn swings out. */
-  swing: number;
+  /** How far from the middle the road is out of the picture. */
+  edge: number;
   /** From one row to the next, and to a row with nothing but a ride. */
   gap: number;
   legGap: number;
@@ -66,8 +68,6 @@ export type Sizes = {
 export type Placed = Cell &
   Point & {
     place: number;
-    /** Which way the road goes here. */
-    dir: 1 | -1;
     /** The room it has, across. */
     wide: number;
   };
@@ -76,12 +76,14 @@ export type Route = {
   cells: Placed[];
   /** For each stop, how far along the road it is. */
   along: number[];
+  /** The road along each row, and all of them after each other. */
+  roads: Point[][];
   line: Point[];
   /** How far along the road each point of the line is. */
   reached: number[];
-  /** Where each place begins and ends. */
+  /** The ground of each place, from its near end to its far one. */
   places: { from: number; to: number }[];
-  /** How far ahead each row is. */
+  /** How far ahead each row is, the first one the furthest. */
   rows: number[];
 };
 
@@ -173,7 +175,7 @@ const STEP = 6;
 type Across = { cell: Cell; x: number; wide: number };
 
 /** Where in its row everything goes. */
-function shareOut({ cells }: Row, dir: 1 | -1, reach: number): Across[] {
+function shareOut({ cells }: Row, reach: number): Across[] {
   // Whatever room is left goes to the plans, not to the signs.
   const grows = ({ kind }: Cell) => kind === "stop" || kind === "open";
   const spare =
@@ -182,122 +184,84 @@ function shareOut({ cells }: Row, dir: 1 | -1, reach: number): Across[] {
   return cells.map((cell) => {
     const wide = cell.least + (grows(cell) ? Math.max(0, spare) : 0);
     across += wide;
-    return { cell, wide, x: (across - wide / 2) * dir };
+    return { cell, wide, x: across - wide / 2 };
   });
-}
-
-/** Round one corner, straight ahead, and round the next. */
-function turnTo(rise: number, reach: number, swing: number): Point[] {
-  const corner = Math.min(swing, rise / 2);
-  const bend = Array.from({ length: 21 }, (_, i): Point => {
-    const angle = (i / 40) * Math.PI;
-    return {
-      x: reach + swing * Math.sin(angle),
-      y: corner * (1 - Math.cos(angle)),
-    };
-  });
-  const straight: Point[] = [];
-  for (let y = corner + STEP; y < rise - corner; y += STEP) {
-    straight.push({ x: reach + swing, y });
-  }
-  const back = bend.map(({ x, y }) => ({ x, y: rise - y })).reverse();
-  return [...bend, ...straight, ...back];
 }
 
 export function layRoute(days: RouteDay[], sizes: Sizes): Route {
   const rows = rowsOf(days, sizes);
   const plans = days.flatMap(({ stops }) => stops);
-  const { reach, swing, plate } = sizes;
+  const { reach, edge, plate } = sizes;
   const cells: Placed[] = [];
-  const line: Point[] = [];
+  const roads: Point[][] = [];
   const places: Route["places"] = [];
   const ahead: number[] = [];
-  const stops: { stop: number; x: number; from: number; to: number }[] = [];
   // Each row sags a little in the middle, like a rope.
-  const sag = (x: number) => -7 * (1 - (x / reach) ** 2);
+  const sag = (x: number) => 7 * Math.min(0.6, (x / reach) ** 2 - 1);
+
+  /**
+   * How far apart two rows have to be. Names hang down over the row in front
+   * of them, but never over a roof, or where someone's head would cover them.
+   */
+  const apart = (behind: Across[], front: Across[]) =>
+    behind.flatMap(({ cell, x, wide }) => {
+      if (cell.kind !== "stop") return [];
+      const roofs = front.flatMap((other) => {
+        if (other.cell.kind !== "stop") return [];
+        const off = Math.abs(other.x - x) - cell.least / 2;
+        if (off < plate.room) {
+          return [Math.max(plans[other.cell.stop].tall, sizes.man)];
+        }
+        return off < plate.room + sizes.man * 0.6 ? [sizes.man] : [];
+      });
+      const lines =
+        plans[cell.stop].long > Math.min(wide, plate.most) ? plate.line : 0;
+      return roofs.length ? [Math.max(...roofs) + plate.tall + lines] : [];
+    });
 
   let y = 0;
   let behind: Across[] = [];
-  for (let x = -reach - 160; x < -reach; x += STEP) line.push({ x, y });
   for (const [index, row] of rows.entries()) {
-    const dir = index % 2 ? -1 : 1;
     const before = rows[index - 1];
-    const across = shareOut(row, dir, reach);
-    const arrives = before !== undefined && before.place !== row.place;
-    if (before) {
-      // Names hang down over the row behind them, but never over a roof, or
-      // where someone's head would cover them.
-      const apart = across.flatMap(({ cell, x, wide }) => {
-        if (cell.kind !== "stop") return [];
-        const roofs = behind.flatMap((other) => {
-          if (other.cell.kind !== "stop") return [];
-          const off = Math.abs(other.x - x) - cell.least / 2;
-          if (off < plate.room) {
-            return [Math.max(plans[other.cell.stop].tall, sizes.man)];
-          }
-          return off < plate.room + sizes.man * 0.6 ? [sizes.man] : [];
-        });
-        const lines =
-          plans[cell.stop].long > Math.min(wide, plate.most) ? plate.line : 0;
-        return roofs.length ? [Math.max(...roofs) + plate.tall + lines] : [];
-      });
-      const rise = arrives
-        ? (before.leg ? sizes.legGap : sizes.gap) + sizes.view
-        : Math.max(before.leg ? sizes.legGap : sizes.gap, ...apart);
-      for (const turn of turnTo(rise, reach, swing)) {
-        line.push({ x: -dir * turn.x, y: y + turn.y });
-      }
-      if (arrives) {
-        const border = y + sizes.gap * 0.86;
-        places[before.place].to = border;
-        places[row.place] = { from: border, to: border };
-      }
-      y += rise;
+    const across = shareOut(row, reach);
+    const gap = row.leg ? sizes.legGap : sizes.gap;
+    if (!before) places[row.place] = { from: y, to: y + 4000 };
+    else if (before.place === row.place) {
+      y -= Math.max(gap, ...apart(behind, across));
     } else {
-      places[row.place] = { from: -2000, to: 0 };
+      y -= gap + sizes.view;
+      const border = y + sizes.gap * 0.86;
+      places[before.place].from = border;
+      places[row.place] = { from: border, to: border };
     }
 
     ahead.push(y);
-    const from = line.length;
-    for (let x = -reach; x <= reach; x += STEP) {
-      line.push({ x: x * dir, y: y + sag(x) });
-    }
+    const road: Point[] = [];
+    for (let x = -edge; x <= edge; x += STEP) road.push({ x, y: y + sag(x) });
+    roads.push(road);
     for (const { cell, x, wide } of across) {
-      cells.push({ ...cell, x, y: y + sag(x), place: row.place, dir, wide });
-      if (cell.kind === "stop") {
-        stops.push({ stop: cell.stop, x, from, to: line.length - 1 });
-      }
+      cells.push({ ...cell, x, y: y + sag(x), place: row.place, wide });
     }
     behind = across;
   }
-
-  // After the last one the road turns once more, and goes on over the hills.
-  const dir = rows.length % 2 ? 1 : -1;
-  for (let turn = 0; turn <= 1; turn += 1 / 20) {
-    const angle = (turn * Math.PI) / 2;
-    line.push({
-      x: dir * (reach + swing * Math.sin(angle)),
-      y: y + swing * (1 - Math.cos(angle)),
-    });
-  }
-  line.push({ x: dir * (reach + swing), y: y + 1200 });
   const final = places.at(-1);
-  if (final) final.to = y + 4000;
+  if (final) final.from = y - 4000;
 
-  const reached = [0];
-  for (let i = 1; i < line.length; i += 1) {
-    const [a, b] = [line[i - 1], line[i]];
-    reached.push(reached[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+  // Out of sight, from the end of one row to the next, is no way to go.
+  const line = roads.flat();
+  const reached: number[] = [];
+  for (const [i, { x, y }] of line.entries()) {
+    const last = line[i - 1];
+    const step = last && last.x < x ? Math.hypot(x - last.x, y - last.y) : 0;
+    reached.push((reached[i - 1] ?? 0) + step);
   }
   const along: number[] = [];
-  for (const { stop, x, from, to } of stops) {
-    let nearest = from;
-    for (let i = from; i <= to; i += 1) {
-      if (Math.abs(line[i].x - x) < Math.abs(line[nearest].x - x)) nearest = i;
-    }
-    along[stop] = reached[nearest];
+  for (const cell of cells) {
+    if (cell.kind !== "stop") continue;
+    const far = line.map(({ x, y }) => Math.hypot(x - cell.x, y - cell.y));
+    along[cell.stop] = reached[far.indexOf(Math.min(...far))];
   }
-  return { cells, along, line, reached, places, rows: ahead };
+  return { cells, along, roads, line, reached, places, rows: ahead };
 }
 
 /** The place on the road a distance along it. */
@@ -358,8 +322,8 @@ export function stretchOf(
   nearest: number,
   farthest: number,
 ): [from: number, to: number] {
-  const from = line.findIndex(({ y }) => y >= nearest);
-  const to = line.findLastIndex(({ y }) => y <= farthest);
+  const from = line.findIndex(({ y }) => y <= farthest);
+  const to = line.findLastIndex(({ y }) => y >= nearest);
   return [
     reached[from === -1 ? line.length - 1 : from],
     reached[Math.max(0, to)],

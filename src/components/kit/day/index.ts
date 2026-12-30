@@ -6,6 +6,7 @@ export { BagCount } from "./bag-count";
 export { ChoiceCard } from "./choice-card";
 export { DARK_SCENE, type Frost, frost } from "./frost";
 export { HangerItem, HangerRail } from "./hanger-rail";
+export { pieceLabel } from "./labels";
 export { LookCard, LookRow } from "./look-card";
 export { Letter, Missing, Tick, ToPack } from "./marks";
 export { NamePlate } from "./name-plate";

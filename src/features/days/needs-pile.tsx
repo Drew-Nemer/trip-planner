@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   Map as MapIcon,
   MapPin,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -44,8 +45,12 @@ import styles from "./needs.module.css";
 import { keepAside, useAside } from "./use-aside";
 import { useCardSwipe, type Way } from "./use-card-swipe";
 
-/** What the pile takes of the foot of the page, so notices stand above it. */
-const ROOM = "9rem";
+/**
+ * What stands at the foot of the page, so notices stand above it: the cards or
+ * the closet's rail, and on a phone the row of the day's plans, alone or with
+ * a card on top.
+ */
+const ROOM = { pile: "9rem", row: "10.75rem", both: "16.25rem" };
 
 const ICONS: Record<NeedAct["does"], LucideIcon> = {
   place: MapPin,
@@ -68,11 +73,11 @@ const finishes = ({ act }: Need) =>
   act.does === "pack" || act.does === "todo" || act.does === "say";
 
 /**
- * What needs her, one thing at a time: on a phone a small pile right above
- * the menu, on a computer up to three side by side. The black button does it
- * and Later puts it off, and so does a swipe to the right and to the left.
- * Nothing asks to confirm, everything can be undone, and with nothing left
- * the pile is gone and the day has the room.
+ * What needs her: on a computer up to three things side by side, on a phone
+ * only what can't wait, on one slim card above the row of the day's plans. The
+ * black button does it and Later puts it off, and so does a swipe to the right
+ * and to the left. Nothing asks to confirm, everything can be undone, and with
+ * nothing left the cards are gone and the day has the room.
  */
 export function NeedsPile({
   spaceKey,
@@ -111,7 +116,6 @@ export function NeedsPile({
     aside,
     today,
   );
-  // Edges on a phone, side by side on a computer.
   const [begun, setBegun] = useState<readonly string[]>([]);
   const round = roundOf(pile, begun, aside, today);
   if (round.begun.join() !== begun.join()) setBegun(round.begun);
@@ -130,13 +134,16 @@ export function NeedsPile({
   }, [needs]);
 
   useEffect(() => {
-    if (!isThere && !isAway) return;
+    if (sideBySide && !isThere && !isAway) return;
     const page = document.documentElement.style;
-    page.setProperty("--tray", ROOM);
+    page.setProperty(
+      "--tray",
+      ROOM[sideBySide || isAway ? "pile" : isThere ? "both" : "row"],
+    );
     return () => {
       page.removeProperty("--tray");
     };
-  }, [isThere, isAway]);
+  }, [isThere, isAway, sideBySide]);
 
   // With the keyboard, on to the next card.
   useEffect(() => {
@@ -284,8 +291,6 @@ export function NeedsPile({
     >
       {isThere && (
         <>
-          <span className={styles.edge} />
-          <span className={styles.edge} />
           <ul className={styles.cards}>
             {shown.map((need, index) => (
               <li
@@ -304,7 +309,7 @@ export function NeedsPile({
             ))}
           </ul>
           {/* One card says it all by itself. */}
-          {due > 1 && (
+          {due > 1 && sideBySide && (
             <span
               aria-hidden
               className={styles.tag}
@@ -380,10 +385,11 @@ function Card({
     <button
       type="button"
       aria-label={`${notNow}: ${title}`}
-      className={cn("press", styles.button)}
+      className={cn("press", styles.button, styles.notNow)}
       onClick={() => onLater(0)}
     >
-      {notNow}
+      <span>{notNow}</span>
+      <X aria-hidden />
     </button>
   );
   return (

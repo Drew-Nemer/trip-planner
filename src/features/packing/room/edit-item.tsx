@@ -28,7 +28,7 @@ export function EditItem({
   const { spaceKey, bags, more, say } = usePacking();
   const [deleting, startTransition] = useTransition();
   return (
-    <SheetPanel title="Edit item" onClose={onClose}>
+    <SheetPanel title="Edit item" staysOnKeys onClose={onClose}>
       <ActionForm
         action={updatePackingItem.bind(null, spaceKey, item.id)}
         submitLabel="Save"
@@ -56,22 +56,23 @@ export function EditItem({
         }
       >
         <ItemFields item={item} people={people} bags={bags} more={more} />
+        {/* Inside the form: Save only stays in reach while the form comes last. */}
+        {looks.length > 0 && (
+          <p className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            <span className="text-sm text-muted-foreground">Worn in</span>
+            {looks.map((look) => (
+              <Link
+                key={look.id}
+                href={routes.outfit(spaceKey, item.trip_id, look.id)}
+                className="plan-link"
+              >
+                <Hanger className="size-4 shrink-0" aria-hidden />
+                {look.name}
+              </Link>
+            ))}
+          </p>
+        )}
       </ActionForm>
-      {looks.length > 0 && (
-        <p className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-          <span className="text-sm text-muted-foreground">Worn in</span>
-          {looks.map((look) => (
-            <Link
-              key={look.id}
-              href={routes.outfit(spaceKey, item.trip_id, look.id)}
-              className="plan-link"
-            >
-              <Hanger className="size-4 shrink-0" aria-hidden />
-              {look.name}
-            </Link>
-          ))}
-        </p>
-      )}
     </SheetPanel>
   );
 }

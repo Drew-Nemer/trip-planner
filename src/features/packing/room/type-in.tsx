@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { guessCategory } from "../categories";
 import { inNoBag } from "../group";
 import { usePacking } from "../selection";
+import { WORN } from "../wearing";
 import { BagPicture } from "./bag-picture";
 import { Drawn } from "./drawn";
 import { TYPED, type Typing } from "./use-typing";
@@ -241,7 +242,7 @@ export function Finds({
   listed?: boolean;
   className?: string;
 }) {
-  const { bags, tick, putIn } = usePacking();
+  const { wearing, bags, tick, putIn } = usePacking();
   const { before, offers, addBefore, placeFor } = typing;
   const found = listed ? [] : typing.found;
   // One in no bag goes where it would go if it were typed now.
@@ -270,7 +271,11 @@ export function Finds({
           <button
             type="button"
             aria-pressed={item.packed}
-            aria-label={`${item.name}, ${item.packed ? "packed" : "still to pack"}, ${item.bag ? `in ${item.bag}` : "no bag yet"}`}
+            aria-label={
+              wearing.has(item.id)
+                ? `${item.name}, ${WORN}`
+                : `${item.name}, ${item.packed ? "packed" : "still to pack"}, ${item.bag ? `in ${item.bag}` : "no bag yet"}`
+            }
             className="block w-full cursor-pointer"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
@@ -285,7 +290,8 @@ export function Finds({
             </span>
             <span className="block truncate px-0.5 text-center text-[11px] leading-3.5 text-muted-foreground">
               {item.packed && "In "}
-              {bags.find(({ id }) => id === item.bag_id)?.name ?? "No bag yet"}
+              {bags.find(({ id }) => id === item.bag_id)?.name ??
+                (wearing.has(item.id) ? "Wearing it" : "No bag yet")}
             </span>
           </button>
         </li>

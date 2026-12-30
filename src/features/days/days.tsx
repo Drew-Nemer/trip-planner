@@ -15,7 +15,12 @@ import { DARK_SCENE, frost } from "@/components/kit/day";
 import { useReducedMotion } from "@/components/kit/motion/use-reduced-motion";
 import { useNow } from "@/components/use-now";
 import { AddAnything } from "@/features/add-plan/add-anything";
-import { BASE_CLOTHES, type Look } from "@/features/board/stops";
+import {
+  BASE_CLOTHES,
+  isOver,
+  type Look,
+  leftToPack,
+} from "@/features/board/stops";
 import { useCanOffer } from "@/features/here/choice";
 import { type FoundFacts, wantsHere } from "@/features/here/found";
 import { useHere } from "@/features/here/use-here";
@@ -34,6 +39,7 @@ import { useIsTakenOver } from "@/features/offline/asked-day";
 import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import { Nobody } from "@/features/outfits/room/nobody";
 import type { Leg } from "@/features/packing/leg";
 import type { Land } from "@/features/pictures/lands";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
@@ -44,10 +50,21 @@ import type { PlanTiming } from "@/features/travel/timing";
 import { weatherSoon } from "@/features/weather/soon";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, PackingItem, Todo, Trip } from "@/lib/database.types";
-import { formatDays, formatMonthDay, formatWeekday } from "@/lib/dates";
+import {
+  daysBetween,
+  formatDays,
+  formatMonthDay,
+  formatWeekday,
+} from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { DayPage, showsTonight, wornOn } from "./day-page";
+import {
+  DayPage,
+  isUndressed,
+  outfitOn,
+  showsTonight,
+  standsFor,
+} from "./day-page";
 import { DayPath, drawPath } from "./day-path";
 import styles from "./days.module.css";
 import {
@@ -62,8 +79,12 @@ import {
 } from "./land";
 import {
   type Clock,
+  type Front,
   factOf,
+  frontOf,
+  leadOf,
   momentOf,
+  rowOf,
   shortFactOf,
   type TripDay,
 } from "./moments";
@@ -103,6 +124,9 @@ export type Needing = {
   /** Not waited for: the page is there before the weather is. */
   forecast: Promise<Parameters<typeof weatherSoon>[0]>;
 };
+
+/** Where she stands on a phone, with nobody and nothing beside her. */
+const ALONE = 212;
 
 /** Days further off than this are drawn once she comes nearer. */
 const NEAR = 3;
@@ -263,6 +287,36 @@ export function Days({
     [days, clock, facts],
   );
 
+  /** Which plan she put in front on a day, and which one was there before. */
+  const [picked, setPicked] = useState<
+    Record<string, { id: string | null; lead: string | undefined }>
+  >({});
+  const rows = useMemo(
+    () =>
+      days.map((each, index) => {
+        const hasBed = showsTonight(each, moments[index].over, now);
+        return rowOf(hasBed ? each : { ...each, tonight: null });
+      }),
+    [days, moments, now],
+  );
+  // Once the day has moved on by itself, what she picked before is old.
+  const fronts = useMemo(
+    () =>
+      days.map(({ day }, index): Front | null => {
+        const lead = leadOf(day, moments[index], clock);
+        const pick = picked[day]?.lead === lead?.id ? picked[day]?.id : null;
+        const stop = rows[index].find(({ id }) => id === pick) ?? lead;
+        return stop && frontOf(rows[index], stop, clock, facts);
+      }),
+    [days, moments, rows, picked, clock, facts],
+  );
+  const putInFront = (index: number, id: string | null) => {
+    const { day } = days[index];
+    const lead = leadOf(day, moments[index], clock)?.id;
+    setPicked((before) => ({ ...before, [day]: { id, lead } }));
+  };
+  const daysAway = now && daysBetween(now.today, trip.start_date);
+
   const forecast = useArrived(needing.forecast);
   const onSay = useCallback(
     (reach: Reach) => sayReached(spaceKey, trip.id, reach),
@@ -293,7 +347,7 @@ export function Days({
 
   const needs = useMemo(() => {
     if (!clock) return [];
-    return needsOf({
+    const known = {
       ...needing,
       trip,
       now: clock.now,
@@ -302,12 +356,13 @@ export function Days({
       looks,
       today:
         moments[days.findIndex(({ day }) => day === clock.now.today)] ?? null,
-      leavingHref: (day) => routes.leaving(spaceKey, trip.id, { day }),
+      leavingHref: (day: string) => routes.leaving(spaceKey, trip.id, { day }),
       townOn,
       weather: weatherSoon(forecast, stampOf(clock.now)),
       here,
       canLocate: canOffer && !wide,
-    });
+    };
+    return needsOf(known, !wide);
   }, [
     clock,
     needing,
@@ -344,9 +399,9 @@ export function Days({
   );
   const land = useMemo(() => {
     const shores = placeOf.map((at) => GROUND_OF[places[at].scene].shore);
-    const shapes = (JSON.parse(counted) as Parameters<typeof shapeOf>[0][]).map(
-      (day, index) => shapeOf(day, shores[index]),
-    );
+    const shapes = (JSON.parse(counted) as Parameters<typeof shapeOf>[0][])
+      .map((day, index) => shapeOf(day, shores[index]))
+      .map((shape) => (wide ? shape : { ...shape, she: ALONE }));
     const path = pathThrough(shapes, shores);
     return {
       shapes,
@@ -354,7 +409,7 @@ export function Days({
       drawn: drawPath(path, shapes.length),
       stands: standsOn(path, shapes),
     };
-  }, [counted, placeOf, places]);
+  }, [counted, placeOf, places, wide]);
 
   const world = useRef<HTMLDivElement>(null);
   const figures = useRef<HTMLDivElement>(null);
@@ -467,6 +522,17 @@ export function Days({
   const sideBySide = wide && count > 1;
   const last = Math.min(count - 1, at + 2);
   const beyond = sideBySide ? last + 1 : at + 1;
+  /** What someone else wears, on a phone to the plan in front if they go. */
+  const wornBeside = (other: Traveller) => {
+    const theirs = { ...facts, plans: other.plans };
+    const moment = momentOf(other.days[at], clock, theirs);
+    if (wide) return outfitOn(moment);
+    const row = other.days[at].stops;
+    const stop =
+      row.find(({ id }) => id === fronts[at]?.stop.id) ??
+      leadOf(day, moment, clock);
+    return stop && frontOf(row, stop, clock, theirs).wears;
+  };
   const shownPlaces = placeOf.slice(at, (sideBySide ? last : at) + 1);
   const several = places.filter(({ name }) => name).length > 1;
   const placeName = (index: number) =>
@@ -530,6 +596,15 @@ export function Days({
                 day={each}
                 index={index}
                 moment={moments[index]}
+                front={fronts[index]}
+                row={rows[index].map((stop) => ({
+                  stop,
+                  over: isOver(stop, plans, now),
+                  toPack: leftToPack(
+                    stop.outfit ? looks[stop.outfit] : undefined,
+                    daysAway,
+                  ),
+                }))}
                 shape={land.shapes[index]}
                 stand={land.stands[index]}
                 path={
@@ -555,8 +630,10 @@ export function Days({
                 bag={bag}
                 bagOnWide={index === opensOn}
                 late={now?.today === each.day && late}
+                isWide={wide}
                 isHere={index === at}
                 isAway={inPlace?.day === index && !inPlace.leaving}
+                onFront={(id) => putInFront(index, id)}
                 onDress={(outfit) =>
                   !wide &&
                   !window.matchMedia(TOO_LOW).matches &&
@@ -571,8 +648,17 @@ export function Days({
             >
               {days.map((each, index) => {
                 if (Math.abs(index - at) > NEAR) return null;
-                const look = wornOn(moments[index], looks);
+                const worn = wide
+                  ? outfitOn(moments[index])
+                  : fronts[index]?.wears;
+                const look = worn ? looks[worn] : undefined;
                 const { x, y } = land.stands[index];
+                const undressed = isUndressed(
+                  standsFor(moments[index], fronts[index], wide),
+                  look,
+                  { plans, now },
+                );
+                const label = `${who.name ?? "You"} on ${formatWeekday(each.day)}`;
                 return (
                   <div
                     key={each.day}
@@ -586,15 +672,24 @@ export function Days({
                       } as CSSProperties
                     }
                   >
-                    <div>
-                      <StillFigure
-                        pieces={
-                          look?.pieces.length ? look.pieces : BASE_CLOTHES
-                        }
-                        styling={look?.styling}
-                        figure={who.figure}
-                        label={`${who.name ?? "You"} on ${formatWeekday(each.day)}${look ? `, wearing ${look.name}` : ""}`}
-                      />
+                    {/* What she wears to the plan that was put in front comes up
+                        softly. */}
+                    <div
+                      key={undressed ? "outline" : (worn ?? "none")}
+                      data-turns={picked[each.day] && !calm ? "" : undefined}
+                    >
+                      {undressed ? (
+                        <Nobody label={`${label}, nothing chosen to wear`} />
+                      ) : (
+                        <StillFigure
+                          pieces={
+                            look?.pieces.length ? look.pieces : BASE_CLOTHES
+                          }
+                          styling={look?.styling}
+                          figure={who.figure}
+                          label={`${label}${look ? `, wearing ${look.name}` : ""}`}
+                        />
+                      )}
                     </div>
                   </div>
                 );
@@ -612,13 +707,8 @@ export function Days({
             {travellers
               .filter(({ id }) => id !== who.id)
               .map((other) => {
-                const look = wornOn(
-                  momentOf(other.days[at], clock, {
-                    ...facts,
-                    plans: other.plans,
-                  }),
-                  looks,
-                );
+                const worn = wornBeside(other);
+                const look = worn ? looks[worn] : undefined;
                 return (
                   <button
                     key={other.id}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { RollingNumber } from "../motion";
 import styles from "./day.module.css";
@@ -14,6 +15,7 @@ export function PackCount({
   packed,
   total,
   bagless = 0,
+  allIn = "All packed",
   where,
   className,
 }: {
@@ -21,6 +23,8 @@ export function PackCount({
   total: number;
   /** Things beside it that are in no bag, so it never says all is packed. */
   bagless?: number;
+  /** What it says once everything is in. */
+  allIn?: ReactNode;
   /** Which trip the ticks are for, when it is the way home: "to go home". */
   where?: string;
   className?: string;
@@ -43,7 +47,7 @@ export function PackCount({
           </>
         )}
         {!waits && total <= 0 && "Nothing to pack yet"}
-        {!waits && total > 0 && left === 0 && "All packed"}
+        {!waits && total > 0 && left === 0 && allIn}
         {left > 0 && (
           <>
             <RollingNumber value={left} /> to pack

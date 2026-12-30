@@ -71,6 +71,9 @@ const NAMES = [
   "Invite someone",
   "Send the link",
   "Copy the invite",
+  "New outfit",
+  "By outfit",
+  "Lock",
 ];
 
 const SRC = join(process.cwd(), "src");

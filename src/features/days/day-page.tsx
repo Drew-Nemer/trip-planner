@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { Hanger, PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
@@ -14,13 +14,11 @@ import {
   type Now,
   type Stop,
 } from "@/features/board/stops";
-import { stayName } from "@/features/itinerary/days";
 import { wantsOutfit } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { ToLook } from "@/features/outfits/to-look";
 import { useOwnPhoto } from "@/features/photos/own-photos";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
-import type { Activity } from "@/lib/database.types";
 import {
   daysBetween,
   formatMonthDay,
@@ -29,6 +27,7 @@ import {
 } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { PATH_HEIGHT } from "./day-path";
+import { DayRow, type RowStop } from "./day-row";
 import type { Traveller } from "./days";
 import styles from "./days.module.css";
 import {
@@ -39,10 +38,7 @@ import {
   shareDown,
   TALL,
 } from "./land";
-import type { Moment, TripDay } from "./moments";
-
-/** A name this long is set smaller, so it stays clear of her head. */
-const LONG_NAME = 11;
+import { bedOf, type Front, type Moment, type TripDay } from "./moments";
 
 const at = (x: number, y: number) =>
   ({ "--x": x / DAY, "--y": shareDown(y) }) as CSSProperties;
@@ -57,16 +53,33 @@ const dressedFor = ({ heading, before, after }: Moment) =>
     ? heading
     : (before.findLast((stop) => stop.outfit) ??
       after.find((stop) => stop.outfit));
-const outfitOn = (moment: Moment) => dressedFor(moment)?.outfit;
 
-/** What she has on. */
-export function wornOn(
+/** What she has on where three days stand side by side. */
+export const outfitOn = (moment: Moment) => dressedFor(moment)?.outfit ?? null;
+
+/** The plan she stands on the path for. */
+export const standsFor = (
   moment: Moment,
-  looks: Record<string, Look>,
-): Look | undefined {
-  const worn = outfitOn(moment);
-  return worn ? looks[worn] : undefined;
-}
+  front: Front | null,
+  wide: boolean,
+) => (wide ? (dressedFor(moment) ?? moment.heading) : front?.stop);
+
+/**
+ * Whether that plan asks for an outfit and none is chosen. Then she is only an
+ * outline, as she is in Outfits, instead of standing there in plain clothes
+ * that nobody picked. On a plan that needs none she keeps those.
+ */
+export const isUndressed = (
+  stop: Stop | null | undefined,
+  look: Look | undefined,
+  { plans, now }: { plans: Traveller["plans"]; now: Now | null },
+): boolean =>
+  Boolean(
+    stop &&
+      !look?.pieces.length &&
+      (stop.outfit || wantsOutfit(stop.plan)) &&
+      !isOver(stop, plans, now),
+  );
 
 /** Short enough for a card: the place it is about opens with a tap. */
 const nameOf = (stop: Stop) =>
@@ -76,19 +89,26 @@ const nameOf = (stop: Stop) =>
       ? "Check in"
       : stop.name;
 
-/** What the place they sleep at is called: some only wrote "Check in". */
-const bedOf = ({ title, location }: Activity) => {
-  const name = stayName(title);
-  return /^check.?in$/i.test(name)
-    ? (location?.split(",")[0].trim() ?? "Your bed")
-    : name;
-};
+/** On one line where it fits: "7:30 PM, leave by 7:25". */
+const FITS = 32;
+function onOneLine([where, what]: string[]): string[] {
+  if (!what) return where ? [where] : [];
+  const one = `${where}, ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
+  return one.length > FITS ? [where, what] : [one];
+}
 
-/** Everything on one day's stretch of the path, but for her. */
+/**
+ * Everything on one day's stretch of the path, but for her. On a phone one
+ * plan is in front: its name at the top, her dressed for it, its picture
+ * marked in the row at the foot. A computer has room for the plans on the path
+ * itself.
+ */
 export function DayPage({
   day,
   index,
   moment,
+  front,
+  row,
   shape,
   stand,
   path,
@@ -101,13 +121,19 @@ export function DayPage({
   bag,
   bagOnWide,
   late,
+  isWide,
   isHere,
   isAway,
+  onFront,
   onDress,
 }: {
   day: TripDay;
   index: number;
   moment: Moment;
+  /** The plan in front on a phone. Null while nothing is decided. */
+  front: Front | null;
+  /** The whole day, for the row at the foot of a phone. */
+  row: RowStop[];
   shape: ReturnType<typeof shapeOf>;
   stand: PathPoint;
   path: ReactNode;
@@ -123,10 +149,13 @@ export function DayPage({
   bagOnWide: boolean;
   /** What to do when they are behind, on the day it is today. */
   late: ReactNode;
+  /** Three days stand side by side. */
+  isWide: boolean;
   /** It is the day on screen. */
   isHere: boolean;
   /** She is being dressed, and everything around her has made way. */
   isAway: boolean;
+  onFront: (id: string | null) => void;
   /** Dresses her here. False when that can't be: then her link is followed. */
   onDress: (outfitId: string) => boolean;
 }) {
@@ -136,10 +165,14 @@ export function DayPage({
   const listHref = `${links.plan}?day=${day.day}`;
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
-  const look = wornOn(moment, looks);
-  // In a dress under "Drive up" it has to say which later plan that is for.
-  const ahead = after.find((stop) => stop === dressedFor(moment));
-  const hers = dressedFor(moment) ?? heading;
+  // Side by side she may wear what is for a later plan, and says for which.
+  const ahead = isWide && after.find((stop) => stop === dressedFor(moment));
+  const hers = standsFor(moment, front, isWide);
+  const worn = isWide ? outfitOn(moment) : front?.wears;
+  const look = worn ? looks[worn] : undefined;
+  // What she still has on from before is not this plan's to change.
+  const own = hers?.outfit ? looks[hers.outfit] : undefined;
+  const isDone = hers && isOver(hers, who.plans, now);
   const spare = { x: stand.x - index * DAY, y: stand.y };
   const earlier = before.slice(before.length - shape.before.length);
   const later: (Stop | "tonight")[] = after.slice(0, shape.after.length);
@@ -177,23 +210,20 @@ export function DayPage({
         {path}
       </div>
 
-      <div
-        className={styles.heading}
-        data-long={(heading?.name.length ?? 0) > LONG_NAME ? "" : undefined}
-      >
+      <div className={styles.heading}>
         <div className={styles.onWide}>
           <h2 className="as-typed font-display text-4xl">{name}</h2>
           <p className={styles.lines}>{fact}</p>
         </div>
         <div className={styles.onPhone}>
-          {heading ? (
+          {front ? (
             <button
               type="button"
-              data-open-plan={heading.plan.id}
-              onClick={() => openPlan(heading.plan.id)}
+              data-open-plan={front.stop.plan.id}
+              onClick={() => openPlan(front.stop.plan.id)}
               className="block cursor-pointer text-left"
             >
-              {moment.meanwhile && (
+              {moment.meanwhile && front.stop === heading && (
                 <p className={cn(styles.lines, "flex whitespace-pre")}>
                   {!moment.meanwhile.until && "Now: "}
                   <span className="truncate">{moment.meanwhile.name}</span>
@@ -201,14 +231,14 @@ export function DayPage({
                 </p>
               )}
               <h2 className={cn(styles.name, "as-typed font-display text-4xl")}>
-                {heading.name}
+                {front.stop.name}
               </h2>
-              {moment.lines.map((line, i) => (
-                <p
-                  key={line}
-                  className={cn(styles.lines, i > 0 && styles.beside)}
-                >
+              {onOneLine(front.lines).map((line, i, { length }) => (
+                <p key={line} className={styles.lines}>
                   {line}
+                  {i === length - 1 && (
+                    <ChevronRight className={styles.opens} aria-hidden />
+                  )}
                 </p>
               ))}
             </button>
@@ -303,12 +333,12 @@ export function DayPage({
       })}
       {heading && shape.own && (
         <div
-          className={cn(styles.place, !shape.own.onPhone && styles.onWide)}
-          data-size={shape.own.spot.size}
+          className={styles.place}
+          data-size={shape.own.size}
           data-open-plan={heading.plan.id}
-          style={at(shape.own.spot.x, shape.own.spot.foot)}
+          style={at(shape.own.x, shape.own.foot)}
         >
-          {card(heading, shape.own.spot)}
+          {card(heading, shape.own)}
         </div>
       )}
       {!heading && later.length === 0 && (
@@ -337,18 +367,16 @@ export function DayPage({
             onClick={() => openPlan(hers.plan.id)}
           />
         )}
-        {look ? (
+        {own && hers?.outfit ? (
           <Link
-            href={look.href}
-            aria-label={`Change ${look.name}${ahead ? ` for ${ahead.name}` : ""}`}
+            href={own.href}
+            aria-label={`Change ${own.name}${ahead ? ` for ${ahead.name}` : ""}`}
             data-touch-her={isHere ? "here" : undefined}
             className={styles.dress}
             onClick={(event) => {
-              const worn = outfitOn(moment);
               // With a key held down it opens in a tab of its own.
-              if (!worn || event.metaKey || event.ctrlKey || event.shiftKey)
-                return;
-              if (!onDress(worn)) return;
+              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+              if (!hers.outfit || !onDress(hers.outfit)) return;
               event.preventDefault();
               // Nobody has to wait for another page: `TapAnswer` need not know.
               event.nativeEvent.stopImmediatePropagation();
@@ -361,14 +389,14 @@ export function DayPage({
             </span>
           </Link>
         ) : (
-          heading &&
-          wantsOutfit(heading.plan) &&
-          !isOver(heading, who.plans, now) && (
+          hers &&
+          wantsOutfit(hers.plan) &&
+          !isDone && (
             <ToLook
-              plan={heading.plan}
-              worn={heading.outfit ? [heading.outfit] : []}
+              plan={hers.plan}
+              worn={hers.outfit ? [hers.outfit] : []}
               wearer={who.id || undefined}
-              label={`Choose an outfit for ${heading.name}`}
+              label={`Choose an outfit for ${hers.name}`}
               className={styles.dress}
             >
               <Hanger className="size-4.5" aria-hidden />
@@ -378,23 +406,24 @@ export function DayPage({
         )}
       </div>
 
-      {shape.bag && (
+      {bagOnWide && shape.bag && (
         <div
-          className={cn(styles.place, styles.bagPhone)}
+          className={cn(styles.place, styles.bagWide)}
+          data-back={shape.bag.foot < 400 ? "" : undefined}
           style={at(shape.bag.x, shape.bag.foot)}
         >
           <BagCount {...bag} href={links.packing} />
         </div>
       )}
-      {bagOnWide && shape.bagWide && (
-        <div
-          className={cn(styles.place, styles.bagWide)}
-          data-back={shape.bagWide.foot < 400 ? "" : undefined}
-          style={at(shape.bagWide.x, shape.bagWide.foot)}
-        >
-          <BagCount {...bag} href={links.packing} />
-        </div>
-      )}
+
+      <DayRow
+        name={name}
+        stops={row}
+        front={front?.stop.id ?? null}
+        hasSnow={hasSnow}
+        onFront={onFront}
+        onAdd={() => startAdding({ adds: "plan", day: day.day })}
+      />
     </section>
   );
 }

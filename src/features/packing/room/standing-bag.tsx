@@ -4,6 +4,7 @@ import type { Bag } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { SMALL_BAG } from "../drop";
 import { usePacking } from "../selection";
+import { AllIn, useCameTrue } from "./all-in";
 import { BagPicture, standingHeight } from "./bag-picture";
 import styles from "./room.module.css";
 
@@ -16,6 +17,7 @@ export function StandingBag({
   bag,
   packed,
   total,
+  done,
   owner,
   height,
   aimed = false,
@@ -25,6 +27,8 @@ export function StandingBag({
   bag: Bag;
   packed: number;
   total: number;
+  /** Nothing is left for it: see `isDone`. */
+  done: boolean;
   /** Whose it is, where bags of several people stand together. */
   owner?: string;
   /** How high a carry-on stands here, in pixels. */
@@ -36,6 +40,7 @@ export function StandingBag({
   onClick: () => void;
 }) {
   const { asking, answer } = usePacking();
+  const isNew = useCameTrue(done);
   const onTap = asking ? () => answer(bag.id) : onClick;
   const inside =
     total === 0
@@ -63,6 +68,8 @@ export function StandingBag({
         <span className={styles.standingCount}>
           {total === 0 ? (
             "Empty"
+          ) : done ? (
+            <AllIn total={total} isNew={isNew} />
           ) : (
             <>
               <RollingNumber value={packed} /> of {total}
