@@ -470,14 +470,17 @@ export function buildRows(
     );
   }
   const end = lastEnd(happening);
-  const timed = happening.filter((a) => a.start_time && a.status !== "skipped");
-  const goesHome = timed.at(-1);
+  const placed = happening.filter(
+    (a) => standsAt(a) !== null && a.status !== "skipped",
+  );
+  const starts = placed.find((a) => a.start_time);
+  const goesHome = placed.at(-1);
   return {
     rows: withEnds(rows, sun, {
       last: end?.at,
       lastKnown: end?.known,
       // The way there starts the trip, and the way home ends it.
-      coming: first && timed[0]?.category === "travel",
+      coming: first && starts?.category === "travel",
       leaving:
         last &&
         goesHome?.category === "travel" &&
