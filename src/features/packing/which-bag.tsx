@@ -33,6 +33,7 @@ export function WhichBag({ people }: { people: Person[] }) {
   const { among, beside } = asking;
   const only = asking.items.length === 1 ? asking.items[0] : null;
   const isMixed = among.some((bag) => bag.person_id !== among[0].person_id);
+  const question = `Which bag for ${nameOf(asking.items)}?`;
   const goBack = () => {
     const { on } = beside;
     if (!(on instanceof HTMLElement) || !on.isConnected) return;
@@ -53,7 +54,7 @@ export function WhichBag({ people }: { people: Person[] }) {
     >
       <PopoverAnchor virtualRef={{ current: beside }} />
       <PopoverContent
-        aria-label={`Which bag for ${nameOf(asking.items)}?`}
+        aria-label={question}
         sideOffset={8}
         collisionPadding={10}
         // Tapping things in does not put a phone's keyboard away.
@@ -78,8 +79,12 @@ export function WhichBag({ people }: { people: Person[] }) {
           if (goesOn) event.preventDefault();
         }}
       >
-        <p className="pl-1 text-[15px] font-bold" aria-hidden>
-          Which bag?
+        {/* Named, for whoever looked away to the bed and back. */}
+        <p
+          className="line-clamp-2 pl-1 text-[15px] leading-5 font-bold wrap-anywhere"
+          aria-hidden
+        >
+          {question}
         </p>
         <ul className="mt-1.5 grid grid-cols-3 gap-1.5">
           {among.map((bag) => (
