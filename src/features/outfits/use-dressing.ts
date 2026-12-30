@@ -342,6 +342,15 @@ export function useDressing({
     }
   };
 
+  /** What makes room on her for these pieces. */
+  const madeRoomFor = (pieces: PackingItem[]) =>
+    takenOffBy(
+      pieces.map((piece) => ({ ...piece, slot: slotFor(piece) })),
+      wearing,
+    )
+      .map((worn) => worn.id)
+      .filter((id) => !idsOf(pieces).includes(id));
+
   /** "Make the jeans black": what that changes, or null for a new piece. */
   const restyledBy = (text: string) => {
     const worn = closet.filter((piece) => on.includes(piece.id));
@@ -367,14 +376,18 @@ export function useDressing({
       return;
     }
     if (asked) {
-      const { restyled, off } = asked;
+      const { restyled, on: goOn } = asked;
+      const off = [...new Set([...idsOf(asked.off), ...madeRoomFor(goOn)])];
+      const next = goOn.filter(({ id }) => !on.includes(id));
+      const isDressed = off.length + next.length > 0;
       const before: Step[] = closet
         .filter((piece) => restyled.some(({ id }) => id === piece.id))
         .map((piece) => ({ piece }));
-      if (off.length > 0) before.push({ worn: on, choice: shown });
+      if (isDressed) before.push({ worn: on, choice: shown });
       step(before.length > 1 ? { all: before } : before[0]);
       for (const { id, name, look } of restyled) keep(id, { name, look });
-      if (off.length > 0) wear(idsOf(off), []);
+      if (next.length > 0) open(slotFor(next[0]));
+      if (isDressed) wear(off, idsOf(next));
       return;
     }
     const names = typedPieces(text, closet).filter(
@@ -386,12 +399,7 @@ export function useDressing({
     );
     const made = pieces.filter((piece) => !closet.includes(piece));
     const ids = idsOf(pieces);
-    const off = takenOffBy(
-      pieces.map((piece) => ({ ...piece, slot: slotFor(piece) })),
-      wearing,
-    )
-      .map((worn) => worn.id)
-      .filter((id) => !ids.includes(id));
+    const off = madeRoomFor(pieces);
     const before: Step = { worn: on, choice: shown, made: idsOf(made) };
     step(before);
     setOpened(true);

@@ -63,6 +63,12 @@ describe("typedPieces", () => {
     ["let's add black jeans", ["Black jeans"]],
     ["add black jeans and a red scarf", ["Black jeans", "Red scarf"]],
     ["swap the jeans for black pants", ["Black pants"]],
+    ["change the boots to red heels", ["Red heels"]],
+    ["change into red heels", ["Red heels"]],
+    ["switch to the uggs", ["Uggs"]],
+    ["I'm wearing the uggs instead of the boots", ["Uggs"]],
+    ["wear the red heels instead", ["Red heels"]],
+    ["change of clothes", ["Change of clothes"]],
     ["off the shoulder top", ["Off the shoulder top"]],
     ["black off the shoulder dress", ["Black off the shoulder dress"]],
     [

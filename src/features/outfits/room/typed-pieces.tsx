@@ -56,15 +56,23 @@ export function TypedPieces({ typed }: { typed: string }) {
   );
 }
 
-/** What "make the jeans black" and "take off the jacket" are going to do. */
-function Changed({ restyled, off }: Exclude<Said, { why: string }>) {
+/** What "make the jeans black" and "swap the boots" are going to do. */
+function Changed({ restyled, off, on }: Exclude<Said, { why: string }>) {
   const { closet } = useRoom();
   const changes = [
     ...restyled.map((next) => ({ ...next, says: `Was ${next.was}` })),
+    ...on.map((piece) => ({ ...piece, says: "Goes on" })),
     ...off.map((piece) => ({ ...piece, says: "Comes off, stays on the list" })),
   ].flatMap((next) => {
     const piece = closet.find(({ id }) => id === next.id);
-    return piece ? [{ ...next, slot: slotFor(piece) }] : [];
+    if (!piece) return [];
+    const slot = slotFor(piece);
+    // "My teddy" keeps her name for it in any color, so say the color.
+    const look =
+      "was" in next &&
+      next.was === next.name &&
+      lookWith(next.name, slot, next.look);
+    return [{ ...next, slot, ...(look && { says: summaryOf(look) }) }];
   });
   return (
     <ul className="mt-2 grid gap-1 text-sm text-muted-foreground">

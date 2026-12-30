@@ -543,6 +543,14 @@ export function colorName(hex: string): string {
   return name === "denim" ? "denim blue" : name;
 }
 
+/** The word a name has for what the piece is, one of it: "boot", "skirt". */
+export function nounOf(name: string, slot: CroquisSlot): string | null {
+  const look = lookFor(name, slot);
+  const noun = look && NOUNS[look.draw];
+  const said = noun && name.match(noun.any)?.at(-1);
+  return said ? nameKey(said.split(/[\s-]+/).at(-1) ?? said) : null;
+}
+
 type Span = { start: number; end: number; rank: number };
 
 /** Hides the brand and personal words, so they are never taken for a detail. */
