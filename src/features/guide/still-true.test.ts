@@ -74,6 +74,7 @@ const NAMES = [
   "New outfit",
   "By outfit",
   "Lock",
+  "Wearing it there",
 ];
 
 const SRC = join(process.cwd(), "src");
