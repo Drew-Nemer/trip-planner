@@ -72,7 +72,7 @@ export function takesHome(said: string): Meaning[] | null {
 /** What a thing is said with, and hardly ever a plan: "a jar of", "my". */
 const COUNTED = /^(?:an?|some|my|our|two|three|\d{1,2})\s+(?=\S)/i;
 /** Something that happens, though it is said with "a" as well. */
-const HAPPENS =
+export const HAPPENS =
   /(?:\b(?:ride|nap|class|lesson|tasting|walk|hike|trip|drive|session|appointment|meeting|call|visit|stop|break|rest|dip|soak|night|day|morning|party|game|match|bonfire|fire|picnic|show|movie|concert|bite|round|run|look|date|reservation|table|flight|wedding|birthday|interview|treatment|service|parade|fair|festival|tour|dance|swim|photo ?shoot)|ing)s?$/i;
 const ENDS_KEPT = new RegExp(`${SOUVENIR.source}(?: for \\S+)?$`, "i");
 

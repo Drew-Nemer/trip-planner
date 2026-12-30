@@ -53,6 +53,7 @@ type Was = {
   pack: Packed;
   get: string[];
   place: { leg: Leg; places: ReturnType<typeof placeOf>[] };
+  amount: { id: string; quantity: number }[];
   leave: string[];
   wear: Dressed;
   restyle: { id: string } & Restyled;
@@ -172,6 +173,20 @@ const CARRY: {
     },
     undo: async ({ spaceKey }, was) => {
       if (was.length > 0) await packing.removeItems(spaceKey, was);
+    },
+  },
+  amount: {
+    save: async ({ spaceKey, tripId }, { id, quantity }) => {
+      const items = await listPackingItems(spaceKey, tripId);
+      const was = items.filter((item) => item.id === id);
+      await packing.setAmounts(
+        spaceKey,
+        was.map((item) => ({ id: item.id, quantity })),
+      );
+      return was.map((item) => ({ id: item.id, quantity: item.quantity }));
+    },
+    undo: async ({ spaceKey }, was) => {
+      if (was.length > 0) await packing.setAmounts(spaceKey, was);
     },
   },
   place: {

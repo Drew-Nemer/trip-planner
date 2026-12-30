@@ -20,8 +20,10 @@ import {
 import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import { parseQuickAdd } from "@/features/packing/quick-add";
+import { isKnownThing } from "@/features/packing/words";
+import { moreIn } from "./how-many";
 import type { Meaning, Meant } from "./meant";
-import { onlyThings } from "./only-things";
+import { mostlyThings, onlyThings } from "./only-things";
 import { askOf, isPlainlyAsked } from "./questions";
 import { partRunOn } from "./run-on";
 import {
@@ -179,7 +181,7 @@ const ASKINGS: Asking[] = [
   [on("unpack(?:ed)? (.+)"), (things) => [{ do: "unpack", things }]],
   [
     on(
-      `(?:took|take) (.+?) (?:back )?out(?: of ${OUR} (?:bag|suitcase|carry-on|backpack))?`,
+      `(?:took|take|get|pull) (.+?) (?:back )?out(?: of ${OUR} (?:bag|suitcase|carry-on|backpack))?`,
     ),
     (things) => [{ do: "unpack", things }],
   ],
@@ -230,6 +232,12 @@ const ASKINGS: Asking[] = [
   ],
   [
     on("(?:leave|leaving|left) (.+?) (?:at home|behind|home)"),
+    (things) => [{ do: "leave", things }],
+  ],
+
+  [
+    // "No wait, not the wig", right after it was listed.
+    /^(?:(?:no|wait|oh|sorry|actually|and)[,\s]+)*not (?:the|my|our|that|those) (.+)$/i,
     (things) => [{ do: "leave", things }],
   ],
 
@@ -596,7 +604,7 @@ const GOING_BACK =
   /^(?:return|(?:get|go|head) (?:to|back)|back|make (?:(?:my|our) )?way|(?:drive|walk|come) (?:to|back|home)|take (?:the |a )?(?:shuttle|bus|train|ferry|taxi|gondola))\b/i;
 /** "Go bird watching", "return to the lodge": said as something to do. */
 const TO_DO =
-  /^(?:(?:go|try) (?:[\w-]+ )?\w+ing|(?:get|go|return|head|come|walk) (?:back )?to|return|back to|make (?:(?:my|our) )?way|visit|explore|see|watch|meet|pick up|drop off|stop (?:at|by|in)|hang out|check out|try)\b/i;
+  /^(?:(?:go|try) (?:[\w-]+ )?\w+ing|(?:get|go|return|head|come|walk) (?:back )?to|return|back to|make (?:(?:my|our) )?way|visit|explore|see|watch|meet|buy|pick up|drop off|stop (?:at|by|in)|hang out|check out|try)\b/i;
 /** "Let's go bowling", "we want to see the castle". */
 const WANTS_TO =
   /^(?:let's|(?:i|we)(?:'m|'re|'ll|'d like to| am| are| will| should| want to| need to)?(?: going to| gonna)?)\s+(?=\S)/i;
@@ -860,6 +868,21 @@ export function readTold(text: string, around: Around): Meant[] {
       told.push({ said: sentence, may: worn ?? [packs(sentence)] });
       continue;
     }
+    const extra = asked(sentence) ? null : moreIn(sentence);
+    if (extra && isKnownThing(extra.name)) {
+      told.push({ said: sentence, may: [packs(sentence)] });
+      continue;
+    }
+    const some =
+      asked(sentence) || before === "wear" ? null : mostlyThings(sentence);
+    if (some && !some.unknown.some(isKnownPlan)) {
+      const known = some.known.join(", ");
+      told.push({ said: known, may: [packs(known)] });
+      for (const one of some.unknown) {
+        told.push({ said: one, may: [packs(one), { do: "plan", line: one }] });
+      }
+      continue;
+    }
     const either = asked(sentence) ? null : couldBeBrought(sentence);
     if (either && !isKnownPlan(sentence)) {
       // "Also a jar of honey", right after what she takes home.
@@ -1064,7 +1087,7 @@ function isPlainPlan(text: string, around: Around): boolean {
 
 /** Somebody telling, as against a list of things. */
 const SPEAKS =
-  /\b(?:i|i'm|i've|i'll|we|we're|we've|we'll|it|it's|is|are|was|goes?|going|put|need|forgot|bought|buy|found|got|this|these|that's)\b|\d\s?[ap]\.?m\b|\bat \d/i;
+  /\b(?:i|i'm|i've|i'll|we|we're|we've|we'll|it|it's|is|are|was|goes?|going|put|need|forgot|bought|buy|found|got|this|these|that's|more|another|instead|not|move|change(?! of\b)|bring|leave)\b|^(?:no|wait|actually|take|add|make)\b|\bin (?:the|my|our) |\d\s?[ap]\.?m\b|\bat (?:\d|noon)|\S\s+pack(?:ed)?\s/i;
 /** More words than a thing is called by. */
 const LONG_NAME = 5;
 
@@ -1076,12 +1099,14 @@ function isPlainList(text: string, told: Meant[]): boolean {
   // A thing nobody knows could be a plan too, and here it is a thing.
   return (
     parseQuickAdd(text).every(isShort) &&
-    told.every(({ may }) =>
-      may.every((one, at) => one.do === "wear" || at > 0 || couldBe(may)),
-    )
+    told.every(({ may }) => may.length === 0 || namesOnly(may))
   );
 }
-const couldBe = (may: Meaning[]) => may.some((one) => one.do === "plan");
+const namesOnly = ([first, ...more]: Meaning[]) =>
+  first.do === "wear" ||
+  first.do === "plan" ||
+  (first.do === "pack" && !first.isPacked && !first.bag) ||
+  more.some((one) => one.do === "plan");
 
 /**
  * Whether a line tells more than the one plan it is typed as, or something
@@ -1096,6 +1121,8 @@ export function isTelling(
   // An iPhone writes "We’re" where a keyboard has "We're".
   const text = typed.replace(/[’‘]/g, "'");
   // "Black boots, 3 sweaters" is what the line for things is for.
+  // But "the dress with heels and a scarf for dinner" is a look for it.
+  if (into === "pack" && / with /i.test(text) && dressedFor(text)) return true;
   if (into !== "look" && onlyThings(text)) return into === "plan";
   if (!/\s/.test(text.trim())) {
     return into === "plan" && couldBeBrought(text) !== null;

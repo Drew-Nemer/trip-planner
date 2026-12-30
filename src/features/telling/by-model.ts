@@ -10,6 +10,7 @@ import {
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
 import { plansCalled, wordsOf } from "./called";
 import type { Facts } from "./facts";
+import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
 import { ASKS_PRIVATELY, tellingModel } from "./model";
@@ -173,6 +174,16 @@ function isCheckedInto(what: string, said: string): boolean {
       .includes(first)
   );
 }
+/** "Two more sweaters", where the model only kept the sweaters. */
+function moreSaid(said: string, what: string): string | null {
+  const [found] =
+    said.match(/\b(?:(?:an?|\d+|\w+) (?:more|extra)|another) .+$/i) ?? [];
+  const extra = found && moreIn(found);
+  if (!extra || moreIn(what)) return null;
+  const [thing] = wordsOf(what).slice(-1);
+  const isIt = wordsOf(extra.name).some((word) => word === thing);
+  return isIt && !/,| and /.test(what) ? found : null;
+}
 const isClock = (at: string | null) => (clock(at) ? at : null);
 const ON_THE_WAY_IN_OR_OUT = /^check(?:ing)?[\s-]*(?:in|out)\b/i;
 /** "I'm not bringing it", which is more than not having packed it yet. */
@@ -219,6 +230,12 @@ function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
   if (/^(?:pack|todo)$/.test(read.do) && PACKS_UP.test(what)) {
     return { ...read, do: "plan", what: "Packing" };
   }
+  const [, taken] =
+    (read.do === "todo" && what.match(/^(?:take|pull) (.+) out$/i)) || [];
+  if (taken) return { ...read, do: "unpack", what: taken };
+  // "One more sweater" comes back as a sweater, and the more is lost.
+  const more = read.do === "pack" && moreSaid(said, what);
+  if (more) return { ...read, what: more };
   // "A table at Rosa's": the name alone doesn't say that they eat there.
   if (
     read.do === "plan" &&
@@ -470,7 +487,8 @@ export async function readByModel(
     );
     // "Friday the coach, dinner at 7": the dinner is on Friday too.
     let near: string | undefined;
-    const meant = items.flatMap(({ said, may, isQuestion }) => {
+    const meant = items.flatMap(({ said: words, may, isQuestion }) => {
+      const said = words.replace(/[’‘]/g, "'");
       const reads = may
         .filter((read) => isTheirs(read, said))
         .map((read) => asSaid(read));

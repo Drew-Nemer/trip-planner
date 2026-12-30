@@ -3,12 +3,14 @@
  * said "pack". Typed where a plan could be, it would become one plan by that
  * long name.
  */
+import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { fileItem, isDescribedName } from "@/features/packing/words";
+import { HAPPENS } from "./take-home";
 
 /** Alone, these are something to do or a paper to get, as much as to bring. */
 const COULD_BE_A_PLAN = new Set(["gear", "documents"]);
-const IS_DOING = /^(?:workouts?|nails?|makeup|hoops?)$/i;
+const IS_DOING = /^(?:workouts?|nails?|hair|makeup|hoops?|souvenirs?|gifts?)$/i;
 
 const mayBeAPlan = (name: string) =>
   COULD_BE_A_PLAN.has(fileItem(name).category) || IS_DOING.test(name.trim());
@@ -18,6 +20,37 @@ const WORN = new Set(["clothing", "shoes", "accessories"]);
 
 export type Things = { isAllWorn: boolean };
 
+/** More of them than that, and it is no list of things she would bring. */
+const MOST_UNKNOWN = 2;
+const LONG_NAME = 4;
+
+/**
+ * "Boots, a zorbtron and a scarf": a list of things with one in it that nobody
+ * knows. That one is asked about, and never taken for the nearest thing known.
+ */
+export function mostlyThings(
+  text: string,
+): { known: string[]; unknown: string[] } | null {
+  if (/\d\s*[ap]\.?m\b|\bat \d|\?/i.test(text)) return null;
+  const names = parseQuickAdd(text).map(({ name, quantity }) =>
+    quantity > 1 ? `${quantity} ${name}` : name,
+  );
+  const known = names.filter(isDescribedName);
+  const unknown = names.filter((name) => !isDescribedName(name));
+  const isOdd = (name: string) =>
+    !/^(?:no|yes|wait|okay|ok|so|sorry|then|and|also)\b/i.test(name) &&
+    name.split(/\s+/).length <= LONG_NAME &&
+    !HAPPENS.test(name) &&
+    guessActivityCategory(name) === "activity";
+  return unknown.length > 0 &&
+    unknown.length <= MOST_UNKNOWN &&
+    known.length > 0 &&
+    !known.every(mayBeAPlan) &&
+    unknown.every(isOdd)
+    ? { known, unknown }
+    : null;
+}
+
 /** Null unless every word of it names something that goes in a bag. */
 export function onlyThings(text: string): Things | null {
   if (/\d\s*[ap]\.?m\b|\?/i.test(text)) return null;
@@ -25,6 +58,8 @@ export function onlyThings(text: string): Things | null {
   if (things.length === 0) return null;
   if (!things.every(({ name }) => isDescribedName(name))) return null;
   if (things.length === 1 && mayBeAPlan(things[0].name)) return null;
+  // "Hair and makeup" is an hour in front of the mirror.
+  if (things.every(({ name }) => IS_DOING.test(name.trim()))) return null;
   return {
     isAllWorn: things.every(({ name }) => WORN.has(fileItem(name).category)),
   };

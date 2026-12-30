@@ -7,6 +7,7 @@ import { guessCategory } from "@/features/packing/categories";
 import type { PackingItem } from "@/lib/database.types";
 import { thingsCalled } from "./called";
 import { type Facts, IT, MOST, row, type Way, type Worked, why } from "./facts";
+import { amountsOf, countIn } from "./how-many";
 import type { Dressing, Heard, Step } from "./steps";
 import { inFull, LOCKED, wear, wearerOf } from "./told-looks";
 import { named } from "./told-things";
@@ -69,6 +70,9 @@ export const restyle: Way<"restyle"> = ({ what, as }, said, facts, before) => {
         : `Nothing to wear on your list is called “${what.replace(/^(?:the|my|our)\s+/i, "")}”.`,
     );
   }
+  const count = countIn(as);
+  const amounts = count ? amountsOf(what, facts, () => count) : [];
+  if (amounts.length > 0) return row(said, ...amounts.slice(0, MOST));
   const steps = items.flatMap((item) => restyledAs(item, item, as) ?? []);
   const isHeld = ({ item }: Restyling) =>
     facts.looks.some(

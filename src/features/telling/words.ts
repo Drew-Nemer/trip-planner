@@ -199,6 +199,14 @@ export function wordsFor(step: Step, people: People): Said {
       };
     case "place":
       return { title: namesOf(step.items), detail: `Goes in ${step.bag.name}` };
+    case "amount": {
+      const { item, quantity } = step;
+      return {
+        title: `${quantity} ${item.name}`,
+        was: `${item.quantity} ${item.name}`,
+        detail: "On your packing list",
+      };
+    }
     case "leave":
       return { title: namesOf(step.items), detail: "Stays at home" };
     case "wear": {
@@ -311,6 +319,8 @@ export function answerFor(step: Step, among: Step[]): string {
       return isMixed
         ? `Wear ${namesOf(goingOn(step))} instead`
         : answerForLook(step, among);
+    case "amount":
+      return `${step.quantity} ${step.item.name}`;
     case "restyle":
       return isMixed ? `Change it to ${step.name}` : step.item.name;
     case "reach":
@@ -325,6 +335,7 @@ const COUNTED: Record<Step["do"], [one: string, more: string]> = {
   pack: ["1 thing listed", "# things listed"],
   tick: ["1 thing ticked", "# things ticked"],
   place: ["1 thing moved", "# things moved"],
+  amount: ["1 amount changed", "# amounts changed"],
   leave: ["1 thing left at home", "# things left at home"],
   wear: ["1 look dressed", "# looks dressed"],
   restyle: ["1 piece changed", "# pieces changed"],

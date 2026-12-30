@@ -6,6 +6,7 @@ import { nameKey } from "@/features/packing/words";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { bagCalled, thingsCalled, thingsLike } from "./called";
 import { type Facts, MOST, row, soAlready, type Way, why } from "./facts";
+import { amountsOf, moreIn } from "./how-many";
 import type { Heard, Step } from "./steps";
 
 const ALL =
@@ -41,6 +42,8 @@ type Named = {
   name: string;
   quantity: number;
   owner?: string | null;
+  /** So many on top of those that are there. */
+  more?: number;
 };
 
 /** Each thing in "my boots, two hats and Sam's jacket". */
@@ -48,8 +51,15 @@ export function named(things: string, facts: Facts): Named[] {
   return withCommas(things)
     .replace(ONE_MORE, ", ")
     .split(/[,;\n]+/)
-    .flatMap((piece) => {
+    .flatMap((piece): Named[] => {
       const { name, owner } = whoseIs(piece, facts);
+      const extra = moreIn(name);
+      const [item] = extra ? parseQuickAdd(extra.name) : [];
+      if (extra && item) {
+        const { more } = extra;
+        const said = piece.trim();
+        return [{ said, name: item.name, quantity: more, owner, more }];
+      }
       // Read once more by itself, "wallet phone charger" can turn out to be two.
       const items = parseQuickAdd(name);
       const said = (one: string) => (items.length > 1 ? one : piece.trim());
@@ -91,6 +101,9 @@ function whichOf(
   return { said, may: [...items.map((item) => as([item])), as(items)] };
 }
 
+const noSuchBag = (name: string) =>
+  `This trip has no bag called “${name.trim()}” yet.`;
+
 export const pack: Way<"pack"> = (
   { things, bag: into, isPacked = false },
   said,
@@ -101,7 +114,14 @@ export const pack: Way<"pack"> = (
   const noBag = !inBag && into?.trim();
   if (ALL.test(things.trim())) {
     const items = allOf(facts, false);
-    if (!isPacked) return why("");
+    if (!isPacked) {
+      if (!inBag) return why(into ? noSuchBag(into) : "");
+      const all = [...items, ...allOf(facts, true)];
+      const elsewhere = all.filter(({ bag_id }) => bag_id !== inBag.id);
+      return elsewhere.length > 0
+        ? row(said, { do: "place", items: elsewhere, bag: inBag })
+        : soAlready(`All of it is in ${inBag.name} already.`);
+    }
     return items.length > 0
       ? row(said, { do: "tick", items, isPacked, ...(inBag && { bag: inBag }) })
       : soAlready("Everything is packed already.");
@@ -121,6 +141,15 @@ export const pack: Way<"pack"> = (
       ...(noBag && { noBag }),
     });
     const found = thingsCalled(thing.name, facts.things, owner);
+    const { more } = thing;
+    const amounts =
+      more && !isPacked
+        ? amountsOf(thing.name, facts, (now) => now + more).slice(0, MOST)
+        : [];
+    if (amounts.length > 0) {
+      rows.push({ said: thing.said, may: amounts });
+      continue;
+    }
     if (!isPacked) {
       const named = found.filter(
         ({ name }) => nameKey(name) === nameKey(thing.name),
@@ -174,12 +203,15 @@ export const pack: Way<"pack"> = (
   if (rows.length > 0) return { rows };
   if (there.length === 0) return why("");
   if (noBag && !isPacked) {
-    return why(`This trip has no bag called “${noBag}” yet.`);
+    return why(noSuchBag(noBag));
   }
   return soAlready(
     isPacked ? "Packed already." : "On your packing list already.",
   );
 };
+
+/** "Take the scarf out", and not "I haven't packed the scarf yet". */
+const TAKES_OUT = /\b(?:tak(?:e|ing)|took|get|pull) .+ (?:out|off)\b/i;
 
 export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
   if (ALL.test(things.trim())) {
@@ -200,7 +232,11 @@ export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
         }))
       : [];
   });
-  return rows.length > 0 ? { rows } : soAlready("Not packed yet.");
+  if (rows.length > 0) return { rows };
+  // Out of a bag it was never in: off the list, then.
+  return TAKES_OUT.test(said)
+    ? row(said, { do: "leave", items })
+    : soAlready("Not packed yet.");
 };
 
 const notListed = (what: string) =>

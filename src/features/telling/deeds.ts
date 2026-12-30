@@ -49,6 +49,7 @@ export type Deed =
   /** Got on the trip, so only on the list for going home. */
   | ({ do: "get" } & ToPack)
   | { do: "place"; ids: string[]; bagId: string }
+  | { do: "amount"; id: string; quantity: number }
   | { do: "leave"; ids: string[] }
   | ({ do: "wear" } & ToWear)
   | ({ do: "restyle"; id: string } & Restyled)
@@ -173,6 +174,13 @@ export function deedsFor(
           do: "place",
           ids: idsOf(step.items),
           bagId: step.bag.id,
+        });
+        break;
+      case "amount":
+        deeds.push({
+          do: "amount",
+          id: step.item.id,
+          quantity: step.quantity,
         });
         break;
       case "leave": {

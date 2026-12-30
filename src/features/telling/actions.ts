@@ -104,13 +104,15 @@ export async function hear(
     },
   };
   // A question alone is answered from the trip, and goes no further.
-  const meant = isSure(words, around) ? null : await readByModel(words, facts);
+  const isKnown = isSure(words, around);
+  const meant = isKnown ? null : await readByModel(words, facts);
   // What the model leaves out it leaves out for a reason: the rules would make
   // a plan of it. They read only when it gave no answer.
   const all = workOut(meant ?? withWhatIsLost(readTold(words, around)), facts);
   const [answered, heard] = await Promise.all([
     withAnswers(all, facts, ways),
-    inTheirGroups(all.heard),
+    // Where the model just gave no answer, nobody waits for it once more.
+    meant || isKnown ? inTheirGroups(all.heard) : all.heard,
   ]);
   return { ...answered, heard, leg };
 }

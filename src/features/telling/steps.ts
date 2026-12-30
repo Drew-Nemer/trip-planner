@@ -26,6 +26,8 @@ export type Step =
   /** In the bag, or out of it again. */
   | { do: "tick"; items: PackingItem[]; isPacked: boolean; bag?: BagNamed }
   | { do: "place"; items: PackingItem[]; bag: BagNamed }
+  /** Another number of it. */
+  | { do: "amount"; item: PackingItem; quantity: number }
   /** Not coming along. */
   | { do: "leave"; items: PackingItem[] }
   | Dressing

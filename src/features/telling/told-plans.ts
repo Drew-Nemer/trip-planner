@@ -43,6 +43,7 @@ import {
   type Worked,
   why,
 } from "./facts";
+import { amountsOf, countIn } from "./how-many";
 import { newTime } from "./new-time";
 import { plainTimes } from "./spoken";
 import type { Heard, PlanToAdd, Step } from "./steps";
@@ -604,6 +605,16 @@ export const change: Way<"change"> = (
   before,
 ) => {
   const { around, bags, plans } = facts;
+  const count = isName ? null : countIn(to);
+  // "Change the sweaters to two" is no hour of theirs.
+  if (
+    count &&
+    !IT.test(what) &&
+    plansCalled(what, plans, around).length === 0
+  ) {
+    const amounts = amountsOf(what, facts, () => count).slice(0, MOST);
+    if (amounts.length > 0) return row(said, ...amounts);
+  }
   // "Check out is at 11" is no plan to change, but the stay's last hour.
   if (/^check(?:ing)?[\s-]*(?:in|out)$/i.test(what.trim())) {
     const at = ends ? ` at ${formatTime(ends)}` : "";
