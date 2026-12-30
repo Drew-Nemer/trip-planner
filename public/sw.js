@@ -62,7 +62,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/scenery/") ||
     NO_SIGNAL.includes(url.pathname)
   ) {
-    event.respondWith(asset(request));
+    event.respondWith(asset(event));
   } else if (url.pathname === "/_next/image") {
     event.respondWith(smaller(request, url));
   } else if (PHOTO.test(url.pathname + url.search)) {
@@ -97,12 +97,17 @@ self.addEventListener("message", (event) => {
 });
 
 /** Built files never change under the same name, so the copy is as good. */
-async function asset(request) {
+async function asset(event) {
+  const { request } = event;
   const cache = await caches.open(ASSETS);
   const kept = await cache.match(request);
   if (kept) return kept;
   const response = await fetch(request);
-  if (response.ok) cache.put(request, response.clone());
+  // A worker that isn't waiting for anything may be ended, for a newer one or
+  // to save power, and the page would then get half a file.
+  if (response.ok) {
+    event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+  }
   return response;
 }
 
