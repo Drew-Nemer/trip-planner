@@ -10,6 +10,29 @@ themselves halfway, and say "the hotel" or "that dinner". A ready-made model
 handles much of this. Where it keeps making the same mistakes, a model taught on
 trips could do better, answer faster and cost less for each sentence.
 
+## Where it stands
+
+A test of 52 made-up sentences was run on December 30, 2026. It counts a sentence
+as right only when everything in it is right, and the mark to reach, set before the
+first run, is 80%. Where two numbers stand, two runs gave different results.
+
+| Version | Fixed rules alone | The app as it is | If the AI read every sentence |
+|---|---|---|---|
+| Live that day, 28 sentences | 5 | 8 | 13 |
+| The next version, the same 28 | 11 | 14 to 15 | 21 to 22 |
+| The next version, all 52 | 25 | 28 to 29 | 37 to 38 |
+
+So the app does not reach the mark yet, and most of what is wrong is in the app's
+own code, not in the model. The most harmful kinds first:
+
+1. The rules on the phone keep a sentence that the AI would have read right.
+   "Skating isn't happening anymore" becomes a new plan.
+2. Two things said together come back as "this or that?", and one is lost.
+3. A change that points to another plan: "right after the ski lesson".
+4. The wrong one of two dinners is changed.
+
+**Nothing here speaks for training a model yet.** Step 2 of the ladder comes first.
+
 ## The words, in plain language
 
 - **Token.** The small pieces a model cuts text into. Every model brings its own
@@ -52,7 +75,10 @@ style, speed or cost matter
   person, and later from people who said yes to their words being used.
 - **Where they live:** made-up ones can be in this repository. Real ones never
   can, because it is public, and need a private place and a way to delete them.
-- Keep some aside that no model is ever taught on. Only those count for the score.
+- Keep some aside that no model is ever taught on, and that no rule is ever
+  adjusted to. Only those count for the score. The fixed rules got 14 of 18
+  sentences like the ones they were built from, and 8 of 19 new ones.
+- Take the pattern of a real mistake, never the sentence.
 
 ## What exists already
 
@@ -62,21 +88,23 @@ style, speed or cost matter
 - Its answer has a fixed shape, `reading`, which is also the shape an example
   needs.
 - The tests beside those files hold many made-up sentences.
-- A scored test with made-up dictations is being made this week.
+- The scored test: the folder `evals`, run with `npm run eval`
+  ([pull request 148](https://github.com/Drew-Nemer/trip-planner/pull/148), not
+  joined yet on December 30, 2026).
 
 ## Open questions
 
 - **Drew:** is the goal a better app, or also to learn how this is done and to show
   it? Both are good reasons, and the second makes step 4 worth doing sooner.
-- What score is good enough? To be set before the first run, not after.
 - Running a model of our own means paying for a computer that waits for the next
   sentence. What does that cost next to the $5 a month of today?
 - The licence of the open model, and of every collection of examples.
 
 ## First step
 
-Run the scored test on the live model and sort the mistakes by kind. If better
-instructions fix most of them, stop here.
+Repair the four kinds of mistakes above in the app and in the instructions, then
+run the test again, twice, with new sentences added. Think about a taught model only
+if the AI still stays below 80% when it reads every sentence.
 
 ## Done when
 
