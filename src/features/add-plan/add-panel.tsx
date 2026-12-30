@@ -36,12 +36,19 @@ import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
-import { type Adds, type Asked, HostContext, useStartAdding } from "./adding";
+import {
+  type Adds,
+  type Asked,
+  type Asks,
+  HostContext,
+  useStartAdding,
+} from "./adding";
 import { AddsRow } from "./adds-row";
 import { fromClipboard } from "./clipboard";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
+import { isHalfSaid } from "./shorten";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
 import { type PackingTo, usePackWay } from "./use-pack-way";
@@ -76,6 +83,14 @@ const PICTURE_NOT_READ =
   "That picture couldn’t be read here. Copy the words out of it, or type it in a few words.";
 const FROM_PICTURE = "Read from your picture. Check the day, time and number.";
 const NOTHING_HEARD = "None of that was clear. Try it in other words.";
+
+/** What brings back the four kinds while there are words in the line. */
+const NOT_THAT: Record<Adds, string> = {
+  plan: "Not a plan?",
+  look: "Not a look?",
+  pack: "Not to pack?",
+  todo: "Not a to-do?",
+};
 
 /** The four things are added from one line, however it was typed or said. */
 const oneLine = (text: string) =>
@@ -116,6 +131,7 @@ export function AddPanel(to: AddingTo) {
   const { asked, close, show } = useContext(HostContext);
   const now = useNow(to.nowOnServer);
   const today = now?.today ?? days[0];
+  const isNewTrip = to.plans.length + to.placed.length === 0;
 
   const [adds, setAdds] = useState<Adds>("plan");
   const [text, setText] = useState("");
@@ -125,10 +141,14 @@ export function AddPanel(to: AddingTo) {
    */
   const [left, setLeft] = useState<Lines | null>(null);
   const [near, setNear] = useState(days[0]);
+  /** The question it was opened with, until something is sent. */
+  const [asking, setAsking] = useState<Asks | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [several, setSeveral] = useState<Pasted | null>(null);
   const [hearing, setHearing] = useState<Hearing | null>(null);
   const [holdToPaste, setHoldToPaste] = useState(false);
+  /** The four kinds are shown again, with words in the line. */
+  const [isSwitching, setSwitching] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [isSaving, startSaving] = useTransition();
   const isSlow = useLasting(isSaving, SLOW_MS);
@@ -164,10 +184,12 @@ export function AddPanel(to: AddingTo) {
     todo: useTodoWay({ spaceKey, tripId, text: typedLine, days, today }),
   };
   const way = ways[adds];
+  /** Words that sound like several plans, and are one after all. */
+  const [asOne, setAsOne] = useState<string | null>(null);
   /** More than one plan, or something to change or tick: a list comes first. */
   const isTold = useMemo(
-    () => adds !== "todo" && isTelling(text, adds, around),
-    [adds, text, around],
+    () => adds !== "todo" && text !== asOne && isTelling(text, adds, around),
+    [adds, text, asOne, around],
   );
   const isAsked = useMemo(
     () => isTold && isAsking(text, around),
@@ -193,6 +215,7 @@ export function AddPanel(to: AddingTo) {
       setText(words);
       setAdds(asked.adds);
       setNear(on ?? days[0]);
+      setAsking(asked.asks ?? null);
       setNote(null);
       // The trip may be another by now, and the words are still in the line.
       setHearing(null);
@@ -273,6 +296,11 @@ export function AddPanel(to: AddingTo) {
 
   function add(words?: string) {
     if (words === undefined && !canAdd) return line.current?.focus();
+    // The Done key ends a dictation as well, and "Take" is no plan yet.
+    if (words === undefined && adds === "plan" && isHalfSaid(typedLine)) {
+      setNote({ hint: `“${typedLine.trim()}” what? Say or type the rest.` });
+      return line.current?.focus();
+    }
     const typed = words ?? text;
     if (words !== undefined) setText(words);
     setSending({ typed });
@@ -332,6 +360,7 @@ export function AddPanel(to: AddingTo) {
     if (plan.shown && days.includes(plan.shown.day)) setNear(plan.shown.day);
     setText("");
     setNote(null);
+    setAsking(null);
     startSaving(async () => {
       const made: { did: Saved | null } = { did: null };
       const worked = await sendLine(
@@ -527,12 +556,26 @@ export function AddPanel(to: AddingTo) {
               setHearing(null);
               setText(left);
             }}
+            onAsOne={
+              adds === "plan"
+                ? () => {
+                    setHearing(null);
+                    setAsOne(text);
+                    setSending({ typed: text });
+                  }
+                : undefined
+            }
             onLeave={() => setHearing(null)}
           />
         ) : adds === "plan" && plan.where ? (
           plan.where
         ) : (
           <>
+            {adds === "plan" && asking && (
+              <h2 className="px-1 pt-1 text-xl/6 font-extrabold">
+                {asking.title}
+              </h2>
+            )}
             <form
               className={styles.line}
               onSubmit={(event) => {
@@ -557,7 +600,9 @@ export function AddPanel(to: AddingTo) {
                       ? "Hold here and paste"
                       : isSlow
                         ? "Saving…"
-                        : way.example
+                        : adds === "plan" && asking
+                          ? "Type it or say it"
+                          : way.example
                   }
                   autoComplete="off"
                   enterKeyHint="done"
@@ -572,6 +617,7 @@ export function AddPanel(to: AddingTo) {
                   onChange={(event) => {
                     const { value } = event.target;
                     setText(value);
+                    setSwitching(false);
                     if (value === "") plan.forget();
                     setNote(null);
                     seen.drop();
@@ -631,6 +677,13 @@ export function AddPanel(to: AddingTo) {
                 )
               )}
             </form>
+            {adds === "plan" && !text && (asking || isNewTrip) && (
+              <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
+                {asking
+                  ? `Like “${asking.example}”, in your own words.`
+                  : "In your own words: what, which day, what time."}
+              </p>
+            )}
             {isTalk ? (
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {isListening
@@ -653,15 +706,31 @@ export function AddPanel(to: AddingTo) {
             )}
             {note && <NoteLine note={note} />}
             {!isTalk && way.below}
-            <AddsRow
-              legend="What to add"
-              adds={adds}
-              onPick={(one) => {
-                setAdds(one);
-                setNote(null);
-                line.current?.focus();
-              }}
-            />
+            {/* It stands right on the keyboard, so it goes away while there
+                are words: a slip there turned a plan into a to-do. */}
+            {text === "" || isSwitching ? (
+              <AddsRow
+                legend="What to add"
+                adds={adds}
+                onPick={(one) => {
+                  setAdds(one);
+                  setNote(null);
+                  setSwitching(false);
+                  line.current?.focus();
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setSwitching(true);
+                  line.current?.focus();
+                }}
+                className="press min-h-11 cursor-pointer self-start rounded-2xl px-1 text-sm font-semibold text-muted-foreground"
+              >
+                {NOT_THAT[adds]}
+              </button>
+            )}
             {adds === "plan" && !text && !isTalk && to.mail}
           </>
         )}

@@ -38,7 +38,7 @@ import {
   SuggestedPlaceChip,
 } from "./plan-chips";
 import type { Way } from "./way";
-import { hasOnePlace, placeInName, placeName } from "./where";
+import { hasOnePlace, placeInName, placeName, stayNamed } from "./where";
 import { addedWords, whenWords } from "./words";
 
 export type PlanWay = Way & {
@@ -66,6 +66,10 @@ function standsAt(when: When | null): number | null {
   if ("part" in when) return looseTimeStart(when.part);
   return readByAMeal(`Plan ${when.by.says}`)?.otherwise ?? null;
 }
+
+/** What it is called is not simply what stands in the line. */
+const isRenamed = (typed: string, { title, note }: Draft) =>
+  note !== null || !typed.toLowerCase().includes(title.toLowerCase());
 
 /** Only what is still meant for the next plan: the day that was picked. */
 const forNext = ({ day }: Picks): Picks => (day === undefined ? {} : { day });
@@ -102,7 +106,7 @@ export function usePlanWay({
   const [isPlacing, setPlacing] = useState(false);
   const { days } = around;
 
-  const draft: Draft = booking
+  const read: Draft = booking
     ? bookedDraft(booking, text, picks)
     : readDraft(
         asLine(text),
@@ -110,11 +114,11 @@ export function usePlanWay({
         around,
         from,
       );
-  const { day, when, length } = draft;
-  const hasWords = draft.title !== "";
+  const { day, when, length } = read;
+  const hasWords = read.title !== "";
   const at = standsAt(when);
   const near = day ?? around.near;
-  const isStay = draft.category === "lodging";
+  const isStay = read.category === "lodging";
   const places = useMemo(
     () =>
       knownPlaces(placed, near, home).filter(
@@ -123,6 +127,9 @@ export function usePlanWay({
       ),
     [placed, near, home, isStay],
   );
+  // "Back to Pine Lodge", which is where they sleep that night.
+  const isTheirs = picks.place === undefined && stayNamed(read, places);
+  const draft: Draft = isTheirs ? { ...read, goesTo: "stay" } : read;
   const placeSays = placeName(draft, places);
   const placeIs = (draft.goesTo ? placeSays : draft.place?.says) ?? "";
 
@@ -235,6 +242,14 @@ export function usePlanWay({
     ),
     below: (
       <>
+        {hasWords && !booking && isRenamed(text, draft) && (
+          <p className="as-typed px-1 text-sm leading-5 text-muted-foreground">
+            <span className="block text-base font-bold text-foreground">
+              {draft.title}
+            </span>
+            {draft.note}
+          </p>
+        )}
         {booking?.confirmation && (
           <p className="as-typed px-1 text-sm text-muted-foreground">
             Confirmation {booking.confirmation}

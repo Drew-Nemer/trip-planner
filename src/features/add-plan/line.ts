@@ -8,6 +8,7 @@ import {
 } from "@/features/itinerary/loose-time";
 import {
   endsWithAnHour,
+  guessActivityCategory,
   parseQuickActivity,
   type QuickActivity,
 } from "@/features/itinerary/quick-add";
@@ -156,12 +157,14 @@ function readWords(text: string, around: Around): WithoutAddress | null {
   const title = meal ? lift(meal.title) : plain.title;
   const found = readLength(title);
   const long = found && { ...found, title: lift(found.title) };
+  // A hot tub after dinner is no dinner.
+  const category = meal ? guessActivityCategory(title) : plain.category;
   const line = {
     ...plain,
     ...none,
     title,
     long,
-    ...atTheirs({ ...plain, title }),
+    ...atTheirs({ ...plain, category, title }),
   };
   if (meal) return forNights({ ...line, meal });
   const part = said ?? readLooseTime(title).part;
