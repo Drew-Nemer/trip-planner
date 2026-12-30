@@ -4,8 +4,21 @@ import { readDraft } from "./draft";
 import { dayOfSide, ofStay } from "./of-stay";
 
 const [FRI, SAT, SUN] = ["2027-03-05", "2027-03-06", "2027-03-07"];
-const stay = (title: string, day: string, end_day: string) =>
-  ({ title, day, end_day, category: "lodging", status: "booked" }) as Activity;
+const stay = (
+  title: string,
+  day: string,
+  end_day: string,
+  start_time: string | null = null,
+) =>
+  ({
+    title,
+    day,
+    end_day,
+    start_time,
+    end_time: null,
+    category: "lodging",
+    status: "booked",
+  }) as Activity;
 const pine = stay("Pine Lodge", FRI, SUN);
 
 function about(line: string, stays: Activity[], near = FRI) {
@@ -49,6 +62,15 @@ describe("checking in and out", () => {
       SAT,
     ]);
     expect(about("Check in Sunday at 4", stays)).toBeNull();
+  });
+
+  it("is the one without an hour where two are on one day", () => {
+    const stays = [
+      stay("Pine Lodge", FRI, SAT, "15:00"),
+      stay("Harbor Inn", FRI, SUN),
+    ];
+    expect(about("Check in at 4", stays)).toEqual(["Harbor Inn", "in", FRI]);
+    expect(about("Check out Friday at 4", stays)).toBeNull();
   });
 
   it("is a plan of its own where there is no stay yet", () => {

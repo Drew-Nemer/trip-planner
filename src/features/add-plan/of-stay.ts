@@ -11,7 +11,13 @@ export type StaySide = "in" | "out";
 
 type AnyStay = Pick<
   Activity,
-  "category" | "status" | "title" | "day" | "end_day"
+  | "category"
+  | "status"
+  | "title"
+  | "day"
+  | "end_day"
+  | "start_time"
+  | "end_time"
 >;
 
 const IN = /^check(?:ing)?[\s-]*in$/i;
@@ -41,7 +47,7 @@ export function ofStay<Stay extends AnyStay>(
     draft.when !== null &&
     "at" in draft.when;
   if (!said && !isNamed) return null;
-  const side = said ?? "in";
+  const side: StaySide = said ?? "in";
   const stays = plans.filter(
     ({ category, status, title }) =>
       category === "lodging" &&
@@ -49,11 +55,17 @@ export function ofStay<Stay extends AnyStay>(
       status !== "idea" &&
       (said || nameKey(title) === nameKey(draft.title)),
   );
-  const isOnly = stays.length === 1 && draft.isDayOpen;
-  const there = isOnly
-    ? stays
-    : stays.filter((stay) => dayOfSide(stay, side) === draft.day);
-  return there.length === 1 ? { stay: there[0], side } : null;
+  const only = (some: Stay[]) =>
+    some.length === 1 ? { stay: some[0], side } : null;
+  const there = stays.filter((stay) => dayOfSide(stay, side) === draft.day);
+  // Of two on one day it is the one that has no hour yet.
+  const isBare = (stay: Stay) =>
+    stay[side === "in" ? "start_time" : "end_time"] === null;
+  return (
+    only(there) ??
+    only(there.filter(isBare)) ??
+    (draft.isDayOpen ? (only(stays) ?? only(stays.filter(isBare))) : null)
+  );
 }
 
 /** The line as it goes onto that stay: on its day, and with nothing to ask. */
