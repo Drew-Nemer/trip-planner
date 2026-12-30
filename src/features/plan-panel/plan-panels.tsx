@@ -117,15 +117,18 @@ export async function PlanPanels({
         return way && { way, ends: !goesOn };
       };
       return onDay.map((activity, index) => {
-        const before =
-          onDay
-            .slice(0, index)
-            .findLast(
-              (other) =>
-                (other.location || other.arrives_at) &&
-                other.status !== "idea" &&
-                other.status !== "skipped",
-            ) ?? slept;
+        const timing = timings.get(activity.id);
+        // The way starts where its minutes and miles are counted from.
+        const before = timing?.fromId
+          ? activities.find(({ id }) => id === timing.fromId)
+          : (onDay
+              .slice(0, index)
+              .findLast(
+                (other) =>
+                  (other.location || other.arrives_at) &&
+                  other.status !== "idea" &&
+                  other.status !== "skipped",
+              ) ?? slept);
         const later = itinerary.filter(
           (night) =>
             night.day > day &&
@@ -133,7 +136,7 @@ export async function PlanPanels({
         );
         return {
           activity,
-          timing: timings.get(activity.id),
+          timing,
           reaching: isReached(activity)
             ? {
                 departs: departsBy(activity),

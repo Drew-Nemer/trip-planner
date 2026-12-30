@@ -20,6 +20,23 @@ const isPlaced = (plan: Activity | undefined): plan is Placed =>
 /** Whether there is a place to show on a map. */
 export const hasMap = (plan: OpenablePlan) => isPlaced(plan.activity);
 
+/** The way to a plan, opened in a maps app. */
+export const linkThere = (
+  to: string,
+  from: string | null,
+  plan: Activity,
+  tripMode: TravelMode,
+  minutes: number | null | undefined,
+) =>
+  directionsLink(
+    from,
+    to,
+    // Walking is only doubted where nobody picked it for this plan.
+    plan.travel_mode === "walk"
+      ? "walk"
+      : onMap(reachedBy(plan, tripMode), minutes),
+  );
+
 const shortName = (plan: Activity) =>
   plan.category === "lodging" ? stayName(plan.title) : plan.title;
 
@@ -86,13 +103,12 @@ export function PlanMap({
   const to = findOnMap ?? `${activity.lat},${activity.lon}`;
   const way = over
     ? mapLink(to)
-    : directionsLink(
-        day === today ? null : (from?.findOnMap ?? null),
+    : linkThere(
         to,
-        // Walking is only doubted where nobody picked it for this plan.
-        activity.travel_mode === "walk"
-          ? "walk"
-          : onMap(reachedBy(activity, tripMode), takes),
+        day === today ? null : (from?.findOnMap ?? null),
+        activity,
+        tripMode,
+        takes,
       );
   const minutes = takes ? `, ${formatDrive(takes)}` : "";
   return (

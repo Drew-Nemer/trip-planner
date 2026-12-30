@@ -17,7 +17,9 @@ function ask(
   const draft = readDraft(line, picks, { days, near, today: null });
   const isTimeOpen = picks.when === undefined;
   const question = askFirst(draft, { days, before, isDaySure, isTimeOpen });
-  return question?.asks === "day" ? question.days : (question?.asks ?? null);
+  return question && "days" in question
+    ? question.days
+    : (question?.asks ?? null);
 }
 
 describe("which day", () => {
@@ -34,6 +36,10 @@ describe("which day", () => {
     const dinner = { day: FRI, at: 19 * 60 };
     expect(ask("Breakfast at 7am", { before: dinner })).toEqual([SAT, FRI]);
     expect(ask("Breakfast", { before: dinner })).toEqual([SAT, FRI]);
+    expect(ask("Wake up and get waffles", { before: dinner })).toEqual([
+      SAT,
+      FRI,
+    ]);
     // Drinks before it are that same evening.
     expect(ask("Drinks at 6pm", { before: dinner })).toBeNull();
     expect(ask("Fireworks at 9pm", { before: dinner })).toBeNull();
@@ -60,14 +66,45 @@ describe("when", () => {
   });
 
   it("is not asked where it doesn't matter", () => {
-    expect(ask("Check into Pine Lodge")).toBeNull();
     expect(ask("Check out")).toBeNull();
     expect(ask("Maybe skating")).toBeNull();
     expect(ask("Skating", { picks: { day: null } })).toBeNull();
   });
 
+  it("is never asked of a place to stay", () => {
+    expect(ask("Check into Pine Lodge", { near: SAT })).toBe("booked");
+  });
+
   it("comes after the day", () => {
     expect(ask("Skating", { isDaySure: false })).toEqual(days);
     expect(ask("Skating", { picks: { day: SAT } })).toBe("time");
+  });
+});
+
+describe("a place to stay", () => {
+  const booked = { status: "booked" } as const;
+
+  it("asks when they check in, when they leave, and if it is booked", () => {
+    expect(ask("Pine Lodge", { isDaySure: false })).toEqual(days);
+    expect(ask("Pine Lodge Friday")).toEqual([SAT, SUN]);
+    expect(ask("Pine Lodge Friday", { picks: { until: SUN } })).toBe("booked");
+    const picks = { until: SUN, ...booked };
+    expect(ask("Pine Lodge Friday", { picks })).toBeNull();
+  });
+
+  it("asks nothing that was said", () => {
+    expect(ask("Pine Lodge, Friday to Sunday")).toBe("booked");
+    expect(ask("Pine Lodge for 2 nights Friday")).toBe("booked");
+    expect(ask("Pine Lodge Friday, booked")).toEqual([SAT, SUN]);
+    expect(ask("Pine Lodge Friday to Sunday booked")).toBeNull();
+    expect(ask("Pine Lodge Friday to Sunday, not booked yet")).toBeNull();
+    // There is only one day left to leave on.
+    expect(ask("Pine Lodge Saturday", { picks: booked })).toBeNull();
+  });
+
+  it("asks nothing of leaving, or of what only is at a hotel", () => {
+    expect(ask("Check out at 11", { near: SUN })).toBeNull();
+    expect(ask("Dinner at the hotel at 7")).toBeNull();
+    expect(ask("Relax at the lodge at 4")).toBeNull();
   });
 });

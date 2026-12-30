@@ -1,4 +1,5 @@
 import { looseTimeStart } from "@/features/itinerary/loose-time";
+import { toClock } from "@/features/itinerary/slots";
 import type { NewPlan } from "./actions";
 import { clockOf } from "./booking";
 import { type Draft, partAt } from "./draft";
@@ -16,6 +17,7 @@ export function newPlanFrom(draft: Draft): NewPlan {
     point: place?.point ?? null,
     day: draft.day,
     ...clockOf(draft),
+    ...(draft.out !== null && { end_time: toClock(draft.out) }),
     end_day: draft.until,
     place_at: placeAt(draft),
     beside: when && "by" in when ? when.by.says : null,

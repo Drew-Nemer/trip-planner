@@ -1,5 +1,6 @@
 /** What the plate under a pin says. */
 import { stayName, stayPhrase } from "@/features/itinerary/days";
+import { asMaybe } from "@/features/itinerary/kinds";
 import { formatMonthDay, formatTime } from "@/lib/dates";
 import type { Numbered, Pin } from "./pins";
 import type { WidthOf } from "./ruler";
@@ -49,7 +50,7 @@ export function nameOf(halt: Numbered): string {
   if (!halt.stop) return baseName([halt]);
   const { stop } = halt;
   if (stop.checkOut) return "Check out";
-  if (stop.plan.status === "idea") return `${stop.name}?`;
+  if (stop.plan.status === "idea") return asMaybe(stop.name);
   return stop.plan.category === "lodging" ? stayName(stop.name) : stop.name;
 }
 

@@ -19,6 +19,7 @@ import {
   type Known,
   rightAfter,
   wayBack,
+  wayBetween,
   wayToBed,
 } from "./ways";
 
@@ -110,7 +111,7 @@ describe("the ways of a day", () => {
       guess: false,
       mode: "drive",
     });
-    expect(day.last?.miles).toBeCloseTo(3, 1);
+    expect(day.last?.far?.miles).toBeCloseTo(3, 1);
   });
 
   it("starts Directions to the stay at that day's last plan", () => {
@@ -209,6 +210,26 @@ describe("the ways of a day", () => {
       drivesBack(ground([stay, out], { home: null }), "drive"),
     ).toHaveLength(1);
     expect(drivesBack(ground([stay, out], { home: null }), "walk")).toEqual([]);
+  });
+});
+
+describe("from one plan to another", () => {
+  it("is as long as the road, and knows when it is guessing", () => {
+    const all = ground([lodge(), skating(), dinner()]);
+    const way = wayBetween(lodge(), dinner(), all, known);
+    expect(way).toMatchObject({ mode: "drive", minutes: 9, guess: false });
+    expect(way?.far?.miles).toBeCloseTo(3, 1);
+    const hike = plan({ title: "Hike", ...PLACES.summit });
+    const up = wayBetween(dinner(), hike, all, known);
+    expect(up).toMatchObject({ guess: true, far: { guess: true } });
+  });
+
+  it("is nothing without a place, or at the same one", () => {
+    const all = ground([]);
+    const somewhere = plan({ title: "Somewhere" });
+    expect(wayBetween(lodge(), somewhere, all, known)).toBeNull();
+    expect(wayBetween(somewhere, lodge(), all, known)).toBeNull();
+    expect(wayBetween(lodge(), lodge(), all, known)).toBeNull();
   });
 });
 

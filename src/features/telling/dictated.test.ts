@@ -10,7 +10,7 @@ import { answered, asksDay, rowsOf, stepOf } from "./rows";
 import { facts } from "./test-trip";
 import { workOut } from "./work-out";
 
-const [FRI, SAT, SUN] = ["2027-01-01", "2027-01-02", "2027-01-03"];
+const [FRI, SAT, SUN] = ["2027-03-05", "2027-03-06", "2027-03-07"];
 const around = { days: [FRI, SAT, SUN], near: FRI, today: null };
 const WEEKDAY = new Map([
   [FRI, "Fri"],
@@ -18,7 +18,7 @@ const WEEKDAY = new Map([
   [SUN, "Sun"],
 ]);
 
-/** "Fri 7 AM Breakfast at the lodge (Wake up at 7 AM)", for each plan. */
+/** "Sat 9 AM Waffles (Get up at 9)", for each plan. */
 const plans = (said: string) =>
   readTold(said, around).map(({ may: [one] }) => {
     if (one?.do !== "plan") return one?.do ?? "?";
@@ -37,46 +37,33 @@ const plans = (said: string) =>
 
 describe("one line for one stretch of the day", () => {
   it.each([
+    ["Do kayaking and swimming", ["Fri Kayaking", "Fri Swimming"]],
     [
-      "Take coach from Boston to Dorset and arrive at 2:40 PM",
-      ["Fri Afternoon Coach to Dorset (Arrives at 2:40 PM. From Boston)"],
-    ],
-    ["Check into Maple Ridge Lodge at 3 PM", ["Fri 3 PM Maple Ridge Lodge"]],
-    [
-      "Shower and get ready to explore Dorset",
-      ["Fri Get ready (Shower. To explore Dorset)"],
+      "Take the night bus from Toledo to Columbus and arrive at 6:15 AM",
+      ["Fri Morning Night bus to Columbus (Arrives at 6:15 AM. From Toledo)"],
     ],
     [
-      "Get dinner at a cute pub somewhere in Dorset",
-      ["Fri Dinner Dinner at a cute pub (Somewhere in Dorset)"],
+      "Get changed and get ready for the opera",
+      ["Fri Getting ready for the opera (Get changed)"],
     ],
     [
-      "Return to Mapleridge Lodge and rest for the evening, take cute photos",
-      ["Fri Evening Back to Mapleridge Lodge (Rest)", "Fri Cute photos"],
+      "Go back to the hostel and get ready for the opera",
+      ["Fri Back to the hostel", "Fri Getting ready for the opera"],
     ],
     [
-      "Wake up at 7 AM and have breakfast at the lodge",
-      ["Fri 7 AM Breakfast at the lodge (Wake up at 7 AM)"],
+      "Grab tacos at some food truck somewhere near the pier",
+      ["Fri Tacos at some food truck (Somewhere near the pier)"],
     ],
+    ["Head to the fountain take a few selfies", ["Fri Fountain", "Fri Photos"]],
     [
-      "Take shuttle to Bromley ski resort",
-      ["Fri Shuttle to Bromley ski resort"],
+      "Walk the high bridge, taking photos along the way",
+      ["Fri Walk the high bridge (Taking photos along the way)"],
     ],
-    ["Do skiing and snowmobiling", ["Fri Skiing", "Fri Snowmobiling"]],
-    ["Make way back to the shuttle at 4 PM", ["Fri 4 PM Back to the shuttle"]],
+    ["Saturday at 3 go kayaking", ["Sat 3 PM Kayaking"]],
+    ["Reservation for brunch at 11:15", ["Fri 11:15 AM Brunch"]],
     [
-      "Get to the lodge and prepare for dinner at the sleepy fox",
-      [
-        "Fri Get to the lodge",
-        "Fri Before dinner Get ready for dinner (Dinner at the sleepy fox)",
-      ],
-    ],
-    ["Dinner reservation at 7:45 PM", ["Fri 7:45 PM Dinner"]],
-    ["Return to lodge take you pictures", ["Fri Back to lodge", "Fri Photos"]],
-    ["Have breakfast at 7 AM", ["Fri 7 AM Breakfast"]],
-    [
-      "Go horse riding at Dorset stables, taking pictures",
-      ["Fri Horse riding at Dorset stables (Taking pictures)"],
+      "Walk back to the parking lot by 9 PM",
+      ["Fri 9 PM Back to the parking lot"],
     ],
     // One morning is one plan, with its steps.
     [
@@ -93,8 +80,8 @@ describe("one line for one stretch of the day", () => {
       ["Fri 5 PM Back to the hotel (Change)", "Fri 7 PM Dinner"],
     ],
     [
-      "Take the train from Penn Station at 9:15 AM arriving in Dorset at 2:40 PM",
-      ["Fri 9:15 AM Train to Dorset (From Penn Station)"],
+      "Take the train from Penn Station at 9:15 AM arriving in Lakeport at 1:30 PM",
+      ["Fri 9:15 AM Train to Lakeport (From Penn Station)"],
     ],
     [
       "After skiing get hot chocolate at the base lodge",
@@ -104,7 +91,7 @@ describe("one line for one stretch of the day", () => {
       "Afternoon free time then dinner",
       ["Fri Afternoon Afternoon free time", "Fri Dinner Dinner"],
     ],
-    ["Take", []],
+    ["Go to the", []],
   ])("%s", (said, expected) => {
     expect(plans(said)).toEqual(expected);
   });
@@ -131,7 +118,7 @@ describe("a whole trip in one breath", () => {
       [
         "Fri 8 AM Drive to Vermont",
         "Fri 11:30 AM Lunch in Brattleboro",
-        "Fri 3 PM Check in at the hotel",
+        "Fri 3 PM Check in",
         "Fri 7 PM Dinner",
       ],
     ],
@@ -140,10 +127,36 @@ describe("a whole trip in one breath", () => {
       "Breakfast at 9 lunch at 12:30 and dinner at 7 on Saturday",
       ["Sat 9 AM Breakfast", "Sat 12:30 PM Lunch", "Sat 7 PM Dinner"],
     ],
+    // Nothing but the hours says that these are three.
+    [
+      "Saturday pastries at 9 curling at 11 karaoke at 9 PM",
+      ["Sat 9 AM Pastries", "Sat 11 AM Curling", "Sat 9 PM Karaoke"],
+    ],
+    // The standard parts among the rest, each with its own short name.
+    [
+      "Friday drive to Lakeport at 9 check into Pine Lodge at 3 get ready for dinner at 5 dinner at The Barn at 7 watch the fireworks at 10 go to bed at 11",
+      [
+        "Fri 9 AM Drive to Lakeport",
+        "Fri 3 PM Pine Lodge",
+        "Fri 5 PM Getting ready for dinner",
+        "Fri 7 PM Dinner at The Barn",
+        "Fri 10 PM Fireworks",
+        "Fri 11 PM Sleep",
+      ],
+    ],
+    [
+      "Saturday get up at 8 have breakfast at the diner visit the button factory at 11 eat at Nellie's at 1 pack my bags at 4",
+      [
+        "Sat 8 AM Breakfast at the diner (Get up at 8)",
+        "Sat 11 AM Button factory",
+        "Sat 1 PM Lunch at Nellie's",
+        "Sat 4 PM Packing",
+      ],
+    ],
     [
       "On Friday we are going to get ready for dinner, which is at 7 p.m. at The Bistro",
       [
-        "Fri Before dinner Get ready for dinner",
+        "Fri Before dinner Getting ready for dinner",
         "Fri 7 PM Dinner at The Bistro",
       ],
     ],

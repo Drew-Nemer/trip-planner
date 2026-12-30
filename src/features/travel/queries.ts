@@ -21,6 +21,17 @@ const listLegs = cache(async (spaceKey: string) =>
   ),
 );
 
+/** How long the roads looked up so far are, in meters, by `legKey`. */
+const getRoads = cache(
+  async (spaceKey: string): Promise<Map<string, number>> =>
+    new Map(
+      (await listLegs(spaceKey)).map((leg) => [
+        legKey(leg.origin, leg.destination),
+        leg.meters,
+      ]),
+    ),
+);
+
 /** Minutes on the road between the points looked up so far, by `legKey`. */
 export const getDrives = cache(
   async (spaceKey: string): Promise<Map<string, number>> =>
@@ -38,12 +49,12 @@ export const getGround = cache(
     spaceKey: string,
     tripId: string,
   ): Promise<{ ground: Ground; known: Known }> => {
-    const [trip, stops, plans, legs, drives, timings, space, people] =
+    const [trip, stops, plans, meters, drives, timings, space, people] =
       await Promise.all([
         getTrip(spaceKey, tripId),
         listStops(spaceKey, tripId),
         listActivities(spaceKey, tripId),
-        listLegs(spaceKey),
+        getRoads(spaceKey),
         getDrives(spaceKey),
         getPlanTimings(spaceKey, tripId),
         getSpace(spaceKey),
@@ -56,9 +67,7 @@ export const getGround = cache(
       },
       known: {
         drives,
-        meters: new Map(
-          legs.map((leg) => [legKey(leg.origin, leg.destination), leg.meters]),
-        ),
+        meters,
         timings,
         tripMode: trip.travel_mode,
       },
@@ -75,16 +84,25 @@ export const getPlanTimings = cache(
     spaceKey: string,
     tripId: string,
   ): Promise<Map<string, PlanTiming>> => {
-    const [trip, activities, outfitLinks, drives, space, conditions, people] =
-      await Promise.all([
-        getTrip(spaceKey, tripId),
-        listActivities(spaceKey, tripId),
-        getOutfitLinks(spaceKey, tripId),
-        getDrives(spaceKey),
-        getSpace(spaceKey),
-        getConditions(spaceKey, tripId),
-        listPeople(spaceKey),
-      ]);
+    const [
+      trip,
+      activities,
+      outfitLinks,
+      drives,
+      roads,
+      space,
+      conditions,
+      people,
+    ] = await Promise.all([
+      getTrip(spaceKey, tripId),
+      listActivities(spaceKey, tripId),
+      getOutfitLinks(spaceKey, tripId),
+      getDrives(spaceKey),
+      getRoads(spaceKey),
+      getSpace(spaceKey),
+      getConditions(spaceKey, tripId),
+      listPeople(spaceKey),
+    ]);
     return planTimings(
       activities,
       drives,
@@ -101,6 +119,7 @@ export const getPlanTimings = cache(
       homePoint(space),
       conditions,
       apartFor(people),
+      roads,
     );
   },
 );

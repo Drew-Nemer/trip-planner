@@ -1,12 +1,20 @@
 /** What the list says about each thing that was told. */
+import type { Draft } from "@/features/add-plan/draft";
 import { addedWords, whenWords } from "@/features/add-plan/words";
 import { partOfDay } from "@/features/itinerary/loose-time";
+import { toClock } from "@/features/itinerary/slots";
 import { partOf } from "@/features/outfits/place";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Activity, Person } from "@/lib/database.types";
 import { formatShortDay, formatTime, formatWeekday } from "@/lib/dates";
 import type { Reached } from "./meant";
-import { type Dressing, isSameLook, type LookFor, type Step } from "./steps";
+import {
+  type Dressing,
+  isSameLook,
+  type LookFor,
+  type PlanToAdd,
+  type Step,
+} from "./steps";
 
 export type Said = {
   title: string;
@@ -89,12 +97,17 @@ const goingOn = ({ on, made }: Dressing) => [
 export function wordsFor(step: Step, people: People): Said {
   switch (step.do) {
     case "plan": {
-      const { title, day, when, until, status, place, goesTo } = step.draft;
+      const { title, day, when, until, out, status, place, goesTo } =
+        step.draft;
       return {
         title,
         detail: joined([
           day ? formatShortDay(day) : "No day yet",
-          [when && whenWords(when), until && `to ${formatShortDay(until)}`]
+          [
+            when && whenWords(when),
+            until && `to ${formatShortDay(until)}`,
+            out !== null && formatTime(toClock(out)),
+          ]
             .filter(Boolean)
             .join(" "),
           place && !title.includes(place.says.split(",")[0])
@@ -114,6 +127,13 @@ export function wordsFor(step: Step, people: People): Said {
       const after = timeOf(now);
       const isRenamed = was.title !== now.title;
       const isBooked = was.status !== "booked" && now.status === "booked";
+      if (step.change.end_time && now.category === "lodging") {
+        const leaves = formatShortDay(now.end_day ?? now.day);
+        return {
+          title: now.title,
+          detail: `Check out ${leaves}, ${formatTime(step.change.end_time)}`,
+        };
+      }
       return {
         title: now.title,
         was: joined([isRenamed && was.title, before !== after && before]),
@@ -219,16 +239,28 @@ function answerForLook(step: Dressing, among: Step[]): string {
   return words.join(", for ") || namesOf(goingOn(step));
 }
 
+/** Only what tells a new plan from the others: "Saturday", or its name. */
+function answerForPlan({ draft }: PlanToAdd, among: Step[]): string {
+  const drafts = among.flatMap((one) => (one.do === "plan" ? one.draft : []));
+  const isTold = (of: (one: Draft) => unknown) =>
+    new Set(drafts.map((one) => JSON.stringify(of(one)))).size > 1;
+  const { title, day, when } = draft;
+  const words = [
+    isTold((one) => one.title) && title,
+    isTold((one) => one.day) && (day ? formatWeekday(day) : "No day yet"),
+    isTold((one) => one.when) && whenWords(when),
+  ].filter(Boolean);
+  return words.join(", ") || title;
+}
+
 /** What an answer to "this or that?" is called on its button. */
 export function answerFor(step: Step, among: Step[]): string {
   const isMixed = new Set(among.map((one) => one.do)).size > 1;
   switch (step.do) {
-    case "plan": {
-      const { day } = step.draft;
-      return among.every((one) => one.do === "plan") && day
-        ? formatWeekday(day)
+    case "plan":
+      return among.filter((one) => one.do === "plan").length > 1
+        ? answerForPlan(step, among)
         : "Add another";
-    }
     case "change":
       return isMixed
         ? `Change ${step.was.title}`

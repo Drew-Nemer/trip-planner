@@ -7,11 +7,11 @@
 import { isTimeIn } from "@/features/itinerary/kinds";
 import { toMinutes } from "@/features/itinerary/slots";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { guessWalk, kilometres, type Point } from "./distance";
+import { DETOUR, guessWalk, kilometres, type Point } from "./distance";
 import { TRAVEL_MODES } from "./modes";
 import { legKey, type PlanTiming, pointKey } from "./timing";
 
-export { kilometres, type Point };
+export { DETOUR, kilometres, type Point };
 
 export type Journey = {
   minutes: number;
@@ -29,8 +29,6 @@ export type Roads = {
   tripMode: TravelMode;
 };
 
-/** Roads are longer than the straight line between two places. */
-export const DETOUR = 1.4;
 /** The same limit the leave-by times use for a drive within a day. */
 const LONGEST_DRIVE = 240;
 

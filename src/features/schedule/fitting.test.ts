@@ -113,4 +113,10 @@ describe("fitHalf", () => {
       fitHalf("Hair", { ...half, height: 32, isMissing: true }),
     ).toMatchObject({ hasFigure: true, room: 22 });
   });
+
+  it("leaves that outline out before it breaks a word", () => {
+    expect(
+      fitHalf("Skiing", { ...half, height: 32, isMissing: true }),
+    ).toMatchObject({ hasFigure: false, room: 0, name: { isBroken: false } });
+  });
 });

@@ -152,7 +152,12 @@ export function PlanNotices({ children }: { children: ReactNode }) {
               // The panel can go in the same moment, and the strip with it.
               if (!node?.isConnected) return;
               if (!node.matches(":popover-open")) node.showPopover?.();
-              const watch = new ResizeObserver(() => clearCorner(node, panel));
+              const watch = new ResizeObserver(() => {
+                // A plan that leaves the page takes its open panel along
+                // without closing it. The notice and its Undo stay.
+                if (panel.isConnected) clearCorner(node, panel);
+                else setPanel(openPanel());
+              });
               watch.observe(panel);
               return () => watch.disconnect();
             }}
