@@ -2,6 +2,7 @@ import type { ToPack } from "@/features/board/stops";
 import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
+import { MarkIfOpen } from "@/features/still-open/still-open-plans";
 import { Goers } from "@/features/who-goes/faces";
 import type { Activity, Person } from "@/lib/database.types";
 import { detailOf } from "./detail";
@@ -81,11 +82,6 @@ export function PlanBar({
           dressed ? "min-h-18" : "min-h-13.5"
         } ${maybe ? "border-[1.5px] border-dashed border-[#302c7c]/60!" : ""}`}
       >
-        <PlanImage
-          planId={plan.id}
-          drawing={planObject(plan)}
-          className={`shrink-0 ${dressed || half ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
-        />
         {/* The guide points at the plan itself: Move is inside it. */}
         <span
           className={`min-w-0 ${half ? "max-md:w-full md:flex-1" : "flex-1"}`}
@@ -167,6 +163,19 @@ export function PlanBar({
               {problem}
             </span>
           )}
+        </span>
+        {/* It stands first and is read last: what is still open about a plan
+            comes after its name. */}
+        <span className="relative order-first shrink-0">
+          <PlanImage
+            planId={plan.id}
+            drawing={planObject(plan)}
+            className={`shrink-0 ${dressed || half ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
+          />
+          <MarkIfOpen
+            planId={plan.id}
+            className={`absolute -right-1.75 -bottom-1.25 ${GONE}`}
+          />
         </span>
       </OpenPlan>
       {dressed && (

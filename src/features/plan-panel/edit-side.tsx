@@ -37,6 +37,8 @@ import { PastePhoto } from "@/features/photos/paste-photo";
 import { PhotoPicker } from "@/features/photos/photo-picker";
 import type { OwnPhoto } from "@/features/photos/use-photo";
 import type { KnownPlace } from "@/features/places/known";
+import { FillFrom } from "@/features/still-open/fill-from";
+import { fillPlan, saysOf } from "@/features/still-open/fill-plan";
 import {
   modeOf,
   TRAVEL_MODE_VALUES,
@@ -574,8 +576,24 @@ export function BookingPart({
   const { confirmation, phone, url, entry } = activity;
   const booked = activity.status === "booked";
   const over = activity.status === "done" || activity.status === "skipped";
+  // Where it was filled in from stays, to say what it did.
+  const [hadNoNumber] = useState(!confirmation);
+  // A field keeps what was typed in it, so new ones show what was found.
+  const [fills, setFills] = useState(0);
   return (
     <div className="space-y-4">
+      {!over && hadNoNumber && (
+        <FillFrom
+          plan={activity}
+          trip={trip}
+          onFound={async (read) => {
+            const fill = fillPlan(activity, read, trip);
+            if (!(await change(fill.change))) return null;
+            setFills(fills + 1);
+            return saysOf(fill);
+          }}
+        />
+      )}
       {(confirmation || phone || url) && (
         <div className="flex flex-wrap gap-2">
           {confirmation && (
@@ -598,6 +616,7 @@ export function BookingPart({
         </div>
       )}
       <SavedText
+        key={`number ${fills}`}
         label="Booking number"
         value={confirmation}
         maxLength={80}
@@ -605,6 +624,7 @@ export function BookingPart({
         onSave={(typed) => change({ confirmation: typed })}
       />
       <SavedText
+        key={`entry ${fills}`}
         label="Ticket, table or seats"
         value={entry}
         maxLength={120}
@@ -629,7 +649,7 @@ export function BookingPart({
           </Pick>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div key={fills} className="grid grid-cols-2 gap-3">
         <SavedText
           label="Phone"
           type="tel"
