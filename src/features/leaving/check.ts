@@ -86,17 +86,26 @@ export type LeavingCheck = {
  * What is on the trip to be packed again. A thing that was never ticked on
  * the way there may not have come, so it is not looked for, unless nobody
  * used the ticks at all. What was added since, and what was got on the way,
- * is there for certain.
+ * is there for certain. On the day they left, "since" is after the last tick:
+ * until then they were still packing.
  */
 export function cameAlong(
   items: PackingItem[],
   tripStart: string,
 ): PackingItem[] {
-  if (!items.some((item) => item.packed && !item.home_only)) return items;
-  return items.filter(
-    (item) =>
-      item.packed || item.home_only || item.created_at.slice(0, 10) > tripStart,
+  const ticked = items.filter((item) => item.packed && !item.home_only);
+  if (ticked.length === 0) return items;
+  const isBy = (time: string) => time.slice(0, 10) <= tripStart;
+  const lastTick = Math.max(
+    ...ticked.map(({ packed_at }) =>
+      packed_at && isBy(packed_at) ? Date.parse(packed_at) : 0,
+    ),
   );
+  const isSince = ({ created_at }: PackingItem) =>
+    !isBy(created_at) ||
+    (created_at.slice(0, 10) === tripStart &&
+      Date.parse(created_at) > lastTick);
+  return items.filter((item) => item.packed || item.home_only || isSince(item));
 }
 
 /** The check for one leaving, from what is saved. */

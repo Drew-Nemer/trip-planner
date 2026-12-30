@@ -1,7 +1,6 @@
 "use client";
 
 import { ImageUp } from "lucide-react";
-import dynamic from "next/dynamic";
 import { unstable_rethrow } from "next/navigation";
 import {
   type ReactNode,
@@ -16,6 +15,7 @@ import {
 } from "react";
 import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
+import { late } from "@/components/late";
 import { isSignalGone, saved, withSignal } from "@/components/save-failed";
 import { useGoOn, useSending } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
@@ -52,6 +52,7 @@ import { fromClipboard } from "./clipboard";
 import { FirstQuestion } from "./first-question";
 import type { OnTrip } from "./in-trip";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
+import { NotHereYet } from "./not-here-yet";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
 import { goesOn, isSameWords } from "./same-words";
@@ -67,13 +68,17 @@ import { useTodoWay } from "./use-todo-way";
 import type { Saved, Way } from "./way";
 
 /** The tickets are only fetched once a journey of several is pasted. */
-const SeveralBookings = dynamic(() =>
-  import("./several-bookings").then((module) => module.SeveralBookings),
+const SeveralBookings = late(
+  () => import("./several-bookings").then((module) => module.SeveralBookings),
+  NotHereYet,
 );
 
 /** So is the list of what was told, with the drawings of things on it. */
 const fetchList = () => import("@/features/telling/check-list");
-const CheckList = dynamic(() => fetchList().then((list) => list.CheckList));
+const CheckList = late(
+  () => fetchList().then((module) => module.CheckList),
+  NotHereYet,
+);
 
 /** That the line also changes plans, as `guide/seen.ts` remembers it. */
 const CAN_CHANGE = "change-in-words";
@@ -93,6 +98,8 @@ const NO_BOOKING_IN_PICTURE =
   "No booking was found in that picture. Try one that shows the day and the name, or type it in a few words.";
 const PICTURE_NOT_READ =
   "That picture couldn’t be read here. Copy the words out of it, or type it in a few words.";
+const NOT_READ_YET =
+  "No signal, so this can’t be read as a booking yet. Paste it again once you’re connected.";
 const FROM_PICTURE = "Read from your picture. Check the day, time and number.";
 const NOTHING_HEARD = "None of that was clear. Try it in other words.";
 const SAID_MORE = "The words changed while they were read. Tap Next again.";
@@ -525,7 +532,9 @@ export function AddPanel(to: AddingTo) {
   async function paste(raw: string) {
     const isDictated = isInOwnWords(raw) && isTelling(raw, "plan", around);
     if (isDictated) return typeIn(raw);
-    if (take(await readPasted(raw, days))) return;
+    // Null when there was no signal to fetch the reader with.
+    const read = await readPasted(raw, days).catch(() => null);
+    if (read && take(read)) return;
     if (mapLinkIn(raw)) {
       setAdds("plan");
       plan.askWhere(oneLine(raw.trim()));
@@ -536,6 +545,9 @@ export function AddPanel(to: AddingTo) {
     ) {
       // A list from her notes: every line is one more thing.
       typeIn(raw);
+    } else if (!read) {
+      typeIn(raw);
+      setNote(NOT_READ_YET);
     } else {
       setNote(NOT_A_BOOKING);
       line.current?.focus();

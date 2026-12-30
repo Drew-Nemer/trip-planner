@@ -3,6 +3,9 @@
 import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PANEL_TITLE } from "./small-panel";
+import { type SaveWords, wordField } from "./word-field";
+
+export type { SaveWords };
 
 type Save = () => Promise<boolean>;
 export type Kept = { add: (save: Save) => () => void; keep: Save };
@@ -35,16 +38,6 @@ export function useKept(isOpen: boolean): Kept {
 }
 
 /**
- * Saves the words. False when that did not work. `now` is what stands there
- * after it, for a field that keeps another person's words as well.
- */
-export type SaveWords = (
-  words: string,
-  /** The words as they were when the typing began. */
-  was: string,
-) => Promise<boolean | { now: string }>;
-
-/**
  * Words that save themselves on leaving the field, and stay if that fails.
  * What the other person saves meanwhile shows here too, unless something is
  * being typed.
@@ -55,31 +48,9 @@ export function useSavedWords(value: string, onSave: SaveWords, kept: Kept) {
   useEffect(() => {
     saveNow.current = onSave;
   });
-  const [field] = useState(() => {
-    let typed = value;
-    let known = value;
-    const type = (next: string) => {
-      typed = next;
-      setWords(next);
-    };
-    /** What is saved by now. It never goes over what is being typed. */
-    const arrive = (next: string) => {
-      if (typed.trim() !== known.trim()) return;
-      known = next;
-      type(next);
-    };
-    const save: Save = async () => {
-      const [next, was] = [typed, known];
-      if (next.trim() === was.trim()) return true;
-      // Said first, so that Enter and then leaving the field don't save twice.
-      known = next;
-      const result = await saveNow.current(next, was);
-      if (!result) known = was;
-      else if (result !== true) arrive(result.now);
-      return Boolean(result);
-    };
-    return { type, arrive, save };
-  });
+  const [field] = useState(() =>
+    wordField(value, { onSave: () => saveNow.current, show: setWords }),
+  );
   useEffect(() => kept.add(field.save), [kept, field]);
   useEffect(() => field.arrive(value), [field, value]);
   return { words, ...field };

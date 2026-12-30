@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { gmailClient } from "@/features/gmail/google";
+import { MOST_EMAILS } from "@/features/gmail/search";
 import {
   Out,
   ReadingPage,
@@ -63,8 +64,8 @@ export default function PrivacyPage() {
           <p>
             The app reads your mail only when you tap the button, and it can’t
             send, change or delete anything. It searches the past year for
-            booking emails and opens at most 25. No email is kept. Only the
-            plans you choose to add are saved.
+            booking emails and opens at most {MOST_EMAILS}. No email is kept.
+            Only the plans you choose to add are saved.
           </p>
         </ReadingSection>
       )}
@@ -72,7 +73,7 @@ export default function PrivacyPage() {
       <ReadingSection title="What is sent to other services">
         <p>
           To look up the weather and travel times, the names and positions of
-          the places in your plan go to{" "}
+          the places in your plan, and of your home if you add it, go to{" "}
           <Out href="https://open-meteo.com/en/terms">Open-Meteo</Out> and{" "}
           <Out href="https://osmfoundation.org/wiki/Privacy_Policy">
             OpenStreetMap

@@ -1,6 +1,9 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
+import {
+  unstable_isUnrecognizedActionError as isOfAnOldVersion,
+  unstable_rethrow,
+} from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { begin } from "@/features/support/underway";
@@ -40,13 +43,19 @@ class NoAnswer extends Error {}
 
 /** What went wrong with a save, in words for the person who made it. */
 export function whyNotSaved(error: unknown): string {
-  if (error instanceof NoAnswer) {
+  // A request that got no answer is a TypeError in every browser. It may well
+  // have arrived, and saving the same list again would put it there twice.
+  if (error instanceof NoAnswer || error instanceof TypeError) {
     return "The signal went, so this may not be saved. Look before you try again.";
   }
-  // A request that got no answer at all is a TypeError in every browser.
-  return error instanceof NoSignal || error instanceof TypeError
-    ? "No signal, so this isn’t saved. Try again once you’re connected."
-    : "That didn’t save. Try again in a moment.";
+  if (error instanceof NoSignal) {
+    return "No signal, so this isn’t saved. Try again once you’re connected.";
+  }
+  // The page is older than the app that answers. Trying again never helps.
+  if (isOfAnOldVersion(error)) {
+    return "The app was just updated, so this isn’t saved. Refresh, then try again.";
+  }
+  return "That didn’t save. Try again in a moment.";
 }
 
 /** Whether it was the signal: there was none, or it went on the way. */
