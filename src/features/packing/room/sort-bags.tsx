@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef } from "react";
 import type { Bag } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import {
@@ -42,6 +42,8 @@ const SHORT = {
   toiletry: "Toiletry",
 } satisfies Record<(typeof ORGANIZERS)[number], string>;
 
+const LONGEST_WAIT_MS = 20_000;
+
 /**
  * Small bags to put in the open one, one of each kind: one that is saved
  * already before a new one. One tap puts it in, with one Undo.
@@ -57,11 +59,21 @@ export function SortBags({
   onDone?: () => void;
 }) {
   const { spaceKey, tripId, bags, more, run: runs } = usePacking();
-  const [isBusy, setBusy] = useState(false);
-  /** One at a time: a second tap while a bag is made would make another. */
+  const onItsWay = useRef<number | null>(null);
+  /**
+   * One at a time: a second tap while a bag is made would make another. It
+   * counts from when it is sent, so a tap without a signal blocks nothing, and
+   * a save that never answers does so for a moment only.
+   */
   const run: typeof runs = (text, action, undo) => {
-    setBusy(true);
-    runs(text, () => action().finally(() => setBusy(false)), undo);
+    if (Date.now() - (onItsWay.current ?? 0) < LONGEST_WAIT_MS) return;
+    const send = () => {
+      onItsWay.current = Date.now();
+      return action().finally(() => {
+        onItsWay.current = null;
+      });
+    };
+    runs(text, send, undo);
   };
   const isTheirs = (one: Bag) =>
     !bag.person_id || !one.person_id || one.person_id === bag.person_id;
@@ -123,7 +135,6 @@ export function SortBags({
               )}
               // The field keeps the cursor, for the next thing to type.
               onMouseDown={(event) => event.preventDefault()}
-              disabled={isBusy}
               onClick={() => putIn(kind, own)}
             >
               <span
