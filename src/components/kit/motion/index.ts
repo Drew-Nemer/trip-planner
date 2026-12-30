@@ -31,6 +31,7 @@ export {
 export { LeanCard, LeanLayer, RisingPin } from "./lean";
 export { moveRow, type Place } from "./logic";
 export { MoveBoard, type MoveDay, MoveList, MoveRow } from "./move";
+export { useSwipeSections } from "./page-swipe";
 export { RollingNumber } from "./rolling-number";
 export { SendButton } from "./send-button";
 export { SlideTile, type TileSlide } from "./slide-tile";

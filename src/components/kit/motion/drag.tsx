@@ -793,6 +793,7 @@ export function useDragPiece({
     pull: {
       className: styles.piece,
       "data-axis": lift === "hold" ? "y" : axis,
+      "data-hold-to-move": lift === "hold" && movable ? "" : undefined,
       onPointerDown,
       onPointerMove,
       onPointerUp,
