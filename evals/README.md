@@ -48,6 +48,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | Live that day (0132e83), 28 sentences | 5 | 8 | 13 |
 | Next version (3617583), the same 28, two runs | 11 | 14 and 15 | 21 and 22 |
 | Next version, all 52, two runs | 25 | 28 and 29 | 37 and 38 |
+| The one after (77aedb4), all 52, two runs | 32 | 38 and 38 | 38 and 38 |
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
@@ -57,3 +58,9 @@ and some expected answers corrected for every way alike: photos taken on the way
 may stand in the note, "Get ready" is a name, a wine tasting may count as food,
 and a trolley ride may be named after where it goes. The marks stayed as they
 were.
+
+The last line is with the reader that lets the AI read whatever the phone is not
+sure of. Before it was scored, "Getting ready for dinner" stopped counting as the
+dinner itself, for every version alike; the older numbers are the same either way.
+Its writer has since been told the faults as patterns, without the sentences, so
+new sentences belong beside these before the score is trusted much further.

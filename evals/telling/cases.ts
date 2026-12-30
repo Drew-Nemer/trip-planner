@@ -297,7 +297,8 @@ const BREATHS: Case[] = [
     id: "name-then-hour",
     said: "Get ready for dinner at the Copper Whale Saturday. The reservation is at 8:15 PM for four people",
     wants: [
-      plan(/dinner|copper whale/i, {
+      // Getting ready for it is a plan of its own, if it comes out at all.
+      plan(/^(?!getting ready).*(?:dinner|copper whale)/i, {
         day: "sat",
         at: "20:15",
         kind: "meal",
