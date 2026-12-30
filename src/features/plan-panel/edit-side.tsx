@@ -23,7 +23,7 @@ import Image from "next/image";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { shortClock } from "@/features/day-list/row-style";
-import { deleteActivity, removePlan } from "@/features/itinerary/actions";
+import { deleteActivity } from "@/features/itinerary/actions";
 import {
   ACTIVITY_CATEGORIES,
   ACTIVITY_CATEGORY_VALUES,
@@ -235,7 +235,7 @@ export function EditSide({
               return added !== null;
             },
             async () => {
-              if (added) await removePlan(trip.spaceKey, added);
+              if (added) await deleteActivity(trip.spaceKey, added);
             },
           );
         },

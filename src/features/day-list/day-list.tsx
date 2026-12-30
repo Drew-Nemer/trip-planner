@@ -6,6 +6,7 @@ import { looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
+import { listDeletedPlans } from "@/features/itinerary/deleted-plans";
 import { goersIn } from "@/features/itinerary/goers";
 import { listActivities } from "@/features/itinerary/queries";
 import { SHOWS, type Show } from "@/features/itinerary/show";
@@ -41,6 +42,7 @@ import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { buildRows, DayScene, type SceneFacts } from "./day-scene";
 import { DayStrip } from "./day-strip";
+import { DeletedPlans } from "./deleted-plans";
 import { FirstSteps } from "./first-steps";
 import { LIST_WIDTH } from "./row-style";
 import { townIn } from "./town";
@@ -89,6 +91,7 @@ export async function DayList({
     menu,
     { findings },
     { ground, known },
+    deleted,
   ] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
@@ -101,6 +104,7 @@ export async function DayList({
     tripMenu(spaceKey, tripId),
     getTripChecks(spaceKey, tripId),
     getGround(spaceKey, tripId),
+    listDeletedPlans(spaceKey, tripId),
   ]);
   const itinerary = buildItinerary(trip, activities);
   const legs = layOutRoute(
@@ -271,6 +275,14 @@ export async function DayList({
             weather={inWords(forecast?.days[plan.day])}
             late={plan.day === today && late}
             nowOnServer={now}
+            deleted={
+              !narrowed && (
+                <DeletedPlans
+                  spaceKey={spaceKey}
+                  plans={deleted.get(plan.day) ?? []}
+                />
+              )
+            }
             above={
               (hasNext || arriving) && (
                 <div className="grid gap-2.5">
