@@ -593,12 +593,16 @@ export function guessGarments(typed: string, limit = 5): string[] {
 
 /**
  * A piece under a new name. It stays on the part of the body it was on: a
- * name that would read as something else has its old part written down.
+ * name that would read as something else has its old part written down, until
+ * one says it again.
  */
 export function renamedPiece<
-  T extends Pick<PackingItem, "name" | "category"> & { slot?: Slot | null },
+  T extends Pick<PackingItem, "name" | "category"> &
+    Partial<Pick<PackingItem, "slot" | "look">>,
 >(item: T, name: string): T {
   const part = slotFor(item);
-  const next = { ...item, name };
+  // Read by hand: this file goes to every page, and the drawing doesn't.
+  const wasOpen = item.look instanceof Object && "is" in item.look;
+  const next = { ...item, name, slot: wasOpen ? null : item.slot };
   return slotFor(next) === part ? next : { ...next, slot: part };
 }
