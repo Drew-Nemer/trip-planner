@@ -575,6 +575,8 @@ export function BookingPart({
   const over = activity.status === "done" || activity.status === "skipped";
   // Where it was filled in from stays, to say what it did.
   const [hadNoNumber] = useState(!confirmation);
+  // A field keeps what was typed in it, so new ones show what was found.
+  const [fills, setFills] = useState(0);
   return (
     <div className="space-y-4">
       {!over && hadNoNumber && (
@@ -583,7 +585,9 @@ export function BookingPart({
           trip={trip}
           onFound={async (read) => {
             const fill = fillPlan(activity, read, trip);
-            return (await change(fill.change)) ? saysOf(fill) : null;
+            if (!(await change(fill.change))) return null;
+            setFills(fills + 1);
+            return saysOf(fill);
           }}
         />
       )}
@@ -609,6 +613,7 @@ export function BookingPart({
         </div>
       )}
       <SavedText
+        key={`number ${fills}`}
         label="Booking number"
         value={confirmation}
         maxLength={80}
@@ -616,6 +621,7 @@ export function BookingPart({
         onSave={(typed) => change({ confirmation: typed })}
       />
       <SavedText
+        key={`entry ${fills}`}
         label="Ticket, table or seats"
         value={entry}
         maxLength={120}
@@ -640,7 +646,7 @@ export function BookingPart({
           </Pick>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div key={fills} className="grid grid-cols-2 gap-3">
         <SavedText
           label="Phone"
           type="tel"
