@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import {
+  type CSSProperties,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -31,15 +32,25 @@ export type RowStop = {
   toPack: number;
 };
 
+/** How wide one plan is, which is how far a slide to the next one goes. */
+const cellOf = (box: HTMLElement | null) =>
+  box?.querySelector("li")?.getBoundingClientRect().width ?? 0;
+
 /** Something they do for sure. Going to bed is no plan. */
 const isDecided = ({ stop }: RowStop) => isFirm(stop) && !isBed(stop);
 
+/** So many plans fit beside each other on a phone. */
+const FIT = 3;
+
 /**
- * The plans of one day, side by side on one card above the menu. The one in
- * the middle is in front: the page has its name and she is dressed for it.
- * Sliding the row brings another one there, as the strip under the whole path
- * does, and a tap opens a plan, as it does everywhere. A day with nothing
+ * The plans of one day, side by side on one card above the menu. The one that
+ * is marked is in front: the page has its name and she is dressed for it.
+ * Sliding the row brings another one in front, as the strip under the whole
+ * path does, and a tap opens a plan, as it does everywhere. A day with nothing
  * decided begins with a place for a plan.
+ *
+ * One plan is always one cell of sliding, but the plans only move along when
+ * there are more than fit. Otherwise they stand still and the mark moves.
  */
 export function DayRow({
   name,
@@ -60,39 +71,38 @@ export function DayRow({
 }) {
   const calm = useReducedMotion();
   const openPlan = useOpenPlan();
-  const rail = useRef<HTMLUListElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
   const [awake, setAwake] = useState(false);
   const slots = stops.some(isDecided) ? stops : [null, ...stops];
   const here = Math.max(
     0,
     slots.findIndex((slot) => (slot?.stop.id ?? null) === front),
   );
-  /** The one in the middle, as far as the page was told. */
-  const middle = useRef(here);
+  /** The one in front, as far as the page was told. */
+  const told = useRef(here);
   /** On its way to the one that was tapped, it passes the others unseen. */
   const aim = useRef<number | null>(null);
 
   const slideTo = useCallback((index: number, behavior: ScrollBehavior) => {
     const box = rail.current;
-    const wide = box?.querySelector("li")?.offsetWidth ?? 0;
-    box?.scrollTo({ left: index * wide, behavior });
+    box?.scrollTo({ left: index * cellOf(box), behavior });
   }, []);
 
   // Before the page wakes up it cannot scroll, so the row is moved instead.
   useBrowserLayoutEffect(() => setAwake(true), []);
   useBrowserLayoutEffect(() => {
-    if (awake) slideTo(middle.current, "instant");
+    if (awake) slideTo(told.current, "instant");
   }, [awake, slideTo]);
   // Another one came in front by itself: time went on, or the day has changed.
   useBrowserLayoutEffect(() => {
-    if (!awake || here === middle.current) return;
-    middle.current = here;
+    if (!awake || here === told.current) return;
+    told.current = here;
     slideTo(here, "instant");
   }, [awake, here, slideTo]);
 
   function slid() {
     const box = rail.current;
-    const wide = box?.querySelector("li")?.offsetWidth;
+    const wide = cellOf(box);
     if (!box || !wide) return;
     const at = Math.max(
       0,
@@ -102,14 +112,14 @@ export function DayRow({
       if (at === aim.current) aim.current = null;
       return;
     }
-    if (at === middle.current) return;
-    middle.current = at;
+    if (at === told.current) return;
+    told.current = at;
     onFront(slots[at]?.stop.id ?? null);
   }
 
   function open({ stop }: RowStop, index: number) {
-    if (index !== middle.current) {
-      middle.current = index;
+    if (index !== told.current) {
+      told.current = index;
       aim.current = index;
       slideTo(index, calm ? "instant" : "smooth");
     }
@@ -122,8 +132,16 @@ export function DayRow({
       data-row
       aria-label={`${name}’s plans`}
       className={cn(frost("bar"), styles.row)}
+      style={
+        {
+          "--many": slots.length,
+          // With more to come, a piece of the next one shows.
+          "--fit": slots.length > FIT ? FIT + 0.2 : FIT,
+          "--here": here,
+        } as CSSProperties
+      }
     >
-      <ul
+      <div
         ref={rail}
         className={styles.rail}
         data-slides={awake && slots.length > 1 ? "" : undefined}
@@ -131,38 +149,46 @@ export function DayRow({
         onPointerDown={() => {
           aim.current = null;
         }}
-        style={
-          awake
-            ? undefined
-            : { transform: `translateX(calc(var(--cell) * ${-here}))` }
-        }
       >
+        <ul className={styles.plans}>
+          {slots.map((slot, index) => (
+            <li
+              key={slot?.stop.id ?? "add"}
+              style={{ "--at": index } as CSSProperties}
+            >
+              {slot ? (
+                <PlanInRow
+                  {...slot}
+                  isFront={slot.stop.id === front}
+                  hasSnow={hasSnow}
+                  onOpen={() => open(slot, index)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Add a plan on ${name}`}
+                  aria-haspopup="dialog"
+                  className={styles.plan}
+                  onClick={onAdd}
+                >
+                  <span className={cn(styles.picture, styles.add)}>
+                    <Plus aria-hidden />
+                  </span>
+                  <span className={styles.name}>Add a plan</span>
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
         {slots.map((slot, index) => (
-          <li key={slot?.stop.id ?? "add"}>
-            {slot ? (
-              <PlanInRow
-                {...slot}
-                isFront={slot.stop.id === front}
-                hasSnow={hasSnow}
-                onOpen={() => open(slot, index)}
-              />
-            ) : (
-              <button
-                type="button"
-                aria-label={`Add a plan on ${name}`}
-                aria-haspopup="dialog"
-                className={styles.plan}
-                onClick={onAdd}
-              >
-                <span className={cn(styles.picture, styles.add)}>
-                  <Plus aria-hidden />
-                </span>
-                <span className={styles.name}>Add a plan</span>
-              </button>
-            )}
-          </li>
+          <span
+            key={slot?.stop.id ?? "add"}
+            aria-hidden
+            className={styles.rest}
+            style={{ "--at": index } as CSSProperties}
+          />
         ))}
-      </ul>
+      </div>
     </section>
   );
 }
