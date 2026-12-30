@@ -192,6 +192,16 @@ export function setAside(text: string): Aside {
   return { line, asides, arrives: null };
 }
 
+/** Notes without "Arrives at 4:10 PM", for a plan that has it as its end. */
+export function withoutArrival(notes: string | null): string | null {
+  const rest = notes?.replace(ARRIVES_NOTE, "").replace(/\.\s*$/, "");
+  return rest || null;
+}
+const ARRIVES_NOTE = new RegExp(
+  `(?<=^|\\. )Arrives at ${CLOCK}(?:\\. |$)`,
+  "i",
+);
+
 const KNOWN =
   /^(?:\w+ ){0,2}?(?:\w+ing\b|ski|snowboard|sled|skat|hik|spa\b|massage|tour|swim|shop|tubing|museum|galler|show\b|concert|movie|party|pool\b|walk|yoga|gym|sauna|game|church|hair|nails|facial|fireworks|market|gondola|lift|sleigh|carriage|horse|\w+ (?:ride|cruise)\b|nap\b|bath|class|lesson|coach\b)/i;
 const WAY =
