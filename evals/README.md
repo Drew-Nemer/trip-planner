@@ -77,6 +77,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | 0973bfd, not released, all 52, two runs | 35 | 46 and 47 | 45 and 46 |
 | 3494813, all 52, two runs | 35 | **50 and 51** | 49 and 49 |
 | 0dcc57c, all 52, four runs | 35 | **50, 49, 51 and 48** | 49, 48, 49 and 46 |
+| dbcc111, all 52, two runs | 35 | **48 and 50** | 47 and 49 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -110,6 +111,7 @@ packing screen, where a line is things to pack:
 | 0973bfd, two runs | 17 | 17 and 16 | 14 and 13 | 17 and 16 |
 | 3494813, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
 | 0dcc57c, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
+| dbcc111, two runs | 17 | 17 and 16 | 17 and 16 | 17 and 16 |
 
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
@@ -123,6 +125,7 @@ The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
 | 0973bfd, two runs | 18 | 25 and 26 | 9 and 10 of 11 | 26 and 26 |
 | 3494813, two runs | 19 | 28 and 27 | 10 and 10 of 11 | 28 and 27 |
 | 0dcc57c, two runs | 19 | 28 and 27 | 9 and 10 of 11 | 28 and 27 |
+| dbcc111, only the packing screen, two runs | | | 11 and 11 of 11 | |
 
 The two whole weekends (19 and 17 plans) took 4.6 to 8.2 seconds; the app waits 8
 for the AI.
@@ -143,6 +146,10 @@ four runs since, and no plan stood on a wrong day that was right before.
 0dcc57c scores a little lower in the first set, and that is the AI answering
 differently each time: the change only gives new plans the day that was named and
 left out, and none of the sentences missed is about that. One run says little.
+
+dbcc111 only changes where "everything else" goes on the packing screen. What it
+missed anew in the other sets came and went too: "Got a mug for a friend", missed
+in both runs, was right 13 times of 14 when asked again.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.

@@ -1,0 +1,311 @@
+{
+  "goes-in-carry-on": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "place",
+              "items": [
+                {
+                  "name": "Headphones"
+                }
+              ],
+              "bag": "Carry-on"
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 687
+  },
+  "forgot-charger": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Phone charger",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 691
+  },
+  "all-in-one": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "place",
+              "items": [
+                {
+                  "name": "Hiking boots"
+                },
+                {
+                  "name": "Toothbrush"
+                },
+                {
+                  "name": "Rain jacket"
+                },
+                {
+                  "name": "White shirt"
+                },
+                {
+                  "name": "Socks"
+                },
+                {
+                  "name": "Headphones"
+                }
+              ],
+              "bag": "Green suitcase"
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 731
+  },
+  "three-shirts": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "amount",
+              "item": {
+                "name": "White shirt",
+                "quantity": 1
+              },
+              "quantity": 3
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 780
+  },
+  "no-boots": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "leave",
+              "items": [
+                {
+                  "name": "Hiking boots"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 809
+  },
+  "four-socks": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "amount",
+              "item": {
+                "name": "Socks",
+                "quantity": 2
+              },
+              "quantity": 4
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 824
+  },
+  "plain-list": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Shampoo",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Conditioner",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Loofah",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Razors",
+              "quantity": 2,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 117
+  },
+  "forgot-toothbrush": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "leave",
+              "items": [
+                {
+                  "name": "Toothbrush"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 656
+  },
+  "two-are-in": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "tick",
+              "items": [
+                {
+                  "name": "Rain jacket"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "tick",
+              "items": [
+                {
+                  "name": "Headphones"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 673
+  },
+  "new-in-carry-on": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Passport",
+              "quantity": 1,
+              "isGot": false,
+              "bag": "Carry-on"
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Crossword book",
+              "quantity": 1,
+              "isGot": false,
+              "bag": "Carry-on"
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 704
+  },
+  "plan-and-blazer": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Dinner at the Gilded Pear",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 1200
+                },
+                "category": "food",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Blazer",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Dress shoes",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 987
+  }
+}
