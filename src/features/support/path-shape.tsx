@@ -25,34 +25,28 @@ import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { type Seen, useSeenTrip } from "./seen-trip";
 
 /**
- * The road as it usually runs, as shares of the screen: along a row, round
- * the edge and back along the next. A phone has a row for each day.
+ * The road as it usually runs, as shares of the screen: from the left to the
+ * right, and again on the row below it. A phone has a row for each day.
  */
 const ROADS = [
-  {
-    className: "stroke-18 md:hidden",
-    d: "M-5 83H84Q93 83 93 79V66Q93 62 84 62H16Q7 62 7 58V45Q7 41 16 41H84Q93 41 93 37V29",
-  },
-  {
-    className: "stroke-24 max-md:hidden",
-    d: "M100 83H8Q3 83 3 76V62Q3 55 8 55H91Q96 55 96 48V31",
-  },
+  { className: "stroke-16 md:hidden", d: "M-5 42H105" },
+  { className: "stroke-18 md:hidden", d: "M-5 63H105" },
+  { className: "stroke-22 max-md:hidden", d: "M-5 52H105" },
+  { className: "stroke-24 max-md:hidden", d: "M-5 79H105" },
 ];
 
 /** What usually stands along it, with its doorstep on the road. */
 const PLACES = [
-  { of: cafe, className: "bottom-[60%] left-[20%] w-18 md:hidden" },
-  { of: viewpoint, className: "bottom-[60%] left-[58%] w-15 md:hidden" },
-  { of: house, className: "bottom-[39%] left-[24%] w-17 md:hidden" },
-  { of: cafe, className: "bottom-[39%] left-[60%] w-18 md:hidden" },
-  { of: viewpoint, className: "bottom-[18%] left-[22%] w-15 md:hidden" },
-  { of: house, className: "bottom-[18%] left-[58%] w-17 md:hidden" },
-  { of: cafe, className: "bottom-[46%] left-[22%] w-25 max-md:hidden" },
-  { of: house, className: "bottom-[46%] left-[44%] w-23 max-md:hidden" },
-  { of: viewpoint, className: "bottom-[46%] left-[66%] w-21 max-md:hidden" },
-  { of: house, className: "bottom-[18%] left-[16%] w-25 max-md:hidden" },
-  { of: viewpoint, className: "bottom-[18%] left-[38%] w-23 max-md:hidden" },
-  { of: cafe, className: "bottom-[18%] left-[60%] w-27 max-md:hidden" },
+  { of: cafe, className: "bottom-[59%] left-[40%] w-17 md:hidden" },
+  { of: viewpoint, className: "bottom-[59%] left-[72%] w-14 md:hidden" },
+  { of: house, className: "bottom-[38%] left-[34%] w-17 md:hidden" },
+  { of: cafe, className: "bottom-[38%] left-[70%] w-18 md:hidden" },
+  { of: cafe, className: "bottom-[49%] left-[22%] w-25 max-md:hidden" },
+  { of: house, className: "bottom-[49%] left-[44%] w-23 max-md:hidden" },
+  { of: viewpoint, className: "bottom-[49%] left-[66%] w-21 max-md:hidden" },
+  { of: house, className: "bottom-[22%] left-[16%] w-25 max-md:hidden" },
+  { of: viewpoint, className: "bottom-[22%] left-[38%] w-23 max-md:hidden" },
+  { of: cafe, className: "bottom-[22%] left-[60%] w-27 max-md:hidden" },
 ];
 
 /** The whole trip: the white shapes of the road and the places along it. */

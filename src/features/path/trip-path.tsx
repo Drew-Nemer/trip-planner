@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, ChevronRight, Plus } from "lucide-react";
+import { ArrowDown, ChevronRight, Plus } from "lucide-react";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -43,10 +43,9 @@ import { OpenMark } from "@/features/still-open/open-mark";
 import { useStillOpen } from "@/features/still-open/still-open-plans";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
-import { cn } from "@/lib/utils";
 import { besideOf, makeRoom } from "./beside";
 import { glide } from "./glide";
-import { clamp, type Hill, mix, see, share, under } from "./hill";
+import { clamp, type Hill, LEAST, mix, see, share, under } from "./hill";
 import { LANDS, paint, slabsOn, treesFor } from "./paint";
 import { dayStoodOn, isRide, type PathDay } from "./path-days";
 import {
@@ -102,8 +101,8 @@ function measures(width: number, height: number) {
         most: 114,
         sign: { day: 56 * small, letter: 11.6, most: 196 * small, open: 84 },
         route: {
-          reach: width / 2 - 32,
-          swing: 24,
+          reach: width / 2 - 14,
+          edge: width / 2 / LEAST + 40,
           gap: 150,
           legGap: 140,
           view: 122,
@@ -127,8 +126,8 @@ function measures(width: number, height: number) {
         most: 168,
         sign: { day: 104, letter: 11.6, most: 260, open: 120 },
         route: {
-          reach: Math.min(width / 2 - 100, 720),
-          swing: 62,
+          reach: Math.min(width / 2 - 48, 720),
+          edge: width / 2 / LEAST + 60,
           gap: 200,
           legGap: 168,
           view: 196,
@@ -272,7 +271,7 @@ export function TripPath({
   const startAdding = useStartAdding();
 
   const [floor, setFloor] = useState<number | null>(null);
-  const foot = (floor ?? height - 140) - size.plate - size.road / 2 - 16;
+  const foot = (floor ?? height - 140) - size.plate - size.road / 2 - 16 - 30;
   const shape = JSON.stringify(
     days.map(
       ({ day, place, stops: plans }): RouteDay => ({
@@ -288,6 +287,23 @@ export function TripPath({
       }),
     ),
   );
+  const hillAt = useCallback(
+    (from: number): Hill => ({
+      middle: width / 2,
+      foot,
+      from,
+      ease: size.route.gap * 2,
+    }),
+    [width, foot, size],
+  );
+  /** How far ahead of the front a row at the top is: its roofs stay clear of
+   * the houses in the picture. */
+  const rise = useMemo(() => {
+    const top = size.horizon + size.man * (size.phone ? 1.85 : 1.7);
+    let ahead = 0;
+    while (see(hillAt(0), { x: 0, y: ahead + 4 }).y >= top) ahead += 4;
+    return ahead;
+  }, [hillAt, size]);
   const boards = useMemo(
     () => places.map((place) => boardOf(place, size)),
     [places, size],
@@ -308,8 +324,7 @@ export function TripPath({
     };
     const plain = layRoute(trip, sizes);
     // A short trip takes the room there is.
-    const room = foot - size.horizon - size.man * 1.35;
-    const more = clamp(room / Math.max(1, plain.rows.at(-1) ?? 0), 1, 1.35);
+    const more = clamp(rise / Math.max(1, -(plain.rows.at(-1) ?? 0)), 1, 1.35);
     return more === 1
       ? plain
       : layRoute(trip, {
@@ -317,7 +332,7 @@ export function TripPath({
           gap: size.route.gap * more,
           legGap: size.route.legGap * more,
         });
-  }, [shape, size, boards, foot]);
+  }, [shape, size, boards, rise]);
 
   const lands = useMemo(
     () => places.map(({ scene }) => LANDS[scene]),
@@ -338,7 +353,7 @@ export function TripPath({
           : null;
         // Where a ride has the room, it waits outside its station.
         const both = cell.wide > across * 1.9;
-        const aside = ride ? cell.dir * across * 0.5 : 0;
+        const aside = ride ? across * 0.5 : 0;
         return [
           {
             ...cell,
@@ -389,7 +404,7 @@ export function TripPath({
     const room = {
       count: walkers.length,
       wide: size.man * 0.31,
-      edge: Math.min(width / 2 - 6, size.route.reach + size.route.swing),
+      edge: width / 2 - 6,
     };
     const offs: number[][] = [];
     for (const [index, cell] of route.cells.entries()) {
@@ -416,8 +431,12 @@ export function TripPath({
       return slabsOn(line, { half: half * 0.52, step: half * 0.62 });
     });
     return {
-      road: slabsOn(route.line, { half, step: size.step }),
-      bed: slabsOn(route.line, { half: half * 1.32, step: size.step * 1.05 }),
+      road: route.roads.flatMap((road) =>
+        slabsOn(road, { half, step: size.step }),
+      ),
+      bed: route.roads.flatMap((road) =>
+        slabsOn(road, { half: half * 1.32, step: size.step * 1.05 }),
+      ),
       paths,
     };
   }, [route, spots, size]);
@@ -431,24 +450,15 @@ export function TripPath({
     [route, lands, width, size],
   );
 
-  // How far one can scroll: until the last row is a little below the skyline.
-  const hillAt = useCallback(
-    (from: number): Hill => ({
-      middle: width / 2,
-      foot,
-      from,
-      ease: size.route.gap * 2,
-    }),
-    [width, foot, size],
+  // One can scroll until the last row is in front. A short trip hangs from the
+  // top, with room below it for what is still to come.
+  const last = route.rows.at(-1) ?? 0;
+  const reach = Math.max(0, -rise - last);
+  /** What one sees after scrolling so far: at first the first row on top. */
+  const hillFor = useCallback(
+    (scrolled: number) => hillAt(-rise - scrolled),
+    [hillAt, rise],
   );
-  const reach = useMemo(() => {
-    // Its roofs stay clear of the houses in the picture.
-    const top = size.horizon + size.man * (size.phone ? 1.85 : 1.7);
-    let from = 0;
-    const last = route.rows.at(-1) ?? 0;
-    while (see(hillAt(from), { x: 0, y: last }).y < top) from += 4;
-    return from;
-  }, [hillAt, route, size]);
 
   const where = useMemo(
     () => now && whereInDay({ trip, plans, timings, said, now: stampOf(now) }),
@@ -536,7 +546,7 @@ export function TripPath({
     }
     ctx.setTransform(dots, 0, 0, dots, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const hill = hillAt(reach - box.scrollTop);
+    const hill = hillFor(box.scrollTop);
     const { horizon, phone } = size;
     paint(ctx, {
       width,
@@ -551,26 +561,27 @@ export function TripPath({
       big: !phone,
     });
 
-    // One sky at a time: that of the next place, once the skyline of the last
-    // one has come away from the horizon.
-    for (const [place, { from }] of route.places.entries()) {
-      const begins = see(hill, { x: 0, y: from }).y;
+    // One sky at a time: that of the next place, once the ground of the last
+    // one has gone behind the horizon.
+    for (const place of route.places.keys()) {
+      const left = route.places[place - 1];
+      const ends = left && see(hill, { x: 0, y: left.from }).y;
       nodes.current
         .get(`sky-${place}`)
-        ?.toggleAttribute("data-on", place === 0 || begins > horizon + 60);
+        ?.toggleAttribute("data-on", !left || ends <= horizon + 60);
     }
 
     const put = (
       key: string,
       at: { x: number; y: number },
-      { front = 0, by = 0, least = 0 } = {},
+      { front = 0, by = 0, least = 0, low = 96 } = {},
     ) => {
       const node = nodes.current.get(key);
       if (!node) return;
       const seen = see(hill, at);
       const there =
         share(seen.y, horizon + 34, horizon + 104) *
-        (1 - share(seen.y, foot + 24, foot + 70));
+        (1 - share(seen.y, foot + low, foot + low + 46));
       const gone = there < 0.03 || seen.y > height + 200;
       node.style.visibility = gone ? "hidden" : "visible";
       if (gone) return;
@@ -587,7 +598,7 @@ export function TripPath({
       put(
         `plate-${stop}`,
         { x, y },
-        { front: 2000, by: size.road / 2 + 3, least: 0.93 },
+        { front: 2000, by: size.road / 2 + 3, least: 0.93, low: 24 },
       );
     }
     for (const [index, cell] of route.cells.entries()) {
@@ -611,8 +622,7 @@ export function TripPath({
   }, [
     width,
     height,
-    hillAt,
-    reach,
+    hillFor,
     foot,
     size,
     route,
@@ -658,22 +668,27 @@ export function TripPath({
     });
   }, [walkers, placeOf]);
 
-  // The row before theirs is in front, where there is room for it, and what
-  // comes next is ahead.
-  const before = foot - size.horizon > size.route.gap * 2.4 ? 1 : 0;
-  /** How far to scroll for a place on the road: its row, and what is ahead. */
+  /**
+   * How far to scroll for a place on the road: what comes next is in sight
+   * below it, and what was before above it, where there is room for that.
+   */
   const topAt = useCallback(
     (y: number) => {
-      const row = route.rows.findLastIndex((ahead) => ahead <= y + 12);
-      const part = share(y, route.rows[row], route.rows[row + 1] ?? Infinity);
-      const from = mix(
-        route.rows[Math.max(0, row - before)],
-        route.rows[Math.min(route.rows.length - 1, row + 1 - before)],
-        part,
+      const { rows } = route;
+      const row = rows.findLastIndex((ahead) => ahead >= y - 12);
+      const frontAt = (at: number) => {
+        const before = rows[at - 1] ?? Infinity;
+        const next = rows[at + 1] ?? -Infinity;
+        return Math.max(rows[at] - rise, Math.min(before - rise, next));
+      };
+      const front = mix(
+        frontAt(row),
+        frontAt(Math.min(rows.length - 1, row + 1)),
+        share(y, rows[row], rows[row + 1] ?? -Infinity),
       );
-      return reach - clamp(from, 0, reach);
+      return clamp(-rise - front, 0, reach);
     },
-    [route, reach, before],
+    [route, reach, rise],
   );
   const topOf = useCallback(
     (at: number) => topAt(onRoad(route, alongAt(route, at)).y),
@@ -804,8 +819,7 @@ export function TripPath({
   /** Takes hold of the road, and stops it from gliding on by itself. */
   const grab = () => {
     cancelAnimationFrame(gliding.current);
-    const from = reach - (scroller.current?.scrollTop ?? reach);
-    byHand.current = { from, on: true };
+    byHand.current = { from: scroller.current?.scrollTop ?? 0, on: true };
   };
   /** The strip of time has the say again. */
   const letGo = () => {
@@ -816,17 +830,16 @@ export function TripPath({
     moveTo(Math.round(time.current));
   };
   /** The stretch of a pulled road where one can see them. */
-  const inSight = (from: number) => {
+  const inSight = (scrolled: number) => {
     const { gap } = size.route;
-    const last = route.rows.at(-1) ?? 0;
-    const ahead = Math.max(gap * (before + 0.25), last - reach);
-    return stretchOf(route, from - gap * 0.1, from + ahead);
+    const front = -rise - scrolled;
+    return stretchOf(route, front - gap * 0.2, front + rise + gap * 0.1);
   };
   const touching = useRef(false);
   /**
    * Once a pulled road lies still, and no finger is on it, they come to rest
-   * at the nearest plan that is in sight. In a bend there may be none: then
-   * the road goes on with them, the way it was pulled.
+   * at the nearest plan that is in sight. Among days without plans there may be
+   * none: then the road goes on with them, the way it was pulled.
    */
   const restSoon = ({ from: at, on }: { from: number; on: boolean }) => {
     pulling.current?.();
@@ -867,7 +880,7 @@ export function TripPath({
     const hold = byHand.current;
     const box = scroller.current;
     if (!hold || !box || hand.current || !stops.length) return;
-    const from = clamp(reach - box.scrollTop, 0, reach);
+    const from = clamp(box.scrollTop, 0, reach);
     const by = from - hold.from;
     if (Math.abs(by) < 0.5) return;
     const length = alongAt(route, stops.length - 1);
@@ -895,12 +908,9 @@ export function TripPath({
   const look = useCallback(() => {
     const box = scroller.current;
     if (!box) return;
-    const hill = hillAt(reach - box.scrollTop);
-    const next = signs.find(
-      ({ y }) => see(hill, { x: 0, y }).y < size.horizon + 60,
-    );
-    setAhead(next);
-  }, [hillAt, reach, signs, size]);
+    const hill = hillFor(box.scrollTop);
+    setAhead(signs.find(({ y }) => see(hill, { x: 0, y }).y > foot + 60));
+  }, [hillFor, signs, foot]);
   useLayoutEffect(look, [look]);
   /** They walk to its first plan; a day without any is only shown. */
   const goAhead = ({ day, y }: { day: number; y: number }) => {
@@ -912,19 +922,6 @@ export function TripPath({
     }
     glideTo(topAt(y), "glide");
   };
-  // The road leads up, so it is pulled down to go on. Whoever pushes it up at
-  // the start, as one does a list, is shown the way instead of nothing.
-  const push = useRef<number>(null);
-  const way = useRef<HTMLButtonElement>(null);
-  const isAtStart = () => (scroller.current?.scrollTop ?? 0) >= reach - 1;
-  const showWay = () => {
-    if (calm || way.current?.getAnimations().length) return;
-    way.current?.animate(
-      { translate: ["0 0", "0 -0.5rem", "0 0", "0 -0.25rem", "0 0"] },
-      { duration: 380, easing: "ease-out" },
-    );
-  };
-
   /** Whether she looked or walked away from where the clock is. */
   const [away, setAway] = useState(false);
   const looked = () => {
@@ -982,9 +979,10 @@ export function TripPath({
           : 0;
     if (now.moved && pull) box.scrollTop += clamp(pull / 16, -6, 6);
     if (now.moved) {
-      const ground = under(hillAt(reach - box.scrollTop), {
+      const ground = under(hillFor(box.scrollTop), {
         x: now.x + now.dx,
-        y: now.y + now.dy,
+        // Not up into the haze, where nobody could see them.
+        y: Math.max(now.y + now.dy, top),
       });
       const at = nearestAt(route, ground);
       const before = own.current[now.id] ?? at;
@@ -1002,7 +1000,7 @@ export function TripPath({
     const box = scroller.current;
     if (!box) return;
     const feet = see(
-      hillAt(reach - box.scrollTop),
+      hillFor(box.scrollTop),
       standsAt(walker, walkers.indexOf(walker)),
     );
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -1045,6 +1043,10 @@ export function TripPath({
     // They come to rest at the plan they are nearest to.
     const from = own.current[now.id];
     const to = Math.round(from);
+    // The haze or the strip would hide the plan they were put at.
+    const hill = hillFor(scroller.current?.scrollTop ?? 0);
+    const { y } = see(hill, onRoad(route, alongAt(route, to)));
+    if (y < size.horizon + 104 || y > foot + 24) follow(to, "glide");
     let begun: number | undefined;
     const settle = (time: number) => {
       begun ??= time;
@@ -1108,22 +1110,13 @@ export function TripPath({
           looked();
         }}
         onPointerDown={grab}
-        onTouchStart={({ touches }) => {
+        onTouchStart={() => {
           touching.current = true;
-          push.current =
-            touches.length === 1 && isAtStart() ? touches[0].clientY : null;
-        }}
-        onTouchMove={({ touches }) => {
-          if (push.current === null) return;
-          if (push.current - touches[0].clientY < 24) return;
-          push.current = null;
-          showWay();
         }}
         onTouchEnd={fingerUp}
         onTouchCancel={fingerUp}
-        onWheel={({ deltaY }) => {
+        onWheel={() => {
           if (!byHand.current) grab();
-          if (deltaY > 0 && isAtStart()) showWay();
         }}
         data-held={held ? "" : undefined}
       >
@@ -1215,7 +1208,7 @@ export function TripPath({
               );
             })}
 
-            {spots.map(({ stop: index, building, ride, dir, wide }) => {
+            {spots.map(({ stop: index, building, ride, wide }) => {
               const stop = stops[index];
               const maybe = stop.plan.status === "idea";
               const room = Math.min(wide - BETWEEN, size.widest);
@@ -1281,12 +1274,6 @@ export function TripPath({
                                 height={drawn.image.height}
                                 alt=""
                                 draggable={false}
-                                // A ride faces the way the road goes.
-                                className={cn(
-                                  drawn.kind === "ride" &&
-                                    dir === -1 &&
-                                    "-scale-x-100",
-                                )}
                               />
                             </PhotoInstead>
                           </button>
@@ -1398,26 +1385,23 @@ export function TripPath({
         </div>
       </div>
 
-      {ahead !== undefined && (
-        <button
-          ref={way}
-          type="button"
-          className={styles.ahead}
-          style={{ "--skyline": `${size.horizon}px` } as CSSProperties}
-          onClick={() => goAhead(ahead)}
-        >
-          <ArrowUp className="size-4.5" strokeWidth={2.6} aria-hidden />
-          <span className="sr-only">Go on to </span>
-          {formatWeekday(days[ahead.day].day)}
-        </button>
-      )}
-
       <div
         ref={dock}
         className={styles.dock}
         onPointerDownCapture={letGo}
         onWheelCapture={letGo}
       >
+        {ahead !== undefined && (
+          <button
+            type="button"
+            className={styles.ahead}
+            onClick={() => goAhead(ahead)}
+          >
+            <ArrowDown className="size-4.5" strokeWidth={2.6} aria-hidden />
+            <span className="sr-only">Go on to </span>
+            {formatWeekday(days[ahead.day].day)}
+          </button>
+        )}
         {present !== null && away && (
           <button type="button" className={styles.back} onClick={comeBack}>
             Now
