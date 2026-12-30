@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
 import {
+  besidesLooks,
   dressedIn,
   everyPiecePacked,
   inTripOrder,
@@ -118,6 +119,20 @@ describe("everyPiecePacked", () => {
 
   it("does not call a look without pieces packed", () => {
     expect(everyPiecePacked("empty", items, links)).toBe(false);
+  });
+});
+
+describe("besidesLooks", () => {
+  it("leaves out what a look wears, so clothes alone are no packing list", () => {
+    const clothes = items.map(({ id }) => ({ id }));
+    expect(besidesLooks(clothes, links)).toEqual([]);
+    expect(besidesLooks([...clothes, { id: "charger" }], links)).toEqual([
+      { id: "charger" },
+    ]);
+  });
+
+  it("counts everything while no look has a piece yet", () => {
+    expect(besidesLooks(items, { items: [] })).toHaveLength(items.length);
   });
 });
 

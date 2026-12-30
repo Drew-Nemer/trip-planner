@@ -3,16 +3,19 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import type { OutfitLinks } from "@/features/outfits/queries";
 import type { Person } from "@/lib/database.types";
-import { looksWearing } from "../looks";
+import { besidesLooks, looksWearing } from "../looks";
 import { usePacking } from "../selection";
 import { useAdding } from "./adding";
 import { AllBags } from "./all-bags";
 import { BagList } from "./bag-list";
 import { EditItem } from "./edit-item";
+import { SeeWhatToBring } from "./nothing-yet";
 import { OpenBag } from "./open-bag";
 import { useRoom } from "./view-state";
 
 const NO_LOOKS: OutfitLinks = { outfits: [], items: [], activities: [] };
+/** With fewer things than this that no look wears, the list has only begun. */
+const BEGUN = 10;
 
 /** The bag that is open, or all of them, in the way someone chose to look. */
 export function PackingRoom({
@@ -52,6 +55,9 @@ export function PackingRoom({
   const behind = new Set(leftBehind);
   // On the way home the dinners are over: everything goes back, look or not.
   const needed = leg === "home" ? NO_LOOKS : links;
+  const ideas = leg !== "home" &&
+    items.length > 0 &&
+    besidesLooks(items, links).length < BEGUN && <SeeWhatToBring />;
 
   // What was tapped to open a bag or a pile is gone with the view it was in.
   // Someone with a keyboard goes on from here, not from the top of the page.
@@ -103,6 +109,7 @@ export function PackingRoom({
           me={me}
           onEdit={edit}
           empty={empty}
+          ideas={ideas}
           more={more}
         >
           {children}
