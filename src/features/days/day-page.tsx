@@ -136,7 +136,7 @@ export function DayPage({
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
   const look = wornOn(moment, looks);
-  // In a dress under "Drive up" it has to say that the dress is for later.
+  // In a dress under "Drive up" it has to say which later plan that is for.
   const ahead = after.find((stop) => stop === dressedFor(moment));
   const hers = dressedFor(moment) ?? heading;
   const spare = { x: stand.x - index * DAY, y: stand.y };
@@ -337,7 +337,7 @@ export function DayPage({
         {look ? (
           <Link
             href={look.href}
-            aria-label={`Change ${look.name}`}
+            aria-label={`Change ${look.name}${ahead ? ` for ${ahead.name}` : ""}`}
             data-touch-her={isHere ? "here" : undefined}
             className={styles.dress}
             onClick={(event) => {
@@ -354,7 +354,7 @@ export function DayPage({
             <Hanger className="size-4.5" aria-hidden />
             <span>
               Outfit
-              {ahead?.time && <small>for {formatTime(ahead.time)}</small>}
+              {ahead && <small>for {ahead.name}</small>}
             </span>
           </Link>
         ) : (
