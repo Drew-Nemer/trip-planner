@@ -3,13 +3,16 @@
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
+  useEffect,
+  useEffectEvent,
   useState,
   useTransition,
 } from "react";
 import { saved } from "@/components/save-failed";
 import { SheetPanel } from "@/components/sheet";
-import { SCENE_BUTTON } from "@/features/support/scene-page";
+import { useAsked } from "@/features/offline/asked-day";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { addBasics, removeItems } from "../actions";
@@ -18,6 +21,7 @@ import { ReadyLists } from "../ready-lists";
 import { usePacking } from "../selection";
 import type { TripFacts } from "../suggest/facts";
 import { HeadingLink, SuggestedThings } from "../suggest/suggested-things";
+import { WhatToBring } from "../suggest/what-to-bring";
 import { FromTrip } from "./from-trip";
 import styles from "./room.module.css";
 import { SORT_WITH, SortBags } from "./sort-bags";
@@ -28,6 +32,13 @@ import { useRoom } from "./view-state";
 import { MADE_FOR } from "./where";
 
 const AddingContext = createContext<Typing | null>(null);
+/** Opens the panel with everything this trip asks for. */
+const IdeasContext = createContext<() => void>(() => {});
+export const useIdeas = () => useContext(IdeasContext);
+
+/** `?start=ideas` in the address opens it right away. */
+const START = "start";
+const IDEAS = "ideas";
 
 /** The one line things are typed into, wherever it shows and is opened from. */
 export function useAdding(): Typing {
@@ -36,19 +47,62 @@ export function useAdding(): Typing {
   return typing;
 }
 
-/** Shares the line between the strip, which opens it, and the bag it is in. */
+/**
+ * Shares the line between the strip, which opens it, and the bag it is in, and
+ * the panel that says what to bring, which stays while its first thing fills
+ * the empty page behind it.
+ */
 export function Adding({
   people,
+  me,
+  facts,
   children,
 }: {
   people: Person[];
+  /** Whoever uses this phone. */
+  me: string | null;
+  /** From `readTripFacts`, not awaited. */
+  facts: Promise<TripFacts | null>;
   children: ReactNode;
 }) {
   const { bags } = usePacking();
   const { state } = useRoom();
   const bag = bags.find((one) => one.id === state.bag) ?? null;
+  const typing = useTyping(bag, people, me);
+  const [isOpen, setOpen] = useState(false);
+  const { who, setWho } = typing;
+  // What is shared is only a small part of what a trip asks for.
+  const open = useCallback(() => {
+    if (!who) setWho(people[0]?.id ?? "");
+    setOpen(true);
+  }, [who, setWho, people]);
+
+  const asked = useAsked(START, undefined);
+  const openAsked = useEffectEvent(() => {
+    open();
+    // Opened once: a reload, or coming back, shows the page itself.
+    const url = new URL(window.location.href);
+    url.searchParams.delete(START);
+    window.history.replaceState(null, "", url);
+  });
+  useEffect(() => {
+    if (asked === IDEAS) openAsked();
+  }, [asked]);
+
   return (
-    <AddingContext value={useTyping(bag, people)}>{children}</AddingContext>
+    <AddingContext value={typing}>
+      <IdeasContext value={open}>
+        {children}
+        {isOpen && (
+          <WhatToBring
+            facts={facts}
+            people={people}
+            typing={typing}
+            onClose={() => setOpen(false)}
+          />
+        )}
+      </IdeasContext>
+    </AddingContext>
   );
 }
 
@@ -174,13 +228,15 @@ export function AddMore({
   );
 }
 
-/** Starts an empty list with what most people bring, with one Undo. */
+/** Starts an empty list with the few things nobody goes without. */
 export function StartBasics({
   who,
+  className,
   children,
 }: {
   /** A person's id, `EACH_PERSON`, or null for a shared list. */
   who: string | null;
+  className?: string;
   children: ReactNode;
 }) {
   const { spaceKey, tripId, say } = usePacking();
@@ -188,7 +244,7 @@ export function StartBasics({
   return (
     <button
       type="button"
-      className={SCENE_BUTTON}
+      className={className}
       disabled={pending}
       onClick={() =>
         startTransition(async () => {

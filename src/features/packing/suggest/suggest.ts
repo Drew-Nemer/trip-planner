@@ -23,6 +23,8 @@ export type Suggestion = {
    * this person does. It is only shown when someone asks to see everything.
    */
   often: "women" | "men" | null;
+  /** Nice to have, and not what most people would miss. */
+  isExtra: boolean;
   /** The line to add it with, as it would be typed: "9 Socks". */
   typed: string;
 };
@@ -224,6 +226,7 @@ export function suggest({
       group: thing.clue?.group ?? "everyday",
       shared: thing.shared ?? false,
       often: often(thing),
+      isExtra: thing.level === 3,
       typed: typedAs([{ name, quantity: amount.quantity }]),
     });
   }
