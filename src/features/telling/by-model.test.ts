@@ -750,6 +750,27 @@ describe("what a model likes to take wrong", () => {
     }
   });
 
+  it("is not asked for what she only puts as a question", async () => {
+    const model = answering({
+      items: [
+        item("add mittens to the carry-on", {
+          do: "pack",
+          what: "mittens",
+          bag: "carry-on",
+        }),
+      ],
+    });
+    const meant = await readByModel(
+      "Can you add mittens to the carry-on?",
+      facts(),
+      model,
+    );
+    const sent = JSON.stringify(model.doGenerateCalls[0].prompt);
+    expect(sent).toContain("add mittens to the carry-on.");
+    expect(sent).not.toMatch(/can you add/i);
+    expect(workOut(meant ?? [], facts()).heard).toHaveLength(1);
+  });
+
   it("puts in a bag what goes there, and ticks it only when it is", async () => {
     const umbrella = { do: "packed", what: "umbrella", bag: "carry-on" };
     const goes = ["Umbrella, Goes in Carry-on"];

@@ -27,6 +27,7 @@ import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
 import { takesHome } from "./take-home";
 import { asCorrected } from "./taken-back";
+import { withoutCanYou } from "./wishes";
 
 /** Longer than this and the rules have it done sooner. */
 const WAIT_MS = 8000;
@@ -531,7 +532,7 @@ export async function readByModel(
   model: LanguageModel | null = tellingModel(),
 ): Promise<Meant[] | null> {
   if (!model) return null;
-  const text = withItsPerson(spoken);
+  const text = withoutCanYou(withItsPerson(spoken));
   try {
     const { generateText, Output } = await import("ai");
     const { output } = await generateText({

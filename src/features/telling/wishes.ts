@@ -70,6 +70,27 @@ export function plainAsk(words: string): string {
   return words;
 }
 
+const DOES =
+  "add|put|pack|unpack|move|push|change|switch|swap|make|set|mark|remind|remove|delete|cancel|schedule|note|write|save|list|stick|throw|toss|place|take(?= [^.!?\\n]*\\b(?:off|out)\\b)|bring(?= [^.!?\\n]*\\b(?:forward|up)\\b)";
+const CAN_YOU = new RegExp(
+  `((?:^|[,;])\\s*(?:(?:hey|hi|okay|ok|so|oh|and|but|also|then|now|please)\\b[\\s,]*)*|\\s(?:and|then|also)\\s+)(?:can|could|would|will) you (?:please )?${SOFT}(?=(?:${DOES})\\b)`,
+  "gi",
+);
+const ONE_SENTENCE = /(?:[^.!?\n]|\.(?=\d))+[.!?\n]*/g;
+const STILL_ASKS =
+  /\b(?:what|when|where|which|who|how|why|do|does|did|is|are)\b/i;
+
+/**
+ * "Can you add a scarf to the tote?" without the asking, or a model takes it
+ * for a question. "Can we", "will it" and "can you tell me" stay.
+ */
+export const withoutCanYou = (text: string) =>
+  text.replace(ONE_SENTENCE, (one) => {
+    const plain = one.replace(CAN_YOU, "$1");
+    if (plain === one || STILL_ASKS.test(plain)) return plain;
+    return plain.replace(/\?+(?=\s*$)/, ".");
+  });
+
 /** "Can we move the spa?" wants it moved, and "can we ski there?" wants to know. */
 export const isWish = (words: string) =>
   WISH.test(words) || (REPORTED.test(words) && !/^(?:we|i)\b/i.test(words));
