@@ -845,7 +845,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Open it, then close its lock",
+        title: "Open it, then tap Lock",
         body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap it again. Once everything is packed, it locks by itself.",
       },
     ],
