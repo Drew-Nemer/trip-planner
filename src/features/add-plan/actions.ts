@@ -1,6 +1,5 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import {
@@ -29,6 +28,7 @@ import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
 import { day, id, point, text, time } from "@/lib/forms";
+import { refresh } from "@/lib/refresh";
 
 const typed = z.object({
   title: text(120),
