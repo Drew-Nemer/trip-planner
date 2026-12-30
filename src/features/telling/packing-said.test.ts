@@ -142,6 +142,84 @@ describe("said on the packing list", () => {
       ]);
     });
 
+    it("leaves out what is said to stay out", () => {
+      for (const said of [
+        "put everything in the suitcase except the umbrella",
+        "put everything except the umbrella in the suitcase",
+        "everything but the umbrella goes in the suitcase",
+        "put everything in the suitcase but not the umbrella",
+      ]) {
+        expect(does(said), said).toEqual([`place Slippers > ${SUITCASE.name}`]);
+      }
+      for (const said of [
+        "everything is packed except my umbrella",
+        "I packed everything except the umbrella",
+        "everything's packed but the umbrella",
+        "I'm all packed except for the umbrella",
+        "all packed apart from the umbrella because it's still wet",
+        "Everything is packed. Except the umbrella.",
+      ]) {
+        expect(does(said), said).toEqual(["tick Passport > undefined"]);
+      }
+      const shown = rows("everything is packed except the umbrella and boots");
+      expect(shown[0]).toMatch(
+        /> Packed, without Black boots, Snow boots, and Umbrella$/,
+      );
+    });
+
+    it("lists what is missing, and asks about what nobody knows", () => {
+      expect(does("everything is packed except my hairbrush")).toEqual([
+        "tick Passport, Umbrella > undefined",
+        "pack",
+      ]);
+      expect(does("everything is packed except the zorbtron")).toEqual([
+        expect.stringContaining("isn’t on your packing list"),
+      ]);
+      // A whole group by its name.
+      expect(does("everything is packed except my shoes")).toEqual([
+        "tick Passport, Umbrella > undefined",
+      ]);
+      expect(rows("everything is packed except my shoes")[0]).toContain(
+        "without Black boots and Snow boots",
+      );
+    });
+
+    it("knows the bag from what is in it", () => {
+      const things = [...KEPT, ...OPEN, thing("Scarf", inCarryOn)];
+      const inIt = [`tick Passport, Scarf > ${CARRY_ON.name}`];
+      for (const said of [
+        "the carry-on is packed",
+        "everything in the carry-on is packed",
+        "I packed everything in the carry-on",
+      ]) {
+        expect(does(said, things), said).toEqual(inIt);
+      }
+      expect(does("the carry-on is packed except the scarf", things)).toEqual([
+        `tick Passport > ${CARRY_ON.name}`,
+      ]);
+      expect(does("take everything out of the carry-on", things)).toEqual([
+        `tick Phone charger > undefined`,
+      ]);
+      expect(does("my bags are packed", things)).toEqual([
+        "tick Passport, Umbrella, Scarf > undefined",
+      ]);
+      expect(does("the suitcase is packed", KEPT)).toEqual([
+        `? Nothing on your packing list is in ${SUITCASE.name} yet.`,
+      ]);
+    });
+
+    it("doesn't tick what she spoke of before it", () => {
+      expect(
+        does("the umbrella isn't packed yet but everything else is packed"),
+      ).toEqual(["tick Passport > undefined", "? Not packed yet."]);
+      expect(
+        does("I put the umbrella in the carry-on and packed everything else"),
+      ).toEqual([
+        `tick Umbrella > ${CARRY_ON.name}`,
+        "tick Passport > undefined",
+      ]);
+    });
+
     it("ticks nothing that is in another bag", () => {
       expect(does("I packed everything in the suitcase")).toEqual([
         `tick Umbrella > ${SUITCASE.name}`,
@@ -150,6 +228,13 @@ describe("said on the packing list", () => {
         "tick Passport, Umbrella > undefined",
       ]);
     });
+  });
+
+  it("lists a pair of something, and pairs nothing", () => {
+    expect(rows("I need a pair of jeans and a sweater")).toEqual([
+      "Jeans > To pack, for Ann",
+      "Sweater > To pack, for Ann",
+    ]);
   });
 
   it("asks what comes of something forgotten", () => {

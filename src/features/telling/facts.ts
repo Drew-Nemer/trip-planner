@@ -33,8 +33,8 @@ export type Facts = {
     told: PlanToAdd[];
     /** The one they spoke of last. */
     plan: Activity | PlanToAdd | null;
-    /** Things on the list that were just given their bag. */
-    inBags?: string[];
+    /** The things that were spoken of, in her words. */
+    things?: string[];
   };
 };
 
