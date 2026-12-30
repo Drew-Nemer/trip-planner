@@ -224,7 +224,7 @@ export function workOut(told: Meant[], facts: Facts): Told {
     if (isQuestion) {
       rest.push({
         said,
-        why: "Your trip has no answer to that. You can ask about plans, packing, looks and when to leave.",
+        why: "Your trip has no answer to that. You can ask about plans, packing, outfits and when to leave.",
         isQuestion,
       });
       before = [];

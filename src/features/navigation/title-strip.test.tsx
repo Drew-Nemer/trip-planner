@@ -13,7 +13,7 @@ const menu = {
 /** The classes of the link that is read out as `label`, or null without one. */
 function linkIn(turn: Turn, label: string, title = "Maya") {
   const strip = renderToStaticMarkup(
-    <TitleStrip menu={menu} title={title} below="3 looks" turn={turn} />,
+    <TitleStrip menu={menu} title={title} below="3 outfits" turn={turn} />,
   );
   const link = strip.match(/<a[^>]*>/g)?.find((tag) => tag.includes(label));
   return link?.match(/class="([^"]*)"/)?.[1].split(" ") ?? null;
@@ -22,15 +22,15 @@ function linkIn(turn: Turn, label: string, title = "Maya") {
 describe("beside the title of a page about one thing", () => {
   const turn: Turn = {
     isOne: true,
-    back: { label: "Back to all looks", href: "/looks" },
-    before: { label: "The look before", href: "/before" },
-    after: { label: "The look after", href: "/after" },
+    back: { label: "Back to all outfits", href: "/looks" },
+    before: { label: "The outfit before", href: "/before" },
+    after: { label: "The outfit after", href: "/after" },
   };
 
   it("has only the way back on a phone", () => {
-    expect(linkIn(turn, "Back to all looks")).toContain("md:hidden");
-    expect(linkIn(turn, "The look before")).toContain("max-md:hidden");
-    expect(linkIn(turn, "The look after")).toContain("max-md:hidden");
+    expect(linkIn(turn, "Back to all outfits")).toContain("md:hidden");
+    expect(linkIn(turn, "The outfit before")).toContain("max-md:hidden");
+    expect(linkIn(turn, "The outfit after")).toContain("max-md:hidden");
   });
 
   // The two faces are the only way to the other person's looks on a phone.

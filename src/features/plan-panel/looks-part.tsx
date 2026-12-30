@@ -40,18 +40,18 @@ export function LooksPart({
       order.indexOf(b.outfit.person_id ?? ""),
   );
   return (
-    <ul aria-label="Looks" className="grid grid-cols-3 gap-2">
+    <ul aria-label="Outfits" className="grid grid-cols-3 gap-2">
       <li>
         <ToLook
           plan={activity}
           worn={[]}
           isNew
           replace
-          label="A new look"
+          label="A new outfit"
           className={`${TILE} border-[1.5px] border-dashed border-[#302c7c]/60 text-[#302c7c]`}
         >
           <Plus className="mb-9 size-7" strokeWidth={2.2} aria-hidden />
-          New look
+          New outfit
         </ToLook>
       </li>
       {looks.map(({ outfit, pieces }) => {

@@ -56,7 +56,7 @@ export function Her({ name }: { name: string }) {
   return (
     <OutfitFigure
       pieces={room.onFigure.filter((piece) => !flying.has(piece.id))}
-      label={`${name} look`}
+      label={name}
       styling={room.note}
       figure={room.figure}
     >

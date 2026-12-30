@@ -211,7 +211,7 @@ export function EditSide({
     !place && { label: "Place", icon: MapPin, to: () => onView("place") },
     looks.length === 0 &&
       planKind(activity).outfit !== "never" && {
-        label: "Look",
+        label: "Outfit",
         icon: Shirt,
         to: () => onView("outfits"),
       },

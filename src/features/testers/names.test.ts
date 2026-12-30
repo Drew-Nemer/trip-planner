@@ -38,6 +38,9 @@ describe("a control by its label", () => {
     ["Brunch at the inn. Change the time", "change the time"],
     ["Saturday, 10 AM. Change the day or time", "change the time"],
     ["Grey wool socks, still to pack", "a thing to pack"],
+    // Taps from before the word changed are read again by the same patterns.
+    ["The look after, Dinner, Sat 7 PM", "arrow"],
+    ["The outfit after, Dinner, Sat 7 PM", "arrow"],
   ])("%s", (label, word) => {
     expect(thingFor(label)).toBe(word);
   });

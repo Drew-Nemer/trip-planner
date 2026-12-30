@@ -32,9 +32,9 @@ export function LookLock({ className }: { className?: string }) {
       <div className="relative">
         <button
           type="button"
-          aria-label={locked ? "Unlock this look" : "Lock this look"}
+          aria-label={locked ? "Unlock this outfit" : "Lock this outfit"}
           title={
-            locked ? "Unlock it to change the look" : "Lock it, it’s ready"
+            locked ? "Unlock it to change the outfit" : "Lock it, it’s ready"
           }
           className={`press ${styles.lock}`}
           onClick={toggleLock}
