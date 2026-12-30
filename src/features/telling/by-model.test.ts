@@ -331,6 +331,22 @@ describe("asking a model", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("massage");
   });
 
+  it("keeps the day she opens with, when the model leaves it out", async () => {
+    const rows = await rowsFor(
+      "On Sunday aquarium at 10 and then bowling at 2",
+      item("aquarium at 10", {
+        do: "plan",
+        what: "Aquarium",
+        startsAt: "10:00",
+      }),
+      item("bowling at 2", { do: "plan", what: "Bowling", startsAt: "14:00" }),
+    );
+    expect(rows).toEqual([
+      "Aquarium, Sun, Mar 7, 10 AM",
+      "Bowling, Sun, Mar 7, 2 PM",
+    ]);
+  });
+
   it("makes no plan of what the model finds no plan in", async () => {
     const read = (said: string) =>
       readByModel(
