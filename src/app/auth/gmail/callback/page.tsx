@@ -10,6 +10,7 @@ import { TicketPaper } from "@/features/bookings/ticket-paper";
 import { SceneLoading } from "@/features/first-look/scene-loading";
 import { ScenePage, SceneTitle } from "@/features/first-look/scene-page";
 import { addGmailFinds, checkGmail } from "@/features/gmail/actions";
+import { KeepChecked } from "@/features/gmail/checked";
 import { FoundBookings } from "@/features/gmail/found-bookings";
 import {
   GMAIL_CHECK,
@@ -186,12 +187,8 @@ async function Finds({ answer }: { answer: Answer }) {
       </Note>
     );
   }
-  const onAgain = checkGmail.bind(
-    null,
-    check.spaceKey,
-    check.tripId,
-    check.planId,
-  );
+  const { spaceKey, tripId, planId, page } = check;
+  const onAgain = checkGmail.bind(null, spaceKey, tripId, { planId, page });
   const [back, trip, scene] = await Promise.all([
     wayBack(check),
     getTrip(check.spaceKey, check.tripId),
@@ -254,6 +251,7 @@ async function Finds({ answer }: { answer: Answer }) {
         back={back}
         unread={found.unread}
       >
+        <KeepChecked tripId={tripId} />
         {already > 0
           ? `The ${already === 1 ? "booking" : `${already} bookings`} in your Gmail for these days ${already === 1 ? "is" : "are"} already on the plan.`
           : `${found.emails} booking ${found.emails === 1 ? "email was" : "emails were"} looked at, and none is for this trip’s days.`}
@@ -290,15 +288,11 @@ async function Finds({ answer }: { answer: Answer }) {
           bookings={offered}
           days={eachDay(trip.start_date, trip.end_date)}
           back={back}
-          onAdd={addGmailFinds.bind(
-            null,
-            check.spaceKey,
-            check.tripId,
-            check.planId,
-          )}
+          onAdd={addGmailFinds.bind(null, spaceKey, tripId, { planId, page })}
         />
       </section>
       <CouldNotRead unread={found.unread} />
+      <KeepChecked tripId={tripId} />
     </ScenePage>
   );
 }
