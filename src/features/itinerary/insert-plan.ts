@@ -25,6 +25,7 @@ export type TypedPlan = Pick<
   /** Where the map has that address, when it was picked from the map. */
   point?: Point | null;
   on_shelf?: boolean;
+  notes?: string | null;
   /** "after lunch": it stands beside that day's lunch. */
   beside?: Pick<ByAMeal, "meal" | "side" | "otherwise"> | null;
 };

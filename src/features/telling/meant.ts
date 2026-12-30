@@ -11,6 +11,8 @@ export type Meaning =
       line: string;
       /** The day said before it, for a line that names none. */
       near?: string;
+      /** What else was said about it, where that is not in the line. */
+      note?: string;
       isBooked?: boolean;
     }
   /** Another time, another name, or another bag: "spa" to "Sunday at 2". */

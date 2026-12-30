@@ -36,6 +36,8 @@ export type PlanToAdd = {
   line: string;
   near: string;
   picks: Picks;
+  /** What else was said about it, beside what stands in the line. */
+  note?: string;
   draft: Draft;
   /** The day she named is not on the trip, so one is to be picked. */
   outside: string | null;
