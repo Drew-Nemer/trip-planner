@@ -47,6 +47,7 @@ import {
   sureBagFor,
 } from "./room/where";
 import { secondTaps } from "./second-tap";
+import { isWearing } from "./wearing";
 
 /**
  * What changes about some things, by id, shown before it is saved. A thing
@@ -120,6 +121,8 @@ type Selection = {
   leg: Leg;
   /** Every item on the trip, `packed` being its tick for that leg. */
   items: PackingItem[];
+  /** Those someone has on when they leave: not packed, and not left to pack. */
+  wearing: ReadonlySet<string>;
   /** What was on that list and is not coming after all. */
   gone: PackingItem[];
   /** The bags coming on this trip, and which lies in which. */
@@ -236,6 +239,7 @@ export function PackingSelection({
   leg,
   readAt,
   items: savedItems,
+  worn,
   gone,
   bags,
   more,
@@ -250,6 +254,8 @@ export function PackingSelection({
   readAt: string;
   /** Every item on the trip, so a move can be undone. */
   items: PackingItem[];
+  /** What the look for the ride there is made of: see `wornThere`. */
+  worn: string[];
   /** What was on that list and is not coming after all. */
   gone: PackingItem[];
   /** The bags coming on this trip, and which lies in which. */
@@ -281,6 +287,12 @@ export function PackingSelection({
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
+  const wearing = useMemo(() => {
+    const those = new Set(worn);
+    return new Set(
+      items.filter((item) => isWearing(item, those)).map(({ id }) => id),
+    );
+  }, [items, worn]);
   const [editing, edit] = useState<string | null>(null);
   /**
    * Takes something back. When that can't be saved, the notice says why and
@@ -645,6 +657,7 @@ export function PackingSelection({
       ends,
       leg,
       items,
+      wearing,
       gone,
       bags,
       more,
@@ -673,6 +686,7 @@ export function PackingSelection({
       ends,
       leg,
       items,
+      wearing,
       gone,
       bags,
       more,
