@@ -136,6 +136,15 @@ describe("nights on the calendar", () => {
 });
 
 describe("a plan on the calendar", () => {
+  it("says in short that she gets ready, and in full what for", () => {
+    const [{ plans }] = read([
+      plan("Getting ready for dinner", { category: "downtime" }),
+    ]);
+    expect(plans).toMatchObject([
+      { title: "Getting ready for dinner", short: "Getting ready" },
+    ]);
+  });
+
   it("is left out once it was called off", () => {
     expect(read([plan("Lunch", { status: "skipped" })])[0].plans).toEqual([]);
   });

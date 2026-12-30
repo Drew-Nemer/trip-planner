@@ -308,7 +308,7 @@ export function AddPanel(to: AddingTo) {
     if (words === undefined && !canAdd) return line.current?.focus();
     // A second tap on Done is no answer.
     if (words === undefined && question) return;
-    // The Done key ends a dictation as well, and "Take" is no plan yet.
+    // The Done key ends a dictation as well, and "Go to" is no plan yet.
     if (words === undefined && adds === "plan" && isHalfSaid(typedLine)) {
       setNote({ hint: `“${typedLine.trim()}” what? Say or type the rest.` });
       return line.current?.focus();

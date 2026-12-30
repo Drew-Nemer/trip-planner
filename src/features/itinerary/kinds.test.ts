@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityCategory } from "@/lib/database.types";
-import { isMoment, isReturn, planKind, returnsTo, wantsOutfit } from "./kinds";
+import {
+  asMaybe,
+  isMoment,
+  isReturn,
+  planKind,
+  returnsTo,
+  wantsOutfit,
+} from "./kinds";
 
 const kind = (title: string, category: ActivityCategory) =>
   planKind({ title, category });
@@ -53,6 +60,8 @@ describe("planKind", () => {
     expect(kind("Coffee at Black Cap", "food").label).toBe("Café");
     expect(kind("Train to the coffee festival", "travel").label).toBe("Train");
     expect(kind("Ski at Stowe Mountain Resort", "activity").label).toBe("Snow");
+    expect(kind("Snowmobiling at dusk", "activity").label).toBe("Snow");
+    expect(kind("Horse riding", "activity").label).toBe("Outdoors");
     expect(kind("Dinner at the ski lodge", "food").label).toBe("Food");
     expect(kind("Unpacking the history of Stowe", "food").outfit).toBe(
       "wanted",
@@ -105,6 +114,11 @@ describe("moments", () => {
     expect(isMoment(plan("Lights out", "downtime"))).toBe(true);
     expect(isMoment(plan("Get ready", "downtime"))).toBe(true);
     expect(isMoment(plan("Pack", "downtime"))).toBe(true);
+  });
+
+  it("asks once about a maybe, also when the question mark was typed", () => {
+    expect(asMaybe("Ice skating")).toBe("Ice skating?");
+    expect(asMaybe("Taxi home?")).toBe("Taxi home?");
   });
 
   it("counts a stay as two moments, check-in and check-out", () => {

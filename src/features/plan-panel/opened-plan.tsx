@@ -4,6 +4,7 @@ import {
   CalendarArrowUp,
   Camera,
   Check,
+  Lightbulb,
   MapPin,
   Pencil,
   RedoDot,
@@ -22,6 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { settleTaps } from "@/components/double-tap";
 import { Hanger } from "@/components/icons";
 import { useNow } from "@/components/use-now";
 import { SuggestedPlaceChip } from "@/features/add-plan/plan-chips";
@@ -47,7 +49,9 @@ import { PhotoPicker } from "@/features/photos/photo-picker";
 import { usePhoto } from "@/features/photos/use-photo";
 import { knownPlaces } from "@/features/places/known";
 import { placesOnTrip } from "@/features/places/suggest";
-import { LooseTimes } from "@/features/shelf/loose-times";
+import { placePlan, putBack } from "@/features/shelf/actions";
+import { canLeaveItsTime, LooseTimes } from "@/features/shelf/loose-times";
+import { whereOf } from "@/features/shelf/place";
 import { figureOf } from "@/features/spaces/avatar";
 import { StayProfile } from "@/features/stay/stay-profile";
 import { OpenCard } from "@/features/still-open/open-card";
@@ -67,7 +71,6 @@ import {
   BookingPart,
   EditSide,
   GettingPart,
-  goersOfPlan,
   NamePart,
   NotePart,
   OwnPicture,
@@ -157,6 +160,8 @@ export function OpenedPlan({
   // Whoever reads the page aloud, or uses it by keyboard, starts at the name.
   // biome-ignore lint/correctness/useExhaustiveDependencies: again for each view
   useEffect(() => {
+    // The other side has its buttons where this one had others.
+    settleTaps();
     const field = card.current?.contains(document.activeElement);
     const typing = field && document.activeElement?.matches("input, textarea");
     if (!typing) {
@@ -444,6 +449,14 @@ function Front({
       },
     );
   };
+  const toIdeas = () => {
+    onClose();
+    run(
+      `${activity.title} is with your ideas now`,
+      () => placePlan(trip.spaceKey, activity.id, { to: "shelf" }),
+      () => putBack(trip.spaceKey, activity.trip_id, [whereOf(activity)]),
+    );
+  };
   const choices: MenuChoice[] = [
     { label: "Edit", icon: Pencil, onChoose: () => onView("edit") },
     {
@@ -466,6 +479,15 @@ function Front({
             label: "Make it a maybe",
             icon: Scan,
             onChoose: () => act("Now a maybe", { status: "idea" }),
+          },
+        ]
+      : []),
+    ...(!settled && canLeaveItsTime(activity)
+      ? [
+          {
+            label: "Take it off this day",
+            icon: Lightbulb,
+            onChoose: toIdeas,
           },
         ]
       : []),
@@ -584,11 +606,7 @@ function Front({
           <WhoGoes
             plan={activity}
             people={trip.people}
-            goersOf={goersOfPlan(plan, trip)}
-            onChange={
-              settled ? undefined : (words, goers) => act(words, { goers })
-            }
-            onLast={(words) => run(words, async () => {})}
+            onOpen={settled ? undefined : () => onView("who")}
             className="-my-1 -mr-1 max-w-1/2 shrink-0"
           />
         </div>
@@ -721,7 +739,6 @@ function Front({
           <WayBackLine
             plan={activity}
             back={plan.back}
-            spaceKey={trip.spaceKey}
             isToday={activity.day === now?.today}
           />
         )}
