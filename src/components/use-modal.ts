@@ -1,6 +1,10 @@
 import { type SyntheticEvent, useEffect, useRef } from "react";
 import { closeOnBack } from "./back-closes";
 import { settleTaps } from "./double-tap";
+import { watchPull } from "./kit/motion/panel-pull";
+
+/** The panel that is asked to close because a finger has pulled it down. */
+let pulled: EventTarget | null = null;
 
 /**
  * Opens a `<dialog>` over the page for as long as `showing` is true, and
@@ -8,7 +12,8 @@ import { settleTaps } from "./double-tap";
  * hidden, and a dialog left open on it would go on blocking every tap on the
  * page you went to.
  *
- * Back asks it to close, as Escape does, so `onCancel` hears of both.
+ * Back asks it to close, as Escape does, so `onCancel` hears of both. So does
+ * a finger that pulls it down: see `isPulledDown`.
  */
 export function useModal(showing = true) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -18,14 +23,27 @@ export function useModal(showing = true) {
     panel.showModal();
     settleTaps();
     const forget = closeOnBack(() => panel.requestClose());
+    const letGo = watchPull(panel, () => {
+      pulled = panel;
+      panel.requestClose();
+      pulled = null;
+    });
     return () => {
       forget();
+      letGo();
       panel.close();
       settleTaps();
     };
   }, [showing]);
   return dialog;
 }
+
+/**
+ * Whether `onCancel` hears of a pull down. For a panel where Escape and Back
+ * go one step back in it: a pull closes all of it, as the X does.
+ */
+export const isPulledDown = (event: SyntheticEvent<HTMLDialogElement>) =>
+  event.currentTarget === pulled;
 
 /**
  * Whether a close event says that this very dialog is now closed. React also

@@ -6,7 +6,7 @@ import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { BackCloses } from "@/components/back-closes";
 import { cn } from "@/lib/utils";
 import { useKeysFirst } from "../use-keys-first";
-import { hasClosed, useModal } from "../use-modal";
+import { hasClosed, isPulledDown, useModal } from "../use-modal";
 import { MENU_PANEL, MENU_ROW } from "./menu-style";
 import styles from "./small-panel.module.css";
 
@@ -92,7 +92,7 @@ export function SmallPanel({
         // Escape, and the back gesture where a phone has one.
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        if (onBack) onBack();
+        if (onBack && !isPulledDown(event)) onBack();
         else void leave();
       }}
       onClose={(event) => {
