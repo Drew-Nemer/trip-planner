@@ -95,7 +95,7 @@ function isBreak(before: string, after: string): boolean {
   if (/[,;]\s*$/.test(before)) return false;
   const last = before.toLowerCase().match(/[\p{L}']+$/u)?.[0] ?? "";
   if (last === "and") {
-    // "Get to the lodge and prepare for dinner": the way there ends there.
+    // "Go up to the room and get ready for the opera": the way there ends there.
     const way = before.replace(/\s+and$/i, "").trim();
     return THEN_READY.test(` ${after}`) && GOING.test(way) && isWhole(way);
   }

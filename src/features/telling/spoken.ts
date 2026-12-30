@@ -1,4 +1,5 @@
 /** Makes what was said out loud read like what would have been typed. */
+import { PLACE_TO_SLEEP } from "@/features/add-plan/shorten";
 
 const HOURS =
   "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve".split("|");
@@ -97,9 +98,16 @@ const MAYBE = /^(?:might|maybe|may|probably|possibly|perhaps)\s+/i;
 /** "Go home" and "take off" are plans as they stand. */
 const MEANING_TO =
   /^(?:going to|gonna|want(?:ing)? to|wanna|(?:like|love|need|have|got) to|planning (?:to|on)|hoping to|supposed to|trying to|thinking (?:of|about))\s+/i;
-/** "Have a massage" is a massage, but "go home" is what it says. */
-const DOING =
-  /^(?:(?:going|go|heading|headed|head)(?: out)? (?:to|for|on)|having|have|getting|get|got|grabbing|grab|doing|do|taking|take|going|go|hitting|hit|eating|eat)\s+(?!(?:at|back|down|home|in|off|out|ready|to|up)\b)/i;
+/**
+ * "Have a massage" is a massage, but "go home" is what it says, and "go to the
+ * cabin" is the way there and no second cabin.
+ */
+const DOING = new RegExp(
+  `^(?!(?:going|go|heading|headed|head)(?: out)? to (?:(?:the|our|my) )?${PLACE_TO_SLEEP}\\b)`.concat(
+    String.raw`(?:(?:going|go|heading|headed|head)(?: out)? (?:to|for|on)|having|have|getting|get|got|grabbing|grab|doing|do|taking|take|going|go|hitting|hit|eating|eat)\s+(?!(?:at|back|changed|down|dressed|going|home|in|off|out|ready|started|to|up)\b)`,
+  ),
+  "i",
+);
 const ARTICLE = /^(?:[Tt]he|[Aa]n?|[Oo]ur|[Mm]y|[Ss]ome)\s+(?=[a-z])/;
 const SAYS_SO: [RegExp, string][] = [
   // "Saturday is the ski lesson", "check-in is at 4".

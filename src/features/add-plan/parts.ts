@@ -86,11 +86,25 @@ const LOOKS =
 const JUST_A_NAME = /^\p{Lu}[\p{L}'-]*(?<!'s)$/u;
 const PLAYS = /^play(?:ing)? (?!with\b|in\b|at\b|outside\b|on\b)(\S+ \S.*)$/i;
 
+const EXPLORES = /^explor(?:e|ing) (?:around )?(\S.*)$/i;
+const TOWN =
+  /^(?:the )?(?:old |historic )?(?:town|city|village|area|neighbou?rhood|streets|harbou?r|port)$/i;
+const DOWNTOWN = /^(?:down|up|mid)town$/i;
+
+/** "Explore Burlington": a town alone does not say what they do there. */
+function sightseeing(said: string): string | null {
+  const [, where = ""] = said.match(EXPLORES) ?? [];
+  if (DOWNTOWN.test(where)) return `Sightseeing ${where.toLowerCase()}`;
+  const isTown = TOWN.test(where) || JUST_A_NAME.test(where);
+  return isTown ? `Sightseeing in ${where}` : null;
+}
+
 /** "Visit the cheese factory" is the cheese factory. Null for all else. */
 export function lookedAt(said: string): string | null {
+  const town = sightseeing(said);
+  if (town) return town;
   const thing = said.match(LOOKS)?.[1] ?? said.match(PLAYS)?.[1];
   if (!thing || TOO_LITTLE.test(thing) || JUST_A_NAME.test(thing)) return null;
-  // "Explore downtown", and one more word that says where.
   if (/^explor/i.test(said) && !/\s/.test(thing)) return null;
   return thing;
 }

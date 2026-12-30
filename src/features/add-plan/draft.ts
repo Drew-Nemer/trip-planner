@@ -310,7 +310,7 @@ export function readDraft(
 /** "Afternoon tea" is a name, and says when all the same. */
 const PART_FIRST = /^(morning|afternoon|evening)\s/i;
 
-/** "2:40 PM" in minutes. A bare 2 is the afternoon, as anywhere else. */
+/** "4:10 PM" in minutes. A bare 2 is the afternoon, as anywhere else. */
 function arrivesAt(clock: string | null): number | null {
   const read = clock ? parseQuickActivity(`Ride at ${clock}`) : null;
   return read?.start_time ? toMinutes(read.start_time) : null;
