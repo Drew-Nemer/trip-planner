@@ -4,19 +4,11 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { QuickAdd } from "@/components/quick-add";
 import { SheetPanel } from "@/components/sheet";
 import { lastThing } from "@/features/packing/last-thing";
+import { SOUVENIRS } from "@/features/packing/souvenirs";
 import { AddedRow, type BagToPutIn } from "./added-row";
 import type { CheckedThing } from "./check";
 import { Chips } from "./chips";
 
-/** What people mostly bring back, for one tap. */
-const SOUVENIRS = [
-  "Mug",
-  "Magnet",
-  "Postcard",
-  "Chocolates",
-  "T-shirt",
-  "Ornament",
-];
 /** As many of her own things as fit on a line or two. */
 const MOST_FOUND = 5;
 
