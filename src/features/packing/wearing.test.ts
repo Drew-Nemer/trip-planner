@@ -134,12 +134,16 @@ describe("what is worn on the way there", () => {
 
 describe("isWearing", () => {
   const worn = new Set(["parka"]);
-  const parka = { id: "parka", packed: false, bag_id: null };
+  const parka = { id: "parka", quantity: 1, packed: false, bag_id: null };
 
   it("holds until the thing is packed or meant for a bag", () => {
     expect(isWearing(parka, worn)).toBe(true);
     expect(isWearing({ ...parka, packed: true }, worn)).toBe(false);
     expect(isWearing({ ...parka, bag_id: "duffel" }, worn)).toBe(false);
     expect(isWearing({ ...parka, id: "dress" }, worn)).toBe(false);
+  });
+
+  it("leaves two of a thing to pack: nobody wears both", () => {
+    expect(isWearing({ ...parka, quantity: 2 }, worn)).toBe(false);
   });
 });
