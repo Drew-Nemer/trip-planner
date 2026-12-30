@@ -76,6 +76,8 @@ export type Typing = {
   choices: Person[];
   /** Adds what is typed, or this in place of its last piece. */
   add: (instead?: string, how?: { shared?: boolean }) => void;
+  /** Empties the line for a found thing, and adds what stands before it. */
+  addBefore: () => void;
   /** Saves more things for someone, each where such things go. */
   put: (who: string | null, text: string) => Promise<string[]>;
   /** What was added last, for a screen reader. */
@@ -125,6 +127,8 @@ export function useTyping(
   const who = picked?.at === place ? picked.who : (owner ?? shown ?? "");
 
   const { before, typed } = lastThing(value);
+  // Without a number that belongs to the last one: "boots, 3 socks".
+  const earlier = before.replace(/[^,;\n]*$/, "");
   const words = typed.trim();
   const finding = open && words.length >= ENOUGH ? words : null;
   const listed = new Set(items.map((item) => nameKey(item.name)));
@@ -162,8 +166,15 @@ export function useTyping(
     addThings(spaceKey, tripId, whose, toSave(parts), leg);
   const sorted = (text: string) => byPlace(parseQuickAdd(text), placeFor);
 
-  function add(instead?: string, { shared = false } = {}) {
-    const text = (instead === undefined ? value : before + instead).trim();
+  function add(instead?: string, how?: { shared?: boolean }) {
+    addLine(instead === undefined ? value : before + instead, how);
+  }
+  function addBefore() {
+    setValue("");
+    addLine(earlier);
+  }
+  function addLine(line: string, { shared = false } = {}) {
+    const text = line.trim();
     const parts = sorted(text);
     if (parts.length === 0) return;
     flyIntoBag(TYPED);
@@ -253,8 +264,10 @@ export function useTyping(
     open,
     start,
     stop: () => {
-      // Someone who typed a new thing and taps Done meant to add it.
-      if (value.trim() && found.length === 0) add();
+      // Someone who typed a new thing and taps Done meant to add it. One that
+      // was found is there already, and only what stands before it is new.
+      if (found.length === 0) add();
+      else addBefore();
       setValue("");
       setSent(undefined);
       setOpen(false);
@@ -265,9 +278,7 @@ export function useTyping(
     setValue,
     isSlow: useLasting(isSaving, SLOW_MS),
     thing: thing?.name ?? null,
-    before: parseQuickAdd(before.replace(/[^,;\n]*$/, "")).map(
-      ({ name }) => name,
-    ),
+    before: parseQuickAdd(earlier).map(({ name }) => name),
     finding,
     found,
     offers,
@@ -286,6 +297,7 @@ export function useTyping(
     },
     choices: owner || people.length < 2 ? [] : people,
     add,
+    addBefore,
     put: (whose, text) => save(whose, sorted(text)),
     added,
   };
