@@ -689,13 +689,10 @@ export function TripPath({
       byHand.current = null;
       const box = scroller.current;
       if (!box) return;
-      if (how === "jump" || calm) {
-        box.scrollTop = top;
-        return;
-      }
-      glide(box, top, (step) => {
+      const next = (step: () => void) => {
         gliding.current = requestAnimationFrame(step);
-      });
+      };
+      glide(box, top, next, calm ? "jump" : how);
     },
     [calm],
   );
