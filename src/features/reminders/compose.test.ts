@@ -315,7 +315,11 @@ describe("a trip that starts with a drive", () => {
     start_time: "11:30:00",
     day: "2026-12-28",
   });
-  const fromDrive = { from: "Drive to the mountains", travelMinutes: 5 };
+  const fromDrive = {
+    from: "Drive to the mountains",
+    fromId: "drive",
+    travelMinutes: 5,
+  };
   const timings = {
     inn: leaving("14:35", fromDrive),
     lunch: leaving("11:15", fromDrive),
@@ -340,6 +344,15 @@ describe("a trip that starts with a drive", () => {
     const long = { ...drive, travel_minutes: 200, location: "Stowe, VT" };
     const [leave] = compose(facts([long], {}));
     expect(leave.body).toBe("You get there around 12:50 PM. To Stowe, VT.");
+  });
+
+  it("never takes the hour they arrive for the hour they leave", () => {
+    for (const title of ["Arrive in Stowe", "Coach arrives in Dorset"]) {
+      const trip = facts([{ ...drive, title }], {});
+      expect(composeReminders(trip, null).map(({ kind }) => kind)).toEqual([
+        "evening",
+      ]);
+    }
   });
 
   it("does not speak of the next plan while they are still driving", () => {

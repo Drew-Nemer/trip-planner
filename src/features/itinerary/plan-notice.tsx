@@ -43,14 +43,29 @@ function openPanel(): Element | null {
   return [...document.querySelectorAll("dialog[open]")].at(-1) ?? null;
 }
 
+/** How far down a panel its buttons in the corner reach: the X, the dots. */
+const CORNER = 66;
+
+/**
+ * Moves the notice under the buttons at the top of the panel, unless there is
+ * room for it above the panel. A computer has its panel at the side.
+ */
+function clearCorner(strip: HTMLElement, panel: Element) {
+  strip.style.top = "";
+  if (window.matchMedia("(min-width: 64rem)").matches) return;
+  const { top } = panel.getBoundingClientRect();
+  if (strip.getBoundingClientRect().bottom <= top) return;
+  strip.style.top = `${top + CORNER}px`;
+}
+
 /**
  * Wraps the Plan page and shows its "done, undo?" notice, the same strip the
  * packing page uses. It sits above the days, so it stays put when a plan
  * moves from one day to another.
  *
  * An open panel covers the page and mutes everything behind it. While there
- * is one the notice joins it, at the top of the screen where it hides nothing
- * of the panel, and it goes back to the page when the panel closes.
+ * is one the notice joins it, above the panel or right under the buttons in
+ * its corner, and it goes back to the page when the panel closes.
  */
 export function PlanNotices({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -135,8 +150,16 @@ export function PlanNotices({ children }: { children: ReactNode }) {
             popover="manual"
             ref={(node) => {
               // The panel can go in the same moment, and the strip with it.
-              if (!node?.isConnected || node.matches(":popover-open")) return;
-              node.showPopover?.();
+              if (!node?.isConnected) return;
+              if (!node.matches(":popover-open")) node.showPopover?.();
+              const watch = new ResizeObserver(() => {
+                // A plan that leaves the page takes its open panel along
+                // without closing it. The notice and its Undo stay.
+                if (panel.isConnected) clearCorner(node, panel);
+                else setPanel(openPanel());
+              });
+              watch.observe(panel);
+              return () => watch.disconnect();
             }}
             className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-auto m-0 hidden w-full flex-col items-center border-0 bg-transparent px-4 open:flex"
           >

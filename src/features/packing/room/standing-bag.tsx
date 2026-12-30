@@ -3,12 +3,14 @@ import { DragPiece, RollingNumber } from "@/components/kit/motion";
 import type { Bag } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { SMALL_BAG } from "../drop";
+import { usePacking } from "../selection";
 import { BagPicture, standingHeight } from "./bag-picture";
 import styles from "./room.module.css";
 
 /**
  * A bag standing on the bed in its own color, with its name, how much is in
- * it and whose it is. A tap opens it.
+ * it and whose it is. A tap opens it, or answers "Which bag?" while that is
+ * asked.
  */
 export function StandingBag({
   bag,
@@ -33,6 +35,8 @@ export function StandingBag({
   movable?: boolean;
   onClick: () => void;
 }) {
+  const { asking, answer } = usePacking();
+  const onTap = asking ? () => answer(bag.id) : onClick;
   const inside =
     total === 0
       ? "nothing in it yet"
@@ -75,12 +79,12 @@ export function StandingBag({
       id={bag.id}
       type={SMALL_BAG}
       lift="hold"
-      onActivate={onClick}
+      onActivate={onTap}
     >
       {looks}
     </DragPiece>
   ) : (
-    <button {...shared} type="button" onClick={onClick}>
+    <button {...shared} type="button" onClick={onTap}>
       {looks}
     </button>
   );

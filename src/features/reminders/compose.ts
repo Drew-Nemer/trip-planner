@@ -5,6 +5,7 @@ import { type Leaving, leavingsOf } from "@/features/leaving/leavings";
 import { walksOutIn } from "@/features/leaving/worn";
 import { firstOf } from "@/features/now/where";
 import { type OutfitView, shownPieces } from "@/features/outfits/queries";
+import { hourOf } from "@/features/travel/arrival";
 import { isTheJourney, type PlanTiming } from "@/features/travel/timing";
 import { ownDays } from "@/features/who-goes/own-day";
 import type {
@@ -84,7 +85,7 @@ const ON_THE_ROAD_MIN = 180;
 function isOnTheWay(plan: Activity, ride: Activity, leaveBy: string): boolean {
   if (plan.leave_at) return false;
   if (plan.category === "lodging") return true;
-  const start = ride.start_time ?? leaveBy;
+  const start = hourOf(ride) ?? leaveBy;
   const arrival =
     arrivalOf(ride) ??
     arrivalOf({ ...ride, travel_minutes: ON_THE_ROAD_MIN }) ??
@@ -127,7 +128,7 @@ export function composeReminders(
         (other) =>
           other.category === "travel" &&
           other.day === plan.day &&
-          other.title === timing?.from &&
+          other.id === timing?.fromId &&
           other.id !== plan.id &&
           !isReturn(other),
       );

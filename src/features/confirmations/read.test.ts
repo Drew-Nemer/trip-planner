@@ -892,3 +892,46 @@ Confirmation: BF-20418`);
     expect(found[0].title).not.toMatch(/flight 2$/i);
   });
 });
+
+describe("a coach line that labels its times", () => {
+  const plansOf = (text: string) => read(text)?.plans ?? [];
+  const ticket = `Your booking is confirmed
+Example Coach Lines
+Booking reference: EXC4821
+Boston South Station to Stowe
+Friday, January 1, 2027
+Departs 2:40 PM
+Arrives 6:15 PM
+Tickets: 1 adult`;
+
+  it("reads when it leaves, when it gets in and between where", () => {
+    const [bus] = plansOf(ticket);
+    expect(bus).toMatchObject({
+      title: "Bus to Stowe",
+      category: "travel",
+      day: "2027-01-01",
+      start_time: "14:40",
+      end_time: "18:15",
+      location: "Boston South Station",
+      confirmation: "EXC4821",
+    });
+  });
+
+  it("reads the way back as a second one", () => {
+    const plans = plansOf(`Your bus tickets
+Booking reference: EXC4821
+Outbound: Boston to Stowe
+Friday, January 1, 2027
+Departure: 2:40 PM
+Arrival: 6:15 PM
+Return: Stowe to Boston
+Sunday, January 3, 2027
+Departure: 3:00 PM
+Arrival: 6:40 PM
+Total $96.00`);
+    expect(plans).toMatchObject([
+      { title: "Bus to Stowe", day: "2027-01-01", start_time: "14:40" },
+      { title: "Bus to Boston", day: "2027-01-03", end_time: "18:40" },
+    ]);
+  });
+});

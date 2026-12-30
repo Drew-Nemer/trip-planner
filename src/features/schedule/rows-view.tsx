@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { type CSSProperties, useLayoutEffect } from "react";
 import { Stands } from "@/features/day-list/stands";
-import { ToLook } from "@/features/outfits/to-look";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
@@ -15,7 +14,7 @@ import type { CalendarDay, CalendarPlace } from "./calendar-plan";
 import { whenIs } from "./columns";
 import { isDark } from "./hours";
 import { MissingLook, MissingStay } from "./missing";
-import { PlanGoers, PlanMark, sayPlan } from "./plan-block";
+import { PlanGoers, PlanMark } from "./plan-block";
 import {
   isInRow,
   namesOf,
@@ -25,6 +24,7 @@ import {
   signSpot,
   xAt,
 } from "./rows";
+import { sayPlan } from "./say-plan";
 import { useWindowSize } from "./use-screen";
 
 /** The dashed "Plan" of an empty day, on a phone and on a computer. */
@@ -184,17 +184,25 @@ function Row({
                     <Image src={plan.picture.image} alt="" unoptimized />
                   </span>
                 ))}
+              {/* On a phone all of a row leads to its day, whoever stands on
+                  it too: they are too small there to be a place of their own. */}
               {worn.length > 0 &&
-                (plan ? (
-                  <ToLook
-                    plan={plan}
-                    worn={plan.worn}
-                    label={`See the look for ${plan.short}`}
+                (!isWide ? (
+                  <span
+                    className={`${styles.rowStands} pointer-events-none`}
+                    style={{ left }}
+                  >
+                    <Stands outfits={worn} className={styles.rowFigure} />
+                  </span>
+                ) : plan ? (
+                  <OpenPlan
+                    id={plan.id}
+                    isExtra
                     className={styles.rowStands}
                     style={{ left }}
                   >
                     <Stands outfits={worn} className={styles.rowFigure} />
-                  </ToLook>
+                  </OpenPlan>
                 ) : (
                   stand && (
                     <Link
@@ -211,6 +219,7 @@ function Row({
                 <MissingLook
                   plan={plan}
                   isUrgent={isUrgent(day.day)}
+                  isPicture={!isWide}
                   className={styles.rowStands}
                   style={{ left: left + (figures - 1) * 19 }}
                 />

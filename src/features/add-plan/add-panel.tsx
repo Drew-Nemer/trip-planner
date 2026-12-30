@@ -18,12 +18,15 @@ import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { saved, whyNotSaved, withSignal } from "@/components/save-failed";
 import { useGoOn, useSending } from "@/components/use-kept";
+import { useKeysFirst } from "@/components/use-keys-first";
 import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
+import { countShown, hasSeen, markSeen } from "@/features/guide/seen";
 import { pictureIn } from "@/features/photos/copied";
 import { mapLinkIn } from "@/features/places/map-link";
+import { withItsPlan } from "@/features/still-open/unbooked";
 import { type Hearing, hear } from "@/features/telling/actions";
 import {
   inFullFor,
@@ -33,14 +36,26 @@ import {
 } from "@/features/telling/by-rules";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { takeBack } from "./actions";
+import { AddConfirmation } from "./add-confirmation";
 import styles from "./add-panel.module.css";
-import { type Adds, type Asked, HostContext, useStartAdding } from "./adding";
+import { savedBookings } from "./added-bookings";
+import {
+  type Adds,
+  type Asked,
+  type Asks,
+  HostContext,
+  useStartAdding,
+} from "./adding";
 import { AddsRow } from "./adds-row";
 import { fromClipboard } from "./clipboard";
+import { FirstQuestion } from "./first-question";
+import type { OnTrip } from "./in-trip";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
+import { changeToSay } from "./say-change";
+import { isHalfSaid } from "./shorten";
+import type { StayToFill } from "./stay-to-fill";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
 import { type PackingTo, usePackWay } from "./use-pack-way";
@@ -59,6 +74,8 @@ const CheckList = dynamic(() =>
   import("@/features/telling/check-list").then((module) => module.CheckList),
 );
 
+/** That the line also changes plans, as `guide/seen.ts` remembers it. */
+const CAN_CHANGE = "change-in-words";
 /** How long something can be taken back. */
 const UNDO_MS = 10_000;
 /** From this many letters on, the line needs a smaller size to show them. */
@@ -76,6 +93,14 @@ const PICTURE_NOT_READ =
 const FROM_PICTURE = "Read from your picture. Check the day, time and number.";
 const NOTHING_HEARD = "None of that was clear. Try it in other words.";
 
+/** What brings back the four kinds while there are words in the line. */
+const NOT_THAT: Record<Adds, string> = {
+  plan: "Not a plan?",
+  look: "Not a look?",
+  pack: "Not to pack?",
+  todo: "Not a to-do?",
+};
+
 /** The four things are added from one line, however it was typed or said. */
 const oneLine = (text: string) =>
   text.replace(/\s*\n\s*$/, "").replace(/\s*\n\s*/g, ", ");
@@ -88,10 +113,16 @@ export type AddingTo = PackingTo & {
   plans: Dressable[];
   /** The plans with an address, and where they sleep. */
   placed: Activity[];
+  /** The plans that have no booking yet, which one that is read may be for. */
+  waiting: Activity[];
+  /** What there is already, for what a line leaves out. */
+  onTrip: OnTrip[];
   home: string | null;
   nowOnServer: Stamp | null;
   /** Another way to bring bookings in, where it is set up. */
   mail: ReactNode;
+  /** Whether one booking can be looked for in her email. */
+  canReadMail: boolean;
 };
 
 /** What went wrong, something to look at, or the answer to what was asked. */
@@ -115,6 +146,7 @@ export function AddPanel(to: AddingTo) {
   const { asked, close, show } = useContext(HostContext);
   const now = useNow(to.nowOnServer);
   const today = now?.today ?? days[0];
+  const isNewTrip = to.plans.length + to.placed.length === 0;
 
   const [adds, setAdds] = useState<Adds>("plan");
   const [text, setText] = useState("");
@@ -124,11 +156,19 @@ export function AddPanel(to: AddingTo) {
    */
   const [left, setLeft] = useState<Lines | null>(null);
   const [near, setNear] = useState(days[0]);
+  /** The question it was opened with, until something is sent. */
+  const [asking, setAsking] = useState<Asks | null>(null);
+  /** A change to say, the first few times she comes to add something. */
+  const [sayChange, setSayChange] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [several, setSeveral] = useState<Pasted | null>(null);
   const [hearing, setHearing] = useState<Hearing | null>(null);
   const [holdToPaste, setHoldToPaste] = useState(false);
+  /** The four kinds are shown again, with words in the line. */
+  const [isSwitching, setSwitching] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
+  /** The booked stay that was just added, until its confirmation is too. */
+  const [toFill, setToFill] = useState<StayToFill | null>(null);
   const [isSaving, startSaving] = useTransition();
   const isSlow = useLasting(isSaving, SLOW_MS);
   const [isListening, startListening] = useTransition();
@@ -142,9 +182,17 @@ export function AddPanel(to: AddingTo) {
   // The line itself keeps every letter as it came in: changing it under a
   // phone that is taking dictation makes it stop, or say things twice.
   const typedLine = oneLine(text);
+  /** Words that sound like several plans, and are one after all. */
+  const [asOne, setAsOne] = useState<string | null>(null);
+  /** More than one plan, or something to change or tick: a list comes first. */
+  const isTold = useMemo(
+    () => adds !== "todo" && text !== asOne && isTelling(text, adds, around),
+    [adds, text, asOne, around],
+  );
   const plan = usePlanWay({
     ...to,
     text: typedLine,
+    isTold,
     around,
     onName: setText,
   });
@@ -163,11 +211,6 @@ export function AddPanel(to: AddingTo) {
     todo: useTodoWay({ spaceKey, tripId, text: typedLine, days, today }),
   };
   const way = ways[adds];
-  /** More than one plan, or something to change or tick: a list comes first. */
-  const isTold = useMemo(
-    () => adds !== "todo" && isTelling(text, adds, around),
-    [adds, text, around],
-  );
   const isAsked = useMemo(
     () => isTold && isAsking(text, around),
     [isTold, text, around],
@@ -176,7 +219,19 @@ export function AddPanel(to: AddingTo) {
   const answered =
     note && typeof note !== "string" && "asked" in note ? note.asked : null;
   const isTalk = isTold || answered !== null;
+  /** Add was tapped, and her words leave something open. */
+  const [isSettling, setSettling] = useState(false);
+  const question =
+    isSettling && adds === "plan" && !isAsked && !isListening
+      ? plan.question
+      : null;
   const canAdd = way.needsNoWords || text.trim() !== "";
+  let hint: string | null = null;
+  if (asking) hint = `Like “${asking.example}”, in your own words.`;
+  else if (isNewTrip) hint = "In your own words: what, which day, what time.";
+  else if (sayChange && !done) hint = `Or change a plan: “${sayChange}”`;
+  // It makes room for the next plan as soon as she starts on it.
+  const isFilling = toFill !== null && adds === "plan" && text === "";
 
   // Set up afresh each time it is opened, before it is drawn.
   const [opened, setOpened] = useState<Asked | null>(null);
@@ -192,10 +247,19 @@ export function AddPanel(to: AddingTo) {
       setText(words);
       setAdds(asked.adds);
       setNear(on ?? days[0]);
+      setAsking(asked.asks ?? null);
+      // Not where a time or a kind was tapped: that is to be a new plan.
+      const isOpenEnded = !(asked.asks || asked.gap || asked.kind);
+      setSayChange(
+        isOpenEnded && !hasSeen(CAN_CHANGE)
+          ? changeToSay(to.onTrip, days)
+          : null,
+      );
       setNote(null);
       // The trip may be another by now, and the words are still in the line.
       setHearing(null);
       setHoldToPaste(false);
+      setSettling(false);
       plan.open(asked, words === "");
       pack.open(asked);
     }
@@ -208,6 +272,9 @@ export function AddPanel(to: AddingTo) {
       told: !isOpen,
     });
   }, [tripId, left, adds, text, isOpen]);
+  useEffect(() => {
+    if (isOpen && sayChange) countShown(CAN_CHANGE);
+  }, [isOpen, sayChange]);
   const startAdding = useStartAdding();
   useGoOn(linesOf(tripId), (_, kept) => {
     // Open, the words are in plain sight.
@@ -238,6 +305,7 @@ export function AddPanel(to: AddingTo) {
 
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog, isOpen);
+  const keys = useKeysFirst();
   // In the same moment as the tap, or a phone won't bring its keyboard up.
   const isPlacing = plan.where !== null;
   useEffect(() => {
@@ -272,6 +340,13 @@ export function AddPanel(to: AddingTo) {
 
   function add(words?: string) {
     if (words === undefined && !canAdd) return line.current?.focus();
+    // A second tap on Done is no answer.
+    if (words === undefined && question) return;
+    // The Done key ends a dictation as well, and "Go to" is no plan yet.
+    if (words === undefined && adds === "plan" && isHalfSaid(typedLine)) {
+      setNote({ hint: `“${typedLine.trim()}” what? Say or type the rest.` });
+      return line.current?.focus();
+    }
     const typed = words ?? text;
     if (words !== undefined) setText(words);
     setSending({ typed });
@@ -304,6 +379,9 @@ export function AddPanel(to: AddingTo) {
         if (line.current && line.current.value !== text) return;
         // The line stays in sight until the list is fetched.
         if (heard.heard.length > 0) {
+          const isChange = ({ may }: (typeof heard.heard)[number]) =>
+            may.some((step) => step.do === "change");
+          if (heard.heard.some(isChange)) markSeen(CAN_CHANGE);
           return startTransition(() => setHearing(heard));
         }
         const why = new Set(heard.rest.flatMap((one) => one.why ?? []));
@@ -323,6 +401,8 @@ export function AddPanel(to: AddingTo) {
   }
 
   function send() {
+    if (adds === "plan" && !isAsked && plan.question) return setSettling(true);
+    setSettling(false);
     if (isTold) return listen();
     const typed = text;
     const saving = way.save;
@@ -331,6 +411,7 @@ export function AddPanel(to: AddingTo) {
     if (plan.shown && days.includes(plan.shown.day)) setNear(plan.shown.day);
     setText("");
     setNote(null);
+    setAsking(null);
     startSaving(async () => {
       const made: { did: Saved | null } = { did: null };
       const worked = await sendLine(
@@ -350,6 +431,7 @@ export function AddPanel(to: AddingTo) {
       if (!worked) return;
       if (made.did) {
         setDone({ ...made.did, adds, typed, bringBack });
+        setToFill(made.did.stay ?? null);
       } else {
         // It went on to a look, which may be on this very page.
         dialog.current?.close();
@@ -360,6 +442,7 @@ export function AddPanel(to: AddingTo) {
 
   function undo({ undo: back, ...it }: Done, isPanelOpen: boolean) {
     setDone(null);
+    setToFill(null);
     // Undo itself goes away, and the words come back to be changed.
     if (isPanelOpen) line.current?.focus();
     startSaving(async () => {
@@ -460,29 +543,27 @@ export function AddPanel(to: AddingTo) {
           });
         }
         setDone(null);
+        setToFill(null);
       }}
+      onPointerDownCapture={keys.look}
       onClick={(event) => {
         // A click on the dialog itself is a click beside the card.
-        if (event.target === dialog.current) dialog.current?.close();
+        if (event.target !== dialog.current || keys.wereUp()) return;
+        dialog.current?.close();
       }}
     >
       <div className={styles.card}>
         {several?.several && adds === "plan" ? (
           <SeveralBookings
-            bookings={several.several}
+            bookings={several.several.map((read) =>
+              withItsPlan(to.waiting, read),
+            )}
             note={several.note}
             days={days}
             onAdd={async (plans) => {
-              const { added } = await addReadPlans(spaceKey, tripId, plans);
+              const did = await addReadPlans(spaceKey, tripId, plans);
               setDone({
-                words:
-                  added.length === 0
-                    ? "Those were on your plan already"
-                    : `${added.length} ${added.length === 1 ? "plan is" : "plans are"} on your trip`,
-                undo: added.length
-                  ? () =>
-                      takeBack(spaceKey, tripId, { did: "added", ids: added })
-                  : undefined,
+                ...savedBookings(spaceKey, tripId, did),
                 adds: "plan",
                 typed: "",
                 bringBack: () => {},
@@ -500,7 +581,11 @@ export function AddPanel(to: AddingTo) {
             tripId={tripId}
             placed={to.placed}
             home={to.home}
-            onSaved={(did, left) => {
+            onSaved={(did, left, last) => {
+              if (last) {
+                setNear(last.day);
+                plan.goOnFrom(last);
+              }
               setDone({
                 ...did,
                 adds,
@@ -508,15 +593,30 @@ export function AddPanel(to: AddingTo) {
                 left,
                 bringBack: () => {},
               });
+              setToFill(did.stay ?? null);
               setHearing(null);
               setText(left);
             }}
+            onAsOne={
+              adds === "plan"
+                ? () => {
+                    setHearing(null);
+                    setAsOne(text);
+                    setSending({ typed: text });
+                  }
+                : undefined
+            }
             onLeave={() => setHearing(null)}
           />
         ) : adds === "plan" && plan.where ? (
           plan.where
         ) : (
           <>
+            {adds === "plan" && asking && (
+              <h2 className="px-1 pt-1 text-xl/6 font-extrabold">
+                {asking.title}
+              </h2>
+            )}
             <form
               className={styles.line}
               onSubmit={(event) => {
@@ -541,7 +641,9 @@ export function AddPanel(to: AddingTo) {
                       ? "Hold here and paste"
                       : isSlow
                         ? "Saving…"
-                        : way.example
+                        : adds === "plan" && asking
+                          ? "Type it or say it"
+                          : way.example
                   }
                   autoComplete="off"
                   enterKeyHint="done"
@@ -556,6 +658,8 @@ export function AddPanel(to: AddingTo) {
                   onChange={(event) => {
                     const { value } = event.target;
                     setText(value);
+                    setSwitching(false);
+                    setSettling(false);
                     if (value === "") plan.forget();
                     setNote(null);
                     seen.drop();
@@ -576,7 +680,7 @@ export function AddPanel(to: AddingTo) {
                   }}
                 />
               </div>
-              {canAdd ? (
+              {question ? null : canAdd ? (
                 <button
                   type="submit"
                   className={styles.add}
@@ -615,7 +719,42 @@ export function AddPanel(to: AddingTo) {
                 )
               )}
             </form>
-            {isTalk ? (
+            {isFilling && (
+              <AddConfirmation
+                key={toFill.id}
+                {...{ spaceKey, tripId, days }}
+                canReadMail={to.canReadMail}
+                stay={toFill}
+                onDone={(did) => {
+                  setDone({
+                    ...did,
+                    adds: "plan",
+                    typed: "",
+                    bringBack: () => {},
+                  });
+                  setToFill(null);
+                }}
+                onLeave={() => setToFill(null)}
+              />
+            )}
+            {adds === "plan" && !text && hint && !toFill && (
+              <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
+                {hint}
+              </p>
+            )}
+            {question ? (
+              <FirstQuestion
+                question={question}
+                days={days}
+                near={near}
+                isSeveral={isTold}
+                onAnswer={(picks) => {
+                  if (isTold && picks.day) setNear(picks.day);
+                  plan.answer(picks);
+                  setSending({ typed: text });
+                }}
+              />
+            ) : isTalk ? (
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {isListening
                   ? "Reading…"
@@ -636,17 +775,33 @@ export function AddPanel(to: AddingTo) {
               </p>
             )}
             {note && <NoteLine note={note} />}
-            {!isTalk && way.below}
-            <AddsRow
-              legend="What to add"
-              adds={adds}
-              onPick={(one) => {
-                setAdds(one);
-                setNote(null);
-                line.current?.focus();
-              }}
-            />
-            {adds === "plan" && !text && !isTalk && to.mail}
+            {!isTalk && !question && way.below}
+            {/* It stands right on the keyboard, so it goes away while there
+                are words: a slip there turned a plan into a to-do. */}
+            {question || isFilling ? null : text === "" || isSwitching ? (
+              <AddsRow
+                legend="What to add"
+                adds={adds}
+                onPick={(one) => {
+                  setAdds(one);
+                  setNote(null);
+                  setSwitching(false);
+                  line.current?.focus();
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setSwitching(true);
+                  line.current?.focus();
+                }}
+                className="press min-h-11 cursor-pointer self-start rounded-2xl px-1 text-sm font-semibold text-muted-foreground"
+              >
+                {NOT_THAT[adds]}
+              </button>
+            )}
+            {adds === "plan" && !text && !isTalk && !isFilling && to.mail}
           </>
         )}
         <button

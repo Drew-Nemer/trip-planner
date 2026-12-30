@@ -119,6 +119,20 @@ describe("trackFor", () => {
     ]);
   });
 
+  it("says that it arrives, when the one hour known is that of arriving", () => {
+    const bus = { category: "travel", travel_mode: "bus" } as const;
+    expect(
+      trackFor(
+        plan({ ...bus, title: "Bus arrives in Troy", start_time: "14:40:00" }),
+      ).map(({ label }) => label),
+    ).toEqual(["Arrives"]);
+    expect(
+      trackFor(
+        plan({ ...bus, title: "Bus to Troy", start_time: "14:40:00" }),
+      ).map(({ label }) => label),
+    ).toEqual(["Departs"]);
+  });
+
   it("runs a stay from check-in to check-out", () => {
     const stay = plan({
       title: "Trapp Family Lodge",

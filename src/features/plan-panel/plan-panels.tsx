@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { gmailClient } from "@/features/gmail/google";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary } from "@/features/itinerary/days";
 import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
@@ -16,6 +17,8 @@ import { listPhotos } from "@/features/photos/store";
 import { landOn, landsOf, sceneOfPlan } from "@/features/pictures/lands";
 import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
+import { allStillOpen } from "@/features/still-open/open";
+import { StillOpenPlans } from "@/features/still-open/still-open-plans";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import { getConditions } from "@/features/travel/conditions";
@@ -86,6 +89,7 @@ export async function PlanPanels({
   const legs = layOutRoute(stops, days);
 
   const lands = landsOf({ trip, stops, plans: activities });
+  const open = allStillOpen(findings, activities);
 
   const plans: OpenablePlan[] = itinerary.flatMap(
     ({ day, activities: onDay }, at) => {
@@ -113,15 +117,18 @@ export async function PlanPanels({
         return way && { way, ends: !goesOn };
       };
       return onDay.map((activity, index) => {
-        const before =
-          onDay
-            .slice(0, index)
-            .findLast(
-              (other) =>
-                (other.location || other.arrives_at) &&
-                other.status !== "idea" &&
-                other.status !== "skipped",
-            ) ?? slept;
+        const timing = timings.get(activity.id);
+        // The way starts where its minutes and miles are counted from.
+        const before = timing?.fromId
+          ? activities.find(({ id }) => id === timing.fromId)
+          : (onDay
+              .slice(0, index)
+              .findLast(
+                (other) =>
+                  (other.location || other.arrives_at) &&
+                  other.status !== "idea" &&
+                  other.status !== "skipped",
+              ) ?? slept);
         const later = itinerary.filter(
           (night) =>
             night.day > day &&
@@ -129,7 +136,7 @@ export async function PlanPanels({
         );
         return {
           activity,
-          timing: timings.get(activity.id),
+          timing,
           reaching: isReached(activity)
             ? {
                 departs: departsBy(activity),
@@ -160,6 +167,7 @@ export async function PlanPanels({
           ),
           back: backOf(activity, onDay.slice(index + 1)),
           problem: problemOf(findings, activity.id),
+          open: open[activity.id] ?? null,
           worn: links.activities
             .filter((link) => link.activity_id === activity.id)
             .map((link) => link.outfit_id),
@@ -210,8 +218,9 @@ export async function PlanPanels({
           me={me?.id ?? null}
           home={ground.home?.home ?? null}
           nowOnServer={nowOnServer}
+          canReadMail={gmailClient() !== null}
         >
-          {children}
+          <StillOpenPlans open={open}>{children}</StillOpenPlans>
         </PanelHost>
       </PlanNotices>
     </OwnPhotos>

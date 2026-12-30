@@ -20,6 +20,23 @@ const isPlaced = (plan: Activity | undefined): plan is Placed =>
 /** Whether there is a place to show on a map. */
 export const hasMap = (plan: OpenablePlan) => isPlaced(plan.activity);
 
+/** The way to a plan, opened in a maps app. */
+export const linkThere = (
+  to: string,
+  from: string | null,
+  plan: Activity,
+  tripMode: TravelMode,
+  minutes: number | null | undefined,
+) =>
+  directionsLink(
+    from,
+    to,
+    // Walking is only doubted where nobody picked it for this plan.
+    plan.travel_mode === "walk"
+      ? "walk"
+      : onMap(reachedBy(plan, tripMode), minutes),
+  );
+
 const shortName = (plan: Activity) =>
   plan.category === "lodging" ? stayName(plan.title) : plan.title;
 
@@ -86,13 +103,12 @@ export function PlanMap({
   const to = findOnMap ?? `${activity.lat},${activity.lon}`;
   const way = over
     ? mapLink(to)
-    : directionsLink(
-        day === today ? null : (from?.findOnMap ?? null),
+    : linkThere(
         to,
-        // Walking is only doubted where nobody picked it for this plan.
-        activity.travel_mode === "walk"
-          ? "walk"
-          : onMap(reachedBy(activity, tripMode), takes),
+        day === today ? null : (from?.findOnMap ?? null),
+        activity,
+        tripMode,
+        takes,
       );
   const minutes = takes ? `, ${formatDrive(takes)}` : "";
   return (
@@ -144,19 +160,19 @@ export function PlanMap({
           </span>
         </span>
       ))}
+      {/* Only this leaves the app: a tap on the map itself, or the end of a
+          swipe, must not. */}
       <a
         href={way}
         target="_blank"
         rel="noreferrer"
         aria-label={`${over ? "Open the map at" : "Directions to"} ${shortName(activity)}${over ? "" : minutes}`}
-        className="absolute inset-0"
+        className="absolute bottom-0 left-0 p-3"
       >
-        {!over && (
-          <span className="absolute bottom-3 left-3 flex h-[38px] items-center gap-1.75 rounded-[13px] bg-[#111114] pr-3.5 pl-2.75 text-sm font-extrabold text-white">
-            <Route className="size-[18px]" strokeWidth={2.2} aria-hidden />
-            Directions{minutes}
-          </span>
-        )}
+        <span className="flex h-[38px] items-center gap-1.75 rounded-[13px] bg-[#111114] pr-3.5 pl-2.75 text-sm font-extrabold text-white">
+          <Route className="size-[18px]" strokeWidth={2.2} aria-hidden />
+          {over ? "Open in Maps" : `Directions${minutes}`}
+        </span>
       </a>
       <a
         href="https://www.openstreetmap.org/copyright"

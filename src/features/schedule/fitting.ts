@@ -117,7 +117,7 @@ export type FittedPlan = {
   name: FittedName;
   /** Its picture: above the name, beside it, or left out. */
   mark: "above" | "beside" | null;
-  /** The time it starts, under the name. */
+  /** The time it starts, or its part of the day, under the name. */
   isTimed: boolean;
   /** Whoever wears a look for it stands in it. */
   hasFigure: boolean;
@@ -145,6 +145,9 @@ type PlanRoom = {
 
 type Lead = Pick<Line, "lead">;
 
+/** How large the word under a name is written, at most. */
+const PART = 13;
+
 /** A name with its picture above it, beside it, or without one. */
 function fitWords(
   name: string,
@@ -168,10 +171,19 @@ function fitWords(
     : { mark: "beside", name: beside };
 }
 
-/** What fits in a plan. Its name comes first. */
+/**
+ * What fits in a plan. Its name comes first. Where it stands says when it is,
+ * but not that this is only "Afternoon": so that word comes before its picture.
+ */
 export function fitPlan(
   name: string,
-  { width, figures, isShaded, ...rest }: PlanRoom & Lead,
+  {
+    width,
+    figures,
+    isShaded,
+    part = null,
+    ...rest
+  }: PlanRoom & Lead & { part?: string | null },
 ): FittedPlan {
   const { height, sizes } = rest;
   const reach = ({ name, mark }: Pick<FittedPlan, "name" | "mark">) =>
@@ -187,10 +199,24 @@ export function fitPlan(
   const words = isClear
     ? free
     : fitWords(name, { ...rest, width: width - room });
+  const fitted = { room, hasFigure: figures > 0 };
+  if (part && words.mark !== "above") {
+    const line = { height: height - sizes.time, size: sizes.name };
+    for (const mark of ["beside", null] as const) {
+      const across = width - room - (mark ? sizes.beside : 0);
+      const over = fitName(name, { ...line, width: across, lead: rest.lead });
+      if (
+        over.isWhole &&
+        over.height <= line.height &&
+        wordWidth(part) * PART <= across
+      ) {
+        return { ...fitted, name: over, mark, isTimed: true };
+      }
+    }
+  }
   return {
     ...words,
-    room,
-    hasFigure: figures > 0,
+    ...fitted,
     isTimed:
       words.mark === "above" && height >= reach(words) + sizes.time + AIR,
   };
@@ -207,7 +233,7 @@ export function fitHalf(
     isMissing = false,
     sizes,
   }: PlanRoom & {
-    /** The outline of a missing look has to be there, to be tapped. */
+    /** No look is picked for it: its outline stands there where it can. */
     isMissing?: boolean;
   },
 ): FittedPlan {
@@ -223,14 +249,14 @@ export function fitHalf(
     const lines = Math.min(alone.lines, Math.max(most, 1));
     return { ...plan, name: { ...alone, lines }, hasFigure: true };
   }
-  if (isMissing || (isShaded && left < sizes.halfFigure / 2)) {
+  const isUnderHead = isShaded && left < sizes.halfFigure / 2;
+  if (isMissing || isUnderHead) {
     const beside = fitName(name, { ...line, width: width - sizes.halfRoom });
-    return {
-      ...plan,
-      name: beside,
-      hasFigure: isMissing,
-      room: sizes.halfRoom,
-    };
+    // Nobody reads "Skiin g". The outline goes before a word is broken.
+    const hasFigure = isMissing && !beside.isBroken;
+    if (hasFigure || isUnderHead) {
+      return { ...plan, name: beside, hasFigure, room: sizes.halfRoom };
+    }
   }
   return {
     ...plan,

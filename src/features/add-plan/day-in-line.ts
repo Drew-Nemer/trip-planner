@@ -50,7 +50,9 @@ const MONTHS = [
 ];
 
 const PART = "(?:\\s+(morning|afternoon|evening|night)\\b)?";
-const LEAD = "(?:\\b(?:on|this|next|for)\\s+)?";
+/** "Staying at the Marlowe from Saturday" is called "The Marlowe". */
+const LEAD =
+  "(?:\\b(?:(?:from|starting|beginning)(?:\\s+on)?|on|this|next|for)\\s+)?";
 /** Friday, but not Black Friday and not "Sunday's best". */
 const WEEKDAY = new RegExp(
   `${LEAD}(?<!\\b(?:black|good|fat|ash|palm|easter|super|cyber)\\s)\\b(sun|mon|tues|wednes|thurs|fri|satur)day\\b(?!['’]s)${PART}`,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
 import { parseQuickAdd } from "./quick-add";
-import { findThings, isDraft, readTyped } from "./typing";
+import { findThings, isDraft, nameThings, readTyped } from "./typing";
 
 const SUITCASE = { id: "suitcase", name: "Big suitcase" };
 const TOTE = { id: "tote", name: "Tote" };
@@ -186,5 +186,21 @@ describe("one and many", () => {
       ["Mug", { for: "Mom" }],
     ]);
     expect(here).toEqual([forDad]);
+  });
+});
+
+describe("nameThings", () => {
+  const some = (name: string, quantity = 1) => ({ name, quantity });
+
+  it("names each thing with its number", () => {
+    expect(nameThings([some("Dress")])).toBe("Dress");
+    expect(nameThings([some("Ski socks", 3), some("Hoodies", 2)])).toBe(
+      "Ski socks ×3 and Hoodies ×2",
+    );
+  });
+
+  it("counts the rest of a long list", () => {
+    const many = ["A", "B", "C", "D", "E", "F"].map((name) => some(name));
+    expect(nameThings(many)).toMatch(/^A, B, C, D.* and 2 more$/);
   });
 });

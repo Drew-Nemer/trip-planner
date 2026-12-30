@@ -1,15 +1,15 @@
 "use client";
 
-import { EACH_PERSON } from "@/features/spaces/by-person";
 import suitcase from "@/features/support/pictures/suitcase.webp";
+import { SCENE_BUTTON, SCENE_QUIET } from "@/features/support/scene-page";
 import type { Person } from "@/lib/database.types";
 import { AddBag } from "../add-bag";
 import { usePacking } from "../selection";
-import { StartBasics } from "./adding";
+import { StartBasics, useIdeas } from "./adding";
 import styles from "./room.module.css";
 
 /**
- * A trip without things to pack: two short lines on the quilt and one button,
+ * A trip without things to pack: two short lines on the quilt and one main button,
  * as every page that is still empty. Drawn in design/supporting.
  */
 export function NothingYet({
@@ -21,6 +21,7 @@ export function NothingYet({
   who: string | null;
 }) {
   const { bags } = usePacking();
+  const showIdeas = useIdeas();
   return (
     <div className={styles.nothing}>
       <div className="text-center">
@@ -28,7 +29,7 @@ export function NothingYet({
           Nothing to pack yet
         </h2>
         <p className="mx-auto mt-2 max-w-80 text-base/[1.375rem] font-semibold text-balance md:mt-3 md:max-w-md">
-          Start with what most people bring. The rest can wait.
+          Start below, with a list from your plans and the weather.
         </p>
       </div>
       {bags.length === 0 && (
@@ -43,12 +44,20 @@ export function NothingYet({
         />
       )}
       <div className={styles.ways}>
-        <StartBasics who={who}>
-          {who === EACH_PERSON
-            ? "Start each of you with the basics"
-            : "Start with the basics"}
-        </StartBasics>
-        {bags.length === 0 && <AddBag people={people} quiet />}
+        <button
+          type="button"
+          data-tour="what-to-bring"
+          className={SCENE_BUTTON}
+          onClick={showIdeas}
+        >
+          See what to bring
+        </button>
+        <div className="flex flex-wrap justify-center">
+          <StartBasics who={who} className={SCENE_QUIET}>
+            Just the basics
+          </StartBasics>
+          {bags.length === 0 && <AddBag people={people} quiet />}
+        </div>
       </div>
     </div>
   );

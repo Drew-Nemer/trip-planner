@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanTiming } from "@/features/travel/timing";
-import type { ActivityCategory } from "@/lib/database.types";
+import type { Activity, ActivityCategory } from "@/lib/database.types";
 import {
   eveningWords,
   journeyText,
@@ -56,6 +56,19 @@ describe("whatFor", () => {
     ["Watchtower brunch", "for Watchtower brunch"],
   ])("%s reads %s", (title, said) => {
     expect(whatFor(plan(title))).toBe(said);
+  });
+
+  it.each([
+    ["Coach arrives in Dorset", "for the coach to Dorset"],
+    [
+      "Coach from Boston arrives in Dorset",
+      "for the coach from Boston to Dorset",
+    ],
+    ["Flight arrival", "for the flight"],
+    ["Coach to Dorset", "for the coach to Dorset"],
+    ["Arrive in Dorset", "to arrive in Dorset"],
+  ])("the journey %s reads %s", (title, said) => {
+    expect(whatFor({ title, category: "travel" })).toBe(said);
   });
 });
 
@@ -144,6 +157,55 @@ describe("eveningWords", () => {
     ).toEqual({
       title: "Tomorrow: check out of Pine Lodge by 11 AM",
       body: "Leave by 12 PM for the ski lesson.",
+    });
+  });
+
+  it("asks to check only what somebody can't know yet", () => {
+    const evening = (plan: Partial<Activity>) =>
+      eveningWords({
+        first: {
+          plan: {
+            title: "Breakfast",
+            category: "food",
+            start_time: "07:30",
+            end_time: null,
+            travel_minutes: null,
+            location: null,
+            ...plan,
+          },
+          timing: null,
+          leaveBy: null,
+        },
+        leaving: null,
+        toPack: [],
+      });
+    const alarm = "Set your wake-up alarm in Clock.";
+    expect(evening({}).body).toBe(
+      `${alarm} If it isn’t close by, check the way there tonight.`,
+    );
+    expect(evening({ title: "Wake up", goes_to: "stay" })).toEqual({
+      title: "Tomorrow: wake up at 7:30 AM",
+      body: alarm,
+    });
+    expect(
+      evening({
+        title: "Arrive in Burlington",
+        category: "travel",
+        start_time: "14:40",
+      }),
+    ).toEqual({
+      title: "Tomorrow: arrive in Burlington at 2:40 PM",
+      body: "Check tonight when you have to set off.",
+    });
+    const coach = { category: "travel" as const, start_time: "14:40" };
+    expect(evening({ ...coach, title: "Coach arrives in Dorset" })).toEqual({
+      title: "Tomorrow: coach arrives in Dorset at 2:40 PM",
+      body: "Check tonight when you have to set off.",
+    });
+    const ends = { start_time: null, end_time: "14:40" };
+    expect(evening({ ...coach, ...ends, title: "Coach to Dorset" })).toEqual({
+      title: "Tomorrow: coach to Dorset, arrives 2:40 PM",
+      body: "Check tonight when you have to set off.",
     });
   });
 

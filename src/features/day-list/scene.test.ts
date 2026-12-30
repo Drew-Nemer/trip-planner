@@ -218,6 +218,30 @@ describe("the line that marks now", () => {
     expect(withNow(dressed, at("13:30"))[5]).toMatchObject({ close: false });
   });
 
+  it("stands between plans that only have a part of the day", () => {
+    const part = (key: string, stands: string): BarRow => ({
+      ...bar(key, null),
+      stands: at(stands),
+    });
+    const rows = [
+      { ...line("way", "00:00"), at: null, stands: at("09:00") },
+      part("ride", "09:00"),
+      part("photos", "15:00"),
+      bar("show", "17:00", "18:00"),
+      bar("any time", null),
+    ];
+    const above = (when: string) =>
+      keys(withNow(rows, at(when)))[
+        keys(withNow(rows, at(when))).indexOf("now") + 1
+      ];
+    expect(above("07:15")).toBe("way");
+    expect(above("09:30")).toBe("photos");
+    expect(above("15:05")).toBe("show");
+    expect(above("22:15")).toBe("any time");
+    // The part of the day ends, but nobody said when the plan does.
+    expect(withNow(rows, at("09:30"))[2]).toMatchObject({ left: null });
+  });
+
   it("is there once at any time of day", () => {
     for (let now = 0; now < 24 * 60; now += 7) {
       const rows = withNow(saturday, now);

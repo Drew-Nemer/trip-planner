@@ -4,8 +4,14 @@ import { Undo2, X } from "lucide-react";
 import Image from "next/image";
 import { type ReactNode, useRef, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
+import {
+  type Before,
+  needsTime,
+  standsAt,
+} from "@/features/add-plan/ask-first";
 import type { Around } from "@/features/add-plan/day-in-line";
 import type { Picks } from "@/features/add-plan/draft";
+import { PartAnswers, StayAnswers } from "@/features/add-plan/first-question";
 import { BagChip, type Named, WhoChip } from "@/features/add-plan/other-chips";
 import todoPicture from "@/features/add-plan/pictures/add-to-do.webp";
 import { PlanChips } from "@/features/add-plan/plan-chips";
@@ -15,6 +21,8 @@ import { Drawn } from "@/features/packing/room/drawn";
 import { planObject } from "@/features/plan-panel/track";
 import type { Hearing } from "./actions";
 import {
+  answered,
+  asksDay,
   isOpen,
   leftToSay,
   picked,
@@ -30,6 +38,20 @@ import { answerFor, savedWords, wordsFor } from "./words";
 
 const PROBLEM = "text-[#a3260f]";
 const isAsking = (row: Row) => !row.isLeftOut && isOpen(row);
+
+/** A few plans of one day that are not each at an hour of their own. */
+function canBeOne(rows: Row[]): boolean {
+  if (rows.length < 2 || rows.length > 3) return false;
+  const drafts = rows.map((row) => {
+    const step = stepOf(row);
+    return step?.do === "plan" ? step.draft : null;
+  });
+  const timed = drafts.filter((one) => one?.when && "at" in one.when);
+  return (
+    timed.length < 2 &&
+    drafts.every((one) => one !== null && one.day === drafts[0]?.day)
+  );
+}
 
 /** What a row is about, drawn: the plan's object, the thing, or the to-do. */
 function pictureOf(step: Step): ReactNode {
@@ -98,6 +120,7 @@ export function CheckList({
   people,
   bags,
   onSaved,
+  onAsOne,
   onLeave,
   ...places
 }: Places & {
@@ -106,7 +129,9 @@ export function CheckList({
   people: Named[];
   bags: Named[];
   /** With what was not understood, which stays in the line. */
-  onSaved: (did: Saved, left: string) => void;
+  onSaved: (did: Saved, left: string, last: Before | null) => void;
+  /** It was one plan after all, which is saved as it was said. */
+  onAsOne?: () => void;
   /** Back to the line, as it was. */
   onLeave: () => void;
 }) {
@@ -147,7 +172,14 @@ export function CheckList({
       if (!worked || !made.did) return;
       if ("error" in made.did) return setProblem(made.did.error);
       const words = savedWords(steps, people);
-      onSaved({ words, undo: made.did.undo }, leftToSay(rest));
+      const last = steps.flatMap((one) =>
+        one.do === "plan" && one.draft.day
+          ? { day: one.draft.day, at: standsAt(one.draft.when) }
+          : [],
+      );
+      const { undo, stay } = made.did;
+      const did = { words, undo, stay };
+      onSaved(did, leftToSay(rest), last.at(-1) ?? null);
     });
 
   const asking = placing === null ? null : stepOf(rows[placing]);
@@ -201,7 +233,8 @@ export function CheckList({
               change(at, (one) => ({ ...one, isLeftOut: !one.isLeftOut }))
             }
             onAnswer={(one) => {
-              change(at, (now) => ({ ...now, at: one }));
+              setProblem(null);
+              setRows((now) => answered(now, at, one));
               setOpened(null);
             }}
             onPick={(next) => pick(at, next)}
@@ -242,6 +275,15 @@ export function CheckList({
             </li>
           ))}
         </ul>
+      )}
+      {onAsOne && canBeOne(rows) && (
+        <button
+          type="button"
+          onClick={onAsOne}
+          className="press min-h-11 shrink-0 cursor-pointer rounded-2xl border border-foreground/20 bg-glass-strong px-3.5 text-[0.95rem] font-bold hover:border-foreground/40"
+        >
+          Keep as one plan
+        </button>
       )}
       {problem && (
         <p role="alert" className="as-typed px-1.5 text-sm text-clay">
@@ -299,7 +341,9 @@ function ToldRow({
   const isQuestion = may.length > 1;
   const words = step
     ? wordsFor(step, people)
-    : { title: `“${said}”`, detail: "", problem: "Which one do you mean?" };
+    : asksDay(row)
+      ? { ...wordsFor(may[0], people), detail: "", problem: "Which day?" }
+      : { title: `“${said}”`, detail: "", problem: "Which one do you mean?" };
   const canOpen =
     !isLeftOut && (isQuestion || step?.do === "plan" || step?.do === "pack");
   const showsAnswers = !isLeftOut && isQuestion && (isOpened || !step);
@@ -426,6 +470,12 @@ function ToldRow({
               isBooked={false}
               onPick={onPick}
             />
+          )}
+          {!isOpened && !step.outside && needsTime(step.draft) && (
+            <PartAnswers onPick={onPick} />
+          )}
+          {!step.outside && (
+            <StayAnswers draft={step.draft} days={days} onPick={onPick} />
           )}
           {children(step)}
         </div>

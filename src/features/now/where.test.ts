@@ -224,6 +224,63 @@ describe("plans that say little", () => {
   });
 });
 
+describe("plans for a part of the day", () => {
+  const morning = plan("Sledding", { place_at: 540 });
+  const photos = plan("Photos", { place_at: 900 });
+  const drinks = plan("Drinks", { place_at: 1230 });
+  const party = plan("Snow show", {
+    start_time: "17:00:00",
+    end_time: "18:00:00",
+    travel_minutes: 20,
+  });
+  const day = [drinks, photos, party, morning];
+  /** "Sledding, then Photos", from the plans with no hour alone. */
+  const loosely = (time: string, plans = day) => {
+    const { on, next } = ask(`2027-01-02T${time}`, plans).loose;
+    return [on.map((one) => one.plan.title).join(" + "), next?.title];
+  };
+
+  it.each([
+    ["08:20", "", "Sledding"],
+    ["09:30", "Sledding", "Photos"],
+    ["11:30", "", "Photos"],
+    // The show comes first now, and has an hour.
+    ["15:00", "Photos", undefined],
+    ["17:10", "Photos", "Drinks"],
+    ["17:30", "", "Drinks"],
+    ["22:15", "Drinks", undefined],
+  ])("at %s they are at %j, then %j", (time, on, next) => {
+    expect(loosely(time)).toEqual([on, next]);
+  });
+
+  it("never passes for an hour, or for a time to leave by", () => {
+    const { on, next, later } = ask("2027-01-02T08:20", day);
+    expect(on).toEqual([]);
+    expect(next?.plan).toBe(party);
+    expect(later).toEqual([]);
+    expect(told("2027-01-02T08:20", day)).toBe("free, then Snow show");
+  });
+
+  it("is out of the way once it is time to leave for what has an hour", () => {
+    const tea = plan("Tea", { place_at: 990 });
+    const plans = [party, tea, photos];
+    expect(loosely("16:00", plans)).toEqual(["Photos", "Tea"]);
+    expect(loosely("16:25", plans)).toEqual(["", undefined]);
+  });
+
+  it("leaves the day open until its last part is over", () => {
+    expect(told("2027-01-02T08:20", [morning])).toBe("free");
+    expect(told("2027-01-02T10:00", [morning])).toBe("free");
+    expect(told("2027-01-02T12:00", [morning])).toBe("done");
+  });
+
+  it("comes in the order of the day when there is no part either", () => {
+    const later = plan("Museum", { created_at: "2026-12-29T00:00:00Z" });
+    const { anytime } = ask("2027-01-02T10:00", [later, morning, market]);
+    expect(anytime).toEqual([market, later]);
+  });
+});
+
 describe("what is not somewhere to be", () => {
   it("leaves out maybes, skipped plans and plans marked done", () => {
     const plans = [

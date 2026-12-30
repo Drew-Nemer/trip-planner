@@ -49,10 +49,15 @@ describe("reading what is typed", () => {
       when: { at: 19 * 60 },
       length: 120,
       until: null,
+      out: null,
+      open: [],
       travelMode: null,
       goesTo: null,
       place: null,
       outside: null,
+      isDayOpen: false,
+      note: null,
+      arrives: null,
     });
     expect(draft("Hot cocoa at 4", {}, gap)).toMatchObject({
       title: "Hot cocoa",
@@ -137,7 +142,6 @@ describe("reading what is typed", () => {
     expect(draft("Harbor Hotel, 1 night", bare({ day: FRI }))).toMatchObject({
       title: "Harbor Hotel",
       until: SAT,
-      status: "booked",
     });
     expect(
       draft("Harbor Hotel, 1 night", bare({ day: FRI, until: SUN })).until,
@@ -157,13 +161,13 @@ describe("reading what is typed", () => {
     expect(draft(words)).toMatchObject({ until: null, title: words });
   });
 
-  it("is a booked stay when it was started from nights without a bed", () => {
+  it("is a stay when it was started from nights without a bed", () => {
     expect(draft("Harbor Hotel 3pm", bare({ day: SAT }))).toMatchObject({
       title: "Harbor Hotel",
       kind: "stay",
       day: SAT,
       until: SUN,
-      status: "booked",
+      open: ["booked"],
     });
     expect(draft("Harbor Hotel", bare({ day: null })).status).toBe("idea");
     // Words that were in the line already may be for something else.

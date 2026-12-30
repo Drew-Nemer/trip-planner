@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
-import { PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
+import { Hanger, PLAN_ICONS, PLAN_TINTS } from "@/components/icons";
 import { BagCount, frost, StopCard } from "@/components/kit/day";
 import { useStartAdding } from "@/features/add-plan/adding";
 import { CHECK_IN, CHECK_OUT, sceneOf } from "@/features/board/scene-pictures";
@@ -136,8 +136,9 @@ export function DayPage({
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
   const look = wornOn(moment, looks);
-  // In a dress under "Drive up" it has to say that the dress is for later.
+  // In a dress under "Drive up" it has to say which later plan that is for.
   const ahead = after.find((stop) => stop === dressedFor(moment));
+  const hers = dressedFor(moment) ?? heading;
   const spare = { x: stand.x - index * DAY, y: stand.y };
   const earlier = before.slice(before.length - shape.before.length);
   const later: (Stop | "tonight")[] = after.slice(0, shape.after.length);
@@ -321,51 +322,58 @@ export function DayPage({
         </div>
       )}
 
-      {look || !heading ? (
-        <Link
-          href={look ? look.href : links.outfits}
-          aria-label={
-            look
-              ? `Change ${look.name}`
-              : `Choose what ${who.name ?? "to wear"}${who.name ? " wears" : ""}`
-          }
-          data-touch-her={isHere ? "here" : undefined}
-          className={styles.touch}
-          style={at(spare.x, spare.y)}
-          onClick={(event) => {
-            const worn = look && outfitOn(moment);
-            // With a key held down it opens in a tab of its own.
-            if (!worn || event.metaKey || event.ctrlKey || event.shiftKey)
-              return;
-            if (!onDress(worn)) return;
-            event.preventDefault();
-            // Nobody has to wait for another page: `TapAnswer` need not know.
-            event.nativeEvent.stopImmediatePropagation();
-          }}
-        >
-          {heading && look && ahead?.time && (
-            <span aria-hidden className={styles.toChoose} data-chosen="">
-              For {formatTime(ahead.time)}
+      <div className={styles.touch} style={at(spare.x, spare.y)}>
+        {/* She stands for her plan, so a tap on her opens it. Dressing her is
+            a button of its own, that says so. */}
+        {hers && (
+          <button
+            type="button"
+            data-open-plan={hers.plan.id}
+            aria-label={`${who.name ?? "You"}, ${look ? `in ${look.name} ` : ""}for ${hers.name}`}
+            className={styles.open}
+            onClick={() => openPlan(hers.plan.id)}
+          />
+        )}
+        {look ? (
+          <Link
+            href={look.href}
+            aria-label={`Change ${look.name}${ahead ? ` for ${ahead.name}` : ""}`}
+            data-touch-her={isHere ? "here" : undefined}
+            className={styles.dress}
+            onClick={(event) => {
+              const worn = outfitOn(moment);
+              // With a key held down it opens in a tab of its own.
+              if (!worn || event.metaKey || event.ctrlKey || event.shiftKey)
+                return;
+              if (!onDress(worn)) return;
+              event.preventDefault();
+              // Nobody has to wait for another page: `TapAnswer` need not know.
+              event.nativeEvent.stopImmediatePropagation();
+            }}
+          >
+            <Hanger className="size-4.5" aria-hidden />
+            <span>
+              Outfit
+              {ahead && <small>for {ahead.name}</small>}
             </span>
-          )}
-        </Link>
-      ) : (
-        <ToLook
-          plan={heading.plan}
-          worn={heading.outfit ? [heading.outfit] : []}
-          wearer={who.id || undefined}
-          label={`Choose a look for ${heading.name}`}
-          className={styles.touch}
-          style={at(spare.x, spare.y)}
-        >
-          {wantsOutfit(heading.plan) && !isOver(heading, who.plans, now) && (
-            <span className={styles.toChoose}>
-              <Plus className="size-3.75" strokeWidth={2.4} aria-hidden />
-              Look
-            </span>
-          )}
-        </ToLook>
-      )}
+          </Link>
+        ) : (
+          heading &&
+          wantsOutfit(heading.plan) &&
+          !isOver(heading, who.plans, now) && (
+            <ToLook
+              plan={heading.plan}
+              worn={heading.outfit ? [heading.outfit] : []}
+              wearer={who.id || undefined}
+              label={`Choose an outfit for ${heading.name}`}
+              className={styles.dress}
+            >
+              <Hanger className="size-4.5" aria-hidden />
+              Outfit
+            </ToLook>
+          )
+        )}
+      </div>
 
       {shape.bag && (
         <div

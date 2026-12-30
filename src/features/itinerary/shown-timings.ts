@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { rideTimes } from "@/features/travel/rides";
 import type { PlanTiming } from "@/features/travel/timing";
 import { getTripChecks, getTripTimes } from "./check-queries";
 import { asLetOff } from "./let-off";
@@ -14,6 +15,12 @@ export const getShownTimings = cache(
       getTripTimes(spaceKey, tripId),
       getTripChecks(spaceKey, tripId),
     ]);
-    return asLetOff(activities, known.timings, findings, goers);
+    return asLetOff(
+      activities,
+      known.timings,
+      findings,
+      goers,
+      rideTimes(activities, known.drives, known.apart),
+    );
   },
 );

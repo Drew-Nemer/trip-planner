@@ -41,6 +41,30 @@ export function picked(step: PlanToAdd, next: Picks, around: Around) {
   };
 }
 
+/** Whether all a row asks is on which day its plan is. */
+export const asksDay = ({ may }: Row) =>
+  may.length > 1 &&
+  may.every((one) => one.do === "plan" && one.draft.title !== "") &&
+  new Set(may.map((one) => one.do === "plan" && one.draft.title)).size === 1 &&
+  new Set(may.map((one) => one.do === "plan" && one.draft.day)).size ===
+    may.length;
+
+const daysOf = ({ may }: Row) =>
+  may.map((one) => (one.do === "plan" ? one.draft.day : null)).join();
+
+/**
+ * The rows once one of them is answered. "Saturday" for the breakfast is
+ * Saturday for the skiing told right after it.
+ */
+export function answered(rows: Row[], at: number, answer: number): Row[] {
+  const row = rows[at];
+  return rows.map((one, i) => {
+    const goesAlong =
+      i > at && one.at === null && asksDay(one) && daysOf(one) === daysOf(row);
+    return i === at || goesAlong ? { ...one, at: answer } : one;
+  });
+}
+
 /** The same row with its step in place of the one that was picked. */
 export const withStep = (row: Row, step: Step): Row => ({
   ...row,

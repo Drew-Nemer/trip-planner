@@ -15,6 +15,7 @@ import type { Now } from "@/components/use-now";
 import { useShownDraft } from "@/features/add-plan/adding";
 import { Stands } from "@/features/day-list/stands";
 import { DAY_MINUTES } from "@/features/itinerary/slots";
+import { planNear, useOpenPlan } from "@/features/plan-panel/panel-host";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { Banner } from "./banner";
@@ -31,7 +32,7 @@ import {
   snapped,
 } from "./hours";
 import { MissingStay } from "./missing";
-import { slotAt, withMoves } from "./moving";
+import { type Landing, slotAt, withMoves } from "./moving";
 import { isAnyTime, placeDay, type Scale } from "./placing";
 import { MomentLine, PlanBlock } from "./plan-block";
 import { useDragPlan } from "./use-drag-plan";
@@ -102,7 +103,7 @@ export function Columns({
   first: number;
   /** Told which day is at the left, after sliding. */
   onDay: (day: string) => void;
-  onMove: (plan: CalendarPlan, day: string, start: number) => void;
+  onMove: (plan: CalendarPlan, to: Landing) => void;
 }) {
   const { days, places, now, isPhone } = facts;
   const size = isPhone ? SIZES.phone : SIZES.wide;
@@ -135,16 +136,21 @@ export function Columns({
   const under = (
     plan: CalendarPlan,
     { x, top }: { x: number; top: number },
-  ) => {
+  ): Landing => {
     const box = scroller.current;
     const column = box?.querySelector("[data-column]");
-    if (!box || !column) return { day: plan.day, start: plan.start ?? 0 };
+    if (!box || !column) return { day: plan.day, start: null };
     const { left, width, top: sky } = column.getBoundingClientRect();
     const at = Math.floor((x - left) / width);
+    const { day } = days[Math.min(Math.max(at, 0), days.length - 1)];
+    // Still in the strip above the hours.
+    if (isAnyTime(plan) && top - sky < band - ANY_TIME_PX / 2) {
+      return { day, start: null };
+    }
     const length = (plan.end ?? 60) - (plan.start ?? 0);
     const minutes = from * 60 + ((top - sky - band) / hour) * 60;
     return {
-      day: days[Math.min(Math.max(at, 0), days.length - 1)].day,
+      day,
       start: Math.max(snapped(minutes, Math.min(length, 60)), from * 60),
     };
   };
@@ -156,13 +162,12 @@ export function Columns({
 
   // While a plan is held, everything already stands as it will without it.
   const shown = useMemo(() => {
+    const to = held?.to;
     const plan =
-      held &&
+      to &&
       days.flatMap(({ plans }) => plans).find(({ key }) => key === held.key);
     return plan
-      ? withMoves(days, [
-          { id: held.key, to: slotAt(plan, held.day, held.start) },
-        ])
+      ? withMoves(days, [{ id: held.key, to: slotAt(plan, to.day, to.start) }])
       : days;
   }, [days, held]);
   const placed = useMemo(
@@ -523,7 +528,10 @@ function Hours({
   );
 }
 
-/** A day's free time: a tap adds a plan at that hour. */
+/**
+ * A day's free time: a tap adds a plan at that hour. Right beside a plan it
+ * opens that one.
+ */
 function Column({
   day: { day },
   at,
@@ -539,6 +547,7 @@ function Column({
   minutesAt: (y: number) => number;
   noon: number;
 }) {
+  const openPlan = useOpenPlan();
   return (
     <button
       type="button"
@@ -547,6 +556,11 @@ function Column({
       style={{ "--at": at } as CSSProperties}
       aria-label={`Add a plan on ${formatWeekday(day)}, ${formatMonthDay(day)}`}
       onClick={(event) => {
+        const missed = planNear(event.nativeEvent);
+        if (missed) {
+          openPlan(missed);
+          return;
+        }
         // From the keyboard there is no place that was tapped.
         const { top } = event.currentTarget.getBoundingClientRect();
         onAdd(

@@ -1,5 +1,5 @@
 import type { ItineraryDay } from "@/features/itinerary/days";
-import { stayName } from "@/features/itinerary/days";
+import { standsAt, stayName } from "@/features/itinerary/days";
 import { isTimeIn } from "@/features/itinerary/kinds";
 import { isPlanOver } from "@/features/itinerary/over";
 import type { Where } from "@/features/now/where";
@@ -105,9 +105,17 @@ export function stopsOf(
       };
       // Before the first plan that is later. Without a time it comes first,
       // since a stay is left in the morning.
-      const place = stops.findIndex(
-        (stop) => !out.time || !stop.time || stop.time > out.time,
-      );
+      const place = stops.findIndex((stop) => {
+        const at = stop.checkOut
+          ? stop.time
+            ? minutesOf(stop.time)
+            : null
+          : standsAt(stop.plan);
+        if (!out.time || at === null) return true;
+        const leaves = minutesOf(out.time);
+        // One for "the morning" has no real time to go first with.
+        return at > leaves || (at === leaves && !stop.time);
+      });
       stops.splice(place === -1 ? stops.length : place, 0, out);
     }
     return { day, stops };
@@ -199,15 +207,17 @@ export function stopNow(
   now: Now | null,
 ): Stop | null {
   if (!where || !now) return null;
-  const { step, on, next } = where;
+  const { step, on, next, loose } = where;
   // On her way to dinner she has left lunch. On a train she is on the train.
   const isRiding = on.some(({ plan }) => plan.category === "travel");
-  const at = LEAVING.has(step) && !isRiding ? undefined : on[0]?.plan.id;
+  const isLeaving = LEAVING.has(step) && !isRiding;
+  const at = isLeaving ? undefined : (on[0] ?? loose.on[0])?.plan.id;
   const today = stops.filter(
     ({ day, plan }) => day === now.today && plan.status !== "skipped",
   );
   return (
     stopFor(stops, at) ??
+    stopFor(today, loose.next?.id) ??
     stopFor(today, next?.plan.id, next?.isCheckOut) ??
     today.at(-1) ??
     null

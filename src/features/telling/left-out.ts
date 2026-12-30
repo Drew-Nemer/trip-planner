@@ -1,0 +1,60 @@
+/**
+ * What was said and is in none of the rows that came back. A model that reads
+ * a long dictation now and then stops before its end, and says nothing of it.
+ * She has to see that, or she finds out on the day.
+ */
+import { isHalfSaid } from "@/features/add-plan/shorten";
+import { wordsOf } from "./called";
+import { partRunOn } from "./run-on";
+
+const PARTS =
+  /[.!?;\n]+(?=\s|$)|,|\s+(?=(?:and |but |plus )?then )|\s+(?:and|plus)\s+/i;
+/** Says when, or nothing at all, and names no plan. */
+const SAYS_NOTHING = new Set(
+  `i we you they he she it its that this these those there here is are was be been
+  am will would can could should shall may might must have has had do does did done
+  go going goes gonna want wants need needs like let lets get gets got getting take
+  make think guess know see say said mean okay ok so um uh hmm well oh hey yeah yes
+  no nope not just also too maybe probably then after before again first next last
+  finally really very pretty super kind sort bit lot some any all both more much
+  if when where what who how why which because since until till while about around
+  by from into up down out over off back thing things stuff anyway please thanks
+  thank sorry wait actually scratch love great fun nice good cool excited happy
+  sure day days time morning noon midnight afternoon evening night tonight today
+  tomorrow am pm oclock one two three four five six seven eight nine ten eleven
+  twelve fifteen thirty forty half quarter hour hours minute minutes monday tuesday
+  wednesday thursday friday saturday sunday me us him her them your his their im
+  were well ive ill dont cant wont thats`.split(/\s+/),
+);
+
+/** "Skiing" and "ski" start the same, and so do "sled" and "sledding". */
+const isLike = (one: string, other: string) =>
+  one.startsWith(other.slice(0, 4)) || other.startsWith(one.slice(0, 4));
+const tellingWords = (text: string) =>
+  wordsOf(text)
+    .map((word) => word.replace(/'/g, ""))
+    .filter((word) => !SAYS_NOTHING.has(word) && !/^\d/.test(word));
+
+const HAS_WHEN =
+  /\b(?:at|by|around) \w|\b\d|(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i;
+
+/** The parts of a text that share no word with what came back, in order. */
+export function leftOut(text: string, heard: string): string[] {
+  const known = [...new Set(tellingWords(heard))];
+  return text
+    .replace(/[’‘]/g, "'")
+    .split(/[.!?;\n]+(?=\s|$)/)
+    .flatMap((sentence) => partRunOn(sentence.trim()))
+    .flatMap((part) => part.split(PARTS))
+    .map((part) => part.trim())
+    .filter((part) => {
+      const words = tellingWords(part);
+      // One word alone, with no hour or day to it, is only talk.
+      const isEnough = words.length > (HAS_WHEN.test(part) ? 0 : 1);
+      return (
+        isEnough &&
+        !isHalfSaid(part) &&
+        !words.some((word) => known.some((one) => isLike(word, one)))
+      );
+    });
+}

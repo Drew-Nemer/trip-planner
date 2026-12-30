@@ -5,7 +5,6 @@ import type { CSSProperties, PointerEvent } from "react";
 import { MOST_STANDING } from "@/features/day-list/row-style";
 import { Stands } from "@/features/day-list/stands";
 import { useLooks } from "@/features/outfits/pick-look/looks-here";
-import { ToLook } from "@/features/outfits/to-look";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { Face } from "@/features/spaces/face";
 import { Goers } from "@/features/who-goes/faces";
@@ -16,7 +15,8 @@ import type { CalendarPlan } from "./calendar-plan";
 import { fitHalf, fitPlan } from "./fitting";
 import { clockWithHalf, isEvening } from "./hours";
 import { MissingLook } from "./missing";
-import type { PlacedPlan } from "./placing";
+import { isAnyTime, type PlacedPlan } from "./placing";
+import { sayPlan } from "./say-plan";
 
 /** The same measures as in the styles, for what is worked out here. */
 const SIZES = {
@@ -51,17 +51,6 @@ const SIZES = {
 const FOR_TWO = 84;
 /** In a plan narrower than this the name needs its edges too. */
 const NARROW = { below: 90, pad: 3 };
-
-/** What a plan is, for whoever has it read out. */
-export function sayPlan({ title, start, end, hasEnd, status }: CalendarPlan) {
-  const when =
-    start === null
-      ? "any time"
-      : hasEnd && end !== null
-        ? `${clockWithHalf(start)} to ${clockWithHalf(end)}`
-        : clockWithHalf(start);
-  return [title, when, status === "idea" && "maybe"].filter(Boolean).join(", ");
-}
 
 /** The building, or the face of the only one who goes. */
 export function PlanMark({
@@ -144,6 +133,7 @@ export function PlanBlock({
       ? fitPlan(plan.short, {
           width: width - 2 * pad,
           lead: faces < people.length ? 8 + faces * 12 : 0,
+          part: plan.start === null ? plan.part : null,
           ...{ height, figures, isShaded, sizes },
         })
       : fitHalf(plan.short, {
@@ -166,7 +156,7 @@ export function PlanBlock({
       data-held={isHeld || undefined}
       data-moves={plan.moves || undefined}
       data-broken={name.isBroken || undefined}
-      data-any-time={plan.start === null || undefined}
+      data-any-time={isAnyTime(plan) || undefined}
       className={styles.plan}
       style={
         {
@@ -200,20 +190,17 @@ export function PlanBlock({
             {half === null && <PlanGoers plan={plan} />}
             {plan.short}
           </span>
-          {plan.start !== null && isTimed && (
-            <span className={styles.time}>{clockWithHalf(plan.start)}</span>
+          {isTimed && (
+            <span className={styles.time}>
+              {plan.start === null ? plan.part : clockWithHalf(plan.start)}
+            </span>
           )}
         </span>
       </OpenPlan>
       {(hasFigure || isHeld) && plan.changes.length > 0 && (
-        <ToLook
-          plan={plan}
-          worn={plan.worn}
-          label={`See the look for ${plan.short}`}
-          className={stands}
-        >
+        <OpenPlan id={plan.id} isExtra className={stands}>
           <Stands outfits={changes} className={styles.figure} />
-        </ToLook>
+        </OpenPlan>
       )}
       {(hasFigure || isHeld) && plan.isBare && (
         <MissingLook plan={plan} isUrgent={isUrgent} className={stands} />

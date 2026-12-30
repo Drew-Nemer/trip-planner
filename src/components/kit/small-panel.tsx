@@ -5,6 +5,7 @@ import { DropdownMenu as Menu } from "radix-ui";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { BackCloses } from "@/components/back-closes";
 import { cn } from "@/lib/utils";
+import { useKeysFirst } from "../use-keys-first";
 import { hasClosed, useModal } from "../use-modal";
 import { MENU_PANEL, MENU_ROW } from "./menu-style";
 import styles from "./small-panel.module.css";
@@ -53,6 +54,7 @@ export function SmallPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
+  const keys = useKeysFirst();
   // The panel itself has the keyboard first, so nothing in it looks chosen,
   // unless there is a field in it that it was opened for.
   useEffect(() => {
@@ -96,9 +98,11 @@ export function SmallPanel({
       onClose={(event) => {
         if (hasClosed(event)) onClose();
       }}
+      onPointerDownCapture={keys.look}
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
-        if (event.target === dialog.current) void leave();
+        if (event.target !== dialog.current || keys.wereUp()) return;
+        void leave();
       }}
     >
       <div ref={measure} className="px-3.5 pt-3.5 pb-3">

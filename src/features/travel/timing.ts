@@ -6,8 +6,10 @@ import {
   returnsTo,
 } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { staysIn } from "./base";
+import { hourOf, isArrival } from "./arrival";
+import { overAt, stayAt, staysIn } from "./base";
 import { guessWalk, type Point } from "./distance";
+import { type Far, farBetween, farWords } from "./far";
 import { modeOf, TRAVEL_MODES } from "./modes";
 import {
   CALM,
@@ -27,6 +29,8 @@ export type PlanTiming = {
   travelMinutes: number;
   /** True for a walk, which is guessed from the distance. */
   guess: boolean;
+  /** How far it is. Not there unless both ends are on the map. */
+  far?: Far | null;
   /**
    * Minutes left over on top of the journey. Null when only the time to
    * leave is known, so that how it splits up isn't.
@@ -36,6 +40,8 @@ export type PlanTiming = {
   departs: TravelMode | null;
   /** Where the journey starts: the plan before, or where you are staying. */
   from: string;
+  /** The id of that plan, or "home". */
+  fromId?: string;
   /**
    * When to set off: the time the traveller locked in, or else early enough
    * to arrive with the time to spare. Null when only a timetable can say.
@@ -79,7 +85,7 @@ const isHappening = (activity: Activity) =>
  * Whether two plans are for different people. Nobody goes from the one to the
  * other, so neither says when to set off for the next.
  */
-type Apart = (one: Activity, other: Activity) => boolean;
+export type Apart = (one: Activity, other: Activity) => boolean;
 const NOBODY_APART: Apart = () => false;
 
 /** A point as the key drives are kept under: about ten metres of precision. */
@@ -191,7 +197,8 @@ function reachedFrom<Usable extends Activity>(
  * True for a plan that is the journey itself, made at the traveller's own
  * pace: "Drive to the coast" at ten sets off at ten. Its place, if it has
  * one, is where it ends, so there is no journey to it. A train is different:
- * its place is the station, which has to be reached first.
+ * its place is the station, which has to be reached first. "Arrive in Dorset"
+ * at three sets off long before three.
  */
 export function isTheJourney(activity: Activity): boolean {
   const mode = modeOf(activity);
@@ -199,6 +206,7 @@ export function isTheJourney(activity: Activity): boolean {
     activity.category === "travel" &&
     activity.start_time !== null &&
     !isReturn(activity) &&
+    !isArrival(activity) &&
     mode !== null &&
     TRAVEL_MODES[mode].ownPace
   );
@@ -214,12 +222,19 @@ function firstsOutOfHome(activities: Activity[], apart: Apart): Activity[] {
     .filter(
       (activity) =>
         isHappening(activity) &&
-        activity.start_time !== null &&
+        hourOf(activity) !== null &&
         !isTimeIn(activity) &&
         !isReturn(activity) &&
         !isTheJourney(activity),
     )
-    .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b))
+    .sort(
+      (a, b) =>
+        a.day.localeCompare(b.day) ||
+        byTime(
+          { ...a, start_time: hourOf(a) },
+          { ...b, start_time: hourOf(b) },
+        ),
+    )
     .filter((plan, index, sorted) =>
       sorted.slice(0, index).every((other) => apart(plan, other)),
     );
@@ -259,8 +274,8 @@ function goesByRoad(plan: Activity, tripMode: TravelMode): boolean {
 
 /**
  * Every drive the plans call for, as origin and destination keys. A plan
- * reached by train or on foot calls for none, and neither does one whose
- * journey time the traveller has locked in.
+ * reached by train or on foot calls for none. One whose journey time the
+ * traveller has locked in does: the road also says how far it is.
  */
 export function drivesNeeded(
   activities: Activity[],
@@ -272,8 +287,11 @@ export function drivesNeeded(
   const drives = new Map<string, { origin: string; destination: string }>();
   for (const [planId, from] of origins(activities, home, apart)) {
     const plan = byId.get(planId) as Located;
-    if (plan.travel_minutes !== null || !goesByRoad(plan, tripMode)) continue;
-    if (isTheJourney(plan)) continue;
+    if (!goesByRoad(plan, tripMode)) continue;
+    // A drive is its own journey. The road only says when it gets in, which
+    // is worth asking when nobody has said.
+    const isSaid = plan.end_time !== null || plan.travel_minutes !== null;
+    if (isTheJourney(plan) && isSaid) continue;
     const origin = pointKey(from);
     const destination = pointKey(plan);
     drives.set(legKey(origin, destination), { origin, destination });
@@ -309,6 +327,8 @@ export function planTimings(
   conditions: Conditions = CALM,
   /** Which plans are for different people. */
   apart: Apart = NOBODY_APART,
+  /** How long the roads are, in meters, by `legKey`. */
+  roads: ReadonlyMap<string, number> = new Map(),
 ): Map<string, PlanTiming> {
   const timings = new Map<string, PlanTiming>();
   const measured = origins(activities, home, apart);
@@ -323,12 +343,16 @@ export function planTimings(
   for (const plan of activities) {
     const mode = reachedBy(plan, tripMode);
     const start = plan.start_time ? toMinutes(plan.start_time) : null;
+    const hour = hourOf(plan);
+    const due = hour ? toMinutes(hour) : null;
     const lockedLeave =
-      plan.leave_at && (start === null || toMinutes(plan.leave_at) <= start)
+      plan.leave_at && (due === null || toMinutes(plan.leave_at) <= due)
         ? toMinutes(plan.leave_at)
         : null;
     // It leaves when it starts, and its own row says when it arrives.
     if (isTheJourney(plan) && lockedLeave === null) continue;
+    // Being at the station when the train gets in is no way to catch it.
+    if (isArrival(plan) && departsBy(plan) && lockedLeave === null) continue;
     const origin = measured.get(plan.id);
     const road =
       origin && isLocated(plan) && goesByRoad(plan, tripMode)
@@ -343,7 +367,7 @@ export function planTimings(
       walk ?? (road !== undefined && road <= longest ? road : undefined);
     // Leaving at 8:40 for something at 9:15 is a 35 minute journey.
     const doorToDoor =
-      lockedLeave !== null && start !== null ? start - lockedLeave : undefined;
+      lockedLeave !== null && due !== null ? due - lockedLeave : undefined;
     const travelMinutes = plan.travel_minutes ?? doorToDoor ?? estimate;
     if (travelMinutes === undefined) continue;
 
@@ -376,15 +400,19 @@ export function planTimings(
     timings.set(plan.id, {
       travelMinutes,
       guess: !locked && walk !== null,
+      far:
+        origin && isLocated(plan)
+          ? farBetween(
+              origin,
+              plan,
+              mode,
+              roads.get(legKey(pointKey(origin), pointKey(plan))),
+            )
+          : null,
       spareMinutes: left !== null && left >= 0 ? left : null,
       departs: departsBy(plan),
-      from: !from
-        ? "where you are"
-        : from.category === "lodging"
-          ? stayName(from.title)
-          : isReturn(from)
-            ? returnsTo(from.title)
-            : from.title,
+      from: from ? nameOf(from, activities) : "where you are",
+      fromId: from?.id,
       leaveBy: leave === null ? null : toClock(leave),
       getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
       changing: ready > 0 && ready < getReadyMinutes,
@@ -393,6 +421,33 @@ export function planTimings(
     });
   }
   return timings;
+}
+
+/**
+ * What the start of a journey is called. Whatever happens where they are
+ * staying is named by that stay: "from Pine Lodge", and never "from Ride back
+ * to the lodge" or "from Breakfast".
+ */
+function nameOf(from: Pick<Origin, "id" | "title">, plans: Activity[]): string {
+  const plan = plans.find(({ id }) => id === from.id);
+  if (!plan) return from.title;
+  const stays = staysIn(plans);
+  const stay =
+    plan.category === "lodging"
+      ? plan
+      : plan.goes_to === "stay"
+        ? stayAt(stays, plan.day, overAt(plan))
+        : isLocated(plan) &&
+          stays.find(
+            (one) =>
+              one.day <= plan.day &&
+              plan.day <= one.end_day &&
+              isLocated(one) &&
+              pointKey(one) === pointKey(plan),
+          );
+  if (stay) return stayName(stay.title);
+  if (plan.goes_to === "home") return HOME.title;
+  return isReturn(plan) ? returnsTo(plan.title) : plan.title;
 }
 
 /**
@@ -458,6 +513,28 @@ export function formatDrive(minutes: number): string {
   if (minutes < 60) return `${Math.max(minutes, 1)} min`;
   const rest = minutes % 60;
   return `${Math.floor(minutes / 60)} hr${rest ? ` ${rest} min` : ""}`;
+}
+
+/**
+ * How it is from one place to another: "19 miles, 35 min by shuttle". What
+ * was worked out from the map is said once to be "about" that.
+ */
+export function wayWords({
+  far,
+  minutes,
+  guess,
+  mode,
+}: {
+  far?: Far | null;
+  minutes: number | null;
+  guess: boolean;
+  mode: TravelMode;
+}): string | null {
+  const miles = farWords(far);
+  if (minutes === null) return miles;
+  const time = `${formatDrive(minutes)} ${TRAVEL_MODES[mode].by}`;
+  const about = guess && !(miles && far?.guess) ? "about " : "";
+  return `${miles ? `${miles}, ` : ""}${about}${time}`;
 }
 
 /**

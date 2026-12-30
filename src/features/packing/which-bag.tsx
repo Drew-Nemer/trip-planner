@@ -13,11 +13,18 @@ import { useTap } from "./room/use-tap";
 import { nameOf, usePacking } from "./selection";
 
 /**
+ * What a tap does something with while the question stands: a bag on the page
+ * is an answer too (see `StandingBag`), and another thing is asked about next.
+ */
+const GOES_ON = "button[data-bag], [data-thing], label:has([type=checkbox])";
+
+/**
  * "Which bag?", beside a thing that was ticked and could be in several. One
- * tap answers it. A tap anywhere else leaves the thing as it was.
+ * tap answers it, here or on the bag itself. A tap on another thing asks about
+ * that one, and a tap anywhere else leaves the thing as it was.
  */
 export function WhichBag({ people }: { people: Person[] }) {
-  const { asking, answer } = usePacking();
+  const { asking, answer, selecting } = usePacking();
   const tap = useTap();
   if (!asking) return null;
   const { among, beside } = asking;
@@ -34,7 +41,12 @@ export function WhichBag({ people }: { people: Person[] }) {
   };
 
   return (
-    <Popover open onOpenChange={() => answer()}>
+    <Popover
+      // Another thing has a question of its own, in its own place.
+      key={asking.items.map(({ id }) => id).join()}
+      open
+      onOpenChange={() => answer()}
+    >
       <PopoverAnchor virtualRef={{ current: beside }} />
       <PopoverContent
         aria-label={`Which bag for ${nameOf(asking.items)}?`}
@@ -53,11 +65,13 @@ export function WhichBag({ people }: { people: Person[] }) {
           if (document.activeElement === document.body) goBack();
         }}
         onInteractOutside={(event) => {
-          // A second tap on the thing puts the question away by itself.
           const { target } = event;
-          if (target instanceof Node && beside.on?.contains(target)) {
-            event.preventDefault();
-          }
+          if (!(target instanceof Element)) return;
+          // A second tap on the thing puts the question away by itself.
+          const goesOn =
+            beside.on?.contains(target) ||
+            (!selecting && target.closest(GOES_ON));
+          if (goesOn) event.preventDefault();
         }}
       >
         <p className="pl-1 text-[15px] font-bold" aria-hidden>

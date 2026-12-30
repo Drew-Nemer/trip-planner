@@ -37,11 +37,17 @@ export function bookedDraft(
     when,
     length: when && "at" in when ? (picks.length ?? null) : null,
     until: until && day && until > day ? until : null,
+    out: null,
+    open: [],
     travelMode: null,
     // It has an address of its own, or none that is known.
     goesTo: null,
     place: null,
     outside: null,
+    // Its number and the rest are kept from the booking itself.
+    isDayOpen: false,
+    note: null,
+    arrives: null,
   };
 }
 

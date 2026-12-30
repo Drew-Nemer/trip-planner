@@ -13,6 +13,7 @@ import { DragPiece } from "@/components/kit/motion";
 import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { dismissToast, toast } from "@/components/kit/toast-store";
 import { watchTyping } from "./unsaved";
+import { useKeysFirst } from "./use-keys-first";
 import { hasClosed, useModal } from "./use-modal";
 
 /**
@@ -135,6 +136,7 @@ export function SheetPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
+  const keys = useKeysFirst();
   const name = useId();
   const waits = useRef(false);
   const typing = useRef<ReturnType<typeof watchTyping>>(null);
@@ -173,9 +175,11 @@ export function SheetPanel({
       onCancel={(event) => {
         if (event.target === event.currentTarget) leave(event);
       }}
+      onPointerDownCapture={keys.look}
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
-        if (event.target === dialog.current) leave();
+        if (event.target !== dialog.current || keys.wereUp()) return;
+        leave();
       }}
     >
       <div className="p-5 sm:p-6">

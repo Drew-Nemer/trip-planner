@@ -19,6 +19,7 @@ import {
   type Known,
   rightAfter,
   wayBack,
+  wayBetween,
   wayToBed,
 } from "./ways";
 
@@ -110,7 +111,7 @@ describe("the ways of a day", () => {
       guess: false,
       mode: "drive",
     });
-    expect(day.last?.miles).toBeCloseTo(3, 1);
+    expect(day.last?.far?.miles).toBeCloseTo(3, 1);
   });
 
   it("starts Directions to the stay at that day's last plan", () => {
@@ -212,6 +213,26 @@ describe("the ways of a day", () => {
   });
 });
 
+describe("from one plan to another", () => {
+  it("is as long as the road, and knows when it is guessing", () => {
+    const all = ground([lodge(), skating(), dinner()]);
+    const way = wayBetween(lodge(), dinner(), all, known);
+    expect(way).toMatchObject({ mode: "drive", minutes: 9, guess: false });
+    expect(way?.far?.miles).toBeCloseTo(3, 1);
+    const hike = plan({ title: "Hike", ...PLACES.summit });
+    const up = wayBetween(dinner(), hike, all, known);
+    expect(up).toMatchObject({ guess: true, far: { guess: true } });
+  });
+
+  it("is nothing without a place, or at the same one", () => {
+    const all = ground([]);
+    const somewhere = plan({ title: "Somewhere" });
+    expect(wayBetween(lodge(), somewhere, all, known)).toBeNull();
+    expect(wayBetween(somewhere, lodge(), all, known)).toBeNull();
+    expect(wayBetween(lodge(), lodge(), all, known)).toBeNull();
+  });
+});
+
 describe("back from a plan", () => {
   const name = (plans: Activity[], one: Activity) =>
     backFrom(ground([...plans, one]), one)?.name;
@@ -227,6 +248,31 @@ describe("back from a plan", () => {
   it("is home once they have checked out for the last time", () => {
     expect(name([lodge()], at(MON, "09:00"))).toBe("Pine Lodge");
     expect(name([lodge()], at(MON, "13:00"))).toBe("home");
+  });
+
+  it("is nowhere after that while nobody knows where home is", () => {
+    const back = (one: Activity) =>
+      backFrom(ground([lodge(), one], { home: null }), one)?.name;
+    expect(back(at(MON, "09:00"))).toBe("Pine Lodge");
+    expect(back(at(MON, "13:00"))).toBeUndefined();
+  });
+
+  it("does not follow the ride home on the last day", () => {
+    const ride = (day: string, fields: Partial<Activity> = {}) =>
+      plan({
+        title: "Coach",
+        category: "travel",
+        travel_mode: "bus",
+        day,
+        place_at: 540,
+        ...PLACES.rink,
+        ...fields,
+      });
+    const way = (one: Activity) =>
+      wayBack(one, ground([lodge(), one], { home: null }), known);
+    expect(way(ride(SAT))?.to.name).toBe("Pine Lodge");
+    expect(way(ride(MON))).toBeNull();
+    expect(way(ride(MON, { end_time: "14:40" }))).toBeNull();
   });
 
   it("stands after the plan and before what starts as it ends", () => {
@@ -298,6 +344,39 @@ describe("what a journey starts from", () => {
         new Map(),
       ).get(out.id),
     ).toMatchObject({ travelMinutes: 9, from: "Pine Lodge" });
+  });
+
+  it("is called by the stay for whatever happens there", () => {
+    const from = (before: Activity) => {
+      const out = skating();
+      return planTimings(
+        [lodge(), before, out],
+        new Map(known.drives),
+        0,
+        new Map(),
+      ).get(out.id)?.from;
+    };
+    const ride = plan({
+      title: "Ride back to the lodge",
+      category: "travel",
+      travel_mode: "drive",
+      start_time: "16:15",
+      ...PLACES.lodge,
+    });
+    expect(from(ride)).toBe("Pine Lodge");
+    expect(
+      from(plan({ title: "Nap", start_time: "16:00", ...PLACES.lodge })),
+    ).toBe("Pine Lodge");
+    expect(
+      from(
+        plan({
+          title: "Nap",
+          start_time: "16:00",
+          goes_to: "stay",
+          ...PLACES.lodge,
+        }),
+      ),
+    ).toBe("Pine Lodge");
   });
 
   it("is never the station a train left from, once it says where it arrives", () => {

@@ -5,12 +5,12 @@ import Image from "next/image";
 import { Fragment, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import { TicketPaper } from "@/features/bookings/ticket-paper";
-import type { Found } from "@/features/confirmations/again";
-import type { ReadPlan } from "@/features/confirmations/read";
+import type { Found, ToSave } from "@/features/confirmations/again";
 import { planObject } from "@/features/plan-panel/track";
 import { formatShortDay, formatTime } from "@/lib/dates";
 import { bookedDraft, bookingFrom, picksFrom } from "./booking";
 import type { Draft, Picks } from "./draft";
+import { ItsPlan } from "./its-plan";
 import { fromTo, PlanChips } from "./plan-chips";
 import { whenWords } from "./words";
 
@@ -22,7 +22,14 @@ type Row = {
   picks: Picks;
   draft: Draft;
   isLeftOut: boolean;
+  /** She said it is for the plan it may be for. */
+  isIt: boolean;
 };
+
+/** On another day it is not for the plan of the day that was read. */
+const itsPlan = ({ read, draft }: Row): Pick<Found, "fills" | "maybe"> =>
+  draft.day === read.day ? read : {};
+const ontoIn = (row: Row) => (row.isIt ? itsPlan(row).maybe?.id : undefined);
 
 /** "Fri, Feb 5," "11:30 AM to 8:25 PM", or "Fri, Feb 5" "to Sun, Feb 7". */
 function whenOf({ day, when, length, until }: Draft): string[] {
@@ -47,8 +54,10 @@ function problemWith({ day }: Draft, days: string[]): string | null {
 /** The button says what happens: new ones are added, moved ones changed. */
 function saveWords(kept: Row[], all: number): string {
   const moved = kept.filter(({ read }) => read.was).length;
+  const filled = kept.filter((row) => itsPlan(row).fills || ontoIn(row)).length;
   if (moved === 1 && kept.length === 1) return "Change the time";
-  if (moved > 0) {
+  if (filled === 1 && kept.length === 1) return "Fill it in";
+  if (moved > 0 || filled > 0) {
     return moved === kept.length
       ? `Change ${moved} times`
       : `Save all ${kept.length}`;
@@ -76,7 +85,7 @@ export function SeveralBookings({
   /** What to know before adding them, such as that they are cancelled. */
   note: string | null;
   days: string[];
-  onAdd: (plans: ReadPlan[]) => Promise<unknown>;
+  onAdd: (plans: ToSave[]) => Promise<unknown>;
   /** Back to the line, once they are added or given up. */
   onLeave: () => void;
 }) {
@@ -88,6 +97,7 @@ export function SeveralBookings({
         picks,
         draft: bookedDraft(read, read.title, picks),
         isLeftOut: false,
+        isIt: false,
       };
     }),
   );
@@ -136,7 +146,9 @@ export function SeveralBookings({
         </p>
       )}
       <ul className="flex flex-col gap-2.5 pb-1">
-        {rows.map(({ read, draft, isLeftOut }, at) => {
+        {rows.map((row, at) => {
+          const { read, draft, isLeftOut, isIt } = row;
+          const goesOn = itsPlan(row);
           const problem = isLeftOut ? null : problemWith(draft, days);
           const isOpen = open === at && !isLeftOut;
           return (
@@ -218,6 +230,15 @@ export function SeveralBookings({
                   </span>
                 </button>
               </TicketPaper>
+              {!isLeftOut && (goesOn.fills || goesOn.maybe) && (
+                <div className="pt-2">
+                  <ItsPlan
+                    found={goesOn}
+                    isIt={isIt}
+                    onSay={(next) => change(at, () => ({ isIt: next }))}
+                  />
+                </div>
+              )}
               {isOpen && (
                 <div className="flex flex-wrap gap-1.5 pt-2">
                   <PlanChips
@@ -238,7 +259,12 @@ export function SeveralBookings({
         onClick={() =>
           startSaving(async () => {
             const worked = await saved(() =>
-              onAdd(kept.map(({ read, draft }) => bookingFrom(read, draft))),
+              onAdd(
+                kept.map((row) => ({
+                  ...bookingFrom(row.read, row.draft),
+                  onto: ontoIn(row),
+                })),
+              ),
             );
             if (worked) onLeave();
           })

@@ -12,6 +12,7 @@ import { hasClosed, useModal } from "@/components/use-modal";
 import type { Now } from "@/components/use-now";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Ticket } from "./booking-ticket";
+import { isBooking } from "./bookings";
 import { OpenedBooking } from "./opened-booking";
 
 const OpenedContext = createContext<{
@@ -91,7 +92,23 @@ export function BookingHost({
   const ticket = tickets.find(({ plan }) => plan.id === opened);
   const dialog = useModal(Boolean(ticket));
   const close = () => dialog.current?.close();
-  const host = useMemo(() => ({ opened, open: setOpened }), [opened]);
+  const host = useMemo(
+    () => ({
+      opened,
+      open: (planId: string) => {
+        const { plan, picture } =
+          tickets.find((one) => one.plan.id === planId) ?? {};
+        // A ticket is there to be held out. What isn't booked opens as the
+        // plan it is, like anywhere else, and so does a stay, which has a page
+        // of its own, unless there is a picture of its code to show.
+        const isTicket =
+          plan && (picture || (isBooking(plan) && plan.category !== "lodging"));
+        setOpened(isTicket ? planId : null);
+        if (!isTicket) openPlan(planId);
+      },
+    }),
+    [opened, openPlan, tickets],
+  );
 
   return (
     <OpenedContext value={host}>
@@ -119,7 +136,7 @@ export function BookingHost({
             // A click on the dialog element itself is a click on the backdrop.
             if (event.target !== dialog.current) return;
             const other = bookingUnder(event.clientX, event.clientY);
-            if (other) setOpened(other);
+            if (other) host.open(other);
             else close();
           }}
         >

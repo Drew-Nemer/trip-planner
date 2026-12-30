@@ -38,15 +38,3 @@ export function bringIntoView(el: HTMLElement): void {
     box.top >= CLEAR_TOP && box.bottom <= window.innerHeight - CLEAR_BOTTOM;
   if (!sitsWell) el.scrollIntoView({ block: "center" });
 }
-
-/**
- * Whether there is a trip on screen to show around in: the path, with a plan
- * on it. A new trip says itself what to do first, one day has no room for
- * another line, and nothing is asked over an open panel.
- */
-export function canOfferTour(): boolean {
-  return (
-    findTarget("path-strip") !== null &&
-    document.querySelector("dialog[open]") === null
-  );
-}

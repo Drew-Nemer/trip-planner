@@ -17,7 +17,7 @@ export function walksOutIn<Outfit extends Look>(
   outfits: Outfit[],
   { day, ride, by }: Pick<Leaving, "day" | "ride" | "by">,
 ): Outfit[] {
-  const until = ride?.startTime ?? by ?? "12:00";
+  const until = ride?.startTime ?? by ?? ride?.arrives ?? "12:00";
   const at = (outfit: Outfit): string | null => {
     const plans = outfit.plans.filter(
       (plan) => plan.day === day && plan.status !== "skipped",

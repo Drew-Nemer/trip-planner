@@ -4,6 +4,9 @@ import type { StaticImageData } from "next/image";
 import { createContext, useContext } from "react";
 import type { Gap, Kind } from "./draft";
 
+/** A question, and what an answer to it sounds like. */
+export type Asks = { title: string; example: string };
+
 /** What the panel can add, in the order its pictures stand. */
 export const ADDS = ["plan", "look", "pack", "todo"] as const;
 export type Adds = (typeof ADDS)[number];
@@ -13,11 +16,13 @@ export type Start = {
   adds?: Adds;
   /** Null for an idea that has no day yet. */
   day?: string | null;
+  /** It is only the day in view, and nobody tapped it. */
+  isInView?: boolean;
   /** The free time that was tapped. */
   gap?: Gap;
   /** The kind of plan it will be, unless the words say another. */
   kind?: Kind;
-  /** For nights without a bed: the day they end. Then it is a booked stay. */
+  /** For nights without a bed: the day they end. Then it is a stay. */
   stayUntil?: string;
   /** Pastes what was copied as it opens, for a button that says so. */
   paste?: true;
@@ -25,6 +30,8 @@ export type Start = {
   who?: string;
   /** The bag things go in, by id. */
   bag?: string;
+  /** What it was opened to find out. Stands over the line until it is told. */
+  asks?: Asks;
 };
 
 /** What was asked for, with what was last looked at filled in. */

@@ -91,7 +91,7 @@ const facts = ({ hasPlans, isThere }: Case): Facts => ({
   around: {
     days: Object.values(DAYS),
     near: isThere ? DAYS.sat : DAYS.fri,
-    today: isThere ? DAYS.sat : null,
+    today: isThere ? DAYS.sat : "2027-03-01",
   },
   plans: hasPlans ? PLANS : [],
   things: hasPlans ? THINGS : [],
@@ -105,10 +105,17 @@ const facts = ({ hasPlans, isThere }: Case): Facts => ({
   isUnderWay: isThere === true,
 });
 
+/** Some versions of the app ask for fewer ways than these. */
+const NO_WAYS = {
+  times: async () => new Map(),
+  between: async () => null,
+  toBook: async () => [],
+};
+
 async function byRules(one: Case): Promise<Told> {
   const all = facts(one);
   const heard = workOut(readTold(one.said, all.around), all);
-  return withAnswers(heard, all, async () => new Map());
+  return withAnswers(heard, all, NO_WAYS);
 }
 
 /** Only the version that asks "Take what?" has this. */
