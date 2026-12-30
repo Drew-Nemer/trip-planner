@@ -161,7 +161,7 @@ export function PanelHost({
   // it can't be, the panel stays, with the words still in it.
   const leaving = useRef<LeavePlan>(null);
   const leave = useCallback(
-    async () => (await leaving.current?.()) ?? true,
+    async () => (await leaving.current?.leave()) ?? true,
     [],
   );
   const close = useCallback(async () => {
@@ -169,7 +169,13 @@ export function PanelHost({
     if (may) dialog.current?.close();
     return may;
   }, [leave, dialog]);
-  const closed = useBackCloses(Boolean(plan), close);
+  // The phone's Back goes one step back in it, like Done, and only from its
+  // front does it close.
+  const goBack = useCallback(
+    async () => (await leaving.current?.back()) ?? close(),
+    [close],
+  );
+  const closed = useBackCloses(Boolean(plan), goBack);
 
   return (
     <OpenContext value={open}>
@@ -183,10 +189,10 @@ export function PanelHost({
             className="plan-panel"
             data-beside-list
             onCancel={(event) => {
-              // Escape, or Back on Android.
+              // Escape, or the phone's Back.
               if (event.target !== event.currentTarget) return;
               event.preventDefault();
-              close();
+              void goBack();
             }}
             onClose={(event) => {
               if (!hasClosed(event)) return;

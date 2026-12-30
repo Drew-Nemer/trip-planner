@@ -357,7 +357,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-move",
         area: "plan",
         title: "Tap the plan, then its day and time",
-        body: "Pick the day, turn the wheel for the time, and tap Done. Move, behind the three dots, does the same. You can undo it.",
+        body: "Pick the day, turn the wheel for the time, and tap Done. You can undo it.",
       },
     ],
   },

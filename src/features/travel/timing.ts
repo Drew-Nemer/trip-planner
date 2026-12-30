@@ -1,3 +1,4 @@
+import { placeName } from "@/features/day-list/detail";
 import { byTime, stayName } from "@/features/itinerary/days";
 import {
   isGettingReady,
@@ -449,7 +450,12 @@ function nameOf(from: Pick<Origin, "id" | "title">, plans: Activity[]): string {
           );
   if (stay) return stayName(stay.title);
   if (plan.goes_to === "home") return HOME.title;
-  return isReturn(plan) ? returnsTo(plan.title) : plan.title;
+  if (isReturn(plan)) return returnsTo(plan.title);
+  // A ride is over where it got to: "from Harbor Rink", not "from Ride to it".
+  const mode = plan.category === "travel" ? modeOf(plan) : null;
+  if (!mode) return plan.title;
+  const end = TRAVEL_MODES[mode].ownPace ? plan.location : plan.arrives_at;
+  return (end && placeName(end)) || plan.title;
 }
 
 /**

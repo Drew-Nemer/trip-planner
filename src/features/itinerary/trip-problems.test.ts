@@ -321,6 +321,11 @@ describe("the way there and home", () => {
         }),
         flight({
           ...planned,
+          title: "Ride to the bus stop",
+          travel_mode: "ride",
+        }),
+        flight({
+          ...planned,
           title: "Bus to town",
           start_time: "09:00",
           end_time: "09:20",
