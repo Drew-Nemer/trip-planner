@@ -14,7 +14,7 @@ The order is a suggestion. Each release makes the next one safer.
 
 | Release | Goal | Pages | Why here |
 |---|---|---|---|
-| 1. Learn from the first trip | Know what really got in the way, and keep the trip as a record | [Learn from use](learn-from-use.md), [Past trips](past-trips.md) | Every later choice is a guess without it |
+| 1. Learn from the first trip | Know what really got in the way, and keep the trip as a record | [Learn from use](learn-from-use.md), [Past trips](past-trips.md), [History](history.md) | Every later choice is a guess without it |
 | 2. A trip is easy to start | From an empty trip to a first plan without wondering what to do | [Setting up a trip](trip-setup.md) | The first minutes decide whether someone stays |
 | 3. The app plans along | It sees what is missing, prepares the fix, and asks for one tap | [An assistant under the surface](assistant.md) | It needs the steps of release 2 and the measuring of release 1 |
 | 4. Just talk | A microphone in the app instead of the keyboard's dictation | [Real voice input](voice.md) | Better ears only help once the app understands well |

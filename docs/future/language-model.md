@@ -21,9 +21,13 @@ first run, is 80%. Where two numbers stand, two runs gave different results.
 | Live that day, 28 sentences | 5 | 8 | 13 |
 | The next version, the same 28 | 11 | 14 to 15 | 21 to 22 |
 | The next version, all 52 | 25 | 28 to 29 | 37 to 38 |
+| Two versions later, all 52 | not run | 43 to 45 | not run |
+| Two versions later, 33 new sentences | not run | 20 to 21 | not run |
 
-So the app does not reach the mark yet, and most of what is wrong is in the app's
-own code, not in the model. The most harmful kinds first:
+Repairs in the app's own code and in what it tells the model, with the same model,
+took it from 28 to 45 of 52 in one afternoon, past the mark of 42. On sentences nobody had repaired it for, it
+still gets only about 6 of 10 right. That second number is the honest one. The
+most harmful kinds of mistakes at the start, most of them repaired since:
 
 1. The rules on the phone keep a sentence that the AI would have read right.
    "Skating isn't happening anymore" becomes a new plan.
@@ -102,9 +106,9 @@ style, speed or cost matter
 
 ## First step
 
-Repair the four kinds of mistakes above in the app and in the instructions, then
-run the test again, twice, with new sentences added. Think about a taught model only
-if the AI still stays below 80% when it reads every sentence.
+Write a new set of sentences that nobody repairs for, and run the test twice after
+every larger repair. Think about a taught model only if the score on new sentences
+stays below 80% although the known mistakes are repaired.
 
 ## Done when
 

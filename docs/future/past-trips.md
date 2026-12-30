@@ -24,9 +24,10 @@ wants to read a whole plan again to remember one hotel.
 ## What exists already
 
 - `src/features/profile/past-trips.tsx`: the list on the profile.
-- The page that tells a whole trip on one screen (C41) is being built this week.
-  For a trip that is over, the same page can say what was, and drop the open
-  lines.
+- A page that tells a whole trip on one screen (C41) was built and taken out again,
+  because it repeated the calendar. It stands in the history of
+  [pull request 143](https://github.com/Drew-Nemer/trip-planner/pull/143) at
+  `9ea2de6b`. For a trip that is over, it could say what was.
 - `src/features/stay/`: the profile of a place to stay (C40), also this week.
 - `src/features/packing/suggest/read.ts` already looks at earlier trips for what
   someone usually takes.
@@ -42,8 +43,8 @@ wants to read a whole plan again to remember one hotel.
 
 ## First step
 
-For a trip that is over, show the page of the whole trip instead of the first
-day. Take out everything that asks for something. Try it on the first real trip.
+For a trip that is over, open that page instead of the first day. Take out
+everything that asks for something. Try it on the first real trip.
 
 ## Done when
 

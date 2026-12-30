@@ -20,8 +20,10 @@ assistant would have done:
 | Half a sentence was saved as a plan | Wait for the rest | None |
 | The way home was never mentioned | One line after the last day has plans: "How are you getting home?" | One tap, or none |
 
-Single sentences are being fixed this week (C38, C39). What is left for this
-page is the view of the **whole trip**.
+Single sentences are being fixed this week (C38, C39). So is a small start: the
+panel behind the plus opens with "What do you want to do?" and three buttons that
+fit the moment, and it warns before a change is saved that collides with
+something. What is left for this page is the view of the **whole trip**.
 
 ## What it would do
 
