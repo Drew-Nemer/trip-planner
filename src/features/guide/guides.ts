@@ -99,7 +99,7 @@ export type Guide = {
   /**
    * What else somebody might type to find it, in their words and not the
    * app's: “luggage” for bags. The most telling first, because it counts most.
-   * The title counts anyway, the summary only when nothing else fits.
+   * The title and the summary count anyway.
    */
   also: string;
   /** Where Help files it: under a part of the app, or what works everywhere. */
@@ -974,7 +974,7 @@ export const HOW_TOS: Guide[] = [
     id: "packing-list",
     title: "See it all as a list",
     summary: "By kind, by bag or by outfit",
-    also: "checklist view sort group category item wearing",
+    also: "checklist view sort group category item",
     group: "packing",
     steps: [
       {
@@ -987,11 +987,6 @@ export const HOW_TOS: Guide[] = [
         area: "packing",
         title: "Swipe right to pack",
         body: "Swipe left to take it out. That’s for a phone or tablet. Tapping its box does the same everywhere.",
-      },
-      {
-        area: "packing",
-        title: "What you wear on the way",
-        body: "The outfit for your ride there lies apart, under Wearing it there, and isn’t counted. Would you rather pack a piece? Tap it and pick a bag.",
       },
     ],
   },
