@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, type LucideIcon, Pencil } from "lucide-react";
+import { Check, ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** Changes are kept as they are made, so this only goes back. */
@@ -19,63 +19,108 @@ export function DoneButton({ onDone }: { onDone: () => void }) {
   );
 }
 
-/**
- * One thing known about a plan. A tap opens only that. A row with a second
- * button has no pencil: a small one right beside "Directions" is easy to
- * miss, and missing it leaves the app.
- */
-export function EditRow({
+/** What a row of the opened plan looks like, for one that isn't a button. */
+export const ROW =
+  "flex min-h-14 w-full min-w-0 flex-1 items-center gap-[13px] py-1.5 text-left";
+
+/** A picture, what is known, and a word about it. */
+export function RowFace({
   icon: Icon,
+  picture,
   title,
   detail,
-  first = false,
-  aside,
-  onOpen,
+  isUrgent = false,
+  opens,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  /** A drawing in the place of the icon. */
+  picture?: ReactNode;
   title: string;
-  detail?: string | null;
-  first?: boolean;
-  /** A second button on the row, such as one that copies. */
-  aside?: ReactNode;
-  onOpen: () => void;
+  detail?: ReactNode;
+  /** What stands under it still has to be done. */
+  isUrgent?: boolean;
+  /** An arrow says that a tap opens it. */
+  opens: boolean;
 }) {
   return (
-    <li
-      className={`flex items-center ${first ? "" : "border-t border-[#111114]/10"}`}
-    >
-      <button
-        type="button"
-        className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-[13px] py-1.5 text-left"
-        onClick={onOpen}
+    <>
+      <span
+        aria-hidden
+        className="grid size-[25px] shrink-0 place-items-center text-[#302c7c]"
       >
-        <Icon
-          className="size-[23px] shrink-0 text-[#302c7c]"
-          strokeWidth={2}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1">
-          <span className="as-typed line-clamp-2 text-[16.5px] leading-[21px] font-bold break-words">
-            {title}
-          </span>
-          {detail && (
-            <span className="as-typed line-clamp-2 text-[13.5px] leading-[18px] font-semibold break-words text-muted-foreground">
-              {detail}
-            </span>
-          )}
+        {Icon ? <Icon className="size-[23px]" strokeWidth={2} /> : picture}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="as-typed line-clamp-2 text-[16.5px] leading-[21px] font-bold break-words">
+          {title}
         </span>
-        {!aside && <Pen />}
-      </button>
+        {detail && (
+          <span
+            className={`as-typed line-clamp-2 text-[13.5px] leading-[18px] break-words ${
+              isUrgent
+                ? "font-bold text-[var(--to-pack-ink,#b3270f)]"
+                : "font-semibold text-muted-foreground"
+            }`}
+          >
+            {detail}
+          </span>
+        )}
+      </span>
+      {opens && <Opens />}
+    </>
+  );
+}
+
+/**
+ * One thing known about a plan. A tap opens only that. A row with a second
+ * button has no arrow: a small one right beside "Directions" is easy to miss,
+ * and missing it leaves the app.
+ */
+export function EditRow({
+  first = false,
+  aside,
+  label,
+  onOpen,
+  ...face
+}: Omit<Parameters<typeof RowFace>[0], "opens"> & {
+  first?: boolean;
+  /** A second button on the row, such as one that calls. */
+  aside?: ReactNode;
+  /** What a tap does, where the words on the row don't say it. */
+  label?: string;
+  /** Left out for one that can't be changed. */
+  onOpen?: () => void;
+}) {
+  return (
+    <li className={`flex items-center ${first ? "" : LINE}`}>
+      {onOpen ? (
+        <button
+          type="button"
+          aria-description={label}
+          className={`${ROW} cursor-pointer`}
+          onClick={onOpen}
+        >
+          <RowFace {...face} opens={!aside} />
+        </button>
+      ) : (
+        <div className={ROW}>
+          <RowFace {...face} opens={false} />
+        </div>
+      )}
       {aside}
     </li>
   );
 }
 
-export function Pen() {
+/** Between two rows. */
+export const LINE = "border-t border-[#111114]/10";
+
+/** At the end of a row: a tap opens it. */
+export function Opens() {
   return (
-    <Pencil
-      className="size-[18px] shrink-0 text-[#8a8a96]"
-      strokeWidth={1.9}
+    <ChevronRight
+      className="size-5 shrink-0 text-[#8a8a96]"
+      strokeWidth={2.2}
       aria-hidden
     />
   );

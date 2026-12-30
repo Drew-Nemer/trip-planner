@@ -333,7 +333,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-move",
         area: "plan",
         title: "Tap any plan",
-        body: "In every view a tap opens the plan itself, also on a person beside it. Tap its name to change it, or the day and time under it.",
+        body: "A tap opens the plan itself, in every view. Tap a line in it to change just that: the day and time, the outfit, the booking or the place. Its name, too.",
       },
       {
         area: "plan",
@@ -342,8 +342,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "plan",
-        title: "Change the rest with Edit",
-        body: "It shows what is known, one thing per row. Add is for what isn’t. Everything saves itself, and you can undo it.",
+        title: "Tap Add for what isn’t there yet",
+        body: "It’s the last line, for a note, a picture or how you get there. Everything saves itself, and you can undo it.",
       },
     ],
   },
@@ -425,7 +425,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "One plan is different?",
-        body: "Tap it, then Edit, then Add, then Getting there. There you can also say how long it takes and when to leave.",
+        body: "Tap it, then Add, then Getting there. There you can also say how long it takes and when to leave.",
       },
       {
         area: "plan",
@@ -449,7 +449,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Going back in between?",
-        body: "Tap the plan you come from. It says how far back it is. Tap Edit, then Add, then The way back, and it stands right after it.",
+        body: "Tap the plan you come from. It says how far back it is. Tap Add, then The way back, and it stands right after it.",
       },
       {
         area: "plan",
@@ -467,7 +467,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-move",
         area: "plan",
-        title: "Tap the plan, then Outfit",
+        title: "Tap the plan, then the hanger",
         body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. The arrow at the top brings you back to the plan.",
       },
     ],
@@ -542,7 +542,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "path",
         title: "Tap whoever walks there",
-        body: "The plan they’re at opens, and Outfit in there changes what they wear. You can also drag them along the road.",
+        body: "The plan they’re at opens, and the line with the hanger changes what they wear. You can also drag them along the road.",
       },
     ],
   },
