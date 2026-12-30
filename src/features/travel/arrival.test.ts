@@ -191,6 +191,19 @@ describe.each([
   });
 });
 
+it("knows the coach's own time is not when to walk out of the door", () => {
+  const known = { ...ENDS, start_time: "09:30:00", place_at: null };
+  expect(dayAt(known, "2026-12-31T19:00").needs).toEqual([
+    "You leave tomorrow: Coach leaves at 9:30 AM",
+  ]);
+  expect(dayAt(known, `${FRI}T08:00`).needs).toEqual([
+    "Leaving home: Coach leaves at 9:30 AM",
+  ]);
+  expect(dayAt(known, `${FRI}T09:31`).needs).toEqual([]);
+  const { needs } = dayAt(known, `${FRI}T15:00`);
+  expect(needs).toEqual(["Checked in?: Pine Lodge"]);
+});
+
 it("leaves the last look alone once nobody answered on the last day", () => {
   const cards = (time: string) => dayAt(ENDS, `${SUN}T${time}`).needs.join();
   expect(cards("09:00")).toContain("Leaving Pine Lodge");
