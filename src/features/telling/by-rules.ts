@@ -5,9 +5,18 @@
  * guesses past the words.
  */
 import { readAddress } from "@/features/add-plan/address-in-line";
-import { type Around, readDay } from "@/features/add-plan/day-in-line";
+import {
+  type Around,
+  readDay,
+  readFromTo,
+} from "@/features/add-plan/day-in-line";
 import { readLine } from "@/features/add-plan/line";
-import { isHalfSaid, isStep, setAside } from "@/features/add-plan/shorten";
+import {
+  isHalfSaid,
+  isStep,
+  setAside,
+  shorten,
+} from "@/features/add-plan/shorten";
 import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { Meaning, Meant } from "./meant";
@@ -67,9 +76,9 @@ const isIn = (things: string, bag?: string): Meaning => ({
   isPacked: true,
 });
 
-/** "Pack my bags" is something to do, and no bags to bring. */
+/** "Pack my bags" and "packing Friday night" are to do, and nothing to bring. */
 const BAGS =
-  "(?:for|(?:(?:all|my|our|the|of|up) )*(?:bags?|suitcases?|luggage|things|stuff|everything))\\b(?!,| and| in)";
+  "(?:for|(?:on |this )?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|morning|afternoon|evening|night)|(?:(?:all|my|our|the|of|up) )*(?:bags?|suitcases?|luggage|things|stuff|everything))\\b(?!,| and| in)";
 /** Tried in this order, so "don't forget" is packing and not forgetting. */
 const ASKINGS: Asking[] = [
   ...WORN,
@@ -208,7 +217,7 @@ const ASKINGS: Asking[] = [
   // Off the plan.
   [
     on(
-      `(?:cancel|remove|delete|skip|scratch|drop(?! off)|forget(?: about)?|get rid of)\\s+(.+?)(?: (?:from|off) ${OUR} (?:plans?|list|trip|calendar))?`,
+      `(?:cancel|remove|delete|skip|scratch|drop(?! off| .+ (?:at|in|by|with) )|forget(?: about)?|get rid of)\\s+(.+?)(?: (?:from|off) ${OUR} (?:plans?|list|trip|calendar))?`,
     ),
     (what) => [{ do: "drop", what }],
   ],
@@ -226,11 +235,23 @@ const ASKINGS: Asking[] = [
     (what) => [{ do: "drop", what }],
   ],
   [
+    /^(.+?)(?: is not|(?: is|'s) no longer| isn't| won't be) (?:happening|going to happen|on)(?: any ?more| after all)?$/i,
+    (what) => [{ do: "drop", what }],
+  ],
+  [
     /^(.+?)(?: is| got| was| has been|'s) (?:cancell?ed|called off|off)$/i,
     (what) => [{ do: "drop", what }],
   ],
 
   // Another time, or another name.
+  [
+    /^(?:put|have|do|schedule) (.+?) ((?:right|just|straight|directly) (?:after|before) .+)$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
+  [
+    /^(?:do|have|start) (.+?) ((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?) (?:later|earlier))$/i,
+    (what, to) => [{ do: "change", what, to }],
+  ],
   [
     /^(?:move|push|shift|reschedule|bump|switch|change|slide) (.+?) from .+? to (.+)$/i,
     (what, to) => [{ do: "change", what, to }],
@@ -294,6 +315,9 @@ const ASKINGS: Asking[] = [
 
 const CHATTER =
   /^(?:that's (?:it|all|everything)|that is (?:it|all)|thanks?(?: you)?|(?:i'm|we're) (?:so |really |very )?(?:excited|happy|tired|ready|done)|(?:i |we )?can't wait|sounds good|yay|perfect|great|good)\b/i;
+/** All of it said to be polite, and never what a plan is called. */
+const NO_PLAN =
+  /^(?:that's (?:it|all|everything)|that is (?:it|all)|thanks?(?: you)?[.! ]*$|(?:i |we )?can't wait|(?:i'm|we're) (?:so |really |very )?(?:excited|happy|tired))\b/i;
 const QUESTION =
   /\?$|^(?:what|when|where|who|how|which|why|do (?:i|we)|did (?:i|we)|is there|are there|should (?:i|we))\b/i;
 /** The rest of the plan before it. */
@@ -390,6 +414,12 @@ function signsIn(part: string, around: Around) {
 const saysWhen = (signs: ReturnType<typeof signsIn>) =>
   signs.hour || signs.day || signs.part;
 
+/** "Friday to Sunday" is when they stay at what stands beside it. */
+function isOnlyFromTo(part: string, around: Around): boolean {
+  const found = readFromTo(part, around);
+  return found !== null && readDay(found.rest, around).rest === "";
+}
+
 /** Whether a part belongs to what came right before it. */
 function belongs(
   before: Clause,
@@ -404,7 +434,9 @@ function belongs(
   }
   if (isList(before)) return !now.hour && !now.startsWithDay;
   if (before.may && before.may[0].do !== "todo") return false;
+  if (isOnlyFromTo(before.said, around)) return !now.day;
   const was = signsIn(before.said, around);
+  if (isOnlyFromTo(part, around)) return !was.day;
   // "Wake up at 7 and have breakfast" is one morning, and one hour.
   const [lastStep = ""] = before.said.split(/\s*,\s*|\s+and\s+/).slice(-1);
   const step = lastStep
@@ -453,7 +485,7 @@ const PHOTOS =
 /** A way there or back, which ends where the next thing starts. */
 const GOING_BACK =
   /^(?:return|(?:get|go|head) (?:to|back)|back|make (?:(?:my|our) )?way|(?:drive|walk|come) (?:to|back|home)|take (?:the |a )?(?:shuttle|bus|train|ferry|taxi|gondola))\b/i;
-/** "Go horse riding", "return to the lodge": said as something to do. */
+/** "Go bird watching", "return to the lodge": said as something to do. */
 const TO_DO =
   /^(?:(?:go|try) (?:[\w-]+ )?\w+ing|(?:get|go|return|head|come|walk) (?:back )?to|return|back to|make (?:(?:my|our) )?way|visit|explore|see|watch|meet|pick up|drop off|stop (?:at|by|in)|hang out|check out|try)\b/i;
 /** Two things to do, and no word of one being a part of the other. */
@@ -741,9 +773,82 @@ const isPutToTrip = ({ said, isQuestion }: Meant) =>
     isWish(said) ||
     /^(?:can|could|should|shall|may) (?:i|we|you|they|it)\b/i.test(said));
 
+/** Says that something is not so, or does something to a plan. */
+const NO_NAME =
+  /\b(?:isn't|aren't|wasn't|won't|can't|cannot|couldn't|don't|doesn't|didn't|not|never|any ?more|instead)\b|^(?:put|make|let|remember)\b/i;
+/** Somebody talking. With an hour it may still be called so: "Are You There". */
+const TALK =
+  /\b(?:i|i'm|we|we're|it|it's|you|they|should|would|could|will|gonna)\b|^(?:maybe|that's|this is|there's)\b/i;
+/** "We have a table at Rosa's" tells of a plan, and doesn't name it. */
+const TELLS =
+  /^(?:(?:i|we|they)(?:'[a-z]+)?|there(?:'s| is| are)|it's|nothing|no plans?)\s/i;
+/** Has a reason or a condition in it, so an hour may belong to that. */
+const HINGES =
+  /\b(?:because|since|unless|if|so that|cause|although|while|until|till)\b/i;
+/** "Climb the tower", with its verb still in front, was not made out. */
+const STILL_SAID =
+  /^(?:get|go|head|take|catch|do|have|grab|check|stop|swing|hit|come|bring|drop|pick|walk|drive|ride|hike|climb|wander|explore|play|rent|buy|call|meet|watch|visit|see|eat|make|relax|rest|shower)\b/i;
+/** These say how, and never what: "Catch the sunset" is the sunset. */
+const SAYS_HOW =
+  /^(?:take|catch|do|have|grab|check|hit|stop|swing|come|head|get|go)\s+(?:\p{Ll}\S*\s+)?\p{Ll}/u;
+/** What comes after these is not what the plan is called. */
+const HARD_TO_NAME =
+  /^(?:return|spend|find|try|stay(?:ing)?|wait|start|finish|begin|continue|see if|look|use|give|tell|ask|show|let's see)\b/i;
+/** "Drive home around", with the hour taken out of it. */
+const CUT_OFF =
+  /\b(?:around|about|until|till|for|from|with|to|at|by|and|or|so|then|the|a)$/i;
+/** "Lighthouse around 2" has words left over that are no name. */
+const LEFT_OVER =
+  /^\d{1,2} \p{Ll}|\b(?:around|about|at|by|to|from|till|until) \d|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|^(?:that|this|these|those|some|free|find)\b/iu;
+/** Small words, which make a name no harder to read. */
+const SMALL = /^(?:a|an|the|at|in|on|of|to|by|for|from|with|and|near|over|&)$/i;
+/** With more words than this it was not read, only taken over. */
+const MOST_WORDS = 5;
+/** Nobody wonders about a name as short as this: "Go Skate Boston". */
+const FEW_WORDS = 3;
+/** Whoever says more than this in one go tells of more than a name. */
+const MOST_SAID = 12;
+
+/**
+ * One short plan that is what it says: "Fri dinner 7pm", "Pine Lodge, Friday
+ * to Sunday". A wrong plan costs more than one more tap, so whatever the rules
+ * are not sure of is told, and she sees how it was understood.
+ */
+function isPlainPlan(text: string, around: Around): boolean {
+  const said = withoutFillers(text);
+  const all = said.split(/\s+/).length;
+  // An address is long, and as plain as can be.
+  if (all > MOST_SAID && !/\d/.test(said)) return false;
+  if (HARD_TO_NAME.test(said) || HINGES.test(said)) return false;
+  const read = readLine(setAside(asLine(text)).line, around);
+  if (!read) return true;
+  const { title, category } = shorten(read.title, read.category);
+  const words = title.split(/\s+/);
+  const length = words.filter((word) => !SMALL.test(word)).length;
+  if (length > MOST_WORDS || NO_NAME.test(title)) return false;
+  // While she is still typing it, "Dinner at" is not cut off by us.
+  const isCut = CUT_OFF.test(title) && !CUT_OFF.test(said);
+  if (isCut || LEFT_OVER.test(title)) return false;
+  // "Jazz festival Friday to Sunday" is no stay, and its end would be lost.
+  if (category !== "lodging" && readFromTo(said, around)) return false;
+  if (/ing and \p{L}+ing$/iu.test(title)) return false;
+  // "Lunch and a walk" is a name, and more than that may be two plans.
+  if (words.length > FEW_WORDS + 1 && / and \p{Ll}/u.test(title)) return false;
+  // "Take the kids to the zoo" is no way to the zoo.
+  if (/^take /i.test(said) && category !== "travel" && / to /.test(title)) {
+    return false;
+  }
+  if (TELLS.test(said)) return false;
+  if (length > FEW_WORDS && STILL_SAID.test(said)) return false;
+  const how = title.charAt(0).toLowerCase() + title.slice(1);
+  if (words.length > FEW_WORDS && SAYS_HOW.test(how)) return false;
+  return Boolean(read.start_time) || !TALK.test(title);
+}
+
 /**
  * Whether a line tells more than the one plan it is typed as, or something
- * other than what it is typed into. Everything else stays one Enter.
+ * other than what it is typed into. A plain plan stays one Enter; a sentence
+ * the rules could only take over as it stands is better read by the model.
  */
 export function isTelling(
   text: string,
@@ -753,7 +858,10 @@ export function isTelling(
   if (!/\s/.test(text.trim())) return false;
   const told = readTold(inFullFor(into, text), around);
   const [first] = told;
-  if (!first) return false;
+  if (!first) {
+    // "That's everything for now" is no plan either.
+    return into === "plan" && NO_PLAN.test(withoutFillers(text));
+  }
   if (told.some(isPutToTrip)) return true;
   // A look is given a name there, unless it is said what is worn.
   if (into === "look") {
@@ -764,7 +872,8 @@ export function isTelling(
     return first.may.length > 0 && first.may[0].do !== "plan";
   }
   if (told.length > 1) return told.some(({ may }) => may.length > 0);
-  return first.may.length > 0 && first.may[0].do !== "plan";
+  const [only] = first.may;
+  return only && only.do !== "plan" ? true : !isPlainPlan(text, around);
 }
 
 /**

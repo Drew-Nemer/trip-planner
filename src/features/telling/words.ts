@@ -1,4 +1,5 @@
 /** What the list says about each thing that was told. */
+import type { Draft } from "@/features/add-plan/draft";
 import { addedWords, whenWords } from "@/features/add-plan/words";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { partOf } from "@/features/outfits/place";
@@ -6,7 +7,13 @@ import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Activity, Person } from "@/lib/database.types";
 import { formatShortDay, formatTime, formatWeekday } from "@/lib/dates";
 import type { Reached } from "./meant";
-import { type Dressing, isSameLook, type LookFor, type Step } from "./steps";
+import {
+  type Dressing,
+  isSameLook,
+  type LookFor,
+  type PlanToAdd,
+  type Step,
+} from "./steps";
 
 export type Said = {
   title: string;
@@ -219,16 +226,28 @@ function answerForLook(step: Dressing, among: Step[]): string {
   return words.join(", for ") || namesOf(goingOn(step));
 }
 
+/** Only what tells a new plan from the others: "Saturday", or its name. */
+function answerForPlan({ draft }: PlanToAdd, among: Step[]): string {
+  const drafts = among.flatMap((one) => (one.do === "plan" ? one.draft : []));
+  const isTold = (of: (one: Draft) => unknown) =>
+    new Set(drafts.map((one) => JSON.stringify(of(one)))).size > 1;
+  const { title, day, when } = draft;
+  const words = [
+    isTold((one) => one.title) && title,
+    isTold((one) => one.day) && (day ? formatWeekday(day) : "No day yet"),
+    isTold((one) => one.when) && whenWords(when),
+  ].filter(Boolean);
+  return words.join(", ") || title;
+}
+
 /** What an answer to "this or that?" is called on its button. */
 export function answerFor(step: Step, among: Step[]): string {
   const isMixed = new Set(among.map((one) => one.do)).size > 1;
   switch (step.do) {
-    case "plan": {
-      const { day } = step.draft;
-      return among.every((one) => one.do === "plan") && day
-        ? formatWeekday(day)
+    case "plan":
+      return among.filter((one) => one.do === "plan").length > 1
+        ? answerForPlan(step, among)
         : "Add another";
-    }
     case "change":
       return isMixed
         ? `Change ${step.was.title}`
