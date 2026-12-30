@@ -21,6 +21,7 @@ import { ReadyLists } from "../ready-lists";
 import { usePacking } from "../selection";
 import type { TripFacts } from "../suggest/facts";
 import { HeadingLink, SuggestedThings } from "../suggest/suggested-things";
+import { useAddMany } from "../suggest/use-add-many";
 import { WhatToBring } from "../suggest/what-to-bring";
 import { FromTrip } from "./from-trip";
 import styles from "./room.module.css";
@@ -135,6 +136,7 @@ export function AddMore({
   const { spaceKey, items, gone, bags, leg, say } = usePacking();
   const { state } = useRoom();
   const typing = useAdding();
+  const addMany = useAddMany(typing);
   const begun = useBegun(starts);
   const [open, setOpen] = useState<"lists" | "got" | "bags" | null>(null);
   const bag = bags.find((one) => one.id === state.bag);
@@ -165,6 +167,7 @@ export function AddMore({
         who={typing.who || null}
         keep={madeFor}
         onAdd={(line, how) => typing.add(line, how)}
+        onAddMany={addMany}
       >
         {begun && (
           <HeadingLink onClick={() => setOpen("got")}>Got here</HeadingLink>

@@ -10,9 +10,11 @@ import book from "./pictures/thing-book.webp";
 import bracelet from "./pictures/thing-bracelet.webp";
 import brush from "./pictures/thing-brush.webp";
 import bugspray from "./pictures/thing-bugspray.webp";
+import cable from "./pictures/thing-cable.webp";
 import camera from "./pictures/thing-camera.webp";
 import cards from "./pictures/thing-cards.webp";
 import cash from "./pictures/thing-cash.webp";
+import chargeblock from "./pictures/thing-chargeblock.webp";
 import charger from "./pictures/thing-charger.webp";
 import clawclip from "./pictures/thing-clawclip.webp";
 import comb from "./pictures/thing-comb.webp";
@@ -45,13 +47,16 @@ import inhaler from "./pictures/thing-inhaler.webp";
 import key from "./pictures/thing-key.webp";
 import laptop from "./pictures/thing-laptop.webp";
 import laundrybag from "./pictures/thing-laundrybag.webp";
+import lens from "./pictures/thing-lens.webp";
 import liftpass from "./pictures/thing-liftpass.webp";
+import light from "./pictures/thing-light.webp";
 import lintroller from "./pictures/thing-lintroller.webp";
 import lipbalm from "./pictures/thing-lipbalm.webp";
 import lipstick from "./pictures/thing-lipstick.webp";
 import lotion from "./pictures/thing-lotion.webp";
 import makeup from "./pictures/thing-makeup.webp";
 import mascara from "./pictures/thing-mascara.webp";
+import memorycard from "./pictures/thing-memorycard.webp";
 import mouthwash from "./pictures/thing-mouthwash.webp";
 import mug from "./pictures/thing-mug.webp";
 import nailclippers from "./pictures/thing-nailclippers.webp";
@@ -69,6 +74,7 @@ import powerbank from "./pictures/thing-powerbank.webp";
 import razor from "./pictures/thing-razor.webp";
 import ring from "./pictures/thing-ring.webp";
 import sanitizer from "./pictures/thing-sanitizer.webp";
+import selfiestick from "./pictures/thing-selfiestick.webp";
 import shampoo from "./pictures/thing-shampoo.webp";
 import shavingcream from "./pictures/thing-shavingcream.webp";
 import sleepmask from "./pictures/thing-sleepmask.webp";
@@ -81,6 +87,7 @@ import tablet from "./pictures/thing-tablet.webp";
 import toothpaste from "./pictures/thing-toothpaste.webp";
 import towel from "./pictures/thing-towel.webp";
 import travelpillow from "./pictures/thing-travelpillow.webp";
+import tripod from "./pictures/thing-tripod.webp";
 import tweezers from "./pictures/thing-tweezers.webp";
 import umbrella from "./pictures/thing-umbrella.webp";
 import wallet from "./pictures/thing-wallet.webp";
@@ -102,9 +109,11 @@ const DRAWN = {
   bracelet: { image: bracelet, w: 50, h: 44 },
   brush: { image: brush, w: 52, h: 48 },
   bugspray: { image: bugspray, w: 43, h: 54 },
+  cable: { image: cable, w: 56, h: 46 },
   camera: { image: camera, w: 64, h: 47 },
   cards: { image: cards, w: 56, h: 36 },
   cash: { image: cash, w: 58, h: 34 },
+  chargeblock: { image: chargeblock, w: 48, h: 47 },
   charger: { image: charger, w: 62, h: 53 },
   clawclip: { image: clawclip, w: 50, h: 37 },
   comb: { image: comb, w: 56, h: 33 },
@@ -137,13 +146,16 @@ const DRAWN = {
   key: { image: key, w: 50, h: 42 },
   laptop: { image: laptop, w: 84, h: 76 },
   laundrybag: { image: laundrybag, w: 78, h: 72 },
+  lens: { image: lens, w: 48, h: 50 },
   liftpass: { image: liftpass, w: 54, h: 49 },
+  light: { image: light, w: 54, h: 48 },
   lintroller: { image: lintroller, w: 60, h: 41 },
   lipbalm: { image: lipbalm, w: 48, h: 44 },
   lipstick: { image: lipstick, w: 50, h: 46 },
   lotion: { image: lotion, w: 48, h: 51 },
   makeup: { image: makeup, w: 50, h: 58 },
   mascara: { image: mascara, w: 54, h: 39 },
+  memorycard: { image: memorycard, w: 44, h: 37 },
   mouthwash: { image: mouthwash, w: 43, h: 50 },
   mug: { image: mug, w: 58, h: 48 },
   nailclippers: { image: nailclippers, w: 54, h: 46 },
@@ -161,6 +173,7 @@ const DRAWN = {
   razor: { image: razor, w: 46, h: 51 },
   ring: { image: ring, w: 34, h: 31 },
   sanitizer: { image: sanitizer, w: 43, h: 48 },
+  selfiestick: { image: selfiestick, w: 68, h: 58 },
   shampoo: { image: shampoo, w: 62, h: 50 },
   shavingcream: { image: shavingcream, w: 43, h: 54 },
   sleepmask: { image: sleepmask, w: 66, h: 41 },
@@ -173,6 +186,7 @@ const DRAWN = {
   toothpaste: { image: toothpaste, w: 62, h: 33 },
   towel: { image: towel, w: 72, h: 58 },
   travelpillow: { image: travelpillow, w: 86, h: 72 },
+  tripod: { image: tripod, w: 70, h: 60 },
   tweezers: { image: tweezers, w: 52, h: 29 },
   umbrella: { image: umbrella, w: 84, h: 54 },
   wallet: { image: wallet, w: 60, h: 43 },
@@ -191,6 +205,20 @@ const WORDS: [RegExp, keyof typeof DRAWN][] = [
     /(?<!\b(sun|wine|champagne|opera) )\b(eye)?glasses\b|\breaders\b/,
     "glasses",
   ],
+  [/power ?bank|portable charger|battery pack/, "powerbank"],
+  [/selfie ?-?sticks?\b/, "selfiestick"],
+  [/\btripods?\b|\bphone (stand|holder|mount)/, "tripod"],
+  [
+    /\b(ring|selfie|phone|photo|video|led|small|clip ?-?on) ?lights?\b/,
+    "light",
+  ],
+  [/\b(camera|zoom|wide ?-?angle|phone) lens(es)?\b/, "lens"],
+  [/\b(memory|(micro ?)?sd) ?-?cards?\b/, "memorycard"],
+  [
+    /\b(charging|charger|power) ?-?(blocks?|bricks?|cubes?|plugs?)\b|\bwall chargers?\b/,
+    "chargeblock",
+  ],
+  [/\b(?<!jumper )cables?\b|\b(?<!extension )cords?\b/, "cable"],
   [
     /\bcontacts?\b (lens|lenses|case|solution)|\bcontacts\b|lens (case|solution)|\bsaline\b/,
     "contacts",
@@ -235,7 +263,6 @@ const WORDS: [RegExp, keyof typeof DRAWN][] = [
     /tampons?|menstrual|\bperiod\b(?! ?(underwear|panties|pants))|\bpanty ?liners?|sanitary|\b(maxi )?pads\b(?<!blister pads)/,
     "period",
   ],
-  [/power ?bank|portable charger|battery pack/, "powerbank"],
   [/\badapt(e|o)rs?\b|\bconverter\b|power strip/, "adapter"],
   [
     /\b(i|cell ?|mobile )?phones?\b(?! ?(charg|case|cable|cord|stand|holder))/,

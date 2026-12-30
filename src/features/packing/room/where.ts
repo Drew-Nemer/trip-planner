@@ -184,6 +184,32 @@ export function sureBagFor<Some extends Place>(
   return guessBag(item.name, only, bags, item.person_id);
 }
 
+/** Not everything goes in one bag: a passport is kept at hand, a sweater isn't. */
+export type Closeness = "at-hand" | "packed-away";
+const AT_HAND: readonly PackingCategory[] = [
+  "documents",
+  "health",
+  "electronics",
+];
+/** Electronics that don't fit in a purse. */
+const TOO_LONG = /\b(tripods?|selfie ?-?sticks?|stands?|lights?|speakers?)\b/i;
+/** Too big for one bag and too dear for the other, so always asked about. */
+const ON_ITS_OWN = /\b(laptop|computer|chromebook|macbook( (air|pro))?)$/i;
+
+/**
+ * Which answer to "Which bag?" holds for a thing, once it was given. Null for
+ * the few things that are asked about each time.
+ */
+export function closenessOf({
+  name,
+  category,
+}: Pick<PackingItem, "name" | "category">): Closeness | null {
+  if (ON_ITS_OWN.test(name)) return null;
+  return AT_HAND.includes(category) && !TOO_LONG.test(name)
+    ? "at-hand"
+    : "packed-away";
+}
+
 /**
  * The bags to choose from for these: the big ones that belong to them or to
  * everyone, and the small ones made for them. Without any, every bag there is.

@@ -80,7 +80,11 @@ const tookIt = (town: string | null): Clue => ({
 
 /** Things of her own that the app has no line for, from earlier trips. */
 function usualThings(earlier: Earlier[]): Offer[] {
-  const known = (name: string) => THINGS.some((thing) => isThing(thing, name));
+  // Her own words for an extra say more than ours: "Vitamin C serum".
+  const known = (name: string) =>
+    THINGS.some(
+      (thing) => (thing.level < 3 || thing.when) && isThing(thing, name),
+    );
   const byName = new Map<string, Earlier>();
   for (const item of earlier) {
     const { category, kind } = filedUnder(item.name);
