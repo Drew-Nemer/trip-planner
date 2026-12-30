@@ -410,6 +410,19 @@ describe("needsOf", () => {
     );
   });
 
+  it("keeps to what can't wait on a phone, where one plan is in front", () => {
+    const onPhone = (given: NeedFacts) =>
+      needsOf(given, true).map(({ title }) => title);
+    const todos = [todo("Book the spa", SAT)];
+    expect(onPhone(facts(SAT, [12], { todos }))).toEqual([]);
+    expect(onPhone(facts(SAT, [17, 30], { todos }))).toEqual([]);
+    expect(onPhone(facts(SAT, [18, 45], { todos }))[0]).toBe(
+      "Leave by 7:10 PM",
+    );
+    expect(onPhone(facts(SUN, [10, 30]))[0]).toBe("Leaving Pine Lodge");
+    expect(onPhone(facts("2026-12-01", [9], { checks: 3 }))).toEqual([]);
+  });
+
   it("has nothing after the trip", () => {
     expect(
       needsOf(facts("2027-01-04", [9], { hasPlace: false, checks: 2 })),

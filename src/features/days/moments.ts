@@ -1,4 +1,5 @@
 import { isOver, type Now, type Stop } from "@/features/board/stops";
+import { stayName } from "@/features/itinerary/days";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { stampOf } from "@/features/itinerary/over";
 import type { On, Where } from "@/features/now/where";
@@ -17,6 +18,10 @@ export type TripDay = {
   tonight: Activity | null;
 };
 
+/** What stands for the bed they go back to, last in the day. */
+const TONIGHT = "tonight";
+export const isBed = ({ id }: Stop) => id === TONIGHT;
+
 /** What the clock says: the time, and where that is in the day. */
 export type Clock = { now: Now; where: Where } | null;
 
@@ -34,7 +39,20 @@ export type Moment = {
   after: Stop[];
 };
 
-const isFirm = ({ plan }: Stop) =>
+/** The one plan in front on a phone, with all that belongs to it. */
+export type Front = {
+  stop: Stop;
+  over: boolean;
+  /** Under its name: where and when, then what to do about it. */
+  lines: string[];
+  /**
+   * The outfit she has on: the one for this plan, or what she still wears from
+   * earlier that day. Never one for later.
+   */
+  wears: string | null;
+};
+
+export const isFirm = ({ plan }: Stop) =>
   plan.status !== "idea" && plan.status !== "skipped";
 
 const timeOf = (stamp: Stamp) => formatTime(stamp.slice(11, 16));
@@ -57,7 +75,9 @@ const names = ({ name }: Stop, place: string) => {
 };
 
 /** "7:45 PM", or "Arrives 2:40 PM" while nobody said when it leaves. */
-function timeWords({ plan, time, checkOut }: Stop): string {
+export function timeWords(stop: Stop): string {
+  if (isBed(stop)) return "Tonight";
+  const { plan, time, checkOut } = stop;
   const arrives = checkOut ? null : arrivesAt(plan);
   if (arrives) return `Arrives ${formatTime(arrives)}`;
   // Under "Coach arrives in Dorset", a bare 9:30 would be when it gets there.
@@ -107,6 +127,88 @@ function headingOf(stops: Stop[], day: string, clock: Clock): Stop | null {
   );
 }
 
+/** What the place they sleep at is called: some only wrote "Check in". */
+export const bedOf = ({ title, location }: Activity) => {
+  const name = stayName(title);
+  return /^check.?in$/i.test(name)
+    ? (location?.split(",")[0].trim() ?? "Your bed")
+    : name;
+};
+
+/** The whole day in order, the bed they go back to at its end. */
+export function rowOf({ day, stops, tonight }: TripDay): Stop[] {
+  if (!tonight) return stops;
+  const bed = {
+    id: TONIGHT,
+    day,
+    name: bedOf(tonight),
+    time: null,
+    plan: tonight,
+    checkOut: false,
+    outfit: null,
+  };
+  return [...stops, bed];
+}
+
+/**
+ * The plan a phone shows first. Today and on a day gone by it is the one the
+ * day is about. A day still to come opens with the first plan she dresses
+ * for, since until then that is what there is to see and to do.
+ */
+export function leadOf(
+  day: string,
+  { heading, before, after }: Moment,
+  clock: Clock,
+): Stop | null {
+  if (!heading || (clock && day <= clock.now.today)) return heading;
+  return (
+    [...before, heading, ...after].find(
+      (stop) => stop.outfit && isFirm(stop),
+    ) ?? heading
+  );
+}
+
+/** One plan of the row, put in front. */
+export function frontOf(
+  row: Stop[],
+  stop: Stop,
+  clock: Clock,
+  facts: DayFacts,
+): Front {
+  const over = isOver(stop, facts.plans, clock?.now ?? null);
+  const since = row.slice(0, row.indexOf(stop));
+  return {
+    stop,
+    over,
+    lines: linesOf(stop, over, clock, facts),
+    wears:
+      stop.outfit ??
+      since.findLast((one) => one.outfit && isFirm(one))?.outfit ??
+      null,
+  };
+}
+
+/** Under a plan's name: "Main St, 3 PM", then "Leave by 2:45". */
+function linesOf(stop: Stop, over: boolean, clock: Clock, facts: DayFacts) {
+  if (isBed(stop)) return [timeWords(stop)];
+  const comesIn = stop.plan.category === "lodging" && !stop.checkOut;
+  return [
+    [
+      comesIn && !/check.?in/i.test(stop.name) ? "Check in" : placeName(stop),
+      timeWords(stop),
+    ]
+      .filter(Boolean)
+      .join(", "),
+    stop.plan.status === "skipped"
+      ? "Skipped"
+      : stop.plan.status === "idea"
+        ? "Still an idea"
+        : over
+          ? "Done"
+          : whatToDo(stop, clock, facts),
+  ].filter((line) => line !== null);
+}
+
 export function momentOf(
   { day, stops }: Pick<TripDay, "day" | "stops">,
   clockNow: Clock,
@@ -137,10 +239,7 @@ export function momentOf(
             until: during.on.isGuess ? null : shortTimeOf(during.on.until),
           }
         : null,
-    lines: [
-      [placeName(heading), timeWords(heading)].filter(Boolean).join(", "),
-      over ? "Done" : whatToDo(heading, clockNow, facts),
-    ].filter((line) => line !== null),
+    lines: linesOf(heading, over, clockNow, facts),
     before: stops.slice(0, at),
     after: stops.slice(at + 1),
   };
