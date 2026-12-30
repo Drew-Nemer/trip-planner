@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { SeveralBookings } from "@/features/add-plan/several-bookings";
-import type { Found } from "@/features/confirmations/again";
-import type { ReadPlan } from "@/features/confirmations/read";
+import type { Found, ToSave } from "@/features/confirmations/again";
 
 /** What her Gmail had for this trip, as tickets to keep or leave out. */
 export function FoundBookings({
@@ -16,7 +15,7 @@ export function FoundBookings({
   days: string[];
   /** The trip they are for. */
   back: string;
-  onAdd: (plans: ReadPlan[]) => Promise<unknown>;
+  onAdd: (plans: ToSave[]) => Promise<unknown>;
 }) {
   const router = useRouter();
   return (

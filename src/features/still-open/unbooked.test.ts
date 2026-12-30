@@ -9,7 +9,7 @@ import {
   SAT,
   SUN,
 } from "@/features/itinerary/test-plans";
-import { unbookedFor } from "./unbooked";
+import { maybeFor, unbookedFor, withItsPlan } from "./unbooked";
 
 const read = (fields: Partial<ReadPlan>): ReadPlan => ({
   title: "Reservation",
@@ -111,5 +111,45 @@ describe("unbookedFor", () => {
     expect(
       unbookedFor([idea], read({ title: "Dinner at Example Inn" })),
     ).toBeNull();
+  });
+});
+
+describe("maybeFor", () => {
+  const pier = read({ title: "Dinner at The Pier", start_time: "20:00" });
+  const hoped = dinner({ title: "Dinner at Harbor Grill", confirmation: null });
+
+  it("asks about the only dinner of that day without a table", () => {
+    expect(unbookedFor([hoped], pier)).toBeNull();
+    expect(maybeFor([hoped], pier)).toBe(hoped);
+    expect(withItsPlan([hoped], pier)).toMatchObject({
+      fills: undefined,
+      maybe: { id: hoped.id, title: "Dinner at Harbor Grill" },
+    });
+  });
+
+  it("goes by the hour when a name says no meal", () => {
+    const grill = dinner({ title: "Harbor Grill", start_time: "18:00" });
+    expect(maybeFor([grill], pier)).toBe(grill);
+    const evening = dinner({
+      title: "Harbor Grill",
+      start_time: null,
+      place_at: 18.5 * 60,
+    });
+    expect(maybeFor([evening], pier)).toBe(evening);
+  });
+
+  it("asks nothing when it is another meal, booked, or one of two", () => {
+    const lunch = dinner({ title: "Lunch at Harbor Grill" });
+    const drinks = dinner({ title: "Drinks by the lake", start_time: "17:00" });
+    const booked = dinner({ title: "Harbor Grill", status: "booked" });
+    const sunday = { ...hoped, day: SUN };
+    expect(maybeFor([lunch, drinks, booked, sunday], pier)).toBeNull();
+    const other = dinner({ title: "Dinner at The Barn" });
+    expect(maybeFor([hoped, other], pier)).toBeNull();
+  });
+
+  it("asks nothing when the app can tell by itself", () => {
+    const open = dinner({ title: "Dinner at the pier", start_time: "19:00" });
+    expect(maybeFor([open, hoped], pier)).toBeNull();
   });
 });

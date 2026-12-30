@@ -25,6 +25,7 @@ import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
 import { pictureIn } from "@/features/photos/copied";
 import { mapLinkIn } from "@/features/places/map-link";
+import { withItsPlan } from "@/features/still-open/unbooked";
 import { type Hearing, hear } from "@/features/telling/actions";
 import {
   inFullFor,
@@ -108,6 +109,8 @@ export type AddingTo = PackingTo & {
   plans: Dressable[];
   /** The plans with an address, and where they sleep. */
   placed: Activity[];
+  /** The plans that have no booking yet, which one that is read may be for. */
+  waiting: Activity[];
   /** What there is already, for what a line leaves out. */
   onTrip: OnTrip[];
   home: string | null;
@@ -529,7 +532,9 @@ export function AddPanel(to: AddingTo) {
       <div className={styles.card}>
         {several?.several && adds === "plan" ? (
           <SeveralBookings
-            bookings={several.several}
+            bookings={several.several.map((read) =>
+              withItsPlan(to.waiting, read),
+            )}
             note={several.note}
             days={days}
             onAdd={async (plans) => {

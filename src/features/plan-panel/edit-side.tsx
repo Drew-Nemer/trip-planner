@@ -600,7 +600,7 @@ export function BookingPart({
   activity,
   trip,
 }: Pick<Part, "activity" | "trip">) {
-  const { change } = useEdits();
+  const { change, changeWithUndo } = useEdits();
   const { confirmation, phone, url, entry } = activity;
   const booked = activity.status === "booked";
   const over = activity.status === "done" || activity.status === "skipped";
@@ -616,9 +616,19 @@ export function BookingPart({
           trip={trip}
           onFound={async (read) => {
             const fill = fillPlan(activity, read, trip);
-            if (!(await change(fill.change))) return null;
-            setFills(fills + 1);
-            return saysOf(fill);
+            const says = saysOf(fill);
+            if (Object.keys(fill.change).length === 0) return { says };
+            const takeBack = await changeWithUndo(fill.change);
+            if (!takeBack) return null;
+            setFills((count) => count + 1);
+            return {
+              says,
+              undo: async () => {
+                const worked = await takeBack();
+                if (worked) setFills((count) => count + 1);
+                return worked;
+              },
+            };
           }}
         />
       )}
