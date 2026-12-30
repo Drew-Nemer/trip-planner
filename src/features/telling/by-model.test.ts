@@ -750,6 +750,31 @@ describe("what a model likes to take wrong", () => {
     }
   });
 
+  it("puts in a bag what goes there, and ticks it only when it is", async () => {
+    const umbrella = { do: "packed", what: "umbrella", bag: "carry-on" };
+    const goes = ["Umbrella, Goes in Carry-on"];
+    const isIn = ["Umbrella, Packed, in Carry-on"];
+    const rowOf = async (text: string, said = text) =>
+      (await rowsFor(text, item(said, umbrella))).slice(0, 1);
+    const said = "My umbrella goes in the carry-on";
+    expect(await rowOf(said)).toEqual(goes);
+    expect(await rowOf(said, "umbrella")).toEqual(goes);
+    expect(await rowOf("My umbrella should go in my carry-on")).toEqual(goes);
+    const both =
+      "The boots go in the suitcase and the umbrella in the carry-on";
+    expect(await rowOf(both, "the umbrella in the carry-on")).toEqual(goes);
+    for (const there of [
+      "The umbrella's in the carry-on",
+      "I've got my umbrella in the carry-on",
+      "My umbrella is already in the carry-on",
+    ]) {
+      expect(await rowOf(there), there).toEqual(isIn);
+    }
+    const mixed =
+      "The boots go in the suitcase and the umbrella is in the carry-on";
+    expect(await rowOf(mixed, "the umbrella is in the carry-on")).toEqual(isIn);
+  });
+
   it("takes a number said with its thing for how many", async () => {
     const said = "change the red dress to three";
     const answers = ["three", "three red dresses"].map((newName) =>

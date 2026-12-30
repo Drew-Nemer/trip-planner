@@ -202,16 +202,24 @@ const PUTS =
   /^(?:(?:and|also|then|now|please|okay|ok|so|let's|let me|(?:can|could|would) you|(?:i|we) (?:want|need|have) to|(?:i|we)'(?:ll|m going to|re going to)),? )*(?:put|move|stick|throw|toss|place)\b/i;
 const NEXT_PART = /[.,;!?\n]\s*|\s(?:and|then|but)\s/i;
 const IS_THERE = /\b(?:already|packed|just|done)\b/i;
+/** "My ID goes in the purse" is a place for it, and no news of it. */
+const GOES = /\b(?:goes|go|going|belongs?) in(?:to|side)?\b/i;
+/** "The hat is in it", "I put it there". "The hat in the tote" says neither. */
+const SAYS_ITSELF = /\b(?:is|are|was|were|i|we|got)\b|\w['’](?:s|re|ve)\b/i;
+const SENTENCE_END = /[.;!?\n]/;
 function asPut(read: Reading, said: string, text: string): Reading {
   if (read.do !== "packed" || !read.bag) return read;
   // The model may leave out the "put", and the "I" before it.
   const at = text.toLowerCase().indexOf(said.toLowerCase());
-  const [before = ""] =
-    at > 0 ? text.slice(0, at).split(NEXT_PART).slice(-1) : [];
-  const whole = `${before}${said}`.trim();
-  return PUTS.test(whole) && !IS_THERE.test(whole)
-    ? { ...read, do: "pack" }
-    : read;
+  const [start, end] =
+    at < 0 ? ["", ""] : [text.slice(0, at), text.slice(at + said.length)];
+  const upTo = (stop: RegExp) =>
+    `${start.split(stop).at(-1)}${said}${end.split(stop)[0]}`.trim();
+  const whole = upTo(NEXT_PART);
+  // "The ID goes in the purse and the hat in the tote": so does the hat.
+  const isToo = !SAYS_ITSELF.test(whole) && GOES.test(upTo(SENTENCE_END));
+  const isToGo = PUTS.test(whole) || GOES.test(whole) || isToo;
+  return isToGo && !IS_THERE.test(whole) ? { ...read, do: "pack" } : read;
 }
 const isClock = (at: string | null) => (clock(at) ? at : null);
 const ON_THE_WAY_IN_OR_OUT = /^check(?:ing)?[\s-]*(?:in|out)\b/i;
