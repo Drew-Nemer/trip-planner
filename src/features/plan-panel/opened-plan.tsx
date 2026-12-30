@@ -499,7 +499,7 @@ function Front({
 
   return (
     <>
-      <Slides slides={slides} pale={skipped}>
+      <Slides slides={slides} pale={skipped} isTall={worn.length > 0}>
         {maybe && (
           <span
             aria-hidden
