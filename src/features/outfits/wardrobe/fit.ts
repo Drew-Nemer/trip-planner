@@ -1,3 +1,4 @@
+import { wordWidth } from "@/features/schedule/fitting";
 import type { Shelf, Stand } from "./shelves";
 
 /**
@@ -37,19 +38,29 @@ export function shelvesAcross(shelves: number, fit: Fit, width: number) {
 /** A name this short is never broken, so it always fits a lower edge. */
 const ONE_LINE = 9;
 
+/** So many usual letters are as wide as one em of the name, as it is written. */
+const PER_EM = 1.83;
+const SPACE = 0.25;
+
+/** A line's room in usual letters: "Commonwealth" takes more than twelve. */
+const room = (words: string[]) => {
+  const ems = words.reduce(
+    (sum, word) => sum + SPACE + wordWidth(word),
+    -SPACE,
+  );
+  return Math.max(words.join(" ").length, Math.ceil(ems * PER_EM));
+};
+
 /**
  * The letters a name needs beside each other. A longer one is written on two
  * lines, broken where they come out most alike: "The nice dinner" needs eight.
+ * No word is ever broken.
  */
 export function letters(name: string): number {
-  const all = name.trim();
-  if (all.length <= ONE_LINE) return all.length;
-  const words = all.split(/\s+/);
+  const words = name.trim().split(/\s+/);
+  if (words.join(" ").length <= ONE_LINE) return room(words);
   const breaks = words.map((_, at) =>
-    Math.max(
-      words.slice(0, at).join(" ").length,
-      words.slice(at).join(" ").length,
-    ),
+    Math.max(room(words.slice(0, at)), room(words.slice(at))),
   );
   return Math.min(...breaks);
 }

@@ -2,6 +2,7 @@
 
 import { BedDouble } from "lucide-react";
 import { type CSSProperties, type ReactNode, useRef } from "react";
+import { Hanger } from "@/components/icons";
 import { useStartAdding } from "@/features/add-plan/adding";
 import { GhostFigure } from "@/features/outfits/ghost-figure";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
@@ -10,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { CalendarFacts } from "./calendar";
 import styles from "./calendar.module.css";
 import type { CalendarDay, CalendarPlan } from "./calendar-plan";
+import { openWords } from "./open-words";
 
 /** From this many days before, a missing look is red instead of calm. */
 const RED_WITHIN = 7;
@@ -112,15 +114,22 @@ export function MissingStay({
   );
 }
 
-/** "2 open": each tap goes on to the next thing that is missing. */
+/** So long the thing shown last keeps its ring, in milliseconds. */
+const SHOWN_MS = 5000;
+
+/** "2 outfits to choose": each tap goes on to the next one and rings it. */
 export function OpenThings({ open }: { open: string[] }) {
   const last = useRef(-1);
+  const ring = useRef<ReturnType<typeof setTimeout>>(undefined);
   if (open.length === 0) return null;
+  const words = openWords(open);
+  const hasLooks = open.some((name) => name.startsWith("look "));
+  const hasStays = open.some((name) => name.startsWith("stay "));
   return (
     <button
       type="button"
       className={styles.open}
-      aria-label={`${open.length} open. Show the next one.`}
+      aria-label={`${open.length} ${words}. Show the next one.`}
       onClick={() => {
         last.current = (last.current + 1) % open.length;
         const there = document.querySelector<HTMLElement>(
@@ -133,6 +142,15 @@ export function OpenThings({ open }: { open: string[] }) {
           behavior: calm ? "instant" : "smooth",
         });
         there?.closest("button")?.focus({ preventScroll: true });
+        clearTimeout(ring.current);
+        for (const shown of document.querySelectorAll("[data-shown-open]")) {
+          shown.removeAttribute("data-shown-open");
+        }
+        there?.setAttribute("data-shown-open", "");
+        ring.current = setTimeout(
+          () => there?.removeAttribute("data-shown-open"),
+          SHOWN_MS,
+        );
         there?.animate(
           [
             { scale: 1 },
@@ -145,7 +163,13 @@ export function OpenThings({ open }: { open: string[] }) {
         );
       }}
     >
-      <span>{open.length}</span> open
+      <span className={styles.openCount}>{open.length}</span>
+      {/* Beside the bottom menu there is room for the pictures only. */}
+      <span className={styles.openWords}>{words}</span>
+      <span className={styles.openPictures} aria-hidden>
+        {hasLooks && <Hanger />}
+        {hasStays && <BedDouble />}
+      </span>
     </button>
   );
 }

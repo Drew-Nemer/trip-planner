@@ -78,6 +78,8 @@ function endSooner(
   const before = spanOf(first);
   const after = spanOf(second);
   if (!before?.end || !after || !first.end_time) return null;
+  // A ride takes as long as it takes.
+  if (first.category === "travel") return null;
   const end = Math.floor((after.start - problem.lead) / 15) * 15;
   const left = end - before.start;
   if (left < WORTH_KEEPING || left < (before.end - before.start) / 2) {
