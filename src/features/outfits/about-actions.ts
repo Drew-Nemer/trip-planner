@@ -47,14 +47,21 @@ async function readWhole(client: Client, outfitId: string): Promise<WholeLook> {
   return { outfit, items, plans };
 }
 
-/** The database checks every value, and only takes this household's own. */
+/** What is there already stays as it is. */
+const ONCE = { ignoreDuplicates: true };
+
+/**
+ * The database checks every value, and only takes this household's own. When
+ * the signal went before the answer came, some of it or all is back already,
+ * and a second Undo puts back the rest.
+ */
 async function insertWhole(client: Client, look: WholeLook) {
-  unwrap(await client.from("outfits").insert(look.outfit));
+  unwrap(await client.from("outfits").upsert(look.outfit, ONCE));
   await Promise.all([
     look.items.length > 0 &&
-      client.from("outfit_items").insert(look.items).then(unwrap),
+      client.from("outfit_items").upsert(look.items, ONCE).then(unwrap),
     look.plans.length > 0 &&
-      client.from("outfit_activities").insert(look.plans).then(unwrap),
+      client.from("outfit_activities").upsert(look.plans, ONCE).then(unwrap),
   ]);
 }
 
@@ -159,6 +166,13 @@ export async function takeLook(
   const look = await readWhole(client, id.parse(outfitId));
   unwrap(await client.from("outfits").delete().eq("id", look.outfit.id));
   return look;
+}
+
+/** Undo of copying. Fine as well when it is gone already. */
+export async function dropCopy(spaceKey: string, outfitId: string) {
+  unwrap(
+    await db(spaceKey).from("outfits").delete().eq("id", id.parse(outfitId)),
+  );
 }
 
 /** Undo of deleting: the same look, with its pieces and its plans. */
