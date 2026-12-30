@@ -36,7 +36,10 @@ type Area = {
   current: boolean;
 };
 
-/** The tag with how many things are left to do in an area, on its corner. */
+/**
+ * The tag with how many things are left to do in an area, on its corner. The
+ * area someone is in says it on its own page.
+ */
 function Left({ count, className }: { count?: number; className: string }) {
   if (!count) return null;
   return (
@@ -182,12 +185,17 @@ export function TripNav({
           data-tour="nav-areas"
           className="area-bar"
         >
-          {areas.map(({ label, icon: Icon, left }, index) => (
+          {areas.map(({ label, icon: Icon, left, current }, index) => (
             <li key={label}>
               <Link {...link(index)} draggable={false} className="area-link">
                 <span className="relative">
                   <Icon className="size-[21px]" strokeWidth={1.9} aria-hidden />
-                  <Left count={left} className="-top-2 left-[calc(100%-7px)]" />
+                  {!current && (
+                    <Left
+                      count={left}
+                      className="-top-2 left-[calc(100%-7px)]"
+                    />
+                  )}
                 </span>
                 <span>{label}</span>
                 {Boolean(left) && (
@@ -207,7 +215,7 @@ export function TripNav({
             data-tour="nav-areas"
             className="area-bar rounded-[0.875rem]"
           >
-            {areas.map(({ label, icon: Icon, left }, index) => (
+            {areas.map(({ label, icon: Icon, left, current }, index) => (
               <li key={label}>
                 <Link
                   {...link(index)}
@@ -221,7 +229,9 @@ export function TripNav({
                   <span className="group-has-[[data-corner]:not([style*='display:_none']_*)]/trip:max-[70rem]:sr-only group-has-[[data-days]:not([style*='display:_none']_*)]/trip:max-xl:sr-only">
                     {label}
                   </span>
-                  <Left count={left} className="-top-1 -right-1" />
+                  {!current && (
+                    <Left count={left} className="-top-1 -right-1" />
+                  )}
                   {Boolean(left) && (
                     <span className="sr-only">, {left} to pack</span>
                   )}

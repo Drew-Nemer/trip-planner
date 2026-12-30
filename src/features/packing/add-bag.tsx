@@ -30,14 +30,27 @@ const HEADING = "mt-3.5 pl-1.5 text-[15px] font-bold";
 /** The small bags that are not among the ones to carry already. */
 const SMALL = ORGANIZERS.filter((kind) => kind !== "toiletry");
 
+const LOOKS = {
+  button: cn(
+    frost("button"),
+    "press flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold",
+  ),
+  // The finger gets more room than the circle takes.
+  plus: "press grid size-11 shrink-0 cursor-pointer place-items-center rounded-full *:grid *:place-items-center",
+  quiet: SCENE_QUIET,
+};
+
 /** "Add a bag" on the packing page: one of theirs, or a new one. */
 export function AddBag({
   people,
-  quiet = false,
+  look = "button",
 }: {
   people: Person[];
-  /** Plain text, as the second choice under a large button. */
-  quiet?: boolean;
+  /**
+   * `plus` is a small round one beside the bags that stand there. `quiet` is
+   * plain text, as the second choice under a large button.
+   */
+  look?: "button" | "plus" | "quiet";
 }) {
   const { spaceKey, tripId, more } = usePacking();
   const [isOpen, setOpen] = useState(false);
@@ -45,18 +58,20 @@ export function AddBag({
     <>
       <button
         type="button"
-        className={
-          quiet
-            ? SCENE_QUIET
-            : cn(
-                frost("button"),
-                "press flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold",
-              )
-        }
+        aria-label="Add a bag"
+        className={LOOKS[look]}
         onClick={() => setOpen(true)}
       >
-        {!quiet && <Plus className="size-4" aria-hidden />}
-        Add a bag
+        {look === "plus" ? (
+          <span className={cn(frost("button"), "size-9 rounded-full")}>
+            <Plus className="size-4" aria-hidden />
+          </span>
+        ) : (
+          <>
+            {look === "button" && <Plus className="size-4" aria-hidden />}
+            Add a bag
+          </>
+        )}
       </button>
       <SmallPanel
         label="Add a bag"

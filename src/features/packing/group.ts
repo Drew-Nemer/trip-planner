@@ -1,7 +1,13 @@
 import { groupByPerson } from "@/features/spaces/by-person";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { type BagOnTrip, sortBags } from "./bags";
-import { byKind, underHeadings } from "./headings";
+import {
+  byKind,
+  HEADINGS,
+  type Heading,
+  type HeadingKey,
+  underHeadings,
+} from "./headings";
 
 /** Whose items to show: everyone's, one person's, or the shared ones. */
 export type Who = "all" | "shared" | (string & {});
@@ -38,37 +44,79 @@ export const byWhatItIs = (a: PackingItem, b: PackingItem): number =>
 /** More than these at once are a whole list, which is put in order. */
 const A_FEW = 8;
 
+/** With this many left or fewer, all of it is seen at once, without headings. */
+const SEEN_AT_ONCE = 5;
+
+/** On the bed what is worn comes first, then what goes in around it. */
+export const ON_THE_BED: readonly HeadingKey[] = [
+  "clothing",
+  "shoes",
+  "accessories",
+  "hair",
+  "makeup",
+  "beauty",
+  "skin",
+  "toiletries",
+  "health",
+  "documents",
+  "electronics",
+  "gear",
+  "other",
+];
+
 export type Pile = { key: string; label: string | null; items: PackingItem[] };
+export type Group = Heading & { items: PackingItem[] };
 
 /**
- * What lies on the quilt: what was added just now, then the things of whoever
- * uses this phone, the shared ones, and everybody else's. Alike things lie
- * together. With only one person's things there is nothing to tell apart.
+ * The things still to pack as they lie on the bed, under one plain heading
+ * each. The groups are also the names above them, to look at one alone. There
+ * are none while so little is left, or all of one kind, that nobody has to
+ * look for a thing.
+ *
+ * In a group the things of whoever uses this phone come first, then the shared
+ * ones. What was added just now lies on top, clear of the panel it was typed
+ * in.
  */
-export function layOnQuilt(
-  loose: PackingItem[],
+export function layOnBed(
+  left: PackingItem[],
   {
-    people,
     me,
     isNew,
+    open = null,
   }: {
-    people: Person[];
     me: string | null;
     isNew: (item: PackingItem) => boolean;
+    /** The group looked at alone. It stays when the last of it is packed. */
+    open?: HeadingKey | null;
   },
-): Pile[] {
-  const typed = loose.filter(isNew).reverse();
+): { groups: Group[]; piles: Pile[] } {
+  const typed = left.filter(isNew).reverse();
   const fresh = typed.length > A_FEW ? [] : typed;
-  const known = loose.filter((item) => !fresh.includes(item)).sort(byWhatItIs);
-  const groups = groupByPerson(known, people, "Shared");
-  if (groups.length < 2) {
-    return [{ key: "all", label: null, items: [...fresh, ...known] }];
+  const rest = (items: PackingItem[]) =>
+    items.filter((item) => !fresh.includes(item));
+
+  const rank = ({ person_id }: PackingItem) =>
+    person_id === me ? 0 : person_id === null ? 1 : 2;
+  const sorted = left.toSorted((a, b) => rank(a) - rank(b) || byWhatItIs(a, b));
+  const groups: Group[] = underHeadings(sorted);
+  if (open && !groups.some(({ key }) => key === open)) {
+    groups.push({ key: open, label: HEADINGS[open], items: [] });
   }
-  const rank = (key: string) => (key === me ? 0 : key === "unowned" ? 1 : 2);
-  return [
-    { key: "fresh", label: "Just added", items: fresh },
-    ...groups.sort((a, b) => rank(a.key) - rank(b.key)),
-  ].filter(({ items }) => items.length > 0);
+  groups.sort((a, b) => ON_THE_BED.indexOf(a.key) - ON_THE_BED.indexOf(b.key));
+  if (left.length <= SEEN_AT_ONCE || groups.length < 2) {
+    const items = [...fresh, ...rest(sorted)];
+    return {
+      groups: [],
+      piles: items.length > 0 ? [{ key: "all", label: null, items }] : [],
+    };
+  }
+  return {
+    groups,
+    piles: [
+      { key: "fresh", label: "Just added", items: fresh },
+      ...groups.map((group) => ({ ...group, items: rest(group.items) })),
+    ].filter(({ items }) => items.length > 0),
+  };
 }
 
 /** The ways to group the same list: by kind of thing, by bag, by owner. */
