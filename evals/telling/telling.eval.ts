@@ -94,7 +94,10 @@ const facts = (hasPlans: boolean): Facts => ({
 async function byRules({ said, hasPlans }: Case): Promise<Told> {
   const all = facts(hasPlans === true);
   const heard = workOut(readTold(said, all.around), all);
-  return withAnswers(heard, all, async () => new Map());
+  return withAnswers(heard, all, {
+    times: async () => new Map(),
+    between: async () => null,
+  });
 }
 
 /** Only the version that asks "Take what?" has this. */
