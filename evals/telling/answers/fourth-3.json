@@ -1,0 +1,1390 @@
+{
+  "goes-in-carry-on": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "place",
+              "items": [
+                {
+                  "name": "Headphones"
+                }
+              ],
+              "bag": "Carry-on"
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 4141
+  },
+  "no-boots": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "leave",
+              "items": [
+                {
+                  "name": "Hiking boots"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 4326
+  },
+  "all-in-one": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "place",
+              "items": [
+                {
+                  "name": "Hiking boots"
+                },
+                {
+                  "name": "Toothbrush"
+                },
+                {
+                  "name": "Rain jacket"
+                },
+                {
+                  "name": "White shirt"
+                },
+                {
+                  "name": "Socks"
+                },
+                {
+                  "name": "Headphones"
+                }
+              ],
+              "bag": "Green suitcase"
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 4336
+  },
+  "forgot-charger": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Phone charger",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 4443
+  },
+  "three-shirts": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "amount",
+              "item": {
+                "name": "White shirt",
+                "quantity": 1
+              },
+              "quantity": 3
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 4522
+  },
+  "plain-list": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Shampoo",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Conditioner",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Loofah",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Razors",
+              "quantity": 2,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 115
+  },
+  "four-socks": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Pairs",
+              "quantity": 4,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 5099
+  },
+  "forgot-toothbrush": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "leave",
+              "items": [
+                {
+                  "name": "Toothbrush"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1026
+  },
+  "new-in-carry-on": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Passport",
+              "quantity": 1,
+              "isGot": false,
+              "bag": "Carry-on"
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Crossword book",
+              "quantity": 1,
+              "isGot": false,
+              "bag": "Carry-on"
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 941
+  },
+  "taffy-and-spoon": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Saltwater taffy",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Wooden spoon",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1070
+  },
+  "tin-robot": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Little tin robot for my nephew",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 352
+  },
+  "plan-and-blazer": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Dinner at Gilded Pear",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 1200
+                },
+                "category": "food",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "wear",
+              "on": [],
+              "made": ["Blazer", "Dress shoes"],
+              "for": {
+                "told": {
+                  "draft": {
+                    "title": "Dinner at Gilded Pear"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1133
+  },
+  "bracelet": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Silver bracelet",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 586
+  },
+  "two-are-in": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "tick",
+              "items": [
+                {
+                  "name": "Rain jacket"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "tick",
+              "items": [
+                {
+                  "name": "Headphones"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1393
+  },
+  "cider-for-dad": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Bottles of cider for my dad",
+              "quantity": 2,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1038
+  },
+  "also-mask": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Sleeping mask",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 150
+  },
+  "cooling-towel": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Compression socks",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Cooling towel",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 708
+  },
+  "puppet-tickets": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Puppet show",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 1080
+                },
+                "category": "activity",
+                "status": "booked",
+                "note": "Bought tickets"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 897
+  },
+  "theremin": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Theremin",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Yoga wheel",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Label maker",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 3283
+  },
+  "zephlo": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Zephlo",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Marnie pods",
+              "quantity": 2,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 3331
+  },
+  "bug-zapper": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Bug zapper",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Mosquito net",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 3302
+  },
+  "spa-starts": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "change",
+              "was": {
+                "title": "Spa",
+                "day": "2027-03-06",
+                "start_time": "13:00:00",
+                "end_time": "15:00:00",
+                "status": "planned",
+                "location": null
+              },
+              "now": {
+                "title": "Spa",
+                "day": "2027-03-06",
+                "start_time": "14:00",
+                "end_time": "16:00",
+                "status": "planned",
+                "location": null
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 2801
+  },
+  "bookstore-found": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Bookstore",
+                "day": "2027-03-07",
+                "when": null,
+                "category": "activity",
+                "status": "planned",
+                "note": "Found a cute little bookstore"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 3044
+  },
+  "could-skating": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "change",
+              "was": {
+                "title": "Skating",
+                "day": "2027-03-06",
+                "start_time": "17:30:00",
+                "end_time": "19:30:00",
+                "status": "planned",
+                "location": "Main Street"
+              },
+              "now": {
+                "title": "Skating",
+                "day": "2027-03-06",
+                "start_time": "18:00",
+                "end_time": "20:00",
+                "status": "planned",
+                "location": "Main Street"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 2875
+  },
+  "broken-off-5": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Could",
+                "day": "2027-03-08",
+                "when": null,
+                "category": "activity",
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 506
+  },
+  "cards-and-flowers": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "todo",
+              "title": "Get a card for my aunt and flowers for my grandma",
+              "due": null
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 690
+  },
+  "wait-a-minute": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "todo",
+              "title": "Wait a minute let me check",
+              "due": null
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 805
+  },
+  "poster-shop": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Poster shop",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 900
+                },
+                "category": "activity",
+                "status": "planned",
+                "note": "Get one for my office"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1106
+  },
+  "up-breakfast-fishing": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Breakfast",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 420
+                },
+                "category": "food",
+                "status": "planned",
+                "note": "Up at 6"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Fishing",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 480
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1440
+  },
+  "long-thinking-aloud": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Waffles",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 570
+                },
+                "category": "food",
+                "status": "planned",
+                "note": "Slow morning"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Toy museum",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 660
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Lunch",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 780
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "At the food hall"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Rent paddle boats",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 870
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Gelato",
+                "day": "2027-03-06",
+                "when": null,
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Dinner at Rosalind's",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 1140
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Light show",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 1260
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Swim",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 480
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Brunch",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 600
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Monastery",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 720
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Picnic",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 810
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Cable car",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 900
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Craft fair",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 990
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "Look for presents"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Burgers",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 1110
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Karaoke",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 1260
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Breakfast at the airport",
+                "day": "2027-03-08",
+                "when": {
+                  "at": 660
+                },
+                "category": "travel",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Flight home",
+                "day": "2027-03-08",
+                "when": {
+                  "at": 800
+                },
+                "category": "travel",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "Fly home"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 7124
+  },
+  "long-with-hours": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Fern Hollow Inn",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 900
+                },
+                "category": "lodging",
+                "until": "2027-03-08",
+                "out": 660,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Walk by the river",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 960
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Dinner at the Blue Kettle",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 1140
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Movie",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 1260
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Breakfast",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 480
+                },
+                "category": "food",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Archery",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 600
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Lunch at the farm stand",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 750
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Pottery class",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 840
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Nap",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 960
+                },
+                "category": "downtime",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Dinner with the Parkers",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 1110
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Stargazing",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 570
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            },
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Stargazing",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 570
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Coffee the covered market at 10",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 510
+                },
+                "category": "food",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Kayaking",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 780
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Tea at the castle",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 930
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Pizza",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 1080
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Board games",
+                "day": "2027-03-08",
+                "when": {
+                  "at": 480
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            },
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Board games",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 480
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Breakfast",
+                "day": "2027-03-08",
+                "when": {
+                  "at": 540
+                },
+                "category": "food",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Drive home",
+                "day": "2027-03-08",
+                "when": {
+                  "at": 690
+                },
+                "category": "travel",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 8262
+  }
+}
