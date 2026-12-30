@@ -89,6 +89,24 @@ describe("beside another plan", () => {
   ])("%s", (said, all) => expect(rows(said)).toEqual(all));
 });
 
+describe("what comes next", () => {
+  it.each([
+    [
+      "Sunday tea at 4, then we walk along the river, then go back to change",
+      [
+        "Tea > Sun, Mar 7, 4 PM",
+        "Walk along the river > Sun, Mar 7, Afternoon",
+        "Getting ready > Sun, Mar 7, Afternoon (Go back to change)",
+      ],
+    ],
+    // Told in one breath, but not in what order.
+    [
+      "Sunday skating at 2 and a nap",
+      ["Skating > Sun, Mar 7, 2 PM", "Nap > Sun, Mar 7"],
+    ],
+  ])("%s", (said, all) => expect(rows(said)).toEqual(all));
+});
+
 describe("what was said with it", () => {
   it.each([
     [

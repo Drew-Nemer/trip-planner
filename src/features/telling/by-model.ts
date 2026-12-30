@@ -10,24 +10,14 @@ import {
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
 import { plansCalled, wordsOf } from "./called";
 import type { Facts } from "./facts";
+import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
-import { plainTimes, withoutFillers } from "./spoken";
-
-/**
- * Which model reads what was told, such as "deepseek/deepseek-v4.1-flash", or
- * null when none does. Without it the words are read by rules, on this server,
- * and nothing is sent to anyone.
- */
-export const tellingModel = () => process.env.TELLING_MODEL?.trim() || null;
-
-const MAKERS: Record<string, string> = { deepseek: "DeepSeek", zai: "GLM" };
-
-/** What people call it, for the page that says where their words go. */
-export function makerOf(model: string): string {
-  const [maker] = model.split("/");
-  return MAKERS[maker] ?? maker;
-}
+import { ASKS_PRIVATELY, tellingModel } from "./model";
+import { isToldNext, plainTimes, withoutFillers } from "./spoken";
+import { withItsPerson, withWhatOneIs } from "./spoken-of";
+import { takesHome } from "./take-home";
+import { asCorrected } from "./taken-back";
 
 /** Longer than this and the rules have it done sooner. */
 const WAIT_MS = 8000;
@@ -169,6 +159,32 @@ const TO_COME = /\bcheck(?:ing)?[\s-]*(?:in|into|out)\b/i;
 /** "Buy some snacks", also as a phone hears it, is nothing from home. */
 const TO_BUY =
   /^(?:(?:and|then|also|we|i|we'll|i'll|need to|have to|gotta|got to|should|to)\s+)*(?:buy|by)\s+\S/i;
+const BUYING = /^(?:buy|by|get|pick up|bring (?:back|home))\s+/i;
+/** "Pack up on Sunday" is when they do it, and nothing to bring. */
+const PACKS_UP =
+  /^pack(?:ing)?(?: up)?(?: (?:all )?(?:(?:my|our|the) )?(?:bags?|things|stuff|suitcases?|everything))?$/i;
+/** "Check into Maple House": it is where they sleep, whatever it is called. */
+function isCheckedInto(what: string, said: string): boolean {
+  const [, where] =
+    said.match(/\bcheck(?:ing)?[\s-]*in(?:to| to| at)\s+(.+)$/i) ?? [];
+  const [first] = wordsOf(what);
+  return (
+    Boolean(first) &&
+    wordsOf(where ?? "")
+      .slice(0, 3)
+      .includes(first)
+  );
+}
+/** "Two more sweaters", where the model only kept the sweaters. */
+function moreSaid(said: string, what: string): string | null {
+  const [found] =
+    said.match(/\b(?:(?:an?|\d+|\w+) (?:more|extra)|another) .+$/i) ?? [];
+  const extra = found && moreIn(found);
+  if (!extra || moreIn(what)) return null;
+  const [thing] = wordsOf(what).slice(-1);
+  const isIt = wordsOf(extra.name).some((word) => word === thing);
+  return isIt && !/,| and /.test(what) ? found : null;
+}
 const isClock = (at: string | null) => (clock(at) ? at : null);
 const ON_THE_WAY_IN_OR_OUT = /^check(?:ing)?[\s-]*(?:in|out)\b/i;
 /** "I'm not bringing it", which is more than not having packed it yet. */
@@ -212,6 +228,15 @@ function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
     const things = what.replace(/^(?:buy|by)\s+/i, "");
     return { ...read, do: "plan", what: `Buy ${things}` };
   }
+  if (/^(?:pack|todo)$/.test(read.do) && PACKS_UP.test(what)) {
+    return { ...read, do: "plan", what: "Packing" };
+  }
+  const [, taken] =
+    (read.do === "todo" && what.match(/^(?:take|pull) (.+) out$/i)) || [];
+  if (taken) return { ...read, do: "unpack", what: taken };
+  // "One more sweater" comes back as a sweater, and the more is lost.
+  const more = read.do === "pack" && moreSaid(said, what);
+  if (more) return { ...read, what: more };
   // "A table at Rosa's": the name alone doesn't say that they eat there.
   if (
     read.do === "plan" &&
@@ -269,6 +294,11 @@ function meaningOf(
   const reached = REACHED[read.do];
   if (reached) return { do: "reach", step: reached, ...(what && { what }) };
   if (!what) return null;
+  if (/^(?:plan|pack|todo|bought)$/.test(read.do)) {
+    const things = what.replace(BUYING, "");
+    const [home] = takesHome(`buy ${things}`) ?? [];
+    if (home && takesHome(said)) return home;
+  }
   switch (read.do) {
     case "plan": {
       const more = isSure
@@ -278,7 +308,8 @@ function meaningOf(
       const note = more.replace(arrives, "").replace(/^[\s.,;]+/, "");
       // Nothing else has a last day, whatever it is called.
       const hasNights = isDay(read.lastDay ?? "") && read.lastDay !== read.day;
-      const isStay = hasNights || guessActivityCategory(what) === "lodging";
+      const isThere = hasNights || isCheckedInto(what, said);
+      const isStay = isThere || guessActivityCategory(what) === "lodging";
       const at = whenIn(read, isDaySaid(read, said, around), isStay);
       const out = isStay && isClock(read.endsAt);
       return {
@@ -288,7 +319,7 @@ function meaningOf(
           .join(" "),
         ...(note && { note }),
         ...(read.isBooked && { isBooked: true }),
-        ...(hasNights && { isStay }),
+        ...(isThere && { isStay }),
         ...(out && { out }),
       };
     }
@@ -354,12 +385,13 @@ function areAllSaid(reads: Reading[], said: string): boolean {
   if (reads.some((read) => read.do !== "plan")) return false;
   const words = new Set(wordsOf(said));
   const names = reads.map(({ what }) => wordsOf(what));
-  return names.every((name, at) =>
-    name.some(
-      (word) =>
-        words.has(word) &&
-        names.every((other, i) => i === at || !other.includes(word)),
-    ),
+  const isOwn = (word: string, at: number) =>
+    names.every((other, i) => i === at || !other.includes(word));
+  return names.every(
+    (name, at) =>
+      name.some((word) => words.has(word) && isOwn(word, at)) ||
+      (FIXED_NAME.test(reads[at].what.trim()) &&
+        name.every((word) => isOwn(word, at))),
   );
 }
 
@@ -419,34 +451,23 @@ const aboutTrip = ({ around, now, plans }: Facts) =>
  * what comes back is never logged.
  */
 export async function readByModel(
-  text: string,
+  spoken: string,
   facts: Facts,
   model: LanguageModel | null = tellingModel(),
 ): Promise<Meant[] | null> {
   if (!model) return null;
+  const text = withItsPerson(spoken);
   try {
     const { generateText, Output } = await import("ai");
     const { output } = await generateText({
+      ...ASKS_PRIVATELY,
       model,
       output: Output.object({ schema: reading }),
       instructions: INSTRUCTIONS,
       prompt: `${aboutTrip(facts)}\n\nWhat they said:\n<said>\n${text}\n</said>`,
-      reasoning: "none",
       maxOutputTokens: 3000,
       maxRetries: 1,
       timeout: WAIT_MS,
-      telemetry: { recordInputs: false, recordOutputs: false },
-      providerOptions: {
-        // Only to who keeps nothing of it and doesn't train on it, and only
-        // out of the month that is paid for already: once that is used up,
-        // the rules read, and nothing more is billed.
-        gateway: {
-          only: ["token-pass"],
-          zeroDataRetention: true,
-          disallowPromptTraining: true,
-          tags: ["telling"],
-        },
-      },
     });
     const known = new Set(
       [text, ...facts.plans.map(({ title }) => title)].flatMap(wordsOf),
@@ -467,7 +488,8 @@ export async function readByModel(
     );
     // "Friday the coach, dinner at 7": the dinner is on Friday too.
     let near: string | undefined;
-    const meant = items.flatMap(({ said, may, isQuestion }) => {
+    const meant = items.flatMap(({ said: words, may, isQuestion }) => {
+      const said = words.replace(/[’‘]/g, "'");
       const reads = may
         .filter((read) => isTheirs(read, said))
         .map((read) => asSaid(read));
@@ -478,7 +500,9 @@ export async function readByModel(
         // Which plan that is, and so its day, is found out later.
         if (one && /^(?:change|book|reach)$/.test(one.do)) near = undefined;
         if (!one) return [];
-        return one.do === "plan" && near ? { ...one, near } : one;
+        if (one.do !== "plan") return one;
+        const isNext = isToldNext(said, text);
+        return { ...one, ...(near && { near }), ...(isNext && { isNext }) };
       });
       const told = (all: Meaning[]): Meant => ({
         said,
@@ -514,8 +538,16 @@ export async function readByModel(
         ],
       ),
     ]);
-    const missed = leftOut(text, heard.filter(Boolean).join(" "));
-    return [...meant, ...missed.map((said): Meant => ({ said, may: [] }))];
+    // Something was said, and nothing came of it: a broken answer. The rules
+    // make more of it than "none of that was clear".
+    const isRead = meant.some((one) => one.may.length > 0 || one.isQuestion);
+    if (!isRead && (output.items.length > 0 || isTimed)) return null;
+    // "Jeans, I mean leggings" leaves no jeans to miss.
+    const missed = leftOut(asCorrected(text), heard.filter(Boolean).join(" "));
+    return [
+      ...withWhatOneIs(meant),
+      ...missed.map((said): Meant => ({ said, may: [] })),
+    ];
   } catch (error) {
     // The kind of failure alone: the error itself carries the words.
     const { name, statusCode } = error as {

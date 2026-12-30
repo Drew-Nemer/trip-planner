@@ -20,11 +20,13 @@ import { eachDay } from "@/lib/dates";
 import { day, id } from "@/lib/forms";
 import { withAnswers } from "./answers";
 import { readByModel } from "./by-model";
-import { isAsking, readTold } from "./by-rules";
+import { isSure, readTold } from "./by-rules";
 import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
 import type { Deed } from "./deeds";
 import type { Facts } from "./facts";
 import type { Ways } from "./how-far";
+import { withWhatIsLost } from "./left-out";
+import { inTheirGroups } from "./sort-things";
 import type { Told } from "./steps";
 import { workOut } from "./work-out";
 
@@ -102,17 +104,21 @@ export async function hear(
     },
   };
   // A question alone is answered from the trip, and goes no further.
-  const meant = isAsking(words, around)
-    ? null
-    : await readByModel(words, facts);
+  const isKnown = isSure(words, around);
+  const meant = isKnown ? null : await readByModel(words, facts);
   // What the model leaves out it leaves out for a reason: the rules would make
   // a plan of it. They read only when it gave no answer.
-  const heard = workOut(meant ?? readTold(words, around), facts);
-  return { ...(await withAnswers(heard, facts, ways)), leg };
+  const all = workOut(meant ?? withWhatIsLost(readTold(words, around)), facts);
+  const [answered, heard] = await Promise.all([
+    withAnswers(all, facts, ways),
+    // Where the model just gave no answer, nobody waits for it once more.
+    meant || isKnown ? inTheirGroups(all.heard) : all.heard,
+  ]);
+  return { ...answered, heard, leg };
 }
 
-/** More than this is not something anybody said in one go. */
-const MOST = 60;
+/** More than anybody says in one go: `told` is not that long. */
+const MOST = 300;
 
 export type CarriedOut =
   | { ok: true; done: DoneDeed[]; toTick: string[] }

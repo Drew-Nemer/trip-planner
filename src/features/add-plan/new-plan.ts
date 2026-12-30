@@ -42,6 +42,6 @@ function arrivalOf(draft: Draft): number | null {
 /** Where a plan with no hour stands in its day: a journey, when it gets in. */
 function placeAt({ when, arrives }: Draft): number | null {
   if (!when || !("part" in when)) return null;
-  const start = looseTimeStart(when.part);
+  const start = when.after ?? looseTimeStart(when.part);
   return arrives !== null && partAt(arrives) === when.part ? arrives : start;
 }
