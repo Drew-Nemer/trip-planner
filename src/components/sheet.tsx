@@ -12,6 +12,7 @@ import {
 import { DragPiece } from "@/components/kit/motion";
 import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { dismissToast, toast } from "@/components/kit/toast-store";
+import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { watchTyping } from "./unsaved";
 import { useKeysFirst } from "./use-keys-first";
@@ -144,6 +145,7 @@ export function SheetPanel({
 }) {
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog, staysOnKeys && isOpen !== false);
+  useFieldInSight(dialog, staysOnKeys && isOpen !== false);
   const keys = useKeysFirst();
   const name = useId();
   const waits = useRef(false);
