@@ -52,6 +52,10 @@ export type Wanted =
     }
   | { do: "drop" | "book"; of: RegExp }
   | { do: "pack" | "tick" | "leave"; things: RegExp[] }
+  /** Another number of something that is on the packing list. */
+  | { do: "count"; of: RegExp; many: number }
+  /** What is on the list goes into a bag. */
+  | { do: "place"; into: RegExp; things: RegExp[] }
   | { do: "todo"; name: RegExp }
   | { do: "wear"; on: RegExp[]; to: RegExp }
   /** One of several is meant, and it asks which. */
@@ -69,6 +73,8 @@ export type Thing = {
   /** Where it may be filed besides "Everything else". */
   fits: readonly PackingCategory[];
   many?: number;
+  /** The bag that was named. */
+  bag?: RegExp;
   day?: Day;
   /** Fine too: it is asked what is meant, with this as an answer. */
   mayAsk?: true;
@@ -81,6 +87,8 @@ export type Case = {
   hasPlans?: true;
   /** Said on the trip, on Saturday at 2 PM. */
   isThere?: true;
+  /** Said on the packing screen of a trip with bags and things to pack. */
+  isPacking?: true;
   wants: Wanted[];
   things?: Thing[];
   /** Fine as a plan of its own, and fine without. */

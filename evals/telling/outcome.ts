@@ -30,8 +30,11 @@ export type Got =
       quantity: number;
       /** Bought there, so it is only on the list for going home. */
       isGot: boolean;
+      bag?: string;
     }
   | { do: "tick" | "leave"; names: string[] }
+  | { do: "place"; names: string[]; into: string }
+  | { do: "count"; names: string[]; many: number }
   | { do: "todo"; name: string; due: string | null }
   | { do: "wear"; on: string[]; to: string }
   | { do: "reach"; was: string }
@@ -101,15 +104,21 @@ export const packGot = (
   name: string,
   quantity: number,
   isGot: unknown,
+  bag?: string,
 ): Got => ({
   do: "pack",
   names: [name],
   quantity,
   isGot: isGot === true,
+  ...(bag && { bag }),
 });
 
 const named = (items: unknown) =>
   (items as { name: string }[]).map(({ name }) => name);
+
+/** The kept answers have only its name. */
+const bagOf = ({ bag }: Loose) =>
+  typeof bag === "string" ? bag : (bag as { name: string } | null)?.name;
 
 function stepGot(step: Loose): Got {
   switch (step.do) {
@@ -136,7 +145,18 @@ function stepGot(step: Loose): Got {
     case "drop":
       return { do: "drop", was: String((step.plan as Loose).title) };
     case "pack":
-      return packGot(String(step.name), Number(step.quantity ?? 1), step.isGot);
+      return packGot(
+        String(step.name),
+        Number(step.quantity ?? 1),
+        step.isGot,
+        bagOf(step),
+      );
+    case "place":
+      return {
+        do: "place",
+        names: named(step.items),
+        into: bagOf(step) ?? "",
+      };
     case "tick":
       return { do: "tick", names: named(step.items) };
     case "leave":

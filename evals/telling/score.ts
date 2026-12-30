@@ -115,6 +115,14 @@ function isIt(want: Wanted, got: Got): boolean {
         got.do === want.do &&
         want.things.some((thing) => got.names.some((name) => thing.test(name)))
       );
+    case "count":
+      return got.do === "count" && got.names.some((name) => want.of.test(name));
+    case "place":
+      return (
+        got.do === "place" &&
+        want.into.test(got.into) &&
+        want.things.some((thing) => got.names.some((name) => thing.test(name)))
+      );
     case "todo":
       return got.do === "todo" && want.name.test(got.name);
     case "wear":
@@ -161,7 +169,7 @@ function marksOfThings(things: Thing[], all: Got[]) {
   const marks: Mark[] = [];
   const used = new Set<Got>();
   const unread = all.filter(({ do: what }) => what === "unread").map(wordsIn);
-  for (const { name, as, keeps, fits, many, day, mayAsk } of things) {
+  for (const { name, as, keeps, fits, many, bag, day, mayAsk } of things) {
     const mine: Mark[] = [];
     const mark = (gate: Gate, isRight: boolean, says: string) =>
       mine.push({ gate, isRight, says });
@@ -207,6 +215,13 @@ function marksOfThings(things: Thing[], all: Got[]) {
       const { category } = fileItem(got.names[0]);
       const isFit = category === "other" || fits.includes(category);
       mark("kind", isFit, `${got.names[0]} is filed under ${category}`);
+      if (bag) {
+        mark(
+          "words",
+          bag.test(got.bag ?? ""),
+          `${got.names[0]}: bag ${got.bag}`,
+        );
+      }
       if (many) {
         mark(
           "words",
@@ -280,7 +295,7 @@ export function marksFor(
       }
       continue;
     }
-    if (want.do === "tick" || want.do === "leave") {
+    if (want.do === "tick" || want.do === "leave" || want.do === "place") {
       const names: string[] = [];
       for (let got = takeOut(want); got; got = takeOut(want)) {
         if ("names" in got) names.push(...got.names);
@@ -298,6 +313,13 @@ export function marksFor(
     marks.push({ gate: "found", isRight: got !== null, says: shown(want) });
     if (want.do === "plan" && got?.do === "plan") {
       marks.push(...marksOfPlan(want, got));
+    }
+    if (want.do === "count" && got?.do === "count") {
+      marks.push({
+        gate: "words",
+        isRight: got.many === want.many,
+        says: `${got.names[0]} x${got.many}, not ${want.many}`,
+      });
     }
     if (want.do === "change" && got?.do === "change") {
       if (want.day) {
@@ -330,4 +352,27 @@ export function marksFor(
     says: `also made: ${madeUp.map((got) => ("title" in got ? got.title : JSON.stringify(got))).join("; ")}`,
   });
   return marks;
+}
+
+/** What was named to go somewhere, by the words that would show it. */
+const namesOf = ({ wants, things = [] }: Case): RegExp[] => [
+  ...things.map(({ name }) => name),
+  ...wants.flatMap((want) => {
+    if ("things" in want) return want.things;
+    if ("name" in want && want.name) return [want.name];
+    return "of" in want ? [want.of] : [];
+  }),
+];
+
+/**
+ * What was named and stands nowhere on the list, not even under "Not clear".
+ * This is counted beside the marks: without the AI much may be unclear, but
+ * nothing may be gone.
+ */
+export function vanished(one: Case, all: Got[]): RegExp[] {
+  const shown = JSON.stringify(all);
+  // "Everything" names none of the things it stands for.
+  return namesOf(one).filter(
+    (name) => name.test(one.said) && !name.test(shown),
+  );
 }

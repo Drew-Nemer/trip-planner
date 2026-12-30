@@ -4,7 +4,8 @@
  *   npm run eval                         the rules alone, on this computer
  *   ANSWERS=<name> npm run eval          and the real AI, from answers/<name>.json
  *   SET=fresh npm run eval               the second set, SET=third the third,
- *                                        SET=surprise what nobody planned for
+ *                                        SET=surprise what nobody planned for,
+ *                                        SET=fourth packing by voice and more
  *
  * See ../README.md for how the answers of the real app are fetched.
  */
@@ -21,10 +22,11 @@ import type { Told } from "@/features/telling/steps";
 import { thing } from "@/features/telling/test-trip";
 import { workOut } from "@/features/telling/work-out";
 import { type Case, DAYS, GROUPS } from "./cases";
+import { FOURTH } from "./fourth-cases";
 import { FRESH } from "./fresh-cases";
 import { GATES, type Gate } from "./gates";
 import { type Got, gotFrom, packGot, planGot } from "./outcome";
-import { type Mark, marksFor } from "./score";
+import { type Mark, marksFor, vanished } from "./score";
 import { SURPRISE } from "./surprise-cases";
 import { THIRD } from "./third-cases";
 
@@ -35,6 +37,7 @@ const SETS: Record<string, Record<string, Case[]>> = {
   fresh: FRESH,
   third: THIRD,
   surprise: SURPRISE,
+  fourth: FOURTH,
 };
 const SET = SETS[process.env.SET ?? ""] ?? GROUPS;
 
@@ -83,7 +86,28 @@ const THINGS = ["Black boots", "Red dress", "Swimsuit", "Umbrella"].map(
   (name) => thing(name),
 );
 
-const facts = ({ hasPlans, isThere }: Case): Facts => ({
+/** The trip that is packed for, by voice, on the packing screen. */
+const BAGS = [
+  { id: "green", name: "Green suitcase", kind: "suitcase" },
+  { id: "carry-on", name: "Carry-on", kind: "carry_on" },
+].map((bag) => ({ ...bag, person_id: ANN.id, inside: null }));
+const TO_PACK = [
+  thing("Socks", { quantity: 2 }),
+  ...[
+    "White shirt",
+    "Hiking boots",
+    "Headphones",
+    "Rain jacket",
+    "Toothbrush",
+  ].map((name) => thing(name)),
+];
+const HAS_BAGS = {
+  plans: PLANS.filter(({ title }) => /lodge|skating/i.test(title)),
+  things: TO_PACK,
+  bags: BAGS,
+};
+
+const facts = ({ hasPlans, isThere, isPacking }: Case): Facts => ({
   trip: { start_date: DAYS.fri, end_date: DAYS.mon },
   now: isThere
     ? { today: DAYS.sat, minutes: 14 * 60 }
@@ -99,6 +123,7 @@ const facts = ({ hasPlans, isThere }: Case): Facts => ({
   looks: [],
   people: [ANN, { id: "sam", name: "Sam Lee" }],
   bags: [],
+  ...(isPacking && HAS_BAGS),
   who: ANN.id,
   me: ANN.id,
   home: null,
@@ -145,13 +170,16 @@ function asThings(one: Case): Got[] | null {
   );
 }
 
+/** What the phone makes of a line by itself, on the screen it is said on. */
+const onPhone = (one: Case) => (one.isPacking ? asThings(one) : asOnePlan(one));
+
 type Way = { name: string; get: (one: Case) => Promise<Got[]> };
 type Kept = Record<string, { told: Told; ms: number }>;
 
 const WAYS: Way[] = [
   {
     name: "Rules alone",
-    get: async (one) => asOnePlan(one) ?? gotFrom(await byRules(one)),
+    get: async (one) => onPhone(one) ?? gotFrom(await byRules(one)),
   },
   ...(process.env.SET === "surprise"
     ? [
@@ -173,7 +201,7 @@ for (const name of process.env.ANSWERS?.split(",") ?? []) {
   WAYS.push(
     {
       name: `${name}, as in the app`,
-      get: async (one) => asOnePlan(one) ?? answer(one),
+      get: async (one) => onPhone(one) ?? answer(one),
     },
     ...(process.env.SET === "surprise"
       ? [
@@ -229,7 +257,17 @@ it("reads what it is told", async () => {
     });
     table.push(`| ${says} | ${percent(least)} | ${cells.join(" | ")} |`);
   }
+  const gone = new Map<string, string[]>();
+  for (const { name, get } of WAYS) {
+    const all: string[] = [];
+    for (const one of scored) {
+      const names = vanished(one, await get(one));
+      if (names.length > 0) all.push(`${one.id} ${names.join(" ")}`);
+    }
+    gone.set(name, all);
+  }
   table.push(
+    `| Named, and nowhere on the list, in so many sentences | 0 | ${WAYS.map(({ name }) => gone.get(name)?.length).join(" | ")} |`,
     "",
     `| Whole sentences right | ${WAYS.map((way) => way.name).join(" | ")} |`,
     `|---|${WAYS.map(() => "---").join("|")}|`,
@@ -246,6 +284,8 @@ it("reads what it is told", async () => {
   }
   for (const way of WAYS) {
     faults.push("", `## ${way.name}: what went wrong`);
+    const lost = gone.get(way.name) ?? [];
+    if (lost.length > 0) faults.push(`Nowhere on the list: ${lost.join("; ")}`);
     for (const one of scored) {
       const wrong = results
         .get(way.name)
