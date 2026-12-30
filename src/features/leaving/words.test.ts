@@ -108,7 +108,12 @@ describe("a journey in words", () => {
 });
 
 it("keeps a time on one line beside the bags", () => {
-  const train = { start_time: "16:55:00", category: "travel" as const };
+  const train = {
+    title: "Train home",
+    start_time: "16:55:00",
+    end_time: null,
+    category: "travel" as const,
+  };
   expect(rideAndTime(train, "train")).toBe("train\u00a04:55\u00a0PM");
   expect(
     rideAndTime({ ...train, category: "food" }, "Breakfast at the diner"),
@@ -118,6 +123,44 @@ it("keeps a time on one line beside the bags", () => {
   expect(bareOutBy(later)).toBe("Out\u00a0by\u00a011\u00a0AM");
   // When the train leaves is not when to be out of the door.
   expect(bareOutBy({ ...lodge, by: "08:42" })).toBeNull();
+});
+
+it("says of an arrival that it arrives, and never when to be out", () => {
+  const coach: Leaving = {
+    ...lodge,
+    kind: "start",
+    from: "home",
+    checkOut: null,
+    ride: {
+      id: "coach",
+      title: "Coach arrives in Dorset",
+      startTime: null,
+      arrives: "14:40",
+      leaveBy: null,
+    },
+    by: null,
+  };
+  expect(onTheDay(coach, "coach", 480)).toEqual({
+    title: "Leaving home",
+    line: "Coach arrives 2:40 PM",
+  });
+  expect(theDayBefore(coach, "coach", "2027-01-01")).toEqual({
+    title: "Tomorrow",
+    line: "Coach arrives 2:40 PM",
+  });
+  expect(countdown(coach, 480)).toBeNull();
+  const plan = {
+    title: "Coach to Dorset",
+    category: "travel" as const,
+    start_time: null,
+    end_time: "14:40:00",
+    travel_mode: null,
+  };
+  expect(rideWord(plan)).toBe("coach");
+  expect(rideAndTime(plan, "coach")).toBe(
+    "coach\u00a0arrives\u00a02:40\u00a0PM",
+  );
+  expect(rideAndTime(plan, "drive")).toBe("arrive\u00a02:40\u00a0PM");
 });
 
 it("counts down in one number", () => {
