@@ -21,7 +21,8 @@ const TOOL =
  * foot of a phone and hangs under the right end of the strip on a computer,
  * and the thing it is about stays in sight. A tap in it does what it says
  * and offers Undo, so it has no Save button. What is done seldom, deleting
- * included, is behind the three dots.
+ * included, is behind the three dots. While a phone's keyboard is up it
+ * stands on that, and its title and the cross stay however far it rolls.
  */
 export function SmallPanel({
   label,
@@ -29,7 +30,6 @@ export function SmallPanel({
   fact,
   acts = [],
   isOpen,
-  staysOnKeys = true,
   onBack,
   mayClose,
   onClose,
@@ -44,11 +44,6 @@ export function SmallPanel({
   /** Behind the three dots. Without any there are no dots. */
   acts?: PanelAct[];
   isOpen: boolean;
-  /**
-   * Stands on a phone's keyboard instead of behind it, and while that is up
-   * its title and the cross stay in sight however far the panel rolls.
-   */
-  staysOnKeys?: boolean;
   /** For a second page of the panel: an arrow in front of its title. */
   onBack?: () => void;
   /** Keeps what was typed first. False when that failed: it stays open. */
@@ -57,9 +52,9 @@ export function SmallPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
-  useAboveKeyboard(dialog, staysOnKeys && isOpen);
-  useFieldInSight(dialog, staysOnKeys && isOpen);
-  const isTyping = useKeyboardUp() && staysOnKeys;
+  useAboveKeyboard(dialog, isOpen);
+  useFieldInSight(dialog, isOpen);
+  const isTyping = useKeyboardUp();
   const keys = useKeysFirst();
   // The panel itself has the keyboard first, so nothing in it looks chosen,
   // unless there is a field in it that it was opened for.
@@ -100,7 +95,7 @@ export function SmallPanel({
       aria-label={label}
       // On a computer the day list moves out from under it.
       data-beside-list
-      data-stays-on-keys={staysOnKeys || undefined}
+      data-stays-on-keys
       className={cn("sheet text-left outline-none", styles.panel)}
       onCancel={(event) => {
         // Escape, and the back gesture where a phone has one.
