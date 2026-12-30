@@ -21,6 +21,7 @@ import {
   driveText,
   eveningWords,
   type First,
+  isArrival,
   journeyText,
   leaveTitle,
   readyText,
@@ -119,7 +120,7 @@ export function composeReminders(
       if (!isGoing(plan)) return [];
       const timing = timings.get(plan.id) ?? null;
       // "Drive to the coast" at ten sets off at ten.
-      const isJourney = !timing && isTheJourney(plan);
+      const isJourney = !timing && isTheJourney(plan) && !isArrival(plan);
       const leaveBy =
         timing?.leaveBy ?? (isJourney && plan.start_time?.slice(0, 5));
       if (!leaveBy) return [];

@@ -342,6 +342,14 @@ describe("a trip that starts with a drive", () => {
     expect(leave.body).toBe("You get there around 12:50 PM. To Stowe, VT.");
   });
 
+  it("never takes the hour they arrive for the hour they leave", () => {
+    const arrive = { ...drive, title: "Arrive in Stowe" };
+    const trip = facts([arrive], {});
+    expect(composeReminders(trip, null).map(({ kind }) => kind)).toEqual([
+      "evening",
+    ]);
+  });
+
   it("does not speak of the next plan while they are still driving", () => {
     const leaves = (one: Activity) =>
       said(facts([one, lunch], timings)).filter((line) =>
