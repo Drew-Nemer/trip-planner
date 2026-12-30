@@ -125,7 +125,9 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
       (isNext ? said : "")
     ).replace(THE_COLOR, "");
     if (!what) {
-      return doing ? { why: `Nothing changed yet. Say “${part.trim()}” by itself.` } : null;
+      return doing
+        ? { why: `Nothing changed yet. Say “${part.trim()}” by itself.` }
+        : null;
     }
     doing = taken.length > 0 ? "off" : looks ? "looks" : doing;
     // As they are by now: "make the jeans black and the jeans wide".
