@@ -264,7 +264,7 @@ export const HOW_TOS: Guide[] = [
         target: "to-settle",
         area: "trip",
         title: "The red number: still to settle",
-        body: "It counts what your trip still needs before you leave, like a bed, a way home, or a booking. Tap it, then tap one to sort it out.",
+        body: "It counts what your trip still needs before you leave, like a bed, a way home, a booking, or packing. Tap it, then tap one to sort it out.",
       },
       {
         area: "trip",

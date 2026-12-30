@@ -1,11 +1,14 @@
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { listActivities } from "@/features/itinerary/queries";
+import { forLeg, legOf } from "@/features/packing/leg";
+import { listPackingItems } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { visitorNow } from "@/lib/visitor-clock";
 import { openPoints } from "./open-points";
+import { packPoint } from "./pack-point";
 import { SettleButton } from "./settle-button";
 
 /**
@@ -20,10 +23,11 @@ export async function StillToSettle({
   spaceKey: string;
   tripId: string;
 }) {
-  const [trip, plans, stops, checks, now] = await Promise.all([
+  const [trip, plans, stops, items, checks, now] = await Promise.all([
     getTrip(spaceKey, tripId),
     listActivities(spaceKey, tripId),
     listStops(spaceKey, tripId),
+    listPackingItems(spaceKey, tripId),
     getTripChecks(spaceKey, tripId),
     visitorNow(),
   ]);
@@ -34,6 +38,13 @@ export async function StillToSettle({
     plans,
     ...checks,
   });
+  const pack = packPoint({
+    spaceKey,
+    tripId,
+    plans,
+    listed: forLeg(items, legOf(trip)).length,
+  });
+  if (pack) points.push(pack);
   return (
     points.length > 0 && (
       <SettleButton

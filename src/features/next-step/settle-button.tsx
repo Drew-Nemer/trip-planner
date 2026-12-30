@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronRight, Plus } from "lucide-react";
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { MENU_ROW } from "@/components/kit/menu-style";
 import { toast } from "@/components/kit/toast-store";
@@ -25,8 +26,9 @@ import { skipSteps, useSkipped } from "./skipped";
 
 /**
  * The number of things still to settle, and the list that drops down from it.
- * A plan opens, and what isn't there yet is asked for in the add panel. From
- * the day they leave it is gone: the trip never shows what wasn't done.
+ * A plan opens, what isn't there yet is asked for in the add panel, and the
+ * packing opens on what to bring. From the day they leave it is gone: the trip
+ * never shows what wasn't done.
  */
 export function SettleButton({
   tripId,
@@ -74,22 +76,21 @@ export function SettleButton({
             Still to settle
           </DropdownMenuLabel>
           {open.map((point) =>
-            point.is === "missing" ? (
+            point.is === "pack" ? (
               <Row
                 key={point.id}
                 point={point}
-                picture={
-                  <span className="grid size-11 place-items-center rounded-xl border-[1.5px] border-dashed border-foreground/60">
-                    <Image
-                      src={PICTURES[point.kind]}
-                      alt=""
-                      unoptimized
-                      className="size-9 object-contain opacity-75"
-                    />
-                  </span>
-                }
+                picture={<NotThereYet picture={OBJECTS.suitcase} />}
+                end={<span className={DO_IT}>Pack</span>}
+                href={point.href}
+              />
+            ) : point.is === "missing" ? (
+              <Row
+                key={point.id}
+                point={point}
+                picture={<NotThereYet picture={PICTURES[point.kind]} />}
                 end={
-                  <span className="flex h-9 items-center gap-1 rounded-xl bg-foreground pr-3 pl-2 text-[0.9375rem] font-bold text-background">
+                  <span className={`${DO_IT} gap-1 pl-2`}>
                     <Plus
                       className="size-4.5 text-current"
                       strokeWidth={2.6}
@@ -146,26 +147,38 @@ const PICTURES = {
   do: OBJECTS.outing,
 };
 
+const DO_IT =
+  "flex h-9 items-center rounded-xl bg-foreground px-3 text-[0.9375rem] font-bold text-background";
+
+function NotThereYet({ picture }: { picture: StaticImageData }) {
+  return (
+    <span className="grid size-11 place-items-center rounded-xl border-[1.5px] border-dashed border-foreground/60">
+      <Image
+        src={picture}
+        alt=""
+        unoptimized
+        className="size-9 object-contain opacity-75"
+      />
+    </span>
+  );
+}
+
 function Row({
   point: { is, title, about },
   picture,
   end,
-  onPick,
+  ...does
 }: {
   point: OpenPoint;
   picture: ReactNode;
   end: ReactNode;
-  onPick: () => void;
-}) {
-  return (
-    <DropdownMenuItem
-      onSelect={onPick}
-      className="grid min-h-14 cursor-pointer grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2.5 rounded-xl px-2 py-1.5 text-left"
-    >
+} & ({ onPick: () => void } | { href: string })) {
+  const row = (
+    <>
       {picture}
       <span className="min-w-0">
         <span
-          className={`as-typed block text-base leading-5.25 font-extrabold break-words ${is === "missing" ? "text-[#a3190f]" : ""}`}
+          className={`as-typed block text-base leading-5.25 font-extrabold break-words ${is === "plan" ? "" : "text-[#a3190f]"}`}
         >
           {title}
         </span>
@@ -176,6 +189,17 @@ function Row({
         )}
       </span>
       {end}
+    </>
+  );
+  const className =
+    "grid min-h-14 cursor-pointer grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2.5 rounded-xl px-2 py-1.5 text-left";
+  return "href" in does ? (
+    <DropdownMenuItem asChild className={className}>
+      <Link href={does.href}>{row}</Link>
+    </DropdownMenuItem>
+  ) : (
+    <DropdownMenuItem onSelect={does.onPick} className={className}>
+      {row}
     </DropdownMenuItem>
   );
 }

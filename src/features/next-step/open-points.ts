@@ -35,6 +35,7 @@ export type OpenPoint = {
       start: NextStep["start"];
     }
   | { is: "plan"; plan: Activity }
+  | { is: "pack"; href: string }
 );
 
 type Facts = {
