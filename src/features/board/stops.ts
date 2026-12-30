@@ -207,15 +207,17 @@ export function stopNow(
   now: Now | null,
 ): Stop | null {
   if (!where || !now) return null;
-  const { step, on, next } = where;
+  const { step, on, next, loose } = where;
   // On her way to dinner she has left lunch. On a train she is on the train.
   const isRiding = on.some(({ plan }) => plan.category === "travel");
-  const at = LEAVING.has(step) && !isRiding ? undefined : on[0]?.plan.id;
+  const isLeaving = LEAVING.has(step) && !isRiding;
+  const at = isLeaving ? undefined : (on[0] ?? loose.on[0])?.plan.id;
   const today = stops.filter(
     ({ day, plan }) => day === now.today && plan.status !== "skipped",
   );
   return (
     stopFor(stops, at) ??
+    stopFor(today, loose.next?.id) ??
     stopFor(today, next?.plan.id, next?.isCheckOut) ??
     today.at(-1) ??
     null

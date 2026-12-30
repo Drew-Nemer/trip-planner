@@ -9,6 +9,7 @@ import {
   journeyBetween,
   type Roads,
 } from "@/features/travel/between";
+import { type Ride, rideTimes } from "@/features/travel/rides";
 import type { Activity } from "@/lib/database.types";
 import { ACTIVITY_CATEGORIES } from "./categories";
 import { isMoment, isTimeIn, planKind } from "./kinds";
@@ -29,12 +30,14 @@ export type DayContext = Roads & {
    * is tried out at another hour.
    */
   ready: ReadonlyMap<string, { minutes: number; changing: boolean }>;
+  /** How long a ride takes that has no time to get in. */
+  rides: ReadonlyMap<string, Ride>;
 };
 
 /** Everything the rules need to know about a trip, with calm defaults. */
 export function dayContext(
   plans: Activity[],
-  known: Partial<Omit<DayContext, "ready">> = {},
+  known: Partial<Omit<DayContext, "ready" | "rides">> = {},
 ): DayContext {
   const timings = known.timings ?? new Map();
   const ready = new Map<string, { minutes: number; changing: boolean }>();
@@ -44,12 +47,15 @@ export function dayContext(
     const minutes = toMinutes(plan.start_time) - toMinutes(timing.getReadyBy);
     if (minutes > 0) ready.set(plan.id, { minutes, changing: timing.changing });
   }
+  const drives = known.drives ?? new Map();
+  const apart = known.apart ?? (() => false);
   return {
-    drives: known.drives ?? new Map(),
+    drives,
     timings,
     tripMode: known.tripMode ?? "drive",
-    apart: known.apart ?? (() => false),
+    apart,
     ready,
+    rides: rideTimes(plans, drives, apart),
   };
 }
 
@@ -182,16 +188,21 @@ export function pairProblem(
   context: DayContext,
   strict = false,
 ): PairProblem | null {
-  const before = spanOf(first, strict);
+  // A ride nobody gave an end is over when it sets off, and the time it takes
+  // goes with the journey after it: an estimate is held to less than an end.
+  const ride = context.rides.get(first.id);
+  const before = spanOf(first, strict && !ride);
   const after = spanOf(second, strict);
+  if (before && ride) before.end = before.start;
   if (!before || !after || isAnEdge(first) || isAnEdge(second)) return null;
   if (context.apart(first, second)) return null;
 
   const { tripMode } = context;
   const timetable = runsToTimetable(second, tripMode);
   const fixed = isFixed(second, tripMode);
-  const journey = journeyBetween(first, second, context);
-  const leadToBeReady = getsReadyBetween(first, second, context);
+  const journey = withRide(ride, journeyBetween(first, second, context));
+  const toBeReady = getsReadyBetween(first, second, context);
+  const leadToBeReady = toBeReady && toBeReady + (ride?.minutes ?? 0);
   const lead = Math.max(journey?.minutes ?? 0, leadToBeReady);
 
   if (after.start === before.start) {
@@ -264,6 +275,19 @@ export function pairProblem(
     }
   }
   return null;
+}
+
+/** The ride and the way on from where it ends, as one journey. */
+function withRide(
+  ride: Ride | undefined,
+  journey: Journey | null,
+): Journey | null {
+  if (!ride) return journey;
+  return {
+    minutes: ride.minutes + (journey?.minutes ?? 0),
+    guess: ride.guess || (journey?.guess ?? false),
+    locked: ride.locked && (!journey?.minutes || journey.locked),
+  };
 }
 
 /** What nobody wears to dinner. */

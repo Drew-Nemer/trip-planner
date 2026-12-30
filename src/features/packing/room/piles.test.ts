@@ -70,7 +70,7 @@ describe("pilesOf", () => {
 
   test("trousers, skirts, or both", () => {
     const [jeans, skirt] = [thing("Jeans"), thing("Mini skirt")];
-    expect(labels([jeans, jeans])).toEqual(["Trousers 2"]);
+    expect(labels([jeans, jeans])).toEqual(["Pants 2"]);
     expect(labels([skirt])).toEqual(["Skirts 1"]);
     expect(labels([jeans, skirt])).toEqual(["Bottoms 2"]);
   });

@@ -242,7 +242,7 @@ export function Finds({
   className?: string;
 }) {
   const { bags, tick, putIn } = usePacking();
-  const { before, offers, setValue, placeFor } = typing;
+  const { before, offers, addBefore, placeFor } = typing;
   const found = listed ? [] : typing.found;
   // One in no bag goes where it would go if it were typed now.
   const pack = (item: PackingItem) => {
@@ -275,7 +275,7 @@ export function Finds({
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               pack(item);
-              setValue("");
+              addBefore();
             }}
           >
             <span className={cn("block", item.packed && "opacity-45")}>
