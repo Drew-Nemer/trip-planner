@@ -4,6 +4,7 @@
  * where they woke up and ends where they go to bed.
  */
 import { buildItinerary, stayPhrase } from "@/features/itinerary/days";
+import { endAlone } from "@/features/itinerary/loose-time";
 import { mapQuery } from "@/features/itinerary/maps";
 import { layOutRoute, legOn } from "@/features/stops/route";
 import type { Activity, Space, Stop, Trip } from "@/lib/database.types";
@@ -52,7 +53,7 @@ export function overAt(
   plan: Pick<Activity, "start_time" | "end_time" | "place_at">,
 ): number | null {
   const { start_time: start, end_time: end, place_at } = plan;
-  if (!start) return place_at;
+  if (!start) return endAlone(plan) ?? place_at;
   // Past midnight is still the same evening.
   if (end && end < start) return 24 * 60 - 1;
   return minutesOf(end ?? start);
@@ -202,15 +203,16 @@ export function basesOn(
 
 /**
  * Where "back" is after a plan: the stay they have then, or home once they
- * have checked out for the last time.
+ * have checked out for the last time. Null when nobody knows where home is:
+ * the stay is behind them.
  */
 export function backFrom(ground: Ground, plan: Activity): Base | null {
   const stays = staysIn(ground.plans);
   const at = overAt(plan);
   const stay = stayAt(stays, plan.day, at);
-  const goingHome = plan.day === ground.days.at(-1) ? atHome(ground) : null;
-  if (!stay) return goingHome;
+  const isLastDay = plan.day === ground.days.at(-1);
+  if (!stay) return isLastDay ? atHome(ground) : null;
   const checkOut = stay.end_time ? minutesOf(stay.end_time) : USUAL_CHECK_OUT;
   const left = stay.end_day === plan.day && (at === null || at >= checkOut);
-  return left && goingHome ? goingHome : asBase(stay, ground);
+  return left && isLastDay ? atHome(ground) : asBase(stay, ground);
 }

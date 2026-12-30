@@ -50,6 +50,22 @@ describe("asLetOff", () => {
     );
   });
 
+  it("waits for a ride to get in, also without a time for that", () => {
+    const ride = plan({
+      title: "Taxi to the lodge",
+      category: "travel",
+      start_time: "12:00",
+    });
+    const rides = new Map([
+      [ride.id, { minutes: 23, guess: false, locked: false }],
+    ]);
+    const timings = new Map([[lunch.id, timing("12:15")]]);
+    expect(
+      asLetOff([ride, lunch], timings, [], EVERYONE, rides).get(lunch.id)
+        ?.leaveBy,
+    ).toBe("12:25");
+  });
+
   it("leaves a time alone that comes after the plan before", () => {
     expect(shown([skating, lunch], timing("12:45"))?.leaveBy).toBe("12:45");
   });

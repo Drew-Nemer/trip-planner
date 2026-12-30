@@ -8,7 +8,7 @@ import {
 } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import { hourOf, isArrival } from "./arrival";
-import { staysIn } from "./base";
+import { overAt, stayAt, staysIn } from "./base";
 import { guessWalk, type Point } from "./distance";
 import { type Far, farBetween, farWords } from "./far";
 import { modeOf, TRAVEL_MODES } from "./modes";
@@ -86,7 +86,7 @@ const isHappening = (activity: Activity) =>
  * Whether two plans are for different people. Nobody goes from the one to the
  * other, so neither says when to set off for the next.
  */
-type Apart = (one: Activity, other: Activity) => boolean;
+export type Apart = (one: Activity, other: Activity) => boolean;
 const NOBODY_APART: Apart = () => false;
 
 /** A point as the key drives are kept under: about ten metres of precision. */
@@ -268,39 +268,6 @@ export function origins(
   return found;
 }
 
-/** "Harbor Rink, 12 Dock Street" is Harbor Rink. */
-const shortPlace = (place: string | null) => place && placeName(place);
-
-/**
- * What to call where a way starts. A ride is over where it got to, so that is
- * said and not the ride: "from Pine Lodge", not "from Ride back to the lodge".
- */
-function nameOfStart(
-  from: Pick<Activity, "id" | "title" | "category">,
-  activities: Activity[],
-): string {
-  if (from.category === "lodging") return stayName(from.title);
-  const plan = activities.find(({ id }) => id === from.id);
-  if (plan?.category === "travel") {
-    const stay = staysIn(activities).find(
-      (one) =>
-        one.day <= plan.day &&
-        plan.day <= (one.end_day ?? one.day) &&
-        !departsBy(plan) &&
-        isLocated(one) &&
-        isLocated(plan) &&
-        pointKey(one) === pointKey(plan),
-    );
-    if (stay) return stayName(stay.title);
-    if (!isReturn(plan)) {
-      const mode = modeOf(plan);
-      const own = mode !== null && TRAVEL_MODES[mode].ownPace;
-      return shortPlace(own ? plan.location : plan.arrives_at) ?? plan.title;
-    }
-  }
-  return isReturn(from) ? returnsTo(from.title) : from.title;
-}
-
 /** Whether the app's road estimate says anything about reaching this plan. */
 function goesByRoad(plan: Activity, tripMode: TravelMode): boolean {
   return TRAVEL_MODES[reachedBy(plan, tripMode)].byRoad;
@@ -321,7 +288,11 @@ export function drivesNeeded(
   const drives = new Map<string, { origin: string; destination: string }>();
   for (const [planId, from] of origins(activities, home, apart)) {
     const plan = byId.get(planId) as Located;
-    if (!goesByRoad(plan, tripMode) || isTheJourney(plan)) continue;
+    if (!goesByRoad(plan, tripMode)) continue;
+    // A drive is its own journey. The road only says when it gets in, which
+    // is worth asking when nobody has said.
+    const isSaid = plan.end_time !== null || plan.travel_minutes !== null;
+    if (isTheJourney(plan) && isSaid) continue;
     const origin = pointKey(from);
     const destination = pointKey(plan);
     drives.set(legKey(origin, destination), { origin, destination });
@@ -441,7 +412,7 @@ export function planTimings(
           : null,
       spareMinutes: left !== null && left >= 0 ? left : null,
       departs: departsBy(plan),
-      from: from ? nameOfStart(from, activities) : "where you are",
+      from: from ? nameOf(from, activities) : "where you are",
       fromId: from?.id,
       leaveBy: leave === null ? null : toClock(leave),
       getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
@@ -451,6 +422,38 @@ export function planTimings(
     });
   }
   return timings;
+}
+
+/**
+ * What the start of a journey is called. Whatever happens where they are
+ * staying is named by that stay: "from Pine Lodge", and never "from Ride back
+ * to the lodge" or "from Breakfast".
+ */
+function nameOf(from: Pick<Origin, "id" | "title">, plans: Activity[]): string {
+  const plan = plans.find(({ id }) => id === from.id);
+  if (!plan) return from.title;
+  const stays = staysIn(plans);
+  const stay =
+    plan.category === "lodging"
+      ? plan
+      : plan.goes_to === "stay"
+        ? stayAt(stays, plan.day, overAt(plan))
+        : isLocated(plan) &&
+          stays.find(
+            (one) =>
+              one.day <= plan.day &&
+              plan.day <= one.end_day &&
+              isLocated(one) &&
+              pointKey(one) === pointKey(plan),
+          );
+  if (stay) return stayName(stay.title);
+  if (plan.goes_to === "home") return HOME.title;
+  if (isReturn(plan)) return returnsTo(plan.title);
+  // A ride is over where it got to: "from Harbor Rink", not "from Ride to it".
+  const mode = plan.category === "travel" ? modeOf(plan) : null;
+  if (!mode) return plan.title;
+  const end = TRAVEL_MODES[mode].ownPace ? plan.location : plan.arrives_at;
+  return (end && placeName(end)) || plan.title;
 }
 
 /**

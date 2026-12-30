@@ -98,7 +98,7 @@ function labelOf(key: PileKey, items: Named[]): string {
   if (key !== "bottoms") return PILES[key];
   const skirts = items.filter(({ name }) => /skirt/i.test(name)).length;
   if (skirts === items.length) return "Skirts";
-  return skirts === 0 ? "Trousers" : PILES.bottoms;
+  return skirts === 0 ? "Pants" : PILES.bottoms;
 }
 
 /** The piles these things make, at most `most` of them. */

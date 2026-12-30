@@ -171,6 +171,10 @@ const things = (count: number) =>
 /** "Board game", or "3 things". */
 export const nameOf = (some: PackingItem[]) =>
   some.length === 1 ? some[0].name : things(some.length);
+/** Longer than this, a name would push the bag it went in off the notice. */
+const LONG = 48;
+const inShort = (text: string) =>
+  text.length > LONG ? `${text.slice(0, LONG).trimEnd()}…` : text;
 const onlyOne = (some: PackingItem[]) =>
   some.length === 1 ? some[0].id : undefined;
 const inBag = (bagId: string | null): Destination => ({
@@ -360,6 +364,8 @@ export function PackingSelection({
         .filter((item) => item.packed !== packed)
         .map(({ id }) => id);
       if (ids.length > 0) keepTick(ids, packed, leg);
+      // A question about another thing gives way to what is done now.
+      setAsking(null);
       changed();
       const isPicture =
         carried.current < CARRIED_FAR &&
@@ -410,7 +416,7 @@ export function PackingSelection({
       const pocket = to.pocket ?? null;
       const known = [...bags, ...more].find(({ id }) => id === to.bagId);
       const bag = to.newBag ?? known?.name ?? null;
-      const what = nameOf(some);
+      const what = inShort(nameOf(some));
       const where = pocket ? `${bag}, ${pocket}` : bag;
       const text = !bag
         ? `Took ${what} out${packed === undefined ? " of the bag" : ""}`

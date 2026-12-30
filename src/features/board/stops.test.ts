@@ -86,6 +86,27 @@ describe("stopsOf", () => {
     expect(days[1].stops[1].name).toBe("Check out of Field Guide Lodge");
   });
 
+  it("puts a plan for the morning before a check-out at eleven", () => {
+    const ride = plan("ride", { day: "2027-01-02", place_at: 540 });
+    const shop = plan("shop", { day: "2027-01-02", place_at: 900 });
+    const [, last] = stopsOf(
+      buildItinerary(trip as Parameters<typeof buildItinerary>[0], [
+        lodge,
+        ride,
+        shop,
+        home,
+      ]),
+      [],
+      maya,
+    );
+    expect(last.stops.map((stop) => stop.id)).toEqual([
+      "ride",
+      "out-lodge",
+      "home",
+      "shop",
+    ]);
+  });
+
   it("knows only the outfits of the one who walks", () => {
     expect(stops.map((stop) => stop.outfit)).toEqual([
       "cozy",
@@ -157,6 +178,33 @@ describe("the time", () => {
     expect(whereAt(at("2027-01-01", 13.5))).toBe("lunch");
     expect(whereAt(at("2027-01-02", 10.5))).toBe("out-lodge");
     expect(whereAt(at("2027-01-02", 12))).toBe("home");
+  });
+
+  it("follows plans that only have a part of the day", () => {
+    const loose = [
+      plan("photos", { place_at: 900 }),
+      plan("ride", { place_at: 540 }),
+      plan("show", { start_time: "17:00:00", end_time: "18:00:00" }),
+    ];
+    const [today] = stopsOf(
+      buildItinerary(trip as Parameters<typeof buildItinerary>[0], loose),
+      [],
+      maya,
+    );
+    const standsAt = (hour: number) => {
+      const now = at("2027-01-01", hour);
+      const facts = { trip, plans: loose, timings: new Map() };
+      const where = whereInDay({ ...facts, now: stampOf(now) });
+      return stopNow(today.stops, where, now)?.id;
+    };
+    expect([8, 10, 12, 16, 17.2, 20].map(standsAt)).toEqual([
+      "ride",
+      "ride",
+      "photos",
+      "photos",
+      "show",
+      "show",
+    ]);
   });
 
   it("stays at the last stop of a day in the evening, not at tomorrow's", () => {

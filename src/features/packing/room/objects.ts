@@ -311,7 +311,7 @@ const WORDS: [RegExp, keyof typeof DRAWN][] = [
   [/\bearrings?\b/, "earrings"],
   [/\bbracelets?\b|\bbangles?\b/, "bracelet"],
   [/\brings?\b(?! light)/, "ring"],
-  [/water ?bottle|thermos|tumbler|\bflask\b/, "waterBottle"],
+  [/water ?bottle|thermos|tumbler|\bflask\b|^(bottled )?water$/, "waterBottle"],
   [/\bmugs?\b|\b(tea|coffee) ?cups?\b/, "mug"],
   [
     /\bsnacks?\b|granola|trail mix|\bchips\b|\bcand(y|ies)\b|\bchocolates?\b|\bcookies?\b|\bsweets\b/,
@@ -326,7 +326,10 @@ const WORDS: [RegExp, keyof typeof DRAWN][] = [
     /hair (oil|gel|mask)|heat protectant|leave-? ?in|edge control|body scrub|after ?sun|\baloe\b|(face|body) oil|micellar|retinol|skin ?care|vaseline|aquaphor|after ?shave|neosporin|hydrocortisone|antiseptic/,
     "lotion",
   ],
-  [/(round|hot|paddle|detangling) brush|hair pick|^brush$/, "hairbrush"],
+  [
+    /(round|hot|paddle|detangling|wig) brush|hair pick|^brush$|\bwigs?\b|bonnet|hair wrap/,
+    "hairbrush",
+  ],
   [/^dryer$|diffuser|airwrap/, "dryer"],
   [
     /contour|\bprimer\b|\b(setting )?powder\b(?<!protein powder)|\bbrows?\b|\b(bb|cc) cream|beauty blender|compact( mirror)?|lip tint/,
