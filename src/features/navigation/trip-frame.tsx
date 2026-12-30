@@ -5,11 +5,8 @@ import { Sheet } from "@/components/sheet";
 import { AddHost } from "@/features/add-plan/add-host";
 import { AddPanelFor } from "@/features/add-plan/add-panel-for";
 import { ChecksPanel } from "@/features/itinerary/checks-panel";
-import { listActivities } from "@/features/itinerary/queries";
-import { getOutfitLinks } from "@/features/outfits/queries";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
-import { isWearing, wornThere } from "@/features/packing/wearing";
 import { getMe } from "@/features/spaces/me";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
@@ -42,18 +39,14 @@ export async function TripFrame({
   tripId: string;
   children: ReactNode;
 }) {
-  const [trip, stops, ticks, plans, looks, menu] = await Promise.all([
+  const [trip, stops, ticks, menu] = await Promise.all([
     getTrip(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listTicks(spaceKey, tripId),
-    listActivities(spaceKey, tripId),
-    getOutfitLinks(spaceKey, tripId),
     tripMenu(spaceKey, tripId),
   ]);
 
   const leg = legOf(trip);
-  const worn = new Set(leg === "out" ? wornThere(trip, plans, looks) : []);
-  const things = forLeg(ticks, leg).filter((item) => !isWearing(item, worn));
 
   return (
     <PackingTone trip={trip}>
@@ -64,7 +57,7 @@ export async function TripFrame({
           start_date={trip.start_date}
           end_date={trip.end_date}
         />
-        <TripNav trip={trip} things={things} leg={leg} {...menu} />
+        <TripNav trip={trip} things={forLeg(ticks, leg)} leg={leg} {...menu} />
         <Suspense fallback={null}>
           <RememberPage spaceKey={spaceKey} tripId={tripId} />
         </Suspense>
