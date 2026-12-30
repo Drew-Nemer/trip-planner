@@ -8,7 +8,7 @@ import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity, Space } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { fillPlaces, groundOf } from "./base";
-import { drive, locate, type Point } from "./services";
+import { drive, locate, NotTaken, type Point } from "./services";
 import { drivesNeeded, legKey } from "./timing";
 import { drivesBack } from "./ways";
 
@@ -16,6 +16,10 @@ import { drivesBack } from "./ways";
 const PAUSE_MS = 1100;
 /** Most lookups in one go, so a pasted itinerary cannot become heavy use. */
 export const MOST_AT_ONCE = 8;
+/** How often one change to a trip goes on with what was left over. */
+const MOST_ROUNDS = 3;
+/** A service that failed this often in a row is left alone. */
+const MOST_FAILURES = 2;
 
 export const pause = () =>
   new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
@@ -25,6 +29,53 @@ export function toPoint(key: string): Point {
   return { lat, lon };
 }
 
+/** How it goes with one of the services while a trip is looked up. */
+type Service = {
+  asked: number;
+  /** Failures one after the other. */
+  failures: number;
+  /** Whether a question was left without an answer that may still come. */
+  hasMissed: boolean;
+};
+
+const isAway = (service: Service) => service.failures >= MOST_FAILURES;
+
+/**
+ * Asks a service one thing, a second after the one before. Gives undefined
+ * when it could not be asked, so that the next plan still gets its turn.
+ */
+async function ask<T>(
+  service: Service,
+  question: () => Promise<T>,
+): Promise<T | undefined> {
+  if (service.asked > 0) await pause();
+  service.asked += 1;
+  try {
+    const answer = await question();
+    service.failures = 0;
+    return answer;
+  } catch (error) {
+    // One question it would not take says nothing about the others.
+    if (!(error instanceof NotTaken)) {
+      service.failures += 1;
+      service.hasMissed = true;
+    }
+    // Only what went wrong. What was asked is somebody's address, and an
+    // answer that can't be read may repeat it.
+    console.error(
+      "A map service gave no answer:",
+      error instanceof SyntaxError ? error.name : String(error),
+    );
+    return undefined;
+  }
+}
+
+/**
+ * The pairs that have no road between them, by `legKey`, so that they are not
+ * asked for each time a plan changes. Only as long as this server runs.
+ */
+const noRoad = new Set<string>();
+
 /** Trips being looked up right now, and whether one changed since it began. */
 const underWay = new Map<string, { isStale: boolean }>();
 
@@ -32,8 +83,9 @@ const underWay = new Map<string, { isStale: boolean }>();
  * Brings a trip's travel times up to date: finds on the map any plan whose
  * address is new or changed, then fetches any drive between plans that is
  * not known yet. Meant to run after a response has been sent. It never
- * throws, because a plan must save whether or not a map service is up, and
- * whatever it could not do is picked up the next time a plan changes.
+ * throws, because a plan must save whether or not a map service is up. What
+ * is left over gets another round or two, and the rest is picked up the next
+ * time a plan changes.
  *
  * Several plans saved at once are looked up in one go, not beside each other,
  * so that the services are still asked no more than once a second.
@@ -46,12 +98,24 @@ export async function locateTrip(spaceKey: string, tripId: string) {
   }
   const run = { isStale: true };
   underWay.set(tripId, run);
+  const map: Service = { asked: 0, failures: 0, hasMissed: false };
+  const roads: Service = { asked: 0, failures: 0, hasMissed: false };
+  let isMore = false;
   try {
-    while (run.isStale) {
+    for (
+      let round = 0;
+      run.isStale || (isMore && round < MOST_ROUNDS);
+      round++
+    ) {
       run.isStale = false;
-      await findHome(spaceKey);
-      await findPlans(spaceKey, tripId);
-      await fetchDrives(spaceKey, tripId);
+      map.hasMissed = false;
+      roads.hasMissed = false;
+      await findHome(spaceKey, map);
+      const morePlans = await findPlans(spaceKey, tripId, map);
+      const moreDrives = await fetchDrives(spaceKey, tripId, roads);
+      isMore =
+        (!isAway(map) && (morePlans || map.hasMissed)) ||
+        (!isAway(roads) && (moreDrives || roads.hasMissed));
     }
   } catch (error) {
     console.error("Travel times could not be updated", error);
@@ -70,27 +134,34 @@ async function readActivities(spaceKey: string, tripId: string) {
 }
 
 /** Finds the household's home on the map, once for each address typed. */
-async function findHome(spaceKey: string) {
+async function findHome(spaceKey: string, map: Service) {
   const client = db(spaceKey);
   const space: Space | null = unwrap(
     await client.from("spaces").select("*").maybeSingle(),
   );
   if (!space || space.home === space.home_located_as) return;
-  const point = space.home === null ? null : await locate(space.home);
+  const { home } = space;
+  if (home !== null && isAway(map)) return;
+  const point = home === null ? null : await ask(map, () => locate(home));
+  if (point === undefined) return;
   unwrap(
     await client
       .from("spaces")
       .update({
         home_lat: point?.lat ?? null,
         home_lon: point?.lon ?? null,
-        home_located_as: space.home,
+        home_located_as: home,
       })
       .eq("id", space.id),
   );
-  if (space.home !== null) await pause();
 }
 
-async function findPlans(spaceKey: string, tripId: string) {
+/** Returns whether there are more to find than fit in one go. */
+async function findPlans(
+  spaceKey: string,
+  tripId: string,
+  map: Service,
+): Promise<boolean> {
   const client = db(spaceKey);
   const [trips, stops, activities] = await Promise.all([
     client.from("trips").select("*").eq("id", tripId).then(unwrap),
@@ -98,7 +169,7 @@ async function findPlans(spaceKey: string, tripId: string) {
     readActivities(spaceKey, tripId),
   ]);
   const trip = trips[0];
-  if (!trip) return;
+  if (!trip) return false;
   // An idea on the shelf is found on the map too, but its day isn't real yet.
   const placed = activities.filter((activity) => !activity.on_shelf);
   const days = buildItinerary(trip, placed).map(({ day }) => day);
@@ -123,18 +194,27 @@ async function findPlans(spaceKey: string, tripId: string) {
   }
 
   let asked = 0;
+  let isMore = false;
+  const unanswered = new Set<string>();
   for (const activity of activities) {
     const query = wanted(activity);
     if (query === activity.located_as) continue;
-    let point: Point | null = null;
+    let point: Point | null | undefined = null;
     if (query !== null) {
       if (known.has(query)) {
         point = known.get(query) ?? null;
       } else {
-        if (asked === MOST_AT_ONCE) continue;
-        if (asked > 0) await pause();
+        if (unanswered.has(query) || isAway(map)) continue;
+        if (asked === MOST_AT_ONCE) {
+          isMore = true;
+          continue;
+        }
         asked += 1;
-        point = await locate(query);
+        point = await ask(map, () => locate(query));
+        if (point === undefined) {
+          unanswered.add(query);
+          continue;
+        }
         known.set(query, point);
       }
     }
@@ -149,9 +229,15 @@ async function findPlans(spaceKey: string, tripId: string) {
         .eq("id", activity.id),
     );
   }
+  return isMore;
 }
 
-async function fetchDrives(spaceKey: string, tripId: string) {
+/** Returns whether there are more to fetch than fit in one go. */
+async function fetchDrives(
+  spaceKey: string,
+  tripId: string,
+  roads: Service,
+): Promise<boolean> {
   const client = db(spaceKey);
   const [activities, legs, trips, stops, space, people] = await Promise.all([
     readActivities(spaceKey, tripId),
@@ -162,7 +248,7 @@ async function fetchDrives(spaceKey: string, tripId: string) {
     client.from("people").select("id, name").then(unwrap),
   ]);
   const trip = trips[0];
-  if (!trip || activities.length === 0) return;
+  if (!trip || activities.length === 0) return false;
   const { space_id, travel_mode } = trip;
   const home = space && homeOf(space);
   const plans = fillPlaces(
@@ -183,11 +269,14 @@ async function fetchDrives(spaceKey: string, tripId: string) {
         !known.has(legKey(leg.origin, leg.destination)) &&
         !known.has(legKey(leg.destination, leg.origin)),
     ),
-  ].slice(0, MOST_AT_ONCE);
+  ].filter((leg) => !noRoad.has(legKey(leg.origin, leg.destination)));
 
-  for (const [index, leg] of missing.entries()) {
-    if (index > 0) await pause();
-    const found = await drive(toPoint(leg.origin), toPoint(leg.destination));
+  for (const leg of missing.slice(0, MOST_AT_ONCE)) {
+    if (isAway(roads)) break;
+    const found = await ask(roads, () =>
+      drive(toPoint(leg.origin), toPoint(leg.destination)),
+    );
+    if (found === null) noRoad.add(legKey(leg.origin, leg.destination));
     if (!found) continue;
     unwrap(
       await client
@@ -195,4 +284,5 @@ async function fetchDrives(spaceKey: string, tripId: string) {
         .upsert({ ...leg, ...found, space_id }, { ignoreDuplicates: true }),
     );
   }
+  return missing.length > MOST_AT_ONCE;
 }
