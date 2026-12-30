@@ -120,6 +120,12 @@ export function isToldNext(part: string, text: string): boolean {
   return from > 0 && BEFORE_NEXT.test(text.slice(0, from));
 }
 
+const SAID_LAST =
+  /,\s+(?:and\s+)?(?!(?:then|after|if|which|but|so|maybe)\b)([^,.;!?\n]{3,40}?)\s+(?:(?:right|straight) )?(?:after that|afterwards?)\b(?=\s*(?:[,.;!?\n]|$|(?:mon|tues|wednes|thurs|fri|satur|sun)day\b))[,.;!?]?/gi;
+/** "Dinner at 7, live music after that" is two plans, and the second is next. */
+export const inOrder = (text: string) =>
+  text.replace(SAID_LAST, ". Then $1.").trim();
+
 /** What stands after a "by" that is one: "by the lake", "by bus", "by noon". */
 const BY_IT =
   "(?!the\\b|my\\b|our\\b|\\d|noon|midnight|then|now|bus|train|car|taxi|cab|uber|foot|plane|boat|ferry|shuttle|bike|sled|myself|ourselves|itself|accident|chance|mistake|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight|today|" +

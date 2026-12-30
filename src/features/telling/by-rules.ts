@@ -19,6 +19,7 @@ import {
 } from "@/features/add-plan/shorten";
 import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
+import { withoutTalk } from "@/features/packing/dictated";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { isKnownThing } from "@/features/packing/words";
 import { moreIn } from "./how-many";
@@ -31,6 +32,7 @@ import {
   besideLast,
   heardRight,
   hoursAsDigits,
+  inOrder,
   isToldNext,
   OUR_STAY_IS,
   plainTimes,
@@ -853,7 +855,7 @@ export function readTold(text: string, around: Around): Meant[] {
   /** The day that was said last. After a change it is that plan's own. */
   let near: string | undefined;
   const spoken = heardRight(
-    plainTimes(asCorrected(withItsBag(withItsPerson(text)))),
+    plainTimes(inOrder(asCorrected(withItsBag(withItsPerson(text))))),
   );
   const sentences = spoken.split(SENTENCES).map((one) => {
     const parts = partRunOn(besideLast(one ?? ""));
@@ -1126,8 +1128,11 @@ const LONG_NAME = 5;
 /** "Black boots, a zorbtron" is what the line for things is there for. */
 function isPlainList(text: string, told: Meant[]): boolean {
   if (SPEAKS.test(text) || /[.!?]\s+\S/.test(text)) return false;
+  // "Grab my journal and pens" may be two, and "salt and pepper" is one.
+  const isSpoken = withoutTalk(text) !== text.trim();
   const isShort = ({ name }: { name: string }) =>
-    name.split(/\s+/).length <= LONG_NAME;
+    name.split(/\s+/).length <= LONG_NAME &&
+    !(isSpoken && /\s(?:and|&)\s/i.test(name));
   // A thing nobody knows could be a plan too, and here it is a thing.
   return (
     parseQuickAdd(text).every(isShort) &&
@@ -1154,6 +1159,7 @@ export function isTelling(
   const text = typed.replace(/[’‘]/g, "'");
   // "Two scarves, no wait, three" is nobody's name for a thing or a plan.
   if (into !== "look" && asCorrected(text) !== text) return true;
+  if (into !== "look" && inOrder(text) !== text.trim()) return true;
   // "Black boots, 3 sweaters" is what the line for things is for.
   // But "the dress with heels and a scarf for dinner" is a look for it.
   if (into === "pack" && / with /i.test(text) && dressedFor(text)) return true;

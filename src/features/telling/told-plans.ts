@@ -52,6 +52,9 @@ import { changeLook } from "./told-pieces";
 import { leave, meantThings } from "./told-things";
 import { endSaid } from "./words";
 
+/** "Bought tickets for the show" is the show, and the show is booked. */
+const TICKETS =
+  /\b(?:(?:bought|got|have) )?tickets? (?:for|to) (?:(?:an?|the) )?/i;
 const RESERVED =
   /\s*\b(?:reservations?|booked|reserved|tickets?(?= (?:for|to)\b))\b(?: (?:for|to)\b)?/gi;
 const MEAL = /\b(breakfast|brunch|lunch|dinner|supper)\b/i;
@@ -98,8 +101,16 @@ function dayBefore({ soFar }: Facts): string | null {
 
 /** Right after the plan that was told before it, if that is that day. */
 function hourBefore({ day, category }: Draft, { soFar }: Facts) {
+  if (category === "lodging") return null;
+  // "Dinner at 8, then live music", and that dinner is on the plan already.
+  const there = soFar?.plan;
+  if (there && !("do" in there)) {
+    const ends = there.end_time ?? there.start_time;
+    if (!ends || there.day !== day) return null;
+    return Math.min(toMinutes(ends) + 1, DAY_MINUTES - 1);
+  }
   const last = soFar?.told.at(-1)?.draft;
-  if (!last?.when || last.day !== day || category === "lodging") return null;
+  if (!last?.when || last.day !== day) return null;
   const { when, length } = last;
   if ("by" in when) return null;
   // About when that is over. It only says which part of the day comes next.
@@ -119,7 +130,11 @@ function planStep(
   const around = { ...facts.around, near: on };
   const { outside } = readDay(line, around);
   const said = outside ? withoutDay(line, outside) : line;
-  const alone = (isBooked ? said.replace(RESERVED, "") : said).trim() || line;
+  const alone =
+    (isBooked
+      ? said.replace(TICKETS, "").replace(RESERVED, "")
+      : said
+    ).trim() || line;
   const told = (facts.soFar?.told ?? []).map(({ draft }) => ({
     day: draft.day ?? "",
     title: draft.title,

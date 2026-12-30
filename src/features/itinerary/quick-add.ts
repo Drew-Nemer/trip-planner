@@ -317,7 +317,7 @@ const COUNTED =
 const MEETING =
   /\bmeet(?:ing)?\s+(?:up\s+)?(?:with\s+)?(?!(?:up|with|the|our|at|in|by|for|on|guide|group|driver|instructor)\b)[a-z]/i;
 const EVENING =
-  /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|tonight|evening|night|sunset|party|\b(?:pub|tavern|(?<!coffee |juice )bar|pizza|sushi|ramen|fondue|steak|eat(?:ing)? at|table (?:at|for)|karaoke|trivia|bingo|hot tub|fireworks|live music|jazz|bed|bedtime|sleep(?! in)|lights out)\b/i;
+  /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|ballet|opera|musical|symphony|comedy|tonight|evening|night|sunset|party|\b(?:pub|tavern|(?<!coffee |juice )bar|pizza|sushi|ramen|fondue|steak|eat(?:ing)? at|table (?:at|for)|karaoke|trivia|bingo|hot tub|fireworks|live music|jazz|bed|bedtime|sleep(?! in)|lights out)\b/i;
 const EATING_OUT = /\b(?:eat(?:ing)? at|table (?:at|for))\b/i;
 const MORNING = /\bmorning\b|breakfast|sunrise|\bwake up\b|\bget up\b/i;
 
