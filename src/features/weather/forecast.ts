@@ -142,6 +142,18 @@ export async function countryOf(destination: string): Promise<string | null> {
   }
 }
 
+/** The middle of the state or region a destination is in, asking nobody. */
+export function middleOf(destination: string): SkyPlace | null {
+  const area = areaOf(destination);
+  return (
+    area && {
+      latitude: area.latitude,
+      longitude: area.longitude,
+      timezone: area.timezone,
+    }
+  );
+}
+
 /**
  * Where a typed destination is, for its time zone, sunrise and sunset. For a
  * whole state that is its middle. Null when it cannot be found or the service
@@ -150,12 +162,7 @@ export async function countryOf(destination: string): Promise<string | null> {
 export async function getSkyPlace(
   destination: string,
 ): Promise<SkyPlace | null> {
-  const area = areaOf(destination);
-  const middle = area && {
-    latitude: area.latitude,
-    longitude: area.longitude,
-    timezone: area.timezone,
-  };
+  const middle = middleOf(destination);
   try {
     const place = await findPlace(destination.trim());
     if (!place?.timezone) return middle;
