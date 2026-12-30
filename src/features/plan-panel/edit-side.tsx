@@ -648,7 +648,7 @@ export function BookingPart({
   );
 }
 
-function CancelBy({
+export function CancelBy({
   activity,
   trip,
   onChange,
