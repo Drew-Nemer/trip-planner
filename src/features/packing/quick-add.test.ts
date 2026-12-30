@@ -283,6 +283,26 @@ describe("a line that was dictated without a pause", () => {
       "black boots size 8 hat gloves scarf",
       ["Black boots size 8", "Hat", "Gloves", "Scarf"],
     ],
+    // How many pairs there are says nothing about where the thing ends.
+    ["four pairs of thick socks", ["Thick socks ×4"]],
+    ["three pairs of thick wool socks", ["Thick wool socks ×3"]],
+    ["a few pairs of cozy socks", ["Cozy socks"]],
+    ["three pairs of no show socks", ["No show socks ×3"]],
+    [
+      "two pairs of ankle socks and a pair of knee high socks",
+      ["Ankle socks ×2", "Knee high socks"],
+    ],
+    ["one pair of thin gloves and a warm hat", ["Thin gloves", "Warm hat"]],
+    [
+      "two pairs of thick socks jeans black boots",
+      ["Thick socks ×2", "Jeans", "Black boots"],
+    ],
+    [
+      "a pair of Zara jeans thick socks for the tour",
+      ["Zara jeans", "Thick socks for the tour"],
+    ],
+    ["a couple of cozy blankets", ["Cozy blankets ×2"]],
+    ["a pair of pliers jeans", ["Pliers", "Jeans"]],
     // Somebody thinking out loud.
     ["cover up oh and hand warmers", ["Cover up", "Hand warmers"]],
     ["bras and pajamas that's it", ["Bras", "Pajamas"]],
