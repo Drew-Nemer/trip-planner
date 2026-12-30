@@ -1238,9 +1238,7 @@ export function TripPath({
               )
             }
             onPick={(id) => {
-              const index = stops.findIndex((stop) => stop.id === id);
-              if (index === here) visit(index);
-              else goTo(index);
+              visit(stops.findIndex((stop) => stop.id === id));
             }}
             days={days.map(({ day, stops: onDay }) => ({
               day,
