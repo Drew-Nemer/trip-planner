@@ -1,5 +1,6 @@
 import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import type { Where } from "@/features/now/where";
+import { hourOf } from "@/features/travel/arrival";
 import {
   staysIn,
   USUAL_CHECK_IN,
@@ -112,12 +113,13 @@ export function questionsOn(
   }
 
   for (const plan of plans) {
-    if (plan.day !== day || !plan.start_time || !isBooked(plan)) continue;
+    const hour = hourOf(plan);
+    if (plan.day !== day || !hour || !isBooked(plan)) continue;
     if (plan.category === "lodging" || isReturn(plan) || isTimeIn(plan)) {
       continue;
     }
     if (plan.category !== "travel") {
-      const start = stampAt(day, plan.start_time);
+      const start = stampAt(day, hour);
       const from = addMinutes(start, -JUST_BEFORE);
       const sees = addMinutes(start, -EARLY);
       found.push(asked("here", plan, from, JUST_BEFORE + THERE_FOR, sees));

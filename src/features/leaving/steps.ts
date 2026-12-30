@@ -1,3 +1,4 @@
+import { arrivesAt } from "@/features/travel/arrival";
 import { travelModeIn } from "@/features/travel/modes";
 import { addMinutes, type Stamp, stampAt } from "@/lib/clock";
 import type { Activity, LeavingTick, TravelMode } from "@/lib/database.types";
@@ -38,7 +39,13 @@ export type Said = Pick<LeavingTick, "plan_id" | "step" | "leave_on">;
 
 type Journey = Pick<
   Activity,
-  "id" | "day" | "title" | "start_time" | "end_time" | "travel_mode"
+  | "id"
+  | "day"
+  | "title"
+  | "category"
+  | "start_time"
+  | "end_time"
+  | "travel_mode"
 > &
   Partial<Pick<Activity, "travel_minutes">>;
 
@@ -51,9 +58,11 @@ export function stepsOf(plan: Pick<Journey, "title" | "travel_mode">): Step[] {
 /** With no arrival time, a journey is taken to be over after this long. */
 const LONG_ENOUGH = 4 * 60;
 
-/** When a journey should be over, or null when nothing says when it starts. */
+/** When a journey should be over, or null when it has no time at all. */
 export function arrivalOf(plan: Omit<Journey, "id">): Stamp | null {
   const { day, start_time: starts, end_time: ends, travel_minutes } = plan;
+  const getsIn = arrivesAt(plan);
+  if (getsIn) return stampAt(day, getsIn);
   if (!starts) return null;
   const from = stampAt(day, starts);
   if (!ends) return addMinutes(from, travel_minutes ?? LONG_ENOUGH);
@@ -119,11 +128,9 @@ export function hasSetOff(
 
 function byClock(plan: Journey, steps: Step[], now: Stamp): number {
   const arrives = arrivalOf(plan);
-  if (!plan.start_time || !arrives) {
-    return now.slice(0, 10) > plan.day ? steps.length - 1 : -1;
-  }
+  if (!arrives) return now.slice(0, 10) > plan.day ? steps.length - 1 : -1;
   if (now >= arrives) return steps.length - 1;
-  return now >= stampAt(plan.day, plan.start_time)
+  return plan.start_time && now >= stampAt(plan.day, plan.start_time)
     ? steps.indexOf("board")
     : -1;
 }

@@ -149,4 +149,42 @@ describe("fillPlan", () => {
     );
     expect(change.start_time).toBeUndefined();
   });
+
+  it("says where the plan went when its day or hour was another", () => {
+    const says = (fields: Parameters<typeof dinner>[0], read = table) =>
+      saysOf(fillPlan(dinner(fields), read, TRIP));
+    const at = { title: "Dinner at the grill", start_time: "18:00" };
+    expect(says(at)).toMatch(/ It’s 7:30 PM now\.$/);
+    expect(says(at, { ...table, day: SUN })).toMatch(
+      / It’s Sun, Mar 7, 7:30 PM now\.$/,
+    );
+    expect(says({ ...at, start_time: "19:30" })).not.toMatch(/now/);
+    expect(says({ ...at, start_time: null })).not.toMatch(/now/);
+  });
+
+  it("takes all about the place from a table at another restaurant", () => {
+    const pier = { ...table, title: "Dinner at The Pier", phone: "555 0100" };
+    const hoped = (title: string) =>
+      fillPlan(
+        dinner({ title, location: "1 Harbor Way", phone: "1", url: "x" }),
+        pier,
+        TRIP,
+      ).change;
+    expect(hoped("Dinner at Harbor Grill")).toMatchObject({
+      title: "Dinner at The Pier",
+      location: "12 Example Street",
+      phone: "555 0100",
+      url: null,
+    });
+    expect(hoped("Anniversary dinner at Harbor Grill").title).toBe(
+      "Anniversary dinner at The Pier",
+    );
+    expect(hoped("Harbor Grill").title).toBe("Dinner at The Pier");
+    const booked = dinner({
+      title: "Dinner at Harbor Grill",
+      status: "booked",
+      location: "1 Harbor Way",
+    });
+    expect(fillPlan(booked, pier, TRIP).change.title).toBeUndefined();
+  });
 });

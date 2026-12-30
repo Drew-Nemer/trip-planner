@@ -38,6 +38,9 @@ export function whereTyped(part: string) {
   return { planId, view: view as PanelView };
 }
 
+/** False when it could not be taken back. */
+export type TakeBack = () => Promise<boolean>;
+
 /** Saves what is typed so far. False when that did not work. */
 type Commit = () => Promise<boolean>;
 
@@ -49,6 +52,11 @@ export type PlanEdits = {
    * is where the map has a new address, if that is known.
    */
   change: (change: PlanChange, at?: Point) => Promise<boolean>;
+  /**
+   * The same for a change that is worth its own Undo: gives back what takes
+   * just that one back, or null when it could not be made.
+   */
+  changeWithUndo: (change: PlanChange) => Promise<TakeBack | null>;
   /** Registers a field being typed in. Returns how to take it off again. */
   addDraft: (commit: Commit) => () => void;
 };
@@ -101,37 +109,38 @@ export function usePlanEdits(
 
   const now = useRef(shown);
   const round = useRef<Round | null>(null);
-  const underWay = useRef(new Set<Promise<boolean>>());
+  const underWay = useRef(new Set<Promise<unknown>>());
   const drafts = useRef(new Set<Commit>());
   useEffect(() => {
     now.current = shown;
   }, [shown]);
 
   const { spaceKey, start_date, end_date, people } = trip;
-  const change = useCallback(
-    (wanted: PlanChange, at?: Point): Promise<boolean> => {
+  /** What the plans were before, or null when it could not be saved. */
+  const make = useCallback(
+    (wanted: PlanChange, at?: Point): Promise<PlanBefore | null> => {
       const settled = settle(now.current, wanted, { start_date, end_date });
       if (!settled.ok) {
         setProblem(settled.error);
-        return Promise.resolve(false);
+        return Promise.resolve(null);
       }
       setProblem(null);
-      if (Object.keys(settled.set).length === 0) return Promise.resolve(true);
+      if (Object.keys(settled.set).length === 0) return Promise.resolve([]);
       // A save that ends after the round does still belongs to it.
       round.current ??= { was: now.current, before: [], ended: [] };
       const mine = round.current;
       // The next change may come before this one has been drawn.
       now.current = { ...now.current, ...settled.set };
-      const saving = new Promise<boolean>((resolve) => {
+      const saving = new Promise<PlanBefore | null>((resolve) => {
         startTransition(async () => {
           show(settled.set);
-          let kept = false;
+          let kept: PlanBefore | null = null;
           await saved(async () => {
             const result = await changePlan(spaceKey, activity.id, wanted, at);
             if (result.ok) {
               mine.before.push(result.before);
               mine.ended.push(...result.ended);
-              kept = true;
+              kept = result.before;
             } else setProblem(result.error);
           });
           resolve(kept);
@@ -142,6 +151,37 @@ export function usePlanEdits(
       return saving;
     },
     [activity.id, spaceKey, start_date, end_date, show],
+  );
+
+  const change = useCallback(
+    async (wanted: PlanChange, at?: Point) => (await make(wanted, at)) !== null,
+    [make],
+  );
+
+  const changeWithUndo = useCallback(
+    async (wanted: PlanChange): Promise<TakeBack | null> => {
+      const before = await make(wanted);
+      if (!before) return null;
+      const mine = round.current;
+      return () =>
+        new Promise((resolve) => {
+          const was = before.find(({ id }) => id === activity.id)?.was ?? {};
+          now.current = { ...now.current, ...was };
+          startTransition(async () => {
+            show(was);
+            const worked = await saved(() => putBackPlans(spaceKey, before));
+            // Nothing is left to say about it at the end.
+            if (worked && mine) {
+              mine.before = mine.before.filter((one) => one !== before);
+              if (mine.before.length === 0 && round.current === mine) {
+                round.current = null;
+              }
+            }
+            resolve(Boolean(worked));
+          });
+        });
+    },
+    [activity.id, make, show, spaceKey],
   );
 
   const addDraft = useCallback((commit: Commit) => {
@@ -218,8 +258,8 @@ export function usePlanEdits(
   );
 
   const edits = useMemo<PlanEdits>(
-    () => ({ problem, change, addDraft }),
-    [problem, change, addDraft],
+    () => ({ problem, change, changeWithUndo, addDraft }),
+    [problem, change, changeWithUndo, addDraft],
   );
   const forget = useCallback(() => setProblem(null), []);
   return { shown, edits, flush, finish, act, forget };
