@@ -20,6 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useSecondTap } from "@/features/packing/use-second-tap";
 import { cn } from "@/lib/utils";
 import { CHOICE_LETTERS } from "../choices";
 import { HAIR_STYLES, hairName, stylingFor } from "../croquis/croquis";
@@ -211,44 +212,50 @@ function PartRail({ rod, head, empty }: RailLooks) {
  */
 function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
   const room = useRoom();
+  // What goes on leaves the rail, and the next piece hangs under the finger.
+  const { watch, isAgain, changed } = useSecondTap();
   return (
-    <ForThePlan occasion={occasion}>
-      {({ first, rest, heading }) => {
-        const pieces = [...first, ...rest].filter(
-          (piece) => !room.on.includes(piece.id),
-        );
-        const names = shortNames(pieces);
-        return (
-          <HangerRail
-            rod={looks.rod}
-            label="What to start with"
-            value={null}
-            onChange={(id) => {
-              const piece = pieces.find((each) => each.id === id);
-              if (piece) room.start(piece);
-            }}
-            head={
-              looks.head ?? (
-                <>
-                  {room.chosen ? <Chosen /> : heading}
-                  <span className="flex-1" />
-                  <ClosetMenu />
-                </>
-              )
-            }
-          >
-            {pieces.map((piece) => (
-              <Hung
-                key={piece.id}
-                piece={piece}
-                name={names.get(piece.id) ?? piece.name}
-                movable
-              />
-            ))}
-          </HangerRail>
-        );
-      }}
-    </ForThePlan>
+    <div {...watch}>
+      <ForThePlan occasion={occasion}>
+        {({ first, rest, heading }) => {
+          const pieces = [...first, ...rest].filter(
+            (piece) => !room.on.includes(piece.id),
+          );
+          const names = shortNames(pieces);
+          return (
+            <HangerRail
+              rod={looks.rod}
+              label="What to start with"
+              value={null}
+              onChange={(id) => {
+                const piece = pieces.find((each) => each.id === id);
+                if (!piece || isAgain()) return;
+                room.start(piece);
+                changed();
+              }}
+              head={
+                looks.head ?? (
+                  <>
+                    {room.chosen ? <Chosen /> : heading}
+                    <span className="flex-1" />
+                    <ClosetMenu />
+                  </>
+                )
+              }
+            >
+              {pieces.map((piece) => (
+                <Hung
+                  key={piece.id}
+                  piece={piece}
+                  name={names.get(piece.id) ?? piece.name}
+                  movable
+                />
+              ))}
+            </HangerRail>
+          );
+        }}
+      </ForThePlan>
+    </div>
   );
 }
 

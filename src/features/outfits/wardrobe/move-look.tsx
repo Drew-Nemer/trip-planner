@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useTransition } from "react";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import { placeOutfit } from "../actions";
 
 type Step = { place: number; past: string } | null;
@@ -40,7 +41,7 @@ export function MoveLook({
         action: {
           label: "Undo",
           onClick: () =>
-            saved(() => placeOutfit(spaceKey, outfitId, day, place)),
+            undone(() => placeOutfit(spaceKey, outfitId, day, place)),
         },
       });
     });

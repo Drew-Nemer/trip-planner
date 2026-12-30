@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useTransition } from "react";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import { routes } from "@/lib/routes";
 import { type Instead, wearAsBefore, wearInstead } from "../start-look";
 
@@ -27,14 +28,18 @@ export function WearThis({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const undo = async () => {
+  const undo = () => {
     let stayed = false;
-    const isBack = await saved(async () => {
-      stayed = await wearAsBefore(spaceKey, instead);
-    });
-    if (!isBack || !stayed) return;
-    router.push(routes.outfit(spaceKey, tripId, instead.startedId));
-    router.refresh();
+    return undone(
+      async () => {
+        stayed = await wearAsBefore(spaceKey, instead);
+      },
+      () => {
+        if (!stayed) return;
+        router.push(routes.outfit(spaceKey, tripId, instead.startedId));
+        router.refresh();
+      },
+    );
   };
   return (
     <button

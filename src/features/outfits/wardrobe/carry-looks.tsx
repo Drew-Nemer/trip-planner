@@ -23,6 +23,7 @@ import {
 import { edgePush } from "@/components/kit/motion/logic";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import { cn } from "@/lib/utils";
 import { moveLook } from "../actions";
 import {
@@ -141,17 +142,16 @@ export function CarryLooks({
     to: { on: string[]; off: string[]; own: Spot | null },
     words: string,
   ) => {
-    const save = (way: typeof to) =>
-      saved(() => {
-        moved.current = standId({ look });
-        return moveLook(spaceKey, look, way);
-      });
-    if (!(await save(to))) return;
+    const save = (way: typeof to) => {
+      moved.current = standId({ look });
+      return moveLook(spaceKey, look, way);
+    };
+    if (!(await saved(() => save(to)))) return;
     const back = { on: to.off, off: to.on, own: to.own && own };
     toast(words, {
       action: {
         label: "Undo",
-        onClick: () => save(back),
+        onClick: () => undone(() => save(back)),
       },
     });
   };
