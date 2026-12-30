@@ -8,7 +8,6 @@ import { landsOf, sceneOfWhole } from "@/features/pictures/lands";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { listPeople } from "@/features/spaces/queries";
-import { allStillOpen } from "@/features/still-open/open";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
 import { SUMMARY_PLACE, SUMMARY_SHEET } from "@/features/summary/sheet";
@@ -27,15 +26,14 @@ export default async function SummaryPage({
   params: Promise<{ spaceKey: string; tripId: string }>;
 }) {
   const { spaceKey, tripId } = await params;
-  const [trip, plans, stops, people, { findings, fine }, now] =
-    await Promise.all([
-      getTrip(spaceKey, tripId),
-      listActivities(spaceKey, tripId),
-      listStops(spaceKey, tripId),
-      listPeople(spaceKey),
-      getTripChecks(spaceKey, tripId),
-      visitorNow(),
-    ]);
+  const [trip, plans, stops, people, { fine }, now] = await Promise.all([
+    getTrip(spaceKey, tripId),
+    listActivities(spaceKey, tripId),
+    listStops(spaceKey, tripId),
+    listPeople(spaceKey),
+    getTripChecks(spaceKey, tripId),
+    visitorNow(),
+  ]);
   const legs = layOutRoute(stops, eachDay(trip.start_date, trip.end_date));
   const lines = summaryOf({
     trip,
@@ -62,7 +60,6 @@ export default async function SummaryPage({
             <SummaryList
               tripId={tripId}
               lines={lines}
-              open={allStillOpen(findings, plans)}
               people={people}
               start={trip.start_date}
               nowOnServer={now}

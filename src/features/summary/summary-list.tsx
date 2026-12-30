@@ -16,6 +16,7 @@ import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
 import type { StillOpen } from "@/features/still-open/open";
 import { OpenMark } from "@/features/still-open/open-mark";
+import { useStillOpen } from "@/features/still-open/still-open-plans";
 import { Goers } from "@/features/who-goes/faces";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Person } from "@/lib/database.types";
@@ -46,8 +47,8 @@ export function SummaryList({
   lines,
   start,
   nowOnServer,
-  ...given
-}: Omit<Facts, "today"> & {
+  people,
+}: Pick<Facts, "people"> & {
   tripId: string;
   lines: SummaryLine[];
   /** The day they leave: from then on nothing is asked for any more. */
@@ -55,7 +56,7 @@ export function SummaryList({
   nowOnServer: Stamp | null;
 }) {
   const today = useNow(nowOnServer)?.today ?? null;
-  const facts = { ...given, today };
+  const facts = { people, open: useStillOpen(), today };
   const skipped = useSkipped(tripId);
   const [unfolded, setUnfolded] = useState<string[]>([]);
   const isUnderWay = today !== null && today >= start;
