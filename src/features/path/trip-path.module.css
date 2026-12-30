@@ -328,10 +328,6 @@
   font-weight: 700;
   cursor: pointer;
 }
-/* Under the line that says what is next, while there is one. */
-main:has([data-next-line]) .ahead {
-  top: max(calc(var(--skyline) - 2.375rem), calc(var(--frame-top) + 5rem));
-}
 /* A larger place to put a finger on. */
 .ahead::after {
   content: "";
