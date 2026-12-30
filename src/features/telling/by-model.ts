@@ -8,6 +8,7 @@ import {
   parseQuickActivity,
 } from "@/features/itinerary/quick-add";
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
+import { allOfIt, isAmong, leftOutIn } from "./all-of-it";
 import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
 import type { Facts } from "./facts";
@@ -185,6 +186,25 @@ function moreSaid(said: string, what: string): string | null {
   const [thing] = wordsOf(what).slice(-1);
   const isIt = wordsOf(extra.name).some((word) => word === thing);
   return isIt && !/,| and /.test(what) ? found : null;
+}
+/**
+ * "Put my ID in the purse" says where it goes. Ticked as packed, it could stay
+ * at home. "I put my ID in the purse" and "already" say that it is there.
+ */
+const PUTS =
+  /^(?:(?:and|also|then|now|please|okay|ok|so|let's|let me|(?:can|could|would) you|(?:i|we) (?:want|need|have) to|(?:i|we)'(?:ll|m going to|re going to)),? )*(?:put|move|stick|throw|toss|place)\b/i;
+const NEXT_PART = /[.,;!?\n]\s*|\s(?:and|then|but)\s/i;
+const IS_THERE = /\b(?:already|packed|just|done)\b/i;
+function asPut(read: Reading, said: string, text: string): Reading {
+  if (read.do !== "packed" || !read.bag) return read;
+  // The model may leave out the "put", and the "I" before it.
+  const at = text.toLowerCase().indexOf(said.toLowerCase());
+  const [before = ""] =
+    at > 0 ? text.slice(0, at).split(NEXT_PART).slice(-1) : [];
+  const whole = `${before}${said}`.trim();
+  return PUTS.test(whole) && !IS_THERE.test(whole)
+    ? { ...read, do: "pack" }
+    : read;
 }
 const isClock = (at: string | null) => (clock(at) ? at : null);
 const ON_THE_WAY_IN_OR_OUT = /^check(?:ing)?[\s-]*(?:in|out)\b/i;
@@ -378,12 +398,14 @@ function meaningOf(
 
 /**
  * "Bowling and burgers" sometimes comes back as one thing that may be either.
- * Each was said by its own name, so they are two, and neither gets lost. Only
- * "bowling or burgers" leaves it open.
+ * Each was said by its own name, so they are two, and neither gets lost. So are
+ * "my ID in the purse and the rest in the suitcase". Only "bowling or burgers"
+ * leaves it open.
  */
 function areAllSaid(reads: Reading[], said: string): boolean {
   if (reads.length < 2 || /\bor\b/i.test(said)) return false;
-  if (reads.some((read) => read.do !== "plan")) return false;
+  const isList = reads.every((read) => ON_A_LIST.has(read.do));
+  if (!isList && reads.some((read) => read.do !== "plan")) return false;
   const words = new Set(wordsOf(said));
   const names = reads.map(({ what }) => wordsOf(what));
   const isOwn = (word: string, at: number) =>
@@ -421,6 +443,43 @@ const ON_A_LIST = new Set<Reading["do"]>([
   "leave-home",
   "bought",
 ]);
+
+/**
+ * "Everything is packed except my charger" can come back as "everything", and
+ * the charger beside it or after it, or not at all. What stays out belongs to
+ * the first, or it would be ticked along with the others.
+ */
+function withExceptions(items: Item[], text: string): Item[] {
+  let last: { but: string; bag: string | null } | null = null;
+  return items.flatMap((item) => {
+    const all = item.may.find(
+      (read) => ON_A_LIST.has(read.do) && allOfIt(read.what),
+    );
+    const but =
+      all &&
+      (allOfIt(all.what, all.bag ?? undefined)?.but ??
+        leftOutIn(item.said.replace(/[’‘]/g, "'"), text));
+    // The charger once more by itself, and with no other bag of its own.
+    const isOut = (read: Reading, from: NonNullable<typeof last>) =>
+      ON_A_LIST.has(read.do) &&
+      isAmong(read.what, from.but) &&
+      (!read.bag || read.bag === from.bag);
+    if (all && but) {
+      const from = { but, bag: all.bag };
+      last = from;
+      const whole = allOfIt(all.what)?.but
+        ? all
+        : { ...all, what: `${all.what} except ${but}` };
+      const others = item.may.filter(
+        (read) => read !== all && !allOfIt(read.what) && !isOut(read, from),
+      );
+      return { ...item, may: [whole, ...others] };
+    }
+    const from = last;
+    if (!from || item.may.length === 0) return item;
+    return item.may.every((read) => isOut(read, from)) ? [] : item;
+  });
+}
 
 /** What is always called the same, so she may well have said another word. */
 const FIXED_NAME =
@@ -485,8 +544,11 @@ export async function readByModel(
     const asSaid = (read: Reading): Reading =>
       isTimed ? read : { ...read, startsAt: null, endsAt: null };
     const items = withDayNamed(
-      output.items.filter(
-        (item, at) => !isTakenBack(item, output.items[at + 1], text),
+      withExceptions(
+        output.items.filter(
+          (item, at) => !isTakenBack(item, output.items[at + 1], text),
+        ),
+        text,
       ),
       text,
       facts.around,
@@ -497,7 +559,7 @@ export async function readByModel(
       const said = words.replace(/[’‘]/g, "'");
       const reads = may
         .filter((read) => isTheirs(read, said))
-        .map((read) => asSaid(read));
+        .map((read) => asPut(asSaid(read), said, text));
       const isEach = areAllSaid(reads, said);
       const meanings = reads.flatMap((read) => {
         const one = meaningOf(read, said, facts, reads.length === 1);

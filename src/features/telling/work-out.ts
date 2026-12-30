@@ -179,12 +179,12 @@ function withoutThese(things: string, heard: Heard[]): Heard[] | null {
     : null;
 }
 
-/** The things she gave a bag before, in the same breath. */
-const justInBags = (heard: Heard[]) =>
-  heard.flatMap(({ may }) =>
-    may.flatMap((step) =>
-      step.do === "place" || (step.do === "tick" && step.bag)
-        ? step.items.map(({ id }) => id)
+/** "The wig isn't packed yet, but everything else is": the things before it. */
+const thingsIn = (before: Meant[]) =>
+  before.flatMap(({ may }) =>
+    may.flatMap((one) =>
+      one.do === "pack" || one.do === "unpack" || one.do === "leave"
+        ? [one.things]
         : [],
     ),
   );
@@ -196,7 +196,7 @@ export function workOut(told: Meant[], facts: Facts): Told {
   let before: Heard[] = [];
   let plan: SoFar["plan"] = null;
   const all = told.flatMap((one) => byWearer(one, facts));
-  for (const { said, may, isQuestion } of all) {
+  for (const [at, { said, may, isQuestion }] of all.entries()) {
     if (isQuestion) {
       rest.push({
         said,
@@ -226,7 +226,7 @@ export function workOut(told: Meant[], facts: Facts): Told {
     );
     const known: Facts = {
       ...facts,
-      soFar: { told, plan, inBags: justInBags(heard) },
+      soFar: { told, plan, things: thingsIn(all.slice(0, at)) },
     };
     const worked: Worked[] = may.map((meaning) =>
       work(meaning, said, known, before),

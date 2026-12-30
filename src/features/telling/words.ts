@@ -195,10 +195,17 @@ export function wordsFor(step: Step, people: People): Said {
         detail: joined([
           step.isPacked ? "Packed" : "Not packed",
           step.bag && `in ${step.bag.name}`,
+          step.without && `without ${namesOf(step.without)}`,
         ]),
       };
     case "place":
-      return { title: namesOf(step.items), detail: `Goes in ${step.bag.name}` };
+      return {
+        title: namesOf(step.items),
+        detail: joined([
+          `Goes in ${step.bag.name}`,
+          step.without && `without ${namesOf(step.without)}`,
+        ]),
+      };
     case "amount": {
       const { item, quantity } = step;
       return {
