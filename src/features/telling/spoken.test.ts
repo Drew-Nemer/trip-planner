@@ -43,6 +43,6 @@ describe("plainTimes", () => {
     expect(plainTimes("spa at quarter past 3 p.m. today")).toBe(
       "spa at 3:15 pm today",
     );
-    expect(plainTimes("a hike for three hours")).toBe("a hike for three hours");
+    expect(plainTimes("a hike for three hours")).toBe("a hike for 3 hours");
   });
 });

@@ -1,7 +1,11 @@
 import { isMoment } from "@/features/itinerary/kinds";
 import type { ByAMeal, LooseTime } from "@/features/itinerary/loose-time";
-import type { QuickActivity } from "@/features/itinerary/quick-add";
+import {
+  parseQuickActivity,
+  type QuickActivity,
+} from "@/features/itinerary/quick-add";
 import { DAY_MINUTES, toMinutes } from "@/features/itinerary/slots";
+import { readPlace } from "@/features/places/known";
 import type { PickedPlace } from "@/features/places/use-places";
 import type {
   Activity,
@@ -11,6 +15,7 @@ import type {
 import { addDays } from "@/lib/dates";
 import type { Around } from "./day-in-line";
 import { readLine } from "./line";
+import { notesOf, setAside, shorten } from "./shorten";
 
 /** The kinds of plan, one picture each. */
 export const KINDS = ["meal", "activity", "travel", "stay"] as const;
@@ -91,6 +96,15 @@ export type Draft = {
   place: PickedPlace | null;
   /** A day the line names that is not on the trip: "Wednesday". */
   outside: string | null;
+  /** No word and no tap said which day, so it is the one in view. */
+  isDayOpen: boolean;
+  /** What was said beside its name, which is kept as its notes. */
+  note: string | null;
+  /**
+   * When a journey gets in, in minutes, while nobody said when it leaves. It
+   * stands there in its day.
+   */
+  arrives: number | null;
 };
 
 /** When a meal is, to put one in a free stretch. */
@@ -166,9 +180,12 @@ export function readDraft(
   /** The free time it was started from, if it was. */
   from: Gap | null = null,
 ): Draft {
-  const read = readLine(text, around, picks.kind === "stay");
+  const aside = setAside(text);
+  const read = readLine(aside.line, around, picks.kind === "stay");
+  const hour = read?.start_time ? toMinutes(read.start_time) : null;
+  const inShort = read && shorten(read.title, read.category, hour);
   const name = read?.title ?? "";
-  const says = read?.category ?? "activity";
+  const says = inShort?.category ?? "activity";
   const picked =
     picks.kind ?? (kindOf(says) === "activity" ? picks.meant : undefined);
   const category = categoryFor(picked, says);
@@ -191,10 +208,26 @@ export function readDraft(
     if (!read) return null;
     if (read.start_time) return { at: toMinutes(read.start_time) };
     if (read.meal) return { by: read.meal };
+    const [, part = null] = name.match(PART_FIRST) ?? [];
+    if (part) return { part: part.toLowerCase() as LooseTime };
     return read.part ? { part: read.part } : null;
   };
-  // "Lunch" alone in a gap at one o'clock is lunch at one.
-  const only = read?.byName ? (inGap() ?? said()) : (said() ?? inGap());
+  const arrives = arrivesAt(aside.arrives);
+  // "Lunch" alone in a gap at one o'clock is lunch at one, and getting ready
+  // for dinner is not at dinner.
+  const isByName = read?.byName && !["downtime", "travel"].includes(category);
+  const [, readyFor] =
+    name.match(
+      /\b(?:ready|prepare|dressed) for (?:the |our )?(breakfast|lunch|dinner)\b/i,
+    ) ?? [];
+  const only =
+    arrives !== null
+      ? { part: partAt(arrives) }
+      : readyFor && !read?.start_time
+        ? { by: { says: `before ${readyFor.toLowerCase()}` } }
+        : read?.byName
+          ? (inGap() ?? (isByName ? said() : null))
+          : (said() ?? inGap());
   const when =
     day === null ? null : picks.when !== undefined ? picks.when : only;
 
@@ -202,7 +235,9 @@ export function readDraft(
   // "Hike 3 hours" is a hike once there is an hour it starts at.
   const long = isTimed ? read?.long : null;
   const nights = category === "lodging" ? read?.nights : null;
-  const title = nights?.title ?? long?.title ?? name;
+  const full = nights?.title ?? long?.title ?? name;
+  const short = full === name ? inShort : shorten(full, category, hour);
+  const title = short?.title ?? "";
 
   const typedLength = (): number | null => {
     if (long) return long.minutes;
@@ -247,13 +282,17 @@ export function readDraft(
   const at = picks.place ?? (typedPlace || null);
   // A stay is itself where they stay.
   const place = category === "lodging" && at?.choice.goes_to ? null : at;
-  const saidToGo = picks.place === undefined ? (read?.goes_to ?? null) : null;
+  const saidToGo =
+    picks.place === undefined
+      ? (read?.goes_to ?? readPlace(title)?.goes_to ?? null)
+      : null;
+  const status = short?.isReserved ? "booked" : (read?.status ?? "planned");
 
   return {
     title,
     kind,
     category,
-    status: day === null ? "idea" : (picks.status ?? read?.status ?? "planned"),
+    status: day === null ? "idea" : (picks.status ?? status),
     day,
     when,
     length,
@@ -262,8 +301,22 @@ export function readDraft(
     goesTo: category === "lodging" ? null : (place?.choice.goes_to ?? saidToGo),
     place,
     outside: picks.day === undefined ? (read?.outside ?? null) : null,
+    isDayOpen: picks.day === undefined && !read?.day && !from?.day,
+    note: notesOf([...aside.asides, ...(short?.asides ?? [])]),
+    arrives,
   };
 }
+
+/** "Afternoon tea" is a name, and says when all the same. */
+const PART_FIRST = /^(morning|afternoon|evening)\s/i;
+
+/** "2:40 PM" in minutes. A bare 2 is the afternoon, as anywhere else. */
+function arrivesAt(clock: string | null): number | null {
+  const read = clock ? parseQuickActivity(`Ride at ${clock}`) : null;
+  return read?.start_time ? toMinutes(read.start_time) : null;
+}
+export const partAt = (minutes: number): LooseTime =>
+  minutes < 12 * 60 ? "morning" : minutes < 17.5 * 60 ? "afternoon" : "evening";
 
 /** A name for a plan that was given a kind and no words yet. */
 export const KIND_NAMES: Record<Kind, string> = {

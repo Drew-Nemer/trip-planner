@@ -6,14 +6,17 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
+import { useKeysFirst } from "@/components/use-keys-first";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { LooksHere } from "@/features/outfits/pick-look/looks-here";
+import { pageLeft, planToReopen } from "./come-back";
 import { type LeavePlan, OpenedPlan } from "./opened-plan";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
 import { whereTyped } from "./use-plan-edits";
@@ -29,12 +32,17 @@ export function useOpenPlan(): Open {
   return open;
 }
 
-/** Opens a plan in the page's panel when it is tapped. */
+/**
+ * Opens a plan in the page's panel when it is tapped. Whatever stands for a
+ * plan on a page does this and nothing else, also whoever is drawn beside it
+ * in what they wear: what is worn is changed inside, behind "Outfit".
+ */
 export function OpenPlan({
   id,
   view,
   night,
   label,
+  isExtra = false,
   className,
   style,
   children,
@@ -46,6 +54,8 @@ export function OpenPlan({
   view?: PanelView;
   /** The accessible name, when the contents do not say it. */
   label?: string;
+  /** More of a plan that has its button already, so it is only for a finger. */
+  isExtra?: boolean;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
@@ -56,6 +66,8 @@ export function OpenPlan({
       type="button"
       aria-haspopup="dialog"
       aria-label={label}
+      aria-hidden={isExtra || undefined}
+      tabIndex={isExtra ? -1 : undefined}
       data-open-plan={id}
       className={className}
       style={style}
@@ -82,6 +94,32 @@ function planUnder(x: number, y: number): string | null {
   return under?.dataset.openPlan ?? null;
 }
 
+/** How far beside a plan a finger still means it. */
+const MISSED_BY = 14;
+
+/**
+ * The plan a finger missed by a little, where a tap on the ground around it
+ * does something else, such as adding a plan at that hour. A mouse is exact.
+ */
+export function planNear(event: MouseEvent): string | null {
+  const { clientX: x, clientY: y } = event;
+  if ((event as PointerEvent).pointerType !== "touch") return null;
+  let near: { id: string; by: number } | null = null;
+  for (const element of document.querySelectorAll<HTMLElement>(
+    "[data-open-plan]",
+  )) {
+    const box = element.getBoundingClientRect();
+    if (box.width === 0) continue;
+    const by = Math.hypot(
+      Math.max(box.left - x, 0, x - box.right),
+      Math.max(box.top - y, 0, y - box.bottom),
+    );
+    const id = element.dataset.openPlan;
+    if (id && by <= (near?.by ?? MISSED_BY)) near = { id, by };
+  }
+  return near?.id ?? null;
+}
+
 /** Holds the page's one plan panel. See `PlanPanels`, which fills it. */
 export function PanelHost({
   plans,
@@ -97,10 +135,17 @@ export function PanelHost({
     (id, view = "plan", night) => setOpened({ id, view, night: night ?? null }),
     [],
   );
+  // Back from the outfit of a plan lands on that plan again.
+  useEffect(() => {
+    const id = planToReopen();
+    if (id) open(id);
+    return pageLeft;
+  }, [open]);
   // A plan someone else has just deleted closes with it.
   const plan =
     opened && plans.find(({ activity }) => activity.id === opened.id);
   const dialog = useModal(Boolean(plan));
+  const keys = useKeysFirst();
   useGoOn("plan-", (part) => {
     const { planId, view } = whereTyped(part);
     if (!plans.some(({ activity }) => activity.id === planId)) return null;
@@ -148,9 +193,10 @@ export function PanelHost({
               closed();
               setOpened(null);
             }}
+            onPointerDownCapture={keys.look}
             onClick={async (event) => {
               // A click on the dialog element itself is a click on the backdrop.
-              if (event.target !== dialog.current) return;
+              if (event.target !== dialog.current || keys.wereUp()) return;
               const other = planUnder(event.clientX, event.clientY);
               if (!other) close();
               else if (await leave()) open(other);

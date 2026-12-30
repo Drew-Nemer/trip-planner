@@ -4,7 +4,7 @@ import { partOfDay } from "@/features/itinerary/loose-time";
 import { partOf } from "@/features/outfits/place";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Activity, Person } from "@/lib/database.types";
-import { formatShortDay, formatTime } from "@/lib/dates";
+import { formatShortDay, formatTime, formatWeekday } from "@/lib/dates";
 import type { Reached } from "./meant";
 import { type Dressing, isSameLook, type LookFor, type Step } from "./steps";
 
@@ -94,12 +94,15 @@ export function wordsFor(step: Step, people: People): Said {
         title,
         detail: joined([
           day ? formatShortDay(day) : "No day yet",
-          until ? `to ${formatShortDay(until)}` : when && whenWords(when),
+          [when && whenWords(when), until && `to ${formatShortDay(until)}`]
+            .filter(Boolean)
+            .join(" "),
           place && !title.includes(place.says.split(",")[0])
             ? place.says.split(",")[0]
             : goesTo === "home" && "at home",
           status === "booked" ? "booked" : status === "idea" && day && "maybe",
         ]),
+        note: step.draft.note ?? undefined,
         problem: step.outside
           ? `${step.outside} isn’t on this trip. Pick a day.`
           : undefined,
@@ -220,8 +223,12 @@ function answerForLook(step: Dressing, among: Step[]): string {
 export function answerFor(step: Step, among: Step[]): string {
   const isMixed = new Set(among.map((one) => one.do)).size > 1;
   switch (step.do) {
-    case "plan":
-      return "Add another";
+    case "plan": {
+      const { day } = step.draft;
+      return among.every((one) => one.do === "plan") && day
+        ? formatWeekday(day)
+        : "Add another";
+    }
     case "change":
       return isMixed
         ? `Change ${step.was.title}`

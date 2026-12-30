@@ -22,6 +22,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Hanger } from "@/components/icons";
 import { useNow } from "@/components/use-now";
 import { SuggestedPlaceChip } from "@/features/add-plan/plan-chips";
 import { PACK_WITHIN } from "@/features/board/stops";
@@ -35,23 +36,31 @@ import {
   type PlanChange,
   settle,
 } from "@/features/itinerary/change-plan";
-import { isTimeIn, wantsOutfit } from "@/features/itinerary/kinds";
+import { isTimeIn, planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
-import { mapLink } from "@/features/itinerary/maps";
+import { directionsLink } from "@/features/itinerary/maps";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import { ToLook } from "@/features/outfits/to-look";
 import { PhotoPicker } from "@/features/photos/photo-picker";
 import { usePhoto } from "@/features/photos/use-photo";
 import { knownPlaces } from "@/features/places/known";
 import { placesOnTrip } from "@/features/places/suggest";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
+import { StayProfile } from "@/features/stay/stay-profile";
+import { OpenCard } from "@/features/still-open/open-card";
 import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { daysBetween, formatWeekday } from "@/lib/dates";
+import {
+  daysBetween,
+  formatDays,
+  formatMonthDay,
+  formatWeekday,
+} from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { Clothes } from "./clothes";
 import {
@@ -68,7 +77,7 @@ import {
   WhoPart,
 } from "./edit-side";
 import { LooksPart } from "./looks-part";
-import { WideButton } from "./parts";
+import { EditRow, Go, inTwoLines, Pen, WIDE, WideButton } from "./parts";
 import { PeopleIn } from "./people-in";
 import { PlacePart } from "./place-part";
 import { placedBeside, placelessOf } from "./placeless";
@@ -93,9 +102,10 @@ const HAPPENS_SOMEWHERE = /^(food|activity|photo|lodging)$/;
 export type LeavePlan = () => Promise<boolean>;
 
 /**
- * One plan, opened. Its front is for looking: swipe between its picture and
- * the map, and see the times, what is worn, the booking. Its other side is
- * for changing, one thing at a time, and nothing there needs saving.
+ * One plan, opened. Its front says what it is and when, and a tap on either
+ * changes it; "Edit" turns to its other side with all the rest, one thing at a
+ * time, and nothing there needs saving. What is worn is behind "Outfit" and
+ * nowhere else, so nobody lands among the clothes who meant the plan.
  */
 export function OpenedPlan({
   plan,
@@ -220,13 +230,15 @@ export function OpenedPlan({
       <div className="relative px-4 pt-4 pb-4.5">
         <PartHead title={shown.title} onDone={back} />
         <div className="mt-3">
-          {view === "when" && (
+          {(view === "when" || view === "checkout") && (
             <WhenView
               plan={shown}
               days={trip.days}
               trip={trip}
               // The day's "+ Time" beside a check-out opens straight here.
-              startsOnEnd={startsOn === "when" && !shown.end_time}
+              startsOnEnd={
+                view === "checkout" || (startsOn === "when" && !shown.end_time)
+              }
               onChange={edits.change}
               leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
               onLeaves={() => open("getting")}
@@ -350,9 +362,6 @@ function Front({
   const wearer = trip.people.find(
     (person) => person.id === front?.outfit.person_id,
   );
-  // Nobody is asked to dress for a train or a check-in.
-  const asks = worn.length > 0 || (!settled && wantsOutfit(activity));
-
   const slides: Slide[] = [
     ...(photo
       ? [
@@ -368,17 +377,17 @@ function Front({
       label: "Picture",
       content: () => (
         <>
-          <PlanScene plan={activity} scene={plan.scene} withRoom={asks} />
-          {asks && (
-            <PeopleIn
-              plan={activity}
-              looks={worn}
-              front={front?.outfit.id ?? null}
-              people={trip.people}
-              onFront={setPicked}
-              over={settled}
-            />
-          )}
+          <PlanScene
+            plan={activity}
+            scene={plan.scene}
+            withRoom={worn.length > 0}
+          />
+          <PeopleIn
+            looks={worn}
+            front={front?.outfit.id ?? null}
+            people={trip.people}
+            onFront={setPicked}
+          />
         </>
       ),
     },
@@ -410,6 +419,15 @@ function Front({
   const stops = trackFor(activity, timing, readyAt, settled || begun);
   const along = skipped || maybe ? null : howFar(activity, stops, now);
   const words = ticketWords(activity, settled, now && stampOf(now));
+  const isStay = activity.category === "lodging";
+  const [place, address] = inTwoLines(activity.location ?? "");
+  // A stay says so on its own profile, and a plan with no time at all above.
+  const open =
+    !settled &&
+    !isStay &&
+    (plan.open?.about === "booking" || activity.start_time)
+      ? plan.open
+      : null;
   const movable = trip.days.length > 1;
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
@@ -480,6 +498,31 @@ function Front({
     />
   );
   const day = formatWeekday(activity.day);
+  const part = partOfDay(activity);
+  const buttons = !settled && (
+    <div className="mt-2.5 flex gap-2.5">
+      <WideButton icon={Pencil} onClick={() => onView("edit")}>
+        Edit
+      </WideButton>
+      {/* Nobody dresses for having slept, or for a check-out. */}
+      {(worn.length > 0 || planKind(activity).outfit !== "never") && (
+        <ToLook
+          plan={activity}
+          worn={front ? [front.outfit.id] : plan.worn}
+          replace
+          label={
+            worn.length > 0
+              ? `Change the outfit for ${activity.title}`
+              : `Choose an outfit for ${activity.title}`
+          }
+          className={WIDE}
+        >
+          <Hanger className="size-[21px] shrink-0" aria-hidden />
+          Outfit
+        </ToLook>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -529,10 +572,12 @@ function Front({
             ) : (
               <button
                 type="button"
-                className="flex min-w-0 flex-1 cursor-pointer text-left"
+                aria-description="Change the name"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
                 onClick={() => onView("name")}
               >
-                <PlanName title={activity.title} />
+                <PlanName title={activity.title} isTight />
+                <Pen />
               </button>
             )}
           </h2>
@@ -547,8 +592,19 @@ function Front({
             className="-my-1 -mr-1 max-w-1/2 shrink-0"
           />
         </div>
-        {stops.length > 0 ? (
-          settled ? (
+        {isStay ? (
+          <StayProfile
+            plan={plan}
+            trip={trip}
+            now={now && stampOf(now)}
+            settled={settled}
+            act={act}
+            onView={onView}
+          >
+            {buttons}
+          </StayProfile>
+        ) : settled ? (
+          stops.length > 0 ? (
             <div className="mt-2.5">
               <span className="sr-only">
                 {day}, {saidTimes(stops)}
@@ -556,21 +612,41 @@ function Front({
               {times}
             </div>
           ) : (
-            <button
-              type="button"
-              aria-label={`${day}, ${saidTimes(stops)}. Change the time`}
-              className="mt-2.5 block w-full cursor-pointer text-left"
-              onClick={() => onView("when")}
-            >
-              {times}
-            </button>
+            <QuietLine>
+              {day}, {part?.toLowerCase() ?? "no time"}
+            </QuietLine>
           )
         ) : (
-          <QuietLine onOpen={settled ? undefined : () => onView("when")}>
-            {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
-          </QuietLine>
+          <button
+            type="button"
+            aria-label={`${day}, ${stops.length > 0 ? saidTimes(stops) : (part?.toLowerCase() ?? "no time yet")}. Change the day or time`}
+            className="press mt-3 block w-full cursor-pointer rounded-[18px] bg-(--under-times) px-3.5 pt-2.5 pb-3 text-left [--under-times:#eeedf6] hover:[--under-times:#e6e4f1]"
+            onClick={() => onView("when")}
+          >
+            <span className="flex items-center gap-2.5" aria-hidden>
+              <span className="min-w-0 flex-1 text-[16.5px] leading-[22px] font-extrabold">
+                {activity.end_day
+                  ? formatDays(activity.day, activity.end_day)
+                  : `${day}, ${formatMonthDay(activity.day)}`}
+              </span>
+              <span className="text-[14.5px] font-extrabold text-[#302c7c]">
+                Change
+              </span>
+            </span>
+            {stops.length > 0 ? (
+              <span className="mt-1 block">{times}</span>
+            ) : (
+              <span
+                className="block text-[15px] leading-[21px] font-semibold text-muted-foreground"
+                aria-hidden
+              >
+                {part ?? "No time yet"}
+              </span>
+            )}
+          </button>
         )}
-        {!settled && plan.problem && (
+        {!isStay && buttons}
+        {!settled && plan.problem && plan.problem.kind !== "not-booked" && (
           <ProblemLine
             key={plan.problem.key}
             planId={activity.id}
@@ -585,6 +661,7 @@ function Front({
             bags={trip.bags}
             spaceKey={trip.spaceKey}
             tripId={trip.tripId}
+            planId={activity.id}
             isUrgent={
               now !== null &&
               daysBetween(now.today, trip.start_date) <= PACK_WITHIN
@@ -592,7 +669,16 @@ function Front({
             look={routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id)}
           />
         )}
-        {words && (
+        {open && (
+          <OpenCard
+            key={open.key}
+            open={open}
+            spaceKey={trip.spaceKey}
+            tripId={trip.tripId}
+            onOpen={() => onView(open.about === "time" ? "when" : "booking")}
+          />
+        )}
+        {!isStay && words && (
           <PlanTicket
             words={words}
             toGet={Boolean(activity.entry) && !activity.entry_ready && !settled}
@@ -600,25 +686,28 @@ function Front({
             onHave={() => act(`Got ${activity.entry}`, { entry_ready: true })}
           />
         )}
-        {activity.location && plan.findOnMap && !hasMap(plan) && (
-          <a
-            href={mapLink(plan.findOnMap)}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`Open ${activity.location} in Maps`}
-            className="as-typed mt-1.5 flex min-h-11 items-center gap-2.5 text-[15px] leading-[20px] font-semibold"
-          >
-            <MapPin
-              className="size-[21px] shrink-0 text-[#302c7c]"
-              strokeWidth={2}
-              aria-hidden
+        {!isStay && activity.location && plan.findOnMap && !hasMap(plan) && (
+          // The address is there to change. Only "Directions" leaves the app.
+          <ul className="mt-1.5">
+            <EditRow
+              first
+              icon={MapPin}
+              title={place}
+              detail={address}
+              aside={
+                <Go
+                  href={directionsLink(null, plan.findOnMap)}
+                  label={`Directions to ${activity.title}`}
+                >
+                  Directions
+                </Go>
+              }
+              onOpen={() => onView("place")}
             />
-            <span className="line-clamp-2 min-w-0 break-words underline decoration-[#302c7c]/35 underline-offset-4">
-              {activity.location}
-            </span>
-          </a>
+          </ul>
         )}
-        {!activity.location &&
+        {!isStay &&
+          !activity.location &&
           !settled &&
           HAPPENS_SOMEWHERE.test(activity.category) && (
             <NoPlace
@@ -636,7 +725,7 @@ function Front({
             isToday={activity.day === now?.today}
           />
         )}
-        {activity.notes && (
+        {!isStay && activity.notes && (
           <button
             type="button"
             className="as-typed mt-3 block w-full cursor-pointer text-left text-[15px] leading-[21px] font-medium break-words whitespace-pre-line"

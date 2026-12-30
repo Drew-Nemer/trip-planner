@@ -12,7 +12,16 @@ import type { Reading, ReadPlan } from "./read";
 // ── Buses ─────────────────────────────────────────────────────────────────
 
 export const BUS =
-  /\b(?:greyhound|flixbus|megabus|peter pan|trailways|translines|(?:bus|coach) ticket)\b/i;
+  /\b(?:greyhound|flixbus|megabus|peter pan|trailways|translines|(?:bus|coach) (?:e-?)?tickets?|motor ?coach|(?:coach|bus) (?:lines?|company|usa)|(?:dartmouth|concord|premier) coach)\b/i;
+
+/** Not a town, although it stands after a time. */
+const LABEL =
+  /^(?:depart|arriv|leav|total|price|seat|ticket|passenger|duration|adult|child|return|outbound|bus|coach|fare)/i;
+const LEAVES = /\b(?:depart\w*|leav\w*)[^\d\n]{0,40}\n?[^\d\n]{0,40}$/i;
+const GETS_IN = /\barriv\w*[^\d\n]{0,40}\n?[^\d\n]{0,40}$/i;
+/** "Boston South Station to Stowe", on a line of its own. */
+const ROUTE =
+  /^(?:[A-Za-z ]{1,12}: ?)?([A-Z][A-Za-z .,'()/-]{2,50}?) +(?:to|→|➔|–|-) +([A-Z][A-Za-z .,'()/-]{2,50})$/gm;
 
 /** "Burlington (Burlington International Airport)" and "Boston, MA" by town. */
 const townOf = (place: string) => place.replace(/\s*[(,].*$/, "").trim();
@@ -29,7 +38,7 @@ export function readBus(text: string, around: Around): Reading {
     const until = times[at + 1]?.index ?? time.end + 200;
     const after = text.slice(time.end, until);
     const place = /^[\s·|-]*([A-Z][^\n:]{2,80})(?:\n|$)/.exec(after)?.[1];
-    return place && findDates(place, around).length === 0
+    return place && !LABEL.test(place) && findDates(place, around).length === 0
       ? [{ ...time, place: place.trim(), address: findAddress(after) }]
       : [];
   });
@@ -56,6 +65,32 @@ export function readBus(text: string, around: Around): Reading {
         end_time: to.value > from.value ? to.value : null,
         location: from.address ?? from.place,
         notes: `${from.place} to ${to.place}`,
+      }),
+    );
+  }
+  if (plans.length > 0) return { source: "a bus line", plans };
+
+  // Other lines say "Departs 2:40 PM" and name the two towns elsewhere.
+  const isAfter = (label: RegExp) => (time: { index: number }) =>
+    label.test(text.slice(Math.max(0, time.index - 80), time.index));
+  const leaving = times.filter(isAfter(LEAVES));
+  const routes = [...text.matchAll(ROUTE)];
+  for (const [at, from] of leaving.entries()) {
+    const next = leaving[at + 1]?.index ?? text.length;
+    const to = times.find(
+      (time) =>
+        time.index > from.index && time.index < next && isAfter(GETS_IN)(time),
+    );
+    const [, start, end] = routes[at] ?? [];
+    plans.push(
+      tidy({
+        ...about,
+        title: end ? `Bus to ${townOf(end)}` : "Bus",
+        day: dayAt(from.index),
+        start_time: from.value,
+        end_time: to && to.value > from.value ? to.value : null,
+        location: start ?? null,
+        notes: start && end ? `${start} to ${end}` : null,
       }),
     );
   }

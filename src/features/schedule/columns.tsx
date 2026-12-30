@@ -15,6 +15,7 @@ import type { Now } from "@/components/use-now";
 import { useShownDraft } from "@/features/add-plan/adding";
 import { Stands } from "@/features/day-list/stands";
 import { DAY_MINUTES } from "@/features/itinerary/slots";
+import { planNear, useOpenPlan } from "@/features/plan-panel/panel-host";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { Banner } from "./banner";
@@ -523,7 +524,10 @@ function Hours({
   );
 }
 
-/** A day's free time: a tap adds a plan at that hour. */
+/**
+ * A day's free time: a tap adds a plan at that hour. Right beside a plan it
+ * opens that one.
+ */
 function Column({
   day: { day },
   at,
@@ -539,6 +543,7 @@ function Column({
   minutesAt: (y: number) => number;
   noon: number;
 }) {
+  const openPlan = useOpenPlan();
   return (
     <button
       type="button"
@@ -547,6 +552,11 @@ function Column({
       style={{ "--at": at } as CSSProperties}
       aria-label={`Add a plan on ${formatWeekday(day)}, ${formatMonthDay(day)}`}
       onClick={(event) => {
+        const missed = planNear(event.nativeEvent);
+        if (missed) {
+          openPlan(missed);
+          return;
+        }
         // From the keyboard there is no place that was tapped.
         const { top } = event.currentTarget.getBoundingClientRect();
         onAdd(

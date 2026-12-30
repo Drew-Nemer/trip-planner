@@ -113,7 +113,7 @@ export function readByAMeal(line: string): ByAMeal | null {
 const PART = "(morning|lunch ?time|afternoon|dinner ?time|evening|night)";
 /** "in the afternoon", "this evening", "at night", "around lunchtime". */
 const PHRASE = new RegExp(
-  `[\\s,(]*\\b(?:(?:some ?time |early |late )?(?:in|during) the|this|at|around|by)\\s+(?:early |late )?${PART}\\b\\)?`,
+  `[\\s,(]*\\b(?:(?:some ?time |early |late )?(?:in|during|for) the|this|at|around|by)\\s+(?:early |late )?${PART}\\b\\)?`,
   "i",
 );
 /** "Museum afternoon": the last word on its own, but not that of "1 night". */

@@ -54,8 +54,6 @@ export type SceneFacts = {
   timings: Map<string, PlanTiming>;
   /** False while looks are hidden. */
   withLooks: boolean;
-  /** Ids of the outfits picked for a plan. */
-  pickedFor: (plan: Activity) => string[];
   /** Those of them with clothes in them. */
   wornFor: (plan: Activity) => string[];
   /** Pieces of those outfits still to pack; 0 until the plan is near. */
@@ -393,7 +391,6 @@ export function buildRows(
       <PlanBar
         plan={activity}
         people={facts.people}
-        picked={facts.pickedFor(activity)}
         worn={worn}
         withLooks={withLooks}
         spaceKey={facts.spaceKey}

@@ -42,7 +42,7 @@ function restOfNote(notes: string, said: string[]): string {
 }
 
 /** "$612", or "$84.50". */
-const money = (cost: number) =>
+export const money = (cost: number) =>
   `$${cost.toLocaleString("en-US", {
     minimumFractionDigits: Number.isInteger(cost) ? 0 : 2,
   })}`;

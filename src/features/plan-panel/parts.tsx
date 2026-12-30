@@ -88,7 +88,8 @@ export function Pen() {
   );
 }
 
-const WIDE =
+/** For what goes to another page and looks like the buttons beside it. */
+export const WIDE =
   "press flex h-[50px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[15px] bg-[#302c7c]/8 px-3 text-[15.5px] font-extrabold text-[#302c7c] hover:bg-[#302c7c]/14";
 
 /** One of the pale buttons at the foot of the card. */
@@ -138,4 +139,33 @@ export function Pick({
       <span className="as-typed">{children}</span>
     </button>
   );
+}
+
+/** What a line is for when it isn't being changed: call it, go there. */
+export function Go({
+  href,
+  label,
+  children,
+}: {
+  href: string;
+  label: string;
+  children: ReactNode;
+}) {
+  const isWeb = /^https?:/i.test(href);
+  return (
+    <a
+      href={href}
+      aria-label={label}
+      {...(isWeb && { target: "_blank", rel: "noreferrer" })}
+      className="press ml-2 flex h-11 shrink-0 items-center rounded-[14px] bg-[#302c7c]/8 px-3.5 text-[15px] font-bold text-[#302c7c] hover:bg-[#302c7c]/14 max-[359px]:px-2 max-[359px]:text-sm"
+    >
+      {children}
+    </a>
+  );
+}
+
+/** "12 Elm Street" and "Springfield, MA 01103": what is looked for comes first. */
+export function inTwoLines(address: string): [string, string] {
+  const [first, ...rest] = address.split(/,\s*/);
+  return [first, rest.join(", ")];
 }

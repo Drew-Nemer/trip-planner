@@ -7,10 +7,12 @@
 import { readAddress } from "@/features/add-plan/address-in-line";
 import { type Around, readDay } from "@/features/add-plan/day-in-line";
 import { readLine } from "@/features/add-plan/line";
+import { isHalfSaid, isStep, setAside } from "@/features/add-plan/shorten";
 import type { LooseTime } from "@/features/itinerary/loose-time";
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { Meaning, Meant } from "./meant";
 import { askOf, isPlainlyAsked } from "./questions";
+import { partRunOn } from "./run-on";
 import { asLine, hoursAsDigits, plainTimes, withoutFillers } from "./spoken";
 import {
   afterOops,
@@ -65,6 +67,9 @@ const isIn = (things: string, bag?: string): Meaning => ({
   isPacked: true,
 });
 
+/** "Pack my bags" is something to do, and no bags to bring. */
+const BAGS =
+  "(?:for|(?:(?:all|my|our|the|of|up) )*(?:bags?|suitcases?|luggage|things|stuff|everything))\\b(?!,| and| in)";
 /** Tried in this order, so "don't forget" is packing and not forgetting. */
 const ASKINGS: Asking[] = [
   ...WORN,
@@ -72,12 +77,14 @@ const ASKINGS: Asking[] = [
   // To pack.
   [
     on(
-      `(?:need|have|want|got|going|remember|don't (?:let me )?forget|do not forget|make sure|remind me)(?: me)? (?:to )?(?:pack|bring) (.+?)(?: in(?:to)? ${OUR} (.+))?`,
+      `(?:need|have|want|got|going|remember|don't (?:let me )?forget|do not forget|make sure|remind me)(?: me)? (?:to )?(?:pack (?!up\\b|${BAGS})|bring )(.+?)(?: in(?:to)? ${OUR} (.+))?`,
     ),
     (things, bag) => [packs(things, bag)],
   ],
   [
-    on(`(?:pack|packing|bring|bringing) (.+?)(?: in(?:to)? ${OUR} (.+))?`),
+    on(
+      `(?:(?:pack|packing) (?!up\\b|${BAGS})|(?:bring|bringing) )(.+?)(?: in(?:to)? ${OUR} (.+))?`,
+    ),
     (things, bag) => [packs(things, bag)],
   ],
   [
@@ -229,7 +236,7 @@ const ASKINGS: Asking[] = [
     (what, to) => [{ do: "change", what, to }],
   ],
   [
-    /^(?:move|push|shift|bump|slide|make) (.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
+    /^(?:move|push|shift|bump|slide|make(?! (?:(?:my|our|the) )?way\b)) (.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
     (what, by) => [
       { do: "change", what, to: / later$/i.test(by) ? by : `${by} later` },
     ],
@@ -269,7 +276,7 @@ const ASKINGS: Asking[] = [
     (what, to) => [{ do: "change", what, to }],
   ],
   [
-    /^make (it|that|this|.+?) ((?:at )?\d.*|noon|midnight|(?:on )?\w+day.*)$/i,
+    /^make (?!(?:(?:my|our|the) )?way\b)(it|that|this|.+?) ((?:at )?\d.*|noon|midnight|(?:on )?\w+day.*)$/i,
     (what, to) => [{ do: "change", what, to }],
   ],
 
@@ -366,7 +373,7 @@ function changedOn(
 
 /** What one part of a sentence says of when it is. */
 function signsIn(part: string, around: Around) {
-  const read = readLine(asLine(part, true), around);
+  const read = readLine(setAside(asLine(part, true)).line, around);
   const day = readDay(part, around).day;
   const words = part.split(/\s+/);
   return {
@@ -398,11 +405,27 @@ function belongs(
   if (isList(before)) return !now.hour && !now.startsWithDay;
   if (before.may && before.may[0].do !== "todo") return false;
   const was = signsIn(before.said, around);
+  // "Wake up at 7 and have breakfast" is one morning, and one hour.
+  const [lastStep = ""] = before.said.split(/\s*,\s*|\s+and\s+/).slice(-1);
+  const step = lastStep
+    .replace(/^(?:(?:so|on)\s+)*\w+day\s+(?:morning\s+)?/i, "")
+    .replace(/\s+at \d.*$/, "");
+  if (isStep(step) && MORNING.test(part)) {
+    return !(now.hour && was.hour) && !now.startsWithDay;
+  }
+  // Pictures belong to the ride they are taken on, and not to the way back.
+  if (PHOTOS.test(part) && !now.hour && !now.startsWithDay) {
+    return !GOING_BACK.test(before.said);
+  }
   if (GOES_ON.test(part)) return !(now.hour && was.hour) || /^arr/i.test(part);
   if (now.hour && was.hour) return false;
   if (now.startsWithDay) return false;
   if (isPiece(part) && SHOPS.test(before.said)) return true;
   const isAnd = !joint.includes(",");
+  // "The Ben and Jerry's factory": a phone gives names their capitals.
+  if (isAnd && /\p{Lu}[\p{L}'.]*$/u.test(before.said) && /^\p{Lu}/u.test(part))
+    return true;
+  if (now.hour && PERSON.test(part)) return false;
   const endsAtPlace = /\b(?:at|in|near|from|to) (?:the )?\S+( \S+){0,3}$/i.test(
     before.said,
   );
@@ -410,6 +433,7 @@ function belongs(
     if (isKnownPlan(part)) return false;
     return isAnd || (endsAtPlace && /^[A-Z]/.test(part));
   }
+  if (isAnd && DOING.test(before.said) && DOING.test(part)) return false;
   if (isKnownPlan(part)) {
     // "Skiing and shopping" is one afternoon. "Spa at 2 and dinner" is not.
     return (
@@ -420,6 +444,23 @@ function belongs(
   }
   return isAnd || endsAtPlace;
 }
+
+/** One more step of a morning, or what it ends with. */
+const MORNING =
+  /^(?:(?:wake|get) up|(?:take a )?shower|get (?:ready|dressed)|do (?:my )?(?:hair|makeup)|(?:have|get|eat|grab|make) (?:\w+ )?(?:breakfast|brunch|coffee)|check(?:ing)? out)\b/i;
+const PHOTOS =
+  /^(?:(?:tak(?:e|ing)|get(?:ting)?|snap(?:ping)?) )?(?:[\w']+ ){0,3}(?:photos?|pictures?|pics?|selfies?)\b/i;
+/** A way there or back, which ends where the next thing starts. */
+const GOING_BACK =
+  /^(?:return|(?:get|go|head) (?:to|back)|back|make (?:(?:my|our) )?way|(?:drive|walk|come) (?:to|back|home)|take (?:the |a )?(?:shuttle|bus|train|ferry|taxi|gondola))\b/i;
+/** "Go horse riding", "return to the lodge": said as something to do. */
+const TO_DO =
+  /^(?:(?:go|try) (?:[\w-]+ )?\w+ing|(?:get|go|return|head|come|walk) (?:back )?to|return|back to|make (?:(?:my|our) )?way|visit|explore|see|watch|meet|pick up|drop off|stop (?:at|by|in)|hang out|check out|try)\b/i;
+/** Two things to do, and no word of one being a part of the other. */
+const DOING = /^(?:(?:do|go)\s+)?(?:some\s+)?[\p{L}-]{3,}ing$/iu;
+
+/** Somebody waits there at that hour. */
+const PERSON = /^(?:pick up|drop off|meet(?: up)?(?: with)?) \p{Lu}/u;
 
 /** What can be given another time right after it was told. */
 const HAS_TIME = new Set<Meaning["do"]>(["plan", "change", "book"]);
@@ -432,6 +473,9 @@ function timeAfterAll(words: string): Meaning[] | null {
   const to = hoursAsDigits(`at ${words}`).replace(/^at (?!\d|noon)/i, "");
   return [{ do: "change", what: "that", to: to.replace(INSTEAD, "") }];
 }
+
+/** "On Saturday I'd like to go sledding" is a plan, not what a look is for. */
+const WANTS = /\b(?:i|we)(?:'\w+|\s)/i;
 
 /** Keeps the commas of an address out of the way while a line is parted. */
 const HELD = "\u0001";
@@ -489,7 +533,7 @@ function clausesOf(
     }
     const [first] = may ?? [];
     // "For dinner, I'm wearing the black dress", which is no dinner to add.
-    if (last && !last.may && saysWhatFor(last.said)) {
+    if (last && !last.may && saysWhatFor(last.said) && !WANTS.test(last.said)) {
       const words = first?.do === "wear" ? part : isGarment(part) && part;
       const both = words && asked(`${last.said}, ${words}`);
       if (both) {
@@ -560,6 +604,14 @@ const inHalf = (line: string, part: LooseTime) =>
     `$1${part === "morning" ? "am" : "pm"}`,
   );
 
+/** Says the part of the day where it is read, and not in a "because". */
+function withPart(line: string, part: LooseTime): string {
+  const what = setAside(line).line;
+  return line.startsWith(what)
+    ? `${what} ${part}${line.slice(what.length)}`
+    : `${line} ${part}`;
+}
+
 /** "Can you put the boots in the tote?" wants it done. */
 const isRequest = (raw: string) =>
   /^\W*(?:(?:okay|ok|so|hey|and|also|then|now|please)\W+)*(?:can|could|would) you\b/i.test(
@@ -581,13 +633,30 @@ function isQuestion(sentence: string, around: Around): boolean {
   return !signs.hour && !(signs.day && isWishedPlan(words));
 }
 
+/**
+ * "Breakfast at 9, lunch at 1 and dinner at 7 on Saturday" is all Saturday,
+ * where the only day comes last. Null when a day is said before that.
+ */
+function dayOfAll(parts: string[], around: Around): string | null {
+  const said = parts.flatMap((part) => part.split(PARTS).filter(Boolean));
+  const days = said.map((part) => readDay(part, around).day);
+  const last = said.at(-1) ?? "";
+  if (days.slice(0, -1).some(Boolean)) return null;
+  return signsIn(last, around).startsWithDay ? null : (days.at(-1) ?? null);
+}
+
 /** Each thing that was told, in the order it was said. */
 export function readTold(text: string, around: Around): Meant[] {
   const told: Meant[] = [];
   let near = around.near;
-  for (const raw of plainTimes(text).split(SENTENCES)) {
+  const sentences = plainTimes(text)
+    .split(SENTENCES)
+    .map((one) => partRunOn(one ?? ""));
+  near = dayOfAll(sentences[0] ?? [], around) ?? near;
+  for (const raw of sentences.flat()) {
     const sentence = withoutFillers(raw ?? "");
     if (!sentence || CHATTER.test(sentence)) continue;
+    if (isHalfSaid(sentence)) continue;
     const theirs = sentence.replace(/\s*\?+$/, "");
     const words = asWorn(theirs);
     const isTold = isRequest(raw) && (words !== theirs || asked(words));
@@ -626,12 +695,13 @@ export function readTold(text: string, around: Around): Meant[] {
         ? bare
         : signs.hour
           ? inHalf(bare, part)
-          : `${bare} ${part}`;
+          : withPart(bare, part);
       const isPlan =
         signs.hour ||
         signs.day ||
         signs.part ||
         isKnownPlan(line) ||
+        TO_DO.test(withoutFillers(rest)) ||
         (last?.may[0]?.do === "plan" && line.split(/\s+/).length <= 5);
       told.push({
         said,
@@ -695,6 +765,25 @@ export function isTelling(
   }
   if (told.length > 1) return told.some(({ may }) => may.length > 0);
   return first.may.length > 0 && first.may[0].do !== "plan";
+}
+
+/**
+ * Whether several plans are told and no word says on which day the first one
+ * is. Read once with each of two days in view: it lands on both.
+ */
+export function leavesDayOpen(text: string, around: Around): boolean {
+  const { days } = around;
+  if (days.length < 2) return false;
+  return days.slice(0, 2).every((near) => {
+    const on = { ...around, near };
+    const first = readTold(text, on)
+      .flatMap(({ may }) => may.slice(0, 1))
+      .find((one) => one.do === "plan");
+    const from = { ...on, near: first?.near ?? near };
+    return (
+      first && readDay(first.line, from).day === null && from.near === near
+    );
+  });
 }
 
 /** Nothing but questions, with an answer or not: there is nothing to save. */
