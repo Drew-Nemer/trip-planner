@@ -17,7 +17,6 @@ const HOUSEHOLD = /^\/s\/[\w-]+/;
 const TRIP = /^\/s\/[\w-]+\/t\/[\w-]+/;
 /** A plan's photo or ticket. The number at the end changes when the photo does. */
 const PHOTOS_IN = /\/s\/[\w-]+\/t\/[\w-]+\/photos\/[\w-]+\/[a-z]+\?v=\d+/g;
-const MEDIA = "/_next/static/media/";
 
 /**
  * What after the "?" makes a page of its own, by the area of a trip. The rest
@@ -144,6 +143,11 @@ const isOld = (response, ms) =>
 
 /** The pictures and letters each built file asks for, once it was read. */
 const mediaIn = new Map();
+/**
+ * Pictures and letters lie beside the scripts and style sheets. Where that is
+ * depends on who built the app: Vercel adds a folder of its own.
+ */
+const mediaBeside = (file) => `${file.split("/chunks/")[0]}/media/`;
 
 /**
  * Keeps a built file or a picture. What a style sheet asks for belongs to the
@@ -151,6 +155,8 @@ const mediaIn = new Map();
  * choose from, goes in `later`.
  */
 async function keepFile(file, { used, later }) {
+  // Every page names the same letters and scripts. Once a round is enough.
+  if (used.has(file)) return;
   used.add(file);
   const cache = await caches.open(ASSETS);
   const kept = await cache.match(file);
@@ -168,7 +174,7 @@ async function keepFile(file, { used, later }) {
     const names = text.matchAll(/\/media\/([\w.~-]+\.\w+)/g);
     mediaIn.set(
       file,
-      [...names].map(([, name]) => MEDIA + name),
+      [...names].map(([, name]) => mediaBeside(file) + name),
     );
   }
   for (const media of mediaIn.get(file) ?? []) {
@@ -214,10 +220,10 @@ async function keepFilesOf(html, household, files) {
     named.add(file);
   }
   // Pictures the server makes smaller. The whole one stands in for them all.
-  for (const [, name] of html.matchAll(
-    /_next%2Fstatic%2Fmedia%2F([\w.~%-]+?)&/g,
+  for (const [, file] of html.matchAll(
+    /(%2F_next%2Fstatic%2F(?:[\w.~-]+%2F)*media%2F[\w.~%-]+?)&/g,
   )) {
-    named.add(MEDIA + decodeURIComponent(name));
+    named.add(decodeURIComponent(file));
   }
   // A page names only the picture for this light. The path fetches its own,
   // by the name of the scene.
