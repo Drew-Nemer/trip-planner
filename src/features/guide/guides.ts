@@ -103,15 +103,6 @@ export type Guide = {
   steps: Step[];
 };
 
-/** The question asked once on a device, when the trip has its first plan. */
-export const WELCOME = {
-  title: "Want a quick tour?",
-  accept: "Show me",
-  decline: "Not now",
-  /** Said for a moment after no, so it still teaches where Help is. */
-  declined: "You’ll find it under Help and how-tos",
-};
-
 /** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
 export const TOUR: Guide = {
   id: "tour",
@@ -642,7 +633,7 @@ export const HOW_TOS: Guide[] = [
         target: "booking-paste",
         area: "bookings",
         title: "Paste a confirmation for a new one",
-        body: "It turns into a ticket. For a plan that’s already here, tap it, type its number and tap It’s booked.",
+        body: "It turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },

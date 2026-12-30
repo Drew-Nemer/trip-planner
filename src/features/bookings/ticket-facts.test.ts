@@ -60,6 +60,14 @@ describe("ticketLine", () => {
     expect(ticketLine(plan({ notes: "3 adults" }), null)).toBe("For 3");
     expect(ticketLine(plan({}), null)).toBeNull();
   });
+
+  it("says the part of the day where there is no hour", () => {
+    const lunch = plan({ place_at: 12.5 * 60 });
+    expect(ticketLine(lunch, null)).toBe("Lunch");
+    expect(ticketLine({ ...lunch, notes: "Table for 4" }, null)).toBe(
+      "Lunch, for 4",
+    );
+  });
 });
 
 describe("journeyEnds", () => {

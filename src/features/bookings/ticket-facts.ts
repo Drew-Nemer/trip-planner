@@ -1,5 +1,6 @@
 import type { Now } from "@/components/use-now";
 import { stayName } from "@/features/itinerary/days";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import type { Activity } from "@/lib/database.types";
 import {
   addDays,
@@ -49,8 +50,8 @@ function fromTo(start: string, end: string): string {
 
 /**
  * When it is, in the few words a ticket leads with: "8:10 AM", "7 PM for 2",
- * "3 PM to Tue, 11 AM", and "Until Tue, 11 AM" once a stay has begun. Null
- * when no time is known.
+ * "3 PM to Tue, 11 AM", and "Until Tue, 11 AM" once a stay has begun. Without
+ * an hour it is the part of the day, and null when that isn't known either.
  */
 export function ticketLine(plan: Activity, now: Now | null): string | null {
   const { start_time: start, end_time: end, end_day: endDay } = plan;
@@ -65,7 +66,11 @@ export function ticketLine(plan: Activity, now: Now | null): string | null {
     return until ? `${formatTime(start)} to ${until}` : formatTime(start);
   }
   const size = partySize(plan.notes);
-  if (!start) return size ? `For ${size}` : null;
+  if (!start) {
+    const part = partOfDay(plan);
+    if (!size) return part;
+    return part ? `${part}, for ${size}` : `For ${size}`;
+  }
   if (plan.category === "travel" && end) {
     const last = arrivalDay(plan);
     return last > plan.day
