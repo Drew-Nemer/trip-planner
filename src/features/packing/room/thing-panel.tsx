@@ -709,7 +709,7 @@ function GiftFor({
   const field = useSavedWords(value, onSave, kept);
   return (
     <input
-      ref={(input) => input?.focus()}
+      ref={(input) => input?.focus({ preventScroll: true })}
       aria-label="Who it’s for"
       placeholder="Mom"
       maxLength={40}
