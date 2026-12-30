@@ -84,7 +84,9 @@ export function PanelName({
   if (isTyping) {
     return (
       <input
-        ref={(input) => input?.focus()}
+        // Still: the panel shows it above a phone's keyboard, and Safari
+        // would push the whole page up for it.
+        ref={(input) => input?.focus({ preventScroll: true })}
         data-typed-first={startsTyping || undefined}
         aria-label={label}
         className={`${PANEL_TITLE} as-typed w-full rounded-lg bg-white/80 px-1.5 py-1 -ml-1.5`}
