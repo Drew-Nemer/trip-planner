@@ -33,6 +33,20 @@ export function unwrap<T>(result: {
   return result.data as T;
 }
 
+/**
+ * Like `unwrap`, for what only goes beside her plans, such as photos. When it
+ * can't be read the page comes without it, instead of not at all. Never for
+ * trips, plans, people or things to pack: "nothing here" would be a lie.
+ */
+export function unwrapOrNone<T>(
+  result: { data: T[] | null; error: { message: string } | null },
+  what: string,
+): T[] {
+  if (!result.error) return result.data ?? [];
+  console.error(`${what} could not be read:`, result.error.message);
+  return [];
+}
+
 /** Like `unwrap`, for a query that must return exactly one row. */
 export function unwrapRow<T>(result: {
   data: T;

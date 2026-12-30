@@ -97,6 +97,7 @@ async function byRules({ said, hasPlans }: Case): Promise<Told> {
   return withAnswers(heard, all, {
     times: async () => new Map(),
     between: async () => null,
+    toBook: async () => [],
   });
 }
 

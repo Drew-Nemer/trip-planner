@@ -34,6 +34,7 @@ import {
   isInOwnWords,
   isTelling,
 } from "@/features/telling/by-rules";
+import type { Named } from "@/features/telling/called";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { AddConfirmation } from "./add-confirmation";
@@ -53,6 +54,7 @@ import type { OnTrip } from "./in-trip";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
+import { goesOn, isSameWords } from "./same-words";
 import { changeToSay } from "./say-change";
 import { isHalfSaid } from "./shorten";
 import type { StayToFill } from "./stay-to-fill";
@@ -92,6 +94,8 @@ const PICTURE_NOT_READ =
   "That picture couldn’t be read here. Copy the words out of it, or type it in a few words.";
 const FROM_PICTURE = "Read from your picture. Check the day, time and number.";
 const NOTHING_HEARD = "None of that was clear. Try it in other words.";
+const SAID_MORE = "The words changed while they were read. Tap Next again.";
+const SAID_AGAIN = "That was just added.";
 
 /** What brings back the four kinds while there are words in the line. */
 const NOT_THAT: Record<Adds, string> = {
@@ -116,7 +120,7 @@ export type AddingTo = PackingTo & {
   /** The plans that have no booking yet, which one that is read may be for. */
   waiting: Activity[];
   /** What there is already, for what a line leaves out. */
-  onTrip: OnTrip[];
+  onTrip: (OnTrip & Named)[];
   home: string | null;
   nowOnServer: Stamp | null;
   /** Another way to bring bookings in, where it is set up. */
@@ -175,27 +179,26 @@ export function AddPanel(to: AddingTo) {
   const line = useRef<HTMLTextAreaElement>(null);
   const seen = usePicture((words) => void readOff(words));
 
-  const around = useMemo(
-    () => ({ days, near, today: days.includes(today) ? today : null }),
-    [days, near, today],
-  );
+  const around = useMemo(() => ({ days, near, today }), [days, near, today]);
   // The line itself keeps every letter as it came in: changing it under a
   // phone that is taking dictation makes it stop, or say things twice.
   const typedLine = oneLine(text);
   /** Words that sound like several plans, and are one after all. */
   const [asOne, setAsOne] = useState<string | null>(null);
   /** More than one plan, or something to change or tick: a list comes first. */
-  const isTold = useMemo(
+  const isTellingMore = useMemo(
     () => adds !== "todo" && text !== asOne && isTelling(text, adds, around),
     [adds, text, asOne, around],
   );
   const plan = usePlanWay({
     ...to,
     text: typedLine,
-    isTold,
+    isTelling: isTellingMore,
+    isAsOne: text === asOne,
     around,
     onName: setText,
   });
+  const isTold = isTellingMore || (adds === "plan" && plan.isTold);
   const pack = usePackWay({
     ...to,
     text: typedLine,
@@ -227,7 +230,8 @@ export function AddPanel(to: AddingTo) {
       : null;
   const canAdd = way.needsNoWords || text.trim() !== "";
   let hint: string | null = null;
-  if (asking) hint = `Like “${asking.example}”, in your own words.`;
+  if (answered !== null) hint = null;
+  else if (asking) hint = `Like “${asking.example}”, in your own words.`;
   else if (isNewTrip) hint = "In your own words: what, which day, what time.";
   else if (sayChange && !done) hint = `Or change a plan: “${sayChange}”`;
   // It makes room for the next plan as soon as she starts on it.
@@ -338,6 +342,9 @@ export function AddPanel(to: AddingTo) {
     startTransition(() => show(shown));
   }, [shown, show]);
 
+  /** What just left the line, until a key is pressed. */
+  const sent = useRef<string | null>(null);
+
   function add(words?: string) {
     if (words === undefined && !canAdd) return line.current?.focus();
     // A second tap on Done is no answer.
@@ -354,15 +361,19 @@ export function AddPanel(to: AddingTo) {
 
   // A suggestion adds a line that isn't typed, so saving waits for the draw
   // that has it.
-  const [sending, setSending] = useState<{ typed: string } | null>(null);
+  const [sending, setSending] = useState<{
+    typed: string;
+    /** They went on after Next, so all of it is read once more. */
+    isAgain?: boolean;
+  } | null>(null);
   useEffect(() => {
     if (!sending || text !== sending.typed) return;
     setSending(null);
-    send();
+    send(sending.isAgain);
   });
 
   /** Holds what was told against the trip, and shows it to be looked over. */
-  function listen() {
+  function listen(isAgain = false) {
     const words = adds === "todo" ? text : inFullFor(adds, text);
     // "No signal" was about the last try.
     setNote(null);
@@ -370,13 +381,19 @@ export function AddPanel(to: AddingTo) {
       try {
         const heard = await withSignal(() =>
           hear(spaceKey, tripId, words, {
-            near,
+            // A day picked for one plan is nowhere in its words.
+            near: (!isTellingMore && plan.day) || near,
             now: { today, minutes: now?.minutes ?? 0 },
             who: pack.who,
           }),
         );
-        // More was said in the meantime, so Next is for all of it.
-        if (line.current && line.current.value !== text) return;
+        const there = line.current?.value ?? text;
+        if (!isSameWords(text, there)) {
+          // More was said in the meantime, so Next is for all of it.
+          return goesOn(text, there) && !isAgain
+            ? setSending({ typed: there, isAgain: true })
+            : setNote({ hint: SAID_MORE });
+        }
         // The line stays in sight until the list is fetched.
         if (heard.heard.length > 0) {
           const isChange = ({ may }: (typeof heard.heard)[number]) =>
@@ -400,11 +417,12 @@ export function AddPanel(to: AddingTo) {
     });
   }
 
-  function send() {
+  function send(isAgain?: boolean) {
     if (adds === "plan" && !isAsked && plan.question) return setSettling(true);
     setSettling(false);
-    if (isTold) return listen();
+    if (isTold) return listen(isAgain);
     const typed = text;
+    sent.current = typed;
     const saving = way.save;
     const bringBack = way.clear();
     // The next one is most likely for the same day.
@@ -649,6 +667,7 @@ export function AddPanel(to: AddingTo) {
                   enterKeyHint="done"
                   maxLength={MOST_LETTERS}
                   onKeyDown={(event) => {
+                    sent.current = null;
                     // The Enter that ends a word in Japanese is not a Done.
                     if (event.key !== "Enter" || event.nativeEvent.isComposing)
                       return;
@@ -657,6 +676,15 @@ export function AddPanel(to: AddingTo) {
                   }}
                   onChange={(event) => {
                     const { value } = event.target;
+                    if (
+                      sent.current &&
+                      value &&
+                      isSameWords(sent.current, value)
+                    ) {
+                      // Nobody typed that: the microphone was still on.
+                      setText("");
+                      return setNote({ hint: SAID_AGAIN });
+                    }
                     setText(value);
                     setSwitching(false);
                     setSettling(false);
@@ -665,6 +693,7 @@ export function AddPanel(to: AddingTo) {
                     seen.drop();
                   }}
                   onPaste={(event) => {
+                    sent.current = null;
                     const raw = event.clipboardData.getData("text");
                     const picture = pictureIn(event.clipboardData.files);
                     if (picture && !raw.trim()) {
