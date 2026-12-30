@@ -14,7 +14,7 @@ import {
 
 const phone: Sizes = {
   reach: 150,
-  swing: 30,
+  edge: 260,
   gap: 170,
   legGap: 130,
   man: 90,
@@ -23,7 +23,7 @@ const phone: Sizes = {
   sign: { day: 60, places: [90, 90], open: 70 },
   shared: false,
 };
-const computer: Sizes = { ...phone, reach: 560, shared: true };
+const computer: Sizes = { ...phone, reach: 560, edge: 700, shared: true };
 
 /** A day with that many plans; a plan in `rides` is a ride. */
 const day = (at: number, plans: number, place = 0, rides: number[] = []) =>
@@ -108,15 +108,36 @@ describe("layRoute", () => {
   ];
   const route = layRoute(trip, phone);
 
-  it("runs on without a gap, from the first day to the last", () => {
-    const { line } = route;
-    for (let i = 1; i < line.length - 1; i += 1) {
-      const step = Math.hypot(
-        line[i].x - line[i - 1].x,
-        line[i].y - line[i - 1].y,
-      );
-      expect(step).toBeLessThan(30);
+  it("reads like a page, from the top down and from left to right", () => {
+    const { cells, rows } = route;
+    expect([...rows].sort((a, b) => b - a)).toEqual(rows);
+    for (const [index, cell] of cells.entries()) {
+      const before = cells[index - 1];
+      if (!before) continue;
+      const sameRow = Math.abs(before.y - cell.y) < 10;
+      if (sameRow) expect(cell.x).toBeGreaterThan(before.x);
+      else expect(cell.y).toBeLessThan(before.y);
     }
+  });
+
+  it("runs along each row without a gap, out of the picture on both sides", () => {
+    expect(route.roads).toHaveLength(route.rows.length);
+    for (const road of route.roads) {
+      expect(road[0].x).toBe(-phone.edge);
+      expect(road.at(-1)?.x).toBeGreaterThan(phone.edge - 10);
+      for (const [index, { x, y }] of road.slice(1).entries()) {
+        expect(Math.hypot(x - road[index].x, y - road[index].y)).toBeLessThan(
+          30,
+        );
+      }
+    }
+  });
+
+  it("takes no way from the end of one row to the start of the next", () => {
+    const { line, reached, roads } = route;
+    const end = roads[0].length - 1;
+    expect(line[end + 1].x).toBe(-phone.edge);
+    expect(reached[end + 1]).toBe(reached[end]);
   });
 
   it("passes every plan once, in order", () => {
@@ -139,7 +160,7 @@ describe("layRoute", () => {
     expect(Math.max(...shown)).toBeLessThanOrEqual(phone.reach + 0.001);
   });
 
-  it("moves a row further off where a name would cover a roof", () => {
+  it("moves a row nearer where a name would cover a roof", () => {
     const days = [day(1, 2), day(2, 2), day(3, 2)];
     const low = layRoute(days, phone);
     const taller = (more: Partial<RouteDay["stops"][number]>) =>
@@ -151,19 +172,20 @@ describe("layRoute", () => {
         phone,
       );
     const high = taller({});
-    expect(low.rows[2] - low.rows[1]).toBe(phone.gap);
-    expect(high.rows[2] - high.rows[1]).toBe(130 + phone.plate.tall);
-    // A long name takes a second line. The first row is no higher for it, as
-    // nothing of the second hangs right above its two plans.
+    expect(low.rows[1] - low.rows[2]).toBe(phone.gap);
+    expect(high.rows[1] - high.rows[2]).toBe(130 + phone.plate.tall);
+    // A long name takes a second line.
     const long = taller({ long: 400 });
-    expect(long.rows[2] - high.rows[2]).toBe(phone.plate.line);
+    expect(long.rows[1] - long.rows[2]).toBe(
+      130 + phone.plate.tall + phone.plate.line,
+    );
   });
 
-  it("moves a row further off where a head would cover a name", () => {
+  it("moves a row nearer where a head would cover a name", () => {
     const days = [day(1, 2), day(2, 2), day(3, 2)];
     const rise = (man: number) => {
       const { rows } = layRoute(days, { ...phone, man });
-      return rows[2] - rows[1];
+      return rows[1] - rows[2];
     };
     expect(rise(60)).toBe(phone.gap);
     expect(rise(140)).toBe(140 + phone.plate.tall);
@@ -171,7 +193,8 @@ describe("layRoute", () => {
 
   it("begins the next place where the last one ends", () => {
     const [first, second] = route.places;
-    expect(first.to).toBe(second.from);
+    expect(first.from).toBe(second.to);
+    expect(first.to).toBeGreaterThan(first.from);
   });
 
   it("finds the way back from a point on the road to a time", () => {
@@ -198,7 +221,7 @@ describe("layRoute", () => {
       expect(Math.abs(onRoad(route, far).y - second)).toBeLessThanOrEqual(20);
     }
     const last = route.rows.at(-1) ?? 0;
-    const all = stretchOf(route, 0, last);
+    const all = stretchOf(route, last, 0);
     expect(all[0]).toBeLessThanOrEqual(route.along[0]);
     expect(all[1]).toBeGreaterThanOrEqual(route.along.at(-1) ?? 0);
   });
@@ -226,6 +249,6 @@ describe("layRoute", () => {
   it("has a road, and somewhere to wait, on a trip without plans", () => {
     const empty = layRoute([day(1, 0), day(2, 0)], phone);
     expect(nearestAt(empty, { x: 0, y: 0 })).toBe(0);
-    expect(onRoad(empty, alongAt(empty, 0)).x).toBeCloseTo(0, 0);
+    expect(Math.abs(onRoad(empty, alongAt(empty, 0)).x)).toBeLessThan(6);
   });
 });

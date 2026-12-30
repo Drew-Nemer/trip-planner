@@ -236,11 +236,10 @@ export function paint(
     .filter(
       (place) =>
         borders[place].bottom >= horizon && borders[place].top <= height,
-    )
-    .reverse();
+    );
 
   // First the ground of each place, the furthest first. Where it ends stands
-  // its own skyline, in front of the place after it.
+  // its own skyline, in front of the place before it.
   for (const place of seen) {
     const { top, bottom } = borders[place];
     const { near, far } = lands[place];
