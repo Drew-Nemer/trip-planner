@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { addReadPlans } from "@/features/confirmations/actions";
 import { getTrip } from "@/features/trips/queries";
-import { routes } from "@/lib/routes";
+import { id } from "@/lib/forms";
 import {
   beginCheck,
   consentAddress,
@@ -12,6 +12,7 @@ import {
   GMAIL_PATH,
   gmailClient,
 } from "./google";
+import { wayBack } from "./way-back";
 
 /**
  * Starts a check of her Gmail for bookings on this trip: remembers which
@@ -19,7 +20,12 @@ import {
  * address never goes to Google; it waits in a cookie only this app's
  * return page can read.
  */
-export async function checkGmail(spaceKey: string, tripId: string) {
+export async function checkGmail(
+  spaceKey: string,
+  tripId: string,
+  /** The plan whose booking is looked for, if it is about one. */
+  planId?: string,
+) {
   const client = gmailClient();
   if (!client) throw new Error("Reading Gmail is not set up");
   // The key must open the trip before anything is begun for it.
@@ -29,7 +35,12 @@ export async function checkGmail(spaceKey: string, tripId: string) {
   const origin =
     sent.get("origin") ??
     `${sent.get("x-forwarded-proto") ?? "https"}://${sent.get("host")}`;
-  const check = beginCheck(spaceKey, trip.id, origin + GMAIL_PATH);
+  const check = beginCheck(
+    spaceKey,
+    trip.id,
+    origin + GMAIL_PATH,
+    planId && id.parse(planId),
+  );
   (await cookies()).set(GMAIL_CHECK, JSON.stringify(check), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -40,13 +51,18 @@ export async function checkGmail(spaceKey: string, tripId: string) {
   redirect(consentAddress(client.id, check));
 }
 
-/** Adds the plans she kept from what was found, then shows her the plan. */
+/**
+ * Adds the plans she kept from what was found, then shows her the plan. Coming
+ * from one plan, it opens again, with its booking on it.
+ */
 export async function addGmailFinds(
   spaceKey: string,
   tripId: string,
+  /** The plan the booking was looked for from, if it was. */
+  lookedFrom: string | undefined,
   plans: unknown,
 ) {
-  await addReadPlans(spaceKey, tripId, plans);
+  await addReadPlans(spaceKey, tripId, plans, lookedFrom ?? null);
   (await cookies()).delete({ name: GMAIL_CHECK, path: GMAIL_PATH });
-  redirect(routes.trip(spaceKey, tripId));
+  redirect(await wayBack({ spaceKey, tripId, planId: lookedFrom }));
 }

@@ -50,6 +50,7 @@ import { placesOnTrip } from "@/features/places/suggest";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
 import { StayProfile } from "@/features/stay/stay-profile";
+import { OpenCard } from "@/features/still-open/open-card";
 import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
@@ -420,6 +421,13 @@ function Front({
   const words = ticketWords(activity, settled, now && stampOf(now));
   const isStay = activity.category === "lodging";
   const [place, address] = inTwoLines(activity.location ?? "");
+  // A stay says so on its own profile, and a plan with no time at all above.
+  const open =
+    !settled &&
+    !isStay &&
+    (plan.open?.about === "booking" || activity.start_time)
+      ? plan.open
+      : null;
   const movable = trip.days.length > 1;
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
@@ -638,17 +646,15 @@ function Front({
           </button>
         )}
         {!isStay && buttons}
-        {!settled &&
-          plan.problem &&
-          !(isStay && plan.problem.kind === "not-booked") && (
-            <ProblemLine
-              key={plan.problem.key}
-              planId={activity.id}
-              problem={plan.problem}
-              trip={trip}
-              onView={onView}
-            />
-          )}
+        {!settled && plan.problem && plan.problem.kind !== "not-booked" && (
+          <ProblemLine
+            key={plan.problem.key}
+            planId={activity.id}
+            problem={plan.problem}
+            trip={trip}
+            onView={onView}
+          />
+        )}
         {!settled && front && (
           <Clothes
             pieces={front.pieces}
@@ -661,6 +667,15 @@ function Front({
               daysBetween(now.today, trip.start_date) <= PACK_WITHIN
             }
             look={routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id)}
+          />
+        )}
+        {open && (
+          <OpenCard
+            key={open.key}
+            open={open}
+            spaceKey={trip.spaceKey}
+            tripId={trip.tripId}
+            onOpen={() => onView(open.about === "time" ? "when" : "booking")}
           />
         )}
         {!isStay && words && (
