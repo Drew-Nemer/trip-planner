@@ -9,7 +9,9 @@ import { useSuggestedPlaces } from "@/features/places/use-suggested";
 import { planObject } from "@/features/plan-panel/track";
 import { withItsPlan } from "@/features/still-open/unbooked";
 import { leavesDayOpen } from "@/features/telling/by-rules";
+import type { Named } from "@/features/telling/called";
 import { asLine } from "@/features/telling/spoken";
+import { thereAlready } from "@/features/telling/there-already";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
 import { addPlan, takeBack } from "./actions";
@@ -48,6 +50,10 @@ import { hasOnePlace, placeInName, placeName, stayNamed } from "./where";
 import { addedWords, whenWords } from "./words";
 
 export type PlanWay = Way & {
+  /** It is looked over in a list first, and what stands here isn't saved. */
+  isTold: boolean;
+  /** The day it is on, said, picked or in view. */
+  day: string | null;
   /** How the plan looks in its day while it is typed. */
   shown: ShownDraft | null;
   /** While it asks where the plan is, which takes the place of the line. */
@@ -84,7 +90,8 @@ export function usePlanWay({
   spaceKey,
   tripId,
   text,
-  isTold,
+  isTelling,
+  isAsOne,
   around,
   placed,
   onTrip,
@@ -96,11 +103,13 @@ export function usePlanWay({
   tripId: string;
   text: string;
   /** Several plans, which are looked over in a list. */
-  isTold: boolean;
+  isTelling: boolean;
+  /** She said that it is one new plan, whatever it sounds like. */
+  isAsOne: boolean;
   around: Around;
   /** The plans with a place that may be meant again. */
   placed: Activity[];
-  onTrip: OnTrip[];
+  onTrip: (OnTrip & Named)[];
   /** The plans that have no booking yet. */
   waiting: Activity[];
   home: string | null;
@@ -147,9 +156,19 @@ export function usePlanWay({
   const isStay = read.category === "lodging";
   const isTimeOpen = picks.when === undefined;
   const isToldOpen = useMemo(
-    () => isTold && !isDaySure && leavesDayOpen(text, around),
-    [isTold, isDaySure, text, around],
+    () => isTelling && !isDaySure && leavesDayOpen(text, around),
+    [isTelling, isDaySure, text, around],
   );
+  /** "Breakfast is at 9 on Sunday", with a breakfast there already. */
+  const isOfOne = (() => {
+    // Whatever else was picked was picked for a new one.
+    const isNew = Object.keys(picks).some((key) => key !== "day");
+    if (isTelling || isAsOne || isNew || !read.title || !day) return false;
+    if (booking || about || from || bare || meant) return false;
+    const { plans, isStated } = thereAlready(read, text, onTrip, around);
+    return plans.length > 0 && (isStated || !read.isDayOpen || isDaySure);
+  })();
+  const isTold = isTelling || isOfOne;
   const toAsk = (): Question | null => {
     if (booking) return null;
     if (isTold) return isToldOpen ? { asks: "day", days } : null;
@@ -204,7 +223,7 @@ export function usePlanWay({
       ]);
       return savedBookings(spaceKey, tripId, did, addedWords(draft));
     }
-    if (about) return saveOnStay(spaceKey, about, when);
+    if (about) return saveOnStay(spaceKey, about, draft);
     const plan = newPlanFrom(draft);
     const added = await addPlan(spaceKey, tripId, plan);
     return {
@@ -227,6 +246,8 @@ export function usePlanWay({
   ].filter(Boolean);
 
   return {
+    isTold,
+    day,
     label: "A plan",
     example: bare
       ? "Harbor Hotel 3pm"

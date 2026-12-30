@@ -13,8 +13,10 @@ import { inLines, isStay, plansIn } from "./answering";
 import type { Facts } from "./facts";
 import type { Ask } from "./questions";
 
-/** What is known of the ways on this trip. Only looked up when it is asked. */
+/** What takes more to know than the plans. Only looked up when it is asked. */
 export type Ways = {
+  /** What the checks of the trip say is not booked yet, soonest first. */
+  toBook: () => Promise<Activity[]>;
   /** When to leave for each plan, and from where. */
   times: () => Promise<Map<string, PlanTiming>>;
   /** From one plan to the other, or null when nobody can say. */

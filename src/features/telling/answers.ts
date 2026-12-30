@@ -20,6 +20,7 @@ import type { Facts } from "./facts";
 import { howFar, type Ways } from "./how-far";
 import { type Ask, askOf } from "./questions";
 import { plainTimes } from "./spoken";
+import { staysAt, unbooked } from "./stays-and-bookings";
 import type { Told } from "./steps";
 import { targetsFor, wearingIn } from "./told-looks";
 import { meantThings, named } from "./told-things";
@@ -271,6 +272,10 @@ async function answer(ask: Ask, facts: Facts, ways: Ways): Promise<string> {
       return howFar(ask, facts, ways);
     case "worn":
       return worn(ask.what, facts);
+    case "stay":
+      return staysAt(ask.day, facts);
+    case "unbooked":
+      return unbooked(await ways.toBook());
     case "day":
       return onDay(ask.day, facts);
     case "next": {

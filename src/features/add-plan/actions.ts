@@ -77,7 +77,12 @@ export async function addPlan(
 
 const inserted: z.ZodType<Inserted> = z.discriminatedUnion("did", [
   z.object({ did: z.literal("added"), ids: z.array(id).max(8) }),
-  z.object({ did: z.literal("check-out"), id, was: time.nullable() }),
+  z.object({
+    did: z.literal("check-out"),
+    id,
+    was: time.nullable(),
+    notes: z.string().nullable().optional(),
+  }),
 ]);
 
 /** Undo for `addPlan`, and for a booking that was added. */
@@ -93,7 +98,10 @@ export async function takeBack(
       ? await table.from("activities").delete().in("id", added.ids)
       : await table
           .from("activities")
-          .update({ end_time: added.was })
+          .update({
+            end_time: added.was,
+            ...(added.notes !== undefined && { notes: added.notes }),
+          })
           .eq("id", added.id),
   );
   after(() => locateTrip(spaceKey, id.parse(tripId)));
