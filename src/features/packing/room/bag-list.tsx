@@ -3,7 +3,7 @@
 import { Check, ChevronDown, Undo2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { frost, PackCount, PackShelf } from "@/components/kit/day";
-import { DragPiece, SwipeRow } from "@/components/kit/motion";
+import { DragPiece, RollingNumber, SwipeRow } from "@/components/kit/motion";
 import type { OutfitLinks } from "@/features/outfits/queries";
 import { PersonTag } from "@/features/spaces/person-tag";
 import type { PackingItem, Person } from "@/lib/database.types";
@@ -120,22 +120,28 @@ export function BagList({
     finding && bag
       ? findThings(all, finding).filter((item) => !isHere(item))
       : [];
-  const inOrder: Block[] =
+  // A look needs all of its pieces, whichever bag they go in.
+  const layOut = (some: PackingItem[], pieces: PackingItem[]): Block[] =>
     state.view === "looks"
-      ? byLook(
-          shown,
-          // A look needs all of its pieces, whichever bag they go in.
-          bag && !finding ? filterByShow(all, state.show) : shown,
-          all,
-          within,
-          links,
-          days,
-          people,
-        )
-      : layOutPacking(shown, LAYOUTS[state.group], people, {
+      ? byLook(some, pieces, all, within, links, days, people)
+      : layOutPacking(some, LAYOUTS[state.group], people, {
           bags: bag ? [bag, ...insideOf(bags, bag.id)] : bags,
           sort: state.sort,
         });
+  const inOrder = layOut(
+    shown,
+    bag && !finding ? filterByShow(all, state.show) : shown,
+  );
+  // How far each heading is, with what the list hides counted in. What was
+  // looked for is not a part of the work, so it has no count.
+  const counts = new Map(
+    finding
+      ? []
+      : layOut(here, bag ? all : here).map(({ key, sections }) => [
+          key,
+          progress(sections.flatMap(({ items }) => items)),
+        ]),
+  );
   // Folding only makes sense where what is packed comes last anyway.
   const folds =
     state.show !== "packed" && state.sort === "left" && !selecting && !finding;
@@ -259,6 +265,7 @@ export function BagList({
             const items = block.sections.flatMap((section) => section.items);
             const isFolded = folds && block.key !== NO_BAG;
             const packed = isFolded ? items.filter((item) => item.packed) : [];
+            const count = counts.get(block.key);
             return (
               <section
                 key={block.key}
@@ -270,6 +277,7 @@ export function BagList({
                   <h2 className="min-w-0 truncate font-semibold text-muted-foreground">
                     {block.label}
                   </h2>
+                  {count && count.total > 0 && <HeadingCount {...count} />}
                   {block.bag && <EditBag bag={block.bag} people={people} />}
                   <span className="ml-auto">
                     <SelectAll ids={items.map((item) => item.id)} />
@@ -404,6 +412,18 @@ function byLook(
   ].filter(({ sections }) => sections[0].items.length > 0);
 }
 
+/** How many of the things under a heading are in: "3 of 14". */
+function HeadingCount({ packed, total }: { packed: number; total: number }) {
+  return (
+    <span className="shrink-0 font-bold text-brand">
+      <span className="sr-only">{`${packed} of ${total} packed`}</span>
+      <span aria-hidden>
+        <RollingNumber value={packed} /> of {total}
+      </span>
+    </span>
+  );
+}
+
 /** What is packed under one heading, as one line that opens. */
 function PackedLine({
   items,
@@ -431,7 +451,7 @@ function PackedLine({
             ))}
         </span>
         <span className="flex shrink-0 items-center gap-2 text-sm font-bold text-muted-foreground">
-          {items.length} in
+          Packed
           <ChevronDown
             className={`size-4 text-muted-foreground motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
             aria-hidden
