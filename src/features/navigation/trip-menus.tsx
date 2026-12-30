@@ -71,14 +71,22 @@ function NearTrips({ spaceKey, tripId, trips }: Props) {
   );
 }
 
-/** What to check before the trip, and how many. Counted as the menu opens. */
+/** What to check before the trip, and how many. Read as the menu opens. */
 function ChecksRow() {
-  const [count] = useState(thingsToCheck);
-  if (count === null) return null;
+  const [things] = useState(thingsToCheck);
+  if (!things) return null;
+  const { count, first } = things;
   return (
     <DropdownMenuItem className={ROW} onSelect={openTripChecks}>
       <ClipboardCheck />
-      <span className="flex-1">Things to check</span>
+      <span className="min-w-0 flex-1">
+        Things to check
+        {first && (
+          <span className="as-typed line-clamp-2 text-[13px] leading-4.5 font-medium text-muted-foreground">
+            {first}
+          </span>
+        )}
+      </span>
       {count > 0 && (
         <span className="text-muted-foreground tabular-nums">{count}</span>
       )}
