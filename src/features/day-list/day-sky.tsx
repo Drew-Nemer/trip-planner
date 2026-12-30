@@ -85,6 +85,7 @@ export function DaySky({
   first,
   firstSteps,
   above,
+  deleted,
   night,
   late,
   nowOnServer,
@@ -103,6 +104,8 @@ export function DaySky({
   first: boolean;
   firstSteps: ReactNode;
   above?: ReactNode;
+  /** What was deleted from the day, in the dark after its last plan. */
+  deleted?: ReactNode;
   /** The place they sleep in that night. */
   night: Night;
   /** What to do when they are behind, on the line of now. */
@@ -275,6 +278,17 @@ export function DaySky({
         ))}
       </ol>
       <Dusk sun={sun} from={lastAt} to={sky.ends} />
+      {deleted && (
+        <div
+          className="empty:hidden"
+          style={{
+            background: skyAt(sun, sky.ends),
+            boxShadow: `0 1px 0 ${skyAt(sun, sky.ends)}`,
+          }}
+        >
+          {deleted}
+        </div>
+      )}
       <div
         className="relative min-h-38 md:min-h-[calc(max(16.5rem,20.3vw)-4.375rem)]"
         style={{

@@ -41,6 +41,7 @@ describe("searching Help", () => {
     ["move dinner to another day", "move-plan"],
     ["reschedule", "move-plan"],
     ["delete", "delete-plan"],
+    ["bring back", "delete-plan"],
     ["remove a plan", "delete-plan"],
     ["shoes", "build-outfit"],
     ["clothes", "build-outfit"],

@@ -1,16 +1,19 @@
 // Where the one notice stands, on every page: at the foot, just above the
 // menu. While something to tap is open down there, a panel, a drawer or the
-// line someone types in, it stands at the head instead. Undo must never come
-// up where the next tap goes.
+// line someone types in, it stands at the head instead. A page with a row of
+// its own above the menu has it right above that row. Undo must never come up
+// where the next tap goes.
 
 export type Side = "foot" | "head";
 
 /** From this width on a panel hangs at the side, and the foot is free. */
 const WIDE = "(min-width: 64rem)";
 /** What a page says is open at its foot. Pages that were left are not in sight. */
-const AT_FOOT = ["shelf", "typing", "picking"]
+const AT_FOOT = ["shelf", "typing", "picking", "strip"]
   .map((what) => `[data-foot="${what}"]`)
   .join(",");
+/** What a page has the notice stand above, because its head is taken. */
+const ROW = '[data-foot="row"]';
 /** Between the notice and the panel it stands above. */
 const GAP = 10;
 /** How far the head of the page is from the edge of the screen, less a gap. */
@@ -19,6 +22,11 @@ const HEADROOM = 64;
 const CORNER = 66;
 /** Less than this is a bar of the browser and no keyboard. */
 const KEYBOARD = 100;
+
+const inSight = (what: string) =>
+  [...document.querySelectorAll(what)].filter(
+    (one) => one.checkVisibility?.() ?? true,
+  );
 
 const openPanels = () => document.querySelectorAll<HTMLElement>("dialog[open]");
 
@@ -43,10 +51,10 @@ export function onStage(change: () => void) {
 }
 
 export function sideNow(): Side {
-  const taken = [...document.querySelectorAll(AT_FOOT)];
-  if (taken.some((foot) => foot.checkVisibility?.() ?? true)) return "head";
+  if (inSight(AT_FOOT).length > 0) return "head";
   if (window.matchMedia(WIDE).matches) return "foot";
   if (inFront() !== document.body) return "head";
+  if (inSight(ROW).length > 0) return "foot";
   const page = getComputedStyle(document.documentElement);
   return Number.parseFloat(page.getPropertyValue("--tray")) > 0
     ? "head"
@@ -78,13 +86,26 @@ function keys() {
   };
 }
 
+/** How far up from the foot of the screen the highest of these parts reaches. */
+export const reachOf = (tops: number[], screen: number) =>
+  Math.max(0, ...tops.map((top) => screen - top));
+
 /** Keeps the notice in sight and off the panel in front, until it is let go. */
 export function keepClear(notice: HTMLElement, side: Side) {
   const front = inFront();
+  let reach = 0;
+  let width = window.innerWidth;
   const settle = () => {
     const { covered, pushed } = keys();
     notice.style.setProperty("--covered", `${Math.round(covered)}px`);
     notice.style.setProperty("--pushed", `${Math.round(pushed)}px`);
+    const rows = inSight(ROW).map((row) => row.getBoundingClientRect().top);
+    // It never comes down while it is there: when a card below it is put away,
+    // Undo would land under the finger that did it.
+    const least = width === window.innerWidth ? reach : 0;
+    width = window.innerWidth;
+    reach = Math.max(least, reachOf(rows, window.innerHeight));
+    notice.style.setProperty("--row-top", `${Math.round(reach)}px`);
     notice.style.top = "";
     if (side === "foot" || front === document.body) return;
     if (window.matchMedia(WIDE).matches) return;
@@ -97,11 +118,13 @@ export function keepClear(notice: HTMLElement, side: Side) {
   const watch = new ResizeObserver(settle);
   watch.observe(notice);
   watch.observe(front);
+  const stop = onStage(settle);
   // A panel that slides in is only in its place at the end.
   front.addEventListener("animationend", settle);
   window.visualViewport?.addEventListener("resize", settle);
   window.visualViewport?.addEventListener("scroll", settle);
   return () => {
+    stop();
     watch.disconnect();
     front.removeEventListener("animationend", settle);
     window.visualViewport?.removeEventListener("resize", settle);
