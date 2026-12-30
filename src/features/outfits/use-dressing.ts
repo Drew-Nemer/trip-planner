@@ -29,7 +29,14 @@ import {
 } from "./choices";
 import type { Restyled } from "./croquis/restyle";
 import { renamedPiece, SLOT_VALUES, type Slot, slotFor } from "./garments";
-import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
+import {
+  lastStep,
+  lastSwap,
+  type Reversal,
+  remember,
+  type Step,
+  undoLabel,
+} from "./history";
 import { bagForLook, goesInto, type InBag, whereIs } from "./look-bag";
 import { allPacked, isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
@@ -357,9 +364,14 @@ export function useDressing({
       return;
     }
     if (asked) {
-      for (const { id, name, look } of asked.restyled)
-        restyle(id, { name, look });
-      if (asked.off.length > 0) swap(idsOf(asked.off), null);
+      const { restyled, off } = asked;
+      const before: Step[] = closet
+        .filter((piece) => restyled.some(({ id }) => id === piece.id))
+        .map((piece) => ({ piece }));
+      if (off.length > 0) before.push({ worn: on, choice: shown });
+      step(before.length > 1 ? { all: before } : before[0]);
+      for (const { id, name, look } of restyled) keep(id, { name, look });
+      if (off.length > 0) wear(idsOf(off), []);
       return;
     }
     const names = typedPieces(text, closet).filter(
@@ -452,8 +464,13 @@ export function useDressing({
     const { reversal, rest } = undoable;
     setSteps(rest);
     // Without signal nothing was undone, so the step is there to undo again.
-    const again = () => setSteps((now) => (now === rest ? steps : now));
-    if ("lock" in reversal) {
+    takeBack(reversal, () => setSteps((now) => (now === rest ? steps : now)));
+  };
+
+  const takeBack = (reversal: Reversal, again: () => void) => {
+    if ("all" in reversal) {
+      for (const each of reversal.all) takeBack(each, again);
+    } else if ("lock" in reversal) {
       setOpened(reversal.lock.opened);
       keepLock(reversal.lock.byHand, again);
     } else if ("piece" in reversal) {

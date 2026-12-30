@@ -22,8 +22,9 @@ const PIECE = `(?:${THE} .+?|it|them|this|that|these|those)`;
 const LOOKS = [
   /^(?:make|turn|change|paint)\s+(.+)$/i,
   new RegExp(`^(?:can|could|should|may)\\s+(${PIECE})\\s+be\\s+(.+)$`, "i"),
+  // "I want the velvet dress" is one to add.
   new RegExp(
-    `^i(?: want| need|['’]d like)\\s+(${PIECE})\\s+(?:to be\\s+)?(.+)$`,
+    `^i(?: want| need|['’]d like)\\s+(${PIECE})\\s+(?:to be|to look|in)\\s+(.+)$`,
     "i",
   ),
   new RegExp(
@@ -46,6 +47,9 @@ const THE_COLOR = /^(?:the )?colou?r of\s+/i;
 
 /** What someone may call the one coat she wears, whatever its name is. */
 const PLAIN = /^(?:coat|jacket|top|shirt|pants|trousers|shoes)$/i;
+
+const EVERYTHING = /^(?:everything|all of it|it all|(?:the|my) whole \w+)\s/i;
+const NOT_YET = "Nothing changed yet.";
 
 type Meant = { id: string; was: string } & Restyled;
 export type Said = { restyled: Meant[]; off: PackingItem[] } | { why: string };
@@ -79,7 +83,13 @@ const notThere = (what: string) => ({
 });
 
 /** "The black dress red velvet": as much of it as is the name of a piece. */
-function restyle(said: string, closet: Closet): Meant | { why: string } {
+function restyle(
+  said: string,
+  closet: Closet,
+): (Meant & { as: string }) | { why: string } {
+  if (EVERYTHING.test(said)) {
+    return { why: `${NOT_YET} One piece at a time, please.` };
+  }
   const words = said.split(/\s+/);
   let found: PackingItem | undefined;
   for (let many = words.length - 1; many > 0; many--) {
@@ -91,9 +101,9 @@ function restyle(said: string, closet: Closet): Meant | { why: string } {
         as.match(/\b(?:and|with|over|under|plus)\s+(.+)$/i) ?? [];
       const goes = other && slotByName(other);
       if (goes && goes !== slot)
-        return { why: "Nothing changed yet. One piece at a time, please." };
+        return { why: `${NOT_YET} One piece at a time, please.` };
       const next = styledAs({ ...piece, slot }, as.replace(/\s+ones?$/i, ""));
-      if (next) return { id: piece.id, was: piece.name, ...next };
+      if (next) return { id: piece.id, was: piece.name, as, ...next };
       found ??= piece;
     }
   }
@@ -111,6 +121,8 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
   const off = new Map<string, PackingItem>();
   /** "The boots white" after "make the jeans black" is to be made too. */
   let doing: "looks" | "off" | null = null;
+  /** "The jeans" of "make the jeans and the boots black". */
+  let named: string[] = [];
   for (const part of text.trim().replace(FILLERS, "").split(NEXT)) {
     const said = part
       .replace(FILLERS, "")
@@ -126,7 +138,7 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
     ).replace(THE_COLOR, "");
     if (!what) {
       return doing
-        ? { why: `Nothing changed yet. Say “${part.trim()}” by itself.` }
+        ? { why: `${NOT_YET} Say “${part.trim()}” by itself.` }
         : null;
     }
     doing = taken.length > 0 ? "off" : looks ? "looks" : doing;
@@ -146,17 +158,40 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
       } else return null;
       continue;
     }
-    const next = restyle(what, {
+    const nowOn = () => ({
       worn: now(closet.worn),
       closet: now(closet.closet),
       it: closet.it && now([closet.it])[0],
     });
-    if ("why" in next) {
-      // "Make up bag" is no wish.
-      return isThere.test(what) || restyled.size > 0 ? next : null;
+    const lastWord = what.split(/\s+/).at(-1) ?? "";
+    if (
+      slotByName(lastWord) &&
+      isThere.test(what) &&
+      called(what, nowOn())[0]
+    ) {
+      const whole = restyle(what, nowOn());
+      if ("why" in whole) {
+        named.push(what);
+        continue;
+      }
     }
-    const was = restyled.get(next.id)?.was ?? next.was;
-    restyled.set(next.id, { ...next, was });
+    const meant = [what];
+    for (const said of meant) {
+      const next = restyle(said, nowOn());
+      if ("why" in next) {
+        // "Make up bag" is no wish.
+        const isWish = isThere.test(said) || EVERYTHING.test(said);
+        return isWish || restyled.size > 0 ? next : null;
+      }
+      const { as, ...changed } = next;
+      const was = restyled.get(next.id)?.was ?? next.was;
+      restyled.set(next.id, { ...changed, was });
+      meant.push(...named.map((name) => `${name} ${as}`));
+      named = [];
+    }
+  }
+  if (named.length > 0) {
+    return { why: `${NOT_YET} Say how “${withoutThe(named[0])}” should look.` };
   }
   return { restyled: [...restyled.values()], off: [...off.values()] };
 }

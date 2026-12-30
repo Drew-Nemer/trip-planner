@@ -57,6 +57,22 @@ describe("apart", () => {
 });
 
 describe("typedPieces", () => {
+  it.each([
+    ["I want the black velvet dress", ["Black velvet dress"]],
+    ["can I bring the green boots", ["Green boots"]],
+    ["let's add black jeans", ["Black jeans"]],
+    ["add black jeans and a red scarf", ["Black jeans", "Red scarf"]],
+    ["swap the jeans for black pants", ["Black pants"]],
+    ["off the shoulder top", ["Off the shoulder top"]],
+    ["black off the shoulder dress", ["Black off the shoulder dress"]],
+    [
+      "over the knee boots and a fit and flare dress",
+      ["Over the knee boots", "Fit and flare dress"],
+    ],
+  ])("“%s” is %j", (said, pieces) => {
+    expect(typedPieces(said, [])).toEqual(pieces);
+  });
+
   it("reads several pieces in one line, and a suit as its own", () => {
     expect(typedPieces("navy suit, white tee; 2 black tights", [])).toEqual([
       "Navy suit jacket",
