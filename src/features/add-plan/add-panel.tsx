@@ -18,6 +18,7 @@ import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { saved, whyNotSaved, withSignal } from "@/components/save-failed";
 import { useGoOn, useSending } from "@/components/use-kept";
+import { useKeysFirst } from "@/components/use-keys-first";
 import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
@@ -270,8 +271,7 @@ export function AddPanel(to: AddingTo) {
 
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog, isOpen);
-  /** The line had the keyboard when a finger came down. */
-  const wasTyping = useRef(false);
+  const keys = useKeysFirst();
   // In the same moment as the tap, or a phone won't bring its keyboard up.
   const isPlacing = plan.where !== null;
   useEffect(() => {
@@ -505,16 +505,11 @@ export function AddPanel(to: AddingTo) {
         }
         setDone(null);
       }}
-      onPointerDownCapture={() => {
-        wasTyping.current = document.activeElement === line.current;
-      }}
+      onPointerDownCapture={keys.look}
       onClick={(event) => {
         // A click on the dialog itself is a click beside the card.
-        if (event.target !== dialog.current) return;
-        // Halfway through a line it only puts the keyboard away, as a finger
-        // that misses the card by a little must not close it.
-        if (wasTyping.current && text.trim()) line.current?.blur();
-        else dialog.current?.close();
+        if (event.target !== dialog.current || keys.wereUp()) return;
+        dialog.current?.close();
       }}
     >
       <div className={styles.card}>

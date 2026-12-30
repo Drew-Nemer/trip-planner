@@ -21,7 +21,7 @@ import { setCheckQuiet } from "@/features/itinerary/check-actions";
 import { directionsLink } from "@/features/itinerary/maps";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { CancelBy } from "@/features/plan-panel/edit-side";
-import { EditRow, Pen } from "@/features/plan-panel/parts";
+import { EditRow, Go, inTwoLines, Pen } from "@/features/plan-panel/parts";
 import { PlanTicket } from "@/features/plan-panel/plan-ticket";
 import {
   SavedText,
@@ -137,7 +137,7 @@ export function StayProfile({
     );
   };
 
-  const [place, ...address] = (stay.location ?? "").split(/,\s*/);
+  const [place, address] = inTwoLines(stay.location ?? "");
   const isBooked = stay.status === "booked" || Boolean(stay.confirmation);
   const cancel =
     now && !settled && stay.cancel_day
@@ -253,7 +253,7 @@ export function StayProfile({
             first
             icon={MapPin}
             title={place}
-            detail={address.join(", ")}
+            detail={address}
             aside={
               <Go
                 href={directionsLink(null, plan.findOnMap ?? stay.location)}
@@ -499,28 +499,5 @@ function Note({ text, onOpen }: { text: string; onOpen: () => void }) {
         <Pen />
       </button>
     </li>
-  );
-}
-
-/** What a line is for when it isn't being changed: call it, go there. */
-function Go({
-  href,
-  label,
-  children,
-}: {
-  href: string;
-  label: string;
-  children: ReactNode;
-}) {
-  const isWeb = /^https?:/i.test(href);
-  return (
-    <a
-      href={href}
-      aria-label={label}
-      {...(isWeb && { target: "_blank", rel: "noreferrer" })}
-      className="press ml-2 flex h-11 shrink-0 items-center rounded-[14px] bg-[#302c7c]/8 px-3.5 text-[15px] font-bold text-[#302c7c] hover:bg-[#302c7c]/14 max-[359px]:px-2 max-[359px]:text-sm"
-    >
-      {children}
-    </a>
   );
 }
