@@ -464,12 +464,14 @@ async function keepOpened(cache, url, response) {
   if (wentWrong(html) || isGone(html)) return;
   const household = HOUSEHOLD.exec(path)?.[0];
   const files = noFiles();
-  // After a release its scripts are new too, and may not come any more on a
-  // weak signal. Without them it would answer no tap, so the copy there is
-  // stays until they are here.
+  // After a release its scripts are new too, and may not come on a weak
+  // signal. Without them it answers no tap, so the older copy stays till then.
   if (household) {
+    const assets = await caches.open(ASSETS);
     for (const file of builtFor(html)) {
-      if (isText(file)) await keepFile(file, files);
+      if (!isText(file)) continue;
+      await keepFile(file, files);
+      if (!(await assets.match(file))) return;
     }
   }
   if (before !== forgotten) return;

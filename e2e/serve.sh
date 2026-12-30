@@ -36,7 +36,7 @@ export PGRST_SERVER_PORT=$api_port
 # the checks keep when a walk fails.
 log="$root/test-results/app.log"
 mkdir -p "$(dirname "$log")"
-exec 3>&2 >> "$log" 2>&1
+exec >> "$log" 2>&1
 
 trap 'kill $(jobs -p) 2> /dev/null' EXIT
 ${POSTGREST:-docker run --rm --network host --env PGRST_DB_URI --env PGRST_DB_SCHEMAS --env PGRST_DB_ANON_ROLE --env PGRST_SERVER_PORT postgrest/postgrest:v13.0.4} &
@@ -46,7 +46,7 @@ node "$here/gateway.mjs" $gateway_port $api_port &
 cert="$(mktemp -d)"
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
   -addext subjectAltName=DNS:localhost -keyout "$cert/key" -out "$cert/cert"
-node "$here/https.mjs" "$HTTPS_PORT" "$PORT" "$cert/key" "$cert/cert" 2>&3 &
+node "$here/https.mjs" "$HTTPS_PORT" "$PORT" "$cert/key" "$cert/cert" &
 
 # The walk checks the app itself, so what the app talks to has to be up first.
 until (echo > "/dev/tcp/127.0.0.1/$api_port") 2> /dev/null; do sleep 0.2; done

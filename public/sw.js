@@ -19,9 +19,6 @@ const AGAIN_MS = 5000;
 /** For how long a slow line is taken to be slow. */
 const STILL_SLOW_MS = 60 * 1000;
 
-/** For how long a newer worker lets the one before it finish. */
-const HANDOVER_MS = 5000;
-
 /** The pictures of "No signal", fetched while there is one. */
 const NO_SIGNAL = ["lodge", "night", "night-wide"].map(
   (name) => `/offline/${name}.webp`,
@@ -36,9 +33,6 @@ self.addEventListener("install", (event) => {
       .then((cache) => cache.addAll(NO_SIGNAL))
       .catch(() => {}),
   );
-  // A newer one comes while a page is opening. Safari ends the one before it
-  // at once then, together with every file it was fetching for that page.
-  if (self.registration.active) event.waitUntil(wait(HANDOVER_MS));
 });
 
 self.addEventListener("activate", (event) => {
@@ -109,8 +103,8 @@ async function asset(event) {
   const kept = await cache.match(request);
   if (kept) return kept;
   const response = await fetch(request);
-  // Without waiting for all of it, Safari may end this worker halfway, when a
-  // newer one is there, and the page gets half a file.
+  // A worker that isn't waiting for anything may be ended, for a newer one or
+  // to save power, and the page would then get half a file.
   if (response.ok) {
     event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
   }

@@ -93,11 +93,13 @@ test("a page that failed halfway never takes the place of a good one", async () 
 
 const NEWER = '<script src="/_next/static/chunks/newer.js"></script>';
 
-test("a page without its scripts never takes the place of a good one", async () => {
-  const there = phone(async (asked) => {
-    if (typeof asked === "string") throw new TypeError("Load failed");
-    return html(NEWER);
-  });
+test.each([
+  ["no signal", () => Promise.reject(new TypeError("Load failed"))],
+  ["not there yet", async () => new Response("no", { status: 404 })],
+])("a page without its scripts leaves the good one: %s", async (_, script) => {
+  const there = phone(async (asked) =>
+    typeof asked === "string" ? script() : html(NEWER),
+  );
   expect((await there.open()).text).toContain("newer.js");
   expect(await there.kept()).toContain("the good one");
 });
