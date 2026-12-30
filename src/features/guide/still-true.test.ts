@@ -35,7 +35,6 @@ const NAMES = [
   "Reminders",
   "Turn on reminders",
   "Late?",
-  "+ Time",
   "Dress it",
   "Pets",
   "Profile",
