@@ -32,12 +32,15 @@ export function PlusButton({
 export function AddButton({
   title,
   id,
+  staysOnKeys,
   children,
 }: {
   /** "Add a plan": what the button says, and the panel's title. */
   title: string;
   /** Lets another control open the panel by clicking this button. */
   id?: string;
+  /** See `SheetPanel`. */
+  staysOnKeys?: boolean;
   children: ReactNode;
 }) {
   const { isThere, open, panel } = usePanel();
@@ -45,7 +48,7 @@ export function AddButton({
     <>
       <PlusButton id={id} label={title} onClick={open} />
       {isThere && (
-        <SheetPanel title={title} {...panel}>
+        <SheetPanel title={title} staysOnKeys={staysOnKeys} {...panel}>
           {children}
         </SheetPanel>
       )}
