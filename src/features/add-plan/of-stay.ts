@@ -68,6 +68,12 @@ export function ofStay<Stay extends AnyStay>(
   );
 }
 
+/** What was said with it, under what is known of the stay already. */
+export const stayNotes = (was: string | null, note: string | null) =>
+  note && !was?.includes(note)
+    ? { notes: [was, note].filter(Boolean).join("\n") }
+    : {};
+
 /** The line as it goes onto that stay: on its day, and with nothing to ask. */
 export const onStay = (
   draft: Draft,

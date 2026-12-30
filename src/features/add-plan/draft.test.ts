@@ -48,6 +48,7 @@ describe("reading what is typed", () => {
       day: FRI,
       when: { at: 19 * 60 },
       length: 120,
+      isLengthSaid: false,
       until: null,
       out: null,
       open: [],

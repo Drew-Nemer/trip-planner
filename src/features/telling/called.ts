@@ -19,17 +19,30 @@ export const wordsOf = (text: string) =>
     .split(" ")
     .filter((word) => word && !SMALL.test(word));
 
-const hourOf = ({ start_time, place_at }: Activity) =>
+/** As much of a plan as it takes to know what it is called. */
+export type Named = Pick<
+  Activity,
+  | "title"
+  | "day"
+  | "start_time"
+  | "place_at"
+  | "status"
+  | "location"
+  | "category"
+  | "travel_mode"
+>;
+
+const hourOf = ({ start_time, place_at }: Named) =>
   start_time ? toMinutes(start_time) : (place_at ?? null);
 const isMeal =
   (from: number, until: number) =>
-  (plan: Activity): boolean => {
+  (plan: Named): boolean => {
     const at = hourOf(plan);
     return plan.category === "food" && at !== null && at >= from && at < until;
   };
 
 /** A plan that is not named so may still be somebody's "dinner". */
-const KINDS: [RegExp, (plan: Activity) => boolean][] = [
+const KINDS: [RegExp, (plan: Named) => boolean][] = [
   [/^(?:breakfast|brunch)$/, isMeal(5 * 60, 11.5 * 60)],
   [/^lunch$/, isMeal(11 * 60, 15.5 * 60)],
   [/^(?:dinner|supper)$/, isMeal(16.5 * 60, 23 * 60)],
@@ -61,11 +74,11 @@ const starts = (words: string[], inside: string[]) =>
  * on Friday, "the 9:30 train" the one at half past nine. What is still to
  * come is meant before what is over.
  */
-export function plansCalled(
+export function plansCalled<Plan extends Named>(
   what: string,
-  plans: Activity[],
+  plans: Plan[],
   around: Around,
-): Activity[] {
+): Plan[] {
   const said = plainTimes(what).replace(/(day|tonight|tomorrow)'s\b/gi, "$1");
   const { rest, day } = readDay(said, around);
   const read = parseQuickActivity(rest);
@@ -79,7 +92,7 @@ export function plansCalled(
   );
   if (words.length === 0) return at || day ? possible : [];
 
-  const ways: ((plan: Activity) => boolean)[] = [
+  const ways: ((plan: Plan) => boolean)[] = [
     ({ title }) => starts(words, wordsOf(title)),
     (plan) =>
       words.length === 1 &&

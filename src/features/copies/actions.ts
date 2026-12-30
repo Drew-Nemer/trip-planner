@@ -2,7 +2,9 @@
 
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { saveSpaceIfSignedIn } from "@/features/accounts/save";
+import { locateTrip } from "@/features/travel/locate-trip";
 import { db, unwrap } from "@/lib/db";
 import { type ActionResult, id } from "@/lib/forms";
 import { routes } from "@/lib/routes";
@@ -80,12 +82,18 @@ export async function bringTripBack(
   const added = await client.rpc("add_from_copy", { tables: rows });
   if (added.error?.code !== TAKEN) {
     unwrap(added);
-    redirect(routes.trip(spaceKey, tripId));
+    return openAgain(spaceKey, tripId);
   }
   // An id of it is in use, here or in another household. New ones, then.
   const renamed = withNewIds(rows);
   unwrap(await client.rpc("add_from_copy", { tables: renamed }));
-  redirect(routes.trip(spaceKey, String(renamed.trips[0].id)));
+  return openAgain(spaceKey, String(renamed.trips[0].id));
+}
+
+/** A copy holds no reminders, so they are written again for the trip. */
+function openAgain(spaceKey: string, tripId: string): never {
+  after(() => locateTrip(spaceKey, tripId));
+  redirect(routes.trip(spaceKey, tripId));
 }
 
 /** Opens a copy as a household of its own, beside the one it was made of. */

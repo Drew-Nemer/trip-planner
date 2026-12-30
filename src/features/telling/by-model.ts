@@ -2,12 +2,17 @@ import "server-only";
 import type { LanguageModel } from "ai";
 import { z } from "zod";
 import { type Around, readDay } from "@/features/add-plan/day-in-line";
-import { guessActivityCategory } from "@/features/itinerary/quick-add";
+import { notesOf } from "@/features/add-plan/shorten";
+import {
+  guessActivityCategory,
+  parseQuickActivity,
+} from "@/features/itinerary/quick-add";
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
 import { plansCalled, wordsOf } from "./called";
 import type { Facts } from "./facts";
-import { leftOut } from "./left-out";
+import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
+import { plainTimes, withoutFillers } from "./spoken";
 
 /**
  * Which model reads what was told, such as "deepseek/deepseek-v4.1-flash", or
@@ -86,14 +91,14 @@ const INSTRUCTIONS = `You sort what someone typed or dictated about their trip i
 One item for each thing told, in the order told. "said" is their own words for it, without filler words. "may" has one entry, or several if it could mean different things. Two things told together, "do yoga and swimming", are two items and never two entries of one "may". Leave "may" empty if you can't tell what it means; never make something up to fill it. A question they want answered gets isQuestion true and an empty "may". A wish put as a question, "can we do 8 instead?", is no question but what they wish for.
 
 "do" is one of:
-- plan: something new to do, or a place to stay. "what" is its title: what it is, then where, in two to five words: "Dinner at Joe Beef", "Train to Lakeport", "Ice castles", "Back to the lodge". Keep their own word for it: a bus is no coach. No verb in front, so no "take", "go", "get", "visit" or "watch", and no day and no time. Only where the verb is what the plan is about it stays: "Pick up skis", "Meet Jenna". These are always called the same: "Breakfast", "Lunch" and "Dinner", "Getting ready" or "Getting ready for dinner", "Packing" for packing their bags, "Sleep" for going to bed, "Travel home", "Check out". A place to stay is its name alone, "Pine Lodge", also when they say "check into Pine Lodge": day is when they get there, lastDay when they leave, startsAt the hour they check in and endsAt the hour they check out. Said later on, "check in is at 3, check out at 11", those hours belong into that same item, and never make another one. "note" is everything else they said about it, short, in their words: from where, with whom, why, what to bring. isBooked only if they said it is booked or reserved. For a journey startsAt is when it leaves. If they only said when it gets there, leave startsAt empty and begin the note with "Arrives at 4:10 PM".
+- plan: something new to do, or a place to stay. "what" is its title: what it is, then where, in two to five words: "Dinner at Joe Beef", "Train to Lakeport", "Ice castles", "Back to the lodge". Keep their own word for it: a bus is no coach. No verb in front, so no "take", "go", "get", "visit" or "watch", and no day and no time. Only where the verb is what the plan is about it stays: "Pick up skis", "Meet Jenna". These are always called the same: "Breakfast", "Lunch" and "Dinner", "Getting ready" or "Getting ready for dinner", "Packing" for packing their bags, "Sleep" for going to bed, "Travel home", "Check out". A place to stay is its name alone, "Pine Lodge", also when they say "check into Pine Lodge": day is when they get there, lastDay when they leave, startsAt the hour they check in and endsAt the hour they check out. Said later on, "check in is at 3, check out at 11", those hours belong into that same item, and never make another one. "note" is everything else they said about it, short, in their words: from where, with whom, why, what to bring, what they will eat. isBooked only if they said it is booked or reserved. For a journey startsAt is when it leaves. If they only said when it gets there, leave startsAt empty and begin the note with "Arrives at 4:10 PM".
 - change: another day, time or name for a plan in the list. "what" is its title from there. Give only what changes: day, startsAt, endsAt, part, or newName. "Move it to 3" and "make it 3" say when it starts. "Check out at 11" is endsAt of the place in the list where they stay.
 - booked, cancel: a plan that is now booked, or is off.
-- pack: things to bring from home. What they will buy is a plan, "Buy sunscreen". packed: things already in the bag. unpack: things not in the bag after all. leave-home: things that stay at home. bought: things bought on the trip. "what" is the things in their words, "black boots, 3 sweaters". "bag" is the bag they named.
+- pack: things to bring from home. What they will buy is a plan, "Buy sunscreen". packed: things already in the bag. unpack: things not in the bag after all. leave-home: things that stay at home, "not bringing the scarf". bought: things bought on the trip. "what" is the things in their words, "black boots, 3 sweaters". "bag" is the bag they named.
 - wear: clothes for a look, as in "put the turtleneck and jeans together for the ferry". "what" is the pieces, "black dress, gold heels". "wornFor" is the title of the plan from the list, or their words for it; without a plan give the day and part. "insteadOf" is the piece it replaces. "wearer" is the first name of who wears it, if it is not the one speaking.
 - take-off: clothes that come off a look, with "wornFor" or the day as for wear.
 - restyle: a piece of clothing that looks different from now on, "make the black dress red velvet". "what" is the piece as it is called now, "newName" only how it looks now: "red velvet", "long sleeves".
-- todo: something to get done, such as a call. "what" is the whole of it, with the day if they said one. Looking for a place to eat is no todo but a plan: "Lunch" or "Dinner" where they said which, else "Somewhere to eat", with "Find a place" as its note.
+- todo: something to get done, such as a call. "what" is the whole of it, with the day if they said one. Looking for a place to eat is no todo but a plan: "Lunch" or "Dinner" where they said which, else "Somewhere to eat", with "Find a place" as its note. Where they said what they are looking for, a bakery or tacos, that is its name.
 - checked-in, checked-out, arrived: they did so just now, "we checked in", "we're here". What is still to come, "check in at Pine Lodge", is a plan. "what" is the place, or empty.
 
 They dictate without commas, so find where one plan ends and the next starts: at another place, another hour or another day. "Drop the bags at the hotel and get ready for the concert" are two plans, and so are "do yoga and swimming" and "Friday night bowling and trivia at 8": both on Friday evening, and the hour is that of the one it stands beside. What is done one after the other in one place is one plan: "wake up, get ready, get breakfast" is "Breakfast", with "Wake up, get ready" as its note. Waking up and an alarm are never a plan, only a note of the first thing they do: "up at 6, on the road at 7" is a drive at 7:00 with "Up at 6" as its note, and "alarm at 6 for the sunrise hike at 7" is the hike at 7:00. Photos taken on the way belong into the note. A reservation told right after the place it is for is at that place. What only breaks off, such as "go to the", is no item. What they add in the next sentence, "the museum is on Saturday. It opens at ten, we go at eleven", belongs into the item they told, which stays one. Dictation mishears words: "by some snacks" is "Buy snacks". Go on to the very end of what they said: the last thing counts as much as the first.
@@ -165,6 +170,26 @@ const TO_COME = /\bcheck(?:ing)?[\s-]*(?:in|into|out)\b/i;
 const TO_BUY =
   /^(?:(?:and|then|also|we|i|we'll|i'll|need to|have to|gotta|got to|should|to)\s+)*(?:buy|by)\s+\S/i;
 const isClock = (at: string | null) => (clock(at) ? at : null);
+const ON_THE_WAY_IN_OR_OUT = /^check(?:ing)?[\s-]*(?:in|out)\b/i;
+/** "I'm not bringing it", which is more than not having packed it yet. */
+const NOT_COMING =
+  /\b(?:not|never|won't|don't|without)\b(?: \S+){0,3}? (?:bring|tak|need)/i;
+
+/**
+ * "Check out by 11" and "home by 5" have an hour, and it isn't when they end.
+ * Alone it would be lost, since nothing here ends without having begun.
+ */
+function withItsHour(read: Reading): Reading {
+  const { what, startsAt, endsAt, lastDay } = read;
+  const until = clock(endsAt);
+  if (startsAt || !until || lastDay) return read;
+  if (ON_THE_WAY_IN_OR_OUT.test(what)) {
+    return { ...read, startsAt: endsAt, endsAt: null };
+  }
+  if (guessActivityCategory(what) === "lodging") return read;
+  const note = notesOf([read.note ?? "", `Until ${until}`]);
+  return { ...read, endsAt: null, note };
+}
 
 /** The same thing by its right name, where a model likes to take it wrong. */
 function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
@@ -175,10 +200,13 @@ function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
     if (reached === "check-in" && isPlace && !isUnderWay) {
       return { ...read, do: "plan" };
     }
-    if (read.startsAt || read.day) {
+    if (read.startsAt || read.endsAt || read.day) {
       const step = reached === "check-in" ? "Check in" : "Check out";
-      return { ...read, do: "plan", what: step };
+      return withItsHour({ ...read, do: "plan", what: step });
     }
+  }
+  if (read.do === "unpack" && NOT_COMING.test(said)) {
+    return { ...read, do: "leave-home" };
   }
   if (read.do === "pack" && TO_BUY.test(said) && !/\bpack\b/i.test(said)) {
     const things = what.replace(/^(?:buy|by)\s+/i, "");
@@ -193,7 +221,36 @@ function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
   ) {
     return { ...read, what: `Table at ${what}` };
   }
-  return read;
+  return read.do === "plan" ? withItsHour(read) : read;
+}
+
+const HOUR_SAID =
+  /\b(?:at|by|until|till|to|from|around|before|after) (\d{1,2})(?::(\d\d))?(?![\d:])/gi;
+const hoursIn = (text: string) =>
+  [...plainTimes(text).matchAll(HOUR_SAID)].map(
+    ([, hour, minutes = "00"]) => `${Number(hour) % 12}:${minutes}`,
+  );
+
+/**
+ * The details of a plan, with what she said and the model kept nowhere: the
+ * tacos of a "Lunch", or "doors open at 6". Then her own words go there.
+ */
+function noteFor(read: Reading, said: string, { around }: Facts): string {
+  const note = read.note?.trim() ?? "";
+  const kept = [read.what, note, read.newName].filter(Boolean).join(" ");
+  const times = [read.startsAt, read.endsAt].flatMap((at) =>
+    at ? `at ${at}` : [],
+  );
+  const known = new Set(hoursIn([kept, ...times].join(" ")));
+  const hours = hoursIn(said);
+  const isHourLost =
+    !TOOK_BACK.test(said) && hours.some((hour) => !known.has(hour));
+  if (!isHourLost && !saysMore(said, kept)) return note;
+  const own = withoutFillers(plainTimes(said));
+  const words = isHourLost
+    ? own
+    : (parseQuickActivity(readDay(own, around).rest)?.title ?? own);
+  return notesOf(saysMore(note, words) ? [note, words] : [words]) ?? note;
 }
 
 /** What the model answered, as what the rules would have said for it. */
@@ -201,6 +258,8 @@ function meaningOf(
   answer: Reading,
   said: string,
   facts: Facts,
+  /** It is the only thing that this can mean. */
+  isSure: boolean,
 ): Meaning | null {
   const { around } = facts;
   const read = asMeant(answer, said, facts);
@@ -212,7 +271,9 @@ function meaningOf(
   if (!what) return null;
   switch (read.do) {
     case "plan": {
-      const more = read.note?.trim() ?? "";
+      const more = isSure
+        ? noteFor(read, said, facts)
+        : (read.note?.trim() ?? "");
       const [arrives = ""] = read.startsAt ? [] : (more.match(ARRIVES) ?? []);
       const note = more.replace(arrives, "").replace(/^[\s.,;]+/, "");
       // Nothing else has a last day, whatever it is called.
@@ -236,8 +297,14 @@ function meaningOf(
       const which = asCalled(what, said, facts);
       const ends = read.startsAt ? null : isClock(read.endsAt);
       if (!to.trim() && !ends) return null;
-      const change = { what: which, to: to.trim(), ...(ends && { ends }) };
-      return { do: "change", ...change };
+      const isName = /\brenam/i.test(said) && Boolean(read.newName?.trim());
+      return {
+        do: "change",
+        what: which,
+        to: (isName && read.newName ? read.newName : to).trim(),
+        ...(ends && { ends }),
+        ...(isName && { isName }),
+      };
     }
     case "booked":
       return { do: "book", what, ...(when && { to: when }) };
@@ -314,6 +381,22 @@ function isTakenBack(item: Item, next: Item | undefined, text: string) {
   );
 }
 
+const ON_A_LIST = new Set<Reading["do"]>([
+  "pack",
+  "packed",
+  "unpack",
+  "leave-home",
+  "bought",
+]);
+
+/** What is always called the same, so she may well have said another word. */
+const FIXED_NAME =
+  /^(?:breakfast|lunch|dinner|getting ready(?: for .+)?|packing|sleep|travel home|check[\s-]?(?:in|out)|somewhere to eat)$/i;
+
+/** Anything in it that an hour could have been worked out from. */
+const HAS_AN_HOUR =
+  /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|midday|sunrise|sunset|half|quarter|hours?|minutes?|later|earlier|after|before|until|till|same time)\b/i;
+
 /** All that is sent along: the days, and which plans there are. */
 const aboutTrip = ({ around, now, plans }: Facts) =>
   [
@@ -368,18 +451,32 @@ export async function readByModel(
     const known = new Set(
       [text, ...facts.plans.map(({ title }) => title)].flatMap(wordsOf),
     );
+    const theirs = new Set(wordsOf(text));
     // What shares no word with what was said is made up.
-    const isTheirs = ({ what }: Reading) =>
-      !what.trim() || wordsOf(what).some((word) => known.has(word));
+    const isTheirs = ({ what }: Reading, said: string) =>
+      !what.trim() ||
+      wordsOf(what).some((word) => known.has(word)) ||
+      (FIXED_NAME.test(what.trim()) &&
+        wordsOf(said).some((word) => theirs.has(word)));
+    // So is an hour, where nothing was said that has one.
+    const isTimed = HAS_AN_HOUR.test(text);
+    const asSaid = (read: Reading): Reading =>
+      isTimed ? read : { ...read, startsAt: null, endsAt: null };
     const items = output.items.filter(
       (item, at) => !isTakenBack(item, output.items[at + 1], text),
     );
     // "Friday the coach, dinner at 7": the dinner is on Friday too.
     let near: string | undefined;
     const meant = items.flatMap(({ said, may, isQuestion }) => {
-      const meanings = may.filter(isTheirs).flatMap((read) => {
-        const one: Meaning | null = meaningOf(read, said, facts);
+      const reads = may
+        .filter((read) => isTheirs(read, said))
+        .map((read) => asSaid(read));
+      const isEach = areAllSaid(reads, said);
+      const meanings = reads.flatMap((read) => {
+        const one = meaningOf(read, said, facts, reads.length === 1);
         if (read.day && isDay(read.day)) near = read.day;
+        // Which plan that is, and so its day, is found out later.
+        if (one && /^(?:change|book|reach)$/.test(one.do)) near = undefined;
         if (!one) return [];
         return one.do === "plan" && near ? { ...one, near } : one;
       });
@@ -388,20 +485,34 @@ export async function readByModel(
         may: all,
         ...(isQuestion && { isQuestion }),
       });
-      return areAllSaid(may.filter(isTheirs), said)
-        ? meanings.map((one) => told([one]))
-        : told(meanings);
+      const kept = reads
+        .flatMap(({ what, bag }) => [what, bag])
+        .filter(Boolean)
+        .join(" ");
+      const isList = reads.length === 1 && ON_A_LIST.has(reads[0].do);
+      return [
+        ...(isEach ? meanings.map((one) => told([one])) : [told(meanings)]),
+        // "The boots and the charger", and only the boots came back.
+        ...(isList ? notListed(said, kept) : []).map(
+          (one): Meant => ({ said: one, may: [] }),
+        ),
+      ];
     });
-    const heard = output.items.flatMap(({ said, may }) => [
-      said,
-      ...may.flatMap(({ what, note, newName, bag, wornFor, insteadOf }) => [
-        what,
-        note,
-        newName,
-        bag,
-        wornFor,
-        insteadOf,
-      ]),
+    // Of a change only its fields are kept, and not what else was said there.
+    const isKept = ({ may }: Item) =>
+      may.length !== 1 || !/^(?:change|booked|cancel|todo)$/.test(may[0].do);
+    const heard = output.items.flatMap((item) => [
+      isKept(item) ? item.said : null,
+      ...item.may.flatMap(
+        ({ what, note, newName, bag, wornFor, insteadOf }) => [
+          what,
+          note,
+          newName,
+          bag,
+          wornFor,
+          insteadOf,
+        ],
+      ),
     ]);
     const missed = leftOut(text, heard.filter(Boolean).join(" "));
     return [...meant, ...missed.map((said): Meant => ({ said, may: [] }))];

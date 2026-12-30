@@ -3,9 +3,14 @@
 import { maybeNextDay, standsAt } from "@/features/add-plan/ask-first";
 import { clockOf } from "@/features/add-plan/booking";
 import { type Around, readDay } from "@/features/add-plan/day-in-line";
-import { type Draft, type Picks, readDraft } from "@/features/add-plan/draft";
+import {
+  type Draft,
+  nightAfter,
+  type Picks,
+  readDraft,
+} from "@/features/add-plan/draft";
 import { inTrip } from "@/features/add-plan/in-trip";
-import { ofStay, sideOf } from "@/features/add-plan/of-stay";
+import { ofStay, sideOf, stayNotes } from "@/features/add-plan/of-stay";
 import { notesOf } from "@/features/add-plan/shorten";
 import { placeInName, stayNamed } from "@/features/add-plan/where";
 import {
@@ -40,15 +45,14 @@ import {
 import { newTime } from "./new-time";
 import { plainTimes } from "./spoken";
 import type { Heard, PlanToAdd, Step } from "./steps";
+import { mealIn, thereAlready } from "./there-already";
 import { changeLook } from "./told-pieces";
 import { leave, meantThings } from "./told-things";
+import { endSaid } from "./words";
 
 const RESERVED =
   /\s*\b(?:reservations?|booked|reserved|tickets?(?= (?:for|to)\b))\b(?: (?:for|to)\b)?/gi;
 const MEAL = /\b(breakfast|brunch|lunch|dinner|supper)\b/i;
-/** "Dinner" in "Birthday dinner at Joe's", and none in "nap before dinner". */
-const IS_MEAL =
-  /^(?:(?!(?:for|to|before|after|until|till|from|and)\b)\S+ )*?(breakfast|brunch|lunch|dinner|supper)\b/i;
 /** What was said of a plan that is there, and no name for it. */
 const NO_NAME =
   /^(?:can|could|shall|should|may|might|would|will|i|we|it|is|are|let's|maybe|please|what|how)\b|\b(?:move|moved|moving|push|pushed|pushing|change|changed|changing|switch|shift|bump|reschedule|rescheduled)\b|\b(?:to|at|on|for|from|by|be|is|are)$/i;
@@ -83,12 +87,20 @@ const withoutDay = (line: string, day: string) =>
     "",
   );
 
+/** The day of the plan that was talked of last. */
+function dayBefore({ soFar }: Facts): string | null {
+  const last = soFar?.plan;
+  if (!last) return null;
+  return "do" in last ? last.near : last.day;
+}
+
 /** The plan a line makes, as the add panel would read it. */
 function planStep(
   { line, near, isDaySaid, note, isBooked, isStay, out }: Of<"plan">,
   facts: Facts,
 ): PlanToAdd {
-  const around = { ...facts.around, near: near ?? facts.around.near };
+  const on = near ?? dayBefore(facts) ?? facts.around.near;
+  const around = { ...facts.around, near: on };
   const { outside } = readDay(line, around);
   const said = outside ? withoutDay(line, outside) : line;
   const alone = (isBooked ? said.replace(RESERVED, "") : said).trim() || line;
@@ -110,6 +122,11 @@ function planStep(
   };
   const place = placeOf(readDraft(text, picks, around), facts);
   if (place) picks.place = place;
+  if (picks.day) {
+    const { when } = readDraft(text, picks, around);
+    const at = when && "at" in when ? when.at : null;
+    picks.day = nightAfter(picks.day, at, line, around.days) ?? picks.day;
+  }
   const step = { line: text, near: around.near, picks, note };
   return {
     do: "plan",
@@ -265,18 +282,6 @@ function toldOn(step: PlanToAdd, to: string, facts: Facts): Step | null {
   };
 }
 
-/** A plan of the same day that this one may be meant for. */
-function alreadyThere(draft: Draft, { plans, around }: Facts): Activity[] {
-  if (!draft.day) return [];
-  const day = plans.filter((plan) => plan.day === draft.day);
-  const same = day.filter(
-    ({ title, status }) =>
-      status !== "skipped" && nameKey(title) === nameKey(draft.title),
-  );
-  const meal = draft.title.match(IS_MEAL)?.[1];
-  return same.length > 0 || !meal ? same : plansCalled(meal, day, around);
-}
-
 const onDay = (step: PlanToAdd, day: string, around: Around): PlanToAdd => {
   const on = { ...step, picks: { ...step.picks, day } };
   return { ...on, draft: draftOf(on, around) };
@@ -400,7 +405,7 @@ function onTheStay(
     if (side === "in" && !isDayOpen && day !== from) return null;
     if (side === "out" && !isDayOpen && !isLater) return null;
     const now = withPicks(
-      told,
+      { ...told, note: joined(told.note, draft.note ?? undefined) },
       {
         ...(side === "in" && at !== null && { when: { at } }),
         ...(side === "out" && at !== null && { out: at }),
@@ -413,19 +418,64 @@ function onTheStay(
   }
   const about = ofStay(draft, facts.plans);
   if (!about) return null;
-  if (at === null) return soAlready("On your plan already.", about.stay);
-  const time = toClock(at);
-  const change =
-    about.side === "in" ? { start_time: time } : { end_time: time };
+  const time = at === null ? null : toClock(at);
   const was = about.stay[about.side === "in" ? "start_time" : "end_time"];
-  if (was?.startsWith(time)) {
+  const isNew = time !== null && !was?.startsWith(time);
+  const change = {
+    ...(isNew &&
+      (about.side === "in" ? { start_time: time } : { end_time: time })),
+    ...stayNotes(about.stay.notes, draft.note),
+  };
+  if (Object.keys(change).length === 0) {
     return soAlready("On your plan already.", about.stay);
   }
   return pick(said, [changeStep(about.stay, change, facts)]);
 }
 
+/** "Right after the yoga", "before the concert", "before that". */
+const BESIDE_SAID =
+  /(?:^|[\s,]+)(?:and )?(?:(right|just|straight|directly|immediately) )?(after|before) (that\b|(?:the |our |my )?(?!breakfast\b|brunch\b|lunch\b|dinner\b|supper\b|that\b|we\b|i\b|it\b|they\b|\d)\p{L}[\p{L}' -]*?(?=$|[,.;]| (?:at|on|with|for|in) ))/iu;
+
+/**
+ * A plan told by the one it stands beside is on that day, and starts when that
+ * ends, if that is known. Otherwise the words go to its details: when it is
+ * over is not for the app to make up.
+ */
+function besideStep(
+  meaning: Of<"plan"> & { do: "plan" },
+  said: string,
+  facts: Facts,
+): PlanToAdd | null {
+  const [phrase, right, side = "", what = ""] = said.match(BESIDE_SAID) ?? [];
+  if (!phrase || /\bat \d|\bnoon\b/i.test(plainTimes(said))) return null;
+  const isAfter = side.toLowerCase() === "after";
+  const isThat = /^that$/i.test(what);
+  const told = isThat ? facts.soFar?.told.at(-1) : toldAs(what, facts);
+  const [there, second] =
+    told || isThat ? [] : plansCalled(what, facts.plans, facts.around);
+  if (second || !(told || there)) return null;
+  const day = told ? told.draft.day : there.day;
+  const named = readDay(plainTimes(said), facts.around).day;
+  if (!day || (named && named !== day)) return null;
+  const ends = told
+    ? endSaid(told.draft)
+    : there.end_time && toMinutes(there.end_time);
+  const isNext = isAfter && Boolean(right) && typeof ends === "number";
+  const name = told ? told.draft.title : there.title;
+  const words = `${right ? `${capital(right)} ${side}` : capital(side)} ${name}`;
+  const line = parseQuickActivity(
+    readDay(meaning.line.replace(phrase, " "), facts.around).rest,
+  )?.title.replace(/^(?:a|an|the|some) (?=\S)/i, "");
+  if (!line) return null;
+  const step = planStep(
+    { ...meaning, line, near: day, note: joined(meaning.note, words) },
+    facts,
+  );
+  return withPicks(step, { day, when: isNext ? { at: ends } : null }, facts);
+}
+
 export const plan: Way<"plan"> = (meaning, said, facts) => {
-  const step = planStep(meaning, facts);
+  const step = besideStep(meaning, said, facts) ?? planStep(meaning, facts);
   const { draft } = step;
   if (!draft.title) return why("");
   if (!step.outside) {
@@ -435,13 +485,44 @@ export const plan: Way<"plan"> = (meaning, said, facts) => {
       afterWaking(step, said, facts);
     if (joins) return joins;
   }
-  const [there] = step.outside ? [] : alreadyThere(draft, facts);
-  if (!there) return row(said, ...orNextDay(step, facts));
+  const { plans: found, isStated } =
+    step.outside || !draft.day
+      ? { plans: [], isStated: false }
+      : thereAlready(
+          // After "on Saturday we ski" it is Saturday's.
+          { ...draft, isDayOpen: draft.isDayOpen && !meaning.near },
+          said,
+          facts.plans,
+          facts.around,
+        );
+  if (found.length === 0) return row(said, ...orNextDay(step, facts));
 
   const isNamed = !NO_NAME.test(draft.title);
+  const changes = (isStated ? found : found.slice(0, 1)).map((there) =>
+    asChange(there, step, { isNamed, isStated }, meaning, facts),
+  );
+  const same = changes.find(({ isSame }) => isSame);
+  if (same) return soAlready("On your plan already.", same.there);
+  const may = changes
+    .flatMap(({ step }) => (isStep(step) ? step : []))
+    .slice(0, MOST - 1);
+  if (may.length === 0) return row(said, step);
+  return isNamed ? row(said, ...may, step) : row(said, ...may);
+};
+
+/** What a line that reads like a new plan changes about one that is there. */
+function asChange(
+  there: Activity,
+  { draft }: PlanToAdd,
+  { isNamed, isStated }: { isNamed: boolean; isStated: boolean },
+  meaning: Of<"plan">,
+  facts: Facts,
+) {
   const change: PlanChange = {
     ...(nameKey(there.title) !== nameKey(draft.title) &&
       isNamed &&
+      // "The coach comes at 3" gives it no other name.
+      !isStated &&
       // "Dinner" says less than "Dinner at Doc Ponds".
       wordsOf(draft.title).length > 1 && { title: draft.title }),
     ...whenOf(draft, there),
@@ -457,11 +538,8 @@ export const plan: Way<"plan"> = (meaning, said, facts) => {
       ? was.startsWith(value) || value.startsWith(was)
       : was === value;
   });
-  if (isSame) return soAlready("On your plan already.", there);
-  const changed = changeStep(there, change, facts);
-  if (!isStep(changed)) return row(said, step);
-  return isNamed ? row(said, changed, step) : row(said, changed);
-};
+  return { there, isSame, step: changeStep(there, change, facts) };
+}
 
 const TO_A_DAY =
   /\b(?:to|until|till|for) (?:the |next |this )?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|today|\p{L}+ \d{1,2})\b/iu;
@@ -502,7 +580,7 @@ const toldAs = (what: string, { soFar }: Facts) => {
 };
 
 export const change: Way<"change"> = (
-  { what, to, ends },
+  { what, to, ends, isName },
   said,
   facts,
   before,
@@ -560,6 +638,7 @@ export const change: Way<"change"> = (
     return pick(
       said,
       found.map((was) => {
+        if (isName) return changeStep(was, { title: capital(to) }, facts);
         const now = to ? changeTo(to, was, facts) : {};
         const isWhole = typeof now === "string" || !ends;
         return changeStep(
@@ -570,13 +649,13 @@ export const change: Way<"change"> = (
       }),
     );
   }
-  if (!to) return noPlan(what);
+  if (!to || isName) return noPlan(what);
   const look = changeLook(what, to, said, facts, before);
   if (look) return look;
   // "Lunch is now at 1", and there was no lunch yet.
   const asNew = { title: what, day: around.near, start_time: null };
   const time = IT.test(what) ? null : newTime(to, asNew, around);
-  const isMeal = IS_MEAL.test(what);
+  const isMeal = mealIn(what) !== null;
   if (!time || (plans.length === 0 && !isMeal)) return noPlan(what);
   const line = `${what.replace(/^(?:the|our|my)\s+/i, "")} ${to}`;
   return plan({ do: "plan", line }, said, facts, before);

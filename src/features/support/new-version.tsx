@@ -5,15 +5,18 @@ import { useConnected, useOutdated } from "@/components/connection";
 import { frost } from "@/components/kit/day";
 import { cn } from "@/lib/utils";
 import { ticket } from "./objects";
+import { isSaving } from "./underway";
+import { useSaving } from "./use-saving";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 /**
- * Whether anything is open or half typed, which a reload would lose. The
- * fields can't tell this themselves: React also moves a field's starting
- * value along while someone types.
+ * Whether anything is being saved, open or half typed, which a reload would
+ * lose. The fields can't tell this themselves: React also moves a field's
+ * starting value along while someone types.
  */
 function busy(typedIn: Set<Field>): boolean {
+  if (isSaving()) return true;
   if (document.querySelector("dialog[open]")) return true;
   return [...typedIn].some(
     (field) => field.isConnected && field.offsetParent && field.value !== "",
@@ -29,6 +32,7 @@ export function NewVersion() {
   const outdated = useOutdated();
   const online = useConnected();
   const [later, setLater] = useState(false);
+  const saving = useSaving();
 
   const typedIn = useRef(new Set<Field>());
 
@@ -78,9 +82,10 @@ export function NewVersion() {
       <button
         type="button"
         className="btn btn-primary px-4"
+        disabled={saving}
         onClick={() => location.reload()}
       >
-        Refresh
+        {saving ? "Saving…" : "Refresh"}
       </button>
     </output>
   );
