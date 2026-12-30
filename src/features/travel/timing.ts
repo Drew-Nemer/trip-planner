@@ -84,7 +84,7 @@ const isHappening = (activity: Activity) =>
  * Whether two plans are for different people. Nobody goes from the one to the
  * other, so neither says when to set off for the next.
  */
-type Apart = (one: Activity, other: Activity) => boolean;
+export type Apart = (one: Activity, other: Activity) => boolean;
 const NOBODY_APART: Apart = () => false;
 
 /** A point as the key drives are kept under: about ten metres of precision. */
@@ -277,7 +277,11 @@ export function drivesNeeded(
   const drives = new Map<string, { origin: string; destination: string }>();
   for (const [planId, from] of origins(activities, home, apart)) {
     const plan = byId.get(planId) as Located;
-    if (!goesByRoad(plan, tripMode) || isTheJourney(plan)) continue;
+    if (!goesByRoad(plan, tripMode)) continue;
+    // A drive is its own journey. The road only says when it gets in, which
+    // is worth asking when nobody has said.
+    const isSaid = plan.end_time !== null || plan.travel_minutes !== null;
+    if (isTheJourney(plan) && isSaid) continue;
     const origin = pointKey(from);
     const destination = pointKey(plan);
     drives.set(legKey(origin, destination), { origin, destination });

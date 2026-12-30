@@ -2,6 +2,7 @@
  * Reads a trip's plans in the order they happen and says, for each, whether
  * the one before it leaves enough time.
  */
+import type { Ride } from "@/features/travel/rides";
 import { formatDrive } from "@/features/travel/timing";
 import type { Activity, Trip } from "@/lib/database.types";
 import { formatShortDay, formatTime } from "@/lib/dates";
@@ -23,8 +24,18 @@ type Timed = { plan: Activity; start: number; end: number | null };
 const at = (clock: string | null) => formatTime(clock as string);
 const isTravel = (plan: Activity) => plan.category === "travel";
 
+/** "gets in at about 5:35 PM", for a ride that nobody gave an end. */
+function getsIn(plan: Activity, ride: Ride): string {
+  const start = spanOf(plan)?.start ?? 0;
+  const end = start + ride.minutes;
+  return ride.locked
+    ? `gets in at ${formatTime(toClock(end))}`
+    : `gets in at about ${formatTime(toClock(Math.round(end / 5) * 5))}`;
+}
+
 /** "runs until 5 PM", or "gets in at 5 PM" for a journey. */
-function over(plan: Activity): string {
+function over(plan: Activity, ride?: Ride): string {
+  if (ride) return getsIn(plan, ride);
   return `${isTravel(plan) ? "gets in at" : "runs until"} ${at(plan.end_time)}`;
 }
 
@@ -44,6 +55,7 @@ function inWords(
     : "starts";
   const begin = `${starts} at ${at(second.start_time)}`;
   const name = (room: number) => brief(first.title, room);
+  const ride = context.rides.get(first.id);
 
   if (kind === "clash") {
     if (
@@ -73,7 +85,15 @@ function inWords(
     const leaveAt = second.leave_at;
     if (leaveAt && second.travel_minutes === null) {
       return {
-        text: `Leaving for ${second.title} is set for ${at(leaveAt)}, but ${first.title} ${over(first)}.`,
+        text: `Leaving for ${second.title} is set for ${at(leaveAt)}, but ${first.title} ${over(first, ride)}.`,
+        short: `${late} late from ${name(18)}`,
+      };
+    }
+    if (ride) {
+      const on = (journey?.minutes ?? 0) - ride.minutes;
+      const there = `${journey?.locked ? "" : "about "}${formatDrive(on)} from there`;
+      return {
+        text: `${first.title} ${getsIn(first, ride)} and ${second.title} ${begin}${on > 0 ? `, ${there}` : ""}.`,
         short: `${late} late from ${name(18)}`,
       };
     }
@@ -89,12 +109,12 @@ function inWords(
   if (kind === "ready") {
     const start = spanOf(second)?.start ?? 0;
     return {
-      text: `Getting ready for ${second.title} starts at ${formatTime(toClock(start - lead))}, while ${first.title} ${over(first)}.`,
+      text: `Getting ready for ${second.title} starts at ${formatTime(toClock(start - lead + (ride?.minutes ?? 0)))}, while ${first.title} ${over(first, ride)}.`,
       short: `${formatDrive(short)} short to get ready`,
     };
   }
   return {
-    text: `${first.title} ${ends(first)} and ${second.title} ${begin}. Most airlines ask for more time than that.`,
+    text: `${first.title} ${ride ? getsIn(first, ride) : ends(first)} and ${second.title} ${begin}. Most airlines ask for more time than that.`,
     short: `Only ${formatDrive(lead - short)} before it leaves`,
   };
 }
