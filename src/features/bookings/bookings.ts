@@ -1,6 +1,7 @@
 import type { Now } from "@/components/use-now";
 import { byTime } from "@/features/itinerary/days";
 import type { TripCheckKind, TripFinding } from "@/features/itinerary/finding";
+import { looseEnd } from "@/features/itinerary/loose-time";
 import { isPlanOver } from "@/features/itinerary/over";
 import { toMinutes } from "@/features/itinerary/slots";
 import {
@@ -61,7 +62,12 @@ export function isBooking(
 
 // ── When ──────────────────────────────────────────────────────────────────
 
-const clock = (time: string) => time.slice(0, 5);
+/**
+ * Where a plan stands in its day, in minutes: at its hour, or in the part of
+ * the day it is for. Null when neither is known.
+ */
+const standsAt = ({ start_time, place_at }: Activity) =>
+  start_time ? toMinutes(start_time) : place_at;
 
 /** Something that lasts for days: a stay, or a car until it is returned. */
 const lasts = (plan: Activity) =>
@@ -79,19 +85,19 @@ export function hasBegun(plan: Activity, now: Now | null): boolean {
 }
 
 /**
- * Where a booking stands in the list: the day and time it is next needed. A
+ * Where a booking stands in the list: the day and minute it is next needed. A
  * stay is needed at check-in, is simply there from then on, and is needed
  * again at check-out.
  */
 export function neededAt(
   plan: Activity,
   now: Now | null,
-): { day: string; time: string | null } {
+): { day: string; at: number | null } {
   if (!now || !hasBegun(plan, now)) {
-    return { day: plan.day, time: plan.start_time && clock(plan.start_time) };
+    return { day: plan.day, at: standsAt(plan) };
   }
   const leaves = now.today === plan.end_day && plan.end_time;
-  return { day: now.today, time: leaves ? clock(leaves) : null };
+  return { day: now.today, at: leaves ? toMinutes(leaves) : null };
 }
 
 // ── What isn't booked ─────────────────────────────────────────────────────
@@ -100,7 +106,8 @@ export function neededAt(
 export type Gap = {
   key: string;
   day: string;
-  time: string | null;
+  /** Where it stands in that day, in minutes. */
+  at: number | null;
   kind: BookingKind;
   /** "No place to stay", or "Lunch by the lake, no table". */
   text: string;
@@ -155,7 +162,7 @@ function bareNights(nights: string[], plans: Activity[]): Gap[] {
   return runs.map((run) => ({
     key: `night ${run[0]}`,
     day: run[0],
-    time: null,
+    at: null,
     kind: "stays",
     text: "No place to stay",
     nights: nightsIn(run),
@@ -190,7 +197,7 @@ export function gapsFrom(
     gaps.push({
       key: plan.id,
       day: plan.day,
-      time: plan.start_time && clock(plan.start_time),
+      at: standsAt(plan),
       kind: bookingKind(plan),
       text: `${plan.title.replace(/\?+$/, "")}, ${without(plan)}`,
       nights: null,
@@ -218,21 +225,29 @@ export type BookingList = {
   counts: Record<"all" | Only, number>;
 };
 
-type Placed = { day: string; time: string | null; added: string; entry: Entry };
+type Placed = { day: string; at: number | null; added: string; entry: Entry };
 
-/** By day, then by time, with what has no time after what does. */
+const DAY = 24 * 60;
+
+/** By day, then as in the day list, with what stands nowhere in it last. */
 function inOrder(a: Placed, b: Placed): number {
   return (
     a.day.localeCompare(b.day) ||
-    (a.time ?? "24:00").localeCompare(b.time ?? "24:00") ||
+    (a.at ?? DAY) - (b.at ?? DAY) ||
     a.added.localeCompare(b.added)
   );
 }
 
+/** Whether the part of the day a plan is for has passed: no longer next. */
+function hasPassed(plan: Activity, now: Now | null): boolean {
+  const until = looseEnd(plan);
+  return until !== null && now?.today === plan.day && now.minutes >= until;
+}
+
 /**
  * Lays a trip's bookings out by the day each is next needed, with what still
- * isn't booked in its place between them. The first one with a time of its
- * own ahead is the next one; with none ahead, that is where she is staying.
+ * isn't booked in its place between them. The first one with a place in its
+ * day ahead is the next one; with none ahead, that is where she is staying.
  */
 export function listBookings(
   plans: Activity[],
@@ -264,14 +279,18 @@ export function listBookings(
       entry: { type: "booking", plan, next: false },
     }));
   ahead.sort(inOrder);
-  const next = ahead.find(({ time }) => time !== null) ?? ahead[0];
+  const next =
+    ahead.find(
+      ({ at, entry }) =>
+        at !== null && entry.type === "booking" && !hasPassed(entry.plan, now),
+    ) ?? ahead[0];
   if (next?.entry.type === "booking") next.entry.next = true;
 
   const missing: Placed[] = gaps
     .filter((gap) => !only || only === "missing" || gap.kind === only)
     .map((gap) => ({
       day: gap.day,
-      time: gap.time,
+      at: gap.at,
       added: "",
       entry: { type: "gap", gap },
     }));

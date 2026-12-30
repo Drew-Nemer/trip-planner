@@ -1,0 +1,41 @@
+/**
+ * "Coach arrives in Dorset, 2:40 PM" says when they get there, and nothing
+ * about when it leaves. Every screen asks here, so that none of them takes
+ * the one time for the other and sends someone out hours too late.
+ */
+import type { Activity } from "@/lib/database.types";
+
+type Timed = Pick<Activity, "category" | "title" | "start_time" | "end_time">;
+
+const ARRIVES = /\b(?:arriv(?:es?|ing|al)|gets in(?:to)?|lands (?:in|at))\b/i;
+/** "Taxi on arrival" and "Bus after we arrive" leave at their time. */
+const AFTER_ARRIVING =
+  /\b(?:(?:after|once|when|until|before)\b.*|(?:on|upon|from|for|at|to)\s+(?:(?:the|our|my|your|their)\s+)?)arriv/i;
+
+/**
+ * True for a journey that was given one time, and its name says that it is
+ * when it gets in. With an end time as well, the first is when it leaves.
+ */
+export function isArrival(plan: Timed): boolean {
+  return (
+    plan.category === "travel" &&
+    plan.start_time !== null &&
+    !plan.end_time &&
+    ARRIVES.test(plan.title) &&
+    !AFTER_ARRIVING.test(plan.title)
+  );
+}
+
+/**
+ * When a journey gets in, as long as nothing says when it leaves: by its name,
+ * or because it has an end and no start. Null for every other plan.
+ */
+export function arrivesAt(plan: Timed): string | null {
+  if (plan.category !== "travel") return null;
+  if (!plan.start_time) return plan.end_time;
+  return isArrival(plan) ? plan.start_time : null;
+}
+
+/** The one hour a plan is known by: when it starts, or else when it gets in. */
+export const hourOf = (plan: Timed): string | null =>
+  plan.start_time ?? arrivesAt(plan);

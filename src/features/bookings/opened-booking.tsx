@@ -37,7 +37,6 @@ import type { Activity } from "@/lib/database.types";
 import { type BookingState, saveBooking } from "./actions";
 import { BookingNumber } from "./booking-number";
 import type { Ticket } from "./booking-ticket";
-import { isBooking } from "./bookings";
 import { type FactKind, openedFacts } from "./opened-facts";
 import { PlanStand } from "./plan-stand";
 import { AddPicture, NumberForm, TicketPicture } from "./ticket-code";
@@ -73,7 +72,6 @@ export function OpenedBooking({
 }) {
   const { plan, picture, who } = ticket;
   const { confirmation: code } = plan;
-  const booked = isBooking(plan);
   const own = usePhoto(spaceKey, plan.id, picture, "ticket");
   const [adding, setAdding] = useState(false);
   const [saving, startSaving] = useTransition();
@@ -103,7 +101,7 @@ export function OpenedBooking({
       });
     });
   // With nothing to hold out there is nothing to give the screen to.
-  const holdsOut = Boolean(code || own.shown || !booked);
+  const holdsOut = Boolean(code || own.shown);
   const typing = { draft, onDraft, saving };
   const addPicture = (file: File) => {
     middle.current?.scrollIntoView({ block: "center" });
@@ -146,20 +144,7 @@ export function OpenedBooking({
               <BookingNumber code={code} size={own.shown ? "line" : "fill"} />
             )}
           </div>
-          {!booked && (
-            <>
-              <p className="font-display text-3xl leading-9">Not booked yet</p>
-              <NumberForm
-                {...typing}
-                button="It’s booked"
-                optional
-                onSave={(confirmation) =>
-                  save({ status: "booked", confirmation }, "Booked")
-                }
-              />
-            </>
-          )}
-          {booked && !code && adding && (
+          {!code && adding && (
             <NumberForm
               {...typing}
               button="Save"
@@ -238,7 +223,7 @@ export function OpenedBooking({
         </Link>
         <div className="mt-1 flex flex-wrap justify-center gap-x-5">
           <Quiet onClick={onEdit}>Edit</Quiet>
-          {booked && !code && !adding && (
+          {!code && !adding && (
             <Quiet
               onClick={() => {
                 setAdding(true);

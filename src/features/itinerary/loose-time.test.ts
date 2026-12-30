@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { partOfDay, readByAMeal, readLooseTime } from "./loose-time";
+import {
+  endAlone,
+  looseEnd,
+  partOfDay,
+  readByAMeal,
+  readLooseTime,
+} from "./loose-time";
 
 describe("readLooseTime", () => {
   it.each([
@@ -56,6 +62,28 @@ describe("partOfDay", () => {
       "Evening",
       "Evening",
     ]);
+  });
+});
+
+describe("when a plan with no time is over", () => {
+  const loose = (place_at: number | null, end_time: string | null = null) => ({
+    start_time: null,
+    end_time,
+    place_at,
+  });
+
+  it("is when its part of the day is", () => {
+    expect(looseEnd(loose(540))).toBe(11 * 60 + 30);
+    expect(looseEnd(loose(null))).toBeNull();
+    expect(endAlone(loose(540))).toBeNull();
+  });
+
+  it("is when it gets in, for a coach that only says that", () => {
+    expect(looseEnd(loose(420, "14:40:00"))).toBe(14 * 60 + 40);
+    expect(looseEnd(loose(1230, "00:30:00"))).toBe(24 * 60);
+    expect(endAlone({ ...loose(540, "14:40"), start_time: "08:00" })).toBe(
+      null,
+    );
   });
 });
 

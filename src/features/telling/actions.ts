@@ -11,6 +11,8 @@ import { listBags, listPackingItems } from "@/features/packing/queries";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { getMe } from "@/features/spaces/me";
 import { getSpace, listPeople } from "@/features/spaces/queries";
+import { getGround } from "@/features/travel/queries";
+import { wayBetween } from "@/features/travel/ways";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { day, id } from "@/lib/forms";
@@ -20,6 +22,7 @@ import { isAsking, readTold } from "./by-rules";
 import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
 import type { Deed } from "./deeds";
 import type { Facts } from "./facts";
+import type { Ways } from "./how-far";
 import type { Told } from "./steps";
 import { workOut } from "./work-out";
 
@@ -88,7 +91,13 @@ export async function hear(
     isUnderWay: around.today !== null || leg === "home",
   };
   const words = told.parse(text);
-  const times = () => getShownTimings(spaceKey, tripId);
+  const ways: Ways = {
+    times: () => getShownTimings(spaceKey, tripId),
+    between: async (from, to) => {
+      const { ground, known } = await getGround(spaceKey, tripId);
+      return wayBetween(from, to, ground, known);
+    },
+  };
   // A question alone is answered from the trip, and goes no further.
   const meant = isAsking(words, around)
     ? null
@@ -96,7 +105,7 @@ export async function hear(
   // What the model leaves out it leaves out for a reason: the rules would make
   // a plan of it. They read only when it gave no answer.
   const heard = workOut(meant ?? readTold(words, around), facts);
-  return { ...(await withAnswers(heard, facts, times)), leg };
+  return { ...(await withAnswers(heard, facts, ways)), leg };
 }
 
 /** More than this is not something anybody said in one go. */

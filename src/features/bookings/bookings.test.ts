@@ -90,17 +90,17 @@ describe("bookingKind", () => {
 
 describe("neededAt", () => {
   it("moves a stay along with the days, and puts check-out at its hour", () => {
-    const start = { day: "2027-01-01", time: "15:00" };
+    const start = { day: "2027-01-01", at: 15 * 60 };
     expect(neededAt(inn, null)).toEqual(start);
     expect(neededAt(inn, at("2027-01-01", 14))).toEqual(start);
-    expect(neededAt(inn, at("2027-01-01", 15)).time).toBeNull();
+    expect(neededAt(inn, at("2027-01-01", 15)).at).toBeNull();
     expect(neededAt(inn, at("2027-01-02", 9))).toEqual({
       day: "2027-01-02",
-      time: null,
+      at: null,
     });
     expect(neededAt(inn, at("2027-01-03", 9))).toEqual({
       day: "2027-01-03",
-      time: "11:00",
+      at: 11 * 60,
     });
   });
 });
@@ -111,6 +111,17 @@ describe("listBookings", () => {
       ["2027-01-01", ["> Train up", "Check in at the Fern Inn"]],
       ["2027-01-02", ["Dinner at Alma", "Late jazz"]],
     ]);
+  });
+
+  it("puts a plan for a part of the day where the day list has it", () => {
+    const skiing = plan({ title: "Skiing", day: "2027-01-02", place_at: 540 });
+    const spa = plan({ title: "Spa", day: "2027-01-02" });
+    const list = [spa, dinner, skiing];
+    const names = (hour: number) =>
+      read(list, [], at("2027-01-02", hour))[0][1];
+    expect(names(8)).toEqual(["> Skiing", "Dinner at Alma", "Spa"]);
+    // The morning is over, and nobody said whether they went.
+    expect(names(15)).toEqual(["Skiing", "> Dinner at Alma", "Spa"]);
   });
 
   it("puts what comes next first, and where she stays after it", () => {

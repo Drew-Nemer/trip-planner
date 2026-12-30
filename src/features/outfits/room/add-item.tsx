@@ -72,7 +72,7 @@ export function AddItem() {
             close();
             await saving;
           }}
-          label="Add an item, or find one in her closet"
+          label="Add an item, or find one in the closet"
           placeholder={FIRST[slot].like}
           suggest={guessGarments}
           last={lastThing}

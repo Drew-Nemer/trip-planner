@@ -495,9 +495,9 @@ function ClosetMenu() {
   const parts = useParts();
   const onlyWorn = room.wearingOnly && !room.atHair;
   const showing = room.atHair
-    ? "her hair"
+    ? "hair"
     : room.atOtherDays
-      ? "what she wears on other days"
+      ? "other days"
       : onlyWorn
         ? "what’s on"
         : SLOTS[room.slot].toLowerCase();
