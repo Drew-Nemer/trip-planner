@@ -1,7 +1,12 @@
 import type { Draft, Picks } from "@/features/add-plan/draft";
 import type { PlanChange } from "@/features/itinerary/change-plan";
 import type { Restyled } from "@/features/outfits/croquis/restyle";
-import type { Activity, Bag, PackingItem } from "@/lib/database.types";
+import type {
+  Activity,
+  Bag,
+  PackingCategory,
+  PackingItem,
+} from "@/lib/database.types";
 import type { Reached } from "./meant";
 
 export type BagNamed = Pick<Bag, "id" | "name">;
@@ -53,6 +58,10 @@ export type ThingToPack = {
   isPacked: boolean;
   /** Got on the trip, so it is only on the list for going home. */
   isGot: boolean;
+  /** The bag she said it goes in, where the trip has no such bag. */
+  noBag?: string;
+  /** What kind of thing it is, where its name doesn't say so to the app. */
+  group?: PackingCategory;
 };
 
 /** What a look is for: a plan, one that was only just told, or part of a day. */

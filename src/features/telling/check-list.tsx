@@ -35,7 +35,7 @@ import {
 import { saveTold } from "./save-told";
 import type { Step } from "./steps";
 import { PickToldPlace, type Places, ToldPlace } from "./told-place";
-import { answerFor, savedWords, wordsFor } from "./words";
+import { answerFor, isUnclear, savedWords, wordsFor } from "./words";
 
 const PROBLEM = "text-[#a3260f]";
 const isAsking = (row: Row) => !row.isLeftOut && isOpen(row);
@@ -349,7 +349,11 @@ function ToldRow({
             ...wordsFor(may[0], people),
             problem: "Change this one, or add another?",
           }
-        : { title: `“${said}”`, detail: "", problem: "Which one do you mean?" };
+        : {
+            title: `“${said}”`,
+            detail: "",
+            problem: isUnclear(may) ? "What is it?" : "Which one do you mean?",
+          };
   const canOpen =
     !isLeftOut && (isQuestion || step?.do === "plan" || step?.do === "pack");
   const showsAnswers = !isLeftOut && isQuestion && (isOpened || !step);

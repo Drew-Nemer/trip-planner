@@ -16,7 +16,7 @@ import {
 } from "react";
 import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
-import { saved, whyNotSaved, withSignal } from "@/components/save-failed";
+import { isSignalGone, saved, withSignal } from "@/components/save-failed";
 import { useGoOn, useSending } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { SLOW_MS, useLasting } from "@/components/use-lasting";
@@ -72,14 +72,15 @@ const SeveralBookings = dynamic(() =>
 );
 
 /** So is the list of what was told, with the drawings of things on it. */
-const CheckList = dynamic(() =>
-  import("@/features/telling/check-list").then((module) => module.CheckList),
-);
+const fetchList = () => import("@/features/telling/check-list");
+const CheckList = dynamic(() => fetchList().then((list) => list.CheckList));
 
 /** That the line also changes plans, as `guide/seen.ts` remembers it. */
 const CAN_CHANGE = "change-in-words";
 /** How long something can be taken back. */
 const UNDO_MS = 10_000;
+/** Most things are read in three seconds. After this it is said to go on. */
+const LONG_READ_MS = 4000;
 /** From this many letters on, the line needs a smaller size to show them. */
 const LONG_LINE = 18;
 /** More than this in one paste is a booking or a list, not a name. */
@@ -96,6 +97,11 @@ const FROM_PICTURE = "Read from your picture. Check the day, time and number.";
 const NOTHING_HEARD = "None of that was clear. Try it in other words.";
 const SAID_MORE = "The words changed while they were read. Tap Next again.";
 const SAID_AGAIN = "That was just added.";
+const NO_SIGNAL =
+  "No signal. Your words stay here and nothing is saved yet. Tap Next once you’re connected.";
+const NOT_READ =
+  "That couldn’t be read just now. Your words stay here and nothing is saved yet. Tap Next again.";
+const IS_FULL = "That’s a lot at once. Tap Next, and then go on.";
 
 /** What brings back the four kinds while there are words in the line. */
 const NOT_THAT: Record<Adds, string> = {
@@ -176,6 +182,7 @@ export function AddPanel(to: AddingTo) {
   const [isSaving, startSaving] = useTransition();
   const isSlow = useLasting(isSaving, SLOW_MS);
   const [isListening, startListening] = useTransition();
+  const isLongRead = useLasting(isListening, LONG_READ_MS);
   const line = useRef<HTMLTextAreaElement>(null);
   const seen = usePicture((words) => void readOff(words));
 
@@ -379,13 +386,17 @@ export function AddPanel(to: AddingTo) {
     setNote(null);
     startListening(async () => {
       try {
-        const heard = await withSignal(() =>
-          hear(spaceKey, tripId, words, {
-            // A day picked for one plan is nowhere in its words.
-            near: (!isTellingMore && plan.day) || near,
-            now: { today, minutes: now?.minutes ?? 0 },
-            who: pack.who,
-          }),
+        // With the list to show it in, which a weak signal may lose as well.
+        const [heard] = await withSignal(() =>
+          Promise.all([
+            hear(spaceKey, tripId, words, {
+              // A day picked for one plan is nowhere in its words.
+              near: (!isTellingMore && plan.day) || near,
+              now: { today, minutes: now?.minutes ?? 0 },
+              who: pack.who,
+            }),
+            fetchList(),
+          ]),
         );
         const there = line.current?.value ?? text;
         if (!isSameWords(text, there)) {
@@ -394,7 +405,7 @@ export function AddPanel(to: AddingTo) {
             ? setSending({ typed: there, isAgain: true })
             : setNote({ hint: SAID_MORE });
         }
-        // The line stays in sight until the list is fetched.
+        // The line stays in sight until the list is drawn.
         if (heard.heard.length > 0) {
           const isChange = ({ may }: (typeof heard.heard)[number]) =>
             may.some((step) => step.do === "change");
@@ -412,7 +423,7 @@ export function AddPanel(to: AddingTo) {
         line.current?.focus();
       } catch (error) {
         unstable_rethrow(error);
-        setNote(whyNotSaved(error));
+        setNote(isSignalGone(error) ? NO_SIGNAL : NOT_READ);
       }
     });
   }
@@ -689,7 +700,9 @@ export function AddPanel(to: AddingTo) {
                     setSwitching(false);
                     setSettling(false);
                     if (value === "") plan.forget();
-                    setNote(null);
+                    // Past this a phone goes on writing, and none of it lands.
+                    const isFull = value.length >= MOST_LETTERS;
+                    setNote(isFull ? { hint: IS_FULL } : null);
                     seen.drop();
                   }}
                   onPaste={(event) => {
@@ -786,7 +799,9 @@ export function AddPanel(to: AddingTo) {
             ) : isTalk ? (
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {isListening
-                  ? "Reading…"
+                  ? isLongRead
+                    ? "Still reading. Your words stay here…"
+                    : "Reading…"
                   : (answered ??
                     (isAsked
                       ? "Answered from what is on this trip."

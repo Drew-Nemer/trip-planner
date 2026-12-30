@@ -249,14 +249,47 @@ describe("what a model reads", () => {
   it("leaves out what was never said", async () => {
     expect(
       await rowsFor(
-        "massage on saturday",
+        "massage on saturday, yoga on sunday",
+        item("yoga on sunday", {
+          do: "plan",
+          what: "Yoga",
+          day: "2027-03-07",
+        }),
         item("massage on saturday", {
           do: "plan",
           what: "Helicopter tour",
           day: "2027-03-06",
         }),
       ),
-    ).toEqual(["? massage on saturday"]);
+    ).toEqual(["Yoga, Sun, Mar 7", "? massage on saturday"]);
+  });
+
+  it("gives way to the rules when nothing in the answer is hers", async () => {
+    const madeUp = item("massage on saturday", {
+      do: "plan",
+      what: "Helicopter tour",
+      day: "2027-03-06",
+    });
+    const read = (text: string, ...items: object[]) =>
+      readByModel(text, facts(), answering({ items }));
+    expect(await read("massage on saturday", madeUp)).toBeNull();
+    expect(await read("massage at 3")).toBeNull();
+    // Nothing was told, so there is nothing to read.
+    expect(await read("that's all for now, thanks")).not.toBeNull();
+  });
+
+  it("takes home what is bought there", async () => {
+    const buys = (do_: string, what: string) => ({ do: do_, what });
+    const said = "I'm going to buy a cuckoo clock";
+    for (const one of [
+      buys("plan", "Buy a cuckoo clock"),
+      buys("pack", "cuckoo clock"),
+      buys("todo", "Buy a cuckoo clock"),
+    ]) {
+      expect(await rowsFor(said, item(said, one))).toEqual([
+        "Cuckoo clock, To take home, for Ann",
+      ]);
+    }
   });
 });
 

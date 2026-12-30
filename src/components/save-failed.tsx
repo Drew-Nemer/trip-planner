@@ -49,6 +49,12 @@ export function whyNotSaved(error: unknown): string {
     : "That didn’t save. Try again in a moment.";
 }
 
+/** Whether it was the signal: there was none, or it went on the way. */
+export const isSignalGone = (error: unknown) =>
+  error instanceof NoSignal ||
+  error instanceof NoAnswer ||
+  error instanceof TypeError;
+
 /** How often a save that takes long is checked on. */
 const CHECK_MS = 6000;
 /** A photo on its way can fill a slow line, so one missed answer means little. */

@@ -7,6 +7,7 @@ import type { OutfitFor } from "@/features/outfits/actions";
 import type { Restyled } from "@/features/outfits/croquis/restyle";
 import type { Leg } from "@/features/packing/leg";
 import { typedAs } from "@/features/packing/starters";
+import type { PackingCategory } from "@/lib/database.types";
 import type { Reached } from "./meant";
 import {
   type Dressing,
@@ -21,7 +22,11 @@ import {
 type ToPack = {
   who: string | null;
   to: { bagId: string | null; things: string }[];
+  /** The group of what the app doesn't know by its name, by that name. */
+  groups?: Groups;
 };
+
+export type Groups = Record<string, PackingCategory>;
 
 /** All that goes on one look and comes off it. */
 export type ToWear = {
@@ -75,7 +80,14 @@ function toPack(things: ThingToPack[]): Deed[] {
       bagId,
       things: typedAs(some.filter(({ bag }) => (bag?.id ?? null) === bagId)),
     }));
-    return isGot ? { do: "get", who, to } : { do: "pack", who, to, isPacked };
+    const known = some.flatMap(({ name, group }) =>
+      group ? [[name, group] as const] : [],
+    );
+    const inGroups = known.length > 0 && {
+      groups: Object.fromEntries(known),
+    };
+    const all = { who, to, ...inGroups };
+    return isGot ? { do: "get", ...all } : { do: "pack", ...all, isPacked };
   });
 }
 

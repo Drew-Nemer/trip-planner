@@ -32,6 +32,10 @@ function whoseIs(
   return { name: rest ?? text, owner: undefined };
 }
 
+/** "A magnet and a postcard", "a scarf for Dad and fudge": each is a thing. */
+const ONE_MORE =
+  /(?:\s+and|\s*&)\s+(?=(?:an?|some|another|two|three|\d+)\s)|(?<=\sfor (?:my |our )?\p{L}+)\s+and\s+(?!(?:my |our )?\p{Lu}\p{Ll}+$)/giu;
+
 type Named = {
   said: string;
   name: string;
@@ -42,11 +46,14 @@ type Named = {
 /** Each thing in "my boots, two hats and Sam's jacket". */
 export function named(things: string, facts: Facts): Named[] {
   return withCommas(things)
+    .replace(ONE_MORE, ", ")
     .split(/[,;\n]+/)
     .flatMap((piece) => {
       const { name, owner } = whoseIs(piece, facts);
-      const [item] = parseQuickAdd(name);
-      return item ? [{ said: piece.trim(), ...item, owner }] : [];
+      // Read once more by itself, "wallet phone charger" can turn out to be two.
+      const items = parseQuickAdd(name);
+      const said = (one: string) => (items.length > 1 ? one : piece.trim());
+      return items.map((item) => ({ said: said(item.name), ...item, owner }));
     });
 }
 
@@ -91,6 +98,7 @@ export const pack: Way<"pack"> = (
 ) => {
   const { bags } = facts;
   const inBag = bagCalled(into, bags);
+  const noBag = !inBag && into?.trim();
   if (ALL.test(things.trim())) {
     const items = allOf(facts, false);
     if (!isPacked) return why("");
@@ -110,6 +118,7 @@ export const pack: Way<"pack"> = (
       bag: inBag ?? guessBag(thing.name, null, bags, owner),
       isPacked,
       isGot: false,
+      ...(noBag && { noBag }),
     });
     const found = thingsCalled(thing.name, facts.things, owner);
     if (!isPacked) {
@@ -164,6 +173,9 @@ export const pack: Way<"pack"> = (
   }
   if (rows.length > 0) return { rows };
   if (there.length === 0) return why("");
+  if (noBag && !isPacked) {
+    return why(`This trip has no bag called “${noBag}” yet.`);
+  }
   return soAlready(
     isPacked ? "Packed already." : "On your packing list already.",
   );
@@ -216,7 +228,7 @@ export const leave: Way<"leave"> = (meaning, _said, facts) => {
   return { rows };
 };
 
-export const get: Way<"get"> = ({ things }, _said, facts) => {
+export const get: Way<"get"> = ({ things, isToCome }, _said, facts) => {
   const rows = named(things, facts).map((thing): Heard => {
     const owner = ownerOf(thing, facts);
     return {
@@ -229,7 +241,7 @@ export const get: Way<"get"> = ({ things }, _said, facts) => {
           who: owner,
           bag: guessBag(thing.name, null, facts.bags, owner),
           isPacked: false,
-          isGot: facts.isUnderWay,
+          isGot: isToCome || facts.isUnderWay,
         },
       ],
     };

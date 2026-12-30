@@ -4,6 +4,7 @@
  * "make dinner special" is left alone.
  */
 import { slotByName } from "@/features/outfits/garments";
+import { fileItem, isKnownThing } from "@/features/packing/words";
 import type { Meaning } from "./meant";
 
 const DAY =
@@ -205,6 +206,35 @@ export function asWorn(sentence: string): string {
   return sentence;
 }
 
+const WORN_KINDS = new Set(["clothing", "shoes", "accessories"]);
+/** Worn or held, also what no part of a look is named for: a clutch. */
+const isWorn = (words: string) =>
+  isPiece(words) || WORN_KINDS.has(fileItem(words).category);
+
+const CLOTHES_FIRST = /^(.+?) (?:for|to) (?!it\b|wear\b)(\S.*)$/i;
+const PLAN_FIRST =
+  /^(?:for|to) (.+?),? ((?:the|my|an?|some|her|his) (?!.*\bfor\b).+)$/i;
+
+/** Somebody says what to do with them, which is heard elsewhere. */
+const SAID_OF_IT =
+  /\b(?:wear\w*|put|pair|match|combine|style|use|pick|choose|make|build|create|add|take|bring|pack\w*|leave|instead|look|outfit|together|i|we|i'm|we're)\b/i;
+
+/**
+ * "The long dress with silver heels and a clutch for dinner": each piece of it
+ * is worn there, and none is only what the first one looks like.
+ */
+export function dressedFor(sentence: string): string | null {
+  const [, plan, last] = sentence.match(PLAN_FIRST) ?? [];
+  const [, first, other] = plan ? [] : (sentence.match(CLOTHES_FIRST) ?? []);
+  const clothes = last ?? first;
+  if (!clothes || DOES.test(clothes) || SAID_OF_IT.test(sentence)) return null;
+  if (/,|\band\b/i.test(plan ?? other)) return null;
+  const pieces = clothes.split(/\s*,\s*(?:and\s+)?|\s+(?:and|with)\s+/i);
+  if (pieces.length < 2 || !pieces.some(isPiece)) return null;
+  if (!pieces.every((one) => isWorn(one) || isKnownThing(one))) return null;
+  return `wearing ${pieces.join(", ")} for ${plan ?? other}`;
+}
+
 /** "Buy boots and gloves for the hike" is something to do. */
 const DOES =
   /\b(?:buy|get|pick|rent|return|wash|clean|iron|find|order|mend|fix|try|shop)/i;
@@ -213,8 +243,7 @@ const DOES =
 export function isLookFor(words: string): boolean {
   const [, clothes] = words.match(/^(.+?) for \S/i) ?? [];
   if (!clothes || DOES.test(clothes) || asWorn(words) !== words) return false;
-  const pieces = clothes.split(/\s*,\s*(?:and\s+)?|\s+(?:and|with)\s+/i);
-  return pieces.length > 1 && pieces.every(isPiece);
+  return dressedFor(words) !== null;
 }
 
 /** "Make it red", once nothing else is made of it. */

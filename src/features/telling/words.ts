@@ -178,13 +178,14 @@ export function wordsFor(step: Step, people: People): Said {
             : undefined,
       };
     case "pack": {
-      const { name, quantity, who, bag, isPacked, isGot } = step;
+      const { name, quantity, who, bag, noBag, isPacked, isGot } = step;
       return {
         title: quantity > 1 ? `${quantity} ${name}` : name,
         detail: joined([
           isGot ? "To take home" : isPacked ? "Packed" : "To pack",
           whoseWords(who, people),
           bag && `in ${bag.name}`,
+          !bag && noBag && `no ${noBag} among the bags yet`,
         ]),
       };
     }
@@ -273,14 +274,21 @@ function answerForPlan({ draft }: PlanToAdd, among: Step[]): string {
   return words.join(", ") || title;
 }
 
+/** Whether it is asked what a thing is: a plan, to pack, or to take home. */
+export const isUnclear = (among: Step[]) =>
+  among.length > 1 &&
+  among.some((one) => one.do === "pack") &&
+  among.every(({ do: is }) => is === "pack" || is === "plan" || is === "todo");
+
 /** What an answer to "this or that?" is called on its button. */
 export function answerFor(step: Step, among: Step[]): string {
   const isMixed = new Set(among.map((one) => one.do)).size > 1;
   switch (step.do) {
     case "plan":
-      return among.filter((one) => one.do === "plan").length > 1
-        ? answerForPlan(step, among)
-        : "Add another";
+      if (among.filter((one) => one.do === "plan").length > 1) {
+        return answerForPlan(step, among);
+      }
+      return isUnclear(among) ? "A plan" : "Add another";
     case "change":
       return isMixed
         ? `Change ${step.was.title}`
@@ -290,8 +298,9 @@ export function answerFor(step: Step, among: Step[]): string {
         ? "Take it off the plan"
         : `${step.plan.title}, ${timeOf(step.plan)}`;
     case "todo":
-      return "Remind me to";
+      return isUnclear(among) ? "To do on the trip" : "Remind me to";
     case "pack":
+      if (isUnclear(among)) return step.isGot ? "To take home" : "To pack";
       return `New: ${step.name}`;
     case "tick":
     case "leave":

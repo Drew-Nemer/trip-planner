@@ -44,8 +44,8 @@ export type Meaning =
   | { do: "unpack"; things: string }
   /** Stays at home. */
   | { do: "leave"; things: string }
-  /** Bought: a souvenir, once they are there. */
-  | { do: "get"; things: string }
+  /** Bought: a souvenir, once they are there, or before it is bought. */
+  | { do: "get"; things: string; isToCome?: boolean }
   | { do: "todo"; line: string }
   /**
    * Worn: "the black dress and heels" to "dinner", for whoever was named. What
