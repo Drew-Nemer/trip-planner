@@ -248,7 +248,6 @@ export function ThingPanel({
     <SmallPanel
       label="Edit item"
       isOpen
-      staysOnKeys
       mayClose={typed.keep}
       onClose={onClose}
       onBack={
