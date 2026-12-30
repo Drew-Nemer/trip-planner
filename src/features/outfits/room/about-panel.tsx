@@ -173,21 +173,28 @@ export function AboutPanel({
     startTransition(async () => {
       let id = "";
       const isSaved = await saved(async () => {
-        id = await copyLook(spaceKey, look.id);
+        id = await copyLook(
+          spaceKey,
+          look.id,
+          plans[0] ? { day: plans[0].day, place: plans[0].place } : null,
+        );
       });
       if (!isSaved) return;
       setOpen(false);
       goTo(stage(id));
-      toast("This is the copy", {
-        action: {
-          label: "Undo",
-          onClick: () =>
-            undone(
-              () => takeLook(spaceKey, id),
-              () => goTo(stage(look.id), true),
-            ),
+      toast(
+        plans[0] ? "This is the copy, for no plan yet" : "This is the copy",
+        {
+          action: {
+            label: "Undo",
+            onClick: () =>
+              undone(
+                () => takeLook(spaceKey, id),
+                () => goTo(stage(look.id), true),
+              ),
+          },
         },
-      });
+      );
     });
 
   const remove = () =>
