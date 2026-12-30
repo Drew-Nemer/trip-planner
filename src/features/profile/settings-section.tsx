@@ -7,6 +7,8 @@ import { pushKeys } from "@/features/reminders/keys";
 import { RemindersPanel } from "@/features/reminders/reminders-panel";
 import { ShareLink } from "@/features/spaces/share-link";
 import { SupportLinks } from "@/features/support/support-links";
+import { recordingHere } from "@/features/testers/recording";
+import { TesterPanel } from "@/features/testers/tester-panel";
 import type { Space } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { HouseholdName } from "./household-name";
@@ -16,10 +18,13 @@ import { SETTING_LINE, SettingLine } from "./setting-line";
 function Setting({
   id,
   title,
+  value,
   children,
 }: {
   id: string;
   title: string;
+  /** What it is set to, where that is worth seeing without opening it. */
+  value?: string;
   children: ReactNode;
 }) {
   return (
@@ -28,11 +33,30 @@ function Setting({
         id={id}
         title={title}
         triggerClassName={SETTING_LINE}
-        trigger={<SettingLine title={title} />}
+        trigger={<SettingLine title={title} value={value} />}
       >
         {children}
       </AnchorPanel>
     </li>
+  );
+}
+
+/** Only for the few who test the app. Nobody else sees a line about it. */
+async function TesterSetting({ spaceKey }: { spaceKey: string }) {
+  const recording = await recordingHere(spaceKey).catch(() => null);
+  if (!recording) return null;
+  return (
+    <Setting
+      id="testing"
+      title="Testing the app"
+      value={recording.is_on ? "On" : "Off"}
+    >
+      <TesterPanel
+        spaceKey={spaceKey}
+        isOn={recording.is_on}
+        kept={recording.kept}
+      />
+    </Setting>
   );
 }
 
@@ -93,6 +117,10 @@ export function SettingsSection({
       <Setting id="location" title="Location">
         <HerePanel />
       </Setting>
+
+      <Suspense fallback={null}>
+        <TesterSetting spaceKey={spaceKey} />
+      </Suspense>
 
       <Setting id="trips" title="Past trips">
         {pastTrips}

@@ -89,6 +89,20 @@ export const withoutFillers = (text: string) =>
     .replace(/[\s,]+(?:please|thanks|thank you|okay|ok)[\s.!]*$/i, "")
     .trim();
 
+/** What stands after a "by" that is one: "by the lake", "by bus", "by noon". */
+const BY_IT =
+  "(?!the\\b|my\\b|our\\b|\\d|noon|midnight|then|now|bus|train|car|taxi|cab|uber|foot|plane|boat|ferry|shuttle|bike|sled|myself|ourselves|itself|accident|chance|mistake|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight|today|" +
+  `(?:${HOURS.join("|")})\\b(?! \\p{Ll}+s\\b))`;
+const MISHEARD_BUY = new RegExp(
+  `(^|[.,;]\\s*|\\b(?:to|and|then|also|gotta|should|must|let's|we'll|i'll)\\s+)by\\s+${BY_IT}(?=\\p{Ll})`,
+  "giu",
+);
+/** A phone hears "by some snacks" where somebody said that they buy them. */
+export const heardRight = (text: string) =>
+  text.replace(MISHEARD_BUY, (_, before: string) =>
+    before ? `${before}buy ` : "Buy ",
+  );
+
 const SUBJECT =
   /^(?:(?:we|i|they)(?:'re|'ll|'ve|'m|'d| are| am| will| would| should| could| were| was)?(?=\s)(?:\s+(?:also|just|all|both|definitely))*|let's|there's|there is|it's)\s+/i;
 /** "Can we have dinner at 8?" tells of a dinner at 8. */
@@ -109,6 +123,11 @@ const DOING = new RegExp(
   "i",
 );
 const ARTICLE = /^(?:[Tt]he|[Aa]n?|[Oo]ur|[Mm]y|[Ss]ome)\s+(?=[a-z])/;
+/** "Our hotel is the Marlowe" is the Marlowe. */
+export const OUR_STAY_IS = new RegExp(
+  `^(?:(?:our|my|the) )?${PLACE_TO_SLEEP} (?:is|will be)(?: called| at)? (?!(?:at|on|in|not|already|booked|reserved|confirmed)\\b|\\d)`,
+  "i",
+);
 const SAYS_SO: [RegExp, string][] = [
   // "Saturday is the ski lesson", "check-in is at 4".
   [/^(?:is|are|will be|it's)\s+/i, ""],
@@ -116,7 +135,8 @@ const SAYS_SO: [RegExp, string][] = [
   // "The dinner is at Joe Beef", "the show is on Saturday".
   [/\s+(?:is|are|will be)(?=\s+(?:at|on)\s)/i, ""],
   [/^(?:get|getting|gets|got) (?:there|here|in)\b/i, "arrive"],
-  [/^(?:booked|reserved|staying (?:at|in)|stay (?:at|in))\s+/i, ""],
+  [/^(?:booked|reserved|(?:stay|staying|sleep|sleeping) (?:at|in))\s+/i, ""],
+  [OUR_STAY_IS, ""],
 ];
 
 /** A whole sentence about one plan: "the dinner on Sunday is at 7". */
@@ -124,12 +144,25 @@ const isSentence = (text: string) =>
   /\s(?:is|are|will be)\s+(?:at|on)\s/i.test(text) ||
   (FILLERS.test(text) && ARTICLE.test(withoutFillers(text)));
 
+/** "Saturday at 3 kayaking". "At 5 Napkins" has a capital, and is a name. */
+const HOUR_FIRST =
+  /^((?:(?:on )?(?:[Mm]on|[Tt]ues|[Ww]ednes|[Tt]hurs|[Ff]ri|[Ss]atur|[Ss]un)day[\s,]+)?)(?:[Aa]t|[Aa]round|[Aa]bout) (\d{1,2}(?::\d\d)?(?:\s?[ap]\.?m\b\.?)?)[\s,]+(?=\p{Ll})(?!(?:am|pm|to|or|and|until|till|hours?|minutes?|people|of)\b)(.+)$/u;
+/** The hour goes last, where it is looked for, unless there is another. */
+const hourLast = (line: string) =>
+  line.replace(HOUR_FIRST, (all, day, hour, rest) =>
+    /\d/.test(rest) ? all : `${day}${rest} at ${hour}`,
+  );
+
 /**
  * "We're going to go skating Saturday" is "skating Saturday". Only what was
  * spoken is shortened: a line that names something, such as "Go Skate
  * Boston", stays as it was typed.
  */
 export function asLine(text: string, isSpoken = false): string {
+  return plainLine(hourLast(text.trim()), isSpoken);
+}
+
+function plainLine(text: string, isSpoken: boolean): string {
   const plainly = plainTimes(text).trim();
   const said = withoutFillers(plainly);
   const bare = said.replace(WISHED, "$1").replace(SUBJECT, "");

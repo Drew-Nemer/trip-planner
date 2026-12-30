@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
+import type { StayToFill } from "./stay-to-fill";
 
 /** What was saved, for the line that says so. */
-export type Saved = { words: string; undo?: () => Promise<unknown> };
+export type Saved = {
+  words: string;
+  undo?: () => Promise<unknown>;
+  /** A booked stay among it, whose confirmation may be added now. */
+  stay?: StayToFill | null;
+};
 
 /** One of the four things the panel adds: how it is asked for and saved. */
 export type Way = {

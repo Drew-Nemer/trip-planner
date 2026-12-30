@@ -332,4 +332,112 @@ describe("asking a model", () => {
       ["Lunch", "Fri, Mar 5, Lunch", undefined],
     ]);
   });
+
+  it("asks which dinner when it was the model that picked one", async () => {
+    const [row] = await rowsFor(
+      "push dinner back to 8:15",
+      item("push dinner back to 8:15", {
+        do: "change",
+        what: "Dinner at Doc Ponds",
+        startsAt: "20:15",
+      }),
+    );
+    expect(row.split(" | ")).toHaveLength(2);
+    // With its own word it is that one, and with its day as well.
+    const named = await rowsFor(
+      "push doc ponds back to 8:15",
+      item("push doc ponds back to 8:15", {
+        do: "change",
+        what: "Dinner at Doc Ponds",
+        startsAt: "20:15",
+      }),
+      item("dinner on saturday is now at 5:45", {
+        do: "change",
+        what: "Dinner",
+        day: "2027-03-06",
+        startsAt: "17:45",
+      }),
+    );
+    expect(named.map((one) => one.split(" | ").length)).toEqual([1, 1]);
+    expect(named[1]).toContain("Sat");
+  });
+});
+
+describe("what a model likes to take wrong", () => {
+  it("keeps the hours of a hotel with the hotel", async () => {
+    const said = "Harbor Inn Friday to Sunday, in at 3, out at 11";
+    const stay = { do: "plan", what: "Harbor Inn", day: "2027-03-05" };
+    const all = { ...facts(), plans: [] };
+    const read = async (...items: object[]) => {
+      const meant = await readByModel(said, all, answering({ items }));
+      return workOut(meant ?? [], all).heard.map(({ may: [step] }) =>
+        step.do === "plan"
+          ? [
+              step.draft.title,
+              step.draft.when,
+              step.draft.until,
+              step.draft.out,
+            ]
+          : step.do,
+      );
+    };
+    const once = [["Harbor Inn", { at: 15 * 60 }, "2027-03-07", 11 * 60]];
+    expect(
+      await read(
+        item(said, {
+          ...stay,
+          lastDay: "2027-03-07",
+          startsAt: "15:00",
+          endsAt: "11:00",
+        }),
+      ),
+    ).toEqual(once);
+    expect(
+      await read(
+        item("Harbor Inn Friday to Sunday", { ...stay, lastDay: "2027-03-07" }),
+        item("in at 3", { ...stay, startsAt: "15:00" }),
+        item("out at 11", {
+          do: "change",
+          what: "Harbor Inn",
+          endsAt: "11:00",
+        }),
+      ),
+    ).toEqual(once);
+  });
+
+  it("adds a stay that is still to come, and doesn't tick it off", async () => {
+    expect(
+      await rowsFor(
+        "check into the Marlowe on Sunday",
+        item("check into the Marlowe on Sunday", {
+          do: "checked-in",
+          what: "The Marlowe",
+          day: "2027-03-07",
+        }),
+      ),
+    ).toEqual([expect.stringMatching(/^The Marlowe, Sun, Mar 7/)]);
+  });
+
+  it("buys what a phone hears as standing by", async () => {
+    expect(
+      await rowsFor(
+        "by some snacks",
+        item("by some snacks", { do: "pack", what: "snacks" }),
+      ),
+    ).toEqual([expect.stringMatching(/^Buy snacks, Fri/)]);
+  });
+
+  it("says what never came back, and reads nothing into it", async () => {
+    expect(
+      await rowsFor(
+        "museum sunday at ten, puppet theater at two",
+        item("museum sunday at ten", {
+          do: "plan",
+          what: "Museum",
+          day: "2027-03-07",
+          startsAt: "10:00",
+        }),
+      ),
+    ).toEqual(["Museum, Sun, Mar 7, 10 AM", "? puppet theater at two"]);
+  });
 });

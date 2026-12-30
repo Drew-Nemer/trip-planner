@@ -1,3 +1,4 @@
+import { type StayToFill, stayToFill } from "@/features/add-plan/stay-to-fill";
 import { sayReached } from "@/features/leaving/kept-taps";
 import { tick } from "@/features/offline/tick-store";
 import type { Leg } from "@/features/packing/leg";
@@ -14,7 +15,14 @@ export async function saveTold(
   { spaceKey, tripId }: { spaceKey: string; tripId: string },
   steps: Step[],
   leg: Leg,
-): Promise<{ undo: () => Promise<void> } | { error: string }> {
+): Promise<
+  | {
+      undo: () => Promise<void>;
+      /** The first booked stay of them. */
+      stay: StayToFill | null;
+    }
+  | { error: string }
+> {
   const { deeds, taps } = deedsFor(steps, leg);
   const did: CarriedOut =
     deeds.length > 0
@@ -35,7 +43,13 @@ export async function saveTold(
     }
   };
   send(true);
+  const stays = did.done.flatMap((one, at) => {
+    const deed = deeds[at];
+    const isPlan = one.do === "plan" && deed.do === "plan";
+    return (isPlan && stayToFill(deed.plan, one.was)) || [];
+  });
   return {
+    stay: stays[0] ?? null,
     undo: async () => {
       if (did.done.length > 0) await takeAllBack(spaceKey, tripId, did.done);
       send(false);
