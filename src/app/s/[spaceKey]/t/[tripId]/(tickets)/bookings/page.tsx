@@ -13,6 +13,7 @@ import {
 } from "@/features/bookings/bookings";
 import { BookingsList } from "@/features/bookings/bookings-list";
 import { KindPicture } from "@/features/bookings/kind-picture";
+import { gmailClient } from "@/features/gmail/google";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { goersByName } from "@/features/itinerary/goers-by-name";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
@@ -160,6 +161,7 @@ export default async function BookingsPage({
             gaps={gaps}
             frame={gapsInFrame(steps, gaps, plans)}
             only={only}
+            canReadMail={gmailClient() !== null}
             everything={everything}
             nowOnServer={now}
           />
