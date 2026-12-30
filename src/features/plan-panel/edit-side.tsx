@@ -3,9 +3,11 @@
 import {
   AlarmClock,
   Camera,
+  Check,
   Clock,
   Copy,
   ExternalLink,
+  House,
   type LucideIcon,
   MapPin,
   Phone,
@@ -18,10 +20,10 @@ import {
   Users,
 } from "lucide-react";
 import Image from "next/image";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { shortClock } from "@/features/day-list/row-style";
-import { removePlan } from "@/features/itinerary/actions";
+import { deleteActivity, removePlan } from "@/features/itinerary/actions";
 import {
   ACTIVITY_CATEGORIES,
   ACTIVITY_CATEGORY_VALUES,
@@ -39,6 +41,7 @@ import type { OwnPhoto } from "@/features/photos/use-photo";
 import type { KnownPlace } from "@/features/places/known";
 import { FillFrom } from "@/features/still-open/fill-from";
 import { fillPlan, saysOf } from "@/features/still-open/fill-plan";
+import { addWayBack } from "@/features/travel/actions";
 import {
   modeOf,
   TRAVEL_MODE_VALUES,
@@ -46,6 +49,7 @@ import {
 } from "@/features/travel/modes";
 import { spareAt } from "@/features/travel/spare";
 import { formatDrive, journeyWords } from "@/features/travel/timing";
+import { wayBackTitle } from "@/features/travel/way-back-title";
 import { afterTap, goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import {
@@ -178,6 +182,12 @@ export function EditSide({
     .filter(({ outfit }) => plan.worn.includes(outfit.id))
     .map(({ outfit }) => lookName(outfit, activity));
 
+  // Nobody writes a plan for it, and with more to come that day it is worth
+  // one of its own. At the day's end it stands there by itself.
+  const wayBack =
+    plan.back !== null &&
+    !plan.back.ends &&
+    wayBackTitle(activity, plan.back.way.to);
   const readyFor = timing?.leaveBy ?? activity.start_time?.slice(0, 5);
   const toAdd: { label: string; icon: LucideIcon; to: () => void }[] = [
     !photo.shown && {
@@ -227,6 +237,24 @@ export function EditSide({
           );
         },
       },
+    wayBack && {
+      label: "The way back",
+      icon: House,
+      to: () => {
+        let added: string | null = null;
+        setUnfolded(false);
+        run(
+          `Added “${wayBack}” after it`,
+          async () => {
+            added = await addWayBack(trip.spaceKey, activity.id);
+            return added !== null;
+          },
+          async () => {
+            if (added) await deleteActivity(trip.spaceKey, added);
+          },
+        );
+      },
+    },
     !someGo &&
       trip.people.length > 1 && {
         label: "Who’s going",
@@ -719,29 +747,44 @@ export function WhoPart({
   trip,
 }: Pick<Part, "plan" | "activity" | "trip">) {
   const { change } = useEdits();
+  const [isLast, setLast] = useState(false);
+  const id = useId();
   const said = saidGoers(trip.people)(activity);
   return (
     // biome-ignore lint/a11y/useSemanticElements: these are buttons, not fields
-    <div role="group" aria-label="Who’s going" className="flex flex-wrap gap-2">
-      {trip.people.map((person) => {
-        return (
-          <Pick
-            key={person.id}
-            on={goesTo(said, person.id)}
-            onClick={() => {
-              const goers = afterTap(
-                activity,
-                trip.people,
-                goersOfPlan(plan, trip),
-                person.id,
-              );
-              if (goers !== undefined) change({ goers });
-            }}
-          >
-            {person.name}
-          </Pick>
-        );
-      })}
+    <div role="group" aria-labelledby={id}>
+      <h3 id={id} className="mb-2 text-[15px] font-bold">
+        Who’s going?
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        {trip.people.map((person) => {
+          const on = goesTo(said, person.id);
+          return (
+            <Pick
+              key={person.id}
+              on={on}
+              icon={on ? Check : undefined}
+              onClick={() => {
+                const goers = afterTap(
+                  activity,
+                  trip.people,
+                  goersOfPlan(plan, trip),
+                  person.id,
+                );
+                setLast(goers === undefined);
+                if (goers !== undefined) change({ goers });
+              }}
+            >
+              {person.name}
+            </Pick>
+          );
+        })}
+      </div>
+      {isLast && (
+        <output className="mt-2.5 block text-[15px] font-semibold">
+          Someone has to go. If nobody does, skip or delete the plan.
+        </output>
+      )}
     </div>
   );
 }

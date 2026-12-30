@@ -102,14 +102,15 @@ const THINGS_BY_REASON: Thing[] = [
     level: 1,
     name: "Waterproof gloves",
     also: ["ski gloves", "snow gloves", "ski mittens", "mittens"],
-    when: (trip) => trip.plan("snow"),
+    when: (trip) => trip.plan("snow") ?? trip.doing("winter"),
   },
   {
     level: 1,
     name: "Gloves",
     also: ["mittens"],
     // Playing in the snow takes the waterproof ones, which do for both.
-    when: (trip) => (trip.plan("snow") ? null : trip.freezing),
+    when: (trip) =>
+      trip.plan("snow") || trip.doing("winter") ? null : trip.freezing,
   },
   {
     level: 1,
@@ -261,7 +262,8 @@ const THINGS_BY_REASON: Thing[] = [
     level: 1,
     name: "Snow pants",
     also: ["ski pants", "bibs", "snowsuit", "ski suit"],
-    when: (trip) => trip.plan("ski", "snowboard", "sled"),
+    when: (trip) =>
+      trip.plan("ski", "snowboard", "sled") ?? trip.doing("winter"),
   },
   {
     level: 2,
