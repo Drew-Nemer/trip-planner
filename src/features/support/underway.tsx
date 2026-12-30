@@ -1,9 +1,13 @@
+import { useSyncExternalStore } from "react";
+
 /**
  * What is on its way right now. Reading the page again in the middle of it
  * would throw away what has already come in, and on a weak signal the page
  * would then never open.
  */
 const underway = { taps: 0, saves: 0, readings: 0, copies: 0 };
+
+const listeners = new Set<() => void>();
 
 const isAny = () => Object.values(underway).some((count) => count > 0);
 
@@ -17,6 +21,7 @@ export function begin(what: keyof typeof underway) {
     const before = isAny();
     underway[what] += by;
     if (isAny() !== before) tellWorker({ type: "wait", waiting: !before });
+    for (const notify of listeners) notify();
   };
   count(1);
   let ended = false;
@@ -63,6 +68,21 @@ export const isOutline = () =>
     (mark) =>
       !mark.parentElement?.closest('[hidden], [style*="display: none"]'),
   );
+
+/**
+ * Whether something that was just typed or tapped is still being sent.
+ * Loading a page in full would cut it off, and nobody would hear of it.
+ */
+export const isSaving = () => underway.saves > 0;
+
+const follow = (notify: () => void) => {
+  listeners.add(notify);
+  return () => void listeners.delete(notify);
+};
+
+/** The same, for a screen that has to follow it. */
+export const useSaving = () =>
+  useSyncExternalStore(follow, isSaving, () => false);
 
 /** Whether a page, a save or a new reading of the page is on its way. */
 export const isUnderway = () =>

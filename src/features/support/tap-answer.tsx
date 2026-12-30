@@ -8,7 +8,7 @@ import { copyShown, wasSlow } from "@/features/offline/shown-copy";
 import { cn } from "@/lib/utils";
 import { followGoing } from "./going";
 import { keptAs, savedAt, useSavedAt } from "./saved-copy";
-import { begin, isOutline, tellWorker } from "./underway";
+import { begin, isOutline, isSaving, tellWorker, useSaving } from "./underway";
 
 /** A page that opens sooner than this needs no answer of its own. */
 const AT_ONCE_MS = 150;
@@ -34,7 +34,8 @@ const LOOK_MS = 250;
  * there is, the wait goes on.
  *
  * On a weak signal nobody waits long: the saved copy opens by itself, and
- * then brings itself up to date.
+ * then brings itself up to date. But never while something is being saved:
+ * the copy is a page loaded in full, which would cut the save off.
  */
 export function TapAnswer() {
   const address = `${usePathname()}?${useSearchParams()}`;
@@ -45,6 +46,7 @@ export function TapAnswer() {
   const isComing = useComing(address);
   const waiting = going !== null || isComing;
   const wanted = going?.to ?? address;
+  const saving = useSaving();
   const saved = useSavedAt(waiting && wait === "slow" ? wanted : null);
 
   useEffect(() => {
@@ -103,7 +105,8 @@ export function TapAnswer() {
     let current = true;
     savedAt(wanted, { exactly: true }).then((at) => {
       // Without what was just saved it would look as if that were lost.
-      if (current && at && at.getTime() > lastSave()) openCopy(going);
+      if (!current || isSaving()) return;
+      if (at && at.getTime() > lastSave()) openCopy(going);
     });
     return () => {
       current = false;
@@ -125,8 +128,8 @@ export function TapAnswer() {
             "fixed inset-x-2.5 bottom-[calc(var(--frame-bottom)+0.625rem)] z-50 mx-auto flex min-h-14 max-w-md items-center justify-between gap-3 rounded-[1.25rem] py-1.5 pr-2 pl-4 text-[15px] font-semibold",
           )}
         >
-          Slow line
-          {saved && (
+          {saving ? "Slow line, still saving" : "Slow line"}
+          {saved && !saving && (
             <button
               type="button"
               onClick={() => openCopy(going)}
