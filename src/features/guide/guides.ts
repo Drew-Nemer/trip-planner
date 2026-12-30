@@ -551,13 +551,13 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "path",
-        title: "Tap what you want to see",
-        body: "A picture opens its plan, and the suitcase opens Packing. Tap Outfit to change what you’re wearing.",
+        title: "Tap a plan to open it",
+        body: "On a phone, slide the pictures at the bottom: the name at the top and what you’re wearing go with the one in the middle. Tap Outfit to change clothes.",
       },
       {
         area: "path",
-        title: "See what’s left to do",
-        body: "When something is, a card at the bottom says so. The black button does it, and the one beside it puts it off. On a phone, swiping right or left does the same.",
+        title: "See what can’t wait",
+        body: "When it’s time to leave or to check in, a card at the bottom says so. The black button does it, and the one beside it puts it off.",
       },
     ],
   },

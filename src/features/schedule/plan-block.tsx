@@ -51,6 +51,8 @@ const SIZES = {
 const FOR_TWO = 84;
 /** In a plan narrower than this the name needs its edges too. */
 const NARROW = { below: 90, pad: 3 };
+/** Lines that would touch the edges of a low plan stand closer together. */
+const FULL = { air: 4, leading: 1.1 };
 
 /** The building, or the face of the only one who goes. */
 export function PlanMark({
@@ -166,6 +168,8 @@ export function PlanBlock({
           "--room": room > 0 ? `${room}px` : undefined,
           "--name": `${name.size}px`,
           "--lines": name.lines,
+          "--leading":
+            name.height > height - FULL.air ? FULL.leading : undefined,
           "--figure":
             half !== null
               ? `${sizes.halfFigure}px`

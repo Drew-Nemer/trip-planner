@@ -117,7 +117,7 @@ export function shelvesFor({
       const place = placeInDay(outfit);
       // Its shelf already says the day, which is all it could be called by.
       const name =
-        outfit.own_name ?? (outfit.pieces.length ? outfit.name : "New look");
+        outfit.own_name ?? (outfit.pieces.length ? outfit.name : "New outfit");
       put(outfit.day, { name, place, plan: null, outfit });
     }
   }
@@ -136,8 +136,8 @@ export function shelvesFor({
 }
 
 /**
- * What the wardrobe holds, each look once: "5 looks, 1 to choose", or
- * "6 looks to choose" while there is none. A look that was started and has
+ * What the wardrobe holds, each look once: "5 outfits, 1 to choose", or
+ * "6 outfits to choose" while there is none. A look that was started and has
  * nothing on yet is still to choose. Next to a day there is only room for the
  * half that matters.
  */
@@ -150,11 +150,12 @@ export function countLooks(shelves: Shelf[], short = false): string {
   const bare = worn.length - looks;
   const missing = bare + standing.filter(({ outfit }) => !outfit).length;
   const toChoose = missing > 0 && `${missing} to choose`;
-  const count = (some: number) => `${some} ${some === 1 ? "look" : "looks"}`;
+  const count = (some: number) =>
+    `${some} ${some === 1 ? "outfit" : "outfits"}`;
   if (short && toChoose) return toChoose;
   if (looks > 0) return [count(looks), toChoose].filter(Boolean).join(", ");
   // One phrase: beside the faces a phone has no room for both halves.
-  return toChoose ? `${count(missing)} to choose` : "No looks yet";
+  return toChoose ? `${count(missing)} to choose` : "No outfits yet";
 }
 
 /**

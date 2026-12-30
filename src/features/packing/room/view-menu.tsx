@@ -84,7 +84,7 @@ export function ViewMenu({
       : [
           {
             value: "looks" as const,
-            label: "By look",
+            label: "By outfit",
             picture: lookPicture(),
           },
         ]),

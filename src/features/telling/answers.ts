@@ -178,7 +178,7 @@ function worn(what: string | undefined, facts: Facts): string {
     return target.view && on.length > 0 ? [{ view: target.view, on }] : [];
   });
   if (dressed.length === 0) {
-    return `No look for ${what?.replace(/^(?:my|our) /i, "the ") ?? "that day"} yet.`;
+    return `No outfit for ${what?.replace(/^(?:my|our) /i, "the ") ?? "that day"} yet.`;
   }
   const isOfTwo = new Set(dressed.map(({ view }) => view.person_id)).size > 1;
   return inLines(dressed, ({ view, on }) => {

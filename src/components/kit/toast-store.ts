@@ -10,9 +10,14 @@ export type ToastAction = {
 
 export type ToastOptions = {
   action?: ToastAction;
+  /** A second button before it, such as "Edit" for what was just packed. */
+  more?: ToastAction;
   /** `problem` is for something that did not work, such as a failed save. */
   tone?: "plain" | "problem";
-  /** How long it stays, in milliseconds. */
+  /**
+   * How long it stays, in milliseconds. With something to press that counts
+   * from the next tap elsewhere: until then it waits.
+   */
   duration?: number;
 };
 
@@ -21,12 +26,15 @@ export type ToastItem = {
   text: string;
   tone: "plain" | "problem";
   duration: number;
+  /** It has something to press, and nothing else was tapped since it came. */
+  isWaiting: boolean;
   action?: ToastAction;
+  more?: ToastAction;
 };
 
-/** Long enough to read a short line. */
+/** Long enough to read a short line, or to come back to its Undo. */
 export const TOAST_MS = 4000;
-/** Longer when there is something to press, and it waits under a pointer. */
+/** For a long line. Also how quickly the same thing again adds to a notice. */
 export const TOAST_WITH_ACTION_MS = 10_000;
 
 let current: ToastItem | null = null;
@@ -35,15 +43,21 @@ let isPast = false;
 let lastId = 0;
 const listeners = new Set<() => void>();
 
-function set(next: ToastItem | null) {
+function show(next: ToastItem | null) {
   current = next;
-  isPast = false;
   for (const listener of listeners) listener();
+}
+
+function set(next: ToastItem | null) {
+  isPast = false;
+  show(next);
 }
 
 /**
  * Shows a notice. Only one shows at a time: a new one takes the place of
- * the one before, so notices never pile up over the page.
+ * the one before, so notices never pile up over the page. One with something
+ * to press stays until people have gone on to something else: whoever is called
+ * away for a minute still finds the Undo.
  *
  *     toast("Passport moved to Carry-on", {
  *       action: { label: "Undo", onClick: () => moveBack() },
@@ -55,19 +69,24 @@ export function toast(text: string, options: ToastOptions = {}): number {
     id: lastId,
     text,
     tone: options.tone ?? "plain",
-    duration:
-      options.duration ?? (options.action ? TOAST_WITH_ACTION_MS : TOAST_MS),
+    duration: options.duration ?? TOAST_MS,
+    isWaiting: options.action !== undefined,
     action: options.action,
+    more: options.more,
   });
   return lastId;
 }
 
-let gathered: { id: number; kind: string; undos: (() => unknown)[] } | null =
-  null;
+let gathered: {
+  id: number;
+  kind: string;
+  undos: (() => unknown)[];
+  at: number;
+} | null = null;
 
 /**
  * Says what was just done and offers Undo. Doing the same kind of thing again
- * while the notice is up adds to it, so one Undo takes back all that it names:
+ * right after adds to it, so one Undo takes back all that the notice names:
  *
  *     toastUndo({
  *       kind: "packed",
@@ -85,8 +104,14 @@ export function toastUndo({
   words: (count: number) => string;
   undo: () => unknown;
 }) {
-  const isMore = gathered?.kind === kind && gathered.id === current?.id;
-  const undos = [...(isMore && gathered ? gathered.undos : []), undo];
+  const now = Date.now();
+  const before =
+    gathered?.kind === kind &&
+    gathered.id === current?.id &&
+    now - gathered.at < TOAST_WITH_ACTION_MS
+      ? gathered.undos
+      : [];
+  const undos = [...before, undo];
   const id = toast(words(undos.length), {
     action: {
       label: "Undo",
@@ -94,7 +119,7 @@ export function toastUndo({
       onClick: () => Promise.all(undos.toReversed().map((back) => back())),
     },
   });
-  gathered = { id, kind, undos };
+  gathered = { id, kind, undos, at: now };
 }
 
 /** Takes the notice away. With an id, only if that one is still showing. */
@@ -104,9 +129,14 @@ export function dismissToast(id?: number) {
   set(null);
 }
 
-/** Something else on the page was tapped or typed in. */
+/** Something else on the page is being tapped or typed in. */
 export function wentOn() {
   isPast = true;
+}
+
+/** That tap is done, and was no scrolling: the notice has waited long enough. */
+export function stopWaiting() {
+  if (current?.isWaiting) show({ ...current, isWaiting: false });
 }
 
 /**

@@ -302,8 +302,43 @@ button.stop:active {
   right: calc(100% + 8px);
   transform: translateY(-50%);
 }
+.toPackMark {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  left: -7px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--to-pack-tag, var(--hot));
+  color: var(--to-pack-ink, #fff);
+}
+.toPackMark svg {
+  width: 13px;
+  height: 13px;
+}
+.word {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% - 4px);
+  left: 50%;
+  max-width: calc(100% + 18px);
+  padding: 0 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.94);
+  color: var(--foreground);
+  font-size: var(--word, 11.5px);
+  line-height: 1.35;
+  font-weight: 800;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
 /* In the hand only the piece itself travels, not the words about it. */
-[data-in-hand] .toPack {
+[data-in-hand] :is(.toPack, .toPackMark, .word) {
   display: none;
 }
 

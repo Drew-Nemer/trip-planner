@@ -1,0 +1,160 @@
+/* The day's plans on one card right above the menu. As high as `--row` in
+   `days.module.css` says, so her feet stand clear of it. */
+.row {
+  --cell: 7.375rem;
+  position: absolute;
+  z-index: 7;
+  right: 0;
+  bottom: calc(var(--frame-bottom) + 10px);
+  left: 0;
+  width: min(100% - 20px, 40rem);
+  height: var(--row);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 24px;
+}
+.rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin: 0;
+  /* The first and the last one reach the middle too. */
+  padding: 0 calc(50% - var(--cell) / 2);
+  list-style: none;
+}
+.rail[data-slides] {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.rail > li {
+  flex: none;
+  width: var(--cell);
+  scroll-snap-align: center;
+}
+/* So the last one has the same room beside it as the first. */
+.rail::after {
+  content: "";
+  flex: none;
+  width: 0.02px;
+}
+
+.plan {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: 100%;
+  height: calc(var(--row) - 1rem);
+  padding: 0 0.3125rem;
+  text-align: center;
+  cursor: pointer;
+}
+.picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 6rem;
+  aspect-ratio: var(--picture, 10 / 6);
+  margin: 5px 0 9px;
+  overflow: hidden;
+  border-radius: 13px;
+}
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.picture svg {
+  width: 40%;
+  height: auto;
+}
+.plan[aria-current] .picture {
+  outline: 2.5px solid var(--foreground);
+  outline-offset: 2.5px;
+}
+.plan[data-maybe] .picture {
+  outline: 1.5px dashed #a58f70;
+  outline-offset: 1.5px;
+}
+.plan[data-maybe][aria-current] .picture {
+  outline: 2.5px dashed var(--foreground);
+}
+/* Behind her, or called off. In front it has its color back. */
+.plan[data-over]:not([aria-current]) .picture {
+  opacity: 0.5;
+  filter: saturate(0.55);
+}
+.plan[data-off] .picture {
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+.time {
+  color: #4a4a55;
+  font-size: 0.78125rem;
+  line-height: 1.0625rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 10 5 3;
+  text-wrap: balance;
+}
+.plan[aria-current] .name {
+  font-weight: 800;
+}
+.toPack {
+  color: #a3190f;
+  font-size: 0.78125rem;
+  line-height: 1.125rem;
+  font-weight: 800;
+}
+
+/* A day with nothing decided yet: a place for a plan. */
+.add {
+  border: 1.5px dashed #a58f70;
+  background: rgb(253 250 244 / 0.8);
+}
+.add svg {
+  width: 1.5rem;
+}
+
+/* The zoom buttons stand at the right here, one above the other. */
+@media (max-width: 349px) {
+  .row {
+    width: calc(100% - 74px);
+    margin-left: 10px;
+  }
+}
+/* On its side, a phone has room for the words alone. */
+@media (max-height: 499.9px) {
+  .picture {
+    display: none;
+  }
+  .plan[aria-current] .name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+}
+/* A computer has the plans on the path itself. */
+@media (min-width: 900px) {
+  .row {
+    display: none;
+  }
+}

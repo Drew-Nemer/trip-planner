@@ -212,7 +212,8 @@ export function readCalendar({
         key: outfit.id,
         day,
         at: placeInDay(outfit),
-        name: outfit.own_name ?? (isDressed(outfit) ? outfit.name : "New look"),
+        name:
+          outfit.own_name ?? (isDressed(outfit) ? outfit.name : "New outfit"),
       }));
     const stay = staying.findLast(
       ({ status }) => status !== "idea" && status !== "skipped",

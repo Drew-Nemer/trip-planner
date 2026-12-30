@@ -398,7 +398,7 @@ function byLook(
       ),
     block(
       "none",
-      links.outfits.length > 0 ? "Not in a look" : "All of it",
+      links.outfits.length > 0 ? "Not in an outfit" : "All of it",
       rest,
     ),
   ].filter(({ sections }) => sections[0].items.length > 0);

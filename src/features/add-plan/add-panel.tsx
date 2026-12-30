@@ -112,7 +112,7 @@ const IS_FULL = "That’s a lot at once. Tap Next, and then go on.";
 /** What brings back the four kinds while there are words in the line. */
 const NOT_THAT: Record<Adds, string> = {
   plan: "Not a plan?",
-  look: "Not a look?",
+  look: "Not an outfit?",
   pack: "Not to pack?",
   todo: "Not a to-do?",
 };

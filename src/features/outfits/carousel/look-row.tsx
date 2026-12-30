@@ -50,7 +50,7 @@ export function LookRow({
   }, [current, slides]);
 
   return (
-    <nav aria-label="All looks" className={cn(frost("bar"), styles.row)}>
+    <nav aria-label="All outfits" className={cn(frost("bar"), styles.row)}>
       <ol ref={track} className={styles.track}>
         {byDay(slides).map(({ day, looks }) => (
           <li key={day ?? "none"} className={styles.day}>
