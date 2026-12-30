@@ -73,11 +73,8 @@ export function TripListShape() {
   );
 }
 
-/** Where the tickets usually lie: two days, with the next one the largest. */
-const TICKETS = {
-  today: ["min-h-37.5 md:row-span-2", "min-h-17.5", "min-h-17.5"],
-  tomorrow: ["min-h-17.5"],
-};
+/** Where the tickets usually lie: how many on each of two days. */
+const TICKETS = { today: 3, tomorrow: 1 };
 
 /** The bookings on their way: blank tickets on the trip's own scenery. */
 export function BookingsShape() {
@@ -101,11 +98,11 @@ export function BookingsShape() {
           >
             <div className={`mt-2.5 h-5 w-10 ${BLOCK}`} />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[repeat(2,minmax(0,22.125rem))] md:gap-x-3">
-              {tickets.map((size, at) => (
+              {Array.from({ length: tickets }, (_, at) => (
                 <TicketPaper
                   key={`${day}-${at + 1}`}
                   stub={null}
-                  className={size}
+                  className="min-h-17.5"
                 >
                   <span className="flex-1" />
                 </TicketPaper>

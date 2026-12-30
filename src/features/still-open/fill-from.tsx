@@ -113,7 +113,9 @@ export function FillFrom({
             className={WAY}
             onClick={() =>
               startLeaving(async () => {
-                await saved(() => checkGmail(spaceKey, tripId, plan.id));
+                await saved(() =>
+                  checkGmail(spaceKey, tripId, { planId: plan.id }),
+                );
               })
             }
           >

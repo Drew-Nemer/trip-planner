@@ -22,14 +22,26 @@ export function bookingName(plan: Pick<Activity, "title" | "category">) {
 
 const weekday = (day: string) => formatWeekday(day).slice(0, 3);
 
+/**
+ * "Table for 2", "3 adults": the words that say how many it is for. "Booked
+ * for 2 nights" and "reservation for 7:30" say how long and when.
+ */
+const FOR_HOW_MANY =
+  /\b(?:(?:table|party|reservation|seats|tickets|booked) (?:for|of) (\d{1,2})(?!\d|[:.]\d|(?: |-)?(?:am|pm|nights?|days?|hours?|minutes?|o[’']clock)\b)(?: (?:people|guests|adults|persons))?|(\d{1,2}) (?:people|guests|adults|tickets))\b/i;
+
 /** How many it is for, where the note says so: "Table for 2", "3 adults". */
 export function partySize(notes: string | null): number | null {
-  const [, after, before] =
-    /\b(?:(?:table|party|reservation|seats|tickets|booked) (?:for|of) (\d{1,2})|(\d{1,2}) (?:people|guests|adults|tickets))\b/i.exec(
-      notes ?? "",
-    ) ?? [];
+  const [, after, before] = FOR_HOW_MANY.exec(notes ?? "") ?? [];
   const size = Number(after ?? before);
   return size > 0 ? size : null;
+}
+
+/** A line without how many it is for, where it begins with that. */
+export function withoutSize(line: string): string {
+  const said = FOR_HOW_MANY.exec(line);
+  if (said?.index !== 0) return line;
+  const rest = line.slice(said[0].length).replace(/^[\s,;:.·-]+/, "");
+  return rest && capital(rest);
 }
 
 /** The last day of a journey: the next one when it runs through the night. */
@@ -80,30 +92,6 @@ export function ticketLine(plan: Activity, now: Now | null): string | null {
   return `${formatTime(start)}${size ? ` for ${size}` : ""}`;
 }
 
-/** One end of a journey: "8:10 AM", and where that is or what happens. */
-export type JourneyEnd = { at: string; label: string };
-
-/**
- * Leaving and arriving, for a journey with both times. Where it runs from and
- * to is only said when the title or the note does: "JFK to BTV".
- */
-export function journeyEnds(plan: Activity): [JourneyEnd, JourneyEnd] | null {
-  const { start_time: start, end_time: end } = plan;
-  if (plan.category !== "travel" || !start || !end) return null;
-  const [, from, to] =
-    /\bfrom (\S.*?) to (\S.*)$/i.exec(plan.title) ??
-    /(?:· |^(?=[A-Z]{3} to [A-Z]{3}\b))([^·\n]{2,30}?) to ([^·\n]{2,30})$/m.exec(
-      plan.notes ?? "",
-    ) ??
-    [];
-  const last = arrivalDay(plan);
-  const on = last > plan.day ? `, ${weekday(last)}` : "";
-  return [
-    { at: formatTime(start), label: from ?? "Leaves" },
-    { at: formatTime(end), label: `${to ?? "Arrives"}${on}` },
-  ];
-}
-
 /** "Today", "Tonight", "Tomorrow", or "Sat, Jun 12". */
 function dayWord(day: string, time: string | null, today: string | null) {
   if (day === today) return time && time >= "18:00" ? "Tonight" : "Today";
@@ -111,19 +99,34 @@ function dayWord(day: string, time: string | null, today: string | null) {
   return formatShortDay(day);
 }
 
-/** The moment it is next needed, for an opened ticket: "Tonight, 10:15 PM". */
+/**
+ * The moment it is next needed, for an opened ticket, and for how many:
+ * "Tonight, 10:15 PM, for 2". Without an hour it is the part of the day.
+ */
 export function momentLine(plan: Activity, now: Now | null): string {
   const today = now?.today ?? null;
-  const at = (day: string, time: string | null) =>
-    [dayWord(day, time, today), time && formatTime(time)]
+  const size = partySize(plan.notes);
+  const at = (day: string, time: string | null, rest: (string | null)[]) =>
+    [dayWord(day, time, today), time && formatTime(time), ...rest]
       .filter(Boolean)
       .join(", ");
-  if (plan.category !== "lodging") return at(plan.day, plan.start_time);
+  const forSize = size ? `for ${size}` : null;
+  if (plan.category !== "lodging") {
+    const part = partOfDay(plan)?.toLowerCase() ?? null;
+    return at(plan.day, plan.start_time, [part, forSize]);
+  }
   const lower = (text: string) => text.replace(/^To/, "to");
   return hasBegun(plan, now) && plan.end_day
-    ? `Check out ${lower(at(plan.end_day, plan.end_time))}`
-    : `Check in ${lower(at(plan.day, plan.start_time))}`;
+    ? `Check out ${lower(at(plan.end_day, plan.end_time, []))}`
+    : `Check in ${lower(at(plan.day, plan.start_time, [forSize]))}`;
 }
+
+/** The street and the town. What the post needs is not for the way there. */
+const withoutZip = (place: string) =>
+  place.replace(
+    /(,[^,]*), [A-Z]{2} \d{5}(?:-\d{4})?(?:, (?:USA|United States))?$/,
+    "$1",
+  );
 
 /**
  * Where it is and when it ends, under that moment: "1200 Front Street, until
@@ -139,7 +142,7 @@ export function placeLine(plan: Activity, now: Now | null): string | null {
   // A stay that has begun leads with its check-out already.
   const said = category === "lodging" && hasBegun(plan, now);
   const line = [
-    plan.location?.trim(),
+    plan.location && withoutZip(plan.location.trim()),
     ends && !said && `${travel ? "arrives" : "until"} ${ends}`,
   ]
     .filter(Boolean)
@@ -189,8 +192,8 @@ export function seatLine(notes: string | null): string | null {
 }
 
 /**
- * A journey's title in two parts, so that a large ticket can lead with where
- * it goes: "Flight to " and "Seattle". The picture beside it says the rest.
+ * A journey's title in two parts: "Flight to " and "Seattle". With seats
+ * beside it only the first is shown.
  */
 export function whereTo(
   plan: Pick<Activity, "title" | "category">,
@@ -229,16 +232,4 @@ function chunks(text: string): string[] {
     at += size;
     return text.slice(at - size, at);
   });
-}
-
-/**
- * A booking number short enough to read off the end of a ticket, a line for
- * each group. Null for a longer one, which needs the ticket opened.
- */
-export function stubLines(code: string | null): string[] | null {
-  if (!code?.trim()) return null;
-  const groups = numberGroups(code);
-  return groups.length <= 3 && groups.every(({ length }) => length <= 6)
-    ? groups
-    : null;
 }

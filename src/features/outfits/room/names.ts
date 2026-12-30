@@ -1,5 +1,6 @@
+import { brandSlot } from "../croquis/brands";
 import { COLORS } from "../croquis/croquis";
-import type { Slot } from "../garments";
+import { type Slot, slotByName } from "../garments";
 
 /** What the empty hanger on each part's rail says. */
 export const NONE: Record<Slot, string> = {
@@ -60,16 +61,31 @@ export function wordFor(name: string): string {
   return title(says ? before : last);
 }
 
+/** What a piece is called whose own name doesn't say what it is. */
+const PART: Partial<Record<Slot, string>> = {
+  layer: "Coat",
+  dress: "Dress",
+  top: "Top",
+  bottom: "Bottoms",
+  shoes: "Shoes",
+  bag: "Bag",
+};
+
 /**
  * What each piece on her is, in one word: "Coat", "Boots". Two of one kind go
- * by what sets them apart instead.
+ * by what sets them apart instead, and one with a name of its own by that:
+ * "Lucky one", or "Dress" where it is too long.
  */
 export function kindNames(
-  pieces: { id: string; name: string }[],
+  pieces: { id: string; name: string; slot: Slot }[],
 ): Map<string, string> {
-  const kinds = pieces.map(({ name }) => {
+  const kinds = pieces.map(({ name, slot }) => {
     const words = name.match(/[\p{L}\d’'-]+/gu) ?? [name];
     const kind = words.findLast((word) => !isColor(word.toLowerCase()));
+    if (kind && !slotByName(kind) && !brandSlot(kind)) {
+      if (name.length <= ROOM) return title(name);
+      if (PART[slot]) return PART[slot];
+    }
     return title((kind ?? words[words.length - 1]).toLowerCase());
   });
   const short = shortNames(pieces);

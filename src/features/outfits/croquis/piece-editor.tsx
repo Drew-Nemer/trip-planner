@@ -2,7 +2,8 @@
 
 /**
  * Changing a piece by tapping: its picture on top, a tab for each part of it,
- * and the choices drawn as the piece itself would look.
+ * and the choices drawn as the piece itself would look. `usePiece` holds what
+ * it is by now, so that the panel's title can change its name too.
  *
  * The layout and the value-and-onChange shape are adapted from
  * avatars-customizer (github.com/schoolhouse-world/avatars-customizer),
@@ -19,10 +20,11 @@ import {
   type Detail,
   detailsFor,
   lookWith,
+  readChanges,
   summaryOf,
 } from "./details";
 import { LookPicture, Swatch } from "./piece-picture";
-import { type Restyled, restyled, withDetail } from "./restyle";
+import { calledNow, type Restyled, restyled, withDetail } from "./restyle";
 
 /** The order the tabs come in; anything not named here follows. */
 const ORDER = [
@@ -66,7 +68,8 @@ function tabsFor(look: Look): { key: string; label: string; of: Detail[] }[] {
   ];
 }
 
-export function PieceEditor({
+/** A piece while it is being changed, with the way back. */
+export function usePiece({
   name,
   slot,
   changes,
@@ -76,52 +79,68 @@ export function PieceEditor({
   slot: CroquisSlot;
   /** What was changed before, as kept with the piece. */
   changes: unknown;
-  /** Called after every tap; the name follows what the piece now looks like. */
+  /** Called after every change; the name follows what the piece looks like. */
   onChange: (piece: Restyled) => void;
 }) {
-  const [look, setLook] = useState(() => lookWith(name, slot, changes));
-  const [before, setBefore] = useState<Look[]>([]);
-  const [tab, setTab] = useState<string | null>(null);
-  if (!look) return null;
+  const [now, setNow] = useState<Restyled>(() => ({
+    name,
+    look: readChanges(changes),
+  }));
+  const [before, setBefore] = useState<Restyled[]>([]);
+  const look = lookWith(now.name, slot, now.look);
 
-  const show = (next: Look) => {
-    setLook(next);
-    onChange(restyled(next, slot));
+  const show = (next: Restyled, back: Restyled[]) => {
+    setBefore(back);
+    setNow(next);
+    onChange(next);
   };
-  const pick = (key: string, value: string) => {
-    const next = withDetail(look, slot, key, value);
-    if (next === look) return;
-    setBefore([...before, look]);
-    show(next);
+  return {
+    name: now.name,
+    look,
+    steps: before.length,
+    pick: (key: string, value: string) => {
+      if (!look) return;
+      const next = withDetail(look, slot, key, value);
+      if (next !== look) show(restyled(next, slot), [...before, now]);
+    },
+    /** Under a name someone typed. No name typed leaves it as it was. */
+    call: (typed: string) => {
+      const next = typed.trim();
+      if (!next || next === now.name) return;
+      show(calledNow({ ...now, slot }, next), [...before, now]);
+    },
+    undo: () => {
+      const last = before.at(-1);
+      if (last) show(last, before.slice(0, -1));
+    },
+    startOver: () => {
+      if (before.length > 0) show(before[0], []);
+    },
   };
-  const undo = () => {
-    const last = before.at(-1);
-    if (!last) return;
-    setBefore(before.slice(0, -1));
-    show(last);
-  };
+}
+
+export function PieceEditor({
+  look,
+  steps,
+  pick,
+  undo,
+  startOver,
+}: Pick<
+  ReturnType<typeof usePiece>,
+  "steps" | "pick" | "undo" | "startOver"
+> & { look: Look }) {
+  const [tab, setTab] = useState<string | null>(null);
 
   const tabs = tabsFor(look);
   const open = tabs.find((each) => each.key === tab) ?? tabs[0];
   const main = open.of[0];
 
-  /** A tap on the big picture steps to the next choice of the open tab. */
-  const step = () => {
-    const at = main.choices.findIndex((choice) => choice.value === main.value);
-    pick(main.key, main.choices[(at + 1) % main.choices.length].value);
-  };
-
   return (
     <div>
       <div className="flex items-center gap-4">
-        <button
-          type="button"
-          aria-label={`Next ${main.label.toLowerCase()}`}
-          className="press grid size-36 shrink-0 cursor-pointer place-items-center rounded-2xl bg-secondary"
-          onClick={step}
-        >
+        <div className="grid size-36 shrink-0 place-items-center rounded-2xl bg-secondary">
           <LookPicture look={look} size={124} label={look.name} />
-        </button>
+        </div>
         <div className="min-w-0 flex-1">
           <p aria-live="polite" className="text-sm leading-relaxed">
             {summaryOf(look)}
@@ -130,20 +149,13 @@ export function PieceEditor({
             <button
               type="button"
               className="tool press disabled:cursor-default disabled:opacity-35"
-              disabled={before.length === 0}
+              disabled={steps === 0}
               onClick={undo}
             >
               <Undo2 className="size-4" aria-hidden /> Undo
             </button>
-            {before.length > 1 && (
-              <button
-                type="button"
-                className="tool press"
-                onClick={() => {
-                  setBefore([]);
-                  show(before[0]);
-                }}
-              >
+            {steps > 1 && (
+              <button type="button" className="tool press" onClick={startOver}>
                 <RotateCcw className="size-4" aria-hidden /> Start over
               </button>
             )}
@@ -154,7 +166,7 @@ export function PieceEditor({
       <div
         role="tablist"
         aria-label="What to change"
-        className="-mx-5 mt-4 flex gap-1 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6"
+        className="-mx-3.5 mt-4 flex gap-1 overflow-x-auto px-3.5 pb-1 [scrollbar-width:none]"
       >
         {tabs.map(({ key, label }) => (
           <button

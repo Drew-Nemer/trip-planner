@@ -268,7 +268,10 @@ export function BagList({
 
   const isEmpty = everything.length === 0 && !typing.open;
   return (
-    <div className={styles.list} data-foot={selecting ? "picking" : "count"}>
+    <div
+      className={styles.list}
+      data-foot={selecting ? "picking" : typing.open ? "adding" : "count"}
+    >
       <RoomPicture bags={isEmpty} />
       {isEmpty ? (
         empty

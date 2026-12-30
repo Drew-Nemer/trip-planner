@@ -12,19 +12,28 @@ export function useFieldInSight(
   isOpen: boolean,
 ) {
   useEffect(() => {
-    const card = panel.current;
-    if (!card || !isOpen) return;
-    const sized = new ResizeObserver(() => {
-      const field = document.activeElement;
-      if (!card.contains(field) || !field?.matches("input, textarea")) return;
-      const { top, bottom } = field.getBoundingClientRect();
-      const edges = card.getBoundingClientRect();
-      const below = bottom + AIR - edges.bottom;
-      const above = edges.top + AIR - top;
-      if (below > 0) card.scrollTop += below;
-      else if (above > 0) card.scrollTop -= above;
-    });
-    sized.observe(card);
-    return () => sized.disconnect();
+    const seen = window.visualViewport;
+    if (!seen || !isOpen) return;
+    let frame = 0;
+    const show = () => {
+      cancelAnimationFrame(frame);
+      // The panel takes its new height first.
+      frame = requestAnimationFrame(() => {
+        const field = document.activeElement;
+        if (!panel.current?.contains(field)) return;
+        if (!field?.matches("input, textarea")) return;
+        const { top, bottom } = field.getBoundingClientRect();
+        const card = panel.current.getBoundingClientRect();
+        const below = bottom + AIR - card.bottom;
+        const above = card.top + AIR - top;
+        if (below > 0) panel.current.scrollTop += below;
+        else if (above > 0) panel.current.scrollTop -= above;
+      });
+    };
+    seen.addEventListener("resize", show);
+    return () => {
+      cancelAnimationFrame(frame);
+      seen.removeEventListener("resize", show);
+    };
   }, [panel, isOpen]);
 }

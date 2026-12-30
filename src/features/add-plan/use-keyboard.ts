@@ -1,13 +1,6 @@
 import { type RefObject, useEffect } from "react";
 
 /**
- * When it measures again after a change, in milliseconds. Opened from the Home
- * Screen, Safari tells of the keyboard before it knows how far it pushed the
- * page up, and says nothing once it does (WebKit bug 237851).
- */
-const AGAIN_AFTER = [60, 350];
-
-/**
  * Keeps a panel at the foot of the screen above the phone's keyboard, which
  * covers the page without making it any smaller. Sets `--keyboard` to what it
  * takes, `--seen` to the height above it, and `--in-view` to what of that is
@@ -36,30 +29,19 @@ export function useAboveKeyboard(
       const inView = seen.scale > 1.05 ? innerHeight : seen.height;
       style?.setProperty("--in-view", `${Math.round(inView)}px`);
     };
-    let later: number[] = [];
-    const settle = () => {
-      measure();
-      later.forEach(clearTimeout);
-      later = AGAIN_AFTER.map((after) => window.setTimeout(measure, after));
-    };
     measure();
-    window.addEventListener("resize", settle);
-    seen.addEventListener("resize", settle);
+    window.addEventListener("resize", measure);
+    seen.addEventListener("resize", measure);
     seen.addEventListener("scroll", measure);
     const sized = new ResizeObserver(([{ target }]) => {
       if (!(target instanceof HTMLElement)) return;
       target.style.setProperty("--panel-height", `${target.offsetHeight}px`);
     });
-    const card = panel.current;
-    if (card) sized.observe(card);
-    // From one field to the next the page can move under an open keyboard.
-    card?.addEventListener("focusin", settle);
+    if (panel.current) sized.observe(panel.current);
     return () => {
       sized.disconnect();
-      later.forEach(clearTimeout);
-      card?.removeEventListener("focusin", settle);
-      window.removeEventListener("resize", settle);
-      seen.removeEventListener("resize", settle);
+      window.removeEventListener("resize", measure);
+      seen.removeEventListener("resize", measure);
       seen.removeEventListener("scroll", measure);
     };
   }, [panel, isOpen]);
