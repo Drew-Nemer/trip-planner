@@ -1,0 +1,59 @@
+# Does the app understand what it is told?
+
+`telling/` holds 52 made-up sentences, said the way people dictate a trip, and
+what should come of each. A run scores them against marks that were set before
+the first run (`telling/gates.ts`). A missed mark is reported, never moved.
+
+```sh
+npm run eval                                 # the fixed rules, on this computer
+ANSWERS=preview-1,preview-2 npm run eval     # and the AI, from kept answers
+REPORT=report.md FULL=1 npm run eval         # into a file, with what came out
+EVAL_SRC=/path/to/other/src npm run eval     # another version of the app
+```
+
+The checks on GitHub don't run it: a low score is something to work on, not a
+broken build.
+
+## What is compared
+
+- **Rules alone**: the app without any AI.
+- **As in the app**: `isTelling` decides on the phone first. A line it takes for
+  one plain plan is that plan, and the AI never sees it.
+- **The AI for every line**: what it would be if the AI read all of them.
+
+## Rules for the sentences
+
+- All made up. This repository is public, so nobody's real words, places or
+  dates go in, and neither does the link of a household.
+- Nobody tunes the reader on them. A fault gets a sister with other words in
+  the reader's own tests, or the score stops meaning anything.
+
+## Fetching answers of the AI
+
+Kept answers are in `telling/answers/<name>.json`, as
+`{ "<id>": { "told": …, "ms": 900 } }`. They come from the server action `hear`,
+which reads a sentence and saves nothing. Use the preview with a made-up
+household and two trips from March 5 to 8, 2027: an empty one, and one with the
+plans in `telling.eval.ts` for the cases with `hasPlans`. Only the names, days,
+hours and notes that are scored are kept.
+
+The model doesn't answer the same way twice, so fetch two runs.
+
+## Results
+
+December 30, 2026. Whole sentences right, with the mark at 80%:
+
+| | Rules alone | As in the app | The AI for every line |
+|---|---|---|---|
+| Live that day (0132e83), 28 sentences | 5 | 8 | 13 |
+| Next version (3617583), the same 28, two runs | 11 | 14 and 15 | 21 and 22 |
+| Next version, all 52, two runs | 25 | 28 and 29 | 37 and 38 |
+
+The live version was asked in a trip that had other plans. Sentences that ran
+into those, or that are about a Monday, were left out.
+
+After the first run, some of the sentences for one plan at a time were replaced,
+and some expected answers corrected for every way alike: photos taken on the way
+may stand in the note, "Get ready" is a name, a wine tasting may count as food,
+and a trolley ride may be named after where it goes. The marks stayed as they
+were.

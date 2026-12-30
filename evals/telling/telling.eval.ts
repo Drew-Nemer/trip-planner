@@ -1,0 +1,213 @@
+/**
+ * How well the app understands what it is told. Run it with
+ *
+ *   npm run eval                         the rules alone, on this computer
+ *   ANSWERS=<name> npm run eval          and the real AI, from answers/<name>.json
+ *
+ * See ../README.md for how the answers of the real app are fetched.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { readDraft } from "@/features/add-plan/draft";
+import { plan } from "@/features/itinerary/test-plans";
+import { withAnswers } from "@/features/telling/answers";
+import { isTelling, readTold } from "@/features/telling/by-rules";
+import type { Facts } from "@/features/telling/facts";
+import { asLine } from "@/features/telling/spoken";
+import type { Told } from "@/features/telling/steps";
+import { thing } from "@/features/telling/test-trip";
+import { workOut } from "@/features/telling/work-out";
+import { CASES, type Case, DAYS, GROUPS } from "./cases";
+import { GATES, type Gate } from "./gates";
+import { type Got, gotFrom, planGot } from "./outcome";
+import { type Mark, marksFor } from "./score";
+
+vi.mock("server-only", () => ({}));
+
+const ANN = { id: "ann", name: "Ann" };
+const PLANS = [
+  plan({
+    title: "Pine Lodge",
+    category: "lodging",
+    status: "booked",
+    day: DAYS.fri,
+    end_day: DAYS.mon,
+    start_time: "15:00",
+    end_time: "11:00",
+  }),
+  plan({
+    title: "Dinner at Doc Ponds",
+    category: "food",
+    status: "booked",
+    day: DAYS.fri,
+    start_time: "19:00",
+    end_time: "20:30",
+  }),
+  plan({ title: "Skating", start_time: "17:30", end_time: "19:30" }),
+  plan({
+    title: "Dinner",
+    category: "food",
+    start_time: "19:45",
+    end_time: "21:00",
+    location: null,
+  }),
+  plan({
+    title: "Spa",
+    category: "downtime",
+    start_time: "13:00",
+    end_time: "15:00",
+    location: null,
+  }),
+  plan({
+    title: "Ski lesson",
+    start_time: "09:00",
+    end_time: "11:00",
+    location: "Pine Mountain, 1 Summit Road",
+  }),
+];
+const THINGS = ["Black boots", "Red dress", "Swimsuit", "Umbrella"].map(
+  (name) => thing(name),
+);
+
+const facts = (hasPlans: boolean): Facts => ({
+  trip: { start_date: DAYS.fri, end_date: DAYS.mon },
+  now: { today: "2027-03-01", minutes: 12 * 60 },
+  around: { days: Object.values(DAYS), near: DAYS.fri, today: null },
+  plans: hasPlans ? PLANS : [],
+  things: hasPlans ? THINGS : [],
+  gone: [],
+  looks: [],
+  people: [ANN, { id: "sam", name: "Sam Lee" }],
+  bags: [],
+  who: ANN.id,
+  me: ANN.id,
+  home: null,
+  isUnderWay: false,
+});
+
+async function byRules({ said, hasPlans }: Case): Promise<Told> {
+  const all = facts(hasPlans === true);
+  const heard = workOut(readTold(said, all.around), all);
+  return withAnswers(heard, all, async () => new Map());
+}
+
+/** Only the version that asks "Take what?" has this. */
+const { isHalfSaid = () => false } =
+  Object.values(
+    import.meta.glob<{ isHalfSaid?: (text: string) => boolean }>(
+      "@/features/add-plan/shorten.ts",
+      { eager: true },
+    ),
+  )[0] ?? {};
+
+/** The panel decides first: a line it takes for one plain plan is that plan. */
+function asOnePlan({ said, hasPlans }: Case): Got[] | null {
+  if (isHalfSaid(said)) return [];
+  const { around } = facts(hasPlans === true);
+  if (isTelling(said, "plan", around)) return null;
+  const draft = readDraft(asLine(said), {}, around);
+  return draft.title ? [planGot(draft, said)] : [];
+}
+
+type Way = { name: string; get: (one: Case) => Promise<Got[]> };
+type Kept = Record<string, { told: Told; ms: number }>;
+
+const WAYS: Way[] = [
+  {
+    name: "Rules alone",
+    get: async (one) => asOnePlan(one) ?? gotFrom(await byRules(one)),
+  },
+];
+/** Lines without an answer are left out, so that all ways are held to the same. */
+let scored = CASES;
+for (const name of process.env.ANSWERS?.split(",") ?? []) {
+  const file = new URL(`./answers/${name}.json`, import.meta.url);
+  const kept: Kept = JSON.parse(readFileSync(file, "utf8"));
+  scored = scored.filter(({ id }) => id in kept);
+  const answer = ({ id }: Case) => gotFrom(kept[id].told);
+  WAYS.push(
+    {
+      name: `${name}, as in the app`,
+      get: async (one) => asOnePlan(one) ?? answer(one),
+    },
+    { name: `${name}, the AI for every line`, get: async (one) => answer(one) },
+  );
+}
+
+const share = (marks: Mark[]) => {
+  const right = marks.filter(({ isRight }) => isRight).length;
+  return { right, of: marks.length, share: right / Math.max(1, marks.length) };
+};
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+it("reads what it is told", async () => {
+  const table: string[] = [];
+  const faults: string[] = [];
+  const results = new Map<string, Map<string, Mark[]>>();
+  for (const way of WAYS) {
+    const marks = new Map<string, Mark[]>();
+    for (const one of scored)
+      marks.set(one.id, marksFor(one, await way.get(one)));
+    results.set(way.name, marks);
+  }
+  const isWhole = (marks: Mark[]) => marks.every(({ isRight }) => isRight);
+
+  table.push(
+    `| | Pass mark | ${WAYS.map((way) => way.name).join(" | ")} |`,
+    `|---|---|${WAYS.map(() => "---").join("|")}|`,
+  );
+  for (const [gate, { says, least }] of Object.entries(GATES)) {
+    const cells = WAYS.map((way) => {
+      const all = [...(results.get(way.name)?.values() ?? [])];
+      const {
+        right,
+        of,
+        share: got,
+      } = gate === "whole"
+        ? share(
+            all.map((marks) => ({
+              gate: "whole" as Gate,
+              isRight: isWhole(marks),
+              says: "",
+            })),
+          )
+        : share(all.flat().filter((mark) => mark.gate === gate));
+      return `${percent(got)} (${right} of ${of})${got < least ? " missed" : ""}`;
+    });
+    table.push(`| ${says} | ${percent(least)} | ${cells.join(" | ")} |`);
+  }
+  table.push(
+    "",
+    `| Whole sentences right | ${WAYS.map((way) => way.name).join(" | ")} |`,
+    `|---|${WAYS.map(() => "---").join("|")}|`,
+  );
+  for (const [group, all] of Object.entries(GROUPS)) {
+    const cases = all.filter((one) => scored.includes(one));
+    const cells = WAYS.map(({ name }) => {
+      const right = cases.filter(({ id }) =>
+        isWhole(results.get(name)?.get(id) ?? []),
+      );
+      return `${right.length} of ${cases.length}`;
+    });
+    table.push(`| ${group} | ${cells.join(" | ")} |`);
+  }
+  for (const way of WAYS) {
+    faults.push("", `## ${way.name}: what went wrong`);
+    for (const one of scored) {
+      const wrong = results
+        .get(way.name)
+        ?.get(one.id)
+        ?.filter(({ isRight }) => !isRight);
+      if (!wrong?.length) continue;
+      faults.push(`- **${one.id}** "${one.said}"`);
+      for (const { gate, says } of wrong) faults.push(`  - ${gate}: ${says}`);
+      if (process.env.FULL) {
+        faults.push(`  - got: ${JSON.stringify(await way.get(one))}`);
+      }
+    }
+  }
+  const report = [...table, ...faults].join("\n");
+  if (process.env.REPORT) writeFileSync(process.env.REPORT, `${report}\n`);
+  console.log(report);
+  expect(scored.length).toBeGreaterThan(0);
+});
