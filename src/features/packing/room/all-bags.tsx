@@ -11,6 +11,7 @@ import { LEFT } from "../drop";
 import { filterByWho, inNoBag, layOnQuilt, progress } from "../group";
 import { usePacking } from "../selection";
 import { withAmount } from "../typing";
+import { WORN } from "../wearing";
 import { useAdding } from "./adding";
 import { HoldToEdit } from "./hold-to-edit";
 import { OwnerLabel } from "./owner-label";
@@ -51,11 +52,12 @@ export function AllBags({
   more: ReactNode;
   children?: ReactNode;
 }) {
-  const { items: all, bags, leg, tick } = usePacking();
+  const { items: all, wearing, bags, leg, tick } = usePacking();
   const { state, go } = useRoom();
   const typing = useAdding();
   const tap = useTap();
-  const items = filterByWho(all, state.who);
+  const theirs = filterByWho(all, state.who);
+  const items = theirs.filter(({ id }) => !wearing.has(id));
   // What was typed since comes first, clear of the panel it was typed in.
   const [known] = useState(() => new Set(all.map((item) => item.id)));
   const loose = inNoBag(items, bags);
@@ -64,6 +66,8 @@ export function AllBags({
     me,
     isNew: (item) => !known.has(item.id),
   });
+  const on = theirs.filter(({ id }) => wearing.has(id));
+  if (on.length > 0) piles.push({ key: "worn", label: WORN, items: on });
   const ready = bags.length > 0 ? loose.filter((item) => item.packed) : [];
   const marks =
     people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
@@ -131,6 +135,7 @@ export function AllBags({
               <li key={item.id}>
                 <Loose
                   item={item}
+                  isWorn={key === "worn"}
                   mark={marks?.get(item.person_id ?? "")}
                   onEdit={() => onEdit(item.id)}
                   onTap={() => tap(() => tick(item.id, !item.packed))}
@@ -176,11 +181,14 @@ const LARGEST = { w: 84, h: 68 };
 /** One thing on the quilt. It keeps its place when it is ticked. */
 function Loose({
   item,
+  isWorn,
   mark,
   onTap,
   onEdit,
 }: {
   item: PackingItem;
+  /** On the way there someone has it on. */
+  isWorn: boolean;
   /** Whose it is, where the things of several people lie together. */
   mark?: OwnerMark;
   onTap: () => void;
@@ -198,8 +206,8 @@ function Loose({
         aria-label={[
           item.name,
           mark?.name,
-          item.packed ? "packed" : "still to pack",
-          "no bag yet",
+          isWorn ? WORN : item.packed ? "packed" : "still to pack",
+          !isWorn && "no bag yet",
         ]
           .filter(Boolean)
           .join(", ")}

@@ -99,7 +99,17 @@ export function OpenBag({
   /** What to add, under the line while nothing is typed. */
   more: ReactNode;
 }) {
-  const { items: all, bags, leg, tick, tickAll, putIn } = usePacking();
+  const {
+    items: everything,
+    wearing,
+    bags,
+    leg,
+    tick,
+    tickAll,
+    putIn,
+  } = usePacking();
+  // What someone has on when they leave has no place in a bag.
+  const all = everything.filter(({ id }) => !wearing.has(id));
   const { state, go } = useRoom();
   const tap = useTap();
   const [lookId, setLookId] = useState<string | null>(null);

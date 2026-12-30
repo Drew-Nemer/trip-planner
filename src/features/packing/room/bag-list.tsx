@@ -24,6 +24,7 @@ import {
 import { looksInBag, looksWearing } from "../looks";
 import { SelectAll, Selectable, usePacking } from "../selection";
 import { findThings, isDraft, withAmount } from "../typing";
+import { WORN } from "../wearing";
 import { BagPicture } from "./bag-picture";
 import { useFirstTime } from "./first-time";
 import { LookFigure } from "./look-figure";
@@ -67,6 +68,8 @@ const NUDGED = 2000;
 
 /** The heading for what has no bag yet, under a bag's own things. */
 const NO_BAG = "waits";
+/** The heading for what someone has on when they leave, under the whole trip. */
+const ON = "worn";
 
 /** How many pictures stand on the line that folds away what is packed. */
 const PEEK = 6;
@@ -104,14 +107,19 @@ export function BagList({
   more: ReactNode;
   children?: ReactNode;
 }) {
-  const { items: all, bags, leg, selecting } = usePacking();
+  const { items: everything, wearing, bags, leg, selecting } = usePacking();
+  const { finding } = typing;
+  // What someone has on when they leave is not part of the work. What is typed
+  // is looked for among everything.
+  const all = finding
+    ? everything
+    : everything.filter(({ id }) => !wearing.has(id));
   const { state, go } = useRoom();
   // A bag's list has what is in the small bags in it, too.
   const within = bag && withInside(bags, bag.id);
   const isHere = (item: PackingItem) =>
     !within || within.has(item.bag_id ?? "");
   const here = filterByWho(all, state.who).filter(isHere);
-  const { finding } = typing;
   // What is typed is looked for everywhere, whatever else is hidden.
   const shown = finding
     ? findThings(here, finding)
@@ -123,7 +131,7 @@ export function BagList({
   // A look needs all of its pieces, whichever bag they go in.
   const layOut = (some: PackingItem[], pieces: PackingItem[]): Block[] =>
     state.view === "looks"
-      ? byLook(some, pieces, all, within, links, days, people)
+      ? byLook(some, pieces, everything, within, links, days, people)
       : layOutPacking(some, LAYOUTS[state.group], people, {
           bags: bag ? [bag, ...insideOf(bags, bag.id)] : bags,
           sort: state.sort,
@@ -186,14 +194,28 @@ export function BagList({
       sections: [{ key: "all", label: null, items: waits }],
     });
   }
+  const on =
+    !bag && !finding && state.show === "all"
+      ? filterByWho(everything, state.who).filter(({ id }) => wearing.has(id))
+      : [];
+  if (on.length > 0) {
+    blocks.push({
+      key: ON,
+      label: WORN,
+      sections: [{ key: "all", label: null, items: on }],
+    });
+  }
   const placeFor = bag && placeIn(bag, bags);
   const toPack = waits.filter((item) => !item.packed);
-  const count = progress([...here, ...toPack]);
+  const count = progress([
+    ...here.filter(({ id }) => !wearing.has(id)),
+    ...toPack,
+  ]);
   // The same thing can be under two looks, but only one row shows the way.
   const [first] = blocks.flatMap(({ key, sections }) =>
     sections
       .flatMap(({ items }) => items)
-      .filter((item) => !item.packed)
+      .filter((item) => !item.packed && key !== ON)
       .map((item) => `${key} ${item.id}`),
   );
   const [nudge, endNudge] = useFirstTime(
@@ -223,22 +245,26 @@ export function BagList({
         leftBehind.has(item.id) && !item.packed ? "Left at home?" : undefined
       }
       showOwner={
-        state.group !== "person" &&
+        (state.group !== "person" || under === ON) &&
         state.who === "all" &&
         people.length > 1 &&
         item.person_id !== bag?.person_id
       }
       // A look's pieces can be in other bags than the one being looked at.
       showBag={
-        state.group !== "bag" && under !== NO_BAG && item.bag_id !== bag?.id
+        state.group !== "bag" &&
+        under !== NO_BAG &&
+        under !== ON &&
+        item.bag_id !== bag?.id
       }
       into={under === NO_BAG ? placeFor?.(item).id : undefined}
+      isOn={under === ON}
       nudge={nudge && `${under} ${item.id}` === first}
       onEdit={() => onEdit(item.id)}
     />
   );
 
-  const isEmpty = all.length === 0 && !typing.open;
+  const isEmpty = everything.length === 0 && !typing.open;
   return (
     <div className={styles.list} data-foot={selecting ? "picking" : "count"}>
       <RoomPicture bags={isEmpty} />
@@ -343,7 +369,7 @@ export function BagList({
       )}
       {/* The bags line up at the foot while a row is being carried. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--frame-bottom)+0.625rem)] z-30 flex justify-center">
-        <BagTray bags={bags} items={all} />
+        <BagTray bags={bags} items={everything} />
       </div>
     </div>
   );
@@ -485,6 +511,7 @@ function Row({
   showOwner,
   showBag,
   into,
+  isOn,
   nudge,
   onEdit,
 }: {
@@ -496,18 +523,22 @@ function Row({
   showBag: boolean;
   /** The bag it goes in with its tick, for a thing that has none yet. */
   into?: string;
+  /** Someone has it on when they leave, so it has nothing to tick. */
+  isOn: boolean;
   /** Slides open once, to show that it can. */
   nudge: boolean;
   onEdit: () => void;
 }) {
-  const { tick, putIn, bags } = usePacking();
+  const { tick, putIn, wearing, bags } = usePacking();
   // Ticked without a bag is not in this one yet.
   const isIn = item.packed && !into;
   const pack = () => (into ? putIn(item.id, into) : tick(item.id, true));
   const details = [
     note,
     ...detailTags(item),
-    showBag && (item.bag ?? (bags.length > 0 && "No bag yet")),
+    showBag &&
+      (item.bag ??
+        (wearing.has(item.id) ? WORN : bags.length > 0 && "No bag yet")),
     // The main one is where a thing is anyway.
     item.pocket && !/^main\b/i.test(item.pocket) && item.pocket,
   ]
@@ -555,7 +586,7 @@ function Row({
               </span>
               {forLooks && (
                 <span
-                  className={`block truncate text-[13px] font-semibold ${isIn ? "text-muted-foreground" : "text-[var(--to-pack-words,var(--hot))]"}`}
+                  className={`block truncate text-[13px] font-semibold ${isIn || isOn ? "text-muted-foreground" : "text-[var(--to-pack-words,var(--hot))]"}`}
                 >
                   {forLooks}
                 </span>
@@ -570,24 +601,26 @@ function Row({
               <PersonTag people={people} personId={item.person_id} />
             )}
           </DragPiece>
-          <label className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center">
-            <input
-              type="checkbox"
-              className="peer sr-only"
-              aria-label={`${item.name} packed`}
-              checked={isIn}
-              onChange={() => (isIn ? tick(item.id, false) : pack())}
-            />
-            <span
-              className={`grid size-6.5 place-items-center rounded-[0.5625rem] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${
-                isIn
-                  ? "border-muted-foreground bg-transparent text-muted-foreground"
-                  : "border-foreground bg-white"
-              }`}
-            >
-              {isIn && <Check className="size-4" strokeWidth={3.5} />}
-            </span>
-          </label>
+          {!isOn && (
+            <label className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center">
+              <input
+                type="checkbox"
+                className="peer sr-only"
+                aria-label={`${item.name} packed`}
+                checked={isIn}
+                onChange={() => (isIn ? tick(item.id, false) : pack())}
+              />
+              <span
+                className={`grid size-6.5 place-items-center rounded-[0.5625rem] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${
+                  isIn
+                    ? "border-muted-foreground bg-transparent text-muted-foreground"
+                    : "border-foreground bg-white"
+                }`}
+              >
+                {isIn && <Check className="size-4" strokeWidth={3.5} />}
+              </span>
+            </label>
+          )}
         </SwipeRow>
       </li>
     </Selectable>
