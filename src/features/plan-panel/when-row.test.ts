@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
 import type { TrackStop } from "./track";
-import { whenRow } from "./when-row";
+import { stayRows, whenRow } from "./when-row";
 
 const plan = (fields: Partial<Activity>) =>
   ({
@@ -117,5 +117,41 @@ describe("whenRow", () => {
         [{ at: "16:10:00", label: "Arrives" }],
       ),
     ).toEqual({ title: "Friday, arrives 4:10 PM", detail: null });
+  });
+});
+
+describe("stayRows", () => {
+  const stay = {
+    day: "2027-01-15",
+    end_day: "2027-01-17",
+    start_time: "15:00:00",
+    end_time: "11:00:00",
+  };
+
+  it("says both days, their hours and how many nights", () => {
+    expect(stayRows(stay)).toEqual({
+      checkIn: { title: "Check in Friday, 3 PM", detail: "Jan 15, 2 nights" },
+      checkOut: { title: "Check out Sunday, 11 AM", detail: "Jan 17" },
+    });
+  });
+
+  it("leaves out an hour nobody typed", () => {
+    const { checkIn, checkOut } = stayRows({
+      ...stay,
+      end_day: "2027-01-16",
+      start_time: null,
+      end_time: null,
+    });
+    expect(checkIn).toEqual({
+      title: "Check in Friday",
+      detail: "Jan 15, 1 night",
+    });
+    expect(checkOut.title).toBe("Check out Saturday");
+  });
+
+  it("asks for the day of checking out", () => {
+    const { checkIn, checkOut } = stayRows({ ...stay, end_day: null });
+    expect(checkIn.detail).toBe("Jan 15");
+    expect(checkOut).toEqual({ title: "Check out", detail: "Which day?" });
   });
 });

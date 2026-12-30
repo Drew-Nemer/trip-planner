@@ -45,7 +45,6 @@ import { placePlan, putBack } from "@/features/shelf/actions";
 import { canLeaveItsTime, LooseTimes } from "@/features/shelf/loose-times";
 import { whereOf } from "@/features/shelf/place";
 import { figureOf } from "@/features/spaces/avatar";
-import { StayProfile } from "@/features/stay/stay-profile";
 import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
@@ -407,7 +406,6 @@ function Front({
     stampOf(now) >= stampAt(activity.day, activity.start_time);
   const stops = trackFor(activity, timing, readyAt, settled || begun);
   const along = skipped || maybe ? null : howFar(activity, stops, now);
-  const isStay = activity.category === "lodging";
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
   const remove = () => {
@@ -569,34 +567,22 @@ function Front({
             onView={onView}
           />
         )}
-        {isStay ? (
-          <StayProfile
-            plan={plan}
-            trip={trip}
-            now={now && stampOf(now)}
-            settled={settled}
-            isLocked={isLocked}
-            act={act}
-            onView={onView}
-          />
-        ) : (
-          <PlanRows
-            plan={plan}
-            activities={activities}
-            places={places}
-            trip={trip}
-            now={now}
-            when={whenRow(activity, stops, trip.days.length > 7)}
-            underWay={underWay}
-            isBehind={settled}
-            isLocked={isLocked}
-            hasBegun={begun}
-            worn={outfits}
-            front={front}
-            act={act}
-            onView={onView}
-          />
-        )}
+        <PlanRows
+          plan={plan}
+          activities={activities}
+          places={places}
+          trip={trip}
+          now={now}
+          when={whenRow(activity, stops, trip.days.length > 7)}
+          underWay={underWay}
+          isBehind={settled}
+          isLocked={isLocked}
+          hasBegun={begun}
+          worn={outfits}
+          front={front}
+          act={act}
+          onView={onView}
+        />
         {/* Nobody reschedules having woken up. */}
         {(settled || maybe) && !isTimeIn(activity) && (
           <div className="mt-3 flex gap-2.5">

@@ -3,7 +3,9 @@ import { partOfDay } from "@/features/itinerary/loose-time";
 import { arrivesAt } from "@/features/travel/arrival";
 import type { Activity } from "@/lib/database.types";
 import {
+  daysBetween,
   formatDays,
+  formatMonthDay,
   formatShortDay,
   formatTime,
   formatWeekday,
@@ -81,4 +83,31 @@ export function whenRow(
     .join(", ");
   const goes = plan.category === "travel" ? journey(stops.slice(begins)) : null;
   return { title, detail: [before, goes].filter(Boolean).join(". ") || null };
+}
+
+/**
+ * The two days of a stay: "Check in Friday, 3 PM", and under it the date and
+ * how many nights it is.
+ */
+export function stayRows(
+  stay: Pick<Activity, "day" | "end_day" | "start_time" | "end_time">,
+): { checkIn: RowWords; checkOut: RowWords } {
+  const end = (name: string, day: string, time: string | null) =>
+    `${name} ${formatWeekday(day)}${time ? `, ${formatTime(time)}` : ""}`;
+  const { day, end_day: last } = stay;
+  const nights = last ? daysBetween(day, last) : 0;
+  return {
+    checkIn: {
+      title: end("Check in", day, stay.start_time),
+      detail: `${formatMonthDay(day)}${
+        nights > 0 ? `, ${nights} ${nights === 1 ? "night" : "nights"}` : ""
+      }`,
+    },
+    checkOut: last
+      ? {
+          title: end("Check out", last, stay.end_time),
+          detail: formatMonthDay(last),
+        }
+      : { title: "Check out", detail: "Which day?" },
+  };
 }
