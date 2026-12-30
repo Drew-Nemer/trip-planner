@@ -6,6 +6,7 @@ import { figureOf } from "@/features/spaces/avatar";
 import type { Person } from "@/lib/database.types";
 import { slotFor } from "../garments";
 import { OutfitFigure } from "../outfit-figure";
+import { placeInDay } from "../place";
 import { type OutfitView, shownPieces } from "../queries";
 import { WearThis } from "./wear-this";
 
@@ -32,6 +33,7 @@ export function OneYouHave({
   );
   if (outfit.plans.length === 0 || ready.length === 0) return null;
   const wearer = people.find(({ id }) => id === outfit.person_id);
+  const plans = outfit.plans.map(({ id }) => id);
   return (
     <Sheet
       title={`For ${outfit.plans.map(({ title }) => title).join(" and ")}`}
@@ -48,9 +50,17 @@ export function OneYouHave({
             <WearThis
               spaceKey={spaceKey}
               tripId={outfit.trip_id}
-              started={outfit.id}
-              outfit={{ id: look.id, name: look.name }}
-              plans={outfit.plans.map(({ id, title }) => ({ id, title }))}
+              instead={{
+                ...ownPlace(outfit),
+                startedId: outfit.id,
+                outfitId: look.id,
+                on: plans.filter(
+                  (plan) => !look.plans.some(({ id }) => id === plan),
+                ),
+                off: plans,
+              }}
+              name={look.name}
+              plan={outfit.plans[0].title}
             >
               <span className="block h-36">
                 <OutfitFigure
@@ -74,4 +84,13 @@ export function OneYouHave({
       </ul>
     </Sheet>
   );
+}
+
+/** Where the look is in its days without its plans, and where it was put. */
+function ownPlace(outfit: OutfitView) {
+  const [plan] = outfit.plans;
+  return {
+    stays: { day: plan.day, place: placeInDay(outfit, plan) },
+    was: { day: outfit.day, place: outfit.day ? placeInDay(outfit) : null },
+  };
 }
