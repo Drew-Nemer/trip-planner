@@ -7,7 +7,7 @@ import {
   nearestFit,
   outAndAbout,
   placesFor,
-  sayStretch,
+  sayFree,
 } from "./fits";
 import {
   dinner,
@@ -107,6 +107,15 @@ describe("outAndAbout", () => {
     expect(outAndAbout(MON, TRIP, plans)).toEqual({ from: 480, to: 780 });
   });
 
+  it("counts a journey that names only a part of the day", () => {
+    const loose = { start_time: null, end_time: null, leave_at: null };
+    const coach = { ...loose, place_at: 540, end_time: "14:40" };
+    const there = { ...drivingUp(), ...coach };
+    const home = { ...drivingHome(), ...loose, place_at: 750 };
+    expect(outAndAbout(FRI, TRIP, [there, home]).from).toBe(880);
+    expect(outAndAbout(MON, TRIP, [there, home]).to).toBe(750);
+  });
+
   it("goes by when they get up and go to bed", () => {
     const plans = [
       plan({ title: "Wake up", category: "other", start_time: "09:30" }),
@@ -119,7 +128,7 @@ describe("outAndAbout", () => {
 
 describe("freeStretches", () => {
   const free = (plans: Activity[]) =>
-    freeStretches(SAT, plans, TRIP, dayContext(plans)).map(sayStretch);
+    freeStretches(SAT, plans, TRIP, dayContext(plans)).map(sayFree);
 
   it("names the parts of a day with nothing in them", () => {
     expect(
@@ -138,6 +147,32 @@ describe("freeStretches", () => {
 
   it("leaves out the maybes", () => {
     expect(free([skating({ status: "idea" })])).toEqual(["all day"]);
+  });
+
+  it("only calls a day free all day when nothing else is in it", () => {
+    const up = plan({ title: "Wake up", start_time: "07:00" });
+    const breakfast = plan({
+      title: "Breakfast",
+      category: "food",
+      start_time: "07:00",
+      end_time: "08:00",
+    });
+    expect(free([up])).toEqual(["all day"]);
+    expect(free([up, breakfast])).toEqual(["from 8 AM"]);
+  });
+
+  it("counts a plan for a part of the day as about that part", () => {
+    const loose = (title: string, place_at: number, end_time?: string) =>
+      plan({ title, start_time: null, end_time: end_time ?? null, place_at });
+    expect(free([loose("Skiing", 540), dinner()])).toEqual([
+      "about 11:30 AM to 7 PM",
+    ]);
+    expect(free([loose("Spa", 900), loose("Games", 1230)])).toEqual([
+      "8 AM to about 3 PM",
+      "about 5:30 PM to about 8:30 PM",
+    ]);
+    // It does say when it is over.
+    expect(free([loose("Coach", 540, "14:40")])).toEqual(["from 2:40 PM"]);
   });
 });
 
@@ -223,6 +258,30 @@ describe("placesFor", () => {
       sunday(wish({ title: "Breakfast at the inn", category: "food" }))
         ?.start_time,
     ).toBe("08:00");
+  });
+
+  it("keeps clear of a plan for a part of the day", () => {
+    const loose = (title: string, place_at: number) =>
+      plan({ title, day: SUN, start_time: null, end_time: null, place_at });
+    const breakfast = plan({
+      title: "Breakfast",
+      category: "food",
+      day: SUN,
+      start_time: "07:00",
+      end_time: "08:00",
+    });
+    const sunday = (...plans: Activity[]) =>
+      places(wish(), [lodge(), breakfast, ...plans]).find(
+        ({ day }) => day === SUN,
+      );
+    expect(sunday(loose("Riding", 780))).toMatchObject({
+      start_time: "10:00",
+      words: "Free from 8 AM to about 1 PM",
+    });
+    expect(sunday(loose("Riding", 540))).toMatchObject({
+      start_time: "11:30",
+      words: "Free from about 11:30 AM",
+    });
   });
 
   it("leaves out days that are full or behind them", () => {
