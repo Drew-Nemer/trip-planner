@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { type ComponentProps, useCallback, useEffect, useMemo } from "react";
+import { settleTaps } from "@/components/double-tap";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
@@ -179,6 +180,11 @@ export function TripScenes({
           timings={days.timings}
           plans={days.travellers[0].plans}
           said={said}
+          onDay={(to) => {
+            // The suitcase of the day comes up under the finger.
+            settleTaps();
+            goTo(1, to);
+          }}
         />
       )}
     </>

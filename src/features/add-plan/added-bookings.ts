@@ -1,4 +1,9 @@
-import type { ReadPlansAdded } from "@/features/confirmations/actions";
+import { sendOnce } from "@/components/send-once";
+import {
+  addReadPlans,
+  type ReadPlansAdded,
+} from "@/features/confirmations/actions";
+import type { ToSave } from "@/features/confirmations/again";
 import { putBackPlans } from "@/features/itinerary/change-actions";
 import { takeBack } from "./actions";
 
@@ -21,14 +26,21 @@ function wordsFor({ added, filled }: ReadPlansAdded, one?: string): string {
   return "That was on your plan already";
 }
 
-/** What to say about bookings that were saved, and how to take it all back. */
-export function savedBookings(
+/** Saves bookings. Returns what to say about them, and how to undo it all. */
+export async function saveBookings(
   spaceKey: string,
   tripId: string,
-  done: ReadPlansAdded,
+  plans: ToSave[],
   /** What to say when it is one new plan. */
   one?: string,
-): { words: string; undo?: () => Promise<unknown> } {
+): Promise<{ words: string; undo?: () => Promise<unknown> }> {
+  const done = await sendOnce(tripId, plans, (ids) =>
+    addReadPlans(
+      spaceKey,
+      tripId,
+      plans.map((plan, at) => ({ ...plan, as: ids[at] })),
+    ),
+  );
   const { added, before } = done;
   const words = wordsFor(done, one);
   if (added.length === 0 && before.length === 0) return { words };

@@ -1,27 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
-import { SLOT_ICONS } from "@/components/icons";
+import { useRef, useState } from "react";
+import { settleTaps } from "@/components/double-tap";
+import { iconFor, SLOT_ICONS } from "@/components/icons";
+import { toastUndo } from "@/components/kit/toast";
 import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
-import { lookFor } from "@/features/outfits/croquis/croquis";
-import { GarmentPicture } from "@/features/outfits/garment-picture/garment-picture";
-import { garmentShapeFor } from "@/features/outfits/garment-picture/shapes";
+import { PiecePicture } from "@/features/outfits/croquis/piece-picture";
 import type { BagOnTrip } from "@/features/packing/bags";
+import { rowOf } from "./clothes-row";
 import { leavePlan } from "./come-back";
 import type { LookPiece } from "./types";
 
 type TakeOut = (() => Promise<unknown>) | null;
 
-/** One row holds this many and stays easy to hit. */
-const MOST = 6;
-
 /**
  * What is worn, as small pictures. A piece that is packed is simply there. One
  * that is not has a dashed edge, and shortly before leaving a red one that
  * says so. A tap packs it, in its bag if that is clear, and another tap takes
- * it out again.
+ * it out again. Each says which piece that was, for a tap meant for another.
  */
 export function Clothes({
   pieces,
@@ -47,18 +45,11 @@ export function Clothes({
   /** What takes a thing out of the bag that a tap here put it in, by its id. */
   const putIn = useRef(new Map<string, Promise<TakeOut>>());
   const shown = withTicks(pieces, ticks, "out");
-  if (pieces.length === 0) return null;
-  // With more than fits, what is still to pack is what has to be seen. By how
-  // it was before the tap, so that nothing jumps away under a finger.
-  const missing = new Set(
-    pieces.filter((piece) => !piece.packed).map((piece) => piece.id),
-  );
-  const fits = shown.length <= MOST;
-  const row = fits
-    ? shown
-    : [...shown]
-        .sort((a, b) => Number(missing.has(b.id)) - Number(missing.has(a.id)))
-        .slice(0, MOST - 1);
+  // As it was when the plan was opened. Packing one must not move the next one
+  // under the finger, where a second tap would pack that one too.
+  const [opened] = useState(shown);
+  if (shown.length === 0) return null;
+  const row = rowOf(shown, opened);
   const more = shown.length - row.length;
   const pack = ({ id, packed, loose: item }: LookPiece) => {
     tick([id], !packed);
@@ -75,6 +66,18 @@ export function Clothes({
         ),
       );
     }
+  };
+  const packAndSay = (piece: LookPiece) => {
+    const { name, packed } = piece;
+    pack(piece);
+    // The second half of a double tap would take it straight out again.
+    settleTaps();
+    toastUndo({
+      kind: packed ? "plan-unpacked" : "plan-packed",
+      words: (count) =>
+        `${packed ? "To pack again" : "Packed"}: ${count === 1 ? name : `${count} things`}`,
+      undo: () => pack({ ...piece, packed: !packed }),
+    });
   };
   const labelled = isUrgent && row.some((piece) => !piece.packed);
   return (
@@ -96,9 +99,9 @@ export function Clothes({
                   ? "ring-[2.5px] ring-[#c22e18]"
                   : "border-[1.5px] border-dashed border-[#302c7c]/50"
             }`}
-            onClick={() => pack(piece)}
+            onClick={() => packAndSay(piece)}
           >
-            <PiecePicture piece={piece} />
+            <Pictured piece={piece} />
           </button>
           {isUrgent && !piece.packed && (
             <span
@@ -128,19 +131,16 @@ export function Clothes({
   );
 }
 
-/** The piece drawn flat in its own colour, or its kind's icon. */
-function PiecePicture({ piece }: { piece: LookPiece }) {
-  const shape = garmentShapeFor(piece.name);
-  if (!shape) {
-    const Icon = SLOT_ICONS[piece.slot];
-    return <Icon className="size-7" strokeWidth={1.6} aria-hidden />;
-  }
-  const look = lookFor(piece.name, piece.slot);
+/** As it is drawn while dressing and in the bag, or its kind's icon. */
+function Pictured({ piece: { name, slot, look } }: { piece: LookPiece }) {
+  const Icon = iconFor(name, SLOT_ICONS[slot]);
   return (
-    <GarmentPicture
-      shape={shape}
+    <PiecePicture
+      name={name}
+      slot={slot}
+      changes={look}
       size={42}
-      color={look?.colorKnown ? look.color : undefined}
+      fallback={<Icon className="size-7" strokeWidth={1.6} aria-hidden />}
     />
   );
 }

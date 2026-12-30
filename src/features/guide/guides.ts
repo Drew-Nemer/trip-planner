@@ -365,7 +365,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-move",
         area: "plan",
         title: "Tap the plan, then its day and time",
-        body: "Pick the day, turn the wheel for the time, and tap Done. Move, behind the three dots, does the same. You can undo it.",
+        body: "Pick the day, turn the wheel for the time, and tap Done. You can undo it.",
       },
     ],
   },
@@ -514,7 +514,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-zoom",
         area: "path",
-        title: "Come closer with the plus",
+        title: "Tap a day’s sign, or the plus",
         body: "Each day is a scene of its own. Swipe sideways for the next one, or tap its name at the top.",
       },
       {
@@ -865,7 +865,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Cross off, then add the rest",
-        body: "The X takes a thing out. The button at the bottom adds what most people bring in one go, and Undo takes it all back. Or tap things one by one.",
+        body: "The X takes a thing out. The button at the bottom adds all the rest at once, and Undo takes it back. Or tap things one by one.",
       },
     ],
   },

@@ -13,6 +13,9 @@ const SAVE_FAILED = "save-failed";
 /** Fired on the window after every save that worked. */
 export const SAVED = "trip-saved";
 
+/** Fired on the window when a save got no answer, so it may be there. */
+export const MAYBE_SAVED = "trip-maybe-saved";
+
 const LAST_SAVE = "last-save";
 
 export function announceSaved() {
@@ -41,11 +44,14 @@ class NoSignal extends Error {}
 /** It was sent, and then the signal went. It may have arrived. */
 class NoAnswer extends Error {}
 
+/** A request that got no answer is a TypeError in every browser. */
+const mayBeSaved = (error: unknown) =>
+  error instanceof NoAnswer || error instanceof TypeError;
+
 /** What went wrong with a save, in words for the person who made it. */
 export function whyNotSaved(error: unknown): string {
-  // A request that got no answer is a TypeError in every browser. It may well
-  // have arrived, and saving the same list again would put it there twice.
-  if (error instanceof NoAnswer || error instanceof TypeError) {
+  // It may well have arrived, and not everything can be saved twice.
+  if (mayBeSaved(error)) {
     return "The signal went, so this may not be saved. Look before you try again.";
   }
   if (error instanceof NoSignal) {
@@ -57,6 +63,10 @@ export function whyNotSaved(error: unknown): string {
   }
   return "That didn’t save. Try again in a moment.";
 }
+
+/** Whether it was the signal: there was none, or it went on the way. */
+export const isSignalGone = (error: unknown) =>
+  error instanceof NoSignal || mayBeSaved(error);
 
 /** How often a save that takes long is checked on. */
 const CHECK_MS = 6000;
@@ -97,7 +107,16 @@ export async function withSignal<Result>(
  * signal, shows a short notice instead of replacing the screen, so whatever
  * was typed is still there to send again.
  */
-export async function saved(save: () => Promise<unknown>): Promise<boolean> {
+export const saved = (save: () => Promise<unknown>): Promise<boolean> =>
+  savedOr(save, (detail) =>
+    window.dispatchEvent(new CustomEvent(SAVE_FAILED, { detail })),
+  );
+
+/** The same for what tells of a failure in its own way: `lost` gets the why. */
+export async function savedOr(
+  save: () => Promise<unknown>,
+  lost: (why: string) => unknown,
+): Promise<boolean> {
   try {
     await withSignal(save);
     announceSaved();
@@ -106,9 +125,8 @@ export async function saved(save: () => Promise<unknown>): Promise<boolean> {
     // Moving to another page is how some saves finish; let those through.
     unstable_rethrow(error);
     console.error(error);
-    window.dispatchEvent(
-      new CustomEvent(SAVE_FAILED, { detail: whyNotSaved(error) }),
-    );
+    lost(whyNotSaved(error));
+    if (mayBeSaved(error)) window.dispatchEvent(new Event(MAYBE_SAVED));
     // Most failed saves are a lost connection; find out, so the app can say.
     void checkConnection();
     return false;

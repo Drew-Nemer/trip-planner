@@ -24,6 +24,9 @@ export function db(spaceKey: string) {
   );
 }
 
+/** The code of the error when a new row's id is there already. */
+export const TAKEN = "23505";
+
 /** Returns a query's rows, or throws its error so a failed read never renders as "nothing here". */
 export function unwrap<T>(result: {
   data: T | null;
@@ -43,7 +46,11 @@ export function unwrapOrNone<T>(
   what: string,
 ): T[] {
   if (!result.error) return result.data ?? [];
-  console.error(`${what} could not be read:`, result.error.message);
+  // Next.js gives up reads that are still open once it has the page's frame
+  // ready. The page asks again, so there is nothing to report.
+  if (!result.error.message.includes("During prerendering")) {
+    console.error(`${what} could not be read:`, result.error.message);
+  }
   return [];
 }
 

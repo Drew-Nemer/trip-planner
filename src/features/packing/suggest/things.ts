@@ -428,6 +428,7 @@ const THINGS_BY_REASON: Thing[] = [
   {
     level: 1,
     name: "Laptop",
+    also: ["computer", "macbook"],
     when: (trip) => trip.doing("working"),
   },
   {
@@ -435,20 +436,6 @@ const THINGS_BY_REASON: Thing[] = [
     name: "Notebook",
     also: ["journal"],
     when: (trip) => trip.doing("working"),
-  },
-  {
-    level: 2,
-    name: "Camera",
-    also: ["gopro"],
-    shared: true,
-    when: (trip) => trip.plan("photo") ?? trip.doing("photos"),
-  },
-  {
-    level: 3,
-    name: "Phone tripod",
-    also: ["tripod", "selfie stick"],
-    shared: true,
-    when: (trip) => trip.plan("photo") ?? trip.doing("photos"),
   },
   {
     level: 3,
@@ -514,18 +501,6 @@ const THINGS_BY_REASON: Thing[] = [
     name: "Tickets",
     also: ["ticket", "boarding pass"],
     when: (trip) => trip.way("plane", "train", "bus", "ferry"),
-  },
-  {
-    level: 2,
-    name: "Headphones",
-    also: ["airpods", "earbuds"],
-    when: (trip) => trip.way("plane", "train", "bus"),
-  },
-  {
-    level: 2,
-    name: "Power bank",
-    also: ["portable charger", "battery pack"],
-    when: (trip) => trip.way("plane", "train", "bus"),
   },
   {
     level: 2,
@@ -651,7 +626,7 @@ const THINGS_BY_REASON: Thing[] = [
   {
     level: 1,
     name: "Laptop charger",
-    when: (trip) => trip.with("laptop", "macbook"),
+    when: (trip) => trip.with("laptop", "macbook", "computer"),
   },
   {
     level: 2,
@@ -681,8 +656,8 @@ const THINGS_BY_REASON: Thing[] = [
   },
   {
     level: 2,
-    name: "Flat iron",
-    also: ["straightener", "hot comb", ...HOT_TOOLS],
+    name: "Straightener",
+    also: ["flat iron", "hot comb", ...HOT_TOOLS],
     often: "women",
     when: (trip) => trip.styled("straight", "sleek", "pin straight"),
   },
@@ -708,6 +683,77 @@ const THINGS_BY_REASON: Thing[] = [
   },
 ];
 
+const OTHER_CHARGERS = [
+  "portable charger",
+  "laptop charger",
+  "camera charger",
+  "watch charger",
+  "car charger",
+];
+
+/**
+ * What is plugged in or charged, offered as one group. The first ones are what
+ * a phone is used with all day; the others only wait there to be tapped.
+ */
+const ELECTRONICS: Thing[] = [
+  {
+    level: 2,
+    name: "iPhone",
+    also: ["phone", "cell phone", "cellphone", "smartphone"],
+  },
+  {
+    level: 2,
+    name: "Computer",
+    also: ["laptop", "macbook", "macbook air", "macbook pro", "chromebook"],
+  },
+  {
+    level: 2,
+    name: "iPad",
+    also: ["tablet", "ipad pro", "ipad air", "ipad mini"],
+  },
+  {
+    // Not for a camera: hers holds a phone. There can be more than one.
+    level: 2,
+    name: "Phone tripod",
+    also: ["tripod", "phone stand"],
+    not: ["second tripod"],
+  },
+  {
+    level: 2,
+    name: "Portable charger",
+    also: ["power bank", "battery pack", "portable battery"],
+  },
+  {
+    level: 2,
+    name: "Charging blocks",
+    also: [
+      "wall charger",
+      "charging brick",
+      "charging cube",
+      "power brick",
+      "charger",
+    ],
+    not: OTHER_CHARGERS,
+  },
+  {
+    level: 2,
+    name: "Cables",
+    also: ["cord", "charger"],
+    not: ["extension cord", ...OTHER_CHARGERS],
+  },
+  {
+    level: 2,
+    name: "Headphones",
+    also: ["airpods", "air pods", "earbuds", "earphones"],
+  },
+  { level: 3, name: "Selfie stick" },
+  { level: 3, name: "Second tripod" },
+  { level: 3, name: "Small light", also: ["ring light", "selfie light"] },
+  { level: 3, name: "Camera", also: ["gopro"] },
+  { level: 3, name: "Camera lens", also: ["lens"] },
+  { level: 3, name: "Memory card", also: ["sd card"] },
+];
+
 /** Every trip needs these, wherever it goes. */
 const EVERY_TRIP: Thing[] = [
   { level: 1, name: "Wallet", also: ["purse"] },
@@ -730,11 +776,6 @@ const EVERY_TRIP: Thing[] = [
   { level: 1, name: "Toothbrush" },
   { level: 1, name: "Toothpaste", shared: true },
   { level: 1, name: "Deodorant", also: ["antiperspirant"] },
-  {
-    level: 1,
-    name: "Phone charger",
-    also: ["charger", "charging cable", "chargers"],
-  },
   {
     level: 1,
     name: "Medication",
@@ -815,8 +856,8 @@ const EVERY_TRIP: Thing[] = [
   { level: 3, name: "Toner", also: SKINCARE },
   {
     level: 3,
-    name: "Flat iron",
-    also: ["straightener", ...HOT_TOOLS],
+    name: "Straightener",
+    also: ["flat iron", ...HOT_TOOLS],
     often: "women",
   },
   { level: 3, name: "Hot comb", often: "women" },
@@ -826,8 +867,38 @@ const EVERY_TRIP: Thing[] = [
     also: ["curling wand", ...HOT_TOOLS],
     often: "women",
   },
+  { level: 3, name: "Hot brush", also: HOT_TOOLS, often: "women" },
+  { level: 3, name: "Hair rollers", also: ["rollers"], often: "women" },
+  { level: 3, name: "Heat protectant", often: "women" },
   { level: 3, name: "Hairspray", often: "women" },
   { level: 3, name: "Dry shampoo", often: "women" },
+  { level: 3, name: "Hair gel", also: ["gel"], not: ["shower gel"] },
+  { level: 3, name: "Mousse", often: "women" },
+  { level: 3, name: "Edge control", also: ["edges"], often: "women" },
+  { level: 3, name: "Hair oil", often: "women" },
+  { level: 3, name: "Leave-in conditioner", also: ["leave-in"] },
+  { level: 3, name: "Hair clips", also: ["claw clip"], often: "women" },
+  { level: 3, name: "Bobby pins", also: ["hair pins"], often: "women" },
+  {
+    level: 3,
+    name: "Bonnet",
+    also: ["silk scarf", "satin scarf"],
+    often: "women",
+  },
+  {
+    level: 3,
+    name: "Makeup remover",
+    also: ["micellar water", "makeup wipes"],
+    often: "women",
+  },
+  { level: 3, name: "Makeup brushes", often: "women" },
+  { level: 3, name: "Mascara", often: "women" },
+  { level: 3, name: "Lipstick", also: ["lip gloss"], often: "women" },
+  { level: 3, name: "Setting spray", often: "women" },
+  { level: 3, name: "Serum", also: SKINCARE },
+  { level: 3, name: "Eye cream", also: SKINCARE },
+  { level: 3, name: "Face mask", also: ["sheet mask", ...SKINCARE] },
+  { level: 3, name: "Face wipes", also: ["wipes"] },
   {
     level: 3,
     name: "Tampons",
@@ -854,11 +925,14 @@ const EVERY_TRIP: Thing[] = [
   { level: 3, name: "Hand sanitizer", also: ["sanitizer"], shared: true },
   { level: 3, name: "Tissues", shared: true },
   { level: 3, name: "Nail clippers", also: ["nail file"], shared: true },
-  { level: 3, name: "Power bank", also: ["portable charger"] },
   { level: 3, name: "Water bottle" },
   { level: 3, name: "Earplugs" },
   { level: 3, name: "Laundry bag", shared: true },
   { level: 3, name: "Umbrella", shared: true },
 ];
 
-export const THINGS: Thing[] = [...THINGS_BY_REASON, ...EVERY_TRIP];
+export const THINGS: Thing[] = [
+  ...THINGS_BY_REASON,
+  ...EVERY_TRIP,
+  ...ELECTRONICS,
+];

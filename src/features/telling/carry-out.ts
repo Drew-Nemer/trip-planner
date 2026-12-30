@@ -28,9 +28,11 @@ import { setPieceLook } from "@/features/outfits/look-actions";
 import * as packing from "@/features/packing/actions";
 import { forLeg, type Leg, legOf, placeOf } from "@/features/packing/leg";
 import { listPackingItems } from "@/features/packing/queries";
+import { nameKey } from "@/features/packing/words";
 import { addTodo, deleteTodo } from "@/features/todos/actions";
 import { getTrip } from "@/features/trips/queries";
-import type { Deed, ToWear } from "./deeds";
+import { db, unwrap } from "@/lib/db";
+import type { Deed, Groups, SentDeed, ToWear } from "./deeds";
 
 type On = { spaceKey: string; tripId: string };
 
@@ -47,10 +49,12 @@ type Dressed = Pick<ToWear, "on" | "off"> & {
 type Was = {
   plan: Inserted;
   change: PlanBefore;
-  drop: RemovedPlan;
+  /** Null when it was off the plan already. */
+  drop: RemovedPlan | null;
   pack: Packed;
   get: string[];
   place: { leg: Leg; places: ReturnType<typeof placeOf>[] };
+  amount: { id: string; quantity: number }[];
   leave: string[];
   wear: Dressed;
   restyle: { id: string } & Restyled;
@@ -58,7 +62,7 @@ type Was = {
 };
 
 type Do = Deed["do"];
-type DeedOf<One extends Do> = Extract<Deed, { do: One }>;
+type DeedOf<One extends Do> = Extract<Deed, { do: One }> & { as?: string };
 
 /** A deed that was done, with what takes it back. */
 export type DoneDeed = { [One in Do]: { do: One; was: Was[One] } }[Do];
@@ -68,6 +72,40 @@ export class Refused extends Error {}
 
 const isLeft = (ids: string[]) =>
   ids.map((id) => ({ id, home: "left" }) as const);
+
+/**
+ * Files what the app doesn't know by its name. It is saved by now, so what
+ * can't be filed only stays under "Other".
+ */
+async function putInGroups(spaceKey: string, ids: string[], groups?: Groups) {
+  if (!groups || ids.length === 0) return;
+  const client = db(spaceKey);
+  const known = new Map(
+    Object.entries(groups).map(([name, group]) => [nameKey(name), group]),
+  );
+  const { data, error } = await client
+    .from("packing_items")
+    .select("id, name, category")
+    .in("id", ids);
+  if (error) return;
+  const byGroup = Map.groupBy(
+    data.filter(({ category }) => category === "other"),
+    ({ name }) => known.get(nameKey(name)),
+  );
+  await Promise.all(
+    [...byGroup].map(([category, some]) =>
+      category
+        ? client
+            .from("packing_items")
+            .update({ category })
+            .in(
+              "id",
+              some.map(({ id }) => id),
+            )
+        : null,
+    ),
+  );
+}
 
 /** The plan or the day a new look is for, with the plan's id once it has one. */
 function outfitFor(to: ToWear["to"], done: DoneDeed[]): OutfitFor {
@@ -103,7 +141,8 @@ const CARRY: {
   };
 } = {
   plan: {
-    save: ({ spaceKey, tripId }, { plan }) => addPlan(spaceKey, tripId, plan),
+    save: ({ spaceKey, tripId }, { plan, as }) =>
+      addPlan(spaceKey, tripId, plan, as),
     undo: ({ spaceKey, tripId }, was) => takeBack(spaceKey, tripId, was),
   },
   change: {
@@ -117,19 +156,46 @@ const CARRY: {
     },
   },
   drop: {
-    save: ({ spaceKey }, { id }) => removePlan(spaceKey, id),
-    undo: ({ spaceKey }, was) => restorePlan(spaceKey, was),
+    save: async ({ spaceKey }, { id }) => {
+      const there = unwrap(
+        await db(spaceKey).from("activities").select("id").eq("id", id),
+      );
+      return there.length > 0 ? removePlan(spaceKey, id) : null;
+    },
+    undo: async ({ spaceKey }, was) => {
+      if (was) await restorePlan(spaceKey, was);
+    },
   },
   pack: {
-    save: ({ spaceKey, tripId }, { who, to }) =>
-      addThings(spaceKey, tripId, who, to),
+    save: async ({ spaceKey, tripId }, { who, to, groups }) => {
+      const did = await addThings(spaceKey, tripId, who, to);
+      await putInGroups(spaceKey, did.added, groups);
+      return did;
+    },
     undo: ({ spaceKey }, was) => takeThingsOut(spaceKey, was),
   },
   get: {
-    save: ({ spaceKey, tripId }, { who, to }) =>
-      packing.addThings(spaceKey, tripId, who, to, "home"),
+    save: async ({ spaceKey, tripId }, { who, to, groups }) => {
+      const added = await packing.addThings(spaceKey, tripId, who, to, "home");
+      await putInGroups(spaceKey, added, groups);
+      return added;
+    },
     undo: async ({ spaceKey }, was) => {
       if (was.length > 0) await packing.removeItems(spaceKey, was);
+    },
+  },
+  amount: {
+    save: async ({ spaceKey, tripId }, { id, quantity }) => {
+      const items = await listPackingItems(spaceKey, tripId);
+      const was = items.filter((item) => item.id === id);
+      await packing.setAmounts(
+        spaceKey,
+        was.map((item) => ({ id: item.id, quantity })),
+      );
+      return was.map((item) => ({ id: item.id, quantity: item.quantity }));
+    },
+    undo: async ({ spaceKey }, was) => {
+      if (was.length > 0) await packing.setAmounts(spaceKey, was);
     },
   },
   place: {
@@ -157,12 +223,12 @@ const CARRY: {
     undo: ({ spaceKey }, was) => packing.setComing(spaceKey, isLeft(was), true),
   },
   wear: {
-    save: async (trip, { look, to, who, on, off, made }, done) => {
+    save: async (trip, { look, to, who, on, off, made, as }, done) => {
       const { spaceKey, tripId } = trip;
       const was: Dressed = {
         id:
           look?.id ??
-          (await addOutfit(spaceKey, tripId, outfitFor(to, done), who, "")),
+          (await addOutfit(spaceKey, tripId, outfitFor(to, done), who, "", as)),
         choice: look?.choice ?? null,
         isNew: look === null,
         on,
@@ -202,8 +268,8 @@ const CARRY: {
     undo: ({ spaceKey }, { id, ...was }) => setPieceLook(spaceKey, id, was),
   },
   todo: {
-    save: ({ spaceKey, tripId }, { title, due }) =>
-      addTodo(spaceKey, tripId, title, due),
+    save: ({ spaceKey, tripId }, { title, due, as }) =>
+      addTodo(spaceKey, tripId, title, due, as),
     undo: async ({ spaceKey }, was) => {
       if (was) await deleteTodo(spaceKey, was);
     },
@@ -239,7 +305,7 @@ export async function undoAll(on: On, done: DoneDeed[]) {
  */
 export async function doAll(
   on: On,
-  deeds: Deed[],
+  deeds: SentDeed[],
 ): Promise<{ done: DoneDeed[]; toTick: string[] }> {
   const done: DoneDeed[] = [];
   const ticked: string[] = [];

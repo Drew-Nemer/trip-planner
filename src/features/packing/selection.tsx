@@ -17,7 +17,12 @@ import {
 import { checkConnection } from "@/components/connection";
 import { DragArea } from "@/components/kit/motion";
 import { useOnlyNotice } from "@/components/kit/toast";
-import { announceSaved, saved, withSignal } from "@/components/save-failed";
+import {
+  announceSaved,
+  saved,
+  savedOr,
+  withSignal,
+} from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
 import { newsFor } from "@/features/offline/box";
 import { withTicks } from "@/features/offline/ticks";
@@ -35,7 +40,12 @@ import { readDrop } from "./drop";
 import { inNoBag } from "./group";
 import { keepBags, keptBags, withBags } from "./kept-bags";
 import { type Leg, type Place, placeOf } from "./leg";
-import { bagsToAsk, sureBagFor } from "./room/where";
+import {
+  bagsToAsk,
+  type Closeness,
+  closenessOf,
+  sureBagFor,
+} from "./room/where";
 import { secondTaps } from "./second-tap";
 
 /**
@@ -72,16 +82,28 @@ type Notice = {
    * change it, so its tick is taken back first.
    */
   takeBack?: () => void;
-  /** What was ticked just now, for the next tap to be added to. */
+  /** What one tap ticked, for its next part to be added to. */
   ticked?: Ticked;
+  /** It says that Undo didn't work, and stays to try again. */
+  isWaiting?: boolean;
 };
 
 type Ticked = {
   ids: string[];
-  packed: boolean;
-  at: number;
   /** What puts those that went to another bag back where they were. */
   putBack: (() => void)[];
+  /** The bag they all went in. */
+  into?: string;
+};
+
+/** What else a tick comes with. */
+type Along = {
+  /** Returns those that went to another bag with it. */
+  putBack?: () => void;
+  /** The bag they went in. */
+  into?: string;
+  /** One tap packed things in several bags, and this is not the first. */
+  isNextPart?: boolean;
 };
 
 /** Things that were ticked before anyone said which bag they are in. */
@@ -160,10 +182,10 @@ export function usePacking(): Selection {
 /** Moving things into a bag ticks them, unless this was switched off. */
 const PLAN_ONLY = "move-without-packing";
 const NOTICE_MS = 7000;
+/** Time to walk back to where there is signal. */
+const WAITING_MS = 60_000;
 const NOTICE_BUTTON =
   "min-h-10 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25";
-/** Taps this close together are one thing done, with one Undo. */
-const IN_A_ROW_MS = 1200;
 /** A hold that never went anywhere is not a drop, even if a bag is under it. */
 const CARRIED_FAR = 24;
 const things = (count: number) =>
@@ -265,19 +287,36 @@ export function PackingSelection({
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
   const [editing, edit] = useState<string | null>(null);
-  const say = useCallback<Selection["say"]>((text, undo, about) => {
-    setNotice({
-      text,
-      about,
-      undo:
-        undo &&
-        (() =>
-          startTransition(async () => {
-            if (await saved(undo)) setNotice({ text: "Put back" });
-          })),
-    });
-  }, []);
+  /**
+   * Takes something back. When that can't be saved, the notice says why and
+   * still has its Undo: a deleted thing would be gone otherwise, for want of
+   * signal in that one moment. `show` puts it back on the screen first.
+   */
+  const undoIt = useCallback(
+    (undo: () => Promise<unknown>, show?: () => void) => {
+      startTransition(async () => {
+        show?.();
+        const isBack = await savedOr(undo, (why) =>
+          setNotice({
+            text: why,
+            undo: () => undoIt(undo, show),
+            isWaiting: true,
+          }),
+        );
+        if (isBack) setNotice({ text: "Put back" });
+      });
+    },
+    [],
+  );
+  const say = useCallback<Selection["say"]>(
+    (text, undo, about) => {
+      setNotice({ text, about, undo: undo && (() => undoIt(undo)) });
+    },
+    [undoIt],
+  );
   const [asking, setAsking] = useState<Asking | null>(null);
+  /** The bags she said, so that it is asked once and not for every thing. */
+  const said = useRef(new Map<Closeness, string>());
   const pressed = useRef({ x: 0, y: 0 });
   const tapped = useRef<Element | null>(null);
   const carried = useRef(0);
@@ -292,7 +331,8 @@ export function PackingSelection({
   useOnlyNotice(notice, () => setNotice(null));
   useEffect(() => {
     if (!notice) return;
-    const hide = setTimeout(() => setNotice(null), NOTICE_MS);
+    const stays = notice.isWaiting ? WAITING_MS : NOTICE_MS;
+    const hide = setTimeout(() => setNotice(null), stays);
     return () => clearTimeout(hide);
   }, [notice]);
 
@@ -334,31 +374,30 @@ export function PackingSelection({
       startTransition(async () => {
         showChanges(new Map(some.map(({ id }) => [id, change])));
         if (!(await saved(save))) return;
+        const before = some.map(placeOf);
         setNotice({
           text,
           about: onlyOne(some),
           undo: () =>
-            startTransition(async () => {
-              const before = some.map(placeOf);
-              showChanges(new Map(before.map((was) => [was.id, was])));
-              const back = () => restoreItems(spaceKey, before, leg);
-              if (await saved(back)) setNotice({ text: "Put back" });
-            }),
+            undoIt(
+              () => restoreItems(spaceKey, before, leg),
+              () => showChanges(new Map(before.map((was) => [was.id, was]))),
+            ),
         });
       });
     },
-    [spaceKey, leg, showChanges],
+    [spaceKey, leg, showChanges, undoIt],
   );
   /**
-   * Ticks things, or unticks them, then offers to undo it. `putBack` returns
-   * those that went to another bag with it.
+   * Ticks things, or unticks them, then offers to undo it. Undo takes back what
+   * this one tap did and not the taps before it, which can be many.
    */
   const tickThese = useCallback(
     (
       some: PackingItem[],
       packed: boolean,
       text: string,
-      putBack?: () => void,
+      { putBack, into, isNextPart }: Along = {},
     ) => {
       const ids = some
         .filter((item) => item.packed !== packed)
@@ -370,30 +409,26 @@ export function PackingSelection({
       const isPicture =
         carried.current < CARRIED_FAR &&
         tapped.current?.closest("[data-thing]") != null;
-      const at = Date.now();
       setNotice((now) => {
-        const last = now?.ticked;
-        const goesOn =
-          last?.packed === packed && at - last.at < IN_A_ROW_MS ? last : null;
-        const all = [...new Set([...(goesOn?.ids ?? []), ...ids])];
+        const before = isNextPart ? now?.ticked : undefined;
+        const all = [...new Set([...(before?.ids ?? []), ...ids])];
         const back = [
-          ...(goesOn?.putBack ?? []),
+          ...(before?.putBack ?? []),
           ...(putBack ? [putBack] : []),
         ];
+        const at = !before || before.into === into ? into : undefined;
         return {
-          text: !goesOn
-            ? text
-            : packed
-              ? `Packed ${things(all.length)}`
-              : `Took ${things(all.length)} out`,
-          about: goesOn ? undefined : onlyOne(some),
+          text: before
+            ? `Packed ${things(all.length)}${at ? ` in ${at}` : ""}`
+            : text,
+          about: before ? undefined : onlyOne(some),
           takeBack: isPicture
             ? () => {
                 if (ids.length > 0) keepTick(ids, !packed, leg);
                 putBack?.();
               }
             : undefined,
-          ticked: { ids: all, packed, at, putBack: back },
+          ticked: { ids: all, putBack: back, into: at },
           undo: () => {
             if (all.length > 0) keepTick(all, !packed, leg);
             for (const put of back) put();
@@ -410,7 +445,12 @@ export function PackingSelection({
    * Should that fail, the thing is still packed, only not in there.
    */
   const moveThese = useCallback(
-    (ids: string[], to: Destination, packed?: boolean) => {
+    (
+      ids: string[],
+      to: Destination,
+      packed?: boolean,
+      isNextPart?: boolean,
+    ) => {
       const some = items.filter(({ id }) => ids.includes(id));
       if (some.length === 0) return;
       const pocket = to.pocket ?? null;
@@ -448,7 +488,13 @@ export function PackingSelection({
               pocket,
             })),
           );
-        if (!onlyMoves) return tickThese(some, packed, text, putBack);
+        if (!onlyMoves) {
+          return tickThese(some, packed, text, {
+            putBack,
+            into: where ?? undefined,
+            isNextPart,
+          });
+        }
         setNotice({
           text,
           about: onlyOne(some),
@@ -470,12 +516,12 @@ export function PackingSelection({
         );
       if (onlyMoves) return place(some, change, text, save);
       const before = some.map(placeOf);
-      tickThese(some, packed, text, () =>
+      const putBack = () =>
         startTransition(async () => {
           showChanges(new Map(before.map((was) => [was.id, was])));
           await tried(() => restoreItems(spaceKey, before, leg));
-        }),
-      );
+        });
+      tickThese(some, packed, text, { putBack, isNextPart });
       startTransition(async () => {
         showChanges(new Map(some.map(({ id }) => [id, change])));
         if (await tried(save)) return;
@@ -499,13 +545,27 @@ export function PackingSelection({
   );
   /**
    * Packs things. One that is in no bag goes in the bag that is clearly meant,
-   * else in the one she says. That is asked once, before anything is ticked.
+   * else in the one she says, before anything is ticked. What she says holds
+   * for what comes next, until she takes something back.
    */
   const pack = useCallback(
-    (some: PackingItem[], where?: string, said?: string | null) => {
+    (some: PackingItem[], where?: string, now?: string | null) => {
       const loose = bags.length > 0 ? inNoBag(some, bags) : [];
       const unsure = loose.filter((item) => !sureBagFor(item, bags));
-      if (unsure.length > 0 && said === undefined) {
+      if (now !== undefined) {
+        for (const item of unsure) {
+          const closeness = closenessOf(item);
+          // "No bag yet" is said of one thing. The next may well have a bag.
+          if (closeness && now) said.current.set(closeness, now);
+        }
+      }
+      const saidFor = (item: PackingItem) => {
+        if (now !== undefined) return now;
+        const closeness = closenessOf(item);
+        const bagId = closeness && said.current.get(closeness);
+        return bagsToAsk([item], bags).find(({ id }) => id === bagId)?.id;
+      };
+      if (unsure.some((item) => saidFor(item) === undefined)) {
         const beside = besideOf(tapped.current);
         const among = bagsToAsk(unsure, bags);
         changed();
@@ -518,23 +578,24 @@ export function PackingSelection({
       const parts = new Map<string | null, PackingItem[]>();
       for (const item of some) {
         const to = loose.includes(item)
-          ? (sureBagFor(item, bags)?.id ?? said ?? null)
+          ? (sureBagFor(item, bags)?.id ?? saidFor(item) ?? null)
           : null;
         parts.set(to, [...(parts.get(to) ?? []), item]);
       }
-      for (const [bagId, part] of parts) {
+      for (const [at, [bagId, part]] of [...parts].entries()) {
+        const isNextPart = at > 0;
         if (bagId) {
           const ids = part.map(({ id }) => id);
-          moveThese(ids, inBag(bagId), true);
+          moveThese(ids, inBag(bagId), true, isNextPart);
           continue;
         }
-        const at = where ?? (part.length === 1 ? part[0].bag : null);
+        const bag = where ?? (part.length === 1 ? part[0].bag : null);
         const into = part.some((item) => loose.includes(item))
           ? ", no bag yet"
-          : at
-            ? ` in ${at}`
+          : bag
+            ? ` in ${bag}`
             : "";
-        tickThese(part, true, `Packed ${nameOf(part)}${into}`);
+        tickThese(part, true, `Packed ${nameOf(part)}${into}`, { isNextPart });
       }
       if (selecting) stop();
     },
@@ -693,6 +754,7 @@ export function PackingSelection({
                       type="button"
                       className={NOTICE_BUTTON}
                       onClick={() => {
+                        said.current.clear();
                         notice.takeBack?.();
                         edit(notice.about ?? null);
                         setNotice(null);
@@ -707,6 +769,7 @@ export function PackingSelection({
                       className={NOTICE_BUTTON}
                       onClick={() => {
                         const { undo } = notice;
+                        said.current.clear();
                         setNotice(null);
                         undo?.();
                       }}
@@ -737,19 +800,26 @@ function SelectionBar() {
       className="glass-strong pointer-events-auto flex max-w-full items-center gap-1 rounded-full p-1.5 shadow-lg"
     >
       <p
-        className="px-3 text-sm font-semibold whitespace-nowrap"
+        className="pr-1 pl-2.5 text-sm font-semibold whitespace-nowrap"
         aria-live="polite"
       >
-        {ids.length === 0 ? "Tap things to pick them" : `${ids.length} picked`}
+        {ids.length === 0 ? (
+          "Tap things to pick them"
+        ) : (
+          <>
+            {ids.length}
+            <span className="max-[22.5rem]:sr-only"> picked</span>
+          </>
+        )}
       </p>
       {ids.length > 0 && (
         <>
           <Sheet
             title={`Move ${things(ids.length)}`}
-            triggerClassName="btn btn-primary min-h-10 px-3.5 whitespace-nowrap"
+            triggerClassName="btn btn-primary min-h-10 px-3 whitespace-nowrap"
             trigger={
               <>
-                <FolderInput className="size-4" aria-hidden />
+                <FolderInput className="size-4 max-sm:hidden" aria-hidden />
                 Move to…
               </>
             }
@@ -758,10 +828,10 @@ function SelectionBar() {
           </Sheet>
           <button
             type="button"
-            className="btn btn-quiet min-h-10 px-3.5 whitespace-nowrap"
+            className="btn btn-quiet min-h-10 px-3 whitespace-nowrap"
             onClick={() => tickAll(ids)}
           >
-            <PackageCheck className="size-4" aria-hidden />
+            <PackageCheck className="size-4 max-sm:hidden" aria-hidden />
             Packed
           </button>
         </>

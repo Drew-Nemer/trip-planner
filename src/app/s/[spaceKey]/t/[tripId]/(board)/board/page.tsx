@@ -5,6 +5,7 @@ import { loadNeeding, needingOf } from "@/features/days/needing";
 import { TripScenes } from "@/features/days/trip-scenes";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
+import { getShownTimings } from "@/features/itinerary/shown-timings";
 import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { outfitsHref, packingHref } from "@/features/navigation/trip-views";
@@ -21,7 +22,6 @@ import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { RememberTrip } from "@/features/support/seen-trip";
-import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
 import { ownDays } from "@/features/who-goes/own-day";
 import type { Person } from "@/lib/database.types";
@@ -67,7 +67,7 @@ async function Scenes({ params, searchParams }: Props) {
     getOutfitLinks(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
     listPeople(spaceKey),
-    getPlanTimings(spaceKey, tripId),
+    getShownTimings(spaceKey, tripId),
     tripMenu(spaceKey, tripId),
     visitorNow(),
     loadNeeding(spaceKey, tripId),

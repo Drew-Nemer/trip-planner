@@ -249,14 +249,47 @@ describe("what a model reads", () => {
   it("leaves out what was never said", async () => {
     expect(
       await rowsFor(
-        "massage on saturday",
+        "massage on saturday, yoga on sunday",
+        item("yoga on sunday", {
+          do: "plan",
+          what: "Yoga",
+          day: "2027-03-07",
+        }),
         item("massage on saturday", {
           do: "plan",
           what: "Helicopter tour",
           day: "2027-03-06",
         }),
       ),
-    ).toEqual(["? massage on saturday"]);
+    ).toEqual(["Yoga, Sun, Mar 7", "? massage on saturday"]);
+  });
+
+  it("gives way to the rules when nothing in the answer is hers", async () => {
+    const madeUp = item("massage on saturday", {
+      do: "plan",
+      what: "Helicopter tour",
+      day: "2027-03-06",
+    });
+    const read = (text: string, ...items: object[]) =>
+      readByModel(text, facts(), answering({ items }));
+    expect(await read("massage on saturday", madeUp)).toBeNull();
+    expect(await read("massage at 3")).toBeNull();
+    // Nothing was told, so there is nothing to read.
+    expect(await read("that's all for now, thanks")).not.toBeNull();
+  });
+
+  it("takes home what is bought there", async () => {
+    const buys = (do_: string, what: string) => ({ do: do_, what });
+    const said = "I'm going to buy a cuckoo clock";
+    for (const one of [
+      buys("plan", "Buy a cuckoo clock"),
+      buys("pack", "cuckoo clock"),
+      buys("todo", "Buy a cuckoo clock"),
+    ]) {
+      expect(await rowsFor(said, item(said, one))).toEqual([
+        "Cuckoo clock, To take home, for Ann",
+      ]);
+    }
   });
 });
 
@@ -296,6 +329,35 @@ describe("asking a model", () => {
       await readByModel("massage", facts(), answering("nonsense")),
     ).toBeNull();
     expect(JSON.stringify(warn.mock.calls)).not.toContain("massage");
+  });
+
+  it("keeps the day she opens with, when the model leaves it out", async () => {
+    const rows = await rowsFor(
+      "On Sunday aquarium at 10 and then bowling at 2",
+      item("aquarium at 10", {
+        do: "plan",
+        what: "Aquarium",
+        startsAt: "10:00",
+      }),
+      item("bowling at 2", { do: "plan", what: "Bowling", startsAt: "14:00" }),
+    );
+    expect(rows).toEqual([
+      "Aquarium, Sun, Mar 7, 10 AM",
+      "Bowling, Sun, Mar 7, 2 PM",
+    ]);
+  });
+
+  it("makes no plan of what the model finds no plan in", async () => {
+    const read = (said: string) =>
+      readByModel(
+        said,
+        facts(),
+        answering({ items: [{ said, isQuestion: false, may: [] }] }),
+      );
+    expect(await read("so then we could")).toEqual([
+      { said: "so then we could", may: [] },
+    ]);
+    expect((await read("write me a poem about snow"))?.[0].may).toEqual([]);
   });
 
   it("keeps the name short, and the rest as its notes", async () => {

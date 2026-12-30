@@ -60,16 +60,23 @@ export async function addPlan(
   spaceKey: string,
   tripId: string,
   input: NewPlan,
+  /** The id it gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ): Promise<Inserted> {
   const { beside, day: on, ...plan } = typed.parse(input);
   const trip = await getTrip(spaceKey, tripId);
-  const added = await insertPlan(spaceKey, trip, {
-    ...plan,
-    // Every plan has a day. Nothing shows an idea's until it is placed.
-    day: on ?? trip.start_date,
-    on_shelf: on === null,
-    beside: beside ? readByAMeal(`Plan ${beside}`) : null,
-  });
+  const added = await insertPlan(
+    spaceKey,
+    trip,
+    {
+      ...plan,
+      // Every plan has a day. Nothing shows an idea's until it is placed.
+      day: on ?? trip.start_date,
+      on_shelf: on === null,
+      beside: beside ? readByAMeal(`Plan ${beside}`) : null,
+    },
+    id.nullable().parse(as ?? null),
+  );
   after(() => locateTrip(spaceKey, trip.id));
   refresh();
   return added;

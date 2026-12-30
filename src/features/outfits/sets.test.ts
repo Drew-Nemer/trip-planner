@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { slotByName } from "./garments";
-import { apart, typedPieces } from "./sets";
+import { apart, piecesSaid, typedPieces } from "./sets";
 
 describe("apart", () => {
   it.each([
@@ -57,6 +57,22 @@ describe("apart", () => {
 });
 
 describe("typedPieces", () => {
+  it.each([
+    ["I want the black velvet dress", ["Black velvet dress"]],
+    ["can I bring the green boots", ["Green boots"]],
+    ["let's add black jeans", ["Black jeans"]],
+    ["add black jeans and a red scarf", ["Black jeans", "Red scarf"]],
+    ["swap the jeans for black pants", ["Black pants"]],
+    ["off the shoulder top", ["Off the shoulder top"]],
+    ["black off the shoulder dress", ["Black off the shoulder dress"]],
+    [
+      "over the knee boots and a fit and flare dress",
+      ["Over the knee boots", "Fit and flare dress"],
+    ],
+  ])("“%s” is %j", (said, pieces) => {
+    expect(typedPieces(said, [])).toEqual(pieces);
+  });
+
   it("reads several pieces in one line, and a suit as its own", () => {
     expect(typedPieces("navy suit, white tee; 2 black tights", [])).toEqual([
       "Navy suit jacket",
@@ -69,6 +85,81 @@ describe("typedPieces", () => {
   it("leaves what is in the closet as it is called there", () => {
     expect(typedPieces("navy suit", [{ name: "Navy Suit" }])).toEqual([
       "Navy suit",
+    ]);
+  });
+
+  it.each([
+    [
+      "my black velvet dress with black heels and my long camel coat",
+      ["Black velvet dress", "Black heels", "Long camel coat"],
+    ],
+    [
+      "jeans with a white turtleneck and brown boots",
+      ["Jeans", "White turtleneck", "Brown boots"],
+    ],
+    ["black jumpsuit paired with gold hoops", ["Black jumpsuit", "Gold hoops"]],
+    ["turtleneck under my red cardigan", ["Turtleneck", "Red cardigan"]],
+    [
+      "for dinner I'm wearing the red dress with my silver heels",
+      ["Red dress", "Silver heels"],
+    ],
+    [
+      "cream sweater over a plaid skirt with knee high boots",
+      ["Cream sweater", "Plaid skirt", "Knee high boots"],
+    ],
+    [
+      "sweater dress with thigh high boots",
+      ["Sweater dress", "Thigh high boots"],
+    ],
+    ["the green dress and then the boots", ["Green dress", "Boots"]],
+    [
+      "black leggings plus an oversized hoodie",
+      ["Black leggings", "Oversized hoodie"],
+    ],
+    ["jeans tucked into brown boots", ["Jeans", "Brown boots"]],
+    ["jeans with a black belt", ["Jeans", "Black belt"]],
+    ["black dress with red lipstick", ["Black dress", "Red lipstick"]],
+    [
+      "navy suit with a white shirt",
+      ["Navy suit jacket", "Navy suit trousers", "White shirt"],
+    ],
+  ])("hears every piece worn together in %s", (said, pieces) => {
+    expect(typedPieces(said, [])).toEqual(pieces);
+  });
+
+  it.each([
+    "Dress with a belt",
+    "Dress with long sleeves",
+    "Dress with a full skirt",
+    "Sweater with stripes",
+    "Sweater with a turtleneck",
+    "Jeans with holes",
+    "Boots with fur",
+    "Boots with heels",
+    "Coat with a hood",
+    "Jacket with fur collar",
+    "Shirt with a tie front",
+    "Over the knee boots",
+    "Under Armour leggings",
+    "Plus size dress",
+    "Dress with my hair up",
+  ])("keeps %s one piece", (name) => {
+    expect(typedPieces(name, [])).toEqual([name]);
+  });
+
+  it("keeps the number with its own piece", () => {
+    expect(
+      piecesSaid("boots with two pairs of wool socks", () => false),
+    ).toEqual([
+      { name: "Boots", quantity: 1 },
+      { name: "Wool socks", quantity: 2 },
+    ]);
+  });
+
+  it("leaves a name with its details when it is in the closet", () => {
+    const closet = [{ name: "Black dress with tights" }];
+    expect(typedPieces("black dress with tights", closet)).toEqual([
+      "Black dress with tights",
     ]);
   });
 

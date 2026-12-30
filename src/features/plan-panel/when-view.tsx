@@ -4,6 +4,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { shortClock, toClock, toMinutes } from "@/features/day-list/row-style";
 import type { PlanChange } from "@/features/itinerary/change-plan";
+import { arrivesAt, isArrival } from "@/features/travel/arrival";
 import { modeOf } from "@/features/travel/modes";
 import type { Activity } from "@/lib/database.types";
 import { addDays, eachDay, formatTime, formatWeekday } from "@/lib/dates";
@@ -13,6 +14,15 @@ import type { TripFacts } from "./types";
 
 /** Where the wheel starts for a plan that has no time yet. */
 function usualStart(plan: Activity): string {
+  const usual = startByKind(plan);
+  // An hour before it gets in at the latest, where only that is known.
+  const getsIn = arrivesAt(plan)?.slice(0, 5);
+  if (!getsIn) return usual;
+  const latest = toClock(Math.max(0, toMinutes(getsIn) - 60));
+  return usual < latest ? usual : latest;
+}
+
+function startByKind(plan: Activity): string {
   // In "the afternoon", or between two others: where it stands in its day.
   if (plan.place_at !== null) {
     return toClock(Math.floor(plan.place_at / 30) * 30);
@@ -52,13 +62,23 @@ export function WhenView({
   /** What to pick from while it has no time: "Morning", "Evening". */
   loose?: ReactNode;
 }) {
-  const [end, setEnd] = useState<End>(startsOnEnd ? "end" : "start");
   const isStay = plan.category === "lodging";
-  const start = plan.start_time?.slice(0, 5) ?? null;
-  const stop = plan.end_time?.slice(0, 5) ?? null;
+  const goes = plan.category === "travel";
+  // "Coach arrives in Dorset" has its one hour under "Arrives", though it is
+  // saved as the start. Both move to where they belong with the other hour.
+  const arrives = isArrival(plan);
+  const getsIn = arrivesAt(plan);
+  const start = getsIn ? null : (plan.start_time?.slice(0, 5) ?? null);
+  const stop = (getsIn ?? plan.end_time)?.slice(0, 5) ?? null;
+  const [end, setEnd] = useState<End>(
+    // Of a journey that only says when it gets in, the other hour is asked.
+    startsOnEnd && !getsIn ? "end" : "start",
+  );
+  // What was known stays put while the hour it leaves is found on the wheel.
+  // Otherwise a later start takes the end along.
+  const [keepsEnd] = useState(getsIn !== null);
   const onEnd = end === "end" && (isStay || stop !== null);
   const value = onEnd ? stop : start;
-  const goes = plan.category === "travel";
   const [first, second] = isStay
     ? ["Check in", "Check out"]
     : goes
@@ -137,7 +157,11 @@ export function WhenView({
           value={value}
           step={goes && modeOf(plan) !== "drive" ? 1 : 5}
           onChange={(time) =>
-            onChange(onEnd ? { end_time: time } : { start_time: time })
+            onChange(
+              onEnd
+                ? { [arrives ? "start_time" : "end_time"]: time }
+                : { start_time: time, ...(keepsEnd && { end_time: stop }) },
+            )
           }
         />
       ) : (
@@ -146,20 +170,28 @@ export function WhenView({
           className="press mt-3 flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[15px] bg-[#302c7c]/8 text-[15.5px] font-extrabold text-[#302c7c]"
           onClick={() =>
             onChange(
-              onEnd ? { end_time: "11:00" } : { start_time: usualStart(plan) },
+              onEnd
+                ? { end_time: "11:00" }
+                : {
+                    start_time: usualStart(plan),
+                    ...(keepsEnd && { end_time: stop }),
+                  },
             )
           }
         >
           <Plus className="size-5" strokeWidth={2.6} aria-hidden /> Set a time
         </button>
       )}
-      {!start && loose && <div className="mt-3">{loose}</div>}
+      {/* A part of the day takes all of a plan's hours off. */}
+      {!start && !getsIn && loose && <div className="mt-3">{loose}</div>}
       {value && (
         <button
           type="button"
           className="mx-auto mt-1 block h-11 cursor-pointer px-3 text-sm font-semibold text-muted-foreground underline underline-offset-4"
           onClick={async () => {
-            await onChange(onEnd ? { end_time: null } : { start_time: null });
+            await onChange(
+              onEnd && !arrives ? { end_time: null } : { start_time: null },
+            );
             if (!isStay) setEnd("start");
           }}
         >

@@ -20,8 +20,8 @@ export type QuickItem = { name: string; quantity: number };
 const MAX_QUANTITY = 99;
 
 const WORDED = new RegExp(
-  // "One-piece swimsuit" and "two piece suit" are names.
-  `^(${Object.keys(NUMBER_WORDS).join("|")})\\s+(?!pieces?\\b)(.+)$`,
+  // "One-piece swimsuit", "two piece suit" and "six pack of beer" are names.
+  `^(${Object.keys(NUMBER_WORDS).join("|")})\\s+(?!(?:pieces?|pack)\\b)(.+)$`,
   "i",
 );
 function parseOne(raw: string): QuickItem | null {
@@ -36,7 +36,7 @@ function parseOne(raw: string): QuickItem | null {
     .replace(ARTICLE, "");
   let quantity = 1;
   // "3 socks", "three socks", "3x socks", "socks x3" and "socks ×3" all mean three.
-  const leading = name.match(/^(\d{1,2})\s*[x×]?\s+(.+)$/i);
+  const leading = name.match(/^(\d{1,2})\s*[x×]?\s+(?!pack\b)(.+)$/i);
   const trailing = name.match(/^(.+?)\s*[x×]\s*(\d{1,2})$/i);
   const worded = name.match(WORDED);
   if (leading) {

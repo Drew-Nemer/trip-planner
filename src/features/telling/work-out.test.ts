@@ -47,6 +47,8 @@ function short(step: Step): string {
       return `${step.isPacked ? "in" : "out"} ${step.items.map(({ name }) => name).join(" + ")}${step.bag ? `, ${step.bag.name}` : ""}`;
     case "place":
       return `${step.items.map(({ name }) => name).join(" + ")} to ${step.bag.name}`;
+    case "amount":
+      return `${step.quantity} ${step.item.name}`;
     case "leave":
       return `leave ${step.items.map(({ name }) => name).join(" + ")}`;
     case "wear": {

@@ -15,6 +15,7 @@ import {
   flyOutOfBag,
   slideAcross,
 } from "@/components/kit/motion";
+import { toast } from "@/components/kit/toast-store";
 import { saved, withSignal } from "@/components/save-failed";
 import type { Bag, PackingItem } from "@/lib/database.types";
 import {
@@ -28,10 +29,18 @@ import {
 } from "./choices";
 import type { Restyled } from "./croquis/restyle";
 import { renamedPiece, SLOT_VALUES, type Slot, slotFor } from "./garments";
-import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
+import {
+  lastStep,
+  lastSwap,
+  type Reversal,
+  remember,
+  type Step,
+  undoLabel,
+} from "./history";
 import { bagForLook, goesInto, type InBag, whereIs } from "./look-bag";
 import { allPacked, isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
+import { restyleSaid } from "./restyle-said";
 import { typedPieces } from "./sets";
 import { takenOffBy, takesPlaceOf } from "./together";
 import { newPiece, packedAs, sameName } from "./typed";
@@ -245,16 +254,18 @@ export function useDressing({
     pieces: string[],
     where = shown,
     made: string[] = [],
+    lost?: () => void,
   ) => {
     setOpened(true);
     for (const id of off) if (on.includes(id)) flyHome(id);
     for (const id of pieces) flyOn(id);
     startTransition(async () => {
       change((now) => swapIn(now, where, off, pieces));
-      await saved(async () => {
+      const isSaved = await saved(async () => {
         await onSwap(off, pieces, where);
         if (made.length > 0) await onForget(made);
       });
+      if (!isSaved) lost?.();
     });
   };
 
@@ -331,6 +342,15 @@ export function useDressing({
     }
   };
 
+  /** "Make the jeans black": what that changes, or null for a new piece. */
+  const restyledBy = (text: string) => {
+    const worn = closet.filter((piece) => on.includes(piece.id));
+    const it =
+      worn.find((piece) => piece.id === picked) ??
+      (worn.length === 1 ? worn[0] : undefined);
+    return restyleSaid(text, { worn, closet, it });
+  };
+
   /**
    * What was typed goes on at once, in place of what was on there: on a slow
    * line the save takes many seconds. If it fails the piece is gone again, and
@@ -338,6 +358,22 @@ export function useDressing({
    */
   const addTyped = async (text: string) => {
     if (refuse()) return;
+    const asked = restyledBy(text);
+    if (asked && "why" in asked) {
+      toast(asked.why);
+      return;
+    }
+    if (asked) {
+      const { restyled, off } = asked;
+      const before: Step[] = closet
+        .filter((piece) => restyled.some(({ id }) => id === piece.id))
+        .map((piece) => ({ piece }));
+      if (off.length > 0) before.push({ worn: on, choice: shown });
+      step(before.length > 1 ? { all: before } : before[0]);
+      for (const { id, name, look } of restyled) keep(id, { name, look });
+      if (off.length > 0) wear(idsOf(off), []);
+      return;
+    }
     const names = typedPieces(text, closet).filter(
       (name, at, all) => all.findIndex((each) => sameName(each, name)) === at,
     );
@@ -408,12 +444,12 @@ export function useDressing({
     }
   };
 
-  const keep = (id: string, { name, look }: Restyled) =>
+  const keep = (id: string, { name, look }: Restyled, lost?: () => void) =>
     startTransition(async () => {
       alter((piece) =>
         piece.id === id ? { ...renamedPiece(piece, name), look } : piece,
       );
-      await saved(() => onLook(id, { name, look }));
+      if (!(await saved(() => onLook(id, { name, look })))) lost?.();
     });
 
   const restyle = (id: string, restyled: Restyled) => {
@@ -427,19 +463,27 @@ export function useDressing({
     if (!undoable) return;
     const { reversal, rest } = undoable;
     setSteps(rest);
-    if ("lock" in reversal) {
+    // Without signal nothing was undone, so the step is there to undo again.
+    takeBack(reversal, () => setSteps((now) => (now === rest ? steps : now)));
+  };
+
+  const takeBack = (reversal: Reversal, again: () => void) => {
+    if ("all" in reversal) {
+      for (const each of reversal.all) takeBack(each, again);
+    } else if ("lock" in reversal) {
       setOpened(reversal.lock.opened);
-      keepLock(reversal.lock.byHand);
+      keepLock(reversal.lock.byHand, again);
     } else if ("piece" in reversal) {
       const { id, name, look } = reversal.piece;
-      keep(id, { name, look });
+      keep(id, { name, look }, again);
     } else if ("bagged" in reversal) {
-      putBack(reversal.bagged);
+      putBack(reversal.bagged, again);
     } else if ("look" in reversal) {
       turnToChoice(reversal.shown);
       rearrange(
         () => reversal.look,
         () => onRestore(reversal.look),
+        again,
       );
     } else {
       turnToChoice(reversal.choice);
@@ -448,15 +492,16 @@ export function useDressing({
         reversal.on.map((piece) => piece.id),
         reversal.choice,
         reversal.made,
+        again,
       );
     }
   };
 
-  const keepLock = (nowLocked: boolean) => {
+  const keepLock = (nowLocked: boolean, lost?: () => void) => {
     if (nowLocked === lockedByHand) return;
     startTransition(async () => {
       showLocked(nowLocked);
-      await saved(() => onLock(nowLocked));
+      if (!(await saved(() => onLock(nowLocked)))) lost?.();
     });
   };
 
@@ -487,10 +532,11 @@ export function useDressing({
   const rearrange = (
     next: (now: Choices) => Choices,
     keepIt: () => Promise<unknown>,
+    lost?: () => void,
   ) =>
     startTransition(async () => {
       change(next);
-      await saved(keepIt);
+      if (!(await saved(keepIt))) lost?.();
     });
 
   /** What she wore before the swap stays, and what she wears is the next. */
@@ -557,7 +603,7 @@ export function useDressing({
   };
 
   /** Says of each piece which bag it is meant for. */
-  const putInto = (places: Omit<InBag, "packed">[]) =>
+  const putInto = (places: Omit<InBag, "packed">[], lost?: () => void) =>
     startTransition(async () => {
       alter((piece) => ({
         ...piece,
@@ -567,7 +613,7 @@ export function useDressing({
       const together = Map.groupBy(places, ({ bag_id, pocket }) =>
         JSON.stringify([bag_id, pocket]),
       );
-      await saved(() =>
+      const isSaved = await saved(() =>
         Promise.all(
           [...together.values()].map((some) =>
             onPutIn(
@@ -578,6 +624,7 @@ export function useDressing({
           ),
         ),
       );
+      if (!isSaved) lost?.();
     });
 
   const fly = (pieces: { id: string }[], into: boolean) => {
@@ -586,7 +633,7 @@ export function useDressing({
   };
 
   /** Undo for packing: each piece goes back to where it was. */
-  const putBack = (before: InBag[]) => {
+  const putBack = (before: InBag[], lost: () => void) => {
     const now = new Map(closet.map((piece) => [piece.id, piece]));
     const ticks = before.filter(
       (was) => now.get(was.id)?.packed !== was.packed,
@@ -603,7 +650,10 @@ export function useDressing({
       (was) => now.get(was.id)?.bag_id !== was.bag_id,
     );
     if (moves.length > 0) {
-      putInto(moves.map(({ packed: _, ...place }) => place));
+      putInto(
+        moves.map(({ packed: _, ...place }) => place),
+        lost,
+      );
     }
   };
 
@@ -698,6 +748,7 @@ export function useDressing({
     swap,
     flipRack,
     addTyped,
+    restyledBy,
     adding,
     setAdding,
     showAdd,

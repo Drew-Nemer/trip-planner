@@ -4,6 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { frost } from "@/components/kit/day";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import { Face } from "@/features/spaces/face";
 import type { Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
@@ -31,11 +32,14 @@ export function WhoseLook({
   const give = (person: { id: string; name: string }) =>
     startTransition(async () => {
       choose(person.id);
-      await saved(() => giveLook(spaceKey, outfitId, person.id));
+      const isGiven = await saved(() =>
+        giveLook(spaceKey, outfitId, person.id),
+      );
+      if (!isGiven) return;
       toast(`This look is for ${person.name}`, {
         action: {
           label: "Undo",
-          onClick: () => saved(() => giveLook(spaceKey, outfitId, null)),
+          onClick: () => undone(() => giveLook(spaceKey, outfitId, null)),
         },
       });
     });

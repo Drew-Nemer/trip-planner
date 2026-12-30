@@ -107,7 +107,6 @@ export function ToLook({
       className={cn(className, pending && "animate-pulse")}
       style={style}
       onClick={() => {
-        if (replace) leavePlan(plan.id);
         if (canPick) pickLook({ planId: plan.id, worn: chosen, who, replace });
         else start(plan.id, who);
       }}

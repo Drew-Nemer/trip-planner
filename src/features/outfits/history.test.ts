@@ -302,3 +302,22 @@ describe("undo of something typed", () => {
     expect(last && undoLabel(last.reversal)).toBe("Undo, Camel coat off");
   });
 });
+
+describe("one sentence with several changes", () => {
+  const was: Step = {
+    all: [{ piece: piece("coat", "Red coat") }, wore(["top", "coat"])],
+  };
+
+  it("is one step, and says all it takes back", () => {
+    const last = lastStep([wore([]), was], closet, wearing("top"));
+    expect(last?.rest).toHaveLength(1);
+    expect(last && undoLabel(last.reversal)).toBe(
+      "Undo, back to Red coat, Camel coat back on",
+    );
+  });
+
+  it("leaves out what is as it was already", () => {
+    const last = lastStep([was], closet, wearing("top", "coat"));
+    expect(last?.reversal).toMatchObject({ piece: { name: "Red coat" } });
+  });
+});

@@ -12,7 +12,7 @@ type Spot = { x: number; y: number };
  * in the same place doesn't count until the change has been on the screen for a
  * moment. A tap anywhere else always does.
  */
-export function secondTaps(now = () => performance.now()) {
+export function secondTaps(now = () => performance.now(), soon = SOON) {
   let last: (Spot & { at: number }) | null = null;
   return {
     /** A tap there just changed something. */
@@ -29,7 +29,7 @@ export function secondTaps(now = () => performance.now()) {
     /** Whether a tap there is the same one again. */
     isAgain: ({ x, y }: Spot): boolean =>
       last !== null &&
-      now() - last.at < SOON &&
+      now() - last.at < soon &&
       Math.hypot(x - last.x, y - last.y) < NEAR,
   };
 }

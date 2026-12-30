@@ -3,7 +3,8 @@
 import { objectNamed } from "@/features/packing/room/objects";
 import { lookWith, summaryOf } from "../croquis/details";
 import { PiecePicture } from "../croquis/piece-picture";
-import { SLOTS, slotTyped } from "../garments";
+import { SLOTS, slotFor, slotTyped } from "../garments";
+import type { Said } from "../restyle-said";
 import { typedPieces } from "../sets";
 import { useRoom } from "./dressing";
 
@@ -12,7 +13,9 @@ import { useRoom } from "./dressing";
  * each of its pieces, because that is how it goes on and into the bag.
  */
 export function TypedPieces({ typed }: { typed: string }) {
-  const { slot, closet } = useRoom();
+  const { slot, closet, restyledBy } = useRoom();
+  const asked = restyledBy(typed);
+  if (asked) return "why" in asked ? null : <Changed {...asked} />;
   const pieces = typedPieces(typed, closet).flatMap((name) => {
     const goes = slotTyped(name, slot);
     const look = lookWith(name, goes);
@@ -43,6 +46,31 @@ export function TypedPieces({ typed }: { typed: string }) {
         >
           <PiecePicture name={name} slot={goes} size={64} />
           <span className="text-center leading-tight">{name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What "make the jeans black" and "take off the jacket" are going to do. */
+function Changed({ restyled, off }: Exclude<Said, { why: string }>) {
+  const { closet } = useRoom();
+  const changes = [
+    ...restyled.map((next) => ({ ...next, says: `Was ${next.was}` })),
+    ...off.map((piece) => ({ ...piece, says: "Comes off, stays on the list" })),
+  ].flatMap((next) => {
+    const piece = closet.find(({ id }) => id === next.id);
+    return piece ? [{ ...next, slot: slotFor(piece) }] : [];
+  });
+  return (
+    <ul className="mt-2 grid gap-1 text-sm text-muted-foreground">
+      {changes.map(({ id, name, look, slot, says }) => (
+        <li key={id} className="flex items-center gap-3">
+          <PiecePicture name={name} slot={slot} changes={look} size={64} />
+          <span>
+            {name}
+            <span className="block">{says}</span>
+          </span>
         </li>
       ))}
     </ul>

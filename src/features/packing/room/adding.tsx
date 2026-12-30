@@ -19,8 +19,10 @@ import { addBasics, removeItems } from "../actions";
 import { goesInBag, readKind } from "../bags";
 import { ReadyLists } from "../ready-lists";
 import { usePacking } from "../selection";
+import { SOUVENIRS } from "../souvenirs";
 import type { TripFacts } from "../suggest/facts";
 import { HeadingLink, SuggestedThings } from "../suggest/suggested-things";
+import { useAddMany } from "../suggest/use-add-many";
 import { WhatToBring } from "../suggest/what-to-bring";
 import { FromTrip } from "./from-trip";
 import styles from "./room.module.css";
@@ -106,9 +108,6 @@ export function Adding({
   );
 }
 
-/** What people mostly bring back, for one tap. */
-const GOT = ["Souvenir", "Gift", "New clothes", "Food or drink"];
-
 /**
  * Under the line while nothing is typed: what this trip asks for, and the ways
  * to add a lot at once.
@@ -135,6 +134,7 @@ export function AddMore({
   const { spaceKey, items, gone, bags, leg, say } = usePacking();
   const { state } = useRoom();
   const typing = useAdding();
+  const addMany = useAddMany(typing);
   const begun = useBegun(starts);
   const [open, setOpen] = useState<"lists" | "got" | "bags" | null>(null);
   const bag = bags.find((one) => one.id === state.bag);
@@ -143,7 +143,7 @@ export function AddMore({
   const sorts = bag && !goesInBag(bag) ? bag : null;
 
   if (leg === "home") {
-    const left = GOT.filter((name) => !got.includes(name));
+    const left = SOUVENIRS.filter((name) => !got.includes(name));
     if (left.length === 0) return null;
     return (
       <ul className={cn("flex gap-2 overflow-x-auto pt-1", className)}>
@@ -165,6 +165,7 @@ export function AddMore({
         who={typing.who || null}
         keep={madeFor}
         onAdd={(line, how) => typing.add(line, how)}
+        onAddMany={addMany}
       >
         {begun && (
           <HeadingLink onClick={() => setOpen("got")}>Got here</HeadingLink>

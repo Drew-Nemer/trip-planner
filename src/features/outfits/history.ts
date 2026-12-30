@@ -20,7 +20,9 @@ export type Step =
   | { piece: PackingItem }
   | { look: Choices; shown: number }
   | { lock: Lock }
-  | { bagged: InBag[] };
+  | { bagged: InBag[] }
+  /** Said in one sentence, so one Undo takes it all back. */
+  | { all: Step[] };
 
 /** Whether it was closed, by hand or not, and opened though all is packed. */
 export type Lock = {
@@ -42,7 +44,8 @@ export type Reversal =
   | { piece: PackingItem }
   | { look: Choices; shown: number; label: string }
   | { lock: Lock }
-  | { bagged: InBag[]; label: string };
+  | { bagged: InBag[]; label: string }
+  | { all: Reversal[] };
 
 /**
  * Several taps in the Change sheet are one step: back to how it was. A lock
@@ -74,6 +77,10 @@ function reverse(
       (piece.name !== step.piece.name ||
         JSON.stringify(piece.look) !== JSON.stringify(step.piece.look));
     return changed ? { piece: step.piece } : null;
+  }
+  if ("all" in step) {
+    const all = step.all.flatMap((each) => reverse(each, closet, now) ?? []);
+    return all.length > 1 ? { all } : (all[0] ?? null);
   }
   if ("lock" in step) return step;
   if ("bagged" in step) return rebag(step.bagged, closet);
@@ -148,8 +155,14 @@ export function lastStep(
 const names = (pieces: PackingItem[]) =>
   pieces.map((piece) => piece.name).join(" and ");
 
+const UNDO = "Undo, ";
+
 /** What the Undo button will do, in words. */
 export function undoLabel(reversal: Reversal): string {
+  if ("all" in reversal) {
+    const each = reversal.all.map((one) => undoLabel(one).slice(UNDO.length));
+    return `${UNDO}${each.join(", ")}`;
+  }
   if ("piece" in reversal) return `Undo, back to ${reversal.piece.name}`;
   if ("look" in reversal || "bagged" in reversal) return reversal.label;
   if ("lock" in reversal)
@@ -197,7 +210,9 @@ export function lastSwap(
 
   let before = worn;
   let part: string | undefined;
-  for (const step of steps.toReversed()) {
+  const each = steps.flatMap((step) => ("all" in step ? step.all : [step]));
+  for (const step of each.toReversed()) {
+    if ("all" in step) break;
     if ("piece" in step || "lock" in step || "bagged" in step) continue;
     if ("look" in step || step.choice !== shown) break;
     const touched = [...parts(step.worn, before)];

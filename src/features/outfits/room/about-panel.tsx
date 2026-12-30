@@ -27,10 +27,12 @@ import {
 } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import { routes } from "@/lib/routes";
 import {
   bringBackLook,
   copyLook,
+  dropCopy,
   joinLook,
   nameLook,
   noteLook,
@@ -119,7 +121,7 @@ export function AboutPanel({
   const typed = useKept(isOpen);
 
   /** Off its last plan it stays on that day, or it would be hard to find. */
-  const wear = (plan: WornTo, on: boolean, isUndo = false) => {
+  const wear = (plan: WornTo, on: boolean) => {
     const stays = !on && plans.length === 1 && plans[0].id === plan.id;
     startTransition(async () => {
       show({ plan, on });
@@ -127,9 +129,18 @@ export function AboutPanel({
         if (stays) await placeOutfit(spaceKey, look.id, plan.day, plan.place);
         await setOutfitWorn(spaceKey, look.id, plan.id, on);
       });
-      if (!isSaved || isUndo) return;
+      if (!isSaved) return;
       toast(on ? `Also for ${plan.title}` : `Not for ${plan.title} any more`, {
-        action: { label: "Undo", onClick: () => wear(plan, !on, true) },
+        action: {
+          label: "Undo",
+          onClick: () =>
+            startTransition(async () => {
+              show({ plan, on: !on });
+              await undone(() =>
+                setOutfitWorn(spaceKey, look.id, plan.id, !on),
+              );
+            }),
+        },
       });
     });
   };
@@ -143,7 +154,7 @@ export function AboutPanel({
           ? {
               label: "Undo",
               onClick: () =>
-                saved(() =>
+                undone(() =>
                   placeOutfit(spaceKey, look.id, noPlan.day, noPlan.place),
                 ),
             }
@@ -163,20 +174,28 @@ export function AboutPanel({
     startTransition(async () => {
       let id = "";
       const isSaved = await saved(async () => {
-        id = await copyLook(spaceKey, look.id);
+        id = await copyLook(
+          spaceKey,
+          look.id,
+          plans[0] ? { day: plans[0].day, place: plans[0].place } : null,
+        );
       });
       if (!isSaved) return;
       setOpen(false);
       goTo(stage(id));
-      toast("This is the copy", {
-        action: {
-          label: "Undo",
-          onClick: async () => {
-            if (await saved(() => takeLook(spaceKey, id)))
-              goTo(stage(look.id), true);
+      toast(
+        plans[0] ? "This is the copy, for no plan yet" : "This is the copy",
+        {
+          action: {
+            label: "Undo",
+            onClick: () =>
+              undone(
+                () => dropCopy(spaceKey, id),
+                () => goTo(stage(look.id), true),
+              ),
           },
         },
-      });
+      );
     });
 
   const remove = () =>
@@ -192,10 +211,11 @@ export function AboutPanel({
       toast(`${look.name} deleted. Its clothes are still on the list`, {
         action: {
           label: "Undo",
-          onClick: async () => {
-            if (await saved(() => bringBackLook(spaceKey, whole)))
-              goTo(stage(look.id));
-          },
+          onClick: () =>
+            undone(
+              () => bringBackLook(spaceKey, whole),
+              () => goTo(stage(look.id)),
+            ),
         },
       });
     });
@@ -213,10 +233,11 @@ export function AboutPanel({
       toast(`Now ${lettersAfter(into.choices, look.choices)} of ${into.name}`, {
         action: {
           label: "Undo",
-          onClick: async () => {
-            if (await saved(() => takeApart(spaceKey, before)))
-              goTo(stage(look.id));
-          },
+          onClick: () =>
+            undone(
+              () => takeApart(spaceKey, before),
+              () => goTo(stage(look.id)),
+            ),
         },
       });
     });

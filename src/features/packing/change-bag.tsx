@@ -13,6 +13,7 @@ import { type Kept, PanelName, useKept } from "@/components/kit/panel-words";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import { Whose } from "@/features/spaces/whose";
 import type { Bag, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
@@ -225,7 +226,7 @@ function BagPanel({
       toast(`${bag.name} deleted`, {
         action: {
           label: "Undo",
-          onClick: () => saved(() => bringBagBack(spaceKey, whole)),
+          onClick: () => undone(() => bringBagBack(spaceKey, whole)),
         },
       });
     });

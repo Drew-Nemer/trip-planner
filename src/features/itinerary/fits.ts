@@ -5,6 +5,8 @@
  * that look for mistakes, so moving a plan never trades one for another.
  */
 import { kilometres, type Point, pointOf } from "@/features/travel/between";
+import { departsBy } from "@/features/travel/spare";
+import { origins, pointKey } from "@/features/travel/timing";
 import type { Activity, Trip } from "@/lib/database.types";
 import { daysBetween, eachDay, formatTime } from "@/lib/dates";
 import { type DayContext, inOrder, pairProblem } from "./day-problems";
@@ -204,6 +206,43 @@ export function goesHome(plan: Pick<Activity, "title" | "category">): boolean {
 }
 
 /**
+ * The start times a plan can't be moved past, because the order says who
+ * brings whom: a ride home from the slopes never goes before the skiing. That
+ * is every plan of the day for a journey, and for any other plan the ride
+ * that sets off from it and the one that takes them there.
+ */
+function heldBy(
+  plan: Activity,
+  others: Activity[],
+  { apart }: DayContext,
+): number[] {
+  const start = plan.start_time as string;
+  const today = others.filter(
+    (other) =>
+      other.day === plan.day &&
+      other.start_time !== null &&
+      isFirm(other) &&
+      !isStay(other) &&
+      !apart(plan, other),
+  );
+  const from = origins([plan, ...others], null, apart);
+  const at = pointOf(plan);
+  const takesThemThere = (ride: Activity) => {
+    const end = departsBy(ride) ? null : pointOf(ride);
+    const isBefore = (ride.start_time as string) < start;
+    return at && end && isBefore && pointKey(at) === pointKey(end);
+  };
+  return today
+    .filter(
+      (other) =>
+        plan.category === "travel" ||
+        (other.category === "travel" &&
+          (from.get(other.id)?.id === plan.id || takesThemThere(other))),
+    )
+    .map((other) => toMinutes(other.start_time as string));
+}
+
+/**
  * The nearest time the same day that this plan could start instead, in steps
  * of a quarter of an hour, or null when there is none close by. Later wins
  * over earlier when both are as near.
@@ -233,9 +272,11 @@ export function nearestFit(
     plan.category === "food" ? Math.max(usual.to, now) : DAY_MINUTES,
   );
   const reach = plan.category === "food" ? FAR_FOR_A_MEAL : FAR;
+  const held = heldBy(plan, others, context);
   const starts: number[] = [];
   for (let at = 0; at < DAY_MINUTES; at += STEP) {
     if (at === now || at < from || at > latest) continue;
+    if (held.some((one) => one !== now && one < now !== one < at)) continue;
     if (Math.abs(at - now) <= reach) starts.push(at);
   }
   starts.sort((a, b) => Math.abs(a - now) - Math.abs(b - now) || b - a);

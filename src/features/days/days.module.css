@@ -319,10 +319,15 @@
   inset: -0.25rem;
   content: "";
 }
-/* What she has on is for a later plan, which it names. */
+/* What she has on is for a later plan, which it names, as far as there is room
+   beside her: the page ends where the screen does. */
 .dress small {
   display: block;
-  max-width: 9rem;
+  max-width: clamp(
+    3rem,
+    calc(100cqw - 100cqw * var(--x) - var(--she) * 0.0756 - 3.25rem),
+    9rem
+  );
   overflow: hidden;
   text-overflow: ellipsis;
   color: #4a4a55;

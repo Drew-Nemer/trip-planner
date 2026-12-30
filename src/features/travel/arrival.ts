@@ -7,7 +7,8 @@ import type { Activity } from "@/lib/database.types";
 
 type Timed = Pick<Activity, "category" | "title" | "start_time" | "end_time">;
 
-const ARRIVES = /\b(?:arriv(?:es?|ing|al)|gets in(?:to)?|lands (?:in|at))\b/i;
+const ARRIVES =
+  /\b(?:arriv(?:es?|ing|al)|gets in(?:to)?|lands(?= (?:in|at)\b|$))\b/i;
 /** "Taxi on arrival" and "Bus after we arrive" leave at their time. */
 const AFTER_ARRIVING =
   /\b(?:(?:after|once|when|until|before)\b.*|(?:on|upon|from|for|at|to)\s+(?:(?:the|our|my|your|their)\s+)?)arriv/i;

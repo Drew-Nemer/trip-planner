@@ -1,9 +1,8 @@
 "use server";
 
 import { z } from "zod";
-import { parseQuickAdd } from "@/features/packing/quick-add";
 import { getTrip } from "@/features/trips/queries";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { db, TAKEN, unwrap, unwrapRow } from "@/lib/db";
 import { day, id } from "@/lib/forms";
 import { refresh } from "@/lib/refresh";
 import {
@@ -15,9 +14,9 @@ import {
   swapIn,
 } from "./choices";
 import { SLOT_VALUES } from "./garments";
-import { partOf } from "./place";
+import { inDay } from "./in-day";
 import { changeChoices } from "./save-choices";
-import { apart } from "./sets";
+import { piecesSaid } from "./sets";
 import { filedAs, packedAs, sameName } from "./typed";
 
 /**
@@ -42,26 +41,29 @@ export async function addOutfit(
   wornFor: OutfitFor,
   personId: string | null,
   input: string,
+  /** The id it gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ): Promise<string> {
   const name = input.trim().slice(0, 80);
   const activityId = typeof wornFor === "string" ? id.parse(wornFor) : null;
   const trip = await getTrip(spaceKey, tripId);
   const client = db(spaceKey);
-  const created = unwrapRow(
-    await client
-      .from("outfits")
-      .insert({
-        name: name ? name[0].toUpperCase() + name.slice(1) : null,
-        person_id: personId ? id.parse(personId) : null,
-        ...(wornFor && typeof wornFor === "object"
-          ? inDay(wornFor.day, wornFor.place)
-          : {}),
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      })
-      .select("id")
-      .single(),
-  );
+  const made = await client
+    .from("outfits")
+    .insert({
+      ...(as && { id: id.parse(as) }),
+      name: name ? name[0].toUpperCase() + name.slice(1) : null,
+      person_id: personId ? id.parse(personId) : null,
+      ...(wornFor && typeof wornFor === "object"
+        ? inDay(wornFor.day, wornFor.place)
+        : {}),
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    })
+    .select("id")
+    .single();
+  if (as && made.error?.code === TAKEN) return as;
+  const created = unwrapRow(made);
   if (activityId) {
     unwrap(
       await client.from("outfit_activities").insert({
@@ -134,8 +136,8 @@ export async function addPieces(
   const under = typedUnder ? z.enum(SLOT_VALUES).parse(typedUnder) : null;
   const taken = pieceIds.parse(off);
   const shown = newPieces.parse(made);
-  const typed = parseQuickAdd(input.slice(0, 500));
-  if (typed.length === 0) return [];
+  const typed = input.slice(0, 500);
+  if (!typed.trim()) return [];
   const client = db(spaceKey);
   const outfit = unwrapRow(
     await client
@@ -153,10 +155,8 @@ export async function addPieces(
 
   // A new suit is packed as its jacket and trousers. One that is on the list
   // as a suit stays one.
-  const pieces = typed.flatMap((piece) =>
-    packedAs(piece.name, packed, outfit.person_id)
-      ? [piece]
-      : apart(piece.name).map((name) => ({ ...piece, name })),
+  const pieces = piecesSaid(typed, (name) =>
+    Boolean(packedAs(name, packed, outfit.person_id)),
   );
 
   const wearing: string[] = [];
@@ -417,12 +417,6 @@ export async function moveLook(
     );
   }
   refresh();
-}
-
-/** A day and a place in it, and the words for that part of the day. */
-function inDay(onDay: string, place: number) {
-  const at = z.number().min(0).lt(2880).parse(place);
-  return { day: day.parse(onDay), day_place: at, time_of_day: partOf(at) };
 }
 
 export async function deleteOutfit(spaceKey: string, outfitId: string) {

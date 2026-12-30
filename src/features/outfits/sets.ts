@@ -2,7 +2,8 @@
 // a top and pants. Typed once, it becomes its pieces, so each can be worn,
 // packed and changed on its own.
 
-import { parseQuickAdd } from "@/features/packing/quick-add";
+import { parseQuickAdd, type QuickItem } from "@/features/packing/quick-add";
+import { slotByName } from "./garments";
 
 // "Suit jacket" is one piece already, and a "suit bag" isn't worn.
 const NOT_ITS_PART =
@@ -66,16 +67,87 @@ export function apart(name: string): string[] {
   });
 }
 
+// "Dress with heels", "turtleneck under my cardigan", "leggings plus a hoodie".
+const JOINT =
+  /\s+(?:(?:(?:paired|worn|matched|together|along)\s+)?with|over|under(?:neath)?|on\s+top\s+of|tucked\s+into|plus|(?:and\s+)?then)\s+/gi;
+const NEXT = /\s(?:and|&|\+)\s/i;
+/** Part of a piece, also where it shares its word with one: "a tie waist". */
+const DETAIL =
+  /(?:^(?:an?|the|its)?\s*(?:belt|bows?)|built[- ]in .*|\b(?:neck|waist|sleeves?|front|back|lining|trim|print|cut|collar|hem|loops?|cups?|straps?|buttons?|details?|clasp|buckles?|pockets?|laces?|zip(?:per)?|hood))$/i;
+/** Packed too, unlike "my hair up" and "red nails". */
+const PUT_ON =
+  /\b(?:lipstick|lip gloss|mascara|eyeliner|eye ?shadow|blush|wig)$/i;
+
+/** Whether two are named here, and not one with what is on it. */
+function areTwoPieces(one: string, other: string): boolean {
+  const left = slotByName(one);
+  const right = slotByName(other) ?? (PUT_ON.test(other) ? "beauty" : null);
+  if (!left || !right || DETAIL.test(other)) return false;
+  // "A dress with a full skirt" is only a dress.
+  if (left === "dress" && /\b(?:top|skirt)$/i.test(other)) return false;
+  // "Boots with heels" are one pair.
+  return left !== right || left === "accessory";
+}
+
+/** A comma wherever two pieces are said to be worn together. */
+export function atJoints(line: string): string {
+  let said = "";
+  let from = 0;
+  for (const joint of line.matchAll(JOINT)) {
+    const left = line.slice(from, joint.index);
+    const after = line.slice(joint.index + joint[0].length);
+    const [right] = after.split(JOINT)[0].split(NEXT);
+    if (!areTwoPieces(left, right.trim())) continue;
+    said += `${left}, `;
+    from = joint.index + joint[0].length;
+  }
+  return said + line.slice(from);
+}
+
+/** "For dinner I'm wearing the red dress" is about the dress. */
+const WEARING =
+  /^.*?\b(?:i|we|she)(?:['’](?:m|ll|re|d|s))?(?:\s+(?:am|are|is|will|would|want|to|going|gonna|be|might|could|should|just|also|probably))*\s+wear(?:ing)?\s+/i;
+/** "Can I bring the green boots", "swap the jeans for black pants". */
+const BRINGING =
+  /^\s*(?:(?:(?:can|could|should|may) (?:i|we)|let['’]?s|i(?: want|['’]d like) to) (?:bring|wear|pack|add|try|put on)|i(?: want| need|['’]d like)|(?:please )?(?:add|put on))\s+/i;
+const INSTEAD =
+  /^\s*(?:swap|replace|switch|exchange|trade)\s+.+?\s+(?:for|with|to)\s+/i;
+const withoutWearing = (said: string) =>
+  said
+    .replace(WEARING, (talk) => (slotByName(talk) ? talk : ""))
+    .replace(BRINGING, "")
+    .replace(INSTEAD, "");
+
 /**
- * Every piece in what was typed: "navy suit, white tee, boots" is four. What
- * is called that in her closet already stays as it is there.
+ * Every piece in what was typed or said: "navy suit, white tee with boots" is
+ * four. What is `known` by its name already stays as it is called.
  */
+export function piecesSaid(
+  text: string,
+  known: (name: string) => boolean,
+): QuickItem[] {
+  return text
+    .split(/[,;\n]+/)
+    .flatMap((stretch) => {
+      const [whole, ...more] = parseQuickAdd(stretch);
+      return whole && more.length === 0 && known(whole.name)
+        ? [whole]
+        : parseQuickAdd(atJoints(withoutWearing(stretch)));
+    })
+    .flatMap((piece) =>
+      known(piece.name)
+        ? [piece]
+        : apart(piece.name).map((name) => ({ ...piece, name })),
+    );
+}
+
+/** The names of those, with what is in her closet staying as it is there. */
 export function typedPieces(
   text: string,
   closet: { name: string }[],
 ): string[] {
   const has = new Set(closet.map(({ name }) => name.toLowerCase()));
-  return parseQuickAdd(text).flatMap(({ name }) =>
-    has.has(name.toLowerCase()) ? [name] : apart(name),
+  return piecesSaid(text, (name) => has.has(name.toLowerCase())).map(
+    ({ name }) => name,
   );
 }

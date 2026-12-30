@@ -47,7 +47,7 @@ import styles from "./calendar.module.css";
 import type { CalendarDay, CalendarPlace, CalendarPlan } from "./calendar-plan";
 import { Columns, type ColumnsHandle, mostAcross } from "./columns";
 import { clockWithHalf } from "./hours";
-import { isUrgentOn } from "./missing";
+import { findOpen, isUrgentOn, OpenThings } from "./missing";
 import {
   isSameSlot,
   type Landing,
@@ -300,6 +300,7 @@ export function Calendar({
   );
   const length = daysBetween(trip.start_date, trip.end_date) + 1;
   const isOn = today && trip.start_date <= today && today <= trip.end_date;
+  const isAll = across === days.length;
   // A phone has no room for all of them: the others are a swipe away.
   const shown = isRows ? across : Math.min(across, mostAcross(isPhone, width));
   const isSliding = shown < days.length;
@@ -394,6 +395,7 @@ export function Calendar({
           onMove={move}
         />
       )}
+      {isAll && <OpenThings open={findOpen(days, facts.isUrgent)} />}
       <ShowAdded plans={plans} days={isRows ? "rows" : `${across}`} />
     </div>
   );

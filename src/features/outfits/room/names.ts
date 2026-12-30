@@ -22,7 +22,8 @@ export const FIRST: Record<Slot, { add: string; like: string }> = {
   dress: { add: "Add a dress", like: "Black dress" },
   top: { add: "Add a top", like: "Black turtleneck" },
   bottom: { add: "Add pants or a skirt", like: "Blue jeans" },
-  under: { add: "Add underwear or tights", like: "Black tights" },
+  // A bra and underwear are taken as given, so nothing asks for them.
+  under: { add: "Add tights or socks", like: "Black tights" },
   shoes: { add: "Add shoes", like: "Ankle boots" },
   bag: { add: "Add a bag", like: "Black crossbody bag" },
   accessory: { add: "Add an accessory", like: "Gold earrings" },

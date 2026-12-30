@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { townIn } from "@/features/day-list/town";
 import { mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
+import { getShownTimings } from "@/features/itinerary/shown-timings";
 import { slotFor } from "@/features/outfits/garments";
 import {
   buildOutfitViews,
@@ -19,7 +20,6 @@ import { figureOf } from "@/features/spaces/avatar";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
-import { getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
 import { getSkyPlace } from "@/features/weather/forecast";
 import { townFor } from "@/features/weather/town-for";
@@ -71,7 +71,7 @@ export async function getCheckout(
       listLeavingTicks(spaceKey, tripId),
       listPeople(spaceKey),
       listBags(spaceKey, tripId),
-      getPlanTimings(spaceKey, tripId),
+      getShownTimings(spaceKey, tripId),
       visitorNow(),
     ]);
   const leavings = leavingsOf(trip, plans, stops, timings);

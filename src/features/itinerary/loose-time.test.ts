@@ -80,6 +80,8 @@ describe("when a plan with no time is over", () => {
 
   it("is when it gets in, for a coach that only says that", () => {
     expect(looseEnd(loose(420, "14:40:00"))).toBe(14 * 60 + 40);
+    // It stands in its day where it gets in, when nothing else is known.
+    expect(looseEnd(loose(880, "14:40:00"))).toBe(14 * 60 + 40);
     expect(looseEnd(loose(1230, "00:30:00"))).toBe(24 * 60);
     expect(endAlone({ ...loose(540, "14:40"), start_time: "08:00" })).toBe(
       null,

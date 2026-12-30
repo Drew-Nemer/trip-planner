@@ -192,6 +192,16 @@ export function setAside(text: string): Aside {
   return { line, asides, arrives: null };
 }
 
+/** Notes without "Arrives at 4:10 PM", for a plan that has it as its end. */
+export function withoutArrival(notes: string | null): string | null {
+  const rest = notes?.replace(ARRIVES_NOTE, "").replace(/\.\s*$/, "");
+  return rest || null;
+}
+const ARRIVES_NOTE = new RegExp(
+  `(?<=^|\\. )Arrives at ${CLOCK}(?:\\. |$)`,
+  "i",
+);
+
 const KNOWN =
   /^(?:\w+ ){0,2}?(?:\w+ing\b|ski|snowboard|sled|skat|hik|spa\b|massage|tour|swim|shop|tubing|museum|galler|show\b|concert|movie|party|pool\b|walk|yoga|gym|sauna|game|church|hair|nails|facial|fireworks|market|gondola|lift|sleigh|carriage|horse|\w+ (?:ride|cruise)\b|nap\b|bath|class|lesson|coach\b)/i;
 const WAY =
@@ -220,6 +230,9 @@ const TO_BED = new RegExp(
 );
 const RESTS =
   /[\s,]+(?:and\s+|to\s+)?(?=(?:rest|relax|chill|nap|unwind|change|shower|freshen|warm|hang|sleep|crash|settle)\b)(.+)$/i;
+/** "Go back to change", with no word of where that is. */
+const BACK_TO_REST =
+  /^(?:(change|shower|freshen)|rest|relax|chill|nap|unwind|warm|crash)\b/i;
 const READY =
   /^(.*?\b)(?:prepar(?:e|ing)|prep|get(?:ting)? ready|get(?:ting)? dressed)(?:\s+(for|to)\s+(.+))?$/i;
 const CHECK_IN =
@@ -356,6 +369,11 @@ export function shorten(
   }
 
   const [, to] = said.match(BACK) ?? [];
+  const [rests, changes] = to?.match(BACK_TO_REST) ?? [];
+  if (rests) {
+    const title = changes ? "Getting ready" : "Rest";
+    return { ...short, title, category: "downtime", asides: [said] };
+  }
   if (to || TO_BED.test(said)) {
     if (to) short.title = /^home\b/i.test(to) ? `Back ${to}` : `Back to ${to}`;
     leave(RESTS);
