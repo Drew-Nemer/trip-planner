@@ -19,7 +19,11 @@ export function DoneButton({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** One thing known about a plan, with a pencil. A tap opens only that. */
+/**
+ * One thing known about a plan. A tap opens only that. A row with a second
+ * button has no pencil: a small one right beside "Directions" is easy to
+ * miss, and missing it leaves the app.
+ */
 export function EditRow({
   icon: Icon,
   title,
@@ -63,17 +67,6 @@ export function EditRow({
         {!aside && <Pen />}
       </button>
       {aside}
-      {aside && (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden
-          className="grid h-11 cursor-pointer place-items-center pl-2"
-          onClick={onOpen}
-        >
-          <Pen />
-        </button>
-      )}
     </li>
   );
 }
