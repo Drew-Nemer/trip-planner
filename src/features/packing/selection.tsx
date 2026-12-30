@@ -776,19 +776,26 @@ function SelectionBar() {
       className="glass-strong pointer-events-auto flex max-w-full items-center gap-1 rounded-full p-1.5 shadow-lg"
     >
       <p
-        className="px-3 text-sm font-semibold whitespace-nowrap"
+        className="pr-1 pl-2.5 text-sm font-semibold whitespace-nowrap"
         aria-live="polite"
       >
-        {ids.length === 0 ? "Tap things to pick them" : `${ids.length} picked`}
+        {ids.length === 0 ? (
+          "Tap things to pick them"
+        ) : (
+          <>
+            {ids.length}
+            <span className="max-[22.5rem]:sr-only"> picked</span>
+          </>
+        )}
       </p>
       {ids.length > 0 && (
         <>
           <Sheet
             title={`Move ${things(ids.length)}`}
-            triggerClassName="btn btn-primary min-h-10 px-3.5 whitespace-nowrap"
+            triggerClassName="btn btn-primary min-h-10 px-3 whitespace-nowrap"
             trigger={
               <>
-                <FolderInput className="size-4" aria-hidden />
+                <FolderInput className="size-4 max-sm:hidden" aria-hidden />
                 Move to…
               </>
             }
@@ -797,10 +804,10 @@ function SelectionBar() {
           </Sheet>
           <button
             type="button"
-            className="btn btn-quiet min-h-10 px-3.5 whitespace-nowrap"
+            className="btn btn-quiet min-h-10 px-3 whitespace-nowrap"
             onClick={() => tickAll(ids)}
           >
-            <PackageCheck className="size-4" aria-hidden />
+            <PackageCheck className="size-4 max-sm:hidden" aria-hidden />
             Packed
           </button>
         </>
