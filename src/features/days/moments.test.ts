@@ -104,6 +104,60 @@ describe("momentOf", () => {
   });
 });
 
+describe("a day of plans with only a part of the day", () => {
+  const ride = plan("Horses", { place_at: 540 });
+  const photos = plan("Photos", { place_at: 900 });
+  const show = plan("Snow show", {
+    start_time: "17:00:00",
+    end_time: "18:00:00",
+  });
+  // As the database gives them: those with no hour in any order.
+  const loose = { ...facts, plans: [show, photos, ride] };
+  const [, { stops }] = stopsOf(buildItinerary(trip, loose.plans), [], null);
+  const today = { day: "2027-01-02", stops };
+  const seen = (hours: number, minutes = 0) => {
+    const now = { today: "2027-01-02", minutes: hours * 60 + minutes };
+    const clock = { now, where: whereInDay({ ...loose, now: stampOf(now) }) };
+    const { heading, meanwhile, lines } = momentOf(today, clock, loose);
+    return [
+      heading?.name,
+      lines.join(", "),
+      meanwhile?.name ?? null,
+      factOf(today, clock),
+    ];
+  };
+
+  it("is about the next one, and says what the time is for", () => {
+    expect(seen(8, 20)).toEqual(["Horses", "Morning", null, "Today"]);
+    expect(seen(9, 30)).toEqual([
+      "Photos",
+      "Afternoon",
+      "Horses",
+      "Now: Horses",
+    ]);
+    expect(seen(12)).toEqual(["Photos", "Afternoon", null, "Today"]);
+    expect(seen(15, 30)).toEqual([
+      "Snow show",
+      "5 PM",
+      "Photos",
+      "Now: Photos",
+    ]);
+    expect(seen(22)[0]).toBe("Snow show");
+  });
+
+  it("stays with the last one while its part of the day lasts", () => {
+    const now = { today: "2027-01-02", minutes: 21 * 60 };
+    const drinks = plan("Drinks", { place_at: 1230 });
+    const plans = [...loose.plans, drinks];
+    const [, evening] = stopsOf(buildItinerary(trip, plans), [], null);
+    const where = whereInDay({ ...loose, plans, now: stampOf(now) });
+    const moment = momentOf(evening, { now, where }, { ...loose, plans });
+    expect(moment.heading?.name).toBe("Drinks");
+    expect(moment.lines).toEqual(["Evening", "Now"]);
+    expect(moment.meanwhile).toBeNull();
+  });
+});
+
 describe("the fact under a day's name", () => {
   it("counts from today", () => {
     expect(shortFactOf("2027-01-02", "2027-01-02")).toBe("Today");
