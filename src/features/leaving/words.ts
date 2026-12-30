@@ -1,3 +1,4 @@
+import { arrivesAt } from "@/features/travel/arrival";
 import { travelModeIn } from "@/features/travel/modes";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import { daysBetween, formatTime, formatWeekday } from "@/lib/dates";
@@ -21,14 +22,26 @@ export function rideWord(
 ): string {
   const mode = travelModeIn(plan.title) ?? plan.travel_mode;
   if (plan.category !== "travel") return plan.title;
+  if (mode === "bus" && /\bcoach\b/i.test(plan.title)) return "coach";
   return mode ? RIDES[mode] : plan.title;
 }
+
+/** What runs without them. In anything else it is they who arrive. */
+const RUNS = new Set(["shuttle", "bus", "coach", "train", "flight", "ferry"]);
+
+/** "coach arrives 2:40 PM", or "arrive 3 PM" for a drive. */
+const arrivesWords = (word: string | null, time: string) =>
+  `${word && RUNS.has(word) ? `${word} arrives` : "arrive"} ${formatTime(time)}`;
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "train 8:42 AM", as much of it as is known. */
-const rideAt = ({ ride }: Leaving, word: string | null) =>
-  ride && word && ride.startTime && `${word} ${formatTime(ride.startTime)}`;
+const rideAt = ({ ride }: Leaving, word: string | null) => {
+  if (ride?.arrives) return arrivesWords(word, ride.arrives);
+  return (
+    ride && word && ride.startTime && `${word} ${formatTime(ride.startTime)}`
+  );
+};
 
 /** When to be out, in the words for which of the times it is. */
 export function outBy({
@@ -52,9 +65,11 @@ export function bareOutBy(leaving: Parameters<typeof outBy>[0]): string | null {
 
 /** "train 8:42 AM" beside the bags. Only a plan's own name may take two lines. */
 export function rideAndTime(
-  plan: Pick<Activity, "start_time" | "category">,
+  plan: Pick<Activity, "title" | "start_time" | "end_time" | "category">,
   word: string | null,
 ): string {
+  const arrives = arrivesAt(plan);
+  if (arrives) return unbroken(arrivesWords(word, arrives));
   const time = plan.start_time && unbroken(formatTime(plan.start_time));
   const both = [word, time].filter(Boolean).join(" ");
   return plan.category === "travel" ? unbroken(both) : both;
@@ -98,7 +113,11 @@ export function theDayBefore(
     kind === "start" ? "leaving home" : from ? `leaving ${from}` : "leaving";
   return {
     title: by && outBy(leaving) ? `${when}, ${formatTime(by)}` : when,
-    line: capital([rideAt(leaving, word), leave].filter(Boolean).join(", ")),
+    line: capital(
+      [rideAt(leaving, word), !leaving.ride?.arrives && leave]
+        .filter(Boolean)
+        .join(", "),
+    ),
   };
 }
 

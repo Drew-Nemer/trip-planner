@@ -1,5 +1,5 @@
 import type { ItineraryDay } from "@/features/itinerary/days";
-import { stayName } from "@/features/itinerary/days";
+import { standsAt, stayName } from "@/features/itinerary/days";
 import { goesHome } from "@/features/itinerary/fits";
 import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { isPlanOver } from "@/features/itinerary/over";
@@ -107,13 +107,21 @@ export function stopsOf(
       };
       // Before the first plan that is later, and before the journey they leave
       // on. Without a time it comes first, since a stay is left in the morning.
-      const place = stops.findIndex(
-        (stop) =>
-          !out.time ||
-          !stop.time ||
-          stop.time > out.time ||
-          (!stop.checkOut && leavesOn(stop.plan, activities, out.time)),
-      );
+      const place = stops.findIndex((stop) => {
+        const at = stop.checkOut
+          ? stop.time
+            ? minutesOf(stop.time)
+            : null
+          : standsAt(stop.plan);
+        if (!out.time || at === null) return true;
+        const leaves = minutesOf(out.time);
+        return (
+          at > leaves ||
+          // One for "the morning" has no real time to go first with.
+          (at === leaves && !stop.time) ||
+          (!stop.checkOut && leavesOn(stop.plan, activities, out.time))
+        );
+      });
       stops.splice(place === -1 ? stops.length : place, 0, out);
     }
     return { day, stops };

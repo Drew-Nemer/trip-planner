@@ -1,5 +1,6 @@
 import { isMoment, isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import type { Said } from "@/features/leaving/steps";
+import { arrivesAt, hourOf } from "@/features/travel/arrival";
 import {
   isTheJourney,
   ownGetReady,
@@ -96,11 +97,13 @@ const isGoing = (plan: Activity) =>
  * page shows, and from a "Get ready" the traveller put in the day themselves.
  */
 export function aheadOf(
-  plan: Activity & { start_time: string },
+  plan: Activity,
+  /** When it starts, or gets in. */
+  hour: string,
   plans: Activity[],
   timings: DayFacts["timings"],
 ): Ahead {
-  const at = stampAt(plan.day, plan.start_time);
+  const at = stampAt(plan.day, hour);
   const timing = timings.get(plan.id) ?? null;
   const readyAt =
     timing?.getReadyBy ?? ownGetReady(plan, plans)?.start_time ?? null;
@@ -126,12 +129,12 @@ const isOnlyBack = (plan: Activity) => isReturn(plan) && !isTheJourney(plan);
 
 /** Everything with a time on one day, check-outs included, in time order. */
 function timesOn(day: string, plans: Activity[], timings: DayFacts["timings"]) {
-  const isTimed = (plan: Activity): plan is Activity & { start_time: string } =>
-    plan.start_time !== null;
   const starts = plans
     .filter((plan) => plan.day === day && isGoing(plan))
-    .filter(isTimed)
-    .map((plan) => aheadOf(plan, plans, timings));
+    .flatMap((plan) => {
+      const hour = hourOf(plan);
+      return hour ? aheadOf(plan, hour, plans, timings) : [];
+    });
   const checkOuts = plans.flatMap((plan): Ahead[] => {
     const isStay = plan.category === "lodging" && plan.end_day === day;
     if (!isStay || !plan.end_time) return [];
@@ -190,9 +193,9 @@ function endOf({ plan, at }: Ahead, dayTimes: Ahead[]): Omit<On, "plan"> {
   };
 }
 
-/** Whether a plan lasts: checking in, waking up and coming back do not. */
+/** Whether a plan lasts: checking in, arriving and coming back do not. */
 const lasts = ({ plan, isCheckOut }: Ahead) =>
-  !isCheckOut && !isMoment(plan) && !isOnlyBack(plan);
+  !isCheckOut && !isMoment(plan) && !isOnlyBack(plan) && !arrivesAt(plan);
 
 /** The first day with anything on it and the last: a trip can start early. */
 function reachOf({ trip, plans }: DayFacts) {
@@ -271,7 +274,7 @@ export function whereInDay({
   const toCome = times.filter((one) => one.at > now && !isReached(one));
   const place = toCome.find(isPlace);
   const anytime = plans.filter(
-    (plan) => plan.day === today && isGoing(plan) && !plan.start_time,
+    (plan) => plan.day === today && isGoing(plan) && !hourOf(plan),
   );
   const answer = (
     step: Step,

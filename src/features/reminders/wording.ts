@@ -1,6 +1,7 @@
 import { stayName } from "@/features/itinerary/days";
 import { isReturn } from "@/features/itinerary/kinds";
 import type { Leaving } from "@/features/leaving/leavings";
+import { arrivesAt, hourOf } from "@/features/travel/arrival";
 import { journeyWords, type PlanTiming } from "@/features/travel/timing";
 import type { Activity, Outfit } from "@/lib/database.types";
 import { formatTime } from "@/lib/dates";
@@ -8,10 +9,9 @@ import { formatTime } from "@/lib/dates";
 /** A phone shows about this much of a title, so the name gives way, not the time. */
 const TITLE_LENGTH = 52;
 
-type Plan = Pick<Activity, "title" | "category" | "start_time">;
+type Plan = Pick<Activity, "title" | "category" | "start_time" | "end_time">;
 /** A drive or a walk that is a plan of its own. */
-type Journey = Pick<Activity, "end_time" | "travel_minutes" | "location"> &
-  Plan;
+type Journey = Pick<Activity, "travel_minutes" | "location"> & Plan;
 
 const PLACE_WORDS =
   "at|in|to|the|up|down|around|through|along|with|over|out|home|back";
@@ -22,19 +22,17 @@ const DOING = new RegExp(
 );
 /** First words that are never a name, so they lose their capital mid sentence. */
 const PLAIN =
-  /^(dinner|lunch|breakfast|brunch|drinks|cocktails|coffee|dessert|snacks?|ice|skiing|ski|snowboarding|snowshoeing|skating|sledding|hiking|hike|walking|walk|swimming|shopping|train|flight|bus|ferry|shuttle|massage|spa|yoga|museum|movie|concert|show|party|photos?|sunrise|sunset|wine|beer|tour|appointment|check-in|check-out|hot|morning|afternoon|evening|the|a|an|our)\b/i;
+  /^(dinner|lunch|breakfast|brunch|drinks|cocktails|coffee|dessert|snacks?|ice|skiing|ski|snowboarding|snowshoeing|skating|sledding|hiking|hike|walking|walk|swimming|shopping|train|flight|bus|ferry|shuttle|coach(?=$| (?:to|from|ride|arriv\w*|leav\w*)\b)|massage|spa|yoga|museum|movie|concert|show|party|photos?|sunrise|sunset|wine|beer|tour|appointment|check-in|check-out|hot|morning|afternoon|evening|the|a|an|our)\b/i;
 
 /** One of a kind that day, so it reads "for the train", "for the ski lesson". */
 const THE =
-  /^(massage|museum|movie|concert|party|spa|(?:\w+ )?(?:train|flight|bus|ferry|shuttle|lesson|class|tour|show|appointment))\b/i;
+  /^(massage|museum|movie|concert|party|spa|(?:\w+ )?(?:train|flight|bus|ferry|shuttle|coach(?=$| (?:to|from|ride)\b)|lesson|class|tour|show|appointment))\b/i;
 /** The start of "Back to the lodge" or "Heading back". */
 const BACK = /^(?:back|return(?:ing)?|(?:head|go)(?:ing)? back)\b\s*/i;
 
-const ARRIVING = /^(?:arrive|arriving|arrival)\b/i;
-
-/** "Arrive in Manchester" says when they are there, not when they set off. */
-export const isArrival = ({ title }: Pick<Plan, "title">) =>
-  ARRIVING.test(title.trim());
+/** "Coach arrives in Dorset": the coach, and where it goes. */
+const COMES_IN =
+  /^(?:the\s+)?(.+?),?\s+arriv(?:es?|ing|al)\b(?:\s+(?:in|at)\b)?\s*(.*)$/i;
 
 const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1);
 
@@ -57,6 +55,12 @@ export function whatFor(plan: Pick<Plan, "title" | "category">): string {
     return `to get back ${title.replace(BACK, "")}`.trim();
   }
   if (DOING.test(title)) return `to ${lowerFirst(title)}`;
+  const [, ride, there] =
+    (plan.category === "travel" && COMES_IN.exec(title)) || [];
+  if (ride) {
+    const name = PLAIN.test(ride) ? lowerFirst(ride) : ride;
+    return `for the ${name}${there && ` to ${there}`}`;
+  }
   if (THE.test(title)) {
     return `for the ${PLAIN.test(title) ? lowerFirst(title) : title}`;
   }
@@ -86,7 +90,10 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 export function journeyText(plan: Plan, timing: PlanTiming): string {
   const from = timing.from === "where you are" ? undefined : timing.from;
   const journey = `${capital(journeyWords(timing, from))}.`;
-  if (!plan.start_time || isReturn(plan)) return journey;
+  if (isReturn(plan)) return journey;
+  const arrives = arrivesAt(plan);
+  if (arrives) return `Arrives at ${formatTime(arrives)}. ${journey}`;
+  if (!plan.start_time) return journey;
   const verb =
     plan.category === "travel"
       ? "Leaves at"
@@ -98,9 +105,12 @@ export function journeyText(plan: Plan, timing: PlanTiming): string {
 
 /** When a drive is over, or null when nobody has said how long it takes. */
 export function arrivalOf(
-  plan: Pick<Activity, "start_time" | "end_time" | "travel_minutes">,
+  plan: Pick<Plan, "title" | "category" | "start_time" | "end_time"> &
+    Pick<Activity, "travel_minutes">,
 ): string | null {
   if (plan.end_time) return plan.end_time;
+  const arrives = arrivesAt(plan);
+  if (arrives) return arrives;
   if (!plan.start_time || !plan.travel_minutes) return null;
   const [hours, minutes] = plan.start_time.split(":").map(Number);
   const at = (hours * 60 + minutes + plan.travel_minutes) % (24 * 60);
@@ -157,9 +167,10 @@ export type Tomorrow = {
 };
 
 /** "Tomorrow: ski lesson at 10 AM", for a plan with no time to leave by. */
-function startTitle({ title, category }: Plan, startsAt: string): string {
+function startTitle({ title, category, start_time }: Plan, hour: string) {
   const start = "Tomorrow: ";
-  const at = ` at ${formatTime(startsAt)}`;
+  // "Coach to Dorset at 2:40 PM" would be when it leaves.
+  const at = `${start_time ? " at" : ", arrives"} ${formatTime(hour)}`;
   const name =
     category === "lodging" ? `check in at ${stayName(title)}` : title.trim();
   const said = PLAIN.test(name) || DOING.test(name) ? lowerFirst(name) : name;
@@ -168,7 +179,7 @@ function startTitle({ title, category }: Plan, startsAt: string): string {
 
 /** What to find out tonight about a plan nobody knows the way to. */
 function wayThere(plan: First["plan"]): string | null {
-  if (isArrival(plan)) return "Check tonight when you have to set off.";
+  if (arrivesAt(plan)) return "Check tonight when you have to set off.";
   // Breakfast at the hotel is where they wake up.
   if (plan.goes_to && plan.category !== "travel") return null;
   return "If it isn’t close by, check the way there tonight.";
@@ -193,7 +204,7 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
   const { from, checkOut } = leaving ?? {};
   const { plan, timing, leaveBy } = first ?? {};
   const isJourney = Boolean(leaveBy && !timing);
-  const startsAt = plan?.start_time ?? null;
+  const startsAt = plan ? hourOf(plan) : null;
   const firstTime = leaveBy ?? startsAt;
   const outFirst = checkOut && (!firstTime || checkOut <= firstTime);
   const time = outFirst ? checkOut : firstTime;

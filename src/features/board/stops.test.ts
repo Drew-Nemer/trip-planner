@@ -123,6 +123,27 @@ describe("stopsOf", () => {
     );
   });
 
+  it("puts a plan for the morning before a check-out at eleven", () => {
+    const ride = plan("ride", { day: "2027-01-02", place_at: 540 });
+    const shop = plan("shop", { day: "2027-01-02", place_at: 900 });
+    const [, last] = stopsOf(
+      buildItinerary(trip as Parameters<typeof buildItinerary>[0], [
+        lodge,
+        ride,
+        shop,
+        home,
+      ]),
+      [],
+      maya,
+    );
+    expect(last.stops.map((stop) => stop.id)).toEqual([
+      "ride",
+      "out-lodge",
+      "home",
+      "shop",
+    ]);
+  });
+
   it("knows only the outfits of the one who walks", () => {
     expect(stops.map((stop) => stop.outfit)).toEqual([
       "cozy",

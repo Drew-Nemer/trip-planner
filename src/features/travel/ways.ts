@@ -7,7 +7,15 @@ import { byTime } from "@/features/itinerary/days";
 import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { type Base, backFrom, basesOn, type Ground, overAt } from "./base";
+import {
+  type Base,
+  backFrom,
+  basesOn,
+  type Ground,
+  overAt,
+  sleepsIn,
+  staysIn,
+} from "./base";
 import { guessDrive } from "./between";
 import { guessWalk, type Point } from "./distance";
 import { type Far, farBetween } from "./far";
@@ -245,6 +253,9 @@ export function wayBack(
     .find((later) => !ground.apart?.(plan, later));
   if (next && isReturn(next)) return null;
   const to = backFrom(ground, plan);
+  // On the day they leave for good no ride leads back to where they slept.
+  const leaves = !sleepsIn(staysIn(ground.plans), plan.day);
+  if (to?.kind === "stay" && leaves && plan.category === "travel") return null;
   return to && wayBackTo(to, plan, ground, known);
 }
 
