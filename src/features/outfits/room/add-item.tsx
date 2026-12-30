@@ -27,7 +27,12 @@ export const openAddItem = () => document.getElementById(ID)?.click();
  * same panel as the plus, for that part.
  */
 export function AddFirst({ slot }: { slot: Slot }) {
-  const { open } = useRoom();
+  const { open, on } = useRoom();
+  // A dress is a start as good as a top, and nothing is on her yet.
+  const add =
+    slot === "top" && on.length === 0
+      ? "Add a top or a dress"
+      : FIRST[slot].add;
   return (
     <button
       type="button"
@@ -37,7 +42,7 @@ export function AddFirst({ slot }: { slot: Slot }) {
         openAddItem();
       }}
     >
-      <Plus className="size-5" aria-hidden /> {FIRST[slot].add}
+      <Plus className="size-5" aria-hidden /> {add}
     </button>
   );
 }
