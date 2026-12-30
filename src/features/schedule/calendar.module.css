@@ -577,6 +577,10 @@
   line-height: var(--leading, 1.19);
   /* `cutWords` ends what is too wide in dots, so no word is ever split. */
   overflow-wrap: normal;
+  /* The tail of a "g" hangs below its line. This much shows it, and nothing yet
+     of a line that is left out. */
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
   -webkit-line-clamp: var(--lines);
 }
 /* The band above the hours is one plan high, and so is she there. */

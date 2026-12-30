@@ -155,6 +155,7 @@ export function PlanBlock({
           ...{ height, figures, isShaded, clocks, sizes },
         });
   const { name, mark, room, time, hasFigure } = fitted;
+  const over = time?.isAbove ? sizes.time : 0;
   // A finger that carries a plan by its figure loses hold of it when the figure
   // leaves the page, so there it is only out of sight.
   const stands = cn(styles.stands, !hasFigure && "invisible");
@@ -178,7 +179,7 @@ export function PlanBlock({
           "--name": `${name.size}px`,
           "--lines": name.lines,
           "--leading":
-            name.height > height - FULL.air ? FULL.leading : undefined,
+            name.height + over > height - FULL.air ? FULL.leading : undefined,
           "--figure":
             half !== null
               ? `${sizes.halfFigure}px`
