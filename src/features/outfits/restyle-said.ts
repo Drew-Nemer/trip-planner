@@ -1,57 +1,160 @@
-/** "Make the jeans black", said or typed where a new piece would be. */
+/**
+ * What is said of clothes that are there already, typed or dictated where a
+ * new piece would be: "make the jeans black and the boots white", "take off
+ * the jacket". It would stand on the packing list as a piece otherwise.
+ */
 import { findThings } from "@/features/packing/typing";
 import type { PackingItem } from "@/lib/database.types";
 import { type Restyled, styledAs } from "./croquis/restyle";
-import { slotFor } from "./garments";
+import { slotByName, slotFor } from "./garments";
 
-const ASKS =
-  /^(?:(?:please|okay|ok|now|and|also|(?:can|could) (?:you|we)|let['’]?s|i want to)\s+)*(?:make|turn|change)\s+((?:the|my|her|his|this|that|these|those)\s+.+|(?:it|them)\s+.+?)[\s.!?]*$/i;
+const FILLERS =
+  /^(?:(?:u+m+|u+h+|hey|oh|so|well|no|wait|sorry|actually|maybe|please|okay|ok|now|and|then|also|just|(?:can|could|would) (?:you|we)|let['’]?s|i(?: want|['’]d like) (?:you )?to)[,\s]+)+/i;
+const AFTER =
+  /(?:\s+instead of .+|[,\s]+(?:please|instead|now|then|thanks|thank you|actually))+$|[\s.!?]+$/i;
+
+/** Before the name of a piece that is there: "the jeans", "both boots". */
+const THE =
+  "(?:all |both )?(?:the|my|her|his|their|this|that|these|those|both)";
 const IT = /^(?:it|them|this|that|these|those)(?: one)?$/i;
+const PIECE = `(?:${THE} .+?|it|them|this|that|these|those)`;
+
+const LOOKS = [
+  /^(?:make|turn|change|paint)\s+(.+)$/i,
+  new RegExp(`^(?:can|could|should|may)\\s+(${PIECE})\\s+be\\s+(.+)$`, "i"),
+  new RegExp(
+    `^i(?: want| need|['’]d like)\\s+(${PIECE})\\s+(?:to be\\s+)?(.+)$`,
+    "i",
+  ),
+  new RegExp(
+    `^(${PIECE})\\s+(?:is|are|should be|(?:has|have|needs?|ought) to be)\\s+(.+)$`,
+    "i",
+  ),
+];
+const TAKES_OFF =
+  /^(?:take|get)\s+off\s+(.+)$|^(?:take|get)\s+(.+?)\s+off$|^(?:remove|delete|lose)\s+(.+)$/i;
+
+/** Another piece it is said of, or another thing to do. */
+const NEXT = new RegExp(
+  `(?:\\s*,)?\\s+(?:and|then|but)\\s+(?=(?:then |also )?(?:${THE}|make|turn|change|take|remove|delete|add|put)\\s)|\\s*[,;]\\s*(?=(?:${THE}|make|turn|change|take|remove|delete|add|put)\\s)`,
+  "i",
+);
 /** Before the words for how it looks: "to black", "look red", "a bit longer". */
-const LEAD = /^(?:(?:to|into|look|be|in|an?|all)\s+)+/i;
+const LEAD =
+  /^(?:(?:to|into|look|be|in|an?|all|actually|really|more|rather)\s+)+/i;
+const THE_COLOR = /^(?:the )?colou?r of\s+/i;
 
-type Meant = { id: string } & Restyled;
+/** What someone may call the one coat she wears, whatever its name is. */
+const PLAIN = /^(?:coat|jacket|top|shirt|pants|trousers|shoes)$/i;
 
-/**
- * The piece that was meant and how it looks from now on, or why that can't be
- * done. Null when the words ask for no such thing and name a new piece.
- * `worn` is looked through before the rest of the closet, and `it` is the
- * piece she tapped, or the only one she wears.
- */
-export function restyleSaid(
-  text: string,
-  {
-    worn,
-    closet,
-    it,
-  }: Record<"worn" | "closet", PackingItem[]> & {
-    it?: PackingItem;
-  },
-): Meant | { why: string } | null {
-  const [, asked] = text.trim().match(ASKS) ?? [];
-  if (!asked) return null;
-  const words = asked.split(/\s+/);
-  let called: PackingItem | undefined;
-  // "The black dress red velvet": as much of it as is a piece's name.
+type Meant = { id: string; was: string } & Restyled;
+export type Said = { restyled: Meant[]; off: PackingItem[] } | { why: string };
+
+type Closet = {
+  worn: PackingItem[];
+  /** Looked through after those. */
+  closet: PackingItem[];
+  /** The piece she tapped, or the only one she wears. */
+  it?: PackingItem;
+};
+
+const isThere = new RegExp(`^${PIECE}(?:\\s|$)`, "i");
+const withoutThe = (what: string) =>
+  what.replace(new RegExp(`^${THE}\\s+`, "i"), "");
+
+function called(what: string, { worn, closet, it }: Closet): PackingItem[] {
+  if (IT.test(what)) return it ? [it] : [];
+  const name = withoutThe(what);
+  for (const some of [worn, closet]) {
+    const found = findThings(some, name);
+    if (found.length > 0) return found;
+  }
+  if (!PLAIN.test(name)) return [];
+  const alike = worn.filter((piece) => slotFor(piece) === slotByName(name));
+  return alike.length === 1 ? alike : [];
+}
+
+const notThere = (what: string) => ({
+  why: `Nothing in the closet is called “${withoutThe(what)}”.`,
+});
+
+/** "The black dress red velvet": as much of it as is the name of a piece. */
+function restyle(said: string, closet: Closet): Meant | { why: string } {
+  const words = said.split(/\s+/);
+  let found: PackingItem | undefined;
   for (let many = words.length - 1; many > 0; many--) {
-    const what = words.slice(0, many).join(" ");
     const as = words.slice(many).join(" ").replace(LEAD, "");
-    const pieces = IT.test(what)
-      ? it
-        ? [it]
-        : []
-      : [worn, closet]
-          .map((some) => findThings(some, what.replace(/^\w+\s+/, "")))
-          .find((some) => some.length > 0);
-    for (const piece of pieces ?? []) {
-      const next = styledAs({ ...piece, slot: slotFor(piece) }, as);
-      if (next) return { id: piece.id, ...next };
-      called ??= piece;
+    for (const piece of called(words.slice(0, many).join(" "), closet)) {
+      const slot = slotFor(piece);
+      // "Black and white boots" with it: whose is the black?
+      const [, other] =
+        as.match(/\b(?:and|with|over|under|plus)\s+(.+)$/i) ?? [];
+      const goes = other && slotByName(other);
+      if (goes && goes !== slot)
+        return { why: "One piece at a time: say the other by itself." };
+      const next = styledAs({ ...piece, slot }, as.replace(/\s+ones?$/i, ""));
+      if (next) return { id: piece.id, was: piece.name, ...next };
+      found ??= piece;
     }
   }
-  return {
-    why: called
-      ? `${called.name} can’t be drawn like that, or is already.`
-      : `Nothing in the closet is called that: “${asked}”.`,
-  };
+  return found
+    ? { why: `${found.name} can’t be drawn like that, or is already.` }
+    : notThere(said);
+}
+
+/**
+ * What changes, or why it can't. Null when the words say nothing of the kind
+ * and name a new piece.
+ */
+export function restyleSaid(text: string, closet: Closet): Said | null {
+  const restyled = new Map<string, Meant>();
+  const off = new Map<string, PackingItem>();
+  /** "The boots white" after "make the jeans black" is to be made too. */
+  let doing: "looks" | "off" | null = null;
+  for (const part of text.trim().replace(FILLERS, "").split(NEXT)) {
+    const said = part
+      .replace(FILLERS, "")
+      .replace(AFTER, "")
+      .replace(AFTER, "");
+    const [, ...taken] = said.match(TAKES_OFF) ?? [];
+    const looks = LOOKS.map((way) => said.match(way)).find(Boolean);
+    const isNext = doing && isThere.test(said);
+    const what = (
+      taken.find(Boolean) ??
+      looks?.slice(1).join(" ") ??
+      (isNext ? said : "")
+    ).replace(THE_COLOR, "");
+    if (!what) {
+      return doing ? { why: `Say “${part.trim()}” by itself.` } : null;
+    }
+    doing = taken.length > 0 ? "off" : looks ? "looks" : doing;
+    // As they are by now: "make the jeans black and the jeans wide".
+    const now = (some: PackingItem[]) =>
+      some.map((piece) => {
+        const next = restyled.get(piece.id);
+        return next ? { ...piece, name: next.name, look: next.look } : piece;
+      });
+    if (doing === "off") {
+      const [piece] = called(what, closet).filter((one) =>
+        closet.worn.includes(one),
+      );
+      if (piece) off.set(piece.id, piece);
+      else if (off.size > 0 || isThere.test(what)) {
+        return { why: `“${withoutThe(what)}” isn’t on right now.` };
+      } else return null;
+      continue;
+    }
+    const next = restyle(what, {
+      worn: now(closet.worn),
+      closet: now(closet.closet),
+      it: closet.it && now([closet.it])[0],
+    });
+    if ("why" in next) {
+      // "Make up bag" is no wish.
+      return isThere.test(what) || restyled.size > 0 ? next : null;
+    }
+    const was = restyled.get(next.id)?.was ?? next.was;
+    restyled.set(next.id, { ...next, was });
+  }
+  return { restyled: [...restyled.values()], off: [...off.values()] };
 }

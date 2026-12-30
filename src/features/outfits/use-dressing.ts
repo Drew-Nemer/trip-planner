@@ -335,7 +335,7 @@ export function useDressing({
     }
   };
 
-  /** "Make the jeans black": what that would change, or null for a new piece. */
+  /** "Make the jeans black": what that changes, or null for a new piece. */
   const restyledBy = (text: string) => {
     const worn = closet.filter((piece) => on.includes(piece.id));
     const it =
@@ -357,8 +357,9 @@ export function useDressing({
       return;
     }
     if (asked) {
-      const { id, ...next } = asked;
-      restyle(id, next);
+      for (const { id, name, look } of asked.restyled)
+        restyle(id, { name, look });
+      if (asked.off.length > 0) swap(idsOf(asked.off), null);
       return;
     }
     const names = typedPieces(text, closet).filter(
