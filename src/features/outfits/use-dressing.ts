@@ -15,6 +15,7 @@ import {
   flyOutOfBag,
   slideAcross,
 } from "@/components/kit/motion";
+import { toast } from "@/components/kit/toast-store";
 import { saved, withSignal } from "@/components/save-failed";
 import type { Bag, PackingItem } from "@/lib/database.types";
 import {
@@ -32,6 +33,7 @@ import { lastStep, lastSwap, remember, type Step, undoLabel } from "./history";
 import { bagForLook, goesInto, type InBag, whereIs } from "./look-bag";
 import { allPacked, isLocked } from "./looks";
 import { flip, letGo, slotAt, type Zone } from "./rack";
+import { restyleSaid } from "./restyle-said";
 import { typedPieces } from "./sets";
 import { takenOffBy, takesPlaceOf } from "./together";
 import { newPiece, packedAs, sameName } from "./typed";
@@ -333,6 +335,15 @@ export function useDressing({
     }
   };
 
+  /** "Make the jeans black": what that would change, or null for a new piece. */
+  const restyledBy = (text: string) => {
+    const worn = closet.filter((piece) => on.includes(piece.id));
+    const it =
+      worn.find((piece) => piece.id === picked) ??
+      (worn.length === 1 ? worn[0] : undefined);
+    return restyleSaid(text, { worn, closet, it });
+  };
+
   /**
    * What was typed goes on at once, in place of what was on there: on a slow
    * line the save takes many seconds. If it fails the piece is gone again, and
@@ -340,6 +351,16 @@ export function useDressing({
    */
   const addTyped = async (text: string) => {
     if (refuse()) return;
+    const asked = restyledBy(text);
+    if (asked && "why" in asked) {
+      toast(asked.why);
+      return;
+    }
+    if (asked) {
+      const { id, ...next } = asked;
+      restyle(id, next);
+      return;
+    }
     const names = typedPieces(text, closet).filter(
       (name, at, all) => all.findIndex((each) => sameName(each, name)) === at,
     );
@@ -709,6 +730,7 @@ export function useDressing({
     swap,
     flipRack,
     addTyped,
+    restyledBy,
     adding,
     setAdding,
     showAdd,

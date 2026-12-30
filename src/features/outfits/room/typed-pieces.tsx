@@ -3,7 +3,7 @@
 import { objectNamed } from "@/features/packing/room/objects";
 import { lookWith, summaryOf } from "../croquis/details";
 import { PiecePicture } from "../croquis/piece-picture";
-import { SLOTS, slotTyped } from "../garments";
+import { SLOTS, slotFor, slotTyped } from "../garments";
 import { typedPieces } from "../sets";
 import { useRoom } from "./dressing";
 
@@ -12,7 +12,26 @@ import { useRoom } from "./dressing";
  * each of its pieces, because that is how it goes on and into the bag.
  */
 export function TypedPieces({ typed }: { typed: string }) {
-  const { slot, closet } = useRoom();
+  const { slot, closet, restyledBy } = useRoom();
+  const asked = restyledBy(typed);
+  if (asked) {
+    const piece = "id" in asked && closet.find(({ id }) => id === asked.id);
+    if (!piece) return null;
+    return (
+      <p className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
+        <PiecePicture
+          name={asked.name}
+          slot={slotFor(piece)}
+          changes={asked.look}
+          size={64}
+        />
+        <span>
+          {asked.name}
+          <span className="block">Was {piece.name}</span>
+        </span>
+      </p>
+    );
+  }
   const pieces = typedPieces(typed, closet).flatMap((name) => {
     const goes = slotTyped(name, slot);
     const look = lookWith(name, goes);
