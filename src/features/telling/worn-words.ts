@@ -275,11 +275,43 @@ const PLAN_FIRST =
 const SAID_OF_IT =
   /\b(?:wear\w*|put|pair(?! of\b)|match|combine|style|use|pick|choose|make|build|create|add|take|bring|pack\w*|leave|instead|swap|replace|trade|change|remove|drop|lose|look|outfit|together|i|we|i'm|we're)\b/i;
 
+const GETS_DRESSED =
+  /^(?:(?:okay|ok|so|then|and|i'm|we're|time to)[ ,]+)*(?:(?:get(?:ting)?|be(?:ing)?) )?(?:all )?(dressed|ready)(?: up)? for (.+?)[.!]*$/i;
+/** Where the plan may end and the clothes begin. */
+const THEN_CLOTHES =
+  /\s*[,:]\s*(?:(?:in|with|wearing)\s+)?|\s+(?:in|with|wearing)\s+|(?<!\b(?:at|in|on|to|of|by|and|with))\s+(?=(?:the|my|an?)\s)/gi;
+
+/**
+ * "Getting dressed for dinner, green dress and boots": what is worn to dinner,
+ * and no plan of its own. With an hour it is one, and is left as it is.
+ */
+export function asDressed(sentence: string, isReady = false): string {
+  const [, how, rest] = sentence.trim().match(GETS_DRESSED) ?? [];
+  if (!rest || /\d/.test(rest)) return sentence;
+  if (/ready/i.test(how) && !isReady) return sentence;
+  for (const { index, 0: gap } of rest.matchAll(THEN_CLOTHES)) {
+    const pieces = rest
+      .slice(index + gap.length)
+      .split(/\s*,\s*(?:and\s+)?|\s+(?:and|with)\s+/i);
+    const isAll = pieces.every(
+      (one) =>
+        !/\b(?:in|at|for|to)\b/i.test(one) &&
+        (isWorn(one) || isKnownThing(one)),
+    );
+    if (index > 0 && isAll && pieces.some(isPiece)) {
+      return `wearing ${pieces.join(", ")} for ${rest.slice(0, index)}`;
+    }
+  }
+  return sentence;
+}
+
 /**
  * "The long dress with silver heels and a clutch for dinner": each piece of it
  * is worn there, and none is only what the first one looks like.
  */
 export function dressedFor(sentence: string): string | null {
+  const dressed = asDressed(sentence, /[,:]/.test(sentence));
+  if (dressed !== sentence) return dressed;
   const [, plan, last] = sentence.match(PLAN_FIRST) ?? [];
   const [, first, other] = plan ? [] : (sentence.match(CLOTHES_FIRST) ?? []);
   const clothes = last ?? first;

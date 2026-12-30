@@ -205,10 +205,15 @@ function allMeant(
   const [first = beside.unclear] = apart.unclear;
   const unclear = all.but && but.length === 0 ? all.but : first;
   // "The rest" says by itself that the others are no part of it.
-  const without = facts.things.filter(
-    (item) =>
-      apart.ids.has(item.id) || (!all.isRest && beside.items.includes(item)),
-  );
+  const isByName = ({ name }: PackingItem) =>
+    but.some((one) => nameKey(name).includes(nameKey(one.name)));
+  // Those she named come first: of many, only the first two are shown.
+  const without = facts.things
+    .filter(
+      (item) =>
+        apart.ids.has(item.id) || (!all.isRest && beside.items.includes(item)),
+    )
+    .sort((one, other) => Number(isByName(other)) - Number(isByName(one)));
   return { items, ...(without.length > 0 && { without }), fresh, unclear };
 }
 

@@ -54,6 +54,7 @@ import {
   TAKES_BACK,
 } from "./wishes";
 import {
+  asDressed,
   asWorn,
   dressedFor,
   IT_LOOKS,
@@ -1229,7 +1230,7 @@ const LONG_NAME = 5;
 
 /** "Have breakfast in jeans", "pack a brush and get chargers": things done. */
 const TELLS_DOING =
-  /^(?:have|return|get (?:ready|dressed)|go (?:to )?\w+ing|do (?:my |her )?(?:hair|make-?up|nails))\b|\band (?:get|do|take|put|bring|wear)\b|\bwear(?:ing)? \S/i;
+  /^(?:have|having|return|get(?:ting)? (?:ready|dressed)|go (?:to )?\w+ing|do (?:my |her )?(?:hair|make-?up|nails))\b|\band (?:get|do|take|put|bring|wear)\b|\bwear(?:ing)? \S/i;
 const WHEN =
   "(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|morning|afternoon|evening|night|breakfast|brunch|lunch|dinner)(?:'s)?";
 const ONLY_WHEN = new RegExp(`^(?:the )?${WHEN}(?: ${WHEN})*(?:$|:)`, "i");
@@ -1260,6 +1261,7 @@ function isPlainList(text: string, told: Meant[]): boolean {
 /** "Hat and gloves for skating" are to pack. For a dinner they are worn. */
 function isToWear(text: string, around: Around): boolean {
   if (!dressedFor(text)) return false;
+  if (asDressed(text, true) !== text) return true;
   if (/^(?:for|to) | with /i.test(text)) return true;
   const [, what = ""] = text.match(/ (?:for|to) ([^,]+)$/i) ?? [];
   return saysWhen(signsIn(what, around));

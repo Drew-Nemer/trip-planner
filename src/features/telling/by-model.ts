@@ -29,6 +29,7 @@ import { withItsPerson, withWhatOneIs } from "./spoken-of";
 import { takesHome } from "./take-home";
 import { asCorrected } from "./taken-back";
 import { withoutCanYou } from "./wishes";
+import { asDressed } from "./worn-words";
 
 /** Longer than this and the rules have it done sooner. */
 const WAIT_MS = 8000;
@@ -533,7 +534,7 @@ export async function readByModel(
   model: LanguageModel | null = tellingModel(),
 ): Promise<Meant[] | null> {
   if (!model) return null;
-  const text = asAllPacked(withoutCanYou(withItsPerson(spoken)));
+  const text = asDressed(asAllPacked(withoutCanYou(withItsPerson(spoken))));
   try {
     const { generateText, Output } = await import("ai");
     const { output } = await generateText({

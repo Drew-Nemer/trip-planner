@@ -24,6 +24,18 @@ describe("being done with packing", () => {
       "finished packing my tote apart from the kite",
       "my tote is packed apart from the kite",
     ],
+    [
+      "Finish packing and leave the kite out",
+      "everything is packed except the kite",
+    ],
+    [
+      "finish packing everything leave out the kite and the robe",
+      "everything is packed except the kite and the robe",
+    ],
+    [
+      "I'm done packing but leave the kite and the robe out.",
+      "everything is packed except the kite and the robe.",
+    ],
   ])("%s", (said, plain) => {
     expect(asAllPacked(said)).toBe(plain);
     expect(isTelling(said, "pack", facts().around)).toBe(true);
@@ -38,6 +50,12 @@ describe("being done with packing", () => {
     "When I'm done packing, remind me to call the vet",
     "Packing is done Thursday",
     "The robe is packed",
+    "Finish packing",
+    "I need to finish packing and leave the kite out",
+    "Remind me to finish packing and leave the kite out",
+    "Let's finish packing and leave the kite out",
+    "Finish packing tonight and leave the kite out",
+    "Finish packing and leave at eight",
   ])("is not %s", (said) => {
     expect(asAllPacked(said)).toBe(said);
   });

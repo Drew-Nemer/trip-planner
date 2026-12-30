@@ -237,6 +237,8 @@ describe("what is worn", () => {
     "Do hair in a bun and pink lipstick for lunch",
     "Pack toothpaste and get a charger",
     "Put the raincoat and jeans in the suitcase",
+    "Getting dressed for the ferry, warm leggings and a raincoat",
+    "Finish packing and leave the hair dryer out",
   ])("is no name for an outfit: %s", (text) => {
     expect(isTelling(text, "look", around)).toBe(true);
   });
@@ -271,6 +273,8 @@ describe("what is worn", () => {
     "Sunday wear jeans and a gray cardigan",
     "For the ferry warm leggings and a raincoat",
     "Lunch outfit denim skirt and sandals",
+    "Getting dressed for the ferry, warm leggings and a raincoat",
+    "Getting ready for lunch, denim skirt, sandals",
     "Pack toothpaste and get a charger",
   ])("is no list of things to pack: %s", (text) => {
     expect(isTelling(text, "pack", around)).toBe(true);
