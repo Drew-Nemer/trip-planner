@@ -143,7 +143,7 @@ function ViewTile({
   );
   const shared = {
     className:
-      "press flex cursor-pointer flex-col items-center gap-1 rounded-[1.125rem] p-1.5 text-[15px] leading-5 sm:text-sm",
+      "press flex cursor-pointer flex-col items-center gap-1 rounded-[1.125rem] p-1.5 text-[15px] leading-5 max-[22rem]:text-[13px] sm:text-sm",
     "aria-current": isOn ? ("page" as const) : undefined,
   };
   // The one in use only closes the panel.
