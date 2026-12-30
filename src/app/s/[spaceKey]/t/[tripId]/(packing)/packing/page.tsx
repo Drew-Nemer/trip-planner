@@ -193,6 +193,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
             me={me?.id ?? null}
             links={links}
             days={days}
+            starts={trip.start_date}
             leftBehind={listed
               .filter((item) => mayBeAtHome(item, trip))
               .map((item) => item.id)}
