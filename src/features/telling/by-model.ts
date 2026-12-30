@@ -538,10 +538,12 @@ export async function readByModel(
         ],
       ),
     ]);
-    // Something was said, and nothing came of it: a broken answer. The rules
-    // make more of it than "none of that was clear".
+    // A broken answer means something that can't be used, or leaves out an
+    // hour, and the rules make more of it. "Nothing for the trip" is an answer.
     const isRead = meant.some((one) => one.may.length > 0 || one.isQuestion);
-    if (!isRead && (output.items.length > 0 || isTimed)) return null;
+    const { items: all } = output;
+    const isBroken = all.length ? all.some(({ may }) => may[0]) : isTimed;
+    if (!isRead && isBroken) return null;
     // "Jeans, I mean leggings" leaves no jeans to miss.
     const missed = leftOut(asCorrected(text), heard.filter(Boolean).join(" "));
     return [

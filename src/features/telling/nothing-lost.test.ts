@@ -65,10 +65,12 @@ describe("the day", () => {
     const told = [
       "We bought tickets for the opera on Saturday at 7",
       "I have tickets to a concert on Saturday at 7",
+      "We have two tickets for the gondola Sunday at 2",
     ];
     expect(told.flatMap((said) => rows(said))).toEqual([
       "Opera > Sat, Mar 6, 7 PM, booked",
       "Concert > Sat, Mar 6, 7 PM, booked",
+      "Gondola > Sun, Mar 7, 2 PM, booked",
     ]);
   });
 

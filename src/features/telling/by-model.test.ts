@@ -331,6 +331,19 @@ describe("asking a model", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("massage");
   });
 
+  it("makes no plan of what the model finds no plan in", async () => {
+    const read = (said: string) =>
+      readByModel(
+        said,
+        facts(),
+        answering({ items: [{ said, isQuestion: false, may: [] }] }),
+      );
+    expect(await read("so then we could")).toEqual([
+      { said: "so then we could", may: [] },
+    ]);
+    expect((await read("write me a poem about snow"))?.[0].may).toEqual([]);
+  });
+
   it("keeps the name short, and the rest as its notes", async () => {
     const all = facts();
     const meant = await readByModel(

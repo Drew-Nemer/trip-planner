@@ -45,16 +45,13 @@ import {
 } from "./facts";
 import { amountsOf, countIn } from "./how-many";
 import { newTime } from "./new-time";
-import { plainTimes } from "./spoken";
+import { plainTimes, withoutTickets } from "./spoken";
 import type { Heard, PlanToAdd, Step } from "./steps";
 import { mealIn, thereAlready } from "./there-already";
 import { changeLook } from "./told-pieces";
 import { leave, meantThings } from "./told-things";
 import { endSaid } from "./words";
 
-/** "Bought tickets for the show" is the show, and the show is booked. */
-const TICKETS =
-  /\b(?:(?:bought|got|have) )?tickets? (?:for|to) (?:(?:an?|the) )?/i;
 const RESERVED =
   /\s*\b(?:reservations?|booked|reserved|tickets?(?= (?:for|to)\b))\b(?: (?:for|to)\b)?/gi;
 const MEAL = /\b(breakfast|brunch|lunch|dinner|supper)\b/i;
@@ -131,10 +128,8 @@ function planStep(
   const { outside } = readDay(line, around);
   const said = outside ? withoutDay(line, outside) : line;
   const alone =
-    (isBooked
-      ? said.replace(TICKETS, "").replace(RESERVED, "")
-      : said
-    ).trim() || line;
+    (isBooked ? withoutTickets(said).replace(RESERVED, "") : said).trim() ||
+    line;
   const told = (facts.soFar?.told ?? []).map(({ draft }) => ({
     day: draft.day ?? "",
     title: draft.title,

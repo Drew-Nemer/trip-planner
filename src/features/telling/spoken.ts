@@ -126,6 +126,19 @@ const SAID_LAST =
 export const inOrder = (text: string) =>
   text.replace(SAID_LAST, ". Then $1.").trim();
 
+const TICKETS = new RegExp(
+  `\\b(?:(?:bought|got|have|booked) )?(?:(?:us|me) )?(?:(?:a couple of|some|the|our|my|\\d{1,2}|${HOURS.join("|")}) )?tickets? (?:for|to) (?:(?:an?|the) )?(?=\\S)`,
+  "i",
+);
+/** "Buy tickets for the show" is still to be done. */
+const NO_TICKETS =
+  /\b(?:buy(?:ing)?|get(?:ting)?|order|need|reserve|find|pick up|print|bring|pack|no|sell) (?:(?:the|our|my|some|any|us|me|\w+) )?tickets?\b/i;
+export const hasTickets = (text: string) =>
+  TICKETS.test(text) && !NO_TICKETS.test(text);
+/** "Bought tickets for the show" is the show, and the show is booked. */
+export const withoutTickets = (text: string) =>
+  hasTickets(text) ? text.replace(TICKETS, "") : text;
+
 /** What stands after a "by" that is one: "by the lake", "by bus", "by noon". */
 const BY_IT =
   "(?!the\\b|my\\b|our\\b|\\d|noon|midnight|then|now|bus|train|car|taxi|cab|uber|foot|plane|boat|ferry|shuttle|bike|sled|myself|ourselves|itself|accident|chance|mistake|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight|today|" +
