@@ -1,56 +1,113 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import Image from "next/image";
-import { useTransition } from "react";
+import { type ReactNode, useTransition } from "react";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { useStartAdding } from "@/features/add-plan/adding";
 import { setCheckQuiet } from "@/features/itinerary/check-actions";
-import { OBJECTS } from "@/features/pictures/set";
+import { skipStep } from "@/features/next-step/skipped";
 import { OpenBooking } from "./booking-host";
 import type { Gap } from "./bookings";
 
-/**
- * The outline of a ticket that isn't there: nights with no bed. A tap
- * anywhere on it opens the add panel for a stay on those nights.
- */
-export function NoStayRow({ gap }: { gap: Gap }) {
+/** The line itself, but for "No need". A finger just beside it counts too. */
+const OPENS =
+  "press relative flex min-w-0 flex-1 cursor-pointer items-center gap-2.25 rounded-[15px] py-3 pr-2 pl-3 text-left outline-offset-3 before:absolute before:-inset-y-1 before:inset-x-0";
+
+/** Dashed, like everything that isn't there yet, with "No need" at its end. */
+function Space({
+  text,
+  pending,
+  onNoNeed,
+  children,
+}: {
+  text: string;
+  pending?: boolean;
+  /** Left out where it is needed for certain. */
+  onNoNeed?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`flex min-h-12.5 items-stretch rounded-[17px] border-[1.75px] border-dashed border-[#7d5f45] bg-[#fdf6e6]/80 ${pending ? "opacity-60" : ""}`}
+    >
+      {children}
+      {onNoNeed && (
+        <button
+          type="button"
+          disabled={pending}
+          aria-label={`No need: ${text}`}
+          onClick={onNoNeed}
+          className="press relative shrink-0 cursor-pointer rounded-[15px] pr-4 pl-3 text-sm font-semibold text-[#4a4a55] before:absolute before:-inset-y-1 before:inset-x-0 hover:text-foreground"
+        >
+          No need
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Says({ gap: { text, nights } }: { gap: Gap }) {
+  return (
+    <>
+      <Plus
+        className="size-5 shrink-0 text-[#302c7c]"
+        strokeWidth={2.6}
+        aria-hidden
+      />
+      <span className="as-typed min-w-0 text-base leading-5 font-extrabold break-words">
+        {text}
+        {nights && (
+          <span className="block text-sm leading-4.5 font-semibold text-[#4a4a55]">
+            {nights}
+          </span>
+        )}
+      </span>
+    </>
+  );
+}
+
+/** What a trip has no plan for yet. A tap opens the add panel for it. */
+export function NoPlanRow({
+  gap,
+  tripId,
+  canSkip,
+}: {
+  gap: Gap;
+  tripId: string;
+  /** Whether it can be put away here: a way there that needs no ticket. */
+  canSkip: boolean;
+}) {
   const startAdding = useStartAdding();
   return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      aria-label={`${gap.text}, ${gap.nights}. Add one.`}
-      onClick={() =>
-        startAdding({ day: gap.day, stayUntil: gap.until ?? undefined })
+    <Space
+      text={gap.text}
+      onNoNeed={
+        canSkip
+          ? () => {
+              const undo = skipStep(tripId, gap.key);
+              toast("No booking needed", {
+                action: { label: "Undo", onClick: undo },
+              });
+            }
+          : undefined
       }
-      className="press flex min-h-15.5 w-full cursor-pointer items-center gap-2 rounded-[17px] border-2 border-dashed border-foreground bg-white/60 py-1.5 pr-2.5 pl-3 text-left backdrop-blur-sm"
     >
-      <Image
-        src={OBJECTS.stay}
-        alt=""
-        unoptimized
-        className="w-15 shrink-0 object-contain opacity-60 saturate-50"
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[17px] leading-5.5 font-extrabold">
-          {gap.text}
-        </span>
-        <span className="block text-[14.5px] leading-4.75 font-semibold text-foreground/85">
-          {gap.nights}
-        </span>
-      </span>
-      <span className="grid size-11 shrink-0 place-items-center rounded-[13px] bg-foreground text-background">
-        <Plus className="size-5" strokeWidth={2.6} aria-hidden />
-      </span>
-    </button>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => startAdding(gap.start ?? undefined)}
+        className={OPENS}
+      >
+        <Says gap={gap} />
+      </button>
+    </Space>
   );
 }
 
 /**
- * A plan that may want a booking, as one quiet line: a tap on it opens
- * what it takes to book it, and "No need" is the end of it.
+ * A plan that may want a booking: a tap on it opens the plan, and "No need"
+ * is the end of it, here and wherever else it is marked.
  */
 export function NotBookedRow({
   gap,
@@ -80,24 +137,10 @@ export function NotBookedRow({
       });
     });
   return (
-    <div
-      className={`flex min-h-8.5 items-stretch rounded-xl border border-white/80 bg-white/65 shadow-sm backdrop-blur-sm ${pending ? "opacity-60" : ""}`}
-    >
-      <OpenBooking
-        id={planId}
-        className="as-typed relative min-w-0 flex-1 cursor-pointer rounded-l-xl py-1.5 pl-3.5 text-left text-[14.5px] leading-5 font-bold break-words before:absolute before:-inset-y-1.5 before:inset-x-0"
-      >
-        {gap.text}
+    <Space text={gap.text} pending={pending} onNoNeed={noNeed}>
+      <OpenBooking id={planId} className={OPENS}>
+        <Says gap={gap} />
       </OpenBooking>
-      <button
-        type="button"
-        disabled={pending}
-        aria-label={`No need: ${gap.text}`}
-        onClick={noNeed}
-        className="press relative shrink-0 cursor-pointer rounded-r-xl px-3.5 text-[14.5px] font-bold text-foreground/75 before:absolute before:-inset-y-1.5 before:inset-x-0 hover:text-foreground"
-      >
-        No need
-      </button>
-    </div>
+    </Space>
   );
 }

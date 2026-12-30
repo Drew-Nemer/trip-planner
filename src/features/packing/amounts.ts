@@ -126,3 +126,11 @@ export function suggestedAmount(name: string, trip: TripLength): number | null {
   const rule = amountRuleFor(name);
   return rule ? amountFor(rule, trip) : null;
 }
+
+// What is worn once and taken several of. One of a sweater is one sweater.
+const IN_NUMBERS =
+  /\b(socks?|undies|underwear|briefs?|boxers?|panties|knickers|thongs?|bras?|bralettes?|undershirts?|camis?(oles?)?|tights|pantyhose|stockings?|t-?shirts?|tees?|tank( ?top)?s?|diapers?|napp(y|ies))\b/i;
+
+/** Whether "How many?" is a question that makes sense for this thing. */
+export const takenInNumbers = ({ name }: { name: string }): boolean =>
+  IN_NUMBERS.test(name) && !NOT_COUNTED.test(name);

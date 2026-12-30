@@ -79,6 +79,13 @@ export function AddBag({
   );
 }
 
+/** A bag that was just added, and what takes that back. */
+export type AddedBag = {
+  id: string;
+  name: string;
+  undo: () => Promise<unknown>;
+};
+
 /**
  * Every bag that could come along, as it looks: the household's own first,
  * then the kinds for a new one. A tap adds it and closes the panel. Its name,
@@ -88,22 +95,27 @@ export function BagChoices({
   spaceKey,
   trip,
   people = [],
+  onAdded,
 }: {
   spaceKey: string;
   /** Where it comes along, and the household's bags that don't yet. */
   trip?: { id: string; more: Bag[] };
   people?: Person[];
+  /** Goes on with the bag, in place of closing the panel and saying so. */
+  onAdded?: (bag: AddedBag) => Promise<unknown>;
 }) {
   const [isPending, startTransition] = useTransition();
 
   /** Does it, closes the panel, says so and offers to undo it. */
   const add = (
     { currentTarget }: MouseEvent<HTMLElement>,
-    save: () => Promise<{ name: string; undo: () => Promise<unknown> }>,
+    save: () => Promise<AddedBag>,
   ) =>
     startTransition(async () => {
       await saved(async () => {
-        const { name, undo } = await save();
+        const added = await save();
+        if (onAdded) return onAdded(added);
+        const { name, undo } = added;
         currentTarget.closest("dialog")?.close();
         toast(trip ? `${name} is coming` : `${name} added`, {
           action: { label: "Undo", onClick: () => undone(undo) },
@@ -114,7 +126,11 @@ export function BagChoices({
   const makeOne = (kind: BagKind, event: MouseEvent<HTMLElement>) =>
     add(event, async () => {
       const bag = await makeBag(spaceKey, trip?.id ?? null, kind);
-      return { name: bag.name, undo: () => deleteBag(spaceKey, bag.id) };
+      return {
+        id: bag.id,
+        name: bag.name,
+        undo: () => deleteBag(spaceKey, bag.id),
+      };
     });
 
   return (
@@ -133,6 +149,7 @@ export function BagChoices({
                       const held = whatWasIn(trip.id, bag.id);
                       await bringBag(spaceKey, trip.id, bag.id, null, held);
                       return {
+                        id: bag.id,
                         name: bag.name,
                         undo: () => leaveBagBehind(spaceKey, trip.id, bag.id),
                       };
