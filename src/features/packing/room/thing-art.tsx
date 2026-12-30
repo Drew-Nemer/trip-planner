@@ -1,4 +1,4 @@
-import { Package } from "lucide-react";
+import { type LucideIcon, Package } from "lucide-react";
 import type { ReactNode } from "react";
 import { iconFor } from "@/components/icons";
 import type { Look } from "@/features/outfits/croquis/croquis";
@@ -13,6 +13,7 @@ import {
 import { slotByName, slotFor } from "@/features/outfits/garments";
 import type { PackingItem } from "@/lib/database.types";
 import { PACKING_CATEGORIES } from "../categories";
+import { isSomethingElse } from "../words";
 import { ObjectPicture } from "./object-picture";
 import { type ObjectDrawing, objectNamed, objectOf } from "./objects";
 
@@ -82,6 +83,19 @@ const drawObject = (drawing: ObjectDrawing): ThingArt => ({
   alike: drawing.image.src ?? String(drawing.image),
 });
 
+const iconOf = (Icon: LucideIcon): ThingArt => ({
+  picture: (
+    <span className="grid size-full place-items-center rounded-[22%] bg-(--thing-card,transparent)">
+      <Icon className="size-3/5" strokeWidth={1.6} aria-hidden />
+    </span>
+  ),
+  w: 46,
+  h: 46,
+  isSmall: true,
+  alike: Icon.displayName ?? "icon",
+  isIcon: true,
+});
+
 /**
  * The picture of one thing on the list: a small object, the garment as it is
  * described, or the thing's icon on a card where there is no drawing yet.
@@ -90,8 +104,15 @@ export function artFor(
   item: Pick<PackingItem, "name" | "category" | "look"> &
     Parameters<typeof slotFor>[0],
 ): ThingArt {
+  if (isSomethingElse(item.name)) return iconOf(PACKING_CATEGORIES.other.icon);
   const named = objectNamed(item.name);
   if (named) return drawObject(named);
+
+  // A trash bag is no purse: what the list doesn't know looks like nothing in
+  // particular, until someone says what it is.
+  const isUnknown = item.category === "other" && !item.slot && !item.look;
+  if (isUnknown)
+    return iconOf(iconFor(item.name, PACKING_CATEGORIES.other.icon));
 
   const look = lookWith(item.name, slotFor(item), item.look);
   const flat = garmentShapeFor(item.name);
@@ -126,17 +147,5 @@ export function artFor(
   const usual = objectOf(item.category);
   if (usual) return drawObject(usual);
 
-  const Icon = iconFor(item.name, PACKING_CATEGORIES[item.category].icon);
-  return {
-    picture: (
-      <span className="grid size-full place-items-center rounded-[22%] bg-(--thing-card,transparent)">
-        <Icon className="size-3/5" strokeWidth={1.6} aria-hidden />
-      </span>
-    ),
-    w: 46,
-    h: 46,
-    isSmall: true,
-    alike: Icon.displayName ?? item.category,
-    isIcon: true,
-  };
+  return iconOf(iconFor(item.name, PACKING_CATEGORIES[item.category].icon));
 }

@@ -1,10 +1,8 @@
 "use client";
 
-import { Suspense, use, useMemo, useState } from "react";
-import { saved } from "@/components/save-failed";
+import { Suspense, use, useMemo } from "react";
 import { SheetPanel } from "@/components/sheet";
 import type { Person } from "@/lib/database.types";
-import { removeItems } from "../actions";
 import { Whose } from "../room/type-in";
 import type { Typing } from "../room/use-typing";
 import { usePacking } from "../selection";
@@ -12,6 +10,7 @@ import { headingFor, type TripFacts } from "./facts";
 import { suggest } from "./suggest";
 import { All } from "./suggested-things";
 import { useTurnedDown } from "./turned-down";
+import { useAddMany } from "./use-add-many";
 
 type Props = {
   /** From `readTripFacts`, handed over without awaiting it. */
@@ -42,10 +41,9 @@ export function WhatToBring(props: Props) {
 
 function Opened({ facts: reading, people, typing, onClose }: Props) {
   const facts = use(reading);
-  const { tripId, spaceKey, bags, items, gone, say } = usePacking();
+  const { tripId, bags, items, gone } = usePacking();
   const who = typing.who || null;
   const { names: turnedDown, turn } = useTurnedDown(tripId, who);
-  const [isAdding, setAdding] = useState(false);
   const found = useMemo(
     () =>
       facts
@@ -60,28 +58,7 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
         : [],
     [facts, items, gone, people, who, bags, turnedDown],
   );
-  const most = found.filter(({ isExtra, often }) => !isExtra && !often);
-
-  async function addMost() {
-    setAdding(true);
-    const lineOf = (shared: boolean) =>
-      most
-        .filter((one) => one.shared === shared)
-        .map(({ typed }) => typed)
-        .join(", ");
-    let ids: string[] = [];
-    const worked = await saved(async () => {
-      const [own, shared] = [lineOf(false), lineOf(true)];
-      ids = [
-        ...(own ? await typing.put(who, own) : []),
-        ...(shared ? await typing.put(null, shared) : []),
-      ];
-    });
-    setAdding(false);
-    if (!worked) return;
-    onClose();
-    say(`Added ${ids.length} things`, () => removeItems(spaceKey, ids));
-  }
+  const addMany = useAddMany(typing);
 
   return (
     <SheetPanel
@@ -91,8 +68,7 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
       <div className="-mt-2 mb-4 grid gap-3">
         {found.length > 0 && (
           <p className="text-muted-foreground">
-            Cross off what you don’t need and add the rest at once, or tap
-            things one by one.
+            Cross off what you don’t need, then add the rest.
           </p>
         )}
         {typing.choices.length > 0 && (
@@ -113,24 +89,18 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
           found={found}
           turnedDown={turnedDown}
           onAdd={(one) => typing.add(one.typed, { shared: one.shared })}
+          onAddMany={addMany}
+          onAddRest={async (some) => {
+            const worked = await addMany(some);
+            if (worked) onClose();
+            return worked;
+          }}
           onTurn={turn}
         />
       ) : (
         <p className="font-semibold">
           Everything we would suggest is on the list.
         </p>
-      )}
-      {most.length > 1 && (
-        <div className="sticky bottom-0 -mx-5 -mb-5 border-t border-border bg-card px-5 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
-          <button
-            type="button"
-            className="btn btn-primary w-full"
-            disabled={isAdding}
-            onClick={addMost}
-          >
-            {isAdding ? "Adding…" : `Add the ${most.length} most people bring`}
-          </button>
-        </div>
       )}
     </SheetPanel>
   );
