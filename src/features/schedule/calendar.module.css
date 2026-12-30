@@ -562,8 +562,11 @@
 .plan[data-plan] .bar {
   padding-right: var(--room, 5px);
 }
+/* Half as wide, its words start close to the edge: a rounder corner would cut
+   the first letter. */
 .plan[data-half] .bar {
   padding: 4px var(--room, var(--pad)) 4px var(--pad);
+  border-radius: 8px;
 }
 .plan[data-half]:not(:has(.mark, .stands)) .bar {
   justify-content: center;
@@ -582,6 +585,9 @@
   padding-bottom: 0.12em;
   margin-bottom: -0.12em;
   -webkit-line-clamp: var(--lines);
+}
+.plan[data-tight] .title {
+  letter-spacing: -0.02em;
 }
 /* The band above the hours is one plan high, and so is she there. */
 .plan[data-any-time] {

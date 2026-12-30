@@ -52,10 +52,11 @@ describe("fitName", () => {
     expect(wordWidth("Baseball") * size).toBeLessThanOrEqual(50);
   });
 
-  it("writes it smaller still when only that keeps a word whole", () => {
-    const line = { width: 44.5, height: 60, size: 12.5 };
+  it("puts the letters closer when only that keeps a word whole", () => {
+    const line = { width: 47, height: 60, size: 12.5 };
     expect(fitName("Sledding", line)).toMatchObject({
-      size: 10,
+      size: 11,
+      isTight: true,
       isCut: false,
       isWhole: true,
     });
@@ -69,8 +70,8 @@ describe("fitName", () => {
   });
 
   it("keeps an hour on one line with its half of the day", () => {
-    const line = { width: 44, height: 60, size: 12.5 };
-    expect(fitName("8:30\u00a0AM Tea", line).size).toBeLessThan(11);
+    const line = { width: 45.5, height: 60, size: 12.5 };
+    expect(fitName("8:30\u00a0AM Tea", line).isTight).toBe(true);
     expect(fitName("8:30 AM Tea", line).size).toBe(12.5);
   });
 
@@ -190,15 +191,11 @@ describe("fitPlan", () => {
       mark: "above",
       time: { words: "Afternoon", isAbove: true },
     });
-    // Also where that leaves less of a long name.
+    // Also where that leaves less of a long name, beside whoever stands there.
     const long = "Kunsthistorisches Museum with the children";
-    expect(fitPlan(long, low).time).toEqual({ words: "PM", isAbove: false });
-    const half = { ...low, width: 49, height: 84 };
-    expect(fitHalf("Pictures", half).time?.words).toBe("PM");
-    expect(
-      fitHalf("Pictures", { ...half, clocks: partWays("Morning", "Pictures") })
-        .time?.words,
-    ).toBe("Morning");
+    for (const figures of [0, 1, 2]) {
+      expect(fitPlan(long, { ...low, figures }).time?.words).toBe("Afternoon");
+    }
   });
 });
 
@@ -211,7 +208,24 @@ describe("partWays", () => {
 });
 
 describe("fitHalf", () => {
-  const half = { width: 49, figures: 1, isShaded: false, sizes };
+  const half = { width: 51, figures: 1, isShaded: false, sizes };
+
+  it("says a part of the day only where the word is not too wide", () => {
+    const room = { ...half, figures: 0 };
+    const saysAt = (part: string, height: number, isMissing = false) => {
+      const clocks = partWays(part, "Pictures");
+      return fitHalf("Pictures", { ...room, height, isMissing, clocks });
+    };
+    for (const height of [32, 41, 84]) {
+      expect(saysAt("Afternoon", height).time).toBeNull();
+      // The outline of a missing look gives way to it.
+      expect(saysAt("Morning", height, true)).toMatchObject({
+        time: { words: "Morning" },
+        hasFigure: false,
+        room: 0,
+      });
+    }
+  });
 
   it("writes the name whole before anyone stands there", () => {
     expect(fitHalf("Bagels, breakfast", { ...half, height: 40 })).toMatchObject(

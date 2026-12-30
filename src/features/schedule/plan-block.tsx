@@ -57,7 +57,7 @@ const SIZES = {
 /** Only one person fits in a column narrower than this. */
 const FOR_TWO = 84;
 /** In a plan narrower than this the name needs its edges too. */
-const NARROW = { below: 90, pad: 3 };
+const NARROW = { below: 90, pad: 2 };
 /** Lines that would touch the edges of a low plan stand closer together. */
 const FULL = { air: 4, leading: 1.1 };
 
@@ -170,6 +170,7 @@ export function PlanBlock({
       data-held={isHeld || undefined}
       data-moves={plan.moves || undefined}
       data-any-time={isAnyTime(plan) || undefined}
+      data-tight={name.isTight || undefined}
       className={styles.plan}
       style={
         {

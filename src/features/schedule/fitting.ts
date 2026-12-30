@@ -32,8 +32,11 @@ export function wordWidth(word: string): number {
 
 /** The smallest a name is written, however narrow its column. */
 const LEAST = 11;
-/** The smallest it is written to keep a long word whole. */
-const TINY = 10;
+/**
+ * How much closer its letters may stand to keep a long word whole, for each
+ * pixel they are large. As in the styles.
+ */
+const CLOSER = 0.02;
 /** The widths are close, not exact: a word needs this much of a line free. */
 const SPARE = 1.025;
 /** How high a line of a name is, for each pixel its letters are large. */
@@ -72,7 +75,8 @@ export function linesOf(name: string, { width, size, lead = 0 }: Line): number {
 const isOnLine = (
   word: string,
   { width, size }: Pick<Line, "width" | "size">,
-) => wordWidth(word) * size * SPARE <= width;
+  closer = 0,
+) => (wordWidth(word) - word.length * closer) * size * SPARE <= width;
 
 /**
  * A name in which every word that is wider than a line ends in dots. Nobody
@@ -98,6 +102,8 @@ export type FittedName = {
   width: number;
   /** How many lines it may take: past those it ends in dots. */
   lines: number;
+  /** Its letters stand closer, so that a long word stays whole. */
+  isTight: boolean;
   /** One word is wider than the plan: see `cutWords`. */
   isCut: boolean;
   /** All of it can be read. */
@@ -113,11 +119,13 @@ export function fitName(
 ): FittedName {
   const { width } = line;
   const pieces = name.match(PIECES) ?? [name];
-  const at = (size: number): FittedName => {
+  const at = (size: number, isTight = false): FittedName => {
     // Letters leave some of their line free, so the last one may stand out.
     const most = Math.floor((height + 1) / (size * LINE));
     const room = Math.min(Math.max(most, 1), MOST_LINES);
-    const isCut = !pieces.every((piece) => isOnLine(piece, { width, size }));
+    const isCut = !pieces.every((piece) =>
+      isOnLine(piece, { width, size }, isTight ? CLOSER : 0),
+    );
     const shown = isCut ? cutWords(name, { width, size }) : name;
     const takes = linesOf(shown, { ...line, size });
     return {
@@ -125,6 +133,7 @@ export function fitName(
       width,
       // The widths are close, not exact: where there is room, one more.
       lines: Math.min(takes + 1, room),
+      isTight,
       isCut,
       isWhole: !isCut && takes <= room,
       height: Math.min(takes, room) * size * LINE,
@@ -137,15 +146,13 @@ export function fitName(
   // Dots at the end say that there is more; large letters are read faster.
   const large = at(line.size);
   if (!large.isCut) return large;
-  for (let size = LEAST; size >= TINY; size -= 0.5) {
-    const small = at(size);
-    if (!small.isCut) return small;
-  }
-  return at(LEAST);
+  const small = at(LEAST);
+  const tight = at(LEAST, true);
+  return small.isCut && !tight.isCut ? tight : small;
 }
 
 /** Whether a name had to give up more than room for its picture is worth. */
-const isSqueezed = ({ isCut, size }: FittedName) => isCut || size < LEAST;
+const isSqueezed = ({ isCut, isTight }: FittedName) => isCut || isTight;
 
 /** What a phone and a wide screen give a plan, as in the styles. */
 export type PlanSizes = {
@@ -212,19 +219,22 @@ export function clockWays(minutes: number): string[] {
 
 /**
  * The same for a plan with no hour, only a part of the day. Among plans that
- * all say their hour it would seem to begin at the hour it stands beside.
- * "PM" is not one, so it may stand for "Afternoon" where that is too long. A
+ * all say their hour it would seem to begin at the hour it stands beside. A
  * name such as "Lunch in town" says it already.
  */
 export function partWays(part: string | null, name: string): string[] {
-  if (!part || name.toLowerCase().includes(part.toLowerCase())) return [];
-  return part === "Afternoon" ? [part, "PM"] : [part];
+  const isSaid = !part || name.toLowerCase().includes(part.toLowerCase());
+  return isSaid ? [] : [part];
 }
 
 type Clocks = {
   /** When a plan is, as it can be written. None if that is not known. */
   clocks?: string[];
 };
+
+/** Those that fit on one line. An hour has one that does, "Afternoon" may not. */
+const fitting = (clocks: string[], width: number) =>
+  clocks.filter((words) => isOnLine(words, { width, size: LEAST }));
 
 /** The clearest way to write an hour that fits on a line of its own. */
 const onLine = (clocks: string[], width: number, size: number) =>
@@ -307,11 +317,11 @@ function fitWords(
 
 /**
  * What fits in a plan. When it is stands in front of its name or above it,
- * however little room there is.
+ * however little of the name that leaves.
  */
 export function fitPlan(
   name: string,
-  { width, figures, isShaded, ...rest }: PlanRoom & Lead & Clocks,
+  { width, figures, isShaded, clocks = [], ...rest }: PlanRoom & Lead & Clocks,
 ): FittedPlan {
   const { height, sizes } = rest;
   const reach = ({ name, mark, time }: FittedWords) =>
@@ -319,7 +329,9 @@ export function fitPlan(
     (mark === "above" ? sizes.mark : 0) +
     (time?.isAbove ? sizes.time : 0) +
     name.height;
-  const free = fitWords(name, { ...rest, width });
+  const wordsIn = (width: number) =>
+    fitWords(name, { ...rest, width, clocks: fitting(clocks, width) });
+  const free = wordsIn(width);
   const isClear =
     (figures === 0 && !isShaded) ||
     // In a tall plan the words end above every head.
@@ -327,9 +339,7 @@ export function fitPlan(
   const room = isClear
     ? 0
     : sizes.room + (Math.max(figures, 1) - 1) * NEXT_PERSON;
-  const words = isClear
-    ? free
-    : fitWords(name, { ...rest, width: width - room });
+  const words = isClear ? free : wordsIn(width - room);
   return { ...words, room, hasFigure: figures > 0 };
 }
 
@@ -343,8 +353,9 @@ function fitHalfWords(
   if (clocks.length === 0) return { name: fitName(name, line), time: null };
   const height = line.height - time;
   const under = fitName(name, { ...line, height });
-  return under.isWhole && under.height <= height
-    ? { name: under, time: above(onLine(clocks, line.width, line.size)) }
+  const words = clocks.find((one) => wordWidth(one) * line.size <= line.width);
+  return words && under.isWhole && under.height <= height
+    ? { name: under, time: above(words) }
     : fitBehindClock(name, clocks, line);
 }
 
@@ -366,7 +377,8 @@ export function fitHalf(
     },
 ): FittedPlan {
   const line = { width, height, size: sizes.halfName };
-  const alone = fitHalfWords(name, clocks, line, sizes.time);
+  const ways = fitting(clocks, width);
+  const alone = fitHalfWords(name, ways, line, sizes.time);
   const over = alone.time?.isAbove ? sizes.time : 0;
   const left = height - EDGES - over - alone.name.height;
   const plan = { ...alone, mark: null, room: 0 };
@@ -379,10 +391,12 @@ export function fitHalf(
     return { ...plan, name: { ...alone.name, lines }, hasFigure: true };
   }
   const isUnderHead = isShaded && left < sizes.halfFigure / 2;
-  if (isMissing || isUnderHead) {
-    const narrow = { ...line, width: width - sizes.halfRoom };
-    const beside = fitHalfWords(name, clocks, narrow, sizes.time);
-    // The outline goes before a word is cut or gets very small.
+  const narrow = { ...line, width: width - sizes.halfRoom };
+  const short = fitting(ways, narrow.width);
+  // When it is comes before the outline, and before room for a head.
+  if ((isMissing || isUnderHead) && short.length >= Math.min(ways.length, 1)) {
+    const beside = fitHalfWords(name, short, narrow, sizes.time);
+    // The outline goes before a word is cut or squeezed.
     const hasFigure = isMissing && !isSqueezed(beside.name);
     if (hasFigure || isUnderHead) {
       return { ...plan, ...beside, hasFigure, room: sizes.halfRoom };
