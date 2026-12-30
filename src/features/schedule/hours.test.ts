@@ -20,18 +20,18 @@ describe("the hours", () => {
   it("are named every third one", () => {
     expect([8, 9, 12, 15, 24].map(hourLabel)).toEqual([
       null,
-      "9 am",
+      "9 AM",
       "noon",
-      "3 pm",
+      "3 PM",
       null,
     ]);
   });
 
   it("are written the short way", () => {
     expect(clock(870)).toBe("2:30");
-    expect(clockWithHalf(870)).toBe("2:30 pm");
-    expect(clockWithHalf(720)).toBe("12 pm");
-    expect(clockWithHalf(0)).toBe("12 am");
+    expect(clockWithHalf(870)).toBe("2:30 PM");
+    expect(clockWithHalf(720)).toBe("12 PM");
+    expect(clockWithHalf(0)).toBe("12 AM");
   });
 
   it("are dark late and before dawn", () => {

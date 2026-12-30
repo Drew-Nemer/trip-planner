@@ -48,6 +48,8 @@ export type BarRow = Base &
 /** A moment, straight on the sky: get up, leave, check in. */
 export type LineRow = Base & {
   type: "line";
+  /** True for a plan, such as checking in; false for what belongs to one. */
+  isPlan?: boolean;
   /** The stay it is about, when all it needs is the time to be out by. */
   addsTimeTo?: string;
 };
