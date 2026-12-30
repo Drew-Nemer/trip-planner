@@ -51,9 +51,21 @@ function shownIn(view: OutfitView): {
 
 const lastWord = (name: string) => name.trim().split(/\s+/).at(-1) ?? "";
 
+/** "One of the sweaters", up to what is said next. */
+const ONE_OF =
+  /\bone of (?:the|my|our|her|his|their) (.+?)(?=$|,| (?:and|with|over|under|instead)\b)/gi;
+/** These are one thing, and end in an "s" all the same. */
+const PAIRS =
+  /(?:jeans|pants|leggings|tights|shorts|trousers|boots|shoes|heels|socks|gloves|mittens|earrings|sneakers|sandals|slippers|glasses|goggles|pajamas)$/i;
+
 /** "The red one" next to "the black dress" is a red dress. */
-export const inFull = (name: string, other: string | undefined) =>
-  other ? name.replace(/\bones?\b/gi, lastWord(other)) : name;
+export const inFull = (name: string, other: string | undefined) => {
+  // "One of the sweaters" is a sweater, and which of them is asked.
+  const own = name.replace(ONE_OF, (_, several: string) =>
+    PAIRS.test(several) ? several : nameKey(several),
+  );
+  return other ? own.replace(/\bones?\b/gi, lastWord(other)) : own;
+};
 
 /** "The black dress with tights" is two pieces, "with pockets" is one. */
 const inPieces = (things: string) =>

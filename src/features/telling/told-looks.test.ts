@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readTold } from "./by-rules";
 import { deedsFor } from "./deeds";
 import type { Facts } from "./facts";
-import { dressed, facts, look, PLANS, THINGS } from "./test-trip";
+import { dressed, facts, look, PLANS, THINGS, thing } from "./test-trip";
 import { answerFor, savedWords, wordsFor } from "./words";
 import { workOut } from "./work-out";
 
@@ -62,6 +62,24 @@ describe("putting a look together", () => {
         },
       ]
     `);
+  });
+
+  it("asks which one of several is meant", () => {
+    const text = "I'm wearing one of my dresses to dinner Saturday";
+    expect(rows(text)).toEqual([
+      "Red dress | Ann’s new outfit for Dinner, Sat, Mar 6",
+      "  Red dress / Black dress / New: Dress?",
+    ]);
+  });
+
+  it("puts one of several in the place of what is worn", () => {
+    const text = "For dinner Friday swap the red dress for one of the suits";
+    const suits = ["Gray suit", "Green suit"].map((name) => thing(name));
+    const { things = [] } = dressed();
+    const [asked, choices] = rows(text, { things: [...things, ...suits] });
+    expect(asked).toContain("Gray suit");
+    expect(asked).toContain("not Red dress");
+    expect(choices).toContain("Green suit");
   });
 
   it("starts one for a plan told in the same breath", () => {
