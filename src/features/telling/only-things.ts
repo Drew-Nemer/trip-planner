@@ -51,13 +51,25 @@ export function mostlyThings(
     : null;
 }
 
+/** Each day some of them, or somewhere she is going anyway. */
+const FOR_IT_ALL =
+  /^(?:each|every|all|\d+|two|three|four|(?:the|my|our) (?!show|movies?|concert|game)\S+)\b/i;
+/** "Snacks for the drive" are snacks, and "enough socks for 3 days" are socks. */
+function withoutWhatFor(name: string): string {
+  const [thing, whatFor] = name.split(/\s+for\s+(.+)$/i);
+  const bare = thing.replace(/^(?:enough|plenty of|lots of)\s+/i, "");
+  return FOR_IT_ALL.test(whatFor ?? "") && !IS_DOING.test(bare) ? bare : name;
+}
+
 /** Null unless every word of it names something that goes in a bag. */
 export function onlyThings(text: string): Things | null {
   if (/\d\s*[ap]\.?m\b|\?/i.test(text)) return null;
   const things = parseQuickAdd(text);
   if (things.length === 0) return null;
-  if (!things.every(({ name }) => isDescribedName(name))) return null;
-  if (things.length === 1 && mayBeAPlan(things[0].name)) return null;
+  const names = things.map(({ name }) => withoutWhatFor(name));
+  if (!names.every(isDescribedName)) return null;
+  const saysWhatFor = names[0] !== things[0].name;
+  if (things.length === 1 && !saysWhatFor && mayBeAPlan(names[0])) return null;
   // "Hair and makeup" is an hour in front of the mirror.
   if (things.every(({ name }) => IS_DOING.test(name.trim()))) return null;
   return {

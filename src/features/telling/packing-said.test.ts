@@ -153,4 +153,62 @@ describe("nothing named gets lost", () => {
       { said: "the scarf", may: [] },
     ]);
   });
+
+  it("hears a thing taken back in the same breath", () => {
+    const said: [string, string[]][] = [
+      ["pack jeans, I mean leggings", ["Leggings"]],
+      ["pack a wig, a belt and a robe, no wait not the wig", ["Belt", "Robe"]],
+      ["bring three hats. Actually two hats", ["2 Hats"]],
+      ["hats and slippers, never mind the slippers", ["Hats"]],
+      ["a robe and the camera, scratch that", ["Robe"]],
+      ["bring slippers, wait, also a robe", ["Slippers", "Robe"]],
+    ];
+    for (const [words, things] of said) {
+      expect(packs(words), words).toBe(true);
+      expect(rows(words), words).toEqual(
+        things.map((name) => `${name} > To pack, for Ann`),
+      );
+    }
+    expect(rows("the green boots, not the black ones")).toEqual([
+      "Green boots > To pack, for Ann",
+      "Black boots > Stays at home",
+    ]);
+    expect(rows("4 tank tops")).toEqual(["4 Tank tops > On your packing list"]);
+  });
+
+  it("puts things in a bag, also in passing", () => {
+    expect(rows("pack my skates and put them in the suitcase")).toEqual([
+      "Skates > To pack, for Ann, in Blue suitcase",
+    ]);
+    expect(rows("a robe and put the ski goggles in the carry-on")).toEqual([
+      "Robe > To pack, for Ann",
+      "Ski goggles > Goes in Carry-on",
+    ]);
+    expect(rows("umbrella in the carry on")).toEqual([
+      "Umbrella > Goes in Carry-on",
+    ]);
+    expect(rows("put my ID in my purse")).toEqual([
+      "ID > To pack, for Ann, no purse among the bags yet",
+    ]);
+  });
+
+  it("knows a thing by what it is for, and a look by its plan", () => {
+    const plans = (said: string) => isTelling(said, "plan", all.around);
+    expect(plans("snacks for the drive")).toBe(true);
+    expect(rows("snacks for the drive")).toEqual([
+      "Snacks for the drive > To pack, for Ann",
+    ]);
+    expect(plans("a robe for the pool")).toBe(true);
+    // No hike is on the plan, and the gloves come along anyway.
+    expect(rows("gloves for the hike")).toEqual(["Gloves > To pack, for Ann"]);
+    expect(rows("a red dress for skating")[0]).toMatch(
+      /^Red dress > .*Skating/,
+    );
+  });
+
+  it("takes home what is said to go there", () => {
+    expect(rows("we got some fudge to take home")).toEqual([
+      "Fudge > To take home, for Ann",
+    ]);
+  });
 });

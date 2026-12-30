@@ -142,9 +142,12 @@ export const pack: Way<"pack"> = (
     });
     const found = thingsCalled(thing.name, facts.things, owner);
     const { more } = thing;
+    // "Three sweaters", where one is on the list, says how many as well.
+    const toBe = (now: number) => (more ? now + more : thing.quantity);
+    const saysMany = more !== undefined || thing.quantity > 1;
     const amounts =
-      more && !isPacked
-        ? amountsOf(thing.name, facts, (now) => now + more).slice(0, MOST)
+      saysMany && !isPacked && !into
+        ? amountsOf(thing.name, facts, toBe).slice(0, MOST)
         : [];
     if (amounts.length > 0) {
       rows.push({ said: thing.said, may: amounts });

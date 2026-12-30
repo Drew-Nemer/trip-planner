@@ -24,6 +24,32 @@ export const withItsPerson = (text: string) =>
       return NAMES_A_THING.test(before) && !isKnown ? ` ${whom}` : all;
     });
 
+const PUT = "(?:put|putting|stick|throw|toss|place)";
+const IN_BAG = "in(?:to|side)? (?:the|my|our|her|his) ";
+const PUT_THEM = new RegExp(
+  `(?:,|\\s)\\s*(?:and\\s+)?(?:then\\s+)?${PUT} (?:them|it|those|these|that|this)(?: all| both)? (?=${IN_BAG})`,
+  "gi",
+);
+/** "My skates and a hat, put them in the tote": no word before it says to. */
+const ONLY_NAMED = new RegExp(
+  `(^|[.;!\\n]\\s*)((?:my|our|the|an?|some) [^.;!\\n]+?)${PUT_THEM.source}`,
+  "gi",
+);
+const PUT_MORE = new RegExp(
+  `(?:,|\\s)\\s*and\\s+(?:then\\s+)?(?=${PUT} [^.;!\\n]+? ${IN_BAG})`,
+  "gi",
+);
+
+/**
+ * "Pack my skates and put them in the tote" is one thing in one bag, and
+ * "socks and put the boots in the tote" is two things told.
+ */
+export const withItsBag = (text: string) =>
+  text
+    .replace(ONLY_NAMED, "$1put $2 ")
+    .replace(PUT_THEM, " ")
+    .replace(PUT_MORE, ". ");
+
 const ONE =
   /^(?:(?:buy|get|find|grab|pick up)\s+)?(?:(?:an?)?other one|one more|one|the same|two|three|ones|some more|more)(?: (?:too|also|as well))?(?: (for .+?))?(?: (?:too|also|as well))?$/i;
 const ONLY_FOR = /^(for .+?)(?: (?:too|also|as well))?$/i;

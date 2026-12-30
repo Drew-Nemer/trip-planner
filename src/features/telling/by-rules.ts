@@ -36,8 +36,9 @@ import {
   plainTimes,
   withoutFillers,
 } from "./spoken";
-import { withItsPerson, withWhatOneIs } from "./spoken-of";
+import { withItsBag, withItsPerson, withWhatOneIs } from "./spoken-of";
 import { couldBeBrought, takesHome } from "./take-home";
+import { asCorrected } from "./taken-back";
 import {
   afterOops,
   isOnlyTime,
@@ -54,6 +55,7 @@ import {
   isGarment,
   isLookFor,
   isPiece,
+  pieceFor,
   plansInClothes,
   saysWhatFor,
   WORN,
@@ -71,6 +73,9 @@ const PARTS = new RegExp(
 const I = "(?:(?:i|we)(?:'ve|'m|'re|'ll| have| am| are| had| will)?\\s+)?";
 const JUST = "(?:(?:already|also|just|both|finally|still|now)\\s+)*";
 const OUR = "(?:the|my|our)";
+
+const DAY =
+  "(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)";
 
 const on = (words: string) => new RegExp(`^${I}${JUST}${words}$`, "i");
 
@@ -95,7 +100,7 @@ const isIn = (things: string, bag?: string): Meaning => ({
 /** "Pack my bags" and "packing Friday night" are to do, and nothing to bring. */
 const BAGS =
   "(?:for|(?:on |this )?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|morning|afternoon|evening|night)|(?:(?:all|my|our|the|of|up) )*(?:bags?|suitcases?|luggage|things|stuff|everything))\\b(?!,| and| in)";
-const BAG_NAMED = `${OUR} ((?:[\\w'-]+ ){0,3}(?:bag|suitcase|case|carry-on|backpack|tote|cooler|duffel|purse|pouch|kit))`;
+const BAG_NAMED = `${OUR} ((?:[\\w'-]+ ){0,3}(?:bag|suitcase|case|luggage|trunk|carry[- ]?on|backpack|tote|cooler|duffel|purse|pouch|kit))`;
 /** Said of all the things before it: "ID, wallet and charger in the purse". */
 const INTO_A_BAG = [
   new RegExp(
@@ -107,6 +112,8 @@ const INTO_A_BAG = [
     "i",
   ),
 ];
+const IS_IN_A_BAG = new RegExp(`^(.+?) in(?:to|side)? ${BAG_NAMED}$`, "i");
+const ONE_OF_MINE = /^(?:my|our) \S+(?: (?!is\b|are\b)\S+)?$/i;
 function intoABag(sentence: string): Meaning | null {
   for (const pattern of INTO_A_BAG) {
     const [, things, bag] = sentence.match(pattern) ?? [];
@@ -115,7 +122,10 @@ function intoABag(sentence: string): Meaning | null {
       return packs(things, bag);
     }
   }
-  return null;
+  // "Toothbrush in the toiletry bag" says it without a word for putting.
+  const [, things, bag] = sentence.match(IS_IN_A_BAG) ?? [];
+  const isThing = things && (onlyThings(things) || ONE_OF_MINE.test(things));
+  return isThing ? packs(things, bag) : null;
 }
 
 /** What comes after a thing as the reason for it, and is no part of its name. */
@@ -236,9 +246,15 @@ const ASKINGS: Asking[] = [
   ],
 
   [
-    // "No wait, not the wig", right after it was listed.
-    /^(?:(?:no|wait|oh|sorry|actually|and)[,\s]+)*not (?:the|my|our|that|those) (.+)$/i,
-    (things) => [{ do: "leave", things }],
+    // "No wait, not the wig", right after it was listed. It may be a plan too.
+    /^(?:(?:no|wait|oh|sorry|actually|and)[,\s]+)*(?:not|never ?mind|minus) (?:the|my|our|that|those) (.+)$/i,
+    (things) =>
+      isKnownThing(things)
+        ? [{ do: "leave", things }]
+        : [
+            { do: "leave", things },
+            { do: "drop", what: things },
+          ],
   ],
 
   // Bought.
@@ -315,6 +331,20 @@ const ASKINGS: Asking[] = [
   [
     /^(?:do|have|start) (.+?) ((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?) (?:later|earlier))$/i,
     (what, to) => [{ do: "change", what, to }],
+  ],
+  // The day before the last "to" is the one it is on now.
+  [
+    new RegExp(
+      `^(?:move|push|shift|reschedule|bump|switch|change|slide) (.+? (?:on|from) (?:this |next )?${DAY}) (?:to|until|till|on(?:to)?) (.+)$`,
+      "i",
+    ),
+    (what, to) => [
+      {
+        do: "change",
+        what: what.replace(/ from (?=\S+(?: \S+)?$)/i, " on "),
+        to,
+      },
+    ],
   ],
   [
     /^(?:move|push|shift|reschedule|bump|switch|change|slide) (.+?) from .+? to (.+)$/i,
@@ -822,7 +852,9 @@ export function readTold(text: string, around: Around): Meant[] {
   const told: Meant[] = [];
   /** The day that was said last. After a change it is that plan's own. */
   let near: string | undefined;
-  const spoken = heardRight(plainTimes(withItsPerson(text)));
+  const spoken = heardRight(
+    plainTimes(asCorrected(withItsBag(withItsPerson(text)))),
+  );
   const sentences = spoken.split(SENTENCES).map((one) => {
     const parts = partRunOn(besideLast(one ?? ""));
     // "When do we check in" is one question, though a verb is in it.
@@ -840,7 +872,7 @@ export function readTold(text: string, around: Around): Meant[] {
     }
     const theirs = sentence.replace(/\s*\?+$/, "");
     const bagged = intoABag(theirs);
-    const dressed = bagged ? null : dressedFor(theirs);
+    const dressed = bagged ? null : (dressedFor(theirs) ?? pieceFor(theirs));
     const all = bagged ? [bagged] : dressed ? asked(dressed) : null;
     if (all) {
       told.push({ said: theirs, may: all });
@@ -1120,9 +1152,12 @@ export function isTelling(
 ): boolean {
   // An iPhone writes "We’re" where a keyboard has "We're".
   const text = typed.replace(/[’‘]/g, "'");
+  // "Two scarves, no wait, three" is nobody's name for a thing or a plan.
+  if (into !== "look" && asCorrected(text) !== text) return true;
   // "Black boots, 3 sweaters" is what the line for things is for.
   // But "the dress with heels and a scarf for dinner" is a look for it.
   if (into === "pack" && / with /i.test(text) && dressedFor(text)) return true;
+  if (into === "plan" && pieceFor(text)) return true;
   if (into !== "look" && onlyThings(text)) return into === "plan";
   if (!/\s/.test(text.trim())) {
     return into === "plan" && couldBeBrought(text) !== null;

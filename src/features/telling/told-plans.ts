@@ -553,9 +553,12 @@ function asChange(
   const isSame = Object.entries(change).every(([key, value]) => {
     const was = there[key as keyof PlanFields];
     if (key === "end_time") return true;
-    return typeof was === "string" && typeof value === "string"
-      ? was.startsWith(value) || value.startsWith(was)
-      : was === value;
+    if (typeof was !== "string" || typeof value !== "string") {
+      return was === value;
+    }
+    // "Dinner at the Red Fox" says more than the "Dinner" that is there.
+    const saysMore = value.startsWith(was) && key !== "title";
+    return was.startsWith(value) || saysMore;
   });
   return { there, isSame, step: changeStep(there, change, facts) };
 }

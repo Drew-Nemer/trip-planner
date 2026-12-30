@@ -17,6 +17,7 @@ import { ASKS_PRIVATELY, tellingModel } from "./model";
 import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
 import { takesHome } from "./take-home";
+import { asCorrected } from "./taken-back";
 
 /** Longer than this and the rules have it done sooner. */
 const WAIT_MS = 8000;
@@ -541,7 +542,8 @@ export async function readByModel(
     // make more of it than "none of that was clear".
     const isRead = meant.some((one) => one.may.length > 0 || one.isQuestion);
     if (!isRead && (output.items.length > 0 || isTimed)) return null;
-    const missed = leftOut(text, heard.filter(Boolean).join(" "));
+    // "Jeans, I mean leggings" leaves no jeans to miss.
+    const missed = leftOut(asCorrected(text), heard.filter(Boolean).join(" "));
     return [
       ...withWhatOneIs(meant),
       ...missed.map((said): Meant => ({ said, may: [] })),

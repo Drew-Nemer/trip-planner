@@ -14,6 +14,8 @@ const GET = "(?:get|getting|grab|grabbing|pick up|picking up|find)";
 /** What people bring back from a trip, whatever it is called there. */
 const SOUVENIR =
   /\b(?:souvenirs?|gifts?|presents?|magnets?|postcards?|mugs?|ornaments?|snow ?globes?|key ?chains?|key ?rings?|stickers?|candles?|cand(?:y|ies)|chocolates?|fudge|taffy|maple|syrup|honey|jam|jelly|salsa|hot sauce|cheese|cheddar|wine|champagne|liquors?|liqueurs?|whiske?y|bourbon|vodka|gin|rum|tequila|beers?|cider|alcohol|(?:bottles?|jars?|box|boxes|bags?|tins?|cans?) of|pottery|keepsakes?|trinkets?|snow ?boots? charm|figurines?)\b/i;
+const SAYS_SO =
+  /^(?:(?:i|we)(?:'ve| have)? )?(?:(?:just|also) )*(?:got|bought|found|picked up|have) (\S.*?),? (?:to (?:take|bring) (?:back|home)(?: with (?:me|us))?|for (?:the trip|back) home)$/i;
 /** Bought there and used there, or a thing to see to. */
 const USED_THERE =
   /\b(?:tickets?|passe?s?|groceries|grocery|food|gas|fuel|water|coffee|tea|drinks?|snacks?|ice|batteries|breakfast|brunch|lunch|dinner|dessert|supplies|insurance|rounds?|everyone)\b/i;
@@ -47,6 +49,11 @@ export function takesHome(said: string): Meaning[] | null {
     .replace(/[’‘]/g, "'")
     .trim()
     .replace(/[.!]+$/, "");
+  // "We got some syrup to take home" says so itself, whatever it is.
+  const [, got] = SAYS_SO.exec(text) ?? [];
+  if (got && !HAS_TIME.test(got)) {
+    return [{ do: "get", things: got, isToCome: true }];
+  }
   const [, found] = FOUND.exec(text) ?? [];
   if (found) {
     const isThing =
