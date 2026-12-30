@@ -135,7 +135,7 @@ export function SavedText({
     ref: (node: HTMLElement | null) => {
       if (node && leads && !node.dataset.led) {
         node.dataset.led = "yes";
-        node.focus();
+        node.focus({ preventScroll: true });
         if (node instanceof HTMLTextAreaElement) {
           // The browser would start in front of what is there.
           node.setSelectionRange(node.value.length, node.value.length);

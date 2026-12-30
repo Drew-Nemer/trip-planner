@@ -1,18 +1,19 @@
 import type { Now } from "@/components/use-now";
+import type { Start } from "@/features/add-plan/adding";
 import { byTime } from "@/features/itinerary/days";
 import type { TripCheckKind, TripFinding } from "@/features/itinerary/finding";
-import { looseEnd } from "@/features/itinerary/loose-time";
 import { isPlanOver } from "@/features/itinerary/over";
 import { toMinutes } from "@/features/itinerary/slots";
 import {
   nightsOf,
   nightsWithoutAStay,
 } from "@/features/itinerary/trip-problems";
+import type { NextStep, StepKind } from "@/features/next-step/steps";
 import type { Activity, Trip } from "@/lib/database.types";
 import { addDays, formatShortDay, formatWeekday } from "@/lib/dates";
 
 /**
- * What of a trip is booked, what still isn't, and which of it comes next.
+ * What of a trip is booked, and what still isn't.
  * A booking is a plan: nothing here is kept anywhere else, so a plan that is
  * moved or renamed is right here too.
  */
@@ -109,14 +110,14 @@ export type Gap = {
   /** Where it stands in that day, in minutes. */
   at: number | null;
   kind: BookingKind;
-  /** "No place to stay", or "Lunch by the lake, no table". */
+  /** "A place to stay", or "Lunch by the lake, no table". */
   text: string;
   /** "Tuesday night", for a stay. */
   nights: string | null;
-  /** The day after the last of those nights. */
-  until: string | null;
   /** The plan to open and book. Without one, something to add. */
   planId: string | null;
+  /** What to open the add panel with, where there is no plan yet. */
+  start: Start | null;
   /** What to tell the checks when it needs no booking after all. */
   checks: string[];
 };
@@ -164,10 +165,10 @@ function bareNights(nights: string[], plans: Activity[]): Gap[] {
     day: run[0],
     at: null,
     kind: "stays",
-    text: "No place to stay",
+    text: "A place to stay",
     nights: nightsIn(run),
-    until: addDays(run[0], run.length),
     planId: null,
+    start: { day: run[0], stayUntil: addDays(run[0], run.length) },
     checks: [],
   }));
 }
@@ -201,18 +202,63 @@ export function gapsFrom(
       kind: bookingKind(plan),
       text: `${plan.title.replace(/\?+$/, "")}, ${without(plan)}`,
       nights: null,
-      until: null,
       planId: plan.id,
+      start: null,
       checks: about.map(({ key }) => key),
     });
   }
   return gaps;
 }
 
+/** What most trips need a ticket for, as the outline of one. */
+const FRAME: Partial<Record<StepKind, string>> = {
+  there: "The way there",
+  between: "The way to the next place",
+  stay: "A place to stay",
+  home: "The way home",
+};
+
+/**
+ * The ways and the beds that a trip has no plan for yet. Nights that were
+ * found to have no bed are among `gaps` already. A shuttle with a ticket is
+ * the way to the next place, though it may be a ride to the slopes elsewhere.
+ */
+export function gapsInFrame(
+  steps: NextStep[],
+  gaps: Gap[],
+  plans: Activity[],
+): Gap[] {
+  const knowsNights = gaps.some(({ nights }) => nights);
+  const rides = plans.filter(
+    (plan) => plan.category === "travel" && isBooking(plan),
+  );
+  return steps.flatMap(({ id, kind, start }): Gap[] => {
+    const text = FRAME[kind];
+    if (!text || (kind === "stay" && knowsNights)) return [];
+    const isRidden = ({ day }: Activity) =>
+      day === start.day || addDays(day, 1) === start.day;
+    if (kind === "between" && rides.some(isRidden)) return [];
+    return [
+      {
+        key: id,
+        day: start.day,
+        // They set off before anything else, and go home after it.
+        at: kind === "there" || kind === "between" ? 0 : null,
+        kind: kind === "stay" ? "stays" : "travel",
+        text,
+        nights: null,
+        planId: null,
+        start,
+        checks: [],
+      },
+    ];
+  });
+}
+
 // ── The list ──────────────────────────────────────────────────────────────
 
 export type Entry =
-  | { type: "booking"; plan: Activity; next: boolean }
+  | { type: "booking"; plan: Activity }
   | { type: "gap"; gap: Gap };
 
 export type BookingDay = { day: string; entries: Entry[] };
@@ -238,16 +284,9 @@ function inOrder(a: Placed, b: Placed): number {
   );
 }
 
-/** Whether the part of the day a plan is for has passed: no longer next. */
-function hasPassed(plan: Activity, now: Now | null): boolean {
-  const until = looseEnd(plan);
-  return until !== null && now?.today === plan.day && now.minutes >= until;
-}
-
 /**
  * Lays a trip's bookings out by the day each is next needed, with what still
- * isn't booked in its place between them. The first one with a place in its
- * day ahead is the next one; with none ahead, that is where she is staying.
+ * isn't booked in its place between them.
  */
 export function listBookings(
   plans: Activity[],
@@ -276,15 +315,8 @@ export function listBookings(
     .map((plan) => ({
       ...neededAt(plan, now),
       added: plan.created_at,
-      entry: { type: "booking", plan, next: false },
+      entry: { type: "booking", plan },
     }));
-  ahead.sort(inOrder);
-  const next =
-    ahead.find(
-      ({ at, entry }) =>
-        at !== null && entry.type === "booking" && !hasPassed(entry.plan, now),
-    ) ?? ahead[0];
-  if (next?.entry.type === "booking") next.entry.next = true;
 
   const missing: Placed[] = gaps
     .filter((gap) => !only || only === "missing" || gap.kind === only)

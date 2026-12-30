@@ -63,6 +63,8 @@ export function PlanBar({
   const dressed = withLooks && worn.length > 0;
   const booked = plan.status === "booked";
   const toGet = Boolean(plan.entry) && !plan.entry_ready;
+  // The larger picture reaches out at its sides, so all names start at one edge.
+  const isLarge = Boolean(half) || (dressed && !maybe);
   const { where, when } = detailOf(plan, half?.withStart);
   // Room at the end of the bar for whoever stands there. In half a row on a
   // phone they stand beside the picture, with the words below them both.
@@ -81,7 +83,7 @@ export function PlanBar({
         id={plan.id}
         className={`press flex cursor-pointer items-center gap-2.5 py-1.5 text-left ${room} ${
           dressed ? "min-h-18" : "min-h-13.5"
-        } ${maybe ? `${SHEET_DASHED} w-[calc(100%-0.75rem)] border-[#302c7c]/60 pl-0.5` : "w-full rounded-[1.125rem] pl-2.25"}`}
+        } ${maybe ? `${SHEET_DASHED} w-[calc(100%-0.75rem)] border-[#302c7c]/60` : "w-full rounded-[1.125rem] pl-2.25"}`}
       >
         {/* The guide points at the plan itself: Move is inside it. */}
         <span
@@ -167,11 +169,13 @@ export function PlanBar({
         </span>
         {/* It stands first and is read last: what is still open about a plan
             comes after its name. */}
-        <span className="relative order-first shrink-0">
+        <span
+          className={`relative order-first shrink-0 ${isLarge ? (half ? "md:-mx-1" : "-mx-1") : ""}`}
+        >
           <PlanImage
             planId={plan.id}
             drawing={planObject(plan)}
-            className={`shrink-0 ${dressed || half ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
+            className={`shrink-0 ${isLarge ? "size-12.5" : "size-10.5"} ${skipped ? "opacity-45 grayscale" : ""}`}
           />
           <MarkIfOpen
             planId={plan.id}

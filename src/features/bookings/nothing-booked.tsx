@@ -1,38 +1,30 @@
 import type { ReactNode } from "react";
 
 /**
- * Bookings before the first one: the outline of a blank ticket, lying in the
- * scenery, and the quickest way to fill it. Nights with no bed are already
- * worth showing, so where there are some they take the ticket's place.
+ * Bookings before the first one: a space for each thing a trip needs a ticket
+ * for, and the quickest way to fill them at the foot of the screen. Where
+ * nothing is missing, the outline of a blank ticket lies there instead.
  */
 export function NothingBooked({
-  paste,
+  ways,
   children,
 }: {
-  /** The button that turns a confirmation into a ticket. */
-  paste: ReactNode;
+  /** The buttons that find a booking or take one in. */
+  ways: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <div
-      className={`flex flex-col gap-6 ${children ? "" : "min-h-[calc(100dvh-var(--frame-top)-var(--frame-bottom)-2.75rem)] md:min-h-[calc(100dvh-var(--frame-top)-3.25rem)] md:flex-row md:items-end md:gap-16 md:pb-28 md:pl-20"}`}
-    >
-      <header className={`pt-2 text-center ${children ? "" : "md:text-left"}`}>
-        <h2 className="title-page text-[2.125rem] leading-9.5 md:text-[3.25rem] md:leading-14">
-          No tickets yet
-        </h2>
-        <p className="mt-1 text-base font-semibold text-balance md:text-lg">
-          Paste a confirmation and it turns into one.
-        </p>
-        {!children && <div className="mt-5 hidden md:block">{paste}</div>}
-      </header>
+    <div className="flex min-h-[calc(100dvh-var(--frame-top)-var(--frame-bottom)-2.75rem)] flex-col gap-5 md:min-h-0">
+      <h2 className="title-page pt-1 text-center text-[2.125rem] leading-9.5 md:text-left md:text-[3.25rem] md:leading-14">
+        No tickets yet
+      </h2>
       {children ?? (
-        <div className="flex flex-1 items-center justify-center pt-16 md:pt-0">
+        <div className="flex flex-1 items-center justify-center py-8 md:justify-start">
           <BlankTicket />
         </div>
       )}
-      <div className={`flex justify-center ${children ? "" : "md:hidden"}`}>
-        {paste}
+      <div className="mt-auto flex flex-col items-center gap-1 md:mt-4 md:items-start md:pl-23">
+        {ways}
       </div>
     </div>
   );

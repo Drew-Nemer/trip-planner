@@ -50,6 +50,7 @@ export function TripScenes({
   needing,
   wardrobe,
   next,
+  canReadMail,
   ...shared
 }: {
   /** What the address said to the server. */
@@ -65,6 +66,8 @@ export function TripScenes({
   wardrobe: ComponentProps<typeof Days>["wardrobe"];
   /** What to do next with this trip, for over the whole path. */
   next: ReactNode;
+  /** Whether "Check my Gmail" is set up. */
+  canReadMail: boolean;
 } & Pick<ComponentProps<typeof Days>, Shared>) {
   const { trip, nowOnServer } = shared;
   const daysAsked = useAsked("days", asked.days);
@@ -179,6 +182,7 @@ export function TripScenes({
           scene={lands[0].scene}
           from={trip.start_date}
           until={trip.end_date}
+          gmailFor={canReadMail ? { spaceKey, tripId: trip.id } : null}
         />
       ) : (
         <>

@@ -1,20 +1,17 @@
 "use client";
 
-import { ArrowLeft, Ellipsis, type LucideIcon, X } from "lucide-react";
-import { DropdownMenu as Menu } from "radix-ui";
+import { ArrowLeft, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import { BackCloses } from "@/components/back-closes";
+import { useFieldInSight } from "@/features/add-plan/field-in-sight";
+import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { cn } from "@/lib/utils";
+import { useKeyboardUp } from "../use-keyboard-up";
 import { useKeysFirst } from "../use-keys-first";
 import { hasClosed, useModal } from "../use-modal";
-import { MENU_PANEL, MENU_ROW } from "./menu-style";
+import { type PanelAct, PanelMenu } from "./panel-menu";
 import styles from "./small-panel.module.css";
 
-export type PanelAct = {
-  label: string;
-  icon: LucideIcon;
-  onChoose: () => void;
-};
+export type { PanelAct };
 
 const TOOL =
   "press relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-[14px] before:absolute before:-inset-0.5";
@@ -24,7 +21,8 @@ const TOOL =
  * foot of a phone and hangs under the right end of the strip on a computer,
  * and the thing it is about stays in sight. A tap in it does what it says
  * and offers Undo, so it has no Save button. What is done seldom, deleting
- * included, is behind the three dots.
+ * included, is behind the three dots. While a phone's keyboard is up it
+ * stands on that, and its title and the cross stay however far it rolls.
  */
 export function SmallPanel({
   label,
@@ -54,6 +52,9 @@ export function SmallPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
+  useAboveKeyboard(dialog, isOpen);
+  useFieldInSight(dialog, isOpen);
+  const isTyping = useKeyboardUp();
   const keys = useKeysFirst();
   // The panel itself has the keyboard first, so nothing in it looks chosen,
   // unless there is a field in it that it was opened for.
@@ -63,8 +64,15 @@ export function SmallPanel({
       dialog.current?.querySelector<HTMLElement>("[data-typed-first]");
     (field ?? dialog.current)?.focus({ preventScroll: true });
   }, [isOpen, dialog]);
+  // What can't be saved holds the panel open once, so that the words are still
+  // there to send again. Without signal that would be for good, so the next tap
+  // leaves: the save is tried once more, and the notice says if it failed.
+  const isHeld = useRef(false);
   const leave = async () => {
-    if (!mayClose || (await mayClose())) dialog.current?.close();
+    const isAgain = isHeld.current;
+    isHeld.current = true;
+    const kept = mayClose?.() ?? true;
+    if (isAgain || (await kept)) dialog.current?.close();
   };
   // Its height moves the notices out of its way: see the style sheet.
   const sized = useRef<ResizeObserver>(null);
@@ -87,6 +95,7 @@ export function SmallPanel({
       aria-label={label}
       // On a computer the day list moves out from under it.
       data-beside-list
+      data-stays-on-keys
       className={cn("sheet text-left outline-none", styles.panel)}
       onCancel={(event) => {
         // Escape, and the back gesture where a phone has one.
@@ -96,7 +105,9 @@ export function SmallPanel({
         else void leave();
       }}
       onClose={(event) => {
-        if (hasClosed(event)) onClose();
+        if (!hasClosed(event)) return;
+        isHeld.current = false;
+        onClose();
       }}
       onPointerDownCapture={keys.look}
       onClick={(event) => {
@@ -106,7 +117,9 @@ export function SmallPanel({
       }}
     >
       <div ref={measure} className="px-3.5 pt-3.5 pb-3">
-        <header className="flex items-start gap-1">
+        <header
+          className={cn("flex items-start gap-1", isTyping && styles.stays)}
+        >
           {onBack && (
             <button
               type="button"
@@ -126,36 +139,7 @@ export function SmallPanel({
             {title}
             {fact}
           </div>
-          {acts.length > 0 && (
-            <Menu.Root modal={false}>
-              <Menu.Trigger aria-label="More" className={TOOL}>
-                <Ellipsis className="size-5" strokeWidth={3} aria-hidden />
-              </Menu.Trigger>
-              {/* Not moved to the page's end: behind an open dialog nothing
-                  there can be seen or tapped. */}
-              <Menu.Content
-                data-slot="dropdown-menu-content"
-                align="end"
-                sideOffset={6}
-                className={cn(MENU_PANEL, "z-10 border bg-white outline-none")}
-              >
-                <BackCloses />
-                {acts.map(({ label: does, icon: Icon, onChoose }) => (
-                  <Menu.Item
-                    key={does}
-                    className={cn(
-                      MENU_ROW,
-                      "flex items-center rounded-lg font-semibold outline-none data-highlighted:bg-accent",
-                    )}
-                    onSelect={onChoose}
-                  >
-                    <Icon className="size-4.5" aria-hidden />
-                    {does}
-                  </Menu.Item>
-                ))}
-              </Menu.Content>
-            </Menu.Root>
-          )}
+          {acts.length > 0 && <PanelMenu acts={acts} className={TOOL} />}
           <button
             type="button"
             aria-label="Close"

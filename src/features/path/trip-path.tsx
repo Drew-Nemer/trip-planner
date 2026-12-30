@@ -994,8 +994,10 @@ export function TripPath({
         : now.y + now.dy > bottom
           ? now.y + now.dy - bottom
           : 0;
-    if (now.moved && pull) box.scrollTop += clamp(pull / 16, -6, 6);
-    if (now.moved) {
+    // The strip waits until they are put down, and over it the road does too:
+    // so they can be put on the picture one aimed for.
+    if (now.moved && (strip.current?.mark(now) ?? null) === null) {
+      if (pull) box.scrollTop += clamp(pull / 16, -6, 6);
       const ground = under(hillFor(box.scrollTop), {
         x: now.x + now.dx,
         // Not up into the haze, where nobody could see them.
@@ -1004,9 +1006,6 @@ export function TripPath({
       const at = nearestAt(route, ground);
       const before = own.current[now.id] ?? at;
       own.current[now.id] = calm ? at : mix(before, at, 0.35);
-      if (walkers.length === 1) {
-        strip.current?.slideTo(own.current[now.id], "instant");
-      }
       dress();
       draw();
     }
@@ -1057,9 +1056,13 @@ export function TripPath({
     if (!now) return;
     cancelAnimationFrame(now.frame);
     if (!now.moved) return;
-    // They come to rest at the plan they are nearest to.
+    // They go to the plan whose picture they were put on, or else come to rest
+    // at the one they are nearest to.
+    const picture = strip.current?.mark(now) ?? -1;
+    strip.current?.mark(null);
     const from = own.current[now.id];
-    const to = Math.round(from);
+    const to = picture >= 0 ? picture : Math.round(from);
+    const stood = time.current;
     // The haze or the strip would hide the plan they were put at.
     const hill = hillFor(scroller.current?.scrollTop ?? 0);
     const { y } = see(hill, onRoad(route, alongAt(route, to)));
@@ -1068,10 +1071,11 @@ export function TripPath({
     const settle = (time: number) => {
       begun ??= time;
       const t = calm ? 1 : share(time, begun, begun + 220);
-      own.current[now.id] = mix(from, to, t * (2 - t));
-      carried.current = { id: now.id, back: t * (2 - t) };
+      const eased = t * (2 - t);
+      own.current[now.id] = mix(from, to, eased);
+      carried.current = { id: now.id, back: eased };
       if (walkers.length === 1) {
-        strip.current?.slideTo(own.current[now.id], "instant");
+        strip.current?.slideTo(mix(stood, to, eased), "instant");
       }
       dress();
       draw();

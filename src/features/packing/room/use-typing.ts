@@ -252,7 +252,9 @@ export function useTyping(
     // A phone only brings up its keyboard for a field that takes the cursor
     // while the finger is still tapping.
     flushSync(() => setOpen(true));
-    field.current?.focus();
+    // Still: the line rises onto the keyboard by itself. If Safari pushed the
+    // page up for it, "Done adding" would be gone off the top.
+    field.current?.focus({ preventScroll: true });
   };
   useGoOn(line, () => start);
   const send = useSending(line, (words) =>

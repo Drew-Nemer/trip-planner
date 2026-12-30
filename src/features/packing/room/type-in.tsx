@@ -1,8 +1,9 @@
 "use client";
 
 import { ChevronDown, Plus, Search, Users, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { ShelfThing } from "@/components/kit/day";
+import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { Face } from "@/features/spaces/face";
 import type { PackingItem } from "@/lib/database.types";
@@ -38,10 +39,14 @@ export function TypeIn({
 }) {
   const { bags, leg } = usePacking();
   const { value, setValue, thing } = typing;
+  const form = useRef<HTMLFormElement>(null);
+  useFieldInSight(form, true);
   return (
     <form
+      ref={form}
+      tabIndex={-1}
       className={cn(
-        "flex h-13 items-center gap-1 rounded-2xl border-2 border-foreground/25 bg-white p-1 focus-within:border-foreground",
+        "flex h-13 items-center gap-1 rounded-2xl border-2 border-foreground/25 bg-white p-1 outline-none focus-within:border-foreground",
         className,
       )}
       onSubmit={(event) => {
