@@ -10,6 +10,7 @@ import { type ReactNode, useState } from "react";
 import { Empty } from "@/components/empty";
 import { type Now, useNow } from "@/components/use-now";
 import { useStartAdding } from "@/features/add-plan/adding";
+import { CheckAgain, CheckFirst } from "@/features/gmail/gmail-ways";
 import { useSkipped } from "@/features/next-step/skipped";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
@@ -43,6 +44,8 @@ type Shown = {
   only: Only | null;
   /** The address of the list with nothing left out. */
   everything: string;
+  /** Whether "Check my Gmail" is set up. */
+  canReadMail: boolean;
 };
 
 /** The one thing to do on a page with no tickets yet. */
@@ -81,8 +84,9 @@ function Listed({
   frame,
   only,
   everything,
+  canReadMail,
 }: Shown & { known: Omit<Facts, "canSkip"> }) {
-  const { now, tripId } = known;
+  const { now, spaceKey, tripId } = known;
   const [opened, setOpened] = useState(false);
   const skipped = useSkipped(tripId);
   const booked = [...known.tickets.values()]
@@ -97,7 +101,22 @@ function Listed({
 
   if (booked.length === 0 && !only) {
     return (
-      <NothingBooked ways={<PasteBooking className={MAIN} />}>
+      <NothingBooked
+        ways={
+          canReadMail ? (
+            <>
+              <CheckFirst
+                spaceKey={spaceKey}
+                tripId={tripId}
+                className={MAIN}
+              />
+              <PasteBooking className="press flex min-h-11 cursor-pointer items-center gap-2 px-4 text-[15px] font-bold" />
+            </>
+          ) : (
+            <PasteBooking className={MAIN} />
+          )
+        }
+      >
         {days.length > 0 ? <Days days={days} facts={facts} /> : null}
       </NothingBooked>
     );
@@ -130,6 +149,9 @@ function Listed({
   }));
   return (
     <div className="space-y-3">
+      {canReadMail && days.length > 0 && (
+        <CheckAgain spaceKey={spaceKey} tripId={tripId} />
+      )}
       <Days
         days={days}
         facts={facts}
