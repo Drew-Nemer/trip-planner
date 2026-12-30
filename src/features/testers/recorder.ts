@@ -1,7 +1,7 @@
 import { localToday } from "@/components/use-today";
 import { readStored, store } from "@/features/navigation/storage";
 import { turn } from "./kept-switch";
-import { panelOf, screenOf, whatIs } from "./names";
+import { BESIDE, panelOf, screenOf, whatIs } from "./names";
 import type { Did, Step } from "./steps";
 import { addStep, dropSteps, sendSteps } from "./waiting";
 
@@ -15,6 +15,8 @@ const TAP_PX = 10;
 const VISIT = "steps-visit";
 /** As wide as a tablet, where the app has its bar at the top. */
 const WIDE = "(min-width: 48rem)";
+/** Opens as soon as a finger is on it, and no click comes of it. */
+const MENU = "[data-slot=dropdown-menu-trigger]";
 
 type Visit = { id: string; began: number; last: number; n: number };
 
@@ -37,6 +39,12 @@ function nextInVisit(now: number): Visit {
 const openPanel = () =>
   [...document.querySelectorAll("dialog[open]")].at(-1) ?? null;
 
+/** While a menu is open, the page behind it takes no taps. */
+const isMenuOpen = () => document.body.style.pointerEvents === "none";
+
+/** Newer than TypeScript's list of what a browser has. */
+type WithNavigation = { navigation?: EventTarget };
+
 export type Recorder = {
   /** The address says something else now. */
   arrived: () => void;
@@ -54,6 +62,8 @@ export type Recorder = {
 export function record(spaceKey: string): Recorder {
   let sending: ReturnType<typeof setTimeout> | undefined;
   let isBack = false;
+  /** The screen as it was last noted. */
+  let shown = "";
   let panel = openPanel();
   let panelWord = panel ? panelOf(panel) : undefined;
 
@@ -94,7 +104,7 @@ export function record(spaceKey: string): Recorder {
   }
 
   function clicked({ target }: MouseEvent) {
-    if (!(target instanceof Element)) return;
+    if (!(target instanceof Element) || target.closest(MENU)) return;
     // The browser clicks the field of a label by itself, right after it.
     const label = target.closest("label");
     if (label?.control && !label.control.contains(target)) return;
@@ -106,26 +116,39 @@ export function record(spaceKey: string): Recorder {
   // An iPhone says nothing of a click on what is no button, only of the
   // finger itself.
   let down: PointerEvent | null = null;
-  const pressed = (event: PointerEvent) => {
-    down = event.isPrimary && event.button === 0 ? event : null;
-  };
+  function pressed(event: PointerEvent) {
+    down = null;
+    if (!event.isPrimary || event.button !== 0) return;
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest(MENU)) {
+      note("tap", { what: whatIs(event.target, location).what });
+    } else if (isMenuOpen() && event.target.contains(document.body)) {
+      note("tap", { what: BESIDE });
+    } else {
+      down = event;
+    }
+  }
   const scrolled = () => {
     down = null;
   };
   function lifted(event: PointerEvent) {
     const from = down;
     down = null;
-    if (!from || !(event.target instanceof Element)) return;
-    const moved = Math.hypot(event.x - from.x, event.y - from.y);
-    if (moved > TAP_PX || event.timeStamp - from.timeStamp > TAP_MS) return;
-    if (event.target.closest("label")) return;
-    const { what, does } = whatIs(event.target, location);
+    if (!from || !(from.target instanceof Element)) return;
+    const far = Math.hypot(event.x - from.x, event.y - from.y);
+    if (far > TAP_PX || event.timeStamp - from.timeStamp > TAP_MS) return;
+    if (from.target.closest("label")) return;
+    const { what, does } = whatIs(from.target, location);
     if (!does) note("nothing", { what });
   }
 
-  const wentBack = () => {
-    isBack = true;
-  };
+  // Said before the page changes, unlike popstate. The router then writes on
+  // the entry it came back to, which is no step of its own.
+  const { navigation } = window as WithNavigation;
+  function moved(event: Event & { navigationType?: string | null }) {
+    if (event.navigationType === "traverse") isBack = true;
+    if (event.navigationType === "push") isBack = false;
+  }
   const putAway = () => {
     if (document.hidden) void send();
   };
@@ -137,7 +160,7 @@ export function record(spaceKey: string): Recorder {
   document.addEventListener("pointerup", lifted, early);
   document.addEventListener("pointercancel", scrolled, early);
   document.addEventListener("visibilitychange", putAway, early);
-  window.addEventListener("popstate", wentBack, early);
+  navigation?.addEventListener("currententrychange", moved, early);
   const panels = new MutationObserver(lookAtPanels);
   panels.observe(document.body, {
     subtree: true,
@@ -148,7 +171,10 @@ export function record(spaceKey: string): Recorder {
   return {
     arrived() {
       lookAtPanels();
-      note(isBack ? "back" : "open");
+      const now = `${location.pathname} ${screenOf(location)}`;
+      // The same screen about another day or person is no other screen.
+      if (now !== shown) note(isBack ? "back" : "open");
+      shown = now;
       isBack = false;
     },
     stop() {
