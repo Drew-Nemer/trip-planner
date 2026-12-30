@@ -22,15 +22,17 @@ belonged.
 
 ## What exists already
 
-- The recording (for testers who said yes) is planned for this week's releases,
-  after the fixes for tapping.
+- The recording, for testers who said yes, is planned for this week's releases,
+  after the fixes for tapping. A row in the profile's settings shows that it is on
+  and turns it off, and every record goes by itself after 30 days.
 - `e2e/first-time.spec.ts` sets up a first trip in a real browser and fails when
   that takes more taps than it should. Each path we learn can become a test like
   it.
 
 ## Open questions
 
-- How long is it kept? Suggestion: 30 days, then only the counts.
+- Are 30 days enough to compare one trip with the next, or should the counts stay
+  after the records are gone?
 - When there are more testers: who may see it, and how is the question worded for
   someone who doesn't know us?
 
