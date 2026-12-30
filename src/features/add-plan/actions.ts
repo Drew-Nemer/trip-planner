@@ -50,6 +50,8 @@ const typed = z.object({
     .string()
     .regex(/^(before|after) (breakfast|lunch|dinner)$/)
     .nullable(),
+  /** What was said beside its name. */
+  notes: text(2000).nullable(),
 });
 export type NewPlan = z.input<typeof typed>;
 

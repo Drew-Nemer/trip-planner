@@ -100,6 +100,7 @@ export function wordsFor(step: Step, people: People): Said {
             : goesTo === "home" && "at home",
           status === "booked" ? "booked" : status === "idea" && day && "maybe",
         ]),
+        note: step.draft.note ?? undefined,
         problem: step.outside
           ? `${step.outside} isn’t on this trip. Pick a day.`
           : undefined,

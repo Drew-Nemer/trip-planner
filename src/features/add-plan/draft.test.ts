@@ -53,6 +53,8 @@ describe("reading what is typed", () => {
       goesTo: null,
       place: null,
       outside: null,
+      note: null,
+      arrives: null,
     });
     expect(draft("Hot cocoa at 4", {}, gap)).toMatchObject({
       title: "Hot cocoa",

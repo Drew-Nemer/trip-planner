@@ -2,7 +2,7 @@
 import { clockOf } from "@/features/add-plan/booking";
 import { type Around, readDay } from "@/features/add-plan/day-in-line";
 import { type Draft, type Picks, readDraft } from "@/features/add-plan/draft";
-import { placeInName } from "@/features/add-plan/where";
+import { placeInName, stayNamed } from "@/features/add-plan/where";
 import {
   type PlanChange,
   type PlanFields,
@@ -58,9 +58,10 @@ const noPlan = (what: string) =>
  */
 function placeOf(draft: Draft, { plans, home }: Facts): Picks["place"] {
   if (draft.place || draft.goesTo || !draft.day) return null;
-  const used = knownPlaces(plans, draft.day, home).filter(
-    ({ kind }) => kind === "used",
-  );
+  const places = knownPlaces(plans, draft.day, home);
+  const stay = stayNamed(draft, places);
+  if (stay) return { choice: stay.choice, says: stay.name };
+  const used = places.filter(({ kind }) => kind === "used");
   const name = placeInName(draft);
   const found =
     name && used.find((place) => nameKey(place.name) === nameKey(name));

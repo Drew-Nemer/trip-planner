@@ -21,13 +21,21 @@ const SAID_HOUR = new RegExp(
   "gi",
 );
 
+/** "Two hours" is "2 hours", as it would be typed. */
+const LASTS = new RegExp(
+  `\\b(${HOURS.join("|")})(?=(?: and a half)? (?:hours?|hrs?|nights?)\\b)`,
+  "gi",
+);
+
 /** "At seven thirty" is "at 7:30", but "at Eleven Madison Park" is a name. */
 export const hoursAsDigits = (text: string) =>
-  text.replace(SAID_HOUR, (said, at: string, hour: string, past?: string) => {
-    if (/^[A-Z]/.test(hour)) return said;
-    const minutes = MINUTES.find(([word]) => word.test(past ?? ""));
-    return `${at} ${digits(hour)}${minutes?.[1] ?? ""}`;
-  });
+  text
+    .replace(SAID_HOUR, (said, at: string, hour: string, past?: string) => {
+      if (/^[A-Z]/.test(hour)) return said;
+      const minutes = MINUTES.find(([word]) => word.test(past ?? ""));
+      return `${at} ${digits(hour)}${minutes?.[1] ?? ""}`;
+    })
+    .replace(LASTS, (hour) => digits(hour));
 
 /** "Make that eleven thirty" is a time. "Make that one black" is not. */
 const MADE_HOUR = new RegExp(

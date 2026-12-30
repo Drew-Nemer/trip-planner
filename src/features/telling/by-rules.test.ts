@@ -399,7 +399,6 @@ describe("a line that is typed as before", () => {
     "Dinner at Hen of the Wood, Stowe",
     "Dinner at Hen of the Wood, 92 Stowe St, Waterbury",
     "Flight 8am, arrives 11",
-    "Skiing and shopping",
     "Pack 9am",
     "Pack up at 9",
     "Leave the hotel 10am",

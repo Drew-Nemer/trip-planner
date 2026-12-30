@@ -22,6 +22,24 @@ export function placeName(
   return place?.choice.location?.split(",")[0].trim() || null;
 }
 
+/** Dictation writes "Mapleridge" for "Maple Ridge", which is the same place. */
+const letters = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/^the\s+/, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** Where they sleep, for a plan that calls it by its name. */
+export function stayNamed(
+  draft: Draft,
+  places: KnownPlace[],
+): KnownPlace | null {
+  if (draft.category === "lodging" || draft.place || draft.goesTo) return null;
+  const name = placeInName(draft);
+  const stay = name ? places.find(({ kind }) => kind === "stay") : null;
+  return stay && name && letters(stay.name) === letters(name) ? stay : null;
+}
+
 /**
  * The name to look for on the map, so that nobody types it twice: "Doc Ponds"
  * for "Dinner at Doc Ponds" and for "Doc Ponds". Null for "Ice skating".
@@ -32,7 +50,8 @@ export function placeInName({
 }: Pick<Draft, "title" | "category">): string | null {
   if (readPlace(title) || CHECKING_OUT.test(title)) return null;
   const [, at] = title.match(/\s(?:at|in|to)\s+(?:the\s+)?(.{3,})$/i) ?? [];
-  if (at) return at;
+  // "Dinner at a cute pub" is still open where.
+  if (at) return /^(?:an?|some|somewhere|someplace)\b/i.test(at) ? null : at;
   const isName = /^\p{Lu}\S*(?:\s+\S+)*\s+\p{Lu}/u.test(title);
   return category === "lodging" || isName ? title : null;
 }
