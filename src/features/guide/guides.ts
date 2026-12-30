@@ -327,7 +327,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "trip",
         title: "Tap it for all there is to know",
-        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap what isn’t there yet to add it.",
+        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap a line to change it, or Add for what isn’t there yet.",
       },
       {
         area: "trip",

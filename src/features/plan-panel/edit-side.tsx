@@ -152,7 +152,11 @@ export function NotePart({ activity }: Pick<Part, "activity">) {
       maxLength={2000}
       lines={5}
       leads
-      placeholder="Window table, ask for the chef’s pasta"
+      placeholder={
+        activity.category === "lodging"
+          ? "Room, wifi, door code, parking"
+          : "Window table, ask for the chef’s pasta"
+      }
       onSave={(notes) => change({ notes })}
     />
   );
@@ -317,23 +321,34 @@ export function BookingPart({
         autoCapitalize="characters"
         onSave={(typed) => change({ confirmation: typed })}
       />
-      <SavedText
-        key={`entry ${fills}`}
-        label="Ticket, table or seats"
-        value={entry}
-        maxLength={120}
-        placeholder="Table for 2"
-        onSave={(typed) => change({ entry: typed })}
-      />
+      {/* Nobody needs a ticket to get into where they sleep. */}
+      {(activity.category !== "lodging" || entry) && (
+        <SavedText
+          key={`entry ${fills}`}
+          label="Ticket, table or seats"
+          value={entry}
+          maxLength={120}
+          placeholder="Table for 2"
+          onSave={(typed) => change({ entry: typed })}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
-        {!over && (
-          <Pick
-            on={booked}
-            onClick={() => change({ status: booked ? "planned" : "booked" })}
-          >
-            Booked
-          </Pick>
-        )}
+        {/* A number says so already. The word stays, so that nothing below
+            it moves away from under a finger. */}
+        {!over &&
+          (confirmation ? (
+            <p className="flex min-h-11 items-center gap-2 pr-2 text-[15px] font-bold text-[#302c7c]">
+              <Check className="size-[19px]" strokeWidth={2.4} aria-hidden />
+              Booked
+            </p>
+          ) : (
+            <Pick
+              on={booked}
+              onClick={() => change({ status: booked ? "planned" : "booked" })}
+            >
+              Booked
+            </Pick>
+          ))}
         {entry && (
           <Pick
             on={activity.entry_ready}
@@ -365,7 +380,7 @@ export function BookingPart({
   );
 }
 
-export function CancelBy({
+function CancelBy({
   activity,
   trip,
   onChange,

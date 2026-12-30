@@ -17,6 +17,7 @@ import {
   type TripCheckKind,
   type TripCheckOptions,
 } from "./trip-check";
+import { otherStay } from "./trip-problems";
 
 const flight = (fields: Partial<Activity>) =>
   plan({
@@ -285,6 +286,32 @@ describe("stays", () => {
     expect(found("two-stays", plans, { apart: () => true })).toEqual([]);
     // Two rooms in one lodge.
     expect(found("two-stays", [lodge(), lodge()])).toEqual([]);
+  });
+});
+
+describe("otherStay", () => {
+  const annex = lodge({
+    title: "The Annex",
+    day: SUN,
+    end_day: MON,
+    ...PLACES.rink,
+  });
+  const together = () => false;
+
+  it("finds the stay that new dates run into", () => {
+    const first = lodge({ location: "Hill Road", end_day: SUN });
+    expect(otherStay(first, [first, annex], together)).toBeNull();
+    const longer = { ...first, end_day: MON };
+    expect(otherStay(longer, [first, annex], together)?.title).toBe(
+      "The Annex",
+    );
+  });
+
+  it("leaves out a maybe, and one for somebody else", () => {
+    const stay = lodge({ location: "Hill Road", end_day: MON });
+    const maybe = { ...annex, status: "idea" as const };
+    expect(otherStay(stay, [stay, maybe], together)).toBeNull();
+    expect(otherStay(stay, [stay, annex], () => true)).toBeNull();
   });
 });
 
