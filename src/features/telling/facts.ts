@@ -27,12 +27,14 @@ export type Facts = {
   home: string | null;
   /** On the trip, what is got is a souvenir. Before it, one more to pack. */
   isUnderWay: boolean;
-  /** What was said of plans before it, in the same breath. */
+  /** What was said before it, in the same breath. */
   soFar?: {
     /** New ones, which are not saved yet. */
     told: PlanToAdd[];
     /** The one they spoke of last. */
     plan: Activity | PlanToAdd | null;
+    /** Things on the list that were just given their bag. */
+    inBags?: string[];
   };
 };
 

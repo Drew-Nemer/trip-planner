@@ -7,10 +7,14 @@ import type { PackingItem, Person } from "@/lib/database.types";
 import { bagCalled, thingsCalled, thingsLike } from "./called";
 import { type Facts, MOST, row, soAlready, type Way, why } from "./facts";
 import { amountsOf, moreIn } from "./how-many";
-import type { Heard, Step } from "./steps";
+import type { BagNamed, Heard, Step } from "./steps";
 
 const ALL =
-  /^(?:everything(?: else)?|all(?: of)?(?: (?:it|that|them|my (?:things|stuff|clothes)))?|the rest|my (?:things|stuff))$/i;
+  /^(?:everything(?: else)?|all(?: of)?(?: (?:it|that|them|my (?:things|stuff|clothes)))?|my (?:things|stuff))$/i;
+/** What is left over once the others have their bag. */
+const REST =
+  /^(?:(?:everything|all) else|everything (?:that's |that is )?left(?: over)?|(?:all )?(?:of )?the (?:rest|others)(?: of (?:it|them|(?:(?:my|our|the) )?(?:things|stuff|clothes)))?|(?:all )?(?:of )?(?:my|our|the) other (?:things|stuff))$/i;
+const isAll = (things: string) => ALL.test(things) || REST.test(things);
 
 /** "Sam's jacket", "our toothpaste", "my boots", or just "boots". */
 function whoseIs(
@@ -101,6 +105,47 @@ function whichOf(
   return { said, may: [...items.map((item) => as([item])), as(items)] };
 }
 
+/**
+ * "Put everything else in the suitcase" is what has no bag yet: the purse she
+ * filled a minute ago stays as it is, and so does what she put in one just now.
+ * Only where all of it has a bag, "everything" is all of it.
+ */
+function allInto(bag: BagNamed, things: string, said: string, facts: Facts) {
+  const justNow = facts.soFar?.inBags ?? [];
+  const elsewhere = [...allOf(facts, false), ...allOf(facts, true)].filter(
+    ({ id, bag_id }) => bag_id !== bag.id && !justNow.includes(id),
+  );
+  const loose = elsewhere.filter(({ bag_id }) => bag_id === null);
+  if (loose.length > 0) return row(said, { do: "place", items: loose, bag });
+  if (elsewhere.length === 0) {
+    return soAlready(`All of it is in ${bag.name} already.`);
+  }
+  return REST.test(things)
+    ? soAlready("Everything is in a bag already.")
+    : row(said, { do: "place", items: elsewhere, bag });
+}
+
+/** "Everything in the suitcase is packed" is not the purse. */
+function allPacked(bag: BagNamed | null, said: string, facts: Facts) {
+  const open = allOf(facts, false);
+  const items = bag
+    ? open.filter(({ bag_id }) => bag_id === null || bag_id === bag.id)
+    : open;
+  if (items.length > 0) {
+    return row(said, {
+      do: "tick",
+      items,
+      isPacked: true,
+      ...(bag && { bag }),
+    });
+  }
+  return soAlready(
+    bag && open.length > 0
+      ? `All of ${bag.name} is packed already.`
+      : "Everything is packed already.",
+  );
+}
+
 const noSuchBag = (name: string) =>
   `This trip has no bag called “${name.trim()}” yet.`;
 
@@ -112,19 +157,11 @@ export const pack: Way<"pack"> = (
   const { bags } = facts;
   const inBag = bagCalled(into, bags);
   const noBag = !inBag && into?.trim();
-  if (ALL.test(things.trim())) {
-    const items = allOf(facts, false);
-    if (!isPacked) {
-      if (!inBag) return why(into ? noSuchBag(into) : "");
-      const all = [...items, ...allOf(facts, true)];
-      const elsewhere = all.filter(({ bag_id }) => bag_id !== inBag.id);
-      return elsewhere.length > 0
-        ? row(said, { do: "place", items: elsewhere, bag: inBag })
-        : soAlready(`All of it is in ${inBag.name} already.`);
-    }
-    return items.length > 0
-      ? row(said, { do: "tick", items, isPacked, ...(inBag && { bag: inBag }) })
-      : soAlready("Everything is packed already.");
+  const what = things.trim();
+  if (isAll(what)) {
+    if (isPacked) return allPacked(inBag ?? null, said, facts);
+    if (!inBag) return why(into ? noSuchBag(into) : "");
+    return allInto(inBag, what, said, facts);
   }
   const rows: Heard[] = [];
   const there: string[] = [];
@@ -217,7 +254,7 @@ export const pack: Way<"pack"> = (
 const TAKES_OUT = /\b(?:tak(?:e|ing)|took|get|pull) .+ (?:out|off)\b/i;
 
 export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
-  if (ALL.test(things.trim())) {
+  if (isAll(things.trim())) {
     const items = allOf(facts, true);
     return items.length > 0
       ? row(said, { do: "tick", items, isPacked: false })
