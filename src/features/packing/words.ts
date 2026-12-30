@@ -1,3 +1,9 @@
+import {
+  brandEnding,
+  type SaidBrand,
+  unglued,
+  withoutBrand,
+} from "@/features/outfits/croquis/brands";
 import type { PackingCategory } from "@/lib/database.types";
 
 /**
@@ -36,6 +42,9 @@ export const PACKING_KINDS: PackingKind[] = [
       "reservation",
       "confirmation",
       "itinerary",
+      "document",
+      "paperwork",
+      "travel docs",
     ],
   },
   {
@@ -231,6 +240,9 @@ export const PACKING_KINDS: PackingKind[] = [
       "sleep shirt",
       "sleep shorts",
       "loungewear",
+      "lounge set",
+      "sweat set",
+      "knit set",
     ],
   },
   {
@@ -263,6 +275,15 @@ export const PACKING_KINDS: PackingKind[] = [
       "henley",
       "tunic",
       "jersey",
+      "flannel",
+      "corset",
+      "bustier",
+      "bandeau",
+      "halter",
+      "mock neck",
+      "crewneck",
+      "crew neck",
+      "v-neck",
     ],
   },
   {
@@ -282,6 +303,12 @@ export const PACKING_KINDS: PackingKind[] = [
       "yoga pants",
       "slacks",
       "chinos",
+      "sweats",
+      "khakis",
+      "cargos",
+      "capris",
+      "skort",
+      "culottes",
     ],
   },
   {
@@ -289,7 +316,33 @@ export const PACKING_KINDS: PackingKind[] = [
     key: "dresses",
     label: "Dresses and jumpsuits",
     offer: ["Dress", "Jumpsuit", "Romper"],
-    words: ["dress", "sundress", "gown", "jumpsuit", "romper"],
+    words: [
+      "dress",
+      "sundress",
+      "gown",
+      "jumpsuit",
+      "romper",
+      "playsuit",
+      "catsuit",
+      "bodycon",
+      "lbd",
+      "sweater dress",
+      "shirt dress",
+      "slip dress",
+      "wrap dress",
+      "maxi dress",
+      "midi dress",
+      "mini dress",
+      "cocktail dress",
+      "matching set",
+      "two piece",
+      "two-piece",
+      "two piece set",
+      "two-piece set",
+      "skirt set",
+      "pants set",
+      "co-ord",
+    ],
   },
   {
     category: "clothing",
@@ -327,6 +380,26 @@ export const PACKING_KINDS: PackingKind[] = [
       "thermal",
       "base layer",
       "long johns",
+      "heattech",
+      "quarter zip",
+      "quarter-zip",
+      "half zip",
+      "half-zip",
+      "zip up",
+      "zip-up",
+      "shacket",
+      "bomber",
+      "trench",
+      "anorak",
+      "peacoat",
+      "overcoat",
+      "bolero",
+      "shrug",
+      "kimono",
+      "duster",
+      "cape",
+      "super puff",
+      "snowsuit",
       "snow pants",
       "ski pants",
       "bib",
@@ -349,6 +422,10 @@ export const PACKING_KINDS: PackingKind[] = [
       "workout",
       "activewear",
       "gym clothes",
+      "tracksuit",
+      "track suit",
+      "sweatsuit",
+      "sweat suit",
     ],
   },
 
@@ -383,6 +460,18 @@ export const PACKING_KINDS: PackingKind[] = [
       "wedge",
       "stiletto",
       "moccasin",
+      "bootie",
+      "thigh high boot",
+      "thigh-high boot",
+      "knee high boot",
+      "knee-high boot",
+      "platforms",
+      "slides",
+      "slingback",
+      "espadrille",
+      "mary jane",
+      "high top",
+      "high-top",
       "insole",
     ],
   },
@@ -447,6 +536,7 @@ export const PACKING_KINDS: PackingKind[] = [
       "fanny pack",
       "evening bag",
       "shoulder bag",
+      "satchel",
     ],
   },
   {
@@ -511,6 +601,8 @@ export const PACKING_KINDS: PackingKind[] = [
       "hot tools",
       "hot brush",
       "airwrap",
+      "flexstyle",
+      "dyson",
       "hairbrush",
       "hair brush",
       "brush",
@@ -545,6 +637,14 @@ export const PACKING_KINDS: PackingKind[] = [
       "hair accessory",
       "wig",
       "wig cap",
+      "wig glue",
+      "lace glue",
+      "hair extension",
+      "clip-in",
+      "clip in",
+      "braiding hair",
+      "ponytail",
+      "olaplex",
       "bonnet",
       "hair wrap",
       "hair towel",
@@ -589,6 +689,9 @@ export const PACKING_KINDS: PackingKind[] = [
       "cc cream",
       "lipstick",
       "lip gloss",
+      "gloss",
+      "lip oil",
+      "lip combo",
       "lip liner",
       "lip stain",
       "lip tint",
@@ -716,7 +819,11 @@ export const PACKING_KINDS: PackingKind[] = [
       "serum",
       "toner",
       "lip balm",
+      "lip mask",
       "chapstick",
+      "body butter",
+      "cerave",
+      "cetaphil",
       "aquaphor",
       "vaseline",
       "cotton pad",
@@ -758,6 +865,8 @@ export const PACKING_KINDS: PackingKind[] = [
     offer: [
       "Phone charger",
       "Power bank",
+      "Charging block",
+      "Charging cable",
       "Laptop charger",
       "Watch charger",
       "Adapter",
@@ -765,8 +874,10 @@ export const PACKING_KINDS: PackingKind[] = [
     ],
     words: [
       "charger",
+      "charging station",
       "cable",
       "cord",
+      "magsafe",
       "adapter",
       "plug",
       "converter",
@@ -780,10 +891,25 @@ export const PACKING_KINDS: PackingKind[] = [
     category: "electronics",
     key: "devices",
     label: "Devices",
-    offer: ["Headphones", "AirPods", "Laptop", "iPad", "Kindle", "Camera"],
+    offer: [
+      "iPhone",
+      "Laptop",
+      "iPad",
+      "Headphones",
+      "AirPods",
+      "Phone tripod",
+      "Selfie stick",
+      "Small light",
+      "Camera",
+      "Camera lens",
+      "Memory card",
+      "Kindle",
+    ],
     words: [
       "phone",
       "laptop",
+      "computer",
+      "macbook",
       "ipad",
       "tablet",
       "headphone",
@@ -796,6 +922,7 @@ export const PACKING_KINDS: PackingKind[] = [
       "tripod",
       "selfie stick",
       "ring light",
+      "gopro",
       "apple watch",
       "smart watch",
       "sd card",
@@ -827,6 +954,7 @@ export const PACKING_KINDS: PackingKind[] = [
       "backpack",
       "daypack",
       "rucksack",
+      "water",
       "water bottle",
       "travel mug",
       "hand warmer",
@@ -840,6 +968,7 @@ export const PACKING_KINDS: PackingKind[] = [
       "thermos",
       "blanket",
       "pillow",
+      "pillowcase",
       "snowshoe",
       "sled",
       "book",
@@ -918,8 +1047,54 @@ const ALSO: Record<string, string[]> = {
   Perfume: ["cologne", "fragrance"],
   Tampons: ["pads and tampons"],
   "Panty liners": ["pantyliners", "liners"],
-  "Phone charger": ["charger", "charging cable", "phone cord"],
-  "Power bank": ["portable charger", "battery pack"],
+  "Phone charger": ["charger", "phone cord"],
+  "Power bank": [
+    "portable charger",
+    "portable charger block",
+    "portable battery",
+    "battery pack",
+    "battery bank",
+  ],
+  "Charging block": [
+    "charger block",
+    "charging brick",
+    "charger brick",
+    "power brick",
+    "power block",
+    "charging cube",
+    "wall charger",
+    "wall plug",
+  ],
+  "Charging cable": [
+    "cable",
+    "charging cord",
+    "charger cable",
+    "charger cord",
+    "usb cable",
+    "usb cord",
+    "usb-c cable",
+    "usb c cable",
+    "lightning cable",
+    "lightning cord",
+    "phone cable",
+    "iphone cable",
+  ],
+  "Phone tripod": [
+    "iphone tripod",
+    "tall tripod",
+    "mini tripod",
+    "phone stand",
+  ],
+  "Small light": [
+    "ring light",
+    "selfie light",
+    "phone light",
+    "photo light",
+    "video light",
+    "led light",
+    "clip on light",
+  ],
+  "Camera lens": ["camera lenses", "zoom lens"],
   Headphones: ["earbuds", "earphones"],
   Sneakers: ["tennis shoes", "trainers", "running shoes"],
   Heels: ["high heels", "pumps"],
@@ -949,7 +1124,7 @@ const TIE_ORDER: PackingCategory[] = [
 
 const literal = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export const plain = (text: string) =>
-  text.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
+  unglued(text).toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
 
 /**
  * A name as a key, the same for one and for many: "Toothbrush" is on the list
@@ -1010,6 +1185,48 @@ function bestKind(
     .sort((a, b) => b.length - a.length || a.rank - b.rank)
     .at(0)?.kind;
 }
+
+/** What a thing looks like and is made of, which is no thing by itself. */
+const LOOK =
+  "(?:(?:light|dark|bright|hot|baby|royal|neon|dusty)[ -])?(?:black|white|off[ -]white|cream|ivory|beige|tan|brown|chocolate|camel|nude|gr[ae]y|charcoal|silver|gold|rose gold|red|burgundy|maroon|wine|pink|orange|yellow|green|olive|sage|blue|navy|teal|purple|lavender|plum|leopard|cheetah|zebra|plaid|striped|floral|animal print|leather|suede|denim|velvet|satin|silk|lace|mesh|sequin|sheer|cashmere|wool|cotton|linen|knit|cable knit|ribbed|faux fur|fur|furry|fuzzy|quilted|sparkly|glitter)";
+const SIZE =
+  "(?:big|little|small|mini|tall|short|long|old|new|good|nice|comfy|cute|warm|favou?rite|other|cropped|oversized|fitted|skinny|baggy|designer|everyday|crop|graphic|high[ -]waisted|wide[ -]leg|straight[ -]leg|flared?|boot ?cut|mom|boyfriend|chunky|platform|ankle|strappy|strapless|backless|ski|snow|snowboard|winter|summer|workout|gym|running|hiking|rain|long sleeve|short sleeve|dressy|evening)";
+/** Nothing but looks: "big black". */
+const ONLY_LOOKS = new RegExp(`^(?:(?:${LOOK}|${SIZE})(?: |$))*$`);
+const LOOK_IN_FRONT = new RegExp(`^(?:${LOOK}|${SIZE}) (?=\\S)`);
+/** Whether a thing of its own can start with this: "red" in "red heels". */
+export const isLook = (word: string) =>
+  new RegExp(`^${LOOK}$`).test(plain(word));
+
+const kindAt = (category: PackingCategory, key: string) =>
+  PACKING_KINDS.find((kind) => kind.category === category && kind.key === key);
+
+/** "Uggs" are boots and "Levi's" are jeans, with nothing else said. */
+function kindOfBrand(said: SaidBrand | null): PackingKind | undefined {
+  if (!said?.means) return undefined;
+  const [slot, words] = said.means;
+  return slot === "bag" ? kindAt("accessories", "bags") : bestKind(words);
+}
+
+/** "Coach bag" and "little black bag", but not a "trash bag". */
+function isPlainBag(text: string): boolean {
+  const before = /^(.*?) ?bags?$/.exec(text)?.[1];
+  if (before === undefined) return false;
+  const brand = brandEnding(before);
+  return ONLY_LOOKS.test(brand ? brand.before : before);
+}
+
+/** A kind the words of the list don't say, by brand or as a bag. */
+const saidOtherwise = (name: string): PackingKind | undefined =>
+  isPlainBag(plain(name))
+    ? kindAt("accessories", "bags")
+    : kindOfBrand(brandEnding(name));
+
+/** "Skims", or "my black Skims": something to wear, and not said what. */
+const isSomethingWorn = (name: string) => {
+  const brand = brandEnding(name);
+  return brand?.sellsClothes === true && ONLY_LOOKS.test(brand.before);
+};
 const CLOTHES = new Set<PackingCategory>(["clothing", "shoes"]);
 /** Not bags and glasses: a "makeup bag" holds makeup. */
 const WORN_KINDS = new Set(["warm", "jewelry", "extras"]);
@@ -1022,19 +1239,37 @@ const isWorn = ({ category, key }: PackingKind) =>
  */
 export function isKnownThing(name: string): boolean {
   const text = plain(name);
-  return MATCHERS.some(({ pattern }) =>
-    [...text.matchAll(pattern)].some(
-      ({ index, 0: found }) => index + found.length === text.length,
-    ),
+  return (
+    MATCHERS.some(({ pattern }) =>
+      [...text.matchAll(pattern)].some(
+        ({ index, 0: found }) => index + found.length === text.length,
+      ),
+    ) ||
+    isPlainBag(text) ||
+    brandEnding(text)?.means !== undefined ||
+    isSomethingWorn(text)
   );
 }
 
 /** Whether the whole name is one the list knows, with nothing added to it. */
 export function isKnownName(name: string): boolean {
   const text = plain(name);
-  return MATCHERS.some(({ pattern }) =>
-    [...text.matchAll(pattern)].some(({ 0: found }) => found === text),
+  return (
+    MATCHERS.some(({ pattern }) =>
+      [...text.matchAll(pattern)].some(({ 0: found }) => found === text),
+    ) || brandEnding(text)?.before === ""
   );
+}
+
+/** The same with its colors, its size and its brand in front of it. */
+export function isDescribedName(name: string): boolean {
+  let text = plain(name);
+  for (let before = ""; before !== text; ) {
+    if (isKnownName(text)) return true;
+    before = text;
+    text = withoutBrand(text).replace(LOOK_IN_FRONT, "");
+  }
+  return false;
 }
 
 /**
@@ -1046,10 +1281,9 @@ export function fileItem(name: string): {
   category: PackingCategory;
   kind: string | null;
 } {
-  const kind = bestKind(name);
-  return kind
-    ? { category: kind.category, kind: kind.key }
-    : { category: "other", kind: null };
+  const kind = bestKind(name) ?? saidOtherwise(name);
+  if (kind) return { category: kind.category, kind: kind.key };
+  return { category: isSomethingWorn(name) ? "clothing" : "other", kind: null };
 }
 
 /**
@@ -1060,7 +1294,10 @@ export function kindOf(
   name: string,
   category: PackingCategory,
 ): PackingKind | null {
-  const kind = bestKind(name, category);
+  const otherwise = saidOtherwise(name);
+  const kind =
+    bestKind(name, category) ??
+    (otherwise?.category === category ? otherwise : undefined);
   return kind?.label ? kind : null;
 }
 
