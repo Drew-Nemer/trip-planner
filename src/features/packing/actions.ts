@@ -128,6 +128,9 @@ async function placeIn(
   return { bag_id: bag.id, bag: bag.name, pocket: known ?? pocket };
 }
 
+/** Several minutes of dictating. What is longer than this is cut off. */
+const LONGEST_LINE = 10_000;
+
 /**
  * Files what was typed. Something already on that person's list is not
  * listed twice: a bigger number tops it up, and typing it into a bag moves
@@ -142,7 +145,7 @@ async function add(
   where: Placement | null,
   onTrip = false,
 ): Promise<string[]> {
-  const lines = parseQuickAdd(input.slice(0, 2000));
+  const lines = parseQuickAdd(input.slice(0, LONGEST_LINE));
   if (lines.length === 0) return [];
   // "Maple syrup for Dad", got on the trip, is a gift for Dad.
   const typed = onTrip
@@ -247,7 +250,9 @@ async function add(
 }
 
 const places = z
-  .array(z.object({ bagId: id.nullable(), things: z.string().max(2000) }))
+  .array(
+    z.object({ bagId: id.nullable(), things: z.string().max(LONGEST_LINE) }),
+  )
   .max(50);
 
 /**

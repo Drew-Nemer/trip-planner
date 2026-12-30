@@ -14,7 +14,7 @@ import {
   swapIn,
 } from "./choices";
 import { SLOT_VALUES } from "./garments";
-import { partOf } from "./place";
+import { inDay } from "./in-day";
 import { changeChoices } from "./save-choices";
 import { piecesSaid } from "./sets";
 import { filedAs, packedAs, sameName } from "./typed";
@@ -417,12 +417,6 @@ export async function moveLook(
     );
   }
   refresh();
-}
-
-/** A day and a place in it, and the words for that part of the day. */
-function inDay(onDay: string, place: number) {
-  const at = z.number().min(0).lt(2880).parse(place);
-  return { day: day.parse(onDay), day_place: at, time_of_day: partOf(at) };
 }
 
 export async function deleteOutfit(spaceKey: string, outfitId: string) {

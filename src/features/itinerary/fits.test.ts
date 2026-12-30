@@ -99,6 +99,78 @@ describe("nearestFit", () => {
   });
 });
 
+describe("nearestFit around a ride", () => {
+  const tour = plan({
+    title: "Snow tour",
+    status: "booked",
+    start_time: "17:00",
+    end_time: "18:00",
+    ...PLACES.summit,
+  });
+  const back = plan({
+    title: "Taxi to the lodge",
+    category: "travel",
+    start_time: "18:15",
+    end_time: "18:55",
+    ...PLACES.lodge,
+  });
+  const pub = dinner({
+    title: "Dinner at a pub",
+    start_time: "18:30",
+    end_time: null,
+    lat: null,
+    lon: null,
+  });
+  const favorite = dinner({
+    title: "Dinner at The Pier",
+    start_time: "19:45",
+    end_time: null,
+    lat: null,
+    lon: null,
+  });
+
+  it("never puts the ride back before what it brings them back from", () => {
+    expect(move(back, [tour, pub, favorite])).toBeNull();
+  });
+
+  it("moves dinner to after the ride where there is room", () => {
+    expect(move(pub, [tour, back])).toMatchObject({ start_time: "19:00" });
+    expect(move(pub, [tour, back, favorite])).toBeNull();
+  });
+
+  it("still moves a ride where the order stays the same", () => {
+    const early = { ...back, start_time: "17:45", end_time: "18:25" };
+    expect(move(early, [tour])).toMatchObject({ start_time: "18:00" });
+  });
+
+  it("keeps a plan on its side of the ride there and the ride back", () => {
+    const show = plan({
+      title: "Show",
+      status: "booked",
+      start_time: "17:30",
+      end_time: "18:10",
+    });
+    // Free from 7 PM, but by then the ride back from it has left.
+    const at = move({ ...tour, status: "planned" }, [show, back]);
+    expect(at?.start_time && at.start_time < "17:00").toBe(true);
+
+    const there = plan({
+      title: "Taxi to dinner",
+      category: "travel",
+      start_time: "18:30",
+      end_time: "18:50",
+      ...PLACES.rink,
+    });
+    const later = plan({
+      title: "Fireworks",
+      status: "booked",
+      start_time: "19:30",
+      end_time: "22:00",
+    });
+    expect(move(dinner(), [there, later])).toBeNull();
+  });
+});
+
 describe("outAndAbout", () => {
   it("runs from arriving to leaving for home", () => {
     const plans = [drivingUp(), drivingHome()];
