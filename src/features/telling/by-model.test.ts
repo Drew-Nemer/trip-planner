@@ -14,6 +14,7 @@ const NOTHING = {
   startsAt: null,
   endsAt: null,
   part: null,
+  note: null,
   newName: null,
   bag: null,
   wornFor: null,
@@ -223,5 +224,41 @@ describe("asking a model", () => {
       await readByModel("massage", facts(), answering("nonsense")),
     ).toBeNull();
     expect(JSON.stringify(warn.mock.calls)).not.toContain("massage");
+  });
+
+  it("keeps the name short, and the rest as its notes", async () => {
+    const all = facts();
+    const meant = await readByModel(
+      "take coach from boston to dorset and arrive at 2:40 lunch somewhere",
+      all,
+      answering({
+        items: [
+          item("take coach from boston to dorset and arrive at 2:40", {
+            do: "plan",
+            what: "Coach to Dorset",
+            day: "2027-03-05",
+            note: "Arrives at 2:40 PM. From Boston",
+          }),
+          item("lunch somewhere", {
+            do: "plan",
+            what: "Lunch somewhere",
+            day: "2027-03-05",
+            part: "lunch",
+          }),
+        ],
+      }),
+    );
+    const words = workOut(meant ?? [], all).heard.map(({ may: [step] }) => {
+      const { title, detail, note } = wordsFor(step, all.people);
+      return [title, detail, note];
+    });
+    expect(words).toEqual([
+      [
+        "Coach to Dorset",
+        "Fri, Mar 5, Afternoon",
+        "Arrives at 2:40 PM. From Boston",
+      ],
+      ["Lunch", "Fri, Mar 5, Lunch", undefined],
+    ]);
   });
 });
