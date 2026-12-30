@@ -45,6 +45,7 @@ import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { besideOf, makeRoom } from "./beside";
+import { glide } from "./glide";
 import { clamp, type Hill, mix, see, share, under } from "./hill";
 import { LANDS, paint, slabsOn, treesFor } from "./paint";
 import { isRide, type PathDay } from "./path-days";
@@ -686,17 +687,12 @@ export function TripPath({
     (top: number, how: "glide" | "jump") => {
       cancelAnimationFrame(gliding.current);
       byHand.current = null;
-      const glide = () => {
-        const box = scroller.current;
-        if (!box) return;
-        const near = Math.abs(box.scrollTop - top) < 1.5;
-        box.scrollTop =
-          near || how === "jump" || calm ? top : mix(box.scrollTop, top, 0.16);
-        if (Math.abs(box.scrollTop - top) >= 1.5) {
-          gliding.current = requestAnimationFrame(glide);
-        }
+      const box = scroller.current;
+      if (!box) return;
+      const next = (step: () => void) => {
+        gliding.current = requestAnimationFrame(step);
       };
-      glide();
+      glide(box, top, next, calm ? "jump" : how);
     },
     [calm],
   );
