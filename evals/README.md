@@ -79,6 +79,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | 0dcc57c, all 52, four runs | 35 | **50, 49, 51 and 48** | 49, 48, 49 and 46 |
 | dbcc111, all 52, two runs | 35 | **48 and 50** | 47 and 49 |
 | 798271a, all 52, two runs | 35 | **48 and 50** | 47 and 48 |
+| c66ea54, all 52, two runs | 35 | **51 and 49** | 50 and 48 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -92,6 +93,7 @@ of 33:
 | 3494813, two runs | 18 | 29 and 28 | 30 and 27 |
 | 0dcc57c, four runs | 18 | 30, 27, 28 and 28 | 31, 28, 29 and 29 |
 | 798271a, two runs | 18 | 29 and 28 | 30 and 29 |
+| c66ea54, two runs | 18 | 28 and 28 | 29 and 29 |
 
 The third set, 80% would be 28 of 35:
 
@@ -103,6 +105,7 @@ The third set, 80% would be 28 of 35:
 | 3494813, two runs | 21 | 28 and 30 | 28 and 30 |
 | 0dcc57c, two runs | 21 | 29 and 29 | 29 and 29 |
 | 798271a, two runs | 21 | 27 and 29 | 27 and 29 |
+| c66ea54, two runs | 21 | 29 and 29 | 29 and 29 |
 
 The surprises, 80% would be 16 of 20. The same line can also be typed on the
 packing screen, where a line is things to pack:
@@ -116,6 +119,7 @@ packing screen, where a line is things to pack:
 | 0dcc57c, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
 | dbcc111, two runs | 17 | 17 and 16 | 17 and 16 | 17 and 16 |
 | 798271a, two runs | 17 | 18 and 16 | 18 and 16 | 18 and 16 |
+| c66ea54, two runs | 17 | 17 and 18 | 17 and 18 | 18 and 18 |
 
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
@@ -131,6 +135,7 @@ The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
 | 0dcc57c, two runs | 19 | 28 and 27 | 9 and 10 of 11 | 28 and 27 |
 | dbcc111, only the packing screen, two runs | | | 11 and 11 of 11 | |
 | 798271a, two runs | 19 | 28 and 27 | 11 and 10 of 11 | 27 and 27 |
+| c66ea54, two runs | 19 | 26 and 27 | 9 and 9 of 11 | 26 and 27 |
 
 The two whole weekends (19 and 17 plans) took 4.6 to 8.2 seconds; the app waits 8
 for the AI.
@@ -160,6 +165,16 @@ in both runs, was right 13 times of 14 when asked again.
 of that, so they only show that nothing else got worse. The one miss on the
 packing screen came and went before as well: "Make the socks four pairs" is heard
 as a new thing called "Pairs" about every second time.
+
+c66ea54 also leaves out what a second thought names ("everything is packed, only my
+socks are still wet"). Its new miss on the packing screen is not from that change:
+"The headphones go in my carry-on" came back from the AI as packed 6 times of 12,
+and never before that afternoon. The reader takes the AI's word for it.
+
+Leaving something out has a test of its own, not kept here because it is judged
+against a half filled trip on the test copy. In 114 tries with 38 sentences,
+something she leaves out was ticked or put in the bag 32 times in 798271a and never
+in c66ea54. In 120 tries with sentences new to everybody it was 2.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
