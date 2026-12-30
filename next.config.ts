@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 /** Which release this is. The page that is open compares it with the server's. */
 const version = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
 
+/** Folders of drawn pictures. No style sheet may name a file in them. */
+const DRAWN = /\/(pictures|nights)\/.*\.webp$/;
+
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: version },
   cacheComponents: true,
@@ -21,6 +24,15 @@ const nextConfig: NextConfig = {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },
+      // Drawn pictures come without the blurred preview, see the loader.
+      "*.webp": [
+        { condition: { query: "?file" }, type: "asset" },
+        {
+          condition: { path: DRAWN },
+          loaders: ["./loaders/plain-picture.mjs"],
+          as: "*.js",
+        },
+      ],
     },
   },
   async redirects() {
