@@ -6,8 +6,8 @@ const { tables } = vi.hoisted(() => ({ tables: {} as Record<string, Row[]> }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/reminders/refresh", () => ({ refreshReminders: vi.fn() }));
-// The little of the database that is asked for here: whole tables, one row
-// changed by its id, and one row added.
+// The little of the database that is asked for here: whole tables as copies,
+// rows changed where they still match, and one row added.
 vi.mock("@/lib/db", () => ({
   unwrap: ({ data }: { data: unknown }) => data,
   db: () => ({
@@ -20,14 +20,24 @@ vi.mock("@/lib/db", () => ({
         return asked;
       };
       return {
-        select: () => answer([...tables[name]]),
-        update: (changes: Row) => ({
-          eq: (_: string, id: string) => {
-            for (const row of tables[name])
-              if (row.id === id) Object.assign(row, changes);
-            return answer(null);
-          },
-        }),
+        select: () => answer(tables[name].map((row) => ({ ...row }))),
+        update: (changes: Row) => {
+          let rows = tables[name];
+          const where = (column: string, value: unknown) => {
+            rows = rows.filter((row) => row[column] === value);
+            return change;
+          };
+          const change = {
+            eq: where,
+            is: where,
+            // biome-ignore lint/suspicious/noThenProperty: awaited like a query
+            then: (done: (result: { data: null }) => void) => {
+              for (const row of rows) Object.assign(row, changes);
+              done({ data: null });
+            },
+          };
+          return change;
+        },
         upsert: (row: Row) => {
           tables[name].push(row);
           return answer(null);
@@ -176,6 +186,20 @@ test("a service that is away is left alone, and nothing is kept as its answer", 
   onRoad = () => undefined;
   await lookUp();
   expect(tables.travel_legs.length).toBeGreaterThan(1);
+});
+
+test("a place picked by hand during a slow search stays", async () => {
+  tables.activities = plans("1 Birch Road", "2 Birch Road");
+  const [dinner, other] = tables.activities;
+  const picked = { location: "9 Birch Road", lat: 45.5, lon: -71.5 };
+  onMap = () => {
+    if (asked.map.length === 1)
+      Object.assign(dinner, picked, { located_as: "9 Birch Road" });
+    return undefined;
+  };
+  await lookUp();
+  expect(dinner).toMatchObject(picked);
+  expect(other).toMatchObject({ lat: 44.2, located_as: "2 Birch Road" });
 });
 
 test("a whole itinerary pasted at once is found without another change", async () => {

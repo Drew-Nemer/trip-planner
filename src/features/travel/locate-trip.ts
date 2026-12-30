@@ -218,16 +218,21 @@ async function findPlans(
         known.set(query, point);
       }
     }
-    unwrap(
-      await client
-        .from("activities")
-        .update({
-          lat: point?.lat ?? null,
-          lon: point?.lon ?? null,
-          located_as: query,
-        })
-        .eq("id", activity.id),
-    );
+    // The search can take a while, and somebody may have picked the place by
+    // hand meanwhile. Only a plan that still says what was read is written.
+    let write = client
+      .from("activities")
+      .update({
+        lat: point?.lat ?? null,
+        lon: point?.lon ?? null,
+        located_as: query,
+      })
+      .eq("id", activity.id);
+    for (const column of ["location", "located_as"] as const) {
+      const read = activity[column];
+      write = read === null ? write.is(column, null) : write.eq(column, read);
+    }
+    unwrap(await write);
   }
   return isMore;
 }
