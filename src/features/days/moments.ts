@@ -3,7 +3,7 @@ import { partOfDay } from "@/features/itinerary/loose-time";
 import { stampOf } from "@/features/itinerary/over";
 import type { On, Where } from "@/features/now/where";
 import { aheadOf, type DayFacts } from "@/features/now/where";
-import { arrivesAt } from "@/features/travel/arrival";
+import { arrivesAt, saysItArrives } from "@/features/travel/arrival";
 import { isTheJourney } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
@@ -60,6 +60,10 @@ const names = ({ name }: Stop, place: string) => {
 function timeWords({ plan, time, checkOut }: Stop): string {
   const arrives = checkOut ? null : arrivesAt(plan);
   if (arrives) return `Arrives ${formatTime(arrives)}`;
+  // Under "Coach arrives in Dorset", a bare 9:30 would be when it gets there.
+  if (time && !checkOut && saysItArrives(plan)) {
+    return `Leaves ${formatTime(time)}`;
+  }
   return time ? formatTime(time) : (partOfDay(plan) ?? "Any time");
 }
 

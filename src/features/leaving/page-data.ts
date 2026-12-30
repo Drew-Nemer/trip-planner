@@ -30,6 +30,7 @@ import { visitorNow } from "@/lib/visitor-clock";
 import type { CheckoutProps } from "./checkout";
 import { type Leaving, leavingAt, leavingsOf } from "./leavings";
 import { listLeavingTicks } from "./queries";
+import { placeToGo } from "./way";
 import { rideWord } from "./words";
 import { walksOutIn } from "./worn";
 
@@ -97,8 +98,7 @@ export async function getCheckout(
   );
   const ride = plans.find(({ id }) => id === leaving.ride?.id) ?? null;
   const nextStay = next && mapQuery(next, placeOn(leaving.day));
-  const goingTo =
-    (ride && mapQuery(ride, placeOn(leaving.day))) ?? nextStay ?? null;
+  const goingTo = placeToGo(ride, placeOn(leaving.day), nextStay ?? null);
   const after = nextStay ?? ride?.arrives_at ?? null;
 
   const looks = walksOutIn(buildOutfitViews(links, items, plans), leaving);
