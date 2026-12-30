@@ -981,8 +981,9 @@ html[data-keyboard] .sortLink {
 /* ---- As a list ------------------------------------------------------------ */
 
 .list {
+  /* The last rows can be pulled clear of the keyboard, too. */
   padding: calc(var(--frame-top) + 0.625rem) 0.625rem
-    calc(var(--frame-bottom) + 5.5rem);
+    calc(max(var(--frame-bottom), var(--keyboard, 0px)) + 5.5rem);
 }
 .sheet {
   padding: 0.25rem 1.0625rem 0.5rem;

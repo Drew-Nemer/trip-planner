@@ -340,7 +340,8 @@ export function BagList({
       )}
 
       {!selecting && !isEmpty && (
-        <div className={styles.foot}>
+        // On a phone the keyboard leaves half a screen, so the rows get it.
+        <div className={cn(styles.foot, typing.open && "max-lg:hidden")}>
           <PackShelf
             count={
               <div className="flex items-center gap-3">
