@@ -32,6 +32,8 @@ const STARTS = [
   `meet (?:up )?(?:with |the |my |our |${NAME})`,
   "get(?:ting)? (?:ready|dressed)\\b|prepare for\\b|wake up\\b",
   "check(?:ing)? (?:in|out|into)\\b",
+  "(?:visit|explore) (?!hours\\b)|(?:see|watch) (?:the|a|an|some)\\b|eat at\\b",
+  "go to (?:bed|sleep)\\b|pack (?:up|my|our|the|everything)\\b",
 ].join("|");
 const WE =
   "(?:(?:we|I|i)(?:'ll|'re| will| are| can| should|'m)?(?: going to| gonna)? )?";
@@ -47,9 +49,17 @@ const GOES_ON = new Set(
   ),
 );
 
-const DOES = `(?:(?:a|an|the|some)\\s+)?(?:${MEAL}|${DRINK}|spa|massage|ski|hike|tour|show|shopping|nap|concert|movie|fireworks|yoga|(?!morning|evening|during|starting|leaving|arriving|ending|landing|including|according|returning)\\w{3,}ing|\\w+ (?:lesson|tour|show|class|walk))\\b`;
+/** What can only start something new once an hour was said. */
+const DO =
+  "(?:do|play|see|watch|try|shop|walk|hike|swim|soak|build|buy|order|cook|make|hang out|listen to|pack|visit|explore|eat|grab|get|have|go|head|bed(?:time)?|sleep)\\b(?! (?:sharp|ish)\\b)";
+const DOES = `${DO}|(?:(?:a|an|the|some)\\s+)?(?:${MEAL}|${DRINK}|spa|massage|ski|hike|tour|show|shopping|nap|concert|movie|fireworks|yoga|(?!morning|evening|during|starting|leaving|arriving|ending|landing|including|according|returning)\\w{3,}ing|\\w+ (?:lesson|tour|show|class|walk))\\b`;
 const AFTER_AN_HOUR = new RegExp(
   `(?<=\\b(?:at|by|until|to) ${CLOCK})\\s+(?=${DOES})`,
+  "gu",
+);
+/** "Sledding at 11 karaoke at 9 PM": an hour each, so it is two things. */
+const BETWEEN_HOURS = new RegExp(
+  `(?<=\\b(?:at|by) ${CLOCK})\\s+(?!(?:[apAP]\\.?[mM]\\b|be\\b|arriv|land|end|leav|start|meet (?:at|in)\\b|sharp\\b|change\\b|rest\\b|relax|shower|nap\\b|freshen|unwind))(?=(?:(?!\\b(?:at|by) ${CLOCK}).)+\\bat ${CLOCK})`,
   "gu",
 );
 const BEFORE_AN_HOUR = new RegExp(`\\s+(?=at ${CLOCK})`, "gu");
@@ -148,6 +158,10 @@ export function partRunOn(sentence: string): string[] {
     });
   } else {
     mark(AFTER_AN_HOUR, (index) => isWhole(before(index)));
+    mark(BETWEEN_HOURS, (index) => {
+      const [next = ""] = sentence.slice(index).trim().split(/\s+/);
+      return !GOES_ON.has(next.toLowerCase()) && isWhole(before(index));
+    });
   }
   if (at.size === 0) return [sentence];
   const places = [0, ...[...at].sort((a, b) => a - b), sentence.length];
@@ -159,6 +173,12 @@ export function partRunOn(sentence: string): string[] {
   );
   return together(parts);
 }
+
+const WAKES = new RegExp(`\\b(?:wake|get) up at ${CLOCK}$`, "iu");
+const A_MEAL = new RegExp(
+  `^(?:(?:have|get|eat|grab|make) )?(?:[\\w']+ ){0,2}(?:${MEAL}|coffee)\\b`,
+  "iu",
+);
 
 /** Puts back what is one thing after all. */
 function together(parts: string[]): string[] {
@@ -175,6 +195,9 @@ function together(parts: string[]): string[] {
       const [, on = ""] =
         last.match(/^(.*?)(?:get|arrive|go|head|come) /i) ?? [];
       things[things.length - 1] = `${on}check in at ${where}`;
+    } else if (WAKES.test(last) && A_MEAL.test(part) && !HAS_CLOCK.test(part)) {
+      // "Wake up at 8 get breakfast" is breakfast, and up at eight.
+      things[things.length - 1] = `${last} and ${part}`;
     } else if (isStep(last.split(/,\s*/).at(-1) ?? "")) {
       // Its steps stay in one line, and are read there.
       things[things.length - 1] = `${last}, ${part}`;

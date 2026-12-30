@@ -1,11 +1,17 @@
 /**
- * Gives a plan that was said in a whole sentence a short, clear name. "Take
- * coach from Boston to Dorset and arrive at 2:40" is "Coach to Dorset", and
- * nothing she said is lost: what leaves the name goes into the plan's notes.
- * A line that reads like a name already, "Go Skate Boston", stays as typed.
+ * Gives a plan that was said in a whole sentence a short, clear name, by one
+ * rule for the whole app: what it is, then where, in two to five words, with
+ * no verb in front and no day or hour. "Take coach from Boston to Dorset and
+ * arrive at 2:40" is "Coach to Dorset", and nothing she said is lost: what
+ * leaves the name goes into the plan's notes.
+ *
+ * A verb stays where it is what the plan is about, "Pick up skis" and "Meet
+ * Jenna", and in what is a name already, "Go Skate Boston". The model that
+ * reads whole paragraphs is told the same rule in telling/by-model.ts.
  */
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { ActivityCategory } from "@/lib/database.types";
+import { eatenAt, lookedAt, standardPart } from "./parts";
 
 const tidy = (text: string) =>
   text
@@ -130,8 +136,9 @@ export function setAside(text: string): Aside {
   }
   // "Pick up skis before they close at 6": the hour is not when it is.
   const reason = line.match(REASON);
-  if (reason?.index) {
-    const before = line.slice(0, reason.index);
+  const before = line.slice(0, reason?.index);
+  // "See if the shop is open" is nothing without its "if".
+  if (reason?.index && !isHalfSaid(before)) {
     const [said] = reason[1].match(LAST_CLOCK) ?? [];
     // "Hike if it's sunny at 2" says when after all.
     const isWhen =
@@ -157,21 +164,21 @@ export function setAside(text: string): Aside {
     line = journey + at + rest;
   }
   const arrival = line.match(ARRIVES);
-  const before = arrival ? line.slice(0, arrival.index) : line;
-  if (arrival && !HAS_CLOCK.test(before)) {
+  const journey = arrival ? line.slice(0, arrival.index) : line;
+  if (arrival && !HAS_CLOCK.test(journey)) {
     asides.push(`Arrives at ${arrival[1]}`);
-    return { line: before + arrival[2], asides, arrives: arrival[1] };
+    return { line: journey + arrival[2], asides, arrives: arrival[1] };
   }
   return { line, asides, arrives: null };
 }
 
 const KNOWN =
-  /^(?:\w+ ){0,2}?(?:\w+ing\b|ski|snowboard|sled|skat|hik|spa\b|massage|tour|swim|shop|tubing|museum|galler|show\b|concert|movie|party|pool\b|walk|yoga|gym|sauna|game|church|hair|nails|facial|fireworks|market|gondola|lift|nap\b|bath|class|lesson|coach\b)/i;
+  /^(?:\w+ ){0,2}?(?:\w+ing\b|ski|snowboard|sled|skat|hik|spa\b|massage|tour|swim|shop|tubing|museum|galler|show\b|concert|movie|party|pool\b|walk|yoga|gym|sauna|game|church|hair|nails|facial|fireworks|market|gondola|lift|sleigh|carriage|horse|\w+ (?:ride|cruise)\b|nap\b|bath|class|lesson|coach\b)/i;
 const WAY =
   /^(?:(?:the|a|an|our|my)\s+)?(?:coach|shuttle|bus|train|ferry|flight|taxi|cab|uber|lyft|gondola|boat)\b/i;
 /** Starts a sentence and says nothing that the rest doesn't. */
 const VERB =
-  /^(?:(?:i|we)(?:'ll| will| want to| need to)? )?(?:go(?:ing)?(?: out)?(?: (?:to|for|on))?|tak(?:e|ing)|hav(?:e|ing)|get(?:ting)?|grab(?:bing)?|do(?:ing)?|eat(?:ing)?|catch(?:ing)?|stop(?:ping)? for|head(?:ing)?(?: out)?(?: (?:to|for))|spend(?:ing)? (?:(?:the|a|all|our|my) )*(?:(?:whole|rest of the) )?(?:day|morning|afternoon|evening|night))\s+/i;
+  /^(?:(?:i|we)(?:'ll| will| want to| need to)? )?(?:go(?:ing)?(?: out)?(?: (?:to|for|on))?|try(?:ing)?(?: out)?|tak(?:e|ing)|hav(?:e|ing)|get(?:ting)?|grab(?:bing)?|do(?:ing)?|eat(?:ing)?|catch(?:ing)?|stop(?:ping)? for|head(?:ing)?(?: out)?(?: (?:to|for))|spend(?:ing)? (?:(?:the|a|all|our|my) )*(?:(?:whole|rest of the) )?(?:day|morning|afternoon|evening|night))\s+/i;
 const ARTICLE = /^(?:the|a|an|some|our|my)\s+/i;
 /** "Go skating" without its "go". "Go Skate Boston" is what a place is called. */
 const without = (start: RegExp, words: string) => {
@@ -202,7 +209,7 @@ const RESERVED = new RegExp(
   "iu",
 );
 const STOP_FOR = new RegExp(
-  `^stop(?:ping)? (?:by|at|in|off at) (.+?) for ((?:a |some )?(?:quick )?(?:${MEAL}|${DRINK}))$`,
+  `^(?:stop(?:ping)? (?:by|at|in|off at)|go(?:ing)? to|try(?:ing)?(?: out)?|hit(?: up)?|visit(?:ing)?) (.+?) for ((?:a |some )?(?:quick )?(?:${MEAL}|${DRINK}))$`,
   "i",
 );
 const MEET_FOR = new RegExp(
@@ -258,7 +265,12 @@ export type Short = {
 };
 
 /** The name of a plan, from the whole of what was said it is. */
-export function shorten(said: string, category: ActivityCategory): Short {
+export function shorten(
+  said: string,
+  category: ActivityCategory,
+  /** The hour it is at, in minutes, if one was said. */
+  minutes: number | null = null,
+): Short {
   const short: Short = {
     title: said,
     category,
@@ -274,6 +286,12 @@ export function shorten(said: string, category: ActivityCategory): Short {
 
   const [, stay] = said.match(CHECK_IN) ?? [];
   if (stay) return { ...short, title: lift(tidy(stay)), category: "lodging" };
+
+  const part = standardPart(said);
+  if (part) {
+    const { title, aside } = part;
+    return { ...short, ...part, title, asides: aside ? [aside] : [] };
+  }
 
   const photos = said.match(JUST_PHOTOS);
   if (photos) {
@@ -312,6 +330,17 @@ export function shorten(said: string, category: ActivityCategory): Short {
     short.category = "downtime";
   }
 
+  const eaten = eatenAt(short.title, minutes);
+  if (eaten) {
+    short.title = eaten;
+    short.category = "food";
+  }
+  const looked = lookedAt(short.title);
+  if (looked) {
+    short.title = lift(without(ARTICLE, looked));
+    // "Check out the old mill" is no leaving, and a lodge may be looked at.
+    if (short.category === "lodging") short.category = "activity";
+  }
   const bare = without(VERB, short.title);
   if (bare !== short.title && !KEEPS_VERB.test(bare) && isDoing(bare)) {
     short.title = lift(without(ARTICLE, bare));
@@ -338,6 +367,7 @@ export function shorten(said: string, category: ActivityCategory): Short {
 
 const isDoing = (words: string) =>
   WAY.test(words) ||
+  guessActivityCategory(words) === "food" ||
   KNOWN.test(without(ARTICLE, words)) ||
   new RegExp(`^(?:[\\p{L}']+\\s+){0,3}${MEAL}\\b`, "iu").test(words) ||
   new RegExp(`^(?:[\\p{L}']+\\s+){0,2}${DRINK}\\b`, "iu").test(words);
@@ -394,7 +424,7 @@ function trimmed(short: Short): Short {
 }
 
 const BARE_VERB =
-  /^(?:i|we|let's|and|then|so|to|the|a|an|go|going|take|taking|get|getting|do|doing|have|having|make|making|return|returning|head|heading|leave|check|check into|check in to|pick|pick up|drop off|stop|stop at|stop for|meet|meet up|visit|see|eat at|go to|go back to|get to|get back to|head to|take a|take the|have a|do some|i want to|we want to|we're going to|i'm going to)$/i;
+  /^(?:i|we|let's|and|then|so|to|the|a|an|go|going|take|taking|get|getting|do|doing|have|having|make|making|return|returning|head|heading|leave|check|check into|check in to|pick|pick up|drop off|stop|stop at|stop for|meet|meet up|visit|see|watch|try|eat at|go to|go back to|get to|get back to|head to|take a|take the|have a|do some|i want to|we want to|we're going to|i'm going to)$/i;
 
 /** "Take" is only the start of a sentence that was sent too early. */
 export const isHalfSaid = (text: string) => BARE_VERB.test(tidy(text));

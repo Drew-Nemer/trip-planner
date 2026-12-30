@@ -16,7 +16,7 @@ export type Question =
 
 /** An hour or two back is another plan of that day: drinks before dinner. */
 const FAR_BACK = 180;
-const WAKING = /^(?:wak(?:e|ing)|get(?:ting)?) up\b|\bsunrise\b/i;
+const WAKING = /\b(?:wak(?:e|ing)|get(?:ting)?) up\b|\bsunrise\b/i;
 
 /** Where a plan stands in its day, in minutes, or null at any time. */
 export function standsAt(when: When | null): number | null {
@@ -32,7 +32,7 @@ export function standsAt(when: When | null): number | null {
  * likely moved on to the next day, and nobody but her knows.
  */
 export function maybeNextDay(
-  { title, day, when, isDayOpen }: Draft,
+  { title, note, day, when, isDayOpen }: Draft,
   before: Before | null,
   days: string[],
 ): string | null {
@@ -40,7 +40,7 @@ export function maybeNextDay(
   const next = days[days.indexOf(before.day) + 1];
   if (!next) return null;
   const at = standsAt(when);
-  if (at === null) return WAKING.test(title) ? next : null;
+  if (at === null) return WAKING.test(`${title} ${note ?? ""}`) ? next : null;
   const isBack = before.at !== null && at <= before.at - FAR_BACK;
   return isBack ? next : null;
 }
@@ -69,7 +69,7 @@ export function askFirst(
   const { day, isDayOpen } = draft;
   if (day === null) return null;
   if (isDayOpen && !isDaySure && days.length > 1) return { asks: "day", days };
-  if (isTimeOpen && needsTime(draft)) return { asks: "time", day };
   const next = maybeNextDay(draft, before, days);
-  return next ? { asks: "day", days: [next, day] } : null;
+  if (next) return { asks: "day", days: [next, day] };
+  return isTimeOpen && needsTime(draft) ? { asks: "time", day } : null;
 }
