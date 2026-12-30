@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ComponentProps, useEffect, useSyncExternalStore } from "react";
 import { localToday, useToday } from "@/components/use-today";
+import { routes } from "@/lib/routes";
 import { readStored, store } from "./storage";
 import {
   type Days,
@@ -12,8 +13,6 @@ import {
   keeping,
   LOOKS,
   type Look,
-  PAGE_VIEWS,
-  type PageView,
   readDay,
   readDays,
   stillKept,
@@ -141,11 +140,8 @@ export function useTripBack(spaceKey: string, trip: TripSpan): string {
   const home = useTripHome(spaceKey, trip);
   const today = useToday();
   const place = useTripPlace(trip.id);
-  const { page } = useKept(trip.id);
-  // Kept by an older version of the app, it may be a page that is gone.
-  if (page && Object.hasOwn(PAGE_VIEWS, page)) {
-    return PAGE_VIEWS[page](spaceKey, trip.id);
-  }
+  const { bookings } = useKept(trip.id);
+  if (bookings) return routes.bookings(spaceKey, trip.id);
   if (!place) return home;
   // After a night "today" is let go of, and another day fits the moment.
   const day = place.day ?? homePlace(trip, today, place.look).day;
@@ -176,7 +172,7 @@ export function KeepPlace({
       days: shown,
       show,
       outfits,
-      page: undefined,
+      bookings: undefined,
       ...(day && { day }),
     });
   }, [tripId, look, shown, day, show, outfits]);
@@ -222,9 +218,9 @@ export function StartWith({ tripId, who }: { tripId: string; who: string }) {
   return null;
 }
 
-/** Put on the pages of Trip that leave the day and the look as they were. */
-export function KeepPage({ tripId, page }: { tripId: string; page: PageView }) {
-  useEffect(() => keepPlace(tripId, { page }), [tripId, page]);
+/** Put on the bookings, which leave the day and the look as they were. */
+export function KeepBookings({ tripId }: { tripId: string }) {
+  useEffect(() => keepPlace(tripId, { bookings: true }), [tripId]);
   return null;
 }
 

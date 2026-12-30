@@ -22,8 +22,6 @@ import PackingLayout from "./t/[tripId]/(packing)/layout";
 import PackingLoading from "./t/[tripId]/(packing)/loading";
 import PetsLayout from "./t/[tripId]/(pets)/layout";
 import PetsLoading from "./t/[tripId]/(pets)/loading";
-import SummaryLayout from "./t/[tripId]/(summary)/layout";
-import SummaryLoading from "./t/[tripId]/(summary)/loading";
 import BookingsLoading from "./t/[tripId]/(tickets)/bookings/loading";
 import TicketsLayout from "./t/[tripId]/(tickets)/layout";
 import TodosLayout from "./t/[tripId]/(todos)/layout";
@@ -80,7 +78,6 @@ export default function Loading() {
           packing: inFrame(PackingLayout, PackingLoading),
           pets: inFrame(PetsLayout, PetsLoading),
           schedule: inFrame(CalendarLayout, CalendarLoading),
-          summary: inFrame(SummaryLayout, SummaryLoading),
           todos: inFrame(TodosLayout, TodosLoading),
         }}
         pages={inFrame(PagesLayout, PagesLoading)}

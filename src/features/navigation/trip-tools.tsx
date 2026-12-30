@@ -11,18 +11,16 @@ import {
 } from "@/features/schedule/view-button";
 import { ViewPicture } from "@/features/schedule/view-pictures";
 import { daysBetween } from "@/lib/dates";
+import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import bookings from "./looks/bookings.webp";
 import calendar from "./looks/calendar.webp";
 import map from "./looks/map.webp";
 import path from "./looks/path.webp";
-import summary from "./looks/summary.webp";
-import { KeepPage, KeepPlace, pickLook, useTripPlace } from "./trip-place";
+import { KeepBookings, KeepPlace, pickLook, useTripPlace } from "./trip-place";
 import {
   type Days,
-  isPageView,
   type Look,
-  PAGE_VIEWS,
   type TripSpan,
   tripHref,
   VIEWS,
@@ -31,7 +29,6 @@ import {
 } from "./trip-views";
 
 const PAGES: Record<View, StaticImageData> = {
-  summary,
   path,
   calendar,
   map,
@@ -39,8 +36,8 @@ const PAGES: Record<View, StaticImageData> = {
 };
 
 /**
- * The view button of Trip: Summary, Path, Calendar, Map and Bookings, and under
- * them what else the one you are in can change.
+ * The view button of Trip: Path, Calendar, Map and Bookings, and under them
+ * what else the one you are in can change.
  */
 export function TripTools({
   spaceKey,
@@ -63,8 +60,8 @@ export function TripTools({
 }) {
   const place = useTripPlace(tripId);
   const hrefOf = (view: View) =>
-    isPageView(view)
-      ? PAGE_VIEWS[view](spaceKey, tripId)
+    view === "bookings"
+      ? routes.bookings(spaceKey, tripId)
       : tripHref(spaceKey, tripId, { ...(place ?? { days }), look: view });
   // Bookings says so in the strip itself: "Food only".
   const only =
@@ -73,8 +70,8 @@ export function TripTools({
       : kinds?.choices.slice(1).find(({ value }) => value === kinds.current);
   return (
     <>
-      {look && isPageView(look) && <KeepPage tripId={tripId} page={look} />}
-      {look && !isPageView(look) && (
+      {look === "bookings" && <KeepBookings tripId={tripId} />}
+      {look && look !== "bookings" && (
         <Suspense fallback={null}>
           <KeepPlace tripId={tripId} look={look} days={days} />
         </Suspense>
@@ -90,7 +87,7 @@ export function TripTools({
           page: <Image src={PAGES[view]} alt="" unoptimized />,
           href: hrefOf(view),
           push: true,
-          onPick: isPageView(view) ? undefined : () => pickLook(view),
+          onPick: view === "bookings" ? undefined : () => pickLook(view),
         }))}
       >
         {kinds && <ViewKinds {...kinds} />}

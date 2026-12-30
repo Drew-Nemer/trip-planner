@@ -45,7 +45,6 @@ const TRIP_PAGES = [
   routes.outfits,
   routes.packing,
   routes.todos,
-  routes.summary,
   routes.bookings,
   routes.leaving,
   routes.pets,

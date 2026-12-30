@@ -179,14 +179,7 @@ describe("isTripView", () => {
     isTripView(`/s/key/t/trip${path}`, "key", "trip");
 
   it("knows every look", () => {
-    for (const path of [
-      "",
-      "/schedule",
-      "/board",
-      "/map",
-      "/bookings",
-      "/summary",
-    ]) {
+    for (const path of ["", "/schedule", "/board", "/map", "/bookings"]) {
       expect(at(path)).toBe(true);
     }
   });
