@@ -2,6 +2,8 @@
    panels about one thing. Doubled, because that style is a page-wide one. */
 dialog.panel.panel {
   border-radius: 26px;
+  /* Clear of the title, which stays while someone types. */
+  scroll-padding: 4.25rem 0 1rem;
   /* A notice stands above the sheet, never over what was just changed. */
   --tray: calc(
     var(--panel-height, 0px) +
@@ -9,6 +11,17 @@ dialog.panel.panel {
     env(safe-area-inset-bottom) -
     var(--frame-bottom)
   );
+}
+/* The title and the cross, while a phone's keyboard is up. */
+.stays {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: -0.875rem -0.875rem 0;
+  padding: 0.875rem 0.875rem 0;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 /* The menu behind the three dots can be longer than the sheet is tall. */
 dialog.panel.panel:has([data-slot="dropdown-menu-content"]) {
