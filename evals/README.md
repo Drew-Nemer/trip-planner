@@ -9,7 +9,8 @@ npm run eval                                 # the fixed rules, on this computer
 ANSWERS=preview-1,preview-2 npm run eval     # and the AI, from kept answers
 REPORT=report.md FULL=1 npm run eval         # into a file, with what came out
 EVAL_SRC=/path/to/other/src npm run eval     # another version of the app
-SET=fresh npm run eval                       # the second set of sentences
+SET=fresh npm run eval                       # the second set, SET=third the third
+SET=surprise npm run eval                    # things nobody planned for
 ```
 
 The checks on GitHub don't run it: a low score is something to work on, not a
@@ -31,8 +32,15 @@ broken build.
 
 - `telling/fresh-cases.ts` is a second set of 33, written after the reader had been
   repaired for the kinds of mistakes the first set showed. Its writer hears the
-  score and the kinds of mistakes, never the sentences. The two sets are never
-  added up.
+  score and the kinds of mistakes, never the sentences. The sets are never added
+  up.
+- `telling/third-cases.ts` is a third set of 35, for the repairs that came after.
+- `telling/surprise-cases.ts` holds 20 sentences about things nobody planned for:
+  bought on the trip, gifts, odd things to pack, brands that don't exist, hair,
+  skin and makeup. Here right means: every thing comes out, with its words, as a
+  thing. "Everything else" is always a fitting place for it, a wrong drawer is
+  not, and a plan with an hour nobody said isn't either. One more mark belongs to
+  this set: no thing is lost or turned into something else without a word (100%).
 
 ## Fetching answers of the AI
 
@@ -65,6 +73,23 @@ of 33:
 | 77aedb4, two runs | 13 | 20 and 20 | 21 and 21 |
 | c973997, two runs | 14 | 21 and 20 | 24 and 23 |
 
+The third set, 80% would be 28 of 35:
+
+| | Rules alone | As in the app | The AI for every line |
+|---|---|---|---|
+| c973997, two runs | 16 | 25 and 25 | 28 and 28 |
+
+The surprises, 80% would be 16 of 20. The same line can also be typed on the
+packing screen, where a line is things to pack:
+
+| | Rules alone | As in the app | On the packing screen | The AI for every line |
+|---|---|---|---|---|
+| ef89237, two runs | 9 | 14 and 13 | 13 and 12 | 16 and 14 |
+
+Of 40 things in them, 5 and 6 were lost or turned into something else without a
+word, on the packing screen 8 and 9. Brands nobody knows were kept as said in
+both runs.
+
 So the mark is met on the sentences whose kinds of mistakes were repaired, and
 missed on new ones. That gap is the reason for the second set.
 
@@ -87,6 +112,6 @@ After the second set was scored, its kinds of mistakes went to the reader's
 writer too, and with them the wording of one sentence, `last-day`. The next score
 needs that one replaced and some new ones.
 
-The hour a stay is left (`draft.out`) isn't kept in the answers so far and isn't
-scored. Asked again three times each, two stays had it right every time, and
+The hour a stay is left (`draft.out`) is scored in the third set only; the first
+answers were kept without it. Asked again three times each, two stays had it right every time, and
 "check out by 11" in a longer sentence lost it every time.
