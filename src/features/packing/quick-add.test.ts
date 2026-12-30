@@ -272,6 +272,11 @@ describe("a line that was dictated without a pause", () => {
       ["Bathing suit for the hot tub", "Flip flops"],
     ],
     ["snacks for the bus gum", ["Snacks for the bus", "Gum"]],
+    [
+      "dress with a full skirt black boots",
+      ["Dress with a full skirt", "Black boots"],
+    ],
+    ["sweater with a hood socks", ["Sweater with a hood", "Socks"]],
     ["strapless bra for the dress", ["Strapless bra for the dress"]],
     ["gift for my best friend Sam", ["Gift for my best friend Sam"]],
     [
