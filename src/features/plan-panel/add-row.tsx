@@ -101,14 +101,14 @@ export function AddRow({
       !activity.phone && {
         label: "Phone",
         icon: Phone,
-        to: () => onView("booking"),
+        to: () => onView("contact"),
       },
     isStay &&
       hasBooking &&
       !activity.url && {
         label: "Website",
         icon: Globe,
-        to: () => onView("booking"),
+        to: () => onView("contact"),
       },
     { label: "Picture", icon: Camera, to: () => onView("picture") },
     !knowsTheWay(activity) && {
