@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { isCalm } from "./flights";
+import { hold, RESTS_MS, trail } from "./held";
 import {
   EDGE_GUARD,
   HOLD_MS,
@@ -9,11 +10,6 @@ import {
   pageSwipeDone,
   pageSwipeStart,
 } from "./logic";
-
-/** How long both take to come to rest once the finger lets go. */
-const RESTS_MS = 240;
-/** A finger's speed is that of its last moment, not of one jump of it. */
-const MOMENT_MS = 80;
 
 const FIELDS = "input, textarea, select, [contenteditable]";
 /** What a finger does something else with, by its nature or by its own word. */
@@ -102,47 +98,24 @@ function skipClick() {
   setTimeout(() => window.removeEventListener("click", skip, true), 300);
 }
 
-/**
- * Takes hold of something to move it sideways from where it stands, `base`.
- * Not by its `style`: the stylesheet has rules that ask after that, so the
- * browser would look through the whole page again at every step.
- */
-function hold(part: HTMLElement, base = 0) {
+/** Takes hold of something to move it sideways from where it stands, `base`. */
+function holdAcross(part: HTMLElement, base = 0) {
   const width = window.innerWidth;
-  const between = (from: number, to: number) => ({
-    transform: [from, to].map((dx) => `translate3d(${base + dx}px, 0, 0)`),
+  const lies = (dx: number) => ({
+    transform: `translate3d(${base + dx}px, 0, 0)`,
   });
-  let move = part.animate(between(-width, width), {
-    duration: 2 * width,
-    fill: "both",
-  });
-  move.pause();
-  return {
-    to(dx: number) {
-      move.currentTime = dx + width;
-    },
-    rest(from: number, to: number) {
-      const held = move;
-      move = part.animate(between(from, to), {
-        duration: RESTS_MS,
-        easing: "cubic-bezier(0.2, 0.8, 0.25, 1)",
-        fill: "both",
-      });
-      held.cancel();
-    },
-    letGo: () => move.cancel(),
-  };
+  return hold(part, lies, [-width, width]);
 }
 
 /** The sections on the screen in the hand, with the next ones beside them. */
 function takeHold(page: HTMLElement, sections: HTMLElement[]) {
   const leaving = sections
     .filter((each) => isOnScreen(each.getBoundingClientRect()))
-    .map((each) => hold(each));
+    .map((each) => holdAcross(each));
   let coming: {
     side: number;
     picture: HTMLElement;
-    held: ReturnType<typeof hold>;
+    held: ReturnType<typeof holdAcross>;
   } | null = null;
   const all = () => (coming ? [...leaving, coming.held] : leaving);
   return {
@@ -155,7 +128,7 @@ function takeHold(page: HTMLElement, sections: HTMLElement[]) {
         if (next) {
           const picture = pictureAt(next, sections);
           page.append(picture);
-          const held = hold(picture, side * window.innerWidth);
+          const held = holdAcross(picture, side * window.innerWidth);
           coming = { side, picture, held };
         }
       }
@@ -228,8 +201,8 @@ function watchPage(
     /** Null while nobody knows yet, or with reduced motion. */
     let held: Held | null = null;
     let isSwiping = false;
-    /** Where the finger was in the last moment, oldest first. */
-    let trail = [{ x: from.x, at: from.at }];
+    const steps = trail();
+    steps.add(from.x, from.at);
     let gone = 0;
     /** The furthest it has been to the side it is on now. */
     let most = 0;
@@ -262,8 +235,7 @@ function watchPage(
           land?.();
           if (!isCalm()) held = takeHold(page, latest.current.all());
         }
-        const now = { x: moved.clientX, at: moved.timeStamp };
-        trail = [...trail.filter(({ at }) => now.at - at < MOMENT_MS), now];
+        steps.add(moved.clientX, moved.timeStamp);
         if (dx * most <= 0 || Math.abs(dx) > Math.abs(most)) most = dx;
         const next = beside(dx);
         gone = pageGoes(dx, window.innerWidth, next !== undefined);
@@ -275,11 +247,7 @@ function watchPage(
       "pointerup",
       (up) => {
         if (up.pointerId !== event.pointerId) return;
-        // Held still at the end, it has no speed left.
-        const start = trail.find(({ at }) => up.timeStamp - at < MOMENT_MS);
-        const speed = start
-          ? (up.clientX - start.x) / Math.max(up.timeStamp - start.at, 1)
-          : 0;
+        const speed = steps.speed(up.clientX, up.timeStamp);
         const dx = up.clientX - from.x;
         end(pageSwipeDone({ dx, most, speed }, window.innerWidth));
       },
