@@ -64,6 +64,8 @@ const JUST_NOW = { packed_at: null, home_at: null };
 type Notice = {
   text: string;
   undo?: () => void;
+  /** The one thing it is about, which can be changed from here. */
+  about?: string;
   /** What was ticked just now, for the next tap to be added to. */
   ticked?: Ticked;
 };
@@ -130,8 +132,14 @@ type Selection = {
   move: (ids: string[], to: Destination, packed?: boolean) => void;
   /** Inside a transition: shows changes until what they wait for is saved. */
   show: (changes: Changes) => void;
-  /** Says something in the notice at the foot, and can offer to undo it. */
-  say: (text: string, undo?: () => Promise<unknown>) => void;
+  /**
+   * Says something in the notice at the foot, and can offer to undo it, or to
+   * change the one thing it is about.
+   */
+  say: (text: string, undo?: () => Promise<unknown>, about?: string) => void;
+  /** The thing whose panel is open, from wherever it was opened. */
+  editing: string | null;
+  edit: (id: string | null) => void;
 };
 
 const SelectionContext = createContext<Selection | null>(null);
@@ -146,6 +154,8 @@ export function usePacking(): Selection {
 /** Moving things into a bag ticks them, unless this was switched off. */
 const PLAN_ONLY = "move-without-packing";
 const NOTICE_MS = 7000;
+const NOTICE_BUTTON =
+  "min-h-10 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25";
 /** Taps this close together are one thing done, with one Undo. */
 const IN_A_ROW_MS = 1200;
 /** A hold that never went anywhere is not a drop, even if a bag is under it. */
@@ -155,6 +165,8 @@ const things = (count: number) =>
 /** "Board game", or "3 things". */
 export const nameOf = (some: PackingItem[]) =>
   some.length === 1 ? some[0].name : things(some.length);
+const onlyOne = (some: PackingItem[]) =>
+  some.length === 1 ? some[0].id : undefined;
 const inBag = (bagId: string | null): Destination => ({
   bagId,
   newBag: null,
@@ -242,9 +254,11 @@ export function PackingSelection({
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
-  const say = useCallback<Selection["say"]>((text, undo) => {
+  const [editing, edit] = useState<string | null>(null);
+  const say = useCallback<Selection["say"]>((text, undo, about) => {
     setNotice({
       text,
+      about,
       undo:
         undo &&
         (() =>
@@ -305,6 +319,7 @@ export function PackingSelection({
         if (!(await saved(save))) return;
         setNotice({
           text,
+          about: onlyOne(some),
           undo: () =>
             startTransition(async () => {
               const before = some.map(placeOf);
@@ -348,6 +363,7 @@ export function PackingSelection({
             : packed
               ? `Packed ${things(all.length)}`
               : `Took ${things(all.length)} out`,
+          about: goesOn ? undefined : onlyOne(some),
           ticked: { ids: all, packed, at, putBack: back },
           undo: () => {
             if (all.length > 0) keepTick(all, !packed, leg);
@@ -406,6 +422,7 @@ export function PackingSelection({
         if (!onlyMoves) return tickThese(some, packed, text, putBack);
         setNotice({
           text,
+          about: onlyOne(some),
           undo: () => {
             putBack();
             setNotice({ text: "Put back" });
@@ -569,6 +586,8 @@ export function PackingSelection({
       move,
       show: showChanges,
       say,
+      editing,
+      edit,
     }),
     [
       spaceKey,
@@ -594,6 +613,7 @@ export function PackingSelection({
       move,
       showChanges,
       say,
+      editing,
     ],
   );
 
@@ -625,13 +645,28 @@ export function PackingSelection({
               )}
               {notice && (
                 <output
-                  className={`pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-3 rounded-full bg-foreground py-1.5 pl-4 text-sm font-medium text-background shadow-lg ${notice.undo ? "pr-1.5" : "pr-4"}`}
+                  className={`pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-1.5 rounded-3xl bg-foreground py-1.5 pl-4 text-sm font-medium text-background shadow-lg ${notice.undo ? "pr-1.5" : "pr-4"}`}
                 >
-                  <span className="min-w-0 truncate py-1.5">{notice.text}</span>
+                  {/* All that was made of a dictated line is worth reading. */}
+                  <span className="mr-1.5 line-clamp-4 min-w-0 py-1.5 leading-5 wrap-anywhere">
+                    {notice.text}
+                  </span>
+                  {notice.about && (
+                    <button
+                      type="button"
+                      className={NOTICE_BUTTON}
+                      onClick={() => {
+                        edit(notice.about ?? null);
+                        setNotice(null);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
                   {notice.undo && (
                     <button
                       type="button"
-                      className="min-h-9 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25"
+                      className={NOTICE_BUTTON}
                       onClick={() => {
                         const { undo } = notice;
                         setNotice(null);

@@ -804,6 +804,14 @@ html[data-keyboard] .sortLink {
   /* Clear of the line above what comes below. */
   margin-bottom: 0.75rem;
 }
+/* Whose things these are, on the quilt they lie on. */
+.whose {
+  margin: 0.5rem 0 0.875rem;
+  color: var(--foreground);
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-weight: 700;
+}
 .loose {
   position: relative;
   display: block;
@@ -845,6 +853,19 @@ html[data-keyboard] .sortLink {
   right: 0.625rem;
   bottom: calc(max(var(--frame-bottom), var(--keyboard, 0px)) + 0.625rem);
   left: 0.625rem;
+}
+/* Under the count and around the menu nothing can be tapped by a slip: a thumb
+   that misses a thing there would open another page. What lies on the quilt
+   fades out before it. */
+@media (width < 48rem) {
+  .foot::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: auto 0 0;
+    height: calc(var(--frame-bottom) + 6rem);
+    background: linear-gradient(transparent, #efe3cf 2.25rem);
+  }
 }
 .bed[data-foot="typing"] {
   padding-bottom: calc(var(--frame-bottom) + var(--shelf) + 1.5rem);

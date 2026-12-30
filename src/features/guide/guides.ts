@@ -847,8 +847,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "packing",
-        title: "Hold a thing to change it",
-        body: "Rest your finger on it and let go to change its name, bag or look. With a mouse, right-click it.",
+        title: "Tap Edit to change it",
+        body: "It stands beside Undo after a tap, for its name, bag or look. Resting your finger on the thing, or a right-click, opens the same.",
       },
     ],
   },

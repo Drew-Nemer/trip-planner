@@ -6,6 +6,7 @@ import { canWearFor } from "@/features/outfits/wardrobe/one-day";
 import { sortBags } from "@/features/packing/bags";
 import { listBags, listPackingItems } from "@/features/packing/queries";
 import { readTripFacts } from "@/features/packing/suggest/read";
+import { getMe } from "@/features/spaces/me";
 import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
@@ -21,7 +22,7 @@ export async function AddPanelFor({
   spaceKey: string;
   tripId: string;
 }) {
-  const [trip, plans, links, people, bags, items, now, space] =
+  const [trip, plans, links, people, bags, items, now, space, me] =
     await Promise.all([
       getTrip(spaceKey, tripId),
       listActivities(spaceKey, tripId),
@@ -31,6 +32,7 @@ export async function AddPanelFor({
       listPackingItems(spaceKey, tripId),
       visitorNow(),
       getSpace(spaceKey),
+      getMe(spaceKey),
     ]);
   const dressed = new Set(links.activities.map((link) => link.activity_id));
   return (
@@ -53,7 +55,12 @@ export async function AddPanelFor({
         (plan) => plan.location !== null || plan.category === "lodging",
       )}
       home={space.home ?? null}
-      people={people.map(({ id, name, sex }) => ({ id, name, sex }))}
+      people={people.map(({ id, name, sex }) => ({
+        id,
+        name,
+        sex,
+        isMe: id === me?.id,
+      }))}
       bags={sortBags(bags.onTrip, people).map(
         ({ id, name, kind, person_id, inside }) => ({
           id,

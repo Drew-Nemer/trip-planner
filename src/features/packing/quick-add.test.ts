@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { guessCategory } from "./categories";
+import { KITS } from "./kits";
 import { lastThing } from "./last-thing";
 import { parseQuickAdd } from "./quick-add";
+import { STARTERS } from "./starters";
+import { PACKING_KINDS } from "./words";
 
 describe("parseQuickAdd", () => {
   it.each([
@@ -9,6 +12,13 @@ describe("parseQuickAdd", () => {
     ["2 pairs of socks", "Socks", 2],
     ["a pair of jeans", "Jeans", 1],
     ["socks x4", "Socks", 4],
+    ["my two sweaters", "Sweaters", 2],
+    ["two of my black dresses", "Black dresses", 2],
+    ["a couple of books", "Books", 2],
+    ["the black boots", "Black boots", 1],
+    ["The North Face jacket", "The North Face jacket", 1],
+    ["one piece swimsuit", "One piece swimsuit", 1],
+    ["iPad", "iPad", 1],
   ])("reads %s", (typed, name, quantity) => {
     expect(parseQuickAdd(typed)).toEqual([{ name, quantity }]);
   });
@@ -96,5 +106,98 @@ describe('"and" on a typed line', () => {
     ["socks and ", "socks, ", ""],
   ])("completes the last thing of %s", (line, before, typed) => {
     expect(lastThing(line)).toEqual({ before, typed });
+  });
+});
+
+/** What was made of a line, as in "Socks ×3". */
+const made = (line: string) =>
+  parseQuickAdd(line).map(({ name, quantity }) =>
+    quantity > 1 ? `${name} ×${quantity}` : name,
+  );
+
+describe("a line that was dictated without a pause", () => {
+  it.each([
+    [
+      "three pairs of wool socks two sweaters my black boots and a hairdryer",
+      ["Wool socks ×3", "Sweaters ×2", "Black boots", "Hairdryer"],
+    ],
+    [
+      "I need to bring my black boots two sweaters and also a phone charger",
+      ["Black boots", "Sweaters ×2", "Phone charger"],
+    ],
+    [
+      "Okay so I want to pack my red dress the black heels and some tights",
+      ["Red dress", "Black heels", "Tights"],
+    ],
+    [
+      "Three pairs of socks. Two sweaters. My black boots.",
+      ["Socks ×3", "Sweaters ×2", "Black boots"],
+    ],
+    [
+      "3 pairs of wool socks 2 sweaters 1 black dress",
+      ["Wool socks ×3", "Sweaters ×2", "Black dress"],
+    ],
+    [
+      "toothbrush toothpaste shampoo hairbrush phone charger passport",
+      [
+        "Toothbrush",
+        "Toothpaste",
+        "Shampoo",
+        "Hairbrush",
+        "Phone charger",
+        "Passport",
+      ],
+    ],
+    [
+      "ski jacket ski pants goggles gloves hat scarf",
+      ["Ski jacket", "Ski pants", "Goggles", "Gloves", "Hat", "Scarf"],
+    ],
+    ["wool socks black boots", ["Wool socks", "Black boots"]],
+    ["socks makeup bag", ["Socks", "Makeup bag"]],
+    ["socks x2 shirts x3", ["Socks ×2", "Shirts ×3"]],
+    ["my boots size 8 two hats", ["Boots size 8", "Hats ×2"]],
+    ["book for the plane and some snacks", ["Book for the plane", "Snacks"]],
+    ["don't forget my medication", ["Medication"]],
+    ["my vitamins my iPad", ["Vitamins", "iPad"]],
+  ])("hears %s", (line, things) => {
+    expect(made(line)).toEqual(things);
+  });
+
+  it.each([
+    "Ski boot bag",
+    "Sunglasses hard case",
+    "Jeans jacket",
+    "iPhone 15 charger",
+    "Tylenol 200 mg",
+    "Wine 2 bottles",
+    "Dr. Martens",
+    "Pack of gum",
+    "Plus size jeans",
+    "Get well card",
+    "Gifts for my mom and my dad",
+    "A red and a blue sweater",
+  ])("leaves %s as one", (line) => {
+    expect(parseQuickAdd(line)).toHaveLength(1);
+  });
+
+  it("leaves every name the app offers as it is", () => {
+    const names = [
+      ...PACKING_KINDS.flatMap(({ offer }) => offer),
+      ...KITS.flatMap(({ rules }) => rules.map(({ name }) => name)),
+      ...STARTERS.flatMap(({ items }) => items.map(({ name }) => name)),
+    ];
+    expect(names.flatMap((name) => made(name))).toEqual(names);
+  });
+
+  it("reads its own names back the same", () => {
+    const once = made("I need two dresses my boots and some hand cream");
+    expect(made(once.join(", "))).toEqual(once);
+  });
+
+  it("completes only the last thing", () => {
+    expect(lastThing("two sweaters my black boots 3 sho")).toEqual({
+      before: "two sweaters, my black boots, 3 ",
+      typed: "sho",
+    });
   });
 });
