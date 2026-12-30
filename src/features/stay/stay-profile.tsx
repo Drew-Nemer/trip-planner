@@ -67,6 +67,7 @@ export function StayProfile({
   settled,
   act,
   onView,
+  children,
 }: {
   plan: OpenablePlan;
   trip: TripFacts;
@@ -75,6 +76,8 @@ export function StayProfile({
   settled: boolean;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
+  /** What every opened plan can do, right under its days. */
+  children?: ReactNode;
 }) {
   const stay = plan.activity;
   const { change, here } = useEdits();
@@ -176,6 +179,7 @@ export function StayProfile({
       }}
     >
       <Nights stay={stay} onView={settled ? undefined : go} />
+      {children}
       {isBooked ? (
         <PlanTicket
           // The number first: it is what the desk asks for.
@@ -330,7 +334,7 @@ function Nights({
 }) {
   const nights = stay.end_day ? daysBetween(stay.day, stay.end_day) : null;
   return (
-    <div className="relative mt-3 grid grid-cols-2 rounded-[18px] bg-[#302c7c]/6">
+    <div className="relative mt-3 grid grid-cols-2 rounded-[18px] bg-[#eeedf6]">
       <End
         label="Check in"
         day={stay.day}
@@ -376,6 +380,11 @@ function End({
       {time && (
         <span className="text-[15px] leading-5 font-bold tabular-nums">
           {formatTime(time)}
+        </span>
+      )}
+      {onOpen && (
+        <span className="mt-auto text-[14.5px] leading-6 font-extrabold text-[#302c7c]">
+          Change
         </span>
       )}
     </>
