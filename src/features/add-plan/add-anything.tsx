@@ -17,8 +17,13 @@ const ADDS_ON = {
  */
 export function AddAnything({
   page,
+  isOneDay = false,
   ...on
-}: { page: keyof typeof ADDS_ON } & Omit<Start, "adds" | "gap">) {
+}: {
+  page: keyof typeof ADDS_ON;
+  /** The screen is all about its day, so that day is meant. */
+  isOneDay?: boolean;
+} & Omit<Start, "adds" | "gap" | "isInView">) {
   const start = useStartAdding();
   return (
     <span
@@ -36,7 +41,9 @@ export function AddAnything({
       <PlusButton
         label="Add"
         aria-haspopup="dialog"
-        onClick={() => start({ ...on, adds: ADDS_ON[page] })}
+        onClick={() =>
+          start({ ...on, adds: ADDS_ON[page], isInView: !isOneDay })
+        }
       />
     </span>
   );

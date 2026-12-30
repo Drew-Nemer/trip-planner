@@ -16,6 +16,8 @@ export type Start = {
   adds?: Adds;
   /** Null for an idea that has no day yet. */
   day?: string | null;
+  /** It is only the day in view, and nobody tapped it. */
+  isInView?: boolean;
   /** The free time that was tapped. */
   gap?: Gap;
   /** The kind of plan it will be, unless the words say another. */

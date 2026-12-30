@@ -5,7 +5,10 @@
 import { describe, expect, it } from "vitest";
 import { readDraft } from "@/features/add-plan/draft";
 import { whenWords } from "@/features/add-plan/words";
-import { readTold } from "./by-rules";
+import { leavesDayOpen, readTold } from "./by-rules";
+import { answered, asksDay, rowsOf, stepOf } from "./rows";
+import { facts } from "./test-trip";
+import { workOut } from "./work-out";
 
 const [FRI, SAT, SUN] = ["2027-01-01", "2027-01-02", "2027-01-03"];
 const around = { days: [FRI, SAT, SUN], near: FRI, today: null };
@@ -181,5 +184,38 @@ describe("a long sentence about one plan", () => {
     ],
   ])("%s", (said, expected) => {
     expect(plans(said)).toEqual(expected);
+  });
+});
+
+describe("which day several plans are on", () => {
+  it.each([
+    ["Breakfast at 9 ski at 10 lunch at 12:30", true],
+    ["Friday drive up Saturday ski", false],
+    ["Breakfast at 9 lunch at 12:30 and dinner at 7 on Saturday", false],
+    ["Move dinner to 8 and cancel the spa", false],
+  ])("%s", (said, isOpen) => {
+    expect(leavesDayOpen(said, around)).toBe(isOpen);
+  });
+
+  it("asks when breakfast is told after dinner, once for all after it", () => {
+    const all = facts();
+    const { heard } = workOut(
+      readTold(
+        "Party at 9 PM. Wake up at 7 and get coffee. Yoga at 10. Museum at 3",
+        all.around,
+      ),
+      all,
+    );
+    const rows = rowsOf(heard);
+    expect(rows.map(asksDay)).toEqual([false, true, true, true]);
+    const daysOf = (now: typeof rows) =>
+      now.map((row) => {
+        const step = stepOf(row);
+        return step?.do === "plan" ? step.draft.day : null;
+      });
+    const [day] = daysOf(rows);
+    const next = all.around.days[all.around.days.indexOf(day ?? "") + 1];
+    expect(daysOf(answered(rows, 1, 0))).toEqual([day, next, next, next]);
+    expect(daysOf(answered(rows, 1, 1))).toEqual([day, day, day, day]);
   });
 });

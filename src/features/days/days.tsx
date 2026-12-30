@@ -733,7 +733,7 @@ export function Days({
             </TripTools>
           }
           zoom={{ spaceKey, trip, look: "path", days: 1, onPick: onZoom }}
-          add={<AddAnything page="trip" day={day} />}
+          add={<AddAnything page="trip" day={day} isOneDay />}
         />
       )}
     </div>
