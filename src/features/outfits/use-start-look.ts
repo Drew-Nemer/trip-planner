@@ -5,7 +5,7 @@ import { useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import { routes } from "@/lib/routes";
 import type { OutfitFor } from "./actions";
-import { goesWhenLeft } from "./pick-look/leave-look";
+import { goesUnlessDressed } from "./pick-look/leave-look";
 import { startLook } from "./start-look";
 
 /**
@@ -37,7 +37,7 @@ export function useStartLook({
         started = await startLook(spaceKey, tripId, wornFor, who);
       });
       if (!isSaved) return;
-      goesWhenLeft(spaceKey, started);
+      goesUnlessDressed(spaceKey, started);
       onStarted?.();
       const stage = routes.outfit(spaceKey, tripId, started);
       if (replace) router.replace(stage);
