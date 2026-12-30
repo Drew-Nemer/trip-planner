@@ -657,14 +657,17 @@ function Front({
             className="press mt-3 block w-full cursor-pointer rounded-[18px] bg-(--under-times) px-3.5 pt-2.5 pb-3 text-left [--under-times:#eeedf6] hover:[--under-times:#e6e4f1]"
             onClick={() => onView("when")}
           >
-            <span className="flex items-center gap-2.5" aria-hidden>
-              <span className="min-w-0 flex-1 text-[16.5px] leading-[22px] font-extrabold">
+            <span
+              className="flex flex-wrap items-center justify-between gap-x-2.5"
+              aria-hidden
+            >
+              <span className="text-[16.5px] leading-[22px] font-extrabold">
                 {activity.end_day
                   ? formatDays(activity.day, activity.end_day)
                   : `${day}, ${formatMonthDay(activity.day)}`}
               </span>
               <span className="text-[14.5px] font-extrabold text-[#302c7c]">
-                Change
+                Change day or time
               </span>
             </span>
             {stops.length > 0 ? (

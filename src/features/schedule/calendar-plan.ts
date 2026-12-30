@@ -30,6 +30,8 @@ export type CalendarPlan = {
   hasEnd: boolean;
   /** Where it stands in the day without an hour: "in the afternoon". */
   place: number | null;
+  /** The same in a word: "Afternoon". */
+  part: string | null;
   /** A point in the day, drawn as one line: getting up, checking out. */
   isMoment: boolean;
   /** Checking in: it opens the door, it does not last. */

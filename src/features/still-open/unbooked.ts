@@ -1,11 +1,14 @@
+import type { Found } from "@/features/confirmations/again";
 import type { ReadPlan } from "@/features/confirmations/read";
 import { planKind } from "@/features/itinerary/kinds";
 import { toMinutes } from "@/features/itinerary/slots";
 import { isAboutStay } from "@/features/stay/fill";
 import type { Activity } from "@/lib/database.types";
+import { isGuess } from "./fill-plan";
 import { isGeneral, shareAWord } from "./names";
 
-type There = Pick<
+/** As much of a plan as it takes to tell whether a booking is for it. */
+export type There = Pick<
   Activity,
   | "id"
   | "title"
@@ -60,7 +63,7 @@ function isFor(plan: There, read: ReadPlan): boolean {
 }
 
 /** Not over or skipped, and nobody has put a number on it. */
-const isWaiting = ({ status, confirmation, on_shelf }: There) =>
+export const isWaiting = ({ status, confirmation, on_shelf }: There) =>
   confirmation === null &&
   !on_shelf &&
   status !== "done" &&
@@ -88,4 +91,60 @@ export function unbookedFor<Plan extends There>(
   // Two that fit just as well are for a person to tell apart.
   const isClear = !second || apartBy(first, read) < apartBy(second, read);
   return first && isClear ? first : null;
+}
+
+const MEALS: [name: RegExp, from: number, until: number][] = [
+  [/\b(?:breakfast|brunch)\b/i, 0, 11 * 60],
+  [/\b(?:brunch|lunch)\b/i, 11 * 60, 16 * 60],
+  [/\b(?:dinner|supper)\b/i, 16 * 60, 24 * 60],
+];
+
+const NO_MEAL = /\b(?:drinks?|cocktails?|nightcap|coffee|tea)\b/i;
+
+/** Which meals it can be, by its name or else by its hour. */
+function mealsOf(title: string, at: number | null) {
+  const named = MEALS.filter(([name]) => name.test(title));
+  if (named.length > 0 || at === null || NO_MEAL.test(title)) return named;
+  return MEALS.filter(([, from, until]) => from <= at && at < until);
+}
+const startOf = ({ start_time }: Pick<There, "start_time">) =>
+  start_time === null ? null : toMinutes(start_time);
+
+/**
+ * The one meal of that day without a table, when this is a table somewhere
+ * else, or at quite another hour. Only a person knows whether it is that
+ * dinner or a second one, so this is for a question and never for a save.
+ */
+export function maybeFor<Plan extends There>(
+  plans: Plan[],
+  read: ReadPlan,
+): Plan | null {
+  if (read.category !== "food" || unbookedFor(plans, read)) return null;
+  const meals = mealsOf(read.title, startOf(read));
+  const [only, second] = plans.filter(
+    (plan) =>
+      plan.category === "food" &&
+      plan.day === read.day &&
+      !plan.on_shelf &&
+      isGuess(plan) &&
+      mealsOf(plan.title, startOf(plan) ?? plan.place_at).some((meal) =>
+        meals.includes(meal),
+      ),
+  );
+  return only && !second ? only : null;
+}
+
+/** The booking, with the plan it goes onto, or the one to ask about. */
+export function withItsPlan(
+  plans: There[],
+  read: ReadPlan,
+  wanted: string | null = null,
+): Found {
+  const fills = unbookedFor(plans, read, wanted)?.title;
+  const maybe = maybeFor(plans, read);
+  return {
+    ...read,
+    fills,
+    maybe: maybe ? { id: maybe.id, title: maybe.title } : undefined,
+  };
 }

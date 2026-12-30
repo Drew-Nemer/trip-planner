@@ -15,7 +15,7 @@ export type ItineraryDay = {
 export type Timed = Pick<Activity, "start_time" | "place_at" | "created_at">;
 
 /** Where a plan stands in its day, in minutes, or null for the end of it. */
-function standsAt(plan: Pick<Activity, "start_time" | "place_at">) {
+export function standsAt(plan: Pick<Activity, "start_time" | "place_at">) {
   if (!plan.start_time) return plan.place_at ?? null;
   const [hours, minutes] = plan.start_time.split(":").map(Number);
   return hours * 60 + minutes;
