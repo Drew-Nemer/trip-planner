@@ -211,4 +211,14 @@ describe("nothing named gets lost", () => {
       "Fudge > To take home, for Ann",
     ]);
   });
+
+  it("keeps every thing of a breath without commas", () => {
+    expect(
+      rows("I still need my sunscreen lip balm my hand cream and a robe"),
+    ).toEqual(
+      ["Sunscreen", "Lip balm", "Hand cream", "Robe"].map(
+        (name) => `${name} > To pack, for Ann`,
+      ),
+    );
+  });
 });
