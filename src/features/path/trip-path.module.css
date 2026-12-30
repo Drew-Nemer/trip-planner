@@ -130,22 +130,24 @@
   cursor: grabbing;
   transform: translateX(-50%) translateY(-7px) scale(1.12);
 }
-.turn {
+/* Other clothes come up softly. Never from a smaller size: Safari keeps a
+   drawing with a filter as large as it was at first, and stretches it. */
+.outfit {
   position: relative;
   display: block;
   height: 100%;
-  animation: turn 180ms ease-out;
+  animation: outfit 180ms ease-out;
 }
-.turn[data-still] {
+.outfit[data-still] {
   animation: none;
 }
-.turn > * {
+.outfit > * {
   width: auto;
   height: 100%;
 }
-@keyframes turn {
+@keyframes outfit {
   from {
-    transform: scaleX(0.05);
+    opacity: 0.25;
   }
 }
 
@@ -309,12 +311,12 @@
 /* Where the road leaves the picture: the next day it leads to. */
 .ahead {
   position: absolute;
-  top: calc(var(--skyline) - 2.375rem);
+  bottom: calc(100% + 0.5rem);
   left: 50%;
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  height: 2.5rem;
+  height: 2.25rem;
   padding: 0 0.875rem 0 0.625rem;
   transform: translateX(-50%);
   border-radius: 8px;
@@ -325,10 +327,6 @@
   font-size: 0.9375rem;
   font-weight: 700;
   cursor: pointer;
-}
-/* Under the line that says what is next, while there is one. */
-main:has([data-next-line]) .ahead {
-  top: max(calc(var(--skyline) - 2.375rem), calc(var(--frame-top) + 5rem));
 }
 /* A larger place to put a finger on. */
 .ahead::after {

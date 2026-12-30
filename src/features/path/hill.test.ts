@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Hill, see, under } from "./hill";
+import { type Hill, namedNext, see, under } from "./hill";
 
 const hill: Hill = { middle: 195, foot: 640, from: 300, ease: 420 };
 
@@ -36,5 +36,20 @@ describe("under", () => {
       expect(found.x).toBeCloseTo(spot.x, 3);
       expect(found.y).toBeCloseTo(spot.y, 3);
     }
+  });
+});
+
+describe("namedNext", () => {
+  const until = { read: 600, seen: 660 };
+
+  it("names the first day one cannot read yet", () => {
+    expect(namedNext([350, 500, 640, 800], until)).toBe(2);
+    expect(namedNext([350, 500, 700, 850], until)).toBe(2);
+  });
+
+  it("names none while the last day is in sight", () => {
+    expect(namedNext([350, 500, 640], until)).toBe(-1);
+    expect(namedNext([350, 500], until)).toBe(-1);
+    expect(namedNext([], until)).toBe(-1);
   });
 });

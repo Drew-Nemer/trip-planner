@@ -43,3 +43,17 @@ export function pathDays(
     return { day, place, stops: arrives ? leavingFirst(stops) : stops };
   });
 }
+
+/**
+ * The day one is looking at while they stand at `at`. Where the path opened,
+ * that is the day it opened on, also when nothing is planned on that day and
+ * they stand at the next plan.
+ */
+export function dayStoodOn(
+  stops: Stop[],
+  at: number,
+  opened: { at: number; on?: string },
+): string | undefined {
+  if (at === opened.at && opened.on) return opened.on;
+  return stops[Math.round(at)]?.day;
+}

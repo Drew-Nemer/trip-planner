@@ -373,6 +373,20 @@ export function openHeight(row: Pick<OpenRow, "at" | "until">): number {
   return Math.round(Math.min(132, 48 + minutes * 0.25));
 }
 
+/**
+ * The rows the day's sheet reaches behind: from its first plan to its last,
+ * with the lines that belong to them and the free time between. Before and
+ * after that is only sky, and an empty day has no sheet.
+ */
+export function sheetRows(
+  rows: Pick<SceneRow, "type">[],
+): { first: number; last: number } | null {
+  const isPlan = ({ type }: Pick<SceneRow, "type">) =>
+    type !== "open" && type !== "now";
+  const first = rows.findIndex(isPlan);
+  return first === -1 ? null : { first, last: rows.findLastIndex(isPlan) };
+}
+
 /** Whether open sky says how long it is and offers its plus. */
 export function saysFree(row: Pick<OpenRow, "at" | "until">): boolean {
   return row.until === null || row.until - row.at >= WORTH_SAYING;

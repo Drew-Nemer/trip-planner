@@ -915,6 +915,21 @@ dialog.sheet {
   backdrop-filter: blur(var(--glass-blur)) saturate(1.6);
   animation: plan-panel-in 180ms ease-out;
 }
+/* On a phone's keyboard while that is up, and no higher than what is in sight
+   above it: see `useAboveKeyboard`. */
+dialog.sheet[data-stays-on-keys] {
+  bottom: max(0px, var(--keyboard, 0px) - env(safe-area-inset-bottom));
+}
+@media (width < 64rem) {
+  dialog.sheet[data-stays-on-keys] {
+    max-height: calc(
+      var(--in-view, 100dvh) -
+      1.25rem -
+      env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+    );
+  }
+}
 /* The button that saves stays in reach at the foot of the panel, and is never
    half cut off, however long the form is. */
 dialog.sheet > div > form:last-child > fieldset > [data-foot] {
@@ -932,11 +947,28 @@ dialog.sheet > div > form:last-child > fieldset > [data-foot] {
 /* One plan, opened: a card between the bars on a phone, a panel down the
    right side of a computer, where the plans beside it stay in view. */
 dialog.plan-panel {
-  @apply mx-auto mt-auto mb-[calc(var(--frame-bottom)+0.625rem)] max-h-[calc(100dvh-var(--frame-bottom)-1.25rem-env(safe-area-inset-top))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-[28px] p-0 text-foreground md:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-[23.75rem];
+  @apply mx-auto mt-auto mb-[calc(var(--frame-bottom)+0.625rem)] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-[28px] p-0 text-foreground md:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-[23.75rem];
   background: #fbfcfd;
   box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
   scrollbar-width: none;
   animation: plan-panel-in 180ms ease-out;
+}
+/* While something is typed on a phone it stands on the keyboard, which covers
+   the bar below it, and is no higher than what is in sight: see
+   `useAboveKeyboard`. */
+@media (width < 64rem) {
+  dialog.plan-panel {
+    bottom: max(0px, var(--keyboard, 0px) - var(--frame-bottom));
+    max-height: min(
+      100dvh -
+      var(--frame-bottom) -
+      1.25rem -
+      env(safe-area-inset-top),
+      var(--in-view, 100dvh) -
+      1.25rem -
+      env(safe-area-inset-top)
+    );
+  }
 }
 @media (min-width: 64rem) {
   dialog.plan-panel::backdrop {

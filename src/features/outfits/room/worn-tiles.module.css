@@ -1,4 +1,4 @@
-/* `--room` is how high the column may be and `--count` how many tiles it has:
+/* Each tile has its name at its foot. `--room` is how high the column may be and `--count` how many tiles it has:
    they draw together, and shrink a little, before the last one is cut off. */
 .tiles {
   --step: clamp(50px, calc(var(--room) / var(--count)), var(--most, 72px));
@@ -6,10 +6,10 @@
   flex-direction: column;
   align-items: center;
   gap: calc(var(--step) * 0.22);
-  max-height: calc(var(--room) + 14px);
+  max-height: calc(var(--room) + 20px);
   overflow: hidden auto;
   /* Between the tiles, touches go to what is under the column. */
-  padding: 14px 12px 10px;
+  padding: 14px 12px 18px;
   pointer-events: none;
   scrollbar-width: none;
 }
@@ -21,12 +21,10 @@
 }
 .tiles .tile {
   --size: calc(var(--step) * 0.78);
+  /* Drawn together the tiles leave no room for a name, only for the picture. */
+  --word: clamp(0px, calc((var(--step) - 56px) * 99), 11.5px);
 }
 .tile > :first-child svg {
   width: calc(var(--size) - 10px);
   height: calc(var(--size) - 10px);
-}
-/* The bag beside her says how much is still to pack. */
-.tiles [data-side] {
-  display: none;
 }

@@ -36,7 +36,7 @@ export function WhoseLook({
         giveLook(spaceKey, outfitId, person.id),
       );
       if (!isGiven) return;
-      toast(`This look is for ${person.name}`, {
+      toast(`This outfit is for ${person.name}`, {
         action: {
           label: "Undo",
           onClick: () => undone(() => giveLook(spaceKey, outfitId, null)),
@@ -52,7 +52,7 @@ export function WhoseLook({
           : `${frost("button")} w-18 rounded-2xl px-1 pt-2 pb-1.5 text-center`
       }
     >
-      <legend className="sr-only">Whose look is it?</legend>
+      <legend className="sr-only">Whose outfit is it?</legend>
       <span
         aria-hidden
         className={

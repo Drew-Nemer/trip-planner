@@ -139,6 +139,8 @@ export default async function PackingPage({ params, searchParams }: Props) {
         leg={leg}
         readAt={readAt}
         items={items}
+        // Off until every count in the app leaves out what someone wears there.
+        worn={[]}
         gone={notComing(listed, leg)}
         bags={bags}
         more={saved.filter(({ id }) => !onTrip.some((one) => one.id === id))}

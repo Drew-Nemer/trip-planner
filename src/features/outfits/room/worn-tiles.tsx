@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
-import { PieceTile } from "@/components/kit/day";
+import { PieceTile, pieceLabel } from "@/components/kit/day";
 import { DragPiece } from "@/components/kit/motion";
 import { cn } from "@/lib/utils";
 import { hairName, stylingFor } from "../croquis/croquis";
@@ -10,6 +10,7 @@ import { CroquisFigure } from "../croquis/croquis-figure";
 import { PiecePicture } from "../croquis/piece-picture";
 import { tileKind } from "../worn-pieces";
 import { useRoom } from "./dressing";
+import { kindNames } from "./names";
 import styles from "./worn-tiles.module.css";
 
 /** From head to toe, the way she looks in the mirror. */
@@ -28,8 +29,8 @@ const DOWN = [
 
 /**
  * Her hair and everything she has on, as a column of small pictures. A tap
- * opens the rail at that piece. A red ring is what is still to pack. Pulled
- * out sideways a piece can be let go on the bag, to pack it, or on the closet,
+ * opens the rail at that piece. A red ring and the suitcase of Packing are on
+ * what is still to pack. Pulled out sideways a piece can be let go on the bag, to pack it, or on the closet,
  * to take it off. Place it with `className` and tell it how high it may be
  * with `--room`: with many pieces on, the tiles draw together.
  */
@@ -47,6 +48,7 @@ export function WornTiles({
   const pieces = DOWN.flatMap((slot) =>
     room.wearing.filter((piece) => piece.slot === slot),
   );
+  const words = kindNames(pieces);
 
   return (
     <section
@@ -57,6 +59,7 @@ export function WornTiles({
       <PieceTile
         on={on}
         name={`Hair: ${hair}`}
+        word="Hair"
         chosen={room.atHair}
         onClick={room.openHair}
         className={styles.tile}
@@ -73,6 +76,8 @@ export function WornTiles({
       </PieceTile>
       {pieces.map((piece) => {
         const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
+        const packed = room.packed.includes(piece.id);
+        const label = pieceLabel(piece.name, packed);
         return (
           <DragPiece
             key={piece.id}
@@ -80,11 +85,8 @@ export function WornTiles({
             type={tileKind(piece.id)}
             axis="y"
             // Locked, all that is left to do with a piece is to pack it.
-            onTug={
-              room.locked && room.packed.includes(piece.id)
-                ? room.refuse
-                : undefined
-            }
+            onTug={room.locked && packed ? room.refuse : undefined}
+            aria-label={room.locked ? label : `${label}. Change it`}
             aria-pressed={piece.id === room.chosen?.id}
             onActivate={() => room.pick(piece.id)}
           >
@@ -92,7 +94,8 @@ export function WornTiles({
               <PieceTile
                 on={on}
                 name={piece.name}
-                packed={room.packed.includes(piece.id)}
+                word={words.get(piece.id)}
+                packed={packed}
                 chosen={piece.id === room.chosen?.id}
                 className={styles.tile}
               >

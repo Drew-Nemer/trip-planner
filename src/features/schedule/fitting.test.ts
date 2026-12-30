@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { fitHalf, fitName, fitPlan, linesOf, wordWidth } from "./fitting";
+import {
+  clockWays,
+  fitHalf,
+  fitMoment,
+  fitName,
+  fitPlan,
+  linesOf,
+  wordWidth,
+} from "./fitting";
 
 const sizes = {
   mark: 29,
@@ -53,13 +61,21 @@ describe("fitName", () => {
   });
 });
 
+describe("clockWays", () => {
+  it("can do without the half of the day only where minutes say it is a time", () => {
+    expect(clockWays(12 * 60 + 30)).toEqual(["12:30\u00a0pm", "12:30"]);
+    expect(clockWays(14 * 60)).toEqual(["2\u00a0pm"]);
+  });
+});
+
 describe("fitPlan", () => {
   const day = { width: 103, figures: 0, isShaded: false, sizes };
+  const at = (hour: number, minute = 0) => clockWays(hour * 60 + minute);
 
   it("has the picture beside the name while it is low", () => {
     expect(fitPlan("Lunch by the lake", { ...day, height: 40 })).toMatchObject({
       mark: "beside",
-      isTimed: false,
+      time: null,
       name: { size: 12.5, isWhole: true },
     });
   });
@@ -70,12 +86,54 @@ describe("fitPlan", () => {
     ).toMatchObject({ mark: null, name: { isWhole: true } });
   });
 
-  it("has the picture above, and the time once there is room for it", () => {
-    expect(fitPlan("Lunch", { ...day, height: 60 })).toMatchObject({
-      mark: "above",
-      isTimed: false,
+  it("writes the hour in front of the name while a plan is low", () => {
+    expect(
+      fitPlan("Slow brunch", { ...day, height: 41, clocks: at(10) }),
+    ).toMatchObject({
+      time: { words: "10\u00a0am", isAbove: false },
+      name: { isWhole: true },
     });
-    expect(fitPlan("Lunch", { ...day, height: 80 }).isTimed).toBe(true);
+  });
+
+  it("leaves the picture out before the hour", () => {
+    expect(
+      fitPlan("Mountain inn", { ...day, height: 32, clocks: at(15) }),
+    ).toMatchObject({ mark: null, time: { words: "3\u00a0pm" } });
+    expect(fitPlan("Mountain inn", { ...day, height: 32 })).toMatchObject({
+      mark: "beside",
+      time: null,
+    });
+  });
+
+  it("says the hour above the name once the picture is above it", () => {
+    expect(
+      fitPlan("Lunch", { ...day, height: 80, clocks: at(12, 30) }),
+    ).toMatchObject({
+      mark: "above",
+      time: { words: "12:30\u00a0pm", isAbove: true },
+    });
+  });
+
+  it("leaves out am or pm before a part of the name", () => {
+    const low = { ...day, width: 75, height: 32, clocks: at(10, 30) };
+    expect(fitPlan("Early morning", low)).toMatchObject({
+      time: { words: "10:30" },
+      name: { isWhole: true },
+    });
+  });
+
+  it("says the hour of every plan that has one, however long its name", () => {
+    const names = ["Spa", "Kunsthistorisches Museum with the children"];
+    for (const name of names) {
+      for (const height of [32, 41, 62, 84, 128]) {
+        for (const figures of [0, 1, 2]) {
+          const room = { ...day, height, figures, clocks: at(10, 15) };
+          expect(fitPlan(name, room).time).not.toBeNull();
+          const half = { ...room, width: 49 };
+          expect(fitHalf(name, half).time).not.toBeNull();
+        }
+      }
+    }
   });
 
   it("makes room for whoever stands there, until the words end above", () => {
@@ -91,15 +149,15 @@ describe("fitPlan", () => {
     const low = { ...day, height: 41, part: "Afternoon" };
     expect(fitPlan("Spa", low)).toMatchObject({
       mark: "beside",
-      isTimed: true,
+      time: { words: "Afternoon", isAbove: true },
     });
     // Next to her there is no room for its picture as well.
     expect(fitPlan("Spa", { ...low, figures: 1 })).toMatchObject({
       mark: null,
-      isTimed: true,
+      time: { words: "Afternoon" },
       hasFigure: true,
     });
-    expect(fitPlan("Spa", { ...low, part: null }).isTimed).toBe(false);
+    expect(fitPlan("Spa", { ...low, part: null }).time).toBeNull();
   });
 
   it("leaves that word out before it cuts a name", () => {
@@ -141,5 +199,41 @@ describe("fitHalf", () => {
     expect(
       fitHalf("Skiing", { ...half, height: 32, isMissing: true }),
     ).toMatchObject({ hasFigure: false, room: 0, name: { isBroken: false } });
+  });
+
+  it("says the hour above the name, or in front of it where it is low", () => {
+    const alone = { ...half, figures: 0 };
+    const clocks = clockWays(14 * 60);
+    expect(
+      fitHalf("Ski lesson", { ...alone, height: 84, clocks }),
+    ).toMatchObject({
+      mark: "above",
+      time: { words: "2\u00a0pm", isAbove: true },
+      name: { isWhole: true },
+    });
+    expect(
+      fitHalf("Ski lesson", { ...alone, height: 32, clocks }),
+    ).toMatchObject({ time: { isAbove: false }, name: { isWhole: true } });
+  });
+
+  it("leaves out am or pm where a half is too narrow for it", () => {
+    expect(
+      fitHalf("Drive home", {
+        ...half,
+        height: 200,
+        clocks: clockWays(12 * 60 + 30),
+      }).time,
+    ).toEqual({ words: "12:30", isAbove: true });
+  });
+});
+
+describe("fitMoment", () => {
+  const clocks = clockWays(17 * 60 + 45);
+
+  it("says the hour where it fits on the line, and else leaves it out", () => {
+    const at = (width: number) => fitMoment("Get ready", { width, clocks });
+    expect(at(300)).toBe("5:45\u00a0pm");
+    expect(at(90)).toBe("5:45");
+    expect(at(70)).toBeNull();
   });
 });

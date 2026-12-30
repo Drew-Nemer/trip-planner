@@ -38,9 +38,12 @@ import { MomentLine, PlanBlock } from "./plan-block";
 import { useDragPlan } from "./use-drag-plan";
 import { useWindowSize } from "./use-screen";
 
-/** The same measures as in the styles, for what is worked out here. */
+/**
+ * The same measures as in the styles, for what is worked out here. On a phone
+ * the shortest plan has room for three small lines: its hour and its name.
+ */
 const SIZES = {
-  phone: { gutter: 38, day: 107, head: 214, hour: 43, least: 32, figure: 62 },
+  phone: { gutter: 38, day: 107, head: 214, hour: 43, least: 39, figure: 62 },
   wide: { gutter: 58, day: 100, head: 251, hour: 34, least: 33, figure: 78 },
 };
 
@@ -457,7 +460,7 @@ export function Columns({
             {placed.map(({ lines, stands, folded }, at) => (
               <DayExtras
                 key={days[at].day}
-                {...{ lines, stands, folded, at, band, facts }}
+                {...{ lines, stands, folded, at, column, band, facts }}
                 day={days[at]}
                 stayTop={
                   Math.min(
@@ -583,6 +586,7 @@ function Column({
 function DayExtras({
   day,
   at,
+  column,
   band,
   lines,
   stands,
@@ -592,6 +596,8 @@ function DayExtras({
 }: Pick<ReturnType<typeof placeDay>, "lines" | "stands" | "folded"> & {
   day: CalendarDay;
   at: number;
+  /** How wide the columns are. */
+  column: number;
   band: number;
   stayTop: number;
   facts: CalendarFacts;
@@ -601,13 +607,14 @@ function DayExtras({
     ({ "--at": at, top: top + band }) as CSSProperties;
   return (
     <>
-      {lines.map(({ plan, top }) => (
+      {lines.map((line) => (
         <MomentLine
-          key={plan.key}
-          plan={plan}
-          top={top + band}
+          key={line.plan.key}
+          placed={{ ...line, top: line.top + band }}
           at={at}
-          isOver={whenIs(plan, now) === "over"}
+          column={column}
+          isPhone={facts.isPhone}
+          isOver={whenIs(line.plan, now) === "over"}
         />
       ))}
       {stands.map(({ stand, top }) => (

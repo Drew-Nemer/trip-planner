@@ -61,7 +61,7 @@ export function AddItem() {
   // Out of the way, so she can be seen wearing it.
   const close = () => panel.current?.closest("dialog")?.close();
   return (
-    <AddButton id={ID} title="Add an item">
+    <AddButton id={ID} title="Add an item" staysOnKeys>
       <div
         ref={(element) => {
           panel.current = element;
@@ -119,8 +119,8 @@ function InCloset({
   if (found.length === 0) return null;
   const names = shortNames(found);
   return (
-    <section aria-label="In her closet" className="mt-4">
-      <h3 className="text-sm font-bold">In her closet</h3>
+    <section aria-label="In the closet" className="mt-4">
+      <h3 className="text-sm font-bold">In the closet</h3>
       <ul className="-mx-1 mt-2 grid max-h-[46dvh] grid-cols-[repeat(auto-fill,minmax(74px,1fr))] gap-x-1 gap-y-3 overflow-y-auto px-1 py-1">
         {found.map((piece) => {
           const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);

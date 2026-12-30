@@ -24,7 +24,7 @@ import { PhoneRow, WebRow } from "@/features/plan-panel/contact-rows";
 import { CancelBy } from "@/features/plan-panel/edit-side";
 import { NoteText } from "@/features/plan-panel/note-text";
 import { EditRow, Go, inTwoLines } from "@/features/plan-panel/parts";
-import { PlanTicket } from "@/features/plan-panel/plan-ticket";
+import { TicketPicture } from "@/features/plan-panel/plan-rows";
 import {
   SavedText,
   type SavedTextHandle,
@@ -35,6 +35,7 @@ import type {
   TripFacts,
 } from "@/features/plan-panel/types";
 import { useEdits } from "@/features/plan-panel/use-plan-edits";
+import { knowsTheWay, WayRow } from "@/features/plan-panel/way-row";
 import { FillFrom } from "@/features/still-open/fill-from";
 import { fillPlan, saysOf } from "@/features/still-open/fill-plan";
 import type { Stamp } from "@/lib/clock";
@@ -65,19 +66,19 @@ export function StayProfile({
   trip,
   now,
   settled,
+  isLocked,
   act,
   onView,
-  children,
 }: {
   plan: OpenablePlan;
   trip: TripFacts;
   now: Stamp | null;
   /** It is behind them, or was skipped. */
   settled: boolean;
+  /** Its days wait for "Edit" before they can be changed. */
+  isLocked: boolean;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
-  /** What every opened plan can do, right under its days. */
-  children?: ReactNode;
 }) {
   const stay = plan.activity;
   const { change, here } = useEdits();
@@ -190,6 +191,12 @@ export function StayProfile({
     canCancel &&
       !stay.cancel_day &&
       !cancels && { label: "Free to cancel", onAdd: () => setCancels(true) },
+    !isLocked &&
+      !knowsTheWay(stay) && {
+        label: "Getting there",
+        onAdd: () => go("getting"),
+      },
+    !isLocked && { label: "Picture", onAdd: () => go("picture") },
   ].filter((one) => typeof one === "object");
 
   return (
@@ -204,20 +211,19 @@ export function StayProfile({
         }
       }}
     >
-      <Nights stay={stay} onView={settled ? undefined : go} />
-      {children}
+      <Nights stay={stay} onView={isLocked ? undefined : go} />
       {isBooked ? (
-        <PlanTicket
-          // The number first: it is what the desk asks for.
-          words={
-            stay.confirmation
-              ? { title: stay.confirmation, detail: "Booked" }
-              : { title: "Booked", detail: null }
-          }
-          toGet={false}
-          onOpen={() => type("confirmation")}
-          onHave={() => {}}
-        />
+        <ul className="mt-2">
+          <EditRow
+            first
+            picture={<TicketPicture />}
+            // The number first: it is what the desk asks for.
+            title={stay.confirmation ?? "Booked"}
+            detail={stay.confirmation && "Booked"}
+            label="Change the booking number"
+            onOpen={() => type("confirmation")}
+          />
+        </ul>
       ) : (
         open && (
           <NotBooked
@@ -244,10 +250,10 @@ export function StayProfile({
           )}
         </div>
       )}
-      <ul className="mt-2">
+      <ul className={isBooked ? "" : "mt-2"}>
         {stay.location && (
           <EditRow
-            first
+            first={!isBooked}
             icon={MapPin}
             title={place}
             detail={address}
@@ -291,6 +297,9 @@ export function StayProfile({
             title={stay.entry}
             onOpen={() => go("booking")}
           />
+        )}
+        {!isLocked && knowsTheWay(stay) && (
+          <WayRow plan={stay} onOpen={() => go("getting")} />
         )}
         {stay.cost !== null && (
           <li className="flex min-h-14 items-center gap-[13px] border-t border-[#111114]/10 text-[16.5px] font-bold">
