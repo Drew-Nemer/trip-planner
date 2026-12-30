@@ -1,7 +1,6 @@
-/* The pile of cards for what needs her. Its foot is right above the menu, and
-   everything on it is measured from there: a card with a long title grows up. */
+/* The cards for what needs her. Their foot stays where it is: a card with a
+   long title grows up. */
 .pile {
-  --edge: 13px;
   position: absolute;
   z-index: 7;
   right: 0;
@@ -46,32 +45,6 @@
 }
 .slot:nth-child(3) {
   display: none;
-}
-
-/* How many more there are, as edges behind the top one. */
-.edge {
-  position: absolute;
-  z-index: -1;
-  top: -8px;
-  right: var(--edge);
-  left: var(--edge);
-  display: none;
-  height: 3rem;
-  border-radius: 22px;
-  background: rgb(255 255 255 / 0.74);
-  box-shadow: 0 8px 18px -14px rgb(34 58 74 / 0.6);
-}
-.edge + .edge {
-  top: -16px;
-  right: calc(var(--edge) * 2);
-  left: calc(var(--edge) * 2);
-  background: rgb(255 255 255 / 0.58);
-}
-@media (max-width: 899.9px) {
-  .pile[data-pile="2"] > .edge:first-child,
-  .pile[data-pile="3"] > .edge {
-    display: block;
-  }
 }
 
 .tag {
@@ -197,6 +170,11 @@
   position: absolute;
   inset: -2px;
 }
+.notNow svg {
+  display: none;
+  width: 18px;
+  height: 18px;
+}
 .main {
   flex: 1;
   min-width: 0;
@@ -319,22 +297,88 @@
   }
 }
 
+/* ---- A phone: one slim card above the day's plans ------------------------- */
+
+@media (max-width: 899.9px) {
+  .pile {
+    bottom: calc(var(--frame-bottom) + var(--row) + 18px);
+    width: min(100% - 20px, 40rem);
+  }
+  .card {
+    --picture: 44px;
+    gap: 10px;
+    min-height: 72px;
+    padding: 8px 10px;
+    border-radius: 20px;
+  }
+  .picture {
+    border-radius: 12px;
+  }
+  .words:has(> .buttons:last-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: center;
+  }
+  .words > :is(.title, .line) {
+    grid-column: 1;
+  }
+  .words > .buttons {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    margin: 0;
+  }
+  .title {
+    font-size: 0.9375rem;
+    line-height: 1.125rem;
+  }
+  .line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+    white-space: normal;
+  }
+  /* What it is called is said to who can't see the cross. */
+  .notNow {
+    order: 1;
+    width: 36px;
+    padding: 0;
+    background: none;
+  }
+  .notNow span,
+  .main svg {
+    display: none;
+  }
+  .notNow svg {
+    display: block;
+  }
+  .notNow::after {
+    inset: -2px -4px;
+  }
+  .told {
+    font-size: 1.125rem;
+  }
+  .card[data-place] .words {
+    display: block;
+  }
+  .card[data-place] .title {
+    padding: 0 2.25rem 0 0;
+  }
+  .card[data-place] .words > .button {
+    top: -8px;
+    right: -4px;
+  }
+  .card[data-place] .buttons {
+    margin-top: 6px;
+  }
+}
 /* The zoom buttons stand at the right here, one above the other. */
 @media (max-width: 349px) {
   .pile {
     width: calc(100% - 74px);
     margin-left: 10px;
-  }
-}
-/* A short screen keeps more of the day in sight. */
-@media (max-height: 700px) and (max-width: 899px) {
-  .card {
-    --picture: 72px;
-    min-height: 98px;
-    padding: 11px;
-  }
-  .card .title {
-    -webkit-line-clamp: 1;
   }
 }
 
@@ -373,13 +417,15 @@
     display: none;
   }
 }
-@container (width < 330px) {
-  .card {
-    --picture: 60px;
-    gap: 10px;
-  }
-  .card .main svg {
-    display: none;
+@media (min-width: 900px) {
+  @container (width < 330px) {
+    .card {
+      --picture: 60px;
+      gap: 10px;
+    }
+    .card .main svg {
+      display: none;
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
