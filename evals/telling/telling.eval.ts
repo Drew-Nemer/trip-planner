@@ -3,6 +3,7 @@
  *
  *   npm run eval                         the rules alone, on this computer
  *   ANSWERS=<name> npm run eval          and the real AI, from answers/<name>.json
+ *   SET=fresh npm run eval               the second set of sentences
  *
  * See ../README.md for how the answers of the real app are fetched.
  */
@@ -17,12 +18,17 @@ import { asLine } from "@/features/telling/spoken";
 import type { Told } from "@/features/telling/steps";
 import { thing } from "@/features/telling/test-trip";
 import { workOut } from "@/features/telling/work-out";
-import { CASES, type Case, DAYS, GROUPS } from "./cases";
+import { type Case, DAYS, GROUPS } from "./cases";
+import { FRESH } from "./fresh-cases";
 import { GATES, type Gate } from "./gates";
 import { type Got, gotFrom, planGot } from "./outcome";
 import { type Mark, marksFor } from "./score";
 
 vi.mock("server-only", () => ({}));
+
+/** Two sets that never share a score. */
+const SET: Record<string, Case[]> =
+  process.env.SET === "fresh" ? FRESH : GROUPS;
 
 const ANN = { id: "ann", name: "Ann" };
 const PLANS = [
@@ -119,7 +125,7 @@ const WAYS: Way[] = [
   },
 ];
 /** Lines without an answer are left out, so that all ways are held to the same. */
-let scored = CASES;
+let scored = Object.values(SET).flat();
 for (const name of process.env.ANSWERS?.split(",") ?? []) {
   const file = new URL(`./answers/${name}.json`, import.meta.url);
   const kept: Kept = JSON.parse(readFileSync(file, "utf8"));
@@ -181,7 +187,7 @@ it("reads what it is told", async () => {
     `| Whole sentences right | ${WAYS.map((way) => way.name).join(" | ")} |`,
     `|---|${WAYS.map(() => "---").join("|")}|`,
   );
-  for (const [group, all] of Object.entries(GROUPS)) {
+  for (const [group, all] of Object.entries(SET)) {
     const cases = all.filter((one) => scored.includes(one));
     const cells = WAYS.map(({ name }) => {
       const right = cases.filter(({ id }) =>

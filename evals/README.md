@@ -9,6 +9,7 @@ npm run eval                                 # the fixed rules, on this computer
 ANSWERS=preview-1,preview-2 npm run eval     # and the AI, from kept answers
 REPORT=report.md FULL=1 npm run eval         # into a file, with what came out
 EVAL_SRC=/path/to/other/src npm run eval     # another version of the app
+SET=fresh npm run eval                       # the second set of sentences
 ```
 
 The checks on GitHub don't run it: a low score is something to work on, not a
@@ -27,6 +28,11 @@ broken build.
   dates go in, and neither does the link of a household.
 - Nobody tunes the reader on them. A fault gets a sister with other words in
   the reader's own tests, or the score stops meaning anything.
+
+- `telling/fresh-cases.ts` is a second set of 33, written after the reader had been
+  repaired for the kinds of mistakes the first set showed. Its writer hears the
+  score and the kinds of mistakes, never the sentences. The two sets are never
+  added up.
 
 ## Fetching answers of the AI
 

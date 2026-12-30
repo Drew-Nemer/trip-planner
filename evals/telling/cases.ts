@@ -59,8 +59,10 @@ export type Case = {
   keeps?: string[];
 };
 
-const plan = (name: RegExp, more: Omit<WantedPlan, "do" | "name"> = {}) =>
-  ({ do: "plan", name, ...more }) as const;
+export const plan = (
+  name: RegExp,
+  more: Omit<WantedPlan, "do" | "name"> = {},
+) => ({ do: "plan", name, ...more }) as const;
 
 /** One stretch of the day to a line, verb first. */
 const LINES: Case[] = [
@@ -467,4 +469,3 @@ export const GROUPS = {
   "Changes, packing, outfits, questions": REST,
   "Nothing should come of it": NOTHING,
 };
-export const CASES: Case[] = Object.values(GROUPS).flat();
