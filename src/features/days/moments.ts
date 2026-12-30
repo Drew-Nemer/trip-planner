@@ -1,5 +1,6 @@
 import { isOver, type Now, type Stop } from "@/features/board/stops";
 import { partOfDay } from "@/features/itinerary/loose-time";
+import { stampOf } from "@/features/itinerary/over";
 import type { On, Where } from "@/features/now/where";
 import { aheadOf, type DayFacts } from "@/features/now/where";
 import { arrivesAt } from "@/features/travel/arrival";
@@ -152,7 +153,9 @@ function whatToDo(
     const { next, step } = clockNow.where;
     if (next?.plan.id === plan.id) {
       if (step === "leave") return "Time to leave";
-      if (step === "on-the-way") return "On the way";
+      // In a taxi to the lodge, they are not on their way to dinner yet.
+      const isLater = next.leaveAt && stampOf(clockNow.now) < next.leaveAt;
+      if (step === "on-the-way" && !isLater) return "On the way";
       if (next.readyAt && step !== "get-ready") {
         return `Get ready from ${shortTimeOf(next.readyAt)}`;
       }
