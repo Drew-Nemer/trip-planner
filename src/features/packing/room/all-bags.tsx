@@ -66,7 +66,7 @@ export function AllBags({
     people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
 
   return (
-    <div className={styles.bed} data-foot={typing.open ? "typing" : "count"}>
+    <div className={styles.bed} data-foot={typing.open ? "typing" : "shelf"}>
       <RoomPicture bags />
       {bags.length > 0 && (
         <div className={styles.standing}>
