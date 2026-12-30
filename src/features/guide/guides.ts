@@ -857,7 +857,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Cross off, then add the rest",
-        body: "The X takes a thing out. The button at the bottom adds what most people bring in one go, and Undo takes it all back. Or tap things one by one.",
+        body: "The X takes a thing out. The button at the bottom adds all the rest at once, and Undo takes it back. Or tap things one by one.",
       },
     ],
   },

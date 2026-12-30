@@ -31,7 +31,7 @@ import {
   withInside,
 } from "../bags";
 import { IN_BAG, LEFT, SHELF } from "../drop";
-import { filterByWho, progress } from "../group";
+import { byWhatItIs, filterByWho, progress } from "../group";
 import { looksInBag, looksWearing } from "../looks";
 import { usePacking } from "../selection";
 import { isDraft, withAmount } from "../typing";
@@ -152,7 +152,7 @@ export function OpenBag({
   const [known] = useState(() => new Set(all.map((item) => item.id)));
   const newFirst = (some: PackingItem[]) => [
     ...some.filter((item) => !known.has(item.id)).reverse(),
-    ...some.filter((item) => known.has(item.id)),
+    ...some.filter((item) => known.has(item.id)).sort(byWhatItIs),
   ];
   const left = look
     ? all.filter((item) => look.missing.includes(item.id))
@@ -165,9 +165,9 @@ export function OpenBag({
   const goingHome = useTimeToPackHome();
   const loose = look
     ? []
-    : waitsFor(bag, items, bags).filter(
-        (item) => !pile || pile.kinds.includes(pileOf(item)),
-      );
+    : waitsFor(bag, items, bags)
+        .filter((item) => !pile || pile.kinds.includes(pileOf(item)))
+        .sort(byWhatItIs);
   // One that is ticked already is no more to pack. It only has no bag.
   const toPack = loose.filter((item) => !item.packed);
   // Only when it is in here do the others make way for what is typed.

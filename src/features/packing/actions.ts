@@ -463,29 +463,85 @@ const dropped = z
   .max(500);
 export type Dropped = z.infer<typeof dropped>;
 
+/** Of things that stay at home: which are ticked for the way there. */
+async function tickedForTheWay(
+  client: ReturnType<typeof db>,
+  ids: string[],
+): Promise<string[]> {
+  const items = unwrap(
+    await client
+      .from("packing_items")
+      .select("id, trip_id")
+      .in("id", ids)
+      .eq("packed", true)
+      .eq("home_only", false),
+  );
+  if (items.length === 0) return [];
+  const goingHome = unwrap(
+    await client
+      .from("trips")
+      .select("id")
+      .in("id", [...new Set(items.map(({ trip_id }) => trip_id))])
+      .not("repacking_since", "is", null),
+  ).map((trip) => trip.id);
+  return items
+    .filter(({ trip_id }) => !goingHome.includes(trip_id))
+    .map((item) => item.id);
+}
+
+/** Of things that stay at home: whose tick came off with saying so. */
+async function untickedWithIt(
+  client: ReturnType<typeof db>,
+  ids: string[],
+): Promise<string[]> {
+  const items = unwrap(
+    await client
+      .from("packing_items")
+      .select("id, home_at, packed_at")
+      .in("id", ids)
+      .eq("packed", false)
+      .eq("home", "left"),
+  );
+  return items
+    .filter(({ home_at, packed_at }) => home_at && home_at === packed_at)
+    .map((item) => item.id);
+}
+
 /**
- * Puts things that were not coming back on the list, still to pack, or with
- * `back` off, takes them off it again as they were.
+ * Puts things that were not coming back on the list, or with `back` off, takes
+ * them off it again. What stays at home is not in the bag either, so its tick
+ * goes with it, at the same moment, and comes back with it. With `toPack` a
+ * thing comes back still to pack: somebody changed their mind long after.
  */
 export async function setComing(
   spaceKey: string,
   things: Dropped,
   back: boolean,
+  toPack = false,
 ) {
   const client = db(spaceKey);
   const rows = dropped.parse(things);
+  const at = new Date().toISOString();
   await Promise.all(
     dropped.element.shape.home.options.map(async (home) => {
       const ids = rows.filter((row) => row.home === home).map(({ id }) => id);
       if (ids.length === 0) return;
+      const ticks =
+        home === "used_up" || (back && toPack)
+          ? []
+          : await (back ? untickedWithIt : tickedForTheWay)(client, ids);
       unwrap(
         await client
           .from("packing_items")
-          .update({
-            home: back ? null : home,
-            home_at: new Date().toISOString(),
-          })
+          .update({ home: back ? null : home, home_at: at })
           .in("id", ids),
+      );
+      if (ticks.length === 0) return;
+      unwrap(
+        await client
+          .from("packing_items")
+          .update({ packed: back, packed_at: at })
+          .in("id", ticks),
       );
     }),
   );

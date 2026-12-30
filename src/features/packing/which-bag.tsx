@@ -18,16 +18,20 @@ import { nameOf, usePacking } from "./selection";
  */
 const GOES_ON = "button[data-bag], [data-thing], label:has([type=checkbox])";
 
+const QUIET =
+  "press h-11 flex-1 cursor-pointer rounded-[18px] text-[15px] font-semibold text-muted-foreground hover:bg-accent hover:text-foreground";
+
 /**
  * "Which bag?", beside a thing that was ticked and could be in several. One
  * tap answers it, here or on the bag itself. A tap on another thing asks about
  * that one, and a tap anywhere else leaves the thing as it was.
  */
 export function WhichBag({ people }: { people: Person[] }) {
-  const { asking, answer, selecting } = usePacking();
+  const { asking, answer, edit, selecting } = usePacking();
   const tap = useTap();
   if (!asking) return null;
   const { among, beside } = asking;
+  const only = asking.items.length === 1 ? asking.items[0] : null;
   const isMixed = among.some((bag) => bag.person_id !== among[0].person_id);
   const goBack = () => {
     const { on } = beside;
@@ -100,13 +104,24 @@ export function WhichBag({ people }: { people: Person[] }) {
             </li>
           ))}
         </ul>
-        <button
-          type="button"
-          className="press mt-1.5 h-11 w-full cursor-pointer rounded-[18px] text-[15px] font-semibold text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={() => say(null)}
-        >
-          No bag yet
-        </button>
+        <div className="mt-1.5 flex gap-1.5">
+          <button type="button" className={QUIET} onClick={() => say(null)}>
+            No bag yet
+          </button>
+          {only && (
+            // Whoever wants a thing gone taps it first, like any other thing.
+            <button
+              type="button"
+              className={QUIET}
+              onClick={() => {
+                answer();
+                edit(only.id);
+              }}
+            >
+              Edit or delete
+            </button>
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   );

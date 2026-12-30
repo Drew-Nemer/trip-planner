@@ -137,7 +137,9 @@ export function ViewMenu({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // Modal, so that the tap beside it that closes it does nothing else: it must
+    // not pack the thing that happens to lie there.
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className="strip-tool"
         data-tour="packing-views"

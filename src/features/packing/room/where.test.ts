@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
 import type { BagOnTrip } from "../bags";
-import { bagsToAsk, guessBag, staysIn, sureBagFor, waitsFor } from "./where";
+import { fileItem } from "../words";
+import {
+  bagsToAsk,
+  closenessOf,
+  guessBag,
+  staysIn,
+  sureBagFor,
+  waitsFor,
+} from "./where";
 
 const bag = (
   id: string,
@@ -208,5 +216,23 @@ describe("staysIn", () => {
   it("lets an open bag have it, and says nothing about other people's", () => {
     expect(staysIn("Shampoo", hers, bags, items, "ava")).toBeUndefined();
     expect(staysIn("Shampoo", null, bags, items, "ben")).toBeUndefined();
+  });
+});
+
+describe("one answer to 'Which bag?' for alike things", () => {
+  const close = (name: string) =>
+    closenessOf({ name, category: fileItem(name).category });
+
+  it("keeps apart what stays at hand and what is packed away", () => {
+    for (const name of ["Passport", "Wallet", "iPhone", "Cables", "Medication"])
+      expect(close(name), name).toBe("at-hand");
+    for (const name of ["Red dress", "Boots", "Phone tripod", "Selfie stick"])
+      expect(close(name), name).toBe("packed-away");
+  });
+
+  it("asks about a computer each time", () => {
+    for (const name of ["Computer", "Laptop", "MacBook Pro"])
+      expect(close(name), name).toBeNull();
+    expect(close("Laptop charger")).toBe("at-hand");
   });
 });
