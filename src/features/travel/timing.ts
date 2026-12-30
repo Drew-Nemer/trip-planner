@@ -1,3 +1,4 @@
+import { placeName } from "@/features/day-list/detail";
 import { byTime, stayName } from "@/features/itinerary/days";
 import {
   isGettingReady,
@@ -267,6 +268,39 @@ export function origins(
   return found;
 }
 
+/** "Harbor Rink, 12 Dock Street" is Harbor Rink. */
+const shortPlace = (place: string | null) => place && placeName(place);
+
+/**
+ * What to call where a way starts. A ride is over where it got to, so that is
+ * said and not the ride: "from Pine Lodge", not "from Ride back to the lodge".
+ */
+function nameOfStart(
+  from: Pick<Activity, "id" | "title" | "category">,
+  activities: Activity[],
+): string {
+  if (from.category === "lodging") return stayName(from.title);
+  const plan = activities.find(({ id }) => id === from.id);
+  if (plan?.category === "travel") {
+    const stay = staysIn(activities).find(
+      (one) =>
+        one.day <= plan.day &&
+        plan.day <= (one.end_day ?? one.day) &&
+        !departsBy(plan) &&
+        isLocated(one) &&
+        isLocated(plan) &&
+        pointKey(one) === pointKey(plan),
+    );
+    if (stay) return stayName(stay.title);
+    if (!isReturn(plan)) {
+      const mode = modeOf(plan);
+      const own = mode !== null && TRAVEL_MODES[mode].ownPace;
+      return shortPlace(own ? plan.location : plan.arrives_at) ?? plan.title;
+    }
+  }
+  return isReturn(from) ? returnsTo(from.title) : from.title;
+}
+
 /** Whether the app's road estimate says anything about reaching this plan. */
 function goesByRoad(plan: Activity, tripMode: TravelMode): boolean {
   return TRAVEL_MODES[reachedBy(plan, tripMode)].byRoad;
@@ -407,13 +441,7 @@ export function planTimings(
           : null,
       spareMinutes: left !== null && left >= 0 ? left : null,
       departs: departsBy(plan),
-      from: !from
-        ? "where you are"
-        : from.category === "lodging"
-          ? stayName(from.title)
-          : isReturn(from)
-            ? returnsTo(from.title)
-            : from.title,
+      from: from ? nameOfStart(from, activities) : "where you are",
       fromId: from?.id,
       leaveBy: leave === null ? null : toClock(leave),
       getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,

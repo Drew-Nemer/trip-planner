@@ -128,8 +128,7 @@ export function composeReminders(
         (other) =>
           other.category === "travel" &&
           other.day === plan.day &&
-          other.title === timing?.from &&
-          other.id !== plan.id &&
+          other.id === timing?.fromId &&
           !isReturn(other),
       );
       if (ride && isOnTheWay(plan, ride, leaveBy)) return [];

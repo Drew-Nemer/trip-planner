@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { partOfDay, readByAMeal, readLooseTime } from "./loose-time";
+import { looseEnd, partOfDay, readByAMeal, readLooseTime } from "./loose-time";
 
 describe("readLooseTime", () => {
   it.each([
@@ -36,6 +36,26 @@ describe("readLooseTime", () => {
       title: "Sleigh ride",
       part: null,
     });
+  });
+});
+
+describe("looseEnd", () => {
+  const morning = { start_time: null, place_at: 540 };
+
+  it("is over with its part of the day", () => {
+    expect(looseEnd(morning)).toBeGreaterThan(540);
+    expect(looseEnd({ ...morning, start_time: "09:00" })).toBeNull();
+    expect(looseEnd({ ...morning, place_at: null })).toBeNull();
+  });
+
+  it("is over when a coach gets in, if that is all they know of it", () => {
+    const coach = {
+      ...morning,
+      category: "travel" as const,
+      end_time: "14:40:00",
+    };
+    expect(looseEnd(coach)).toBe(880);
+    expect(looseEnd({ ...coach, place_at: null })).toBe(880);
   });
 });
 

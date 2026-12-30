@@ -195,7 +195,10 @@ export function buildRows(
   const baseIn = ({ from }: PlanTiming): string | null =>
     from === "home" ? from : facts.stays.includes(from) ? stayWord(from) : null;
   /** " from the rink", unless that is the plan they are at right before. */
-  const measuredFrom = (activity: Activity, { from }: PlanTiming): string => {
+  const measuredFrom = (
+    activity: Activity,
+    { from, fromId }: PlanTiming,
+  ): string => {
     const goers = facts.goersOf(activity);
     const before = happening
       .slice(0, happening.indexOf(activity))
@@ -205,7 +208,7 @@ export function buildRows(
           other.status !== "skipped" &&
           !apart(facts.goersOf(other), goers),
       );
-    return before?.title === from ? "" : ` from ${from}`;
+    return before && before.id === fromId ? "" : ` from ${from}`;
   };
   // The line about leaving home is also the way to the bags.
   let leftHome = false;

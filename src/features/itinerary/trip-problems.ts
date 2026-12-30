@@ -11,6 +11,7 @@ import {
   type Point,
   pointOf,
 } from "@/features/travel/between";
+import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import type { Activity, TravelMode, Trip } from "@/lib/database.types";
 import {
   addDays,
@@ -60,6 +61,9 @@ const days = (count: number) => (count === 1 ? "The day" : `${count} days`);
 /** A plane, train, bus or ferry between towns, not a ride across one. */
 export function isLongHaul(plan: Activity): boolean {
   if (plan.category !== "travel" || CITY_RIDE.test(plan.title)) return false;
+  // "Ride to the bus stop" is no bus.
+  const mode = modeOf(plan);
+  if (mode && TRAVEL_MODES[mode].ownPace) return false;
   const kind = planKind(plan).label;
   if (!LONG_HAUL.has(kind)) return false;
   const span = spanOf(plan);

@@ -73,7 +73,9 @@ export function SavedText({
   // Unless someone else has changed it since: then theirs stands.
   const isTheirs = before !== null && before.was !== (value ?? "");
   const [typed, setTyped] = useState(
-    (isTheirs ? null : before?.text) ?? value ?? "",
+    (isTheirs ? null : before?.text) ??
+      // More about it goes on a line of its own, not onto the end of the last.
+      (lines && leads && value ? `${value}\n` : (value ?? "")),
   );
   const [failed, setFailed] = useState(false);
   const latest = useRef(typed);
@@ -134,6 +136,11 @@ export function SavedText({
       if (node && leads && !node.dataset.led) {
         node.dataset.led = "yes";
         node.focus();
+        if (node instanceof HTMLTextAreaElement) {
+          // The browser would start in front of what is there.
+          node.setSelectionRange(node.value.length, node.value.length);
+          node.scrollTop = node.scrollHeight;
+        }
       }
     },
     value: typed,

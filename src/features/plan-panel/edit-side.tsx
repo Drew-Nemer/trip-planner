@@ -42,6 +42,7 @@ import type { KnownPlace } from "@/features/places/known";
 import { FillFrom } from "@/features/still-open/fill-from";
 import { fillPlan, saysOf } from "@/features/still-open/fill-plan";
 import { addWayBack } from "@/features/travel/actions";
+import { arrivesAt } from "@/features/travel/arrival";
 import {
   modeOf,
   TRAVEL_MODE_VALUES,
@@ -100,6 +101,8 @@ function whenWords(activity: Activity): string {
   if (activity.category === "lodging" && checkOut) {
     return `${formatShortDay(activity.day)} to ${formatShortDay(checkOut)}`;
   }
+  const getsIn = arrivesAt(activity);
+  if (getsIn) return `Arrives ${formatTime(getsIn)}`;
   if (!start) return partOfDay(activity) ?? "No time yet";
   if (!end) return formatTime(start);
   const half = (clock: string) => clock.slice(0, 2) < "12";

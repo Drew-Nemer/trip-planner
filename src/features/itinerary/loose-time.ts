@@ -11,6 +11,7 @@
  * Reading a part from what was typed is Tripkit's own.
  */
 import type { Activity } from "@/lib/database.types";
+import { toMinutes } from "./slots";
 
 /**
  * `at` is where a loose plan sits among the timed ones; `until` is where the
@@ -58,13 +59,17 @@ const A_WHILE = 60;
 
 /**
  * About when a plan with no time is over, in minutes after midnight: with the
- * part of the day it is for. Null for one that has no place in the day.
+ * part of the day it is for, or when it gets in, for a journey of which only
+ * that is known. Null for one that has no place in the day.
  */
 export function looseEnd(
-  plan: Pick<Activity, "start_time" | "place_at">,
+  plan: Pick<Activity, "start_time" | "place_at"> &
+    Partial<Pick<Activity, "category" | "end_time">>,
 ): number | null {
-  const { start_time, place_at } = plan;
-  if (start_time || place_at === null) return null;
+  const { start_time, place_at, end_time } = plan;
+  if (start_time) return null;
+  if (plan.category === "travel" && end_time) return toMinutes(end_time);
+  if (place_at === null) return null;
   return (
     LOOSE_TIMES.find(({ at }) => at === place_at)?.until ?? place_at + A_WHILE
   );

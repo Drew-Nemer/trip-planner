@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   alongAt,
+  atAlong,
   layRoute,
   nearestAt,
   onRoad,
+  pulledTo,
   type RouteDay,
   rowsOf,
   type Sizes,
+  stretchOf,
 } from "./route";
 
 const phone: Sizes = {
@@ -176,6 +179,48 @@ describe("layRoute", () => {
       const spot = onRoad(route, alongAt(route, at));
       expect(nearestAt(route, spot)).toBeCloseTo(at, 1);
     }
+  });
+
+  it("finds the place on it again", () => {
+    const route = layRoute([day(1, 3), day(2, 5), day(3, 4)], phone);
+    for (const at of [0, 1.5, 7, 11]) {
+      expect(atAlong(route, alongAt(route, at))).toBeCloseTo(at, 5);
+    }
+  });
+
+  it("finds the stretch that is in sight", () => {
+    const route = layRoute([day(1, 3), day(2, 5), day(3, 4)], phone);
+    const second = route.rows[1];
+    const [from, to] = stretchOf(route, second - 20, second + 20);
+    const inSight = route.along.filter((far) => far >= from && far <= to);
+    expect(inSight.length).toBeGreaterThan(0);
+    for (const far of inSight) {
+      expect(Math.abs(onRoad(route, far).y - second)).toBeLessThanOrEqual(20);
+    }
+    const last = route.rows.at(-1) ?? 0;
+    const all = stretchOf(route, 0, last);
+    expect(all[0]).toBeLessThanOrEqual(route.along[0]);
+    expect(all[1]).toBeGreaterThanOrEqual(route.along.at(-1) ?? 0);
+  });
+
+  it("goes along with a road that is pulled, to either end", () => {
+    const length = 1000;
+    // In steps, as a finger does it, from the middle of the trip.
+    let [far, from] = [400, 100];
+    const pull = (by: number) => {
+      far = pulledTo({ far, length }, { from, reach: 300, by });
+      from += by;
+    };
+    pull(50);
+    expect(far).toBe(550);
+    for (let i = 0; i < 15; i++) pull(10);
+    expect(far).toBeCloseTo(length);
+    pull(-150);
+    expect(far).toBeCloseTo(500);
+    pull(-150);
+    expect(far).toBeCloseTo(0);
+    pull(-20);
+    expect(far).toBeCloseTo(0);
   });
 
   it("has a road, and somewhere to wait, on a trip without plans", () => {
