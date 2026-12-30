@@ -3,6 +3,9 @@
  * guess: what isn't known is said to be missing.
  */
 import { readDay } from "@/features/add-plan/day-in-line";
+import { leftBehind, type Stop, stopsOf } from "@/features/board/stops";
+import { buildItinerary } from "@/features/itinerary/days";
+import { isReturn } from "@/features/itinerary/kinds";
 import { looseTimeStart, partOfDay } from "@/features/itinerary/loose-time";
 import { toMinutes } from "@/features/itinerary/slots";
 import { partOf, placeInDay } from "@/features/outfits/place";
@@ -56,7 +59,10 @@ const whenIs = (plan: Activity) => {
   return part ? `${day}, ${part}` : `${day}, no time yet`;
 };
 
-const isAhead = ({ day, start_time }: Activity, { now }: Facts) =>
+const isAhead = (
+  { day, start_time }: Pick<Activity, "day" | "start_time">,
+  { now }: Facts,
+) =>
   day > now.today ||
   (day === now.today &&
     start_time !== null &&
@@ -120,15 +126,11 @@ function packed(things: string, facts: Facts): string {
   );
 }
 
-/** A stay is left on its last day. It may be called "Check in at Pine Lodge". */
+/** A stay is left on its last day. It is called what the days call it. */
 function checkOut(stay: Activity): string {
-  const name = stay.title.replace(
-    /^check(?:ing)?[- ]?in\b(?: (?:at|to|into))?\s*/i,
-    "",
-  );
   const day = formatShortDay(stay.end_day ?? stay.day);
   const at = stay.end_time ? `, ${formatTime(stay.end_time)}` : "";
-  return `Check out${name && ` of ${name}`}: ${day}${at}.`;
+  return `Check out of ${leftBehind(stay)}: ${day}${at}.`;
 }
 
 function when(what: string, facts: Facts): string {
@@ -145,25 +147,57 @@ const byClock = (a: Activity, b: Activity) =>
     `${b.day}${b.start_time ?? "99"}`,
   );
 
-/** What is still to come, soonest first. */
-function ahead(facts: Facts): Activity[] {
-  return facts.plans
-    .filter(
-      (plan) => isOn(plan) && plan.status !== "done" && isAhead(plan, facts),
-    )
-    .sort(byClock);
+/** Each day as the path shows it: in its order, with the stays that end. */
+const daysOf = ({ trip, plans }: Facts) =>
+  stopsOf(buildItinerary(trip, plans.filter(isOn)), [], null, () => true);
+
+/** Whoever took the early train has left the room by the last hour for it. */
+function hasLeft({ time }: Stop, stops: Stop[]): boolean {
+  const ride = stops.findLast(
+    ({ plan, checkOut, time: at }) =>
+      plan.category === "travel" &&
+      plan.status !== "idea" &&
+      !checkOut &&
+      at !== null &&
+      time !== null &&
+      at < time,
+  );
+  return ride !== undefined && !isReturn(ride.plan);
 }
 
-function onDay(said: string, { plans, around }: Facts): string {
-  const { day, part, outside } = readDay(plainTimes(said), around);
+/**
+ * What is still to come, soonest first. As on the day's own page, a maybe is
+ * not next, and the end of a stay can be.
+ */
+function ahead(facts: Facts): Stop[] {
+  return daysOf(facts).flatMap(({ day, stops }) =>
+    stops.filter(
+      (stop) =>
+        isAhead({ day, start_time: stop.time }, facts) &&
+        stop.plan.status !== "idea" &&
+        (stop.checkOut ? !hasLeft(stop, stops) : stop.plan.status !== "done"),
+    ),
+  );
+}
+
+/** Where a stop stands. A stay without an hour to be out is left early. */
+const placeOf = ({ time, plan, checkOut }: Stop) =>
+  placeInDay(NO_PLACE, {
+    start_time: time,
+    place_at: checkOut ? looseTimeStart("morning") : plan.place_at,
+  });
+
+function onDay(said: string, facts: Facts): string {
+  const { day, part, outside } = readDay(plainTimes(said), facts.around);
   if (outside) return `${outside} isn’t on this trip.`;
   if (!day) return "That day isn’t on this trip.";
   const wanted = part && partOf(looseTimeStart(part));
-  const there = plans.filter(
-    (plan) =>
-      isOn(plan) &&
-      plan.day === day &&
-      (!wanted || partOf(placeInDay(NO_PLACE, plan)) === wanted),
+  const stops = daysOf(facts).find((one) => one.day === day)?.stops ?? [];
+  const there = stops.filter(
+    (stop) =>
+      // Nobody has to be out of a place that is only an idea.
+      !(stop.checkOut && stop.plan.status === "idea") &&
+      (!wanted || partOf(placeOf(stop)) === wanted),
   );
   const title = `${formatWeekday(day)}, ${formatMonthDay(day)}`;
   if (there.length === 0) {
@@ -171,10 +205,8 @@ function onDay(said: string, { plans, around }: Facts): string {
   }
   return lines([
     title,
-    ...there.map((plan) =>
-      plan.start_time
-        ? `${formatTime(plan.start_time)} ${plan.title}`
-        : plan.title,
+    ...there.map(({ time, name }) =>
+      time ? `${formatTime(time)} ${name}` : name,
     ),
   ]);
 }
@@ -268,7 +300,9 @@ async function leave(
   if (left?.length && !left.some(isStay)) {
     return inLines(left, (plan) => `${plan.title}: ${whenIs(plan)}.`);
   }
-  const next = ahead(facts).find(({ id }) => timings.get(id)?.leaveBy);
+  const next = ahead(facts).find(
+    ({ plan, checkOut }) => !checkOut && timings.get(plan.id)?.leaveBy,
+  )?.plan;
   return (
     lines([
       next ? leaveFor(next, timings.get(next.id)) : null,
@@ -318,9 +352,10 @@ async function answer(
       return onDay(ask.day, facts);
     case "next": {
       const [next] = ahead(facts);
-      return next
-        ? `${next.title}: ${whenIs(next)}.`
-        : "Nothing more is planned.";
+      if (!next) return "Nothing more is planned.";
+      return next.checkOut
+        ? checkOut(next.plan)
+        : `${next.name}: ${whenIs(next.plan)}.`;
     }
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MON } from "@/features/itinerary/test-plans";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { PlanTiming } from "@/features/travel/timing";
 import { withAnswers } from "./answers";
@@ -140,6 +141,89 @@ describe("what the trip answers", () => {
     const now = { today: spa.day, minutes: 9 * 60 + 30 };
     const { why } = await ask("What's next?", { now });
     expect(why).toContain("Spa");
+  });
+
+  it("has the check-out among a day's plans", async () => {
+    const all = await ask("What are we doing on Monday?");
+    expect(all.why).toBe("Monday, Mar 8\n11 AM Check out of Pine Lodge");
+    const brunch = { ...docPonds, id: "brunch", title: "Brunch", day: MON };
+    const late = { ...brunch, id: "late", title: "Late lunch" };
+    const { why } = await ask("What's on Monday?", {
+      plans: [
+        { ...late, start_time: "14:00" },
+        lodge,
+        { ...brunch, start_time: "09:30" },
+      ],
+    });
+    expect(why).toBe(
+      "Monday, Mar 8\n9:30 AM Brunch\n11 AM Check out of Pine Lodge\n2 PM Late lunch",
+    );
+  });
+
+  it("has a check-out in its part of the day, in the morning without an hour", async () => {
+    const plans = [{ ...lodge, end_time: null }];
+    const morning = await ask("What are we doing Monday morning?", { plans });
+    expect(morning.why).toBe("Monday, Mar 8\nCheck out of Pine Lodge");
+    const later = await ask("What are we doing Monday afternoon?", { plans });
+    expect(later.why).toMatch(/^Nothing is planned for Monday, Mar 8/);
+  });
+
+  it("checks nobody out of a place that is only an idea", async () => {
+    const plans = [{ ...lodge, status: "idea" as const }];
+    const { why } = await ask("What are we doing on Monday?", { plans });
+    expect(why).toBe("Nothing is planned for Monday, Mar 8.");
+    const now = { today: MON, minutes: 9 * 60 };
+    const next = await ask("What's next?", { plans, now });
+    expect(next.why).toBe("Nothing more is planned.");
+  });
+
+  it("names the check-out as what comes next, until its hour", async () => {
+    const at = (minutes: number) =>
+      ask("What's next?", { now: { today: MON, minutes } });
+    expect((await at(9 * 60)).why).toBe(
+      "Check out of Pine Lodge: Mon, Mar 8, 11 AM.",
+    );
+    expect((await at(11 * 60 + 1)).why).toBe("Nothing more is planned.");
+  });
+
+  it("has nobody check out who left on the early train", async () => {
+    const train = {
+      ...docPonds,
+      id: "train",
+      title: "Train to the city",
+      category: "travel" as const,
+      day: MON,
+      start_time: "08:00",
+      end_time: "12:00",
+    };
+    const now = { today: MON, minutes: 9 * 60 };
+    const { why } = await ask("What's next?", { plans: [lodge, train], now });
+    expect(why).toBe("Nothing more is planned.");
+  });
+
+  it("has a plan without an hour where it stands in the day", async () => {
+    const [, , , dinner] = PLANS;
+    const shops = {
+      ...dinner,
+      id: "shops",
+      title: "Browse the shops",
+      category: "activity" as const,
+      start_time: null,
+      end_time: null,
+      place_at: 15 * 60,
+    };
+    const plans = [dinner, shops];
+    const { why } = await ask("What's on Saturday?", { plans });
+    expect(why).toBe("Saturday, Mar 6\nBrowse the shops\n7 PM Dinner");
+    const next = await ask("What's next?", { plans });
+    expect(next.why).toBe("Browse the shops: Sat, Mar 6, afternoon.");
+  });
+
+  it("passes over a maybe for what comes next", async () => {
+    const [, , , , spa, lesson] = PLANS;
+    const plans = [{ ...lesson, status: "idea" as const }, spa];
+    const { why } = await ask("What's next?", { plans });
+    expect(why).toBe("Spa: Sat, Mar 6, 10 AM to 12 PM.");
   });
 
   it("names every stay to check out of", async () => {
