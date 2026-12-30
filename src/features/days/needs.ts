@@ -26,7 +26,7 @@ import {
   questionsOn,
 } from "@/features/leaving/asking";
 import { type Leaving, leavingAt } from "@/features/leaving/leavings";
-import type { Reached, Said } from "@/features/leaving/steps";
+import { isDeparture, type Reached, type Said } from "@/features/leaving/steps";
 import { rideWord } from "@/features/leaving/words";
 import type { Where } from "@/features/now/where";
 import { paintFor } from "@/features/outfits/croquis/croquis";
@@ -320,15 +320,23 @@ const place = ({ hasPlace, now }: NeedFacts): Need[] =>
 
 /** The check before leaving a place, and what goes in the evening before. */
 function leaving(facts: NeedFacts): Need[] {
-  const { leavings, leavingHref, now, said } = facts;
+  const { leavings, leavingHref, now, said, who } = facts;
   const known = leavingAt(leavings, stampOf(now));
   const found = leavings.find(({ day }) => day === known?.leaving.day);
   if (!known || !found || found.done) return [];
   const { day, by, from, kind, tonight, last } = found;
   const act = { does: "go", href: leavingHref(day) } as const;
   const picture = { of: "thing", thing: "suitcase" } as const;
+  const ride = who.plans.find(({ id }) => id === found.ride?.id);
+  // When the train goes is too late to walk out of the door.
+  const departs =
+    by &&
+    ride &&
+    isDeparture(found, ride) &&
+    `${capital(rideWord(ride))} leaves at ${formatTime(by)}`;
   if (known.when === "evening") {
     const words = [
+      departs,
       tonight > 0 && `${tonight} to pack tonight`,
       last > 0 && `${last} ${last === 1 ? "goes" : "go"} in last`,
     ].filter(Boolean);
@@ -337,9 +345,10 @@ function leaving(facts: NeedFacts): Need[] {
         id: `leaving-eve-${day}`,
         first: false,
         at: stampAt(day, by ?? "00:00"),
-        title: by
-          ? `You leave tomorrow at ${formatTime(by)}`
-          : "You leave tomorrow",
+        title:
+          by && !departs
+            ? `You leave tomorrow at ${formatTime(by)}`
+            : "You leave tomorrow",
         line: words.join(", ") || "A look around before bed",
         picture,
         button: "Get ready",
@@ -358,8 +367,10 @@ function leaving(facts: NeedFacts): Need[] {
     ({ step }) => step === "check-out",
   );
   if (!by && asked && stampOf(now) >= asked.until) return [];
+  if (departs && stampOf(now) >= at) return [];
   const outBy =
-    by && `${kind === "start" ? "Leave" : "Out"} by ${formatTime(by)}`;
+    departs ||
+    (by && `${kind === "start" ? "Leave" : "Out"} by ${formatTime(by)}`);
   return [
     {
       id: cardOfLeaving(day),

@@ -61,6 +61,26 @@ describe('"and" on a typed line', () => {
       ["Phone and laptop charger", "Socks"],
     ],
     ["hat and a black and white scarf", ["Hat", "Black and white scarf"]],
+    [
+      "pink heels for dinner and the black boots",
+      ["Pink heels for dinner", "Black boots"],
+    ],
+    [
+      "swimsuit for the hot tub and flip flops",
+      ["Swimsuit for the hot tub", "Flip flops"],
+    ],
+    ["snacks for the car and water", ["Snacks for the car", "Water"]],
+    [
+      "heels for dinner and boots for the snow",
+      ["Heels for dinner", "Boots for the snow"],
+    ],
+    ["top and the leather skirt", ["Top", "Leather skirt"]],
+    ["laptop and laptop charger", ["Laptop", "Laptop charger"]],
+    [
+      "makeup bag with foundation and lipstick",
+      ["Makeup bag", "Foundation", "Lipstick"],
+    ],
+    ["dress with pockets and heels", ["Dress with pockets", "Heels"]],
   ])("reads %s as several", (typed, names) => {
     expect(parseQuickAdd(typed).map(({ name }) => name)).toEqual(names);
   });
@@ -81,6 +101,11 @@ describe('"and" on a typed line', () => {
     "Hat and scarf for Dad",
     "Chocolate for Mom and Dad",
     "Socks and book of poems",
+    "Peanut butter and jelly",
+    "Snacks for the car and the plane",
+    "Case for my glasses and my phone",
+    "Book for the train and the plane",
+    "Dress with black and white stripes",
   ])("leaves %s as one", (typed) => {
     expect(parseQuickAdd(typed)).toEqual([{ name: typed, quantity: 1 }]);
   });
@@ -102,6 +127,8 @@ describe('"and" on a typed line', () => {
     ["socks and ph", "socks, ", "ph"],
     ["hat, socks and 2 pan", "hat, socks, 2 ", "pan"],
     ["black and wh", "", "black and wh"],
+    ["snacks for Mom and D", "", "snacks for Mom and D"],
+    ["heels for dinner and boots", "heels for dinner, ", "boots"],
     ["hat and black and wh", "hat, ", "black and wh"],
     ["socks and ", "socks, ", ""],
   ])("completes the last thing of %s", (line, before, typed) => {
@@ -159,6 +186,24 @@ describe("a line that was dictated without a pause", () => {
     ["book for the plane and some snacks", ["Book for the plane", "Snacks"]],
     ["don't forget my medication", ["Medication"]],
     ["my vitamins my iPad", ["Vitamins", "iPad"]],
+    ["hat scarf", ["Hat", "Scarf"]],
+    [
+      "hair dryer curling iron phone charger",
+      ["Hair dryer", "Curling iron", "Phone charger"],
+    ],
+    ["curling iron phone charger", ["Curling iron", "Phone charger"]],
+    [
+      "toothbrush toothpaste and shampoo",
+      ["Toothbrush", "Toothpaste", "Shampoo"],
+    ],
+    ["shampoo conditioner", ["Shampoo", "Conditioner"]],
+    ["warm hat gloves scarf", ["Warm hat", "Gloves", "Scarf"]],
+    [
+      "makeup bag with foundation mascara and lipstick",
+      ["Makeup bag", "Foundation", "Mascara", "Lipstick"],
+    ],
+    ["Sam needs his ski gloves", ["Sam's ski gloves"]],
+    ["she needs her black boots", ["Black boots"]],
   ])("hears %s", (line, things) => {
     expect(made(line)).toEqual(things);
   });
@@ -173,6 +218,11 @@ describe("a line that was dictated without a pause", () => {
     "Dr. Martens",
     "Pack of gum",
     "Plus size jeans",
+    "Camera backpack",
+    "Hair dryer brush",
+    "Snow boot bag",
+    "Sweater dress",
+    "Laptop charger case",
     "Get well card",
     "Gifts for my mom and my dad",
     "A red and a blue sweater",
@@ -187,6 +237,14 @@ describe("a line that was dictated without a pause", () => {
       ...STARTERS.flatMap(({ items }) => items.map(({ name }) => name)),
     ];
     expect(names.flatMap((name) => made(name))).toEqual(names);
+  });
+
+  it("keeps the number of what holds the rest", () => {
+    expect(made("2 makeup bags with foundation and lipstick")).toEqual([
+      "Makeup bags ×2",
+      "Foundation",
+      "Lipstick",
+    ]);
   });
 
   it("reads its own names back the same", () => {

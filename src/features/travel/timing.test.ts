@@ -531,6 +531,26 @@ describe("drivesNeeded by other ways of travelling", () => {
   });
 });
 
+describe("drivesNeeded for a drive of its own", () => {
+  const taxi = plan({
+    title: "Taxi to dinner",
+    category: "travel",
+    start_time: "18:00",
+    ...DINNER,
+  });
+
+  it("asks for the road only when nobody said when it gets in", () => {
+    const { length } = drivesNeeded([lodge]);
+    expect(drivesNeeded([lodge, taxi])).toHaveLength(length + 1);
+    expect(drivesNeeded([lodge, { ...taxi, end_time: "18:20" }])).toHaveLength(
+      length,
+    );
+    expect(drivesNeeded([lodge, { ...taxi, travel_minutes: 20 }])).toHaveLength(
+      length,
+    );
+  });
+});
+
 describe("wayWords", () => {
   const way = { minutes: 35, guess: false, mode: "shuttle" as const };
 
