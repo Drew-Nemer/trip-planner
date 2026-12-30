@@ -30,6 +30,7 @@ import { partRunOn } from "./run-on";
 import {
   asLine,
   besideLast,
+  hasTickets,
   heardRight,
   hoursAsDigits,
   inOrder,
@@ -446,7 +447,7 @@ function isBookedSaid(said: string): boolean | undefined {
     return false;
   }
   const isSaid =
-    /\b(?:reservations?|booked|reserved|tickets? (?:for|to))\b/i.test(said);
+    /\b(?:reservations?|booked|reserved)\b/i.test(said) || hasTickets(said);
   return isSaid || undefined;
 }
 /** All of it said to be polite, and never what a plan is called. */
@@ -1164,6 +1165,8 @@ export function isTelling(
   // But "the dress with heels and a scarf for dinner" is a look for it.
   if (into === "pack" && / with /i.test(text) && dressedFor(text)) return true;
   if (into === "plan" && pieceFor(text)) return true;
+  // Typed as a plan it would be called "Bought tickets".
+  if (into === "plan" && hasTickets(text)) return true;
   if (into !== "look" && onlyThings(text)) return into === "plan";
   if (!/\s/.test(text.trim())) {
     return into === "plan" && couldBeBrought(text) !== null;

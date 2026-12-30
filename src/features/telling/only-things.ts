@@ -6,6 +6,7 @@
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { fileItem, isDescribedName } from "@/features/packing/words";
+import { hasTickets } from "./spoken";
 import { HAPPENS } from "./take-home";
 
 /** Alone, these are something to do or a paper to get, as much as to bring. */
@@ -63,7 +64,9 @@ function withoutWhatFor(name: string): string {
 
 /** Null unless every word of it names something that goes in a bag. */
 export function onlyThings(text: string): Things | null {
-  if (/\d\s*[ap]\.?m\b|\?/i.test(text)) return null;
+  if (/\d\s*[ap]\.?m\b|\bat \d|\?/i.test(text)) return null;
+  // Tickets go in a bag as well, but not the show they are for.
+  if (hasTickets(text)) return null;
   const things = parseQuickAdd(text);
   if (things.length === 0) return null;
   const names = things.map(({ name }) => withoutWhatFor(name));
