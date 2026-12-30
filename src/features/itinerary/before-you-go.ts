@@ -94,6 +94,16 @@ function bookingsInOne(
 }
 
 /**
+ * What the most pressing thing to check is, in a line: "Coach to Stowe: not
+ * marked booked". Null when there is nothing.
+ */
+export function firstToCheck([first]: TripFinding[]): string | null {
+  if (!first) return null;
+  const { title, short } = first;
+  return title ? `${title}: ${short[0].toLowerCase()}${short.slice(1)}` : short;
+}
+
+/**
  * The block for a trip on a given day, or null when there is nothing to say:
  * no firm plans yet, or the trip is over. `today` is null while the page is
  * drawn on the server, which does not know the traveller's date; every day of

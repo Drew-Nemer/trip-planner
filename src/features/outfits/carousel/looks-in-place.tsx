@@ -37,7 +37,7 @@ export async function LooksInPlace({
         slides={[
           {
             key: "first",
-            title: "No looks yet",
+            title: "No outfits yet",
             day: trip.start_date,
             when: "Tap the figure for the first one",
             dressed: [],

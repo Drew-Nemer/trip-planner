@@ -192,7 +192,7 @@ export function TomorrowsLook({ leaver }: { leaver: Leaver }) {
           figure={leaver.figure}
         />
       </span>
-      <span className={styles.tileName}>{leaver.name}’s look</span>
+      <span className={styles.tileName}>{leaver.name}’s outfit</span>
     </>
   );
 }

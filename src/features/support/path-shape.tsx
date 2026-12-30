@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import type { CSSProperties } from "react";
 import { type Now, useNow } from "@/components/use-now";
 import { DayPath, drawPath, PATH_HEIGHT } from "@/features/days/day-path";
+import rowStyles from "@/features/days/day-row.module.css";
 import styles from "@/features/days/days.module.css";
 import {
   DAY,
@@ -96,7 +97,10 @@ const USUAL = { before: 0, heading: true, after: 2, over: false };
 /** A computer shows three days, a phone the first of them. */
 const DAYS = ["one", "two", "three"];
 
-/** The path one day at a time: its road, and white shapes where cards stand. */
+/**
+ * The path one day at a time: its road, and white shapes where the plans are,
+ * along it on a computer and in a row at the foot of a phone.
+ */
 function DayByDay({ scene, now }: { scene?: Scene; now: Now | null }) {
   const { shore, edge } = GROUND_OF[scene ?? "snowy-mountains"];
   const shape = shapeOf(USUAL, shore);
@@ -107,7 +111,7 @@ function DayByDay({ scene, now }: { scene?: Scene; now: Now | null }) {
     ),
     DAYS.length,
   );
-  const spots = [...(shape.own ? [shape.own.spot] : []), ...shape.after];
+  const spots = [...(shape.own ? [shape.own] : []), ...shape.after];
   return (
     <div aria-hidden className={styles.screen}>
       <div
@@ -142,6 +146,7 @@ function DayByDay({ scene, now }: { scene?: Scene; now: Now | null }) {
               {spots.map((spot) => (
                 <CardShape key={spot.size} spot={spot} />
               ))}
+              <div className={`${rowStyles.row} bg-white/80`} />
             </div>
           ))}
         </div>

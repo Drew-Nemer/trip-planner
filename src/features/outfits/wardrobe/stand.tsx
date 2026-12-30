@@ -302,7 +302,7 @@ export function EmptyStand({
         label={
           wearer
             ? `Choose what ${wearer.name} wears for ${stand.name}`
-            : `Choose a look for ${stand.name}`
+            : `Choose an outfit for ${stand.name}`
         }
         className={styles.look}
       >
@@ -329,12 +329,12 @@ export function FirstStand({
     <li
       className={styles.stand}
       data-first
-      style={{ "--letters": 11 } as CSSProperties}
+      style={{ "--letters": 14 } as CSSProperties}
     >
       <StartLook
         wornFor={{ day, place: placeAtEnd("morning", []) }}
         wearer={wearer?.id ?? null}
-        label="No looks yet. Dress the first one."
+        label="No outfits yet. Dress the first one."
         className={styles.look}
       >
         <Hanger object={null} />
@@ -342,7 +342,7 @@ export function FirstStand({
           <Plus className="size-6" strokeWidth={2.2} aria-hidden />
         </span>
       </StartLook>
-      <Plate name="No looks yet" empty />
+      <Plate name="No outfits yet" empty />
     </li>
   );
 }

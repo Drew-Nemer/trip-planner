@@ -148,9 +148,9 @@ describe("what a model reads", () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "Red dress and Gold heels, Ann’s new look for Dinner, Sat, Mar 6 (New on the packing list: Gold heels)",
+        "Red dress and Gold heels, Ann’s new outfit for Dinner, Sat, Mar 6 (New on the packing list: Gold heels)",
         "Red velvet dress, was Red dress, Looks like this from now on",
-        "Blue suit jacket and Blue suit trousers, Sam’s new look for Spa, Sat, Mar 6 (New on the packing list: Blue suit jacket and Blue suit trousers)",
+        "Blue suit jacket and Blue suit trousers, Sam’s new outfit for Spa, Sat, Mar 6 (New on the packing list: Blue suit jacket and Blue suit trousers)",
       ]
     `);
   });

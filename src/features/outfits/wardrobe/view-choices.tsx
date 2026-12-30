@@ -16,7 +16,7 @@ export function viewChoices(hrefs: {
   const choices = [
     {
       value: "look",
-      label: "One look",
+      label: "One outfit",
       picture: <OneLookPicture />,
       href: hrefs.look,
       push: true,

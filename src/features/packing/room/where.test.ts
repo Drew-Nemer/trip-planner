@@ -6,6 +6,7 @@ import {
   bagsToAsk,
   closenessOf,
   guessBag,
+  isDone,
   staysIn,
   sureBagFor,
   waitsFor,
@@ -234,5 +235,40 @@ describe("one answer to 'Which bag?' for alike things", () => {
     for (const name of ["Computer", "Laptop", "MacBook Pro"])
       expect(close(name), name).toBeNull();
     expect(close("Laptop charger")).toBe("at-hand");
+  });
+});
+
+describe("isDone", () => {
+  const suitcase = bag("suitcase", "suitcase", "ava") as BagOnTrip;
+  const cube = bag("cube", "cube", "ava", "suitcase") as BagOnTrip;
+  const bags = [suitcase, cube];
+  const thing = (over: Partial<PackingItem>) =>
+    ({
+      ...fileItem("Wool sweater"),
+      person_id: "ava",
+      bag_id: "suitcase",
+      packed: true,
+      ...over,
+    }) as PackingItem;
+
+  it("is a bag with something in it and nothing left for it", () => {
+    expect(isDone(suitcase, [], bags)).toBe(false);
+    expect(isDone(suitcase, [thing({})], bags)).toBe(true);
+    const more = [thing({}), thing({ packed: false })];
+    expect(isDone(suitcase, more, bags)).toBe(false);
+  });
+
+  it("counts what lies in a small bag in it", () => {
+    const socks = thing({ bag_id: "cube", packed: false });
+    expect(isDone(suitcase, [thing({}), socks], bags)).toBe(false);
+  });
+
+  it("waits for what has no bag yet, ticked or not, but not for another's", () => {
+    for (const packed of [true, false]) {
+      const loose = thing({ bag_id: null, packed });
+      expect(isDone(suitcase, [thing({}), loose], bags)).toBe(false);
+    }
+    const his = thing({ bag_id: null, packed: false, person_id: "ben" });
+    expect(isDone(suitcase, [thing({}), his], bags)).toBe(true);
   });
 });

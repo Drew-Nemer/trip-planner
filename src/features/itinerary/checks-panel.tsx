@@ -4,7 +4,7 @@ import type { Trip } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
 import { visitorNow } from "@/lib/visitor-clock";
 import { saveActivity } from "./actions";
-import { beforeYouGo } from "./before-you-go";
+import { beforeYouGo, firstToCheck } from "./before-you-go";
 import { BeforeYouGoList } from "./before-you-go-card";
 import { getTripChecks } from "./check-queries";
 import { listActivities } from "./queries";
@@ -12,7 +12,8 @@ import { listActivities } from "./queries";
 /**
  * What still needs a look before the trip, in the trip's frame for the menu to
  * open. Only until they leave: on the trip itself, a list of what is missing
- * would read as a backlog. Its button carries the number, for the menu.
+ * would read as a backlog. Its button carries the number and what the first
+ * one is, for the menu: see `thingsToCheck`.
  */
 export async function ChecksPanel({
   spaceKey,
@@ -34,7 +35,12 @@ export async function ChecksPanel({
       title="Things to check"
       triggerId={TRIP_CHECKS_ID}
       triggerClassName="hidden"
-      trigger={block.pressing.length}
+      trigger={
+        <>
+          <span>{block.pressing.length}</span>
+          <span>{firstToCheck(block.pressing)}</span>
+        </>
+      }
     >
       <BeforeYouGoList
         block={block}

@@ -11,7 +11,7 @@ import { noteInAddress } from "@/lib/address";
 export function GoneLook() {
   useEffect(() => {
     noteInAddress({ look: null, days: "all" });
-    toast("That look was deleted");
+    toast("That outfit was deleted");
   }, []);
   return null;
 }

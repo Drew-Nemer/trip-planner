@@ -51,6 +51,8 @@ function phone(answer: () => Promise<Response>, kept = html("the good one")) {
       await Promise.all(after);
       return said;
     },
+    /** What a page says to the worker. */
+    tell: (data: object) => heard.get("message")?.({ data }),
     kept: async () => await pages.get(PAGE)?.clone().text(),
   };
 }
@@ -79,5 +81,25 @@ test("a page that failed halfway never takes the place of a good one", async () 
   vi.spyOn(console, "error").mockImplementation(() => {});
   const there = phone(async () => html(':E{\\"digest\\":\\"1\\"}'));
   await there.open();
+  expect(await there.kept()).toContain("the good one");
+});
+
+test("Refresh waits for a slow app, where opening takes the copy", async () => {
+  const slowly = () =>
+    new Promise<Response>((done) => setTimeout(done, 1500, html("fresh")));
+  const there = phone(slowly);
+  expect((await there.open()).text).toContain("the good one");
+  // The line was slow a moment ago, so this comes from the copy at once.
+  expect((await there.open()).text).toContain("the good one");
+  there.tell({ type: "newest" });
+  expect((await there.open()).text).toContain("fresh");
+  // It counts once: the next page is opened as ever.
+  expect((await there.open()).text).toContain("fresh");
+});
+
+test("Refresh without a signal still shows the copy", async () => {
+  const there = phone(() => Promise.reject(new TypeError("Load failed")));
+  there.tell({ type: "newest" });
+  expect((await there.open()).text).toContain("the good one");
   expect(await there.kept()).toContain("the good one");
 });

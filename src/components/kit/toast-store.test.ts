@@ -3,6 +3,7 @@ import {
   currentToast,
   dismissToast,
   leaveToastBehind,
+  stopWaiting,
   subscribeToasts,
   TOAST_MS,
   TOAST_WITH_ACTION_MS,
@@ -20,13 +21,30 @@ describe("toast", () => {
     expect(currentToast()?.text).toBe("Socks packed");
   });
 
-  it("stays longer when there is something to press", () => {
+  it("stays as long as it takes to read, or as long as it is told", () => {
     toast("Link copied");
     expect(currentToast()?.duration).toBe(TOAST_MS);
-    toast("Socks packed", { action: { label: "Undo", onClick: () => {} } });
-    expect(currentToast()?.duration).toBe(TOAST_WITH_ACTION_MS);
     toast("Link copied", { duration: 9000 });
     expect(currentToast()?.duration).toBe(9000);
+  });
+
+  it("waits for the next tap when there is something to press", () => {
+    toast("Link copied");
+    expect(currentToast()?.isWaiting).toBe(false);
+    toast("Socks packed", { action: { label: "Undo", onClick: () => {} } });
+    expect(currentToast()?.isWaiting).toBe(true);
+    const heard = vi.fn();
+    const stop = subscribeToasts(heard);
+    stopWaiting();
+    expect(currentToast()).toMatchObject({
+      text: "Socks packed",
+      isWaiting: false,
+      duration: TOAST_MS,
+    });
+    // The next taps don't start its last moments over.
+    stopWaiting();
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it("tells whoever is listening, until they stop", () => {
@@ -51,6 +69,14 @@ describe("leaveToastBehind", () => {
     toast("Socks packed");
     wentOn();
     expect(currentToast()?.text).toBe("Socks packed");
+    leaveToastBehind();
+    expect(currentToast()).toBeNull();
+  });
+
+  it("still knows of that tap once the notice has stopped waiting", () => {
+    toast("Socks packed", { action: { label: "Undo", onClick: () => {} } });
+    wentOn();
+    stopWaiting();
     leaveToastBehind();
     expect(currentToast()).toBeNull();
   });
@@ -80,6 +106,15 @@ describe("toastUndo", () => {
     expect(currentToast()?.text).toBe("2 packed");
     currentToast()?.action?.onClick();
     expect(back).toEqual(["shirt", "socks"]);
+  });
+
+  it("starts again when the last one was a while ago", () => {
+    vi.useFakeTimers();
+    packed(() => {});
+    vi.advanceTimersByTime(TOAST_WITH_ACTION_MS + 1);
+    packed(() => {});
+    expect(currentToast()?.text).toBe("Socks packed");
+    vi.useRealTimers();
   });
 
   it("starts again once the notice has gone or says something else", () => {

@@ -221,13 +221,13 @@ export function wordsFor(step: Step, people: People): Said {
       const on = goingOn(step);
       const to = step.for ? targetOf(step.for) : look?.name;
       const whose = nameIn(step.who, people);
-      const its = `${whose ? `${whose}’s` : "the"} look for ${to}`;
+      const its = `${whose ? `${whose}’s` : "the"} outfit for ${to}`;
       return {
         title: namesOf(on.length > 0 ? on : off, MOST_WORN),
         was: on.length > 0 ? namesOf(off, MOST_WORN) : "",
         detail: look
           ? `${on.length > 0 ? "On" : "Off"} ${its}`
-          : `${whose ? `${whose}’s new` : "New"} look for ${to}`,
+          : `${whose ? `${whose}’s new` : "New"} outfit for ${to}`,
         ...(made.length > 0 && {
           note: `New on the packing list: ${list.format(made)}`,
         }),
@@ -265,7 +265,9 @@ function answerForLook(step: Dressing, among: Step[]): string {
     (one) => !one.look !== !step.look && to(one) === to(step),
   );
   if (isEither) {
-    const what = step.look ? "Change the look you have" : "Make another look";
+    const what = step.look
+      ? "Change the outfit you have"
+      : "Make another outfit";
     return isElsewhere ? `${what} for ${to(step)}` : what;
   }
   const words = [
@@ -344,7 +346,7 @@ const COUNTED: Record<Step["do"], [one: string, more: string]> = {
   place: ["1 thing moved", "# things moved"],
   amount: ["1 amount changed", "# amounts changed"],
   leave: ["1 thing left at home", "# things left at home"],
-  wear: ["1 look dressed", "# looks dressed"],
+  wear: ["1 outfit dressed", "# outfits dressed"],
   restyle: ["1 piece changed", "# pieces changed"],
   todo: ["1 to-do added", "# to-dos added"],
   reach: ["checked off", "checked off"],
