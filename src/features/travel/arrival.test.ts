@@ -165,7 +165,7 @@ describe.each([
 
   it("is over when it gets in, and then it is about the room", () => {
     const after = dayAt(coach, `${FRI}T14:45`);
-    expect(after.heading).toBe("Pine Lodge, 3 PM");
+    expect(after.heading).toBe("Pine Lodge, Check in, 3 PM");
     expect(after.needs).toEqual([]);
     for (const time of ["15:00", "18:30"]) {
       const { needs } = dayAt(coach, `${FRI}T${time}`);

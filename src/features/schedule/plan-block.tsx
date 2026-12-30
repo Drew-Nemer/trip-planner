@@ -12,10 +12,10 @@ import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import { cn } from "@/lib/utils";
 import styles from "./calendar.module.css";
 import type { CalendarPlan } from "./calendar-plan";
-import { fitHalf, fitPlan } from "./fitting";
-import { clockWithHalf, isEvening } from "./hours";
+import { clockWays, fitHalf, fitMoment, fitPlan } from "./fitting";
+import { isEvening } from "./hours";
 import { MissingLook } from "./missing";
-import { isAnyTime, type PlacedPlan } from "./placing";
+import { isAnyTime, type PlacedLine, type PlacedPlan } from "./placing";
 import { sayPlan } from "./say-plan";
 
 /** The same measures as in the styles, for what is worked out here. */
@@ -128,20 +128,21 @@ export function PlanBlock({
   const across = column - sizes.between;
   const width = half === null ? across : across / 2 - 1;
   const pad = half !== null && width < NARROW.below ? NARROW.pad : sizes.pad;
+  const clocks = plan.start === null ? [] : clockWays(plan.start);
   const fitted =
     half === null
       ? fitPlan(plan.short, {
           width: width - 2 * pad,
           lead: faces < people.length ? 8 + faces * 12 : 0,
           part: plan.start === null ? plan.part : null,
-          ...{ height, figures, isShaded, sizes },
+          ...{ height, figures, isShaded, clocks, sizes },
         })
       : fitHalf(plan.short, {
           width: width - 2 * pad,
           isMissing: plan.isBare && isUrgent,
-          ...{ height, figures, isShaded, sizes },
+          ...{ height, figures, isShaded, clocks, sizes },
         });
-  const { name, mark, room, isTimed, hasFigure } = fitted;
+  const { name, mark, room, time, hasFigure } = fitted;
   // A finger that carries a plan by its figure loses hold of it when the figure
   // leaves the page, so there it is only out of sight.
   const stands = cn(styles.stands, !hasFigure && "invisible");
@@ -186,15 +187,16 @@ export function PlanBlock({
           />
         )}
         <span className={styles.name}>
+          {time?.isAbove && <span className={styles.time}>{time.words}</span>}
           <span className={styles.title}>
+            {time && !time.isAbove && (
+              <>
+                <span className={styles.clock}>{time.words}</span>{" "}
+              </>
+            )}
             {half === null && <PlanGoers plan={plan} />}
             {plan.short}
           </span>
-          {isTimed && (
-            <span className={styles.time}>
-              {plan.start === null ? plan.part : clockWithHalf(plan.start)}
-            </span>
-          )}
         </span>
       </OpenPlan>
       {(hasFigure || isHeld) && plan.changes.length > 0 && (
@@ -209,18 +211,32 @@ export function PlanBlock({
   );
 }
 
+/** What a moment's picture and the gaps beside it take of its line. */
+const MOMENT_MARK = 36;
+
 /** A moment is a line on the sky: getting up, checking out. */
 export function MomentLine({
-  plan,
-  top,
+  placed: { plan, top, isShaded },
   at,
+  column,
+  isPhone,
   isOver,
 }: {
-  plan: CalendarPlan;
-  top: number;
+  placed: PlacedLine;
   at: number;
+  /** How wide the columns are. */
+  column: number;
+  isPhone: boolean;
   isOver: boolean;
 }) {
+  const { room } = isPhone ? SIZES.phone : SIZES.wide;
+  const clock =
+    plan.start === null
+      ? null
+      : fitMoment(plan.short, {
+          width: column - MOMENT_MARK - (isShaded ? room : 0),
+          clocks: clockWays(plan.start),
+        });
   return (
     <div
       data-plan={plan.key}
@@ -231,7 +247,14 @@ export function MomentLine({
     >
       <OpenPlan id={plan.id} label={sayPlan(plan)}>
         <Image src={plan.picture.image} alt="" unoptimized draggable={false} />
-        <span>{plan.short}</span>
+        <span>
+          {clock && (
+            <>
+              <span className={styles.clock}>{clock}</span>{" "}
+            </>
+          )}
+          {plan.short}
+        </span>
       </OpenPlan>
     </div>
   );

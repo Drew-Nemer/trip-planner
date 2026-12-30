@@ -56,9 +56,10 @@ function Left({ count, className }: { count?: number; className: string }) {
  * will wear and what you bring. Each opens on the day and the person you were
  * looking at. A tap on the one you are in goes back to its beginning.
  * The highlight sets off on the tap, without waiting for the page.
- * On a phone they are three pictures in a box of dark glass that floats at the
- * bottom, so it reads as its own thing over any scenery. A finger can also
- * slide along it: the highlight goes with it, and letting go opens where it is.
+ * On a phone they are three pictures with their names, in a box of dark glass
+ * that floats at the bottom, so it reads as its own thing over any scenery. A
+ * finger can also slide along it: the highlight goes with it, and letting go
+ * opens where it is.
  * From tablet width up they join the title in one bar at the top: this draws its surface and
  * its left end, and each page's `TitleBar` lies over its right end. There is
  * no side menu; the trip's name opens everything else.
@@ -178,13 +179,10 @@ export function TripNav({
             <li key={label}>
               <Link {...link(index)} draggable={false} className="area-link">
                 <span className="relative">
-                  <Icon className="size-6.25" strokeWidth={1.9} aria-hidden />
-                  <Left
-                    count={left}
-                    className="-top-2 left-[calc(100%-0.625rem)]"
-                  />
+                  <Icon className="size-[21px]" strokeWidth={1.9} aria-hidden />
+                  <Left count={left} className="-top-2 left-[calc(100%-7px)]" />
                 </span>
-                <span className="sr-only">{label}</span>
+                <span>{label}</span>
                 {Boolean(left) && (
                   <span className="sr-only">, {left} to pack</span>
                 )}

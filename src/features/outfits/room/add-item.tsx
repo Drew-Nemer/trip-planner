@@ -61,7 +61,7 @@ export function AddItem() {
   // Out of the way, so she can be seen wearing it.
   const close = () => panel.current?.closest("dialog")?.close();
   return (
-    <AddButton id={ID} title="Add an item">
+    <AddButton id={ID} title="Add an item" staysOnKeys>
       <div
         ref={(element) => {
           panel.current = element;
