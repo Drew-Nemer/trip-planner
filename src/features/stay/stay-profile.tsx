@@ -20,8 +20,10 @@ import type { PlanChange } from "@/features/itinerary/change-plan";
 import { setCheckQuiet } from "@/features/itinerary/check-actions";
 import { directionsLink } from "@/features/itinerary/maps";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
+import { PhoneRow, WebRow } from "@/features/plan-panel/contact-rows";
 import { CancelBy } from "@/features/plan-panel/edit-side";
-import { EditRow, Go, inTwoLines, Pen } from "@/features/plan-panel/parts";
+import { NoteText } from "@/features/plan-panel/note-text";
+import { EditRow, Go, inTwoLines } from "@/features/plan-panel/parts";
 import { PlanTicket } from "@/features/plan-panel/plan-ticket";
 import {
   SavedText,
@@ -51,10 +53,6 @@ const FIELDS: Record<
   url: { label: "Website", icon: Globe, maxLength: 500 },
   notes: { label: "Note", icon: StickyNote, maxLength: 2000 },
 };
-
-/** "example.com/river-inn" */
-const shortLink = (url: string) =>
-  url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
 
 /**
  * The place they sleep, on its own opened plan: when they check in and out,
@@ -150,7 +148,6 @@ export function StayProfile({
   // Of use while there is still time to think about it.
   const canCancel =
     isBooked && now !== null && daysBetween(now.slice(0, 10), stay.day) > 2;
-  const web = stay.url && /^https?:/i.test(stay.url) ? stay.url : null;
 
   const open = !settled && plan.open?.about === "booking" ? plan.open : null;
   const from = !settled && (
@@ -268,36 +265,12 @@ export function StayProfile({
         {typing === "phone" ? (
           <li>{typed("phone")}</li>
         ) : (
-          stay.phone && (
-            <EditRow
-              icon={Phone}
-              title={stay.phone}
-              aside={
-                <Go href={`tel:${stay.phone}`} label={`Call ${stay.title}`}>
-                  Call
-                </Go>
-              }
-              onOpen={() => type("phone")}
-            />
-          )
+          <PhoneRow plan={stay} onOpen={() => type("phone")} />
         )}
         {typing === "url" ? (
           <li>{typed("url")}</li>
         ) : (
-          stay.url && (
-            <EditRow
-              icon={Globe}
-              title={shortLink(stay.url)}
-              aside={
-                web && (
-                  <Go href={web} label={`Open the website of ${stay.title}`}>
-                    Open
-                  </Go>
-                )
-              }
-              onOpen={() => type("url")}
-            />
-          )
+          <WebRow plan={stay} onOpen={() => type("url")} />
         )}
         {cancels ? (
           <li className="py-2">
@@ -483,21 +456,18 @@ function NotBooked({
 function Note({ text, onOpen }: { text: string; onOpen: () => void }) {
   return (
     <li className="border-t border-[#111114]/10">
-      <button
-        type="button"
-        className="flex min-h-14 w-full cursor-pointer items-start gap-[13px] py-3.5 text-left"
-        onClick={onOpen}
-      >
-        <StickyNote
-          className="size-[23px] shrink-0 text-[#302c7c]"
-          strokeWidth={2}
-          aria-hidden
-        />
-        <span className="as-typed min-w-0 flex-1 text-[16px] leading-[22px] font-semibold break-words whitespace-pre-line">
-          {text}
-        </span>
-        <Pen />
-      </button>
+      <NoteText
+        text={text}
+        className="flex min-h-14 items-start gap-[13px] py-3.5 text-[16px] leading-[22px] font-semibold"
+        icon={
+          <StickyNote
+            className="size-[23px] shrink-0 text-[#302c7c]"
+            strokeWidth={2}
+            aria-hidden
+          />
+        }
+        onOpen={onOpen}
+      />
     </li>
   );
 }

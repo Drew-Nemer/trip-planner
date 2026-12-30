@@ -31,10 +31,9 @@ export function late<Props extends object>(
   let first: Promise<void> | undefined;
 
   return function Late(props) {
-    if (!code) {
-      first ??= fetchCode();
-      use(first);
-    }
+    // Every time, also once it has come: React counts what a piece waits for.
+    first ??= fetchCode();
+    use(first);
     const [Piece, setPiece] = useState(() => code);
     useEffect(() => {
       if (Piece) return;

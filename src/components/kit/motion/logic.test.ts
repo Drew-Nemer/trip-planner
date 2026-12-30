@@ -3,6 +3,7 @@ import {
   boxAt,
   dropBox,
   edgePush,
+  hasGone,
   landsOn,
   leanToward,
   moveRow,
@@ -104,6 +105,20 @@ describe("where a piece lands", () => {
 
   it("does not draw a piece to the place it was picked up from", () => {
     expect(landsOn(boxes, { x: 100, y: 560 }, { x: 100, y: 610 })).toBeNull();
+  });
+});
+
+describe("telling a held piece from a carried one", () => {
+  const from = { x: 200, y: 300 };
+
+  it("counts a finger that is not quite still as holding", () => {
+    expect(hasGone(from, from)).toBe(false);
+    expect(hasGone(from, { x: 206, y: 292 })).toBe(false);
+  });
+
+  it("counts it as carried once it has gone somewhere", () => {
+    expect(hasGone(from, { x: 200, y: 288 })).toBe(true);
+    expect(hasGone(from, { x: 260, y: 300 })).toBe(true);
   });
 });
 

@@ -105,6 +105,9 @@ export async function PlanPanels({
         return { plan, findOnMap: end.findOnMap };
       };
       const backOf = (activity: Activity, after: Activity[]) => {
+        // A journey goes somewhere else, and "Directions" back to the bed they
+        // left would be the only button on the ride home.
+        if (activity.category === "travel") return null;
         const way = wayBack(activity, ground, known);
         const goesOn = after.some(
           (next) =>

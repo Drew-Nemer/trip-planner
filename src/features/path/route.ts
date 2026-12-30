@@ -325,18 +325,54 @@ export function alongAt({ along, line, reached }: Route, at: number): number {
   return before + (after - before) * (place % 1);
 }
 
+/** Between which two stops a place on the road is: the other way around. */
+export function atAlong({ along }: Route, far: number): number {
+  if (!along.length) return 0;
+  const after = along.findIndex((stop) => stop >= far);
+  if (after === 0) return 0;
+  if (after === -1) return along.length - 1;
+  const [a, b] = [along[after - 1], along[after]];
+  return after - 1 + (far - a) / (b - a);
+}
+
+/**
+ * How far they get along the road when a hand pulls it on by `by`. What is
+ * left of the road is shared out over what is left to pull, so that both end
+ * together, however few rows of it there are to scroll.
+ */
+export function pulledTo(
+  /** Where they are along it, and where the road ends. */
+  { far, length }: { far: number; length: number },
+  /** How far it was pulled before, of all it can be. */
+  { from, reach, by }: { from: number; reach: number; by: number },
+): number {
+  const left = by > 0 ? reach - from : from;
+  if (left <= 0) return far;
+  const share = Math.min(1, Math.abs(by) / left);
+  return far + (by > 0 ? length - far : -far) * share;
+}
+
+/** The stretch of the road that lies between so far ahead and so far ahead. */
+export function stretchOf(
+  { line, reached }: Route,
+  nearest: number,
+  farthest: number,
+): [from: number, to: number] {
+  const from = line.findIndex(({ y }) => y >= nearest);
+  const to = line.findLastIndex(({ y }) => y <= farthest);
+  return [
+    reached[from === -1 ? line.length - 1 : from],
+    reached[Math.max(0, to)],
+  ];
+}
+
 /** Between which two stops the road comes closest to a point. */
 export function nearestAt(route: Route, to: Point): number {
-  const { along, line, reached } = route;
-  if (!along.length) return 0;
+  const { line, reached } = route;
   let best = { far: Infinity, along: 0 };
   for (const [i, point] of line.entries()) {
     const far = (point.x - to.x) ** 2 + (point.y - to.y) ** 2;
     if (far < best.far) best = { far, along: reached[i] };
   }
-  const after = along.findIndex((stop) => stop >= best.along);
-  if (after === 0) return 0;
-  if (after === -1) return along.length - 1;
-  const [a, b] = [along[after - 1], along[after]];
-  return after - 1 + (best.along - a) / (b - a);
+  return atAlong(route, best.along);
 }
