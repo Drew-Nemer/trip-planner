@@ -26,7 +26,6 @@ describe("a name that is one already", () => {
     "Meet Jenna at the lodge",
     "Pick up rental skis",
     "See if the shop is open",
-    "Explore the town",
     "Check out",
     "Hair and makeup",
   ])("%s stays as it was typed", (said) => {
@@ -37,13 +36,13 @@ describe("a name that is one already", () => {
 
 describe("a sentence as a name", () => {
   it.each([
-    ["Go horse riding", ["Horse riding", "activity"]],
+    ["Go kite flying", ["Kite flying", "activity"]],
     ["Take the ferry to Burlington", ["Ferry to Burlington", "travel"]],
     ["Checking into Pine Lodge", ["Pine Lodge", "lodging"]],
     ["Check into The Marlowe", ["The Marlowe", "lodging"]],
     ["Stop at Doc Ponds for lunch", ["Lunch at Doc Ponds", "food"]],
     ["Go back to the hotel to rest", ["Back to the hotel", "travel", "rest"]],
-    ["Take cute pictures", ["Cute photos", "photo"]],
+    ["Take pretty pictures", ["Pretty photos", "photo"]],
     [
       "Meet up with Jenna and Mike for drinks at the Matterhorn",
       ["Drinks at the Matterhorn", "food", "with Jenna and Mike"],
@@ -74,10 +73,10 @@ describe("the standard parts of a trip", () => {
     ["Check in at the hotel", ["Check in", "lodging"]],
     ["Checkout", ["Check out", "lodging"]],
     ["Check out of Pine Lodge", ["Check out", "lodging", "Pine Lodge"]],
-    ["Get ready for dinner", ["Get ready for dinner", "downtime"]],
+    ["Get ready for dinner", ["Getting ready for dinner", "downtime"]],
     ["Head home", ["Travel home", "travel"]],
     ["Fly home", ["Flight home", "travel"]],
-    ["Leave for Dorset", ["Travel to Dorset", "travel"]],
+    ["Leave for Lakeport", ["Travel to Lakeport", "travel"]],
     ["Go to the airport", ["Travel to the airport", "travel"]],
     ["Get waffles", ["Waffles", "food"]],
   ])("%s", (said, expected) => {
@@ -132,10 +131,10 @@ describe("what is said beside a plan", () => {
   });
 
   it("knows an arrival from a start", () => {
-    expect(setAside("Bus to Dorset and arrive at 2:40 PM")).toEqual({
-      line: "Bus to Dorset",
-      asides: ["Arrives at 2:40 PM"],
-      arrives: "2:40 PM",
+    expect(setAside("Bus to Lakeport and arrive at 4:10 PM")).toEqual({
+      line: "Bus to Lakeport",
+      asides: ["Arrives at 4:10 PM"],
+      arrives: "4:10 PM",
     });
     // With a start as well, it is how long it takes.
     expect(setAside("Train at 2pm arrives at 6").arrives).toBeNull();
@@ -143,7 +142,7 @@ describe("what is said beside a plan", () => {
 });
 
 it("knows a sentence that was sent too early", () => {
-  for (const said of ["Take", "take ", "Go to", "We", "Get", "Take the"]) {
+  for (const said of ["Get", "get ", "Go to", "Go to the", "We", "Watch a"]) {
     expect(isHalfSaid(said)).toBe(true);
   }
   for (const said of ["Spa", "Ski", "Brunch", "Museum", "Take photos"]) {

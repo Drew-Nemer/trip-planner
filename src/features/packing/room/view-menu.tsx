@@ -249,7 +249,8 @@ export function ViewMenu({
               Back to packing for the way there
             </LegButton>
           ) : (
-            (begun || items.some((item) => item.packed)) && (
+            // Before that it reads as the way back, and every tick is gone.
+            begun && (
               <LegButton to="home" className={ACTION} onDone={close}>
                 Pack to go home
               </LegButton>

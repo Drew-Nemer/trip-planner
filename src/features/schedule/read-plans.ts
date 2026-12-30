@@ -1,7 +1,11 @@
 import { type ItineraryDay, stayName } from "@/features/itinerary/days";
 import { goersByLooks } from "@/features/itinerary/goers";
 import { goersByName } from "@/features/itinerary/goers-by-name";
-import { isMoment, wantsOutfit } from "@/features/itinerary/kinds";
+import {
+  isGettingReady,
+  isMoment,
+  wantsOutfit,
+} from "@/features/itinerary/kinds";
 import { overAt } from "@/features/itinerary/over";
 import {
   DAY_MINUTES,
@@ -58,6 +62,15 @@ function withoutNames(title: string): string {
   const rest = title.slice(title.indexOf(":") + 1).trim();
   return rest ? rest[0].toUpperCase() + rest.slice(1) : title;
 }
+
+/**
+ * "Getting ready for dinner" is one thin line in a narrow column, and what it
+ * is for stands right under it.
+ */
+const inOneLine = (plan: Activity, name: string) =>
+  isMoment(plan) && isGettingReady(plan)
+    ? name.replace(/(ready) for .*$/i, "$1")
+    : name;
 
 export type CalendarFacts = {
   itinerary: ItineraryDay[];
@@ -128,7 +141,10 @@ export function readCalendar({
       id: plan.id,
       day: plan.day,
       title: isStay(plan) ? stayName(plan.title) : plan.title,
-      short: byName(plan) ? withoutNames(plan.title) : plan.title,
+      short: inOneLine(
+        plan,
+        byName(plan) ? withoutNames(plan.title) : plan.title,
+      ),
       status: plan.status,
       start,
       end: start === null ? null : endOf(plan, start),

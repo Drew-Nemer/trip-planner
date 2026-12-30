@@ -17,7 +17,7 @@ import {
   why,
 } from "./facts";
 import type { Meaning, Meant } from "./meant";
-import type { Heard, Told, Unread } from "./steps";
+import type { Heard, Step, Told, Unread } from "./steps";
 import { byWearer, wear } from "./told-looks";
 import { restyle } from "./told-pieces";
 import { book, change, drop, plan } from "./told-plans";
@@ -110,6 +110,33 @@ function planIn(row: Heard | undefined): SoFar["plan"] {
   }
 }
 
+/** What a step would save, to tell two that come to the same. */
+function resultOf(step: Step): string | null {
+  switch (step.do) {
+    case "plan": {
+      const { title, day, when, until, status } = step.draft;
+      return JSON.stringify([title, day, when, until, status]);
+    }
+    case "change":
+      return JSON.stringify([step.was.id, step.change]);
+    case "drop":
+      return step.plan.id;
+    default:
+      return null;
+  }
+}
+
+/** Nobody can choose between two answers that are the same one. */
+const distinct = (may: Step[]) =>
+  may.filter((step, at) => {
+    const result = resultOf(step);
+    return (
+      result === null ||
+      may.findIndex((one) => one.do === step.do && resultOf(one) === result) ===
+        at
+    );
+  });
+
 /** Everything she said, held against the trip, in the order she said it. */
 export function workOut(told: Meant[], facts: Facts): Told {
   const heard: Heard[] = [];
@@ -144,7 +171,9 @@ export function workOut(told: Meant[], facts: Facts): Told {
     }
     // "Cancel the spa" may be a call to make, or off the plan: one question.
     const [{ rows, isInstead }] = done;
-    const both = done.flatMap((one) => one.rows.flatMap((row) => row.may));
+    const both = distinct(
+      done.flatMap((one) => one.rows.flatMap((row) => row.may)),
+    );
     before = done.length > 1 ? [{ said, may: both }] : rows;
     if (isInstead) heard.pop();
     heard.push(...before);

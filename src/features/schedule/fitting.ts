@@ -207,7 +207,7 @@ export function fitHalf(
     isMissing = false,
     sizes,
   }: PlanRoom & {
-    /** The outline of a missing look has to be there, to be tapped. */
+    /** No look is picked for it: its outline stands there where it can. */
     isMissing?: boolean;
   },
 ): FittedPlan {
@@ -223,14 +223,14 @@ export function fitHalf(
     const lines = Math.min(alone.lines, Math.max(most, 1));
     return { ...plan, name: { ...alone, lines }, hasFigure: true };
   }
-  if (isMissing || (isShaded && left < sizes.halfFigure / 2)) {
+  const isUnderHead = isShaded && left < sizes.halfFigure / 2;
+  if (isMissing || isUnderHead) {
     const beside = fitName(name, { ...line, width: width - sizes.halfRoom });
-    return {
-      ...plan,
-      name: beside,
-      hasFigure: isMissing,
-      room: sizes.halfRoom,
-    };
+    // Nobody reads "Skiin g". The outline goes before a word is broken.
+    const hasFigure = isMissing && !beside.isBroken;
+    if (hasFigure || isUnderHead) {
+      return { ...plan, name: beside, hasFigure, room: sizes.halfRoom };
+    }
   }
   return {
     ...plan,

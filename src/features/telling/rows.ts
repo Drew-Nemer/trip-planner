@@ -45,6 +45,7 @@ export function picked(step: PlanToAdd, next: Picks, around: Around) {
 export const asksDay = ({ may }: Row) =>
   may.length > 1 &&
   may.every((one) => one.do === "plan" && one.draft.title !== "") &&
+  new Set(may.map((one) => one.do === "plan" && one.draft.title)).size === 1 &&
   new Set(may.map((one) => one.do === "plan" && one.draft.day)).size ===
     may.length;
 
