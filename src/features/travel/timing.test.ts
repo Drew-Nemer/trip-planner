@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
+import { farWords } from "./far";
 import {
   drivesNeeded,
   formatDrive,
@@ -8,6 +9,7 @@ import {
   origins,
   planTimings,
   pointKey,
+  wayWords,
 } from "./timing";
 
 let count = 0;
@@ -175,7 +177,29 @@ describe("planTimings", () => {
       changing: false,
       mode: "drive",
       locked: false,
+      far: expect.objectContaining({ guess: true }),
     });
+  });
+
+  it("says how far it is by the road, also with a journey time of their own", () => {
+    const roads = new Map([[key(LODGE, DINNER), 16_093]]);
+    const farTo = (fields: Partial<Activity>) =>
+      planTimings(
+        [lodge, { ...dinner, ...fields }],
+        drives,
+        45,
+        new Map(),
+        "drive",
+        null,
+        undefined,
+        undefined,
+        roads,
+      ).get(dinner.id)?.far;
+    expect(farWords(farTo({}))).toBe("10 miles");
+    expect(farWords(farTo({ travel_minutes: 35 }))).toBe("10 miles");
+    expect(farTo({ travel_minutes: 35, travel_mode: "train" })).toBeNull();
+    // Without a place there is nothing to measure, only what was typed.
+    expect(farTo({ travel_minutes: 35, lat: null, lon: null })).toBeNull();
   });
 
   it("adds a time to get ready when an outfit is picked", () => {
@@ -350,6 +374,7 @@ describe("planTimings by other ways of travelling", () => {
       changing: false,
       mode: "shuttle",
       locked: true,
+      far: expect.objectContaining({ guess: true }),
     });
     expect(timing({ travel_mode: "walk", travel_minutes: 10 })?.leaveBy).toBe(
       "18:45",
@@ -497,8 +522,36 @@ describe("drivesNeeded by other ways of travelling", () => {
     expect(drivesNeeded([lodge, lunch], "shuttle")).toHaveLength(1);
   });
 
-  it("asks for no drive when the journey time is locked in", () => {
-    expect(drivesNeeded([lodge, { ...lunch, travel_minutes: 12 }])).toEqual([]);
+  it("asks for the drive with a journey time locked in, for how far it is", () => {
+    expect(
+      drivesNeeded([lodge, { ...lunch, travel_minutes: 12 }]),
+    ).toHaveLength(1);
+  });
+});
+
+describe("wayWords", () => {
+  const way = { minutes: 35, guess: false, mode: "shuttle" as const };
+
+  it("says how far it is and how long it takes", () => {
+    const words = (miles: number, isGuess: boolean) =>
+      wayWords({ ...way, far: { miles, guess: isGuess } });
+    expect(words(18.6, false)).toBe("19 miles, 35 min by shuttle");
+    expect(words(18.6, true)).toBe("about 20 miles, 35 min by shuttle");
+    expect(words(0.1, false)).toBe("35 min by shuttle");
+  });
+
+  it("says once that both are a guess", () => {
+    const walk = { minutes: 23, guess: true, mode: "walk" as const };
+    expect(wayWords({ ...walk, far: { miles: 1.1, guess: true } })).toBe(
+      "about 1 mile, 23 min on foot",
+    );
+    expect(wayWords({ ...walk, far: null })).toBe("about 23 min on foot");
+  });
+
+  it("says what is known when the rest isn't", () => {
+    const far = { miles: 18.6, guess: false };
+    expect(wayWords({ ...way, minutes: null, far })).toBe("19 miles");
+    expect(wayWords({ ...way, minutes: null, far: null })).toBeNull();
   });
 });
 

@@ -4,7 +4,9 @@ export type Point = { lat: number; lon: number };
 const EARTH_KM = 6371;
 const WALK_KM_PER_HOUR = 4.5;
 /** Streets are longer than the straight line between two places. */
-const WALK_DETOUR = 1.25;
+export const WALK_DETOUR = 1.25;
+/** And roads are longer still. */
+export const DETOUR = 1.4;
 /** Farther than this on foot is more likely a wrong pin, or not a walk. */
 const LONGEST_WALK_KM = 6;
 
