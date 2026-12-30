@@ -185,6 +185,67 @@ test("a little picture at the bottom of the path opens its plan", async ({
   expect(eve.faults).toEqual([]);
 });
 
+test("a day on a phone starts with its first plans and slides to the last", async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()?.width !== 390, "Only a phone has this row");
+  const kim = new Newcomer(page);
+  await kim.startTrip("Bergen");
+  await kim.openAddPanel();
+  const { second, secondWeekday } = nextMonth();
+  for (const plan of [
+    "breakfast 9am",
+    "lunch 12pm",
+    "museum 2pm",
+    "dinner 7pm",
+  ]) {
+    const [name, time] = plan.split(" ");
+    await kim.type(
+      kim.addPanel.getByLabel("A plan"),
+      `${name} ${secondWeekday} ${time}`,
+    );
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByText(new RegExp(`^${name} is on`, "i")),
+    ).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await page.goto(
+    `${new URL(page.url()).pathname.match(/.*\/t\/[^/]+/)}/board?days=1&day=${second}`,
+  );
+  const row = page.getByRole("region", { name: `${secondWeekday}’s plans` });
+  const plans = row.getByRole("listitem");
+  await expect(plans).toHaveCount(4);
+  /** Which of them can be seen from one side to the other. */
+  const seen = async () => {
+    const card = await row.boundingBox();
+    const boxes = await Promise.all(
+      (await plans.all()).map((plan) => plan.boundingBox()),
+    );
+    return boxes.flatMap((box, index) =>
+      box && card && box.x >= card.x && box.x + box.width <= card.x + card.width
+        ? [index]
+        : [],
+    );
+  };
+  const slideTo = (index: number) =>
+    plans.first().evaluate((plan, by) => {
+      plan.closest("ul")?.parentElement?.scrollTo({
+        left: by * plan.getBoundingClientRect().width,
+      });
+    }, index);
+  for (const [index, name, all] of [
+    [0, "Breakfast", [0, 1, 2]],
+    [1, "Lunch", [0, 1, 2]],
+    [3, "Dinner", [1, 2, 3]],
+  ] as const) {
+    await slideTo(index);
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect.poll(seen).toEqual(all);
+  }
+  expect(kim.faults).toEqual([]);
+});
+
 test("planning a second trip keeps the first", async ({ page }) => {
   const gia = new Newcomer(page);
   await gia.startTrip("Lisbon");
