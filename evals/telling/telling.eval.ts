@@ -3,7 +3,8 @@
  *
  *   npm run eval                         the rules alone, on this computer
  *   ANSWERS=<name> npm run eval          and the real AI, from answers/<name>.json
- *   SET=fresh npm run eval               the second set, SET=third the third
+ *   SET=fresh npm run eval               the second set, SET=third the third,
+ *                                        SET=surprise what nobody planned for
  *
  * See ../README.md for how the answers of the real app are fetched.
  */
@@ -11,6 +12,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { readDraft } from "@/features/add-plan/draft";
 import { plan } from "@/features/itinerary/test-plans";
+import { parseQuickAdd } from "@/features/packing/quick-add";
 import { withAnswers } from "@/features/telling/answers";
 import { isTelling, readTold } from "@/features/telling/by-rules";
 import type { Facts } from "@/features/telling/facts";
@@ -21,16 +23,18 @@ import { workOut } from "@/features/telling/work-out";
 import { type Case, DAYS, GROUPS } from "./cases";
 import { FRESH } from "./fresh-cases";
 import { GATES, type Gate } from "./gates";
-import { type Got, gotFrom, planGot } from "./outcome";
+import { type Got, gotFrom, packGot, planGot } from "./outcome";
 import { type Mark, marksFor } from "./score";
+import { SURPRISE } from "./surprise-cases";
 import { THIRD } from "./third-cases";
 
 vi.mock("server-only", () => ({}));
 
-/** Three sets that never share a score. */
+/** Sets that never share a score. */
 const SETS: Record<string, Record<string, Case[]>> = {
   fresh: FRESH,
   third: THIRD,
+  surprise: SURPRISE,
 };
 const SET = SETS[process.env.SET ?? ""] ?? GROUPS;
 
@@ -79,10 +83,16 @@ const THINGS = ["Black boots", "Red dress", "Swimsuit", "Umbrella"].map(
   (name) => thing(name),
 );
 
-const facts = (hasPlans: boolean): Facts => ({
+const facts = ({ hasPlans, isThere }: Case): Facts => ({
   trip: { start_date: DAYS.fri, end_date: DAYS.mon },
-  now: { today: "2027-03-01", minutes: 12 * 60 },
-  around: { days: Object.values(DAYS), near: DAYS.fri, today: null },
+  now: isThere
+    ? { today: DAYS.sat, minutes: 14 * 60 }
+    : { today: "2027-03-01", minutes: 12 * 60 },
+  around: {
+    days: Object.values(DAYS),
+    near: isThere ? DAYS.sat : DAYS.fri,
+    today: isThere ? DAYS.sat : null,
+  },
   plans: hasPlans ? PLANS : [],
   things: hasPlans ? THINGS : [],
   gone: [],
@@ -92,12 +102,12 @@ const facts = (hasPlans: boolean): Facts => ({
   who: ANN.id,
   me: ANN.id,
   home: null,
-  isUnderWay: false,
+  isUnderWay: isThere === true,
 });
 
-async function byRules({ said, hasPlans }: Case): Promise<Told> {
-  const all = facts(hasPlans === true);
-  const heard = workOut(readTold(said, all.around), all);
+async function byRules(one: Case): Promise<Told> {
+  const all = facts(one);
+  const heard = workOut(readTold(one.said, all.around), all);
   return withAnswers(heard, all, async () => new Map());
 }
 
@@ -111,12 +121,21 @@ const { isHalfSaid = () => false } =
   )[0] ?? {};
 
 /** The panel decides first: a line it takes for one plain plan is that plan. */
-function asOnePlan({ said, hasPlans }: Case): Got[] | null {
+function asOnePlan(one: Case): Got[] | null {
+  const { said } = one;
   if (isHalfSaid(said)) return [];
-  const { around } = facts(hasPlans === true);
+  const { around } = facts(one);
   if (isTelling(said, "plan", around)) return null;
   const draft = readDraft(asLine(said), {}, around);
   return draft.title ? [planGot(draft, said)] : [];
+}
+
+/** The same line on the packing screen, where a line is things to pack. */
+function asThings(one: Case): Got[] | null {
+  if (isTelling(one.said, "pack", facts(one).around)) return null;
+  return parseQuickAdd(one.said).map(({ name, quantity }) =>
+    packGot(name, quantity, false),
+  );
 }
 
 type Way = { name: string; get: (one: Case) => Promise<Got[]> };
@@ -127,6 +146,15 @@ const WAYS: Way[] = [
     name: "Rules alone",
     get: async (one) => asOnePlan(one) ?? gotFrom(await byRules(one)),
   },
+  ...(process.env.SET === "surprise"
+    ? [
+        {
+          name: "Rules alone, on the packing screen",
+          get: async (one: Case) =>
+            asThings(one) ?? gotFrom(await byRules(one)),
+        },
+      ]
+    : []),
 ];
 /** Lines without an answer are left out, so that all ways are held to the same. */
 let scored = Object.values(SET).flat();
@@ -140,6 +168,14 @@ for (const name of process.env.ANSWERS?.split(",") ?? []) {
       name: `${name}, as in the app`,
       get: async (one) => asOnePlan(one) ?? answer(one),
     },
+    ...(process.env.SET === "surprise"
+      ? [
+          {
+            name: `${name}, on the packing screen`,
+            get: async (one: Case) => asThings(one) ?? answer(one),
+          },
+        ]
+      : []),
     { name: `${name}, the AI for every line`, get: async (one) => answer(one) },
   );
 }

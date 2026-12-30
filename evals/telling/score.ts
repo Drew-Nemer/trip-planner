@@ -1,5 +1,12 @@
 /** Holds what came of a line against what should have. */
-import { type Case, DAYS, type Wanted, type WantedPlan } from "./cases";
+import { fileItem } from "@/features/packing/words";
+import {
+  type Case,
+  DAYS,
+  type Thing,
+  type Wanted,
+  type WantedPlan,
+} from "./cases";
 import type { Gate } from "./gates";
 import type { Got } from "./outcome";
 
@@ -130,14 +137,125 @@ const shown = (one: Wanted) =>
     ? `${one.do} ${one.name}`
     : `${one.do} ${JSON.stringify(one, (_, value) => (value instanceof RegExp ? String(value) : value))}`;
 
+/** The start of a sentence is no part of the name of a thing. */
+const NO_THING =
+  /^(?:i|we|also|this|that|and|then|already|pack|bring|throw|bought|found|got|need|don't|remind)\b/i;
+
+const wordsIn = (got: Got): string => {
+  if (got.do === "plan") return got.words;
+  if (got.do === "todo") return got.name;
+  if (got.do === "unread") return got.said;
+  return "names" in got ? got.names.join(" ") : "";
+};
+
+const nameOf = (got: Got) => ("title" in got ? got.title : wordsIn(got));
+
+/** What became of a thing, in the words of `Thing["as"]`. */
+const became = (got: Got) => (got.do === "pack" && got.isGot ? "got" : got.do);
+
+/**
+ * Each thing is a row of its own. Only a plan or a to-do may hold several:
+ * "Buy a hot sauce and a magnet" is one thing to do.
+ */
+function marksOfThings(things: Thing[], all: Got[]) {
+  const marks: Mark[] = [];
+  const used = new Set<Got>();
+  const unread = all.filter(({ do: what }) => what === "unread").map(wordsIn);
+  for (const { name, as, keeps, fits, many, day, mayAsk } of things) {
+    const mine: Mark[] = [];
+    const mark = (gate: Gate, isRight: boolean, says: string) =>
+      mine.push({ gate, isRight, says });
+    const isMine = (got: Got) =>
+      as.some((one) => one === became(got)) && name.test(wordsIn(got));
+    const got =
+      all.find((one) => isMine(one) && !used.has(one)) ??
+      all.find((one) => isMine(one) && one.do !== "pack");
+    const asked = all.find(
+      (one) =>
+        one.do === "ask" && one.between.some((may) => isMine(JSON.parse(may))),
+    );
+    if (!got && mayAsk && asked) {
+      used.add(asked);
+      continue;
+    }
+    const other = all.find((one) => name.test(wordsIn(one)));
+    const instead = () => {
+      if (asked) return "asked";
+      if (!other) return "lost";
+      return used.has(other) ? "in one with another" : became(other);
+    };
+    mark(
+      "found",
+      got !== undefined,
+      `${name} as ${as.join(" or ")}: ${got ? "" : instead()}`,
+    );
+    if (got) {
+      used.add(got);
+      for (const word of keeps) {
+        mark(
+          "words",
+          has(wordsIn(got), word),
+          `${nameOf(got)}: "${word}" lost`,
+        );
+      }
+      // A to-do is a sentence, and may be as long as one.
+      const isShort =
+        got.do === "todo" || nameOf(got).split(/\s+/).length <= LONGEST + 1;
+      mark("name", isShort && !NO_THING.test(nameOf(got)), `"${nameOf(got)}"`);
+    }
+    if (got?.do === "pack") {
+      const { category } = fileItem(got.names[0]);
+      const isFit = category === "other" || fits.includes(category);
+      mark("kind", isFit, `${got.names[0]} is filed under ${category}`);
+      if (many) {
+        mark(
+          "words",
+          got.quantity === many,
+          `${got.names[0]} x${got.quantity}`,
+        );
+      }
+    }
+    if (got?.do === "plan") {
+      mark(
+        "invented",
+        got.at === null,
+        `${got.title}: ${got.at} was never said`,
+      );
+    }
+    if (day && (got?.do === "plan" || got?.do === "todo")) {
+      const on = got.do === "plan" ? got.day : got.due;
+      mark("day", on === DAYS[day], `${nameOf(got)}: ${on}`);
+    }
+    // "Not clear" stands beside it, or she is asked: then she knows.
+    const isSaid = unread.some((said) => name.test(said)) || asked;
+    const wrong = isSaid ? [] : mine.filter(({ isRight }) => !isRight);
+    marks.push(...mine, {
+      gate: "silent",
+      isRight: wrong.length === 0,
+      says: wrong.map(({ says }) => says).join("; "),
+    });
+  }
+  return { marks, used };
+}
+
 /** Every single thing that was right or wrong about one line. */
-export function marksFor({ wants, mayAdd, keeps }: Case, all: Got[]): Mark[] {
+export function marksFor(
+  { wants, things = [], mayAdd, keeps }: Case,
+  all: Got[],
+): Mark[] {
   const marks: Mark[] = (keeps ?? []).map((word) => ({
     gate: "words",
-    isRight: all.some((got) => got.do === "plan" && has(got.words, word)),
+    isRight: all.some(
+      (got) =>
+        (got.do === "plan" || things.length > 0) &&
+        got.do !== "unread" &&
+        has(wordsIn(got), word),
+    ),
     says: `"${word}" got lost`,
   }));
-  const left = [...all];
+  const ofThings = marksOfThings(things, all);
+  marks.push(...ofThings.marks);
+  const left = all.filter((got) => !ofThings.used.has(got));
   const takeOut = (want: Wanted) => {
     // The plan whose name has it comes before one that only mentions it.
     const byName =

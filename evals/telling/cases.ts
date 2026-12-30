@@ -1,3 +1,5 @@
+import type { PackingCategory } from "@/lib/database.types";
+
 /**
  * What people tell the app, and what should come of it. Everything here is
  * made up: the trip, the names, the hours. The way of saying it is how trips
@@ -57,12 +59,30 @@ export type Wanted =
   /** Answered from the trip, with nothing to save. */
   | { do: "answer"; says: RegExp };
 
+/** Something that was named, and where it may end up. */
+export type Thing = {
+  name: RegExp;
+  /** To pack, bought there and going home, or something still to do. */
+  as: readonly ("pack" | "got" | "plan" | "todo")[];
+  /** Words of theirs that stay with it. */
+  keeps: readonly string[];
+  /** Where it may be filed besides "Everything else". */
+  fits: readonly PackingCategory[];
+  many?: number;
+  day?: Day;
+  /** Fine too: it is asked what is meant, with this as an answer. */
+  mayAsk?: true;
+};
+
 export type Case = {
   id: string;
   said: string;
   /** The trip with plans in it, for what changes them. */
   hasPlans?: true;
+  /** Said on the trip, on Saturday at 2 PM. */
+  isThere?: true;
   wants: Wanted[];
+  things?: Thing[];
   /** Fine as a plan of its own, and fine without. */
   mayAdd?: RegExp;
   /** Words that must not get lost, whichever plan they end up in. */

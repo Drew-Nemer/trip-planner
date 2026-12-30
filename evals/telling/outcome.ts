@@ -24,9 +24,15 @@ export type Got =
     }
   | { do: "change"; was: string; name: string; day: string; at: string | null }
   | { do: "drop" | "book"; was: string }
-  | { do: "pack"; names: string[] }
+  | {
+      do: "pack";
+      names: string[];
+      quantity: number;
+      /** Bought there, so it is only on the list for going home. */
+      isGot: boolean;
+    }
   | { do: "tick" | "leave"; names: string[] }
-  | { do: "todo"; name: string }
+  | { do: "todo"; name: string; due: string | null }
   | { do: "wear"; on: string[]; to: string }
   | { do: "reach"; was: string }
   | { do: "ask"; between: string[] }
@@ -90,6 +96,18 @@ export function planGot(draft: Loose, line = ""): Got {
   };
 }
 
+/** One thing for the packing list. */
+export const packGot = (
+  name: string,
+  quantity: number,
+  isGot: unknown,
+): Got => ({
+  do: "pack",
+  names: [name],
+  quantity,
+  isGot: isGot === true,
+});
+
 const named = (items: unknown) =>
   (items as { name: string }[]).map(({ name }) => name);
 
@@ -118,13 +136,17 @@ function stepGot(step: Loose): Got {
     case "drop":
       return { do: "drop", was: String((step.plan as Loose).title) };
     case "pack":
-      return { do: "pack", names: [String(step.name)] };
+      return packGot(String(step.name), Number(step.quantity ?? 1), step.isGot);
     case "tick":
       return { do: "tick", names: named(step.items) };
     case "leave":
       return { do: "leave", names: named(step.items) };
     case "todo":
-      return { do: "todo", name: String(step.title) };
+      return {
+        do: "todo",
+        name: String(step.title),
+        due: (step.due as string) ?? null,
+      };
     case "wear": {
       const to = step.for as Loose | null;
       const plan = (to?.plan ?? (to?.told as Loose)?.draft) as Loose | null;
