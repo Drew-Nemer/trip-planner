@@ -91,7 +91,7 @@ function restyle(said: string, closet: Closet): Meant | { why: string } {
         as.match(/\b(?:and|with|over|under|plus)\s+(.+)$/i) ?? [];
       const goes = other && slotByName(other);
       if (goes && goes !== slot)
-        return { why: "One piece at a time: say the other by itself." };
+        return { why: "Nothing changed yet. One piece at a time, please." };
       const next = styledAs({ ...piece, slot }, as.replace(/\s+ones?$/i, ""));
       if (next) return { id: piece.id, was: piece.name, ...next };
       found ??= piece;
@@ -125,7 +125,7 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
       (isNext ? said : "")
     ).replace(THE_COLOR, "");
     if (!what) {
-      return doing ? { why: `Say “${part.trim()}” by itself.` } : null;
+      return doing ? { why: `Nothing changed yet. Say “${part.trim()}” by itself.` } : null;
     }
     doing = taken.length > 0 ? "off" : looks ? "looks" : doing;
     // As they are by now: "make the jeans black and the jeans wide".
