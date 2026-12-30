@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { ticketWords } from "./plan-ticket";
+import { ticketWords } from "./ticket-words";
 
 const words = (fields: Partial<Activity>) =>
   ticketWords(

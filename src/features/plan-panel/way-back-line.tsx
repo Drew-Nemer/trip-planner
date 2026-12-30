@@ -6,7 +6,7 @@ import { placeToSleep } from "@/features/pictures/place-to-sleep";
 import { wayWords } from "@/features/travel/timing";
 import { wayBackTitle } from "@/features/travel/way-back-title";
 import type { Activity } from "@/lib/database.types";
-import { Go } from "./parts";
+import { EditRow, Go } from "./parts";
 import type { PlanBack } from "./types";
 
 /**
@@ -28,32 +28,30 @@ export function WayBackLine({
   const words = wayBackTitle(plan, to);
   const far = wayWords(back.way);
   return (
-    <div className="mt-1.5 flex min-h-14 items-center gap-2.5">
-      <Image
-        src={placeToSleep({ title: to.name })}
-        alt=""
-        unoptimized
-        className="-ml-0.5 size-[25px] shrink-0 object-contain"
-      />
-      <p className="min-w-0 flex-1 text-[15px] leading-[20px] font-semibold">
-        <span className="as-typed line-clamp-2">Way {inside(words)}</span>
-        {far && (
-          <span className="block text-[13px] leading-[17px] text-muted-foreground first-letter:uppercase">
-            {far}
-          </span>
-        )}
-      </p>
-      <Go
-        href={
-          isToday && to.findOnMap
-            ? directionsLink(null, to.findOnMap, mode)
-            : directions
-        }
-        label={`Directions: ${inside(words)}`}
-      >
-        Directions
-      </Go>
-    </div>
+    <EditRow
+      picture={
+        <Image
+          src={placeToSleep({ title: to.name })}
+          alt=""
+          unoptimized
+          className="size-[25px] object-contain"
+        />
+      }
+      title={`Way ${inside(words)}`}
+      detail={far && far[0].toUpperCase() + far.slice(1)}
+      aside={
+        <Go
+          href={
+            isToday && to.findOnMap
+              ? directionsLink(null, to.findOnMap, mode)
+              : directions
+          }
+          label={`Directions: ${inside(words)}`}
+        >
+          Directions
+        </Go>
+      }
+    />
   );
 }
 
