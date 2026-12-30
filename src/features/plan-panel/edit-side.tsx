@@ -4,9 +4,7 @@ import {
   Camera,
   Check,
   ChevronDown,
-  ExternalLink,
   type LucideIcon,
-  Phone,
   Undo2 as Undo,
 } from "lucide-react";
 import Image from "next/image";
@@ -325,35 +323,25 @@ export function BookingPart({
           }}
         />
       )}
-      {(confirmation || phone || url) && (
-        <div className="flex flex-wrap gap-2">
-          {confirmation && (
-            <CopyButton
-              text={confirmation}
-              label={confirmation}
-              className={`${ACTION} as-typed font-mono`}
-            />
-          )}
-          {phone && (
-            <OutLink href={`tel:${phone}`} icon={Phone}>
-              Call
-            </OutLink>
-          )}
-          {url && (
-            <OutLink href={url} icon={ExternalLink}>
-              Website
-            </OutLink>
-          )}
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <SavedText
+            key={`number ${fills}`}
+            label="Booking number"
+            value={confirmation}
+            maxLength={80}
+            autoCapitalize="characters"
+            onSave={(typed) => change({ confirmation: typed })}
+          />
         </div>
-      )}
-      <SavedText
-        key={`number ${fills}`}
-        label="Booking number"
-        value={confirmation}
-        maxLength={80}
-        autoCapitalize="characters"
-        onSave={(typed) => change({ confirmation: typed })}
-      />
+        {confirmation && (
+          <CopyButton
+            text={confirmation}
+            label="Copy"
+            className={`${ACTION} min-h-[50px] shrink-0`}
+          />
+        )}
+      </div>
       {/* Before it is booked there is no ticket to take a picture of. */}
       {(ticket || (hasEntry && !over && (confirmation || booked))) && (
         <div className="-my-2 text-[#302c7c]">
