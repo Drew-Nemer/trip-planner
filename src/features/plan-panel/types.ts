@@ -95,8 +95,8 @@ export type TripFacts = {
 };
 
 /**
- * What the panel opens on: the plan itself, its other side where it is
- * changed, or straight to one part of it.
+ * What the panel opens on: the plan itself, or straight to one part of it.
+ * "edit" is the plan with every row ready to be changed, also when it is over.
  */
 export type PanelView =
   | "plan"

@@ -6,7 +6,7 @@ import type { OpenableLook } from "./types";
 
 /** Where they stand, across the picture, by how many there are. */
 const PLACES = [[80], [87, 69], [90, 75, 60]];
-const FOOT = "absolute bottom-3.5 h-[180px] -translate-x-1/2";
+const FOOT = "absolute bottom-3.5 h-[66%] -translate-x-1/2";
 
 /**
  * Whoever goes, standing in the plan's picture in what they wear. The one
