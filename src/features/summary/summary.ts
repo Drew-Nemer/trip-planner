@@ -253,12 +253,12 @@ function atItsTime(plan: Activity, day: string): Activity {
 /** How many names a day's line has room for. */
 const MOST = 4;
 
-/** The names a line shows, and how many it leaves out. */
+/** The names a line shows, and the rest. "And 1 more" would take a name's room. */
 export function namesShown<Name>(names: Name[]): {
   shown: Name[];
   more: Name[];
 } {
-  return names.length > MOST
+  return names.length > MOST + 1
     ? { shown: names.slice(0, MOST), more: names.slice(MOST) }
     : { shown: names, more: [] };
 }

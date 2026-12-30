@@ -159,6 +159,6 @@ describe("the trip in a few lines", () => {
 });
 
 it("shows four names of a day, and how many more", () => {
-  expect(namesShown([1, 2, 3, 4])).toEqual({ shown: [1, 2, 3, 4], more: [] });
+  expect(namesShown([1, 2, 3, 4, 5]).more).toEqual([]);
   expect(namesShown([1, 2, 3, 4, 5, 6]).more).toEqual([5, 6]);
 });
