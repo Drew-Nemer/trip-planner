@@ -268,8 +268,11 @@ async function getForecast(
   start: string,
   end: string,
 ): Promise<Forecast | null> {
+  // The server's clock is ahead of the one on the wall in America: from 7 PM
+  // in New York it says tomorrow, and the evening would lose its snow.
   const today = new Date().toISOString().slice(0, 10);
-  const from = start > today ? start : today;
+  const yesterday = addDays(today, -1);
+  const from = start > yesterday ? start : yesterday;
   const horizon = addDays(today, HORIZON_DAYS);
   const to = end < horizon ? end : horizon;
   if (from > to) return null;
