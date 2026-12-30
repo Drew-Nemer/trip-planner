@@ -36,6 +36,7 @@ import { inNoBag } from "./group";
 import { keepBags, keptBags, withBags } from "./kept-bags";
 import { type Leg, type Place, placeOf } from "./leg";
 import { bagsToAsk, sureBagFor } from "./room/where";
+import { secondTaps } from "./second-tap";
 
 /**
  * What changes about some things, by id, shown before it is saved. A thing
@@ -66,6 +67,11 @@ type Notice = {
   undo?: () => void;
   /** The one thing it is about, which can be changed from here. */
   about?: string;
+  /**
+   * A tap on a picture packs the thing. Someone who then taps "Edit" meant to
+   * change it, so its tick is taken back first.
+   */
+  takeBack?: () => void;
   /** What was ticked just now, for the next tap to be added to. */
   ticked?: Ticked;
 };
@@ -271,6 +277,13 @@ export function PackingSelection({
   const pressed = useRef({ x: 0, y: 0 });
   const tapped = useRef<Element | null>(null);
   const carried = useRef(0);
+  const [taps] = useState(() => secondTaps());
+  const again = useRef(false);
+  /** Something moves, or a question opens, under the finger that tapped. */
+  const changed = useCallback(() => {
+    const { seen } = taps.changed(pressed.current);
+    requestAnimationFrame(() => requestAnimationFrame(seen));
+  }, [taps]);
 
   useOnlyNotice(notice, () => setNotice(null));
   useEffect(() => {
@@ -347,6 +360,10 @@ export function PackingSelection({
         .filter((item) => item.packed !== packed)
         .map(({ id }) => id);
       if (ids.length > 0) keepTick(ids, packed, leg);
+      changed();
+      const isPicture =
+        carried.current < CARRIED_FAR &&
+        tapped.current?.closest("[data-thing]") != null;
       const at = Date.now();
       setNotice((now) => {
         const last = now?.ticked;
@@ -364,6 +381,12 @@ export function PackingSelection({
               ? `Packed ${things(all.length)}`
               : `Took ${things(all.length)} out`,
           about: goesOn ? undefined : onlyOne(some),
+          takeBack: isPicture
+            ? () => {
+                if (ids.length > 0) keepTick(ids, !packed, leg);
+                putBack?.();
+              }
+            : undefined,
           ticked: { ids: all, packed, at, putBack: back },
           undo: () => {
             if (all.length > 0) keepTick(all, !packed, leg);
@@ -373,7 +396,7 @@ export function PackingSelection({
         };
       });
     },
-    [keepTick, leg],
+    [keepTick, leg, changed],
   );
   /**
    * The tick and the bag are both kept on this phone, so this needs no signal.
@@ -479,6 +502,7 @@ export function PackingSelection({
       if (unsure.length > 0 && said === undefined) {
         const beside = besideOf(tapped.current);
         const among = bagsToAsk(unsure, bags);
+        changed();
         // A second tap on the same thing takes the question back.
         setAsking((now) =>
           now?.beside.on === beside.on ? null : { items: some, among, beside },
@@ -508,7 +532,7 @@ export function PackingSelection({
       }
       if (selecting) stop();
     },
-    [bags, moveThese, tickThese, selecting, stop],
+    [bags, moveThese, tickThese, selecting, stop, changed],
   );
   const answer = useCallback<Selection["answer"]>(
     (bagId) => {
@@ -623,14 +647,21 @@ export function PackingSelection({
         <div
           onPointerDownCapture={(event) => {
             pressed.current = { x: event.clientX, y: event.clientY };
+            again.current = taps.isAgain(pressed.current);
             if (event.target instanceof Element) tapped.current = event.target;
           }}
           onKeyDownCapture={({ target }) => {
+            again.current = false;
             if (target instanceof Element) tapped.current = target;
           }}
           onPointerUpCapture={(event) => {
             const { x, y } = pressed.current;
             carried.current = Math.hypot(event.clientX - x, event.clientY - y);
+          }}
+          onClickCapture={(event) => {
+            if (!again.current) return;
+            event.preventDefault();
+            event.stopPropagation();
           }}
         >
           {children}
@@ -656,6 +687,7 @@ export function PackingSelection({
                       type="button"
                       className={NOTICE_BUTTON}
                       onClick={() => {
+                        notice.takeBack?.();
                         edit(notice.about ?? null);
                         setNotice(null);
                       }}

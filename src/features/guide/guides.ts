@@ -981,7 +981,7 @@ export const HOW_TOS: Guide[] = [
         target: "packing-views",
         area: "packing",
         title: "Tap here, then Pack to go home",
-        body: "It’s there once something is packed. You get fresh ticks for the same list. The day before you leave, it also stands beside the count.",
+        body: "It’s there once the trip has begun. You get fresh ticks for the same list. The day before you leave, it also stands beside the count.",
       },
       {
         area: "packing",
