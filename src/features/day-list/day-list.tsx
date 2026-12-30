@@ -244,7 +244,8 @@ export async function DayList({
   return (
     <div
       data-day-list
-      className="flex-1 bg-[#4c54a3] pb-[calc(var(--frame-bottom)+var(--tray,0rem)+1.5rem)] md:bg-[#545fa9]"
+      // Sideways, a finger goes to another day: see `DayStrip`.
+      className="flex-1 touch-pan-y touch-pinch-zoom overflow-x-clip bg-[#4c54a3] pb-[calc(var(--frame-bottom)+var(--tray,0rem)+1.5rem)] md:bg-[#545fa9]"
     >
       {strip}
       {drawn.map(({ plan, sun, built }, index) => {
