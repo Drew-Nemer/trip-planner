@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { saved } from "@/components/save-failed";
+import { leavePlan } from "@/features/plan-panel/come-back";
 import { routes } from "@/lib/routes";
 import type { OutfitFor } from "./actions";
 import { goesUnlessDressed } from "./pick-look/leave-look";
@@ -18,6 +19,7 @@ export function useStartLook({
   replace = false,
   onStarted,
 }: {
+  /** From inside the opened plan: Back opens that plan again. */
   replace?: boolean;
   /** Called on the way to the stage, to close what it was started from. */
   onStarted?: () => void;
@@ -40,8 +42,11 @@ export function useStartLook({
       goesUnlessDressed(spaceKey, started);
       onStarted?.();
       const stage = routes.outfit(spaceKey, tripId, started);
-      if (replace) router.replace(stage);
-      else router.push(stage);
+      if (replace) {
+        // Only now: a sheet to pick a look from doesn't leave the plan.
+        if (typeof wornFor === "string") leavePlan(wornFor);
+        router.replace(stage);
+      } else router.push(stage);
     });
   };
   return { pending, start };

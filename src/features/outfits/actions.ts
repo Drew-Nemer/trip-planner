@@ -1,7 +1,6 @@
 "use server";
 
 import { z } from "zod";
-import { parseQuickAdd } from "@/features/packing/quick-add";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { day, id } from "@/lib/forms";
@@ -17,7 +16,7 @@ import {
 import { SLOT_VALUES } from "./garments";
 import { partOf } from "./place";
 import { changeChoices } from "./save-choices";
-import { apart } from "./sets";
+import { piecesSaid } from "./sets";
 import { filedAs, packedAs, sameName } from "./typed";
 
 /**
@@ -134,8 +133,8 @@ export async function addPieces(
   const under = typedUnder ? z.enum(SLOT_VALUES).parse(typedUnder) : null;
   const taken = pieceIds.parse(off);
   const shown = newPieces.parse(made);
-  const typed = parseQuickAdd(input.slice(0, 500));
-  if (typed.length === 0) return [];
+  const typed = input.slice(0, 500);
+  if (!typed.trim()) return [];
   const client = db(spaceKey);
   const outfit = unwrapRow(
     await client
@@ -153,10 +152,8 @@ export async function addPieces(
 
   // A new suit is packed as its jacket and trousers. One that is on the list
   // as a suit stays one.
-  const pieces = typed.flatMap((piece) =>
-    packedAs(piece.name, packed, outfit.person_id)
-      ? [piece]
-      : apart(piece.name).map((name) => ({ ...piece, name })),
+  const pieces = piecesSaid(typed, (name) =>
+    Boolean(packedAs(name, packed, outfit.person_id)),
   );
 
   const wearing: string[] = [];
