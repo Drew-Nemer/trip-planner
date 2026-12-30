@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { OutfitLinks } from "@/features/outfits/queries";
 import type { Person } from "@/lib/database.types";
 import { looksWearing } from "../looks";
@@ -17,6 +17,7 @@ const NO_LOOKS: OutfitLinks = { outfits: [], items: [], activities: [] };
 /** The bag that is open, or all of them, in the way someone chose to look. */
 export function PackingRoom({
   people,
+  me,
   links,
   days,
   leftBehind,
@@ -25,6 +26,8 @@ export function PackingRoom({
   children,
 }: {
   people: Person[];
+  /** Whoever uses this phone, whose things come first. */
+  me: string | null;
   links: OutfitLinks;
   /** The day each look is first worn. */
   days: Record<string, string>;
@@ -36,14 +39,15 @@ export function PackingRoom({
   /** Goes under the things of the whole trip. */
   children?: ReactNode;
 }) {
-  const { items, bags, leg, selecting } = usePacking();
+  const { items, bags, leg, selecting, editing, edit } = usePacking();
   const { state } = useRoom();
-  const [editing, setEditing] = useState<string | null>(null);
   const bag = bags.find((one) => one.id === state.bag) ?? null;
   const item = items.find((one) => one.id === editing);
   const typing = useAdding();
   // Deleted: the panel stays closed when Undo brings the thing back.
-  if (editing && !item) setEditing(null);
+  useEffect(() => {
+    if (editing && !item) edit(null);
+  }, [editing, item, edit]);
   const asList = state.view !== "open" || selecting;
   const behind = new Set(leftBehind);
   // On the way home the dinners are over: everything goes back, look or not.
@@ -75,7 +79,7 @@ export function PackingRoom({
           days={days}
           typing={typing}
           leftBehind={behind}
-          onEdit={setEditing}
+          onEdit={edit}
           empty={empty}
           more={more}
         >
@@ -90,11 +94,17 @@ export function PackingRoom({
           days={days}
           typing={typing}
           leftBehind={behind}
-          onEdit={setEditing}
+          onEdit={edit}
           more={more}
         />
       ) : (
-        <AllBags people={people} onEdit={setEditing} empty={empty} more={more}>
+        <AllBags
+          people={people}
+          me={me}
+          onEdit={edit}
+          empty={empty}
+          more={more}
+        >
           {children}
         </AllBags>
       )}
@@ -104,7 +114,7 @@ export function PackingRoom({
           item={item}
           people={people}
           looks={looksWearing(item.id, links)}
-          onClose={() => setEditing(null)}
+          onClose={() => edit(null)}
         />
       )}
     </>

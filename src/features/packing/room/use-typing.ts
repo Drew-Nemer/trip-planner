@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
 } from "react";
 import { flushSync } from "react-dom";
@@ -31,7 +32,8 @@ import { lastThing } from "../last-thing";
 import { droppedOf, placeOf } from "../leg";
 import { parseQuickAdd } from "../quick-add";
 import { usePacking } from "../selection";
-import { ENOUGH, findThings, readTyped } from "../typing";
+import { ENOUGH, findThings, nameThings, readTyped } from "../typing";
+import { keepPerson, usualPerson } from "../usual-person";
 import { nameKey, suggestPacking } from "../words";
 import { useRoom } from "./view-state";
 import { byPlace, guessBag, staysIn, toSave } from "./where";
@@ -39,6 +41,7 @@ import { byPlace, guessBag, staysIn, toSave } from "./where";
 /** What marks the picture that flies into the bag: see `flyIntoBag`. */
 export const TYPED = "typed";
 const NO_BAG = "none";
+const never = () => () => {};
 
 export type Typing = {
   /** While it is, there is room for what this trip asks for. */
@@ -83,7 +86,11 @@ export type Typing = {
  * Typing things into a bag, or onto the whole list. It looks for what is typed
  * and offers to add it at the same time, because "belt" can mean either.
  */
-export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
+export function useTyping(
+  bag: BagOnTrip | null,
+  people: Person[],
+  me: string | null,
+): Typing {
   const { spaceKey, tripId, items, gone, bags, leg, show, say } = usePacking();
   const { state } = useRoom();
   const [open, setOpen] = useState(false);
@@ -107,10 +114,15 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
 
   const place = bag?.id ?? "";
   const person = people.find((one) => one.id === state.who);
-  // Someone who is alone packs their own things, and nobody asks whose.
-  const alone = people.length === 1 ? people[0] : undefined;
-  const owner = bag?.person_id ?? person?.id ?? alone?.id ?? null;
-  const who = picked?.at === place ? picked.who : (owner ?? "");
+  const owner = bag?.person_id ?? person?.id ?? null;
+  // Read once the page has taken over: it can be kept on this phone.
+  const usual = useSyncExternalStore(
+    never,
+    () => usualPerson(people.map(({ id }) => ({ id, isMe: id === me }))),
+    () => (people.length === 1 ? people[0].id : me),
+  );
+  const shown = state.who === "shared" ? null : usual;
+  const who = picked?.at === place ? picked.who : (owner ?? shown ?? "");
 
   const { before, typed } = lastThing(value);
   const words = typed.trim();
@@ -205,10 +217,8 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
       const to =
         readings.length === 1 && first.to ? ` to ${first.to.name}` : "";
       if (fresh.length > 0) {
-        say(
-          `Added ${fresh.length > 1 ? `${fresh.length} things` : fresh[0].name}${to}`,
-          undo,
-        );
+        const only = ids.length === 1 ? ids[0] : undefined;
+        say(`Added ${nameThings(fresh)}${to}`, undo, only);
       } else if (moved.length > 0) {
         say(
           `Moved ${moved[0].name}${to} from ${moved[0].bag ?? "no bag"}`,
@@ -270,7 +280,10 @@ export function useTyping(bag: BagOnTrip | null, people: Person[]): Typing {
     setInto: (to) => setSent({ at: place, to: to?.id ?? NO_BAG }),
     places: bags,
     who,
-    setWho: (next) => setPicked({ at: place, who: next }),
+    setWho: (next) => {
+      setPicked({ at: place, who: next });
+      keepPerson(next || null);
+    },
     choices: owner || people.length < 2 ? [] : people,
     add,
     put: (whose, text) => save(whose, sorted(text)),

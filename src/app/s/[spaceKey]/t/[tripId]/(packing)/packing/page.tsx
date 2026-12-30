@@ -31,6 +31,7 @@ import { WhichBag } from "@/features/packing/which-bag";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { sceneOfTrip } from "@/features/pictures/trip-scenery";
 import { EACH_PERSON } from "@/features/spaces/by-person";
+import { getMe } from "@/features/spaces/me";
 import { listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import { daysBetween } from "@/lib/dates";
@@ -49,7 +50,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
   // Taken before anything is read, so what is saved meanwhile counts as newer.
   await io();
   const readAt = new Date().toISOString();
-  const [trip, listed, people, linked, { saved, onTrip }, plans, scene] =
+  const [trip, listed, people, linked, { saved, onTrip }, plans, scene, me] =
     await Promise.all([
       getTrip(spaceKey, tripId),
       listPackingItems(spaceKey, tripId),
@@ -58,6 +59,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
       listBags(spaceKey, tripId),
       listActivities(spaceKey, tripId),
       sceneOfTrip(spaceKey, tripId),
+      getMe(spaceKey),
     ]);
   const length = daysBetween(trip.start_date, trip.end_date) + 1;
   const { outfits, days } = inTripOrder(
@@ -110,9 +112,11 @@ export default async function PackingPage({ params, searchParams }: Props) {
     pile && bag
       ? upTo(`all of ${bag.name}`, {})
       : around && upTo(around.name, { bag: around.id });
-  // On the everyone view the basics are personal: a wallet and an ID each.
+  // On the everyone view the basics are personal: hers on a phone that knows
+  // who uses it, else a wallet and an ID each.
   const starterFor =
     people.find((person) => person.id === state.who)?.id ??
+    me?.id ??
     (state.who === "all" && people.length > 1 ? EACH_PERSON : null);
 
   // Not awaited: nobody waits for the weather to see their bag.
@@ -139,7 +143,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
         bags={bags}
         more={saved.filter(({ id }) => !onTrip.some((one) => one.id === id))}
       >
-        <Adding people={people}>
+        <Adding people={people} me={me?.id ?? null} facts={facts}>
           <TitleBar
             spaceKey={spaceKey}
             tripId={tripId}
@@ -186,6 +190,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
           />
           <PackingRoom
             people={people}
+            me={me?.id ?? null}
             links={links}
             days={days}
             leftBehind={listed

@@ -37,6 +37,57 @@ export function progress(items: PackingItem[]) {
   };
 }
 
+/** By kind of thing, in the order of the list, and by name in each. */
+function byWhatItIs(a: PackingItem, b: PackingItem): number {
+  const place = ({ name, category }: PackingItem) => {
+    const kind = kindOf(name, category);
+    const kinds = kindsOf(category);
+    return [
+      PACKING_CATEGORY_VALUES.indexOf(category),
+      kind ? kinds.indexOf(kind) : kinds.length,
+    ];
+  };
+  const [ofA, kindA] = place(a);
+  const [ofB, kindB] = place(b);
+  return ofA - ofB || kindA - kindB || a.name.localeCompare(b.name);
+}
+
+/** More than these at once are a whole list, which is put in order. */
+const A_FEW = 8;
+
+export type Pile = { key: string; label: string | null; items: PackingItem[] };
+
+/**
+ * What lies on the quilt: what was added just now, then the things of whoever
+ * uses this phone, the shared ones, and everybody else's. Alike things lie
+ * together. With only one person's things there is nothing to tell apart.
+ */
+export function layOnQuilt(
+  loose: PackingItem[],
+  {
+    people,
+    me,
+    isNew,
+  }: {
+    people: Person[];
+    me: string | null;
+    isNew: (item: PackingItem) => boolean;
+  },
+): Pile[] {
+  const typed = loose.filter(isNew).reverse();
+  const fresh = typed.length > A_FEW ? [] : typed;
+  const known = loose.filter((item) => !fresh.includes(item)).sort(byWhatItIs);
+  const groups = groupByPerson(known, people, "Shared");
+  if (groups.length < 2) {
+    return [{ key: "all", label: null, items: [...fresh, ...known] }];
+  }
+  const rank = (key: string) => (key === me ? 0 : key === "unowned" ? 1 : 2);
+  return [
+    { key: "fresh", label: "Just added", items: fresh },
+    ...groups.sort((a, b) => rank(a.key) - rank(b.key)),
+  ].filter(({ items }) => items.length > 0);
+}
+
 /** The ways to group the same list: by kind of thing, by bag, by owner. */
 export type PackingView = "list" | "bags" | "people";
 
