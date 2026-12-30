@@ -4,8 +4,10 @@ import { goersByName } from "@/features/itinerary/goers-by-name";
 import {
   isGettingReady,
   isMoment,
+  isReturn,
   wantsOutfit,
 } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import {
   DAY_MINUTES,
@@ -150,6 +152,7 @@ export function readCalendar({
       end: start === null ? null : endOf(plan, start),
       hasEnd: plan.end_time !== null && !isStay(plan),
       place: plan.place_at ?? null,
+      part: partOfDay(plan),
       isMoment: isMoment(plan) && !isStay(plan),
       isStay: isStay(plan),
       picture: pictureOf(plan, isSnowyOn(plan.day)),
@@ -214,12 +217,30 @@ export function readCalendar({
       ({ status }) => status !== "idea" && status !== "skipped",
     );
     const isStayMissing = bareNights.has(day);
+    // At the same minute a check-out comes after what is planned, but before
+    // the journey that starts with leaving.
+    const away = new Set(
+      onDay
+        .filter(
+          (plan) =>
+            plan.category === "travel" &&
+            (plan.goes_to === "home" || !isReturn(plan)),
+        )
+        .map(({ id }) => id),
+    );
+    const at = (plan: CalendarPlan) => plan.start ?? plan.place ?? 1e4;
+    const inOrder = plans.toSorted((a, b) => at(a) - at(b));
+    for (const out of outs) {
+      const place = inOrder.findIndex(
+        (plan) =>
+          at(plan) > at(out) || (at(plan) === at(out) && away.has(plan.id)),
+      );
+      inOrder.splice(place === -1 ? inOrder.length : place, 0, out);
+    }
     return {
       day,
       high: highOn(day),
-      plans: [...plans, ...outs].sort(
-        (a, b) => (a.start ?? a.place ?? 1e4) - (b.start ?? b.place ?? 1e4),
-      ),
+      plans: inOrder,
       stands,
       tonight: stay ? read(stay, new Map()) : null,
       isStayMissing,

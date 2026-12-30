@@ -67,6 +67,7 @@ import {
 } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { Clothes } from "./clothes";
+import { PhoneRow, WebRow } from "./contact-rows";
 import {
   BookingPart,
   EditSide,
@@ -80,6 +81,7 @@ import {
   WhoPart,
 } from "./edit-side";
 import { LooksPart } from "./looks-part";
+import { NoteText } from "./note-text";
 import { EditRow, Go, inTwoLines, Pen, WIDE, WideButton } from "./parts";
 import { PeopleIn } from "./people-in";
 import { PlacePart } from "./place-part";
@@ -101,8 +103,13 @@ import { WhenView } from "./when-view";
 /** Something that happens somewhere, so a missing place is worth a line. */
 const HAPPENS_SOMEWHERE = /^(food|activity|photo|lodging)$/;
 
-/** What the panel asks before it closes. */
-export type LeavePlan = () => Promise<boolean>;
+/** What the panel asks of the plan in it. */
+export type LeavePlan = {
+  /** Before it closes. False when something could not be saved. */
+  leave: () => Promise<boolean>;
+  /** One step back, as Done goes. True once that closed it. */
+  back: () => Promise<boolean>;
+};
 
 /**
  * One plan, opened. Its front says what it is and when, and a tap on either
@@ -126,9 +133,10 @@ export function OpenedPlan({
   startsOn: PanelView;
   /** The night a stay was opened for. */
   night: string | null;
-  /** Filled in with what has to happen before the panel closes. */
+  /** Filled in with how to close it, and how to go back in it. */
   leaving: RefObject<LeavePlan | null>;
-  onClose: () => void;
+  /** False when it had to stay open. */
+  onClose: () => Promise<boolean>;
 }) {
   const { id, day, category } = plan.activity;
   const places = useMemo(
@@ -177,22 +185,22 @@ export function OpenedPlan({
     setPath((before) => [...before, next]);
   };
   const back = async () => {
-    if (!(await flush())) return;
+    if (!(await flush())) return false;
     const to = path.slice(0, -1);
     if (to.length === 0) return onClose();
     forget();
     if (to[to.length - 1] === "plan") finish();
     setPath(to);
+    return false;
   };
-  useImperativeHandle(
-    leaving,
-    () => async () => {
+  useImperativeHandle(leaving, () => ({
+    leave: async () => {
       if (!(await flush())) return false;
       finish();
       return true;
     },
-    [flush, finish],
-  );
+    back,
+  }));
 
   let side: ReactNode;
   if (view === "plan") {
@@ -348,7 +356,7 @@ function Front({
   onView: (view: PanelView) => void;
   /** Opens the phone's photo picker. */
   onPhoto: () => void;
-  onClose: () => void;
+  onClose: () => Promise<boolean>;
 }) {
   const { activity, timing, readyAt } = plan;
   const run = usePlanRun();
@@ -441,6 +449,8 @@ function Front({
     (activity.location || hasMap(plan)) &&
     (!activity.goes_to || isReturn(activity)) &&
     !(settled && hasMap(plan));
+  const showsPlace = Boolean(goesThere && plan.findOnMap);
+  const hasContact = !isStay && Boolean(activity.phone || activity.url);
   const far = !settled && !begun && timing ? howFarTo(timing) : null;
   // A stay says so on its own profile, and a plan with no time at all above.
   const open =
@@ -449,7 +459,6 @@ function Front({
     (plan.open?.about === "booking" || activity.start_time)
       ? plan.open
       : null;
-  const movable = trip.days.length > 1;
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
   const remove = () => {
@@ -474,21 +483,15 @@ function Front({
     );
   };
   const choices: MenuChoice[] = [
-    { label: "Edit", icon: Pencil, onChoose: () => onView("edit") },
+    // Before it is over, Edit is a button of its own, and so is another day.
+    ...(settled
+      ? [{ label: "Edit", icon: Pencil, onChoose: () => onView("edit") }]
+      : []),
     {
       label: photo ? "Another photo" : "Add a photo",
       icon: Camera,
       onChoose: onPhoto,
     },
-    ...(!settled && movable
-      ? [
-          {
-            label: "Move",
-            icon: CalendarArrowUp,
-            onChoose: () => onView("when"),
-          },
-        ]
-      : []),
     ...(!settled && !maybe
       ? [
           {
@@ -657,14 +660,17 @@ function Front({
             className="press mt-3 block w-full cursor-pointer rounded-[18px] bg-(--under-times) px-3.5 pt-2.5 pb-3 text-left [--under-times:#eeedf6] hover:[--under-times:#e6e4f1]"
             onClick={() => onView("when")}
           >
-            <span className="flex items-center gap-2.5" aria-hidden>
-              <span className="min-w-0 flex-1 text-[16.5px] leading-[22px] font-extrabold">
+            <span
+              className="flex flex-wrap items-center justify-between gap-x-2.5"
+              aria-hidden
+            >
+              <span className="text-[16.5px] leading-[22px] font-extrabold">
                 {activity.end_day
                   ? formatDays(activity.day, activity.end_day)
                   : `${day}, ${formatMonthDay(activity.day)}`}
               </span>
               <span className="text-[14.5px] font-extrabold text-[#302c7c]">
-                Change
+                Change day or time
               </span>
             </span>
             {stops.length > 0 ? (
@@ -720,34 +726,51 @@ function Front({
             onHave={() => act(`Got ${activity.entry}`, { entry_ready: true })}
           />
         )}
-        {goesThere && plan.findOnMap && (
-          // The place is there to change. Only "Directions" leaves the app.
+        {/* Only "Directions", "Call" and "Open" leave the app. The rest of
+            each row changes what it says. */}
+        {(showsPlace || hasContact) && (
           <ul className="mt-1.5">
-            <EditRow
-              first
-              icon={MapPin}
-              // The map also finds a plan that is named after its place.
-              title={place || "Found by its name"}
-              detail={far ?? address}
-              aside={
-                <Go
-                  href={linkThere(
-                    plan.findOnMap,
-                    // On the day itself they set off from wherever they are.
-                    activity.day === now?.today
-                      ? null
-                      : (plan.from?.findOnMap ?? null),
-                    activity,
-                    trip.tripMode,
-                    timing?.travelMinutes,
-                  )}
-                  label={`Directions to ${activity.title}`}
-                >
-                  Directions
-                </Go>
-              }
-              onOpen={() => onView("place")}
-            />
+            {showsPlace && plan.findOnMap && (
+              <EditRow
+                first
+                icon={MapPin}
+                // The map also finds a plan that is named after its place.
+                title={place || "Found by its name"}
+                detail={far ?? address}
+                aside={
+                  <Go
+                    href={linkThere(
+                      plan.findOnMap,
+                      // On the day itself they set off from wherever they are.
+                      activity.day === now?.today
+                        ? null
+                        : (plan.from?.findOnMap ?? null),
+                      activity,
+                      trip.tripMode,
+                      timing?.travelMinutes,
+                    )}
+                    label={`Directions to ${activity.title}`}
+                  >
+                    Directions
+                  </Go>
+                }
+                onOpen={() => onView("place")}
+              />
+            )}
+            {hasContact && (
+              <>
+                <PhoneRow
+                  plan={activity}
+                  first={!showsPlace}
+                  onOpen={() => onView("booking")}
+                />
+                <WebRow
+                  plan={activity}
+                  first={!showsPlace && !activity.phone}
+                  onOpen={() => onView("booking")}
+                />
+              </>
+            )}
           </ul>
         )}
         {!isStay &&
@@ -770,13 +793,11 @@ function Front({
           />
         )}
         {!isStay && activity.notes && (
-          <button
-            type="button"
-            className="as-typed mt-3 block w-full cursor-pointer text-left text-[15px] leading-[21px] font-medium break-words whitespace-pre-line"
-            onClick={() => onView("note")}
-          >
-            {activity.notes}
-          </button>
+          <NoteText
+            text={activity.notes}
+            className="mt-3 text-[15px] leading-[21px] font-medium"
+            onOpen={() => onView("note")}
+          />
         )}
         {/* Nobody reschedules having woken up. */}
         {(settled || maybe) && !isTimeIn(activity) && (

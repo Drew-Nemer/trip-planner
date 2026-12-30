@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasSeen, markSeen } from "./seen";
+import { countShown, hasSeen, markSeen } from "./seen";
 
 function fakeStore(initial: Record<string, string> = {}) {
   const kept = new Map(Object.entries(initial));
@@ -22,6 +22,15 @@ describe("what the guide remembers", () => {
     expect(hasSeen("tour", store)).toBe(true);
     expect(hasSeen("dressing", store)).toBe(true);
     expect(store.getItem("guide-seen")).toBe('["tour","dressing"]');
+  });
+
+  it("has seen a line of help once it was there three times", () => {
+    const store = fakeStore();
+    const seen = [1, 2, 3].map(() => {
+      countShown("move", store);
+      return hasSeen("move", store);
+    });
+    expect(seen).toEqual([false, false, true]);
   });
 
   it("starts afresh when what was kept cannot be read", () => {

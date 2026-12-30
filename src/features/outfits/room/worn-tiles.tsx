@@ -50,7 +50,7 @@ export function WornTiles({
 
   return (
     <section
-      aria-label="What she wears"
+      aria-label="What’s on"
       className={cn(styles.tiles, className)}
       style={{ "--count": pieces.length + 1 } as CSSProperties}
     >

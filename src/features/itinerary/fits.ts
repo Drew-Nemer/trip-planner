@@ -9,6 +9,7 @@ import type { Activity, Trip } from "@/lib/database.types";
 import { daysBetween, eachDay, formatTime } from "@/lib/dates";
 import { type DayContext, inOrder, pairProblem } from "./day-problems";
 import { isMoment, planKind } from "./kinds";
+import { endAlone, looseEnd } from "./loose-time";
 import {
   DAY_MINUTES,
   dayStart,
@@ -26,6 +27,14 @@ import { usualFor } from "./usual";
 
 /** From one minute of the day to another, after midnight. */
 export type Stretch = { from: number; to: number };
+
+/** Time with nothing in it. */
+export type Free = Stretch & {
+  /** Whether it starts or ends at a plan that names only a part of the day. */
+  about: { from: boolean; to: boolean };
+  /** Nothing else has any of the day. */
+  allDay: boolean;
+};
 
 /** A place in the trip for something that has none yet. */
 export type Fit = {
@@ -47,6 +56,8 @@ const STEP = 15;
 /** A day out, for suggesting: nobody is offered a museum at 6 AM. */
 const MORNING = 8 * 60;
 const NIGHT = 22 * 60;
+/** What is over by now was still the night before. */
+const LAST_NIGHT = 4 * 60;
 /** A meal moved farther than this is a different meal. */
 const FAR_FOR_A_MEAL = 90;
 const FAR = 240;
@@ -78,6 +89,22 @@ function timedAround(day: string, plans: Activity[]): Activity[] {
   );
 }
 
+/** About what a plan takes that has a part of the day and no hour. */
+type Loose = Stretch & { isEndKnown: boolean };
+
+const looseSpan = (plan: Activity): Loose | null => {
+  const to = looseEnd(plan);
+  if (to === null || plan.place_at === null) return null;
+  return { from: plan.place_at, to, isEndKnown: endAlone(plan) !== null };
+};
+
+/** What the plans for a part of this day take of it. */
+const looseSpans = (day: string, plans: Activity[]): Loose[] =>
+  plans.flatMap((plan) => {
+    if (plan.day !== day || !isFirm(plan) || isStay(plan)) return [];
+    return looseSpan(plan) ?? [];
+  });
+
 /** True when somebody would be out while a room has to be left. */
 function missesCheckOut(plan: Activity, plans: Activity[]): boolean {
   // Setting off for home is what they leave the room for.
@@ -108,6 +135,26 @@ export function sitsWell(
 }
 
 /**
+ * The journeys of a day in order. One may only say that it is in the
+ * afternoon, and one with an hour may not say when it gets in.
+ */
+function journeysOn(day: string, plans: Activity[]) {
+  return plans
+    .flatMap((plan) => {
+      if (plan.day !== day || !isFirm(plan) || plan.category !== "travel") {
+        return [];
+      }
+      const loose = looseSpan(plan);
+      if (loose) return { plan, from: loose.from, to: loose.to };
+      if (!plan.start_time) return [];
+      const end = spanOf(plan)?.end;
+      const to = end ? end - dayStart(day) : null;
+      return { plan, from: toMinutes(plan.start_time), to };
+    })
+    .sort((a, b) => a.from - b.from);
+}
+
+/**
  * The hours of a day they can be out and about: from when they are up, or
  * have arrived, until they set off for home or go to bed.
  */
@@ -128,16 +175,11 @@ export function outAndAbout(
     // An early night counts; a nap in the afternoon does not.
     if (label(plan) === "Sleep" && start >= 18 * 60) to = Math.min(to, start);
   }
-  const journeys = today
-    .filter((plan) => plan.category === "travel")
-    .sort((a, b) =>
-      (a.start_time as string).localeCompare(b.start_time as string),
-    );
+  const journeys = journeysOn(day, plans);
   if (day === trip.start_date) {
-    const first = journeys[0];
-    const arrives = first && spanOf(first)?.end;
+    const arrives = journeys[0]?.to;
     if (arrives) {
-      from = Math.max(from, arrives - dayStart(day));
+      from = Math.max(from, arrives);
     } else {
       // How they get there is not in the plan, so the day starts with the
       // first thing that is.
@@ -146,8 +188,8 @@ export function outAndAbout(
     }
   }
   if (day === trip.end_date) {
-    const home = journeys.findLast(goesHome);
-    if (home) to = Math.min(to, toMinutes(home.start_time as string));
+    const home = journeys.findLast(({ plan }) => goesHome(plan));
+    if (home) to = Math.min(to, home.from);
   }
   return { from: Math.min(from, DAY_MINUTES), to: Math.max(to, 0) };
 }
@@ -206,14 +248,15 @@ export function nearestFit(
 
 /**
  * The parts of a day with nothing in them, once getting to the next plan and
- * getting ready for it are taken out. Pauses under two hours are left out.
+ * getting ready for it are taken out. A plan for the afternoon takes about
+ * that. Pauses under two hours are left out.
  */
 export function freeStretches(
   day: string,
   plans: Activity[],
   trip: Pick<Trip, "start_date" | "end_date">,
   { timings }: Pick<DayContext, "timings">,
-): Stretch[] {
+): Free[] {
   const bounds = outAndAbout(day, trip, plans);
   const midnight = dayStart(day);
   const taken = timedAround(day, plans)
@@ -228,28 +271,41 @@ export function freeStretches(
       return [{ from, to: (span.end ?? span.start) - midnight }];
     })
     .concat(leavingRooms(day, plans))
+    .map((span) => ({ ...span, about: { from: false, to: false } }))
+    .concat(
+      looseSpans(day, plans).map(({ from, to, isEndKnown }) => ({
+        from,
+        to,
+        about: { from: true, to: !isEndKnown },
+      })),
+    )
     .filter((span) => span.to >= 0 && span.from < DAY_MINUTES)
     .sort((a, b) => a.from - b.from);
+  const allDay = !taken.some((span) => span.to > LAST_NIGHT);
 
-  const free: Stretch[] = [];
-  let at = bounds.from;
+  const free: Free[] = [];
+  let at = { minute: bounds.from, isAbout: false };
+  const add = (until: number, isAbout: boolean) => {
+    const to = Math.min(until, bounds.to);
+    if (to - at.minute < WORTH_NAMING) return;
+    const about = { from: at.isAbout, to: isAbout && until <= bounds.to };
+    free.push({ from: at.minute, to, about, allDay });
+  };
   for (const span of taken) {
-    if (span.from - at >= WORTH_NAMING) {
-      free.push({ from: at, to: Math.min(span.from, bounds.to) });
-    }
-    at = Math.max(at, span.to);
+    add(span.from, span.about.from);
+    if (span.to >= at.minute) at = { minute: span.to, isAbout: span.about.to };
   }
-  if (bounds.to - at >= WORTH_NAMING) free.push({ from: at, to: bounds.to });
-  return free.filter((span) => span.to - span.from >= WORTH_NAMING);
+  add(bounds.to, false);
+  return free;
 }
 
 /** "2 PM to 6:30 PM", "from 7 PM" when nothing comes after, or "all day". */
-export function sayStretch({ from, to }: Stretch): string {
-  if (from <= MORNING && to >= NIGHT) return "all day";
-  const start = formatTime(toClock(from));
-  return to >= NIGHT
-    ? `from ${start}`
-    : `${start} to ${formatTime(toClock(to))}`;
+export function sayFree({ from, to, about, allDay }: Free): string {
+  if (allDay && from <= MORNING && to >= NIGHT) return "all day";
+  const say = (at: number, isAbout: boolean) =>
+    `${isAbout ? "about " : ""}${formatTime(toClock(at))}`;
+  const start = say(from, about.from);
+  return to >= NIGHT ? `from ${start}` : `${start} to ${say(to, about.to)}`;
 }
 
 /** How far a plan is from where they already are that day, in kilometres. */
@@ -308,6 +364,7 @@ export function placesFor(
     }
 
     const open = outAndAbout(day, trip, firm);
+    const loose = looseSpans(day, firm);
     const from = Math.max(open.from, usual.from, earliest);
     const to = Math.min(open.to - minutes, usual.to);
     for (let at = Math.ceil(from / STEP) * STEP; at <= to; at += STEP) {
@@ -317,6 +374,9 @@ export function placesFor(
         end_time: toClock(at + minutes),
         leave_at: null,
       };
+      if (loose.some((span) => at < span.to && at + minutes > span.from)) {
+        continue;
+      }
       if (!sitsWell({ ...idea, ...slot }, firm, context)) continue;
       const free = freeStretches(day, firm, trip, context).find(
         (span) => span.from <= at && at < span.to,
@@ -328,7 +388,7 @@ export function placesFor(
           place_at: null,
           minutes,
           words: free
-            ? `Free ${free.to >= NIGHT ? "" : "from "}${sayStretch(free)}`
+            ? `Free ${free.to >= NIGHT ? "" : "from "}${sayFree(free)}`
             : `Fits at ${formatTime(slot.start_time)}`,
         },
         away,

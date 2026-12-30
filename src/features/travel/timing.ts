@@ -1,3 +1,4 @@
+import { placeName } from "@/features/day-list/detail";
 import { byTime, stayName } from "@/features/itinerary/days";
 import {
   isGettingReady,
@@ -6,7 +7,8 @@ import {
   returnsTo,
 } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { staysIn } from "./base";
+import { hourOf, isArrival } from "./arrival";
+import { overAt, stayAt, staysIn } from "./base";
 import { guessWalk, type Point } from "./distance";
 import { type Far, farBetween, farWords } from "./far";
 import { modeOf, TRAVEL_MODES } from "./modes";
@@ -84,7 +86,7 @@ const isHappening = (activity: Activity) =>
  * Whether two plans are for different people. Nobody goes from the one to the
  * other, so neither says when to set off for the next.
  */
-type Apart = (one: Activity, other: Activity) => boolean;
+export type Apart = (one: Activity, other: Activity) => boolean;
 const NOBODY_APART: Apart = () => false;
 
 /** A point as the key drives are kept under: about ten metres of precision. */
@@ -196,14 +198,18 @@ function reachedFrom<Usable extends Activity>(
  * True for a plan that is the journey itself, made at the traveller's own
  * pace: "Drive to the coast" at ten sets off at ten. Its place, if it has
  * one, is where it ends, so there is no journey to it. A train is different:
- * its place is the station, which has to be reached first.
+ * its place is the station, which has to be reached first. "Drive home" from
+ * nine to one is one too: it says itself when they set off and arrive. "Arrive
+ * in Dorset" at three is not: it sets off long before three.
  */
 export function isTheJourney(activity: Activity): boolean {
   const mode = modeOf(activity);
   return (
     activity.category === "travel" &&
     activity.start_time !== null &&
-    !isReturn(activity) &&
+    (!isReturn(activity) ||
+      (activity.goes_to === "home" && activity.end_time !== null)) &&
+    !isArrival(activity) &&
     mode !== null &&
     TRAVEL_MODES[mode].ownPace
   );
@@ -219,12 +225,19 @@ function firstsOutOfHome(activities: Activity[], apart: Apart): Activity[] {
     .filter(
       (activity) =>
         isHappening(activity) &&
-        activity.start_time !== null &&
+        hourOf(activity) !== null &&
         !isTimeIn(activity) &&
         !isReturn(activity) &&
         !isTheJourney(activity),
     )
-    .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b))
+    .sort(
+      (a, b) =>
+        a.day.localeCompare(b.day) ||
+        byTime(
+          { ...a, start_time: hourOf(a) },
+          { ...b, start_time: hourOf(b) },
+        ),
+    )
     .filter((plan, index, sorted) =>
       sorted.slice(0, index).every((other) => apart(plan, other)),
     );
@@ -277,7 +290,11 @@ export function drivesNeeded(
   const drives = new Map<string, { origin: string; destination: string }>();
   for (const [planId, from] of origins(activities, home, apart)) {
     const plan = byId.get(planId) as Located;
-    if (!goesByRoad(plan, tripMode) || isTheJourney(plan)) continue;
+    if (!goesByRoad(plan, tripMode)) continue;
+    // A drive is its own journey. The road only says when it gets in, which
+    // is worth asking when nobody has said.
+    const isSaid = plan.end_time !== null || plan.travel_minutes !== null;
+    if (isTheJourney(plan) && isSaid) continue;
     const origin = pointKey(from);
     const destination = pointKey(plan);
     drives.set(legKey(origin, destination), { origin, destination });
@@ -329,12 +346,16 @@ export function planTimings(
   for (const plan of activities) {
     const mode = reachedBy(plan, tripMode);
     const start = plan.start_time ? toMinutes(plan.start_time) : null;
+    const hour = hourOf(plan);
+    const due = hour ? toMinutes(hour) : null;
     const lockedLeave =
-      plan.leave_at && (start === null || toMinutes(plan.leave_at) <= start)
+      plan.leave_at && (due === null || toMinutes(plan.leave_at) <= due)
         ? toMinutes(plan.leave_at)
         : null;
     // It leaves when it starts, and its own row says when it arrives.
     if (isTheJourney(plan) && lockedLeave === null) continue;
+    // Being at the station when the train gets in is no way to catch it.
+    if (isArrival(plan) && departsBy(plan) && lockedLeave === null) continue;
     const origin = measured.get(plan.id);
     const road =
       origin && isLocated(plan) && goesByRoad(plan, tripMode)
@@ -349,7 +370,7 @@ export function planTimings(
       walk ?? (road !== undefined && road <= longest ? road : undefined);
     // Leaving at 8:40 for something at 9:15 is a 35 minute journey.
     const doorToDoor =
-      lockedLeave !== null && start !== null ? start - lockedLeave : undefined;
+      lockedLeave !== null && due !== null ? due - lockedLeave : undefined;
     const travelMinutes = plan.travel_minutes ?? doorToDoor ?? estimate;
     if (travelMinutes === undefined) continue;
 
@@ -393,13 +414,7 @@ export function planTimings(
           : null,
       spareMinutes: left !== null && left >= 0 ? left : null,
       departs: departsBy(plan),
-      from: !from
-        ? "where you are"
-        : from.category === "lodging"
-          ? stayName(from.title)
-          : isReturn(from)
-            ? returnsTo(from.title)
-            : from.title,
+      from: from ? nameOf(from, activities) : "where you are",
       fromId: from?.id,
       leaveBy: leave === null ? null : toClock(leave),
       getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
@@ -409,6 +424,38 @@ export function planTimings(
     });
   }
   return timings;
+}
+
+/**
+ * What the start of a journey is called. Whatever happens where they are
+ * staying is named by that stay: "from Pine Lodge", and never "from Ride back
+ * to the lodge" or "from Breakfast".
+ */
+function nameOf(from: Pick<Origin, "id" | "title">, plans: Activity[]): string {
+  const plan = plans.find(({ id }) => id === from.id);
+  if (!plan) return from.title;
+  const stays = staysIn(plans);
+  const stay =
+    plan.category === "lodging"
+      ? plan
+      : plan.goes_to === "stay"
+        ? stayAt(stays, plan.day, overAt(plan))
+        : isLocated(plan) &&
+          stays.find(
+            (one) =>
+              one.day <= plan.day &&
+              plan.day <= one.end_day &&
+              isLocated(one) &&
+              pointKey(one) === pointKey(plan),
+          );
+  if (stay) return stayName(stay.title);
+  if (plan.goes_to === "home") return HOME.title;
+  if (isReturn(plan)) return returnsTo(plan.title);
+  // A ride is over where it got to: "from Harbor Rink", not "from Ride to it".
+  const mode = plan.category === "travel" ? modeOf(plan) : null;
+  if (!mode) return plan.title;
+  const end = TRAVEL_MODES[mode].ownPace ? plan.location : plan.arrives_at;
+  return (end && placeName(end)) || plan.title;
 }
 
 /**

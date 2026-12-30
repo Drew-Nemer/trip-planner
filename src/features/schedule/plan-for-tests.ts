@@ -22,6 +22,7 @@ export function planOf(
     end: hours && hours[1] * 60,
     hasEnd: hours !== null,
     place: null,
+    part: null,
     isMoment: false,
     isStay: false,
     picture: { image: PICTURE, isRide: false },

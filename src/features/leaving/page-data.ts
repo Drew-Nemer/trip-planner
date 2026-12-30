@@ -30,6 +30,7 @@ import { visitorNow } from "@/lib/visitor-clock";
 import type { CheckoutProps } from "./checkout";
 import { type Leaving, leavingAt, leavingsOf } from "./leavings";
 import { listLeavingTicks } from "./queries";
+import { placeToGo } from "./way";
 import { rideWord } from "./words";
 import { walksOutIn } from "./worn";
 
@@ -51,12 +52,12 @@ function pick(leavings: Leaving[], now: Stamp, day?: string): Leaving {
 const directionsTo = (place: string) =>
   `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination: place })}`;
 
-/** Everything the check for one leaving shows. */
+/** Everything the check for one leaving shows, and which days have one. */
 export async function getCheckout(
   spaceKey: string,
   tripId: string,
   { day, fromPacking }: { day?: string; fromPacking: boolean },
-): Promise<CheckoutProps> {
+): Promise<CheckoutProps & { leavingDays: string[] }> {
   // Asked before anything is read, and by each visit anew.
   await io();
   const readAt = new Date().toISOString();
@@ -73,8 +74,9 @@ export async function getCheckout(
       getPlanTimings(spaceKey, tripId),
       visitorNow(),
     ]);
+  const leavings = leavingsOf(trip, plans, stops, timings);
   const leaving = pick(
-    leavingsOf(trip, plans, stops, timings),
+    leavings,
     now ?? new Date().toISOString().slice(0, 16),
     day,
   );
@@ -97,8 +99,7 @@ export async function getCheckout(
   );
   const ride = plans.find(({ id }) => id === leaving.ride?.id) ?? null;
   const nextStay = next && mapQuery(next, placeOn(leaving.day));
-  const goingTo =
-    (ride && mapQuery(ride, placeOn(leaving.day))) ?? nextStay ?? null;
+  const goingTo = placeToGo(ride, placeOn(leaving.day), nextStay ?? null);
   const after = nextStay ?? ride?.arrives_at ?? null;
 
   const looks = walksOutIn(buildOutfitViews(links, items, plans), leaving);
@@ -126,6 +127,7 @@ export async function getCheckout(
     tripId,
     tripStart: trip.start_date,
     leaving,
+    leavingDays: leavings.map((one) => one.day),
     state: { items, ticks, packingHome: trip.repacking_since !== null },
     readAt,
     said: ticks.filter(({ step }) => step !== null),

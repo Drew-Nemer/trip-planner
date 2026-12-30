@@ -1,4 +1,5 @@
 import "server-only";
+import { stayNotes } from "@/features/add-plan/of-stay";
 import { placeByAMeal } from "@/features/shelf/place";
 import type { Point } from "@/features/travel/distance";
 import type { Activity, Trip } from "@/lib/database.types";
@@ -34,7 +35,13 @@ export type TypedPlan = Pick<
 export type Inserted =
   | { did: "added"; ids: string[] }
   /** The words gave a stay the time they leave. */
-  | { did: "check-out"; id: string; was: string | null };
+  | {
+      did: "check-out";
+      id: string;
+      was: string | null;
+      /** Its notes before, where something was said with it. */
+      notes?: string | null;
+    };
 
 const CHECKING_OUT = /\bcheck(ing)?[\s-]*out\b/i;
 
@@ -52,20 +59,26 @@ export async function insertPlan(
     const ending = unwrap(
       await client
         .from("activities")
-        .select("id, end_time")
+        .select("id, end_time, notes")
         .eq("trip_id", trip.id)
         .eq("category", "lodging")
         .eq("end_day", plan.day),
     );
     if (ending.length === 1) {
-      const [{ id, end_time }] = ending;
+      const [{ id, end_time, notes }] = ending;
+      const more = stayNotes(notes, plan.notes ?? null);
       unwrap(
         await client
           .from("activities")
-          .update({ end_time: plan.start_time })
+          .update({ end_time: plan.start_time, ...more })
           .eq("id", id),
       );
-      return { did: "check-out", id, was: end_time };
+      return {
+        did: "check-out",
+        id,
+        was: end_time,
+        ...(more.notes && { notes }),
+      };
     }
   }
   const place_at = beside

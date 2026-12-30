@@ -9,6 +9,7 @@ import {
 } from "react";
 import { toClock, toMinutes } from "@/features/day-list/row-style";
 import { formatTime } from "@/lib/dates";
+import { turnedTime } from "./turned-time";
 import { useEdits } from "./use-plan-edits";
 
 const ROW = 40;
@@ -44,16 +45,10 @@ export function TimeWheel({
     (one) => one % step === 0 || one === minute,
   );
   const two = (number: number) => String(number).padStart(2, "0");
-  // The columns can come to rest one after the other, before the first is
-  // drawn, so each starts from the latest.
-  const latest = useRef(at);
-  useEffect(() => {
-    latest.current = at;
-  }, [at]);
-  const turn = (next: (now: number) => number) => {
-    latest.current = next(latest.current);
-    return onChange(toClock(latest.current));
-  };
+  const [time] = useState(() => turnedTime(at));
+  useEffect(() => time.show(at), [at, time]);
+  const turn = (next: (now: number) => number) =>
+    time.turn(next, (minutes) => onChange(toClock(minutes)));
   return (
     <fieldset
       className="relative mt-2 overflow-hidden"

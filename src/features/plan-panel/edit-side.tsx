@@ -42,6 +42,7 @@ import type { KnownPlace } from "@/features/places/known";
 import { FillFrom } from "@/features/still-open/fill-from";
 import { fillPlan, saysOf } from "@/features/still-open/fill-plan";
 import { addWayBack } from "@/features/travel/actions";
+import { arrivesAt } from "@/features/travel/arrival";
 import {
   modeOf,
   TRAVEL_MODE_VALUES,
@@ -100,6 +101,8 @@ function whenWords(activity: Activity): string {
   if (activity.category === "lodging" && checkOut) {
     return `${formatShortDay(activity.day)} to ${formatShortDay(checkOut)}`;
   }
+  const getsIn = arrivesAt(activity);
+  if (getsIn) return `Arrives ${formatTime(getsIn)}`;
   if (!start) return partOfDay(activity) ?? "No time yet";
   if (!end) return formatTime(start);
   const half = (clock: string) => clock.slice(0, 2) < "12";
@@ -600,7 +603,7 @@ export function BookingPart({
   activity,
   trip,
 }: Pick<Part, "activity" | "trip">) {
-  const { change } = useEdits();
+  const { change, changeWithUndo } = useEdits();
   const { confirmation, phone, url, entry } = activity;
   const booked = activity.status === "booked";
   const over = activity.status === "done" || activity.status === "skipped";
@@ -616,9 +619,19 @@ export function BookingPart({
           trip={trip}
           onFound={async (read) => {
             const fill = fillPlan(activity, read, trip);
-            if (!(await change(fill.change))) return null;
-            setFills(fills + 1);
-            return saysOf(fill);
+            const says = saysOf(fill);
+            if (Object.keys(fill.change).length === 0) return { says };
+            const takeBack = await changeWithUndo(fill.change);
+            if (!takeBack) return null;
+            setFills((count) => count + 1);
+            return {
+              says,
+              undo: async () => {
+                const worked = await takeBack();
+                if (worked) setFills((count) => count + 1);
+                return worked;
+              },
+            };
           }}
         />
       )}

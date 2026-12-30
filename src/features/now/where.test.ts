@@ -179,6 +179,40 @@ describe("travelling", () => {
     expect(step).toBe("on-the-way");
     expect(on[0]).toMatchObject({ until: "2027-01-02T13:00", isGuess: true });
   });
+
+  it("is off a ride when its road is behind them, not when dinner starts", () => {
+    // Sixteen kilometres as the crow flies.
+    const hill = plan("Sledding", {
+      start_time: "16:30:00",
+      end_time: "18:00:00",
+      lat: 44.53,
+      lon: -72.78,
+    });
+    const ride = plan("Taxi to the lodge", {
+      category: "travel",
+      travel_mode: "ride",
+      start_time: "18:15:00",
+      lat: 44.45,
+      lon: -72.61,
+    });
+    const late = plan("Supper", { start_time: "19:45:00", travel_minutes: 20 });
+    const plans = [hill, ride, late];
+    const riding = ask("2027-01-02T18:20", plans);
+    expect(riding.step).toBe("on-the-way");
+    expect(riding.on[0].isGuess).toBe(true);
+    const { until } = riding.on[0];
+    expect(until > "2027-01-02T18:35").toBe(true);
+    expect(until < "2027-01-02T18:55").toBe(true);
+    // Said is better than guessed, and without the map it is two hours still.
+    const said = { ...ride, travel_minutes: 12 };
+    expect(ask("2027-01-02T18:20", [hill, said, late]).on[0].until).toBe(
+      "2027-01-02T18:27",
+    );
+    const nowhere = { ...ride, lat: null, lon: null };
+    expect(ask("2027-01-02T18:20", [hill, nowhere, late]).on[0].until).toBe(
+      "2027-01-02T19:45",
+    );
+  });
 });
 
 describe("plans that say little", () => {
@@ -224,6 +258,63 @@ describe("plans that say little", () => {
   });
 });
 
+describe("plans for a part of the day", () => {
+  const morning = plan("Sledding", { place_at: 540 });
+  const photos = plan("Photos", { place_at: 900 });
+  const drinks = plan("Drinks", { place_at: 1230 });
+  const party = plan("Snow show", {
+    start_time: "17:00:00",
+    end_time: "18:00:00",
+    travel_minutes: 20,
+  });
+  const day = [drinks, photos, party, morning];
+  /** "Sledding, then Photos", from the plans with no hour alone. */
+  const loosely = (time: string, plans = day) => {
+    const { on, next } = ask(`2027-01-02T${time}`, plans).loose;
+    return [on.map((one) => one.plan.title).join(" + "), next?.title];
+  };
+
+  it.each([
+    ["08:20", "", "Sledding"],
+    ["09:30", "Sledding", "Photos"],
+    ["11:30", "", "Photos"],
+    // The show comes first now, and has an hour.
+    ["15:00", "Photos", undefined],
+    ["17:10", "Photos", "Drinks"],
+    ["17:30", "", "Drinks"],
+    ["22:15", "Drinks", undefined],
+  ])("at %s they are at %j, then %j", (time, on, next) => {
+    expect(loosely(time)).toEqual([on, next]);
+  });
+
+  it("never passes for an hour, or for a time to leave by", () => {
+    const { on, next, later } = ask("2027-01-02T08:20", day);
+    expect(on).toEqual([]);
+    expect(next?.plan).toBe(party);
+    expect(later).toEqual([]);
+    expect(told("2027-01-02T08:20", day)).toBe("free, then Snow show");
+  });
+
+  it("is out of the way once it is time to leave for what has an hour", () => {
+    const tea = plan("Tea", { place_at: 990 });
+    const plans = [party, tea, photos];
+    expect(loosely("16:00", plans)).toEqual(["Photos", "Tea"]);
+    expect(loosely("16:25", plans)).toEqual(["", undefined]);
+  });
+
+  it("leaves the day open until its last part is over", () => {
+    expect(told("2027-01-02T08:20", [morning])).toBe("free");
+    expect(told("2027-01-02T10:00", [morning])).toBe("free");
+    expect(told("2027-01-02T12:00", [morning])).toBe("done");
+  });
+
+  it("comes in the order of the day when there is no part either", () => {
+    const later = plan("Museum", { created_at: "2026-12-29T00:00:00Z" });
+    const { anytime } = ask("2027-01-02T10:00", [later, morning, market]);
+    expect(anytime).toEqual([market, later]);
+  });
+});
+
 describe("what is not somewhere to be", () => {
   it("leaves out maybes, skipped plans and plans marked done", () => {
     const plans = [
@@ -264,6 +355,24 @@ describe("checking out", () => {
     const home = { ...train, day: "2027-01-03" };
     expect(told("2027-01-03T09:00", [lodge, home])).toBe(
       "on-the-way: Train north",
+    );
+  });
+
+  it("is behind them on the drive home, which takes its hours", () => {
+    const home = plan("Drive home", {
+      category: "travel",
+      day: "2027-01-03",
+      goes_to: "home",
+      start_time: "09:00:00",
+      end_time: "13:00:00",
+    });
+    expect(told("2027-01-03T12:00", [lodge, home])).toBe(
+      "on-the-way: Drive home",
+    );
+    // With no more than one hour given, that is when they want to be back.
+    const back = { ...home, end_time: null, travel_minutes: 60 };
+    expect(told("2027-01-03T08:20", [back])).toBe(
+      "on-the-way, then Drive home",
     );
   });
 

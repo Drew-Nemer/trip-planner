@@ -137,6 +137,39 @@ describe("drivesNeeded", () => {
   });
 });
 
+describe("where a way starts", () => {
+  const ride = plan({
+    title: "Ride back to the lodge",
+    category: "travel",
+    travel_mode: "ride",
+    start_time: "18:00",
+    end_time: "18:30",
+    ...LODGE,
+  });
+  const roads = new Map([
+    [key(LODGE, DINNER), 7],
+    [key(LUNCH, DINNER), 7],
+  ]);
+  const from = (one: Activity) =>
+    planTimings([lodge, one, dinner], roads, 45, new Map()).get(dinner.id);
+
+  it("names the stay a ride has brought them back to", () => {
+    expect(from(ride)).toMatchObject({
+      from: "Field Guide Lodge",
+      fromId: ride.id,
+    });
+  });
+
+  it("names the place a ride has brought them to", () => {
+    const there = { ...ride, title: "Ride to the rink", ...LUNCH };
+    expect(from({ ...there, location: "Harbor Rink, 12 Dock Street" })).toEqual(
+      expect.objectContaining({ from: "Harbor Rink", fromId: ride.id }),
+    );
+    // Nothing better is known.
+    expect(from(there)?.from).toBe("Ride to the rink");
+  });
+});
+
 describe("origins on arrival day", () => {
   it("starts from the stay once checked in, however long after", () => {
     const firstDinner = plan({
@@ -528,6 +561,26 @@ describe("drivesNeeded by other ways of travelling", () => {
     expect(
       drivesNeeded([lodge, { ...lunch, travel_minutes: 12 }]),
     ).toHaveLength(1);
+  });
+});
+
+describe("drivesNeeded for a drive of its own", () => {
+  const taxi = plan({
+    title: "Taxi to dinner",
+    category: "travel",
+    start_time: "18:00",
+    ...DINNER,
+  });
+
+  it("asks for the road only when nobody said when it gets in", () => {
+    const { length } = drivesNeeded([lodge]);
+    expect(drivesNeeded([lodge, taxi])).toHaveLength(length + 1);
+    expect(drivesNeeded([lodge, { ...taxi, end_time: "18:20" }])).toHaveLength(
+      length,
+    );
+    expect(drivesNeeded([lodge, { ...taxi, travel_minutes: 20 }])).toHaveLength(
+      length,
+    );
   });
 });
 

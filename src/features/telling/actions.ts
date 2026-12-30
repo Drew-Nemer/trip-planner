@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import type { PackBag } from "@/features/add-plan/use-pack-way";
+import { getTripChecks } from "@/features/itinerary/check-queries";
 import { listActivities } from "@/features/itinerary/queries";
 import { getShownTimings } from "@/features/itinerary/shown-timings";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
@@ -11,6 +12,9 @@ import { listBags, listPackingItems } from "@/features/packing/queries";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import { getMe } from "@/features/spaces/me";
 import { getSpace, listPeople } from "@/features/spaces/queries";
+import { allStillOpen } from "@/features/still-open/open";
+import { getGround } from "@/features/travel/queries";
+import { wayBetween } from "@/features/travel/ways";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { day, id } from "@/lib/forms";
@@ -20,6 +24,7 @@ import { isAsking, readTold } from "./by-rules";
 import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
 import type { Deed } from "./deeds";
 import type { Facts } from "./facts";
+import type { Ways } from "./how-far";
 import type { Told } from "./steps";
 import { workOut } from "./work-out";
 
@@ -59,11 +64,7 @@ export async function hear(
     ]);
   const leg = legOf(trip);
   const days = eachDay(trip.start_date, trip.end_date);
-  const around = {
-    days,
-    near,
-    today: days.includes(now.today) ? now.today : null,
-  };
+  const around = { days, near, today: now.today };
   const facts: Facts = {
     trip,
     now,
@@ -85,10 +86,21 @@ export async function hear(
     who,
     me: me?.id ?? null,
     home: space.home ?? null,
-    isUnderWay: around.today !== null || leg === "home",
+    isUnderWay: days.includes(now.today) || leg === "home",
   };
   const words = told.parse(text);
-  const times = () => getShownTimings(spaceKey, tripId);
+  const ways: Ways = {
+    times: () => getShownTimings(spaceKey, tripId),
+    toBook: async () => {
+      const { findings } = await getTripChecks(spaceKey, tripId);
+      const open = allStillOpen(findings, plans);
+      return plans.filter(({ id }) => open[id]?.about === "booking");
+    },
+    between: async (from, to) => {
+      const { ground, known } = await getGround(spaceKey, tripId);
+      return wayBetween(from, to, ground, known);
+    },
+  };
   // A question alone is answered from the trip, and goes no further.
   const meant = isAsking(words, around)
     ? null
@@ -96,7 +108,7 @@ export async function hear(
   // What the model leaves out it leaves out for a reason: the rules would make
   // a plan of it. They read only when it gave no answer.
   const heard = workOut(meant ?? readTold(words, around), facts);
-  return { ...(await withAnswers(heard, facts, times)), leg };
+  return { ...(await withAnswers(heard, facts, ways)), leg };
 }
 
 /** More than this is not something anybody said in one go. */

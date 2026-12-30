@@ -222,7 +222,15 @@
 .more::after {
   content: "";
   position: absolute;
-  inset: -0.75rem;
+  inset: -0.5rem -0.75rem -0.75rem;
+}
+/* At the right it keeps to the edge of the screen, away from "Outfit". */
+.more[data-side="right"] {
+  right: 0;
+  left: auto;
+}
+.more[data-side="right"]::after {
+  left: -0.25rem;
 }
 .more[data-more="short"] {
   display: var(--more-short, none);
@@ -311,13 +319,28 @@
   inset: -0.25rem;
   content: "";
 }
-/* What she has on is for a later plan. */
+/* What she has on is for a later plan, which it names, as far as there is room
+   beside her: the page ends where the screen does. */
 .dress small {
   display: block;
+  max-width: clamp(
+    3rem,
+    calc(100cqw - 100cqw * var(--x) - var(--she) * 0.0756 - 3.25rem),
+    9rem
+  );
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: #4a4a55;
   font-size: 0.75rem;
   line-height: 0.875rem;
   font-weight: 700;
+}
+@media (max-width: 22rem) {
+  .dress small {
+    max-width: 4rem;
+    max-height: 2.625rem;
+    white-space: normal;
+  }
 }
 
 /* ---- While she is dressed here -------------------------------------------- */
@@ -433,6 +456,13 @@
 @media (max-width: 899.9px) {
   .heading {
     max-width: calc(100cqw - 6.125rem);
+  }
+  .heading h2.name {
+    display: -webkit-box;
+    overflow: hidden;
+    padding-bottom: 0.0625rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   .heading .lines {
     max-width: min(15rem, 62cqw);

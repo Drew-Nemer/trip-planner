@@ -1,7 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { late } from "@/components/late";
 import { removeItems } from "@/features/packing/actions";
 import type { QuickItem } from "@/features/packing/quick-add";
 import type { Asked } from "@/features/packing/suggest/suggest";
@@ -13,13 +13,11 @@ import { BagChip, WhoChip } from "./other-chips";
 import type * as Places from "./pack-places";
 import type { Saved, Way } from "./way";
 
-/**
- * The pictures of clothes are a lot of drawing, fetched when wanted. With
- * nothing in their place the whole panel would wait, and drop the keyboard.
- */
-const Suggestions = dynamic(() => import("./pack-suggestions"), {
-  loading: () => null,
-});
+/** The pictures of clothes are a lot of drawing, fetched when wanted. */
+const Suggestions = late(
+  () => import("./pack-suggestions").then((module) => module.default),
+  () => null,
+);
 /** So are the names of things, which say what goes in which bag. */
 const readPlaces = () => import("./pack-places");
 
@@ -125,28 +123,32 @@ export function usePackWay({
         <BagChip bags={bags} bag={into?.id ?? null} onPick={setPick} />
       </>
     ),
+    // With nothing in their place the whole panel would wait for them, and
+    // drop the keyboard.
     below: (
-      <Suggestions
-        text={text}
-        tripId={tripId}
-        days={days}
-        who={who}
-        people={people}
-        bags={bags}
-        into={where.picked === undefined ? where.open : where.picked}
-        listed={listed}
-        facts={facts}
-        onPick={(line, { shared }) => {
-          forAll.current = shared;
-          onSuggested(line);
-        }}
-        onText={onText}
-        onSay={onSay}
-        onList={async (whose, line) =>
-          (await put(whose, line))?.did.added ?? []
-        }
-        onTakeOut={(ids) => removeItems(spaceKey, ids)}
-      />
+      <Suspense fallback={null}>
+        <Suggestions
+          text={text}
+          tripId={tripId}
+          days={days}
+          who={who}
+          people={people}
+          bags={bags}
+          into={where.picked === undefined ? where.open : where.picked}
+          listed={listed}
+          facts={facts}
+          onPick={(line, { shared }) => {
+            forAll.current = shared;
+            onSuggested(line);
+          }}
+          onText={onText}
+          onSay={onSay}
+          onList={async (whose, line) =>
+            (await put(whose, line))?.did.added ?? []
+          }
+          onTakeOut={(ids) => removeItems(spaceKey, ids)}
+        />
+      </Suspense>
     ),
     save: async () => {
       const whose = forAll.current ? null : who;

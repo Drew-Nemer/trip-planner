@@ -3,6 +3,7 @@ import { stopsOf } from "@/features/board/stops";
 import { buildItinerary } from "@/features/itinerary/days";
 import { stampOf } from "@/features/itinerary/over";
 import { whereInDay } from "@/features/now/where";
+import type { PlanTiming } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
 import { type Clock, factOf, momentOf, shortFactOf } from "./moments";
 
@@ -101,6 +102,96 @@ describe("momentOf", () => {
     const moment = momentOf({ ...day, stops: ideas }, null, facts);
     expect(moment.heading).toBeNull();
     expect(names(moment.after)).toEqual(["Hot tub"]);
+  });
+});
+
+describe("a ride before the next plan", () => {
+  const taxi = plan("Taxi to the lodge", {
+    category: "travel",
+    travel_mode: "ride",
+    start_time: "18:15:00",
+    travel_minutes: 30,
+  });
+  const timing = (leaveBy: string) =>
+    new Map([
+      [
+        dinner.id,
+        { travelMinutes: 20, leaveBy, getReadyBy: null } as PlanTiming,
+      ],
+    ]);
+  const seen = (minutes: number, timings: Map<string, PlanTiming>) => {
+    const ridden = { trip, plans: [ski, taxi, dinner], timings };
+    const [, { stops }] = stopsOf(buildItinerary(trip, ridden.plans), [], null);
+    const now = { today: "2027-01-02", minutes: 18 * 60 + minutes };
+    const clock = { now, where: whereInDay({ ...ridden, now: stampOf(now) }) };
+    const moment = momentOf({ day: "2027-01-02", stops }, clock, ridden);
+    return [moment.lines.at(-1), moment.meanwhile?.name ?? null];
+  };
+
+  it("says when to leave for it, not that they are on their way there", () => {
+    const later = timing("19:05:00");
+    expect(seen(20, later)).toEqual(["Leave by 7:05", "Taxi to the lodge"]);
+    expect(seen(46, later)).toEqual(["Leave by 7:05", null]);
+    expect(seen(56, later)).toEqual(["Time to leave", null]);
+    expect(seen(71, later)).toEqual(["On the way", null]);
+  });
+
+  it("is the way there when nobody knows a time to leave after it", () => {
+    expect(seen(20, new Map())).toEqual(["On the way", "Taxi to the lodge"]);
+  });
+});
+
+describe("a day of plans with only a part of the day", () => {
+  const ride = plan("Horses", { place_at: 540 });
+  const photos = plan("Photos", { place_at: 900 });
+  const show = plan("Snow show", {
+    start_time: "17:00:00",
+    end_time: "18:00:00",
+  });
+  // As the database gives them: those with no hour in any order.
+  const loose = { ...facts, plans: [show, photos, ride] };
+  const [, { stops }] = stopsOf(buildItinerary(trip, loose.plans), [], null);
+  const today = { day: "2027-01-02", stops };
+  const seen = (hours: number, minutes = 0) => {
+    const now = { today: "2027-01-02", minutes: hours * 60 + minutes };
+    const clock = { now, where: whereInDay({ ...loose, now: stampOf(now) }) };
+    const { heading, meanwhile, lines } = momentOf(today, clock, loose);
+    return [
+      heading?.name,
+      lines.join(", "),
+      meanwhile?.name ?? null,
+      factOf(today, clock),
+    ];
+  };
+
+  it("is about the next one, and says what the time is for", () => {
+    expect(seen(8, 20)).toEqual(["Horses", "Morning", null, "Today"]);
+    expect(seen(9, 30)).toEqual([
+      "Photos",
+      "Afternoon",
+      "Horses",
+      "Now: Horses",
+    ]);
+    expect(seen(12)).toEqual(["Photos", "Afternoon", null, "Today"]);
+    expect(seen(15, 30)).toEqual([
+      "Snow show",
+      "5 PM",
+      "Photos",
+      "Now: Photos",
+    ]);
+    expect(seen(22)[0]).toBe("Snow show");
+  });
+
+  it("stays with the last one while its part of the day lasts", () => {
+    const now = { today: "2027-01-02", minutes: 21 * 60 };
+    const drinks = plan("Drinks", { place_at: 1230 });
+    const plans = [...loose.plans, drinks];
+    const [, evening] = stopsOf(buildItinerary(trip, plans), [], null);
+    const where = whereInDay({ ...loose, plans, now: stampOf(now) });
+    const moment = momentOf(evening, { now, where }, { ...loose, plans });
+    expect(moment.heading?.name).toBe("Drinks");
+    expect(moment.lines).toEqual(["Evening", "Now"]);
+    expect(moment.meanwhile).toBeNull();
   });
 });
 

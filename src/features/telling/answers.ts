@@ -3,8 +3,11 @@
  * guess: what isn't known is said to be missing.
  */
 import { readDay } from "@/features/add-plan/day-in-line";
+import { leftBehind, type Stop, stopsOf } from "@/features/board/stops";
+import { isBooking } from "@/features/bookings/bookings";
+import { buildItinerary } from "@/features/itinerary/days";
+import { isReturn } from "@/features/itinerary/kinds";
 import { looseTimeStart, partOfDay } from "@/features/itinerary/loose-time";
-import { toMinutes } from "@/features/itinerary/slots";
 import { partOf, placeInDay } from "@/features/outfits/place";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { PlanTiming } from "@/features/travel/timing";
@@ -15,36 +18,22 @@ import {
   formatTime,
   formatWeekday,
 } from "@/lib/dates";
+import { inLines, isAhead, isOn, isStay, lines, plansIn } from "./answering";
 import { plansMeant } from "./called";
 import type { Facts } from "./facts";
+import { howFar, type Ways } from "./how-far";
 import { type Ask, askOf } from "./questions";
 import { plainTimes } from "./spoken";
+import { staysAt, unbooked } from "./stays-and-bookings";
 import type { Told } from "./steps";
 import { targetsFor, wearingIn } from "./told-looks";
 import { meantThings, named } from "./told-things";
 import { namesOf } from "./words";
 
-/** When to leave for each plan. Only asked for when that is the question. */
-export type LeaveTimes = () => Promise<Map<string, PlanTiming>>;
-
 const MOST_NAMED = 6;
-const MOST_LINES = 5;
 
-const lines = (parts: (string | null)[]) => parts.filter(Boolean).join("\n");
-/** A line for each, and how many more there are when that is too many. */
-function inLines<T>(all: T[], say: (one: T) => string): string {
-  // "And 1 more" would take the line that names it.
-  const fit = all.length <= MOST_LINES + 1 ? all.length : MOST_LINES;
-  const more = all.length - fit;
-  return lines([
-    ...all.slice(0, fit).map(say),
-    more > 0 ? `And ${more} more.` : null,
-  ]);
-}
 /** A plan alone says where it stands in its day. */
 const NO_PLACE = { day_place: null, time_of_day: null };
-const isOn = ({ status }: Activity) => status !== "skipped";
-const isStay = ({ category }: Activity) => category === "lodging";
 
 const whenIs = (plan: Activity) => {
   const day = formatShortDay(plan.day);
@@ -55,31 +44,6 @@ const whenIs = (plan: Activity) => {
   const part = partOfDay(plan)?.toLowerCase();
   return part ? `${day}, ${part}` : `${day}, no time yet`;
 };
-
-const isAhead = ({ day, start_time }: Activity, { now }: Facts) =>
-  day > now.today ||
-  (day === now.today &&
-    start_time !== null &&
-    toMinutes(start_time) >= now.minutes);
-
-/**
- * The plans a name means, those still to come first, or in words that there
- * is none.
- */
-function plansIn(what: string, facts: Facts): Activity[] | string {
-  const { plans, around } = facts;
-  const on = plans.filter(isOn);
-  const [, way] = what.match(/^check(?:ing)?[- ]?(in|out)\b/i) ?? [];
-  const found = way
-    ? on.filter(isStay)
-    : plansMeant(what.replace(/^(?:the|my|our) /i, ""), on, around);
-  const [next, gone] = [true, false].map((is) =>
-    found.filter((plan) => isAhead(plan, facts) === is),
-  );
-  return found.length > 0
-    ? [...next, ...gone]
-    : `Nothing on your plan is called “${what.replace(/^(?:the|my|our) /i, "")}”.`;
-}
 
 const forEach = (
   what: string,
@@ -120,15 +84,11 @@ function packed(things: string, facts: Facts): string {
   );
 }
 
-/** A stay is left on its last day. It may be called "Check in at Pine Lodge". */
+/** A stay is left on its last day. It is called what the days call it. */
 function checkOut(stay: Activity): string {
-  const name = stay.title.replace(
-    /^check(?:ing)?[- ]?in\b(?: (?:at|to|into))?\s*/i,
-    "",
-  );
   const day = formatShortDay(stay.end_day ?? stay.day);
   const at = stay.end_time ? `, ${formatTime(stay.end_time)}` : "";
-  return `Check out${name && ` of ${name}`}: ${day}${at}.`;
+  return `Check out of ${leftBehind(stay)}: ${day}${at}.`;
 }
 
 function when(what: string, facts: Facts): string {
@@ -145,25 +105,57 @@ const byClock = (a: Activity, b: Activity) =>
     `${b.day}${b.start_time ?? "99"}`,
   );
 
-/** What is still to come, soonest first. */
-function ahead(facts: Facts): Activity[] {
-  return facts.plans
-    .filter(
-      (plan) => isOn(plan) && plan.status !== "done" && isAhead(plan, facts),
-    )
-    .sort(byClock);
+/** Each day as the path shows it: in its order, with the stays that end. */
+const daysOf = ({ trip, plans }: Facts) =>
+  stopsOf(buildItinerary(trip, plans.filter(isOn)), [], null, () => true);
+
+/** Whoever took the early train has left the room by the last hour for it. */
+function hasLeft({ time }: Stop, stops: Stop[]): boolean {
+  const ride = stops.findLast(
+    ({ plan, checkOut, time: at }) =>
+      plan.category === "travel" &&
+      plan.status !== "idea" &&
+      !checkOut &&
+      at !== null &&
+      time !== null &&
+      at < time,
+  );
+  return ride !== undefined && !isReturn(ride.plan);
 }
 
-function onDay(said: string, { plans, around }: Facts): string {
-  const { day, part, outside } = readDay(plainTimes(said), around);
+/**
+ * What is still to come, soonest first. As on the day's own page, a maybe is
+ * not next, and the end of a stay can be.
+ */
+function ahead(facts: Facts): Stop[] {
+  return daysOf(facts).flatMap(({ day, stops }) =>
+    stops.filter(
+      (stop) =>
+        isAhead({ day, start_time: stop.time }, facts) &&
+        stop.plan.status !== "idea" &&
+        (stop.checkOut ? !hasLeft(stop, stops) : stop.plan.status !== "done"),
+    ),
+  );
+}
+
+/** Where a stop stands. A stay without an hour to be out is left early. */
+const placeOf = ({ time, plan, checkOut }: Stop) =>
+  placeInDay(NO_PLACE, {
+    start_time: time,
+    place_at: checkOut ? looseTimeStart("morning") : plan.place_at,
+  });
+
+function onDay(said: string, facts: Facts): string {
+  const { day, part, outside } = readDay(plainTimes(said), facts.around);
   if (outside) return `${outside} isn’t on this trip.`;
   if (!day) return "That day isn’t on this trip.";
   const wanted = part && partOf(looseTimeStart(part));
-  const there = plans.filter(
-    (plan) =>
-      isOn(plan) &&
-      plan.day === day &&
-      (!wanted || partOf(placeInDay(NO_PLACE, plan)) === wanted),
+  const stops = daysOf(facts).find((one) => one.day === day)?.stops ?? [];
+  const there = stops.filter(
+    (stop) =>
+      // Nobody has to be out of a place that is only an idea.
+      !(stop.checkOut && stop.plan.status === "idea") &&
+      (!wanted || partOf(placeOf(stop)) === wanted),
   );
   const title = `${formatWeekday(day)}, ${formatMonthDay(day)}`;
   if (there.length === 0) {
@@ -171,10 +163,8 @@ function onDay(said: string, { plans, around }: Facts): string {
   }
   return lines([
     title,
-    ...there.map((plan) =>
-      plan.start_time
-        ? `${formatTime(plan.start_time)} ${plan.title}`
-        : plan.title,
+    ...there.map(({ time, name }) =>
+      time ? `${formatTime(time)} ${name}` : name,
     ),
   ]);
 }
@@ -217,7 +207,7 @@ function leaveFor(plan: Activity, timing: PlanTiming | undefined): string {
   return `Leave at ${formatTime(timing.leaveBy)} for ${plan.title}, ${formatShortDay(plan.day)}.${ready}`;
 }
 
-type Timings = Awaited<ReturnType<LeaveTimes>>;
+type Timings = Awaited<ReturnType<Ways["times"]>>;
 
 /** The first time they set off that day, and the stays that end on it. */
 function leaveOn(day: string, { plans }: Facts, timings: Timings): string {
@@ -245,10 +235,10 @@ const FROM_HERE = /^(?:(?:the|our|my) )?(?:home|house|here|room)$/i;
 async function leave(
   { what, day: said, from }: Extract<Ask, { ask: "leave" }>,
   facts: Facts,
-  times: LeaveTimes,
+  ways: Ways,
 ): Promise<string> {
   const { plans, around } = facts;
-  const timings = await times();
+  const timings = await ways.times();
   if (what) {
     return forEach(what, facts, (plan) => leaveFor(plan, timings.get(plan.id)));
   }
@@ -268,7 +258,9 @@ async function leave(
   if (left?.length && !left.some(isStay)) {
     return inLines(left, (plan) => `${plan.title}: ${whenIs(plan)}.`);
   }
-  const next = ahead(facts).find(({ id }) => timings.get(id)?.leaveBy);
+  const next = ahead(facts).find(
+    ({ plan, checkOut }) => !checkOut && timings.get(plan.id)?.leaveBy,
+  )?.plan;
   return (
     lines([
       next ? leaveFor(next, timings.get(next.id)) : null,
@@ -277,8 +269,10 @@ async function leave(
   );
 }
 
-function booked({ title, status }: Activity): string {
-  if (status === "booked" || status === "done") return `${title}: booked.`;
+function booked(plan: Activity): string {
+  const { title, status } = plan;
+  // What is over needed no booking, or had one.
+  if (isBooking(plan) || status === "done") return `${title}: booked.`;
   return status === "idea"
     ? `${title}: not booked, it is only an idea so far.`
     : `${title}: not booked yet.`;
@@ -294,11 +288,7 @@ function where(what: string, facts: Facts): string {
   );
 }
 
-async function answer(
-  ask: Ask,
-  facts: Facts,
-  times: LeaveTimes,
-): Promise<string> {
+async function answer(ask: Ask, facts: Facts, ways: Ways): Promise<string> {
   switch (ask.ask) {
     case "left":
       return left(facts);
@@ -311,16 +301,23 @@ async function answer(
     case "booked":
       return forEach(ask.what, facts, booked);
     case "leave":
-      return leave(ask, facts, times);
+      return leave(ask, facts, ways);
+    case "far":
+      return howFar(ask, facts, ways);
     case "worn":
       return worn(ask.what, facts);
+    case "stay":
+      return staysAt(ask.day, facts);
+    case "unbooked":
+      return unbooked(await ways.toBook());
     case "day":
       return onDay(ask.day, facts);
     case "next": {
       const [next] = ahead(facts);
-      return next
-        ? `${next.title}: ${whenIs(next)}.`
-        : "Nothing more is planned.";
+      if (!next) return "Nothing more is planned.";
+      return next.checkOut
+        ? checkOut(next.plan)
+        : `${next.name}: ${whenIs(next.plan)}.`;
     }
   }
 }
@@ -329,12 +326,12 @@ async function answer(
 export async function withAnswers(
   told: Told,
   facts: Facts,
-  times: LeaveTimes,
+  ways: Ways,
 ): Promise<Told> {
   const rest = told.rest.map(async (one) => {
     const ask = one.isQuestion && askOf(one.said);
     if (!ask) return one;
-    return { ...one, why: await answer(ask, facts, times), isSo: true };
+    return { ...one, why: await answer(ask, facts, ways), isSo: true };
   });
   return { ...told, rest: await Promise.all(rest) };
 }

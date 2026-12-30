@@ -31,6 +31,11 @@ household to the account, so its owner can get back in from any device
 without keeping the link. The link stays the only thing that opens a
 household; an account just remembers which links its owner has used.
 
+## What comes next
+
+Ideas for future releases, one page each with the reason, what exists already and
+a first step: [docs/future](docs/future/README.md).
+
 ## How it is built
 
 - [Next.js](https://nextjs.org) App Router with Server Components and Server

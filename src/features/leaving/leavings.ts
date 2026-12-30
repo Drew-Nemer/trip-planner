@@ -1,7 +1,10 @@
 import { stayPhrase } from "@/features/itinerary/days";
 import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
+import { looseEnd } from "@/features/itinerary/loose-time";
+import { DAY_MINUTES, toClock } from "@/features/itinerary/slots";
 import { layOutRoute } from "@/features/stops/route";
-import type { PlanTiming } from "@/features/travel/timing";
+import { arrivesAt, hourOf } from "@/features/travel/arrival";
+import { isTheJourney, type PlanTiming } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Stop, Trip } from "@/lib/database.types";
 import { addDays, eachDay } from "@/lib/dates";
@@ -25,6 +28,10 @@ export type Leaving = {
     id: string;
     title: string;
     startTime: string | null;
+    /** When it gets in, as long as nobody said when it leaves. */
+    arrives?: string | null;
+    /** When it is over for sure, for one without a time to leave. */
+    overBy?: string | null;
     /** When to set off for it, when that is known. */
     leaveBy: string | null;
   } | null;
@@ -54,19 +61,30 @@ function rideOn(
   anyPlan: boolean,
 ): Leaving["ride"] {
   const setsOff = (plan: Activity) =>
-    timings.get(plan.id)?.leaveBy ?? plan.leave_at ?? plan.start_time ?? "~";
+    timings.get(plan.id)?.leaveBy ?? plan.leave_at ?? hourOf(plan) ?? "~";
+  // The journey home is how they leave a stay, and never how they leave home.
+  const isRide = (plan: Activity) =>
+    !isReturn(plan) || (!anyPlan && isTheJourney(plan));
   const those = plans
-    .filter((plan) => plan.day === day && !isTimeIn(plan) && !isReturn(plan))
+    .filter((plan) => plan.day === day && !isTimeIn(plan) && isRide(plan))
     .sort((a, b) => setsOff(a).localeCompare(setsOff(b)));
   const ride =
     those.find((plan) => plan.category === "travel") ??
     (anyPlan ? those.find((plan) => plan.start_time !== null) : undefined);
   if (!ride) return null;
   const leaveBy = timings.get(ride.id)?.leaveBy ?? ride.leave_at;
+  const arrives = arrivesAt(ride);
+  const ends = looseEnd(ride);
   return {
     id: ride.id,
     title: ride.title,
-    startTime: ride.start_time && clock(ride.start_time),
+    startTime: arrives ? null : ride.start_time && clock(ride.start_time),
+    arrives: arrives && clock(arrives),
+    overBy: arrives
+      ? clock(arrives)
+      : ends !== null && ends < DAY_MINUTES
+        ? toClock(ends)
+        : null,
     leaveBy: leaveBy && clock(leaveBy),
   };
 }
@@ -199,10 +217,12 @@ function minutesAfter(time: string, minutes: number): string {
  */
 export function leavingAt(leavings: Leaving[], now: Stamp): LeavingNow | null {
   const [today, time] = [now.slice(0, 10), now.slice(11, 16)];
-  const onTheDay = leavings.find(
-    ({ day, by }) =>
-      day === today && (!by || time <= minutesAfter(by, GRACE_MINUTES)),
-  );
+  const onTheDay = leavings.find(({ day, by, ride }) => {
+    if (day !== today) return false;
+    if (by) return time <= minutesAfter(by, GRACE_MINUTES);
+    // Nobody said when they leave, but by then they have.
+    return !ride?.overBy || time < ride.overBy;
+  });
   if (onTheDay) return { leaving: onTheDay, when: "day" };
   if (time < EVENING) return null;
   const tomorrow = addDays(today, 1);

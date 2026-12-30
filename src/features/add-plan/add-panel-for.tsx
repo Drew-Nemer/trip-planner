@@ -9,6 +9,7 @@ import { listBags, listPackingItems } from "@/features/packing/queries";
 import { readTripFacts } from "@/features/packing/suggest/read";
 import { getMe } from "@/features/spaces/me";
 import { getSpace, listPeople } from "@/features/spaces/queries";
+import { isWaiting } from "@/features/still-open/unbooked";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -55,14 +56,32 @@ export async function AddPanelFor({
       placed={plans.filter(
         (plan) => plan.location !== null || plan.category === "lodging",
       )}
+      waiting={plans.filter(isWaiting)}
       onTrip={plans
         .filter(({ status }) => status !== "skipped")
-        .map(({ day, title, notes, category }) => ({
-          day,
-          title,
-          notes,
-          category,
-        }))}
+        .map(
+          ({
+            day,
+            title,
+            notes,
+            category,
+            start_time,
+            place_at,
+            status,
+            location,
+            travel_mode,
+          }) => ({
+            day,
+            title,
+            notes,
+            category,
+            start_time,
+            place_at,
+            status,
+            location,
+            travel_mode,
+          }),
+        )}
       home={space.home ?? null}
       people={people.map(({ id, name, sex }) => ({
         id,

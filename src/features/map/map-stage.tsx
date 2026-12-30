@@ -990,8 +990,8 @@ export function MapStage({
                   const index = halts.findIndex(({ key }) => key === id);
                   const planId =
                     halts[index].stop?.plan.id ?? halts[index].base?.planId;
-                  if (index === seat.here && planId) openPlan(planId);
-                  else goTo(index);
+                  goTo(index);
+                  if (planId) openPlan(planId);
                 }}
                 days={days.map((day) => ({
                   day,

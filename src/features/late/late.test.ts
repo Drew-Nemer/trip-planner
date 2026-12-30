@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dayStart, toMinutes } from "@/features/itinerary/slots";
 import { FRI, plan as made, SAT } from "@/features/itinerary/test-plans";
-import type { PlanTiming } from "@/features/travel/timing";
+import { legKey, type PlanTiming, pointKey } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
 import {
   canBeLate,
@@ -351,6 +351,23 @@ describe("running late", () => {
     expect(starts(result)).toEqual(["lunch 12:45"]);
   });
 
+  it("does not mind it on the drive home either", () => {
+    const lodge = plan("lodge", "15:00", {
+      category: "lodging",
+      day: FRI,
+      end_day: SAT,
+      end_time: "11:00",
+    });
+    const home = plan("Drive home", "09:00", {
+      category: "travel",
+      goes_to: "home",
+      end_time: "13:00",
+    });
+    expect(stopsOf([lodge, home]).map(({ fixed }) => fixed)).not.toContain(
+      "check-out",
+    );
+  });
+
   it("counts getting ready as the start of the next plan", () => {
     const result = late(
       [plan("skiing", "14:00", { end_time: "17:00" }), plan("dinner", "20:00")],
@@ -448,6 +465,56 @@ describe("running late, two people", () => {
   it("asks who only on a day that splits", () => {
     expect(peopleApart(stops, at("11:00")).sort()).toEqual(["nora", "theo"]);
     expect(peopleApart(stops, at("13:30"))).toEqual([]);
+  });
+});
+
+describe("a ride with no time to get in", () => {
+  const VALLEY = { lat: 44.62, lon: -72.9 };
+  const LODGE = { lat: 44.5, lon: -72.7 };
+  const day = (ride: Partial<Activity> = {}, tour: Partial<Activity> = {}) =>
+    lateStops(
+      [
+        plan("tour", "16:00", { end_time: "18:00", ...VALLEY, ...tour }),
+        plan("ride", "18:15", {
+          category: "travel",
+          travel_mode: "ride",
+          ...LODGE,
+          ...ride,
+        }),
+        plan("dinner", "19:45", VALLEY),
+      ],
+      {
+        timings: new Map([["dinner", timing("19:15")]]),
+        drives: new Map([[legKey(pointKey(VALLEY), pointKey(LODGE)), 25]]),
+        tripMode: "drive",
+        goers: () => null,
+      },
+    );
+  const moved = (stops: LateStop[], minutes: number) =>
+    starts(runLate(stops, at("18:05"), minutes));
+
+  it("takes as long as the road, so what comes after it moves too", () => {
+    // Back at 6:40 as planned, with 35 minutes until they leave for dinner.
+    expect(moved(day(), 60)).toEqual(["ride 19:15", "dinner 20:10"]);
+    expect(moved(day(), 15)).toEqual(["ride 18:30"]);
+  });
+
+  it("goes by the time it gets in, or how long it takes, when that is said", () => {
+    expect(moved(day({ end_time: "18:55" }), 60)).toEqual([
+      "ride 19:15",
+      "dinner 20:25",
+    ]);
+    expect(moved(day({ travel_minutes: 10 }), 60)).toEqual([
+      "ride 19:15",
+      "dinner 19:55",
+    ]);
+  });
+
+  it("still sets off from a plan that is ticked off", () => {
+    expect(moved(day({}, { status: "done" }), 60)).toEqual([
+      "ride 19:15",
+      "dinner 20:10",
+    ]);
   });
 });
 

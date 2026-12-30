@@ -294,6 +294,23 @@ describe("the evening before leaving a place", () => {
   });
 });
 
+describe("the journey home", () => {
+  it("sets off when it starts", () => {
+    const home = plan("home", {
+      title: "Drive home",
+      category: "travel",
+      goes_to: "home",
+      start_time: "09:00:00",
+      end_time: "13:00:00",
+    });
+    expect(said(facts([home], {}))).toContain(
+      "leave 2027-01-02T13:50 Leave at 9 AM to drive home",
+    );
+    const lodge = { ...home, title: "Back to the lodge", goes_to: "stay" };
+    expect(said(facts([lodge as Activity], {})).join()).not.toContain("Leave");
+  });
+});
+
 describe("a trip that starts with a drive", () => {
   const drive = plan("drive", {
     title: "Drive to the mountains",
@@ -315,7 +332,11 @@ describe("a trip that starts with a drive", () => {
     start_time: "11:30:00",
     day: "2026-12-28",
   });
-  const fromDrive = { from: "Drive to the mountains", travelMinutes: 5 };
+  const fromDrive = {
+    from: "Drive to the mountains",
+    fromId: "drive",
+    travelMinutes: 5,
+  };
   const timings = {
     inn: leaving("14:35", fromDrive),
     lunch: leaving("11:15", fromDrive),
@@ -343,11 +364,12 @@ describe("a trip that starts with a drive", () => {
   });
 
   it("never takes the hour they arrive for the hour they leave", () => {
-    const arrive = { ...drive, title: "Arrive in Stowe" };
-    const trip = facts([arrive], {});
-    expect(composeReminders(trip, null).map(({ kind }) => kind)).toEqual([
-      "evening",
-    ]);
+    for (const title of ["Arrive in Stowe", "Coach arrives in Dorset"]) {
+      const trip = facts([{ ...drive, title }], {});
+      expect(composeReminders(trip, null).map(({ kind }) => kind)).toEqual([
+        "evening",
+      ]);
+    }
   });
 
   it("does not speak of the next plan while they are still driving", () => {

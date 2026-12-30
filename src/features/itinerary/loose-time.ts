@@ -57,14 +57,33 @@ export function partOfDay(
 const A_WHILE = 60;
 
 /**
- * About when a plan with no time is over, in minutes after midnight: with the
- * part of the day it is for. Null for one that has no place in the day.
+ * When a plan is over that has only an end, in minutes after midnight: a coach
+ * in the morning that gets in at 2:40. Null for any other. An end before the
+ * plan's place in the day is after midnight.
+ */
+export function endAlone({
+  start_time,
+  end_time,
+  place_at,
+}: Pick<Activity, "start_time" | "end_time" | "place_at">): number | null {
+  if (start_time || !end_time || place_at === null) return null;
+  const [hours, minutes] = end_time.split(":").map(Number);
+  const end = hours * 60 + minutes;
+  return end > place_at ? end : 24 * 60;
+}
+
+/**
+ * About when a plan with no time is over, in minutes after midnight: when it
+ * says it ends, or else with the part of the day it is for. Null for one that
+ * has no place in the day.
  */
 export function looseEnd(
-  plan: Pick<Activity, "start_time" | "place_at">,
+  plan: Pick<Activity, "start_time" | "end_time" | "place_at">,
 ): number | null {
   const { start_time, place_at } = plan;
   if (start_time || place_at === null) return null;
+  const end = endAlone(plan);
+  if (end !== null) return end;
   return (
     LOOSE_TIMES.find(({ at }) => at === place_at)?.until ?? place_at + A_WHILE
   );

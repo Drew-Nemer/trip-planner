@@ -86,6 +86,29 @@ describe("fitPlan", () => {
     );
     expect(fitPlan("Lunch", { ...dressed, height: 170 }).room).toBe(0);
   });
+
+  it("says the part of the day where a plan has no hour", () => {
+    const low = { ...day, height: 41, part: "Afternoon" };
+    expect(fitPlan("Spa", low)).toMatchObject({
+      mark: "beside",
+      isTimed: true,
+    });
+    // Next to her there is no room for its picture as well.
+    expect(fitPlan("Spa", { ...low, figures: 1 })).toMatchObject({
+      mark: null,
+      isTimed: true,
+      hasFigure: true,
+    });
+    expect(fitPlan("Spa", { ...low, part: null }).isTimed).toBe(false);
+  });
+
+  it("leaves that word out before it cuts a name", () => {
+    const name = "Kunsthistorisches Museum with the children";
+    const low = { ...day, height: 41 };
+    expect(fitPlan(name, { ...low, part: "Afternoon" })).toEqual(
+      fitPlan(name, low),
+    );
+  });
 });
 
 describe("fitHalf", () => {

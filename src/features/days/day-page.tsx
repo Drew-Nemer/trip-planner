@@ -136,7 +136,7 @@ export function DayPage({
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
   const look = wornOn(moment, looks);
-  // In a dress under "Drive up" it has to say that the dress is for later.
+  // In a dress under "Drive up" it has to say which later plan that is for.
   const ahead = after.find((stop) => stop === dressedFor(moment));
   const hers = dressedFor(moment) ?? heading;
   const spare = { x: stand.x - index * DAY, y: stand.y };
@@ -242,6 +242,7 @@ export function DayPage({
           style={at(shape.before[i].x, shape.before[i].foot)}
         >
           <More
+            side="left"
             tall={i === 0 ? shape.earlier : 0}
             short={
               shape.before[0].size === "far"
@@ -270,6 +271,7 @@ export function DayPage({
             style={at(spot.x, spot.foot)}
           >
             <More
+              side="right"
               tall={last ? shape.later : 0}
               short={
                 hidesLast
@@ -337,7 +339,7 @@ export function DayPage({
         {look ? (
           <Link
             href={look.href}
-            aria-label={`Change ${look.name}`}
+            aria-label={`Change ${look.name}${ahead ? ` for ${ahead.name}` : ""}`}
             data-touch-her={isHere ? "here" : undefined}
             className={styles.dress}
             onClick={(event) => {
@@ -354,7 +356,7 @@ export function DayPage({
             <Hanger className="size-4.5" aria-hidden />
             <span>
               Outfit
-              {ahead?.time && <small>for {formatTime(ahead.time)}</small>}
+              {ahead && <small>for {ahead.name}</small>}
             </span>
           </Link>
         ) : (
@@ -435,10 +437,12 @@ function PlanCard({
 
 /** "+2" on the card at the end of a side, for the plans with no card. */
 function More({
+  side,
   tall,
   short,
   href,
 }: {
+  side: "left" | "right";
   tall: number;
   /** The same on a short screen, where a side has one card less. */
   short: number;
@@ -451,6 +455,7 @@ function More({
         key={screen}
         href={href}
         data-more={screen}
+        data-side={side}
         aria-label={`${count} more on the plan`}
         className={cn(frost("words"), styles.more)}
       >

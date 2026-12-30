@@ -224,6 +224,82 @@ describe("getting from one plan to the next", () => {
   });
 });
 
+describe("a ride with no time to get in", () => {
+  const ride = (fields: Partial<Activity> = {}) =>
+    plan({
+      title: "Taxi to the lodge",
+      category: "travel",
+      start_time: "19:15",
+      ...PLACES.lodge,
+      ...fields,
+    });
+  const tour = plan({
+    title: "Night tour",
+    start_time: "17:00",
+    end_time: "19:00",
+    ...PLACES.summit,
+  });
+  const drives = new Map([
+    ...drive(PLACES.summit, PLACES.lodge, 25),
+    ...drive(PLACES.lodge, PLACES.rink, 20),
+  ]);
+
+  it("counts the road, and the way on from where it ends", () => {
+    const [found, ...rest] = between(
+      [tour, ride(), dinner({ start_time: "19:40", end_time: null })],
+      { drives },
+    );
+    expect(rest).toEqual([]);
+    expect(found).toMatchObject({
+      kind: "tight",
+      weight: "look",
+      text: "Taxi to the lodge gets in at about 7:40 PM and Dinner starts at 7:40 PM, about 20 min from there.",
+      short: "About 20 min late from Taxi to the lodge",
+      fix: { words: "Move Dinner to 8 PM" },
+    });
+  });
+
+  it("lets a few minutes go, since the road is an estimate", () => {
+    const evening = dinner({ start_time: "19:50", end_time: null });
+    expect(between([tour, ride(), evening], { drives })).toEqual([]);
+  });
+
+  it("holds them to a time they typed themselves", () => {
+    const [found] = between(
+      [
+        tour,
+        ride({ travel_minutes: 40 }),
+        dinner({ start_time: "19:50", end_time: null, ...PLACES.lodge }),
+      ],
+      { drives },
+    );
+    expect(found).toMatchObject({
+      kind: "tight",
+      text: "Taxi to the lodge gets in at 7:55 PM and Dinner starts at 7:50 PM.",
+    });
+  });
+
+  it("does not count how long a drive takes as the way to it", () => {
+    expect(
+      between([
+        skating({ end_time: "18:30" }),
+        ride({ start_time: "18:30", travel_minutes: 20 }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("goes on from where a ride ends that has both its times", () => {
+    const [found] = between(
+      [ride({ end_time: "19:40" }), dinner({ start_time: "19:45" })],
+      { drives },
+    );
+    expect(found).toMatchObject({
+      kind: "tight",
+      text: "Taxi to the lodge gets in at 7:40 PM and Dinner starts at 7:45 PM, with about 20 min of travel between them.",
+    });
+  });
+});
+
 describe("trains, planes and getting ready", () => {
   it("notices a train that leaves before the bus gets in", () => {
     const [found] = between([

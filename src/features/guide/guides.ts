@@ -101,15 +101,6 @@ export type Guide = {
   steps: Step[];
 };
 
-/** The question asked once on a device, when the trip has its first plan. */
-export const WELCOME = {
-  title: "Want a quick tour?",
-  accept: "Show me",
-  decline: "Not now",
-  /** Said for a moment after no, so it still teaches where Help is. */
-  declined: "You’ll find it under Help and how-tos",
-};
-
 /** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
 export const TOUR: Guide = {
   id: "tour",
@@ -366,7 +357,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-move",
         area: "plan",
         title: "Tap the plan, then its day and time",
-        body: "Pick the day, turn the wheel for the time, and tap Done. Move, behind the three dots, does the same. You can undo it.",
+        body: "Pick the day, turn the wheel for the time, and tap Done. You can undo it.",
       },
     ],
   },
@@ -515,7 +506,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-zoom",
         area: "path",
-        title: "Come closer with the plus",
+        title: "Tap a day’s sign, or the plus",
         body: "Each day is a scene of its own. Swipe sideways for the next one, or tap its name at the top.",
       },
       {
@@ -540,7 +531,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "path",
         title: "Step back with the minus",
-        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+        body: "The whole trip is one road then. The day named at its far end takes you on. Tap a building and you walk there, and its plan opens.",
       },
       {
         target: "path-strip",
@@ -634,7 +625,7 @@ export const HOW_TOS: Guide[] = [
         target: "booking-paste",
         area: "bookings",
         title: "Paste a confirmation for a new one",
-        body: "It turns into a ticket. For a plan that’s already here, tap it, type its number and tap It’s booked.",
+        body: "It turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },

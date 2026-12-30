@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ToPack } from "@/features/board/stops";
 import {
   type ItineraryDay,
+  standsAt,
   stayPhrase,
   stayWord,
 } from "@/features/itinerary/days";
@@ -99,10 +100,12 @@ function comesBefore(
   planBefore: Activity | undefined,
 ): boolean {
   const after = (other: Activity | undefined) => {
-    if (!stay.end_time || !other?.start_time) return false;
-    return other.category === "travel"
-      ? other.start_time < stay.end_time
-      : other.start_time <= stay.end_time;
+    const at = other ? standsAt(other) : null;
+    if (!stay.end_time || !other || at === null) return false;
+    const out = toMinutes(stay.end_time);
+    // One for "the morning" has no real time to go first with.
+    const goesFirst = other.start_time && other.category !== "travel";
+    return goesFirst ? at <= out : at < out;
   };
   return !after(plan) && (planBefore === undefined || after(planBefore));
 }
@@ -171,10 +174,13 @@ export function buildRows(
     away === 0 || away === 1
       ? routes.leaving(spaceKey, trip.id, { day: plan.day })
       : undefined;
-  const addCheckOut = (stay: Activity) =>
+  const addCheckOut = (stay: Activity) => {
+    const key = `out-${stay.id}`;
+    // Two plans at that very hour may both have it before them.
+    if (key in nodes) return;
     add(
       {
-        key: `out-${stay.id}`,
+        key,
         type: "line",
         at: stay.end_time ? toMinutes(stay.end_time) : null,
         addsTimeTo: stay.end_time ? undefined : stay.id,
@@ -190,12 +196,16 @@ export function buildRows(
         <Name>Check out, {inSentence(stay)}</Name>
       </SkyLine>,
     );
+  };
 
   /** "the lodge" or "home", when that is what they leave for a plan. */
   const baseIn = ({ from }: PlanTiming): string | null =>
     from === "home" ? from : facts.stays.includes(from) ? stayWord(from) : null;
   /** " from the rink", unless that is the plan they are at right before. */
-  const measuredFrom = (activity: Activity, { from }: PlanTiming): string => {
+  const measuredFrom = (
+    activity: Activity,
+    { from, fromId }: PlanTiming,
+  ): string => {
     const goers = facts.goersOf(activity);
     const before = happening
       .slice(0, happening.indexOf(activity))
@@ -205,7 +215,7 @@ export function buildRows(
           other.status !== "skipped" &&
           !apart(facts.goersOf(other), goers),
       );
-    return before?.title === from ? "" : ` from ${from}`;
+    return before?.id === fromId ? "" : ` from ${from}`;
   };
   // The line about leaving home is also the way to the bags.
   let leftHome = false;
@@ -282,7 +292,9 @@ export function buildRows(
     const line = (kind: string, clock: string | null, node: ReactNode) => {
       const key = `${kind}-${activity.id}`;
       const at = clock ? toMinutes(clock) : null;
-      const row = { key, type: "line" as const, at };
+      // With no time to leave by, it goes where its plan goes.
+      const stands = standsAt(activity);
+      const row = { key, type: "line" as const, at, stands };
       const shared = beside
         ? rows.findIndex((other) => other.key === `plan-${beside.id}`)
         : -1;
@@ -371,9 +383,10 @@ export function buildRows(
   function addPlan(activity: Activity, other?: Activity) {
     const maybe = activity.status === "idea";
     const at = activity.start_time ? toMinutes(activity.start_time) : null;
+    const stands = maybe ? null : standsAt(activity);
     if (isMoment(activity) && !maybe) {
       const key = `plan-${activity.id}`;
-      add({ key, type: "line", at }, <Moment plan={activity} />);
+      add({ key, type: "line", at, stands }, <Moment plan={activity} />);
       return;
     }
     if (isWayBack(activity)) {
@@ -384,6 +397,7 @@ export function buildRows(
           key,
           type: "line",
           at: timing?.leaveBy ? toMinutes(timing.leaveBy) : at,
+          stands,
         },
         <WayBackLine plan={activity} timing={timing} />,
       );
@@ -397,6 +411,7 @@ export function buildRows(
       type: "bar",
       // A maybe takes up no time: it waits at the end of the day.
       at: maybe ? null : at,
+      stands,
       until: ends.reduce(
         (last, end) =>
           last === null || end === null ? null : Math.max(last, end),
@@ -459,14 +474,17 @@ export function buildRows(
     );
   }
   const end = lastEnd(happening);
-  const timed = happening.filter((a) => a.start_time && a.status !== "skipped");
-  const goesHome = timed.at(-1);
+  const placed = happening.filter(
+    (a) => standsAt(a) !== null && a.status !== "skipped",
+  );
+  const starts = placed.find((a) => a.start_time);
+  const goesHome = placed.at(-1);
   return {
     rows: withEnds(rows, sun, {
       last: end?.at,
       lastKnown: end?.known,
       // The way there starts the trip, and the way home ends it.
-      coming: first && timed[0]?.category === "travel",
+      coming: first && starts?.category === "travel",
       leaving:
         last &&
         goesHome?.category === "travel" &&

@@ -12,6 +12,7 @@ import { hasClosed, useModal } from "@/components/use-modal";
 import type { Now } from "@/components/use-now";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Ticket } from "./booking-ticket";
+import { isBooking } from "./bookings";
 import { OpenedBooking } from "./opened-booking";
 
 const OpenedContext = createContext<{
@@ -97,11 +98,13 @@ export function BookingHost({
       open: (planId: string) => {
         const { plan, picture } =
           tickets.find((one) => one.plan.id === planId) ?? {};
-        // A stay has one page of its own, wherever it is tapped. Only one with
-        // a picture of its code still opens as a ticket, to hold that out.
-        const isStay = plan?.category === "lodging" && !picture;
-        setOpened(isStay ? null : planId);
-        if (isStay) openPlan(planId);
+        // A ticket is there to be held out. What isn't booked opens as the
+        // plan it is, like anywhere else, and so does a stay, which has a page
+        // of its own, unless there is a picture of its code to show.
+        const isTicket =
+          plan && (picture || (isBooking(plan) && plan.category !== "lodging"));
+        setOpened(isTicket ? planId : null);
+        if (!isTicket) openPlan(planId);
       },
     }),
     [opened, openPlan, tickets],

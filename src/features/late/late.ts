@@ -18,7 +18,8 @@ import {
   toClock,
   toMinutes,
 } from "@/features/itinerary/slots";
-import type { PlanTiming } from "@/features/travel/timing";
+import { type Ride, rideTimes } from "@/features/travel/rides";
+import { isTheJourney, type PlanTiming } from "@/features/travel/timing";
 import type { Activity, TravelMode } from "@/lib/database.types";
 
 /**
@@ -102,14 +103,25 @@ export function lateStops(
   plans: Activity[],
   {
     timings,
+    drives = new Map(),
     tripMode,
     goers,
+    apart,
   }: {
     timings: ReadonlyMap<string, PlanTiming>;
+    /** Minutes on the road, by `legKey`. */
+    drives?: ReadonlyMap<string, number>;
     tripMode: TravelMode;
     goers: (plan: Activity) => readonly string[] | null;
+    apart?: (one: Activity, other: Activity) => boolean;
   },
 ): LateStop[] {
+  // Also from a plan that is done: that is where the ride sets off.
+  const rides = rideTimes(
+    plans.filter((plan) => !plan.on_shelf),
+    drives,
+    apart,
+  );
   const going = plans.filter(
     (plan) => isFirm(plan) && plan.status !== "done" && !plan.on_shelf,
   );
@@ -128,7 +140,7 @@ export function lateStops(
         title: plan.title,
         slot: slotOf(plan),
         start,
-        end: endOf(plan, start, timing),
+        end: endOf(plan, start, timing, rides.get(plan.id)),
         begins: Math.min(start, begins ? from + toMinutes(begins) : start),
         spare: isCaught ? 0 : (timing?.spareMinutes ?? 0),
         fixed,
@@ -145,7 +157,7 @@ export function lateStops(
     const hasLeft = going.some(
       (other) =>
         other.category === "travel" &&
-        !isReturn(other) &&
+        (!isReturn(other) || isTheJourney(other)) &&
         other.day === plan.end_day &&
         other.start_time !== null &&
         other.start_time < (plan.end_time as string),
@@ -178,10 +190,16 @@ export function lateStops(
   });
 }
 
-function endOf(plan: Activity, start: number, timing: PlanTiming | undefined) {
+function endOf(
+  plan: Activity,
+  start: number,
+  timing: PlanTiming | undefined,
+  ride: Ride | undefined,
+) {
   if (isStay(plan) || isMoment(plan)) return start;
   if (plan.category === "travel" && !plan.end_time) {
-    return start + (plan.travel_minutes ?? timing?.travelMinutes ?? 0);
+    const known = plan.travel_minutes ?? ride?.minutes ?? timing?.travelMinutes;
+    return start + (known ?? 0);
   }
   return spanOf(plan, true)?.end ?? start;
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { cache } from "react";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
@@ -13,7 +14,7 @@ import type { Activity } from "@/lib/database.types";
 import { TRAVEL_MODES } from "./modes";
 import { CALM, type Conditions, departsBy, reachedBy } from "./spare";
 
-/** A page never waits longer than this for the weather. */
+/** Nothing on a page waits longer than this for the weather. */
 const PATIENCE_MS = 1500;
 
 /**
@@ -110,13 +111,24 @@ async function flightsAbroad(
   );
 }
 
-async function inTime<T>(answer: Promise<T>): Promise<T | null> {
+/**
+ * An answer of the weather service, or null when it takes too long. One that
+ * comes later is still waited for after the page was sent, so that it can be
+ * kept for the next one.
+ */
+export async function inTime<T>(answer: Promise<T>): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let isLate = false;
   const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), PATIENCE_MS);
+    timer = setTimeout(() => {
+      isLate = true;
+      resolve(null);
+    }, PATIENCE_MS);
   });
   try {
-    return await Promise.race([answer, late]);
+    const first = await Promise.race([answer, late]);
+    if (isLate) after(() => answer.catch(() => null));
+    return first;
   } finally {
     clearTimeout(timer);
   }

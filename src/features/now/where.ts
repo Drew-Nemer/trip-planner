@@ -1,5 +1,9 @@
+import { byTime } from "@/features/itinerary/days";
 import { isMoment, isReturn, isTimeIn } from "@/features/itinerary/kinds";
+import { looseEnd } from "@/features/itinerary/loose-time";
 import type { Said } from "@/features/leaving/steps";
+import { arrivesAt, hourOf } from "@/features/travel/arrival";
+import { rideTimes } from "@/features/travel/rides";
 import {
   isTheJourney,
   ownGetReady,
@@ -36,7 +40,10 @@ export type Step =
 /** Something that is on now. */
 export type On = {
   plan: Activity;
-  /** Its end. Without an end time: two hours on, or when the next plan starts. */
+  /**
+   * Its end. Without an end time: two hours on, or when the next plan starts.
+   * A ride is over when its road is behind them.
+   */
   until: Stamp;
   /** It has no end time, so `until` is a guess. */
   isGuess: boolean;
@@ -65,7 +72,18 @@ export type Where = {
   next: Ahead | null;
   /** What follows `next` on the same day. */
   later: Ahead[];
-  /** Today's plans without a time. */
+  /**
+   * Today's plans with no hour, only a part of the day. They stand apart from
+   * `on` and `next`, because nobody can be late for "the afternoon": no time
+   * is made up for them, and nothing says when to leave.
+   */
+  loose: {
+    /** Those whose part of the day it is, the latest first. */
+    on: On[];
+    /** The first still to come, as long as it is before `next`. */
+    next: Activity | null;
+  };
+  /** Today's plans for no time at all, in the order of the day. */
   anytime: Activity[];
 };
 
@@ -96,11 +114,13 @@ const isGoing = (plan: Activity) =>
  * page shows, and from a "Get ready" the traveller put in the day themselves.
  */
 export function aheadOf(
-  plan: Activity & { start_time: string },
+  plan: Activity,
+  /** When it starts, or gets in. */
+  hour: string,
   plans: Activity[],
   timings: DayFacts["timings"],
 ): Ahead {
-  const at = stampAt(plan.day, plan.start_time);
+  const at = stampAt(plan.day, hour);
   const timing = timings.get(plan.id) ?? null;
   const readyAt =
     timing?.getReadyBy ?? ownGetReady(plan, plans)?.start_time ?? null;
@@ -121,14 +141,17 @@ export function aheadOf(
 
 const inOrder = (a: Ahead, b: Ahead) => a.at.localeCompare(b.at);
 
+/** A way back, and not the journey home, which takes hours of its own. */
+const isOnlyBack = (plan: Activity) => isReturn(plan) && !isTheJourney(plan);
+
 /** Everything with a time on one day, check-outs included, in time order. */
 function timesOn(day: string, plans: Activity[], timings: DayFacts["timings"]) {
-  const isTimed = (plan: Activity): plan is Activity & { start_time: string } =>
-    plan.start_time !== null;
   const starts = plans
     .filter((plan) => plan.day === day && isGoing(plan))
-    .filter(isTimed)
-    .map((plan) => aheadOf(plan, plans, timings));
+    .flatMap((plan) => {
+      const hour = hourOf(plan);
+      return hour ? aheadOf(plan, hour, plans, timings) : [];
+    });
   const checkOuts = plans.flatMap((plan): Ahead[] => {
     const isStay = plan.category === "lodging" && plan.end_day === day;
     if (!isStay || !plan.end_time) return [];
@@ -139,7 +162,7 @@ function timesOn(day: string, plans: Activity[], timings: DayFacts["timings"]) {
       .filter((start) => start.plan.category === "travel" && start.at < at)
       .sort(inOrder)
       .at(-1);
-    if (lastTrip && !isReturn(lastTrip.plan)) return [];
+    if (lastTrip && !isOnlyBack(lastTrip.plan)) return [];
     return [
       {
         plan,
@@ -170,16 +193,28 @@ export function firstOf(
   return times.find(isPlace) ?? times[0] ?? null;
 }
 
+/** Good enough to know when a ride is over, without looking up its road. */
+const NO_ROADS: ReadonlyMap<string, number> = new Map();
+
+/** How long a ride that is a plan itself takes: as said, or by its distance. */
+const rideOf = (plan: Activity, plans: Activity[]) =>
+  isTheJourney(plan)
+    ? (plan.travel_minutes ?? rideTimes(plans, NO_ROADS).get(plan.id)?.minutes)
+    : undefined;
+
 /** When a plan that has begun is over: as it was given, or as is usual. */
-function endOf({ plan, at }: Ahead, dayTimes: Ahead[]): Omit<On, "plan"> {
+function endOf(
+  { plan, at }: Ahead,
+  dayTimes: Ahead[],
+  plans: Activity[],
+): Omit<On, "plan"> {
   if (plan.end_time) {
     // An end before the start is after midnight.
     const isPastMidnight = plan.end_time < (plan.start_time ?? "");
     const day = isPastMidnight ? addDays(plan.day, 1) : plan.day;
     return { until: stampAt(day, plan.end_time), isGuess: false };
   }
-  const drive = isTheJourney(plan) ? plan.travel_minutes : null;
-  const until = addMinutes(at, drive ?? USUAL_LENGTH);
+  const until = addMinutes(at, rideOf(plan, plans) ?? USUAL_LENGTH);
   const following = dayTimes.find((other) => other.at > at)?.at;
   return {
     until: following && following < until ? following : until,
@@ -187,9 +222,9 @@ function endOf({ plan, at }: Ahead, dayTimes: Ahead[]): Omit<On, "plan"> {
   };
 }
 
-/** Whether a plan lasts: checking in, waking up and coming back do not. */
+/** Whether a plan lasts: checking in, arriving and coming back do not. */
 const lasts = ({ plan, isCheckOut }: Ahead) =>
-  !isCheckOut && !isMoment(plan) && !isReturn(plan);
+  !isCheckOut && !isMoment(plan) && !isOnlyBack(plan) && !arrivesAt(plan);
 
 /** The first day with anything on it and the last: a trip can start early. */
 function reachOf({ trip, plans }: DayFacts) {
@@ -221,6 +256,37 @@ const reachedIn =
         (step !== "here" || one.plan_id === plan.id),
     );
   };
+
+/**
+ * The plans of today that only have a part of the day. "Skiing, Morning" is
+ * on for as long as the morning is, to come before it and behind them after.
+ */
+function looseOn(now: Stamp, plans: Activity[], next: Ahead | null) {
+  const today = now.slice(0, 10);
+  const at = (minutes: number) => addMinutes(`${today}T00:00`, minutes);
+  const loose = plans
+    .filter((plan) => plan.day === today && isGoing(plan) && !hourOf(plan))
+    .sort(byTime)
+    .flatMap((plan) => {
+      const { place_at: from } = plan;
+      const until = looseEnd(plan);
+      if (typeof from !== "number" || until === null) return [];
+      return [{ plan, from: at(from), until: at(until) }];
+    });
+  const isNext = next?.at.startsWith(today) ? next.at : null;
+  return {
+    on: loose
+      .filter(({ from, until }) => from <= now && now < until)
+      .filter(({ plan }) => !isMoment(plan) && !isReturn(plan))
+      .map(({ plan, until }): On => ({ plan, until, isGuess: true }))
+      .reverse(),
+    next:
+      loose.find(
+        ({ plan, from }) =>
+          from > now && !isTimeIn(plan) && (!isNext || from < isNext),
+      )?.plan ?? null,
+  };
+}
 
 /**
  * The one answer to where we are in the day: what is on, what is next, and
@@ -258,7 +324,7 @@ export function whereInDay({
         .map((one) => ({
           plan: one.plan,
           at: one.at,
-          ...endOf(one, dayTimes),
+          ...endOf(one, dayTimes, plans),
         })),
     )
     .filter(({ until }) => until > now)
@@ -267,9 +333,11 @@ export function whereInDay({
 
   const toCome = times.filter((one) => one.at > now && !isReached(one));
   const place = toCome.find(isPlace);
-  const anytime = plans.filter(
-    (plan) => plan.day === today && isGoing(plan) && !plan.start_time,
-  );
+  const anytime = plans
+    .filter((plan) => plan.day === today && isGoing(plan) && !hourOf(plan))
+    .filter(({ place_at }) => typeof place_at !== "number")
+    .sort(byTime);
+  const loose = looseOn(now, plans, place ?? toCome[0] ?? null);
   const answer = (
     step: Step,
     next: Ahead | null = null,
@@ -279,6 +347,7 @@ export function whereInDay({
     on,
     next,
     later: next ? day.filter(({ at }) => at > next.at) : [],
+    loose,
     anytime,
   });
 
@@ -286,7 +355,10 @@ export function whereInDay({
   // Nobody can set off for dinner from a train that is still going.
   if (ride && !ride.isGuess) return answer("on-the-way", place ?? toCome[0]);
   const going = place && stepTo(place, now);
-  if (going) return answer(going, place);
+  // Once it is time to go there, "the afternoon" is no longer in between.
+  if (going) {
+    return { ...answer(going, place), loose: { on: [], next: null } };
+  }
   if (on.length > 0) {
     return answer(ride ? "on-the-way" : "there", place ?? toCome[0]);
   }
@@ -301,7 +373,8 @@ export function whereInDay({
   }
   if (today < first) return answer("before");
   if (today > last) return answer("after");
-  if (toCome.length > 0 || anytime.length > 0) {
+  const isLoose = loose.next !== null || loose.on.length > 0;
+  if (toCome.length > 0 || anytime.length > 0 || isLoose) {
     return answer("free", toCome[0]);
   }
   return answer("done");
