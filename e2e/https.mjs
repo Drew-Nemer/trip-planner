@@ -12,10 +12,12 @@ import https from "node:https";
 
 const [port, app, key, cert] = process.argv.slice(2);
 
-/** How long the files of a newer one take. Its worker is there before that. */
+/** How long some of a newer one's files take. Its worker is there sooner. */
 const FILES_MS = 2500;
-/** When its first file was asked for. */
-const askedAt = new Map();
+/** So many of them. More would take up the line, and the worker waits too. */
+const SLOW_FILES = 4;
+/** Per release, when its page was asked for and how many files were slow. */
+const opened = new Map();
 
 https
   .createServer(
@@ -24,8 +26,14 @@ https
       const release = /\brelease=(\d+)/.exec(request.headers.cookie)?.[1];
       const isWorker = release && request.url === "/sw.js";
       const isFile = release && request.url.startsWith("/_next/static/");
-      if (isFile && !askedAt.has(release)) askedAt.set(release, Date.now());
-      const filesAt = release > 1 ? askedAt.get(release) + FILES_MS : 0;
+      const isPage = request.headers.accept?.includes("text/html");
+      if (release > 1 && isPage && !opened.has(release)) {
+        opened.set(release, { at: Date.now(), slow: 0 });
+      }
+      const open = opened.get(release);
+      const isSlow =
+        isFile && request.url.includes(".js") && open?.slow < SLOW_FILES;
+      if (isSlow) open.slow += 1;
       const onward = http.request(
         {
           host: "127.0.0.1",
@@ -49,7 +57,7 @@ https
           response.writeHead(answer.statusCode, headers);
           response.flushHeaders();
           const send = () => answer.pipe(response, { end: !isWorker });
-          setTimeout(send, isFile ? filesAt - Date.now() : 0);
+          setTimeout(send, isSlow ? open.at + FILES_MS - Date.now() : 0);
           if (isWorker) answer.on("end", () => response.end(`// ${release}`));
         },
       );
