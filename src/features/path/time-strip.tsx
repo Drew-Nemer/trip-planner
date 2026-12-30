@@ -156,6 +156,8 @@ export function TimeStrip({
     <section
       aria-label="Through the trip"
       data-tour="path-strip"
+      // The notice with Undo keeps off it: the next tap goes here.
+      data-foot="strip"
       className={cn(frost("bar"), styles.strip, className)}
     >
       <div ref={scroller} className={styles.rail}>
