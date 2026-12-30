@@ -105,23 +105,12 @@ export function PieceEditor({
   const open = tabs.find((each) => each.key === tab) ?? tabs[0];
   const main = open.of[0];
 
-  /** A tap on the big picture steps to the next choice of the open tab. */
-  const step = () => {
-    const at = main.choices.findIndex((choice) => choice.value === main.value);
-    pick(main.key, main.choices[(at + 1) % main.choices.length].value);
-  };
-
   return (
     <div>
       <div className="flex items-center gap-4">
-        <button
-          type="button"
-          aria-label={`Next ${main.label.toLowerCase()}`}
-          className="press grid size-36 shrink-0 cursor-pointer place-items-center rounded-2xl bg-secondary"
-          onClick={step}
-        >
+        <div className="grid size-36 shrink-0 place-items-center rounded-2xl bg-secondary">
           <LookPicture look={look} size={124} label={look.name} />
-        </button>
+        </div>
         <div className="min-w-0 flex-1">
           <p aria-live="polite" className="text-sm leading-relaxed">
             {summaryOf(look)}
