@@ -7,6 +7,7 @@ import {
   fitName,
   fitPlan,
   linesOf,
+  partWays,
   wordWidth,
 } from "./fitting";
 
@@ -177,27 +178,35 @@ describe("fitPlan", () => {
     expect(fitPlan("Lunch", { ...dressed, height: 170 }).room).toBe(0);
   });
 
-  it("says the part of the day where a plan has no hour", () => {
-    const low = { ...day, height: 41, part: "Afternoon" };
+  it("says the part of the day where a plan has no hour, like an hour", () => {
+    const clocks = partWays("Afternoon", "Spa");
+    const low = { ...day, height: 41, clocks };
     expect(fitPlan("Spa", low)).toMatchObject({
       mark: "beside",
+      time: { words: "Afternoon", isAbove: false },
+      name: { isWhole: true },
+    });
+    expect(fitPlan("Spa", { ...low, height: 100 })).toMatchObject({
+      mark: "above",
       time: { words: "Afternoon", isAbove: true },
     });
-    // Next to her there is no room for its picture as well.
-    expect(fitPlan("Spa", { ...low, figures: 1 })).toMatchObject({
-      mark: null,
-      time: { words: "Afternoon" },
-      hasFigure: true,
-    });
-    expect(fitPlan("Spa", { ...low, part: null }).time).toBeNull();
+    // Also where that leaves less of a long name.
+    const long = "Kunsthistorisches Museum with the children";
+    expect(fitPlan(long, low).time).toEqual({ words: "PM", isAbove: false });
+    const half = { ...low, width: 49, height: 84 };
+    expect(fitHalf("Pictures", half).time?.words).toBe("PM");
+    expect(
+      fitHalf("Pictures", { ...half, clocks: partWays("Morning", "Pictures") })
+        .time?.words,
+    ).toBe("Morning");
   });
+});
 
-  it("leaves that word out before it cuts a name", () => {
-    const name = "Kunsthistorisches Museum with the children";
-    const low = { ...day, height: 41 };
-    expect(fitPlan(name, { ...low, part: "Afternoon" })).toEqual(
-      fitPlan(name, low),
-    );
+describe("partWays", () => {
+  it("is the word for it, unless the name says it already", () => {
+    expect(partWays("Evening", "Bowling")).toEqual(["Evening"]);
+    expect(partWays("Lunch", "Lunch in town")).toEqual([]);
+    expect(partWays(null, "Bowling")).toEqual([]);
   });
 });
 

@@ -175,7 +175,7 @@ export type FittedPlan = {
   name: FittedName;
   /** Its picture: above the name, beside it, or left out. */
   mark: "above" | "beside" | null;
-  /** The hour it starts, or its part of the day where there is room. */
+  /** The hour it starts, or its part of the day. */
   time: FittedTime | null;
   /** Whoever wears a look for it stands in it. */
   hasFigure: boolean;
@@ -185,8 +185,6 @@ export type FittedPlan = {
 
 /** What is free above and under the words, where a picture is above them. */
 const EDGES = 8;
-/** What a plan needs over its words before "Afternoon" is written too. */
-const AIR = 7;
 /** How much further to the left a second person stands. */
 const NEXT_PERSON = 15;
 
@@ -203,9 +201,6 @@ type PlanRoom = {
 
 type Lead = Pick<Line, "lead">;
 
-/** How large the word above a name is written, at most. */
-const PART = 13;
-
 /**
  * An hour as it can be written, the clearest first: "12:30 pm", or "12:30"
  * where that is too long. "2" alone would not say that it is a time.
@@ -215,8 +210,19 @@ export function clockWays(minutes: number): string[] {
   return minutes % 60 === 0 ? [whole] : [whole, clock(minutes)];
 }
 
+/**
+ * The same for a plan with no hour, only a part of the day. Among plans that
+ * all say their hour it would seem to begin at the hour it stands beside.
+ * "PM" is not one, so it may stand for "Afternoon" where that is too long. A
+ * name such as "Lunch in town" says it already.
+ */
+export function partWays(part: string | null, name: string): string[] {
+  if (!part || name.toLowerCase().includes(part.toLowerCase())) return [];
+  return part === "Afternoon" ? [part, "PM"] : [part];
+}
+
 type Clocks = {
-  /** The hour a plan starts, as it can be written. None if it has no hour. */
+  /** When a plan is, as it can be written. None if that is not known. */
   clocks?: string[];
 };
 
@@ -281,7 +287,7 @@ function fitWords(
   }
   const narrow = { ...line, width: width - sizes.beside };
   if (isTimed) {
-    // The hour is on every plan that has one, so its picture gives way to it.
+    // When it is stands on every plan, so its picture gives way to that.
     const [clearest] = clocks;
     const beside = fitBehindClock(name, [clearest], narrow);
     return beside.name.isWhole && beside.name.size === sizes.name
@@ -300,19 +306,12 @@ function fitWords(
 }
 
 /**
- * What fits in a plan. The hour it starts is always there, in front of its
- * name or above it. A plan with no hour says "Afternoon" where there is room,
- * and that word comes before its picture.
+ * What fits in a plan. When it is stands in front of its name or above it,
+ * however little room there is.
  */
 export function fitPlan(
   name: string,
-  {
-    width,
-    figures,
-    isShaded,
-    part = null,
-    ...rest
-  }: PlanRoom & Lead & Clocks & { part?: string | null },
+  { width, figures, isShaded, ...rest }: PlanRoom & Lead & Clocks,
 ): FittedPlan {
   const { height, sizes } = rest;
   const reach = ({ name, mark, time }: FittedWords) =>
@@ -324,32 +323,14 @@ export function fitPlan(
   const isClear =
     (figures === 0 && !isShaded) ||
     // In a tall plan the words end above every head.
-    height >= reach(free) + (part ? sizes.time : 0) + sizes.figure;
+    height >= reach(free) + sizes.figure;
   const room = isClear
     ? 0
     : sizes.room + (Math.max(figures, 1) - 1) * NEXT_PERSON;
   const words = isClear
     ? free
     : fitWords(name, { ...rest, width: width - room });
-  const fitted = { room, hasFigure: figures > 0 };
-  if (!part) return { ...words, ...fitted };
-  if (words.mark === "above") {
-    const hasRoom = height >= reach(words) + sizes.time + AIR;
-    return { ...words, ...fitted, time: hasRoom ? above(part) : null };
-  }
-  const line = { height: height - sizes.time, size: sizes.name };
-  for (const mark of ["beside", null] as const) {
-    const across = width - room - (mark ? sizes.beside : 0);
-    const over = fitName(name, { ...line, width: across, lead: rest.lead });
-    if (
-      over.isWhole &&
-      over.height <= line.height &&
-      wordWidth(part) * PART <= across
-    ) {
-      return { ...fitted, name: over, mark, time: above(part) };
-    }
-  }
-  return { ...words, ...fitted };
+  return { ...words, room, hasFigure: figures > 0 };
 }
 
 /** The words of one of two at the same time, with the hour on its own line. */

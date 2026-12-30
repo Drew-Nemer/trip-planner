@@ -12,7 +12,14 @@ import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import { cn } from "@/lib/utils";
 import styles from "./calendar.module.css";
 import type { CalendarPlan } from "./calendar-plan";
-import { clockWays, cutWords, fitHalf, fitMoment, fitPlan } from "./fitting";
+import {
+  clockWays,
+  cutWords,
+  fitHalf,
+  fitMoment,
+  fitPlan,
+  partWays,
+} from "./fitting";
 import { isEvening } from "./hours";
 import { MissingLook } from "./missing";
 import { isAnyTime, type PlacedLine, type PlacedPlan } from "./placing";
@@ -96,6 +103,10 @@ export function PlanGoers({ plan }: { plan: CalendarPlan }) {
   );
 }
 
+/** When a plan is, as it can be written on it. */
+const waysToSay = ({ start, part, short }: CalendarPlan) =>
+  start === null ? partWays(part, short) : clockWays(start);
+
 /** One plan among the hours, as tall as it lasts, with her in its look. */
 export function PlanBlock({
   placed,
@@ -130,13 +141,12 @@ export function PlanBlock({
   const across = column - sizes.between;
   const width = half === null ? across : across / 2 - 1;
   const pad = half !== null && width < NARROW.below ? NARROW.pad : sizes.pad;
-  const clocks = plan.start === null ? [] : clockWays(plan.start);
+  const clocks = waysToSay(plan);
   const fitted =
     half === null
       ? fitPlan(plan.short, {
           width: width - 2 * pad,
           lead: faces < people.length ? 8 + faces * 12 : 0,
-          part: plan.start === null ? plan.part : null,
           ...{ height, figures, isShaded, clocks, sizes },
         })
       : fitHalf(plan.short, {
@@ -233,13 +243,10 @@ export function MomentLine({
   isOver: boolean;
 }) {
   const { room } = isPhone ? SIZES.phone : SIZES.wide;
-  const clock =
-    plan.start === null
-      ? null
-      : fitMoment(plan.short, {
-          width: column - MOMENT_MARK - (isShaded ? room : 0),
-          clocks: clockWays(plan.start),
-        });
+  const clock = fitMoment(plan.short, {
+    width: column - MOMENT_MARK - (isShaded ? room : 0),
+    clocks: waysToSay(plan),
+  });
   return (
     <div
       data-plan={plan.key}
