@@ -82,7 +82,11 @@ export function SummaryList({
             ? null
             : line.label;
         return (
-          <li key={line.key} data-summary-line={line.key}>
+          <li
+            key={line.key}
+            data-summary-line={line.key}
+            data-tour={index === 0 ? "summary-line" : undefined}
+          >
             {line.is === "plan" ? (
               <PlanLine line={line} label={label} facts={facts} />
             ) : line.is === "missing" ? (
