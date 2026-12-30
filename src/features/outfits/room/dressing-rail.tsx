@@ -25,12 +25,12 @@ import { cn } from "@/lib/utils";
 import { CHOICE_LETTERS } from "../choices";
 import { HAIR_STYLES, hairName, stylingFor } from "../croquis/croquis";
 import { CroquisFigure } from "../croquis/croquis-figure";
-import { PieceEditor } from "../croquis/piece-editor";
 import { PiecePicture } from "../croquis/piece-picture";
 import { SLOTS, type Slot } from "../garments";
 import { ONE_AT_A_TIME } from "../together";
 import { comesOff } from "../worn-pieces";
 import { AddFirst, openAddItem } from "./add-item";
+import { ChangePiece } from "./change-piece";
 import { letteredChoice } from "./choice-names";
 import { useParts, useRoom } from "./dressing";
 import { ForThePlan } from "./first-pieces";
@@ -447,7 +447,7 @@ export function NoteButton() {
   );
 }
 
-/** The piece Change is about: its name, and the sheet that changes it. */
+/** The piece Change is about: its name, and the panel that changes it. */
 export function Chosen({ none = "" }: { none?: string }) {
   const { chosen: piece, packed, pack, restyle, locked } = useRoom();
   if (!piece) return <span className={NAME}>{none}</span>;
@@ -470,19 +470,12 @@ export function Chosen({ none = "" }: { none?: string }) {
   return (
     <>
       <span className={NAME}>{piece.name}</span>
-      <Sheet
-        title={piece.name}
-        trigger="Change"
-        triggerLabel={`Change ${piece.name}`}
-        triggerClassName={SMALL}
-      >
-        <PieceEditor
-          name={piece.name}
-          slot={piece.slot}
-          changes={piece.look}
-          onChange={(restyled) => restyle(piece.id, restyled)}
-        />
-      </Sheet>
+      <ChangePiece
+        key={piece.id}
+        piece={piece}
+        className={SMALL}
+        onChange={(restyled) => restyle(piece.id, restyled)}
+      />
       {!isPacked && (
         <button
           type="button"
