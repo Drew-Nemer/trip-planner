@@ -281,6 +281,7 @@ export function NeedsPile({
       ref={section}
       aria-label={due > 0 ? `${due} to do` : "Right now"}
       data-pile={isThere ? shown.length : undefined}
+      data-foot={isThere ? "row" : undefined}
       data-away={isAway ? "" : undefined}
       inert={isAway}
       className={styles.pile}
