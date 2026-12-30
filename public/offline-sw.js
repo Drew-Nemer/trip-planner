@@ -195,8 +195,12 @@ async function photo(request, get = fetch) {
   const response = await get(request);
   if (response.ok && before === forgotten) {
     const copy = response.clone();
-    await cache.delete(request, { ignoreSearch: true });
-    await cache.put(request, copy);
+    try {
+      await cache.delete(request, { ignoreSearch: true });
+      await cache.put(request, copy);
+    } catch {
+      // No room left on the phone. The photo itself has come, so show it.
+    }
   }
   return response;
 }
@@ -304,6 +308,7 @@ async function keep({ open, pages = [], when = "settled" }) {
   const cache = await caches.open(PAGES);
   const files = noFiles();
   const tried = new Set();
+  let hasFailed = false;
   try {
     const stamps = await stampsOf(household);
     const index = await readIndex(cache, household);
@@ -378,6 +383,8 @@ async function keep({ open, pages = [], when = "settled" }) {
           const isNow = stamp !== "" && stamp === stamps.stamp;
           index.pages[path] = [isNow ? stamps.of(path) : stamp, Date.now()];
           for (const link of linksIn(html, household)) know(link);
+        } else {
+          hasFailed = true;
         }
         if (mine !== round) return;
         await cache.put(indexOf(household), Response.json(index));
@@ -394,7 +401,8 @@ async function keep({ open, pages = [], when = "settled" }) {
     );
     if (mine !== round) return;
     cutShort = null;
-    if (isWhole) await tidy(cache, household, files.used);
+    // What a page that failed draws with isn't known, so nothing goes then.
+    if (isWhole && !hasFailed) await tidy(cache, household, files.used);
   } catch {
     // No connection, or no room. What was kept so far stays.
   }
