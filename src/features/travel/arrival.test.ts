@@ -54,6 +54,7 @@ describe("a journey whose only time is when it gets in", () => {
       "Flight arrival",
       "Bus gets in to Dorset",
       "Flight lands in Denver",
+      "Flight lands",
     ]) {
       expect(at(title), title).toBe(true);
     }

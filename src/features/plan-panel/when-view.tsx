@@ -15,10 +15,11 @@ import type { TripFacts } from "./types";
 /** Where the wheel starts for a plan that has no time yet. */
 function usualStart(plan: Activity): string {
   const usual = startByKind(plan);
-  // Before it gets in, where only that is known.
+  // An hour before it gets in at the latest, where only that is known.
   const getsIn = arrivesAt(plan)?.slice(0, 5);
-  if (!getsIn || usual < getsIn) return usual;
-  return toClock(Math.max(0, toMinutes(getsIn) - 60));
+  if (!getsIn) return usual;
+  const latest = toClock(Math.max(0, toMinutes(getsIn) - 60));
+  return usual < latest ? usual : latest;
 }
 
 function startByKind(plan: Activity): string {

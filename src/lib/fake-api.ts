@@ -21,7 +21,8 @@ export function fakeApi(answer: (asked: Asked) => unknown) {
     asked.push(one);
     const rows = answer(one) ?? [];
     if (rows instanceof Error) {
-      return Response.json({ message: rows.message }, { status: 400 });
+      const { message, code } = rows as Error & { code?: string };
+      return Response.json({ message, code }, { status: 400 });
     }
     const wantsOne = new Headers(init.headers)
       .get("Accept")

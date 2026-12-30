@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { getTrip } from "@/features/trips/queries";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { db, TAKEN, unwrap, unwrapRow } from "@/lib/db";
 import { day, id } from "@/lib/forms";
 import { refresh } from "@/lib/refresh";
 import {
@@ -41,26 +41,29 @@ export async function addOutfit(
   wornFor: OutfitFor,
   personId: string | null,
   input: string,
+  /** The id it gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ): Promise<string> {
   const name = input.trim().slice(0, 80);
   const activityId = typeof wornFor === "string" ? id.parse(wornFor) : null;
   const trip = await getTrip(spaceKey, tripId);
   const client = db(spaceKey);
-  const created = unwrapRow(
-    await client
-      .from("outfits")
-      .insert({
-        name: name ? name[0].toUpperCase() + name.slice(1) : null,
-        person_id: personId ? id.parse(personId) : null,
-        ...(wornFor && typeof wornFor === "object"
-          ? inDay(wornFor.day, wornFor.place)
-          : {}),
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      })
-      .select("id")
-      .single(),
-  );
+  const made = await client
+    .from("outfits")
+    .insert({
+      ...(as && { id: id.parse(as) }),
+      name: name ? name[0].toUpperCase() + name.slice(1) : null,
+      person_id: personId ? id.parse(personId) : null,
+      ...(wornFor && typeof wornFor === "object"
+        ? inDay(wornFor.day, wornFor.place)
+        : {}),
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    })
+    .select("id")
+    .single();
+  if (as && made.error?.code === TAKEN) return as;
+  const created = unwrapRow(made);
   if (activityId) {
     unwrap(
       await client.from("outfit_activities").insert({

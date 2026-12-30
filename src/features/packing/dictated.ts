@@ -43,8 +43,12 @@ const OPENERS = [
   /^(?:to\s+)?(?:bring|add)\s+/i,
   /^(?:to\s+)?(?:throw|toss|put|stick|stuff|slip)\s+in\s+(?=\S)/i,
   // Not a "pack of gum" or "take-out".
-  /^(?:to\s+)?(?:pack|take|get|grab|buy)\s+(?=(?:an?|my|our|some|the|\d+)\s|(?:one|two|three|four|five|six)\s)/i,
+  /^(?:to\s+)?(?:pack|packing|take|taking|get|grab|buy|include|list|bringing|gotta (?:have|bring|pack|take))\s+(?=(?:an?|my|our|some|the|\d+)\s|(?:one|two|three|four|five|six)\s)/i,
+  /^remember\s+(?=(?:an?|my|our|some|the)\s)/i,
+  /^(?:remind me to|let me|lets)\s+(?:bring|pack|take|add)\s+/i,
 ];
+/** "Pack boots" is boots. "Pack light" is no thing, and stays as it is. */
+const PACK_IT = /^(?:to\s+)?(?:pack|take|bring)\s+(\S.*)$/i;
 /** "Sam needs his ski gloves" and "she needs her boots". */
 const NEEDS =
   /^(\p{L}[\p{L}'’-]*)\s+(?:also\s+)?(?:needs|wants)\s+(?:to\s+(?:bring|pack|take)\s+)?(?:his|hers?|their|an?|some)\s+(?=\S)/iu;
@@ -59,6 +63,9 @@ export function withoutTalk(said: string): string {
     before = text;
     text = text.replace(FILLER, "").replace(CLOSERS, "");
     for (const opener of OPENERS) text = text.replace(opener, "");
+    text = text.replace(PACK_IT, (said, thing: string) =>
+      isDescribedName(thing) ? thing : said,
+    );
   }
   return text.replace(NEEDS, (_, whose: string) =>
     SOMEONE.test(whose) ? "" : `${whose}'s `,
@@ -170,7 +177,7 @@ function startsNext(words: string[], from: number, at: number): boolean {
   }
   if (next === undefined) return false;
   // Only "so" and "I need to bring" so far.
-  if (withoutTalk(`${say(left)} it`) === "it") return false;
+  if (withoutTalk(`${say(left)} my it`) === "my it") return false;
   if (/^(?:my|our|another)$/i.test(word)) return true;
   if (/^(?:i|we|i['’]ll|i['’]m|we['’]ll|also|then|plus)$/i.test(word)) {
     const rest = words.slice(at);

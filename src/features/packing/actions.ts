@@ -634,12 +634,17 @@ export async function deletePackingItem(
   return { item, looks };
 }
 
+/** An Undo whose answer got lost is tapped again, and may have arrived. */
+const ONCE = { ignoreDuplicates: true };
+
 /** Undo of deleting: the same thing again, in the same looks. */
 export async function bringBack(spaceKey: string, { item, looks }: Deleted) {
   const client = db(spaceKey);
   // The database checks every value, and only takes this household's own.
-  unwrap(await client.from("packing_items").insert(item));
-  if (looks.length > 0) unwrap(await client.from("outfit_items").insert(looks));
+  unwrap(await client.from("packing_items").upsert(item, ONCE));
+  if (looks.length > 0) {
+    unwrap(await client.from("outfit_items").upsert(looks, ONCE));
+  }
   refresh();
 }
 
@@ -1019,8 +1024,8 @@ export async function bringBagBack(
 ) {
   const client = db(spaceKey);
   // The database checks every value, and only takes this household's own.
-  unwrap(await client.from("bags").insert(bag));
-  if (on.length > 0) unwrap(await client.from("trip_bags").insert(on));
+  unwrap(await client.from("bags").upsert(bag, ONCE));
+  if (on.length > 0) unwrap(await client.from("trip_bags").upsert(on, ONCE));
   for (const { trip_id, bag_id } of held) {
     unwrap(
       await client

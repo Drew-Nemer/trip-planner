@@ -5,6 +5,7 @@
  */
 import { isHalfSaid } from "@/features/add-plan/shorten";
 import { wordsOf } from "./called";
+import type { Meaning, Meant } from "./meant";
 import { partRunOn } from "./run-on";
 
 const PARTS =
@@ -78,6 +79,33 @@ export function notListed(said: string, kept: string): string[] {
 
 /** Gives a reason for what she told, and tells nothing by itself. */
 const IS_WHY = /^(?:because|'cause|since|as|so|if|unless|in case)\b/i;
+
+const OF_THINGS = new Set<Meaning["do"]>([
+  "pack",
+  "unpack",
+  "leave",
+  "get",
+  "wear",
+]);
+
+/**
+ * The same rows, and one more for each thing she named that is in none of the
+ * answers. The rules read so where no model does: "the dress with heels" must
+ * not come back as the heels alone, and nothing said of it.
+ */
+export const withWhatIsLost = (told: Meant[]): Meant[] =>
+  told.flatMap((one) => {
+    if (!one.may.some((may) => OF_THINGS.has(may.do))) return [one];
+    const kept = one.may
+      .flatMap((may) => Object.values(may))
+      .filter((field) => typeof field === "string")
+      .join(" ");
+    const lost = one.said
+      .split(/\s+with\s+/i)
+      .flatMap((part) => notListed(part, kept))
+      .filter((part) => !IS_WHY.test(part));
+    return [one, ...lost.map((said): Meant => ({ said, may: [] }))];
+  });
 
 /** The parts of a text that share no word with what came back, in order. */
 export function leftOut(text: string, heard: string): string[] {

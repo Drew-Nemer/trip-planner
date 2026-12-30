@@ -17,7 +17,12 @@ import {
 import { checkConnection } from "@/components/connection";
 import { DragArea } from "@/components/kit/motion";
 import { useOnlyNotice } from "@/components/kit/toast";
-import { announceSaved, saved, withSignal } from "@/components/save-failed";
+import {
+  announceSaved,
+  saved,
+  savedOr,
+  withSignal,
+} from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
 import { newsFor } from "@/features/offline/box";
 import { withTicks } from "@/features/offline/ticks";
@@ -79,6 +84,8 @@ type Notice = {
   takeBack?: () => void;
   /** What one tap ticked, for its next part to be added to. */
   ticked?: Ticked;
+  /** It says that Undo didn't work, and stays to try again. */
+  isWaiting?: boolean;
 };
 
 type Ticked = {
@@ -175,6 +182,8 @@ export function usePacking(): Selection {
 /** Moving things into a bag ticks them, unless this was switched off. */
 const PLAN_ONLY = "move-without-packing";
 const NOTICE_MS = 7000;
+/** Time to walk back to where there is signal. */
+const WAITING_MS = 60_000;
 const NOTICE_BUTTON =
   "min-h-10 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25";
 /** A hold that never went anywhere is not a drop, even if a bag is under it. */
@@ -278,18 +287,33 @@ export function PackingSelection({
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
   const [editing, edit] = useState<string | null>(null);
-  const say = useCallback<Selection["say"]>((text, undo, about) => {
-    setNotice({
-      text,
-      about,
-      undo:
-        undo &&
-        (() =>
-          startTransition(async () => {
-            if (await saved(undo)) setNotice({ text: "Put back" });
-          })),
-    });
-  }, []);
+  /**
+   * Takes something back. When that can't be saved, the notice says why and
+   * still has its Undo: a deleted thing would be gone otherwise, for want of
+   * signal in that one moment. `show` puts it back on the screen first.
+   */
+  const undoIt = useCallback(
+    (undo: () => Promise<unknown>, show?: () => void) => {
+      startTransition(async () => {
+        show?.();
+        const isBack = await savedOr(undo, (why) =>
+          setNotice({
+            text: why,
+            undo: () => undoIt(undo, show),
+            isWaiting: true,
+          }),
+        );
+        if (isBack) setNotice({ text: "Put back" });
+      });
+    },
+    [],
+  );
+  const say = useCallback<Selection["say"]>(
+    (text, undo, about) => {
+      setNotice({ text, about, undo: undo && (() => undoIt(undo)) });
+    },
+    [undoIt],
+  );
   const [asking, setAsking] = useState<Asking | null>(null);
   /** The bags she said, so that it is asked once and not for every thing. */
   const said = useRef(new Map<Closeness, string>());
@@ -307,7 +331,8 @@ export function PackingSelection({
   useOnlyNotice(notice, () => setNotice(null));
   useEffect(() => {
     if (!notice) return;
-    const hide = setTimeout(() => setNotice(null), NOTICE_MS);
+    const stays = notice.isWaiting ? WAITING_MS : NOTICE_MS;
+    const hide = setTimeout(() => setNotice(null), stays);
     return () => clearTimeout(hide);
   }, [notice]);
 
@@ -349,20 +374,19 @@ export function PackingSelection({
       startTransition(async () => {
         showChanges(new Map(some.map(({ id }) => [id, change])));
         if (!(await saved(save))) return;
+        const before = some.map(placeOf);
         setNotice({
           text,
           about: onlyOne(some),
           undo: () =>
-            startTransition(async () => {
-              const before = some.map(placeOf);
-              showChanges(new Map(before.map((was) => [was.id, was])));
-              const back = () => restoreItems(spaceKey, before, leg);
-              if (await saved(back)) setNotice({ text: "Put back" });
-            }),
+            undoIt(
+              () => restoreItems(spaceKey, before, leg),
+              () => showChanges(new Map(before.map((was) => [was.id, was]))),
+            ),
         });
       });
     },
-    [spaceKey, leg, showChanges],
+    [spaceKey, leg, showChanges, undoIt],
   );
   /**
    * Ticks things, or unticks them, then offers to undo it. Undo takes back what

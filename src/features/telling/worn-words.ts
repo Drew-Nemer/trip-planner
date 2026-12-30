@@ -3,7 +3,13 @@
  * "make it red velvet". It is only about clothes where a garment is named, so
  * "make dinner special" is left alone.
  */
+
 import { slotByName } from "@/features/outfits/garments";
+import {
+  fileItem,
+  isDescribedName,
+  isKnownThing,
+} from "@/features/packing/words";
 import type { Meaning } from "./meant";
 
 const DAY =
@@ -191,6 +197,9 @@ const TOGETHER: RegExp[] = [
   ),
 ];
 
+const PUT_ON =
+  /^(?:(?:i(?:'ll|'m going to| will| want to)|let me|we'll) )?put(?:ting)? on ((?:my|the|an?|some) .+?) (?=(?:for|to) )/i;
+
 /**
  * "Put the turtleneck and jeans together for the ferry" is what is worn there.
  * It is said around the clothes, so it is heard before a line is parted.
@@ -202,7 +211,52 @@ export function asWorn(sentence: string): string {
     const things = [one, other].filter(Boolean).join(" and ");
     return sentence.replace(all, `wearing ${things}`);
   }
-  return sentence;
+  // "Put on the red dress for dinner", and not "put on the list".
+  const [all, things] = sentence.match(PUT_ON) ?? [];
+  const isLook = things?.split(/ and |, /).every(isPiece);
+  return all && isLook ? sentence.replace(all, `wearing ${things} `) : sentence;
+}
+
+const WORN_KINDS = new Set(["clothing", "shoes", "accessories"]);
+/** Worn or held, also what no part of a look is named for: a clutch. */
+const isWorn = (words: string) =>
+  isPiece(words) || WORN_KINDS.has(fileItem(words).category);
+
+const CLOTHES_FIRST = /^(.+?) (?:for|to) (?!it\b|wear\b)(\S.*)$/i;
+const PLAN_FIRST =
+  /^(?:for|to) (.+?),? ((?:the|my|an?|some|her|his) (?!.*\bfor\b).+)$/i;
+
+/** Somebody says what to do with them, which is heard elsewhere. */
+const SAID_OF_IT =
+  /\b(?:wear\w*|put|pair|match|combine|style|use|pick|choose|make|build|create|add|take|bring|pack\w*|leave|instead|look|outfit|together|i|we|i'm|we're)\b/i;
+
+/**
+ * "The long dress with silver heels and a clutch for dinner": each piece of it
+ * is worn there, and none is only what the first one looks like.
+ */
+export function dressedFor(sentence: string): string | null {
+  const [, plan, last] = sentence.match(PLAN_FIRST) ?? [];
+  const [, first, other] = plan ? [] : (sentence.match(CLOTHES_FIRST) ?? []);
+  const clothes = last ?? first;
+  if (!clothes || DOES.test(clothes) || SAID_OF_IT.test(sentence)) return null;
+  if (/,|\band\b/i.test(plan ?? other)) return null;
+  const pieces = clothes.split(/\s*,\s*(?:and\s+)?|\s+(?:and|with)\s+/i);
+  if (pieces.length < 2 || !pieces.some(isPiece)) return null;
+  if (!pieces.every((one) => isWorn(one) || isKnownThing(one))) return null;
+  return `wearing ${pieces.join(", ")} for ${plan ?? other}`;
+}
+
+const SO_MANY = /^(?:each|every|all|the whole|\d+|two|three|four)\b/i;
+const SOMEBODY =
+  /^(?:(?:my |our )?(?:moms?|mum|mother|dads?|father|sisters?|brothers?|aunt|uncle|grand\w+|nieces?|nephews?|cousins?|friends?|boss|neighbors?|husband|wife|partner|boyfriend|girlfriend|kids?|sons?|daughters?|baby)\b|(?:me|us|him|her|them|you)\b|(?!(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)\p{Lu})/u;
+/** "Boots for skating", and not "a scarf for Mom" or "socks for 3 days". */
+export function pieceFor(sentence: string): string | null {
+  const [, one, other] = sentence.match(/^([^,.;]+?) for ([^,.;]+)$/i) ?? [];
+  // "Dress for dinner" by itself is getting dressed.
+  if (!one || !isPiece(one) || /^dress$/i.test(one)) return null;
+  if (!isDescribedName(one.replace(/^(?:an?|the|my|some) /i, ""))) return null;
+  if (SO_MANY.test(other) || SOMEBODY.test(other)) return null;
+  return `wearing ${one} for ${other}`;
 }
 
 /** "Buy boots and gloves for the hike" is something to do. */
@@ -213,8 +267,7 @@ const DOES =
 export function isLookFor(words: string): boolean {
   const [, clothes] = words.match(/^(.+?) for \S/i) ?? [];
   if (!clothes || DOES.test(clothes) || asWorn(words) !== words) return false;
-  const pieces = clothes.split(/\s*,\s*(?:and\s+)?|\s+(?:and|with)\s+/i);
-  return pieces.length > 1 && pieces.every(isPiece);
+  return dressedFor(words) !== null;
 }
 
 /** "Make it red", once nothing else is made of it. */

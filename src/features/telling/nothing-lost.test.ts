@@ -56,6 +56,22 @@ describe("the day", () => {
     ["Harbor Hotel, 3 nights", "Harbor Hotel > Fri, Mar 5, to Mon, Mar 8"],
   ])("%s", (said, row) => expect(rows(said)).toEqual([row]));
 
+  it("puts what comes after a plan that is there already behind it", () => {
+    const said = "Saturday pottery at 2, dinner at 8, live music after that";
+    expect(rows(said).at(-1)).toBe("Live music > Sat, Mar 6, Evening");
+  });
+
+  it("names a plan with tickets after what it is", () => {
+    const told = [
+      "We bought tickets for the opera on Saturday at 7",
+      "I have tickets to a concert on Saturday at 7",
+    ];
+    expect(told.flatMap((said) => rows(said))).toEqual([
+      "Opera > Sat, Mar 6, 7 PM, booked",
+      "Concert > Sat, Mar 6, 7 PM, booked",
+    ]);
+  });
+
   it("knows tomorrow the evening before the trip", () => {
     expect(rows("Tomorrow aquarium at 2", "2027-03-04")).toEqual([
       "Aquarium > Fri, Mar 5, 2 PM",
@@ -85,6 +101,24 @@ describe("beside another plan", () => {
     [
       "Before the Gallery Walk we get coffee",
       ["Coffee > Fri, Mar 5 (Before the Gallery Walk)"],
+    ],
+  ])("%s", (said, all) => expect(rows(said)).toEqual(all));
+});
+
+describe("what comes next", () => {
+  it.each([
+    [
+      "Sunday tea at 4, then we walk along the river, then go back to change",
+      [
+        "Tea > Sun, Mar 7, 4 PM",
+        "Walk along the river > Sun, Mar 7, Afternoon",
+        "Getting ready > Sun, Mar 7, Afternoon (Go back to change)",
+      ],
+    ],
+    // Told in one breath, but not in what order.
+    [
+      "Sunday skating at 2 and a nap",
+      ["Skating > Sun, Mar 7, 2 PM", "Nap > Sun, Mar 7"],
     ],
   ])("%s", (said, all) => expect(rows(said)).toEqual(all));
 });

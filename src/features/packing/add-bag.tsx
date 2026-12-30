@@ -6,6 +6,7 @@ import { frost } from "@/components/kit/day";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import { SCENE_QUIET } from "@/features/support/scene-page";
 import type { Bag, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
@@ -105,7 +106,7 @@ export function BagChoices({
         const { name, undo } = await save();
         currentTarget.closest("dialog")?.close();
         toast(trip ? `${name} is coming` : `${name} added`, {
-          action: { label: "Undo", onClick: () => saved(undo) },
+          action: { label: "Undo", onClick: () => undone(undo) },
         });
       });
     });

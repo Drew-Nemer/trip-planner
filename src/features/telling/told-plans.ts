@@ -7,6 +7,7 @@ import {
   type Draft,
   nightAfter,
   type Picks,
+  partAt,
   readDraft,
 } from "@/features/add-plan/draft";
 import { inTrip } from "@/features/add-plan/in-trip";
@@ -23,7 +24,7 @@ import {
   guessActivityCategory,
   parseQuickActivity,
 } from "@/features/itinerary/quick-add";
-import { toClock, toMinutes } from "@/features/itinerary/slots";
+import { DAY_MINUTES, toClock, toMinutes } from "@/features/itinerary/slots";
 import { partOf } from "@/features/outfits/place";
 import { nameKey } from "@/features/packing/words";
 import { knownPlaces } from "@/features/places/known";
@@ -42,6 +43,7 @@ import {
   type Worked,
   why,
 } from "./facts";
+import { amountsOf, countIn } from "./how-many";
 import { newTime } from "./new-time";
 import { plainTimes } from "./spoken";
 import type { Heard, PlanToAdd, Step } from "./steps";
@@ -50,6 +52,9 @@ import { changeLook } from "./told-pieces";
 import { leave, meantThings } from "./told-things";
 import { endSaid } from "./words";
 
+/** "Bought tickets for the show" is the show, and the show is booked. */
+const TICKETS =
+  /\b(?:(?:bought|got|have) )?tickets? (?:for|to) (?:(?:an?|the) )?/i;
 const RESERVED =
   /\s*\b(?:reservations?|booked|reserved|tickets?(?= (?:for|to)\b))\b(?: (?:for|to)\b)?/gi;
 const MEAL = /\b(breakfast|brunch|lunch|dinner|supper)\b/i;
@@ -94,16 +99,42 @@ function dayBefore({ soFar }: Facts): string | null {
   return "do" in last ? last.near : last.day;
 }
 
+/** Right after the plan that was told before it, if that is that day. */
+function hourBefore({ day, category }: Draft, { soFar }: Facts) {
+  if (category === "lodging") return null;
+  // "Dinner at 8, then live music", and that dinner is on the plan already.
+  const there = soFar?.plan;
+  if (there && !("do" in there)) {
+    const ends = there.end_time ?? there.start_time;
+    if (!ends || there.day !== day) return null;
+    return Math.min(toMinutes(ends) + 1, DAY_MINUTES - 1);
+  }
+  const last = soFar?.told.at(-1)?.draft;
+  if (!last?.when || last.day !== day) return null;
+  const { when, length } = last;
+  if ("by" in when) return null;
+  // About when that is over. It only says which part of the day comes next.
+  const over =
+    "at" in when
+      ? when.at + (length ?? 0)
+      : (when.after ?? looseTimeStart(when.part));
+  return Math.min(over + 1, DAY_MINUTES - 1);
+}
+
 /** The plan a line makes, as the add panel would read it. */
 function planStep(
-  { line, near, isDaySaid, note, isBooked, isStay, out }: Of<"plan">,
+  { line, near, isDaySaid, note, isBooked, isStay, out, isNext }: Of<"plan">,
   facts: Facts,
 ): PlanToAdd {
   const on = near ?? dayBefore(facts) ?? facts.around.near;
   const around = { ...facts.around, near: on };
   const { outside } = readDay(line, around);
   const said = outside ? withoutDay(line, outside) : line;
-  const alone = (isBooked ? said.replace(RESERVED, "") : said).trim() || line;
+  const alone =
+    (isBooked
+      ? said.replace(TICKETS, "").replace(RESERVED, "")
+      : said
+    ).trim() || line;
   const told = (facts.soFar?.told ?? []).map(({ draft }) => ({
     day: draft.day ?? "",
     title: draft.title,
@@ -127,6 +158,9 @@ function planStep(
     const at = when && "at" in when ? when.at : null;
     picks.day = nightAfter(picks.day, at, line, around.days) ?? picks.day;
   }
+  const read = readDraft(text, picks, around);
+  const after = isNext && !read.when && hourBefore(read, facts);
+  if (after) picks.when = { part: partAt(after), after };
   const step = { line: text, near: around.near, picks, note };
   return {
     do: "plan",
@@ -534,9 +568,12 @@ function asChange(
   const isSame = Object.entries(change).every(([key, value]) => {
     const was = there[key as keyof PlanFields];
     if (key === "end_time") return true;
-    return typeof was === "string" && typeof value === "string"
-      ? was.startsWith(value) || value.startsWith(was)
-      : was === value;
+    if (typeof was !== "string" || typeof value !== "string") {
+      return was === value;
+    }
+    // "Dinner at the Red Fox" says more than the "Dinner" that is there.
+    const saysMore = value.startsWith(was) && key !== "title";
+    return was.startsWith(value) || saysMore;
   });
   return { there, isSame, step: changeStep(there, change, facts) };
 }
@@ -586,6 +623,16 @@ export const change: Way<"change"> = (
   before,
 ) => {
   const { around, bags, plans } = facts;
+  const count = isName ? null : countIn(to);
+  // "Change the sweaters to two" is no hour of theirs.
+  if (
+    count &&
+    !IT.test(what) &&
+    plansCalled(what, plans, around).length === 0
+  ) {
+    const amounts = amountsOf(what, facts, () => count).slice(0, MOST);
+    if (amounts.length > 0) return row(said, ...amounts);
+  }
   // "Check out is at 11" is no plan to change, but the stay's last hour.
   if (/^check(?:ing)?[\s-]*(?:in|out)$/i.test(what.trim())) {
     const at = ends ? ` at ${formatTime(ends)}` : "";

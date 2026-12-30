@@ -9,12 +9,13 @@ import {
   settle,
   wasBefore,
 } from "@/features/itinerary/change-plan";
+import { insertOnce, isAsSent } from "@/features/itinerary/insert-plan";
 import { fillPlan } from "@/features/still-open/fill-plan";
 import { isWaiting, unbookedFor } from "@/features/still-open/unbooked";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { db, unwrap } from "@/lib/db";
 import { day, id, text, time } from "@/lib/forms";
 import { fillIn, sameBooking } from "./again";
 
@@ -36,6 +37,8 @@ const plan = z.object({
   cancel_time: time.nullable(),
   /** The plan it is for, when somebody said so. */
   onto: id.nullish(),
+  /** The id it gets when it is new, made on the phone: see `sendOnce`. */
+  as: id.nullish(),
 });
 
 export type ReadPlansAdded = {
@@ -72,7 +75,12 @@ export async function addReadPlans(
     unwrap(await client.from("activities").update(set).eq("id", planId));
     there = there.map((one) => (one.id === planId ? { ...one, ...set } : one));
   };
-  for (const { onto, ...found } of read) {
+  for (const { onto, as, ...found } of read) {
+    // It arrived, and the answer that said so didn't.
+    if (there.some((one) => one.id === as && isAsSent(one, found))) {
+      done.added.push(as as string);
+      continue;
+    }
     const already = there.find((other) => sameBooking(other, found));
     if (already) {
       await change(already.id, fillIn(already, found));
@@ -92,19 +100,13 @@ export async function addReadPlans(
       });
       continue;
     }
-    const { id: added } = unwrapRow(
-      await client
-        .from("activities")
-        .insert({
-          ...found,
-          status: "booked",
-          trip_id: trip.id,
-          space_id: trip.space_id,
-        })
-        .select("id")
-        .single(),
-    );
-    done.added.push(added);
+    const row = {
+      ...found,
+      status: "booked",
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    } as const;
+    done.added.push(await insertOnce(spaceKey, row, as ?? null));
   }
   after(() => locateTrip(spaceKey, trip.id));
   refresh();
