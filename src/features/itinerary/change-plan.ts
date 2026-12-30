@@ -169,7 +169,7 @@ function settleTimes(
   const start = set.start_time === undefined ? plan.start_time : set.start_time;
   if (set.start_time !== undefined) {
     if (!start) {
-      if (set.end_time) return "Say when it starts first.";
+      if (set.end_time && !journey) return "Say when it starts first.";
       set.end_time = null;
       set.leave_at ??= null;
     } else if (plan.start_time) {
@@ -184,9 +184,13 @@ function settleTimes(
       }
     }
   }
-  if (set.end_time) {
+  // A start put before an end that was there already has to fit it too.
+  const end =
+    set.end_time ?? (set.start_time && !plan.start_time ? plan.end_time : null);
+  // Of a journey the hour it gets in may be all that is known.
+  if (end && !(journey && !start)) {
     if (!start) return "Say when it starts first.";
-    const length = toMinutes(set.end_time) - toMinutes(start);
+    const length = toMinutes(end) - toMinutes(start);
     if (length === 0) return "It can’t end the minute it starts.";
     if (length < 0 && length + DAY > (journey ? LONGEST_JOURNEY : LONGEST)) {
       return "It can’t end before it starts.";
