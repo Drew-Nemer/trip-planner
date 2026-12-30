@@ -7,25 +7,29 @@ import { getSpace, listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { getTrip } from "@/features/trips/queries";
 import { apartFor } from "@/features/who-goes/who-goes";
-import { db, unwrap } from "@/lib/db";
+import { db, unwrap, unwrapOrNone } from "@/lib/db";
 import { type Ground, groundOf } from "./base";
 import { getConditions } from "./conditions";
 import { legKey, type PlanTiming, planTimings } from "./timing";
 import type { Known } from "./ways";
 
-const listLegs = cache(async (spaceKey: string) =>
-  unwrap(
-    await db(spaceKey)
-      .from("travel_legs")
-      .select("origin, destination, minutes, meters"),
-  ),
-);
+/**
+ * The drives looked up so far. A page shows its plans without them when they
+ * can't be read. `isNeeded` throws instead, for reminders: those are written
+ * down, and "leave by" ones would be taken away.
+ */
+const listLegs = cache(async (spaceKey: string, isNeeded: boolean) => {
+  const legs = await db(spaceKey)
+    .from("travel_legs")
+    .select("origin, destination, minutes, meters");
+  return isNeeded ? unwrap(legs) : unwrapOrNone(legs, "Drives");
+});
 
 /** How long the roads looked up so far are, in meters, by `legKey`. */
 const getRoads = cache(
-  async (spaceKey: string): Promise<Map<string, number>> =>
+  async (spaceKey: string, isNeeded = false): Promise<Map<string, number>> =>
     new Map(
-      (await listLegs(spaceKey)).map((leg) => [
+      (await listLegs(spaceKey, isNeeded)).map((leg) => [
         legKey(leg.origin, leg.destination),
         leg.meters,
       ]),
@@ -34,9 +38,9 @@ const getRoads = cache(
 
 /** Minutes on the road between the points looked up so far, by `legKey`. */
 export const getDrives = cache(
-  async (spaceKey: string): Promise<Map<string, number>> =>
+  async (spaceKey: string, isNeeded = false): Promise<Map<string, number>> =>
     new Map(
-      (await listLegs(spaceKey)).map((leg) => [
+      (await listLegs(spaceKey, isNeeded)).map((leg) => [
         legKey(leg.origin, leg.destination),
         leg.minutes,
       ]),
@@ -83,6 +87,8 @@ export const getPlanTimings = cache(
   async (
     spaceKey: string,
     tripId: string,
+    /** Throws when the drives can't be read, for what is written down. */
+    needsDrives = false,
   ): Promise<Map<string, PlanTiming>> => {
     const [
       trip,
@@ -97,8 +103,8 @@ export const getPlanTimings = cache(
       getTrip(spaceKey, tripId),
       listActivities(spaceKey, tripId),
       getOutfitLinks(spaceKey, tripId),
-      getDrives(spaceKey),
-      getRoads(spaceKey),
+      getDrives(spaceKey, needsDrives),
+      getRoads(spaceKey, needsDrives),
       getSpace(spaceKey),
       getConditions(spaceKey, tripId),
       listPeople(spaceKey),
