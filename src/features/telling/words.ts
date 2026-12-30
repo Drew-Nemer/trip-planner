@@ -94,7 +94,9 @@ export function wordsFor(step: Step, people: People): Said {
         title,
         detail: joined([
           day ? formatShortDay(day) : "No day yet",
-          until ? `to ${formatShortDay(until)}` : when && whenWords(when),
+          [when && whenWords(when), until && `to ${formatShortDay(until)}`]
+            .filter(Boolean)
+            .join(" "),
           place && !title.includes(place.says.split(",")[0])
             ? place.says.split(",")[0]
             : goesTo === "home" && "at home",

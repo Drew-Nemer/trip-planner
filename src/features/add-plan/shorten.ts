@@ -18,7 +18,10 @@ const lift = (text: string) =>
 
 /** What was left out of a name, as sentences for the notes. */
 export const notesOf = (asides: string[]): string | null =>
-  asides.map((one) => lift(tidy(one))).join(". ") || null;
+  asides
+    .map((one) => lift(tidy(one)).replace(/\.$/, ""))
+    .filter(Boolean)
+    .join(". ") || null;
 
 const MEAL = "(?:breakfast|brunch|lunch|dinner|supper)";
 const DRINK = "(?:coffee|drinks?|cocktails?|dessert|hot chocolate|ice cream)";
@@ -371,7 +374,8 @@ function trimmed(short: Short): Short {
     const match = title.match(pattern);
     // One word is left at least that says what it is.
     if (!match?.index || match.index < 4) return;
-    asides.push(match[1]);
+    // "Lunch somewhere" is open where, and needs no note to say so.
+    if (!/^some(?:where|place)$/i.test(match[1])) asides.push(match[1]);
     title = tidy(title.replace(match[0], " "));
   };
   for (const pattern of ALWAYS) take(pattern);
