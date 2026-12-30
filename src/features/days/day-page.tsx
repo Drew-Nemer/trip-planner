@@ -133,6 +133,7 @@ export function DayPage({
   const openPlan = useOpenPlan();
   const startAdding = useStartAdding();
   const { links } = who;
+  const listHref = `${links.plan}?day=${day.day}`;
   const { heading, before, after } = moment;
   const name = formatWeekday(day.day);
   const look = wornOn(moment, looks);
@@ -218,7 +219,7 @@ export function DayPage({
               </h2>
               {ideas > 0 && (
                 <Link
-                  href={links.plan}
+                  href={listHref}
                   className={cn(
                     styles.lines,
                     "block underline underline-offset-4",
@@ -253,7 +254,7 @@ export function DayPage({
                   ? shape.earlier
                   : 0
             }
-            href={links.plan}
+            href={listHref}
           />
           {card(stop, shape.before[i])}
         </div>
@@ -283,7 +284,7 @@ export function DayPage({
                     ? shape.later
                     : 0
               }
-              href={links.plan}
+              href={listHref}
             />
             {stop === "tonight" && day.tonight ? (
               <StopCard
