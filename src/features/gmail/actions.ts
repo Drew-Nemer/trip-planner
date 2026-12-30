@@ -11,8 +11,15 @@ import {
   GMAIL_CHECK,
   GMAIL_PATH,
   gmailClient,
+  type LookedFrom,
 } from "./google";
 import { wayBack } from "./way-back";
+
+/** Only what a check can really be asked for from. */
+const lookedFrom = ({ planId, page }: LookedFrom): LookedFrom => ({
+  planId: planId && id.parse(planId),
+  page: page === "bookings" ? page : undefined,
+});
 
 /**
  * Starts a check of her Gmail for bookings on this trip: remembers which
@@ -23,8 +30,7 @@ import { wayBack } from "./way-back";
 export async function checkGmail(
   spaceKey: string,
   tripId: string,
-  /** The plan whose booking is looked for, if it is about one. */
-  planId?: string,
+  from: LookedFrom = {},
 ) {
   const client = gmailClient();
   if (!client) throw new Error("Reading Gmail is not set up");
@@ -39,7 +45,7 @@ export async function checkGmail(
     spaceKey,
     trip.id,
     origin + GMAIL_PATH,
-    planId && id.parse(planId),
+    lookedFrom(from),
   );
   (await cookies()).set(GMAIL_CHECK, JSON.stringify(check), {
     httpOnly: true,
@@ -53,16 +59,17 @@ export async function checkGmail(
 
 /**
  * Adds the plans she kept from what was found, then shows her the plan. Coming
- * from one plan, it opens again, with its booking on it.
+ * from one plan, it opens again, with its booking on it; from Bookings, the
+ * new tickets lie there.
  */
 export async function addGmailFinds(
   spaceKey: string,
   tripId: string,
-  /** The plan the booking was looked for from, if it was. */
-  lookedFrom: string | undefined,
+  from: LookedFrom,
   plans: unknown,
 ) {
-  await addReadPlans(spaceKey, tripId, plans, lookedFrom ?? null);
+  const back = lookedFrom(from);
+  await addReadPlans(spaceKey, tripId, plans, back.planId ?? null);
   (await cookies()).delete({ name: GMAIL_CHECK, path: GMAIL_PATH });
-  redirect(await wayBack({ spaceKey, tripId, planId: lookedFrom }));
+  redirect(await wayBack({ spaceKey, tripId, ...back }));
 }

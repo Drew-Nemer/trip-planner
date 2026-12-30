@@ -57,8 +57,6 @@ export const MARKERS = [
   "path-strip",
   /** The first ticket on Bookings. */
   "booking-ticket",
-  /** "Paste a confirmation" there, under the tickets. */
-  "booking-paste",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -329,7 +327,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "trip",
         title: "Tap it for all there is to know",
-        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap what isn’t there yet to add it.",
+        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap a line to change it, or Add for what isn’t there yet.",
       },
       {
         area: "trip",
@@ -663,14 +661,14 @@ export const HOW_TOS: Guide[] = [
       {
         target: "booking-ticket",
         area: "bookings",
-        title: "Tap a ticket to hold it out",
-        body: "Its number fills the screen, and a tap copies it. Is there a code to scan? Add a picture of the ticket, and that shows too.",
+        title: "Tap a ticket to open it",
+        body: "When, where and the way there. A tap on the booking number copies it. For a code to scan, tap Edit, then the booking, and Add a picture of the ticket.",
       },
       {
-        target: "booking-paste",
+        target: "plan-paste",
         area: "bookings",
-        title: "Paste a confirmation for a new one",
-        body: "It turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
+        title: "Tap here for a new one",
+        body: "Paste a confirmation there and it turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },

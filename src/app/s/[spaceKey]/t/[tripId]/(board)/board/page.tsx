@@ -3,6 +3,7 @@ import { looksOf, stopsOf, whoWalks } from "@/features/board/stops";
 import type { Traveller } from "@/features/days/days";
 import { loadNeeding, needingOf } from "@/features/days/needing";
 import { TripScenes } from "@/features/days/trip-scenes";
+import { gmailClient } from "@/features/gmail/google";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { getShownTimings } from "@/features/itinerary/shown-timings";
@@ -156,6 +157,7 @@ async function Scenes({ params, searchParams }: Props) {
         }}
         late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} short />}
         next={<NextLineFor spaceKey={spaceKey} tripId={tripId} overScene />}
+        canReadMail={gmailClient() !== null}
         days={{ travellers: everyone.map(traveller), timings }}
         path={{
           days,

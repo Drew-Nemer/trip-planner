@@ -20,8 +20,16 @@ export function gmailClient(): { id: string; secret: string } | null {
   return id && secret ? { id, secret } : null;
 }
 
+/** Where a check was asked for, which is where it leads back to. */
+export type LookedFrom = {
+  /** The plan whose booking is looked for, if it is about one. */
+  planId?: string;
+  /** The page she was on, where that isn't the trip's days. */
+  page?: "bookings";
+};
+
 /** What is kept, in an httpOnly cookie, while she is at Google. */
-export type GmailCheck = {
+export type GmailCheck = LookedFrom & {
   /** Proves the answer from Google belongs to the check this browser began. */
   state: string;
   /** Proves to Google that the one asking for the pass began the check. */
@@ -30,15 +38,13 @@ export type GmailCheck = {
   returnTo: string;
   spaceKey: string;
   tripId: string;
-  /** The plan whose booking is looked for, if it is about one. */
-  planId?: string;
 };
 
 export function beginCheck(
   spaceKey: string,
   tripId: string,
   returnTo: string,
-  planId?: string,
+  { planId, page }: LookedFrom = {},
 ): GmailCheck {
   return {
     state: randomBytes(24).toString("base64url"),
@@ -47,6 +53,7 @@ export function beginCheck(
     spaceKey,
     tripId,
     planId,
+    page,
   };
 }
 
