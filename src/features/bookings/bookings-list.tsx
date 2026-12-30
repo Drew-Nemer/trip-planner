@@ -56,12 +56,7 @@ export function BookingsList({
   const now = useNow(nowOnServer);
   const byPlan = new Map(tickets.map((ticket) => [ticket.plan.id, ticket]));
   return (
-    <BookingHost
-      tickets={tickets}
-      spaceKey={spaceKey}
-      tripId={tripId}
-      now={now}
-    >
+    <BookingHost tickets={tickets} spaceKey={spaceKey} now={now}>
       <Listed facts={{ spaceKey, tripId, now, tickets: byPlan }} {...shown} />
     </BookingHost>
   );

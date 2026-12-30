@@ -109,6 +109,16 @@ describe("momentLine", () => {
     expect(momentLine(train, null)).toBe("Fri, Jan 1, 4:55 PM");
   });
 
+  it("says for how many, and the part of the day without an hour", () => {
+    const table = plan({ start_time: "19:30", notes: "Table for 2" });
+    expect(momentLine(table, null)).toBe("Fri, Jan 1, 7:30 PM, for 2");
+    const evening = plan({ place_at: 19 * 60 });
+    expect(momentLine(evening, null)).toBe("Fri, Jan 1, evening");
+    for (const notes of ["Booked for 2 nights", "Reservation for 7 PM"]) {
+      expect(momentLine(plan({ notes }), null)).toBe("Fri, Jan 1");
+    }
+  });
+
   it("is about check-in, and about check-out once there", () => {
     expect(momentLine(inn, now("2027-01-01", 9))).toBe("Check in today, 3 PM");
     expect(momentLine(inn, now("2027-01-01", 18))).toBe(
@@ -131,6 +141,19 @@ describe("placeLine", () => {
     );
     expect(placeLine({ ...inn, location: "1200 Front St" }, null)).toBe(
       "1200 Front St, until Sun, 11 AM",
+    );
+  });
+
+  it("leaves out what only the post needs", () => {
+    const at = (location: string) => placeLine(plan({ location }), null);
+    expect(at("25 Main Street, Lake Placid, NY 12946")).toBe(
+      "25 Main Street, Lake Placid",
+    );
+    expect(at("25 Main St, Lake Placid, NY 12946, USA")).toBe(
+      "25 Main St, Lake Placid",
+    );
+    expect(at("King Street Station, Burlington, VT")).toBe(
+      "King Street Station, Burlington, VT",
     );
   });
 

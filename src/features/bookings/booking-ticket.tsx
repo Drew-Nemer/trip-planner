@@ -23,7 +23,7 @@ export type Ticket = {
   picture: string | null;
   /** Whose it is, when it is for one of several people. */
   whose: Pick<Person, "name" | "avatar"> | null;
-  /** Everyone it is for, by name. Empty when that isn't known. */
+  /** Who it is for, by name, when that isn't everyone. */
   who: string[];
   /** What the place it is at looks like. */
   scene: Scene;

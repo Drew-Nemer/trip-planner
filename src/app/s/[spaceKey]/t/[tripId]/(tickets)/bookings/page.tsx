@@ -76,9 +76,9 @@ export default async function BookingsPage({
   const shown = plans.filter((plan) => isBooking(plan) || missing.has(plan.id));
   const tickets = shown.map((plan): Ticket => {
     const goers = plan.goers ?? byName(plan) ?? [];
-    // Alone on a trip there is nobody to tell apart.
-    const who =
-      people.length > 1 ? people.filter(({ id }) => goers.includes(id)) : [];
+    // Where everyone goes there is nobody to tell apart.
+    const going = people.filter(({ id }) => goers.includes(id));
+    const who = going.length < people.length ? going : [];
     const [first] = who;
     const leg = legOn(legs, plan.day);
     const to = mapQuery(plan, leg?.stop.place);
