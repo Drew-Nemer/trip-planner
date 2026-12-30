@@ -383,7 +383,7 @@ function End({
         </span>
       )}
       {onOpen && (
-        <span className="text-[14.5px] leading-6 font-extrabold text-[#302c7c]">
+        <span className="mt-auto text-[14.5px] leading-6 font-extrabold text-[#302c7c]">
           Change
         </span>
       )}
