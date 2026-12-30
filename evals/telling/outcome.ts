@@ -16,6 +16,8 @@ export type Got =
       arrives: string | null;
       kind: string;
       until: string | null;
+      /** When they leave a stay. The first answers were kept without it. */
+      out: string | null;
       isBooked: boolean;
       /** All its words: name, notes and place. */
       words: string;
@@ -82,6 +84,7 @@ export function planGot(draft: Loose, line = ""): Got {
     arrives,
     kind: KINDS[category] ?? "activity",
     until: (draft.until as string) ?? null,
+    out: typeof draft.out === "number" ? clock(draft.out) : null,
     isBooked: draft.status === "booked",
     words: said || line,
   };

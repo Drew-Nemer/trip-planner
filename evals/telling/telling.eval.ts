@@ -3,7 +3,7 @@
  *
  *   npm run eval                         the rules alone, on this computer
  *   ANSWERS=<name> npm run eval          and the real AI, from answers/<name>.json
- *   SET=fresh npm run eval               the second set of sentences
+ *   SET=fresh npm run eval               the second set, SET=third the third
  *
  * See ../README.md for how the answers of the real app are fetched.
  */
@@ -23,12 +23,16 @@ import { FRESH } from "./fresh-cases";
 import { GATES, type Gate } from "./gates";
 import { type Got, gotFrom, planGot } from "./outcome";
 import { type Mark, marksFor } from "./score";
+import { THIRD } from "./third-cases";
 
 vi.mock("server-only", () => ({}));
 
-/** Two sets that never share a score. */
-const SET: Record<string, Case[]> =
-  process.env.SET === "fresh" ? FRESH : GROUPS;
+/** Three sets that never share a score. */
+const SETS: Record<string, Record<string, Case[]>> = {
+  fresh: FRESH,
+  third: THIRD,
+};
+const SET = SETS[process.env.SET ?? ""] ?? GROUPS;
 
 const ANN = { id: "ann", name: "Ann" };
 const PLANS = [

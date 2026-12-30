@@ -30,6 +30,8 @@ export type WantedPlan = {
   kind?: "meal" | "activity" | "travel" | "stay";
   /** The last day of a stay. */
   until?: Day;
+  /** When they leave it, on that day. */
+  out?: string;
   isBooked?: true;
   /** Words that must not get lost: in the name, the notes or the place. */
   keeps?: string[];
@@ -37,7 +39,15 @@ export type WantedPlan = {
 
 export type Wanted =
   | WantedPlan
-  | { do: "change"; of: RegExp; day?: Day; at?: string; name?: RegExp }
+  | {
+      do: "change";
+      of: RegExp;
+      day?: Day;
+      at?: string;
+      name?: RegExp;
+      /** Fine too: whether this one changes, or another is added. */
+      mayAsk?: true;
+    }
   | { do: "drop" | "book"; of: RegExp }
   | { do: "pack" | "tick" | "leave"; things: RegExp[] }
   | { do: "todo"; name: RegExp }

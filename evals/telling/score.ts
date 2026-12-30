@@ -38,6 +38,9 @@ function marksOfPlan(want: WantedPlan, got: GotPlan): Mark[] {
   if (want.until) {
     mark("day", got.until === DAYS[want.until], `${got.title} to ${got.until}`);
   }
+  if (want.out) {
+    mark("time", got.out === want.out, `${got.title}: out ${got.out}`);
+  }
   if (want.arrives) {
     const isRight = got.arrives === want.arrives && got.at !== want.arrives;
     mark(
@@ -45,7 +48,8 @@ function marksOfPlan(want: WantedPlan, got: GotPlan): Mark[] {
       isRight,
       `${got.title}: starts ${got.at}, arrives ${got.arrives}`,
     );
-  } else if (want.at) {
+  }
+  if (want.at) {
     mark("time", got.at === want.at, `${got.title}: ${got.at}, not ${want.at}`);
   } else if (want.part) {
     const at = got.at ? minutes(got.at) : got.about;
@@ -56,7 +60,7 @@ function marksOfPlan(want: WantedPlan, got: GotPlan): Mark[] {
       isRight,
       `${got.title}: ${got.at ?? got.about}, not ${want.part}`,
     );
-  } else {
+  } else if (!want.arrives) {
     mark("invented", got.at === null, `${got.title}: ${got.at} was never said`);
   }
   mark(
@@ -87,7 +91,13 @@ function isIt(want: Wanted, got: Got): boolean {
     case "plan":
       return got.do === "plan" && want.name.test(got.words);
     case "change":
-      return got.do === "change" && want.of.test(got.was);
+      return (
+        (got.do === "change" && want.of.test(got.was)) ||
+        (want.mayAsk === true &&
+          got.do === "ask" &&
+          isIt({ ...want, mayAsk: undefined }, JSON.parse(got.between[0])) &&
+          JSON.parse(got.between[0]).at === want.at)
+      );
     case "drop":
     case "book":
       return got.do === want.do && want.of.test(got.was);
