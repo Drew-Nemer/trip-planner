@@ -37,7 +37,7 @@ export function PeopleIn({
         {pieces.length > 0 ? (
           <OutfitFigure
             pieces={pieces}
-            label={`${name}’s look`}
+            label={`${name}’s outfit`}
             styling={outfit.styling}
             figure={wearer && figureOf(wearer.avatar)}
           />

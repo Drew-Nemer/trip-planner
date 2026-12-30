@@ -47,7 +47,7 @@ export function useLookWay({
   const who =
     picked.who === undefined ? (whose ?? people[0]?.id ?? null) : picked.who;
   return {
-    label: "A look",
+    label: "An outfit",
     example: "Name it, or don’t",
     button: "Dress it",
     needsNoWords: true,

@@ -62,7 +62,7 @@ describe("shelvesFor", () => {
       ...{ days: DAYS, outfits: [started], activities: [] },
       ...{ person: maya, people: [maya, alex], dressing: "started" },
     });
-    expect(names(all)).toEqual([[], ["New look"], []]);
+    expect(names(all)).toEqual([[], ["New outfit"], []]);
     const named = { ...started, own_name: "Something warm" };
     expect(names(shelves([named]))).toEqual([[], ["Something warm"], []]);
   });
@@ -80,7 +80,7 @@ describe("shelvesFor", () => {
     const again = { ...ski, id: "Ski again", day: DAYS[2] };
     const all = shelves([look("Red jacket", { plans: [ski, again] })]);
     expect(names(all)).toEqual([[], ["Red jacket"], ["Red jacket"]]);
-    expect(countLooks(all)).toBe("1 look");
+    expect(countLooks(all)).toBe("1 outfit");
   });
 
   it("calls a look without a name by that day's plan", () => {
@@ -111,7 +111,7 @@ describe("shelvesFor", () => {
       { name: "Red jacket" },
       { name: "Dinner", outfit: null },
     ]);
-    expect(countLooks(all)).toBe("1 look, 1 to choose");
+    expect(countLooks(all)).toBe("1 outfit, 1 to choose");
     expect(countLooks(all, true)).toBe("1 to choose");
   });
 
@@ -120,7 +120,7 @@ describe("shelvesFor", () => {
     const all = shelves([
       look("Started", { plans: [ski, again], pieces: [], looks: [[]] }),
     ]);
-    expect(countLooks(all)).toBe("1 look to choose");
+    expect(countLooks(all)).toBe("1 outfit to choose");
   });
 });
 

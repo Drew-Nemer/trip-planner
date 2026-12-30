@@ -605,7 +605,7 @@ function pickLook(facts: NeedFacts): Need[] {
       id: `look-${stop.plan.id}`,
       first: false,
       at: stampOfStop(stop),
-      title: `Pick a look ${whatFor(stop.plan)}`,
+      title: `Pick an outfit ${whatFor(stop.plan)}`,
       line: [
         capital(dayWords(stop.day, now.today)),
         stop.time && formatTime(stop.time),

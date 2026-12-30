@@ -42,7 +42,7 @@ export function BagRail() {
   return (
     <DropTarget id="bag" takes="in" className="rounded-[22px]">
       <section
-        aria-label="What is packed of this look"
+        aria-label="What is packed of this outfit"
         data-bag-open
         tabIndex={-1}
         className={`${frost("rail")} ${styles.rail}`}

@@ -22,6 +22,6 @@ export const KIND_WORDS: Record<ReminderKind, { name: string; when: string }> =
     },
     ready: {
       name: "Time to get ready",
-      when: "10 minutes before, with the look you picked",
+      when: "10 minutes before, with the outfit you picked",
     },
   };

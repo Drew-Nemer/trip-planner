@@ -96,7 +96,7 @@ export async function LookRoom({
     return look
       ? {
           name: inShort(look.name),
-          label: `The look ${which}, ${look.name}`,
+          label: `The outfit ${which}, ${look.name}`,
           href: routes.outfit(spaceKey, tripId, look.id),
         }
       : undefined;
@@ -213,7 +213,7 @@ export async function LookRoom({
                   name: outfit.name,
                   onName: <OpenAbout name={outfit.name} />,
                   back: shelves && {
-                    label: "Back to all looks",
+                    label: "Back to all outfits",
                     href: shelves.href,
                   },
                   before: nextTo(looks[at - 1], "before"),
