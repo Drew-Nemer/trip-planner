@@ -92,30 +92,6 @@ export function ticketLine(plan: Activity, now: Now | null): string | null {
   return `${formatTime(start)}${size ? ` for ${size}` : ""}`;
 }
 
-/** One end of a journey: "8:10 AM", and where that is or what happens. */
-export type JourneyEnd = { at: string; label: string };
-
-/**
- * Leaving and arriving, for a journey with both times. Where it runs from and
- * to is only said when the title or the note does: "JFK to BTV".
- */
-export function journeyEnds(plan: Activity): [JourneyEnd, JourneyEnd] | null {
-  const { start_time: start, end_time: end } = plan;
-  if (plan.category !== "travel" || !start || !end) return null;
-  const [, from, to] =
-    /\bfrom (\S.*?) to (\S.*)$/i.exec(plan.title) ??
-    /(?:· |^(?=[A-Z]{3} to [A-Z]{3}\b))([^·\n]{2,30}?) to ([^·\n]{2,30})$/m.exec(
-      plan.notes ?? "",
-    ) ??
-    [];
-  const last = arrivalDay(plan);
-  const on = last > plan.day ? `, ${weekday(last)}` : "";
-  return [
-    { at: formatTime(start), label: from ?? "Leaves" },
-    { at: formatTime(end), label: `${to ?? "Arrives"}${on}` },
-  ];
-}
-
 /** "Today", "Tonight", "Tomorrow", or "Sat, Jun 12". */
 function dayWord(day: string, time: string | null, today: string | null) {
   if (day === today) return time && time >= "18:00" ? "Tonight" : "Today";
@@ -216,8 +192,8 @@ export function seatLine(notes: string | null): string | null {
 }
 
 /**
- * A journey's title in two parts, so that a large ticket can lead with where
- * it goes: "Flight to " and "Seattle". The picture beside it says the rest.
+ * A journey's title in two parts: "Flight to " and "Seattle". With seats
+ * beside it only the first is shown.
  */
 export function whereTo(
   plan: Pick<Activity, "title" | "category">,
@@ -256,16 +232,4 @@ function chunks(text: string): string[] {
     at += size;
     return text.slice(at - size, at);
   });
-}
-
-/**
- * A booking number short enough to read off the end of a ticket, a line for
- * each group. Null for a longer one, which needs the ticket opened.
- */
-export function stubLines(code: string | null): string[] | null {
-  if (!code?.trim()) return null;
-  const groups = numberGroups(code);
-  return groups.length <= 3 && groups.every(({ length }) => length <= 6)
-    ? groups
-    : null;
 }

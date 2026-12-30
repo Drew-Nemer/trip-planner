@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 import { plan } from "./plan.fixture";
 import {
   bookingName,
-  journeyEnds,
   momentLine,
   numberGroups,
   placeLine,
   seatLine,
-  stubLines,
   ticketDetails,
   ticketLine,
   whereTo,
@@ -67,36 +65,6 @@ describe("ticketLine", () => {
     expect(ticketLine({ ...lunch, notes: "Table for 4" }, null)).toBe(
       "Lunch, for 4",
     );
-  });
-});
-
-describe("journeyEnds", () => {
-  it("names where it runs from and to only when that is written down", () => {
-    expect(
-      journeyEnds({ ...train, notes: "Delta 5123 · JFK to BTV" })?.map(
-        ({ label }) => label,
-      ),
-    ).toEqual(["JFK", "BTV"]);
-    expect(
-      journeyEnds({
-        ...train,
-        title: "Train from Dover to Calais",
-        end_time: "06:00",
-      }),
-    ).toEqual([
-      { at: "4:55 PM", label: "Dover" },
-      { at: "6 AM", label: "Calais, Sat" },
-    ]);
-    expect(
-      journeyEnds({ ...train, notes: "Sit on the left to see the river" })?.map(
-        ({ label }) => label,
-      ),
-    ).toEqual(["Leaves", "Arrives"]);
-  });
-
-  it("is only for journeys with both times", () => {
-    expect(journeyEnds({ ...train, end_time: null })).toBeNull();
-    expect(journeyEnds(inn)).toBeNull();
   });
 });
 
@@ -266,13 +234,5 @@ describe("the rest of a ticket", () => {
     expect(bookingName({ title: "Dinner at Alma", category: "food" })).toBe(
       "Dinner at Alma",
     );
-  });
-
-  it("puts a short number on the stub, and leaves a long one for the desk", () => {
-    expect(stubLines("RSV311")).toEqual(["RSV", "311"]);
-    expect(stubLines("4417203899")).toEqual(["441", "720", "3899"]);
-    expect(stubLines("GMI-20411-88")).toBeNull();
-    expect(stubLines("7KQ2M9XWP47KQ")).toBeNull();
-    expect(stubLines(" ")).toBeNull();
   });
 });
