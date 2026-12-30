@@ -82,6 +82,18 @@ describe("the order of a new trip", () => {
     });
   });
 
+  it("asks about each night without a bed when they are apart", () => {
+    const found = steps([COACH, { ...LODGE, day: SAT, end_day: SUN }, HOME]);
+    expect(
+      found
+        .filter(({ kind }) => kind === "stay")
+        .map(({ start }) => [start.day, start.stayUntil]),
+    ).toEqual([
+      [FRI, SAT],
+      [SUN, MON],
+    ]);
+  });
+
   it("takes a maybe for an answer, and nothing that was skipped", () => {
     expect(ids(steps([{ ...COACH, status: "idea" }]))).not.toContain("there");
     expect(ids(steps([{ ...COACH, status: "skipped" }]))).toContain("there");
@@ -92,6 +104,7 @@ describe("the order of a new trip", () => {
     const rides = [
       { title: "Shuttle to the slopes", category: "travel", day: MON },
       { title: "Back to the lodge", category: "travel", day: MON },
+      { title: "Drive back to the lodge", category: "travel", day: MON },
       { title: "Subway downtown", category: "travel", day: MON },
     ] as const;
     expect(ids(steps([COACH, LODGE, DINNER, ...rides]))).toEqual(["home"]);
