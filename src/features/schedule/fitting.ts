@@ -13,7 +13,7 @@ const WIDTHS: [letters: string, ems: number][] = [
 ];
 const OTHERS = 0.62;
 const SPACE = 0.25;
-/** Keeps "10 am" on one line. */
+/** Keeps "10 AM" on one line. */
 const HARD_SPACE = "\u00a0";
 /** Where a line may end. */
 const BREAKS = /[^\S\u00a0]+/;
@@ -202,7 +202,7 @@ type PlanRoom = {
 type Lead = Pick<Line, "lead">;
 
 /**
- * An hour as it can be written, the clearest first: "12:30 pm", or "12:30"
+ * An hour as it can be written, the clearest first: "12:30 PM", or "12:30"
  * where that is too long. "2" alone would not say that it is a time.
  */
 export function clockWays(minutes: number): string[] {
