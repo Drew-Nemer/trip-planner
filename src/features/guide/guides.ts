@@ -278,7 +278,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Changed your mind?",
-        body: "Drag the plan down to the foot of the screen, and it goes back to your ideas. Every move can be undone.",
+        body: "Tap the plan, then the three dots, then Take it off this day. It waits with your ideas again, and you can undo it.",
       },
     ],
   },
@@ -422,7 +422,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "Going back in between?",
-        body: "Tap the plan you come from. It says how far back it is, and Add to day puts the way back right after it.",
+        body: "Tap the plan you come from. It says how far back it is. Tap Edit, then Add, then The way back, and it stands right after it.",
       },
       {
         area: "plan",

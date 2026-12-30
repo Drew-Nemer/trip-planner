@@ -299,6 +299,9 @@ export function isTimeIn(
   );
 }
 
+/** "Ice skating?" for a maybe, also when she typed the question mark herself. */
+export const asMaybe = (name: string) => `${name.replace(/[\s?]+$/, "")}?`;
+
 /** True for "Get ready for dinner", "Shower", "Hair and make-up". */
 export function isGettingReady(
   activity: Pick<Activity, "title" | "category">,
