@@ -110,6 +110,34 @@ describe("settle, times", () => {
     });
   });
 
+  it("lets a journey have only the hour it gets in", () => {
+    const coach: PlanFields = {
+      ...dinner,
+      title: "Coach to the valley",
+      category: "travel",
+      start_time: null,
+      end_time: null,
+    };
+    expect(sets(coach, { end_time: "14:40" })).toEqual({ end_time: "14:40" });
+    expect(sets({ ...dinner, start_time: null }, { end_time: "21:00" })).toBe(
+      "Say when it starts first.",
+    );
+    const known = { ...coach, end_time: "14:40:00" };
+    // Another hour to get in, and then the hour it leaves.
+    expect(sets(known, { end_time: "15:10" })).toEqual({ end_time: "15:10" });
+    expect(sets(known, { start_time: "09:15" })).toMatchObject({
+      start_time: "09:15",
+    });
+    expect(sets(known, { start_time: "09:15" })).not.toHaveProperty("end_time");
+    expect(sets(known, { start_time: "14:40" })).toBe(
+      "It can’t end the minute it starts.",
+    );
+    // What has nothing to do with its times is not asked about them.
+    expect(sets(known, { title: "Bus to the valley" })).toEqual({
+      title: "Bus to the valley",
+    });
+  });
+
   it("refuses leaving after it starts", () => {
     expect(sets(dinner, { leave_at: "19:45" })).toBe("That’s after it starts.");
   });

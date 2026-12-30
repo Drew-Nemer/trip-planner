@@ -158,6 +158,22 @@ describe("trackFor", () => {
     ]);
     expect(trackFor(plan({ start_time: null }), timing)).toEqual([]);
   });
+
+  it("shows when a journey gets in, when that is all there is", () => {
+    const { arrives_at, location } = train;
+    const coach = { title: "Coach north", category: "travel" } as const;
+    expect(
+      words(
+        plan({
+          ...coach,
+          location,
+          arrives_at,
+          start_time: null,
+          end_time: "14:40",
+        }),
+      ),
+    ).toEqual(["14:40 Arrives"]);
+  });
 });
 
 describe("howFar", () => {

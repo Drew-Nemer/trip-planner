@@ -1,4 +1,5 @@
 import type { TripCheckKind, TripFinding } from "@/features/itinerary/finding";
+import { arrivesAt } from "@/features/travel/arrival";
 import type { Activity } from "@/lib/database.types";
 
 /** What about a plan isn't sure yet, and is meant to be sorted out later. */
@@ -11,6 +12,11 @@ export type StillOpen = {
   /** What "No booking needed" remembers: see `setCheckQuiet`. */
   key: string;
 };
+
+type Marked = Pick<
+  Activity,
+  "id" | "title" | "category" | "start_time" | "end_time"
+>;
 
 const ABOUT: Partial<Record<TripCheckKind, StillOpen["about"]>> = {
   "not-booked": "booking",
@@ -26,17 +32,16 @@ const ABOUT: Partial<Record<TripCheckKind, StillOpen["about"]>> = {
  */
 export function stillOpen(
   findings: TripFinding[],
-  plan: Pick<Activity, "id" | "category" | "start_time" | "end_time">,
+  plan: Marked,
 ): StillOpen | null {
   const found = findings.find(({ on, kind }) => on === plan.id && ABOUT[kind]);
   const about = found && ABOUT[found.kind];
   if (!about) return null;
   const { key } = found;
-  const { category, start_time, end_time } = plan;
   if (about === "time") {
     return {
       about,
-      words: start_time ? "One of its times is missing" : "No time yet",
+      words: plan.start_time ? "One of its times is missing" : "No time yet",
       detail: null,
       key,
     };
@@ -44,22 +49,22 @@ export function stillOpen(
   return {
     about,
     words: "Not booked yet",
-    detail: category === "travel" ? timesOpen(start_time, end_time) : null,
+    detail: plan.category === "travel" ? timesOpen(plan) : null,
     key,
   };
 }
 
 /** Which of a journey's two times nobody has put in yet. */
-function timesOpen(leaves: string | null, getsIn: string | null) {
-  if (leaves && getsIn) return null;
-  if (leaves) return "When it gets in is open too";
-  return getsIn ? "When it leaves is open too" : "Its times are open too";
+function timesOpen(plan: Marked) {
+  if (arrivesAt(plan)) return "When it leaves is open too";
+  if (!plan.start_time) return "Its times are open too";
+  return plan.end_time ? null : "When it gets in is open too";
 }
 
 /** `stillOpen` for every plan that has something open, by the plan's id. */
 export function allStillOpen(
   findings: TripFinding[],
-  plans: Pick<Activity, "id" | "category" | "start_time" | "end_time">[],
+  plans: Marked[],
 ): Record<string, StillOpen> {
   return Object.fromEntries(
     plans.flatMap((plan) => {
