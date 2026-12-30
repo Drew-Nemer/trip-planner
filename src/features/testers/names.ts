@@ -109,7 +109,8 @@ const LABELS: [RegExp, string][] = [
   [/, wearing .*\. Drag along the path/, "a figure on the path"],
   [/^(Put on|Wear)\b/, "put on"],
   [/^Take .*\boff\b/, "take off"],
-  [/^(Lock|Unlock) this (look|outfit)$/, "lock"],
+  [/^(Locked\. )?(Lock|Unlock) this (look|outfit)$/, "lock"],
+  [/, (still to pack|packed)\. Change it$/, "a part of the figure"],
   [/^Change what is on the\b|^(Hair|Makeup): /, "a part of the figure"],
   // On packing.
   [/^Pack all\b/, "pack all"],

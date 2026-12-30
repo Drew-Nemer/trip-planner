@@ -61,6 +61,27 @@ export function wordFor(name: string): string {
 }
 
 /**
+ * What each piece on her is, in one word: "Coat", "Boots". Two of one kind go
+ * by what sets them apart instead.
+ */
+export function kindNames(
+  pieces: { id: string; name: string }[],
+): Map<string, string> {
+  const kinds = pieces.map(({ name }) => {
+    const words = name.match(/[\p{L}\d’'-]+/gu) ?? [name];
+    const kind = words.findLast((word) => !isColor(word.toLowerCase()));
+    return title((kind ?? words[words.length - 1]).toLowerCase());
+  });
+  const short = shortNames(pieces);
+  return new Map(
+    pieces.map(({ id }, at) => {
+      const isAlone = kinds.indexOf(kinds[at]) === kinds.lastIndexOf(kinds[at]);
+      return [id, (!isAlone && short.get(id)) || kinds[at]];
+    }),
+  );
+}
+
+/**
  * Short names for pieces that hang side by side. Two that would read the same
  * go by what sets them apart, mostly the color: "Cream" and "Grey", under two
  * pictures of a sweater.
