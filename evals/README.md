@@ -11,6 +11,7 @@ REPORT=report.md FULL=1 npm run eval         # into a file, with what came out
 EVAL_SRC=/path/to/other/src npm run eval     # another version of the app
 SET=fresh npm run eval                       # the second set, SET=third the third
 SET=surprise npm run eval                    # things nobody planned for
+SET=fourth npm run eval                      # packing by voice, whole weekends
 ```
 
 The checks on GitHub don't run it: a low score is something to work on, not a
@@ -41,6 +42,14 @@ broken build.
   thing. "Everything else" is always a fitting place for it, a wrong drawer is
   not, and a plan with an hour nobody said isn't either. One more mark belongs to
   this set: no thing is lost or turned into something else without a word (100%).
+- `telling/fourth-cases.ts` holds 31 for the version after that: packing by voice on
+  the packing screen, things bought there, things the app has never heard of,
+  sisters of the repaired mistakes, and two whole weekends in one breath. Cases with
+  `isPacking` need a third trip, with the bags and things in `telling.eval.ts`.
+
+Every report also counts the sentences in which something was named and stands
+nowhere on the list, not even under "Not clear". Without the AI much may be
+unclear, but nothing may be gone.
 
 ## Fetching answers of the AI
 
@@ -93,6 +102,15 @@ packing screen, where a line is things to pack:
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
 kept as said every time.
+
+The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
+
+| | Rules alone | As in the app | Of these, on the packing screen | The AI for every line |
+|---|---|---|---|---|
+| 1d73bb2, two runs | 9 | 17 and 18 | 2 and 2 of 11 | 25 and 26 |
+
+The two whole weekends (19 and 17 plans) took the AI 5.3 to 6.6 seconds; the app
+waits 8.
 
 So the mark is met on the sentences whose kinds of mistakes were repaired. New
 ones come close to it with 1d73bb2, and reach it once. That gap is the reason for
