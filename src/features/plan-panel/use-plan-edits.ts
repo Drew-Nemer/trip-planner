@@ -23,6 +23,7 @@ import {
   settle,
 } from "@/features/itinerary/change-plan";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
+import { otherStay } from "@/features/itinerary/trip-problems";
 import type { KnownPlace } from "@/features/places/known";
 import type { Point } from "@/features/travel/distance";
 import { apartFor } from "@/features/who-goes/who-goes";
@@ -222,10 +223,18 @@ export function usePlanEdits(
     setProblem(null);
     const is = now.current;
     const waiting = [...underWay.current];
+    // The stay before this one may have been cut short to make room for it.
+    const others = plans.filter(({ title }) => !over.ended.includes(title));
+    const apart = apartFor(people);
+    const hasNewDays =
+      is.day !== over.was.day || is.end_day !== over.was.end_day;
+    const clash =
+      clashWith(is, plans, apart) ??
+      (hasNewDays ? otherStay(is, others, apart) : null);
     run(
       () =>
         changedWords(over.was, is, {
-          clash: clashWith(is, plans, apartFor(people))?.title ?? null,
+          clash: clash?.title ?? null,
           ended: over.ended,
         }),
       async () => {
