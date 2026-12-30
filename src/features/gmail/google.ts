@@ -30,12 +30,15 @@ export type GmailCheck = {
   returnTo: string;
   spaceKey: string;
   tripId: string;
+  /** The plan whose booking is looked for, if it is about one. */
+  planId?: string;
 };
 
 export function beginCheck(
   spaceKey: string,
   tripId: string,
   returnTo: string,
+  planId?: string,
 ): GmailCheck {
   return {
     state: randomBytes(24).toString("base64url"),
@@ -43,6 +46,7 @@ export function beginCheck(
     returnTo,
     spaceKey,
     tripId,
+    planId,
   };
 }
 

@@ -47,6 +47,7 @@ import { knownPlaces } from "@/features/places/known";
 import { placesOnTrip } from "@/features/places/suggest";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
+import { OpenCard } from "@/features/still-open/open-card";
 import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
@@ -410,6 +411,15 @@ function Front({
   const stops = trackFor(activity, timing, readyAt, settled || begun);
   const along = skipped || maybe ? null : howFar(activity, stops, now);
   const words = ticketWords(activity, settled, now && stampOf(now));
+  // A stay says so on its own profile, and a plan with no time at all above.
+  const open =
+    !settled &&
+    activity.category !== "lodging" &&
+    (plan.open?.about === "booking" || activity.start_time)
+      ? plan.open
+      : null;
+  const isSaidByCard =
+    open?.about === "booking" && plan.problem?.kind === "not-booked";
   const movable = trip.days.length > 1;
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
@@ -570,7 +580,7 @@ function Front({
             {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
           </QuietLine>
         )}
-        {!settled && plan.problem && (
+        {!settled && plan.problem && !isSaidByCard && (
           <ProblemLine
             key={plan.problem.key}
             planId={activity.id}
@@ -590,6 +600,15 @@ function Front({
               daysBetween(now.today, trip.start_date) <= PACK_WITHIN
             }
             look={routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id)}
+          />
+        )}
+        {open && (
+          <OpenCard
+            key={open.key}
+            open={open}
+            spaceKey={trip.spaceKey}
+            tripId={trip.tripId}
+            onOpen={() => onView(open.about === "time" ? "when" : "booking")}
           />
         )}
         {words && (

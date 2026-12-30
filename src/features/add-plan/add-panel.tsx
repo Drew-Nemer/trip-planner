@@ -33,8 +33,8 @@ import {
 } from "@/features/telling/by-rules";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
+import { savedBookings } from "./added-bookings";
 import { type Adds, type Asked, HostContext, useStartAdding } from "./adding";
 import { AddsRow } from "./adds-row";
 import { fromClipboard } from "./clipboard";
@@ -473,16 +473,9 @@ export function AddPanel(to: AddingTo) {
             note={several.note}
             days={days}
             onAdd={async (plans) => {
-              const { added } = await addReadPlans(spaceKey, tripId, plans);
+              const did = await addReadPlans(spaceKey, tripId, plans);
               setDone({
-                words:
-                  added.length === 0
-                    ? "Those were on your plan already"
-                    : `${added.length} ${added.length === 1 ? "plan is" : "plans are"} on your trip`,
-                undo: added.length
-                  ? () =>
-                      takeBack(spaceKey, tripId, { did: "added", ids: added })
-                  : undefined,
+                ...savedBookings(spaceKey, tripId, did),
                 adds: "plan",
                 typed: "",
                 bringBack: () => {},

@@ -14,7 +14,13 @@ export function OpenMark({
   className?: string;
 }) {
   return (
-    <span className="inline-flex shrink-0 align-[-0.25em]" data-still-open>
+    <span
+      className={cn(
+        "relative inline-flex size-5.5 shrink-0 align-[-0.25em]",
+        className,
+      )}
+      data-still-open
+    >
       {/* Lucide's ticket (ISC), with a question mark in it. */}
       <svg
         viewBox="0 0 24 24"
@@ -24,7 +30,7 @@ export function OpenMark({
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
-        className={cn("size-5.5 text-[#8a4b00]", className)}
+        className="size-full text-[#8a4b00]"
       >
         <path
           fill="#fff8ea"

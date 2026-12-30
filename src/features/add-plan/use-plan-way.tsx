@@ -12,6 +12,7 @@ import { asLine } from "@/features/telling/spoken";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
 import { addPlan, takeBack } from "./actions";
+import { savedBookings } from "./added-bookings";
 import type { ShownDraft, Start } from "./adding";
 import { bookedDraft, bookingFrom, picksFrom } from "./booking";
 import type { Around } from "./day-in-line";
@@ -143,16 +144,10 @@ export function usePlanWay({
 
   const save = async () => {
     if (booking) {
-      const { added } = await addReadPlans(spaceKey, tripId, [
+      const did = await addReadPlans(spaceKey, tripId, [
         bookingFrom(booking, draft),
       ]);
-      return added.length > 0
-        ? {
-            words: addedWords(draft),
-            undo: () =>
-              takeBack(spaceKey, tripId, { did: "added", ids: added }),
-          }
-        : { words: `${draft.title} was on your plan already` };
+      return savedBookings(spaceKey, tripId, did, addedWords(draft));
     }
     const added = await addPlan(spaceKey, tripId, newPlanFrom(draft));
     return {

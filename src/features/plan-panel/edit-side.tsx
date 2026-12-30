@@ -37,6 +37,8 @@ import { PastePhoto } from "@/features/photos/paste-photo";
 import { PhotoPicker } from "@/features/photos/photo-picker";
 import type { OwnPhoto } from "@/features/photos/use-photo";
 import type { KnownPlace } from "@/features/places/known";
+import { FillFrom } from "@/features/still-open/fill-from";
+import { fillPlan, saysOf } from "@/features/still-open/fill-plan";
 import {
   modeOf,
   TRAVEL_MODE_VALUES,
@@ -573,6 +575,16 @@ export function BookingPart({
   const over = activity.status === "done" || activity.status === "skipped";
   return (
     <div className="space-y-4">
+      {!over && !confirmation && (
+        <FillFrom
+          plan={activity}
+          trip={trip}
+          onFound={async (read) => {
+            const fill = fillPlan(activity, read, trip);
+            return (await change(fill.change)) ? saysOf(fill) : null;
+          }}
+        />
+      )}
       {(confirmation || phone || url) && (
         <div className="flex flex-wrap gap-2">
           {confirmation && (

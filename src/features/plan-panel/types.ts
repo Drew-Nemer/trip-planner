@@ -1,6 +1,7 @@
 import type { WornPiece } from "@/features/outfits/outfit-figure";
 import type { BagOnTrip } from "@/features/packing/bags";
 import type { Scene } from "@/features/pictures/scenery";
+import type { StillOpen } from "@/features/still-open/open";
 import type { Reaching } from "@/features/travel/spare";
 import type { PlanTiming } from "@/features/travel/timing";
 import type { WayBack } from "@/features/travel/ways";
@@ -48,6 +49,8 @@ export type OpenablePlan = {
   back: PlanBack | null;
   /** What doesn't work about it, if anything. */
   problem: PlanProblem | null;
+  /** What isn't sure about it yet, such as its booking. */
+  open: StillOpen | null;
   /** The ids of the outfits picked for it. */
   worn: string[];
   /** The address of their own photo of it. */
@@ -87,6 +90,8 @@ export type TripFacts = {
   home: string | null;
   /** The traveller's time when the page was made, if it is known. */
   nowOnServer: Stamp | null;
+  /** Whether bookings can be looked for in her Gmail. */
+  canReadMail: boolean;
 };
 
 /**
