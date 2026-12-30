@@ -8,6 +8,7 @@ import {
 import type { Activity, TravelMode } from "@/lib/database.types";
 import { staysIn } from "./base";
 import { guessWalk, type Point } from "./distance";
+import { type Far, farBetween, farWords } from "./far";
 import { modeOf, TRAVEL_MODES } from "./modes";
 import {
   CALM,
@@ -27,6 +28,8 @@ export type PlanTiming = {
   travelMinutes: number;
   /** True for a walk, which is guessed from the distance. */
   guess: boolean;
+  /** How far it is. Not there unless both ends are on the map. */
+  far?: Far | null;
   /**
    * Minutes left over on top of the journey. Null when only the time to
    * leave is known, so that how it splits up isn't.
@@ -259,8 +262,8 @@ function goesByRoad(plan: Activity, tripMode: TravelMode): boolean {
 
 /**
  * Every drive the plans call for, as origin and destination keys. A plan
- * reached by train or on foot calls for none, and neither does one whose
- * journey time the traveller has locked in.
+ * reached by train or on foot calls for none. One whose journey time the
+ * traveller has locked in does: the road also says how far it is.
  */
 export function drivesNeeded(
   activities: Activity[],
@@ -272,8 +275,7 @@ export function drivesNeeded(
   const drives = new Map<string, { origin: string; destination: string }>();
   for (const [planId, from] of origins(activities, home, apart)) {
     const plan = byId.get(planId) as Located;
-    if (plan.travel_minutes !== null || !goesByRoad(plan, tripMode)) continue;
-    if (isTheJourney(plan)) continue;
+    if (!goesByRoad(plan, tripMode) || isTheJourney(plan)) continue;
     const origin = pointKey(from);
     const destination = pointKey(plan);
     drives.set(legKey(origin, destination), { origin, destination });
@@ -309,6 +311,8 @@ export function planTimings(
   conditions: Conditions = CALM,
   /** Which plans are for different people. */
   apart: Apart = NOBODY_APART,
+  /** How long the roads are, in meters, by `legKey`. */
+  roads: ReadonlyMap<string, number> = new Map(),
 ): Map<string, PlanTiming> {
   const timings = new Map<string, PlanTiming>();
   const measured = origins(activities, home, apart);
@@ -376,6 +380,15 @@ export function planTimings(
     timings.set(plan.id, {
       travelMinutes,
       guess: !locked && walk !== null,
+      far:
+        origin && isLocated(plan)
+          ? farBetween(
+              origin,
+              plan,
+              mode,
+              roads.get(legKey(pointKey(origin), pointKey(plan))),
+            )
+          : null,
       spareMinutes: left !== null && left >= 0 ? left : null,
       departs: departsBy(plan),
       from: !from
@@ -458,6 +471,28 @@ export function formatDrive(minutes: number): string {
   if (minutes < 60) return `${Math.max(minutes, 1)} min`;
   const rest = minutes % 60;
   return `${Math.floor(minutes / 60)} hr${rest ? ` ${rest} min` : ""}`;
+}
+
+/**
+ * How it is from one place to another: "19 miles, 35 min by shuttle". What
+ * was worked out from the map is said once to be "about" that.
+ */
+export function wayWords({
+  far,
+  minutes,
+  guess,
+  mode,
+}: {
+  far: Far | null;
+  minutes: number | null;
+  guess: boolean;
+  mode: TravelMode;
+}): string | null {
+  const miles = farWords(far);
+  if (minutes === null) return miles;
+  const time = `${formatDrive(minutes)} ${TRAVEL_MODES[mode].by}`;
+  const about = guess && !(miles && far?.guess) ? "about " : "";
+  return `${miles ? `${miles}, ` : ""}${about}${time}`;
 }
 
 /**
