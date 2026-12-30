@@ -288,7 +288,9 @@ export function buildRows(
     const line = (kind: string, clock: string | null, node: ReactNode) => {
       const key = `${kind}-${activity.id}`;
       const at = clock ? toMinutes(clock) : null;
-      const row = { key, type: "line" as const, at };
+      // With no time to leave by, it goes where its plan goes.
+      const stands = standsAt(activity);
+      const row = { key, type: "line" as const, at, stands };
       const shared = beside
         ? rows.findIndex((other) => other.key === `plan-${beside.id}`)
         : -1;
@@ -377,9 +379,10 @@ export function buildRows(
   function addPlan(activity: Activity, other?: Activity) {
     const maybe = activity.status === "idea";
     const at = activity.start_time ? toMinutes(activity.start_time) : null;
+    const stands = maybe ? null : standsAt(activity);
     if (isMoment(activity) && !maybe) {
       const key = `plan-${activity.id}`;
-      add({ key, type: "line", at }, <Moment plan={activity} />);
+      add({ key, type: "line", at, stands }, <Moment plan={activity} />);
       return;
     }
     if (isWayBack(activity)) {
@@ -390,6 +393,7 @@ export function buildRows(
           key,
           type: "line",
           at: timing?.leaveBy ? toMinutes(timing.leaveBy) : at,
+          stands,
         },
         <WayBackLine plan={activity} timing={timing} />,
       );
@@ -403,6 +407,7 @@ export function buildRows(
       type: "bar",
       // A maybe takes up no time: it waits at the end of the day.
       at: maybe ? null : at,
+      stands,
       until: ends.reduce(
         (last, end) =>
           last === null || end === null ? null : Math.max(last, end),
