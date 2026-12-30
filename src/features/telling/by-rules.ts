@@ -27,6 +27,7 @@ import {
   besideLast,
   heardRight,
   hoursAsDigits,
+  isToldNext,
   OUR_STAY_IS,
   plainTimes,
   withoutFillers,
@@ -765,14 +766,13 @@ export function readTold(text: string, around: Around): Meant[] {
   const told: Meant[] = [];
   /** The day that was said last. After a change it is that plan's own. */
   let near: string | undefined;
-  const sentences = heardRight(plainTimes(text))
-    .split(SENTENCES)
-    .map((one) => {
-      const parts = partRunOn(besideLast(one ?? ""));
-      // "When do we check in" is one question, though a verb is in it.
-      const isAll = parts.length > 1 && !askOf(parts[0]) && askOf(one ?? "");
-      return isAll ? [one] : parts;
-    });
+  const spoken = heardRight(plainTimes(text));
+  const sentences = spoken.split(SENTENCES).map((one) => {
+    const parts = partRunOn(besideLast(one ?? ""));
+    // "When do we check in" is one question, though a verb is in it.
+    const isAll = parts.length > 1 && !askOf(parts[0]) && askOf(one ?? "");
+    return isAll ? [one] : parts;
+  });
   near = dayOfAll(sentences[0] ?? [], around) ?? undefined;
   for (const raw of sentences.flat()) {
     const sentence = withoutFillers(raw ?? "");
@@ -862,6 +862,7 @@ export function readTold(text: string, around: Around): Meant[] {
                 ...(own.day !== null && { isDaySaid: true }),
                 ...(isStay && { isStay }),
                 ...(isBooked !== undefined && { isBooked }),
+                ...(isToldNext(said, spoken) && { isNext: true }),
               },
             ]
           : [],

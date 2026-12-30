@@ -7,6 +7,7 @@ import {
   type Draft,
   nightAfter,
   type Picks,
+  partAt,
   readDraft,
 } from "@/features/add-plan/draft";
 import { inTrip } from "@/features/add-plan/in-trip";
@@ -23,7 +24,7 @@ import {
   guessActivityCategory,
   parseQuickActivity,
 } from "@/features/itinerary/quick-add";
-import { toClock, toMinutes } from "@/features/itinerary/slots";
+import { DAY_MINUTES, toClock, toMinutes } from "@/features/itinerary/slots";
 import { partOf } from "@/features/outfits/place";
 import { nameKey } from "@/features/packing/words";
 import { knownPlaces } from "@/features/places/known";
@@ -94,9 +95,23 @@ function dayBefore({ soFar }: Facts): string | null {
   return "do" in last ? last.near : last.day;
 }
 
+/** Right after the plan that was told before it, if that is that day. */
+function hourBefore({ day, category }: Draft, { soFar }: Facts) {
+  const last = soFar?.told.at(-1)?.draft;
+  if (!last?.when || last.day !== day || category === "lodging") return null;
+  const { when, length } = last;
+  if ("by" in when) return null;
+  // About when that is over. It only says which part of the day comes next.
+  const over =
+    "at" in when
+      ? when.at + (length ?? 0)
+      : (when.after ?? looseTimeStart(when.part));
+  return Math.min(over + 1, DAY_MINUTES - 1);
+}
+
 /** The plan a line makes, as the add panel would read it. */
 function planStep(
-  { line, near, isDaySaid, note, isBooked, isStay, out }: Of<"plan">,
+  { line, near, isDaySaid, note, isBooked, isStay, out, isNext }: Of<"plan">,
   facts: Facts,
 ): PlanToAdd {
   const on = near ?? dayBefore(facts) ?? facts.around.near;
@@ -127,6 +142,9 @@ function planStep(
     const at = when && "at" in when ? when.at : null;
     picks.day = nightAfter(picks.day, at, line, around.days) ?? picks.day;
   }
+  const read = readDraft(text, picks, around);
+  const after = isNext && !read.when && hourBefore(read, facts);
+  if (after) picks.when = { part: partAt(after), after };
   const step = { line: text, near: around.near, picks, note };
   return {
     do: "plan",

@@ -21,6 +21,8 @@ export type Meaning =
       isStay?: boolean;
       /** When they leave it on the last day: "11:00". */
       out?: string;
+      /** "Then we walk around": after the plan that was told before it. */
+      isNext?: boolean;
     }
   /** Another time, another name, or another bag: "spa" to "Sunday at 2". */
   | {

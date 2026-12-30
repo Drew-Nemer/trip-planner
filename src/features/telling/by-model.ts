@@ -12,7 +12,7 @@ import { plansCalled, wordsOf } from "./called";
 import type { Facts } from "./facts";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
-import { plainTimes, withoutFillers } from "./spoken";
+import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 
 /**
  * Which model reads what was told, such as "deepseek/deepseek-v4.1-flash", or
@@ -478,7 +478,9 @@ export async function readByModel(
         // Which plan that is, and so its day, is found out later.
         if (one && /^(?:change|book|reach)$/.test(one.do)) near = undefined;
         if (!one) return [];
-        return one.do === "plan" && near ? { ...one, near } : one;
+        if (one.do !== "plan") return one;
+        const isNext = isToldNext(said, text);
+        return { ...one, ...(near && { near }), ...(isNext && { isNext }) };
       });
       const told = (all: Meaning[]): Meant => ({
         said,
