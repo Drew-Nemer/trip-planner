@@ -119,7 +119,7 @@ export const TOUR: Guide = {
       target: "nav-areas",
       area: "trip",
       title: "Your three places",
-      body: "The house is your trip, the hanger what you’ll wear, the suitcase what you’ll bring.",
+      body: "Trip has your plans, Outfits what you’ll wear, and Packing what you’ll bring.",
     },
     {
       target: "plan-paste",
