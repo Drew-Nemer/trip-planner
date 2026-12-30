@@ -130,7 +130,7 @@ export const TOUR: Guide = {
     {
       target: "outfits-add",
       area: "outfits",
-      title: "Add a look",
+      title: "Add an outfit",
       body: "Dress the figure for a plan. What you put on goes on the packing list by itself.",
     },
     {
@@ -207,7 +207,7 @@ export const HOW_TOS: Guide[] = [
   {
     id: "tell-it",
     title: "Say several things at once",
-    summary: "Plans, looks, packing, or a question",
+    summary: "Plans, outfits, packing, or a question",
     also: "voice dictate dictation microphone speak talk ai assistant ask change",
     group: "trip",
     steps: [
@@ -506,7 +506,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-move",
         area: "plan",
         title: "Tap the plan, then Outfit",
-        body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. The arrow at the top brings you back to the plan.",
+        body: "Tap one of your outfits to wear it, or New outfit to dress the figure for it. The arrow at the top brings you back to the plan.",
       },
     ],
   },
@@ -769,13 +769,13 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfits-add",
         area: "outfits",
-        title: "Start a look",
+        title: "Start an outfit",
         body: "Tap here, pick the day and the plan it’s for, or no plan, and tap Dress it. A name is optional: it goes by its plan until you give it one.",
       },
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap a look to dress it",
+        title: "Tap an outfit to dress it",
         body: "Then tap the black plus at the top and type, like “black turtleneck”. It’s on the figure and the packing list at once.",
       },
       {
@@ -796,7 +796,7 @@ export const HOW_TOS: Guide[] = [
         target: "outfit-undressed",
         area: "outfits",
         title: "Look for an empty hanger",
-        body: "Each one is a plan with nothing to wear yet. Tap it to pick a look you already have, or to start a new one.",
+        body: "Each one is a plan with nothing to wear yet. Tap it to pick an outfit you already have, or to start a new one.",
       },
     ],
   },
@@ -810,81 +810,81 @@ export const HOW_TOS: Guide[] = [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap the look",
+        title: "Tap the outfit",
         body: "Tap or drag clothes on and off. Tap its name at the top for its plans and notes. Delete is behind the three dots there.",
       },
     ],
   },
   {
     id: "move-look",
-    title: "Move a look to another day",
+    title: "Move an outfit to another day",
     summary: "Drag it there, and you can undo it",
-    also: "outfit drag swap reschedule change",
+    also: "look drag swap reschedule change",
     group: "outfits",
     steps: [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Drag the look to where it goes",
+        title: "Drag the outfit to where it goes",
         body: "With a finger, hold it a moment first. Drop it on another day, or on a plan’s hanger to wear it there.",
       },
       {
         area: "outfits",
         title: "Or do it without dragging",
-        body: "Tap the look, then its name at the top. Under Worn to, pick another day, a plan, or a time of day.",
+        body: "Tap the outfit, then its name at the top. Under Worn to, pick another day, a plan, or a time of day.",
       },
     ],
   },
   {
     id: "lock-look",
-    title: "Keep a finished look as it is",
+    title: "Keep a finished outfit as it is",
     summary: "Lock it, so nothing changes by accident",
-    also: "outfit padlock accident freeze finish protect",
+    also: "look padlock accident freeze finish protect",
     group: "outfits",
     steps: [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Open the look, then close its lock",
+        title: "Open it, then close its lock",
         body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap it again. Once everything is packed, it locks by itself.",
       },
     ],
   },
   {
     id: "swipe-looks",
-    title: "Swipe through your looks",
+    title: "Swipe through your outfits",
     summary: "One at a time, in the place you’ll wear it",
-    also: "outfit carousel browse flip gallery all",
+    also: "look carousel browse flip gallery all",
     group: "outfits",
     steps: [
       {
         target: "outfits-view",
         area: "outfits",
         title: "Choose Carousel here",
-        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn, or a face at the top for someone else’s looks.",
+        body: "Swipe for the next outfit, or tap one in the row at the bottom. Tap the figure to change what’s worn, or a face at the top for someone else’s outfits.",
       },
     ],
   },
   {
     id: "pack-look",
-    title: "Pack a look while you dress",
+    title: "Pack an outfit while you dress",
     summary: "Into the small suitcase beside the figure",
-    also: "outfit clothes",
+    also: "look clothes",
     group: "outfits",
     steps: [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap the suitcase in the look",
-        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the look.",
+        title: "Open it, then tap the suitcase",
+        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the outfit.",
       },
     ],
   },
   {
     id: "look-without-plan",
-    title: "Add a look with no plan",
+    title: "Add an outfit with no plan",
     summary: "Anywhere between getting up and bed",
-    also: "outfit extra comfy pajamas sleep lounge",
+    also: "look extra comfy pajamas sleep lounge",
     group: "outfits",
     steps: [
       {
@@ -896,7 +896,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "outfits",
         title: "Tap the plus on a shelf",
-        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap its name at the top.",
+        body: "The outfit goes there, with no plan needed. To move it earlier or later, open it and tap its name at the top.",
       },
     ],
   },
@@ -966,14 +966,14 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap Edit to change it",
-        body: "It stands beside Undo after a tap, for its name, bag or look. Resting your finger on the thing, or a right-click, opens the same.",
+        body: "It stands beside Undo after a tap, for its name, bag or outfit. Resting your finger on the thing, or a right-click, opens the same.",
       },
     ],
   },
   {
     id: "packing-list",
     title: "See it all as a list",
-    summary: "By kind, by bag or by look",
+    summary: "By kind, by bag or by outfit",
     also: "checklist view sort group category item",
     group: "packing",
     steps: [
@@ -981,7 +981,7 @@ export const HOW_TOS: Guide[] = [
         target: "packing-views",
         area: "packing",
         title: "Tap here, then List",
-        body: "Group by sorts it by kind, bag or person. By look shows each outfit with its own things.",
+        body: "Group by sorts it by kind, bag or person. By outfit shows each one with its own things.",
       },
       {
         area: "packing",
@@ -1173,7 +1173,7 @@ export const HOW_TOS: Guide[] = [
     steps: [
       {
         title: "Your whole trip is saved here",
-        body: "Open it once while you’re connected. After that its days, looks, bags and photos open on this device without a signal.",
+        body: "Open it once while you’re connected. After that its days, outfits, bags and photos open on this device without a signal.",
       },
       {
         title: "Packing waits for a signal",
