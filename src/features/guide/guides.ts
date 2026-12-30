@@ -625,7 +625,7 @@ export const HOW_TOS: Guide[] = [
         target: "booking-paste",
         area: "bookings",
         title: "Paste a confirmation for a new one",
-        body: "It turns into a ticket. For a plan that’s already here, tap it, type its number and tap It’s booked.",
+        body: "It turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },

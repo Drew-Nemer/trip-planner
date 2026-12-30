@@ -26,15 +26,12 @@ export function TicketPicture({ src, busy }: { src: string; busy: boolean }) {
 /** Where a booking number is typed or pasted. */
 export function NumberForm({
   button,
-  optional = false,
   draft,
   onDraft,
   saving,
   onSave,
 }: {
   button: string;
-  /** Saves without one too. */
-  optional?: boolean;
   /** What was typed before and not saved, and where to keep it. */
   draft: string;
   onDraft: (typed: string) => void;
@@ -59,12 +56,12 @@ export function NumberForm({
         name="code"
         defaultValue={draft}
         onChange={(event) => onDraft(event.target.value)}
-        required={!optional}
+        required
         maxLength={80}
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
-        placeholder={optional ? "Booking number, if any" : "Booking number"}
+        placeholder="Booking number"
         className="input min-h-13 text-center text-lg font-bold"
       />
       <button
