@@ -76,6 +76,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | With the third (1d73bb2), all 52, two runs | 35 | **49 and 49** | 48 and 48 |
 | 0973bfd, not released, all 52, two runs | 35 | 46 and 47 | 45 and 46 |
 | 3494813, all 52, two runs | 35 | **50 and 51** | 49 and 49 |
+| 0dcc57c, all 52, four runs | 35 | **50, 49, 51 and 48** | 49, 48, 49 and 46 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -87,6 +88,7 @@ of 33:
 | 1d73bb2, two runs | 17 | 26 and 25 | 28 and 26 |
 | 0973bfd, two runs | 18 | 27 and 29 | 28 and 30 |
 | 3494813, two runs | 18 | 29 and 28 | 30 and 27 |
+| 0dcc57c, four runs | 18 | 30, 27, 28 and 28 | 31, 28, 29 and 29 |
 
 The third set, 80% would be 28 of 35:
 
@@ -96,6 +98,7 @@ The third set, 80% would be 28 of 35:
 | 1d73bb2, two runs | 20 | 27 and 29 | 29 and 31 |
 | 0973bfd, two runs | 20 | 28 and 27 | 27 and 27 |
 | 3494813, two runs | 21 | 28 and 30 | 28 and 30 |
+| 0dcc57c, two runs | 21 | 29 and 29 | 29 and 29 |
 
 The surprises, 80% would be 16 of 20. The same line can also be typed on the
 packing screen, where a line is things to pack:
@@ -106,6 +109,7 @@ packing screen, where a line is things to pack:
 | 1d73bb2, two runs | 10 | 14 and 15 | 13 and 13 | 16 and 16 |
 | 0973bfd, two runs | 17 | 17 and 16 | 14 and 13 | 17 and 16 |
 | 3494813, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
+| 0dcc57c, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
 
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
@@ -118,6 +122,7 @@ The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
 | 1d73bb2, two runs | 9 | 17 and 18 | 2 and 2 of 11 | 25 and 26 |
 | 0973bfd, two runs | 18 | 25 and 26 | 9 and 10 of 11 | 26 and 26 |
 | 3494813, two runs | 19 | 28 and 27 | 10 and 10 of 11 | 28 and 27 |
+| 0dcc57c, two runs | 19 | 28 and 27 | 9 and 10 of 11 | 28 and 27 |
 
 The two whole weekends (19 and 17 plans) took 4.6 to 8.2 seconds; the app waits 8
 for the AI.
@@ -130,8 +135,14 @@ With 3494813 every set meets the mark, in both runs. By then its writer had hear
 the kinds of mistakes in all five, never the sentences, so the next version needs
 new ones.
 
-What comes and goes with the AI: once in two runs the day said at the start of a
-breath was lost, and all its plans stood on the day being looked at.
+What comes and goes with the AI: once in two runs with 3494813 the day said at
+the start of a breath was lost, and all its plans stood on the day being looked
+at. 0dcc57c gives such plans the day she named. That sentence was right in all
+four runs since, and no plan stood on a wrong day that was right before.
+
+0dcc57c scores a little lower in the first set, and that is the AI answering
+differently each time: the change only gives new plans the day that was named and
+left out, and none of the sentences missed is about that. One run says little.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
