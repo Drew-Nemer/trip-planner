@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Hanger } from "@/components/icons";
-import { deleteActivity, removePlan } from "@/features/itinerary/actions";
+import { deleteActivity } from "@/features/itinerary/actions";
 import { addGetReady } from "@/features/itinerary/change-actions";
 import { planKind } from "@/features/itinerary/kinds";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
@@ -131,7 +131,7 @@ export function AddRow({
           addPlan(
             "Added “Get ready” before it",
             () => addGetReady(trip.spaceKey, activity.id, readyFor),
-            (id) => removePlan(trip.spaceKey, id),
+            (id) => deleteActivity(trip.spaceKey, id),
           ),
       },
     wayBack && {
