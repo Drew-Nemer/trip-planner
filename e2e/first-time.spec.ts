@@ -155,6 +155,36 @@ test("clothes go on with the keyboard's own Enter too", async ({ page }) => {
   expect(dee.faults).toEqual([]);
 });
 
+test("a little picture at the bottom of the path opens its plan", async ({
+  page,
+}) => {
+  const eve = new Newcomer(page);
+  await eve.startTrip("Oslo");
+  await eve.openAddPanel();
+  const { secondWeekday } = nextMonth();
+  for (const plan of ["museum", "dinner"]) {
+    await eve.type(
+      eve.addPanel.getByLabel("A plan"),
+      `${plan} ${secondWeekday} ${plan === "museum" ? "2pm" : "7pm"}`,
+    );
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByText(new RegExp(`^${plan} is on`, "i")),
+    ).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await page.goto(
+    `${new URL(page.url()).pathname.match(/.*\/t\/[^/]+/)}/board?days=all`,
+  );
+  await eve.tap(page.getByRole("button", { name: /^Dinner, .*7 PM$/ }));
+  await expect(
+    page.getByRole("dialog").getByRole("heading", { name: "Dinner" }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(eve.faults).toEqual([]);
+});
+
 test("planning a second trip keeps the first", async ({ page }) => {
   const gia = new Newcomer(page);
   await gia.startTrip("Lisbon");

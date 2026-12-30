@@ -311,13 +311,23 @@
   inset: -0.25rem;
   content: "";
 }
-/* What she has on is for a later plan. */
+/* What she has on is for a later plan, which it names. */
 .dress small {
   display: block;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: #4a4a55;
   font-size: 0.75rem;
   line-height: 0.875rem;
   font-weight: 700;
+}
+@media (max-width: 22rem) {
+  .dress small {
+    max-width: 4rem;
+    max-height: 2.625rem;
+    white-space: normal;
+  }
 }
 
 /* ---- While she is dressed here -------------------------------------------- */
