@@ -46,7 +46,11 @@ export type Detail = {
   show: "piece" | "neck" | "swatch" | "color";
 };
 
-/** What a person changed, by detail: `{ neck: "v", color: "#232f4c" }`. */
+/**
+ * What a person changed, by detail: `{ neck: "v", color: "#232f4c" }`. When
+ * they gave it a name no picture can be drawn from, such as "Nana's", `as` is
+ * the name it had before: `{ as: "White beanie" }`.
+ */
 export type Changes = Record<string, string>;
 
 const list = <T extends string>(...pairs: [T, string][]): Choice[] =>
@@ -653,7 +657,8 @@ export function readChanges(value: unknown): Changes | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const entries = Object.entries(value).filter(
     (entry): entry is [string, string] =>
-      typeof entry[1] === "string" && entry[1].length <= 24,
+      typeof entry[1] === "string" &&
+      entry[1].length <= (entry[0] === "as" ? 120 : 24),
   );
   if (entries.length === 0) return null;
   const changes: Changes = Object.fromEntries(entries.slice(0, 24));
@@ -672,8 +677,11 @@ export function lookWith(
   slot: CroquisSlot,
   changes?: unknown,
 ): Look | null {
+  const changed = readChanges(changes);
   const read = lookFor(name, slot);
-  return read ? withChanges(read, readChanges(changes)) : null;
+  if (read) return withChanges(read, changed);
+  const before = changed?.as ? lookFor(changed.as, slot) : null;
+  return before && { ...withChanges(before, changed), name, as: changed?.as };
 }
 
 /** One line that says what was understood: "Black · cable knit · turtleneck". */
