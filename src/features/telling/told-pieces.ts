@@ -16,7 +16,7 @@ import {
   type Worked,
   why,
 } from "./facts";
-import { amountsOf, countIn } from "./how-many";
+import { amountsOf, countIn, countOf } from "./how-many";
 import type { Dressing, Heard, Step } from "./steps";
 import { inFull, LOCKED, wear, wearerOf } from "./told-looks";
 import { named } from "./told-things";
@@ -79,7 +79,8 @@ export const restyle: Way<"restyle"> = ({ what, as }, said, facts, before) => {
         : `Nothing to wear on your list is called “${what.replace(/^(?:the|my|our)\s+/i, "")}”.`,
     );
   }
-  const count = countIn(as);
+  // The AI says "three sweaters" where she said "three".
+  const count = countIn(as) ?? countOf(as, first.name);
   const amounts = count ? amountsOf(what, facts, () => count) : [];
   if (amounts.length > 0) return row(said, ...amounts.slice(0, MOST));
   if (count) return soAlready("As many as that already.");

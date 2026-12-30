@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Activity, Person } from "@/lib/database.types";
 import type { OutfitView } from "../queries";
 import { partShelves, standsBetween, stepOver } from "./one-day";
-import { countLooks, mainPlan, nextLook, shelvesFor } from "./shelves";
+import { countLooks, lookFor, mainPlan, nextLook, shelvesFor } from "./shelves";
 
 const DAYS = ["2027-01-01", "2027-01-02", "2027-01-03"];
 
@@ -206,5 +206,46 @@ describe("the look on the stage", () => {
     ).toBe("home");
     expect(nextLook(shelves([bare]), null)?.id).toBe("bare");
     expect(nextLook(shelves([]), null)).toBeNull();
+  });
+});
+
+describe("lookFor", () => {
+  const breakfast = plan("Breakfast", {
+    start_time: "07:30",
+    category: "food",
+  });
+
+  it("is the thing to do, not the breakfast before it", () => {
+    expect(lookFor(look("Warm", { plans: [breakfast, ski] }))).toBe(ski);
+    expect(lookFor(look("Warm", { plans: [breakfast] }))).toBe(breakfast);
+  });
+
+  it("is the plan its own name speaks of", () => {
+    const sights = plan("Sightseeing", { start_time: "16:30" });
+    const pub = plan("Dinner at a pub", { category: "food" });
+    const both = { plans: [sights, pub] };
+    expect(lookFor(look("Pub dinner", both))).toBe(pub);
+    expect(lookFor(look("Blue", both))).toBe(sights);
+  });
+
+  it("is the first plan when it is only called after that one", () => {
+    const unnamed = look("Breakfast", {
+      own_name: null,
+      plans: [ski, breakfast],
+    });
+    expect(lookFor(unnamed)).toBe(breakfast);
+  });
+
+  it("is a journey when that is all there is", () => {
+    const coach = plan("Coach", { category: "travel" });
+    expect(lookFor(look("Comfy", { plans: [coach] }))).toBe(coach);
+  });
+
+  it("goes by the day, and by its first one when none is named", () => {
+    const again = plan("Skating", { day: DAYS[2] });
+    const both = look("Warm", { plans: [breakfast, again] });
+    expect(lookFor(both)).toBe(breakfast);
+    expect(lookFor(both, DAYS[2])).toBe(again);
+    expect(lookFor(look("Spare", {}))).toBeNull();
   });
 });

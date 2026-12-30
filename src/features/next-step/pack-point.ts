@@ -43,7 +43,8 @@ function namesOf(plans: Activity[]): string[] {
 
 /**
  * The last thing to settle, which leads from the plans into packing. Null
- * while there is little to pack for, and once anything is on the list.
+ * while there is little to pack for, and once the packing list has more than
+ * the clothes of their looks.
  */
 export function packPoint({
   spaceKey,
@@ -54,7 +55,7 @@ export function packPoint({
   spaceKey: string;
   tripId: string;
   plans: Activity[];
-  /** How many things are on the packing list. */
+  /** How many things are on the packing list that no look wears. */
   listed: number;
 }): OpenPoint | null {
   if (listed > 0) return null;

@@ -523,7 +523,7 @@ function ClosetMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={MENU_PANEL}>
         <MenuChoice icon={Search} on={false} onSelect={openAddItem}>
-          Find a piece
+          Add or find a piece
         </MenuChoice>
         <MenuChoice
           icon={PersonStanding}

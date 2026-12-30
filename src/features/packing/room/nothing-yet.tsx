@@ -8,6 +8,21 @@ import { usePacking } from "../selection";
 import { StartBasics, useIdeas } from "./adding";
 import styles from "./room.module.css";
 
+/** Opens everything this trip asks for, to cross off and add at once. */
+export function SeeWhatToBring() {
+  const showIdeas = useIdeas();
+  return (
+    <button
+      type="button"
+      data-tour="what-to-bring"
+      className={SCENE_BUTTON}
+      onClick={showIdeas}
+    >
+      See what to bring
+    </button>
+  );
+}
+
 /**
  * A trip without things to pack: two short lines on the quilt and one main button,
  * as every page that is still empty. Drawn in design/supporting.
@@ -21,7 +36,6 @@ export function NothingYet({
   who: string | null;
 }) {
   const { bags } = usePacking();
-  const showIdeas = useIdeas();
   return (
     <div className={styles.nothing}>
       <div className="text-center">
@@ -44,14 +58,7 @@ export function NothingYet({
         />
       )}
       <div className={styles.ways}>
-        <button
-          type="button"
-          data-tour="what-to-bring"
-          className={SCENE_BUTTON}
-          onClick={showIdeas}
-        >
-          See what to bring
-        </button>
+        <SeeWhatToBring />
         <div className="flex flex-wrap justify-center">
           <StartBasics who={who} className={SCENE_QUIET}>
             Just the basics

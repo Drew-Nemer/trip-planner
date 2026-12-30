@@ -33,10 +33,15 @@ export type Facts = {
     told: PlanToAdd[];
     /** The one they spoke of last. */
     plan: Activity | PlanToAdd | null;
-    /** Things on the list that were just given their bag. */
-    inBags?: string[];
+    /** All else that was said with it, before it and after it. */
+    beside?: Beside[];
+    /** "Everything" or "the rest" was told too. */
+    hasAll?: boolean;
   };
 };
+
+/** Something else in the same breath, and whether it was understood. */
+export type Beside = { words: string; isRead: boolean };
 
 /** Either what is to be done, a row for each, or why there is nothing. */
 export type Worked =

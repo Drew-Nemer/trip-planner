@@ -40,6 +40,7 @@ const OPENERS = [
   /^(?:please\s+)?(?:don['’]t|do not) forget\s+(?:about\s+)?(?:to\s+(?:bring|pack|take|add)\s+)?/i,
   /^(?:remember|make sure)\s+(?:(?:that\s+)?(?:i|we)\s+(?:have|bring|pack|take)|to\s+(?:have|bring|pack|take|add))\s+/i,
   /^(?:let['’]s|let us)\s+(?:bring|pack|take|add)\s+/i,
+  /^(?:can|could|would|will)\s+(?:you|we)\s+(?:please\s+)?(?:bring|pack|take|add|include)\s+/i,
   /^(?:to\s+)?(?:bring|add)\s+/i,
   /^(?:to\s+)?(?:throw|toss|put|stick|stuff|slip)\s+in\s+(?=\S)/i,
   // Not a "pack of gum" or "take-out".
@@ -107,6 +108,8 @@ const ONE_PIECE = new RegExp(
     "piece (?:bikini|swimsuit|suit|set|outfit|dress)",
     "tie (?:dress|top|blouse|shirt|front)",
     "cable knit",
+    // "Knee high" are stockings by themselves.
+    "high (?:sock|stocking|boot)",
     "thermal base",
     "(?:phone|laptop|watch|camera|ipad|tablet) (?:charging|charger|battery|cable|cord|case)",
   ].join("|")})s?$`,
@@ -363,7 +366,7 @@ function knownEnd(words: string[], from: number): number | null {
     COUNT.test(word) ||
     FOR_WHAT.test(word) ||
     Boolean(brandEnding(word)) ||
-    /^(?:and|&|\+|an?|my|our|some|the|big|little|small|new|old|warm|cute|nice|comfy|extra)$/i.test(
+    /^(?:and|&|\+|an?|my|our|some|the|big|little|small|new|old|warm|cute|nice|comfy|cozy|thick|thin|tall|soft|heavy|good|other|extra)$/i.test(
       word,
     );
   for (; start < words.length; start++) {
@@ -380,6 +383,22 @@ function knownEnd(words: string[], from: number): number | null {
 /** What a dress or a coat has, and a thing by itself elsewhere. */
 const PART_OF_IT = /^with an? \S+ (?:skirt|top|belt)$/i;
 
+/** Before "of", how many there are, and no thing. */
+const HOW_MANY = /^(?:pairs?|couple|bunch|sets?)$/i;
+/** "Knee high" socks: words the list doesn't know, in front of one it does. */
+const MOST_LIKE = 2;
+/** Where "of thick socks" ends: with the socks, whatever they are like. */
+function pairEnd(words: string[], from: number): number | null {
+  for (let at = from; at <= from + MOST_LIKE && at < words.length; at++) {
+    const end = knownEnd(words, at);
+    if (end !== null) return end;
+    // A pair "of pliers" is over there.
+    const isOver = /[^s]s$/i.test(words[at]) || ABOUT_IT.test(words[at]);
+    if (isOver || JOINS.test(words[at])) return null;
+  }
+  return null;
+}
+
 /** Where "for the hot tub" ends: at the next thing the list knows. */
 function aboutEnd(words: string[], from: number): number {
   if (/^(?:size|spf|type|number)$/i.test(words[from])) {
@@ -391,6 +410,10 @@ function aboutEnd(words: string[], from: number): number {
   }
   // "With a full skirt" is one look, though "full" is no word the list knows.
   if (PART_OF_IT.test(say(words.slice(from, at + 2)))) return at + 2;
+  if (/^of$/i.test(words[from]) && HOW_MANY.test(words[from - 1] ?? "")) {
+    const end = pairEnd(words, at);
+    if (end !== null) return end;
+  }
   // "Bra for the dress" ends with the dress, "snacks for the bus" with the bus.
   at = Math.min(knownEnd(words, at) ?? at + 1, words.length);
   while (

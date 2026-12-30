@@ -1,4 +1,5 @@
 /** "Change the sweaters to two", "one more sweater": how many come along. */
+import { nameKey } from "@/features/packing/words";
 import type { PackingItem } from "@/lib/database.types";
 import { thingsCalled } from "./called";
 import type { Facts } from "./facts";
@@ -24,6 +25,14 @@ export function countIn(words: string): number | null {
   const [, number] = words.trim().match(IS_NUMBER) ?? [];
   const count = number ? numberIn(number) : 0;
   return count > 0 ? count : null;
+}
+
+/** "Three sweaters", said of the sweaters. */
+export function countOf(words: string, name: string): number | null {
+  const [, number, thing] =
+    words.trim().match(new RegExp(`^(${NUMBER}) (?:pairs? of )?(.+)$`, "i")) ??
+    [];
+  return number && nameKey(thing) === nameKey(name) ? countIn(number) : null;
 }
 
 const ONE_MORE = new RegExp(

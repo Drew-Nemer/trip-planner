@@ -8,8 +8,17 @@ import {
   parseQuickActivity,
 } from "@/features/itinerary/quick-add";
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
+import {
+  allOfIt,
+  isAmong,
+  leftOutIn,
+  withAllOfIt,
+  withWhatIsNamed,
+} from "./all-of-it";
+import { readTold } from "./by-rules";
 import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
+import { asAllPacked, withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
 import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
@@ -19,6 +28,7 @@ import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
 import { takesHome } from "./take-home";
 import { asCorrected } from "./taken-back";
+import { withoutCanYou } from "./wishes";
 
 /** Longer than this and the rules have it done sooner. */
 const WAIT_MS = 8000;
@@ -185,6 +195,33 @@ function moreSaid(said: string, what: string): string | null {
   const [thing] = wordsOf(what).slice(-1);
   const isIt = wordsOf(extra.name).some((word) => word === thing);
   return isIt && !/,| and /.test(what) ? found : null;
+}
+/**
+ * "Put my ID in the purse" says where it goes. Ticked as packed, it could stay
+ * at home. "I put my ID in the purse" and "already" say that it is there.
+ */
+const PUTS =
+  /^(?:(?:and|also|then|now|please|okay|ok|so|let's|let me|(?:can|could|would) you|(?:i|we) (?:want|need|have) to|(?:i|we)'(?:ll|m going to|re going to)),? )*(?:put|move|stick|throw|toss|place)\b/i;
+const NEXT_PART = /[.,;!?\n]\s*|\s(?:and|then|but)\s/i;
+const IS_THERE = /\b(?:already|packed|just|done)\b/i;
+/** "My ID goes in the purse" is a place for it, and no news of it. */
+const GOES = /\b(?:goes|go|going|belongs?) in(?:to|side)?\b/i;
+/** "The hat is in it", "I put it there". "The hat in the tote" says neither. */
+const SAYS_ITSELF = /\b(?:is|are|was|were|i|we|got)\b|\w['’](?:s|re|ve)\b/i;
+const SENTENCE_END = /[.;!?\n]/;
+function asPut(read: Reading, said: string, text: string): Reading {
+  if (read.do !== "packed" || !read.bag) return read;
+  // The model may leave out the "put", and the "I" before it.
+  const at = text.toLowerCase().indexOf(said.toLowerCase());
+  const [start, end] =
+    at < 0 ? ["", ""] : [text.slice(0, at), text.slice(at + said.length)];
+  const upTo = (stop: RegExp) =>
+    `${start.split(stop).at(-1)}${said}${end.split(stop)[0]}`.trim();
+  const whole = upTo(NEXT_PART);
+  // "The ID goes in the purse and the hat in the tote": so does the hat.
+  const isToo = !SAYS_ITSELF.test(whole) && GOES.test(upTo(SENTENCE_END));
+  const isToGo = PUTS.test(whole) || GOES.test(whole) || isToo;
+  return isToGo && !IS_THERE.test(whole) ? { ...read, do: "pack" } : read;
 }
 const isClock = (at: string | null) => (clock(at) ? at : null);
 const ON_THE_WAY_IN_OR_OUT = /^check(?:ing)?[\s-]*(?:in|out)\b/i;
@@ -378,12 +415,14 @@ function meaningOf(
 
 /**
  * "Bowling and burgers" sometimes comes back as one thing that may be either.
- * Each was said by its own name, so they are two, and neither gets lost. Only
- * "bowling or burgers" leaves it open.
+ * Each was said by its own name, so they are two, and neither gets lost. So are
+ * "my ID in the purse and the rest in the suitcase". Only "bowling or burgers"
+ * leaves it open.
  */
 function areAllSaid(reads: Reading[], said: string): boolean {
   if (reads.length < 2 || /\bor\b/i.test(said)) return false;
-  if (reads.some((read) => read.do !== "plan")) return false;
+  const isList = reads.every((read) => ON_A_LIST.has(read.do));
+  if (!isList && reads.some((read) => read.do !== "plan")) return false;
   const words = new Set(wordsOf(said));
   const names = reads.map(({ what }) => wordsOf(what));
   const isOwn = (word: string, at: number) =>
@@ -422,6 +461,43 @@ const ON_A_LIST = new Set<Reading["do"]>([
   "bought",
 ]);
 
+/**
+ * "Everything is packed except my charger" can come back as "everything", and
+ * the charger beside it or after it, or not at all. What stays out belongs to
+ * the first, or it would be ticked along with the others.
+ */
+function withExceptions(items: Item[], text: string): Item[] {
+  let last: { but: string; bag: string | null } | null = null;
+  return items.flatMap((item) => {
+    const all = item.may.find(
+      (read) => ON_A_LIST.has(read.do) && allOfIt(read.what),
+    );
+    const but =
+      all &&
+      (allOfIt(all.what, all.bag ?? undefined)?.but ??
+        leftOutIn(item.said.replace(/[’‘]/g, "'"), text));
+    // The charger once more by itself, and with no other bag of its own.
+    const isOut = (read: Reading, from: NonNullable<typeof last>) =>
+      ON_A_LIST.has(read.do) &&
+      isAmong(read.what, from.but) &&
+      (!read.bag || read.bag === from.bag);
+    if (all && but) {
+      const from = { but, bag: all.bag };
+      last = from;
+      const whole = allOfIt(all.what)?.but
+        ? all
+        : { ...all, what: `${all.what} except ${but}` };
+      const others = item.may.filter(
+        (read) => read !== all && !allOfIt(read.what) && !isOut(read, from),
+      );
+      return { ...item, may: [whole, ...others] };
+    }
+    const from = last;
+    if (!from || item.may.length === 0) return item;
+    return item.may.every((read) => isOut(read, from)) ? [] : item;
+  });
+}
+
 /** What is always called the same, so she may well have said another word. */
 const FIXED_NAME =
   /^(?:breakfast|lunch|dinner|getting ready(?: for .+)?|packing|sleep|travel home|check[\s-]?(?:in|out)|somewhere to eat)$/i;
@@ -457,7 +533,7 @@ export async function readByModel(
   model: LanguageModel | null = tellingModel(),
 ): Promise<Meant[] | null> {
   if (!model) return null;
-  const text = withItsPerson(spoken);
+  const text = asAllPacked(withoutCanYou(withItsPerson(spoken)));
   try {
     const { generateText, Output } = await import("ai");
     const { output } = await generateText({
@@ -485,8 +561,11 @@ export async function readByModel(
     const asSaid = (read: Reading): Reading =>
       isTimed ? read : { ...read, startsAt: null, endsAt: null };
     const items = withDayNamed(
-      output.items.filter(
-        (item, at) => !isTakenBack(item, output.items[at + 1], text),
+      withExceptions(
+        output.items.filter(
+          (item, at) => !isTakenBack(item, output.items[at + 1], text),
+        ),
+        text,
       ),
       text,
       facts.around,
@@ -497,7 +576,7 @@ export async function readByModel(
       const said = words.replace(/[’‘]/g, "'");
       const reads = may
         .filter((read) => isTheirs(read, said))
-        .map((read) => asSaid(read));
+        .map((read) => asPut(asSaid(read), said, text));
       const isEach = areAllSaid(reads, said);
       const meanings = reads.flatMap((read) => {
         const one = meaningOf(read, said, facts, reads.length === 1);
@@ -546,15 +625,17 @@ export async function readByModel(
     // A broken answer means something that can't be used, or leaves out an
     // hour, and the rules make more of it. "Nothing for the trip" is an answer.
     const isRead = meant.some((one) => one.may.length > 0 || one.isQuestion);
-    const { items: all } = output;
-    const isBroken = all.length ? all.some(({ may }) => may[0]) : isTimed;
+    const { items: given } = output;
+    const isBroken = given.length ? given.some(({ may }) => may[0]) : isTimed;
     if (!isRead && isBroken) return null;
     // "Jeans, I mean leggings" leaves no jeans to miss.
     const missed = leftOut(asCorrected(text), heard.filter(Boolean).join(" "));
-    return [
-      ...withWhatOneIs(meant),
+    const all = [
+      ...withAllOfIt(withWhatOneIs(meant), readTold(text, facts.around)),
       ...missed.map((said): Meant => ({ said, may: [] })),
     ];
+    const listed = withWhatIsNamed(all, text, facts.things);
+    return withNoneLeftOut(listed, text, facts.things);
   } catch (error) {
     // The kind of failure alone: the error itself carries the words.
     const { name, statusCode } = error as {

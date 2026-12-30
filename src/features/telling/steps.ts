@@ -11,6 +11,9 @@ import type { Reached } from "./meant";
 
 export type BagNamed = Pick<Bag, "id" | "name">;
 
+/** "Everything except my charger": shown too, so she sees that it stays out. */
+type AllBut = { items: PackingItem[]; without?: PackingItem[] };
+
 /**
  * Everything that telling can do, and nothing else. Each is one thing on the
  * list she looks over, and is saved by what saves it everywhere else: see
@@ -24,8 +27,8 @@ export type Step =
   | { do: "drop"; plan: Activity }
   | ThingToPack
   /** In the bag, or out of it again. */
-  | { do: "tick"; items: PackingItem[]; isPacked: boolean; bag?: BagNamed }
-  | { do: "place"; items: PackingItem[]; bag: BagNamed }
+  | ({ do: "tick"; isPacked: boolean; bag?: BagNamed } & AllBut)
+  | ({ do: "place"; bag: BagNamed } & AllBut)
   /** Another number of it. */
   | { do: "amount"; item: PackingItem; quantity: number }
   /** Not coming along. */

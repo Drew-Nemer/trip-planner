@@ -848,6 +848,42 @@
   }
 }
 
+/* The shade: whatever opens over the page darkens what is behind it, and always
+   by as much. A native dialog has a backdrop of its own. A menu has none, so
+   the page draws it, over everything but the menu; it catches no taps. On a
+   computer a menu is small beside the page, and a panel has its own place at
+   the side, so there the page stays light. The guide's notes shade by
+   themselves, and what only tells something, such as a notice, never does. */
+:root,
+::backdrop /* Before iOS 17.4 it inherits nothing. */ {
+  --shade: rgb(14 16 32 / 0.45);
+}
+@layer base {
+  dialog::backdrop {
+    background: var(--shade);
+  }
+}
+@media (width < 64rem) {
+  body:has(
+      > [data-radix-popper-content-wrapper]
+        > [data-state="open"]:not([data-own-shade])
+    )::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100lvh;
+    z-index: 45;
+    background: var(--shade);
+    pointer-events: none;
+  }
+  /* A menu inside a panel shades that panel, up to its edge. */
+  dialog [role="menu"] {
+    box-shadow:
+      var(--glass-shadow),
+      0 0 0 100vmax var(--shade);
+  }
+}
+
 /* A panel: a card that floats clear of the edges, over the page it belongs to.
    At the bottom of a phone, in the middle of a tablet, and under the right end
    of the bar on a computer, where the page stays in plain sight beside it. */
@@ -868,16 +904,9 @@ dialog.sheet > div > form:last-child > fieldset > [data-foot] {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
-dialog.sheet::backdrop {
-  background: rgb(214 226 233 / 0.55);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-}
 @media (width >= 64rem) {
   dialog.sheet::backdrop {
     background: rgb(14 16 32 / 0.06);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 
@@ -890,33 +919,9 @@ dialog.plan-panel {
   scrollbar-width: none;
   animation: plan-panel-in 180ms ease-out;
 }
-dialog.plan-panel::backdrop {
-  background: rgb(214 226 233 / 0.55);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-  /* The menu under the card stays as it is: its shape is cut out. */
-  mask-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 182 54' preserveAspectRatio='none'%3E%3Crect width='182' height='54' rx='21'/%3E%3C/svg%3E"),
-    linear-gradient(#000, #000);
-  mask-size:
-    var(--tab-bar-width, 182px) 54px,
-    auto;
-  mask-position:
-    50% calc(100% - var(--tab-bar-edge, 24px)),
-    0 0;
-  mask-repeat: no-repeat;
-  mask-composite: exclude;
-}
-@media (min-width: 48rem) {
-  dialog.plan-panel::backdrop {
-    mask: none;
-  }
-}
 @media (min-width: 64rem) {
   dialog.plan-panel::backdrop {
     background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 /* A panel at the right of a computer's screen would lie on the ends of the

@@ -27,6 +27,19 @@ export function looksWearing(
 }
 
 /**
+ * What is on the list for another reason than that a look wears it. Clothes
+ * picked for a dinner are not a packing list yet: toothbrush, underwear and
+ * charger are still to come.
+ */
+export function besidesLooks<Item extends Pick<PackingItem, "id">>(
+  items: Item[],
+  links: { items: Pick<Worn, "packing_item_id">[] },
+): Item[] {
+  const worn = new Set(links.items.map((link) => link.packing_item_id));
+  return items.filter(({ id }) => !worn.has(id));
+}
+
+/**
  * The looks in the order they are first worn, and the day of each that has
  * one: "Thu", or "Thu 7" on a trip that has two Thursdays.
  */

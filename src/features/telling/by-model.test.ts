@@ -628,4 +628,241 @@ describe("what a model likes to take wrong", () => {
       ),
     ).toEqual(["Aquarium, Sun, Mar 7"]);
   });
+
+  it("leaves out what is left out, however it comes back", async () => {
+    const text = "Everything is packed except my umbrella";
+    const all = { do: "packed", what: "everything" };
+    const umbrella = { what: "umbrella" };
+    const right = [
+      expect.stringMatching(/^Black boots, .*, Packed, without Umbrella$/),
+    ];
+    for (const items of [
+      [item(text, { do: "packed", what: "everything except my umbrella" })],
+      [item(text, all)],
+      [item(text, all, { ...umbrella, do: "unpack" })],
+      [item(text, { ...umbrella, do: "leave-home" }, all)],
+      [
+        item("Everything is packed", all),
+        item("except my umbrella", { ...umbrella, do: "unpack" }),
+      ],
+      [
+        item("Everything is packed", all),
+        item("umbrella", { ...umbrella, do: "pack" }),
+      ],
+    ]) {
+      expect(await rowsFor(text, ...items), JSON.stringify(items)).toEqual(
+        right,
+      );
+    }
+    const suitcase = { do: "pack", bag: "suitcase" };
+    expect(
+      await rowsFor(
+        "put everything in the suitcase except the umbrella and the red dress",
+        item("everything in the suitcase", { ...suitcase, what: "everything" }),
+        item("the umbrella and the red dress", {
+          ...suitcase,
+          what: "umbrella, red dress",
+        }),
+      ),
+    ).toEqual([
+      expect.stringMatching(
+        /, Goes in Blue suitcase, without Red dress and Umbrella$/,
+      ),
+    ]);
+  });
+
+  it("leaves out what is named beside it, however that comes back", async () => {
+    const umbrella = { what: "umbrella" };
+    const packed = { do: "packed", what: "everything" };
+    const text = "Everything is packed, only my umbrella is still drying";
+    const [whole, but] = text.split(", ");
+    for (const items of [
+      [item(text, packed)],
+      [item(whole, packed)],
+      [item(text, packed, { ...umbrella, do: "packed" })],
+      [item(whole, packed), item(but)],
+      [item(whole, packed), item(but, { ...umbrella, do: "pack" })],
+      [item(whole, packed), item(but, { ...umbrella, do: "unpack" })],
+      [
+        item(whole, packed),
+        item(but, { do: "todo", what: "dry the umbrella" }),
+      ],
+    ]) {
+      const [first, ...others] = await rowsFor(text, ...items);
+      expect(first, JSON.stringify(items)).toMatch(
+        /^Black boots, .*, Packed, without Umbrella$/,
+      );
+      expect(others.join()).not.toMatch(/Packed|at home/);
+    }
+    const goes = "Everything goes in the suitcase";
+    const into = { do: "pack", what: "everything", bag: "suitcase" };
+    for (const out of ["but leave the umbrella out", "I'll carry the umbrella"])
+      for (const items of [
+        [item(`${goes}, ${out}`, into)],
+        [item(goes, into), item(out, { ...umbrella, do: "leave-home" })],
+        [item(goes, into), item(out, { ...umbrella, do: "unpack" })],
+        [item(goes, into), item(out)],
+      ]) {
+        const [first] = await rowsFor(`${goes}, ${out}`, ...items);
+        expect(first, JSON.stringify(items)).toMatch(/, without Umbrella$/);
+      }
+    const rows = await rowsFor(
+      `${goes}, but leave the umbrella out`,
+      item(goes, into),
+      item("but leave the umbrella out", { ...umbrella, do: "leave-home" }),
+    );
+    expect(rows.slice(1)).toEqual(["? Left as it is."]);
+  });
+
+  it("puts the others beside the one thing that came back", async () => {
+    const said = "I haven't packed the umbrella yet, but everything else is";
+    const text = `${said} packed`;
+    const [first] = await rowsFor(
+      text,
+      item("I haven't packed the umbrella yet", {
+        do: "pack",
+        what: "umbrella",
+      }),
+    );
+    expect(first).toMatch(/^Black boots, .*, Packed$/);
+    expect(first).not.toContain("Umbrella");
+    for (const what of ["umbrella", "All packed", "Packing"]) {
+      expect(
+        await rowsFor(
+          "All packed except the umbrella",
+          item("All packed except the umbrella", { do: "packed", what }),
+        ),
+        what,
+      ).toEqual([
+        expect.stringMatching(/^Black boots, .*, Packed, without Umbrella$/),
+      ]);
+    }
+  });
+
+  it("misses what the model stopped before", async () => {
+    const said = "Mark everything packed, but I can't find my umbrella";
+    const all = { do: "packed", what: "everything" };
+    for (const words of ["Mark everything packed", said]) {
+      expect(await rowsFor(said, item(words, all)), words).toEqual([
+        expect.stringMatching(/, Packed, without Umbrella$/),
+        "? Left as it is.",
+      ]);
+    }
+  });
+
+  it("is not asked for what she only puts as a question", async () => {
+    const model = answering({
+      items: [
+        item("add mittens to the carry-on", {
+          do: "pack",
+          what: "mittens",
+          bag: "carry-on",
+        }),
+      ],
+    });
+    const meant = await readByModel(
+      "Can you add mittens to the carry-on?",
+      facts(),
+      model,
+    );
+    const sent = JSON.stringify(model.doGenerateCalls[0].prompt);
+    expect(sent).toContain("add mittens to the carry-on.");
+    expect(sent).not.toMatch(/can you add/i);
+    expect(workOut(meant ?? [], facts()).heard).toHaveLength(1);
+  });
+
+  it("never ticks what is named after an except", async () => {
+    const umbrella = { do: "packed", what: "umbrella" };
+    expect(
+      await rowsFor(
+        "Almost done packing except for the umbrella",
+        item("the umbrella", umbrella),
+      ),
+    ).toEqual(["? Not packed yet."]);
+    // Where all is packed but one, the model may keep only that one.
+    const [rest, ...more] = await rowsFor(
+      "I'm done packing except for the umbrella",
+      item("except for the umbrella", umbrella),
+    );
+    expect(rest).toContain("without Umbrella");
+    expect(more.join()).not.toMatch(/umbrella/i);
+  });
+
+  it("puts in a bag what goes there, and ticks it only when it is", async () => {
+    const umbrella = { do: "packed", what: "umbrella", bag: "carry-on" };
+    const goes = ["Umbrella, Goes in Carry-on"];
+    const isIn = ["Umbrella, Packed, in Carry-on"];
+    const rowOf = async (text: string, said = text) =>
+      (await rowsFor(text, item(said, umbrella))).slice(0, 1);
+    const said = "My umbrella goes in the carry-on";
+    expect(await rowOf(said)).toEqual(goes);
+    expect(await rowOf(said, "umbrella")).toEqual(goes);
+    expect(await rowOf("My umbrella should go in my carry-on")).toEqual(goes);
+    const both =
+      "The boots go in the suitcase and the umbrella in the carry-on";
+    expect(await rowOf(both, "the umbrella in the carry-on")).toEqual(goes);
+    for (const there of [
+      "The umbrella's in the carry-on",
+      "I've got my umbrella in the carry-on",
+      "My umbrella is already in the carry-on",
+    ]) {
+      expect(await rowOf(there), there).toEqual(isIn);
+    }
+    const mixed =
+      "The boots go in the suitcase and the umbrella is in the carry-on";
+    expect(await rowOf(mixed, "the umbrella is in the carry-on")).toEqual(isIn);
+  });
+
+  it("takes a number said with its thing for how many", async () => {
+    const said = "change the red dress to three";
+    const answers = ["three", "three red dresses"].map((newName) =>
+      rowsFor(said, item(said, { do: "restyle", what: "red dress", newName })),
+    );
+    const [plain, full] = await Promise.all(answers);
+    expect(plain).toEqual([expect.stringContaining("3")]);
+    expect(full).toEqual(plain);
+  });
+
+  it("makes two of two bags, and leaves neither out", async () => {
+    const said =
+      "I put the umbrella in the carry-on and the rest in the suitcase";
+    const rows = await rowsFor(
+      said,
+      item(
+        said,
+        { do: "packed", what: "umbrella", bag: "carry-on" },
+        { do: "packed", what: "rest", bag: "suitcase" },
+      ),
+    );
+    expect(rows).toEqual([
+      "Umbrella, Packed, in Carry-on",
+      expect.stringMatching(/^Black boots, .*, Packed, in Blue suitcase$/),
+    ]);
+    expect(rows[1]).not.toContain("Umbrella");
+  });
+
+  it("puts in a bag what is to go there, and ticks what is there", async () => {
+    const umbrella = { do: "packed", what: "umbrella", bag: "carry-on" };
+    const goes = ["Umbrella, Goes in Carry-on"];
+    const isIn = ["Umbrella, Packed, in Carry-on"];
+    const put = "put the umbrella in the carry-on";
+    expect(await rowsFor(put, item(put, umbrella))).toEqual(goes);
+    const words = "the umbrella in the carry-on";
+    expect(await rowsFor(put, item(words, umbrella))).toEqual(goes);
+    expect(await rowsFor(`I ${put}`, item(put, umbrella))).toEqual(isIn);
+    expect(await rowsFor(`I already ${put}`, item(words, umbrella))).toEqual(
+      isIn,
+    );
+  });
+
+  it("leaves at home what she takes back before it is packed", async () => {
+    const said = "no wait not the umbrella";
+    expect(
+      await rowsFor(said, item(said, { do: "unpack", what: "umbrella" })),
+    ).toEqual(["Umbrella, Stays at home"]);
+    const open = "I have not packed the umbrella yet";
+    expect(
+      await rowsFor(open, item(open, { do: "unpack", what: "umbrella" })),
+    ).toEqual(["? Not packed yet."]);
+  });
 });

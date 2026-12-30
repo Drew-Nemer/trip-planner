@@ -188,7 +188,7 @@ const TOGETHER: RegExp[] = [
     "i",
   ),
   new RegExp(
-    `\\b${PUTS}(?:pair|match|combine|style) ([^.;]+?) (?:with|and) ([^.;]+?)(?=$|[,.;]| (?:for|to|on)\\b)`,
+    `\\b${PUTS}(?:pair(?! of\\b)|match|combine|style) ([^.;]+?) (?:with|and) ([^.;]+?)(?=$|[,.;]| (?:for|to|on)\\b)`,
     "i",
   ),
   new RegExp(
@@ -228,7 +228,7 @@ const PLAN_FIRST =
 
 /** Somebody says what to do with them, which is heard elsewhere. */
 const SAID_OF_IT =
-  /\b(?:wear\w*|put|pair|match|combine|style|use|pick|choose|make|build|create|add|take|bring|pack\w*|leave|instead|look|outfit|together|i|we|i'm|we're)\b/i;
+  /\b(?:wear\w*|put|pair(?! of\b)|match|combine|style|use|pick|choose|make|build|create|add|take|bring|pack\w*|leave|instead|look|outfit|together|i|we|i'm|we're)\b/i;
 
 /**
  * "The long dress with silver heels and a clutch for dinner": each piece of it

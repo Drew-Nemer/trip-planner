@@ -10,14 +10,14 @@ dialog.panel.panel {
     var(--frame-bottom)
   );
 }
-dialog.panel.panel::backdrop {
-  background: rgb(14 16 32 / 0.16);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
 @media (width >= 40rem) {
   dialog.panel.panel {
     max-width: 23.125rem;
     --tray: 0rem;
+  }
+}
+@media (width >= 64rem) {
+  dialog.panel.panel::backdrop {
+    background: rgb(14 16 32 / 0.16);
   }
 }

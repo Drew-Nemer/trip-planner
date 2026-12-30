@@ -1,6 +1,8 @@
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { listActivities } from "@/features/itinerary/queries";
+import { getOutfitLinks } from "@/features/outfits/queries";
 import { forLeg, legOf } from "@/features/packing/leg";
+import { besidesLooks } from "@/features/packing/looks";
 import { listPackingItems } from "@/features/packing/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
@@ -23,11 +25,12 @@ export async function StillToSettle({
   spaceKey: string;
   tripId: string;
 }) {
-  const [trip, plans, stops, items, checks, now] = await Promise.all([
+  const [trip, plans, stops, items, links, checks, now] = await Promise.all([
     getTrip(spaceKey, tripId),
     listActivities(spaceKey, tripId),
     listStops(spaceKey, tripId),
     listPackingItems(spaceKey, tripId),
+    getOutfitLinks(spaceKey, tripId),
     getTripChecks(spaceKey, tripId),
     visitorNow(),
   ]);
@@ -42,7 +45,7 @@ export async function StillToSettle({
     spaceKey,
     tripId,
     plans,
-    listed: forLeg(items, legOf(trip)).length,
+    listed: besidesLooks(forLeg(items, legOf(trip)), links).length,
   });
   if (pack) points.push(pack);
   return (

@@ -4,17 +4,29 @@ import { parseQuickAdd, withCommas } from "@/features/packing/quick-add";
 import { guessBag } from "@/features/packing/room/where";
 import { nameKey } from "@/features/packing/words";
 import type { PackingItem, Person } from "@/lib/database.types";
+import {
+  type AllOfIt,
+  allOfIt,
+  andAllOfIt,
+  apartFrom,
+  bagItself,
+  isAllUnclear,
+  isTakenOut,
+  namedBeside,
+  STAYS_OUT,
+} from "./all-of-it";
 import { bagCalled, thingsCalled, thingsLike } from "./called";
-import { type Facts, MOST, row, soAlready, type Way, why } from "./facts";
+import {
+  type Facts,
+  MOST,
+  row,
+  soAlready,
+  type Way,
+  type Worked,
+  why,
+} from "./facts";
 import { amountsOf, moreIn } from "./how-many";
 import type { BagNamed, Heard, Step } from "./steps";
-
-const ALL =
-  /^(?:everything(?: else)?|all(?: of)?(?: (?:it|that|them|my (?:things|stuff|clothes)))?|my (?:things|stuff))$/i;
-/** What is left over once the others have their bag. */
-const REST =
-  /^(?:(?:everything|all) else|everything (?:that's |that is )?left(?: over)?|(?:all )?(?:of )?the (?:rest|others)(?: of (?:it|them|(?:(?:my|our|the) )?(?:things|stuff|clothes)))?|(?:all )?(?:of )?(?:my|our|the) other (?:things|stuff))$/i;
-const isAll = (things: string) => ALL.test(things) || REST.test(things);
 
 /** "Sam's jacket", "our toothpaste", "my boots", or just "boots". */
 function whoseIs(
@@ -83,15 +95,6 @@ export function meantThings(what: string, facts: Facts) {
   return { found, items: found.flatMap(({ items }) => items) };
 }
 
-/** Everything of hers that is not ticked yet, or that is. */
-function allOf(facts: Facts, isPacked: boolean): PackingItem[] {
-  const owner = facts.me ?? facts.who;
-  return facts.things.filter(
-    ({ packed, person_id }) =>
-      packed === isPacked && (owner === null || person_id === owner),
-  );
-}
-
 /** Which of several is meant is asked, with all of them as an answer too. */
 function whichOf(
   said: string,
@@ -105,64 +108,164 @@ function whichOf(
   return { said, may: [...items.map((item) => as([item])), as(items)] };
 }
 
-/**
- * "Put everything else in the suitcase" is what has no bag yet: the purse she
- * filled a minute ago stays as it is, and so does what she put in one just now.
- * Only where all of it has a bag, "everything" is all of it.
- */
-function allInto(bag: BagNamed, things: string, said: string, facts: Facts) {
-  const justNow = facts.soFar?.inBags ?? [];
-  const elsewhere = [...allOf(facts, false), ...allOf(facts, true)].filter(
-    ({ id, bag_id }) => bag_id !== bag.id && !justNow.includes(id),
-  );
-  const loose = elsewhere.filter(({ bag_id }) => bag_id === null);
-  if (loose.length > 0) return row(said, { do: "place", items: loose, bag });
-  if (elsewhere.length === 0) {
-    return soAlready(`All of it is in ${bag.name} already.`);
-  }
-  return REST.test(things)
-    ? soAlready("Everything is in a bag already.")
-    : row(said, { do: "place", items: elsewhere, bag });
-}
-
-/** "Everything in the suitcase is packed" is not the purse. */
-function allPacked(bag: BagNamed | null, said: string, facts: Facts) {
-  const open = allOf(facts, false);
-  const items = bag
-    ? open.filter(({ bag_id }) => bag_id === null || bag_id === bag.id)
-    : open;
-  if (items.length > 0) {
-    return row(said, {
-      do: "tick",
-      items,
-      isPacked: true,
-      ...(bag && { bag }),
-    });
-  }
-  return soAlready(
-    bag && open.length > 0
-      ? `All of ${bag.name} is packed already.`
-      : "Everything is packed already.",
-  );
-}
-
 const noSuchBag = (name: string) =>
   `This trip has no bag called “${name.trim()}” yet.`;
+
+/**
+ * "Put everything else in the suitcase" is what has no bag yet: the purse she
+ * filled a minute ago stays as it is. Only where all of it has a bag,
+ * "everything" is all of it.
+ */
+function allInto(bag: BagNamed, items: PackingItem[], { isRest }: AllOfIt) {
+  const elsewhere = items.filter(({ bag_id }) => bag_id !== bag.id);
+  const loose = elsewhere.filter(({ bag_id }) => bag_id === null);
+  if (loose.length > 0) return loose;
+  if (elsewhere.length === 0) {
+    return `All of it is in ${bag.name} already.`;
+  }
+  return isRest ? "Everything is in a bag already." : elsewhere;
+}
+
+/** "I put everything in the tote", and not that what is in there is packed. */
+const PUTS_IN = /\b(?:put|threw|stuck|tossed|into)\b/i;
+
+/** Of a bag that holds something, only that is packed, and not the purse. */
+function allPacked(
+  bag: BagNamed | null,
+  items: PackingItem[],
+  { isRest, isBag }: AllOfIt,
+  said: string,
+  { things }: Facts,
+) {
+  const open = items.filter(({ packed }) => !packed);
+  if (!bag) return open.length > 0 ? open : "Everything is packed already.";
+  const isInside = ({ bag_id }: PackingItem) => bag_id === bag.id;
+  const inside = open.filter(isInside);
+  const loose = open.filter(({ bag_id }) => bag_id === null);
+  if (isRest || PUTS_IN.test(said) || !things.some(isInside)) {
+    if (isBag) return `Nothing on your packing list is in ${bag.name} yet.`;
+    inside.push(...loose);
+  }
+  return inside.length > 0 ? inside : `All of ${bag.name} is packed already.`;
+}
+
+/** The things that "everything", "the rest" or "all in the tote" may mean. */
+function allMeant(
+  all: AllOfIt,
+  bag: BagNamed | null,
+  said: string,
+  facts: Facts,
+) {
+  const but = all.but ? named(all.but, facts) : [];
+  const apart = apartFrom(
+    but.map(({ name }) => name),
+    facts,
+  );
+  const beside = namedBeside(
+    { said, beside: facts.soFar?.beside ?? [] },
+    all,
+    facts,
+  );
+  const owner = facts.me ?? facts.who;
+  const items = facts.things.filter(
+    (item) =>
+      !apart.ids.has(item.id) &&
+      !beside.items.includes(item) &&
+      // In that bag, whoever it belongs to.
+      (owner === null ||
+        item.person_id === owner ||
+        // The shampoo they share goes into the suitcase as well.
+        (bag !== null && (item.person_id === null || item.bag_id === bag.id))),
+  );
+  const fresh = but.filter(({ name }) => apart.fresh.includes(name));
+  const [first = beside.unclear] = apart.unclear;
+  const unclear = all.but && but.length === 0 ? all.but : first;
+  // "The rest" says by itself that the others are no part of it.
+  const without = facts.things.filter(
+    (item) =>
+      apart.ids.has(item.id) || (!all.isRest && beside.items.includes(item)),
+  );
+  return { items, ...(without.length > 0 && { without }), fresh, unclear };
+}
+
+/** Everything at once, without what she leaves out. */
+function allAtOnce(
+  all: AllOfIt,
+  isPacked: boolean,
+  said: string,
+  facts: Facts,
+): Worked {
+  const bag = bagCalled(all.bag, facts.bags);
+  if (all.bag && !bag) return why(noSuchBag(all.bag));
+  if (!bag && !isPacked) return why("");
+  const { items, without, fresh, unclear } = allMeant(all, bag, said, facts);
+  if (unclear) return why(staysOut(unclear));
+  const found =
+    bag && !isPacked
+      ? allInto(bag, items, all)
+      : allPacked(bag, items, all, said, facts);
+  if (typeof found === "string") return soAlready(found);
+  const these = { items: found, ...(without && { without }) };
+  const step: Step =
+    bag && !isPacked
+      ? { do: "place", ...these, bag }
+      : { do: "tick", ...these, isPacked: true, ...(bag && { bag }) };
+  // "Everything except my charger", and no charger is on the list: it is now.
+  const missing = fresh.map((thing): Heard => {
+    const who = ownerOf(thing, facts) ?? null;
+    const { name, quantity } = thing;
+    const its = guessBag(name, null, facts.bags, who);
+    const isNew = { isPacked: false, isGot: false };
+    return {
+      said: thing.said,
+      may: [{ do: "pack", name, quantity, who, bag: its, ...isNew }],
+    };
+  });
+  return { rows: [{ said, may: [step] }, ...missing] };
+}
+
+const staysOut = (words: string) =>
+  `“${words}” isn’t on your packing list, so it isn’t clear what stays out. Say it by its name there.`;
+
+const UNCLEAR =
+  "It isn’t clear what stays out. Say it as “everything except” and its name.";
 
 export const pack: Way<"pack"> = (
   { things, bag: into, isPacked = false },
   said,
   facts,
+  before,
 ) => {
   const { bags } = facts;
   const inBag = bagCalled(into, bags);
   const noBag = !inBag && into?.trim();
-  const what = things.trim();
-  if (isAll(what)) {
-    if (isPacked) return allPacked(inBag ?? null, said, facts);
-    if (!inBag) return why(into ? noSuchBag(into) : "");
-    return allInto(inBag, what, said, facts);
+  const all =
+    (isPacked && bagItself(things, into, facts)) || allOfIt(things, into);
+  if (all) return allAtOnce(all, isPacked, said, facts);
+  const [first, others] = andAllOfIt(things) ?? [];
+  if (first && others) {
+    const of = { do: "pack", isPacked, ...(into && { bag: into }) } as const;
+    const beside = [
+      ...(facts.soFar?.beside ?? []),
+      { words: first, isRead: true },
+    ];
+    const soFar = { told: [], plan: null, ...facts.soFar, beside };
+    // "And everything" after the boots is everything else.
+    const both = [
+      pack({ ...of, things: first }, first, facts, before),
+      pack(
+        { ...of, things: "everything else" },
+        "everything else",
+        { ...facts, soFar },
+        [],
+      ),
+    ];
+    const rows = both.flatMap((one) => ("rows" in one ? one.rows : []));
+    return rows.length > 0 ? { rows } : both[1];
   }
+  if (isAllUnclear(things)) return why(UNCLEAR);
+  const isAsWell = facts.soFar?.hasAll && (isPacked || into);
+  if (isAsWell && isTakenOut(things, said)) return asItIs;
   const rows: Heard[] = [];
   const there: string[] = [];
   for (const thing of named(things, facts)) {
@@ -196,7 +299,9 @@ export const pack: Way<"pack"> = (
       );
       const same = named.filter(({ person_id }) => person_id === owner);
       if (!inBag) {
-        if (same.length > 0) there.push(same[0].name);
+        // A shampoo they share is on the list as well.
+        const [is] = [...same, ...named.filter((one) => !one.person_id)];
+        if (is) there.push(is.name);
         else rows.push({ said: thing.said, may: [make()] });
         continue;
       }
@@ -251,17 +356,37 @@ export const pack: Way<"pack"> = (
 };
 
 /** "Take the scarf out", and not "I haven't packed the scarf yet". */
+const OUT_OF = /\b(?:out|off) of (?:my|the|our) ([^.,;!?]+)/i;
+const NOT_THIS = /^(?!.*\bpack).*\bnot (?:the|my|our|that|those) \w/i;
 const TAKES_OUT = /\b(?:tak(?:e|ing)|took|get|pull) .+ (?:out|off)\b/i;
 
 export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
-  if (isAll(things.trim())) {
-    const items = allOf(facts, true);
-    return items.length > 0
-      ? row(said, { do: "tick", items, isPacked: false })
-      : soAlready("Nothing is packed yet.");
+  const [, from] = said.match(OUT_OF) ?? [];
+  const all = bagItself(things, undefined, facts) ?? allOfIt(things, from);
+  if (all) {
+    const bag = bagCalled(all.bag, facts.bags);
+    if (all.bag && !bag) return why(noSuchBag(all.bag));
+    const { items, without, unclear } = allMeant(all, bag, said, facts);
+    if (unclear) return why(staysOut(unclear));
+    const packed = items.filter(
+      (item) => item.packed && (!bag || item.bag_id === bag.id),
+    );
+    return packed.length > 0
+      ? row(said, {
+          do: "tick",
+          items: packed,
+          isPacked: false,
+          ...(without && { without }),
+        })
+      : soAlready(
+          bag
+            ? `Nothing in ${bag.name} is packed yet.`
+            : "Nothing is packed yet.",
+        );
   }
   const { found, items } = meantThings(things, facts);
   if (items.length === 0) return notListed(things);
+  if (facts.soFar?.hasAll && STAYS_OUT.test(said)) return asItIs;
   const rows = found.flatMap(({ thing, items: some }) => {
     const packed = some.filter((item) => item.packed);
     return packed.length > 0
@@ -273,8 +398,8 @@ export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
       : [];
   });
   if (rows.length > 0) return { rows };
-  // Out of a bag it was never in: off the list, then.
-  return TAKES_OUT.test(said)
+  // Out of a bag it was never in: off the list, then. So is "no, not the wig".
+  return TAKES_OUT.test(said) || NOT_THIS.test(said)
     ? row(said, { do: "leave", items })
     : soAlready("Not packed yet.");
 };
@@ -284,9 +409,14 @@ const notListed = (what: string) =>
     `Nothing on your packing list is called “${what.replace(/^(?:the|my|our)\s+/i, "")}”.`,
   );
 
-export const leave: Way<"leave"> = (meaning, _said, facts) => {
+/** "Everything in the suitcase, but leave the scarf out." */
+export const asItIs = soAlready("Left as it is.");
+
+export const leave: Way<"leave"> = (meaning, said, facts) => {
   // "Not taking the scarf or the gloves" is both of them.
-  const things = meaning.things.replace(/\s+(?:or|nor)\s+/gi, " and ");
+  const things = meaning.things
+    .replace(/\s+(?:or|nor)\s+/gi, " and ")
+    .replace(/,? though$/i, "");
   const { found, items } = meantThings(things, facts);
   if (items.length === 0) {
     const gone = named(things, facts).flatMap(({ name }) =>
@@ -296,6 +426,7 @@ export const leave: Way<"leave"> = (meaning, _said, facts) => {
       ? soAlready("Staying at home already.")
       : notListed(things);
   }
+  if (facts.soFar?.hasAll && STAYS_OUT.test(said)) return asItIs;
   const rows = found.flatMap(({ thing, items: some }) =>
     some.length > 0
       ? whichOf(thing.said, some, (these) => ({ do: "leave", items: these }))

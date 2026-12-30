@@ -7,8 +7,10 @@ import { toMinutes } from "@/features/itinerary/slots";
 import { nameKey } from "@/features/packing/words";
 import { readTodo } from "@/features/todos/read-todo";
 import type { Activity } from "@/lib/database.types";
+import { allOfIt, isAllOfIt, isLeftOut } from "./all-of-it";
 import { plansCalled } from "./called";
 import {
+  type Beside,
   capital,
   type Facts,
   type Of,
@@ -22,7 +24,7 @@ import type { Heard, Step, Told, Unread } from "./steps";
 import { byWearer, wear } from "./told-looks";
 import { restyle } from "./told-pieces";
 import { book, change, drop, plan } from "./told-plans";
-import { get, leave, pack, unpack } from "./told-things";
+import { asItIs, get, leave, pack, unpack } from "./told-things";
 
 /** "We're here" long before a plan starts is not about that plan. */
 const EARLY = 90;
@@ -179,16 +181,37 @@ function withoutThese(things: string, heard: Heard[]): Heard[] | null {
     : null;
 }
 
-/** The things she gave a bag before, in the same breath. */
-const justInBags = (heard: Heard[]) =>
-  heard.flatMap(({ may }) =>
-    may.flatMap((step) =>
-      step.do === "place" || (step.do === "tick" && step.bag)
-        ? step.items.map(({ id }) => id)
-        : [],
-    ),
-  );
-
+/** What is to be bought or done with a thing first: it isn't packed yet. */
+const DOES_FIRST =
+  /^(?:buy|get|grab|find|pack|add|bring|wash|dry|charge|iron|clean)\b/i;
+/** What one part says of things, for "everything" in another part. */
+function besideAll({ said, may, isQuestion }: Meant, facts: Facts): Beside[] {
+  if (isQuestion) return [];
+  if (may.length === 0) return [{ words: said, isRead: false }];
+  return may.flatMap((one): Beside[] => {
+    switch (one.do) {
+      case "pack":
+      case "unpack":
+      case "leave":
+      case "get":
+        return allOfIt(one.things, one.do === "pack" ? one.bag : undefined)
+          ? []
+          : [{ words: `${one.things}, ${said}`, isRead: true }];
+      case "todo":
+        return [{ words: `${one.line}, ${said}`, isRead: true }];
+      case "drop":
+        return [{ words: one.what, isRead: true }];
+      case "wear":
+        return [{ words: `${one.things ?? ""}`, isRead: true }];
+      case "plan":
+        return DOES_FIRST.test(one.line) || isLeftOut(said, facts)
+          ? [{ words: one.line, isRead: true }]
+          : [];
+      default:
+        return [];
+    }
+  });
+}
 /** Everything she said, held against the trip, in the order she said it. */
 export function workOut(told: Meant[], facts: Facts): Told {
   const heard: Heard[] = [];
@@ -196,7 +219,8 @@ export function workOut(told: Meant[], facts: Facts): Told {
   let before: Heard[] = [];
   let plan: SoFar["plan"] = null;
   const all = told.flatMap((one) => byWearer(one, facts));
-  for (const { said, may, isQuestion } of all) {
+  const hasAll = all.some(isAllOfIt);
+  for (const [at, { said, may, isQuestion }] of all.entries()) {
     if (isQuestion) {
       rest.push({
         said,
@@ -226,11 +250,20 @@ export function workOut(told: Meant[], facts: Facts): Told {
     );
     const known: Facts = {
       ...facts,
-      soFar: { told, plan, inBags: justInBags(heard) },
+      soFar: {
+        told,
+        plan,
+        beside: all.toSpliced(at, 1).flatMap((one) => besideAll(one, facts)),
+        hasAll,
+      },
     };
     const worked: Worked[] = may.map((meaning) =>
       work(meaning, said, known, before),
     );
+    // "Only the scarf is still wet", beside "everything": it stays as it is.
+    if (may.length === 0 && hasAll && isLeftOut(said, facts)) {
+      worked.push(asItIs);
+    }
     const done = worked.flatMap((one) => ("rows" in one ? one : []));
     if (done.length === 0) {
       const [no] = worked.flatMap((one) => ("why" in one ? one : []));
