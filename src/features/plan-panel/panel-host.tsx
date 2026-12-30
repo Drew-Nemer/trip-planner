@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
+import { useKeysFirst } from "@/components/use-keys-first";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { LooksHere } from "@/features/outfits/pick-look/looks-here";
 import { pageLeft, planToReopen } from "./come-back";
@@ -93,6 +94,32 @@ function planUnder(x: number, y: number): string | null {
   return under?.dataset.openPlan ?? null;
 }
 
+/** How far beside a plan a finger still means it. */
+const MISSED_BY = 14;
+
+/**
+ * The plan a finger missed by a little, where a tap on the ground around it
+ * does something else, such as adding a plan at that hour. A mouse is exact.
+ */
+export function planNear(event: MouseEvent): string | null {
+  const { clientX: x, clientY: y } = event;
+  if ((event as PointerEvent).pointerType !== "touch") return null;
+  let near: { id: string; by: number } | null = null;
+  for (const element of document.querySelectorAll<HTMLElement>(
+    "[data-open-plan]",
+  )) {
+    const box = element.getBoundingClientRect();
+    if (box.width === 0) continue;
+    const by = Math.hypot(
+      Math.max(box.left - x, 0, x - box.right),
+      Math.max(box.top - y, 0, y - box.bottom),
+    );
+    const id = element.dataset.openPlan;
+    if (id && by <= (near?.by ?? MISSED_BY)) near = { id, by };
+  }
+  return near?.id ?? null;
+}
+
 /** Holds the page's one plan panel. See `PlanPanels`, which fills it. */
 export function PanelHost({
   plans,
@@ -118,6 +145,7 @@ export function PanelHost({
   const plan =
     opened && plans.find(({ activity }) => activity.id === opened.id);
   const dialog = useModal(Boolean(plan));
+  const keys = useKeysFirst();
   useGoOn("plan-", (part) => {
     const { planId, view } = whereTyped(part);
     if (!plans.some(({ activity }) => activity.id === planId)) return null;
@@ -165,9 +193,10 @@ export function PanelHost({
               closed();
               setOpened(null);
             }}
+            onPointerDownCapture={keys.look}
             onClick={async (event) => {
               // A click on the dialog element itself is a click on the backdrop.
-              if (event.target !== dialog.current) return;
+              if (event.target !== dialog.current || keys.wereUp()) return;
               const other = planUnder(event.clientX, event.clientY);
               if (!other) close();
               else if (await leave()) open(other);

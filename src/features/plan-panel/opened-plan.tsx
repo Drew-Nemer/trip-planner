@@ -38,7 +38,7 @@ import {
 } from "@/features/itinerary/change-plan";
 import { isTimeIn, planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
-import { mapLink } from "@/features/itinerary/maps";
+import { directionsLink } from "@/features/itinerary/maps";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
@@ -76,7 +76,7 @@ import {
   WhoPart,
 } from "./edit-side";
 import { LooksPart } from "./looks-part";
-import { Pen, WIDE, WideButton } from "./parts";
+import { EditRow, Go, inTwoLines, Pen, WIDE, WideButton } from "./parts";
 import { PeopleIn } from "./people-in";
 import { PlacePart } from "./place-part";
 import { placedBeside, placelessOf } from "./placeless";
@@ -419,6 +419,7 @@ function Front({
   const along = skipped || maybe ? null : howFar(activity, stops, now);
   const words = ticketWords(activity, settled, now && stampOf(now));
   const isStay = activity.category === "lodging";
+  const [place, address] = inTwoLines(activity.location ?? "");
   const movable = trip.days.length > 1;
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
@@ -671,22 +672,24 @@ function Front({
           />
         )}
         {!isStay && activity.location && plan.findOnMap && !hasMap(plan) && (
-          <a
-            href={mapLink(plan.findOnMap)}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`Open ${activity.location} in Maps`}
-            className="as-typed mt-1.5 flex min-h-11 items-center gap-2.5 text-[15px] leading-[20px] font-semibold"
-          >
-            <MapPin
-              className="size-[21px] shrink-0 text-[#302c7c]"
-              strokeWidth={2}
-              aria-hidden
+          // The address is there to change. Only "Directions" leaves the app.
+          <ul className="mt-1.5">
+            <EditRow
+              first
+              icon={MapPin}
+              title={place}
+              detail={address}
+              aside={
+                <Go
+                  href={directionsLink(null, plan.findOnMap)}
+                  label={`Directions to ${activity.title}`}
+                >
+                  Directions
+                </Go>
+              }
+              onOpen={() => onView("place")}
             />
-            <span className="line-clamp-2 min-w-0 break-words underline decoration-[#302c7c]/35 underline-offset-4">
-              {activity.location}
-            </span>
-          </a>
+          </ul>
         )}
         {!isStay &&
           !activity.location &&
