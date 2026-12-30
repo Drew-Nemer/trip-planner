@@ -929,7 +929,15 @@ export const PACKING_KINDS: PackingKind[] = [
     key: "nails",
     label: "Nails",
     offer: ["Nail polish", "Nail file", "Nail clippers"],
-    words: ["nail", "nail polish", "cuticle", "emery board", "press-on"],
+    words: [
+      "nail",
+      "nail polish",
+      "nail polish remover",
+      "polish remover",
+      "cuticle",
+      "emery board",
+      "press-on",
+    ],
   },
   {
     category: "beauty",

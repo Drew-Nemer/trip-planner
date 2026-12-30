@@ -30,7 +30,7 @@ export const ARTICLE =
 
 /** What people say on the way to the thing itself. */
 const FILLER =
-  /^(?:um+|uh+|er+|oh|ok(?:ay)?|so|also|and|then|maybe|probably|let['’]s see|please|like(?=\s+(?:an?|my|some|\d|one|two|three|four|five|six)\b))[\s,]+(?=\S)/i;
+  /^(?:um+|uh+|er+|oh|ok(?:ay)?|so|also|and|then|maybe|probably|let['’]s see|please|(?:oh )?(?:no,? )?wait|actually|i mean(?:t)?|scratch that|like(?=\s+(?:an?|my|some|\d|one|two|three|four|five|six)\b))[\s,]+(?=\S)/i;
 const TALK =
   "need|needs|want|wanna|have|had|got|gotta|going|gonna|would|will|should|must|might|could|can|also|still|really|just|definitely|probably|am|are|like|think|to|be|i|we|bring|bringing|pack|packing|take|taking|add|get|grab|buy|wear|wearing";
 const OPENERS = [
@@ -489,6 +489,9 @@ function afterMany(words: string[]): string[][] {
   return [words];
 }
 
+/** "Okay, so, boots": somebody getting to the thing, with a pause after it. */
+const ON_THE_WAY =
+  /(^|[,;\n])\s*(?:um+|uh+|oh|ok(?:ay)?|so|also|and|then|well|yeah|yes|maybe|please|(?:oh )?(?:no,? )?wait|actually|i mean|scratch that|let['’]s see)\.*\s*(?=[,;]\s*\S)/gi;
 /** "Cover up, oh and hand warmers": somebody thinking of the next one. */
 const NEXT_ONE =
   /\s+(?:oh|um+|uh+)(?:\s+(?:and|also|yeah|yes|wait))*\s+(?=\S)|\s+(?:and also|and then|and oh|and maybe|oh and)\s+(?=\S)/gi;
@@ -508,7 +511,7 @@ const atStops = (line: string) =>
  * also need" starts one, and so does the end of something the list knows.
  */
 export function partSpoken(line: string): string {
-  return atStops(line.replace(NEXT_ONE, ", "))
+  return atStops(line.replace(ON_THE_WAY, "$1").replace(NEXT_ONE, ", "))
     .split(/([,;\n]+)/)
     .map((piece, index) => (index % 2 ? piece : partPiece(piece)))
     .join("");
