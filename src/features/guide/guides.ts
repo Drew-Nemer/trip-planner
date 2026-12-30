@@ -49,12 +49,14 @@ export const MARKERS = [
   "plan-move",
   /** How far it is to bed, at the end of a day. */
   "plan-back",
-  /** The view button at the top of Trip: Path, Calendar, Map and Bookings. */
+  /** The view button at the top of Trip, on a phone the view's own name: Path, Calendar, Map and Bookings. */
   "plan-view",
   /** The two magnifiers beside them, or at the bottom of a phone. */
   "plan-zoom",
   /** The strip of little pictures under the path: the trip in order. */
   "path-strip",
+  /** The number of things still to settle, while there are any. */
+  "to-settle",
   /** The first ticket on Bookings. */
   "booking-ticket",
   /** "Paste a confirmation" there, under the tickets. */
@@ -246,9 +248,15 @@ export const HOW_TOS: Guide[] = [
   {
     id: "not-booked",
     title: "Finish a plan later",
-    summary: "What the ticket with a question mark means",
+    summary: "The red number, and the ticket with a question mark",
     group: "trip",
     steps: [
+      {
+        target: "to-settle",
+        area: "trip",
+        title: "The red number: still to settle",
+        body: "It counts what your trip still needs before you leave, like a bed, a way home, a booking, or packing. Tap it, then tap one to sort it out.",
+      },
       {
         area: "trip",
         title: "A ticket with a question mark?",
@@ -481,8 +489,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-view",
         area: "trip",
-        title: "Tap here and pick a picture",
-        body: "Path strings your plans along a trail, Calendar lines them up by the hour, Map shows where they are, and Bookings has your tickets.",
+        title: "Tap here and pick one",
+        body: "Path is a trail, Calendar goes by the hour, Map shows where, Bookings has your tickets. On a phone, a swipe sideways goes between Path and Calendar.",
       },
       {
         target: "plan-zoom",
@@ -506,7 +514,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-zoom",
         area: "path",
-        title: "Come closer with the plus",
+        title: "Tap a day’s sign, or the plus",
         body: "Each day is a scene of its own. Swipe sideways for the next one, or tap its name at the top.",
       },
       {
@@ -531,7 +539,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "path",
         title: "Step back with the minus",
-        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+        body: "The whole trip is one road then. The day named at its far end takes you on. Tap a building and you walk there, and its plan opens.",
       },
       {
         target: "path-strip",
@@ -1061,7 +1069,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "help",
         title: "Open your trips page in Safari",
-        body: "In a trip, tap the title at the top, then All trips. Save that page, so the icon always opens on your trips.",
+        body: "In a trip, tap the title at the top, then All trips, the first line. Save that page, so the icon always opens on your trips.",
       },
       {
         title: "Tap Share",

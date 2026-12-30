@@ -3,13 +3,15 @@
 import { ZoomIn, ZoomOut } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import { type ReactNode, Suspense } from "react";
+import { type ReactNode, Suspense, useState } from "react";
+import { CalendarShape } from "@/features/schedule/calendar-loading";
 import {
   type KindChoice,
   ViewButton,
   ViewKinds,
 } from "@/features/schedule/view-button";
 import { ViewPicture } from "@/features/schedule/view-pictures";
+import { PathShape } from "@/features/support/path-shape";
 import { daysBetween } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -21,12 +23,14 @@ import { KeepBookings, KeepPlace, pickLook, useTripPlace } from "./trip-place";
 import {
   type Days,
   type Look,
+  nearestLevel,
   type TripSpan,
   tripHref,
   VIEWS,
   type View,
   zoomed,
 } from "./trip-views";
+import { ViewSwipe } from "./view-swipe";
 
 const PAGES: Record<View, StaticImageData> = {
   path,
@@ -35,9 +39,15 @@ const PAGES: Record<View, StaticImageData> = {
   bookings,
 };
 
+/** The two that lie side by side on a phone, from left to right. */
+const SWIPED = ["path", "calendar"] as const;
+const isSwiped = (view: View | undefined): view is (typeof SWIPED)[number] =>
+  SWIPED.some((one) => one === view);
+
 /**
  * The view button of Trip: Path, Calendar, Map and Bookings, and under them
- * what else the one you are in can change.
+ * what else the one you are in can change. With `swipes`, a finger on the page
+ * goes from Path to Calendar and back as well.
  */
 export function TripTools({
   spaceKey,
@@ -45,6 +55,7 @@ export function TripTools({
   look,
   days = "all",
   kinds,
+  swipes = false,
   children,
 }: {
   spaceKey: string;
@@ -55,6 +66,8 @@ export function TripTools({
   days?: Days;
   /** The kinds of plan it can be narrowed to; the first shows everything. */
   kinds?: { current: string; choices: KindChoice[] };
+  /** Not for a page where a swipe already does something, as turn the day. */
+  swipes?: boolean;
   /** What else this look can change: `ViewLayer` lines. */
   children?: ReactNode;
 }) {
@@ -68,8 +81,33 @@ export function TripTools({
     look === "bookings"
       ? undefined
       : kinds?.choices.slice(1).find(({ value }) => value === kinds.current);
+  // While a finger brings the other one, the strip already names it.
+  const [isOver, setIsOver] = useState(false);
+  const beside =
+    swipes && isSwiped(look)
+      ? look === "path"
+        ? "calendar"
+        : "path"
+      : undefined;
+  const besideDays = beside && nearestLevel(beside, place?.days ?? days);
+  const shown = (isOver && beside) || look;
   return (
     <>
+      {beside && (
+        <ViewSwipe
+          way={beside === "calendar" ? "left" : "right"}
+          href={hrefOf(beside)}
+          shape={
+            beside === "path" ? (
+              <PathShape days={besideDays} />
+            ) : (
+              <CalendarShape days={besideDays} />
+            )
+          }
+          onTurn={() => pickLook(beside)}
+          onOver={setIsOver}
+        />
+      )}
       {look === "bookings" && <KeepBookings tripId={tripId} />}
       {look && look !== "bookings" && (
         <Suspense fallback={null}>
@@ -78,8 +116,13 @@ export function TripTools({
       )}
       <ViewButton
         tour="plan-view"
-        current={look}
+        current={shown}
         only={only}
+        dots={
+          swipes && isSwiped(shown)
+            ? { at: SWIPED.indexOf(shown), of: SWIPED.length }
+            : undefined
+        }
         choices={(Object.keys(VIEWS) as View[]).map((view) => ({
           value: view,
           label: VIEWS[view].label,

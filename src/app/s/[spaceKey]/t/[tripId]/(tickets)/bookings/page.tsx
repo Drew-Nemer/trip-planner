@@ -18,6 +18,7 @@ import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { TripTools } from "@/features/navigation/trip-tools";
+import { StillToSettle } from "@/features/next-step/still-to-settle";
 import { listPhotos } from "@/features/photos/store";
 import { landOn, landsOf, sceneOfWhole } from "@/features/pictures/lands";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
@@ -97,15 +98,14 @@ export default async function BookingsPage({
 
   const everything = routes.bookings(spaceKey, tripId);
   return (
-    <>
+    <PlanPanels spaceKey={spaceKey} tripId={tripId}>
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
-        title="Bookings"
         only={
           only ? { label: `${labelOf(only)} only`, all: everything } : undefined
         }
-        tools={
+        view={
           <TripTools
             spaceKey={spaceKey}
             tripId={tripId}
@@ -134,28 +134,27 @@ export default async function BookingsPage({
             }}
           />
         }
+        notice={<StillToSettle spaceKey={spaceKey} tripId={tripId} />}
         add={<AddAnything page="trip" />}
       />
       <div aria-hidden className="pointer-events-none fixed inset-0">
         <SceneryPicture scene={scene} />
         <div className="absolute inset-0 bg-linear-to-r from-white/75 via-white/40 to-white/20" />
       </div>
-      <PlanPanels spaceKey={spaceKey} tripId={tripId}>
-        <section
-          aria-label="Bookings"
-          className="relative flex-1 pt-[calc(var(--frame-top)+0.75rem)] pr-2.5 pb-[calc(var(--frame-bottom)+2rem)] pl-3.25 md:pt-[calc(var(--frame-top)+1.25rem)] md:pr-9 md:pl-9"
-        >
-          <BookingsList
-            spaceKey={spaceKey}
-            tripId={tripId}
-            tickets={tickets}
-            gaps={gaps}
-            only={only}
-            everything={everything}
-            nowOnServer={now}
-          />
-        </section>
-      </PlanPanels>
-    </>
+      <section
+        aria-label="Bookings"
+        className="relative flex-1 pt-[calc(var(--frame-top)+0.75rem)] pr-2.5 pb-[calc(var(--frame-bottom)+2rem)] pl-3.25 md:pt-[calc(var(--frame-top)+1.25rem)] md:pr-9 md:pl-9"
+      >
+        <BookingsList
+          spaceKey={spaceKey}
+          tripId={tripId}
+          tickets={tickets}
+          gaps={gaps}
+          only={only}
+          everything={everything}
+          nowOnServer={now}
+        />
+      </section>
+    </PlanPanels>
   );
 }

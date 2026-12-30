@@ -187,11 +187,7 @@ export function DaySky({
           </span>
         </h2>
         {above && (
-          <div
-            className={`${LIST_WIDTH} z-2 px-2.5 pt-1 pb-2.5 has-[>:empty]:hidden`}
-          >
-            {above}
-          </div>
+          <div className={`${LIST_WIDTH} z-2 px-2.5 pt-1 pb-2.5`}>{above}</div>
         )}
       </header>
       <ol>

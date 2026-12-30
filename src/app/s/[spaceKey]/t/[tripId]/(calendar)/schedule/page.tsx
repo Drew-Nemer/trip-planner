@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { TripTools } from "@/features/navigation/trip-tools";
 import { readDay, readDays } from "@/features/navigation/trip-views";
+import { StillToSettle } from "@/features/next-step/still-to-settle";
 import { OpenAsked } from "@/features/plan-panel/open-asked";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { TripCalendar } from "@/features/schedule/trip-calendar";
@@ -53,10 +54,12 @@ export default async function SchedulePage({
             tripId={tripId}
             look="calendar"
             days="all"
+            swipes
           >
             <OutfitsLayer on={withLooks} href={flipped} />
           </TripTools>
         }
+        notice={<StillToSettle spaceKey={spaceKey} tripId={tripId} />}
         add={<AddAnything page="trip" day={day} />}
       />
     </PlanPanels>

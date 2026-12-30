@@ -45,7 +45,9 @@ export async function TitleBar({
   days,
   one,
   tools,
+  view,
   zoom,
+  notice,
   add,
 }: {
   spaceKey: string;
@@ -67,8 +69,12 @@ export async function TitleBar({
   one?: OneOf;
   /** How to look at the page: `TripTools`, or the page's View button. */
   tools?: ReactNode;
+  /** `TripTools` on one of the trip's own views, in place of `tools`. */
+  view?: ReactNode;
   /** For a look at the trip: how many days it shows now. */
   zoom?: { look: Look; days: Days };
+  /** What is still to settle, as one small button. */
+  notice?: ReactNode;
   /** An `AddButton` that names what it adds here. */
   add?: ReactNode;
 }) {
@@ -140,7 +146,9 @@ export async function TitleBar({
       isBesideShort={Boolean(whose)}
       only={only}
       tools={tools}
+      view={view}
       zoom={zoom && { spaceKey, trip, ...zoom }}
+      notice={notice}
       add={add}
     />
   );

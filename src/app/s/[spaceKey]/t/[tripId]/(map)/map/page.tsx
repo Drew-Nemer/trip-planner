@@ -3,6 +3,7 @@ import { getShownTimings } from "@/features/itinerary/shown-timings";
 import { loadTravellers, shapesFor, sunOver } from "@/features/map/load-map";
 import { TripMap } from "@/features/map/trip-map";
 import { tripMenu } from "@/features/navigation/queries";
+import { StillToSettle } from "@/features/next-step/still-to-settle";
 import { PlanPanels } from "@/features/plan-panel/plan-panels";
 import { getTrip } from "@/features/trips/queries";
 import { visitorNow } from "@/lib/visitor-clock";
@@ -42,6 +43,7 @@ async function OnMap({ params, searchParams }: Props) {
       spaceKey={spaceKey}
       trip={trip}
       menu={menu}
+      notice={<StillToSettle spaceKey={spaceKey} tripId={tripId} />}
       travellers={travellers}
       looks={looks}
       roads={roads}

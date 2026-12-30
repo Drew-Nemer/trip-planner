@@ -31,7 +31,7 @@ export function FirstPlan({
 }) {
   const look = Object.values(looks).find(({ pieces }) => pieces.length > 0);
   return (
-    <div className={styles.page}>
+    <div data-view-page="" className={styles.page}>
       <SceneryPicture key={scene} scene={scene} />
       <div aria-hidden className={styles.veil} />
       <div className={styles.words}>

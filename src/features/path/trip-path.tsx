@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ArrowUp, ChevronRight, Plus } from "lucide-react";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -239,9 +239,12 @@ export function TripPath({
   plans,
   timings,
   said,
+  onDay,
 }: {
   /** The day to open on, if someone asked for one. */
   asked: string | undefined;
+  /** For a tap on the sign at the start of a day. */
+  onDay: (day: string) => void;
   /** `plans` are the ones the first of the walkers goes to. */
   trip: DayFacts["trip"] & { id: string };
   plans: DayFacts["plans"];
@@ -650,13 +653,12 @@ export function TripPath({
     });
   }, [walkers, placeOf]);
 
-  /** How far to scroll for a stop: its row in sight, and what is ahead. */
-  const topOf = useCallback(
-    (at: number) => {
+  /** How far to scroll for a place on the road: its row, and what is ahead. */
+  const topAt = useCallback(
+    (y: number) => {
       // The row before theirs is in front, where there is room for it, and
       // what comes next is ahead.
       const before = foot - size.horizon > size.route.gap * 2.4 ? 1 : 0;
-      const { y } = onRoad(route, alongAt(route, at));
       const row = route.rows.findLastIndex((ahead) => ahead <= y + 12);
       const part = share(y, route.rows[row], route.rows[row + 1] ?? Infinity);
       const from = mix(
@@ -668,12 +670,15 @@ export function TripPath({
     },
     [route, reach, foot, size],
   );
+  const topOf = useCallback(
+    (at: number) => topAt(onRoad(route, alongAt(route, at)).y),
+    [topAt, route],
+  );
 
   const gliding = useRef(0);
-  const follow = useCallback(
-    (at: number, how: "glide" | "jump") => {
+  const glideTo = useCallback(
+    (top: number, how: "glide" | "jump") => {
       cancelAnimationFrame(gliding.current);
-      const top = topOf(at);
       const glide = () => {
         const box = scroller.current;
         if (!box) return;
@@ -686,7 +691,11 @@ export function TripPath({
       };
       glide();
     },
-    [topOf, calm],
+    [calm],
+  );
+  const follow = useCallback(
+    (at: number, how: "glide" | "jump") => glideTo(topOf(at), how),
+    [glideTo, topOf],
   );
   useEffect(() => () => cancelAnimationFrame(gliding.current), []);
 
@@ -766,6 +775,47 @@ export function TripPath({
     },
     [follow, dress, draw, stops, trip.id],
   );
+
+  /** The next day the road leads to, while it is not in sight. */
+  const [ahead, setAhead] = useState<{ day: number; y: number }>();
+  const signs = useMemo(
+    () =>
+      route.cells.flatMap((cell) =>
+        cell.kind === "day" ? [{ day: cell.day, y: cell.y }] : [],
+      ),
+    [route],
+  );
+  const look = useCallback(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const hill = hillAt(reach - box.scrollTop);
+    const next = signs.find(
+      ({ y }) => see(hill, { x: 0, y }).y < size.horizon + 60,
+    );
+    setAhead(next);
+  }, [hillAt, reach, signs, size]);
+  useLayoutEffect(look, [look]);
+  /** They walk to its first plan; a day without any is only shown. */
+  const goAhead = ({ day, y }: { day: number; y: number }) => {
+    const index = stops.findIndex((stop) => stop.day === days[day].day);
+    own.current = {};
+    if (index !== -1) {
+      strip.current?.slideTo(index, calm ? "instant" : "smooth");
+    }
+    glideTo(topAt(y), "glide");
+  };
+  // The road leads up, so it is pulled down to go on. Whoever pushes it up at
+  // the start, as one does a list, is shown the way instead of nothing.
+  const push = useRef<number>(null);
+  const way = useRef<HTMLButtonElement>(null);
+  const isAtStart = () => (scroller.current?.scrollTop ?? 0) >= reach - 1;
+  const showWay = () => {
+    if (calm || way.current?.getAnimations().length) return;
+    way.current?.animate(
+      { translate: ["0 0", "0 -0.5rem", "0 0", "0 -0.25rem", "0 0"] },
+      { duration: 380, easing: "ease-out" },
+    );
+  };
 
   /** Whether she looked or walked away from where the clock is. */
   const [away, setAway] = useState(false);
@@ -937,17 +987,35 @@ export function TripPath({
     walkers.map(({ id, at }) => dressed[id] ?? at[here] ?? here),
   );
   return (
-    <div className={styles.stage} style={{ background: lands[0].near }}>
+    <div
+      data-view-page=""
+      className={styles.stage}
+      style={{ background: lands[0].near }}
+    >
       <div
         ref={scroller}
         className={styles.scroller}
         onScroll={() => {
           draw();
+          look();
           looked();
+        }}
+        onTouchStart={({ touches }) => {
+          push.current =
+            touches.length === 1 && isAtStart() ? touches[0].clientY : null;
+        }}
+        onTouchMove={({ touches }) => {
+          if (push.current === null) return;
+          if (push.current - touches[0].clientY < 24) return;
+          push.current = null;
+          showWay();
         }}
         // A hand on the ground stops it from gliding on by itself.
         onPointerDown={() => cancelAnimationFrame(gliding.current)}
-        onWheel={() => cancelAnimationFrame(gliding.current)}
+        onWheel={({ deltaY }) => {
+          cancelAnimationFrame(gliding.current);
+          if (deltaY > 0 && isAtStart()) showWay();
+        }}
         data-held={held ? "" : undefined}
       >
         <div style={{ height: height + reach }}>
@@ -1016,9 +1084,17 @@ export function TripPath({
                     ) : (
                       <>
                         <h3 className="font-display text-2xl">
-                          {size.phone
-                            ? formatWeekday(day).slice(0, 3)
-                            : formatWeekday(day)}
+                          <button
+                            type="button"
+                            aria-label={`Open ${formatWeekday(day)}, ${formatMonthDay(day)}`}
+                            className={styles.toDay}
+                            onClick={() => onDay(day)}
+                          >
+                            {size.phone
+                              ? formatWeekday(day).slice(0, 3)
+                              : formatWeekday(day)}
+                            <ChevronRight aria-hidden />
+                          </button>
                         </h3>
                         <p data-today={today ? "" : undefined}>
                           {today ? "Today" : formatMonthDay(day)}
@@ -1212,6 +1288,20 @@ export function TripPath({
           </div>
         </div>
       </div>
+
+      {ahead !== undefined && (
+        <button
+          ref={way}
+          type="button"
+          className={styles.ahead}
+          style={{ "--skyline": `${size.horizon}px` } as CSSProperties}
+          onClick={() => goAhead(ahead)}
+        >
+          <ArrowUp className="size-4.5" strokeWidth={2.6} aria-hidden />
+          <span className="sr-only">Go on to </span>
+          {formatWeekday(days[ahead.day].day)}
+        </button>
+      )}
 
       <div ref={dock} className={styles.dock}>
         {present !== null && away && (

@@ -8,6 +8,7 @@ import {
   useEffect,
   useMemo,
 } from "react";
+import { settleTaps } from "@/components/double-tap";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { useSaid } from "@/features/leaving/use-said";
 import { Countdown } from "@/features/navigation/countdown";
@@ -45,10 +46,10 @@ export function TripScenes({
   path,
   spaceKey,
   menu,
+  notice,
   late,
   needing,
   wardrobe,
-  next,
   ...shared
 }: {
   /** What the address said to the server. */
@@ -59,11 +60,11 @@ export function TripScenes({
   };
   spaceKey: string;
   menu: ComponentProps<typeof TitleStrip>["menu"];
+  /** What is still to settle, for the strip over the whole path. */
+  notice: ReactNode;
   late: ComponentProps<typeof Days>["late"];
   needing: ComponentProps<typeof Days>["needing"];
   wardrobe: ComponentProps<typeof Days>["wardrobe"];
-  /** What to do next with this trip, for over the whole path. */
-  next: ReactNode;
 } & Pick<ComponentProps<typeof Days>, Shared>) {
   const { trip, nowOnServer } = shared;
   const daysAsked = useAsked("days", asked.days);
@@ -138,22 +139,16 @@ export function TripScenes({
         menu={menu}
         title={trip.name}
         onlyPhone
-        below={
-          <>
-            <span className="as-typed min-w-0 truncate">
-              {formatDays(trip.start_date, trip.end_date)}
-            </span>
-            <span aria-hidden>·</span>
-            {countdown}
-          </>
-        }
+        below={countdown}
+        belowFirst={`${formatDays(trip.start_date, trip.end_date)} ·`}
         beside={countdown}
-        tools={
+        view={
           <TripTools
             spaceKey={spaceKey}
             tripId={trip.id}
             look="path"
             days="all"
+            swipes
           >
             <SceneryChoice
               lands={lands}
@@ -169,6 +164,7 @@ export function TripScenes({
             ? undefined
             : { spaceKey, trip, look: "path", days: "all", onPick: show }
         }
+        notice={notice}
         add={<AddAnything page="trip" />}
       />
       {empty ? (
@@ -180,18 +176,20 @@ export function TripScenes({
           until={trip.end_date}
         />
       ) : (
-        <>
-          {next}
-          <TripPath
-            {...shared}
-            {...path}
-            asked={day}
-            places={lands}
-            timings={days.timings}
-            plans={days.travellers[0].plans}
-            said={said}
-          />
-        </>
+        <TripPath
+          {...shared}
+          {...path}
+          asked={day}
+          places={lands}
+          timings={days.timings}
+          plans={days.travellers[0].plans}
+          said={said}
+          onDay={(to) => {
+            // The suitcase of the day comes up under the finger.
+            settleTaps();
+            goTo(1, to);
+          }}
+        />
       )}
     </>
   );

@@ -1,15 +1,8 @@
 import { planKind } from "@/features/itinerary/kinds";
 import { whatFor } from "@/features/reminders/wording";
-import type { Activity, Trip } from "@/lib/database.types";
+import type { Activity } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
-
-/** The line at the top of a trip that leads from its plans into packing. */
-export type PackLine = {
-  title: string;
-  /** What it is for, in the names of their own plans. */
-  line: string;
-  href: string;
-};
+import type { OpenPoint } from "./open-points";
 
 /** This many things to dress for, and there is something to pack for. */
 const ENOUGH = 3;
@@ -49,26 +42,22 @@ function namesOf(plans: Activity[]): string[] {
 }
 
 /**
- * Null while there is little to pack for, once anything is on the packing
- * list, and from the day they leave: then Packing is where it is needed, or
- * too late to ask.
+ * The last thing to settle, which leads from the plans into packing. Null
+ * while there is little to pack for, and once anything is on the list.
  */
-export function packLine({
+export function packPoint({
   spaceKey,
-  trip,
+  tripId,
   plans,
-  today,
   listed,
 }: {
   spaceKey: string;
-  trip: Pick<Trip, "id" | "start_date">;
+  tripId: string;
   plans: Activity[];
-  /** Null when nobody knows what day it is for them. */
-  today: string | null;
   /** How many things are on the packing list. */
   listed: number;
-}): PackLine | null {
-  if (!today || today >= trip.start_date || listed > 0) return null;
+}): OpenPoint | null {
+  if (listed > 0) return null;
   const toDressFor = plans.filter(
     (plan) =>
       plan.status !== "skipped" &&
@@ -79,8 +68,10 @@ export function packLine({
   if (toDressFor.length < ENOUGH) return null;
   const names = namesOf(toDressFor);
   return {
-    title: "Ready to pack?",
-    line: `See what to bring for ${names.length > 0 ? listing.format(names) : "your plans"}.`,
-    href: `${routes.packing(spaceKey, trip.id)}?start=ideas`,
+    is: "pack",
+    id: "pack",
+    title: "No packing list yet",
+    about: `See what to bring for ${names.length > 0 ? listing.format(names) : "your plans"}`,
+    href: `${routes.packing(spaceKey, tripId)}?start=ideas`,
   };
 }

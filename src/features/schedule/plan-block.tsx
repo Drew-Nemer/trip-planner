@@ -175,6 +175,7 @@ export function PlanBlock({
           height,
         } as CSSProperties
       }
+      data-hold-to-move={plan.moves ? "" : undefined}
       onPointerDown={(event) => onPointerDown(event, plan)}
     >
       <OpenPlan id={plan.id} label={sayPlan(plan)} className={styles.bar}>

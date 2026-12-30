@@ -42,6 +42,12 @@
 .scroller::-webkit-scrollbar {
   display: none;
 }
+/* Sideways, a finger moves the whole view (see `ViewSwipe`), unless there are
+   more days to slide to. */
+.scroller:not([data-slides]),
+.rows {
+  touch-action: pan-y pinch-zoom;
+}
 .scroller[data-slides] {
   scroll-snap-type: x proximity;
 }
@@ -741,42 +747,6 @@
   text-decoration: underline;
   text-decoration-color: rgb(255 255 255 / 0.5);
   text-underline-offset: 2px;
-}
-
-/* "2 open", left of the menu on a phone and of the zoom on a computer. */
-.open {
-  position: fixed;
-  z-index: 20;
-  bottom: calc(var(--tab-bar-edge) + 5px);
-  left: 10px;
-  display: flex;
-  height: 44px;
-  align-items: center;
-  gap: 6px;
-  padding: 0 9px 0 8px;
-  border-radius: 14px;
-  background: rgb(255 255 255 / 0.94);
-  box-shadow: 0 10px 22px -12px rgb(10 10 20 / 0.6);
-  cursor: pointer;
-  font-size: 14.5px;
-  font-weight: 800;
-}
-.open span {
-  display: grid;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: var(--hot);
-  color: #fff;
-  place-items: center;
-}
-@media (width >= 48rem) {
-  .open {
-    right: 196px;
-    bottom: 10px;
-    left: auto;
-  }
 }
 
 /* --- The whole trip, one row for each day ------------------------------- */

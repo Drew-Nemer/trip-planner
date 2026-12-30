@@ -4,6 +4,10 @@ import { Plus } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { SheetPanel, usePanel } from "@/components/sheet";
 
+/** The dark button at the end of a strip: a sign, and a word if there is room. */
+export const STRIP_PLUS =
+  "strip-tool strip-add w-11 justify-center gap-0.5 px-0 text-[15px] font-bold worded:w-auto worded:pr-3 worded:pl-2 lg:px-0";
+
 /**
  * The plus at the end of every page's strip, for a panel that opens
  * beside the page. `AddButton` is the same one with a dialog behind it.
@@ -20,10 +24,11 @@ export function PlusButton({
       type="button"
       aria-label={label}
       title={label}
-      className="strip-tool strip-add w-11 justify-center px-0 lg:px-0"
+      className={STRIP_PLUS}
       {...button}
     >
       <Plus className="size-5.5" strokeWidth={2.4} aria-hidden />
+      <span className="hidden worded:inline">Add</span>
     </button>
   );
 }

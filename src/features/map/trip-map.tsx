@@ -2,7 +2,13 @@
 
 import { MapPin as PinIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { type ComponentProps, useCallback, useMemo, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useState,
+} from "react";
 import { useNow } from "@/components/use-now";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { useStartAdding } from "@/features/add-plan/adding";
@@ -94,6 +100,7 @@ export function TripMap({
   spaceKey,
   trip,
   menu,
+  notice,
   travellers,
   looks,
   roads,
@@ -105,6 +112,8 @@ export function TripMap({
   spaceKey: string;
   trip: Trip;
   menu: ComponentProps<typeof TitleStrip>["menu"];
+  /** What is still to settle, for the strip over the whole map. */
+  notice: ReactNode;
   /** At least one. */
   travellers: MapTraveller[];
   looks: Record<string, Look>;
@@ -252,11 +261,11 @@ export function TripMap({
       nowOnServer={nowOnServer}
     />
   );
+  const tools = (
+    <TripTools spaceKey={spaceKey} tripId={trip.id} look="map" days={shown} />
+  );
   const shared = {
     menu,
-    tools: (
-      <TripTools spaceKey={spaceKey} tripId={trip.id} look="map" days={shown} />
-    ),
     zoom: {
       spaceKey,
       trip,
@@ -311,23 +320,19 @@ export function TripMap({
       {isTrip ? (
         <TitleStrip
           {...shared}
+          view={tools}
           title={trip.name}
           onlyPhone
-          below={
-            <>
-              <span className="as-typed min-w-0 truncate">
-                {formatDays(trip.start_date, trip.end_date)}
-              </span>
-              <span aria-hidden>·</span>
-              {countdown}
-            </>
-          }
+          below={countdown}
+          belowFirst={`${formatDays(trip.start_date, trip.end_date)} ·`}
           beside={countdown}
+          notice={notice}
           add={<AddAnything page="trip" />}
         />
       ) : (
         <TitleStrip
           {...shared}
+          tools={tools}
           title={
             <>
               <span className="max-[429px]:text-xl max-[389px]:hidden">

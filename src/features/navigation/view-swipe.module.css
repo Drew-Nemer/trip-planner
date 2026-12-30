@@ -1,0 +1,12 @@
+/* The view beside this one: out of sight until a finger brings it. It lies
+   over the page and under the bars. */
+.next {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: none;
+  background: #eef3f7;
+}

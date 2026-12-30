@@ -11,6 +11,8 @@
   position: relative;
   height: 100dvh;
   overflow: hidden;
+  /* A swipe sideways goes to the calendar. */
+  touch-action: pan-y pinch-zoom;
   container: page / size;
 }
 .veil {

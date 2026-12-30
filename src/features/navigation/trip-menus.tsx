@@ -1,13 +1,13 @@
 "use client";
 
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
   Lightbulb,
   ListChecks,
-  Map as MapIcon,
   PawPrint,
   Plus,
   Settings2,
@@ -123,8 +123,8 @@ export type MenuProps = Props & {
 };
 
 /**
- * Everything that is not one of the areas: the rest of this trip, its
- * settings, help, and the other trips. The trip's name opens it. Dressing is
+ * Everything that is not one of the areas: the way out to all trips, the rest
+ * of this one, its settings, help, and the other trips. The trip's name opens it. Dressing is
  * not in it: it is no place of its own, and opens from the figure or a look
  * wherever one is shown.
  */
@@ -136,6 +136,13 @@ function MenuRows({ hasPets, ideas, ...props }: MenuProps) {
       sideOffset={10}
       className="w-68 rounded-3xl p-2"
     >
+      {/* The way out of the trip, so it is the first thing there. */}
+      <DropdownMenuItem asChild className={ROW}>
+        <Link href={routes.space(spaceKey)}>
+          <ArrowLeft /> All trips
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
       <DropdownMenuItem asChild className={ROW}>
         <Link href={routes.todos(spaceKey, tripId)}>
           <ListChecks /> To-dos
@@ -168,11 +175,6 @@ function MenuRows({ hasPets, ideas, ...props }: MenuProps) {
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <NearTrips {...props} />
-      <DropdownMenuItem asChild className={ROW}>
-        <Link href={routes.space(spaceKey)}>
-          <MapIcon /> All trips
-        </Link>
-      </DropdownMenuItem>
       <DropdownMenuItem asChild className={ROW}>
         <Link href={routes.newTrip(spaceKey, { tripId })}>
           <Plus /> New trip
