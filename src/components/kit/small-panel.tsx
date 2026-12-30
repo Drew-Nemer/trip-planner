@@ -69,8 +69,15 @@ export function SmallPanel({
       dialog.current?.querySelector<HTMLElement>("[data-typed-first]");
     (field ?? dialog.current)?.focus({ preventScroll: true });
   }, [isOpen, dialog]);
+  // What can't be saved holds the panel open once, so that the words are still
+  // there to send again. Without signal that would be for good, so the next tap
+  // leaves: the save is tried once more, and the notice says if it failed.
+  const isHeld = useRef(false);
   const leave = async () => {
-    if (!mayClose || (await mayClose())) dialog.current?.close();
+    const isAgain = isHeld.current;
+    isHeld.current = true;
+    const kept = mayClose?.() ?? true;
+    if (isAgain || (await kept)) dialog.current?.close();
   };
   // Its height moves the notices out of its way: see the style sheet.
   const sized = useRef<ResizeObserver>(null);
@@ -103,7 +110,9 @@ export function SmallPanel({
         else void leave();
       }}
       onClose={(event) => {
-        if (hasClosed(event)) onClose();
+        if (!hasClosed(event)) return;
+        isHeld.current = false;
+        onClose();
       }}
       onPointerDownCapture={keys.look}
       onClick={(event) => {
