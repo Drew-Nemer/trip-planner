@@ -2,7 +2,7 @@ import type { ReadPlan } from "@/features/confirmations/read";
 import type { PlanChange } from "@/features/itinerary/change-plan";
 import { filledWords, fillStay } from "@/features/stay/fill";
 import type { Activity, Trip } from "@/lib/database.types";
-import { addDays, formatShortDay } from "@/lib/dates";
+import { addDays, formatDays, formatShortDay } from "@/lib/dates";
 import { isGeneral } from "./names";
 
 export type Fill = {
@@ -12,6 +12,8 @@ export type Fill = {
   added: string[];
   /** Another day the confirmation gives, which is not taken over. */
   otherDay: string | null;
+  /** The check-out that goes with it, for a place to stay. */
+  otherUntil?: string;
 };
 
 const MEAL = /\b(?:breakfast|brunch|lunch|dinner|supper|drinks)\b/i;
@@ -40,7 +42,12 @@ export function fillPlan(
 ): Fill {
   if (plan.category === "lodging") {
     const { change, added, nights } = fillStay(plan, read, trip);
-    return { change, added, otherDay: nights?.day ?? null };
+    return {
+      change,
+      added,
+      otherDay: nights?.day ?? null,
+      otherUntil: nights?.end_day,
+    };
   }
   const change: PlanChange = {};
   const added: string[] = [];
@@ -110,9 +117,10 @@ export function fillPlan(
 }
 
 /** "Filled in the time and the booking number", and what to look at. */
-export function saysOf({ change, added, otherDay }: Fill): string {
+export function saysOf({ change, added, otherDay, otherUntil }: Fill): string {
   const words = filledWords({ change, added, nights: null });
-  return otherDay
-    ? `${words}. The booking says ${formatShortDay(otherDay)}, so check the day.`
-    : `${words}.`;
+  if (!otherDay) return `${words}.`;
+  return otherUntil
+    ? `${words}. The booking says ${formatDays(otherDay, otherUntil)}, so check the days.`
+    : `${words}. The booking says ${formatShortDay(otherDay)}, so check the day.`;
 }

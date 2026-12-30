@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { ReadPlan } from "@/features/confirmations/read";
 import { settle } from "@/features/itinerary/change-plan";
-import { dinner, plan, SAT, SUN, TRIP } from "@/features/itinerary/test-plans";
-import { fillPlan } from "./fill-plan";
+import {
+  dinner,
+  FRI,
+  plan,
+  SAT,
+  SUN,
+  TRIP,
+} from "@/features/itinerary/test-plans";
+import { fillPlan, saysOf } from "./fill-plan";
 
 const nothing: ReadPlan = {
   title: "Reservation",
@@ -83,6 +90,29 @@ describe("fillPlan", () => {
     const away = fillPlan(dinner(), { ...table, day: "2027-06-01" }, TRIP);
     expect(away.otherDay).toBe("2027-06-01");
     expect(away.change.day).toBeUndefined();
+  });
+
+  it("tells the other nights of a booked stay from first to last", () => {
+    const lodge = plan({
+      title: "Example Lodge",
+      category: "lodging",
+      status: "booked",
+      day: FRI,
+      end_day: SAT,
+    });
+    const read: ReadPlan = {
+      ...nothing,
+      title: "Example Lodge",
+      category: "lodging",
+      day: FRI,
+      end_day: SUN,
+      confirmation: "LDG7",
+    };
+    const fill = fillPlan(lodge, read, TRIP);
+    expect(fill.change).toEqual({ confirmation: "LDG7" });
+    expect(saysOf(fill)).toBe(
+      "Filled in the booking number. The booking says Mar 5 – 7, so check the days.",
+    );
   });
 
   it("gives a coach both of its times", () => {
