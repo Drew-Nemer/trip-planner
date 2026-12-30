@@ -1,6 +1,5 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { readLine } from "@/features/add-plan/line";
@@ -21,6 +20,7 @@ import {
   text,
   time,
 } from "@/lib/forms";
+import { refresh } from "@/lib/refresh";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { insertPlan } from "./insert-plan";
 import { looseTimeStart } from "./loose-time";

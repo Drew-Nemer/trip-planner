@@ -42,13 +42,11 @@ export function bringIntoView(el: HTMLElement): void {
 /**
  * Whether there is a trip on screen to show around in: the path, with a plan
  * on it. A new trip says itself what to do first, one day has no room for
- * another line, nothing is asked over an open panel, and the way into packing
- * lies in the same place and goes first.
+ * another line, and nothing is asked over an open panel.
  */
 export function canOfferTour(): boolean {
   return (
     findTarget("path-strip") !== null &&
-    document.querySelector("[data-next-line]") === null &&
     document.querySelector("dialog[open]") === null
   );
 }

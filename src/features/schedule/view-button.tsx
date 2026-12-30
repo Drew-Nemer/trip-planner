@@ -85,23 +85,23 @@ export function ViewButton({
           className={cn(
             "strip-tool touch-none",
             only && "border-foreground ring-1 ring-foreground",
-            "middle:h-11 middle:border-transparent middle:bg-transparent middle:px-2 middle:ring-0",
+            "middle:h-11 middle:min-w-14 middle:justify-center middle:border-transparent middle:bg-transparent middle:px-1.5 middle:ring-0",
           )}
         >
           <span className="hidden flex-col items-center middle:flex">
-            <span className="flex items-center gap-0.5 text-[17px] leading-7 font-bold">
+            <span className="flex h-6.5 items-center gap-1 text-[17px] font-bold">
               {only && (
-                <span className="mr-0.5 text-brand [&>svg]:size-4.5">
-                  {only.icon}
-                </span>
+                <span className="text-brand [&>svg]:size-4.5">{only.icon}</span>
               )}
               {now?.label ?? "View"}
+            </span>
+            <span className="flex h-4 items-center gap-1.5">
+              {dots && <Dots {...dots} />}
               <ChevronDown
                 className="size-3.5 text-muted-foreground"
                 aria-hidden
               />
             </span>
-            {dots && <Dots {...dots} />}
           </span>
           <span className="grid h-5.5 w-7 place-items-center middle:hidden [&>svg]:size-full">
             {only ? (
@@ -141,26 +141,20 @@ export function ViewButton({
 }
 
 /** Says that there are more beside this one, a swipe away. */
-function Dots({ at, of }: { at: number; of: number }) {
-  return (
+const Dots = ({ at, of }: { at: number; of: number }) =>
+  Array.from({ length: of }, (_, index) => (
     <span
+      // biome-ignore lint/suspicious/noArrayIndexKey: they are their places
+      key={index}
       aria-hidden
-      // Not while the page has more days to slide to: a swipe does that then.
-      className="flex h-3 items-start gap-1.5 [main:has([data-slides])_&]:invisible"
-    >
-      {Array.from({ length: of }, (_, index) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: they are their places
-          key={index}
-          className={cn(
-            "size-1.5 rounded-full transition-colors duration-150",
-            index === at ? "bg-brand" : "bg-foreground/25",
-          )}
-        />
-      ))}
-    </span>
-  );
-}
+      className={cn(
+        "size-1.5 rounded-full transition-colors duration-150",
+        // Not while the page has more days to slide to: a swipe does that.
+        "[main:has([data-slides])_&]:hidden",
+        index === at ? "bg-brand" : "bg-foreground/25",
+      )}
+    />
+  ));
 
 /** One view in the panel, as a small picture of itself. */
 function ViewTile({

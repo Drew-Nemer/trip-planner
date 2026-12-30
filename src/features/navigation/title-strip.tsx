@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { BackArrow } from "./back-arrow";
-import { LONG_NAME, TITLE_BAR, threeParts } from "./title-bar-style";
+import {
+  LONG_NAME,
+  SHORT_NAME,
+  TITLE_BAR,
+  threeParts,
+} from "./title-bar-style";
 import { type MenuProps, TitleMenu } from "./trip-menus";
 import { type Zoom, ZoomButtons, zoomWords } from "./trip-tools";
 
@@ -191,7 +196,7 @@ export function TitleStrip({
             // One line, whatever someone typed: a taller strip covers the
             // page. A long name is smaller, so that more of it shows.
             "as-typed truncate font-display text-2xl leading-7 italic",
-            letters > LONG_NAME && "max-md:text-xl",
+            letters > (view ? SHORT_NAME : LONG_NAME) && "max-md:text-xl",
             onlyPhone && "max-[359px]:text-lg",
             onlyPhone && "md:sr-only",
             isLong &&
@@ -254,6 +259,7 @@ export function TitleStrip({
       data-days={turn && !scrolls ? (turn.onlyNames ? "named" : "") : undefined}
       data-corner={isCornered ? "" : undefined}
       data-middle={view ? "" : undefined}
+      data-turn={turn ? "" : undefined}
       className={`${TITLE_BAR} ${view ? threeParts(letters) : ""} ${turn?.back || turn?.before?.picture || (turn?.before && !hasRoom) ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
     >
       {turn?.onlyNames ? (

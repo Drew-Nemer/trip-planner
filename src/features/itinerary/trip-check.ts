@@ -27,6 +27,7 @@ import { pairFindings } from "./pair-findings";
 import { isFirm, isStay, toMinutes } from "./slots";
 import {
   inTheWrongTown,
+  isLongHaul,
   nightsOf,
   nightsWithoutAStay,
   notBooked,
@@ -71,9 +72,17 @@ const ORDER: TripCheckWeight[] = ["fix", "look", "note"];
 const FULL_DAY = 7;
 const EVENING = 17 * 60;
 
-// From NomadNote's estimateReservationRisk, with the words a ski trip adds.
+// From NomadNote's estimateReservationRisk, with the words a winter trip adds.
+// Whole words: a "show" is booked, a shower isn't.
 const BOOKING_WORDS =
-  /reservation|reserve|booking|ticket|timed|show|tour|tasting|omakase|lesson|rental|spa|massage|sleigh|concert/i;
+  /\b(?:reservations?|reserve|bookings?|tickets?|timed|shows?|tours?|tastings?|omakase|lessons?|rentals?|spa|massages?|sleighs?|concerts?|snowmobil(?:es?|ing)|dog ?sled(?:ding)?|horse(?:s|back)?|riding)\b/i;
+/** "No reservation needed", "without a ticket". */
+const NO_BOOKING =
+  /\b(?:no|without|don['’]t need)\b[^.!?\n]{0,20}\b(?:reserv|book|ticket)/i;
+const DINNER = /\b(?:dinner|supper)\b/i;
+/** Nobody books a table where they cook, or have it brought. */
+const EATEN_IN =
+  /\b(?:cook(?:ing)?|take-?out|leftovers|at home|room service)\b/i;
 
 /** "Fri, Jan 1", "Fri, Jan 1 and Sat, Jan 2", or "Jan 1 to 4" for days in a row. */
 function listDays(days: string[]): string {
@@ -92,15 +101,22 @@ function listDays(days: string[]): string {
   return `${names.slice(0, -1).join("; ")} and ${names[names.length - 1]}`;
 }
 
+/** A meal out in the evening, by its hour, its part of the day or its name. */
+function isDinnerOut(plan: Activity): boolean {
+  if (plan.category !== "food" || plan.goes_to) return false;
+  if (EATEN_IN.test(plan.title)) return false;
+  const at = plan.start_time ? toMinutes(plan.start_time) : plan.place_at;
+  return at === null ? DINNER.test(plan.title) : at >= EVENING;
+}
+
 function mayNeedBooking(plan: Activity): boolean {
   if (plan.status !== "planned" || plan.confirmation?.trim()) return false;
   if (plan.entry?.trim() || isStay(plan) || isTimeIn(plan)) return false;
-  if (BOOKING_WORDS.test(`${plan.title} ${plan.notes ?? ""}`)) return true;
-  return (
-    plan.category === "food" &&
-    plan.start_time !== null &&
-    toMinutes(plan.start_time) >= EVENING
-  );
+  // Those are said by `notBooked`, and once is enough.
+  if (isLongHaul(plan)) return false;
+  const words = `${plan.title}\n${plan.notes ?? ""}`;
+  if (NO_BOOKING.test(words)) return false;
+  return BOOKING_WORDS.test(words) || isDinnerOut(plan);
 }
 
 /** The nights with nowhere to sleep, as one finding. */
@@ -160,6 +176,18 @@ function bookings(plans: Activity[]): TripFinding[] {
         "no-time",
         `${plan.title} is booked, with no time on it.`,
         "Booked, with no time",
+        open(plan, "Set the time"),
+      );
+    } else if (
+      plan.status === "booked" &&
+      plan.start_time &&
+      !plan.end_time &&
+      isLongHaul(plan)
+    ) {
+      say(
+        "no-time",
+        `${plan.title} is booked, with only one of its two times.`,
+        "Booked, with only one time",
         open(plan, "Set the time"),
       );
     }

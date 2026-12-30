@@ -8,7 +8,7 @@ import { listActivities } from "@/features/itinerary/queries";
 import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { outfitsHref, packingHref } from "@/features/navigation/trip-views";
-import { NextLineFor } from "@/features/next-step/next-line-for";
+import { StillToSettle } from "@/features/next-step/still-to-settle";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { sortBags } from "@/features/packing/bags";
 import { forLeg, legOf } from "@/features/packing/leg";
@@ -154,8 +154,8 @@ async function Scenes({ params, searchParams }: Props) {
           bags: sortBags(bags.onTrip, people),
           people: people.map(({ id, avatar }) => ({ id, avatar })),
         }}
+        notice={<StillToSettle spaceKey={spaceKey} tripId={tripId} />}
         late={<RunningLateFor spaceKey={spaceKey} tripId={tripId} short />}
-        next={<NextLineFor spaceKey={spaceKey} tripId={tripId} overScene />}
         days={{ travellers: everyone.map(traveller), timings }}
         path={{
           days,

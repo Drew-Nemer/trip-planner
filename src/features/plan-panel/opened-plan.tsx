@@ -38,7 +38,7 @@ import {
 } from "@/features/itinerary/change-plan";
 import { isTimeIn, planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
-import { mapLink } from "@/features/itinerary/maps";
+import { directionsLink } from "@/features/itinerary/maps";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
@@ -50,6 +50,7 @@ import { placesOnTrip } from "@/features/places/suggest";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
 import { StayProfile } from "@/features/stay/stay-profile";
+import { OpenCard } from "@/features/still-open/open-card";
 import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
@@ -76,7 +77,7 @@ import {
   WhoPart,
 } from "./edit-side";
 import { LooksPart } from "./looks-part";
-import { Pen, WIDE, WideButton } from "./parts";
+import { EditRow, Go, inTwoLines, Pen, WIDE, WideButton } from "./parts";
 import { PeopleIn } from "./people-in";
 import { PlacePart } from "./place-part";
 import { placedBeside, placelessOf } from "./placeless";
@@ -419,6 +420,14 @@ function Front({
   const along = skipped || maybe ? null : howFar(activity, stops, now);
   const words = ticketWords(activity, settled, now && stampOf(now));
   const isStay = activity.category === "lodging";
+  const [place, address] = inTwoLines(activity.location ?? "");
+  // A stay says so on its own profile, and a plan with no time at all above.
+  const open =
+    !settled &&
+    !isStay &&
+    (plan.open?.about === "booking" || activity.start_time)
+      ? plan.open
+      : null;
   const movable = trip.days.length > 1;
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
@@ -637,17 +646,15 @@ function Front({
           </button>
         )}
         {!isStay && buttons}
-        {!settled &&
-          plan.problem &&
-          !(isStay && plan.problem.kind === "not-booked") && (
-            <ProblemLine
-              key={plan.problem.key}
-              planId={activity.id}
-              problem={plan.problem}
-              trip={trip}
-              onView={onView}
-            />
-          )}
+        {!settled && plan.problem && plan.problem.kind !== "not-booked" && (
+          <ProblemLine
+            key={plan.problem.key}
+            planId={activity.id}
+            problem={plan.problem}
+            trip={trip}
+            onView={onView}
+          />
+        )}
         {!settled && front && (
           <Clothes
             pieces={front.pieces}
@@ -662,6 +669,15 @@ function Front({
             look={routes.outfit(trip.spaceKey, trip.tripId, front.outfit.id)}
           />
         )}
+        {open && (
+          <OpenCard
+            key={open.key}
+            open={open}
+            spaceKey={trip.spaceKey}
+            tripId={trip.tripId}
+            onOpen={() => onView(open.about === "time" ? "when" : "booking")}
+          />
+        )}
         {!isStay && words && (
           <PlanTicket
             words={words}
@@ -671,22 +687,24 @@ function Front({
           />
         )}
         {!isStay && activity.location && plan.findOnMap && !hasMap(plan) && (
-          <a
-            href={mapLink(plan.findOnMap)}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`Open ${activity.location} in Maps`}
-            className="as-typed mt-1.5 flex min-h-11 items-center gap-2.5 text-[15px] leading-[20px] font-semibold"
-          >
-            <MapPin
-              className="size-[21px] shrink-0 text-[#302c7c]"
-              strokeWidth={2}
-              aria-hidden
+          // The address is there to change. Only "Directions" leaves the app.
+          <ul className="mt-1.5">
+            <EditRow
+              first
+              icon={MapPin}
+              title={place}
+              detail={address}
+              aside={
+                <Go
+                  href={directionsLink(null, plan.findOnMap)}
+                  label={`Directions to ${activity.title}`}
+                >
+                  Directions
+                </Go>
+              }
+              onOpen={() => onView("place")}
             />
-            <span className="line-clamp-2 min-w-0 break-words underline decoration-[#302c7c]/35 underline-offset-4">
-              {activity.location}
-            </span>
-          </a>
+          </ul>
         )}
         {!isStay &&
           !activity.location &&

@@ -47,7 +47,7 @@ import styles from "./calendar.module.css";
 import type { CalendarDay, CalendarPlace, CalendarPlan } from "./calendar-plan";
 import { Columns, type ColumnsHandle, mostAcross } from "./columns";
 import { clockWithHalf } from "./hours";
-import { findOpen, isUrgentOn, OpenThings } from "./missing";
+import { isUrgentOn } from "./missing";
 import { isSameSlot, type Move, slotAt, withMoves } from "./moving";
 import { Rows } from "./rows-view";
 import { ShowAdded } from "./show-added";
@@ -102,6 +102,7 @@ export function Calendar({
   isPhoneOnServer,
   withLooks,
   tools,
+  notice: toSettle,
   add,
 }: {
   spaceKey: string;
@@ -121,6 +122,7 @@ export function Calendar({
   isPhoneOnServer: boolean;
   withLooks: boolean;
   tools: ReactNode;
+  notice: ReactNode;
   add: ReactNode;
 }) {
   const router = useRouter();
@@ -291,7 +293,6 @@ export function Calendar({
   );
   const length = daysBetween(trip.start_date, trip.end_date) + 1;
   const isOn = today && trip.start_date <= today && today <= trip.end_date;
-  const isAll = across === days.length;
   // A phone has no room for all of them: the others are a swipe away.
   const shown = isRows ? across : Math.min(across, mostAcross(isPhone, width));
   const isSliding = shown < days.length;
@@ -366,6 +367,7 @@ export function Calendar({
           levels,
           onPick: (to) => goTo(to),
         }}
+        notice={toSettle}
         add={add}
       />
       <p className="sr-only" aria-live="polite">
@@ -386,7 +388,6 @@ export function Calendar({
           onMove={move}
         />
       )}
-      {isAll && <OpenThings open={findOpen(days, facts.isUrgent)} />}
       <ShowAdded plans={plans} days={isRows ? "rows" : `${across}`} />
     </div>
   );

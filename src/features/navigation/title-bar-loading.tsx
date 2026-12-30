@@ -4,7 +4,12 @@ import { usePathname } from "next/navigation";
 import { useSeenTrip } from "@/features/support/seen-trip";
 import { OutlineMark } from "@/features/support/underway";
 import { cn } from "@/lib/utils";
-import { LONG_NAME, TITLE_BAR, threeParts } from "./title-bar-style";
+import {
+  LONG_NAME,
+  SHORT_NAME,
+  TITLE_BAR,
+  threeParts,
+} from "./title-bar-style";
 import { VIEWS } from "./trip-views";
 
 const TITLES: Record<string, string> = {
@@ -52,7 +57,7 @@ export function TitleBarLoading() {
             className={cn(
               "as-typed truncate font-display text-2xl leading-7 italic",
               view && "max-[359px]:text-lg",
-              title.length > LONG_NAME && "text-xl",
+              title.length > (view ? SHORT_NAME : LONG_NAME) && "text-xl",
             )}
           >
             {title}
@@ -63,7 +68,7 @@ export function TitleBarLoading() {
         <span className="my-0.5 block h-3 w-full max-w-24 animate-pulse rounded bg-line" />
       </div>
       {view ? (
-        <span className="h-11 px-2 pr-6 text-[17px] leading-7 font-bold">
+        <span className="h-11 min-w-14 px-1.5 text-center text-[17px] leading-6.5 font-bold">
           {view}
         </span>
       ) : (
@@ -71,7 +76,7 @@ export function TitleBarLoading() {
           <span className="h-10.5 w-18 animate-pulse rounded-[0.875rem] bg-line" />
         )
       )}
-      <span className="h-10.5 w-11 justify-self-end rounded-[0.875rem] bg-primary min-[375px]:w-18" />
+      <span className="h-10.5 w-11 justify-self-end rounded-[0.875rem] bg-primary worded:w-19" />
     </header>
   );
 }

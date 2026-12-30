@@ -18,11 +18,11 @@ import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { saved, whyNotSaved, withSignal } from "@/components/save-failed";
 import { useGoOn, useSending } from "@/components/use-kept";
+import { useKeysFirst } from "@/components/use-keys-first";
 import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
-import { putBackPlans } from "@/features/itinerary/change-actions";
 import { pictureIn } from "@/features/photos/copied";
 import { mapLinkIn } from "@/features/places/map-link";
 import { type Hearing, hear } from "@/features/telling/actions";
@@ -34,8 +34,8 @@ import {
 } from "@/features/telling/by-rules";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
+import { savedBookings } from "./added-bookings";
 import {
   type Adds,
   type Asked,
@@ -271,8 +271,7 @@ export function AddPanel(to: AddingTo) {
 
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog, isOpen);
-  /** The line had the keyboard when a finger came down. */
-  const wasTyping = useRef(false);
+  const keys = useKeysFirst();
   // In the same moment as the tap, or a phone won't bring its keyboard up.
   const isPlacing = plan.where !== null;
   useEffect(() => {
@@ -506,16 +505,11 @@ export function AddPanel(to: AddingTo) {
         }
         setDone(null);
       }}
-      onPointerDownCapture={() => {
-        wasTyping.current = document.activeElement === line.current;
-      }}
+      onPointerDownCapture={keys.look}
       onClick={(event) => {
         // A click on the dialog itself is a click beside the card.
-        if (event.target !== dialog.current) return;
-        // Halfway through a line it only puts the keyboard away, as a finger
-        // that misses the card by a little must not close it.
-        if (wasTyping.current && text.trim()) line.current?.blur();
-        else dialog.current?.close();
+        if (event.target !== dialog.current || keys.wereUp()) return;
+        dialog.current?.close();
       }}
     >
       <div className={styles.card}>
@@ -525,31 +519,9 @@ export function AddPanel(to: AddingTo) {
             note={several.note}
             days={days}
             onAdd={async (plans) => {
-              const { added, filled } = await addReadPlans(
-                spaceKey,
-                tripId,
-                plans,
-              );
-              const number = added.length + filled.length;
+              const did = await addReadPlans(spaceKey, tripId, plans);
               setDone({
-                words:
-                  number === 0
-                    ? "Those were on your plan already"
-                    : `${number} ${number === 1 ? "plan is" : "plans are"} on your trip`,
-                undo:
-                  number > 0
-                    ? async () => {
-                        await putBackPlans(
-                          spaceKey,
-                          filled.flatMap(({ was }) => was),
-                        );
-                        if (added.length === 0) return;
-                        await takeBack(spaceKey, tripId, {
-                          did: "added",
-                          ids: added,
-                        });
-                      }
-                    : undefined,
+                ...savedBookings(spaceKey, tripId, did),
                 adds: "plan",
                 typed: "",
                 bringBack: () => {},

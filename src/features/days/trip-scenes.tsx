@@ -45,10 +45,10 @@ export function TripScenes({
   path,
   spaceKey,
   menu,
+  notice,
   late,
   needing,
   wardrobe,
-  next,
   ...shared
 }: {
   /** What the address said to the server. */
@@ -59,11 +59,11 @@ export function TripScenes({
   };
   spaceKey: string;
   menu: ComponentProps<typeof TitleStrip>["menu"];
+  /** What is still to settle, for the strip over the whole path. */
+  notice: ReactNode;
   late: ComponentProps<typeof Days>["late"];
   needing: ComponentProps<typeof Days>["needing"];
   wardrobe: ComponentProps<typeof Days>["wardrobe"];
-  /** What to do next with this trip, for over the whole path. */
-  next: ReactNode;
 } & Pick<ComponentProps<typeof Days>, Shared>) {
   const { trip, nowOnServer } = shared;
   const daysAsked = useAsked("days", asked.days);
@@ -138,15 +138,8 @@ export function TripScenes({
         menu={menu}
         title={trip.name}
         onlyPhone
-        below={
-          <>
-            <span className="as-typed min-w-0 truncate">
-              {formatDays(trip.start_date, trip.end_date)}
-            </span>
-            <span aria-hidden>·</span>
-            {countdown}
-          </>
-        }
+        below={countdown}
+        belowFirst={`${formatDays(trip.start_date, trip.end_date)} ·`}
         beside={countdown}
         view={
           <TripTools
@@ -170,6 +163,7 @@ export function TripScenes({
             ? undefined
             : { spaceKey, trip, look: "path", days: "all", onPick: show }
         }
+        notice={notice}
         add={<AddAnything page="trip" />}
       />
       {empty ? (
@@ -181,18 +175,15 @@ export function TripScenes({
           until={trip.end_date}
         />
       ) : (
-        <>
-          {next}
-          <TripPath
-            {...shared}
-            {...path}
-            asked={day}
-            places={lands}
-            timings={days.timings}
-            plans={days.travellers[0].plans}
-            said={said}
-          />
-        </>
+        <TripPath
+          {...shared}
+          {...path}
+          asked={day}
+          places={lands}
+          timings={days.timings}
+          plans={days.travellers[0].plans}
+          said={said}
+        />
       )}
     </>
   );

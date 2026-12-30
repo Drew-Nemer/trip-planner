@@ -22,8 +22,10 @@ import {
   readBookingEmails,
   type Unread,
 } from "@/features/gmail/search";
+import { wayBack } from "@/features/gmail/way-back";
 import type { Scene } from "@/features/pictures/scenery";
 import { sceneOfTrip } from "@/features/pictures/trip-scenery";
+import { unbookedFor } from "@/features/still-open/unbooked";
 import { ticket } from "@/features/support/objects";
 import {
   ScenePage as NotePage,
@@ -33,7 +35,6 @@ import {
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
 import { db, unwrap } from "@/lib/db";
-import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "From your Gmail" };
@@ -185,9 +186,14 @@ async function Finds({ answer }: { answer: Answer }) {
       </Note>
     );
   }
-  const back = routes.trip(check.spaceKey, check.tripId);
-  const onAgain = checkGmail.bind(null, check.spaceKey, check.tripId);
-  const [trip, scene] = await Promise.all([
+  const onAgain = checkGmail.bind(
+    null,
+    check.spaceKey,
+    check.tripId,
+    check.planId,
+  );
+  const [back, trip, scene] = await Promise.all([
+    wayBack(check),
     getTrip(check.spaceKey, check.tripId),
     sceneOfTrip(check.spaceKey, check.tripId),
   ]);
@@ -232,11 +238,14 @@ async function Finds({ answer }: { answer: Answer }) {
   const onThePlan = unwrap(
     await db(check.spaceKey)
       .from("activities")
-      .select("confirmation, day, category, title, start_time")
-      .eq("trip_id", trip.id)
-      .not("confirmation", "is", null),
+      .select("*")
+      .eq("trip_id", trip.id),
   );
-  const { fresh, already } = plansToOffer(found.plans, around, onThePlan);
+  const { fresh, already } = plansToOffer(
+    found.plans,
+    around,
+    onThePlan.filter(({ confirmation }) => confirmation !== null),
+  );
   if (fresh.length === 0) {
     return (
       <Note
@@ -252,8 +261,16 @@ async function Finds({ answer }: { answer: Answer }) {
     );
   }
 
-  // The plan takes eight at a time; the rest turn up on the next check.
-  const offered = fresh.slice(0, 8);
+  // The plan takes eight at a time; the rest turn up on the next check. The
+  // one she looked for comes first.
+  const offered = fresh
+    .map((read) => {
+      const plan = unbookedFor(onThePlan, read, check.planId);
+      return { read, plan, isIt: plan !== null && plan.id === check.planId };
+    })
+    .toSorted((a, b) => Number(b.isIt) - Number(a.isIt))
+    .slice(0, 8)
+    .map(({ read, plan }) => ({ ...read, fills: plan?.title }));
   return (
     <ScenePage scene={scene}>
       <SceneTitle size="small">From your Gmail</SceneTitle>
@@ -273,7 +290,12 @@ async function Finds({ answer }: { answer: Answer }) {
           bookings={offered}
           days={eachDay(trip.start_date, trip.end_date)}
           back={back}
-          onAdd={addGmailFinds.bind(null, check.spaceKey, check.tripId)}
+          onAdd={addGmailFinds.bind(
+            null,
+            check.spaceKey,
+            check.tripId,
+            check.planId,
+          )}
         />
       </section>
       <CouldNotRead unread={found.unread} />

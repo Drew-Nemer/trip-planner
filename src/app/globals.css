@@ -15,6 +15,15 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* Where a title strip has room for the word beside its plus: on all but the
+   smallest phones, unless the way to the next day or bag is there too. */
+@custom-variant worded {
+  @media (24.375rem <= width < 48rem) {
+    header:not([data-turn]) & {
+      @slot;
+    }
+  }
+}
 /* On a phone, in the middle of a title strip that has one: see `TitleStrip`. */
 @custom-variant middle {
   @media (width < 48rem) {
@@ -649,10 +658,6 @@
     }
     & [data-view-page="next"] {
       visibility: visible;
-    }
-    /* What floats over the view and is about it. */
-    & [data-over-view] {
-      visibility: hidden;
     }
   }
   /* The areas of a trip, in columns of one width, so that the highlight under

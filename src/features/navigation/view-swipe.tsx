@@ -125,6 +125,7 @@ export function ViewSwipe({
   );
 
   const landing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const wasOpening = useRef(false);
   const turn = () => {
     isTurning.current = true;
     onTurn();
@@ -178,13 +179,13 @@ export function ViewSwipe({
     return () => {
       stop();
       // This page may be come back to as it is.
+      wasOpening.current = false;
       say(false);
       goBack(false);
     };
   }, [page, way, put, lift, goBack]);
 
   // Still here: the other one didn't open, as can happen without a signal.
-  const wasOpening = useRef(false);
   useEffect(() => {
     if (!isOpening && wasOpening.current) {
       latest.current.onOver(false);

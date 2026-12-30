@@ -144,19 +144,19 @@ export function PlanMap({
           </span>
         </span>
       ))}
+      {/* Only this leaves the app: a tap on the map itself, or the end of a
+          swipe, must not. */}
       <a
         href={way}
         target="_blank"
         rel="noreferrer"
         aria-label={`${over ? "Open the map at" : "Directions to"} ${shortName(activity)}${over ? "" : minutes}`}
-        className="absolute inset-0"
+        className="absolute bottom-0 left-0 p-3"
       >
-        {!over && (
-          <span className="absolute bottom-3 left-3 flex h-[38px] items-center gap-1.75 rounded-[13px] bg-[#111114] pr-3.5 pl-2.75 text-sm font-extrabold text-white">
-            <Route className="size-[18px]" strokeWidth={2.2} aria-hidden />
-            Directions{minutes}
-          </span>
-        )}
+        <span className="flex h-[38px] items-center gap-1.75 rounded-[13px] bg-[#111114] pr-3.5 pl-2.75 text-sm font-extrabold text-white">
+          <Route className="size-[18px]" strokeWidth={2.2} aria-hidden />
+          {over ? "Open in Maps" : `Directions${minutes}`}
+        </span>
       </a>
       <a
         href="https://www.openstreetmap.org/copyright"

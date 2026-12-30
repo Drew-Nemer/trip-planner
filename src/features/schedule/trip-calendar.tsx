@@ -32,6 +32,7 @@ export async function TripCalendar({
   who,
   withLooks,
   tools,
+  notice,
   add,
 }: {
   spaceKey: string;
@@ -43,8 +44,9 @@ export async function TripCalendar({
   /** Whose looks are shown: one person's, or everyone's when left out. */
   who: string | undefined;
   withLooks: boolean;
-  /** The strip's own: how to look at the trip, and its add button. */
+  /** The strip's own: how to look at the trip, what to settle, and the plus. */
   tools: ReactNode;
+  notice: ReactNode;
   add: ReactNode;
 }) {
   const [trip, stops, activities, links, items, people, now, menu, sent] =
@@ -132,6 +134,7 @@ export async function TripCalendar({
       isPhoneOnServer={/mobile/i.test(sent.get("user-agent") ?? "")}
       withLooks={withLooks}
       tools={tools}
+      notice={notice}
       add={add}
     />
   );

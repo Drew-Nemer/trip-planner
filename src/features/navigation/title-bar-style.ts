@@ -11,7 +11,7 @@ export const TITLE_BAR =
 /** Longer than this, a name is written smaller on a phone. */
 export const LONG_NAME = 14;
 /** Up to so many letters, a name fits beside a view right in the middle. */
-const SHORT_NAME = 10;
+export const SHORT_NAME = 10;
 
 /**
  * On a trip's own views the strip has three parts on a phone: the trip, the

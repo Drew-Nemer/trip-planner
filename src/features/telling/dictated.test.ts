@@ -131,7 +131,7 @@ describe("a whole trip in one breath", () => {
       [
         "Fri 8 AM Drive to Vermont",
         "Fri 11:30 AM Lunch in Brattleboro",
-        "Fri 3 PM Check in at the hotel",
+        "Fri 3 PM Check in",
         "Fri 7 PM Dinner",
       ],
     ],
@@ -139,6 +139,32 @@ describe("a whole trip in one breath", () => {
     [
       "Breakfast at 9 lunch at 12:30 and dinner at 7 on Saturday",
       ["Sat 9 AM Breakfast", "Sat 12:30 PM Lunch", "Sat 7 PM Dinner"],
+    ],
+    // Nothing but the hours says that these are three.
+    [
+      "Saturday pastries at 9 curling at 11 karaoke at 9 PM",
+      ["Sat 9 AM Pastries", "Sat 11 AM Curling", "Sat 9 PM Karaoke"],
+    ],
+    // The standard parts among the rest, each with its own short name.
+    [
+      "Friday drive to Dorset at 9 check into Pine Lodge at 3 get ready for dinner at 5 dinner at The Barn at 7 watch the fireworks at 10 go to bed at 11",
+      [
+        "Fri 9 AM Drive to Dorset",
+        "Fri 3 PM Pine Lodge",
+        "Fri 5 PM Get ready for dinner",
+        "Fri 7 PM Dinner at The Barn",
+        "Fri 10 PM Fireworks",
+        "Fri 11 PM Sleep",
+      ],
+    ],
+    [
+      "Saturday wake up at 8 get breakfast at the lodge visit the cheese factory at 11 eat at Nellie's at 1 pack my bags at 4",
+      [
+        "Sat 8 AM Breakfast at the lodge (Wake up at 8)",
+        "Sat 11 AM Cheese factory",
+        "Sat 1 PM Lunch at Nellie's",
+        "Sat 4 PM Packing",
+      ],
     ],
     [
       "On Friday we are going to get ready for dinner, which is at 7 p.m. at The Bistro",

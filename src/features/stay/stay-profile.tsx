@@ -21,7 +21,7 @@ import { setCheckQuiet } from "@/features/itinerary/check-actions";
 import { directionsLink } from "@/features/itinerary/maps";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { CancelBy } from "@/features/plan-panel/edit-side";
-import { EditRow, Pen } from "@/features/plan-panel/parts";
+import { EditRow, Go, inTwoLines, Pen } from "@/features/plan-panel/parts";
 import { PlanTicket } from "@/features/plan-panel/plan-ticket";
 import {
   SavedText,
@@ -33,6 +33,8 @@ import type {
   TripFacts,
 } from "@/features/plan-panel/types";
 import { useEdits } from "@/features/plan-panel/use-plan-edits";
+import { FillFrom } from "@/features/still-open/fill-from";
+import { fillPlan, saysOf } from "@/features/still-open/fill-plan";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { daysBetween, formatShortDay, formatTime } from "@/lib/dates";
@@ -89,9 +91,12 @@ export function StayProfile({
       ) ?? null,
   );
   const [cancels, setCancels] = useState(false);
+  // Stays once asked for, since pasting takes the cursor out of the field.
+  const [isNumbering, setNumbering] = useState(typing === "confirmation");
   const field = useRef<SavedTextHandle>(null);
 
   const type = (next: Typed) => {
+    if (next === "confirmation") setNumbering(true);
     // A phone may leave the cursor in the field when a button is tapped.
     void field.current?.save();
     setTyping(next);
@@ -132,7 +137,7 @@ export function StayProfile({
     );
   };
 
-  const [place, ...address] = (stay.location ?? "").split(/,\s*/);
+  const [place, address] = inTwoLines(stay.location ?? "");
   const isBooked = stay.status === "booked" || Boolean(stay.confirmation);
   const cancel =
     now && !settled && stay.cancel_day
@@ -147,8 +152,32 @@ export function StayProfile({
     isBooked && now !== null && daysBetween(now.slice(0, 10), stay.day) > 2;
   const web = stay.url && /^https?:/i.test(stay.url) ? stay.url : null;
 
+  const open = !settled && plan.open?.about === "booking" ? plan.open : null;
+  const from = !settled && (
+    <div className="mt-3">
+      <p className="mb-2 text-[13.5px] leading-[18px] font-semibold text-muted-foreground">
+        Fill it in from the confirmation
+      </p>
+      <FillFrom
+        plan={stay}
+        trip={trip}
+        onFound={(read) => {
+          const fill = fillPlan(stay, read, trip);
+          act(saysOf(fill), fill.change);
+          // The number stands on the ticket now, so nothing asks for it.
+          if (typing === "confirmation" && fill.change.confirmation) {
+            field.current?.show(fill.change.confirmation);
+            setTyping(null);
+          }
+          setNumbering(false);
+          return null;
+        }}
+      />
+    </div>
+  );
+
   const missing: { label: string; onAdd: () => void }[] = [
-    isBooked &&
+    (isBooked || !open) &&
       !stay.confirmation &&
       typing !== "confirmation" && {
         label: "Booking number",
@@ -193,14 +222,17 @@ export function StayProfile({
           onHave={() => {}}
         />
       ) : (
-        stay.status === "planned" && (
+        open && (
           <NotBooked
-            plan={plan}
+            openKey={open.key}
             trip={trip}
             onBooked={() => act("Booked", { status: "booked" })}
-          />
+          >
+            {from}
+          </NotBooked>
         )
       )}
+      {isBooked && !stay.confirmation && isNumbering && from}
       {typing === "confirmation" && (
         <div className="mt-2">
           {typed("confirmation")}
@@ -221,7 +253,7 @@ export function StayProfile({
             first
             icon={MapPin}
             title={place}
-            detail={address.join(", ")}
+            detail={address}
             aside={
               <Go
                 href={directionsLink(null, plan.findOnMap ?? stay.location)}
@@ -405,20 +437,21 @@ function End({
 
 /** The one question a place to stay raises, with its two answers. */
 function NotBooked({
-  plan,
+  openKey,
   trip,
   onBooked,
+  children,
 }: {
-  plan: OpenablePlan;
+  /** What "No booking needed" remembers. */
+  openKey: string;
   trip: TripFacts;
   onBooked: () => void;
+  /** Where its booking can come from. */
+  children: ReactNode;
 }) {
   const run = usePlanRun();
-  const problem = plan.problem?.kind === "not-booked" ? plan.problem : null;
   const quiet = (on: boolean) => () =>
-    problem
-      ? setCheckQuiet(trip.spaceKey, trip.tripId, problem.key, on)
-      : Promise.resolve();
+    setCheckQuiet(trip.spaceKey, trip.tripId, openKey, on);
   return (
     <div className="mt-4 rounded-[18px] border-[1.5px] border-dashed border-[#302c7c]/40 px-3.5 py-3">
       <div className="flex items-center gap-3">
@@ -434,15 +467,14 @@ function NotBooked({
           It’s booked
         </button>
       </div>
-      {problem && (
-        <button
-          type="button"
-          className="-mb-1.5 min-h-11 cursor-pointer text-sm font-semibold text-muted-foreground underline underline-offset-4"
-          onClick={() => run("No booking needed", quiet(true), quiet(false))}
-        >
-          No booking needed
-        </button>
-      )}
+      {children}
+      <button
+        type="button"
+        className="-mb-1.5 min-h-11 cursor-pointer text-sm font-semibold text-muted-foreground underline underline-offset-4"
+        onClick={() => run("No booking needed", quiet(true), quiet(false))}
+      >
+        No booking needed
+      </button>
     </div>
   );
 }
@@ -467,28 +499,5 @@ function Note({ text, onOpen }: { text: string; onOpen: () => void }) {
         <Pen />
       </button>
     </li>
-  );
-}
-
-/** What a line is for when it isn't being changed: call it, go there. */
-function Go({
-  href,
-  label,
-  children,
-}: {
-  href: string;
-  label: string;
-  children: ReactNode;
-}) {
-  const isWeb = /^https?:/i.test(href);
-  return (
-    <a
-      href={href}
-      aria-label={label}
-      {...(isWeb && { target: "_blank", rel: "noreferrer" })}
-      className="press ml-2 flex h-11 shrink-0 items-center rounded-[14px] bg-[#302c7c]/8 px-3.5 text-[15px] font-bold text-[#302c7c] hover:bg-[#302c7c]/14 max-[359px]:px-2 max-[359px]:text-sm"
-    >
-      {children}
-    </a>
   );
 }
