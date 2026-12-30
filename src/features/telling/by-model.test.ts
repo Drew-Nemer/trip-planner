@@ -332,4 +332,33 @@ describe("asking a model", () => {
       ["Lunch", "Fri, Mar 5, Lunch", undefined],
     ]);
   });
+
+  it("asks which dinner when it was the model that picked one", async () => {
+    const [row] = await rowsFor(
+      "push dinner back to 8:15",
+      item("push dinner back to 8:15", {
+        do: "change",
+        what: "Dinner at Doc Ponds",
+        startsAt: "20:15",
+      }),
+    );
+    expect(row.split(" | ")).toHaveLength(2);
+    // With its own word it is that one, and with its day as well.
+    const named = await rowsFor(
+      "push doc ponds back to 8:15",
+      item("push doc ponds back to 8:15", {
+        do: "change",
+        what: "Dinner at Doc Ponds",
+        startsAt: "20:15",
+      }),
+      item("dinner on saturday is now at 5:45", {
+        do: "change",
+        what: "Dinner",
+        day: "2027-03-06",
+        startsAt: "17:45",
+      }),
+    );
+    expect(named.map((one) => one.split(" | ").length)).toEqual([1, 1]);
+    expect(named[1]).toContain("Sat");
+  });
 });

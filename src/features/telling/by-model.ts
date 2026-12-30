@@ -3,7 +3,7 @@ import type { LanguageModel } from "ai";
 import { z } from "zod";
 import { type Around, readDay } from "@/features/add-plan/day-in-line";
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
-import { wordsOf } from "./called";
+import { plansCalled, wordsOf } from "./called";
 import type { Facts } from "./facts";
 import type { Meaning, Meant, Reached } from "./meant";
 
@@ -94,7 +94,7 @@ One item for each thing told, in the order told. "said" is their own words for i
 - todo: something to get done, such as a call. "what" is the whole of it, with the day if they said one.
 - checked-in, checked-out, arrived: they did so just now. "what" is the place, or empty.
 
-They dictate without commas, so find where one plan ends and the next starts: at another place, another hour or another day. "Drop the bags at the hotel and get ready for the concert" are two plans, and so is "do yoga and swimming". What is done one after the other in one place is one plan: "wake up, get ready, get breakfast" is "Breakfast", with "Wake up, get ready" as its note. Photos taken on the way belong into the note. What only breaks off, such as "go to the", is no item.
+They dictate without commas, so find where one plan ends and the next starts: at another place, another hour or another day. "Drop the bags at the hotel and get ready for the concert" are two plans, and so is "do yoga and swimming". What is done one after the other in one place is one plan: "wake up, get ready, get breakfast" is "Breakfast", with "Wake up, get ready" as its note. Photos taken on the way belong into the note. A reservation told right after the place it is for is at that place. What only breaks off, such as "go to the", is no item.
 
 Something told about a plan in the list is a change of it, not a new plan. If their words fit several plans, use their own words as "what" and they will be asked. Clothes told right after a plan are worn to that plan. A thing said later that corrects an earlier one, "no, make that 8", belongs into the earlier item: "museum at ten, wait no make that eleven" is one plan at 11:00. Give days and times only if they said them. Work out "the day after" or "an hour later" from the list. An hour without AM or PM is what makes sense for that activity and for the order they tell it in: "dinner at 6, hot tub at 8" is 20:00.`;
 
@@ -139,12 +139,26 @@ function isDaySaid(read: Reading, said: string, around: Around): boolean {
   return readDay(said, { ...around, near: day }).day === day;
 }
 
+/** Says which of several it is, in words that no title has. */
+const SAYS_WHICH =
+  /\b(?:first|second|third|last|other|next|early|earlier|late|later|that|this|one)\b/i;
+
+/**
+ * "Move lunch to 1" with two lunches: the model names one of them, and she
+ * never said which. Then only her own word for it goes on, and she is asked.
+ */
+function asCalled(what: string, said: string, { plans, around }: Facts) {
+  if (SAYS_WHICH.test(said) || readDay(said, around).day) return what;
+  const theirs = new Set(wordsOf(said));
+  const own = wordsOf(what)
+    .filter((word) => theirs.has(word))
+    .join(" ");
+  return own && plansCalled(own, plans, around).length > 1 ? own : what;
+}
+
 /** What the model answered, as what the rules would have said for it. */
-function meaningOf(
-  read: Reading,
-  said: string,
-  around: Around,
-): Meaning | null {
+function meaningOf(read: Reading, said: string, facts: Facts): Meaning | null {
+  const { around } = facts;
   const what = read.what.trim();
   const when = whenIn(read);
   const bag = read.bag?.trim() ? { bag: read.bag.trim() } : {};
@@ -171,12 +185,13 @@ function meaningOf(
     }
     case "change": {
       const to = read.bag?.trim() || [read.newName?.trim(), when].join(" ");
-      return to.trim() ? { do: "change", what, to: to.trim() } : null;
+      const which = asCalled(what, said, facts);
+      return to.trim() ? { do: "change", what: which, to: to.trim() } : null;
     }
     case "booked":
       return { do: "book", what, ...(when && { to: when }) };
     case "cancel":
-      return { do: "drop", what };
+      return { do: "drop", what: asCalled(what, said, facts) };
     case "pack":
       return { do: "pack", things: what, ...bag };
     case "packed":
@@ -312,7 +327,7 @@ export async function readByModel(
     let near: string | undefined;
     return items.flatMap(({ said, may, isQuestion }) => {
       const meanings = may.filter(isTheirs).flatMap((read) => {
-        const one: Meaning | null = meaningOf(read, said, facts.around);
+        const one: Meaning | null = meaningOf(read, said, facts);
         if (read.day && isDay(read.day)) near = read.day;
         if (!one) return [];
         return one.do === "plan" && near ? { ...one, near } : one;

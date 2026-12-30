@@ -23,7 +23,8 @@ const PACKING = new RegExp(
   "i",
 );
 
-const HOTEL =
+/** What a place to sleep is called when it has no name. */
+export const HOTEL =
   "(?:hotel|lodge|inn|resort|cabin|motel|hostel|airbnb|room|house|condo|chalet|cottage)";
 const ANY_STAY = new RegExp(`^(?:(?:the|our|my) )?${HOTEL}$`, "i");
 const LEAVES_STAY = /^check(?:ing)?[\s-]*out(?:\s+(?:of|from|at)\s+(.+))?$/i;

@@ -28,6 +28,7 @@ import {
   type Picks,
   readDraft,
 } from "./draft";
+import { inTrip, type OnTrip } from "./in-trip";
 import { newPlanFrom } from "./new-plan";
 import { PlaceLine } from "./place-line";
 import {
@@ -81,6 +82,7 @@ export function usePlanWay({
   isTold,
   around,
   placed,
+  onTrip,
   home,
   onName,
 }: {
@@ -92,6 +94,7 @@ export function usePlanWay({
   around: Around;
   /** The plans with a place that may be meant again. */
   placed: Activity[];
+  onTrip: OnTrip[];
   home: string | null;
   /** A place was picked before anything had a name. */
   onName: (name: string) => void;
@@ -113,14 +116,18 @@ export function usePlanWay({
   const [before, setBefore] = useState<Before | null>(null);
   const { days } = around;
 
+  const readIn = (line: string) =>
+    readDraft(
+      line,
+      bare ? inBareNights(bare, picks) : { meant, ...picks },
+      around,
+      from,
+    );
+  const line = asLine(text);
+  const alone = readIn(line);
   const read: Draft = booking
     ? bookedDraft(booking, text, picks)
-    : readDraft(
-        asLine(text),
-        bare ? inBareNights(bare, picks) : { meant, ...picks },
-        around,
-        from,
-      );
+    : readIn(inTrip(line, alone, onTrip, days));
   const { day, when, length } = read;
   const hasWords = read.title !== "";
   const at = standsAt(when);

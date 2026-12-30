@@ -54,6 +54,14 @@ export async function AddPanelFor({
       placed={plans.filter(
         (plan) => plan.location !== null || plan.category === "lodging",
       )}
+      onTrip={plans
+        .filter(({ status }) => status !== "skipped")
+        .map(({ day, title, notes, category }) => ({
+          day,
+          title,
+          notes,
+          category,
+        }))}
       home={space.home ?? null}
       people={people.map(({ id, name, sex }) => ({
         id,

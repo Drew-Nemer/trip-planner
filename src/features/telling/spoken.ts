@@ -124,12 +124,25 @@ const isSentence = (text: string) =>
   /\s(?:is|are|will be)\s+(?:at|on)\s/i.test(text) ||
   (FILLERS.test(text) && ARTICLE.test(withoutFillers(text)));
 
+/** "Saturday at 3 kayaking". "At 5 Napkins" has a capital, and is a name. */
+const HOUR_FIRST =
+  /^((?:(?:on )?(?:[Mm]on|[Tt]ues|[Ww]ednes|[Tt]hurs|[Ff]ri|[Ss]atur|[Ss]un)day[\s,]+)?)(?:[Aa]t|[Aa]round|[Aa]bout) (\d{1,2}(?::\d\d)?(?:\s?[ap]\.?m\b\.?)?)[\s,]+(?=\p{Ll})(?!(?:am|pm|to|or|and|until|till|hours?|minutes?|people|of)\b)(.+)$/u;
+/** The hour goes last, where it is looked for, unless there is another. */
+const hourLast = (line: string) =>
+  line.replace(HOUR_FIRST, (all, day, hour, rest) =>
+    /\d/.test(rest) ? all : `${day}${rest} at ${hour}`,
+  );
+
 /**
  * "We're going to go skating Saturday" is "skating Saturday". Only what was
  * spoken is shortened: a line that names something, such as "Go Skate
  * Boston", stays as it was typed.
  */
 export function asLine(text: string, isSpoken = false): string {
+  return plainLine(hourLast(text.trim()), isSpoken);
+}
+
+function plainLine(text: string, isSpoken: boolean): string {
   const plainly = plainTimes(text).trim();
   const said = withoutFillers(plainly);
   const bare = said.replace(WISHED, "$1").replace(SUBJECT, "");

@@ -4,6 +4,7 @@ import { maybeNextDay, standsAt } from "@/features/add-plan/ask-first";
 import { clockOf } from "@/features/add-plan/booking";
 import { type Around, readDay } from "@/features/add-plan/day-in-line";
 import { type Draft, type Picks, readDraft } from "@/features/add-plan/draft";
+import { inTrip } from "@/features/add-plan/in-trip";
 import { notesOf } from "@/features/add-plan/shorten";
 import { placeInName, stayNamed } from "@/features/add-plan/where";
 import {
@@ -88,8 +89,16 @@ function planStep(
   const around = { ...facts.around, near: near ?? facts.around.near };
   const { outside } = readDay(line, around);
   const said = outside ? withoutDay(line, outside) : line;
+  const alone = (isBooked ? said.replace(RESERVED, "") : said).trim() || line;
+  const told = (facts.soFar?.told ?? []).map(({ draft }) => ({
+    day: draft.day ?? "",
+    title: draft.title,
+    notes: draft.note,
+    category: draft.category,
+  }));
+  const plans = [...facts.plans, ...told];
   const text = capital(
-    (isBooked ? said.replace(RESERVED, "") : said).trim() || line,
+    inTrip(alone, readDraft(alone, {}, around), plans, around.days),
   );
   const picks: Picks = {
     ...(isBooked && { status: "booked" }),
@@ -323,6 +332,20 @@ export const plan: Way<"plan"> = (meaning, said, facts) => {
   return isNamed ? row(said, changed, step) : row(said, changed);
 };
 
+const TO_A_DAY =
+  /\b(?:to|until|till|for) (?:the |next |this )?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|today|\p{L}+ \d{1,2})\b/iu;
+
+/**
+ * "Saturday's lunch is at 1 now" is about the lunch on Saturday, also when the
+ * day was heard as part of what changes. "Lunch to Saturday" may be any lunch.
+ */
+function onItsDay(found: Activity[], to: string, said: string, facts: Facts) {
+  if (found.length < 2 || TO_A_DAY.test(said)) return found;
+  const { day } = readDay(plainTimes(to), facts.around);
+  const there = found.filter((plan) => plan.day === day);
+  return there.length === 1 ? there : found;
+}
+
 export const change: Way<"change"> = ({ what, to }, said, facts, before) => {
   const { around, bags, plans } = facts;
   const last = before.at(-1)?.may[0];
@@ -356,7 +379,7 @@ export const change: Way<"change"> = ({ what, to }, said, facts, before) => {
     if (items.length > 0) return row(said, { do: "place", items, bag });
   }
 
-  const found = plansMeant(what, plans, around);
+  const found = onItsDay(plansMeant(what, plans, around), to, said, facts);
   if (found.length > 0) {
     return pick(
       said,

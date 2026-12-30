@@ -46,6 +46,7 @@ import {
 import { AddsRow } from "./adds-row";
 import { fromClipboard } from "./clipboard";
 import { FirstQuestion } from "./first-question";
+import type { OnTrip } from "./in-trip";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
@@ -105,6 +106,8 @@ export type AddingTo = PackingTo & {
   plans: Dressable[];
   /** The plans with an address, and where they sleep. */
   placed: Activity[];
+  /** What there is already, for what a line leaves out. */
+  onTrip: OnTrip[];
   home: string | null;
   nowOnServer: Stamp | null;
   /** Another way to bring bookings in, where it is set up. */
