@@ -25,9 +25,9 @@ first run, is 80%. Where two numbers stand, two runs gave different results.
 | Two versions later, 33 new sentences | not run | 20 to 21 | not run |
 
 Repairs in the app's own code and in what it tells the model, with the same model,
-took it from 28 to 45 of 52 in one afternoon, past the mark of 42. On sentences nobody had repaired it for, it
-still gets only about 6 of 10 right. That second number is the honest one. The
-most harmful kinds of mistakes at the start, most of them repaired since:
+took it from 28 to 45 of 52 in one afternoon, past the mark of 42. On sentences
+nobody had repaired it for, it still gets only about 6 of 10 right. That second
+number is the honest one. The most harmful kinds of mistakes at the start:
 
 1. The rules on the phone keep a sentence that the AI would have read right.
    "Skating isn't happening anymore" becomes a new plan.
