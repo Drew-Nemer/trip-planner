@@ -28,7 +28,7 @@ import { asMaybe } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { stampOf } from "@/features/itinerary/over";
 import type { Said } from "@/features/leaving/steps";
-import { keepPlace } from "@/features/navigation/trip-place";
+import { keepPlace, keptIn } from "@/features/navigation/trip-place";
 import { type DayFacts, whereInDay } from "@/features/now/where";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { PhotoInstead } from "@/features/photos/own-photos";
@@ -48,7 +48,7 @@ import { besideOf, makeRoom } from "./beside";
 import { glide } from "./glide";
 import { clamp, type Hill, mix, see, share, under } from "./hill";
 import { LANDS, paint, slabsOn, treesFor } from "./paint";
-import { isRide, type PathDay } from "./path-days";
+import { dayStoodOn, isRide, type PathDay } from "./path-days";
 import {
   alongAt,
   atAlong,
@@ -760,6 +760,18 @@ export function TripPath({
     draw,
     calm,
   ]);
+
+  // The plus and the other pages go by the day kept. Opened again, the path can
+  // stand on another one than was looked at last, somewhere else.
+  useEffect(() => {
+    const { day: kept } = keptIn(trip.id);
+    if (!kept || !today) return;
+    const on = [asked, today].find((day) =>
+      days.some((one) => one.day === day),
+    );
+    const day = dayStoodOn(stops, time.current, { at: start, on });
+    if (day && day !== kept) keepPlace(trip.id, { day });
+  }, [asked, today, days, stops, start, trip.id]);
 
   const carrying = useRef(false);
   /** Everyone goes along to a place in the trip. */
