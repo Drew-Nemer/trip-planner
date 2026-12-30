@@ -174,10 +174,13 @@ export function buildRows(
     away === 0 || away === 1
       ? routes.leaving(spaceKey, trip.id, { day: plan.day })
       : undefined;
-  const addCheckOut = (stay: Activity) =>
+  const addCheckOut = (stay: Activity) => {
+    const key = `out-${stay.id}`;
+    // Two plans at that very hour may both have it before them.
+    if (key in nodes) return;
     add(
       {
-        key: `out-${stay.id}`,
+        key,
         type: "line",
         at: stay.end_time ? toMinutes(stay.end_time) : null,
         addsTimeTo: stay.end_time ? undefined : stay.id,
@@ -193,6 +196,7 @@ export function buildRows(
         <Name>Check out, {inSentence(stay)}</Name>
       </SkyLine>,
     );
+  };
 
   /** "the lodge" or "home", when that is what they leave for a plan. */
   const baseIn = ({ from }: PlanTiming): string | null =>
@@ -470,14 +474,17 @@ export function buildRows(
     );
   }
   const end = lastEnd(happening);
-  const timed = happening.filter((a) => a.start_time && a.status !== "skipped");
-  const goesHome = timed.at(-1);
+  const placed = happening.filter(
+    (a) => standsAt(a) !== null && a.status !== "skipped",
+  );
+  const starts = placed.find((a) => a.start_time);
+  const goesHome = placed.at(-1);
   return {
     rows: withEnds(rows, sun, {
       last: end?.at,
       lastKnown: end?.known,
       // The way there starts the trip, and the way home ends it.
-      coming: first && timed[0]?.category === "travel",
+      coming: first && starts?.category === "travel",
       leaving:
         last &&
         goesHome?.category === "travel" &&

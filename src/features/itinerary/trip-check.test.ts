@@ -290,6 +290,14 @@ describe("checkTrip", () => {
         }),
         plan({ title: "Brewery tour", day: "2027-01-02" }),
         plan({
+          title: "Ride to the rink",
+          category: "travel",
+          travel_mode: "ride",
+          notes: "To confirm: a taxi, call ahead.",
+          start_time: "09:00",
+          day: "2027-01-02",
+        }),
+        plan({
           title: "Lunch at the lodge",
           category: "food",
           start_time: "12:30",
@@ -309,6 +317,7 @@ describe("checkTrip", () => {
     expect(found.map((finding) => finding.text)).toEqual([
       "Dinner at Hen of the Wood may need booking, and is not marked booked.",
       "Brewery tour may need booking, and is not marked booked.",
+      "Ride to the rink may need booking, and is not marked booked.",
     ]);
   });
 

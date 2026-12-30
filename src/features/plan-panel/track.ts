@@ -2,6 +2,7 @@ import type { StaticImageData } from "next/image";
 import { isMoment, planKind } from "@/features/itinerary/kinds";
 import { OBJECTS } from "@/features/pictures/set";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
+import { isArrival } from "@/features/travel/arrival";
 import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import { formatDrive, type PlanTiming } from "@/features/travel/timing";
 import type { Activity, TravelMode } from "@/lib/database.types";
@@ -55,9 +56,6 @@ function endsAtItsPlace({ title, location, arrives_at }: Activity): boolean {
   );
 }
 
-/** "Train arrives in Boston" has the hour it gets there, and no other. */
-const ARRIVES = /\barriv(e|es|ing|al)\b/i;
-
 const shortDay = (day: string) => formatWeekday(day).slice(0, 3);
 /** "South Station, 700 Atlantic Ave" is South Station. */
 const shortPlace = (place: string | null) => place?.split(",")[0].trim();
@@ -88,7 +86,12 @@ export function trackFor(
   over = false,
 ): TrackStop[] {
   const { start_time: start, end_time: end } = plan;
-  if (!start) return [];
+  if (!start) {
+    // A ticket's other hour may be the one that is still missing.
+    return end && plan.category === "travel"
+      ? [{ at: end, label: "Arrives" }]
+      : [];
+  }
   if (plan.category === "lodging") return stayTrack(plan, start);
 
   const before: TrackStop[] = [];
@@ -113,8 +116,8 @@ export function trackFor(
       : ((intoIt ? null : shortPlace(plan.location)) ?? "Departs");
     const to = shortPlace(intoIt ? plan.location : plan.arrives_at);
     if (!end) {
-      const isArrival = ARRIVES.test(plan.title);
-      return [...before, { at: start, label: isArrival ? "Arrives" : from }];
+      const label = isArrival(plan) ? "Arrives" : from;
+      return [...before, { at: start, label }];
     }
     const gap = formatDrive(minutesBetween(start, end));
     return [

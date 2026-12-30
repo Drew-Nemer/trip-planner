@@ -30,6 +30,7 @@ import { keepPlace, useKept } from "@/features/navigation/trip-place";
 import { TripTools } from "@/features/navigation/trip-tools";
 import type { Days as DaysShown } from "@/features/navigation/trip-views";
 import { whereInDay } from "@/features/now/where";
+import { useIsTakenOver } from "@/features/offline/asked-day";
 import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
@@ -425,12 +426,13 @@ export function Days({
   const { day } = days[at];
 
   // Until then it stands on a day nobody asked for: the first one, or the one
-  // a saved copy is of. It is known one step after the clock and the address,
-  // once the right day is on screen.
-  const [knowsDay, setKnowsDay] = useState(nowOnServer !== null && knowsAsked);
+  // a saved copy is of, such as last night's. It is known once the phone has
+  // said what today is and the right day is on screen.
+  const isTakenOver = useIsTakenOver();
+  const [knowsDay, setKnowsDay] = useState(false);
   useEffect(() => {
-    if (now && knowsAsked) setKnowsDay(true);
-  }, [now, knowsAsked]);
+    if (isTakenOver && knowsAsked && at === opensOn) setKnowsDay(true);
+  }, [isTakenOver, knowsAsked, at, opensOn]);
   // The day in the address follows, for a page opened again, and the other
   // pages of the trip open on the same day.
   useEffect(() => {

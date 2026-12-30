@@ -29,6 +29,24 @@ describe("stillOpen", () => {
     );
   });
 
+  it("says which hour of a journey is missing", () => {
+    const detail = (fields: Partial<Activity>) => {
+      const one = plan({
+        title: "Coach to the valley",
+        category: "travel",
+        ...fields,
+      });
+      return stillOpen(checkTrip(TRIP, [one]), one)?.detail;
+    };
+    expect(detail({ start_time: "09:00" })).toBe("When it gets in is open too");
+    expect(detail({ end_time: "14:40" })).toBe("When it leaves is open too");
+    expect(
+      detail({ title: "Coach arrives in the valley", start_time: "14:40" }),
+    ).toBe("When it leaves is open too");
+    expect(detail({})).toBe("Its times are open too");
+    expect(detail({ start_time: "09:00", end_time: "14:40" })).toBeNull();
+  });
+
   it("leaves the rest alone", () => {
     expect(openIn(dinner({ status: "booked" }))).toBeNull();
     expect(openIn(dinner({ confirmation: "ABC123" }))).toBeNull();

@@ -7,6 +7,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  type TouchEvent,
   use,
   useCallback,
   useEffect,
@@ -42,6 +43,7 @@ import {
   edgePush,
   HOLD_MS,
   HOLD_SLOP,
+  hasGone,
   landsOn,
   type PullAxis,
   pullDecision,
@@ -78,6 +80,8 @@ type Hand = {
   home: Point;
   press: Point;
   at: Point;
+  /** Whether it has been carried anywhere, or only held. */
+  gone: boolean;
   /** How fast the finger goes, in pixels a millisecond, and when it told. */
   speed: Point;
   told: number;
@@ -123,6 +127,19 @@ function ontoSpot(now: Hand, target: HTMLElement | undefined) {
   return { box, ...landOn(box, now.drawing, heldAt(now), now.aspect) };
 }
 
+/** What it would land on here: nothing while it is back where it was. */
+function below(now: Hand, reach: number) {
+  // Its own place moves when the page scrolls under the hand.
+  const { left, top } = boxOf(now.source);
+  const from = {
+    x: now.press.x + left - now.home.x,
+    y: now.press.y + top - now.home.y,
+  };
+  return hasGone(from, now.at)
+    ? landsOn(now.boxes, now.press, now.at, reach)
+    : null;
+}
+
 type Area = {
   carrying: Carried | null;
   over: string | null;
@@ -134,7 +151,8 @@ type Area = {
     source: HTMLElement,
   ) => void;
   moveTo: (x: number, y: number) => void;
-  release: (x: number, y: number) => void;
+  /** Lets go of it. Says whether it had been carried anywhere at all. */
+  release: (x: number, y: number) => boolean;
   abandon: () => void;
 };
 
@@ -204,8 +222,9 @@ function scrollAlong(now: {
  * they can go. A piece in the hand tilts, casts a shadow and follows the
  * finger exactly; where it came from shows a dashed outline, and so does
  * every place it can go. Let go over one and `onDrop` is called. Let go
- * anywhere else, or press Escape, and it returns to its place. Held near an
- * edge, it scrolls the page, or a sideways row, to places out of sight.
+ * anywhere else, back where it was, or press Escape, and it returns to its
+ * place. Held near an edge, it scrolls the page, or a sideways row, to places
+ * out of sight.
  *
  * Over a target with a `DropSpot` in it, the piece grows to the size it has
  * there. Let go, and it glides onto the spot before `onDrop` is called, a
@@ -374,6 +393,7 @@ export function DragArea({
           home,
           press,
           at: press,
+          gone: false,
           speed: { x: 0, y: 0 },
           told: time,
           swing: STILL,
@@ -404,6 +424,7 @@ export function DragArea({
         };
         now.told = time;
         now.at = { x, y };
+        now.gone ||= hasGone(now.press, now.at);
         if (now.frame) return;
         // One update a frame, however often the finger reports in.
         const follow = (time: number) => {
@@ -411,7 +432,7 @@ export function DragArea({
           if (hand.current !== now || now.returning || now.land) return;
           place();
           if (now.piece.fast) return;
-          const id = landsOn(now.boxes, now.press, now.at, reach)?.id ?? null;
+          const id = below(now, reach)?.id ?? null;
           if (id !== now.over) {
             now.over = id;
             setOver(id);
@@ -426,11 +447,12 @@ export function DragArea({
       },
       release(x, y) {
         const now = hand.current;
-        if (!now || now.returning || now.land) return;
+        if (!now || now.returning || now.land) return true;
         now.at = { x, y };
-        const target = landsOn(now.boxes, now.press, now.at, reach);
+        const target = below(now, reach);
         if (target) drop(target.id);
         else abandon();
+        return now.gone || hasGone(now.press, now.at);
       },
       abandon,
     }),
@@ -490,7 +512,7 @@ export function DragArea({
   // iPhones only honour this from a listener that was there before the touch
   // began, so it is always on and does nothing until something is carried.
   useEffect(() => {
-    const hold = (event: TouchEvent) => {
+    const hold = (event: globalThis.TouchEvent) => {
       if (hand.current && event.cancelable) event.preventDefault();
     };
     document.addEventListener("touchmove", hold, { passive: false });
@@ -609,8 +631,9 @@ type Pull = {
  * on the rail of hangers. Spread `pull` on the element. `whole` is what the
  * hand lifts, `face` what it carries, and `carried` is true while it does.
  *
- * A tap or a key still does what the element does by itself. Only the click
- * that ends a drag is taken away.
+ * A tap or a key still does what the element does by itself, and so does a
+ * finger that held it and went nowhere. Only the click that ends a drag is
+ * taken away.
  */
 export function useDragPiece({
   id,
@@ -635,15 +658,20 @@ export function useDragPiece({
     x: number;
     y: number;
     finger: boolean;
+    /** What the finger came down on, inside what can be picked up. */
+    on: EventTarget;
     lifted: boolean;
     timer?: number;
   } | null>(null);
   const skipClick = useRef(false);
+  /** This touch has picked it up, so the browser makes no tap of it. */
+  const hasHeld = useRef(false);
 
   function liftNow() {
     const now = press.current;
     if (!now || !area) return;
     now.lifted = true;
+    hasHeld.current = now.finger;
     window.clearTimeout(now.timer);
     try {
       now.holder.setPointerCapture(now.pointer);
@@ -672,12 +700,14 @@ export function useDragPiece({
   function onPointerDown(event: PointerEvent<HTMLElement>) {
     if (!area || !movable || event.button !== 0) return;
     const finger = event.pointerType === "touch";
+    hasHeld.current = false;
     press.current = {
       holder: event.currentTarget,
       pointer: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       finger,
+      on: event.target,
       lifted: false,
     };
     if (finger && lift === "hold") {
@@ -731,7 +761,17 @@ export function useDragPiece({
     window.setTimeout(() => {
       skipClick.current = false;
     }, 400);
-    area.release(event.clientX, event.clientY);
+    const isCarried = area.release(event.clientX, event.clientY);
+    // Held a little long and let go in the same place: a slow tap.
+    if (isCarried || lift !== "hold" || !(now.on instanceof Element)) return;
+    skipClick.current = false;
+    now.on.closest<HTMLElement>("button, a")?.click();
+    skipClick.current = true;
+  }
+
+  function onTouchEnd(event: TouchEvent<HTMLElement>) {
+    if (hasHeld.current && event.cancelable) event.preventDefault();
+    hasHeld.current = false;
   }
 
   function onPointerCancel() {
@@ -757,6 +797,7 @@ export function useDragPiece({
       onPointerMove,
       onPointerUp,
       onPointerCancel,
+      onTouchEnd,
       onClickCapture,
       // A long press must not open the phone's own menu over the piece.
       onContextMenu(event: MouseEvent<HTMLElement>) {

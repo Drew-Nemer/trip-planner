@@ -29,6 +29,8 @@ export type Meaning =
       to: string;
       /** When it ends now, or when they leave a stay: "11:00". */
       ends?: string;
+      /** It is only called something else: "rename the spa to massage". */
+      isName?: boolean;
     }
   /** It is booked now, with the time if that was said too, or not yet. */
   | { do: "book"; what: string; to?: string; isNotYet?: boolean }

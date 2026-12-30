@@ -72,6 +72,14 @@ describe("a day on the map", () => {
     // Its hour is only the last one it can be.
     expect(second.halts[1].from).toBeNull();
     expect(second.ways[1]).toHaveLength(1);
+    const home = {
+      ...drive,
+      title: "Drive home",
+      goes_to: "home" as const,
+      end_time: "10:30:00",
+    };
+    const [, leaving] = daysFrom([hotel, home]);
+    expect(names(leaving.halts)[1]).toBe("out-hotel");
   });
 
   it("ends where they sleep", () => {

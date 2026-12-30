@@ -59,12 +59,29 @@ export async function AddPanelFor({
       waiting={plans.filter(isWaiting)}
       onTrip={plans
         .filter(({ status }) => status !== "skipped")
-        .map(({ day, title, notes, category }) => ({
-          day,
-          title,
-          notes,
-          category,
-        }))}
+        .map(
+          ({
+            day,
+            title,
+            notes,
+            category,
+            start_time,
+            place_at,
+            status,
+            location,
+            travel_mode,
+          }) => ({
+            day,
+            title,
+            notes,
+            category,
+            start_time,
+            place_at,
+            status,
+            location,
+            travel_mode,
+          }),
+        )}
       home={space.home ?? null}
       people={people.map(({ id, name, sex }) => ({
         id,

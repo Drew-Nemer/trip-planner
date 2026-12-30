@@ -75,7 +75,7 @@ const EVENING = 17 * 60;
 // From NomadNote's estimateReservationRisk, with the words a winter trip adds.
 // Whole words: a "show" is booked, a shower isn't.
 const BOOKING_WORDS =
-  /\b(?:reservations?|reserve|bookings?|tickets?|timed|shows?|tours?|tastings?|omakase|lessons?|rentals?|spa|massages?|sleighs?|concerts?|snowmobil(?:es?|ing)|dog ?sled(?:ding)?|horse(?:s|back)?|riding)\b/i;
+  /\b(?:reservations?|reserve|bookings?|tickets?|timed|shows?|tours?|tastings?|omakase|lessons?|rentals?|spa|massages?|sleighs?|concerts?|snowmobil(?:es?|ing)|dog ?sled(?:ding)?|horse(?:s|back)?|riding|call ahead)\b/i;
 /** "No reservation needed", "without a ticket". */
 const NO_BOOKING =
   /\b(?:no|without|don['’]t need)\b[^.!?\n]{0,20}\b(?:reserv|book|ticket)/i;

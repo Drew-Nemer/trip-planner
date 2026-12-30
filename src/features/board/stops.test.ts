@@ -86,6 +86,43 @@ describe("stopsOf", () => {
     expect(days[1].stops[1].name).toBe("Check out of Field Guide Lodge");
   });
 
+  it("leaves a stay before the journey away, and not for a ride and back", () => {
+    const order = (...on: Activity[]) =>
+      stopsOf(
+        buildItinerary(trip, [lodge, coffee, ...on]),
+        [],
+        maya,
+      )[1].stops.map(({ id }) => id);
+    const ride = (id: string, start: string, over: Partial<Activity> = {}) =>
+      plan(id, {
+        category: "travel",
+        day: "2027-01-02",
+        start_time: `${start}:00`,
+        ...over,
+      });
+    const away = ["coffee", "out-lodge", "Drive home"];
+    expect(order(ride("Drive home", "11:00", { goes_to: "home" }))).toEqual(
+      away,
+    );
+    expect(order(ride("Drive home", "09:00", { goes_to: "home" }))).toEqual(
+      away,
+    );
+    expect(order(ride("Drive to the coast", "11:00"))[1]).toBe("out-lodge");
+    expect(order(ride("Train north", "09:15"))[1]).toBe("out-lodge");
+    expect(
+      order(ride("Drive to the coast", "09:00", { end_time: "12:00:00" }))[1],
+    ).toBe("out-lodge");
+    const back = ride("Back to the lodge", "10:00");
+    expect(order(ride("Drive to breakfast", "09:00")).at(-1)).toBe("out-lodge");
+    expect(order(ride("Train to the market", "09:00"), back).at(-1)).toBe(
+      "out-lodge",
+    );
+    const late = ride("Back to the lodge", "11:00", { goes_to: "stay" });
+    expect(order(ride("Drive to breakfast", "09:00"), late).at(-1)).toBe(
+      "out-lodge",
+    );
+  });
+
   it("puts a plan for the morning before a check-out at eleven", () => {
     const ride = plan("ride", { day: "2027-01-02", place_at: 540 });
     const shop = plan("shop", { day: "2027-01-02", place_at: 900 });

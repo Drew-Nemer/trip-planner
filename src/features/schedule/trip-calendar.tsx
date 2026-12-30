@@ -15,6 +15,7 @@ import { NIGHTS } from "@/features/sky/nights";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { type Leg, layOutRoute } from "@/features/stops/route";
+import { inTime } from "@/features/travel/conditions";
 import { getTrip } from "@/features/trips/queries";
 import { getRouteForecast } from "@/features/weather/forecast";
 import { townFor, withoutTown } from "@/features/weather/town-for";
@@ -65,16 +66,18 @@ export async function TripCalendar({
   // With no stops named, the first address that says its town will do.
   const somewhere =
     activities.map((plan) => townIn(plan.location)).find(Boolean) ?? null;
-  const forecast = await getRouteForecast(
-    legs.length > 0
-      ? legs.map(({ stop, from, to }) => ({
-          place: townFor(stop.place, activities),
-          from,
-          to,
-        }))
-      : somewhere
-        ? [{ place: somewhere, from: trip.start_date, to: trip.end_date }]
-        : [],
+  const forecast = await inTime(
+    getRouteForecast(
+      legs.length > 0
+        ? legs.map(({ stop, from, to }) => ({
+            place: townFor(stop.place, activities),
+            from,
+            to,
+          }))
+        : somewhere
+          ? [{ place: somewhere, from: trip.start_date, to: trip.end_date }]
+          : [],
+    ),
   );
 
   const lands = landsOf({ trip, stops, plans: activities });
