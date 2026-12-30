@@ -75,6 +75,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | With the second repairs (c973997), all 52, two runs | 34 | **45 and 43** | 45 and 43 |
 | With the third (1d73bb2), all 52, two runs | 35 | **49 and 49** | 48 and 48 |
 | 0973bfd, not released, all 52, two runs | 35 | 46 and 47 | 45 and 46 |
+| 3494813, all 52, two runs | 35 | **50 and 51** | 49 and 49 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -85,6 +86,7 @@ of 33:
 | c973997, two runs | 14 | 21 and 20 | 24 and 23 |
 | 1d73bb2, two runs | 17 | 26 and 25 | 28 and 26 |
 | 0973bfd, two runs | 18 | 27 and 29 | 28 and 30 |
+| 3494813, two runs | 18 | 29 and 28 | 30 and 27 |
 
 The third set, 80% would be 28 of 35:
 
@@ -93,6 +95,7 @@ The third set, 80% would be 28 of 35:
 | c973997, two runs | 16 | 25 and 25 | 28 and 28 |
 | 1d73bb2, two runs | 20 | 27 and 29 | 29 and 31 |
 | 0973bfd, two runs | 20 | 28 and 27 | 27 and 27 |
+| 3494813, two runs | 21 | 28 and 30 | 28 and 30 |
 
 The surprises, 80% would be 16 of 20. The same line can also be typed on the
 packing screen, where a line is things to pack:
@@ -102,6 +105,7 @@ packing screen, where a line is things to pack:
 | ef89237, two runs | 9 | 14 and 13 | 13 and 12 | 16 and 14 |
 | 1d73bb2, two runs | 10 | 14 and 15 | 13 and 13 | 16 and 16 |
 | 0973bfd, two runs | 17 | 17 and 16 | 14 and 13 | 17 and 16 |
+| 3494813, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
 
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
@@ -113,20 +117,21 @@ The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
 |---|---|---|---|---|
 | 1d73bb2, two runs | 9 | 17 and 18 | 2 and 2 of 11 | 25 and 26 |
 | 0973bfd, two runs | 18 | 25 and 26 | 9 and 10 of 11 | 26 and 26 |
+| 3494813, two runs | 19 | 28 and 27 | 10 and 10 of 11 | 28 and 27 |
 
-The two whole weekends (19 and 17 plans) took the AI 5.3 to 6.6 seconds; the app
-waits 8.
+The two whole weekends (19 and 17 plans) took 4.6 to 8.2 seconds; the app waits 8
+for the AI.
 
 0973bfd lost ground in the first and the third set for one reason: where the AI
 said that a sentence holds nothing for the trip, the rules read it after all and
 made a plan of it.
 
-So the mark is met on the sentences whose kinds of mistakes were repaired. New
-ones come close to it with 1d73bb2, and reach it once. That gap is the reason for
-the other sets.
+With 3494813 every set meets the mark, in both runs. By then its writer had heard
+the kinds of mistakes in all five, never the sentences, so the next version needs
+new ones.
 
-The kinds of mistakes in the third set went to the reader's writer after 1d73bb2
-was scored, those in the surprises before. The next version needs new sentences.
+What comes and goes with the AI: once in two runs the day said at the start of a
+breath was lost, and all its plans stood on the day being looked at.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
