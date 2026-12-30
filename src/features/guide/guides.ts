@@ -514,7 +514,7 @@ export const HOW_TOS: Guide[] = [
     id: "calendar-view",
     title: "See the trip in four ways",
     summary: "As a path, a calendar, a map or tickets",
-    also: "view layout week month zoom switch schedule timeline",
+    also: "view layout week month zoom switch schedule timeline swipe",
     group: "trip",
     steps: [
       {
@@ -527,7 +527,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "calendar",
         title: "Zoom out, zoom in",
-        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list.",
+        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list. Swipe sideways there for the next day.",
       },
       {
         area: "calendar",
