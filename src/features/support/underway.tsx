@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-
 /**
  * What is on its way right now. Reading the page again in the middle of it
  * would throw away what has already come in, and on a weak signal the page
@@ -75,14 +73,11 @@ export const isOutline = () =>
  */
 export const isSaving = () => underway.saves > 0;
 
-const follow = (notify: () => void) => {
+/** Hears of everything that begins or ends. Gives back what stops that. */
+export function followUnderway(notify: () => void) {
   listeners.add(notify);
   return () => void listeners.delete(notify);
-};
-
-/** The same, for a screen that has to follow it. */
-export const useSaving = () =>
-  useSyncExternalStore(follow, isSaving, () => false);
+}
 
 /** Whether a page, a save or a new reading of the page is on its way. */
 export const isUnderway = () =>

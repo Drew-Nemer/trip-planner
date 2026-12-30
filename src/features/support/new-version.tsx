@@ -5,7 +5,8 @@ import { useConnected, useOutdated } from "@/components/connection";
 import { frost } from "@/components/kit/day";
 import { cn } from "@/lib/utils";
 import { ticket } from "./objects";
-import { isSaving, useSaving } from "./underway";
+import { isSaving } from "./underway";
+import { useSaving } from "./use-saving";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 

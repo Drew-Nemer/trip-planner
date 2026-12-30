@@ -8,7 +8,8 @@ import { copyShown, wasSlow } from "@/features/offline/shown-copy";
 import { cn } from "@/lib/utils";
 import { followGoing } from "./going";
 import { keptAs, savedAt, useSavedAt } from "./saved-copy";
-import { begin, isOutline, isSaving, tellWorker, useSaving } from "./underway";
+import { begin, isOutline, isSaving, tellWorker } from "./underway";
+import { useSaving } from "./use-saving";
 
 /** A page that opens sooner than this needs no answer of its own. */
 const AT_ONCE_MS = 150;
