@@ -17,7 +17,7 @@ const PLACE_WORDS =
   "at|in|to|the|up|down|around|through|along|with|over|out|home|back";
 /** Plans written as something to do: "Check in at the lodge", "Drive to Stowe". */
 const DOING = new RegExp(
-  `^(check in|check out|check into|visit|see|meet|pick up|drop off|explore|try|watch|get|catch|buy|eat|go|head|(?:ski|walk|drive|hike|shop|ride|swim|skate|stroll|climb|sled|run)(?= (?:${PLACE_WORDS})\\b|$))\\b`,
+  `^(check in|check out|check into|arrive|wake up|visit|see|meet|pick up|drop off|explore|try|watch|get|catch|buy|eat|go|head|(?:ski|walk|drive|hike|shop|ride|swim|skate|stroll|climb|sled|run)(?= (?:${PLACE_WORDS})\\b|$))\\b`,
   "i",
 );
 /** First words that are never a name, so they lose their capital mid sentence. */
@@ -29,6 +29,12 @@ const THE =
   /^(massage|museum|movie|concert|party|spa|(?:\w+ )?(?:train|flight|bus|ferry|shuttle|lesson|class|tour|show|appointment))\b/i;
 /** The start of "Back to the lodge" or "Heading back". */
 const BACK = /^(?:back|return(?:ing)?|(?:head|go)(?:ing)? back)\b\s*/i;
+
+const ARRIVING = /^(?:arrive|arriving|arrival)\b/i;
+
+/** "Arrive in Manchester" says when they are there, not when they set off. */
+export const isArrival = ({ title }: Pick<Plan, "title">) =>
+  ARRIVING.test(title.trim());
 
 const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1);
 
@@ -132,7 +138,7 @@ const NAME_LENGTH = 28;
 
 /** The first thing of a day. */
 export type First = {
-  plan: Journey & { start_time: string | null };
+  plan: Journey & Partial<Pick<Activity, "goes_to">>;
   /** Null for a drive that is a plan of its own, or when nothing is known. */
   timing: PlanTiming | null;
   /** Null when nobody knows how long it takes to get there. */
@@ -156,6 +162,14 @@ function startTitle({ title, category }: Plan, startsAt: string): string {
     category === "lodging" ? `check in at ${stayName(title)}` : title.trim();
   const said = PLAIN.test(name) || DOING.test(name) ? lowerFirst(name) : name;
   return `${start}${shorten(said, TITLE_LENGTH - start.length - at.length)}${at}`;
+}
+
+/** What to find out tonight about a plan nobody knows the way to. */
+function wayThere(plan: First["plan"]): string | null {
+  if (isArrival(plan)) return "Check tonight when you have to set off.";
+  // Breakfast at the hotel is where they wake up.
+  if (plan.goes_to && plan.category !== "travel") return null;
+  return "If it isn’t close by, check the way there tonight.";
 }
 
 function stillOut(names: string[]): string {
@@ -229,12 +243,7 @@ export function eveningWords({ first, leaving, toPack }: Tomorrow): {
     );
   }
   if (starts) {
-    return say(
-      starts,
-      alarm,
-      out,
-      "If it isn’t close by, check the way there tonight.",
-    );
+    return say(starts, alarm, out, wayThere(plan));
   }
   return say(
     from

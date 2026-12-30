@@ -1,35 +1,31 @@
+import {
+  ARTICLE,
+  DESCRIBES,
+  NUMBER_WORDS,
+  PAIRS,
+  partSpoken,
+  withoutTalk,
+} from "./dictated";
 import { isKnownName, isKnownThing } from "./words";
 
 export type QuickItem = { name: string; quantity: number };
 
 const MAX_QUANTITY = 99;
 
-/** "two scarves" means two. */
-const NUMBER_WORDS: Record<string, number> = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-  ten: 10,
-  eleven: 11,
-  twelve: 12,
-};
 const WORDED = new RegExp(
-  `^(${Object.keys(NUMBER_WORDS).join("|")})\\s+(.+)$`,
+  // "One-piece swimsuit" and "two piece suit" are names.
+  `^(${Object.keys(NUMBER_WORDS).join("|")})\\s+(?!pieces?\\b)(.+)$`,
   "i",
 );
-
 function parseOne(raw: string): QuickItem | null {
   // "Dress, tights, and boots", or a line that stops at "socks and".
-  let name = raw
-    .trim()
-    .replace(/^and\s+/i, "")
-    .replace(/\s+(?:and|&|\+)$/i, "");
+  let name = withoutTalk(raw.trim().replace(/^and\s+/i, ""))
+    .replace(/\s+(?:and|&|\+)$/i, "")
+    .replace(/^a\s+couple\s+(?:of\s+)?/i, "2 ")
+    .replace(/^a\s+dozen\s+/i, "12 ")
+    .replace(/^a\s+few\s+/i, "")
+    // "My two sweaters".
+    .replace(ARTICLE, "");
   let quantity = 1;
   // "3 socks", "three socks", "3x socks", "socks x3" and "socks ×3" all mean three.
   const leading = name.match(/^(\d{1,2})\s*[x×]?\s+(.+)$/i);
@@ -46,14 +42,13 @@ function parseOne(raw: string): QuickItem | null {
     name = trailing[1];
   }
   // "2 pairs of socks" are socks, twice.
-  name = name
-    .trim()
-    .replace(/^(?:a\s+)?pairs?\s+of\s+/i, "")
-    .replace(/^(?:an?|my|some)\s+/i, "")
-    .slice(0, 120);
+  name = name.trim().replace(PAIRS, "").replace(ARTICLE, "").slice(0, 120);
   if (!name) return null;
   return {
-    name: name[0].toUpperCase() + name.slice(1),
+    // An iPad keeps its small letter.
+    name: /^[a-z][A-Z]/.test(name)
+      ? name
+      : name[0].toUpperCase() + name.slice(1),
     quantity: Math.min(Math.max(quantity, 1), MAX_QUANTITY),
   };
 }
@@ -61,9 +56,15 @@ function parseOne(raw: string): QuickItem | null {
 const AND = /(\s+(?:and|&|\+)\s+)/i;
 /** What follows one of these is about the thing, or about both of them. */
 const ABOUT = /\s(?:for|with|from|in|of)\s/i;
-/** Known by themselves, and in front of another word they only describe it. */
-const DESCRIBES =
-  /^(?:ski|snowboard|allergy|prescription|motion sickness|nausea|long sleeve|short sleeve|thermal|workout)$/i;
+
+/** After "and", one of these starts a thing of its own. */
+const STARTS = new RegExp(
+  `^\\s*(?:an?|my|our|some|another|\\d{1,2}|${Object.keys(NUMBER_WORDS).join("|")})\\s`,
+  "i",
+);
+/** "A red and a blue sweater" is not a red. */
+const LOOKS =
+  /^(?:black|white|red|blue|navy|green|pink|purple|yellow|orange|brown|beige|tan|gray|grey|gold|silver|cream|big|small|long|short|warm|light|dark|thick|thin)$/i;
 
 /** "Phone and laptop charger" is about two chargers, not about a phone. */
 function shareAnEnd(one: string, other: string): boolean {
@@ -78,8 +79,12 @@ function shareAnEnd(one: string, other: string): boolean {
 /** Whether "and" stands between two things, or inside the name of one. */
 function areTwo(left: string, right: string, stillTyping: boolean): boolean {
   const one = parseOne(left)?.name;
-  if (!one || ABOUT.test(one) || !isKnownThing(one)) return false;
   const other = parseOne(right)?.name;
+  // "The book for Mom and two hats": the number starts something new.
+  if (one && other && STARTS.test(right) && !LOOKS.test(one)) {
+    if (isKnownThing(one) || isKnownThing(other)) return true;
+  }
+  if (!one || ABOUT.test(one) || !isKnownThing(one)) return false;
   if (!other) return stillTyping;
   if (ABOUT.test(other) || shareAnEnd(one, other)) return false;
   return stillTyping || isKnownThing(other);
@@ -112,12 +117,13 @@ function partAtAnd(line: string, stillTyping: boolean): string[] {
 }
 
 /**
- * Puts a comma for every "and" between two things the list knows: "socks and
+ * Puts a comma wherever the next thing starts on a line that was spoken, and
+ * for every "and" between two things the list knows: "socks and
  * phone charger" are two, "salt and pepper" and "a black and white scarf" are
  * one. While it is typed, what comes after the last one need not be known yet.
  */
 export function withCommas(line: string, stillTyping = false): string {
-  const pieces = line.split(/([,;\n]+)/);
+  const pieces = partSpoken(line).split(/([,;\n]+)/);
   return pieces
     .map((piece, at) =>
       partAtAnd(piece, stillTyping && at === pieces.length - 1).join(", "),
@@ -127,8 +133,8 @@ export function withCommas(line: string, stillTyping = false): string {
 
 /**
  * Turns whatever was typed into the add box into items. One line can hold
- * several, separated by commas, semicolons, new lines, or "and":
- * "3 socks, charger and toothbrush" is three items.
+ * several, separated by commas, semicolons, new lines, or "and", or just said
+ * one after the other: "3 socks, charger and toothbrush" is three items.
  */
 export function parseQuickAdd(input: string): QuickItem[] {
   return withCommas(input)

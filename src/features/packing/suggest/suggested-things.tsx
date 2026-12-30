@@ -242,7 +242,7 @@ function groupsOf(found: Suggestion[]): [string, Suggestion[]][] {
  * nothing moves under a finger: what is added gets a tick, and what is turned
  * down waits there in case that was a slip.
  */
-function All({
+export function All({
   found,
   turnedDown,
   onAdd,

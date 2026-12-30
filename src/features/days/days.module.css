@@ -298,10 +298,12 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* On the smallest phones the plans to come begin right beside her. */
 @media (max-width: 22rem) {
   .dress {
-    left: 66%;
-    padding-inline: 0.375rem 0.5rem;
+    top: 16%;
+    right: 76%;
+    left: auto;
   }
 }
 .dress::before {
