@@ -2,19 +2,14 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/components/kit/toast-store";
 import { CoachMark, type Note, StepActions } from "./coach-mark";
-import { type Guide as GuideWords, type Step, TOUR, WELCOME } from "./guides";
+import type { Guide as GuideWords, Step } from "./guides";
 import { onHelpAsked } from "./help-button";
 import { HelpPanel } from "./help-panel";
 import { forgetMove, movedHere, noteMove, type Run } from "./move";
 import { isIn, placeOf, stepHref } from "./place";
-import { hasSeen, markSeen } from "./seen";
-import { bringIntoView, canOfferTour, findTarget, isOffScreen } from "./target";
-import { TourOffer } from "./tour-offer";
+import { bringIntoView, findTarget, isOffScreen } from "./target";
 
-/** How often a trip is asked whether the tour can be offered on it yet. */
-const OFFER_CHECK_MS = 900;
 /** How long a step waits for its page before it shows without a pointer. */
 const PATIENCE_MS = 4000;
 /**
@@ -28,10 +23,10 @@ const PATIENCE_IN_PLACE_MS = 400;
 const CHECK_EVERY_MS = 150;
 
 /**
- * The guide, mounted once for the whole household. It does three things:
- * offers the tour once a trip has its first plan, opens Help
- * when any Help button asks, and walks a tour or a how-to one step at a time,
- * moving to the right area and pointing at the control each step names.
+ * The guide, mounted once for the whole household. It opens Help when any Help
+ * button asks, and walks the tour or a how-to one step at a time, moving to
+ * the right area and pointing at the control each step names. It never comes
+ * by itself: what somebody needs to know the first time, the screen says.
  *
  * It knows nothing about any screen. A screen only marks its controls (see
  * `MARKERS`), and the words live in `guides.ts`.
@@ -45,7 +40,6 @@ export function Guide({ without }: { without: string[] }) {
   const area = place?.area ?? null;
 
   const [helpOpen, setHelpOpen] = useState(false);
-  const [offering, setOffering] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
   // The step on screen, once its control is found or it has stopped waiting.
   const [shown, setShown] = useState<{
@@ -69,30 +63,12 @@ export function Guide({ without }: { without: string[] }) {
   // until the next step.
   const moving = useRef<Step>(null);
 
-  // Offer the tour until it is answered once on this device. The line is
-  // there only while the page has room for it, so it comes and goes with it.
-  useEffect(() => {
-    if (area !== "trip" || hasSeen(TOUR.id)) return;
-    const asking = setInterval(
-      () => setOffering(!hasSeen(TOUR.id) && canOfferTour()),
-      OFFER_CHECK_MS,
-    );
-    return () => {
-      clearInterval(asking);
-      setOffering(false);
-    };
-  }, [area]);
-
   const start = (guide: GuideWords) => {
-    markSeen(TOUR.id);
-    setOffering(false);
     setHelpOpen(false);
     landed.current = null;
     setRun({ guide, index: 0 });
   };
   const stop = () => {
-    markSeen(TOUR.id);
-    setOffering(false);
     forgetMove();
     setRun(null);
   };
@@ -194,15 +170,6 @@ export function Guide({ without }: { without: string[] }) {
           without={without}
           onPick={start}
           onClose={() => setHelpOpen(false)}
-        />
-      )}
-      {offering && (
-        <TourOffer
-          onAccept={() => start(TOUR)}
-          onDecline={() => {
-            stop();
-            toast(WELCOME.declined);
-          }}
         />
       )}
       {run && <CoachMark note={note} onClose={stop} />}
