@@ -34,7 +34,12 @@ export type PlacedPlan = Box & {
   /** How tall whoever stands on it can be: to the feet of the one above. */
   headroom: number;
 };
-export type PlacedLine = { plan: CalendarPlan; top: number };
+export type PlacedLine = {
+  plan: CalendarPlan;
+  top: number;
+  /** The head of whoever stands on a plan below reaches up into it. */
+  isShaded: boolean;
+};
 export type PlacedStand = { stand: CalendarStand; top: number };
 /** Plans that found no room beside two others, behind one button. */
 export type Folded = { key: string; top: number; plans: CalendarPlan[] };
@@ -266,8 +271,9 @@ export function placeDay(
   };
   things.forEach((thing, index) => {
     const top = tops[index];
-    if (thing.is === "line") placed.lines.push({ plan: thing.it, top });
-    else if (thing.is === "stand") {
+    if (thing.is === "line") {
+      placed.lines.push({ plan: thing.it, top, isShaded: false });
+    } else if (thing.is === "stand") {
       placed.stands.push({ stand: thing.it, top });
     } else {
       const { plans, folded } = thing.it;
@@ -328,6 +334,12 @@ export function placeDay(
         head.foot - head.tall < foot - 6 &&
         // She stands at the right end of what she stands on.
         (one.half === 0) === (head.half === 0),
+    );
+  }
+  for (const one of placed.lines) {
+    const foot = one.top + line;
+    one.isShaded = heads.some(
+      (head) => head.foot > foot && head.foot - head.tall < foot,
     );
   }
   return placed;
