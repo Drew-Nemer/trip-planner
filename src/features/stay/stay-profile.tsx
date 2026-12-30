@@ -69,6 +69,7 @@ export function StayProfile({
   settled,
   act,
   onView,
+  children,
 }: {
   plan: OpenablePlan;
   trip: TripFacts;
@@ -77,6 +78,8 @@ export function StayProfile({
   settled: boolean;
   act: (words: string, change: PlanChange) => void;
   onView: (view: PanelView) => void;
+  /** What every opened plan can do, right under its days. */
+  children?: ReactNode;
 }) {
   const stay = plan.activity;
   const { change, here } = useEdits();
@@ -151,15 +154,26 @@ export function StayProfile({
 
   const open = !settled && plan.open?.about === "booking" ? plan.open : null;
   const from = !settled && (
-    <FillFrom
-      plan={stay}
-      trip={trip}
-      onFound={(read) => {
-        const fill = fillPlan(stay, read, trip);
-        act(saysOf(fill), fill.change);
-        return null;
-      }}
-    />
+    <div className="mt-3">
+      <p className="mb-2 text-[13.5px] leading-[18px] font-semibold text-muted-foreground">
+        Fill it in from the confirmation
+      </p>
+      <FillFrom
+        plan={stay}
+        trip={trip}
+        onFound={(read) => {
+          const fill = fillPlan(stay, read, trip);
+          act(saysOf(fill), fill.change);
+          // The number stands on the ticket now, so nothing asks for it.
+          if (typing === "confirmation" && fill.change.confirmation) {
+            field.current?.show(fill.change.confirmation);
+            setTyping(null);
+          }
+          setNumbering(false);
+          return null;
+        }}
+      />
+    </div>
   );
 
   const missing: { label: string; onAdd: () => void }[] = [
@@ -194,6 +208,7 @@ export function StayProfile({
       }}
     >
       <Nights stay={stay} onView={settled ? undefined : go} />
+      {children}
       {isBooked ? (
         <PlanTicket
           // The number first: it is what the desk asks for.
@@ -217,9 +232,7 @@ export function StayProfile({
           </NotBooked>
         )
       )}
-      {isBooked && !stay.confirmation && isNumbering && (
-        <div className="mt-3">{from}</div>
-      )}
+      {isBooked && !stay.confirmation && isNumbering && from}
       {typing === "confirmation" && (
         <div className="mt-2">
           {typed("confirmation")}
@@ -353,7 +366,7 @@ function Nights({
 }) {
   const nights = stay.end_day ? daysBetween(stay.day, stay.end_day) : null;
   return (
-    <div className="relative mt-3 grid grid-cols-2 rounded-[18px] bg-[#302c7c]/6">
+    <div className="relative mt-3 grid grid-cols-2 rounded-[18px] bg-[#eeedf6]">
       <End
         label="Check in"
         day={stay.day}
@@ -399,6 +412,11 @@ function End({
       {time && (
         <span className="text-[15px] leading-5 font-bold tabular-nums">
           {formatTime(time)}
+        </span>
+      )}
+      {onOpen && (
+        <span className="mt-auto text-[14.5px] leading-6 font-extrabold text-[#302c7c]">
+          Change
         </span>
       )}
     </>
@@ -449,7 +467,7 @@ function NotBooked({
           It’s booked
         </button>
       </div>
-      <div className="mt-3">{children}</div>
+      {children}
       <button
         type="button"
         className="-mb-1.5 min-h-11 cursor-pointer text-sm font-semibold text-muted-foreground underline underline-offset-4"

@@ -270,11 +270,20 @@ export async function readByModel(
     const items = output.items.filter(
       (item, at) => !isTakenBack(item, output.items[at + 1], text),
     );
-    return items.map(({ said, may, isQuestion }) => ({
-      said,
-      may: may.filter(isTheirs).flatMap((read) => meaningOf(read) ?? []),
-      ...(isQuestion && { isQuestion }),
-    }));
+    // "Friday the coach, dinner at 7": the dinner is on Friday too.
+    let near: string | undefined;
+    return items.map(({ said, may, isQuestion }) => {
+      const reads = may.filter(isTheirs);
+      const meanings = reads.flatMap((read) => meaningOf(read) ?? []);
+      near = reads.find((read) => read.day && isDay(read.day))?.day ?? near;
+      return {
+        said,
+        may: meanings.map((one) =>
+          one.do === "plan" && near ? { ...one, near } : one,
+        ),
+        ...(isQuestion && { isQuestion }),
+      };
+    });
   } catch (error) {
     // The kind of failure alone: the error itself carries the words.
     const { name, statusCode } = error as {

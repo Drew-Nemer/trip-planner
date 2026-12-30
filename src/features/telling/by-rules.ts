@@ -761,6 +761,25 @@ export function isTelling(
   return first.may.length > 0 && first.may[0].do !== "plan";
 }
 
+/**
+ * Whether several plans are told and no word says on which day the first one
+ * is. Read once with each of two days in view: it lands on both.
+ */
+export function leavesDayOpen(text: string, around: Around): boolean {
+  const { days } = around;
+  if (days.length < 2) return false;
+  return days.slice(0, 2).every((near) => {
+    const on = { ...around, near };
+    const first = readTold(text, on)
+      .flatMap(({ may }) => may.slice(0, 1))
+      .find((one) => one.do === "plan");
+    const from = { ...on, near: first?.near ?? near };
+    return (
+      first && readDay(first.line, from).day === null && from.near === near
+    );
+  });
+}
+
 /** Nothing but questions, with an answer or not: there is nothing to save. */
 export function isAsking(text: string, around: Around): boolean {
   const told = readTold(text, around);

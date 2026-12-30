@@ -98,6 +98,26 @@ function whenFrom(value: string, was: When | null): When | null {
   return /^\d+$/.test(value) ? { at: Number(value) } : was;
 }
 
+const hours = (minutes: number[]) =>
+  minutes.map((one) => ({
+    value: String(one),
+    label: formatTime(toClock(one)),
+  }));
+
+/** An hour for a plan that has none yet. */
+export const HourChip = ({ onPick }: { onPick: (at: number) => void }) => (
+  <ChipSelect
+    label="At an hour"
+    says="At…"
+    value={NONE}
+    groups={[
+      { choices: [{ value: NONE, label: "At…" }] },
+      { choices: hours(CLOCK) },
+    ]}
+    onPick={(value) => value !== NONE && onPick(Number(value))}
+  />
+);
+
 /** Day, time and how long, each a button that opens only itself. */
 export function PlanChips({
   draft,
@@ -141,13 +161,9 @@ export function PlanChips({
             },
             {
               label: "At",
-              choices: (at === null || CLOCK.includes(at)
-                ? CLOCK
-                : [at, ...CLOCK]
-              ).map((minutes) => ({
-                value: String(minutes),
-                label: formatTime(toClock(minutes)),
-              })),
+              choices: hours(
+                at === null || CLOCK.includes(at) ? CLOCK : [at, ...CLOCK],
+              ),
             },
           ]}
           onPick={(value) => onPick({ when: whenFrom(value, when) })}

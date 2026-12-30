@@ -498,6 +498,30 @@ function Front({
   );
   const day = formatWeekday(activity.day);
   const part = partOfDay(activity);
+  const buttons = !settled && (
+    <div className="mt-2.5 flex gap-2.5">
+      <WideButton icon={Pencil} onClick={() => onView("edit")}>
+        Edit
+      </WideButton>
+      {/* Nobody dresses for having slept, or for a check-out. */}
+      {(worn.length > 0 || planKind(activity).outfit !== "never") && (
+        <ToLook
+          plan={activity}
+          worn={front ? [front.outfit.id] : plan.worn}
+          replace
+          label={
+            worn.length > 0
+              ? `Change the outfit for ${activity.title}`
+              : `Choose an outfit for ${activity.title}`
+          }
+          className={WIDE}
+        >
+          <Hanger className="size-[21px] shrink-0" aria-hidden />
+          Outfit
+        </ToLook>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -575,7 +599,9 @@ function Front({
             settled={settled}
             act={act}
             onView={onView}
-          />
+          >
+            {buttons}
+          </StayProfile>
         ) : settled ? (
           stops.length > 0 ? (
             <div className="mt-2.5">
@@ -618,30 +644,7 @@ function Front({
             )}
           </button>
         )}
-        {!settled && (
-          <div className="mt-2.5 flex gap-2.5">
-            <WideButton icon={Pencil} onClick={() => onView("edit")}>
-              Edit
-            </WideButton>
-            {/* Nobody dresses for having slept, or for a check-out. */}
-            {(worn.length > 0 || planKind(activity).outfit !== "never") && (
-              <ToLook
-                plan={activity}
-                worn={front ? [front.outfit.id] : plan.worn}
-                replace
-                label={
-                  worn.length > 0
-                    ? `Change the outfit for ${activity.title}`
-                    : `Choose an outfit for ${activity.title}`
-                }
-                className={WIDE}
-              >
-                <Hanger className="size-[21px] shrink-0" aria-hidden />
-                Outfit
-              </ToLook>
-            )}
-          </div>
-        )}
+        {!isStay && buttons}
         {!settled && plan.problem && plan.problem.kind !== "not-booked" && (
           <ProblemLine
             key={plan.problem.key}

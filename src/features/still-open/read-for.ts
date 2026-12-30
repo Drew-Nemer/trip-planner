@@ -43,6 +43,10 @@ export function bestFor(
   );
 }
 
+/** Whether it says more than a time: which booking, or where. */
+const saysWhich = ({ confirmation, location, day }: ReadPlan) =>
+  Boolean(confirmation || location || day);
+
 /**
  * Reads the words of a confirmation for a plan that is there already, on the
  * phone. The reader is large, so it is only fetched once there is something to
@@ -58,21 +62,21 @@ export async function readFor(
     import("@/features/confirmations/cancelled"),
   ]);
   const read = readBookings(raw, { from: days[0], to: days[days.length - 1] });
-  if (read.length === 0) {
-    return {
-      problem:
-        "No booking was found in that. Try the whole email, or a picture that shows the day and the name.",
-    };
-  }
+  const none: ReadFor = {
+    problem:
+      "No booking was found in that. Try the whole email, or a picture that shows the day and the name.",
+  };
+  if (read.length === 0) return none;
   if (saysCancelled(raw)) {
     return {
       problem: "That says the booking is cancelled, so nothing was filled in.",
     };
   }
   const best = bestFor(plan, read);
-  return best
-    ? { plan: best }
-    : {
-        problem: `That is a booking for ${BOOKING_FOR[read[0].category]}. Close this and add it with the plus.`,
-      };
+  if (best) return { plan: best };
+  // "See you at noon" is no booking for something else either.
+  if (!read.some(saysWhich)) return none;
+  return {
+    problem: `That is a booking for ${BOOKING_FOR[read[0].category]}. Close this and add it with the plus.`,
+  };
 }
