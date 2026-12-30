@@ -33,7 +33,7 @@ describe("shapeOf", () => {
     for (const shore of shores) {
       for (const count of counts) {
         const { before, after, own } = shapeOf(count, shore);
-        const spots = [...before, ...after, ...(own ? [own.spot] : [])];
+        const spots = [...before, ...after, ...(own ? [own] : [])];
         const taken = spots.map(({ x, foot }) => `${x} ${foot}`);
         expect(new Set(taken).size).toBe(taken.length);
       }

@@ -28,13 +28,12 @@ export type DayShape = {
   after: Spot[];
   /** How many more there are after the ones with a card. */
   later: number;
-  /** The heading plan's own card. On a phone it often has no room. */
-  own: { spot: Spot; onPhone: boolean } | null;
+  /** The heading plan's own card. */
+  own: Spot | null;
   /** Where she stands. */
   she: number;
   /** The suitcase, by its middle and its foot. */
   bag: { x: number; foot: number } | null;
-  bagWide: { x: number; foot: number } | null;
   /** Cards stand so close that a name gets two lines at the most. */
   tight: boolean;
 };
@@ -93,10 +92,9 @@ export function shapeOf(
       earlier: before - (shown - 1),
       after: [],
       later: after,
-      own: { spot: own, onPhone: true },
+      own,
       she: 214,
       bag: null,
-      bagWide: null,
       tight: shore === "water" && shown === CARDS,
     };
   }
@@ -122,15 +120,12 @@ export function shapeOf(
     own: !heading
       ? null
       : first || right.length > 0
-        ? { spot: line(RIGHT, ["near"])[0], onPhone: first }
-        : { spot: { x: 334, foot: 568, size: "near" }, onPhone: false },
+        ? line(RIGHT, ["near"])[0]
+        : { x: 334, foot: 568, size: "near" },
     // At the start of a day the front place on the right is for its first card,
     // or for the plus that makes one.
     she: first ? 160 : right.length ? 206 : 214,
     bag: first
-      ? { x: 52, foot: 572 }
-      : { x: 338, foot: right.length ? 568 : 556 },
-    bagWide: first
       ? { x: 60, foot: 560 }
       : right.length === 0
         ? { x: 352, foot: 420 }
