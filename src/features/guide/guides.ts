@@ -434,7 +434,7 @@ export const HOW_TOS: Guide[] = [
     id: "delete-plan",
     title: "Delete a plan",
     summary: "And get it back if you didn’t mean to",
-    also: "remove erase trash cancel undo restore mistake accident",
+    also: "remove erase bring back trash cancel undo restore mistake accident",
     group: "trip",
     steps: [
       {
@@ -442,6 +442,11 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap the plan, then the three dots",
         body: "Delete is in there. Didn’t mean to? Tap Undo in the dark strip before you tap anything else, and the plan is back.",
+      },
+      {
+        area: "plan",
+        title: "Want it back later?",
+        body: "For 30 days it waits here, at the end of its day, under Deleted. Tap Bring back, and it returns to its time, with its outfit.",
       },
     ],
   },
