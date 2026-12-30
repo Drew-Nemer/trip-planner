@@ -13,17 +13,17 @@ export function firstHour(starts: number[]): number {
   return Math.floor(Math.min(...starts, USUAL_START * 60) / 60);
 }
 
-/** "9 am", "noon": the label beside an hour, or none for those in between. */
+/** "9 AM", "noon": the label beside an hour, or none for those in between. */
 export function hourLabel(hour: number): string | null {
   if (hour % 3 !== 0 || hour === 0 || hour === 24) return null;
   if (hour === 12) return "noon";
-  return hour < 12 ? `${hour} am` : `${hour - 12} pm`;
+  return hour < 12 ? `${hour} AM` : `${hour - 12} PM`;
 }
 
 const parts = (minutes: number) => ({
   hour: Math.floor(minutes / 60) % 12 || 12,
   minute: String(minutes % 60).padStart(2, "0"),
-  half: Math.floor(minutes / 60) % 24 < 12 ? "am" : "pm",
+  half: Math.floor(minutes / 60) % 24 < 12 ? "AM" : "PM",
 });
 
 /** 870 is "2:30", for beside the hours, which say the half of the day. */
@@ -32,7 +32,7 @@ export function clock(minutes: number): string {
   return `${hour}:${minute}`;
 }
 
-/** 870 is "2:30 pm", and 840 is "2 pm". */
+/** 870 is "2:30 PM", and 840 is "2 PM". */
 export function clockWithHalf(minutes: number): string {
   const { hour, minute, half } = parts(minutes);
   return `${hour}${minute === "00" ? "" : `:${minute}`} ${half}`;

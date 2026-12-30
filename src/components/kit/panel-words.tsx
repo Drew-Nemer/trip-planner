@@ -56,6 +56,13 @@ export function useSavedWords(value: string, onSave: SaveWords, kept: Kept) {
   return { words, ...field };
 }
 
+/**
+ * Whether the panel stands on the phone's keyboard by itself. Then the page
+ * must not be pushed up for the field: see `useFieldInSight`.
+ */
+export const staysPut = (field: HTMLElement) =>
+  field.closest("[data-stays-on-keys]") !== null;
+
 /** The name of what a panel is about. A tap on it makes it a field to type in. */
 export function PanelName({
   label,
@@ -84,9 +91,7 @@ export function PanelName({
   if (isTyping) {
     return (
       <input
-        // Still: the panel shows it above a phone's keyboard, and Safari
-        // would push the whole page up for it.
-        ref={(input) => input?.focus({ preventScroll: true })}
+        ref={(input) => input?.focus({ preventScroll: staysPut(input) })}
         data-typed-first={startsTyping || undefined}
         aria-label={label}
         className={`${PANEL_TITLE} as-typed w-full rounded-lg bg-white/80 px-1.5 py-1 -ml-1.5`}

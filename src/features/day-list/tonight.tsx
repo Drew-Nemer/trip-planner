@@ -40,7 +40,7 @@ export function Tonight({
   if (stays.length === 0 && end?.kind === "home") {
     return (
       <Row night={night}>
-        <span className="flex min-h-11 min-w-0 flex-1 items-center gap-3 pl-2.75">
+        <span className="flex min-h-11 min-w-0 flex-1 items-center gap-3 pl-3.5">
           <Image
             src={placeToSleep({ title: "Home" })}
             alt=""
@@ -61,7 +61,7 @@ export function Tonight({
         <OpenPlan
           id={stay.id}
           night={day}
-          className="press flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 pl-2.75 text-left"
+          className="press flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 pl-3.5 text-left"
         >
           <PlanImage
             planId={stay.id}

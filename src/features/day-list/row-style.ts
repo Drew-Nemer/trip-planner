@@ -21,14 +21,17 @@ export const ROW_COLUMNS = `${LIST_WIDTH} z-2 grid grid-cols-[3.125rem_minmax(0,
 export const DAY_SHEET =
   "rounded-3xl border border-white/85 bg-white/90 shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_14px_30px_-18px_rgb(34_58_74/0.55)]";
 
-/** How far the words of a line start from the edge of the sheet. */
-export const WORDS_AT = "pl-[3.6875rem]";
+/**
+ * How far from the edge of the sheet all words start, whatever is before them:
+ * a small picture, a plan's own, or the larger one beside whoever stands there.
+ */
+export const WORDS_AT = "pl-[3.8125rem]";
 /** The hairline under a plan, from where the words start. */
 export const HAIRLINE = "bg-[#302c7c]/18";
 
 /** Not sure, or not added yet: a dashed place on the sheet. */
 export const SHEET_DASHED =
-  "mx-1.5 rounded-[1.125rem] border-[1.5px] border-dashed";
+  "mx-1.5 rounded-[1.125rem] border-[1.5px] border-dashed pl-[1.5px]";
 
 /** Small words on the sheet: soft, but never pale. */
 export const SKY_SOFT = "text-[#4a4a55]";

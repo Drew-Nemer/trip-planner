@@ -21,6 +21,7 @@ import { Hanger } from "@/components/icons";
 import {
   type Kept,
   PanelName,
+  staysPut,
   useKept,
   useSavedWords,
 } from "@/components/kit/panel-words";
@@ -708,7 +709,7 @@ function GiftFor({
   const field = useSavedWords(value, onSave, kept);
   return (
     <input
-      ref={(input) => input?.focus()}
+      ref={(input) => input?.focus({ preventScroll: staysPut(input) })}
       aria-label="Who it’s for"
       placeholder="Mom"
       maxLength={40}
