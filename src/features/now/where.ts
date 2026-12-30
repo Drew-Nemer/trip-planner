@@ -121,6 +121,9 @@ export function aheadOf(
 
 const inOrder = (a: Ahead, b: Ahead) => a.at.localeCompare(b.at);
 
+/** A way back, and not the journey home, which takes hours of its own. */
+const isOnlyBack = (plan: Activity) => isReturn(plan) && !isTheJourney(plan);
+
 /** Everything with a time on one day, check-outs included, in time order. */
 function timesOn(day: string, plans: Activity[], timings: DayFacts["timings"]) {
   const isTimed = (plan: Activity): plan is Activity & { start_time: string } =>
@@ -139,7 +142,7 @@ function timesOn(day: string, plans: Activity[], timings: DayFacts["timings"]) {
       .filter((start) => start.plan.category === "travel" && start.at < at)
       .sort(inOrder)
       .at(-1);
-    if (lastTrip && !isReturn(lastTrip.plan)) return [];
+    if (lastTrip && !isOnlyBack(lastTrip.plan)) return [];
     return [
       {
         plan,
@@ -189,7 +192,7 @@ function endOf({ plan, at }: Ahead, dayTimes: Ahead[]): Omit<On, "plan"> {
 
 /** Whether a plan lasts: checking in, waking up and coming back do not. */
 const lasts = ({ plan, isCheckOut }: Ahead) =>
-  !isCheckOut && !isMoment(plan) && !isReturn(plan);
+  !isCheckOut && !isMoment(plan) && !isOnlyBack(plan);
 
 /** The first day with anything on it and the last: a trip can start early. */
 function reachOf({ trip, plans }: DayFacts) {

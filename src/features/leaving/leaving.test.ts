@@ -79,6 +79,24 @@ describe("the days of leaving", () => {
     expect(found[1].ride?.title).toBe("Train home");
   });
 
+  it("go by the drive home, but not on the day they leave home", () => {
+    const home = plan("Drive home", {
+      category: "travel",
+      day: "2027-01-03",
+      goes_to: "home",
+      start_time: "09:00:00",
+      end_time: "13:00:00",
+    });
+    const lodge = stay("Pine Lodge", "2027-01-01", "2027-01-03", "11:00");
+    expect(leavingsOf(WEEKEND, [lodge, home])[1]).toMatchObject({
+      ride: { title: "Drive home" },
+      by: "09:00",
+    });
+    const dayOut = { start_date: "2027-01-03", end_date: "2027-01-03" };
+    const rink = plan("Rink", { day: "2027-01-03", start_time: "08:00:00" });
+    expect(leavingsOf(dayOut, [rink, home])[0].ride?.title).toBe("Rink");
+  });
+
   it("include each change of place", () => {
     const plans = [
       stay("Harbor Hotel", "2027-03-06", "2027-03-09"),

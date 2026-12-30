@@ -351,6 +351,23 @@ describe("running late", () => {
     expect(starts(result)).toEqual(["lunch 12:45"]);
   });
 
+  it("does not mind it on the drive home either", () => {
+    const lodge = plan("lodge", "15:00", {
+      category: "lodging",
+      day: FRI,
+      end_day: SAT,
+      end_time: "11:00",
+    });
+    const home = plan("Drive home", "09:00", {
+      category: "travel",
+      goes_to: "home",
+      end_time: "13:00",
+    });
+    expect(stopsOf([lodge, home]).map(({ fixed }) => fixed)).not.toContain(
+      "check-out",
+    );
+  });
+
   it("counts getting ready as the start of the next plan", () => {
     const result = late(
       [plan("skiing", "14:00", { end_time: "17:00" }), plan("dinner", "20:00")],

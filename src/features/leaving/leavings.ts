@@ -1,7 +1,7 @@
 import { stayPhrase } from "@/features/itinerary/days";
 import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { layOutRoute } from "@/features/stops/route";
-import type { PlanTiming } from "@/features/travel/timing";
+import { isTheJourney, type PlanTiming } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity, Stop, Trip } from "@/lib/database.types";
 import { addDays, eachDay } from "@/lib/dates";
@@ -55,8 +55,11 @@ function rideOn(
 ): Leaving["ride"] {
   const setsOff = (plan: Activity) =>
     timings.get(plan.id)?.leaveBy ?? plan.leave_at ?? plan.start_time ?? "~";
+  // The journey home is how they leave a stay, and never how they leave home.
+  const isRide = (plan: Activity) =>
+    !isReturn(plan) || (!anyPlan && isTheJourney(plan));
   const those = plans
-    .filter((plan) => plan.day === day && !isTimeIn(plan) && !isReturn(plan))
+    .filter((plan) => plan.day === day && !isTimeIn(plan) && isRide(plan))
     .sort((a, b) => setsOff(a).localeCompare(setsOff(b)));
   const ride =
     those.find((plan) => plan.category === "travel") ??

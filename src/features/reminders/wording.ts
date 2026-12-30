@@ -53,7 +53,9 @@ function shorten(text: string, room: number): string {
 /** How a plan reads after "Leave by 6:15 PM": "for dinner at Harrison's". */
 export function whatFor(plan: Pick<Plan, "title" | "category">): string {
   const title = plan.title.trim();
-  if (isReturn(plan)) return `to get back ${title.replace(BACK, "")}`.trim();
+  if (isReturn(plan) && BACK.test(title)) {
+    return `to get back ${title.replace(BACK, "")}`.trim();
+  }
   if (DOING.test(title)) return `to ${lowerFirst(title)}`;
   if (THE.test(title)) {
     return `for the ${PLAIN.test(title) ? lowerFirst(title) : title}`;

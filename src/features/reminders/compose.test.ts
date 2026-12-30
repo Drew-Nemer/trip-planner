@@ -294,6 +294,23 @@ describe("the evening before leaving a place", () => {
   });
 });
 
+describe("the journey home", () => {
+  it("sets off when it starts", () => {
+    const home = plan("home", {
+      title: "Drive home",
+      category: "travel",
+      goes_to: "home",
+      start_time: "09:00:00",
+      end_time: "13:00:00",
+    });
+    expect(said(facts([home], {}))).toContain(
+      "leave 2027-01-02T13:50 Leave at 9 AM to drive home",
+    );
+    const lodge = { ...home, title: "Back to the lodge", goes_to: "stay" };
+    expect(said(facts([lodge as Activity], {})).join()).not.toContain("Leave");
+  });
+});
+
 describe("a trip that starts with a drive", () => {
   const drive = plan("drive", {
     title: "Drive to the mountains",
