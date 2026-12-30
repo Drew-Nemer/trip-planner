@@ -165,7 +165,8 @@ export function readCalendar({
         withLooks &&
         plan.status !== "idea" &&
         isTheirs &&
-        wantsOutfit(plan) &&
+        // One she made a look for wants it too, such as the coach ride.
+        (wantsOutfit(plan) || picked.length > 0) &&
         dressed.length === 0,
       // A stay is two moments days apart, which its own form changes.
       moves: !isStay(plan) && plan.status !== "done",
