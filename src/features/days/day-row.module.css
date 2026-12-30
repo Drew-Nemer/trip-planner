@@ -1,7 +1,6 @@
 /* The day's plans on one card right above the menu. As high as `--row` in
    `days.module.css` says, so her feet stand clear of it. */
 .row {
-  --cell: 7.375rem;
   position: absolute;
   z-index: 7;
   right: 0;
@@ -12,16 +11,18 @@
   margin-inline: auto;
   overflow: hidden;
   border-radius: 24px;
+  container-type: inline-size;
 }
 .rail {
+  --edge: 0.5rem;
+  --cell: clamp(6.5rem, (100cqw - 2 * var(--edge)) / var(--fit), 7.375rem);
+  /* Where the first plan stands at the start of the slide: at the left, or
+     further in if all of them leave room. */
+  --first: max(var(--edge), (100cqw - var(--many) * var(--cell)) / 2);
+  /* And at its end, when the last one has come in. */
+  --last: min(var(--first), 100cqw - var(--edge) - var(--many) * var(--cell));
   position: relative;
-  display: flex;
-  align-items: center;
   height: 100%;
-  margin: 0;
-  /* The first and the last one reach the middle too. */
-  padding: 0 calc(50% - var(--cell) / 2);
-  list-style: none;
 }
 .rail[data-slides] {
   overflow: auto hidden;
@@ -33,16 +34,51 @@
 .rail::-webkit-scrollbar {
   display: none;
 }
-.rail > li {
+.plans {
+  display: flex;
+  align-items: center;
+  /* One cell of sliding for each plan after the first. */
+  width: calc(100cqw + (var(--many) - 1) * var(--cell));
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plans > li {
   flex: none;
   width: var(--cell);
-  scroll-snap-align: center;
+  /* Before the page wakes up it cannot scroll: the plans stand as they will. */
+  translate: clamp(
+    var(--last),
+    (100cqw - var(--cell)) /
+    2 -
+    var(--here) *
+    var(--cell),
+    var(--first)
+  );
 }
-/* So the last one has the same room beside it as the first. */
-.rail::after {
+/* The plan in front would always be in the middle. The edges hold the plans
+   back at both ends, so that none of the card stays empty. */
+.rail[data-slides] .plans::before {
   content: "";
   flex: none;
-  width: 0.02px;
+  width: calc((100cqw - var(--cell)) / 2);
+}
+.rail[data-slides] .plans > li {
+  position: sticky;
+  right: calc(100cqw - var(--first) - (var(--at) + 1) * var(--cell));
+  left: calc(var(--last) + var(--at) * var(--cell));
+  translate: none;
+}
+/* Where a slide comes to rest. */
+.rest {
+  position: absolute;
+  top: 0;
+  left: calc(var(--at) * var(--cell));
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  scroll-snap-align: start;
 }
 
 .plan {
