@@ -69,7 +69,13 @@ const restyle = (what: string, as: string): Meaning[] => [
 
 /** Nothing from any of them means it was about something else. */
 export const WORN: [RegExp, (...found: string[]) => Meaning[]][] = [
-  // "For dinner Friday, I'm wearing the black dress."
+  // "For dinner Friday, I'm wearing the black dress", and what it is instead of.
+  [
+    says(
+      `(?:for|to|on|at) (.+?),? ${WEARS} (.+?) (?:instead of|rather than) (.+)`,
+    ),
+    (plan, whom, things, off) => wear({ things, off, plan, whom }),
+  ],
   [
     says(`(?:for|to|on|at) (.+?),? ${WEARS} (.+)`),
     (plan, whom, things) => wear({ things, plan, whom }),
@@ -200,11 +206,50 @@ const TOGETHER: RegExp[] = [
 const PUT_ON =
   /^(?:(?:i(?:'ll|'m going to| will| want to)|let me|we'll) )?put(?:ting)? on ((?:my|the|an?|some) .+?) (?=(?:for|to) )/i;
 
+/** "I'm thinking the blue dress and the boots", which is what they'll wear. */
+const THINKS_OF =
+  /\b(?:i(?:'m| am|'m just)|we(?:'re| are)) thinking(?: (?:of|about|maybe))* ((?:the|my|an?|some) .+)$/i;
+
+const HERS = "(?:the|my|her|his|an?|some|one of)";
+/** "For Friday dinner, swap the hoodie for a sweater": what for comes first. */
+const CHANGES_FOR = [
+  says(
+    `(?:for|to|on|at) (.+?),? ${PUTS}(?:swap|replace|trade|change)(?: out)? (.+?) (?:for|with|to) (${HERS} .+)`,
+  ),
+  says(
+    `(?:for|to|on|at) (.+?),? ${PUTS}(?:take off|remove|drop|lose|leave off) (.+?)(?:,? (?:and|but) (?:then )?(?:add|put on|wear) (.+))?`,
+  ),
+  // Nothing comes off, so what is said first is empty.
+  says(`(?:for|to|on|at) (.+?),? ${PUTS}()(?:add|put on) (${HERS} .+)`),
+];
+
+/** The same said in one order: what is worn, what comes off, and what for. */
+function changedFor(sentence: string): string | null {
+  for (const way of CHANGES_FOR) {
+    const [, plan, off = "", on] = sentence.match(way) ?? [];
+    // "Saturday we ski, and for dinner" is more than what it is for.
+    if (!plan || /,|\band\b/i.test(plan)) continue;
+    if ((off && !isPiece(off)) || (on && !isPiece(on))) continue;
+    if (!on) return `take off ${off} for ${plan}`;
+    return `wearing ${on}${off && ` instead of ${off}`} for ${plan}`;
+  }
+  return null;
+}
+
 /**
  * "Put the turtleneck and jeans together for the ferry" is what is worn there.
  * It is said around the clothes, so it is heard before a line is parted.
  */
 export function asWorn(sentence: string): string {
+  const changed = changedFor(sentence);
+  if (changed) return changed;
+  const [thought = "", thinks] = sentence.match(THINKS_OF) ?? [];
+  if (
+    thinks &&
+    isPiece(thinks.split(/,| (?=(?:and|with|for|to|the|my) )/i)[0])
+  ) {
+    return sentence.replace(thought, `I'm wearing ${thinks}`);
+  }
   for (const way of TOGETHER) {
     const [all, one, other] = sentence.match(way) ?? [];
     if (!all || !isPiece(one) || (other && !isPiece(other))) continue;
@@ -228,7 +273,7 @@ const PLAN_FIRST =
 
 /** Somebody says what to do with them, which is heard elsewhere. */
 const SAID_OF_IT =
-  /\b(?:wear\w*|put|pair(?! of\b)|match|combine|style|use|pick|choose|make|build|create|add|take|bring|pack\w*|leave|instead|look|outfit|together|i|we|i'm|we're)\b/i;
+  /\b(?:wear\w*|put|pair(?! of\b)|match|combine|style|use|pick|choose|make|build|create|add|take|bring|pack\w*|leave|instead|swap|replace|trade|change|remove|drop|lose|look|outfit|together|i|we|i'm|we're)\b/i;
 
 /**
  * "The long dress with silver heels and a clutch for dinner": each piece of it
@@ -241,7 +286,9 @@ export function dressedFor(sentence: string): string | null {
   if (!clothes || DOES.test(clothes) || SAID_OF_IT.test(sentence)) return null;
   if (/,|\band\b/i.test(plan ?? other)) return null;
   const pieces = clothes.split(/\s*,\s*(?:and\s+)?|\s+(?:and|with)\s+/i);
-  if (pieces.length < 2 || !pieces.some(isPiece)) return null;
+  // "For dinner the green dress" is worn. "For dinner the Red Boot" is a place.
+  const isOne = plan !== undefined && clothes === clothes.toLowerCase();
+  if ((pieces.length < 2 && !isOne) || !pieces.some(isPiece)) return null;
   if (!pieces.every((one) => isWorn(one) || isKnownThing(one))) return null;
   return `wearing ${pieces.join(", ")} for ${plan ?? other}`;
 }

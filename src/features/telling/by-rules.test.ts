@@ -141,6 +141,34 @@ describe("what is worn", () => {
       "Use the red dress for dinner and pack a hat",
       ["wear, on the red dress, for dinner", "pack: a hat"],
     ],
+    [
+      "For the ferry the leggings the fleece and the red hat",
+      ["wear, on the leggings the fleece, the red hat, for the ferry"],
+    ],
+    [
+      "For the ferry the blue raincoat",
+      ["wear, on the blue raincoat, for the ferry"],
+    ],
+    [
+      "Okay so for lunch Sunday I'm thinking the denim skirt the tights and a beret",
+      ["wear, on the denim skirt the tights, a beret, for lunch Sunday"],
+    ],
+    [
+      "For Sunday lunch swap the skirt for one of my jeans",
+      ["wear, on one of my jeans, off the skirt, for Sunday lunch"],
+    ],
+    [
+      "For Sunday lunch take off the beret and add the silk scarf",
+      ["wear, on the silk scarf, off the beret, for Sunday lunch"],
+    ],
+    [
+      "For Sunday lunch add the silk scarf",
+      ["wear, on the silk scarf, for Sunday lunch"],
+    ],
+    [
+      "For Sunday lunch I'm wearing the jeans instead of the skirt",
+      ["wear, on the jeans, off the skirt, for Sunday lunch"],
+    ],
     ["Take off the scarf", ["wear, off the scarf"]],
     ["Take the boots off the dinner look", ["wear, off the boots, for dinner"]],
     ["Add pearls to Saturday's outfit", ["wear, on pearls, for Saturday's"]],
@@ -170,6 +198,7 @@ describe("what is worn", () => {
       ["plan 07: Shopping for boots, a hat"],
     ],
     ["What should I wear to dinner?", ["asked: What should I wear to dinner?"]],
+    ["I'm thinking the museum on Sunday", ["plan 07: thinking the museum"]],
     [
       "Put together a playlist for the drive on Sunday",
       ["plan 07: Put together a playlist for the drive"],
@@ -190,6 +219,75 @@ describe("what is worn", () => {
     expect(isTold("Black dress and gold heels to dinner")).toBe(true);
     expect(isTold("Dinner with Sam")).toBe(false);
     expect(isTold("Dinner with the girls")).toBe(false);
+  });
+
+  it.each([
+    "For Sunday lunch swap the skirt for one of my jeans",
+    "Okay so for lunch Sunday I'm thinking the denim skirt and a beret",
+    "One more scarf",
+    "I just packed the raincoat and the tights",
+    "Everything is packed except the hair dryer",
+    "I'm done packing",
+    // Verb first and without a comma, as things are dictated.
+    "Take jeans and a fleece for the ferry",
+    "Have lunch in the denim skirt and a cardigan",
+    "Go sailing wear a raincoat and jeans take cute pictures",
+    "Lunch at Joe Beef denim skirt and sandals",
+    "For the ferry warm leggings and a raincoat",
+    "Do hair in a bun and pink lipstick for lunch",
+    "Pack toothpaste and get a charger",
+    "Put the raincoat and jeans in the suitcase",
+  ])("is no name for an outfit: %s", (text) => {
+    expect(isTelling(text, "look", around)).toBe(true);
+  });
+
+  it.each([
+    "Fancy dinner",
+    "Go dancing",
+    "Get ready",
+    "Pack light",
+    "Something cute for the bar",
+    "Red dress and heels",
+    "Date night in black",
+    "Going out",
+    "Moving day",
+    "Make-up and heels",
+    "Drop waist dress",
+    "Packed lunch",
+    "Casual Friday",
+  ])("is a name for an outfit: %s", (text) => {
+    expect(isTelling(text, "look", around)).toBe(false);
+  });
+
+  it.each([
+    "For the ferry the leggings the fleece and the red hat",
+    "For Sunday lunch the denim skirt",
+    "Sunday lunch the denim skirt and the tights",
+    "Sunday lunch: denim skirt, tights, beret",
+    "The denim skirt the tights and a beret for Sunday lunch",
+    "For Sunday lunch take off the beret and add the silk scarf",
+    "Have lunch in the denim skirt and a cardigan",
+    "Go sailing wear a raincoat and jeans take cute pictures",
+    "Sunday wear jeans and a gray cardigan",
+    "For the ferry warm leggings and a raincoat",
+    "Lunch outfit denim skirt and sandals",
+    "Pack toothpaste and get a charger",
+  ])("is no list of things to pack: %s", (text) => {
+    expect(isTelling(text, "pack", around)).toBe(true);
+  });
+
+  it.each([
+    "Hat and gloves for skating",
+    "Friday night pajamas, slippers",
+    "On running shoes, socks",
+    "Lunch box, thermos",
+    "Breakfast bars, coffee",
+    "Morning vitamins, ibuprofen",
+    "Socks for the hike",
+    "Snacks for the drive",
+    "The black boots the three sweaters the wool hat",
+  ])("is a list of things to pack: %s", (text) => {
+    expect(isTelling(text, "pack", around)).toBe(false);
   });
 
   it("is told where a plan is added, once it says what for", () => {

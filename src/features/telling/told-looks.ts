@@ -1,6 +1,9 @@
 /** What she says of looks: what is worn to what, and what comes off. */
 import { readDay } from "@/features/add-plan/day-in-line";
-import { looseTimeStart } from "@/features/itinerary/loose-time";
+import {
+  type LooseTime,
+  looseTimeStart,
+} from "@/features/itinerary/loose-time";
 import { readChanges } from "@/features/outfits/croquis/details";
 import { slotByName, slotFor } from "@/features/outfits/garments";
 import { isLocked } from "@/features/outfits/looks";
@@ -51,9 +54,21 @@ function shownIn(view: OutfitView): {
 
 const lastWord = (name: string) => name.trim().split(/\s+/).at(-1) ?? "";
 
+/** "One of the sweaters", up to what is said next. */
+const ONE_OF =
+  /\bone of (?:the|my|our|her|his|their) (.+?)(?=$|,| (?:and|with|over|under|instead)\b)/gi;
+/** These are one thing, and end in an "s" all the same. */
+const PAIRS =
+  /(?:jeans|pants|leggings|tights|shorts|trousers|boots|shoes|heels|socks|gloves|mittens|earrings|sneakers|sandals|slippers|glasses|goggles|pajamas)$/i;
+
 /** "The red one" next to "the black dress" is a red dress. */
-export const inFull = (name: string, other: string | undefined) =>
-  other ? name.replace(/\bones?\b/gi, lastWord(other)) : name;
+export const inFull = (name: string, other: string | undefined) => {
+  // "One of the sweaters" is a sweater, and which of them is asked.
+  const own = name.replace(ONE_OF, (_, several: string) =>
+    PAIRS.test(several) ? several : nameKey(several),
+  );
+  return other ? own.replace(/\bones?\b/gi, lastWord(other)) : own;
+};
 
 /** "The black dress with tights" is two pieces, "with pockets" is one. */
 const inPieces = (things: string) =>
@@ -189,6 +204,13 @@ function onto(view: OutfitView): Target {
   return { view, for: day ? { day, place: placeInDay(view) } : null };
 }
 
+const PART_OF: { [meal: string]: LooseTime | undefined } = {
+  breakfast: "morning",
+  brunch: "morning",
+  lunch: "lunch",
+  dinner: "evening",
+};
+
 /** The looks "dinner", "Friday" or "Saturday night" may mean, or why none. */
 export function targetsFor(
   what: string,
@@ -226,9 +248,13 @@ export function targetsFor(
     );
   }
   const called = findThings(looks, said).map(onto);
-  return called.length > 0
-    ? called
-    : `Nothing on your plan is called “${said.replace(/^(?:the|my|our)\s+/i, "")}”.`;
+  if (called.length > 0) return called;
+  // Breakfast that is no plan is a part of that day, and is dressed for so.
+  const meal = PART_OF[nameKey(rest)];
+  if (day && meal) {
+    return [{ view: null, for: { day, place: looseTimeStart(meal) } }];
+  }
+  return `Nothing on your plan is called “${said.replace(/^(?:the|my|our)\s+/i, "")}”.`;
 }
 
 const isDressed = (pieces: Piece[]) => {
