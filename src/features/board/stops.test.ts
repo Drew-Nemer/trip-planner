@@ -180,6 +180,33 @@ describe("the time", () => {
     expect(whereAt(at("2027-01-02", 12))).toBe("home");
   });
 
+  it("follows plans that only have a part of the day", () => {
+    const loose = [
+      plan("photos", { place_at: 900 }),
+      plan("ride", { place_at: 540 }),
+      plan("show", { start_time: "17:00:00", end_time: "18:00:00" }),
+    ];
+    const [today] = stopsOf(
+      buildItinerary(trip as Parameters<typeof buildItinerary>[0], loose),
+      [],
+      maya,
+    );
+    const standsAt = (hour: number) => {
+      const now = at("2027-01-01", hour);
+      const facts = { trip, plans: loose, timings: new Map() };
+      const where = whereInDay({ ...facts, now: stampOf(now) });
+      return stopNow(today.stops, where, now)?.id;
+    };
+    expect([8, 10, 12, 16, 17.2, 20].map(standsAt)).toEqual([
+      "ride",
+      "ride",
+      "photos",
+      "photos",
+      "show",
+      "show",
+    ]);
+  });
+
   it("stays at the last stop of a day in the evening, not at tomorrow's", () => {
     expect(whereAt(at("2027-01-01", 20))).toBe("lodge");
     expect(whereAt(at("2027-01-02", 23))).toBe("home");

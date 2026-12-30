@@ -17,10 +17,12 @@ type Brand = {
   means?: [slot: GarmentSlot, words: string];
 };
 
-const BRANDS: Brand[] = [
+/** Shoes, bags and jewellery. */
+const SHOES_AND_BAGS: Brand[] = [
   // Shoes
   {
-    words: "dr\\.? ?martens|doc martens|docs",
+    words:
+      "dr\\.? ?martens|doc martens|(?<!(?:travel|trip|insurance|medical|legal|work|important|google|car) )docs",
     name: "Dr. Martens",
     means: ["shoes", "combat boot"],
   },
@@ -56,11 +58,31 @@ const BRANDS: Brand[] = [
   },
   { words: "vans", name: "Vans", means: ["shoes", "sneaker"] },
   { words: "nikes?", name: "Nike", means: ["shoes", "sneaker"] },
-  { words: "air force 1s?|af1s?", name: "Nike", means: ["shoes", "sneaker"] },
-  { words: "jordans?", name: "Jordan", means: ["shoes", "high-top sneaker"] },
+  {
+    words: "air force (?:1|one)s?|af ?1s?",
+    name: "Nike",
+    means: ["shoes", "sneaker"],
+  },
+  {
+    words: "(?:air )?jordans?(?: \\d{1,2}s?)?",
+    name: "Jordan",
+    means: ["shoes", "high-top sneaker"],
+  },
+  { words: "air max(?:es)?", name: "Nike", means: ["shoes", "sneaker"] },
+  { words: "dunks", name: "Nike", means: ["shoes", "sneaker"] },
+  { words: "yeezys?", name: "Yeezy", means: ["shoes", "sneaker"] },
+  { words: "on clouds?", name: "On", means: ["shoes", "sneaker"] },
+  { words: "keds", name: "Keds", means: ["shoes", "sneaker"] },
+  { words: "bearpaws?", name: "Bearpaw", means: ["shoes", "snow boot"] },
+  { words: "ariats?", name: "Ariat", means: ["shoes", "cowboy boot"] },
+  { words: "tecovas", name: "Tecovas", means: ["shoes", "cowboy boot"] },
   { words: "adidas", name: "Adidas", means: ["shoes", "sneaker"] },
   { words: "sambas?", name: "Adidas", means: ["shoes", "sneaker"] },
-  { words: "new balances?", name: "New Balance", means: ["shoes", "sneaker"] },
+  {
+    words: "new balances?(?: \\d{3,4}s?)?",
+    name: "New Balance",
+    means: ["shoes", "sneaker"],
+  },
   { words: "hokas?", name: "Hoka", means: ["shoes", "sneaker"] },
   { words: "asics", name: "Asics", means: ["shoes", "sneaker"] },
   { words: "pumas?", name: "Puma", means: ["shoes", "sneaker"] },
@@ -78,9 +100,19 @@ const BRANDS: Brand[] = [
     name: "Manolo Blahnik",
     means: ["shoes", "heel"],
   },
-  { words: "stuart weitzmans?", name: "Stuart Weitzman" },
-  { words: "steve maddens?", name: "Steve Madden" },
-  { words: "sam edelmans?", name: "Sam Edelman" },
+  {
+    words: "stuart weitzmans?",
+    name: "Stuart Weitzman",
+    means: ["shoes", "boot"],
+  },
+  { words: "steve maddens?", name: "Steve Madden", means: ["shoes", "heel"] },
+  { words: "sam edelmans?", name: "Sam Edelman", means: ["shoes", "heel"] },
+  { words: "nine west", name: "Nine West", means: ["shoes", "heel"] },
+  { words: "aldos?", name: "Aldo", means: ["shoes", "heel"] },
+  { words: "cole haans?", name: "Cole Haan", means: ["shoes", "loafer"] },
+  { words: "jessica simpson", name: "Jessica Simpson" },
+  { words: "vince camuto", name: "Vince Camuto" },
+  { words: "jeffrey campbell", name: "Jeffrey Campbell" },
   { words: "red wings?", name: "Red Wing", means: ["shoes", "work boot"] },
   { words: "sperrys?", name: "Sperry", means: ["shoes", "boat shoe"] },
   // Bags and jewellery
@@ -103,6 +135,11 @@ const BRANDS: Brand[] = [
   { words: "celine", name: "Celine" },
   { words: "balenciaga", name: "Balenciaga" },
   { words: "burberry", name: "Burberry" },
+  { words: "versace", name: "Versace" },
+  { words: "givenchy", name: "Givenchy" },
+  { words: "valentino", name: "Valentino" },
+  { words: "miu miu", name: "Miu Miu" },
+  { words: "dolce(?: (?:&|and) gabbana)?|d ?& ?g", name: "Dolce & Gabbana" },
   { words: "bottega( veneta)?", name: "Bottega Veneta" },
   { words: "loewe", name: "Loewe" },
   { words: "coach", name: "Coach" },
@@ -127,9 +164,22 @@ const BRANDS: Brand[] = [
   { words: "pandora", name: "Pandora" },
   { words: "kendra scott", name: "Kendra Scott" },
   { words: "mejuri", name: "Mejuri" },
-  // Clothes
-  { words: "levi'?s", name: "Levi's", means: ["bottom", "jeans"] },
+];
+
+/** Mostly clothes, so a brand by itself is something to wear. */
+const CLOTHES: Brand[] = [
+  {
+    words: "levi'?s(?: \\d{3}s?)?",
+    name: "Levi's",
+    means: ["bottom", "jeans"],
+  },
   { words: "agolde", name: "Agolde", means: ["bottom", "jeans"] },
+  { words: "501s", name: "Levi's", means: ["bottom", "jeans"] },
+  {
+    words: "(?:7|seven) for all mankind",
+    name: "7 For All Mankind",
+    means: ["bottom", "jeans"],
+  },
   { words: "wranglers?", name: "Wrangler", means: ["bottom", "jeans"] },
   { words: "good american", name: "Good American" },
   { words: "true religion", name: "True Religion" },
@@ -144,8 +194,14 @@ const BRANDS: Brand[] = [
   { words: "skims", name: "Skims" },
   { words: "spanx", name: "Spanx", means: ["under", "shapewear"] },
   { words: "aerie", name: "Aerie" },
+  {
+    words: "savage x(?: fenty)?|savage fenty",
+    name: "Savage X Fenty",
+    means: ["under", "bra"],
+  },
   { words: "victoria'?s secret", name: "Victoria's Secret" },
   { words: "calvin klein|\\bck\\b", name: "Calvin Klein" },
+  { words: "calvins", name: "Calvin Klein", means: ["under", "briefs"] },
   { words: "tommy hilfiger", name: "Tommy Hilfiger" },
   { words: "(polo )?ralph lauren", name: "Ralph Lauren" },
   { words: "lacoste", name: "Lacoste" },
@@ -153,7 +209,7 @@ const BRANDS: Brand[] = [
   { words: "american eagle", name: "American Eagle" },
   { words: "hollister", name: "Hollister" },
   { words: "zara", name: "Zara" },
-  { words: "h ?& ?m", name: "H&M" },
+  { words: "h ?& ?m|h and m", name: "H&M" },
   { words: "uniqlo", name: "Uniqlo" },
   { words: "aritzia", name: "Aritzia" },
   { words: "reformation", name: "Reformation" },
@@ -176,6 +232,26 @@ const BRANDS: Brand[] = [
   { words: "s[eé]zane", name: "Sézane" },
   { words: "asos", name: "ASOS" },
   { words: "shein", name: "Shein" },
+  { words: "fashion ?nova", name: "Fashion Nova" },
+  { words: "pretty ?little ?thing|\\bplt\\b", name: "PrettyLittleThing" },
+  { words: "forever (?:21|twenty ?one)", name: "Forever 21" },
+  { words: "boohoo", name: "Boohoo" },
+  { words: "missguided", name: "Missguided" },
+  { words: "nasty gal", name: "Nasty Gal" },
+  { words: "oh polly", name: "Oh Polly" },
+  { words: "white fox", name: "White Fox" },
+  { words: "naked wardrobe", name: "Naked Wardrobe" },
+  { words: "edikted", name: "Edikted" },
+  { words: "halara", name: "Halara" },
+  { words: "brandy melville", name: "Brandy Melville" },
+  { words: "pacsun", name: "PacSun" },
+  { words: "juicy couture", name: "Juicy Couture" },
+  { words: "ed hardy", name: "Ed Hardy" },
+  { words: "bcbg", name: "BCBG" },
+  { words: "dkny", name: "DKNY" },
+  { words: "guess", name: "Guess" },
+  { words: "ivy park", name: "Ivy Park" },
+  { words: "fear of god", name: "Fear of God" },
   { words: "princess polly", name: "Princess Polly" },
   { words: "house of cb", name: "House of CB" },
   { words: "nordstrom", name: "Nordstrom" },
@@ -206,6 +282,9 @@ const BRANDS: Brand[] = [
   { words: "eddie bauer", name: "Eddie Bauer" },
   { words: "l\\.? ?l\\.? ?bean", name: "L.L.Bean" },
   { words: "lands'? end", name: "Lands' End" },
+  { words: "obermeyer", name: "Obermeyer" },
+  { words: "roxy", name: "Roxy" },
+  { words: "burton", name: "Burton" },
   { words: "helly hansen", name: "Helly Hansen" },
   { words: "marmot", name: "Marmot" },
   { words: "\\brei\\b", name: "REI" },
@@ -213,6 +292,41 @@ const BRANDS: Brand[] = [
   { words: "darn tough", name: "Darn Tough", means: ["under", "sock"] },
   { words: "bombas", name: "Bombas", means: ["under", "sock"] },
 ];
+
+/** Makeup, skin and hair. They only say whose lipstick it is. */
+const BEAUTY: Brand[] = [
+  { words: "fenty(?: beauty| skin)?", name: "Fenty Beauty" },
+  { words: "rare beauty", name: "Rare Beauty" },
+  { words: "huda beauty", name: "Huda Beauty" },
+  { words: "charlotte tilbury", name: "Charlotte Tilbury" },
+  { words: "too faced", name: "Too Faced" },
+  { words: "urban decay", name: "Urban Decay" },
+  { words: "maybelline", name: "Maybelline" },
+  { words: "l['’]?or[eé]al", name: "L'Oréal" },
+  { words: "nars", name: "NARS" },
+  { words: "tarte", name: "Tarte" },
+  { words: "nyx", name: "NYX" },
+  { words: "clinique", name: "Clinique" },
+  { words: "est[eé]e lauder", name: "Estée Lauder" },
+  { words: "lanc[oô]me", name: "Lancôme" },
+  { words: "laneige", name: "Laneige" },
+  { words: "glossier", name: "Glossier" },
+  {
+    words: "mac(?= (?:lip|foundation|concealer|powder|eye|blush))",
+    name: "MAC",
+  },
+  { words: "drunk elephant", name: "Drunk Elephant" },
+  { words: "the ordinary", name: "The Ordinary" },
+  { words: "cerave", name: "CeraVe" },
+  { words: "cetaphil", name: "Cetaphil" },
+  { words: "sol de janeiro", name: "Sol de Janeiro" },
+  { words: "bath (?:&|and) body works", name: "Bath & Body Works" },
+  { words: "head (?:&|and) shoulders", name: "Head & Shoulders" },
+  { words: "olaplex", name: "Olaplex" },
+  { words: "dyson", name: "Dyson" },
+];
+
+const BRANDS = [...SHOES_AND_BAGS, ...CLOTHES, ...BEAUTY];
 
 const MATCHERS = BRANDS.map(
   (brand) =>
@@ -266,6 +380,65 @@ export function brandSpan(name: string): [start: number, end: number] | null {
   }
   return null;
 }
+
+/** Holds the words of a brand together where a line is taken apart. */
+const GLUE = "\u2060";
+const LONG = BRANDS.filter(({ words }) => words.includes(" ")).map(
+  ({ words }) => new RegExp(`(?<![a-z])(?:${words})(?![a-z])`, "gi"),
+);
+
+/**
+ * A line in which every brand is one word, so that "Nine West boots" are not
+ * nine and "H and M sweater" is not two things. `unglued` undoes it.
+ */
+export const glued = (line: string) =>
+  LONG.reduce(
+    (text, brand) => text.replace(brand, (all) => all.replaceAll(" ", GLUE)),
+    line,
+  );
+export const unglued = (line: string) => line.replaceAll(GLUE, " ");
+
+export type SaidBrand = {
+  /** What it means by itself: "sneaker" for Nikes. */
+  means?: Brand["means"];
+  sellsClothes: boolean;
+  /** Said as the things themselves: "Uggs", and not "Nike" or "Levi's". */
+  isThing: boolean;
+  /** What stands before it: "tall" in "tall Uggs". */
+  before: string;
+};
+
+/** The brand a name ends in, if it does. */
+export function brandEnding(name: string): SaidBrand | null {
+  const text = unglued(name).trim();
+  for (const [pattern, brand] of ENDINGS) {
+    const match = pattern.exec(text);
+    if (!match) continue;
+    return {
+      means: brand.means,
+      sellsClothes: CLOTHES.includes(brand),
+      isThing:
+        brand.means !== undefined &&
+        (/[^'’s]s$/i.test(match[0]) && !/s$/i.test(brand.name)
+          ? true
+          : SAID_AS_THINGS.has(brand.name)),
+      before: text.slice(0, match.index).trim(),
+    };
+  }
+  return null;
+}
+/** "Fashion Nova jeans" without the brand it starts with. */
+export function withoutBrand(name: string): string {
+  const brand = STARTS.find((pattern) => pattern.test(name));
+  return brand ? name.replace(brand, "") : name;
+}
+const STARTS = BRANDS.map(
+  ({ words }) => new RegExp(`^(?:${words})(?:['’]s)? (?=\\S)`, "i"),
+);
+const ENDINGS = BRANDS.map(
+  (brand) => [new RegExp(`(?<![a-z])(?:${brand.words})$`, "i"), brand] as const,
+);
+const SAID_AS_THINGS = new Set(["Dr. Martens", "Crocs", "Spanx"]);
 
 /** Where a brand on its own is worn: "Levi's" on the legs, "Docs" on the feet. */
 export function brandSlot(name: string): GarmentSlot | null {
