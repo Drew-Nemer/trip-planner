@@ -18,6 +18,7 @@ import {
 import { readTold } from "./by-rules";
 import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
+import { asAllPacked, withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
 import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
@@ -532,7 +533,7 @@ export async function readByModel(
   model: LanguageModel | null = tellingModel(),
 ): Promise<Meant[] | null> {
   if (!model) return null;
-  const text = withoutCanYou(withItsPerson(spoken));
+  const text = asAllPacked(withoutCanYou(withItsPerson(spoken)));
   try {
     const { generateText, Output } = await import("ai");
     const { output } = await generateText({
@@ -633,7 +634,8 @@ export async function readByModel(
       ...withAllOfIt(withWhatOneIs(meant), readTold(text, facts.around)),
       ...missed.map((said): Meant => ({ said, may: [] })),
     ];
-    return withWhatIsNamed(all, text, facts.things);
+    const listed = withWhatIsNamed(all, text, facts.things);
+    return withNoneLeftOut(listed, text, facts.things);
   } catch (error) {
     // The kind of failure alone: the error itself carries the words.
     const { name, statusCode } = error as {

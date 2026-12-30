@@ -23,6 +23,7 @@ import { withoutTalk } from "@/features/packing/dictated";
 import { parseQuickAdd } from "@/features/packing/quick-add";
 import { isKnownThing } from "@/features/packing/words";
 import { ALL_OF_IT, EXCEPT, isPlainlyAll } from "./all-of-it";
+import { asAllPacked } from "./done-packing";
 import { moreIn } from "./how-many";
 import type { Meaning, Meant } from "./meant";
 import { mostlyThings, onlyThings } from "./only-things";
@@ -948,7 +949,9 @@ export function readTold(text: string, around: Around): Meant[] {
   /** The day that was said last. After a change it is that plan's own. */
   let near: string | undefined;
   const spoken = heardRight(
-    plainTimes(inOrder(asCorrected(withItsBag(withItsPerson(text))))),
+    plainTimes(
+      inOrder(asCorrected(withItsBag(withItsPerson(asAllPacked(text))))),
+    ),
   );
   const sentences = spoken
     .replace(EXCEPT_ALONE, "$1 ")
@@ -1259,6 +1262,8 @@ export function isTelling(
   // "Two scarves, no wait, three" is nobody's name for a thing or a plan.
   if (into !== "look" && asCorrected(text) !== text) return true;
   if (into !== "look" && inOrder(text) !== text.trim()) return true;
+  // "Done packing, except my hat" is no thing with a long name.
+  if (into !== "look" && asAllPacked(text) !== text) return true;
   // "Black boots, 3 sweaters" is what the line for things is for.
   // But "the dress with heels and a scarf for dinner" is a look for it.
   if (into === "pack" && / with /i.test(text) && dressedFor(text)) return true;
