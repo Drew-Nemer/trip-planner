@@ -55,6 +55,9 @@ function endsAtItsPlace({ title, location, arrives_at }: Activity): boolean {
   );
 }
 
+/** "Train arrives in Boston" has the hour it gets there, and no other. */
+const ARRIVES = /\barriv(e|es|ing|al)\b/i;
+
 const shortDay = (day: string) => formatWeekday(day).slice(0, 3);
 /** "South Station, 700 Atlantic Ave" is South Station. */
 const shortPlace = (place: string | null) => place?.split(",")[0].trim();
@@ -109,7 +112,10 @@ export function trackFor(
       ? "Leave"
       : ((intoIt ? null : shortPlace(plan.location)) ?? "Departs");
     const to = shortPlace(intoIt ? plan.location : plan.arrives_at);
-    if (!end) return [...before, { at: start, label: from }];
+    if (!end) {
+      const isArrival = ARRIVES.test(plan.title);
+      return [...before, { at: start, label: isArrival ? "Arrives" : from }];
+    }
     const gap = formatDrive(minutesBetween(start, end));
     return [
       // Getting ready and leaving for the train, and its two ends, are more

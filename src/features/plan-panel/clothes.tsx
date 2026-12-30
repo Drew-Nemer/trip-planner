@@ -9,6 +9,7 @@ import { lookFor } from "@/features/outfits/croquis/croquis";
 import { GarmentPicture } from "@/features/outfits/garment-picture/garment-picture";
 import { garmentShapeFor } from "@/features/outfits/garment-picture/shapes";
 import type { BagOnTrip } from "@/features/packing/bags";
+import { leavePlan } from "./come-back";
 import type { LookPiece } from "./types";
 
 type TakeOut = (() => Promise<unknown>) | null;
@@ -27,6 +28,7 @@ export function Clothes({
   bags,
   spaceKey,
   tripId,
+  planId,
   isUrgent,
   look,
 }: {
@@ -34,6 +36,8 @@ export function Clothes({
   bags: BagOnTrip[];
   spaceKey: string;
   tripId: string;
+  /** The plan it is worn for, which Back from the whole look opens again. */
+  planId: string;
   /** They leave soon, so what is not packed is in red. */
   isUrgent: boolean;
   /** Where the whole look is, when it is more than fits here. */
@@ -112,6 +116,7 @@ export function Clothes({
           <Link
             href={look}
             replace
+            onNavigate={() => leavePlan(planId)}
             aria-label={`${more} more pieces`}
             className="press grid h-14 w-full place-items-center rounded-[15px] bg-[#302c7c]/8 text-[15px] font-extrabold text-[#302c7c]"
           >

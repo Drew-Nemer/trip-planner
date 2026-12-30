@@ -112,7 +112,7 @@ function Between({ gap }: { gap: TrackStop["gap"] }) {
       className={`relative mx-[9px] mt-3 flex flex-1 items-center border-t-[3px] border-[#d9cdb4] ${gap ? "min-w-23" : "min-w-3.5"}`}
     >
       {gap && (
-        <span className="absolute left-1/2 -top-[12px] -translate-x-1/2 bg-[#fbfcfd] px-2 text-[13.5px] leading-5 font-bold whitespace-nowrap text-muted-foreground">
+        <span className="absolute left-1/2 -top-[12px] -translate-x-1/2 bg-(--under-times,#fbfcfd) px-2 text-[13.5px] leading-5 font-bold whitespace-nowrap text-muted-foreground">
           {gap}
         </span>
       )}

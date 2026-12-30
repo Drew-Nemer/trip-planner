@@ -12,6 +12,7 @@ import { SHOWS, type Show } from "@/features/itinerary/show";
 import { getShownTimings } from "@/features/itinerary/shown-timings";
 import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
+import { NextLineFor } from "@/features/next-step/next-line-for";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
 import { listPackingItems } from "@/features/packing/queries";
 import { landOn, landsOf } from "@/features/pictures/lands";
@@ -165,7 +166,6 @@ export async function DayList({
     show,
     timings,
     withLooks,
-    pickedFor,
     wornFor,
     toPackFor,
     problemWith: (plan) => rowWords(problemOf(findings, plan.id)),
@@ -246,6 +246,8 @@ export async function DayList({
           legs.length > 1
             ? legs.find((leg) => leg.from === plan.day)
             : undefined;
+        // An empty trip says what to do first in its own way, see `FirstSteps`.
+        const hasNext = index === 0 && show === "all" && activities.length > 0;
         return (
           <DayScene
             key={plan.day}
@@ -264,12 +266,23 @@ export async function DayList({
             late={plan.day === today && late}
             nowOnServer={now}
             above={
-              arriving && (
-                <p className="as-typed flex items-center gap-1.5 px-1.5 text-sm font-bold">
-                  <MapPin className="size-4" strokeWidth={2.4} aria-hidden />
-                  {arriving.stop.place},{" "}
-                  {formatDays(arriving.from, arriving.to)}
-                </p>
+              (hasNext || arriving) && (
+                <div className="grid gap-2.5">
+                  {hasNext && (
+                    <NextLineFor spaceKey={spaceKey} tripId={tripId} />
+                  )}
+                  {arriving && (
+                    <p className="as-typed flex items-center gap-1.5 px-1.5 text-sm font-bold">
+                      <MapPin
+                        className="size-4"
+                        strokeWidth={2.4}
+                        aria-hidden
+                      />
+                      {arriving.stop.place},{" "}
+                      {formatDays(arriving.from, arriving.to)}
+                    </p>
+                  )}
+                </div>
               )
             }
             below={
