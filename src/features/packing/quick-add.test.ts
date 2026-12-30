@@ -281,6 +281,14 @@ describe("a line that was dictated without a pause", () => {
     // Somebody thinking out loud.
     ["cover up oh and hand warmers", ["Cover up", "Hand warmers"]],
     ["bras and pajamas that's it", ["Bras", "Pajamas"]],
+    ["no wait the brown boots", ["Brown boots"]],
+    ["actually, my brown boots", ["Brown boots"]],
+    ["Okay, so, boots, and, um, a scarf", ["Boots", "Scarf"]],
+    ["i mean the brown boots and a scarf", ["Brown boots", "Scarf"]],
+    [
+      "nail polish remover nail file and tweezers",
+      ["Nail polish remover", "Nail file", "Tweezers"],
+    ],
     ["like two scarves", ["Scarves ×2"]],
     ["throw in the curling iron", ["Curling iron"]],
     ["throw blanket", ["Throw blanket"]],
