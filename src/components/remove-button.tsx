@@ -3,6 +3,7 @@
 import { type ReactNode, useTransition } from "react";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "./save-failed";
+import { undone } from "./undone";
 
 /**
  * Takes something away on the first tap, closes the panel it stood in and
@@ -41,7 +42,7 @@ export function RemoveButton<T>({
           toast(gone, {
             action: {
               label: "Undo",
-              onClick: () => saved(() => restore(removed[0])),
+              onClick: () => undone(() => restore(removed[0])),
             },
           });
         })

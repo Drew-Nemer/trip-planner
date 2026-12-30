@@ -12,9 +12,14 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useOnlyNotice } from "@/components/kit/toast";
-import { saved } from "@/components/save-failed";
+import { saved, savedOr } from "@/components/save-failed";
 
-type Notice = { text: string; undo?: () => Promise<unknown> };
+type Notice = {
+  text: string;
+  undo?: () => Promise<unknown>;
+  /** Undo was tried and couldn't be saved, so it is there for longer. */
+  isLost?: boolean;
+};
 
 /**
  * Does something straight away, then says so and offers to undo it. An action
@@ -28,6 +33,8 @@ type Run = (
 ) => void;
 
 const NOTICE_MS = 7000;
+/** Time to walk back to where there is signal. */
+const LOST_MS = 60_000;
 
 const RunContext = createContext<Run | null>(null);
 
@@ -76,7 +83,10 @@ export function PlanNotices({ children }: { children: ReactNode }) {
   useOnlyNotice(notice, () => setNotice(null));
   useEffect(() => {
     if (!notice) return;
-    const hide = setTimeout(() => setNotice(null), NOTICE_MS);
+    const hide = setTimeout(
+      () => setNotice(null),
+      notice.isLost ? LOST_MS : NOTICE_MS,
+    );
     return () => clearTimeout(hide);
   }, [notice]);
 
@@ -119,6 +129,19 @@ export function PlanNotices({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  /** Undo. Without signal it stays, or a deleted plan would be gone for good. */
+  const takeBack = (undo: () => Promise<unknown>) =>
+    startTransition(async () => {
+      let changed = true;
+      const isBack = await savedOr(
+        async () => {
+          changed = (await undo()) !== false;
+        },
+        (why) => setNotice({ text: why, undo, isLost: true }),
+      );
+      if (isBack && changed) setNotice({ text: "Put back" });
+    });
+
   const strip = notice && (
     <output className="as-typed pointer-events-auto flex max-w-md items-center gap-3 rounded-[1.75rem] bg-foreground py-1.5 pr-1.5 pl-4 text-sm font-medium text-background shadow-lg">
       {/* Shown whole: a longer notice wraps instead of being cut. */}
@@ -131,7 +154,7 @@ export function PlanNotices({ children }: { children: ReactNode }) {
           onClick={() => {
             const { undo } = notice;
             setNotice(null);
-            if (undo) run("Put back", undo);
+            if (undo) takeBack(undo);
           }}
         >
           Undo
