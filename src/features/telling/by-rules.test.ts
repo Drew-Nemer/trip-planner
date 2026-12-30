@@ -11,7 +11,7 @@ const told = (text: string) =>
       .map((one) => {
         switch (one.do) {
           case "plan":
-            return `plan ${one.near?.slice(-2)}${one.isBooked ? " booked" : ""}: ${one.line}`;
+            return `plan ${(one.near ?? around.near).slice(-2)}${one.isBooked ? " booked" : ""}: ${one.line}`;
           case "change":
             return `change: ${one.what} > ${one.to}`;
           case "book":

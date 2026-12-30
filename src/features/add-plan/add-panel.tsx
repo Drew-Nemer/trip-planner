@@ -32,6 +32,7 @@ import {
   isInOwnWords,
   isTelling,
 } from "@/features/telling/by-rules";
+import type { Named } from "@/features/telling/called";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { AddConfirmation } from "./add-confirmation";
@@ -109,7 +110,7 @@ export type AddingTo = PackingTo & {
   /** The plans with an address, and where they sleep. */
   placed: Activity[];
   /** What there is already, for what a line leaves out. */
-  onTrip: OnTrip[];
+  onTrip: (OnTrip & Named)[];
   home: string | null;
   nowOnServer: Stamp | null;
   /** Another way to bring bookings in, where it is set up. */
@@ -166,27 +167,26 @@ export function AddPanel(to: AddingTo) {
   const line = useRef<HTMLTextAreaElement>(null);
   const seen = usePicture((words) => void readOff(words));
 
-  const around = useMemo(
-    () => ({ days, near, today: days.includes(today) ? today : null }),
-    [days, near, today],
-  );
+  const around = useMemo(() => ({ days, near, today }), [days, near, today]);
   // The line itself keeps every letter as it came in: changing it under a
   // phone that is taking dictation makes it stop, or say things twice.
   const typedLine = oneLine(text);
   /** Words that sound like several plans, and are one after all. */
   const [asOne, setAsOne] = useState<string | null>(null);
   /** More than one plan, or something to change or tick: a list comes first. */
-  const isTold = useMemo(
+  const isTellingMore = useMemo(
     () => adds !== "todo" && text !== asOne && isTelling(text, adds, around),
     [adds, text, asOne, around],
   );
   const plan = usePlanWay({
     ...to,
     text: typedLine,
-    isTold,
+    isTelling: isTellingMore,
+    isAsOne: text === asOne,
     around,
     onName: setText,
   });
+  const isTold = isTellingMore || (adds === "plan" && plan.isTold);
   const pack = usePackWay({
     ...to,
     text: typedLine,
@@ -347,7 +347,8 @@ export function AddPanel(to: AddingTo) {
       try {
         const heard = await withSignal(() =>
           hear(spaceKey, tripId, words, {
-            near,
+            // A day picked for one plan is nowhere in its words.
+            near: (!isTellingMore && plan.day) || near,
             now: { today, minutes: now?.minutes ?? 0 },
             who: pack.who,
           }),

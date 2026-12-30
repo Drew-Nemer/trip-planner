@@ -49,6 +49,10 @@ export const asksDay = ({ may }: Row) =>
   new Set(may.map((one) => one.do === "plan" && one.draft.day)).size ===
     may.length;
 
+/** Whether it is the one plan that is there, or a new one beside it. */
+export const asksIfNew = ({ may: [first, second, ...more] }: Row) =>
+  first?.do === "change" && second?.do === "plan" && more.length === 0;
+
 const daysOf = ({ may }: Row) =>
   may.map((one) => (one.do === "plan" ? one.draft.day : null)).join();
 

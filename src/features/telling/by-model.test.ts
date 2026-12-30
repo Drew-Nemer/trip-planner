@@ -56,10 +56,11 @@ async function rowsFor(text: string, ...items: object[]) {
     ...heard.map(({ may }) =>
       may
         .map((step) => {
-          const { title, was, detail } = wordsFor(step, all.people);
-          return [title, was && `was ${was}`, detail]
+          const { title, was, detail, note } = wordsFor(step, all.people);
+          const words = [title, was && `was ${was}`, detail]
             .filter(Boolean)
             .join(", ");
+          return note ? `${words} (${note})` : words;
         })
         .join(" | "),
     ),
@@ -147,9 +148,9 @@ describe("what a model reads", () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "Red dress and Gold heels, Ann’s new look for Dinner, Sat, Mar 6",
+        "Red dress and Gold heels, Ann’s new look for Dinner, Sat, Mar 6 (New on the packing list: Gold heels)",
         "Red velvet dress, was Red dress, Looks like this from now on",
-        "Blue suit jacket and Blue suit trousers, Sam’s new look for Spa, Sat, Mar 6",
+        "Blue suit jacket and Blue suit trousers, Sam’s new look for Spa, Sat, Mar 6 (New on the packing list: Blue suit jacket and Blue suit trousers)",
       ]
     `);
   });
@@ -439,5 +440,130 @@ describe("what a model likes to take wrong", () => {
         }),
       ),
     ).toEqual(["Museum, Sun, Mar 7, 10 AM", "? puppet theater at two"]);
+  });
+
+  it("keeps what a meal is made of, whatever the model calls it", async () => {
+    expect(
+      await rowsFor(
+        "dumplings at noon on sunday",
+        item("dumplings at noon on sunday", {
+          do: "plan",
+          what: "Lunch",
+          day: "2027-03-07",
+          startsAt: "12:00",
+        }),
+      ),
+    ).toEqual(["Lunch, Sun, Mar 7, 12 PM (Dumplings)"]);
+  });
+
+  it("keeps the hour they leave by, and the one they are done by", async () => {
+    expect(
+      await rowsFor(
+        "monday check out by 10, sunday pottery until 4",
+        item("monday check out by 10", {
+          do: "checked-out",
+          what: "",
+          day: "2027-03-08",
+          endsAt: "10:00",
+        }),
+        item("sunday pottery until 4", {
+          do: "plan",
+          what: "Pottery",
+          day: "2027-03-07",
+          endsAt: "16:00",
+        }),
+      ),
+    ).toEqual([
+      "Check in at Pine Lodge, Check out Mon, Mar 8, 10 AM",
+      "Pottery, Sun, Mar 7 (Until 4 PM)",
+    ]);
+  });
+
+  it("puts a plan on the day of the one that was just changed", async () => {
+    expect(
+      await rowsFor(
+        "push the spa to 1 and then smoothies at 4",
+        item("push the spa to 1", {
+          do: "change",
+          what: "Spa",
+          startsAt: "13:00",
+        }),
+        item("smoothies at 4", {
+          do: "plan",
+          what: "Smoothies",
+          startsAt: "16:00",
+        }),
+      ),
+    ).toEqual([
+      "Spa, was Sat, Mar 6, 10 AM, Sat, Mar 6, 1 PM",
+      "Smoothies, Sat, Mar 6, 4 PM",
+    ]);
+  });
+
+  it("puts into the details what the model left out of them", async () => {
+    expect(
+      await rowsFor(
+        "sunday the planetarium at 7 doors open at 6, bring binoculars",
+        item("sunday the planetarium at 7 doors open at 6, bring binoculars", {
+          do: "plan",
+          what: "Planetarium",
+          day: "2027-03-07",
+          startsAt: "19:00",
+          note: "Bring binoculars",
+        }),
+      ),
+    ).toEqual([
+      "Planetarium, Sun, Mar 7, 7 PM (Sunday the planetarium at 7 doors open at 6, bring binoculars)",
+    ]);
+    expect(
+      await rowsFor(
+        "sunday the planetarium at 7, it's in the old mill",
+        item("sunday the planetarium at 7, it's in the old mill", {
+          do: "plan",
+          what: "Planetarium",
+          day: "2027-03-07",
+          startsAt: "19:00",
+          note: "In the old mill",
+        }),
+      ),
+    ).toEqual(["Planetarium, Sun, Mar 7, 7 PM (In the old mill)"]);
+  });
+
+  it("shows the one thing of a list that did not come back", async () => {
+    expect(
+      await rowsFor(
+        "pack the sandals and the travel pillow",
+        item("pack the sandals and the travel pillow", {
+          do: "pack",
+          what: "Sandals",
+        }),
+      ),
+    ).toEqual(["Sandals, To pack, for Ann", "? the travel pillow"]);
+  });
+
+  it("leaves at home what is not coming along", async () => {
+    expect(
+      await rowsFor(
+        "i'm not bringing the umbrella",
+        item("i'm not bringing the umbrella", {
+          do: "unpack",
+          what: "umbrella",
+        }),
+      ),
+    ).toEqual(["Umbrella, Stays at home"]);
+  });
+
+  it("asks for the hour rather than keep one nobody said", async () => {
+    expect(
+      await rowsFor(
+        "aquarium on sunday",
+        item("aquarium on sunday", {
+          do: "plan",
+          what: "Aquarium",
+          day: "2027-03-07",
+          startsAt: "10:00",
+        }),
+      ),
+    ).toEqual(["Aquarium, Sun, Mar 7"]);
   });
 });

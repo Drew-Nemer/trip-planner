@@ -23,6 +23,7 @@ import type { Hearing } from "./actions";
 import {
   answered,
   asksDay,
+  asksIfNew,
   isOpen,
   leftToSay,
   picked,
@@ -343,7 +344,12 @@ function ToldRow({
     ? wordsFor(step, people)
     : asksDay(row)
       ? { ...wordsFor(may[0], people), detail: "", problem: "Which day?" }
-      : { title: `“${said}”`, detail: "", problem: "Which one do you mean?" };
+      : asksIfNew(row)
+        ? {
+            ...wordsFor(may[0], people),
+            problem: "Change this one, or add another?",
+          }
+        : { title: `“${said}”`, detail: "", problem: "Which one do you mean?" };
   const canOpen =
     !isLeftOut && (isQuestion || step?.do === "plan" || step?.do === "pack");
   const showsAnswers = !isLeftOut && isQuestion && (isOpened || !step);

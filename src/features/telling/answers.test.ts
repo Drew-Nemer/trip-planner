@@ -27,6 +27,7 @@ async function ask(question: string, more: Partial<Facts> = {}) {
   const { heard, rest } = await withAnswers(told, trip, {
     times: async () => TIMES,
     between: async () => null,
+    toBook: async () => trip.plans.filter(({ status }) => status !== "booked"),
   });
   expect(heard).toEqual([]);
   expect(rest).toHaveLength(1);
@@ -49,6 +50,15 @@ const ANSWERS: [question: string, answer: string][] = [
   ["Where is the ski lesson?", "Ski lesson: Pine Mountain, 1 Summit Road"],
   ["Where is the spa?", "Spa: no place yet."],
   ["Is Doc Ponds booked?", "Dinner at Doc Ponds: booked."],
+  [
+    "Where are we staying?",
+    "Pine Lodge: Fri, Mar 5, 3 PM to Mon, Mar 8, 11 AM. Main Street.",
+  ],
+  ["When do we check in?", "Check in at Pine Lodge: Fri, Mar 5, 3 PM."],
+  [
+    "What is left to book?",
+    "Not booked yet: Skating, Dinner, Spa, and Ski lesson.",
+  ],
   ["When is the massage?", "Nothing on your plan is called “massage”."],
   [
     "When do we leave for Doc Ponds?",
