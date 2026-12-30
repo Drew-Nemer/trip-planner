@@ -1,8 +1,8 @@
 /**
- * Remembers on this device what the guide has already shown, so nothing is
- * offered twice. It is kept per device on purpose: no account is needed, and
- * a phone and a computer lay the app out differently enough that seeing the
- * offer once on each does no harm.
+ * Remembers on this device which help has already been shown, so nothing is
+ * said for longer than it helps. It is kept per device on purpose: no account
+ * is needed, and a phone and a computer lay the app out differently enough
+ * that seeing something once on each does no harm.
  */
 
 const STORAGE_KEY = "guide-seen";
@@ -32,6 +32,15 @@ export function markSeen(id: string, store: Store = localStorage): void {
       store.setItem(STORAGE_KEY, JSON.stringify([...seen, id]));
     }
   } catch {
-    // Nowhere to keep it. The worst case is one more offer next time.
+    // Nowhere to keep it. The worst case is one more time.
   }
+}
+
+/** Before the last time a line of help is there. */
+const EARLIER = [1, 2];
+
+/** Counts one more time that a line of help was there: after three it is seen. */
+export function countShown(id: string, store: Store = localStorage): void {
+  const time = EARLIER.find((one) => !hasSeen(`${id} ${one}`, store));
+  markSeen(time ? `${id} ${time}` : id, store);
 }

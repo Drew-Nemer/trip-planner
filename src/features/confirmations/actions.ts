@@ -10,7 +10,7 @@ import {
   wasBefore,
 } from "@/features/itinerary/change-plan";
 import { fillPlan } from "@/features/still-open/fill-plan";
-import { unbookedFor } from "@/features/still-open/unbooked";
+import { isWaiting, unbookedFor } from "@/features/still-open/unbooked";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
@@ -34,6 +34,8 @@ const plan = z.object({
   notes: text(2000).nullable(),
   cancel_day: day.nullable(),
   cancel_time: time.nullable(),
+  /** The plan it is for, when somebody said so. */
+  onto: id.nullish(),
 });
 
 export type ReadPlansAdded = {
@@ -70,13 +72,15 @@ export async function addReadPlans(
     unwrap(await client.from("activities").update(set).eq("id", planId));
     there = there.map((one) => (one.id === planId ? { ...one, ...set } : one));
   };
-  for (const found of read) {
+  for (const { onto, ...found } of read) {
     const already = there.find((other) => sameBooking(other, found));
     if (already) {
       await change(already.id, fillIn(already, found));
       continue;
     }
-    const open = unbookedFor(there, found, lookedFrom);
+    const open =
+      there.find((one) => one.id === onto && isWaiting(one)) ??
+      unbookedFor(there, found, lookedFrom);
     const settled =
       open && settle(open, fillPlan(open, found, trip).change, trip);
     if (open && settled?.ok) {

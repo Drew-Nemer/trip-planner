@@ -4,7 +4,7 @@ import { saved } from "@/components/save-failed";
 import type { ReadPlan } from "@/features/confirmations/read";
 import { changePlan, putBackPlans } from "@/features/itinerary/change-actions";
 import { fillStay } from "@/features/stay/fill";
-import { FillFrom } from "@/features/still-open/fill-from";
+import { type Filled, FillFrom } from "@/features/still-open/fill-from";
 import { saysOf } from "@/features/still-open/fill-plan";
 import type { StayToFill } from "./stay-to-fill";
 import type { Saved } from "./way";
@@ -30,7 +30,7 @@ export function AddConfirmation({
   onDone: (did: Saved) => void;
   onLeave: () => void;
 }) {
-  const take = async (booking: ReadPlan): Promise<string | null> => {
+  const take = async (booking: ReadPlan): Promise<Filled | null> => {
     const trip = { start_date: days[0], end_date: days[days.length - 1] };
     const { change, added, nights } = fillStay(stay, booking, trip);
     const words = saysOf({
@@ -39,7 +39,7 @@ export function AddConfirmation({
       otherDay: nights?.day ?? null,
       otherUntil: nights?.end_day,
     });
-    if (Object.keys(change).length === 0) return words;
+    if (Object.keys(change).length === 0) return { says: words };
     const made: { did: Saved | null; error: string | null } = {
       did: null,
       error: null,
@@ -53,7 +53,7 @@ export function AddConfirmation({
       }
     });
     if (worked && made.did) onDone(made.did);
-    return made.error;
+    return made.error ? { says: made.error } : null;
   };
   return (
     <section
