@@ -25,6 +25,7 @@ import { looksInBag, looksWearing } from "../looks";
 import { SelectAll, Selectable, usePacking } from "../selection";
 import { findThings, isDraft, withAmount } from "../typing";
 import { WORN } from "../wearing";
+import { AllIn, useCameTrue } from "./all-in";
 import { BagPicture } from "./bag-picture";
 import { useFirstTime } from "./first-time";
 import { LookFigure } from "./look-figure";
@@ -36,7 +37,7 @@ import { artFor } from "./thing-art";
 import { Finds, TypeIn } from "./type-in";
 import type { Typing } from "./use-typing";
 import { useRoom } from "./view-state";
-import { placeIn, waitsFor } from "./where";
+import { isDone, placeIn, waitsFor } from "./where";
 
 /** One run of rows under a heading. */
 type Block = {
@@ -111,9 +112,8 @@ export function BagList({
   const { finding } = typing;
   // What someone has on when they leave is not part of the work. What is typed
   // is looked for among everything.
-  const all = finding
-    ? everything
-    : everything.filter(({ id }) => !wearing.has(id));
+  const toBring = everything.filter(({ id }) => !wearing.has(id));
+  const all = finding ? everything : toBring;
   const { state, go } = useRoom();
   // A bag's list has what is in the small bags in it, too.
   const within = bag && withInside(bags, bag.id);
@@ -211,6 +211,8 @@ export function BagList({
     ...here.filter(({ id }) => !wearing.has(id)),
     ...toPack,
   ]);
+  const done = !!bag && isDone(bag, filterByWho(toBring, state.who), bags);
+  const isNews = useCameTrue(done);
   // The same thing can be under two looks, but only one row shows the way.
   const [first] = blocks.flatMap(({ key, sections }) =>
     sections
@@ -357,6 +359,11 @@ export function BagList({
                   <PackCount
                     {...count}
                     bagless={waits.length - toPack.length}
+                    allIn={
+                      done ? (
+                        <AllIn total={count.total} isNew={isNews} />
+                      ) : undefined
+                    }
                     where={leg === "home" ? "to go home" : undefined}
                     className="min-w-0 flex-1"
                   />

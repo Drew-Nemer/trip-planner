@@ -35,6 +35,7 @@ import { byWhatItIs, filterByWho, progress } from "../group";
 import { looksInBag, looksWearing } from "../looks";
 import { usePacking } from "../selection";
 import { isDraft, withAmount } from "../typing";
+import { AllIn, useCameTrue } from "./all-in";
 import { Piles, Spread } from "./bag-inside";
 import { BagPicture } from "./bag-picture";
 import { Drawn } from "./drawn";
@@ -63,7 +64,7 @@ import { Finds, TypeIn } from "./type-in";
 import { useTap } from "./use-tap";
 import { isAimed, type Typing } from "./use-typing";
 import { useRoom } from "./view-state";
-import { placeIn, waitsFor } from "./where";
+import { isDone, placeIn, waitsFor } from "./where";
 
 /** From this many things on, one tap can put them all in. */
 const WORTH_ONE_TAP = 3;
@@ -251,6 +252,8 @@ export function OpenBag({
       ? all.filter((item) => inLook.has(item.id))
       : [...(pile ? mine.filter(isOnPile) : mine), ...toPack],
   );
+  const done = isDone(bag, items, bags);
+  const isNews = useCameTrue(done);
   // Over the bag it lies in there is nothing else to look at.
   const others = around
     ? []
@@ -471,6 +474,7 @@ export function OpenBag({
                   height={72}
                   packed={packed}
                   total={total}
+                  done={isDone(other, items, bags)}
                   aimed={isAimed(typing, other)}
                   onClick={() => go({ bag: other.id })}
                 />
@@ -505,6 +509,12 @@ export function OpenBag({
                 <PackCount
                   {...count}
                   bagless={loose.length - toPack.length}
+                  // A chosen look or a pile is only a part of the bag.
+                  allIn={
+                    done && !look && !pile ? (
+                      <AllIn total={count.total} isNew={isNews} />
+                    ) : undefined
+                  }
                   where={leg === "home" ? "to go home" : undefined}
                   className="min-w-0 flex-1"
                 />

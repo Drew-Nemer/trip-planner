@@ -25,6 +25,7 @@ import { Finds, TypeIn } from "./type-in";
 import { useTap } from "./use-tap";
 import { isAimed } from "./use-typing";
 import { useRoom } from "./view-state";
+import { isDone } from "./where";
 
 /**
  * Every bag standing on the bed, and the things that are in none of them laid
@@ -100,6 +101,7 @@ export function AllBags({
                   }
                   packed={inside.packed}
                   total={inside.total}
+                  done={isDone(bag, items, bags)}
                   aimed={isAimed(typing, bag)}
                   movable={goesInBag(bag)}
                   onClick={() => go({ bag: bag.id }, { push: true })}

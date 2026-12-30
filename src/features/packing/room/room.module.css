@@ -797,6 +797,56 @@ html[data-keyboard] .sortLink {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A bag that is done. The dots fly off behind the words, once. */
+.allIn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--brand);
+  font-weight: 800;
+}
+.standingCount:has(> .allIn) {
+  overflow: visible;
+}
+.burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  margin: -0.15625rem;
+  border-radius: 50%;
+  opacity: 0;
+  box-shadow:
+    0rem -1.1rem 0 var(--brand),
+    1.7rem -0.78rem 0 #c9731f,
+    2.4rem 0rem 0 var(--brand),
+    1.7rem 0.78rem 0 #d9a441,
+    0rem 1.1rem 0 var(--brand),
+    -1.7rem 0.78rem 0 #c9731f,
+    -2.4rem 0rem 0 var(--brand),
+    -1.7rem -0.78rem 0 #d9a441;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .burst {
+    animation: burst 700ms ease-out;
+  }
+}
+@keyframes burst {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
 .quilt {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
