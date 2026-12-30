@@ -39,6 +39,8 @@ export type PlanTiming = {
   departs: TravelMode | null;
   /** Where the journey starts: the plan before, or where you are staying. */
   from: string;
+  /** The id of that plan, or "home". */
+  fromId?: string;
   /**
    * When to set off: the time the traveller locked in, or else early enough
    * to arrive with the time to spare. Null when only a timetable can say.
@@ -398,6 +400,7 @@ export function planTimings(
           : isReturn(from)
             ? returnsTo(from.title)
             : from.title,
+      fromId: from?.id,
       leaveBy: leave === null ? null : toClock(leave),
       getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
       changing: ready > 0 && ready < getReadyMinutes,
@@ -483,7 +486,7 @@ export function wayWords({
   guess,
   mode,
 }: {
-  far: Far | null;
+  far?: Far | null;
   minutes: number | null;
   guess: boolean;
   mode: TravelMode;

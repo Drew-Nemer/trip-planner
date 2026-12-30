@@ -38,9 +38,8 @@ import {
   type PlanChange,
   settle,
 } from "@/features/itinerary/change-plan";
-import { isTimeIn, planKind } from "@/features/itinerary/kinds";
+import { isReturn, isTimeIn, planKind } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
-import { directionsLink } from "@/features/itinerary/maps";
 import { isPlanOver, stampOf } from "@/features/itinerary/over";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
@@ -55,6 +54,7 @@ import { whereOf } from "@/features/shelf/place";
 import { figureOf } from "@/features/spaces/avatar";
 import { StayProfile } from "@/features/stay/stay-profile";
 import { OpenCard } from "@/features/still-open/open-card";
+import { type PlanTiming, wayWords } from "@/features/travel/timing";
 import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
 import { stampAt } from "@/lib/clock";
@@ -84,7 +84,7 @@ import { EditRow, Go, inTwoLines, Pen, WIDE, WideButton } from "./parts";
 import { PeopleIn } from "./people-in";
 import { PlacePart } from "./place-part";
 import { placedBeside, placelessOf } from "./placeless";
-import { hasMap, PlanMap } from "./plan-map";
+import { hasMap, linkThere, PlanMap } from "./plan-map";
 import { CORNER, CORNER_GLASS, type MenuChoice, PlanMenu } from "./plan-menu";
 import { PlanTicket, ticketWords } from "./plan-ticket";
 import { ProblemLine } from "./problem-line";
@@ -320,6 +320,14 @@ export function OpenedPlan({
   );
 }
 
+/** "19 miles, 35 min by shuttle from Pine Lodge". */
+function howFarTo(timing: PlanTiming): string | null {
+  const words = wayWords({ ...timing, minutes: timing.travelMinutes });
+  if (!words) return null;
+  const from = timing.fromId ? ` from ${timing.from}` : "";
+  return `${words[0].toUpperCase()}${words.slice(1)}${from}`;
+}
+
 function Front({
   plan,
   activities,
@@ -426,6 +434,14 @@ function Front({
   const words = ticketWords(activity, settled, now && stampOf(now));
   const isStay = activity.category === "lodging";
   const [place, address] = inTwoLines(activity.location ?? "");
+  // What happens where they sleep is nowhere to go, unless it is the way back.
+  // Once it is over, its map still says where it was.
+  const goesThere =
+    !isStay &&
+    (activity.location || hasMap(plan)) &&
+    (!activity.goes_to || isReturn(activity)) &&
+    !(settled && hasMap(plan));
+  const far = !settled && !begun && timing ? howFarTo(timing) : null;
   // A stay says so on its own profile, and a plan with no time at all above.
   const open =
     !settled &&
@@ -704,17 +720,27 @@ function Front({
             onHave={() => act(`Got ${activity.entry}`, { entry_ready: true })}
           />
         )}
-        {!isStay && activity.location && plan.findOnMap && !hasMap(plan) && (
-          // The address is there to change. Only "Directions" leaves the app.
+        {goesThere && plan.findOnMap && (
+          // The place is there to change. Only "Directions" leaves the app.
           <ul className="mt-1.5">
             <EditRow
               first
               icon={MapPin}
-              title={place}
-              detail={address}
+              // The map also finds a plan that is named after its place.
+              title={place || "Found by its name"}
+              detail={far ?? address}
               aside={
                 <Go
-                  href={directionsLink(null, plan.findOnMap)}
+                  href={linkThere(
+                    plan.findOnMap,
+                    // On the day itself they set off from wherever they are.
+                    activity.day === now?.today
+                      ? null
+                      : (plan.from?.findOnMap ?? null),
+                    activity,
+                    trip.tripMode,
+                    timing?.travelMinutes,
+                  )}
                   label={`Directions to ${activity.title}`}
                 >
                   Directions
@@ -726,6 +752,7 @@ function Front({
         )}
         {!isStay &&
           !activity.location &&
+          !hasMap(plan) &&
           !settled &&
           HAPPENS_SOMEWHERE.test(activity.category) && (
             <NoPlace

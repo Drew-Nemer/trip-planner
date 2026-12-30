@@ -3,8 +3,7 @@
 import Image from "next/image";
 import { directionsLink } from "@/features/itinerary/maps";
 import { placeToSleep } from "@/features/pictures/place-to-sleep";
-import { TRAVEL_MODES } from "@/features/travel/modes";
-import { formatDrive } from "@/features/travel/timing";
+import { wayWords } from "@/features/travel/timing";
 import { wayBackTitle } from "@/features/travel/way-back-title";
 import type { Activity } from "@/lib/database.types";
 import { Go } from "./parts";
@@ -25,8 +24,9 @@ export function WayBackLine({
   /** On the day itself they set off from wherever they are. */
   isToday: boolean;
 }) {
-  const { to, mode, minutes, guess, directions } = back.way;
+  const { to, mode, directions } = back.way;
   const words = wayBackTitle(plan, to);
+  const far = wayWords(back.way);
   return (
     <div className="mt-1.5 flex min-h-14 items-center gap-2.5">
       <Image
@@ -37,10 +37,9 @@ export function WayBackLine({
       />
       <p className="min-w-0 flex-1 text-[15px] leading-[20px] font-semibold">
         <span className="as-typed line-clamp-2">Way {inside(words)}</span>
-        {minutes !== null && (
-          <span className="block text-[13px] leading-[17px] text-muted-foreground">
-            {guess && "About "}
-            {formatDrive(minutes)} {TRAVEL_MODES[mode].by}
+        {far && (
+          <span className="block text-[13px] leading-[17px] text-muted-foreground first-letter:uppercase">
+            {far}
           </span>
         )}
       </p>

@@ -502,7 +502,7 @@ function PackUp() {
 /** How far it is, small under the line that says how long it takes. */
 function Far({ children }: { children: ReactNode }) {
   return (
-    <span className="block text-[0.8125rem] leading-4 font-semibold">
+    <span className="line-clamp-2 text-[0.8125rem] leading-4 font-semibold">
       {children}
     </span>
   );

@@ -430,7 +430,7 @@ export const HOW_TOS: Guide[] = [
   {
     id: "getting-around",
     title: "Say how you get around",
-    summary: "By car, shuttle, train or on foot",
+    summary: "By car, shuttle, train or on foot, and how far it is",
     group: "trip",
     steps: [
       {
@@ -443,6 +443,11 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "One plan is different?",
         body: "Tap it, then Edit, then Add, then Getting there. There you can also say how long it takes and when to leave.",
+      },
+      {
+        area: "plan",
+        title: "How far is it?",
+        body: "A day says it between two plans, and a plan you tap says it beside Directions. Both need a place. “About” means it’s worked out from the map.",
       },
     ],
   },
