@@ -44,7 +44,12 @@ export function NothingYet({
         />
       )}
       <div className={styles.ways}>
-        <button type="button" className={SCENE_BUTTON} onClick={showIdeas}>
+        <button
+          type="button"
+          data-tour="what-to-bring"
+          className={SCENE_BUTTON}
+          onClick={showIdeas}
+        >
           See what to bring
         </button>
         <div className="flex flex-wrap justify-center">
