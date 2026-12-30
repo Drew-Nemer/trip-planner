@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ComponentProps } from "react";
 import { BASE_CLOTHES, type Look } from "@/features/board/stops";
 import { FirstSteps } from "@/features/day-list/first-steps";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
@@ -21,6 +22,7 @@ export function FirstPlan({
   scene,
   from,
   until,
+  gmailFor,
 }: {
   who: Traveller;
   looks: Record<string, Look>;
@@ -28,10 +30,10 @@ export function FirstPlan({
   /** The first and the last day of the trip. */
   from: string;
   until: string;
-}) {
+} & Pick<ComponentProps<typeof FirstSteps>, "gmailFor">) {
   const look = Object.values(looks).find(({ pieces }) => pieces.length > 0);
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${gmailFor ? styles.withLine : ""}`}>
       <SceneryPicture key={scene} scene={scene} />
       <div aria-hidden className={styles.veil} />
       <div className={styles.words}>
@@ -63,7 +65,7 @@ export function FirstPlan({
         </div>
       </div>
       <div className={styles.steps}>
-        <FirstSteps from={from} until={until} />
+        <FirstSteps from={from} until={until} gmailFor={gmailFor} />
       </div>
     </div>
   );

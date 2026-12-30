@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openedFacts } from "./opened-facts";
+import { money, openedFacts } from "./opened-facts";
 import { plan } from "./plan.fixture";
 
 const NOW = { today: "2026-12-28", minutes: 9 * 60 };
@@ -19,16 +19,14 @@ describe("openedFacts", () => {
         {
           notes: "Room 512 · Ask for a late checkout",
           entry: "Photo ID and the card you paid with",
-          cost: 612,
         },
         ["Maya", "Alex"],
       ),
     ).toEqual([
-      "who: Maya and Alex",
       "spot: Room 512",
+      "who: For Maya and Alex",
       "entry: Photo ID and the card you paid with",
       "note: Ask for a late checkout",
-      "cost: $612",
     ]);
   });
 
@@ -51,36 +49,42 @@ describe("openedFacts", () => {
     ]);
   });
 
-  it("falls back on how many it is for", () => {
+  it("doesn't say again how many it is for", () => {
+    expect(lines({ notes: "Table for 2" })).toEqual([]);
+    expect(lines({ notes: "Table for 2", entry: "Table for 2" })).toEqual([]);
     expect(lines({ notes: "Table for 2 by the window" })).toEqual([
-      "who: For 2",
-      "note: Table for 2 by the window",
+      "note: By the window",
+    ]);
+    // Nothing else says it here.
+    expect(lines({ entry: "Table for 2" })).toEqual(["entry: Table for 2"]);
+  });
+
+  it("keeps a note that says how long or when", () => {
+    expect(lines({ notes: "Booked for 2 nights" })).toEqual([
+      "note: Booked for 2 nights",
+    ]);
+    expect(lines({ notes: "Reservation for 7:30 under Miller" })).toEqual([
+      "note: Reservation for 7:30 under Miller",
     ]);
   });
 
-  it("says until when it can be cancelled for free, and presses near the end", () => {
+  it("speaks of cancelling only when there are three days or less left", () => {
     const until = (cancel_day: string, cancel_time: string | null = null) =>
-      facts({ status: "booked", cancel_day, cancel_time });
-    expect(until("2027-01-15", "16:00:00")).toEqual([
-      {
-        kind: "cancel",
-        text: "Free to cancel until Fri, Jan 15, 4 PM",
-        pressing: false,
-      },
+      lines({ status: "booked", cancel_day, cancel_time });
+    expect(until("2027-01-15", "16:00:00")).toEqual([]);
+    expect(until("2026-12-30")).toEqual([
+      "cancel: Free to cancel until Wed, Dec 30",
     ]);
-    expect(until("2026-12-30")[0].pressing).toBe(true);
     expect(until("2026-12-28", "16:00:00")).toEqual([
-      {
-        kind: "cancel",
-        text: "Free to cancel for 7 more hours",
-        pressing: true,
-      },
+      "cancel: Free to cancel for 7 more hours",
     ]);
     expect(until("2026-12-27")).toEqual([]);
   });
+});
 
+describe("money", () => {
   it("writes cents only when there are any", () => {
-    expect(lines({ cost: 1240 })).toEqual(["cost: $1,240"]);
-    expect(lines({ cost: 84.5 })).toEqual(["cost: $84.50"]);
+    expect(money(1240)).toBe("$1,240");
+    expect(money(84.5)).toBe("$84.50");
   });
 });

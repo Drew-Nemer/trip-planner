@@ -57,8 +57,6 @@ export const MARKERS = [
   "path-strip",
   /** The first ticket on Bookings. */
   "booking-ticket",
-  /** "Paste a confirmation" there, under the tickets. */
-  "booking-paste",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -663,14 +661,14 @@ export const HOW_TOS: Guide[] = [
       {
         target: "booking-ticket",
         area: "bookings",
-        title: "Tap a ticket to hold it out",
-        body: "Its number fills the screen, and a tap copies it. Is there a code to scan? Add a picture of the ticket, and that shows too.",
+        title: "Tap a ticket to open it",
+        body: "When, where and the way there. A tap on the booking number copies it. Is there a code to scan? Add a picture of the ticket, and it shows large.",
       },
       {
-        target: "booking-paste",
+        target: "plan-paste",
         area: "bookings",
-        title: "Paste a confirmation for a new one",
-        body: "It turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
+        title: "Tap here for a new one",
+        body: "Paste a confirmation there and it turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },
@@ -804,7 +802,7 @@ export const HOW_TOS: Guide[] = [
     id: "change-outfit",
     title: "Change an outfit",
     summary: "Its pieces, name, plans and notes",
-    also: "look clothes edit swap shoes remove delete rename",
+    also: "look clothes color edit swap shoes remove delete rename piece garment",
     group: "outfits",
     steps: [
       {
@@ -812,6 +810,11 @@ export const HOW_TOS: Guide[] = [
         area: "outfits",
         title: "Tap the outfit",
         body: "Tap or drag clothes on and off. Tap its name at the top for its plans and notes. Delete is behind the three dots there.",
+      },
+      {
+        area: "outfits",
+        title: "Change one piece",
+        body: "Tap it on the figure, then Change beside its name. There you change things like its color or length. The pencil gives it a name of its own.",
       },
     ],
   },
