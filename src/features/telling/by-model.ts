@@ -8,7 +8,13 @@ import {
   parseQuickActivity,
 } from "@/features/itinerary/quick-add";
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
-import { allOfIt, isAmong, leftOutIn, withAllOfIt } from "./all-of-it";
+import {
+  allOfIt,
+  isAmong,
+  leftOutIn,
+  withAllOfIt,
+  withWhatIsNamed,
+} from "./all-of-it";
 import { readTold } from "./by-rules";
 import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
@@ -609,15 +615,16 @@ export async function readByModel(
     // A broken answer means something that can't be used, or leaves out an
     // hour, and the rules make more of it. "Nothing for the trip" is an answer.
     const isRead = meant.some((one) => one.may.length > 0 || one.isQuestion);
-    const { items: all } = output;
-    const isBroken = all.length ? all.some(({ may }) => may[0]) : isTimed;
+    const { items: given } = output;
+    const isBroken = given.length ? given.some(({ may }) => may[0]) : isTimed;
     if (!isRead && isBroken) return null;
     // "Jeans, I mean leggings" leaves no jeans to miss.
     const missed = leftOut(asCorrected(text), heard.filter(Boolean).join(" "));
-    return [
+    const all = [
       ...withAllOfIt(withWhatOneIs(meant), readTold(text, facts.around)),
       ...missed.map((said): Meant => ({ said, may: [] })),
     ];
+    return withWhatIsNamed(all, text, facts.things);
   } catch (error) {
     // The kind of failure alone: the error itself carries the words.
     const { name, statusCode } = error as {

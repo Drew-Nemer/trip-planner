@@ -198,7 +198,7 @@ export function thingsNamedIn(words: string, things: PackingItem[]) {
 
 /** "Only the scarf is still wet", "leave the scarf out": a second thought. */
 const SECOND_THOUGHT =
-  /\b(?:only|just(?! (?:packed|put|finished))|leav(?:e|ing)|keep(?:ing)?|wear(?:ing)?|carry(?:ing)?(?![- ]on)|still|not|(?:is|are|was|were|has|have|did)n['’]?t|except|but|until|need|missing)\b/i;
+  /\b(?:only|just(?! (?:packed|put|finished))|leav(?:e|ing)|keep(?:ing)?|wear(?:ing)?|carry(?:ing)?(?![- ]on)|still|not|(?:is|are|was|were|has|have|did)n['’]?t|except|but|until|need|missing|lost|forgot|looking for|don['’]?t know|can(?:['’]?t|not)(?! wait))\b/i;
 export const isLeftOut = (words: string, { things }: Facts) =>
   SECOND_THOUGHT.test(words) && thingsNamedIn(words, things).length > 0;
 /**
@@ -243,6 +243,29 @@ export function namedBeside(
     items: all.flatMap(({ items }) => items),
     ...(vague && { unclear: vague.words.trim() }),
   };
+}
+
+/**
+ * "Mark everything packed, but I can't find my scarf", where the model stopped
+ * after the first half: a thing on the list that nobody spoke of again.
+ */
+export function withWhatIsNamed(
+  read: Meant[],
+  text: string,
+  things: PackingItem[],
+): Meant[] {
+  if (!read.some(isAllOfIt)) return read;
+  const heard = read
+    .flatMap(({ said, may }) => [said, ...may.flatMap(Object.values)])
+    .join(" ");
+  const known = thingsNamedIn(heard, things);
+  const isNew = (item: PackingItem) => !known.includes(item);
+  const lost = text
+    .replace(/[’‘]/g, "'")
+    .split(/[.,;!?\n]+(?:\s+|$)|\s+(?=(?:and|but)\b)/i)
+    .filter((part) => thingsNamedIn(part, things).some(isNew))
+    .map((part) => part.replace(/^(?:and|but)\s+/i, ""));
+  return [...read, ...lost.map((said): Meant => ({ said, may: [] }))];
 }
 
 /** "Leave the scarf out", said of "everything": it stays where it is. */

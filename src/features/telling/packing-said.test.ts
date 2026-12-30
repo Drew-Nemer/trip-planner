@@ -236,6 +236,8 @@ describe("said on the packing list", () => {
         "I'm all packed. I still need the umbrella",
         "Everything is packed. No wait, not the umbrella",
         "everything is packed but I need to buy an umbrella",
+        "everything is packed, but I can't find my umbrella",
+        "Everything's packed. I lost my umbrella",
       ]) {
         const [first, ...others] = does(said);
         expect(first, said).toBe(ticked);

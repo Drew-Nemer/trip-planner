@@ -739,6 +739,17 @@ describe("what a model likes to take wrong", () => {
     }
   });
 
+  it("misses what the model stopped before", async () => {
+    const said = "Mark everything packed, but I can't find my umbrella";
+    const all = { do: "packed", what: "everything" };
+    for (const words of ["Mark everything packed", said]) {
+      expect(await rowsFor(said, item(words, all)), words).toEqual([
+        expect.stringMatching(/, Packed, without Umbrella$/),
+        "? Left as it is.",
+      ]);
+    }
+  });
+
   it("takes a number said with its thing for how many", async () => {
     const said = "change the red dress to three";
     const answers = ["three", "three red dresses"].map((newName) =>
