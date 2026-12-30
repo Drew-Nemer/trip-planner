@@ -1421,7 +1421,10 @@ export function TripPath({
               walkers[0] && (
                 <OutfitFigure
                   pieces={
-                    looks[walkers[0].wears[start] ?? ""]?.pieces ?? BASE_CLOTHES
+                    // One with nothing on yet still walks in something.
+                    looks[walkers[0].wears[start] ?? ""]?.pieces.length
+                      ? looks[walkers[0].wears[start] ?? ""].pieces
+                      : BASE_CLOTHES
                   }
                   styling={looks[walkers[0].wears[start] ?? ""]?.styling}
                   figure={walkers[0].figure}

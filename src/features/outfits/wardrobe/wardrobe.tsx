@@ -22,7 +22,7 @@ import { MoveLook } from "./move-look";
 import { StartLook } from "./new-look";
 import { partShelves, standsBetween, stepOver, timeOfStand } from "./one-day";
 import type { WardrobeProps } from "./read";
-import { countLooks, type Shelf, type Stand } from "./shelves";
+import { countLooks, lookFor, type Shelf, type Stand } from "./shelves";
 import { ShelvesView } from "./shelves-view";
 import { BackToShelf, ShowDressing } from "./show-dressing";
 import { EmptyStand, FirstStand, isBare, LookStand } from "./stand";
@@ -396,6 +396,7 @@ function OnShelf({
   told?: ReactNode;
 }) {
   const { outfit, plan } = stand;
+  const isFirst = shelves.every(({ stands }) => stands.every(isBare));
   if (!outfit) {
     return (
       <EmptyStand
@@ -403,7 +404,7 @@ function OnShelf({
         plan={plan as Activity}
         object={objectFor(plan)}
         wearer={person}
-        isFirst={shelves.every(({ stands }) => stands.every(isBare))}
+        isFirst={isFirst}
         told={told}
       />
     );
@@ -412,11 +413,12 @@ function OnShelf({
     <LookStand
       stand={stand}
       outfit={outfit}
-      object={objectFor(plan) ?? OBJECTS.suitcase}
+      object={objectFor(lookFor(outfit, plan?.day)) ?? OBJECTS.suitcase}
       wearer={person}
       spaceKey={spaceKey}
       day={day}
       isDressing={outfit.id === dressing}
+      isFirst={isFirst}
       told={told}
     />
   );

@@ -89,10 +89,14 @@ const Rod = () => <span className={styles.rod} />;
 const Subject = ({ object }: { object: StaticImageData | null }) =>
   object && <Image src={object} alt="" className={styles.subject} />;
 
-/**
- * Nothing to wear yet: an empty hanger on a short rail. For someone who has
- * no looks at all, a plus on it says that a tap starts one.
- */
+/** For someone who wears nothing yet: it says that a tap starts a look. */
+const HangerPlus = () => (
+  <span className={styles.plus}>
+    <Plus className="size-5" strokeWidth={2.4} aria-hidden />
+  </span>
+);
+
+/** Nothing to wear yet: an empty hanger on a short rail. */
 const Hanger = ({
   object,
   plus = false,
@@ -104,11 +108,7 @@ const Hanger = ({
     <Rod />
     <span className={styles.hanger}>
       <HangerDrawing />
-      {plus && (
-        <span className={styles.plus}>
-          <Plus className="size-5" strokeWidth={2.4} aria-hidden />
-        </span>
-      )}
+      {plus && <HangerPlus />}
     </span>
     <Subject object={object} />
   </>
@@ -148,6 +148,7 @@ export function LookStand({
   spaceKey,
   day,
   isDressing = false,
+  isFirst = false,
   told,
 }: {
   stand: Stand;
@@ -161,6 +162,8 @@ export function LookStand({
   day: string | null;
   /** It is the one on the stage beside the shelves. */
   isDressing?: boolean;
+  /** Nothing hangs on any hanger yet: see `HangerPlus`. */
+  isFirst?: boolean;
   /** Words beside the figure, where there is room for them. */
   told?: ReactNode;
 }) {
@@ -193,7 +196,16 @@ export function LookStand({
         id={carryId(stand)}
         kind={kindOf(stand) ?? ""}
         hangs={bare}
-        front={bare ? <HangerDrawing /> : figure(front)}
+        front={
+          bare ? (
+            <>
+              <HangerDrawing />
+              {isFirst && <HangerPlus />}
+            </>
+          ) : (
+            figure(front)
+          )
+        }
         behind={
           bare ? (
             <Rod />
@@ -270,7 +282,7 @@ export function EmptyStand({
   object: StaticImageData | null;
   /** Whose shelf it is. */
   wearer: Person | null;
-  /** They have no looks yet, so this may be the first hanger they see. */
+  /** Nothing hangs on any hanger yet: see `HangerPlus`. */
   isFirst?: boolean;
   told?: ReactNode;
 }) {

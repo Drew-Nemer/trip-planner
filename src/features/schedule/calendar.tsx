@@ -47,7 +47,7 @@ import styles from "./calendar.module.css";
 import type { CalendarDay, CalendarPlace, CalendarPlan } from "./calendar-plan";
 import { Columns, type ColumnsHandle, mostAcross } from "./columns";
 import { clockWithHalf } from "./hours";
-import { findOpen, isUrgentOn, OpenThings } from "./missing";
+import { isUrgentOn, OpenThings } from "./missing";
 import {
   isSameSlot,
   type Landing,
@@ -55,6 +55,7 @@ import {
   slotAt,
   withMoves,
 } from "./moving";
+import { findOpen } from "./open-words";
 import { Rows } from "./rows-view";
 import { ShowAdded } from "./show-added";
 import { useIsPhone, useWindowSize } from "./use-screen";

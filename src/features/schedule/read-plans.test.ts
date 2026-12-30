@@ -81,6 +81,16 @@ describe("looks on the calendar", () => {
     expect(day.plans.map(({ isBare }) => isBare)).toEqual([false, false, true]);
   });
 
+  it("are missed on a journey only once a look was made for it", () => {
+    const coach = plan("Coach", { category: "travel", start_time: "09:00:00" });
+    const bareness = (looks: Parameters<typeof read>[1]) =>
+      read([coach, lunch], looks)[0].plans.map(({ isBare }) => isBare);
+    const blue = look("blue", "ava", [lunch]);
+    expect(bareness([blue])).toEqual([false, false]);
+    const empty = { ...look("comfy", "ava", [coach]), pieces: [], looks: [[]] };
+    expect(bareness([blue, empty])).toEqual([true, false]);
+  });
+
   it("are not missed for a plan someone else goes to", () => {
     const game = plan("Dinner with the team", {
       start_time: "19:00:00",

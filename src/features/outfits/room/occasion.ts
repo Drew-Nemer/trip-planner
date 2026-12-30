@@ -10,6 +10,7 @@ import type { Activity, Outfit } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
 import { partOf, placeInDay } from "../place";
 import { tripForecast } from "../trip-forecast";
+import { lookFor } from "../wardrobe/shelves";
 import { airFor } from "../weather-note";
 import { moodOf, type Occasion } from "./for-plan";
 
@@ -59,7 +60,7 @@ export function occasionOf({
   /** Every plan of the trip, for where it is on each day. */
   activities: Activity[];
 }): Occasion | null {
-  const [plan] = plans;
+  const plan = lookFor({ plans, own_name: outfit.own_name }) ?? plans[0];
   const title = plan?.title ?? outfit.own_name ?? "";
   const read = planPictures(
     plan ?? { title, category: guessActivityCategory(title) },
@@ -78,7 +79,7 @@ export function occasionOf({
     picture: pickPicture(subjects, OBJECTS) ?? undefined,
     mood: moodOf(subjects),
     air: tripForecast(spaceKey, tripId, activities).then(
-      (forecast) => forecast && airFor(forecast, outfit, plans),
+      (forecast) => forecast && airFor(forecast, outfit, plan ? [plan] : []),
       () => null,
     ),
   };

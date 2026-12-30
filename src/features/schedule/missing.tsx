@@ -22,19 +22,6 @@ export function isUrgentOn(day: string, today: string | undefined): boolean {
   return away >= 0 && away <= RED_WITHIN;
 }
 
-/** What is still missing, by the names its places in the page go by. */
-export function findOpen(
-  days: CalendarDay[],
-  isUrgent: (day: string) => boolean,
-): string[] {
-  return days.flatMap(({ day, plans, isStayMissing }) => [
-    ...plans
-      .filter(({ isBare }) => isBare && isUrgent(day))
-      .map(({ key }) => `look ${key}`),
-    ...(isStayMissing ? [`stay ${day}`] : []),
-  ]);
-}
-
 /** The outline where a look is missing: a tap opens the plan it is for. */
 export function MissingLook({
   plan,
