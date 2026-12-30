@@ -34,7 +34,10 @@ export default function PrivacyPage() {
           come back. Anyone with your private link can open and download these
           copies.
         </p>
-        <p>There are no ads and no tracking, and nothing is sold.</p>
+        <p>
+          There are no ads, and nothing is sold. How you use the app is not
+          recorded, unless you are one of its testers.
+        </p>
       </ReadingSection>
 
       <ReadingSection title="Who can see it">
@@ -121,6 +124,21 @@ export default function PrivacyPage() {
         </ReadingSection>
       )}
 
+      <ReadingSection title="If you test the app">
+        <p>
+          A few people agreed to help make {APP_NAME} better. For them, and
+          nobody else, the app keeps which screens they open, which buttons they
+          tap, how fast, and when they turn back. It never keeps what they type,
+          the names of plans, people or things, or where they are.
+        </p>
+        <p>
+          The person who gave you {APP_NAME} reads it. Your private link doesn’t
+          open it, and no other company gets it. Each day’s record is deleted
+          after 30 days. If you are a tester, your profile says so under
+          Settings, where you can turn it off and delete what was kept.
+        </p>
+      </ReadingSection>
+
       <ReadingSection title="If you add a screenshot of a booking">
         <p>
           Your phone reads the picture itself. The picture isn’t sent anywhere
@@ -149,7 +167,7 @@ export default function PrivacyPage() {
       </ReadingSection>
 
       <p className="text-sm text-muted-foreground">
-        Last changed December 28, 2026.{" "}
+        Last changed December 30, 2026.{" "}
         <Link href="/about" className="underline underline-offset-4">
           About {APP_NAME}
         </Link>

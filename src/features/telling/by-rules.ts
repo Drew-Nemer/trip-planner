@@ -22,7 +22,14 @@ import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { Meaning, Meant } from "./meant";
 import { askOf, isPlainlyAsked } from "./questions";
 import { partRunOn } from "./run-on";
-import { asLine, hoursAsDigits, plainTimes, withoutFillers } from "./spoken";
+import {
+  asLine,
+  heardRight,
+  hoursAsDigits,
+  OUR_STAY_IS,
+  plainTimes,
+  withoutFillers,
+} from "./spoken";
 import {
   afterOops,
   isOnlyTime,
@@ -303,8 +310,32 @@ const ASKINGS: Asking[] = [
 
   // Booked.
   [
+    // "A table for two at The Barn" is where they eat.
+    /^(?:(?:(?:we|i)(?:'ve|'ll)?(?: have| had| got| just| already)* )?(?:booked|reserved|have|got|made) )(?:us )?(?:a |the |our )?(?:table|(?:(breakfast|brunch|lunch|dinner) )?reservations?)((?: for \S+)?) at (?!\d)(.+)$/i,
+    (meal, many, where) => [
+      {
+        do: "plan",
+        line: `${meal ?? "Table"} at ${where}`,
+        isBooked: true,
+        ...(many && { note: `Table ${many.trim()}` }),
+      },
+    ],
+  ],
+  [
+    /^(?:(?:it's|it is|that's|which is|already|all)\s+)*(?:booked|reserved|confirmed)(?: already| now)?$/i,
+    () => [{ do: "book", what: "it" }],
+  ],
+  [
+    /^(?:but\s+)?(?:(?:it's|it is|it|that's|is|still|we|i)\s+)*(?:not|isn't|haven't|hasn't been)(?: yet)? (?:booked|reserved|confirmed)(?: it)?(?: yet)?$/i,
+    () => [{ do: "book", what: "it", isNotYet: true }],
+  ],
+  [
     /^(.+?)(?: is| are|'s|'re| has been)(?: all| now| already)* (?:booked|confirmed|reserved)(?: (?:for|at|on) (.+))?$/i,
     (what, to) => [{ do: "book", what, ...(to && { to }) }],
+  ],
+  [
+    /^(.+?) (?:is|are|was)(?: still)?(?:n't| not)(?: yet)? (?:booked|confirmed|reserved)(?: yet)?$/i,
+    (what) => [{ do: "book", what, isNotYet: true }],
   ],
   [
     on("(?:booked|confirmed|reserved) (.+?)(?: (?:for|at|on) (.+))?"),
@@ -315,6 +346,20 @@ const ASKINGS: Asking[] = [
 
 const CHATTER =
   /^(?:that's (?:it|all|everything)|that is (?:it|all)|thanks?(?: you)?|(?:i'm|we're) (?:so |really |very )?(?:excited|happy|tired|ready|done)|(?:i |we )?can't wait|sounds good|yay|perfect|great|good)\b/i;
+/** "Staying at the Marlowe", whose name doesn't say that it is a hotel. */
+const STAYING =
+  /\b(?:stay|staying|sleep|sleeping) (?:at|in) (?!bed\b|home\b|tonight\b|for\b)/i;
+const isStaying = (said: string) =>
+  STAYING.test(said) || OUR_STAY_IS.test(said);
+/** "Booked", or "not booked yet", somewhere in what was said of a plan. */
+function isBookedSaid(said: string): boolean | undefined {
+  if (/\b(?:not|isn't|haven't)(?: yet)? (?:booked|reserved)\b/i.test(said)) {
+    return false;
+  }
+  const isSaid =
+    /\b(?:reservations?|booked|reserved|tickets? (?:for|to))\b/i.test(said);
+  return isSaid || undefined;
+}
 /** All of it said to be polite, and never what a plan is called. */
 const NO_PLAN =
   /^(?:that's (?:it|all|everything)|that is (?:it|all)|thanks?(?: you)?[.! ]*$|(?:i |we )?can't wait|(?:i'm|we're) (?:so |really |very )?(?:excited|happy|tired))\b/i;
@@ -452,8 +497,11 @@ function belongs(
   if (GOES_ON.test(part)) return !(now.hour && was.hour) || /^arr/i.test(part);
   if (now.hour && was.hour) return false;
   if (now.startsWithDay) return false;
-  if (isPiece(part) && SHOPS.test(before.said)) return true;
   const isAnd = !joint.includes(",");
+  if (isAnd && isDoing(before.said, around) && isDoing(part, around)) {
+    return false;
+  }
+  if (isPiece(part) && SHOPS.test(before.said)) return true;
   // "The Ben and Jerry's factory": a phone gives names their capitals.
   if (isAnd && /\p{Lu}[\p{L}'.]*$/u.test(before.said) && /^\p{Lu}/u.test(part))
     return true;
@@ -465,7 +513,6 @@ function belongs(
     if (isKnownPlan(part)) return false;
     return isAnd || (endsAtPlace && /^[A-Z]/.test(part));
   }
-  if (isAnd && DOING.test(before.said) && DOING.test(part)) return false;
   if (isKnownPlan(part)) {
     // "Skiing and shopping" is one afternoon. "Spa at 2 and dinner" is not.
     return (
@@ -489,7 +536,15 @@ const GOING_BACK =
 const TO_DO =
   /^(?:(?:go|try) (?:[\w-]+ )?\w+ing|(?:get|go|return|head|come|walk) (?:back )?to|return|back to|make (?:(?:my|our) )?way|visit|explore|see|watch|meet|pick up|drop off|stop (?:at|by|in)|hang out|check out|try)\b/i;
 /** Two things to do, and no word of one being a part of the other. */
-const DOING = /^(?:(?:do|go)\s+)?(?:some\s+)?[\p{L}-]{3,}ing$/iu;
+const DOING =
+  /^(?:(?:do|go|have|play|watch|take)\s+)?(?:(?:some|a|the)\s+)?(?:[\p{L}-]{3,}ing|karaoke|yoga|(?:board |card |video )?games|cards|bingo|trivia|darts|billiards|(?:the )?(?:hot tub|sauna|pool|spa)|(?:a )?(?:massage|movie|bonfire|concert)|fireworks|mini golf|arcade)$/iu;
+/** With its day and hour left out: "karaoke Friday night at 9". */
+const isDoing = (words: string, around: Around) =>
+  DOING.test(
+    readDay(plainTimes(words), around)
+      .rest.replace(/\s+(?:at|around|by) \d{1,2}(?::\d\d)?(?:\s?[ap]m)?\b/i, "")
+      .trim(),
+  );
 
 /** Somebody waits there at that hour. */
 const PERSON = /^(?:pick up|drop off|meet(?: up)?(?: with)?) \p{Lu}/u;
@@ -677,11 +732,23 @@ function dayOfAll(parts: string[], around: Around): string | null {
   return signsIn(last, around).startsWithDay ? null : (days.at(-1) ?? null);
 }
 
+/** "It starts at 2", "we go at 10", "that's at 7". */
+const ITS_HOUR =
+  /^(?:(?:that|it|this)(?:'s| is| starts| begins| would be| will be| should be)|(?:we|i)(?:'ll|'re| will| should| have to| need to| want to)? (?:go|going|start|starting|be there|get there|meet there|do (?:it|that))|starts|starting) (.+)$/i;
+/** The hour of the plan told right before, where that has none yet. */
+function hourOfIt(sentence: string, last: Meant | undefined): Meaning[] | null {
+  const [plan] = last?.may ?? [];
+  const [, when] = sentence.match(ITS_HOUR) ?? [];
+  if (!when || !isOnlyTime(when) || plan?.do !== "plan") return null;
+  if (/\bat \d|\bnoon\b/i.test(plan.line)) return null;
+  return [{ do: "change", what: "that", to: when }];
+}
+
 /** Each thing that was told, in the order it was said. */
 export function readTold(text: string, around: Around): Meant[] {
   const told: Meant[] = [];
   let near = around.near;
-  const sentences = plainTimes(text)
+  const sentences = heardRight(plainTimes(text))
     .split(SENTENCES)
     .map((one) => partRunOn(one ?? ""));
   near = dayOfAll(sentences[0] ?? [], around) ?? near;
@@ -696,8 +763,20 @@ export function readTold(text: string, around: Around): Meant[] {
       told.push({ said: sentence, may: [], isQuestion: true });
       continue;
     }
+    const its = hourOfIt(sentence, told.at(-1));
+    if (its) {
+      told.push({ said: sentence, may: its });
+      continue;
+    }
     const clauses = clausesOf(words, around, told.at(-1));
-    for (const { said, may } of clauses) {
+    /** "Friday night karaoke and cards at 9": the cards are at night too. */
+    let night: LooseTime | null = null;
+    for (const [at, { said, may }] of clauses.entries()) {
+      const isWithLast = words.includes(`${clauses[at - 1]?.said} and ${said}`);
+      if (!isWithLast) night = null;
+      const next = clauses[at + 1]?.said ?? "";
+      const isWithNext =
+        words.includes(`${said} and ${next}`) && isDoing(said, around);
       if (may) {
         told.push({ said: clauses.length === 1 ? theirs : said, may });
         continue;
@@ -712,7 +791,17 @@ export function readTold(text: string, around: Around): Meant[] {
         continue;
       }
       const from = { ...around, near };
-      const { day, rest, part } = readDay(said, from);
+      const own = readDay(said, from);
+      const { rest } = own;
+      // "Bowling and karaoke Friday night": both are on Friday night.
+      const both =
+        isWithNext && own.day === null && own.part === null
+          ? readDay(next, from)
+          : own;
+      const { day } = both;
+      if (both.part === "evening") night = both.part;
+      const isLate = night && !/\b(?:breakfast|brunch|coffee)\b/i.test(said);
+      const part = both.part ?? (isLate ? night : null);
       const last = told.at(-1);
       // "Saturday." on its own says when for what comes after it.
       if (day && !/[a-z]{2}/i.test(rest.replace(/\b(?:on|so|and)\b/gi, ""))) {
@@ -728,7 +817,11 @@ export function readTold(text: string, around: Around): Meant[] {
         : signs.hour
           ? inHalf(bare, part)
           : withPart(bare, part);
+      const isStay = isStaying(said);
+      const isBooked = isBookedSaid(said);
       const isPlan =
+        isStay ||
+        isWithNext ||
         signs.hour ||
         signs.day ||
         signs.part ||
@@ -743,9 +836,9 @@ export function readTold(text: string, around: Around): Meant[] {
                 do: "plan",
                 line,
                 near,
-                ...(/\b(?:reservations?|booked|reserved|tickets? (?:for|to))\b/i.test(
-                  said,
-                ) && { isBooked: true }),
+                ...(own.day !== null && { isDaySaid: true }),
+                ...(isStay && { isStay }),
+                ...(isBooked !== undefined && { isBooked }),
               },
             ]
           : [],
@@ -820,6 +913,8 @@ function isPlainPlan(text: string, around: Around): boolean {
   // An address is long, and as plain as can be.
   if (all > MOST_SAID && !/\d/.test(said)) return false;
   if (HARD_TO_NAME.test(said) || HINGES.test(said)) return false;
+  if (isStaying(said) || /^(?:booked|reserved)\b/i.test(said)) return false;
+  if (heardRight(text) !== text) return false;
   const read = readLine(setAside(asLine(text)).line, around);
   if (!read) return true;
   const { title, category } = shorten(read.title, read.category);

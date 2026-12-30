@@ -11,7 +11,7 @@
  */
 import { guessActivityCategory } from "@/features/itinerary/quick-add";
 import type { ActivityCategory } from "@/lib/database.types";
-import { eatenAt, lookedAt, standardPart } from "./parts";
+import { eatenAt, lookedAt, mealAt, standardPart } from "./parts";
 
 const tidy = (text: string) =>
   text
@@ -64,6 +64,20 @@ const WAKING = new RegExp(
   `^((?:wak(?:e|ing)|get(?:ting)?) up)(\\s+(?:at|around|by)\\s+${CLOCK})?,?\\s+(?:and|then|and then|to)\\s+(?=(?:(?:have|get|eat|grab|go|do|take)\\s)?.*\\S)(.+)$`,
   "i",
 );
+/** "Set an alarm for 7 to get breakfast": the breakfast, and what wakes her. */
+const ALARM = new RegExp(
+  `^(?:(?:set|put)(?:ting)? )?(?:(?:an|the|my|our) )?alarm (?:at|for|to) (${CLOCK})[\\s,]+(?:(?:and|so|then|because|to|for|we|i|have to|need to|can|got to|gotta|the|our|my)\\s+)*(?=\\S)(.+)$`,
+  "i",
+);
+/** What starts right when she is up. Anything else has an hour of its own. */
+const FIRST_THING =
+  /^(?:(?:have|get|eat|grab|make|do)\s+)?(?:(?:the|my|our|some|a)\s+)?(?:breakfast|coffee|ready|dressed|(?:watch )?(?:the )?sunrise|hair|makeup)\b/i;
+/** "Find somewhere to have dinner" is a dinner that has no place yet. */
+const FIND_FOOD = new RegExp(
+  `^((?:find|look(?:ing)? for|search(?:ing)? for|pick|choose|figure out|see about)\\s+(?:(?:a|some|the|us)\\s+)*(?:(?:nice|good|cute|fun|cozy|quick)\\s+)*(?:place|spot|somewhere|something|restaurant|where)(?: (?:nice|good|cute|fun|cozy))?)\\s*(?:(?:to (?:eat|go|have|get)|for|we(?:'re| are)? (?:eat|eating|having))\\s*)*(?:(?:the|our)\\s+)?(${MEAL})?(?=$|[\\s,])(.*)$`,
+  "i",
+);
+const TO_EAT = /\b(?:eat|restaurant)\b/i;
 const LEAVING = new RegExp(
   `^(.+?),?\\s+(?:and\\s+)?((?:leave|leaving)(?: the \\w+| home| here)?)(\\s+(?:at|around|by)\\s+${CLOCK})(.*)$`,
   "i",
@@ -128,6 +142,12 @@ export function setAside(text: string): Aside {
     line = then;
   }
 
+  const [, at, reasonFor] = line.match(ALARM) ?? [];
+  if (at) {
+    asides.push(`Alarm at ${at}`);
+    const isThen = !HAS_CLOCK.test(reasonFor) && FIRST_THING.test(reasonFor);
+    line = isThen ? `${reasonFor} at ${at}` : reasonFor;
+  }
   const waking = line.match(WAKING);
   if (waking) {
     const [, up, at = "", rest] = waking;
@@ -175,7 +195,7 @@ export function setAside(text: string): Aside {
 const KNOWN =
   /^(?:\w+ ){0,2}?(?:\w+ing\b|ski|snowboard|sled|skat|hik|spa\b|massage|tour|swim|shop|tubing|museum|galler|show\b|concert|movie|party|pool\b|walk|yoga|gym|sauna|game|church|hair|nails|facial|fireworks|market|gondola|lift|sleigh|carriage|horse|\w+ (?:ride|cruise)\b|nap\b|bath|class|lesson|coach\b)/i;
 const WAY =
-  /^(?:(?:the|a|an|our|my)\s+)?(?:coach|shuttle|bus|train|tram|trolley|streetcar|ferry|flight|taxi|cab|uber|lyft|gondola|boat)\b/i;
+  /^(?:(?:the|a|an|our|my)\s+)?(?:coach|shuttle|bus|train|tram|trolley|streetcar|ferry|flight|taxi|cab|uber|lyft|gondola|boat)\b(?! (?:tours?|cruise|museum|show|party)\b)/i;
 /** Starts a sentence and says nothing that the rest doesn't. */
 const VERB =
   /^(?:(?:i|we)(?:'ll| will| want to| need to)? )?(?:go(?:ing)?(?: out)?(?: (?:to|for|on))?|try(?:ing)?(?: out)?|tak(?:e|ing)|hav(?:e|ing)|get(?:ting)?|grab(?:bing)?|do(?:ing)?|eat(?:ing)?|catch(?:ing)?|stop(?:ping)? for|head(?:ing)?(?: out)?(?: (?:to|for))|spend(?:ing)? (?:(?:the|a|all|our|my) )*(?:(?:whole|rest of the) )?(?:day|morning|afternoon|evening|night))\s+/i;
@@ -208,6 +228,9 @@ const RESERVED = new RegExp(
   `^((?:\\p{L}+\\s+)?(?:${MEAL}|spa|massage|table|${DRINK}))\\s+(?:reservations?|bookings?|appointments?)\\b`,
   "iu",
 );
+/** "Pine Lodge, not booked yet": it says how things stand, and no name. */
+const SAYS_BOOKED =
+  /[\s,]+(?:(?:and|but|is|it's|already|still|(not))\s+)*(?:booked|reserved)(?: already| yet)?$/i;
 /** "Reservation for brunch" is a brunch reservation as well. */
 const RESERVED_FOR = new RegExp(
   `^(?:a |our |the )?(?:reservations?|booking) (?:for|to have) (${MEAL}|${DRINK})\\b`,
@@ -266,7 +289,8 @@ export type Short = {
   /** What kind of plan it is after all, where the sentence misled. */
   category: ActivityCategory;
   asides: string[];
-  isReserved: boolean;
+  /** Left out where nothing was said of it. */
+  isReserved?: boolean;
 };
 
 /** The name of a plan, from the whole of what was said it is. */
@@ -280,7 +304,6 @@ export function shorten(
     title: said,
     category,
     asides: [],
-    isReserved: false,
   };
   const leave = (pattern: RegExp) => {
     const match = short.title.match(pattern);
@@ -288,6 +311,22 @@ export function shorten(
     short.asides.push(match[1]);
     short.title = tidy(short.title.replace(match[0], ""));
   };
+
+  const [says, not] = said.match(SAYS_BOOKED) ?? [];
+  if (says && says.length < said.length) {
+    const rest = shorten(tidy(said.slice(0, -says.length)), category, minutes);
+    return { ...rest, isReserved: !not };
+  }
+
+  const [, finding, meal, more] = said.match(FIND_FOOD) ?? [];
+  if (finding && (meal || TO_EAT.test(said))) {
+    const name = meal ?? mealAt(minutes) ?? "Somewhere to eat";
+    return {
+      title: lift(tidy(`${name.toLowerCase()}${more}`)),
+      category: "food",
+      asides: [finding],
+    };
+  }
 
   const [, stay] = said.match(CHECK_IN) ?? [];
   if (stay) return { ...short, title: lift(tidy(stay)), category: "lodging" };

@@ -233,7 +233,8 @@ describe("what is told of plans", () => {
     [
       "skiing and shopping Saturday, dinner in St. Johnsbury at six thirty",
       [
-        "plan 06: skiing and shopping",
+        "plan 06: skiing",
+        "plan 06: shopping",
         "plan 06: dinner in St. Johnsbury at 6:30",
       ],
     ],
@@ -396,6 +397,8 @@ describe("what is no news", () => {
 describe("a line that is typed as before", () => {
   it.each([
     "Fri dinner 7pm",
+    "At 3 massage",
+    "Saturday at 3 kayaking",
     "Dinner at Hen of the Wood, Stowe",
     "Dinner at Hen of the Wood, 92 Stowe St, Waterbury",
     "Flight 8am, arrives 11",

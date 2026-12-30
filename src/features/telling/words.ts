@@ -2,6 +2,7 @@
 import type { Draft } from "@/features/add-plan/draft";
 import { addedWords, whenWords } from "@/features/add-plan/words";
 import { partOfDay } from "@/features/itinerary/loose-time";
+import { toClock } from "@/features/itinerary/slots";
 import { partOf } from "@/features/outfits/place";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Activity, Person } from "@/lib/database.types";
@@ -96,12 +97,17 @@ const goingOn = ({ on, made }: Dressing) => [
 export function wordsFor(step: Step, people: People): Said {
   switch (step.do) {
     case "plan": {
-      const { title, day, when, until, status, place, goesTo } = step.draft;
+      const { title, day, when, until, out, status, place, goesTo } =
+        step.draft;
       return {
         title,
         detail: joined([
           day ? formatShortDay(day) : "No day yet",
-          [when && whenWords(when), until && `to ${formatShortDay(until)}`]
+          [
+            when && whenWords(when),
+            until && `to ${formatShortDay(until)}`,
+            out !== null && formatTime(toClock(out)),
+          ]
             .filter(Boolean)
             .join(" "),
           place && !title.includes(place.says.split(",")[0])
@@ -121,6 +127,13 @@ export function wordsFor(step: Step, people: People): Said {
       const after = timeOf(now);
       const isRenamed = was.title !== now.title;
       const isBooked = was.status !== "booked" && now.status === "booked";
+      if (step.change.end_time && now.category === "lodging") {
+        const leaves = formatShortDay(now.end_day ?? now.day);
+        return {
+          title: now.title,
+          detail: `Check out ${leaves}, ${formatTime(step.change.end_time)}`,
+        };
+      }
       return {
         title: now.title,
         was: joined([isRenamed && was.title, before !== after && before]),

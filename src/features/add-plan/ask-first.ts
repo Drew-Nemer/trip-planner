@@ -1,18 +1,26 @@
 /**
- * What is asked before a plan is saved: which day, and when on it. Only what
+ * What is asked before a plan is saved: which day, and when on it, and for a
+ * place to stay until when and whether it is booked. Only what
  * her words leave open, one thing at a time, and "Not sure yet" is always an
  * answer. A plan that lands on the wrong day without a word is worse than one
  * more tap.
  */
 import { looseTimeStart, readByAMeal } from "@/features/itinerary/loose-time";
 import type { Draft, When } from "./draft";
+import type { StaySide } from "./of-stay";
 
 /** The plan that was added right before, and where it stands in its day. */
 export type Before = { day: string; at: number | null };
 
 export type Question =
   /** `days` in the order they are offered. */
-  { asks: "day"; days: string[] } | { asks: "time"; day: string };
+  | { asks: "day"; days: string[]; isStay?: boolean }
+  | { asks: "time"; day: string }
+  /** Which day they leave, out of those it can be. */
+  | { asks: "until"; days: string[] }
+  | { asks: "booked"; name: string }
+  /** When they check in or out, at a place that is on the trip already. */
+  | { asks: "hour"; side: StaySide };
 
 /** An hour or two back is another plan of that day: drinks before dinner. */
 const FAR_BACK = 180;
@@ -66,10 +74,24 @@ export function askFirst(
     isTimeOpen: boolean;
   },
 ): Question | null {
-  const { day, isDayOpen } = draft;
+  const { day, isDayOpen, category } = draft;
   if (day === null) return null;
-  if (isDayOpen && !isDaySure && days.length > 1) return { asks: "day", days };
+  if (isDayOpen && !isDaySure && days.length > 1) {
+    return { asks: "day", days, isStay: category === "lodging" };
+  }
   const next = maybeNextDay(draft, before, days);
   if (next) return { asks: "day", days: [next, day] };
-  return isTimeOpen && needsTime(draft) ? { asks: "time", day } : null;
+  if (isTimeOpen && needsTime(draft)) return { asks: "time", day };
+  return openStay(draft, days);
+}
+
+/** What to ask of a place to stay: when they leave, then if it is booked. */
+export function openStay(
+  { open: [first], day, title }: Draft,
+  days: string[],
+): Question | null {
+  if (!first || day === null) return null;
+  return first === "until"
+    ? { asks: "until", days: days.filter((one) => one > day) }
+    : { asks: "booked", name: title };
 }

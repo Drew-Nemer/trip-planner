@@ -26,7 +26,7 @@ import { get, leave, pack, unpack } from "./told-things";
 /** "We're here" long before a plan starts is not about that plan. */
 const EARLY = 90;
 
-const reach: Way<"reach"> = ({ step, what }, said, facts) => {
+const reach: Way<"reach"> = ({ step, what }, said, facts, before) => {
   const { plans, now } = facts;
   const going = plans.filter(({ status }) => !/idea|skipped/.test(status));
   const isStay = ({ category }: Activity) => category === "lodging";
@@ -41,6 +41,11 @@ const reach: Way<"reach"> = ({ step, what }, said, facts) => {
     const [stay] = named
       .filter((one) => isStay(one) && near(one) <= 24 * 60 * 60 * 1000)
       .sort((a, b) => near(a) - near(b));
+    // "Check into Pine Lodge", weeks before the trip, is where they will stay.
+    if (!stay && !facts.isUnderWay && step === "check-in" && what) {
+      const line = /^check/i.test(what) ? what : `Check in at ${what}`;
+      return plan({ do: "plan", line, isStay: true }, said, facts, before);
+    }
     return stay
       ? row(said, { do: "reach", plan: stay, step, day: dayOf(stay) })
       : why(
@@ -114,8 +119,8 @@ function planIn(row: Heard | undefined): SoFar["plan"] {
 function resultOf(step: Step): string | null {
   switch (step.do) {
     case "plan": {
-      const { title, day, when, until, status } = step.draft;
-      return JSON.stringify([title, day, when, until, status]);
+      const { title, day, when, until, out, status } = step.draft;
+      return JSON.stringify([title, day, when, until, out, status]);
     }
     case "change":
       return JSON.stringify([step.was.id, step.change]);
@@ -170,7 +175,14 @@ export function workOut(told: Meant[], facts: Facts): Told {
       continue;
     }
     // "Cancel the spa" may be a call to make, or off the plan: one question.
-    const [{ rows, isInstead }] = done;
+    const [{ rows, isInstead, insteadOf }] = done;
+    if (insteadOf) {
+      const at = heard.findIndex(({ may }) => may[0] === insteadOf);
+      before = rows;
+      heard.splice(at, 1, ...rows);
+      plan = planIn(rows.at(-1)) ?? plan;
+      continue;
+    }
     const both = distinct(
       done.flatMap((one) => one.rows.flatMap((row) => row.may)),
     );
