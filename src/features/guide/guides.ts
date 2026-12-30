@@ -365,9 +365,9 @@ export const HOW_TOS: Guide[] = [
   },
   {
     id: "move-plan",
-    title: "Move a plan to another day",
+    title: "Change a plan’s day or time",
     summary: "Two taps, and you can undo it",
-    also: "reschedule change time date hour edit wrong earlier later drag",
+    also: "move reschedule another date hour edit wrong earlier later drag",
     group: "trip",
     steps: [
       {
