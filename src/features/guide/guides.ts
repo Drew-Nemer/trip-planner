@@ -227,6 +227,19 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "not-booked",
+    title: "Finish a plan later",
+    summary: "What the ticket with a question mark means",
+    group: "trip",
+    steps: [
+      {
+        area: "trip",
+        title: "A ticket with a question mark?",
+        body: "That plan isn’t booked, or misses a time. Tap it, then Not booked yet, and add the email or a picture. No need takes the mark away.",
+      },
+    ],
+  },
+  {
     id: "maybe",
     title: "Keep a maybe",
     summary: "Hold a few options, decide later",

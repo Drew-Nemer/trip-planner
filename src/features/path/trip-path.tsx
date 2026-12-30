@@ -37,6 +37,8 @@ import type { Scene } from "@/features/pictures/scenery";
 import { RIDES } from "@/features/pictures/standing";
 import { pickPicture, planPictures } from "@/features/pictures/subjects";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
+import { OpenMark } from "@/features/still-open/open-mark";
+import { useStillOpen } from "@/features/still-open/still-open-plans";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -252,6 +254,7 @@ export function TripPath({
   nowOnServer: Stamp | null;
 }) {
   const [width, height] = useSize();
+  const stillOpen = useStillOpen();
   const size = useMemo(() => measures(width, height), [width, height]);
   const stops = useMemo(() => days.flatMap((day) => day.stops), [days]);
   const now = useNow(nowOnServer);
@@ -1035,6 +1038,9 @@ export function TripPath({
                 : partOfDay(stop.plan);
               const leave = leaving?.stop === stop && leaving.at;
               const skipped = stop.plan.status === "skipped";
+              const over = isOver(stop, plans, now);
+              // A stay stands there twice, and says it where they check in.
+              const open = !over && !stop.checkOut && stillOpen[stop.plan.id];
               return (
                 <div key={stop.id}>
                   {[
@@ -1053,9 +1059,7 @@ export function TripPath({
                             type="button"
                             onClick={() => visit(index)}
                             className={styles.thing}
-                            data-over={
-                              isOver(stop, plans, now) ? "" : undefined
-                            }
+                            data-over={over ? "" : undefined}
                             data-skipped={skipped ? "" : undefined}
                             style={{ height: drawn.height }}
                             // One of the two is enough to reach the plan.
@@ -1070,6 +1074,7 @@ export function TripPath({
                               stop.name,
                               formatWeekday(stop.day),
                               hours(stop),
+                              open ? open.words : null,
                             ]
                               .filter(Boolean)
                               .join(", ")}
@@ -1112,9 +1117,7 @@ export function TripPath({
                       className={styles.plate}
                       data-here={busy.has(index) ? "" : undefined}
                       data-maybe={maybe ? "" : undefined}
-                      data-over={
-                        skipped || isOver(stop, plans, now) ? "" : undefined
-                      }
+                      data-over={skipped || over ? "" : undefined}
                       style={{ "--wide": `${room}px` } as CSSProperties}
                     >
                       {leave ? (
@@ -1125,6 +1128,12 @@ export function TripPath({
                         when && <span className={styles.when}>{when}</span>
                       )}
                       <span className={styles.name}>{nameOn(stop)}</span>
+                      {open && (
+                        <OpenMark
+                          words={open.words}
+                          className="absolute -top-2.5 -right-2.5"
+                        />
+                      )}
                     </button>
                   </div>
                 </div>

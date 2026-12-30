@@ -47,8 +47,10 @@ function problemWith({ day }: Draft, days: string[]): string | null {
 /** The button says what happens: new ones are added, moved ones changed. */
 function saveWords(kept: Row[], all: number): string {
   const moved = kept.filter(({ read }) => read.was).length;
+  const filled = kept.filter(({ read }) => read.fills).length;
   if (moved === 1 && kept.length === 1) return "Change the time";
-  if (moved > 0) {
+  if (filled === 1 && kept.length === 1) return "Fill it in";
+  if (moved > 0 || filled > 0) {
     return moved === kept.length
       ? `Change ${moved} times`
       : `Save all ${kept.length}`;
@@ -208,6 +210,13 @@ export function SeveralBookings({
                       >
                         Code{" "}
                         <span className="font-mono">{read.confirmation}</span>
+                      </span>
+                    )}
+                    {!isLeftOut && read.fills && (
+                      <span
+                        className={`as-typed block text-sm leading-5 font-semibold wrap-anywhere ${SOFT_INK}`}
+                      >
+                        Goes on your plan “{read.fills}”
                       </span>
                     )}
                     {problem && (
