@@ -39,7 +39,7 @@ export async function LooksInPlace({
             key: "first",
             title: "No looks yet",
             day: trip.start_date,
-            when: "Tap her for the first one",
+            when: "Tap the figure for the first one",
             dressed: [],
             started: null,
             ...behind(null, { scene, light: "day" }),

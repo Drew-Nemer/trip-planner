@@ -25,7 +25,7 @@ import {
 import { wayBack } from "@/features/gmail/way-back";
 import type { Scene } from "@/features/pictures/scenery";
 import { sceneOfTrip } from "@/features/pictures/trip-scenery";
-import { unbookedFor } from "@/features/still-open/unbooked";
+import { unbookedFor, withItsPlan } from "@/features/still-open/unbooked";
 import { ticket } from "@/features/support/objects";
 import {
   ScenePage as NotePage,
@@ -266,11 +266,11 @@ async function Finds({ answer }: { answer: Answer }) {
   const offered = fresh
     .map((read) => {
       const plan = unbookedFor(onThePlan, read, check.planId);
-      return { read, plan, isIt: plan !== null && plan.id === check.planId };
+      return { read, isIt: plan !== null && plan.id === check.planId };
     })
     .toSorted((a, b) => Number(b.isIt) - Number(a.isIt))
     .slice(0, 8)
-    .map(({ read, plan }) => ({ ...read, fills: plan?.title }));
+    .map(({ read }) => withItsPlan(onThePlan, read, check.planId));
   return (
     <ScenePage scene={scene}>
       <SceneTitle size="small">From your Gmail</SceneTitle>

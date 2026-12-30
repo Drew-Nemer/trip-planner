@@ -6,6 +6,7 @@ import {
   isMoment,
   wantsOutfit,
 } from "@/features/itinerary/kinds";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import {
   DAY_MINUTES,
@@ -150,6 +151,7 @@ export function readCalendar({
       end: start === null ? null : endOf(plan, start),
       hasEnd: plan.end_time !== null && !isStay(plan),
       place: plan.place_at ?? null,
+      part: partOfDay(plan),
       isMoment: isMoment(plan) && !isStay(plan),
       isStay: isStay(plan),
       picture: pictureOf(plan, isSnowyOn(plan.day)),

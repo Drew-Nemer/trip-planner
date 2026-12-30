@@ -17,6 +17,9 @@ const ICON = "size-[21px] shrink-0";
 const NOT_READ =
   "That picture couldn’t be read here. Copy the words out of it, or type them below.";
 
+/** What was done with it, and how to take that back if anything changed. */
+export type Filled = { says: string; undo?: () => Promise<boolean> };
+
 /**
  * Fills a plan that is there already from its confirmation: out of her email,
  * what she copied, or a picture of it. It only reads. What is done with the
@@ -39,11 +42,12 @@ export function FillFrom({
    * Saves it. Gives back what to say, such as "Filled in the time", or null
    * when it could not be saved or was said some other way.
    */
-  onFound: (booking: ReadPlan) => Promise<string | null> | string | null;
+  onFound: (booking: ReadPlan) => Promise<Filled | null> | null;
 }) {
   const { spaceKey, tripId, days, canReadMail } = trip;
   const [says, setSays] = useState<string | null>(null);
-  const [did, setDid] = useState<string | null>(null);
+  const [did, setDid] = useState<Filled | null>(null);
+  const [isUndoing, startUndoing] = useTransition();
   // Where the phone doesn't hand over what was copied, it is pasted by hand.
   const [byHand, setByHand] = useState(false);
   const [isLeaving, startLeaving] = useTransition();
@@ -73,15 +77,30 @@ export function FillFrom({
   };
 
   if (did) {
+    const { says, undo } = did;
     return (
-      <output className="as-typed flex items-start gap-2 rounded-[15px] bg-[#0f766e]/10 px-3 py-2.5 text-[15px] leading-5 font-bold text-pretty text-[#094d48]">
+      <div className="as-typed flex items-center gap-2 rounded-[15px] bg-[#0f766e]/10 px-3 text-[15px] leading-5 font-bold text-[#094d48]">
         <CircleCheck
           className="size-5 shrink-0"
           strokeWidth={2.2}
           aria-hidden
         />
-        {did}
-      </output>
+        <output className="min-w-0 flex-1 py-2.5 text-pretty">{says}</output>
+        {undo && (
+          <button
+            type="button"
+            disabled={isUndoing}
+            onClick={() =>
+              startUndoing(async () => {
+                if (await undo()) setDid(null);
+              })
+            }
+            className="press -mr-3 min-h-11 shrink-0 cursor-pointer self-stretch px-3 underline underline-offset-3 disabled:cursor-default disabled:opacity-60"
+          >
+            Undo
+          </button>
+        )}
+      </div>
     );
   }
   return (
