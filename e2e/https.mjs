@@ -16,6 +16,9 @@ const [port, app, key, cert] = process.argv.slice(2);
 const FILES_MS = 2500;
 /** When its first file was asked for. */
 const askedAt = new Map();
+/** How many of its files are slow. More would keep its worker waiting too. */
+const SLOW = 4;
+const slow = new Map();
 
 https
   .createServer(
@@ -24,8 +27,34 @@ https
       const release = /\brelease=(\d+)/.exec(request.headers.cookie)?.[1];
       const isWorker = release && request.url === "/sw.js";
       const isFile = release && request.url.startsWith("/_next/static/");
-      if (isFile && !askedAt.has(release)) askedAt.set(release, Date.now());
-      const filesAt = release > 1 ? askedAt.get(release) + FILES_MS : 0;
+      const isPage = /text\/html/.test(request.headers.accept);
+      if (release && isPage && !askedAt.has(release)) {
+        askedAt.set(release, Date.now());
+        console.error(`release ${release} page ${request.url.slice(0, 5)}`);
+      }
+      const since = () => Date.now() - (askedAt.get(release) ?? Date.now());
+      const log = (what) =>
+        release > 1 &&
+        console.error(`release ${release} +${since()} ms: ${what}`);
+      if (request.url.startsWith("/took/")) {
+        log(request.url);
+        return response.writeHead(204).end();
+      }
+      if (/sw\.js|\/offline\//.test(request.url)) log(`asked ${request.url}`);
+      if (isFile) {
+        response.on("close", () => {
+          if (!response.writableFinished) log(`CUT ${request.url}`);
+        });
+      }
+      const count = slow.get(release) ?? 0;
+      const isSlow =
+        release > 1 &&
+        askedAt.has(release) &&
+        isFile &&
+        /\.js/.test(request.url) &&
+        count < SLOW;
+      if (isSlow) slow.set(release, count + 1);
+      const filesAt = isSlow ? askedAt.get(release) + FILES_MS : 0;
       const onward = http.request(
         {
           host: "127.0.0.1",
@@ -49,7 +78,17 @@ https
           response.writeHead(answer.statusCode, headers);
           response.flushHeaders();
           const send = () => answer.pipe(response, { end: !isWorker });
-          setTimeout(send, isFile ? filesAt - Date.now() : 0);
+          if (isSlow && release % 2) {
+            answer.once("data", (piece) => {
+              answer.pause();
+              const half = piece.length >> 1;
+              response.write(piece.subarray(0, half));
+              setTimeout(() => {
+                response.write(piece.subarray(half));
+                send();
+              }, filesAt - Date.now());
+            });
+          } else setTimeout(send, isSlow ? filesAt - Date.now() : 0);
           if (isWorker) answer.on("end", () => response.end(`// ${release}`));
         },
       );

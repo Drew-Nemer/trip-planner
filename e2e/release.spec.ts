@@ -20,7 +20,24 @@ test("a page opens while a new version takes over", async ({
     .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
     .toBe(true);
 
-  for (const newer of [2, 3, 4]) {
+  await page.addInitScript(() => {
+    const tell = (what: string) => fetch(`/took/${what}`).catch(() => {});
+    navigator.serviceWorker.addEventListener("controllerchange", () =>
+      tell("over"),
+    );
+    addEventListener("load", () => tell("load"));
+    addEventListener(
+      "error",
+      ({ target }) =>
+        tell(`error?${(target as HTMLScriptElement).src ?? "script"}`),
+      true,
+    );
+    if (/release=[45]/.test(document.cookie)) {
+      navigator.serviceWorker.getRegistration().then((it) => it?.update());
+    }
+  });
+
+  for (const newer of [2, 3, 4, 5]) {
     await page.evaluate(async () => {
       for (const name of await caches.keys()) {
         if (name.startsWith("assets-")) await caches.delete(name);
