@@ -23,7 +23,7 @@ export async function saveOnStay(
   });
   if (!did.ok) throw new Error(did.error);
   return {
-    words: at ? `${what} at ${formatTime(at)}` : what,
+    words: `${what}${at ? ` at ${formatTime(at)}` : ""}${more.notes ? ", with your note" : ""}`,
     undo: () => putBackPlans(spaceKey, did.before),
   };
 }

@@ -171,10 +171,13 @@ export function buildRows(
     away === 0 || away === 1
       ? routes.leaving(spaceKey, trip.id, { day: plan.day })
       : undefined;
-  const addCheckOut = (stay: Activity) =>
+  const addCheckOut = (stay: Activity) => {
+    const key = `out-${stay.id}`;
+    // Two plans at that very hour may both have it before them.
+    if (key in nodes) return;
     add(
       {
-        key: `out-${stay.id}`,
+        key,
         type: "line",
         at: stay.end_time ? toMinutes(stay.end_time) : null,
         addsTimeTo: stay.end_time ? undefined : stay.id,
@@ -190,6 +193,7 @@ export function buildRows(
         <Name>Check out, {inSentence(stay)}</Name>
       </SkyLine>,
     );
+  };
 
   /** "the lodge" or "home", when that is what they leave for a plan. */
   const baseIn = ({ from }: PlanTiming): string | null =>

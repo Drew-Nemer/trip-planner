@@ -200,6 +200,9 @@ describe("what is worn", () => {
     );
     expect(isTold("Buy boots and gloves for the hike")).toBe(false);
     expect(isTold("Dress for dinner Friday")).toBe(false);
+    // The iPhone's own apostrophe is one as well.
+    expect(isTold("We're leaving at 9 on Friday")).toBe(true);
+    expect(isTold("We’re leaving at 9 on Friday")).toBe(true);
     expect(isTelling("Hat and gloves for skating", "pack", around)).toBe(false);
   });
 });

@@ -973,10 +973,12 @@ function isPlainPlan(text: string, around: Around): boolean {
  * the rules could only take over as it stands is better read by the model.
  */
 export function isTelling(
-  text: string,
+  typed: string,
   into: "plan" | "pack" | "look",
   around: Around,
 ): boolean {
+  // An iPhone writes "We’re" where a keyboard has "We're".
+  const text = typed.replace(/[’‘]/g, "'");
   if (!/\s/.test(text.trim())) return false;
   const told = readTold(inFullFor(into, text), around);
   const [first] = told;
