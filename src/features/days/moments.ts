@@ -2,6 +2,7 @@ import { isOver, type Now, type Stop } from "@/features/board/stops";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import type { On, Where } from "@/features/now/where";
 import { aheadOf, type DayFacts } from "@/features/now/where";
+import { arrivesAt } from "@/features/travel/arrival";
 import { isTheJourney } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
@@ -53,6 +54,13 @@ const names = ({ name }: Stop, place: string) => {
   const word = place.split(" ").find((part) => part.length > 3);
   return name.includes(word ?? place);
 };
+
+/** "7:45 PM", or "Arrives 2:40 PM" while nobody said when it leaves. */
+function timeWords({ plan, time, checkOut }: Stop): string {
+  const arrives = checkOut ? null : arrivesAt(plan);
+  if (arrives) return `Arrives ${formatTime(arrives)}`;
+  return time ? formatTime(time) : (partOfDay(plan) ?? "Any time");
+}
 
 /** What she is at now, the one that began last. */
 function onNow(stops: Stop[], where: Where): { stop: Stop; on: On } | null {
@@ -121,14 +129,7 @@ export function momentOf(
           }
         : null,
     lines: [
-      [
-        placeName(heading),
-        heading.time
-          ? formatTime(heading.time)
-          : (partOfDay(heading.plan) ?? "Any time"),
-      ]
-        .filter(Boolean)
-        .join(", "),
+      [placeName(heading), timeWords(heading)].filter(Boolean).join(", "),
       over ? "Done" : whatToDo(heading, clockNow, facts),
     ].filter((line) => line !== null),
     before: stops.slice(0, at),
@@ -161,7 +162,7 @@ function whatToDo(
     return null;
   }
   if (stop.checkOut || !time || isTheJourney(plan)) return null;
-  const { leaveAt } = aheadOf({ ...plan, start_time: time }, plans, timings);
+  const { leaveAt } = aheadOf(plan, time, plans, timings);
   return leaveAt && `Leave by ${shortTimeOf(leaveAt)}`;
 }
 
@@ -210,5 +211,8 @@ export function factOf(
   }
   // Tomorrow's first plan is what an evening with nothing left is about.
   if (!next?.at.startsWith(now.today)) return "Today";
-  return `Today, free until ${timeOf(next.readyAt ?? next.leaveAt ?? next.at)}`;
+  const until = next.readyAt ?? next.leaveAt;
+  // Long before a train gets in, they are on it.
+  if (!until && arrivesAt(next.plan)) return "Today";
+  return `Today, free until ${timeOf(until ?? next.at)}`;
 }

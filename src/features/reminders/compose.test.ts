@@ -347,11 +347,12 @@ describe("a trip that starts with a drive", () => {
   });
 
   it("never takes the hour they arrive for the hour they leave", () => {
-    const arrive = { ...drive, title: "Arrive in Stowe" };
-    const trip = facts([arrive], {});
-    expect(composeReminders(trip, null).map(({ kind }) => kind)).toEqual([
-      "evening",
-    ]);
+    for (const title of ["Arrive in Stowe", "Coach arrives in Dorset"]) {
+      const trip = facts([{ ...drive, title }], {});
+      expect(composeReminders(trip, null).map(({ kind }) => kind)).toEqual([
+        "evening",
+      ]);
+    }
   });
 
   it("does not speak of the next plan while they are still driving", () => {

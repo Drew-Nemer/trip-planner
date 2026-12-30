@@ -6,6 +6,7 @@ import {
   returnsTo,
 } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
+import { hourOf, isArrival } from "./arrival";
 import { overAt, stayAt, staysIn } from "./base";
 import { guessWalk, type Point } from "./distance";
 import { type Far, farBetween, farWords } from "./far";
@@ -196,7 +197,8 @@ function reachedFrom<Usable extends Activity>(
  * True for a plan that is the journey itself, made at the traveller's own
  * pace: "Drive to the coast" at ten sets off at ten. Its place, if it has
  * one, is where it ends, so there is no journey to it. A train is different:
- * its place is the station, which has to be reached first.
+ * its place is the station, which has to be reached first. "Arrive in Dorset"
+ * at three sets off long before three.
  */
 export function isTheJourney(activity: Activity): boolean {
   const mode = modeOf(activity);
@@ -204,6 +206,7 @@ export function isTheJourney(activity: Activity): boolean {
     activity.category === "travel" &&
     activity.start_time !== null &&
     !isReturn(activity) &&
+    !isArrival(activity) &&
     mode !== null &&
     TRAVEL_MODES[mode].ownPace
   );
@@ -219,12 +222,19 @@ function firstsOutOfHome(activities: Activity[], apart: Apart): Activity[] {
     .filter(
       (activity) =>
         isHappening(activity) &&
-        activity.start_time !== null &&
+        hourOf(activity) !== null &&
         !isTimeIn(activity) &&
         !isReturn(activity) &&
         !isTheJourney(activity),
     )
-    .sort((a, b) => a.day.localeCompare(b.day) || byTime(a, b))
+    .sort(
+      (a, b) =>
+        a.day.localeCompare(b.day) ||
+        byTime(
+          { ...a, start_time: hourOf(a) },
+          { ...b, start_time: hourOf(b) },
+        ),
+    )
     .filter((plan, index, sorted) =>
       sorted.slice(0, index).every((other) => apart(plan, other)),
     );
@@ -329,12 +339,16 @@ export function planTimings(
   for (const plan of activities) {
     const mode = reachedBy(plan, tripMode);
     const start = plan.start_time ? toMinutes(plan.start_time) : null;
+    const hour = hourOf(plan);
+    const due = hour ? toMinutes(hour) : null;
     const lockedLeave =
-      plan.leave_at && (start === null || toMinutes(plan.leave_at) <= start)
+      plan.leave_at && (due === null || toMinutes(plan.leave_at) <= due)
         ? toMinutes(plan.leave_at)
         : null;
     // It leaves when it starts, and its own row says when it arrives.
     if (isTheJourney(plan) && lockedLeave === null) continue;
+    // Being at the station when the train gets in is no way to catch it.
+    if (isArrival(plan) && departsBy(plan) && lockedLeave === null) continue;
     const origin = measured.get(plan.id);
     const road =
       origin && isLocated(plan) && goesByRoad(plan, tripMode)
@@ -349,7 +363,7 @@ export function planTimings(
       walk ?? (road !== undefined && road <= longest ? road : undefined);
     // Leaving at 8:40 for something at 9:15 is a 35 minute journey.
     const doorToDoor =
-      lockedLeave !== null && start !== null ? start - lockedLeave : undefined;
+      lockedLeave !== null && due !== null ? due - lockedLeave : undefined;
     const travelMinutes = plan.travel_minutes ?? doorToDoor ?? estimate;
     if (travelMinutes === undefined) continue;
 
