@@ -85,7 +85,7 @@ export function RunningLate({
 function HowLate({
   spaceKey,
   tripId,
-  stops,
+  stops: latest,
   people,
   now,
   onDone,
@@ -94,6 +94,9 @@ function HowLate({
   now: number;
   onDone: () => void;
 }) {
+  // As they were when it was opened. A move whose answer got lost may be in
+  // the latest, and a second tap would be late on top of late.
+  const [stops] = useState(latest);
   const [minutes, setMinutes] = useState(USUAL);
   const split = peopleApart(stops, now);
   const choices = people.filter(({ id }) => split.includes(id));
