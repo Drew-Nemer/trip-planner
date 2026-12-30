@@ -3,6 +3,7 @@
  * computer, or from an answer of the real app that was kept as a file.
  */
 import type { Told } from "@/features/telling/steps";
+import type { PackingCategory } from "@/lib/database.types";
 
 export type Got =
   | {
@@ -31,6 +32,8 @@ export type Got =
       /** Bought there, so it is only on the list for going home. */
       isGot: boolean;
       bag?: string;
+      /** Where the AI files what the app itself has no word for. */
+      group?: PackingCategory;
     }
   | { do: "tick" | "leave"; names: string[] }
   | { do: "place"; names: string[]; into: string }
@@ -104,13 +107,14 @@ export const packGot = (
   name: string,
   quantity: number,
   isGot: unknown,
-  bag?: string,
+  { bag, group }: { bag?: string; group?: PackingCategory } = {},
 ): Got => ({
   do: "pack",
   names: [name],
   quantity,
   isGot: isGot === true,
   ...(bag && { bag }),
+  ...(group && { group }),
 });
 
 const named = (items: unknown) =>
@@ -149,8 +153,14 @@ function stepGot(step: Loose): Got {
         String(step.name),
         Number(step.quantity ?? 1),
         step.isGot,
-        bagOf(step),
+        { bag: bagOf(step), group: step.group as PackingCategory | undefined },
       );
+    case "amount":
+      return {
+        do: "count",
+        names: [(step.item as { name: string }).name],
+        many: Number(step.quantity),
+      };
     case "place":
       return {
         do: "place",

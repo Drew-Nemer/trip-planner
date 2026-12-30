@@ -17,6 +17,7 @@ import { parseQuickAdd } from "@/features/packing/quick-add";
 import { withAnswers } from "@/features/telling/answers";
 import { isTelling, readTold } from "@/features/telling/by-rules";
 import type { Facts } from "@/features/telling/facts";
+import type { Meant } from "@/features/telling/meant";
 import { asLine } from "@/features/telling/spoken";
 import type { Told } from "@/features/telling/steps";
 import { thing } from "@/features/telling/test-trip";
@@ -137,9 +138,19 @@ const NO_WAYS = {
   toBook: async () => [],
 };
 
+/** Only the version that shows what the rules left out has this. */
+const { withWhatIsLost = (told: Meant[]) => told } =
+  Object.values(
+    import.meta.glob<{ withWhatIsLost?: (told: Meant[]) => Meant[] }>(
+      "@/features/telling/left-out.ts",
+      { eager: true },
+    ),
+  )[0] ?? {};
+
 async function byRules(one: Case): Promise<Told> {
   const all = facts(one);
-  const heard = workOut(readTold(one.said, all.around), all);
+  const told = withWhatIsLost(readTold(one.said, all.around));
+  const heard = workOut(told, all);
   return withAnswers(heard, all, NO_WAYS);
 }
 

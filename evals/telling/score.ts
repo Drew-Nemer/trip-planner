@@ -212,7 +212,7 @@ function marksOfThings(things: Thing[], all: Got[]) {
       mark("name", isShort && !NO_THING.test(nameOf(got)), `"${nameOf(got)}"`);
     }
     if (got?.do === "pack") {
-      const { category } = fileItem(got.names[0]);
+      const category = got.group ?? fileItem(got.names[0]).category;
       const isFit = category === "other" || fits.includes(category);
       mark("kind", isFit, `${got.names[0]} is filed under ${category}`);
       if (bag) {
