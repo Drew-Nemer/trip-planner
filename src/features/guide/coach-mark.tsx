@@ -29,9 +29,9 @@ const HALO = 6;
 /** How long the light takes to open on a control. */
 const OPEN_MS = 260;
 /** The dimmed screen, and the same with a bright rim round a lit control. */
-const DIM = "shadow-[0_0_0_200vmax_rgb(14_16_32/0.45)]";
+const DIM = "shadow-[0_0_0_200vmax_var(--shade)]";
 const LIT =
-  "shadow-[0_0_0_2px_rgb(255_255_255/0.9),0_0_0_200vmax_rgb(14_16_32/0.45)]";
+  "shadow-[0_0_0_2px_rgb(255_255_255/0.9),0_0_0_200vmax_var(--shade)]";
 
 /**
  * The guide's one way of speaking: the screen dims, a light opens on one
@@ -154,6 +154,7 @@ export function CoachMark({
             sideOffset={target ? HALO + 10 : 0}
             collisionPadding={10}
             arrowPadding={20}
+            data-own-shade
             className="z-[70] w-[min(23.125rem,calc(100vw-1.25rem))] rounded-[26px] border-glass-border bg-glass-strong px-3.5 pt-3.5 pb-3 shadow-[0_26px_44px_-16px_rgb(34_58_74/0.6)]"
             // A tap on the dimmed screen is a miss, not a goodbye.
             onInteractOutside={(event) => event.preventDefault()}

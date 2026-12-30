@@ -300,7 +300,7 @@
   position: fixed;
   inset: 0;
   z-index: 1;
-  background: rgb(20 16 50 / 0.5);
+  background: var(--shade);
 }
 .opened {
   position: absolute;
