@@ -10,6 +10,7 @@ import type {
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { id } from "@/lib/forms";
 import { type Choices, joinChoices, MAX_CHOICES } from "./choices";
+import { inDay } from "./in-day";
 import { changeChoices } from "./save-choices";
 import { saveNote } from "./save-note";
 
@@ -115,10 +116,15 @@ const nameOfCopy = (name: string | null) => {
   return plain ? `${plain.slice(0, 76)} ${Number(number ?? 1) + 1}` : null;
 };
 
-/** The same look once more, for the same plans, to be made different. */
+/**
+ * The same look once more, to be made different. It is for no plan yet: two of
+ * one person on a plan would hide each other there. `spot` is where in the
+ * trip it waits, beside the one it came from.
+ */
 export async function copyLook(
   spaceKey: string,
   outfitId: string,
+  spot: { day: string; place: number } | null,
 ): Promise<string> {
   const client = db(spaceKey);
   const look = await readWhole(client, id.parse(outfitId));
@@ -130,16 +136,13 @@ export async function copyLook(
       id: copy,
       name: nameOfCopy(outfit.name),
       locked: false,
+      ...(spot && inDay(spot.day, spot.place)),
     }),
   );
-  const onIt = <Row extends { outfit_id: string }>(rows: Row[]) =>
-    rows.map((row) => ({ ...row, outfit_id: copy }));
-  await Promise.all([
-    look.items.length > 0 &&
-      client.from("outfit_items").insert(onIt(look.items)).then(unwrap),
-    look.plans.length > 0 &&
-      client.from("outfit_activities").insert(onIt(look.plans)).then(unwrap),
-  ]);
+  if (look.items.length > 0) {
+    const items = look.items.map((item) => ({ ...item, outfit_id: copy }));
+    unwrap(await client.from("outfit_items").insert(items));
+  }
   return copy;
 }
 

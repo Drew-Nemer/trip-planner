@@ -107,6 +107,19 @@ export const besideLast = (sentence: string) => {
   return `${first} ${beside[0].toLowerCase()}${beside.slice(1)}${more.join("")}`;
 };
 
+const THEN = "(?:then|after that|afterwards?|later on)";
+const STARTS_NEXT = new RegExp(`^(?:and )?${THEN}\\b`, "i");
+const BEFORE_NEXT = new RegExp(
+  `(?:^|[\\s,.;])${THEN}[\\s,]+(?:(?:we|i|we'll|i'll|let's|just|also|maybe|go|head|have|get)\\s+)*$`,
+  "i",
+);
+/** Whether a part of what was told comes next: "then we walk around". */
+export function isToldNext(part: string, text: string): boolean {
+  if (STARTS_NEXT.test(part)) return true;
+  const from = text.toLowerCase().indexOf(part.toLowerCase());
+  return from > 0 && BEFORE_NEXT.test(text.slice(0, from));
+}
+
 /** What stands after a "by" that is one: "by the lake", "by bus", "by noon". */
 const BY_IT =
   "(?!the\\b|my\\b|our\\b|\\d|noon|midnight|then|now|bus|train|car|taxi|cab|uber|foot|plane|boat|ferry|shuttle|bike|sled|myself|ourselves|itself|accident|chance|mistake|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight|today|" +

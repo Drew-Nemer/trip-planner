@@ -34,29 +34,40 @@ export function ShowDressing({ outfitId }: { outfitId: string }) {
   return <span ref={here} hidden />;
 }
 
-/** The plan of the look tapped last: one look can stand on several shelves. */
-let tapped: string | undefined;
+/** The look tapped last, and its plan: one can stand on several shelves. */
+let tapped: { stand?: string; plan?: string } | null = null;
 
 export function rememberStand(target: EventTarget) {
-  if (target instanceof Element) {
-    tapped = target.closest<HTMLElement>("[data-look]")?.dataset.plan;
-  }
+  if (!(target instanceof Element)) return;
+  const look = target.closest<HTMLElement>("[data-look]");
+  tapped = look && { stand: look.dataset.look, plan: look.dataset.plan };
 }
 
 /**
- * Back from the stage: the page opens at the shelf she came from. The address
- * names the look after the #, and the browser can't go there by itself, since
- * the shelves arrive after the page does.
+ * Back from the stage: the page opens at the shelf she came from, slid to the
+ * look that was open. The arrow on the stage names it after the #, and the
+ * browser can't go there by itself, since the shelves arrive after the page
+ * does. A swipe back has nothing after the #, so then it is the one tapped
+ * last, and how far down the page was is kept by `DayKeeper`.
  */
 export function BackToShelf() {
   useLayoutEffect(() => {
-    const name = CSS.escape(window.location.hash.slice(1));
-    const stands = [
-      ...document.querySelectorAll<HTMLElement>(`[data-look="${name}"]`),
-    ];
+    const said = window.location.hash.slice(1);
+    const name = said || tapped?.stand;
+    if (!name) return;
+    const stands = [...document.querySelectorAll<HTMLElement>("[data-look]")];
+    const plan = tapped?.plan;
+    const named = stands.filter(({ dataset }) => dataset.look === name);
     const look =
-      stands.find(({ dataset }) => dataset.plan === tapped) ?? stands[0];
-    look?.scrollIntoView({ block: "center", behavior: "instant" });
+      named.find(({ dataset }) => dataset.plan === plan) ??
+      named[0] ??
+      // It was an empty hanger when it was tapped, and has a look now.
+      stands.find(({ dataset }) => plan && dataset.plan === plan);
+    look?.scrollIntoView({
+      block: said ? "center" : "nearest",
+      inline: "center",
+      behavior: "instant",
+    });
   }, []);
   return null;
 }

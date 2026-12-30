@@ -24,7 +24,7 @@ import {
   type LookFor,
   type PlanToAdd,
 } from "./steps";
-import { named } from "./told-things";
+import { named, pack } from "./told-things";
 
 /** A piece she has, or the name of one that isn't on her list. */
 type Piece = PackingItem | string;
@@ -394,7 +394,12 @@ export const wear: Way<"wear"> = (
     plan && !IT.test(plan)
       ? targetsFor(plan, looks, facts)
       : lastSpokenOf(off, who, looks, facts, before);
-  if (typeof meant === "string") return why(meant);
+  if (typeof meant === "string") {
+    // "Boots for the hike", and there is no hike yet: they come along anyway.
+    const along =
+      things && !off ? pack({ do: "pack", things }, said, facts, []) : null;
+    return along && "rows" in along ? along : why(meant);
+  }
   const found = goingOn(meant, who, before);
   if (found.length === 0) {
     if (pieces.length === 0) return why("No look has that in it.");

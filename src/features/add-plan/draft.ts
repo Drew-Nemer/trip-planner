@@ -28,7 +28,11 @@ export type Gap = Slot & { day: string };
 /** When a plan is: at a time, in a part of the day, or beside a meal. */
 export type When =
   | { at: number }
-  | { part: LooseTime }
+  | {
+      part: LooseTime;
+      /** Right after this minute, where it was told as what comes next. */
+      after?: number;
+    }
   | { by: Pick<ByAMeal, "says"> };
 
 /**

@@ -370,6 +370,9 @@ function knownEnd(words: string[], from: number): number | null {
   return null;
 }
 
+/** What a dress or a coat has, and a thing by itself elsewhere. */
+const PART_OF_IT = /^with an? \S+ (?:skirt|top|belt)$/i;
+
 /** Where "for the hot tub" ends: at the next thing the list knows. */
 function aboutEnd(words: string[], from: number): number {
   if (/^(?:size|spf|type|number)$/i.test(words[from])) {
@@ -379,6 +382,8 @@ function aboutEnd(words: string[], from: number): number {
   while (at < words.length && /^(?:the|my|our|an?|her|his)$/i.test(words[at])) {
     at += 1;
   }
+  // "With a full skirt" is one look, though "full" is no word the list knows.
+  if (PART_OF_IT.test(say(words.slice(from, at + 2)))) return at + 2;
   // "Bra for the dress" ends with the dress, "snacks for the bus" with the bus.
   at = Math.min(knownEnd(words, at) ?? at + 1, words.length);
   while (

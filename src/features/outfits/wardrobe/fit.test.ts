@@ -38,6 +38,11 @@ describe("a name on two lines", () => {
     expect(letters("Broadway show at the Majestic")).toBe(15);
     expect(letters("Rijsttafelrestaurant")).toBe(20);
   });
+
+  it("gives a word with wide letters the room it takes", () => {
+    expect(letters("Snowmobiling at Stratton")).toBeGreaterThan(12);
+    expect(letters("Commonwealth Avenue walk")).toBeGreaterThan(14);
+  });
 });
 
 describe("what the shelves have to hold", () => {

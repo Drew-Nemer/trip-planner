@@ -163,6 +163,22 @@ function whoJoins(said: string, { people, plans, around }: Facts) {
     : null;
 }
 
+/** "Pack a wig and boots, no wait, not the wig": the rows without it. */
+function withoutThese(things: string, heard: Heard[]): Heard[] | null {
+  const keys = things
+    .split(/\s*,\s*|\s+(?:and|or|nor)\s+/i)
+    .map((one) => nameKey(one.replace(/^(?:the|my|our|an?)\s+/i, "")));
+  const isOne = (key: string, { may: [step] }: Heard) =>
+    step?.do === "plan"
+      ? nameKey(step.draft.title) === key
+      : step?.do === "pack" &&
+        !step.isPacked &&
+        ` ${nameKey(step.name)}`.endsWith(` ${key}`);
+  return keys.every((key) => heard.some((row) => isOne(key, row)))
+    ? heard.filter((row) => !keys.some((key) => isOne(key, row)))
+    : null;
+}
+
 /** Everything she said, held against the trip, in the order she said it. */
 export function workOut(told: Meant[], facts: Facts): Told {
   const heard: Heard[] = [];
@@ -183,6 +199,15 @@ export function workOut(told: Meant[], facts: Facts): Told {
     const joined = whoJoins(said, facts);
     if (joined) {
       rest.push({ said, why: joined });
+      before = [];
+      continue;
+    }
+    const [first] = may;
+    const gone =
+      first?.do === "leave" ? first.things : first?.do === "drop" && first.what;
+    const stays = gone && withoutThese(gone, heard);
+    if (stays) {
+      heard.splice(0, heard.length, ...stays);
       before = [];
       continue;
     }
