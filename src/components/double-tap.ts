@@ -16,7 +16,7 @@ const SAME_SPOT = 32;
 let last: { x: number; y: number; at: number; page: string } | null = null;
 let until = 0;
 
-/** Something has just opened, closed or turned over under the finger. */
+/** Something has just opened, closed or changed under the finger. */
 export function settleTaps() {
   until = performance.now() + SETTLES_MS;
 }

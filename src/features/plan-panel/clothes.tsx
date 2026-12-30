@@ -1,20 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { settleTaps } from "@/components/double-tap";
 import { iconFor, SLOT_ICONS } from "@/components/icons";
 import { toastUndo } from "@/components/kit/toast";
 import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import { PiecePicture } from "@/features/outfits/croquis/piece-picture";
 import type { BagOnTrip } from "@/features/packing/bags";
+import { rowOf } from "./clothes-row";
 import { leavePlan } from "./come-back";
 import type { LookPiece } from "./types";
 
 type TakeOut = (() => Promise<unknown>) | null;
-
-/** One row holds this many and stays easy to hit. */
-const MOST = 6;
 
 /**
  * What is worn, as small pictures. A piece that is packed is simply there. One
@@ -46,18 +45,11 @@ export function Clothes({
   /** What takes a thing out of the bag that a tap here put it in, by its id. */
   const putIn = useRef(new Map<string, Promise<TakeOut>>());
   const shown = withTicks(pieces, ticks, "out");
-  if (pieces.length === 0) return null;
-  // With more than fits, what is still to pack is what has to be seen. By how
-  // it was before the tap, so that nothing jumps away under a finger.
-  const missing = new Set(
-    pieces.filter((piece) => !piece.packed).map((piece) => piece.id),
-  );
-  const fits = shown.length <= MOST;
-  const row = fits
-    ? shown
-    : [...shown]
-        .sort((a, b) => Number(missing.has(b.id)) - Number(missing.has(a.id)))
-        .slice(0, MOST - 1);
+  // As it was when the plan was opened. Packing one must not move the next one
+  // under the finger, where a second tap would pack that one too.
+  const [opened] = useState(shown);
+  if (shown.length === 0) return null;
+  const row = rowOf(shown, opened);
   const more = shown.length - row.length;
   const pack = ({ id, packed, loose: item }: LookPiece) => {
     tick([id], !packed);
@@ -78,6 +70,8 @@ export function Clothes({
   const packAndSay = (piece: LookPiece) => {
     const { name, packed } = piece;
     pack(piece);
+    // The second half of a double tap would take it straight out again.
+    settleTaps();
     toastUndo({
       kind: packed ? "plan-unpacked" : "plan-packed",
       words: (count) =>
