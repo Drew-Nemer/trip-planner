@@ -734,8 +734,8 @@ export function PackingSelection({
           {children}
           {/* At the head on a phone: at the foot its Undo would come up under
               the thumb that goes on packing, in a list as much as where the
-              bags are. */}
-          <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:top-[calc(var(--frame-top)+0.625rem)] max-lg:group-has-data-[foot=count]/tray:bottom-auto max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
+              bags are. Adding to the list, the line typed in is at the head. */}
+          <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:top-[calc(var(--frame-top)+0.625rem)] max-lg:group-has-data-[foot=count]/tray:bottom-auto max-lg:group-has-data-[foot=adding]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
             <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
               {saving && !notice && (
                 <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">
