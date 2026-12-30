@@ -10,6 +10,8 @@ export function nextMonth() {
   return {
     first: long.format(day(10)),
     last: long.format(day(13)),
+    /** As it stands in an address: "2027-01-11". */
+    second: day(11).toLocaleDateString("sv"),
     secondWeekday: weekday.format(day(11)),
   };
 }
