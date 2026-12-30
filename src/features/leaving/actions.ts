@@ -57,9 +57,10 @@ export async function addWhileLeaving(
     : unwrap(
         await client
           .from("packing_items")
-          .select("id, name, category, details")
+          .select("id, name, category, details, packed, home")
           .eq("trip_id", trip.id)
-          .eq("home_only", false),
+          .eq("home_only", false)
+          .order("created_at"),
       );
   // What a thing is, once it was added here. Away from home it came along.
   const state = {
@@ -74,7 +75,11 @@ export async function addWhileLeaving(
     const same = listed.filter(
       (one) => one.name.trim().toLowerCase() === item.name.trim().toLowerCase(),
     );
-    known.push(...same);
+    // One charger was found, not both: the other is still to be looked for.
+    const out = same.find((one) =>
+      kind === "start" ? !one.packed : one.home === null,
+    );
+    known.push(...(isIn ? [out ?? same[0]].filter(Boolean) : same));
     if (same.length > 0) return [];
     const category = guessCategory(item.name);
     return [

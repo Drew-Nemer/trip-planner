@@ -324,6 +324,24 @@ describe("checking out", () => {
     );
   });
 
+  it("is behind them on the drive home, which takes its hours", () => {
+    const home = plan("Drive home", {
+      category: "travel",
+      day: "2027-01-03",
+      goes_to: "home",
+      start_time: "09:00:00",
+      end_time: "13:00:00",
+    });
+    expect(told("2027-01-03T12:00", [lodge, home])).toBe(
+      "on-the-way: Drive home",
+    );
+    // With no more than one hour given, that is when they want to be back.
+    const back = { ...home, end_time: null, travel_minutes: 60 };
+    expect(told("2027-01-03T08:20", [back])).toBe(
+      "on-the-way, then Drive home",
+    );
+  });
+
   it("still counts when they come back first", () => {
     const back = plan("Back to the lodge", {
       category: "travel",

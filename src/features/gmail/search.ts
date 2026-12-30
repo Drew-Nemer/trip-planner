@@ -20,7 +20,7 @@ import {
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 
 /** The most emails looked at in one check: a year of bookings for most. */
-const MOST_EMAILS = 50;
+export const MOST_EMAILS = 50;
 
 /** Gmail turns away too many questions at once from one person. */
 const AT_ONCE = 10;
