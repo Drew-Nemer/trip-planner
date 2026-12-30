@@ -6,8 +6,13 @@ import {
   stayWord,
 } from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
-import type { GoersOf } from "@/features/itinerary/goers";
-import { isMoment, isReturn, isWayBack } from "@/features/itinerary/kinds";
+import { apart, type GoersOf } from "@/features/itinerary/goers";
+import {
+  isMoment,
+  isReturn,
+  isTimeIn,
+  isWayBack,
+} from "@/features/itinerary/kinds";
 import { looseEnd, partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
@@ -18,6 +23,7 @@ import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
+import { farWords } from "@/features/travel/far";
 import { journeyWords, type PlanTiming } from "@/features/travel/timing";
 import type { DayEnds } from "@/features/travel/ways";
 import type { Stamp } from "@/lib/clock";
@@ -188,6 +194,19 @@ export function buildRows(
   /** "the lodge" or "home", when that is what they leave for a plan. */
   const baseIn = ({ from }: PlanTiming): string | null =>
     from === "home" ? from : facts.stays.includes(from) ? stayWord(from) : null;
+  /** " from the rink", unless that is the plan they are at right before. */
+  const measuredFrom = (activity: Activity, { from }: PlanTiming): string => {
+    const goers = facts.goersOf(activity);
+    const before = happening
+      .slice(0, happening.indexOf(activity))
+      .findLast(
+        (other) =>
+          !isTimeIn(other) &&
+          other.status !== "skipped" &&
+          !apart(facts.goersOf(other), goers),
+      );
+    return before?.title === from ? "" : ` from ${from}`;
+  };
   // The line about leaving home is also the way to the bags.
   let leftHome = false;
 
@@ -302,6 +321,7 @@ export function buildRows(
       if (packs) leftHome = true;
       // Said when they get there late, which is let off or called fine.
       const there = leaveAt ? toMinutes(leaveAt) + timing.travelMinutes : null;
+      const far = farWords(timing.far);
       line(
         "leave",
         leaveAt,
@@ -335,6 +355,12 @@ export function buildRows(
                 there {formatTime(toClock(there))}
               </span>
             </>
+          )}
+          {far && (
+            <Far>
+              {far}
+              {leaveAt && !base && measuredFrom(activity, timing)}
+            </Far>
           )}
           {named("to")}
         </SkyLine>,
@@ -473,6 +499,15 @@ function PackUp() {
   );
 }
 
+/** How far it is, small under the line that says how long it takes. */
+function Far({ children }: { children: ReactNode }) {
+  return (
+    <span className="line-clamp-2 text-[0.8125rem] leading-4 font-semibold">
+      {children}
+    </span>
+  );
+}
+
 /** Going back between two plans: "Back to the lodge, 7 min by taxi". */
 function WayBackLine({
   plan,
@@ -482,6 +517,7 @@ function WayBackLine({
   timing: PlanTiming | undefined;
 }) {
   const skipped = plan.status === "skipped";
+  const far = farWords(timing?.far);
   return (
     <SkyLine
       picture={placeToSleep({ title: plan.title })}
@@ -497,6 +533,7 @@ function WayBackLine({
         >
           {plan.title}
         </Name>
+        {far && <Far>{far}</Far>}
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>
