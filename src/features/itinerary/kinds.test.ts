@@ -53,6 +53,8 @@ describe("planKind", () => {
     expect(kind("Coffee at Black Cap", "food").label).toBe("Café");
     expect(kind("Train to the coffee festival", "travel").label).toBe("Train");
     expect(kind("Ski at Stowe Mountain Resort", "activity").label).toBe("Snow");
+    expect(kind("Snowmobiling at dusk", "activity").label).toBe("Snow");
+    expect(kind("Horse riding", "activity").label).toBe("Outdoors");
     expect(kind("Dinner at the ski lodge", "food").label).toBe("Food");
     expect(kind("Unpacking the history of Stowe", "food").outfit).toBe(
       "wanted",

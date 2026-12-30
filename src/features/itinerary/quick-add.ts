@@ -144,7 +144,7 @@ const STAY_NAME = /(^|[^a-z])(lodge|cabin|resort|chalet)(s)?($|[^a-z])/i;
 const SOMEWHERE =
   /\b(at|to|from|near|by|in|around|behind)\s+(the\s+|our\s+)?.*\b(lodge|cabin|resort|chalet)/i;
 const DOING =
-  /(^|[^a-z])(ski|skiing|snowboard|sled|skat|hik|spa|massage|tour|swim|visit|shop|tubing|snowshoe|lift|day)/i;
+  /(^|[^a-z])(ski|skiing|snowboard|snowmobil|sled|skat|hik|horse|spa|massage|tour|swim|visit|shop|tubing|snowshoe|lift|day)/i;
 
 const MATCHERS = KEYWORDS.map(
   ([category, words]) =>

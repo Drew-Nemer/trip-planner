@@ -191,7 +191,7 @@ const FINER: Finer[] = [
   },
   {
     within: ["activity"],
-    words: word("ski|snowboard|sled|skat|snowshoe|tubing|lift"),
+    words: word("ski|snowboard|snowmobil|sled|skat|snowshoe|tubing|lift"),
     label: "Snow",
     icon: MountainSnow,
   },
@@ -229,7 +229,7 @@ const FINER: Finer[] = [
   },
   {
     within: ["activity"],
-    words: word("hike|hiking|trail|walk|park|garden|falls|ranch|farm"),
+    words: word("hike|hiking|horse|trail|walk|park|garden|falls|ranch|farm"),
     label: "Outdoors",
     icon: Trees,
   },
