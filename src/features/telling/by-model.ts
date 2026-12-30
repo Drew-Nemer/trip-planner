@@ -9,6 +9,7 @@ import {
 } from "@/features/itinerary/quick-add";
 import { formatMonthDay, formatTime, formatWeekday, isDay } from "@/lib/dates";
 import { plansCalled, wordsOf } from "./called";
+import { withDayNamed } from "./day-kept";
 import type { Facts } from "./facts";
 import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
@@ -483,8 +484,12 @@ export async function readByModel(
     const isTimed = HAS_AN_HOUR.test(text);
     const asSaid = (read: Reading): Reading =>
       isTimed ? read : { ...read, startsAt: null, endsAt: null };
-    const items = output.items.filter(
-      (item, at) => !isTakenBack(item, output.items[at + 1], text),
+    const items = withDayNamed(
+      output.items.filter(
+        (item, at) => !isTakenBack(item, output.items[at + 1], text),
+      ),
+      text,
+      facts.around,
     );
     // "Friday the coach, dinner at 7": the dinner is on Friday too.
     let near: string | undefined;
