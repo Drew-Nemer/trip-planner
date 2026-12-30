@@ -34,6 +34,8 @@ describe("searching Help", () => {
     ["restaurant", "add-plan"],
     ["change time", "move-plan"],
     ["reschedule", "move-plan"],
+    ["delete", "delete-plan"],
+    ["remove a plan", "delete-plan"],
     ["shoes", "build-outfit"],
     ["clothes", "build-outfit"],
     ["dog", "pets"],

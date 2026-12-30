@@ -342,7 +342,7 @@ export const HOW_TOS: Guide[] = [
     id: "open-plan",
     title: "Open a plan",
     summary: "Its times, outfit, map and booking",
-    also: "event details edit change delete remove notes note address website phone",
+    also: "event details edit change notes note address website phone",
     group: "trip",
     steps: [
       {
@@ -427,6 +427,21 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap a plan that is over",
         body: "Skipped it keeps it in its place, faded. Reschedule gives it a new day and time. You can undo both.",
+      },
+    ],
+  },
+  {
+    id: "delete-plan",
+    title: "Delete a plan",
+    summary: "And get it back if you didn’t mean to",
+    also: "remove erase trash cancel undo restore mistake accident",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-move",
+        area: "plan",
+        title: "Tap the plan, then the three dots",
+        body: "Delete is in there. Didn’t mean to? Tap Undo in the dark strip before you tap anything else, and the plan is back.",
       },
     ],
   },
