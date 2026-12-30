@@ -11,7 +11,7 @@ import {
   theRestIn,
   undoing,
 } from "./change";
-import { checkLeaving, type LeavingDay } from "./check";
+import { cameAlong, checkLeaving, type LeavingDay } from "./check";
 import { leavingAt, leavingsOf } from "./leavings";
 import { goesLast, placeOf } from "./places";
 import { hasSetOff, stepNow, stepsOf } from "./steps";
@@ -77,6 +77,24 @@ describe("the days of leaving", () => {
     // The train goes before check-out is due, so that is the time to beat.
     expect(found[1]).toMatchObject({ checkOut: "11:00", by: "09:45" });
     expect(found[1].ride?.title).toBe("Train home");
+  });
+
+  it("go by the drive home, but not on the day they leave home", () => {
+    const home = plan("Drive home", {
+      category: "travel",
+      day: "2027-01-03",
+      goes_to: "home",
+      start_time: "09:00:00",
+      end_time: "13:00:00",
+    });
+    const lodge = stay("Pine Lodge", "2027-01-01", "2027-01-03", "11:00");
+    expect(leavingsOf(WEEKEND, [lodge, home])[1]).toMatchObject({
+      ride: { title: "Drive home" },
+      by: "09:00",
+    });
+    const dayOut = { start_date: "2027-01-03", end_date: "2027-01-03" };
+    const rink = plan("Rink", { day: "2027-01-03", start_time: "08:00:00" });
+    expect(leavingsOf(dayOut, [rink, home])[0].ride?.title).toBe("Rink");
   });
 
   it("include each change of place", () => {
@@ -264,6 +282,31 @@ const lit = ({ places }: ReturnType<typeof checkLeaving>) =>
   places.filter(({ clear }) => !clear).map(({ place }) => place);
 const names = (things: { item: PackingItem }[]) =>
   things.map(({ item }) => item.name);
+
+describe("what came along", () => {
+  it("counts what was added after they packed on the day they left", () => {
+    const added = (name: string, created_at: string) =>
+      thing(name, { packed: false, created_at });
+    const came = cameAlong(
+      [
+        thing("Coat", { packed_at: "2027-01-01T13:00:00Z" }),
+        // Found and ticked at a checkout, which says nothing about packing.
+        thing("Scarf", { packed_at: "2027-01-03T14:00:00Z" }),
+        added("Never packed", "2026-12-28T12:00:00Z"),
+        added("Forgotten at the door", "2027-01-01T12:00:00Z"),
+        added("Bought that afternoon", "2027-01-01T20:00:00Z"),
+        added("Bought that evening", "2027-01-02T01:00:00Z"),
+      ],
+      "2027-01-01",
+    );
+    expect(came.map(({ name }) => name)).toEqual([
+      "Coat",
+      "Scarf",
+      "Bought that afternoon",
+      "Bought that evening",
+    ]);
+  });
+});
 
 describe("a move in the middle of a trip", () => {
   it("asks for what came, by place, and never for what is worn", () => {

@@ -14,14 +14,20 @@ const headers = {
   "User-Agent": process.env.APP_USER_AGENT ?? "Tripkit/1.0 (trip planner)",
 };
 
-export async function getJson(url: URL): Promise<unknown> {
+/** The service is up, but would not take this one question. */
+export class NotTaken extends Error {}
+
+/** Throws for any answer but a good one, and the one kind named in `alsoRead`. */
+export async function getJson(url: URL, alsoRead?: 400): Promise<unknown> {
   const response = await fetch(url, {
     headers,
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok)
-    throw new Error(`${url.hostname} answered ${response.status}`);
+  if (!response.ok && response.status !== alsoRead) {
+    const said = `${url.hostname} answered ${response.status}`;
+    throw response.status === 400 ? new NotTaken(said) : new Error(said);
+  }
   return response.json();
 }
 
@@ -80,7 +86,8 @@ const LONGEST_PATH = 20_000;
  * The drive between two points, from the OpenStreetMap routing service run
  * by FOSSGIS. Road speeds only: it knows nothing of traffic. `path` is the
  * shape of the road, as fine as it takes to draw all of it on one screen.
- * Returns null when there is no road between them.
+ * Returns null when there is no road between them, and throws when it could
+ * not be asked, so the two are never confused.
  */
 export async function drive(
   from: Point,
@@ -90,12 +97,14 @@ export async function drive(
     `https://routing.openstreetmap.de/routed-car/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}`,
   );
   url.search = "overview=simplified&geometries=polyline";
-  const result = (await getJson(url)) as {
+  // "No road" comes as a 400 too, with the reason in it.
+  const result = (await getJson(url, 400)) as {
     code: string;
     routes?: { duration: number; distance: number; geometry?: string }[];
   };
+  if (result.code === "NoRoute" || result.code === "NoSegment") return null;
   const route = result.code === "Ok" ? result.routes?.[0] : undefined;
-  if (!route) return null;
+  if (!route) throw new NotTaken(`${url.hostname} would not take the points`);
   return {
     minutes: Math.round(route.duration / 60),
     meters: Math.round(route.distance),

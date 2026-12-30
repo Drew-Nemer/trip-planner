@@ -16,6 +16,7 @@ import type { Point } from "@/features/travel/distance";
 import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import { departsBy, reachedBy } from "@/features/travel/spare";
 import {
+  isTheJourney,
   legKey,
   origins,
   type PlanTiming,
@@ -161,7 +162,8 @@ function outFirst(stops: Stop[]): Stop[] {
         !checkOut &&
         (time === stop.time ||
           (overAt(plan) ?? 0) > hour ||
-          (plan.category === "travel" && !isReturn(plan))),
+          (plan.category === "travel" &&
+            (!isReturn(plan) || isTheJourney(plan)))),
     );
     if (to === -1) continue;
     sorted.splice(now, 1);

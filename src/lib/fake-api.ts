@@ -1,0 +1,32 @@
+import { vi } from "vitest";
+
+/** One request the app made to the database, as it left. */
+export type Asked = { did: string; where: URLSearchParams; body: unknown };
+
+/**
+ * Stands in for the database's API at the network, so a test sees exactly
+ * which rows a save would touch. `answer` gives the rows, or an error.
+ */
+export function fakeApi(answer: (asked: Asked) => unknown) {
+  const asked: Asked[] = [];
+  vi.stubEnv("SUPABASE_URL", "http://database.test");
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "test");
+  vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit) => {
+    const url = new URL(String(input));
+    const one: Asked = {
+      did: `${init.method} ${url.pathname.replace("/rest/v1/", "")}`,
+      where: url.searchParams,
+      body: init.body ? JSON.parse(String(init.body)) : null,
+    };
+    asked.push(one);
+    const rows = answer(one) ?? [];
+    if (rows instanceof Error) {
+      return Response.json({ message: rows.message }, { status: 400 });
+    }
+    const wantsOne = new Headers(init.headers)
+      .get("Accept")
+      ?.includes("vnd.pgrst.object");
+    return Response.json(wantsOne && Array.isArray(rows) ? rows[0] : rows);
+  });
+  return asked;
+}

@@ -2,7 +2,7 @@
 import type { Draft } from "@/features/add-plan/draft";
 import { addedWords, whenWords } from "@/features/add-plan/words";
 import { partOfDay } from "@/features/itinerary/loose-time";
-import { toClock } from "@/features/itinerary/slots";
+import { DAY_MINUTES, toClock } from "@/features/itinerary/slots";
 import { partOf } from "@/features/outfits/place";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Activity, Person } from "@/lib/database.types";
@@ -93,18 +93,30 @@ const goingOn = ({ on, made }: Dressing) => [
   ...made.map((name) => ({ name })),
 ];
 
+/** When it is over, in minutes, if she said so and it isn't only usual. */
+export const endSaid = ({
+  when,
+  length,
+  isLengthSaid,
+}: Pick<Draft, "when" | "length" | "isLengthSaid">): number | null =>
+  isLengthSaid && length && when && "at" in when ? when.at + length : null;
+
+const GETS_NOTE = "Gets a note";
+
 /** What one step does, in words. */
 export function wordsFor(step: Step, people: People): Said {
   switch (step.do) {
     case "plan": {
       const { title, day, when, until, out, status, place, goesTo } =
         step.draft;
+      const ends = endSaid(step.draft);
       return {
         title,
         detail: joined([
           day ? formatShortDay(day) : "No day yet",
           [
             when && whenWords(when),
+            ends !== null && `to ${formatTime(toClock(ends % DAY_MINUTES))}`,
             until && `to ${formatShortDay(until)}`,
             out !== null && formatTime(toClock(out)),
           ]
@@ -127,12 +139,19 @@ export function wordsFor(step: Step, people: People): Said {
       const after = timeOf(now);
       const isRenamed = was.title !== now.title;
       const isBooked = was.status !== "booked" && now.status === "booked";
+      // Only what comes to the notes. What was there she knows.
+      const note =
+        step.change.notes?.slice(was.notes?.length ?? 0).trim() || undefined;
       if (step.change.end_time && now.category === "lodging") {
         const leaves = formatShortDay(now.end_day ?? now.day);
         return {
           title: now.title,
           detail: `Check out ${leaves}, ${formatTime(step.change.end_time)}`,
+          note,
         };
+      }
+      if (note && before === after && !isRenamed && !isBooked) {
+        return { title: now.title, detail: GETS_NOTE, note };
       }
       return {
         title: now.title,
@@ -141,6 +160,7 @@ export function wordsFor(step: Step, people: People): Said {
           (before !== after || !isBooked) && after,
           isBooked && "booked",
         ]),
+        note,
         // Whoever took the booking doesn't know.
         problem:
           was.status === "booked" && (before !== after || isRenamed)
@@ -306,7 +326,11 @@ const COUNTED: Record<Step["do"], [one: string, more: string]> = {
 function savedOne(step: Step, people: People): string {
   const { title, detail } = wordsFor(step, people);
   if (step.do === "plan") return addedWords(step.draft);
-  if (step.do === "change") return `${title}: now ${detail}`;
+  if (step.do === "change") {
+    return detail === GETS_NOTE
+      ? `${title}: note added`
+      : `${title}: now ${detail}`;
+  }
   if (step.do === "drop") return `${title} is off your plan`;
   // A name keeps its capital: "Ann’s new look".
   const says = /^\S+’s\b/.test(detail)

@@ -288,6 +288,37 @@
   background: #fdfaf4;
 }
 
+/* Where the road leaves the picture: the next day it leads to. */
+.ahead {
+  position: absolute;
+  top: calc(var(--skyline) - 2.375rem);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 2.5rem;
+  padding: 0 0.875rem 0 0.625rem;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: #fdfaf4;
+  box-shadow:
+    0 2.5px 0 #d9ccb6,
+    0 7px 10px -5px rgb(34 58 74 / 0.4);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* Under the line that says what is next, while there is one. */
+main:has([data-next-line]) .ahead {
+  top: max(calc(var(--skyline) - 2.375rem), calc(var(--frame-top) + 5rem));
+}
+/* A larger place to put a finger on. */
+.ahead::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem;
+}
+
 .dock {
   position: absolute;
   inset-inline: 0.625rem;

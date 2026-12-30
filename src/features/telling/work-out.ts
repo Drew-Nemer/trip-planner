@@ -4,6 +4,7 @@
  * comes back as a question, and what can't be done says why.
  */
 import { toMinutes } from "@/features/itinerary/slots";
+import { nameKey } from "@/features/packing/words";
 import { readTodo } from "@/features/todos/read-todo";
 import type { Activity } from "@/lib/database.types";
 import { plansCalled } from "./called";
@@ -142,6 +143,26 @@ const distinct = (may: Step[]) =>
     );
   });
 
+const JOINS = /^(?:add|invite) (.+?) (?:to|for) (.+)$/i;
+
+/** "Add Sam to dinner" is no plan of that name, but a tap on the dinner. */
+function whoJoins(said: string, { people, plans, around }: Facts) {
+  const [, who, what] = said.match(JOINS) ?? [];
+  if (!who) return null;
+  const isPerson = who
+    .split(/,| and /)
+    .map((one) => one.trim())
+    .every(
+      (one) =>
+        /^\p{Lu}\p{L}+$/u.test(one) ||
+        people.some(({ name }) => nameKey(name).startsWith(nameKey(one))),
+    );
+  const [plan] = isPerson ? plansCalled(what, plans, around) : [];
+  return plan
+    ? `Who is going is picked on the plan itself: open “${plan.title}” and tap “Who’s going”.`
+    : null;
+}
+
 /** Everything she said, held against the trip, in the order she said it. */
 export function workOut(told: Meant[], facts: Facts): Told {
   const heard: Heard[] = [];
@@ -156,6 +177,12 @@ export function workOut(told: Meant[], facts: Facts): Told {
         why: "Your trip has no answer to that. You can ask about plans, packing, looks and when to leave.",
         isQuestion,
       });
+      before = [];
+      continue;
+    }
+    const joined = whoJoins(said, facts);
+    if (joined) {
+      rest.push({ said, why: joined });
       before = [];
       continue;
     }

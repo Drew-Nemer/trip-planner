@@ -23,7 +23,10 @@ export function inLines<T>(all: T[], say: (one: T) => string): string {
 export const isOn = ({ status }: Activity) => status !== "skipped";
 export const isStay = ({ category }: Activity) => category === "lodging";
 
-export const isAhead = ({ day, start_time }: Activity, { now }: Facts) =>
+export const isAhead = (
+  { day, start_time }: Pick<Activity, "day" | "start_time">,
+  { now }: Facts,
+) =>
   day > now.today ||
   (day === now.today &&
     start_time !== null &&

@@ -113,3 +113,20 @@ test("a state is in its own country, not in the one of the same name", async () 
   expect(await countryOf("Italy")).toBe("IT");
   expect(await countryOf("Stowe")).toBeNull();
 });
+
+test("the evening keeps its weather while the server's clock says tomorrow", async () => {
+  // Friday, January 1, 8 PM in New York.
+  vi.useFakeTimers({ now: new Date("2027-01-02T01:00:00Z"), toFake: ["Date"] });
+  const asked: string[] = [];
+  const answer = fetch;
+  vi.stubGlobal("fetch", async (url: URL) => {
+    const from = url.searchParams.get("start_date");
+    if (from) asked.push(`${from} to ${url.searchParams.get("end_date")}`);
+    return answer(url);
+  });
+  await getRouteForecast([
+    { place: "Stowe VT", from: "2027-01-01", to: "2027-01-03" },
+  ]);
+  vi.useRealTimers();
+  expect(asked).toEqual(["2027-01-01 to 2027-01-03"]);
+});

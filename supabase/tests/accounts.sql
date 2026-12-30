@@ -27,6 +27,8 @@ insert into public.people (id, space_id, name) values
 insert into public.trips (space_id, name, start_date, end_date) values
   ('00000000-0000-0000-0000-00000000000a', 'Trip A', '2027-01-01', '2027-01-03'),
   ('00000000-0000-0000-0000-00000000000b', 'Trip B', '2027-01-01', '2027-01-03');
+insert into public.stops (space_id, trip_id, place, arrive_on)
+  select space_id, id, 'Stop of ' || name, start_date from public.trips;
 
 create table pg_temp.results (n serial, test text, pass boolean);
 grant all on pg_temp.results to anon, authenticated;
@@ -107,6 +109,7 @@ delete from public.people where id = '00000000-0000-0000-0000-0000000000c1';
 select pg_temp.check('removing the person keeps the account, now nobody in particular', (select count(*) = 1 and bool_and(person_id is null) from public.space_accounts));
 select pg_temp.check('the household sees its saved accounts', (select count(*) = 1 and bool_and(email = 'maya@example.com') from public.space_accounts));
 select pg_temp.check('the link still opens the trip as before', (select count(*) = 1 and bool_and(name = 'Trip A') from public.trips));
+select pg_temp.check('and its stops, never another household''s', (select count(*) = 1 and bool_and(place = 'Stop of Trip A') from public.stops));
 delete from public.space_accounts;
 select pg_temp.check('the household can remove an account', (select count(*) = 0 from public.space_accounts));
 
