@@ -25,9 +25,9 @@ test("a look at what was just packed leaves it packed", async ({ page }) => {
   await eve.tap("Edit");
   const panel = page.getByRole("dialog", { name: "Edit item" });
   await expect(
-    panel.getByRole("button", { name: "In Carry-on" }),
-  ).toBeVisible();
-  await eve.tap(panel.getByRole("button", { name: "Close" }));
+    panel.getByRole("combobox", { name: "Bag" }).locator("option:checked"),
+  ).toHaveText(/^Carry-on/);
+  await eve.tap(panel.getByRole("button", { name: "Save" }));
   await expect(panel).toBeHidden();
   await expect(page.getByText("All packed")).toBeVisible();
   await page.reload();

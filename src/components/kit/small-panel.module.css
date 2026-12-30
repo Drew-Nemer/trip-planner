@@ -10,10 +10,6 @@ dialog.panel.panel {
     var(--frame-bottom)
   );
 }
-/* The menu behind the three dots can be longer than the sheet is tall. */
-dialog.panel.panel:has([data-slot="dropdown-menu-content"]) {
-  overflow: visible;
-}
 @media (width >= 40rem) {
   dialog.panel.panel {
     max-width: 23.125rem;

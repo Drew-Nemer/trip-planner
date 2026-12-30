@@ -4,7 +4,6 @@ import { ArrowLeft, Ellipsis, type LucideIcon, X } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { BackCloses } from "@/components/back-closes";
-import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { cn } from "@/lib/utils";
 import { useKeysFirst } from "../use-keys-first";
 import { hasClosed, useModal } from "../use-modal";
@@ -33,7 +32,6 @@ export function SmallPanel({
   fact,
   acts = [],
   isOpen,
-  staysOnKeys = false,
   onBack,
   mayClose,
   onClose,
@@ -48,8 +46,6 @@ export function SmallPanel({
   /** Behind the three dots. Without any there are no dots. */
   acts?: PanelAct[];
   isOpen: boolean;
-  /** Stands on a phone's keyboard instead of behind it. */
-  staysOnKeys?: boolean;
   /** For a second page of the panel: an arrow in front of its title. */
   onBack?: () => void;
   /** Keeps what was typed first. False when that failed: it stays open. */
@@ -58,7 +54,6 @@ export function SmallPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
-  useAboveKeyboard(dialog, staysOnKeys && isOpen);
   const keys = useKeysFirst();
   // The panel itself has the keyboard first, so nothing in it looks chosen,
   // unless there is a field in it that it was opened for.
@@ -92,7 +87,6 @@ export function SmallPanel({
       aria-label={label}
       // On a computer the day list moves out from under it.
       data-beside-list
-      data-stays-on-keys={staysOnKeys || undefined}
       className={cn("sheet text-left outline-none", styles.panel)}
       onCancel={(event) => {
         // Escape, and the back gesture where a phone has one.

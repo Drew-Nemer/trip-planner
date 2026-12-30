@@ -68,17 +68,6 @@ export function detailsOf(item: Pick<PackingItem, "details">): ItemDetails {
   );
 }
 
-/**
- * The words that say what a thing is, for its picture and its place in a list:
- * its name, unless that is one of her own. A coat called "The fluffy one" has
- * what it was called before kept with its look: see `calledNow`. The same as
- * `plainName`, without the drawing code that comes along with that.
- */
-export function whatItIs(item: { name: string; look?: unknown }): string {
-  const { is } = (item.look ?? {}) as { is?: unknown };
-  return typeof is === "string" && is ? is : item.name;
-}
-
 /** The questions the edit panel can ask beyond name, amount, owner and bag. */
 export type ItemField = "size" | "worn" | keyof ItemDetails;
 
@@ -117,29 +106,6 @@ export function detailsFor(
     ),
   );
 }
-
-/** What is known about a thing, with some of it changed: null takes it away. */
-export function withFacts(
-  item: Pick<PackingItem, "details">,
-  category: PackingCategory,
-  facts: Facts,
-): ItemDetails {
-  const changed = Object.entries(facts).map(([key, value]) => [
-    key,
-    value || undefined,
-  ]);
-  return detailsFor(category, {
-    ...detailsOf(item),
-    ...Object.fromEntries(changed),
-  });
-}
-export type Facts = {
-  when?: ItemDetails["when"] | null;
-  keep_close?: boolean;
-  charge?: boolean;
-  last?: boolean;
-  for?: string | null;
-};
 
 /** The facts as a few words for the row: "Morning", "Keep with me". */
 export function detailTags(
