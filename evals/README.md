@@ -55,6 +55,18 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | Next version (3617583), the same 28, two runs | 11 | 14 and 15 | 21 and 22 |
 | Next version, all 52, two runs | 25 | 28 and 29 | 37 and 38 |
 | The one after (77aedb4), all 52, two runs | 32 | 38 and 38 | 38 and 38 |
+| With the second repairs (c973997), all 52, two runs | 34 | **45 and 43** | 45 and 43 |
+
+The second set, whose sentences nobody had repaired anything for. 80% would be 27
+of 33:
+
+| | Rules alone | As in the app | The AI for every line |
+|---|---|---|---|
+| 77aedb4, two runs | 13 | 20 and 20 | 21 and 21 |
+| c973997, two runs | 14 | 21 and 20 | 24 and 23 |
+
+So the mark is met on the sentences whose kinds of mistakes were repaired, and
+missed on new ones. That gap is the reason for the second set.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
@@ -70,3 +82,11 @@ sure of. Before it was scored, "Getting ready for dinner" stopped counting as th
 dinner itself, for every version alike; the older numbers are the same either way.
 Its writer has since been told the faults as patterns, without the sentences, so
 new sentences belong beside these before the score is trusted much further.
+
+After the second set was scored, its kinds of mistakes went to the reader's
+writer too, and with them the wording of one sentence, `last-day`. The next score
+needs that one replaced and some new ones.
+
+The hour a stay is left (`draft.out`) isn't kept in the answers so far and isn't
+scored. Asked again three times each, two stays had it right every time, and
+"check out by 11" in a longer sentence lost it every time.
