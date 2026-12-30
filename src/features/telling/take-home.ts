@@ -48,7 +48,8 @@ export function takesHome(said: string): Meaning[] | null {
   const text = said
     .replace(/[’‘]/g, "'")
     .trim()
-    .replace(/[.!]+$/, "");
+    .replace(/[.!]+$/, "")
+    .replace(/ (?:up |over )?there$/i, "");
   // "We got some syrup to take home" says so itself, whatever it is.
   const [, got] = SAYS_SO.exec(text) ?? [];
   if (got && !HAS_TIME.test(got)) {

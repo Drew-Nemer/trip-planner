@@ -56,6 +56,22 @@ describe("the day", () => {
     ["Harbor Hotel, 3 nights", "Harbor Hotel > Fri, Mar 5, to Mon, Mar 8"],
   ])("%s", (said, row) => expect(rows(said)).toEqual([row]));
 
+  it("puts what comes after a plan that is there already behind it", () => {
+    const said = "Saturday pottery at 2, dinner at 8, live music after that";
+    expect(rows(said).at(-1)).toBe("Live music > Sat, Mar 6, Evening");
+  });
+
+  it("names a plan with tickets after what it is", () => {
+    const told = [
+      "We bought tickets for the opera on Saturday at 7",
+      "I have tickets to a concert on Saturday at 7",
+    ];
+    expect(told.flatMap((said) => rows(said))).toEqual([
+      "Opera > Sat, Mar 6, 7 PM, booked",
+      "Concert > Sat, Mar 6, 7 PM, booked",
+    ]);
+  });
+
   it("knows tomorrow the evening before the trip", () => {
     expect(rows("Tomorrow aquarium at 2", "2027-03-04")).toEqual([
       "Aquarium > Fri, Mar 5, 2 PM",

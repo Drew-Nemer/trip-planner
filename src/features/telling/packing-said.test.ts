@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseQuickAdd } from "@/features/packing/quick-add";
 import { isTelling, readTold } from "./by-rules";
 import { withWhatIsLost } from "./left-out";
 import { facts, THINGS, thing } from "./test-trip";
@@ -220,5 +221,25 @@ describe("nothing named gets lost", () => {
         (name) => `${name} > To pack, for Ann`,
       ),
     );
+  });
+
+  it("takes the verb in front of things for no thing, on their own line too", () => {
+    const names = (said: string) => parseQuickAdd(said).map(({ name }) => name);
+    expect(names("Pack my boots and a scarf")).toEqual(["Boots", "Scarf"]);
+    expect(names("Pack my ukulele")).toEqual(["Ukulele"]);
+    expect(names("Pack boots, a zorbtron, scarf")).toEqual([
+      "Boots",
+      "Zorbtron",
+      "Scarf",
+    ]);
+    expect(names("Take the hat")).toEqual(["Hat"]);
+    expect(names("Remember the zorbtron")).toEqual(["Zorbtron"]);
+    // These are things, or none, with that word in them.
+    expect(names("Packing cubes")).toEqual(["Packing cubes"]);
+    expect(names("Pack of gum")).toEqual(["Pack of gum"]);
+    expect(rows("Pack my boots and a scarf")).toEqual([
+      "Boots > To pack, for Ann",
+      "Scarf > To pack, for Ann",
+    ]);
   });
 });
