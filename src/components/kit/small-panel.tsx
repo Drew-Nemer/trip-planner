@@ -1,23 +1,17 @@
 "use client";
 
-import { ArrowLeft, Ellipsis, type LucideIcon, X } from "lucide-react";
-import { DropdownMenu as Menu } from "radix-ui";
+import { ArrowLeft, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import { BackCloses } from "@/components/back-closes";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { cn } from "@/lib/utils";
 import { useKeyboardUp } from "../use-keyboard-up";
 import { useKeysFirst } from "../use-keys-first";
 import { hasClosed, useModal } from "../use-modal";
-import { MENU_PANEL, MENU_ROW } from "./menu-style";
+import { type PanelAct, PanelMenu } from "./panel-menu";
 import styles from "./small-panel.module.css";
 
-export type PanelAct = {
-  label: string;
-  icon: LucideIcon;
-  onChoose: () => void;
-};
+export type { PanelAct };
 
 const TOOL =
   "press relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-[14px] before:absolute before:-inset-0.5";
@@ -70,8 +64,15 @@ export function SmallPanel({
       dialog.current?.querySelector<HTMLElement>("[data-typed-first]");
     (field ?? dialog.current)?.focus({ preventScroll: true });
   }, [isOpen, dialog]);
+  // What can't be saved holds the panel open once, so that the words are still
+  // there to send again. Without signal that would be for good, so the next tap
+  // leaves: the save is tried once more, and the notice says if it failed.
+  const isHeld = useRef(false);
   const leave = async () => {
-    if (!mayClose || (await mayClose())) dialog.current?.close();
+    const isAgain = isHeld.current;
+    isHeld.current = true;
+    const kept = mayClose?.() ?? true;
+    if (isAgain || (await kept)) dialog.current?.close();
   };
   // Its height moves the notices out of its way: see the style sheet.
   const sized = useRef<ResizeObserver>(null);
@@ -104,7 +105,9 @@ export function SmallPanel({
         else void leave();
       }}
       onClose={(event) => {
-        if (hasClosed(event)) onClose();
+        if (!hasClosed(event)) return;
+        isHeld.current = false;
+        onClose();
       }}
       onPointerDownCapture={keys.look}
       onClick={(event) => {
@@ -136,36 +139,7 @@ export function SmallPanel({
             {title}
             {fact}
           </div>
-          {acts.length > 0 && (
-            <Menu.Root modal={false}>
-              <Menu.Trigger aria-label="More" className={TOOL}>
-                <Ellipsis className="size-5" strokeWidth={3} aria-hidden />
-              </Menu.Trigger>
-              {/* Not moved to the page's end: behind an open dialog nothing
-                  there can be seen or tapped. */}
-              <Menu.Content
-                data-slot="dropdown-menu-content"
-                align="end"
-                sideOffset={6}
-                className={cn(MENU_PANEL, "z-10 border bg-white outline-none")}
-              >
-                <BackCloses />
-                {acts.map(({ label: does, icon: Icon, onChoose }) => (
-                  <Menu.Item
-                    key={does}
-                    className={cn(
-                      MENU_ROW,
-                      "flex items-center rounded-lg font-semibold outline-none data-highlighted:bg-accent",
-                    )}
-                    onSelect={onChoose}
-                  >
-                    <Icon className="size-4.5" aria-hidden />
-                    {does}
-                  </Menu.Item>
-                ))}
-              </Menu.Content>
-            </Menu.Root>
-          )}
+          {acts.length > 0 && <PanelMenu acts={acts} className={TOOL} />}
           <button
             type="button"
             aria-label="Close"
