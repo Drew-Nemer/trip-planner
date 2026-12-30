@@ -80,6 +80,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | dbcc111, all 52, two runs | 35 | **48 and 50** | 47 and 49 |
 | 798271a, all 52, two runs | 35 | **48 and 50** | 47 and 48 |
 | c66ea54, all 52, two runs | 35 | **51 and 49** | 50 and 48 |
+| 5c62491, all 52, two runs | 35 | **49 and 49** | 47 and 47 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -94,6 +95,7 @@ of 33:
 | 0dcc57c, four runs | 18 | 30, 27, 28 and 28 | 31, 28, 29 and 29 |
 | 798271a, two runs | 18 | 29 and 28 | 30 and 29 |
 | c66ea54, two runs | 18 | 28 and 28 | 29 and 29 |
+| 5c62491, two runs | 18 | 28 and 27 | 29 and 27 |
 
 The third set, 80% would be 28 of 35:
 
@@ -106,6 +108,7 @@ The third set, 80% would be 28 of 35:
 | 0dcc57c, two runs | 21 | 29 and 29 | 29 and 29 |
 | 798271a, two runs | 21 | 27 and 29 | 27 and 29 |
 | c66ea54, two runs | 21 | 29 and 29 | 29 and 29 |
+| 5c62491, two runs | 21 | 30 and 30 | 30 and 30 |
 
 The surprises, 80% would be 16 of 20. The same line can also be typed on the
 packing screen, where a line is things to pack:
@@ -120,6 +123,7 @@ packing screen, where a line is things to pack:
 | dbcc111, two runs | 17 | 17 and 16 | 17 and 16 | 17 and 16 |
 | 798271a, two runs | 17 | 18 and 16 | 18 and 16 | 18 and 16 |
 | c66ea54, two runs | 17 | 17 and 18 | 17 and 18 | 18 and 18 |
+| 5c62491, two runs | 17 | 16 and 17 | 16 and 17 | 16 and 17 |
 
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
@@ -136,6 +140,8 @@ The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
 | dbcc111, only the packing screen, two runs | | | 11 and 11 of 11 | |
 | 798271a, two runs | 19 | 28 and 27 | 11 and 10 of 11 | 27 and 27 |
 | c66ea54, two runs | 19 | 26 and 27 | 9 and 9 of 11 | 26 and 27 |
+| 74e1f58, two runs | 19 | 30 and 27 | 11 and 9 of 11 | 30 and 27 |
+| 5c62491, two runs | 19 | 29 and 27 | 11 and 9 of 11 | 28 and 27 |
 
 The two whole weekends (19 and 17 plans) took 4.6 to 8.2 seconds; the app waits 8
 for the AI.
@@ -175,6 +181,13 @@ Leaving something out has a test of its own, not kept here because it is judged
 against a half filled trip on the test copy. In 114 tries with 38 sentences,
 something she leaves out was ticked or put in the bag 32 times in 798271a and never
 in c66ea54. In 120 tries with sentences new to everybody it was 2.
+
+5c62491 takes "can you add" for an ask, "it goes in my bag" for a place, and hears
+"but I can't find it". In the first set one dinner without a day landed on Friday
+instead of Sunday, once; asked 14 more times it was right each time. In the test
+about leaving something out nothing was ticked that she left out, again in 114
+tries. "I'm done packing except for it", without the word "everything", still ticks
+the one thing that isn't packed, 5 times of 72, and 11 of 72 in c66ea54.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
