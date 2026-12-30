@@ -12,6 +12,7 @@ import {
 import { DragPiece } from "@/components/kit/motion";
 import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { dismissToast, toast } from "@/components/kit/toast-store";
+import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { watchTyping } from "./unsaved";
 import { useKeysFirst } from "./use-keys-first";
 import { hasClosed, useModal } from "./use-modal";
@@ -125,10 +126,16 @@ export function Sheet({
 export function SheetPanel({
   title,
   isOpen,
+  staysOnKeys = false,
   onClose,
   children,
 }: {
   title: string;
+  /**
+   * For a panel to type in whose height changes while someone types: it
+   * stands on a phone's keyboard instead of behind it.
+   */
+  staysOnKeys?: boolean;
   /** From `usePanel`: out of sight while false, with everything in it kept. */
   isOpen?: boolean;
   /** Told whether something typed is waiting in it to be saved. */
@@ -136,6 +143,7 @@ export function SheetPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
+  useAboveKeyboard(dialog, staysOnKeys && isOpen !== false);
   const keys = useKeysFirst();
   const name = useId();
   const waits = useRef(false);
@@ -166,6 +174,7 @@ export function SheetPanel({
       ref={dialog}
       aria-labelledby={name}
       className="sheet text-left"
+      data-stays-on-keys={staysOnKeys || undefined}
       onClose={(event) => {
         if (!hasClosed(event)) return;
         onClose(waits.current);

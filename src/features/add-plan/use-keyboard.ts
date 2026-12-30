@@ -3,10 +3,11 @@ import { type RefObject, useEffect } from "react";
 /**
  * Keeps a panel at the foot of the screen above the phone's keyboard, which
  * covers the page without making it any smaller. Sets `--keyboard` to what it
- * takes, and `--seen` to the height that is left. It measures as the panel
- * opens: while a page loads it can be wider than the screen for a moment, and
- * what is out of sight then is no keyboard. `--panel-height` is its own, for
- * the notices that stand above it.
+ * takes, `--seen` to the height above it, and `--in-view` to what of that is
+ * in sight: less, once Safari has pushed the page up to show a field. It
+ * measures as the panel opens: while a page loads it can be wider than the
+ * screen for a moment, and what is out of sight then is no keyboard.
+ * `--panel-height` is its own, for the notices that stand above it.
  */
 export function useAboveKeyboard(
   panel: RefObject<HTMLElement | null>,
@@ -25,6 +26,8 @@ export function useAboveKeyboard(
       const style = panel.current?.style;
       style?.setProperty("--keyboard", `${Math.round(covered)}px`);
       style?.setProperty("--seen", `${Math.round(innerHeight - covered)}px`);
+      const inView = seen.scale > 1.05 ? innerHeight : seen.height;
+      style?.setProperty("--in-view", `${Math.round(inView)}px`);
     };
     measure();
     window.addEventListener("resize", measure);
