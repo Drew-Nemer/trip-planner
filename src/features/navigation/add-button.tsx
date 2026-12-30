@@ -20,10 +20,11 @@ export function PlusButton({
       type="button"
       aria-label={label}
       title={label}
-      className="strip-tool strip-add w-11 justify-center px-0 lg:px-0"
+      className="strip-tool strip-add min-w-11 justify-center gap-0.5 px-0 min-[375px]:pr-3 min-[375px]:pl-2 lg:pr-3 lg:pl-2"
       {...button}
     >
       <Plus className="size-5.5" strokeWidth={2.4} aria-hidden />
+      <span className="text-[15px] font-bold max-[374px]:hidden">Add</span>
     </button>
   );
 }

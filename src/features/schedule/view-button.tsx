@@ -42,11 +42,15 @@ export type KindChoice = {
  * every page that can be looked at in more than one way. It shows the view in
  * use and opens a picture of each. Pressing it, sliding to a picture and
  * letting go does it in one move.
+ *
+ * On a phone the strip of a trip's views has it in the middle, as the name of
+ * the one you are in: see `middle` in `globals.css`.
  */
 export function ViewButton({
   current,
   choices,
   only,
+  dots,
   tour,
   children,
 }: {
@@ -58,6 +62,8 @@ export function ViewButton({
    * nobody thinks what is hidden has gone.
    */
   only?: Pick<KindChoice, "label" | "icon">;
+  /** This view is one of so many that a swipe goes through, from 0. */
+  dots?: { at: number; of: number };
   /** The name the guided tour points at this button by. */
   tour: string;
   /** What else can be changed: `ViewKinds`, `ViewLayer` and `ViewLine`. */
@@ -79,9 +85,25 @@ export function ViewButton({
           className={cn(
             "strip-tool touch-none",
             only && "border-foreground ring-1 ring-foreground",
+            "middle:h-11 middle:border-transparent middle:bg-transparent middle:px-2 middle:ring-0",
           )}
         >
-          <span className="grid h-5.5 w-7 place-items-center [&>svg]:size-full">
+          <span className="hidden flex-col items-center middle:flex">
+            <span className="flex items-center gap-0.5 text-[17px] leading-7 font-bold">
+              {only && (
+                <span className="mr-0.5 text-brand [&>svg]:size-4.5">
+                  {only.icon}
+                </span>
+              )}
+              {now?.label ?? "View"}
+              <ChevronDown
+                className="size-3.5 text-muted-foreground"
+                aria-hidden
+              />
+            </span>
+            {dots && <Dots {...dots} />}
+          </span>
+          <span className="grid h-5.5 w-7 place-items-center middle:hidden [&>svg]:size-full">
             {only ? (
               <span className="[&>svg]:size-4.5">{only.icon}</span>
             ) : (
@@ -91,7 +113,10 @@ export function ViewButton({
           <span className="max-lg:hidden">
             {(only ?? now)?.label ?? "View"}
           </span>
-          <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+          <ChevronDown
+            className="size-4 text-muted-foreground middle:hidden"
+            aria-hidden
+          />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
@@ -111,6 +136,28 @@ export function ViewButton({
           {children}
         </DropdownMenuContent>
       </DropdownMenu>
+    </span>
+  );
+}
+
+/** Says that there are more beside this one, a swipe away. */
+function Dots({ at, of }: { at: number; of: number }) {
+  return (
+    <span
+      aria-hidden
+      // Not while the page has more days to slide to: a swipe does that then.
+      className="flex h-3 items-start gap-1.5 [main:has([data-slides])_&]:invisible"
+    >
+      {Array.from({ length: of }, (_, index) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: they are their places
+          key={index}
+          className={cn(
+            "size-1.5 rounded-full transition-colors duration-150",
+            index === at ? "bg-brand" : "bg-foreground/25",
+          )}
+        />
+      ))}
     </span>
   );
 }

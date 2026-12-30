@@ -119,6 +119,7 @@ export function OpenThings({ open }: { open: string[] }) {
   return (
     <button
       type="button"
+      data-over-view=""
       className={styles.open}
       aria-label={`${open.length} open. Show the next one.`}
       onClick={() => {

@@ -15,7 +15,11 @@ import {
 } from "@/features/days/land";
 import { GROUND_OF } from "@/features/days/places";
 import { stampOf } from "@/features/itinerary/over";
-import { homePlace, readDays } from "@/features/navigation/trip-views";
+import {
+  type Days,
+  homePlace,
+  readDays,
+} from "@/features/navigation/trip-views";
 import cafe from "@/features/pictures/buildings/cafe.webp";
 import house from "@/features/pictures/buildings/house.webp";
 import viewpoint from "@/features/pictures/buildings/viewpoint.webp";
@@ -169,30 +173,34 @@ const CardShape = ({ spot: { x, foot, size } }: { spot: Spot }) => (
   </div>
 );
 
-/** Whether the trip opens on one day: what the address says, or the moment. */
+/** Whether the trip opens on one day: what is asked for, or the moment. */
 function opensOnDay(
-  asked: string | null,
+  asked: Days | undefined,
   { start_date, end_date }: Partial<Seen>,
   today: string | null,
 ) {
   const days =
-    readDays(asked) ??
+    asked ??
     (start_date && end_date
       ? homePlace({ id: "", start_date, end_date }, today, "path").days
       : "all");
   return days === 1;
 }
 
+/** The same for a page on its way, which has only its address to go by. */
+export function PathAsked() {
+  return <PathShape days={readDays(useSearchParams().get("days"))} />;
+}
+
 /**
  * The trip as a path on its way, in its own scenery, as last seen here: the
  * whole of it, or a day at a time, whichever it is going to open on.
  */
-export function PathShape() {
+export function PathShape({ days }: { days?: Days }) {
   const seen = useSeenTrip(usePathname().split("/")[4]);
-  const asked = useSearchParams().get("days");
   const now = useNow(null);
   const today = now?.today ?? null;
-  if (!opensOnDay(asked, seen ?? {}, today)) {
+  if (!opensOnDay(days, seen ?? {}, today)) {
     return <WholePath scene={seen?.scene} />;
   }
   const onTrip =

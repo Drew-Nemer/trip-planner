@@ -933,7 +933,11 @@ export function TripPath({
     walkers.map(({ id, at }) => dressed[id] ?? at[here] ?? here),
   );
   return (
-    <div className={styles.stage} style={{ background: lands[0].near }}>
+    <div
+      data-view-page=""
+      className={styles.stage}
+      style={{ background: lands[0].near }}
+    >
       <div
         ref={scroller}
         className={styles.scroller}

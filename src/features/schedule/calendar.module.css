@@ -42,6 +42,12 @@
 .scroller::-webkit-scrollbar {
   display: none;
 }
+/* Sideways, a finger moves the whole view (see `ViewSwipe`), unless there are
+   more days to slide to. */
+.scroller:not([data-slides]),
+.rows {
+  touch-action: pan-y pinch-zoom;
+}
 .scroller[data-slides] {
   scroll-snap-type: x proximity;
 }

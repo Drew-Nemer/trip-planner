@@ -1,15 +1,25 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useSeenTrip } from "@/features/support/seen-trip";
 import { OutlineMark } from "@/features/support/underway";
-import { TITLE_BAR } from "./title-bar-style";
+import { cn } from "@/lib/utils";
+import { LONG_NAME, TITLE_BAR, threeParts } from "./title-bar-style";
+import { VIEWS } from "./trip-views";
 
 const TITLES: Record<string, string> = {
-  bookings: "Bookings",
   outfits: "Outfits",
   packing: "Packing",
   pets: "Pets",
   todos: "To-dos",
+};
+
+/** The pages that go by the trip's name, with the view in the middle. */
+const IN_THE_MIDDLE: Record<string, string> = {
+  board: VIEWS.path.label,
+  schedule: VIEWS.calendar.label,
+  map: VIEWS.map.label,
+  bookings: VIEWS.bookings.label,
 };
 
 /** These have one view, so no button to change it. */
@@ -21,24 +31,47 @@ const ONE_VIEW = ["pets", "todos"];
  * needs nothing here: its bar belongs to the frame and stays.
  */
 export function TitleBarLoading() {
-  const area = usePathname().split("/")[5] ?? "";
-  // The views of the trip go by its name, which is not known yet.
-  const title = TITLES[area];
+  const path = usePathname().split("/");
+  const area = path[5] ?? "";
+  const seen = useSeenTrip(path[4]);
+  const view = IN_THE_MIDDLE[area];
+  const title = view ? seen?.name : TITLES[area];
   return (
-    <header data-wide className={`${TITLE_BAR} md:hidden`}>
+    <header
+      data-wide
+      className={cn(
+        TITLE_BAR,
+        "md:hidden",
+        view && threeParts(title?.length ?? 0),
+      )}
+    >
       <OutlineMark />
       <div className="min-w-0 flex-1">
         {title ? (
-          <h1 className="font-display text-2xl leading-7 italic">{title}</h1>
+          <h1
+            className={cn(
+              "as-typed truncate font-display text-2xl leading-7 italic",
+              view && "max-[359px]:text-lg",
+              title.length > LONG_NAME && "text-xl",
+            )}
+          >
+            {title}
+          </h1>
         ) : (
-          <span className="my-1 block h-5 w-40 animate-pulse rounded bg-line" />
+          <span className="my-1 block h-5 w-full max-w-40 animate-pulse rounded bg-line" />
         )}
-        <span className="my-0.5 block h-3 w-24 animate-pulse rounded bg-line" />
+        <span className="my-0.5 block h-3 w-full max-w-24 animate-pulse rounded bg-line" />
       </div>
-      {!ONE_VIEW.includes(area) && (
-        <span className="h-10.5 w-18 animate-pulse rounded-[0.875rem] bg-line" />
+      {view ? (
+        <span className="h-11 px-2 pr-6 text-[17px] leading-7 font-bold">
+          {view}
+        </span>
+      ) : (
+        !ONE_VIEW.includes(area) && (
+          <span className="h-10.5 w-18 animate-pulse rounded-[0.875rem] bg-line" />
+        )
       )}
-      <span className="h-10.5 w-11 rounded-[0.875rem] bg-ink" />
+      <span className="h-10.5 w-11 justify-self-end rounded-[0.875rem] bg-primary min-[375px]:w-18" />
     </header>
   );
 }

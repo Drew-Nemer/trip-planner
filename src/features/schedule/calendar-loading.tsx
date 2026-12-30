@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import type { Days } from "@/features/navigation/trip-views";
 import { sceneFiles } from "@/features/pictures/scene-files";
 import { useSeenTrip } from "@/features/support/seen-trip";
 import styles from "./calendar.module.css";
@@ -22,5 +23,14 @@ export function CalendarLoading() {
         <div className={styles.road} />
       </div>
     </div>
+  );
+}
+
+/** The calendar about to open: its board, or the list's first morning sky. */
+export function CalendarShape({ days }: { days?: Days }) {
+  return days === 1 ? (
+    <div className="flex-1 bg-linear-to-b from-[#f8d8c0] via-[#d9e7ee] to-[#bcd8e8]" />
+  ) : (
+    <CalendarLoading />
   );
 }

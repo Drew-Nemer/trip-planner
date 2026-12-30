@@ -252,11 +252,11 @@ export function TripMap({
       nowOnServer={nowOnServer}
     />
   );
+  const tools = (
+    <TripTools spaceKey={spaceKey} tripId={trip.id} look="map" days={shown} />
+  );
   const shared = {
     menu,
-    tools: (
-      <TripTools spaceKey={spaceKey} tripId={trip.id} look="map" days={shown} />
-    ),
     zoom: {
       spaceKey,
       trip,
@@ -311,6 +311,7 @@ export function TripMap({
       {isTrip ? (
         <TitleStrip
           {...shared}
+          view={tools}
           title={trip.name}
           onlyPhone
           below={
@@ -328,6 +329,7 @@ export function TripMap({
       ) : (
         <TitleStrip
           {...shared}
+          tools={tools}
           title={
             <>
               <span className="max-[429px]:text-xl max-[389px]:hidden">

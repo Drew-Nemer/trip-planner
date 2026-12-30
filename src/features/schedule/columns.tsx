@@ -303,6 +303,7 @@ export function Columns({
       ref={scroller}
       className={styles.scroller}
       data-held={held ? "" : undefined}
+      data-view-page=""
       data-slides={slides || undefined}
       style={
         {

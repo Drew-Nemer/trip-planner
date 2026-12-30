@@ -148,12 +148,13 @@ export function TripScenes({
           </>
         }
         beside={countdown}
-        tools={
+        view={
           <TripTools
             spaceKey={spaceKey}
             tripId={trip.id}
             look="path"
             days="all"
+            swipes
           >
             <SceneryChoice
               lands={lands}

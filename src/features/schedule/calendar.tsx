@@ -357,7 +357,7 @@ export function Calendar({
           )
         }
         isBesideShort
-        tools={tools}
+        view={tools}
         zoom={{
           spaceKey,
           trip,

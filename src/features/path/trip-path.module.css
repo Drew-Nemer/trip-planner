@@ -8,6 +8,8 @@
 .scroller {
   position: absolute;
   inset: 0;
+  /* Sideways, a finger moves the whole view: see `ViewSwipe`. */
+  touch-action: pan-y pinch-zoom;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;

@@ -101,11 +101,10 @@ export default async function BookingsPage({
       <TitleBar
         spaceKey={spaceKey}
         tripId={tripId}
-        title="Bookings"
         only={
           only ? { label: `${labelOf(only)} only`, all: everything } : undefined
         }
-        tools={
+        view={
           <TripTools
             spaceKey={spaceKey}
             tripId={tripId}

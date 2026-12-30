@@ -15,6 +15,14 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* On a phone, in the middle of a title strip that has one: see `TitleStrip`. */
+@custom-variant middle {
+  @media (width < 48rem) {
+    [data-middle] & {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
@@ -627,6 +635,25 @@
   }
   .strip-add {
     @apply border-primary bg-primary text-primary-foreground hover:border-primary hover:bg-pine-deep;
+  }
+  /* Two views of a trip that a finger moves like cards: see `ViewSwipe`. */
+  [data-view-page="next"] {
+    visibility: hidden;
+  }
+  main[data-turning] {
+    overflow: clip;
+    & [data-view-page] {
+      border-radius: 1.75rem;
+      box-shadow: 0 12px 32px -10px rgb(20 24 40 / 0.5);
+      will-change: transform;
+    }
+    & [data-view-page="next"] {
+      visibility: visible;
+    }
+    /* What floats over the view and is about it. */
+    & [data-over-view] {
+      visibility: hidden;
+    }
   }
   /* The areas of a trip, in columns of one width, so that the highlight under
      the current one can slide to the next by counting columns. It rests in

@@ -56,7 +56,7 @@ export function Rows({
     }
   }, [openOn]);
   return (
-    <div className={styles.rows}>
+    <div data-view-page="" className={styles.rows}>
       <div className={styles.rowHours} aria-hidden>
         {(isPhone ? ROW_HOURS.phone : ROW_HOURS.wide).map(({ at, label }) => (
           <span

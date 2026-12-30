@@ -53,6 +53,7 @@ export default async function SchedulePage({
             tripId={tripId}
             look="calendar"
             days="all"
+            swipes
           >
             <OutfitsLayer on={withLooks} href={flipped} />
           </TripTools>

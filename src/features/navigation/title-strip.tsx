@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { BackArrow } from "./back-arrow";
-import { TITLE_BAR } from "./title-bar-style";
+import { LONG_NAME, TITLE_BAR, threeParts } from "./title-bar-style";
 import { type MenuProps, TitleMenu } from "./trip-menus";
 import { type Zoom, ZoomButtons, zoomWords } from "./trip-tools";
 
@@ -88,7 +88,9 @@ export function TitleStrip({
   scrolls = false,
   onlyPhone = scrolls,
   tools,
+  view,
   zoom,
+  notice,
   add,
 }: {
   /** What a tap on the title opens. */
@@ -119,11 +121,19 @@ export function TitleStrip({
   /** How to look at the page: `TripTools`, or the page's View button. */
   tools?: ReactNode;
   /**
+   * `TripTools` on the trip's own views, in place of `tools`. On a phone the
+   * strip then says three things: the trip at the left, the view you are in
+   * in the middle, and at the right what to settle and the plus.
+   */
+  view?: ReactNode;
+  /**
    * For a look at the trip that can come closer by. The two buttons are in
    * the strip where it is wide, and on a phone at the right of the bottom
    * menu, on its line, in reach of a thumb.
    */
   zoom?: Zoom;
+  /** What is still to settle, as one small button. Nothing when all is. */
+  notice?: ReactNode;
   /** The page's `AddButton`. */
   add?: ReactNode;
 }) {
@@ -243,7 +253,8 @@ export function TitleStrip({
       data-wide
       data-days={turn && !scrolls ? (turn.onlyNames ? "named" : "") : undefined}
       data-corner={isCornered ? "" : undefined}
-      className={`${TITLE_BAR} ${turn?.back || turn?.before?.picture || (turn?.before && !hasRoom) ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
+      data-middle={view ? "" : undefined}
+      className={`${TITLE_BAR} ${view ? threeParts(letters) : ""} ${turn?.back || turn?.before?.picture || (turn?.before && !hasRoom) ? "max-md:pl-2" : ""} ${isTight && !hasRoom ? "max-md:gap-1" : ""}`}
     >
       {turn?.onlyNames ? (
         // On a wide screen the fact at the end goes first where the names
@@ -260,13 +271,21 @@ export function TitleStrip({
           {fact}
         </>
       )}
-      {(tools || zoom || add) && (
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {tools}
+      {(tools || view || zoom || notice || add) && (
+        <div
+          className={cn(
+            "ml-auto flex shrink-0 items-center gap-1.5",
+            view && "max-md:contents",
+          )}
+        >
+          {view ?? tools}
           {zoom && !isCornered && (
             <ZoomButtons {...zoom} className="max-md:hidden" />
           )}
-          {add}
+          <div className="flex items-center gap-1.5 justify-self-end">
+            {notice}
+            {add}
+          </div>
         </div>
       )}
     </header>
@@ -319,8 +338,6 @@ const BESIDE_LETTER = 7.5;
 const ROOM = 175;
 /** The same beside the switch between two looks, which is wider. */
 const ROOM_BY_SWITCH = 140;
-/** Longer than this, a name needs its neighbours' room on a computer too. */
-const LONG_NAME = 14;
 /** Longer than this, the name next door would be cut off: an arrow says it. */
 const BESIDE_LETTERS = 9;
 
