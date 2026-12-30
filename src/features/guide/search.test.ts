@@ -30,9 +30,15 @@ describe("searching Help", () => {
     ["hotel", "stay"],
     ["airbnb", "stay"],
     ["flight", "paste"],
+    ["email", "paste"],
+    ["booking", "bookings"],
+    ["path", "walk-path"],
     ["screenshot", "paste"],
     ["restaurant", "add-plan"],
     ["change time", "move-plan"],
+    ["change the time", "move-plan"],
+    ["wrong day", "move-plan"],
+    ["move dinner to another day", "move-plan"],
     ["reschedule", "move-plan"],
     ["delete", "delete-plan"],
     ["remove a plan", "delete-plan"],
@@ -79,6 +85,12 @@ describe("searching Help", () => {
     expect(both).not.toContain("move-plan");
     // One word nobody knows doesn't hide what the other one finds.
     expect(find("zebra suitcase")).toEqual(find("suitcase"));
+  });
+
+  it("leaves out what only mentions the word in the line under its title", () => {
+    // “One at a time, in the place you’ll wear it”, and the like.
+    expect(find("change the time")).not.toContain("bags");
+    expect(find("time")).not.toContain("bags");
   });
 
   it("looks inside the steps only when nothing else fits", () => {

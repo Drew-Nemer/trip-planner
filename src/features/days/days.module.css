@@ -386,13 +386,15 @@
 .her[data-dressed] {
   visibility: hidden;
 }
-/* Another plan came in front, so she turns around in what she wears to it. */
+/* Another plan came in front: what she wears to it comes up softly. Never from
+   a smaller size: Safari keeps a drawing with a filter as large as it was at
+   first, and stretches it. */
 .her > [data-turns] {
-  animation: turn 180ms ease-out;
+  animation: outfit 180ms ease-out;
 }
-@keyframes turn {
+@keyframes outfit {
   from {
-    transform: translate(-50%, 5.8%) scaleX(0.05);
+    opacity: 0.25;
   }
 }
 .day[data-away] :is(.heading, .place) {

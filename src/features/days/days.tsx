@@ -672,8 +672,8 @@ export function Days({
                       } as CSSProperties
                     }
                   >
-                    {/* She turns around in what she wears to the plan that was
-                        put in front. */}
+                    {/* What she wears to the plan that was put in front comes up
+                        softly. */}
                     <div
                       key={undressed ? "outline" : (worn ?? "none")}
                       data-turns={picked[each.day] && !calm ? "" : undefined}
