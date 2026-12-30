@@ -59,6 +59,7 @@ describe("one line for one stretch of the day", () => {
       "Walk the high bridge, taking photos along the way",
       ["Fri Walk the high bridge (Taking photos along the way)"],
     ],
+    ["Saturday at 3 go kayaking", ["Sat 3 PM Kayaking"]],
     ["Reservation for brunch at 11:15", ["Fri 11:15 AM Brunch"]],
     [
       "Walk back to the parking lot by 9 PM",

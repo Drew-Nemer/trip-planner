@@ -42,12 +42,14 @@ export type Picks = {
   length?: number | null;
   /** The day a stay ends. */
   until?: string | null;
+  /** When they check out on that day, in minutes. */
+  out?: number | null;
   place?: PickedPlace | null;
   /** The day the nights without a bed end, unless the words say another. */
   bareUntil?: string;
   /** What it was started as, unless the words say another. */
   meant?: Kind;
-  /** Said by where it was started from, not by a button. */
+  /** Whether it is booked, where that was said or tapped. */
   status?: ActivityStatus;
 };
 
@@ -61,16 +63,14 @@ export type BareNights = {
 
 /**
  * What is picked for nights without a bed, before she picks anything else: a
- * booked stay until they end. Turned into another kind, it is no booking.
+ * stay until they end. Whether it is booked only she knows.
  */
 export function inBareNights(
   { until, isMeant }: BareNights,
   picks: Picks,
 ): Picks {
   if (!isMeant) return { bareUntil: until, ...picks };
-  const kind = picks.kind ?? "stay";
-  const status = kind === "stay" ? "booked" : undefined;
-  return { bareUntil: until, status, ...picks, kind };
+  return { bareUntil: until, ...picks, kind: picks.kind ?? "stay" };
 }
 
 /** The plan as it stands while it is being typed. */
@@ -88,6 +88,10 @@ export type Draft = {
   length: number | null;
   /** The day a stay ends. */
   until: string | null;
+  /** When they check out then, in minutes, if that was said. */
+  out: number | null;
+  /** What a stay is saved with all the same, and nobody said. */
+  open: ("until" | "booked")[];
   /** How it is reached, when the line says so. */
   travelMode: QuickActivity["travel_mode"];
   /** Where they are staying, or home, which have no address of their own. */
@@ -286,17 +290,34 @@ export function readDraft(
     picks.place === undefined
       ? (read?.goes_to ?? readPlace(title)?.goes_to ?? null)
       : null;
-  const status = short?.isReserved ? "booked" : (read?.status ?? "planned");
+  const status =
+    picks.status ??
+    (short?.isReserved ? "booked" : (read?.status ?? "planned"));
+  const isBookedSaid =
+    picks.status !== undefined || short?.isReserved !== undefined;
+  const isUntilOpen =
+    until !== null &&
+    day !== null &&
+    !nights &&
+    picks.until === undefined &&
+    until !== picks.bareUntil &&
+    around.days.filter((one) => one > day).length > 1;
+  const isBookedOpen = stays && !isBookedSaid && status === "planned";
 
   return {
     title,
     kind,
     category,
-    status: day === null ? "idea" : (picks.status ?? status),
+    status: day === null ? "idea" : status,
     day,
     when,
     length,
     until,
+    out: until === null ? null : (picks.out ?? null),
+    open: [
+      ...(isUntilOpen ? (["until"] as const) : []),
+      ...(isBookedOpen ? (["booked"] as const) : []),
+    ],
     travelMode: read?.travel_mode ?? null,
     goesTo: category === "lodging" ? null : (place?.choice.goes_to ?? saidToGo),
     place,

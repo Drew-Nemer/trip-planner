@@ -2,6 +2,7 @@ import { isOver, type Now, type Stop } from "@/features/board/stops";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import type { On, Where } from "@/features/now/where";
 import { aheadOf, type DayFacts } from "@/features/now/where";
+import { arrivesAt } from "@/features/travel/arrival";
 import { isTheJourney } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
@@ -54,9 +55,19 @@ const names = ({ name }: Stop, place: string) => {
   return name.includes(word ?? place);
 };
 
-/** What she is at now, the one that began last. */
+/** "7:45 PM", or "Arrives 2:40 PM" while nobody said when it leaves. */
+function timeWords({ plan, time, checkOut }: Stop): string {
+  const arrives = checkOut ? null : arrivesAt(plan);
+  if (arrives) return `Arrives ${formatTime(arrives)}`;
+  return time ? formatTime(time) : (partOfDay(plan) ?? "Any time");
+}
+
+/**
+ * What she is at now, the one that began last. What only says "Morning" comes
+ * after whatever has an hour.
+ */
 function onNow(stops: Stop[], where: Where): { stop: Stop; on: On } | null {
-  for (const on of where.on) {
+  for (const on of [...where.on, ...where.loose.on]) {
     const stop = stops.find(
       ({ plan, checkOut }) => plan.id === on.plan.id && !checkOut,
     );
@@ -78,8 +89,9 @@ function headingOf(stops: Stop[], day: string, clock: Clock): Stop | null {
   const last = firm.at(-1) ?? null;
   if (!clock || day > clock.now.today) return firm[0] ?? null;
   if (day < clock.now.today) return last;
-  const { next, anytime } = clock.where;
+  const { next, loose, anytime } = clock.where;
   return (
+    firm.find(({ plan }) => plan.id === loose.next?.id) ??
     firm.find(
       ({ plan, checkOut }) =>
         plan.id === next?.plan.id && checkOut === next.isCheckOut,
@@ -121,14 +133,7 @@ export function momentOf(
           }
         : null,
     lines: [
-      [
-        placeName(heading),
-        heading.time
-          ? formatTime(heading.time)
-          : (partOfDay(heading.plan) ?? "Any time"),
-      ]
-        .filter(Boolean)
-        .join(", "),
+      [placeName(heading), timeWords(heading)].filter(Boolean).join(", "),
       over ? "Done" : whatToDo(heading, clockNow, facts),
     ].filter((line) => line !== null),
     before: stops.slice(0, at),
@@ -161,7 +166,7 @@ function whatToDo(
     return null;
   }
   if (stop.checkOut || !time || isTheJourney(plan)) return null;
-  const { leaveAt } = aheadOf({ ...plan, start_time: time }, plans, timings);
+  const { leaveAt } = aheadOf(plan, time, plans, timings);
   return leaveAt && `Leave by ${shortTimeOf(leaveAt)}`;
 }
 
@@ -208,7 +213,11 @@ export function factOf(
     }
     return at.on.isGuess ? "Today" : `Busy until ${timeOf(at.on.until)}`;
   }
-  // Tomorrow's first plan is what an evening with nothing left is about.
-  if (!next?.at.startsWith(now.today)) return "Today";
-  return `Today, free until ${timeOf(next.readyAt ?? next.leaveAt ?? next.at)}`;
+  // Nobody can say how long they are free before "the afternoon". And tomorrow's
+  // first plan is what an evening with nothing left is about.
+  if (where.loose.next || !next?.at.startsWith(now.today)) return "Today";
+  const until = next.readyAt ?? next.leaveAt;
+  // Long before a train gets in, they are on it.
+  if (!until && arrivesAt(next.plan)) return "Today";
+  return `Today, free until ${timeOf(until ?? next.at)}`;
 }

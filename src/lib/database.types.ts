@@ -669,6 +669,17 @@ export type Database = {
         };
         Returns: undefined;
       };
+      /** Whether someone is a tester of the app. Null for everyone else. */
+      recording: { Args: { person: string | null }; Returns: unknown };
+      record_steps: {
+        Args: { person: string | null; steps: object[] };
+        Returns: boolean;
+      };
+      set_recording: {
+        Args: { person: string | null; is_on: boolean };
+        Returns: undefined;
+      };
+      forget_steps: { Args: { person: string | null }; Returns: undefined };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

@@ -7,9 +7,18 @@ import { byTime } from "@/features/itinerary/days";
 import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { type Base, backFrom, basesOn, type Ground, overAt } from "./base";
-import { DETOUR, guessDrive } from "./between";
-import { guessWalk, kilometres, type Point } from "./distance";
+import {
+  type Base,
+  backFrom,
+  basesOn,
+  type Ground,
+  overAt,
+  sleepsIn,
+  staysIn,
+} from "./base";
+import { guessDrive } from "./between";
+import { guessWalk, type Point } from "./distance";
+import { type Far, farBetween } from "./far";
 import { TRAVEL_MODES } from "./modes";
 import { departsBy, onMap, reachedBy } from "./spare";
 import { isTheJourney, legKey, type PlanTiming, pointKey } from "./timing";
@@ -22,8 +31,8 @@ export type Way = {
   minutes: number | null;
   /** Worked out from the distance on the map, so it is said as "about". */
   guess: boolean;
-  /** How far that is, under the same `guess`. Null when nobody knows. */
-  miles: number | null;
+  /** How far that is. Null when nobody knows. */
+  far: Far | null;
   /** When to set off: "HH:MM". Only on the way to a plan. */
   leaveBy: string | null;
   /** Opens the way in a maps app. */
@@ -87,8 +96,6 @@ const samePlace = (a: Place, b: Place) =>
     ? pointKey(a.point) === pointKey(b.point)
     : a.findOnMap !== null && a.findOnMap === b.findOnMap;
 
-const MILE = 1609.344;
-
 /** A journey between two points, looked up in either direction or guessed. */
 function between(
   from: Point | null,
@@ -96,24 +103,23 @@ function between(
   mode: TravelMode,
   longest: number,
   { drives, meters }: Known,
-): Pick<Way, "minutes" | "guess" | "miles"> {
-  const unknown = { minutes: null, guess: false, miles: null };
+): Pick<Way, "minutes" | "guess" | "far"> {
+  const unknown = { minutes: null, guess: false, far: null };
   if (!from || !to) return unknown;
   const [a, b] = [pointKey(from), pointKey(to)];
-  const far = kilometres(from, to) * DETOUR * 1000;
   if (mode === "walk") {
     const minutes = guessWalk(from, to);
     return minutes === null
       ? unknown
-      : { minutes, guess: true, miles: far / MILE };
+      : { minutes, guess: true, far: farBetween(from, to, mode) };
   }
   if (!TRAVEL_MODES[mode].byRoad) return unknown;
   const there = legKey(a, b);
   const key = drives.has(there) ? there : legKey(b, a);
   const minutes = drives.get(key) ?? guessDrive(from, to);
   if (minutes > longest) return unknown;
-  const miles = (meters.get(key) ?? far) / MILE;
-  return { minutes, guess: !drives.has(key), miles };
+  const far = farBetween(from, to, mode, meters.get(key));
+  return { minutes, guess: !drives.has(key), far };
 }
 
 function wayBackTo(
@@ -194,6 +200,24 @@ export function wayToBed(
   return end && last ? wayBackTo(end, last, ground, known) : null;
 }
 
+/**
+ * The way from one plan to another, for somebody who asks: "How far is the
+ * rink from the lodge?" Null unless both are on the map, at different places.
+ */
+export function wayBetween(
+  from: Activity,
+  to: Activity,
+  ground: Ground,
+  known: Known,
+): Pick<Way, "mode" | "minutes" | "guess" | "far"> | null {
+  const start = endOf(from, ground).point;
+  const end =
+    to.lat === null || to.lon === null ? null : { lat: to.lat, lon: to.lon };
+  if (!start || !end || pointKey(start) === pointKey(end)) return null;
+  const mode = reachedBy(to, known.tripMode);
+  return { mode, ...between(start, end, mode, LONGEST_HOME, known) };
+}
+
 /** Where a day starts and ends, and the ways between that and its plans. */
 export function dayEnds(ground: Ground, day: string, known: Known): DayEnds {
   const { start, end } = basesOn(ground, day);
@@ -229,6 +253,9 @@ export function wayBack(
     .find((later) => !ground.apart?.(plan, later));
   if (next && isReturn(next)) return null;
   const to = backFrom(ground, plan);
+  // On the day they leave for good no ride leads back to where they slept.
+  const leaves = !sleepsIn(staysIn(ground.plans), plan.day);
+  if (to?.kind === "stay" && leaves && plan.category === "travel") return null;
   return to && wayBackTo(to, plan, ground, known);
 }
 

@@ -103,15 +103,6 @@ export type Guide = {
   steps: Step[];
 };
 
-/** The question asked once on a device, when the trip has its first plan. */
-export const WELCOME = {
-  title: "Want a quick tour?",
-  accept: "Show me",
-  decline: "Not now",
-  /** Said for a moment after no, so it still teaches where Help is. */
-  declined: "You’ll find it under Help and how-tos",
-};
-
 /** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
 export const TOUR: Guide = {
   id: "tour",
@@ -430,7 +421,7 @@ export const HOW_TOS: Guide[] = [
   {
     id: "getting-around",
     title: "Say how you get around",
-    summary: "By car, shuttle, train or on foot",
+    summary: "By car, shuttle, train or on foot, and how far it is",
     group: "trip",
     steps: [
       {
@@ -443,6 +434,11 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "One plan is different?",
         body: "Tap it, then Edit, then Add, then Getting there. There you can also say how long it takes and when to leave.",
+      },
+      {
+        area: "plan",
+        title: "How far is it?",
+        body: "A day says it between two plans, and a plan you tap says it beside Directions. Both need a place. “About” means it’s worked out from the map.",
       },
     ],
   },
@@ -518,7 +514,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-zoom",
         area: "path",
-        title: "Come closer with the plus",
+        title: "Tap a day’s sign, or the plus",
         body: "Each day is a scene of its own. Swipe sideways for the next one, or tap its name at the top.",
       },
       {
@@ -637,7 +633,7 @@ export const HOW_TOS: Guide[] = [
         target: "booking-paste",
         area: "bookings",
         title: "Paste a confirmation for a new one",
-        body: "It turns into a ticket. For a plan that’s already here, tap it, type its number and tap It’s booked.",
+        body: "It turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },

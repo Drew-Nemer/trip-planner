@@ -22,7 +22,7 @@ export type Start = {
   gap?: Gap;
   /** The kind of plan it will be, unless the words say another. */
   kind?: Kind;
-  /** For nights without a bed: the day they end. Then it is a booked stay. */
+  /** For nights without a bed: the day they end. Then it is a stay. */
   stayUntil?: string;
   /** Pastes what was copied as it opens, for a button that says so. */
   paste?: true;

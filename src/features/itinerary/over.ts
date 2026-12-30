@@ -29,7 +29,8 @@ export function overAt(plan: Timed, plans: Timed[]): Stamp | null {
     const day = end < start ? addDays(plan.day, 1) : plan.day;
     return `${day}T${end.slice(0, 5)}`;
   }
-  if (!start) return `${plan.day}T${DAY_ENDS}`;
+  // A coach that only says when it gets in is over by then.
+  if (!start) return `${plan.day}T${end?.slice(0, 5) ?? DAY_ENDS}`;
   const next = plans
     .filter(
       (other) =>

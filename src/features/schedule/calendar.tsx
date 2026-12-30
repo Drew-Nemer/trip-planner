@@ -48,7 +48,13 @@ import type { CalendarDay, CalendarPlace, CalendarPlan } from "./calendar-plan";
 import { Columns, type ColumnsHandle, mostAcross } from "./columns";
 import { clockWithHalf } from "./hours";
 import { isUrgentOn } from "./missing";
-import { isSameSlot, type Move, slotAt, withMoves } from "./moving";
+import {
+  isSameSlot,
+  type Landing,
+  type Move,
+  slotAt,
+  withMoves,
+} from "./moving";
 import { Rows } from "./rows-view";
 import { ShowAdded } from "./show-added";
 import { useIsPhone, useWindowSize } from "./use-screen";
@@ -197,9 +203,9 @@ export function Calendar({
   }, [savedDays, view.span, span, trip.id]);
 
   const notice = useRef<number>(undefined);
-  const move = (plan: CalendarPlan, day: string, at: number) => {
+  const move = (plan: CalendarPlan, { day, start }: Landing) => {
     const from = plan.slot;
-    const to = slotAt(plan, day, at);
+    const to = slotAt(plan, day, start);
     if (isSameSlot(from, to)) return;
     // The Undo of the move before this one would come too late now.
     dismissToast(notice.current ?? 0);
@@ -236,9 +242,12 @@ export function Calendar({
         toast(`${plan.short} was moved by someone else in the meantime`);
         return;
       }
-      const when = clockWithHalf(toMinutes(to.start_time ?? "0:0"));
-      const where = day === from.day ? "" : `${formatWeekday(day)}, `;
-      notice.current = toast(`${plan.short} moved to ${where}${when}`, {
+      const where = [
+        day !== from.day && formatWeekday(day),
+        to.start_time && clockWithHalf(toMinutes(to.start_time)),
+      ];
+      const words = where.filter(Boolean).join(", ");
+      notice.current = toast(`${plan.short} moved to ${words}`, {
         action: { label: "Undo", onClick: undo },
       });
     });

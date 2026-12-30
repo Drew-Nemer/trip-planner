@@ -23,7 +23,8 @@ const PACKING = new RegExp(
   "i",
 );
 
-const HOTEL =
+/** What a place to sleep is called when it has no name. */
+export const HOTEL =
   "(?:hotel|lodge|inn|resort|cabin|motel|hostel|airbnb|room|house|condo|chalet|cottage)";
 const ANY_STAY = new RegExp(`^(?:(?:the|our|my) )?${HOTEL}$`, "i");
 const LEAVES_STAY = /^check(?:ing)?[\s-]*out(?:\s+(?:of|from|at)\s+(.+))?$/i;
@@ -112,17 +113,24 @@ export function lookedAt(said: string): string | null {
 const EATS =
   /^(?:(?:go(?:ing)?|let's) )?(?:eat(?:ing)?(?: out)?|(?:get|grab|have)(?:ting|bing|ing)? (?:a bite|(?:some )?food|something|a meal)(?: to eat)?) (at|in) (.+)$/i;
 
-/** "Eat at The Barn" is the meal of its hour, and "Meal" while it has none. */
+/** "A table for two at The Barn". A pool table is another thing. */
+const TABLE = /^(?:an? |the |our )?table(?: for \S+)? (at|in) (.+)$/i;
+
+/** What is eaten at an hour, where the hour alone says it. */
+export function mealAt(minutes: number | null): string | null {
+  if (minutes === null) return null;
+  if (minutes < 11 * 60) return "Breakfast";
+  if (minutes < 15 * 60) return "Lunch";
+  return minutes < 17 * 60 ? null : "Dinner";
+}
+
+/**
+ * "Eat at The Barn" is the meal of its hour, and "Meal" while it has none.
+ * "A table at The Barn" says as much.
+ */
 export function eatenAt(said: string, minutes: number | null): string | null {
+  const [, on, there] = said.match(TABLE) ?? [];
+  if (there) return `${mealAt(minutes) ?? "Table"} ${on} ${there}`;
   const [, at, where] = said.match(EATS) ?? [];
-  if (!where) return null;
-  const meal =
-    minutes === null || (minutes >= 15 * 60 && minutes < 17 * 60)
-      ? "Meal"
-      : minutes < 11 * 60
-        ? "Breakfast"
-        : minutes < 15 * 60
-          ? "Lunch"
-          : "Dinner";
-  return `${meal} ${at} ${where}`;
+  return where ? `${mealAt(minutes) ?? "Meal"} ${at} ${where}` : null;
 }

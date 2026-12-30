@@ -57,6 +57,19 @@ describe("whatFor", () => {
   ])("%s reads %s", (title, said) => {
     expect(whatFor(plan(title))).toBe(said);
   });
+
+  it.each([
+    ["Coach arrives in Dorset", "for the coach to Dorset"],
+    [
+      "Coach from Boston arrives in Dorset",
+      "for the coach from Boston to Dorset",
+    ],
+    ["Flight arrival", "for the flight"],
+    ["Coach to Dorset", "for the coach to Dorset"],
+    ["Arrive in Dorset", "to arrive in Dorset"],
+  ])("the journey %s reads %s", (title, said) => {
+    expect(whatFor({ title, category: "travel" })).toBe(said);
+  });
 });
 
 describe("titles", () => {
@@ -182,6 +195,16 @@ describe("eveningWords", () => {
       }),
     ).toEqual({
       title: "Tomorrow: arrive in Burlington at 2:40 PM",
+      body: "Check tonight when you have to set off.",
+    });
+    const coach = { category: "travel" as const, start_time: "14:40" };
+    expect(evening({ ...coach, title: "Coach arrives in Dorset" })).toEqual({
+      title: "Tomorrow: coach arrives in Dorset at 2:40 PM",
+      body: "Check tonight when you have to set off.",
+    });
+    const ends = { start_time: null, end_time: "14:40" };
+    expect(evening({ ...coach, ...ends, title: "Coach to Dorset" })).toEqual({
+      title: "Tomorrow: coach to Dorset, arrives 2:40 PM",
       body: "Check tonight when you have to set off.",
     });
   });

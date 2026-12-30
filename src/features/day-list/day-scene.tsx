@@ -2,12 +2,18 @@ import type { ReactNode } from "react";
 import type { ToPack } from "@/features/board/stops";
 import {
   type ItineraryDay,
+  standsAt,
   stayPhrase,
   stayWord,
 } from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
-import type { GoersOf } from "@/features/itinerary/goers";
-import { isMoment, isReturn, isWayBack } from "@/features/itinerary/kinds";
+import { apart, type GoersOf } from "@/features/itinerary/goers";
+import {
+  isMoment,
+  isReturn,
+  isTimeIn,
+  isWayBack,
+} from "@/features/itinerary/kinds";
 import { looseEnd, partOfDay } from "@/features/itinerary/loose-time";
 import { overAt } from "@/features/itinerary/over";
 import { type Show, shows } from "@/features/itinerary/show";
@@ -18,6 +24,7 @@ import { OBJECTS } from "@/features/pictures/set";
 import { planObject } from "@/features/plan-panel/track";
 import type { Night } from "@/features/sky/nights";
 import type { SunTimes } from "@/features/sky/sun";
+import { farWords } from "@/features/travel/far";
 import { journeyWords, type PlanTiming } from "@/features/travel/timing";
 import type { DayEnds } from "@/features/travel/ways";
 import type { Stamp } from "@/lib/clock";
@@ -93,10 +100,12 @@ function comesBefore(
   planBefore: Activity | undefined,
 ): boolean {
   const after = (other: Activity | undefined) => {
-    if (!stay.end_time || !other?.start_time) return false;
-    return other.category === "travel"
-      ? other.start_time < stay.end_time
-      : other.start_time <= stay.end_time;
+    const at = other ? standsAt(other) : null;
+    if (!stay.end_time || !other || at === null) return false;
+    const out = toMinutes(stay.end_time);
+    // One for "the morning" has no real time to go first with.
+    const goesFirst = other.start_time && other.category !== "travel";
+    return goesFirst ? at <= out : at < out;
   };
   return !after(plan) && (planBefore === undefined || after(planBefore));
 }
@@ -188,6 +197,22 @@ export function buildRows(
   /** "the lodge" or "home", when that is what they leave for a plan. */
   const baseIn = ({ from }: PlanTiming): string | null =>
     from === "home" ? from : facts.stays.includes(from) ? stayWord(from) : null;
+  /** " from the rink", unless that is the plan they are at right before. */
+  const measuredFrom = (
+    activity: Activity,
+    { from, fromId }: PlanTiming,
+  ): string => {
+    const goers = facts.goersOf(activity);
+    const before = happening
+      .slice(0, happening.indexOf(activity))
+      .findLast(
+        (other) =>
+          !isTimeIn(other) &&
+          other.status !== "skipped" &&
+          !apart(facts.goersOf(other), goers),
+      );
+    return before?.id === fromId ? "" : ` from ${from}`;
+  };
   // The line about leaving home is also the way to the bags.
   let leftHome = false;
 
@@ -263,7 +288,9 @@ export function buildRows(
     const line = (kind: string, clock: string | null, node: ReactNode) => {
       const key = `${kind}-${activity.id}`;
       const at = clock ? toMinutes(clock) : null;
-      const row = { key, type: "line" as const, at };
+      // With no time to leave by, it goes where its plan goes.
+      const stands = standsAt(activity);
+      const row = { key, type: "line" as const, at, stands };
       const shared = beside
         ? rows.findIndex((other) => other.key === `plan-${beside.id}`)
         : -1;
@@ -302,6 +329,7 @@ export function buildRows(
       if (packs) leftHome = true;
       // Said when they get there late, which is let off or called fine.
       const there = leaveAt ? toMinutes(leaveAt) + timing.travelMinutes : null;
+      const far = farWords(timing.far);
       line(
         "leave",
         leaveAt,
@@ -336,6 +364,12 @@ export function buildRows(
               </span>
             </>
           )}
+          {far && (
+            <Far>
+              {far}
+              {leaveAt && !base && measuredFrom(activity, timing)}
+            </Far>
+          )}
           {named("to")}
         </SkyLine>,
       );
@@ -345,9 +379,10 @@ export function buildRows(
   function addPlan(activity: Activity, other?: Activity) {
     const maybe = activity.status === "idea";
     const at = activity.start_time ? toMinutes(activity.start_time) : null;
+    const stands = maybe ? null : standsAt(activity);
     if (isMoment(activity) && !maybe) {
       const key = `plan-${activity.id}`;
-      add({ key, type: "line", at }, <Moment plan={activity} />);
+      add({ key, type: "line", at, stands }, <Moment plan={activity} />);
       return;
     }
     if (isWayBack(activity)) {
@@ -358,6 +393,7 @@ export function buildRows(
           key,
           type: "line",
           at: timing?.leaveBy ? toMinutes(timing.leaveBy) : at,
+          stands,
         },
         <WayBackLine plan={activity} timing={timing} />,
       );
@@ -371,6 +407,7 @@ export function buildRows(
       type: "bar",
       // A maybe takes up no time: it waits at the end of the day.
       at: maybe ? null : at,
+      stands,
       until: ends.reduce(
         (last, end) =>
           last === null || end === null ? null : Math.max(last, end),
@@ -473,6 +510,15 @@ function PackUp() {
   );
 }
 
+/** How far it is, small under the line that says how long it takes. */
+function Far({ children }: { children: ReactNode }) {
+  return (
+    <span className="line-clamp-2 text-[0.8125rem] leading-4 font-semibold">
+      {children}
+    </span>
+  );
+}
+
 /** Going back between two plans: "Back to the lodge, 7 min by taxi". */
 function WayBackLine({
   plan,
@@ -482,6 +528,7 @@ function WayBackLine({
   timing: PlanTiming | undefined;
 }) {
   const skipped = plan.status === "skipped";
+  const far = farWords(timing?.far);
   return (
     <SkyLine
       picture={placeToSleep({ title: plan.title })}
@@ -497,6 +544,7 @@ function WayBackLine({
         >
           {plan.title}
         </Name>
+        {far && <Far>{far}</Far>}
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>

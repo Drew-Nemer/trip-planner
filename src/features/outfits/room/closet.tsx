@@ -259,7 +259,7 @@ export function Closet() {
         </div>
         {finding && typed.trim() && shown.length === 0 && (
           <div className="absolute inset-x-5 top-[14%] grid justify-items-center text-center font-semibold">
-            Not in her closet yet. Enter adds it and puts it on.
+            Not in the closet yet. Enter adds it and puts it on.
             <TypedPieces typed={typed} />
           </div>
         )}
@@ -267,9 +267,9 @@ export function Closet() {
           <div className="absolute inset-x-10 top-[33%] text-center font-semibold">
             {inside.length === 0 && room.closet.length > 0 ? (
               onlyWorn ? (
-                "She has nothing on yet."
+                "Nothing on yet."
               ) : (
-                "Everything is on her."
+                "Everything is on already."
               )
             ) : (
               <AddFirst slot={kind ?? room.slot} />

@@ -14,7 +14,7 @@ import type { CalendarDay, CalendarPlace } from "./calendar-plan";
 import { whenIs } from "./columns";
 import { isDark } from "./hours";
 import { MissingLook, MissingStay } from "./missing";
-import { PlanGoers, PlanMark, sayPlan } from "./plan-block";
+import { PlanGoers, PlanMark } from "./plan-block";
 import {
   isInRow,
   namesOf,
@@ -24,6 +24,7 @@ import {
   signSpot,
   xAt,
 } from "./rows";
+import { sayPlan } from "./say-plan";
 import { useWindowSize } from "./use-screen";
 
 /** The dashed "Plan" of an empty day, on a phone and on a computer. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Plus } from "lucide-react";
+import { ArrowUp, ChevronRight, Plus } from "lucide-react";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -239,9 +239,12 @@ export function TripPath({
   plans,
   timings,
   said,
+  onDay,
 }: {
   /** The day to open on, if someone asked for one. */
   asked: string | undefined;
+  /** For a tap on the sign at the start of a day. */
+  onDay: (day: string) => void;
   /** `plans` are the ones the first of the walkers goes to. */
   trip: DayFacts["trip"] & { id: string };
   plans: DayFacts["plans"];
@@ -1081,9 +1084,17 @@ export function TripPath({
                     ) : (
                       <>
                         <h3 className="font-display text-2xl">
-                          {size.phone
-                            ? formatWeekday(day).slice(0, 3)
-                            : formatWeekday(day)}
+                          <button
+                            type="button"
+                            aria-label={`Open ${formatWeekday(day)}, ${formatMonthDay(day)}`}
+                            className={styles.toDay}
+                            onClick={() => onDay(day)}
+                          >
+                            {size.phone
+                              ? formatWeekday(day).slice(0, 3)
+                              : formatWeekday(day)}
+                            <ChevronRight aria-hidden />
+                          </button>
                         </h3>
                         <p data-today={today ? "" : undefined}>
                           {today ? "Today" : formatMonthDay(day)}
@@ -1317,9 +1328,7 @@ export function TripPath({
               )
             }
             onPick={(id) => {
-              const index = stops.findIndex((stop) => stop.id === id);
-              if (index === here) visit(index);
-              else goTo(index);
+              visit(stops.findIndex((stop) => stop.id === id));
             }}
             days={days.map(({ day, stops: onDay }) => ({
               day,

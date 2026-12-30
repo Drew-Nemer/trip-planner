@@ -14,6 +14,8 @@ export type Ask =
   | { ask: "booked"; what: string }
   /** When to set off: for this, on this day, out of this place, or next. */
   | { ask: "leave"; what?: string; day?: string; from?: string }
+  /** How far it is, or how long it takes: from there, or from the plan before. */
+  | { ask: "far"; to: string; from?: string }
   | { ask: "worn"; what?: string }
   /** Everything on a day, "Saturday" or "tomorrow night". */
   | { ask: "day"; day: string }
@@ -29,6 +31,18 @@ const DAY =
   "((?:on |for |this |next )*(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b.*)";
 const GOING_ON =
   "(?:the plans?|our plans?|my plans?|on|doing|planned|happening|going on|up|there|anything|something|have|got)";
+
+const HOW_FAR =
+  "how (?:far(?: away)?|long|many (?:miles|minutes|hours))(?: of a (?:drive|walk|ride|way))?";
+const GET = "(?: to (?:get|go|drive|walk|travel|ride))?";
+/** "How far is it", "how long does it take us to drive". */
+const IS_IT = `${HOW_FAR}(?:${IS} it|(?: does| will| would) it (?:take|be)(?: us| me)?| do ${WE} (?:have|need))${GET}`;
+/** "How long does it take to get ready" goes nowhere. */
+const TO =
+  "to (?!(?:be|change|check|clean|do|dress|eat|finish|get|go|have|make|pack|set|shower|ski|unpack|wash)\\b)";
+const THE_WAY = "(?:drive|walk|ride|way|trip|distance)";
+const far = (to?: string, from?: string): Ask | null =>
+  to ? { ask: "far", to, ...(from && { from }) } : null;
 
 const asks = (words: string) => new RegExp(`^(?:${words})${YET}$`, "i");
 
@@ -89,6 +103,27 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
       ...(day && { day }),
       ...(from && { from }),
     }),
+  ],
+
+  // How far it is.
+  [
+    asks(
+      `(?:${IS_IT}|(?:how (?:long|far)|what)${IS} the ${THE_WAY}) (?:from (.+?) to|between (.+?) and) (.+?)`,
+    ),
+    (from, other, to) => far(to, from ?? other),
+  ],
+  [asks(`how far apart${IS} (.+?) and (.+?)`), (from, to) => far(to, from)],
+  [
+    asks(
+      `(?:${IS_IT}|how (?:long|far)${IS} the ${THE_WAY}) ${TO}(.+?)(?: from (.+?))?`,
+    ),
+    far,
+  ],
+  [
+    asks(
+      `how far(?: away)?${IS} (?!(?:it|the ${THE_WAY})\\b)(.+?)(?: away)?(?: (?:from|to) (.+?))?`,
+    ),
+    far,
   ],
 
   // What is worn.

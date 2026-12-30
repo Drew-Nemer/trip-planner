@@ -10,7 +10,15 @@ import type { Stamp } from "@/lib/clock";
  */
 
 /** Times are minutes after midnight, on the day itself. */
-type Base = { key: string; at: number | null };
+type Base = {
+  key: string;
+  at: number | null;
+  /**
+   * Where a row with no time belongs in the day, for a plan that is only for
+   * "the morning". It sorts and is never shown.
+   */
+  stands?: number | null;
+};
 
 /** What a bar needs to know of its plan, by itself or beside another. */
 export type Bar = {
@@ -196,16 +204,20 @@ function split(
   ];
 }
 
+const standOf = (row: SceneRow): number | null =>
+  row.at ?? ("stands" in row ? (row.stands ?? null) : null);
+
 /** Where something at this time goes: before the first later row. */
 function placeAt(rows: SceneRow[], at: number): number {
   let latest = Number.NEGATIVE_INFINITY;
   for (const [index, row] of rows.entries()) {
-    if (row.at === null) continue;
-    latest = Math.max(latest, row.at);
+    const stands = standOf(row);
+    if (stands === null) continue;
+    latest = Math.max(latest, stands);
     if (latest > at) return index;
   }
-  // After the last timed row, but above the plans that have no time.
-  return rows.findLastIndex((row) => row.at !== null) + 1;
+  // After the last row with a place, but above the plans for any time at all.
+  return rows.findLastIndex((row) => standOf(row) !== null) + 1;
 }
 
 /** Whether a time comes before something already in the day. */

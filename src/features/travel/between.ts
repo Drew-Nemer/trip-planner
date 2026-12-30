@@ -7,11 +7,12 @@
 import { isTimeIn } from "@/features/itinerary/kinds";
 import { toMinutes } from "@/features/itinerary/slots";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { guessWalk, kilometres, type Point } from "./distance";
+import { DETOUR, guessWalk, kilometres, type Point } from "./distance";
 import { TRAVEL_MODES } from "./modes";
-import { legKey, type PlanTiming, pointKey } from "./timing";
+import { departsBy } from "./spare";
+import { isTheJourney, legKey, type PlanTiming, pointKey } from "./timing";
 
-export { kilometres, type Point };
+export { DETOUR, kilometres, type Point };
 
 export type Journey = {
   minutes: number;
@@ -29,8 +30,6 @@ export type Roads = {
   tripMode: TravelMode;
 };
 
-/** Roads are longer than the straight line between two places. */
-export const DETOUR = 1.4;
 /** The same limit the leave-by times use for a drive within a day. */
 const LONGEST_DRIVE = 240;
 
@@ -56,15 +55,18 @@ export function aboutMiles(km: number): string {
 
 /**
  * The journey from one plan to another, or null when nothing can be said. A
- * drive that is a plan of its own is the journey, so nothing is added on top
- * of it. Where a train or a flight leaves from is not known either: its
- * address may be either end, so only a locked time counts there.
+ * drive that is a plan of its own is the journey, so nothing is added on the
+ * way to it. It ends at its place, so the next journey starts there. Where a
+ * train or a flight gets in is not known: its address may be either end, so
+ * only a locked time counts there.
  */
 export function journeyBetween(
   from: Activity,
   to: Activity,
   { drives, timings, tripMode }: Roads,
 ): Journey | null {
+  // How long the drive itself takes, not how long it takes to get to it.
+  if (isTheJourney(to) && !to.leave_at) return null;
   if (to.travel_minutes !== null) {
     return { minutes: to.travel_minutes, guess: false, locked: true };
   }
@@ -72,7 +74,7 @@ export function journeyBetween(
     const minutes = toMinutes(to.start_time) - toMinutes(to.leave_at);
     if (minutes >= 0) return { minutes, guess: false, locked: true };
   }
-  if (from.category === "travel" || to.category === "travel") return null;
+  if (to.category === "travel" || departsBy(from)) return null;
 
   const a = pointOf(from);
   const b = pointOf(to);
