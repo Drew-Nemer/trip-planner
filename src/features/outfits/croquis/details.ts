@@ -48,8 +48,8 @@ export type Detail = {
 
 /**
  * What a person changed, by detail: `{ neck: "v", color: "#232f4c" }`. When
- * they gave it a name no picture can be drawn from, such as "Nana's", `as` is
- * the name it had before: `{ as: "White beanie" }`.
+ * they gave it a name that doesn't say what it is, such as "The fluffy one",
+ * `is` says it instead: `{ is: "White faux fur coat" }`.
  */
 export type Changes = Record<string, string>;
 
@@ -658,7 +658,7 @@ export function readChanges(value: unknown): Changes | null {
   const entries = Object.entries(value).filter(
     (entry): entry is [string, string] =>
       typeof entry[1] === "string" &&
-      entry[1].length <= (entry[0] === "as" ? 120 : 24),
+      entry[1].length <= (entry[0] === "is" ? 120 : 24),
   );
   if (entries.length === 0) return null;
   const changes: Changes = Object.fromEntries(entries.slice(0, 24));
@@ -667,6 +667,10 @@ export function readChanges(value: unknown): Changes | null {
     changes.closure = changes.buttons === "yes" ? "buttons" : "none";
   return changes;
 }
+
+/** What a thing is, whatever someone calls it: "The fluffy one" is a coat. */
+export const plainName = (thing: { name: string; look?: unknown }): string =>
+  readChanges(thing.look)?.is ?? thing.name;
 
 /**
  * How to draw a piece: its name read for cut, colour, pattern and material,
@@ -678,10 +682,10 @@ export function lookWith(
   changes?: unknown,
 ): Look | null {
   const changed = readChanges(changes);
-  const read = lookFor(name, slot);
-  if (read) return withChanges(read, changed);
-  const before = changed?.as ? lookFor(changed.as, slot) : null;
-  return before && { ...withChanges(before, changed), name, as: changed?.as };
+  const read = lookFor(changed?.is ?? name, slot);
+  if (!read || !changed) return read;
+  const look = withChanges(read, changed);
+  return changed.is ? { ...look, name, is: changed.is } : look;
 }
 
 /** One line that says what was understood: "Black · cable knit · turtleneck". */

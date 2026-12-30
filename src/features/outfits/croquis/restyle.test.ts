@@ -40,7 +40,7 @@ describe("calledNow", () => {
   const drawn = (piece: { name: string; look: unknown }, slot: CroquisSlot) => {
     const {
       name: _,
-      as: __,
+      is: __,
       ...rest
     } = lookWith(piece.name, slot, piece.look) as Look;
     return rest;
@@ -62,6 +62,38 @@ describe("calledNow", () => {
     expect(drawn(piece, slot)).toEqual(drawn({ name: was, look: null }, slot));
   });
 
+  it.each([
+    ["White faux fur coat", "layer", "The fluffy one"],
+    ["White faux fur coat", "layer", "My teddy"],
+    ["Green parka", "layer", "Big puffy"],
+    ["Black jeans", "bottom", "Fashion Nova"],
+    ["Denim jacket", "layer", "Levi’s"],
+    ["Red sequin mini dress", "dress", "Midnight"],
+    ["Red cowboy boots", "shoes", "Dancing shoes"],
+    ["Strappy gold heels", "shoes", "Lucky heels"],
+  ] as const)("writes down that the %s (%s) is one, called %s", (was, slot, name) => {
+    const before = { name: was, slot, look: null };
+    const called = calledNow(before, name);
+    expect(called).toEqual({ name, look: { is: was } });
+    expect(drawn(called, slot)).toEqual(drawn(before, slot));
+    // Another such name keeps it, and the old name needs nothing written down.
+    const again = calledNow({ ...called, slot }, "That one");
+    expect(again.look).toEqual({ is: was });
+    expect(calledNow({ ...again, slot }, was)).toEqual({
+      name: was,
+      look: null,
+    });
+  });
+
+  it("keeps what only the old name said of a piece of the same kind", () => {
+    expect(
+      calledNow(
+        { name: "Black turtleneck", slot: "top", look: null },
+        "Lucky sweater",
+      ).look,
+    ).toMatchObject({ neck: "turtle", color: black });
+  });
+
   it("draws what the new name says and the old one didn’t", () => {
     const dress = { name: "Black dress", slot: "dress", look: null } as const;
     expect(calledNow(dress, "Green dress")).toEqual({
@@ -73,6 +105,9 @@ describe("calledNow", () => {
       look: null,
     });
     expect(
+      calledNow({ ...dress, name: "Black jumpsuit" }, "Black dress"),
+    ).toEqual({ name: "Black dress", look: null });
+    expect(
       lookWith("Velvet dress", "dress", calledNow(dress, "Velvet dress").look),
     ).toMatchObject({ color: black, material: "velvet" });
   });
@@ -81,6 +116,26 @@ describe("calledNow", () => {
     const look = { color: "#2030a0" };
     const piece = { name: "Blue dress", slot: "dress", look } as const;
     expect(calledNow(piece, "My blue dress").look).toEqual(look);
+  });
+
+  it("is the color of “The black one”", () => {
+    const coat = { name: "White coat", slot: "layer", look: null } as const;
+    expect(calledNow(coat, "The black one")).toEqual({
+      name: "The black one",
+      look: { is: "Black coat" },
+    });
+  });
+
+  it.each([
+    ["White coat", "layer", "Black dress"],
+    ["White beanie", "accessory", "Red scarf"],
+    ["Black crossbody bag", "bag", "Brown tote"],
+  ] as const)("reads the %s (%s) anew as %s", (was, slot, name) => {
+    const look = { color: "#2030a0" };
+    expect(calledNow({ name: was, slot, look }, name)).toEqual({
+      name,
+      look: null,
+    });
   });
 
   it("leaves a typed name alone when the color changes afterwards", () => {
@@ -96,6 +151,21 @@ describe("calledNow", () => {
         color: "#bf2b2b",
       });
     }
+  });
+
+  it("goes on saying what it is, in the new color", () => {
+    const slot = "layer" as const;
+    const own = { name: "The white one", slot, look: { is: "White coat" } };
+    const look = lookWith(own.name, slot, own.look) as Look;
+    expect(restyled(withDetail(look, slot, "color", "#bf2b2b"), slot)).toEqual({
+      name: "The red one",
+      look: { is: "Red coat" },
+    });
+    // Said in words as well: "make the fluffy one black".
+    expect(styledAs({ ...own, name: "The fluffy one" }, "black")).toEqual({
+      name: "The fluffy one",
+      look: { is: "Black coat" },
+    });
   });
 
   it("changes only the color word of a typed name that has one", () => {
@@ -119,9 +189,23 @@ describe("calledNow", () => {
     ).toEqual({ name: "Nana’s green beanie", look: null });
   });
 
-  it("keeps the name of something that has no picture", () => {
-    expect(
-      calledNow({ name: "Fan", slot: "extra", look: null }, " Paper fan "),
-    ).toEqual({ name: "Paper fan", look: null });
+  it("says what a thing without a picture is, when its name doesn’t", () => {
+    const was = (name: string, slot: CroquisSlot = "extra") => ({
+      name,
+      slot,
+      look: null,
+    });
+    expect(calledNow(was("Fan"), " Paper fan ")).toEqual({
+      name: "Paper fan",
+      look: null,
+    });
+    expect(calledNow(was("Phone charger"), "The brick")).toEqual({
+      name: "The brick",
+      look: { is: "Phone charger" },
+    });
+    expect(calledNow(was("Phone charger"), "Hair dryer").look).toBeNull();
+    expect(calledNow(was("Red lipstick", "beauty"), "My usual").look).toEqual({
+      is: "Red lipstick",
+    });
   });
 });
