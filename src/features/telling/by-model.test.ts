@@ -293,6 +293,24 @@ describe("what a model reads", () => {
   });
 });
 
+describe("a coach of which only the arrival is said", () => {
+  it("never leaves at that hour, whichever way the model hands it over", async () => {
+    const said = "coach arrives saturday at 3:25pm";
+    for (const over of [
+      { what: "Coach", note: "Arrives at 3:25 PM" },
+      { what: "Coach to arrivals", startsAt: "15:25" },
+      { what: "Coach", endsAt: "15:25" },
+    ]) {
+      expect(
+        await rowsFor(
+          said,
+          item(said, { do: "plan", day: "2027-03-06", ...over }),
+        ),
+      ).toEqual(["Coach, Sat, Mar 6, Afternoon (Arrives at 3:25 PM)"]);
+    }
+  });
+});
+
 describe("asking a model", () => {
   it("goes only to who keeps and learns nothing, is paid for already, and gets no more than it needs", async () => {
     const model = answering({ items: [] });

@@ -20,6 +20,7 @@ import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
 import { asAllPacked, withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
+import { withItsArrival } from "./gets-in";
 import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
@@ -285,7 +286,7 @@ function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
   ) {
     return { ...read, what: `Table at ${what}` };
   }
-  return read.do === "plan" ? withItsHour(read) : read;
+  return read.do === "plan" ? withItsHour(withItsArrival(read, said)) : read;
 }
 
 const HOUR_SAID =

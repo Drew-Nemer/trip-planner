@@ -9,6 +9,7 @@ import {
 import { type Glue, glueFor } from "@/features/itinerary/glue";
 import { apart, type GoersOf } from "@/features/itinerary/goers";
 import {
+  isGettingReady,
   isMoment,
   isReturn,
   isTimeIn,
@@ -183,6 +184,7 @@ export function buildRows(
         key,
         type: "line",
         at: stay.end_time ? toMinutes(stay.end_time) : null,
+        isPlan: true,
         addsTimeTo: stay.end_time ? undefined : stay.id,
       },
       <SkyLine
@@ -387,7 +389,11 @@ export function buildRows(
     const stands = maybe ? null : standsAt(activity);
     if (isMoment(activity) && !maybe) {
       const key = `plan-${activity.id}`;
-      add({ key, type: "line", at, stands }, <Moment plan={activity} />);
+      const isPlan = !isGettingReady(activity);
+      add(
+        { key, type: "line", at, stands, isPlan },
+        <Moment plan={activity} isPlan={isPlan} />,
+      );
       return;
     }
     if (isWayBack(activity)) {
@@ -560,7 +566,14 @@ function WayBackLine({
 }
 
 /** A plan that is a point in the day: getting up, checking in. */
-function Moment({ plan }: { plan: Activity }) {
+function Moment({
+  plan,
+  isPlan,
+}: {
+  plan: Activity;
+  /** False for getting ready, which looks the same as when the app adds it. */
+  isPlan: boolean;
+}) {
   const skipped = plan.status === "skipped";
   const checkIn = plan.category === "lodging";
   return (
@@ -568,7 +581,7 @@ function Moment({ plan }: { plan: Activity }) {
       // The place itself, with its photo, is at the end of the day.
       picture={checkIn ? key : planObject(plan)}
       own={!checkIn}
-      isPlan
+      isPlan={isPlan}
       opens={plan.id}
       tour="plan-move"
       aside={

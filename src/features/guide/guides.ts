@@ -952,7 +952,7 @@ export const HOW_TOS: Guide[] = [
     id: "swipe-to-pack",
     title: "Tap or slide to pack",
     summary: "Into the bag, and out again",
-    also: "packing check tick off unpack take out undo mark done",
+    also: "packing check tick off unpack take out undo mark done edit rename delete item",
     group: "packing",
     steps: [
       {
@@ -969,7 +969,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap Edit to change it",
-        body: "It stands beside Undo after a tap, for its name, bag or outfit. Resting your finger on the thing, or a right-click, opens the same.",
+        body: "It stands beside Undo after a tap. Change its name or its bag there, or delete it. Resting your finger on the thing, or a right-click, opens the same.",
       },
     ],
   },

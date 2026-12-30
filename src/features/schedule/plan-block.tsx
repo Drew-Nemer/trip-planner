@@ -12,7 +12,14 @@ import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import { cn } from "@/lib/utils";
 import styles from "./calendar.module.css";
 import type { CalendarPlan } from "./calendar-plan";
-import { clockWays, fitHalf, fitMoment, fitPlan } from "./fitting";
+import {
+  clockWays,
+  cutWords,
+  fitHalf,
+  fitMoment,
+  fitPlan,
+  partWays,
+} from "./fitting";
 import { isEvening } from "./hours";
 import { MissingLook } from "./missing";
 import { isAnyTime, type PlacedLine, type PlacedPlan } from "./placing";
@@ -50,7 +57,7 @@ const SIZES = {
 /** Only one person fits in a column narrower than this. */
 const FOR_TWO = 84;
 /** In a plan narrower than this the name needs its edges too. */
-const NARROW = { below: 90, pad: 3 };
+const NARROW = { below: 90, pad: 2 };
 /** Lines that would touch the edges of a low plan stand closer together. */
 const FULL = { air: 4, leading: 1.1 };
 
@@ -96,6 +103,10 @@ export function PlanGoers({ plan }: { plan: CalendarPlan }) {
   );
 }
 
+/** When a plan is, as it can be written on it. */
+const waysToSay = ({ start, part, short }: CalendarPlan) =>
+  start === null ? partWays(part, short) : clockWays(start);
+
 /** One plan among the hours, as tall as it lasts, with her in its look. */
 export function PlanBlock({
   placed,
@@ -130,13 +141,12 @@ export function PlanBlock({
   const across = column - sizes.between;
   const width = half === null ? across : across / 2 - 1;
   const pad = half !== null && width < NARROW.below ? NARROW.pad : sizes.pad;
-  const clocks = plan.start === null ? [] : clockWays(plan.start);
+  const clocks = waysToSay(plan);
   const fitted =
     half === null
       ? fitPlan(plan.short, {
           width: width - 2 * pad,
           lead: faces < people.length ? 8 + faces * 12 : 0,
-          part: plan.start === null ? plan.part : null,
           ...{ height, figures, isShaded, clocks, sizes },
         })
       : fitHalf(plan.short, {
@@ -145,6 +155,7 @@ export function PlanBlock({
           ...{ height, figures, isShaded, clocks, sizes },
         });
   const { name, mark, room, time, hasFigure } = fitted;
+  const over = time?.isAbove ? sizes.time : 0;
   // A finger that carries a plan by its figure loses hold of it when the figure
   // leaves the page, so there it is only out of sight.
   const stands = cn(styles.stands, !hasFigure && "invisible");
@@ -158,8 +169,8 @@ export function PlanBlock({
       data-over={isOver || undefined}
       data-held={isHeld || undefined}
       data-moves={plan.moves || undefined}
-      data-broken={name.isBroken || undefined}
       data-any-time={isAnyTime(plan) || undefined}
+      data-tight={name.isTight || undefined}
       className={styles.plan}
       style={
         {
@@ -169,7 +180,7 @@ export function PlanBlock({
           "--name": `${name.size}px`,
           "--lines": name.lines,
           "--leading":
-            name.height > height - FULL.air ? FULL.leading : undefined,
+            name.height + over > height - FULL.air ? FULL.leading : undefined,
           "--figure":
             half !== null
               ? `${sizes.halfFigure}px`
@@ -199,7 +210,7 @@ export function PlanBlock({
               </>
             )}
             {half === null && <PlanGoers plan={plan} />}
-            {plan.short}
+            {name.isCut ? cutWords(plan.short, name) : plan.short}
           </span>
         </span>
       </OpenPlan>
@@ -234,13 +245,10 @@ export function MomentLine({
   isOver: boolean;
 }) {
   const { room } = isPhone ? SIZES.phone : SIZES.wide;
-  const clock =
-    plan.start === null
-      ? null
-      : fitMoment(plan.short, {
-          width: column - MOMENT_MARK - (isShaded ? room : 0),
-          clocks: clockWays(plan.start),
-        });
+  const clock = fitMoment(plan.short, {
+    width: column - MOMENT_MARK - (isShaded ? room : 0),
+    clocks: waysToSay(plan),
+  });
   return (
     <div
       data-plan={plan.key}
