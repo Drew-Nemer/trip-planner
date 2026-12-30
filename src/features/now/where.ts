@@ -3,6 +3,7 @@ import { isMoment, isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { looseEnd } from "@/features/itinerary/loose-time";
 import type { Said } from "@/features/leaving/steps";
 import { arrivesAt, hourOf } from "@/features/travel/arrival";
+import { rideTimes } from "@/features/travel/rides";
 import {
   isTheJourney,
   ownGetReady,
@@ -39,7 +40,10 @@ export type Step =
 /** Something that is on now. */
 export type On = {
   plan: Activity;
-  /** Its end. Without an end time: two hours on, or when the next plan starts. */
+  /**
+   * Its end. Without an end time: two hours on, or when the next plan starts.
+   * A ride is over when its road is behind them.
+   */
   until: Stamp;
   /** It has no end time, so `until` is a guess. */
   isGuess: boolean;
@@ -189,16 +193,28 @@ export function firstOf(
   return times.find(isPlace) ?? times[0] ?? null;
 }
 
+/** Good enough to know when a ride is over, without looking up its road. */
+const NO_ROADS: ReadonlyMap<string, number> = new Map();
+
+/** How long a ride that is a plan itself takes: as said, or by its distance. */
+const rideOf = (plan: Activity, plans: Activity[]) =>
+  isTheJourney(plan)
+    ? (plan.travel_minutes ?? rideTimes(plans, NO_ROADS).get(plan.id)?.minutes)
+    : undefined;
+
 /** When a plan that has begun is over: as it was given, or as is usual. */
-function endOf({ plan, at }: Ahead, dayTimes: Ahead[]): Omit<On, "plan"> {
+function endOf(
+  { plan, at }: Ahead,
+  dayTimes: Ahead[],
+  plans: Activity[],
+): Omit<On, "plan"> {
   if (plan.end_time) {
     // An end before the start is after midnight.
     const isPastMidnight = plan.end_time < (plan.start_time ?? "");
     const day = isPastMidnight ? addDays(plan.day, 1) : plan.day;
     return { until: stampAt(day, plan.end_time), isGuess: false };
   }
-  const drive = isTheJourney(plan) ? plan.travel_minutes : null;
-  const until = addMinutes(at, drive ?? USUAL_LENGTH);
+  const until = addMinutes(at, rideOf(plan, plans) ?? USUAL_LENGTH);
   const following = dayTimes.find((other) => other.at > at)?.at;
   return {
     until: following && following < until ? following : until,
@@ -308,7 +324,7 @@ export function whereInDay({
         .map((one) => ({
           plan: one.plan,
           at: one.at,
-          ...endOf(one, dayTimes),
+          ...endOf(one, dayTimes, plans),
         })),
     )
     .filter(({ until }) => until > now)
