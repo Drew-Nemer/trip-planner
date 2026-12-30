@@ -4,14 +4,15 @@
 //
 // It also plays a release, for the browser that asks for one with a cookie:
 // `release=1` for the version that is open, then `release=2` and on for each
-// newer one. That has a worker of its own, and files that take a moment.
+// newer one. That has a worker of its own, and files that start at once but
+// take a moment.
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 
 const [port, app, key, cert] = process.argv.slice(2);
 
-/** For how long the files of a newer one don't come. Its worker is quicker. */
+/** How long the files of a newer one take. Its worker is there before that. */
 const FILES_MS = 2500;
 /** When its first file was asked for. */
 const askedAt = new Map();
@@ -45,12 +46,11 @@ https
           }
           // Nobody has the files of a new version yet.
           if (isFile) headers["cache-control"] = "no-store";
-          const send = () => {
-            response.writeHead(answer.statusCode, headers);
-            answer.pipe(response, { end: !isWorker });
-            if (isWorker) answer.on("end", () => response.end(`// ${release}`));
-          };
+          response.writeHead(answer.statusCode, headers);
+          response.flushHeaders();
+          const send = () => answer.pipe(response, { end: !isWorker });
           setTimeout(send, isFile ? filesAt - Date.now() : 0);
+          if (isWorker) answer.on("end", () => response.end(`// ${release}`));
         },
       );
       onward.on("error", () => response.writeHead(502).end());
