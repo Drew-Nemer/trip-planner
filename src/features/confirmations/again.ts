@@ -9,7 +9,12 @@ export type Found = ReadPlan & {
   was?: string;
   /** The name of the plan that was only waiting for it. */
   fills?: string;
+  /** The plan it may be for, which only a person can tell. */
+  maybe?: { id: string; title: string };
 };
+
+/** A booking to save, and the plan somebody said it is for. */
+export type ToSave = ReadPlan & { onto?: string };
 
 /** What tells one booking from another. */
 export type Booking = Pick<
