@@ -6,7 +6,7 @@ import {
   returnsTo,
 } from "@/features/itinerary/kinds";
 import type { Activity, TravelMode } from "@/lib/database.types";
-import { staysIn } from "./base";
+import { overAt, stayAt, staysIn } from "./base";
 import { guessWalk, type Point } from "./distance";
 import { type Far, farBetween, farWords } from "./far";
 import { modeOf, TRAVEL_MODES } from "./modes";
@@ -393,13 +393,7 @@ export function planTimings(
           : null,
       spareMinutes: left !== null && left >= 0 ? left : null,
       departs: departsBy(plan),
-      from: !from
-        ? "where you are"
-        : from.category === "lodging"
-          ? stayName(from.title)
-          : isReturn(from)
-            ? returnsTo(from.title)
-            : from.title,
+      from: from ? nameOf(from, activities) : "where you are",
       fromId: from?.id,
       leaveBy: leave === null ? null : toClock(leave),
       getReadyBy: leave !== null && ready > 0 ? toClock(leave - ready) : null,
@@ -409,6 +403,33 @@ export function planTimings(
     });
   }
   return timings;
+}
+
+/**
+ * What the start of a journey is called. Whatever happens where they are
+ * staying is named by that stay: "from Pine Lodge", and never "from Ride back
+ * to the lodge" or "from Breakfast".
+ */
+function nameOf(from: Pick<Origin, "id" | "title">, plans: Activity[]): string {
+  const plan = plans.find(({ id }) => id === from.id);
+  if (!plan) return from.title;
+  const stays = staysIn(plans);
+  const stay =
+    plan.category === "lodging"
+      ? plan
+      : plan.goes_to === "stay"
+        ? stayAt(stays, plan.day, overAt(plan))
+        : isLocated(plan) &&
+          stays.find(
+            (one) =>
+              one.day <= plan.day &&
+              plan.day <= one.end_day &&
+              isLocated(one) &&
+              pointKey(one) === pointKey(plan),
+          );
+  if (stay) return stayName(stay.title);
+  if (plan.goes_to === "home") return HOME.title;
+  return isReturn(plan) ? returnsTo(plan.title) : plan.title;
 }
 
 /**

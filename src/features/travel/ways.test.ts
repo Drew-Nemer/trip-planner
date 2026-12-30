@@ -250,6 +250,31 @@ describe("back from a plan", () => {
     expect(name([lodge()], at(MON, "13:00"))).toBe("home");
   });
 
+  it("is nowhere after that while nobody knows where home is", () => {
+    const back = (one: Activity) =>
+      backFrom(ground([lodge(), one], { home: null }), one)?.name;
+    expect(back(at(MON, "09:00"))).toBe("Pine Lodge");
+    expect(back(at(MON, "13:00"))).toBeUndefined();
+  });
+
+  it("does not follow the ride home on the last day", () => {
+    const ride = (day: string, fields: Partial<Activity> = {}) =>
+      plan({
+        title: "Coach",
+        category: "travel",
+        travel_mode: "bus",
+        day,
+        place_at: 540,
+        ...PLACES.rink,
+        ...fields,
+      });
+    const way = (one: Activity) =>
+      wayBack(one, ground([lodge(), one], { home: null }), known);
+    expect(way(ride(SAT))?.to.name).toBe("Pine Lodge");
+    expect(way(ride(MON))).toBeNull();
+    expect(way(ride(MON, { end_time: "14:40" }))).toBeNull();
+  });
+
   it("stands after the plan and before what starts as it ends", () => {
     expect(rightAfter(skating())).toBe(19 * 60 + 29);
     expect(rightAfter(at(SAT, "10:00"))).toBe(600);
@@ -319,6 +344,39 @@ describe("what a journey starts from", () => {
         new Map(),
       ).get(out.id),
     ).toMatchObject({ travelMinutes: 9, from: "Pine Lodge" });
+  });
+
+  it("is called by the stay for whatever happens there", () => {
+    const from = (before: Activity) => {
+      const out = skating();
+      return planTimings(
+        [lodge(), before, out],
+        new Map(known.drives),
+        0,
+        new Map(),
+      ).get(out.id)?.from;
+    };
+    const ride = plan({
+      title: "Ride back to the lodge",
+      category: "travel",
+      travel_mode: "drive",
+      start_time: "16:15",
+      ...PLACES.lodge,
+    });
+    expect(from(ride)).toBe("Pine Lodge");
+    expect(
+      from(plan({ title: "Nap", start_time: "16:00", ...PLACES.lodge })),
+    ).toBe("Pine Lodge");
+    expect(
+      from(
+        plan({
+          title: "Nap",
+          start_time: "16:00",
+          goes_to: "stay",
+          ...PLACES.lodge,
+        }),
+      ),
+    ).toBe("Pine Lodge");
   });
 
   it("is never the station a train left from, once it says where it arrives", () => {

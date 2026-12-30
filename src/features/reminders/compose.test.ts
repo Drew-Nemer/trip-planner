@@ -315,7 +315,11 @@ describe("a trip that starts with a drive", () => {
     start_time: "11:30:00",
     day: "2026-12-28",
   });
-  const fromDrive = { from: "Drive to the mountains", travelMinutes: 5 };
+  const fromDrive = {
+    from: "Drive to the mountains",
+    fromId: "drive",
+    travelMinutes: 5,
+  };
   const timings = {
     inn: leaving("14:35", fromDrive),
     lunch: leaving("11:15", fromDrive),

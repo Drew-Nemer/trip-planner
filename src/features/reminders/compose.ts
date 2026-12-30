@@ -128,7 +128,7 @@ export function composeReminders(
         (other) =>
           other.category === "travel" &&
           other.day === plan.day &&
-          other.title === timing?.from &&
+          other.id === timing?.fromId &&
           other.id !== plan.id &&
           !isReturn(other),
       );
