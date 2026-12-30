@@ -506,7 +506,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-zoom",
         area: "path",
-        title: "Come closer with the plus",
+        title: "Tap a day’s sign, or the plus",
         body: "Each day is a scene of its own. Swipe sideways for the next one, or tap its name at the top.",
       },
       {
