@@ -19,14 +19,21 @@ import { roomLeftOn } from "@/features/here/found";
 import { isTimeIn } from "@/features/itinerary/kinds";
 import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import { stampOf } from "@/features/itinerary/over";
-import { idOf, type Question, questionAt } from "@/features/leaving/asking";
+import {
+  idOf,
+  type Question,
+  questionAt,
+  questionsOn,
+} from "@/features/leaving/asking";
 import { type Leaving, leavingAt } from "@/features/leaving/leavings";
 import type { Reached, Said } from "@/features/leaving/steps";
+import { rideWord } from "@/features/leaving/words";
 import type { Where } from "@/features/now/where";
 import { paintFor } from "@/features/outfits/croquis/croquis";
 import { slotByName } from "@/features/outfits/garments";
 import { whatFor } from "@/features/reminders/wording";
 import { pointOf } from "@/features/travel/between";
+import { departsBy } from "@/features/travel/spare";
 import { formatDrive, isTheJourney, origins } from "@/features/travel/timing";
 import type { WeatherSoon } from "@/features/weather/soon";
 import { addMinutes, minutesTo, type Stamp, stampAt } from "@/lib/clock";
@@ -60,7 +67,7 @@ export type NeedAct =
   /** These open something. The card goes once that settles it. */
   | { does: "go"; href: string }
   | { does: "map"; href: string }
-  | { does: "open"; plan: string; view?: "outfits" }
+  | { does: "open"; plan: string; view?: "outfits" | "when" }
   | { does: "check" };
 
 /** One thing that needs her: a card in the pile. */
@@ -346,6 +353,11 @@ function leaving(facts: NeedFacts): Need[] {
   );
   // Nobody looks under the bed from the train.
   if (isOut && isFarFromRoom(facts, day)) return [];
+  // With no time to be out, "Checked out?" was the last word on it.
+  const asked = questionsOn(day, { ...facts, plans: facts.who.plans }).find(
+    ({ step }) => step === "check-out",
+  );
+  if (!by && asked && stampOf(now) >= asked.until) return [];
   const outBy =
     by && `${kind === "start" ? "Leave" : "Out"} by ${formatTime(by)}`;
   return [
@@ -457,6 +469,34 @@ function leave(facts: NeedFacts): Need[] {
             act: { does: "map", href: directionsLink(null, to, timing?.mode) },
           }
         : { button: "Open", act: { does: "open", plan: plan.id } }),
+    },
+  ];
+}
+
+/**
+ * "When does the coach leave?", from the evening before until it gets in, for
+ * as long as only its arrival is known. Nobody can be told when to go, so
+ * this comes before all there is to pack.
+ */
+function whenItLeaves({ who, leavings, said, now }: NeedFacts): Need[] {
+  const { leaving } = leavingAt(leavings, stampOf(now)) ?? {};
+  const { ride, day } = leaving ?? {};
+  const plan = who.plans.find(({ id }) => id === ride?.id);
+  if (!plan || !ride?.arrives || !day || ride.leaveBy) return [];
+  // On board, or there already.
+  if (said.some((one) => one.plan_id === plan.id)) return [];
+  const word = rideWord(plan);
+  const runs = word !== plan.title && departsBy(plan) !== null;
+  return [
+    {
+      id: `when-${plan.id}`,
+      first: true,
+      at: stampAt(day, "00:00"),
+      title: runs ? `When does the ${word} leave?` : "When do you leave?",
+      line: `${runs ? "It arrives" : "You arrive"} at ${formatTime(ride.arrives)}`,
+      picture: { of: "plan", plan },
+      button: "Add time",
+      act: { does: "open", plan: plan.id, view: "when" },
     },
   ];
 }
@@ -615,6 +655,7 @@ const check = ({ checks, now, trip }: NeedFacts): Need[] =>
 /** Two for the same moment keep this order: pack for it, then go there. */
 const KINDS = [
   place,
+  whenItLeaves,
   leaving,
   ask,
   stayNote,

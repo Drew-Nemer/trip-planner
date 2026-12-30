@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ToPack } from "@/features/board/stops";
 import {
   type ItineraryDay,
+  standsAt,
   stayPhrase,
   stayWord,
 } from "@/features/itinerary/days";
@@ -99,10 +100,12 @@ function comesBefore(
   planBefore: Activity | undefined,
 ): boolean {
   const after = (other: Activity | undefined) => {
-    if (!stay.end_time || !other?.start_time) return false;
-    return other.category === "travel"
-      ? other.start_time < stay.end_time
-      : other.start_time <= stay.end_time;
+    const at = other ? standsAt(other) : null;
+    if (!stay.end_time || !other || at === null) return false;
+    const out = toMinutes(stay.end_time);
+    // One for "the morning" has no real time to go first with.
+    const goesFirst = other.start_time && other.category !== "travel";
+    return goesFirst ? at <= out : at < out;
   };
   return !after(plan) && (planBefore === undefined || after(planBefore));
 }
@@ -199,7 +202,10 @@ export function buildRows(
   const baseIn = ({ from }: PlanTiming): string | null =>
     from === "home" ? from : facts.stays.includes(from) ? stayWord(from) : null;
   /** " from the rink", unless that is the plan they are at right before. */
-  const measuredFrom = (activity: Activity, { from }: PlanTiming): string => {
+  const measuredFrom = (
+    activity: Activity,
+    { from, fromId }: PlanTiming,
+  ): string => {
     const goers = facts.goersOf(activity);
     const before = happening
       .slice(0, happening.indexOf(activity))
@@ -209,7 +215,7 @@ export function buildRows(
           other.status !== "skipped" &&
           !apart(facts.goersOf(other), goers),
       );
-    return before?.title === from ? "" : ` from ${from}`;
+    return before?.id === fromId ? "" : ` from ${from}`;
   };
   // The line about leaving home is also the way to the bags.
   let leftHome = false;

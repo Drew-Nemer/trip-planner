@@ -3,6 +3,7 @@
  * the checks that look for mistakes and by the ones that find a better time,
  * so that both mean the same thing by "at the same time".
  */
+import { isArrival } from "@/features/travel/arrival";
 import { modeOf, TRAVEL_MODES } from "@/features/travel/modes";
 import type { Activity, TravelMode } from "@/lib/database.types";
 import { daysBetween } from "@/lib/dates";
@@ -86,7 +87,8 @@ export function spanOf(plan: Activity, assume = false): Span | null {
       : 0;
   if (stated > 0) return { start, end: start + stated };
   if (!assume) return { start, end: null };
-  return { start, end: start + (isMoment(plan) ? 0 : usualFor(plan).minutes) };
+  const isOver = isMoment(plan) || isArrival(plan);
+  return { start, end: start + (isOver ? 0 : usualFor(plan).minutes) };
 }
 
 /** How long a plan takes: what it says, or else what its kind usually takes. */
