@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
 import { looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
+import { gmailClient } from "@/features/gmail/google";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
 import { listDeletedPlans } from "@/features/itinerary/deleted-plans";
@@ -270,7 +271,11 @@ export async function DayList({
             night={nightOn(plan.day)}
             firstSteps={
               plan.day === firstToFill && (
-                <FirstSteps from={plan.day} until={trip.end_date} />
+                <FirstSteps
+                  from={plan.day}
+                  until={trip.end_date}
+                  gmailFor={gmailClient() && { spaceKey, tripId }}
+                />
               )
             }
             weather={inWords(forecast?.days[plan.day])}

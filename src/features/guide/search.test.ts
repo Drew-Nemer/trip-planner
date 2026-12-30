@@ -62,6 +62,7 @@ describe("searching Help", () => {
     ["google calendar", "calendar"],
     ["souvenirs", "repack"],
     ["forgot", "check-out"],
+    ["rename an item", "swipe-to-pack"],
     ["idea", "ideas"],
     ["tutorial", "tour"],
   ])("“%s” finds %s first", (typed, id) => {

@@ -1,5 +1,6 @@
 import { slotFor } from "@/features/outfits/garments";
 import type { PackingItem } from "@/lib/database.types";
+import { whatItIs } from "../details";
 import { kindOf } from "../words";
 import { type Lying, steady } from "./lay";
 
@@ -53,19 +54,21 @@ const NEVER_SHARED = new Set<PileKey>(["health"]);
 const KNIT =
   /sweater|cardigan|hoodie|sweatshirt|pullover|jumper|fleece|turtleneck|\bknit|quarter[- ]zip|crewneck/;
 
-type Named = Pick<PackingItem, "name" | "category" | "slot">;
+type Named = Pick<PackingItem, "name" | "category" | "slot"> &
+  Partial<Pick<PackingItem, "look">>;
 
 /** Which pile a thing goes on. */
 export function pileOf(item: Named): PileKey {
+  const what = whatItIs(item);
   if (item.category === "shoes") return "shoes";
   if (item.category === "accessories") {
-    return kindOf(item.name, "accessories")?.key === "jewelry"
+    return kindOf(what, "accessories")?.key === "jewelry"
       ? "jewelry"
       : "accessories";
   }
   if (item.category === "other") return "extras";
   if (item.category !== "clothing") return item.category;
-  const kind = kindOf(item.name, "clothing")?.key;
+  const kind = kindOf(what, "clothing")?.key;
   if (kind === "underwear" || kind === "sleepwear" || kind === "swim") {
     return kind;
   }
@@ -75,7 +78,7 @@ export function pileOf(item: Named): PileKey {
   if (slot === "under") return "underwear";
   if (slot === "accessory" || slot === "bag") return "accessories";
   if (slot === "shoes") return "shoes";
-  if (KNIT.test(item.name.toLowerCase())) return "sweaters";
+  if (KNIT.test(what.toLowerCase())) return "sweaters";
   return slot === "layer" ? "coats" : "tops";
 }
 
@@ -92,11 +95,11 @@ const SWIM = /swim|bikini|tankini|trunks|bathing|cover-?up|rash ?guard/i;
 
 /** "Skirts" when that is all there is, else what they have in common. */
 function labelOf(key: PileKey, items: Named[]): string {
-  if (key === "swim" && items.every(({ name }) => SWIM.test(name))) {
+  if (key === "swim" && items.every((item) => SWIM.test(whatItIs(item)))) {
     return "Swimwear";
   }
   if (key !== "bottoms") return PILES[key];
-  const skirts = items.filter(({ name }) => /skirt/i.test(name)).length;
+  const skirts = items.filter((item) => /skirt/i.test(whatItIs(item))).length;
   if (skirts === items.length) return "Skirts";
   return skirts === 0 ? "Pants" : PILES.bottoms;
 }

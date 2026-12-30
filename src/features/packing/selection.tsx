@@ -193,7 +193,7 @@ export const nameOf = (some: PackingItem[]) =>
   some.length === 1 ? some[0].name : things(some.length);
 /** Longer than this, a name would push the bag it went in off the notice. */
 const LONG = 48;
-const inShort = (text: string) =>
+export const inShort = (text: string) =>
   text.length > LONG ? `${text.slice(0, LONG).trimEnd()}…` : text;
 const onlyOne = (some: PackingItem[]) =>
   some.length === 1 ? some[0].id : undefined;

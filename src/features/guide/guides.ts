@@ -57,8 +57,6 @@ export const MARKERS = [
   "path-strip",
   /** The first ticket on Bookings. */
   "booking-ticket",
-  /** "Paste a confirmation" there, under the tickets. */
-  "booking-paste",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -668,14 +666,14 @@ export const HOW_TOS: Guide[] = [
       {
         target: "booking-ticket",
         area: "bookings",
-        title: "Tap a ticket to hold it out",
-        body: "Its number fills the screen, and a tap copies it. Is there a code to scan? Add a picture of the ticket, and that shows too.",
+        title: "Tap a ticket to open it",
+        body: "When, where and the way there. A tap on the booking number copies it. Is there a code to scan? Add a picture of the ticket, and it shows large.",
       },
       {
-        target: "booking-paste",
+        target: "plan-paste",
         area: "bookings",
-        title: "Paste a confirmation for a new one",
-        body: "It turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
+        title: "Tap here for a new one",
+        body: "Paste a confirmation there and it turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },
@@ -959,7 +957,7 @@ export const HOW_TOS: Guide[] = [
     id: "swipe-to-pack",
     title: "Tap or slide to pack",
     summary: "Into the bag, and out again",
-    also: "packing check tick off unpack take out undo mark done",
+    also: "packing check tick off unpack take out undo mark done edit rename delete item",
     group: "packing",
     steps: [
       {
@@ -976,7 +974,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap Edit to change it",
-        body: "It stands beside Undo after a tap, for its name, bag or outfit. Resting your finger on the thing, or a right-click, opens the same.",
+        body: "It stands beside Undo after a tap. Change its name or its bag there, or delete it. Resting your finger on the thing, or a right-click, opens the same.",
       },
     ],
   },
